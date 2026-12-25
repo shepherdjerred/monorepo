@@ -77,10 +77,11 @@ await analytics.shutdown();
   default.
 - Rejects `localhost`, `127.0.0.1`, `[::1]`, and `*.tailnet-*.ts.net` unless
   explicitly listed in `allowedHosts`.
-- UX friction events (`$rageclick`, `$dead_click`) emit only
+- UX friction events (`$rageclick`, `$dead_click`) describe the element only as
   `{ tag, role?, track_id? }` where `track_id` comes solely from
   `el.closest("[data-track]")?.getAttribute("data-track")`. Element text,
-  links, titles, labels, and form values are never read.
+  links, titles, labels, and form values are never read. They also carry the
+  page's `$current_url` and `$pathname`, without the query string or hash.
 
 ## Verification
 

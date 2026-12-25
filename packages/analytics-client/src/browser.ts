@@ -1,4 +1,5 @@
 import {
+  attachFrictionTracker,
   attachHistoryHooks,
   attachPageLifecycleTrackers,
   type BrowserDocumentLike,
@@ -7,10 +8,7 @@ import {
   buildPageviewProperties,
 } from "./browser-lifecycle.ts";
 import { createBrowserBatchTransport } from "./browser-transport.ts";
-import {
-  attachFrictionListeners,
-  type FrictionElementLike,
-} from "./friction.ts";
+import type { FrictionElementLike } from "./friction.ts";
 import {
   type AnalyticsProperties,
   type AnalyticsSiteInitOptions,
@@ -331,18 +329,12 @@ export function createAnalyticsBrowserClient(
 
   if (options.captureFriction ?? true) {
     teardownSteps.push(
-      attachFrictionListeners(
-        (eventName, props) => {
-          enqueueEvent(eventName, props);
-        },
-        {
-          document: doc,
-          window: win,
-          now,
-          observeMutations: options.env?.observeMutations,
-          resolveTarget: options.env?.resolveTarget,
-        },
-      ),
+      attachFrictionTracker(win, enqueueEvent, {
+        document: doc,
+        now,
+        observeMutations: options.env?.observeMutations,
+        resolveTarget: options.env?.resolveTarget,
+      }),
     );
   }
 

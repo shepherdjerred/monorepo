@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAnalyticsBrowserClient } from "./browser.ts";
 import { scrollDepthBucket } from "./browser-lifecycle.ts";
+import type { FrictionElementLike } from "./friction.ts";
 import { ANON_ID_KEY, SESSION_ID_KEY } from "./storage.ts";
 import {
   createFakeBrowserEnv,
@@ -414,6 +415,100 @@ describe("createAnalyticsBrowserClient events, SPA, pageleave, web vitals, and h
     expect(browser.fetchCalls[0]?.body.batch[0]?.event).toBe(
       "outbound_clicked",
     );
+    client.destroy();
+  });
+});
+
+describe("createAnalyticsBrowserClient friction events", () => {
+  const paragraph: FrictionElementLike = {
+    tagName: "P",
+    parentElement: null,
+    getAttribute: () => null,
+    closest: () => null,
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("records the page each click happened on, without its query string or hash", async () => {
+    vi.useFakeTimers();
+    const browser = createFakeBrowserEnv({
+      href: "https://beta.scout-for-lol.com/pricing?q=private-search#section",
+    });
+    const client = createAnalyticsBrowserClient({
+      siteKey: "scout-beta",
+      writeToken: "tok-1",
+      ingestHost: "https://analytics.sjer.red",
+      capturePageview: "history_change",
+      env: browser.env,
+    });
+
+    browser.click(paragraph);
+    vi.advanceTimersByTime(500);
+    browser.fakeWin.history.pushState({}, "", "/features?q=private-search");
+    browser.click(paragraph);
+    browser.click(paragraph);
+    browser.click(paragraph);
+    await client.flush();
+
+    const friction = browser.fetchCalls
+      .flatMap((call) => call.body.batch)
+      .filter(({ event }) => event === "$dead_click" || event === "$rageclick");
+    expect(
+      friction.map(({ event, properties }) => ({ event, properties })),
+    ).toEqual([
+      {
+        event: "$dead_click",
+        properties: {
+          site_key: "scout-beta",
+          tag: "p",
+          $current_url: "https://beta.scout-for-lol.com/pricing",
+          $pathname: "/pricing",
+        },
+      },
+      {
+        event: "$rageclick",
+        properties: {
+          site_key: "scout-beta",
+          tag: "p",
+          $current_url: "https://beta.scout-for-lol.com/features",
+          $pathname: "/features",
+        },
+      },
+    ]);
+    client.destroy();
+  });
+
+  it("lets beforeSend mask a private path from $current_url, as it does for page events", async () => {
+    const browser = createFakeBrowserEnv({
+      href: "https://scout-for-lol.com/app/g/123456789012345678",
+    });
+    const client = createAnalyticsBrowserClient({
+      siteKey: "scout-prod",
+      writeToken: "tok-1",
+      ingestHost: "https://analytics.sjer.red",
+      capturePageview: false,
+      beforeSend: (event) => {
+        if (typeof event.properties["$current_url"] === "string") {
+          event.properties["$current_url"] =
+            "https://scout-for-lol.com/app/g/:guildId";
+          event.properties["$pathname"] = "/app/g/:guildId";
+        }
+        return event;
+      },
+      env: browser.env,
+    });
+
+    browser.click(paragraph);
+    browser.click(paragraph);
+    browser.click(paragraph);
+    await client.flush();
+
+    const sent = browser.fetchCalls.flatMap((call) => call.body.batch);
+    expect(sent.map(({ event }) => event)).toEqual(["$rageclick"]);
+    expect(sent[0]?.properties?.["$pathname"]).toBe("/app/g/:guildId");
+    expect(JSON.stringify(sent)).not.toContain("123456789012345678");
     client.destroy();
   });
 });

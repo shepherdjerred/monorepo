@@ -18,6 +18,18 @@ import {
 } from "./in-memory-store.ts";
 import { DAY_MS } from "#infrastructure/time-helpers.ts";
 
+/** Mirrors `FRICTION_SELECTOR_SQL`. */
+function frictionSelector(properties: Record<string, unknown>): string {
+  const { selector, tag, role, track_id: trackId } = properties;
+  if (typeof selector === "string") return selector;
+  const target = [
+    typeof tag === "string" ? tag : "",
+    typeof role === "string" ? `[role="${role}"]` : "",
+    typeof trackId === "string" ? `[data-track="${trackId}"]` : "",
+  ].join("");
+  return target === "" ? "(unknown)" : target;
+}
+
 export function inMemoryFriction(
   store: InMemoryStore,
   input: FrictionInput,
@@ -51,11 +63,8 @@ export function inMemoryFriction(
 
   for (const ev of frictionEvents) {
     const host = ev.host ?? ev.siteKey;
-    const pathname = ev.pathname ?? "/";
-    const selector =
-      typeof ev.properties["selector"] === "string"
-        ? ev.properties["selector"]
-        : "(unknown)";
+    const pathname = ev.pathname ?? "(unknown)";
+    const selector = frictionSelector(ev.properties);
     const key = `${ev.siteKey}\u0000${host}\u0000${pathname}\u0000${selector}`;
     const h = hotspots.get(key) ?? {
       siteKey: ev.siteKey,

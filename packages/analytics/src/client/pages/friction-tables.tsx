@@ -125,6 +125,12 @@ export const HOTSPOT_COLUMNS: readonly DataTableColumn<FrictionHotspot>[] = [
     sortValue: (row) => row.siteKey,
   },
   {
+    key: "host",
+    header: "Host",
+    render: (row) => <span className="ui-mono">{row.host}</span>,
+    sortValue: (row) => row.host,
+  },
+  {
     key: "pathname",
     header: "Path",
     render: (row) => (

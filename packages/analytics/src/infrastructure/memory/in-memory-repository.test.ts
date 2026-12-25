@@ -501,3 +501,56 @@ describe("write token authorization", () => {
     );
   });
 });
+
+describe("friction hotspots", () => {
+  it("names the element from its tag, role, and track ID, and never invents a path", async () => {
+    const now = new Date("2026-12-24T18:00:00Z");
+    const repo = createInMemoryAnalyticsRepository();
+    const events = [
+      {
+        $current_url: "https://ts-mc.net/map",
+        $pathname: "/map",
+        tag: "span",
+        role: "button",
+        track_id: "zoom-in",
+      },
+      { $current_url: "https://ts-mc.net/map", $pathname: "/map", tag: "p" },
+      // Recorded before the client sent the page.
+      { tag: "td" },
+    ].map((properties, index) =>
+      normalizeNativeEvent({
+        event: "$rageclick",
+        distinctId: "visitor",
+        sessionId: "session",
+        insertId: `friction-${String(index)}`,
+        timestamp: "2026-12-24T17:00:00.000Z",
+        siteKey: "ts-mc",
+        properties,
+      }),
+    );
+    await repo.ingestEvents(
+      events.flatMap((r) => (r.status === "accepted" ? [r.event] : [])),
+      [],
+    );
+
+    const { hotspots } = await repo.getFriction(
+      { days: 7, stage: "prod", limit: 10 },
+      now,
+    );
+    expect(
+      hotspots.map(({ host, pathname, selector }) => ({
+        host,
+        pathname,
+        selector,
+      })),
+    ).toEqual([
+      {
+        host: "ts-mc.net",
+        pathname: "/map",
+        selector: 'span[role="button"][data-track="zoom-in"]',
+      },
+      { host: "ts-mc.net", pathname: "/map", selector: "p" },
+      { host: "ts-mc", pathname: "(unknown)", selector: "td" },
+    ]);
+  });
+});
