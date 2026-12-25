@@ -1,10 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import {
   MergeTrainClaimResponseSchema,
-  MergeTrainOutcomeSchema,
+  MergeTrainProgressReplySchema,
   MergeTrainResultSchema,
   MergeTrainStatusSchema,
+  type MergeTrainDispatch,
   type MergeTrainOutcome,
+  type MergeTrainProgress,
   type MergeTrainResult,
   type MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
@@ -17,12 +19,13 @@ import {
   resolveGitHubAppSlug,
 } from "#lib/github-app-token.ts";
 import { z } from "zod";
+import { createActivityObservability } from "#activities/activity-observability.ts";
 import { observeMergeMain } from "./merge-main.ts";
 import { maybeAutoRebaseEvictedTrainMembers } from "./merge-bot-rebase.ts";
 import {
   MergeWorkerCredentialsSchema,
   postMergeHub,
-  spawnToolkitMerge,
+  spawnToolkitTrain,
   type ActiveMergeRelease,
   type MergeWorkerCredentials,
 } from "./merge-shared.ts";
@@ -35,6 +38,7 @@ export type TrainAdapter = (
     MERGE_WOODPECKER_TOKEN?: string;
   },
   signal: AbortSignal,
+  record: (step: MergeTrainDispatch) => Promise<boolean>,
 ) => Promise<MergeTrainOutcome>;
 
 export type MergeTrainDeps = {
@@ -50,14 +54,19 @@ export type MergeTrainDeps = {
   now?: () => number;
 };
 
-const executeTrain: TrainAdapter = async (work, env, signal) =>
-  MergeTrainOutcomeSchema.parse(
-    await spawnToolkitMerge("execute-train", work, env, signal),
-  );
+const executeTrain: TrainAdapter = (work, env, signal, record) =>
+  spawnToolkitTrain(work, env, signal, { record });
+
+const ADAPTER_BUDGET_MS = 180_000;
+const RECORD_TIMEOUT_MS = 5000;
+/** A request to GitHub may take 30 seconds. Start none that the budget could
+ * cut off: main would then wait for a person. */
+const DISPATCH_CUTOFF_MS = 140_000;
+const { jsonLog } = createActivityObservability("merge-train", "merge_train");
 
 function postHubTrain(
-  action: "claim" | "result",
-  body: { requestId: string } | MergeTrainResult,
+  action: "claim?recordsLanding=1" | "result" | "progress",
+  body: { requestId: string } | MergeTrainResult | MergeTrainProgress,
   token: string,
   deps: MergeTrainDeps,
 ): Promise<unknown> {
@@ -66,11 +75,70 @@ function postHubTrain(
     signal: deps.signal,
     ...(deps.request === undefined ? {} : { request: deps.request }),
     path: "/api/merge/internal/v1/train/" + action,
-    label: "Merge train " + action,
+    label: "Merge train " + action.replace(/\?.*/u, ""),
     body,
     token,
-    allowNotFoundWork: action === "claim",
+    allowNotFoundWork: action.startsWith("claim"),
   });
+}
+
+function landingRecorder(
+  work: MergeTrainWork,
+  token: string,
+  deps: MergeTrainDeps,
+) {
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
+  return async (dispatch: MergeTrainDispatch): Promise<boolean> => {
+    const context = { train: work.id, revision: work.revision, ...dispatch };
+    if (
+      dispatch.githubRequestId === null &&
+      now() - startedAt > DISPATCH_CUTOFF_MS
+    ) {
+      jsonLog("warning", "merge_train_dispatch_out_of_time", context);
+      return false;
+    }
+    try {
+      const reply = await postHubTrain(
+        "progress",
+        {
+          id: work.id,
+          attempt: work.attempt,
+          revision: work.revision,
+          dispatch,
+        },
+        token,
+        {
+          ...deps,
+          signal: AbortSignal.any([
+            deps.signal,
+            AbortSignal.timeout(RECORD_TIMEOUT_MS),
+          ]),
+        },
+      );
+      return MergeTrainProgressReplySchema.parse(reply).recorded;
+    } catch (error) {
+      jsonLog("error", "merge_train_dispatch_not_recorded", {
+        ...context,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return false;
+    }
+  };
+}
+
+function logLandingReasons(work: MergeTrainWork, outcome: MergeTrainOutcome) {
+  if (!("memberResults" in outcome)) return;
+  for (const member of outcome.memberResults ?? []) {
+    if (member.reason === undefined) continue;
+    jsonLog("info", "merge_train_landing_member", {
+      train: work.id,
+      batch: member.batchId,
+      status: member.status,
+      githubRequestId: member.githubRequestId,
+      reason: member.reason,
+    });
+  }
 }
 
 function trainInstallationScope(work: MergeTrainWork) {
@@ -108,7 +176,11 @@ async function runTrainAdapter(
   deps: MergeTrainDeps,
   release: ActiveMergeRelease,
 ): Promise<MergeTrainOutcome> {
-  const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(180_000)]);
+  const record = landingRecorder(work, env.MERGE_WORKER_TOKEN, deps);
+  const signal = AbortSignal.any([
+    deps.signal,
+    AbortSignal.timeout(ADAPTER_BUDGET_MS),
+  ]);
   const app = {
     env: {
       GITHUB_APP_ID: env.MERGE_GITHUB_APP_ID,
@@ -147,7 +219,7 @@ async function runTrainAdapter(
   }
   signal.throwIfAborted();
   try {
-    return await (deps.execute ?? executeTrain)(
+    const outcome = await (deps.execute ?? executeTrain)(
       work,
       {
         MERGE_GH_TOKEN: token,
@@ -156,7 +228,10 @@ async function runTrainAdapter(
           : {}),
       },
       signal,
+      record,
     );
+    if (work.kind === "land") logLandingReasons(work, outcome);
+    return outcome;
   } catch (error) {
     if (work.kind !== "land") throw error;
     deps.signal.throwIfAborted();
@@ -179,8 +254,11 @@ async function consumeTrainLease(
     );
     const commits = landedMembers.flatMap((member) => member.landedCommits);
     if (commits.length === 0) {
+      // Hub ends such a train as failed on its own. This settles one that an
+      // older Hub left waiting for a main proof that cannot exist.
       return {
-        kind: "merged",
+        kind: "landed",
+        reason: "No batch from this train landed on main.",
         memberResults: work.members.map((member) => ({
           batchId: member.batchId,
           status:
@@ -193,12 +271,6 @@ async function consumeTrainLease(
           githubRequestId: member.githubRequestId,
           ...(member.reason === undefined ? {} : { reason: member.reason }),
         })),
-        mainPipeline: {
-          status: "success",
-          urls: [],
-          reason: "No commits landed on main for this train.",
-          duplicateCount: 0,
-        },
       };
     }
     const proof = await observeMergeMain({
@@ -260,7 +332,12 @@ export async function claimAndRunMergeTrainImpl(
   }
   const env = configured.data;
   const { work } = MergeTrainClaimResponseSchema.parse(
-    await postHubTrain("claim", { requestId }, env.MERGE_WORKER_TOKEN, deps),
+    await postHubTrain(
+      "claim?recordsLanding=1",
+      { requestId },
+      env.MERGE_WORKER_TOKEN,
+      deps,
+    ),
   );
   if (work === null) return null;
   const outcome = await consumeTrainLease(work, env, deps, release);

@@ -99,6 +99,9 @@ queueing it, set `CI_FULL_PR_VERIFY=1` for that run. That overrides
 `woodpecker-merge-train-first-enabled` for one pipeline without flipping the
 global flag.
 
+If a train stays `unknown` because GitHub never confirmed a merge, close the
+pull request its reason names to release `main`, then reopen and resubmit it.
+
 ## 4. Roll back Merge-Train-First in under a minute
 
 Reverse the order: restore Woodpecker's standalone PR verification first, then

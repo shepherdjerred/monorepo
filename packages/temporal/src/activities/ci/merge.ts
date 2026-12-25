@@ -61,9 +61,7 @@ type MergeDeps = {
 };
 
 const execute: Adapter = async (work, env, signal) =>
-  MergeOutcomeSchema.parse(
-    await spawnToolkitMerge("execute", work, env, signal),
-  );
+  MergeOutcomeSchema.parse(await spawnToolkitMerge(work, env, signal));
 
 function postHub(
   action: "claim" | "result",
