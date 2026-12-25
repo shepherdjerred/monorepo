@@ -26,6 +26,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportRamp;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import com.shepherdjerred.thestorm.essentials.testing.AllowAllProtection;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
+import com.shepherdjerred.thestorm.essentials.testing.MovingPlayer;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -40,7 +41,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.WorldCreator;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +64,7 @@ final class BedRespawnTest {
       world.getBlockAt(0, y, 0).setType(Material.LAVA);
     }
     world.getBlockAt(1, 63, 0).setType(Material.STONE);
-    player = new MovingPlayer(server);
+    player = new MovingPlayer(server, "Alice");
     server.addPlayer(player);
     var runtime =
         new PaperRuntime(
@@ -232,20 +232,6 @@ final class BedRespawnTest {
     @Override
     public CompletableFuture<Void> delete(UUID id) {
       return CompletableFuture.completedFuture(null);
-    }
-  }
-
-  private static final class MovingPlayer extends PlayerMock {
-    MovingPlayer(ServerMock server) {
-      super(server, "Alice");
-    }
-
-    @Override
-    public CompletableFuture<Boolean> teleportAsync(
-        Location location,
-        PlayerTeleportEvent.TeleportCause cause,
-        io.papermc.paper.entity.TeleportFlag... flags) {
-      return CompletableFuture.completedFuture(teleport(location, cause));
     }
   }
 
