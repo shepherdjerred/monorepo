@@ -126,6 +126,7 @@ export const MergeTrainSettingsSchema = z.strictObject({
   maxPrsPerTrain: z.number().int().min(2).max(30).default(15),
   speculativeOverlap: z.boolean(),
   trainFirst: z.boolean().default(false),
+  maxParallelTrains: z.number().int().min(1).max(2).default(1),
 });
 
 /** `@shepherdjerred/storm-theme` catalog ids plus `auto` (`SeasonChoiceSchema`). */

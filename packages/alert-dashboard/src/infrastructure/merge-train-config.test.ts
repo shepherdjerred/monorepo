@@ -32,6 +32,7 @@ describe("merge train flag configuration", () => {
         maxPrsPerTrain: 10,
         speculativeOverlap: false,
         trainFirst: true,
+        maxParallelTrains: 2,
       }),
     };
     flag.mockImplementation(({ key }: { key: string }) =>
@@ -44,6 +45,7 @@ describe("merge train flag configuration", () => {
       maxPrsPerTrain: 10,
       speculativeOverlap: false,
       trainFirst: true,
+      maxParallelTrains: 2,
       flakeRetryEnabled: false,
       ejectEnabled: true,
     });
@@ -68,6 +70,7 @@ describe("merge train flag configuration", () => {
       maxPrsPerTrain: 15,
       speculativeOverlap: true,
       trainFirst: false,
+      maxParallelTrains: 1,
       flakeRetryEnabled: true,
       ejectEnabled: false,
     });

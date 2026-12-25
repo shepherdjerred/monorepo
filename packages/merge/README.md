@@ -45,6 +45,9 @@ submission, preparation and dispatch. Priority leaves the other checks intact.
 Waiting batches are grouped into a Merge Train: one commit on
 `merge-train/MT-N-aM` that combines them on current main and gets one full CI
 run. One train verifies at a time, and one owner lands at a time.
+`maxParallelTrains: 2` in `merge-train-settings` lets a second one, such as the
+other half of a split, verify beside it. When one lands, the other finishes its
+CI: a failure counts at once, and a pass assembles again on the new main.
 
 | CI result                                          | What happens                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |

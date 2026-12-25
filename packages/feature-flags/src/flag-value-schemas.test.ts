@@ -442,6 +442,7 @@ describe("merge-train-settings", () => {
       maxPrsPerTrain: 15,
       speculativeOverlap: true,
       trainFirst: false,
+      maxParallelTrains: 1,
     });
     expect(
       encodeVariantValue("merge-train-settings", {
@@ -450,9 +451,10 @@ describe("merge-train-settings", () => {
         maxPrsPerTrain: 10,
         speculativeOverlap: false,
         trainFirst: true,
+        maxParallelTrains: 2,
       }),
     ).toBe(
-      '{"coalesceWindowSeconds":0,"maxBatchSize":2,"maxPrsPerTrain":10,"speculativeOverlap":false,"trainFirst":true}',
+      '{"coalesceWindowSeconds":0,"maxBatchSize":2,"maxPrsPerTrain":10,"speculativeOverlap":false,"trainFirst":true,"maxParallelTrains":2}',
     );
     const decodedSettings: unknown = {
       coalesceWindowSeconds: 600,
@@ -469,6 +471,7 @@ describe("merge-train-settings", () => {
       maxPrsPerTrain: 30,
       speculativeOverlap: true,
       trainFirst: true,
+      maxParallelTrains: 1,
     });
   });
 
@@ -492,6 +495,10 @@ describe("merge-train-settings", () => {
     [
       '{"coalesceWindowSeconds":60,"maxBatchSize":6,"maxPrsPerTrain":31,"speculativeOverlap":true}',
       "/maxPrsPerTrain",
+    ],
+    [
+      '{"coalesceWindowSeconds":60,"maxBatchSize":6,"speculativeOverlap":true,"maxParallelTrains":3}',
+      "/maxParallelTrains",
     ],
     [
       '{"coalesceWindowSeconds":60,"maxBatchSize":6,"speculativeOverlap":"yes"}',
