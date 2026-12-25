@@ -151,8 +151,11 @@ const baseSettings: ISettingsParam<ILogObj> = {
   type: "pretty",
   minLevel: getLogLevelNumber(LOG_LEVEL_STDOUT),
   pretty: {
+    // Loki labels each line's level (`detected_level`) from its `level=` field.
+    // Without the field it searches the text, where it misses a bare "ERROR" or
+    // "WARN" and labels any line that contains "info" as info.
     template:
-      "{{dateIsoStr}} {{logLevelName}} [{{name}}] {{filePathWithLine}}\t",
+      "{{dateIsoStr}} level={{logLevelName}} [{{name}}] {{filePathWithLine}}\t",
     timeZone: "UTC",
     // Avoid ANSI color codes in non-TTY environments such as CI and Docker.
     style: IS_TTY,
