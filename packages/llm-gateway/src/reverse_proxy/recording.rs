@@ -28,8 +28,10 @@ pub(super) struct FinalizeContext {
     pub(super) runs_model: bool,
     pub(super) endpoint: String,
     pub(super) fallback_count: u16,
-    /// The provider's status, which decides what it charged for.
-    pub(super) status_code: u16,
+    /// The status the client got.
+    pub(super) client_status: u16,
+    /// The provider's status, which decides what it charged for. `None` if it never answered.
+    pub(super) status_code: Option<u16>,
     pub(super) started_at: DateTime<Utc>,
     pub(super) timer: Instant,
     pub(super) request_headers: HashMap<String, String>,
@@ -45,20 +47,22 @@ pub(super) struct FinalizeContext {
 ///
 /// Send the status the client got if it is not the provider's. Dropping the sender keeps that one.
 pub(super) fn record_when_done(
-    ctx: FinalizeContext,
+    mut ctx: FinalizeContext,
     capture: oneshot::Receiver<TeeCapture>,
 ) -> oneshot::Sender<u16> {
     let (sender, client_status) = oneshot::channel();
     tokio::spawn(async move {
         if let Ok(capture) = capture.await {
-            let client_status = client_status.await.unwrap_or(ctx.status_code);
-            finalize_http_turn(ctx, capture, client_status).await;
+            if let Ok(status) = client_status.await {
+                ctx.client_status = status;
+            }
+            finalize_http_turn(ctx, capture).await;
         }
     });
     sender
 }
 
-async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture, client_status: u16) {
+pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture) {
     let ended_at = Utc::now();
     let duration_ms = u64::try_from(ctx.timer.elapsed().as_millis()).unwrap_or(u64::MAX);
 
@@ -71,16 +75,17 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture, client_st
         NormalizedUsage::default()
     };
     // A provider does not charge for what it refused.
-    if ctx.status_code < 400 {
+    if ctx.status_code.is_some_and(|status| status < 400) {
         let submitted = ctx.submitted_usage;
         usage.audio_duration_seconds = usage
             .audio_duration_seconds
             .or(submitted.audio_duration_seconds);
         usage.input_chars = submitted.input_chars;
     }
+    let refused = ctx.status_code.is_some_and(|status| status >= 400);
     // Usage a provider never reported keeps its estimate.
     if let Some(admission) = &ctx.admission
-        && (usage.total_tokens > 0 || ctx.status_code >= 400 || !ctx.runs_model)
+        && (usage.total_tokens > 0 || refused || !ctx.runs_model)
     {
         settle_admission(ctx.store.as_ref(), admission, usage.total_tokens).await;
     }
@@ -97,7 +102,7 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture, client_st
         .price_usage(model_for_cost, &billed, ended_at)
         .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at))
         .filter(|_| ctx.runs_model);
-    let failed = ctx.status_code >= 400 && !usage.has_priceable_usage();
+    let failed = refused && !usage.has_priceable_usage();
     let unpriced_basis = if failed || !ctx.runs_model {
         CostBasis::NotApplicable
     } else {
@@ -114,7 +119,7 @@ async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture, client_st
         operation: ctx.operation.as_str().to_owned(),
         endpoint: ctx.endpoint,
         caller: ctx.caller,
-        status_code: client_status,
+        status_code: ctx.client_status,
         duration_ms,
         usage,
         ttft_ms: capture.facts.ttft_ms,

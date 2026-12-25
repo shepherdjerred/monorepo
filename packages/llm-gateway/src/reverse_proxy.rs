@@ -3,41 +3,38 @@ use crate::auth;
 use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::policy::PolicyEngine;
-use crate::types::limits::release_admission;
 use crate::types::{
     GatewayError, GatewayStore, PolicyRejection, Provider, RejectionReason, TelemetrySink,
 };
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, State};
-use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderName, HeaderValue};
+use axum::http::header::HeaderName;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use breaker::CircuitBreaker;
-use capture::{TeeCapture, TeeStream};
 use chrono::Utc;
-use claude_chat::translate_body;
+use exchange::abandoned::AbandonedRequests;
+use exchange::{Exchange, TurnMeta};
 use google_path::extract_google_path_model;
 use inbound::InboundBody;
-use observer::ResponseObserver;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
-use recording::{FinalizeContext, record_api_turn, record_when_done};
-use rejections::{BUDGET_WARNING_HEADER, RejectionRecorder, budget_warning};
-use routing::Dispatch;
+use recording::record_api_turn;
+use rejections::RejectionRecorder;
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::oneshot;
-use upstream::{is_hop_by_hop_header, resolve_upstream_key};
+use upstream::resolve_upstream_key;
 use uuid::Uuid;
 
 mod audio_length;
 mod breaker;
 mod capture;
 mod claude_chat;
+mod exchange;
 mod google_path;
 mod inbound;
 mod json_scan;
@@ -66,6 +63,7 @@ pub struct ReverseProxyState {
     pub http_client: reqwest::Client,
     pub(crate) batches: Option<BatchProxy>,
     breaker: Arc<CircuitBreaker>,
+    abandoned: AbandonedRequests,
 }
 
 impl ReverseProxyState {
@@ -90,6 +88,7 @@ impl ReverseProxyState {
             http_client,
             batches: None,
             breaker: Arc::default(),
+            abandoned: AbandonedRequests::default(),
         })
     }
 
@@ -293,7 +292,7 @@ async fn handle_proxy(
         }
     };
 
-    let mut inbound = match InboundBody::parse(&parts.headers, body_bytes) {
+    let inbound = match InboundBody::parse(&parts.headers, body_bytes) {
         Ok(inbound) => inbound,
         Err(err) => return error_response(&err),
     };
@@ -342,121 +341,31 @@ async fn handle_proxy(
     };
     rejections.note_soft_limits(&decision.soft_limits_exceeded);
 
-    let captured_req_headers = sanitize_headers_for_capture(&parts.headers);
-    let submitted_usage = inbound.submitted_usage(operation);
-    let dispatch = Dispatch {
-        state: &state,
-        key: &key,
-        method: parts.method,
-        headers: &parts.headers,
-        query: parts.uri.query(),
-        route: route_provider,
-        rest: &rest,
-    };
-    let served = match dispatch.send(&decision, &mut inbound).await {
-        Ok(served) => served,
-        Err(unserved) => {
-            if !unserved.may_have_run {
-                release_admission(state.store.as_ref(), decision.admission.as_ref()).await;
-            }
-            return error_response(&unserved.error);
-        }
-    };
-    let upstream_resp = served.response;
-    let effective_model = served
-        .model
-        .or(requested_model)
-        .unwrap_or_else(|| "unknown".to_owned());
-
-    let status =
-        StatusCode::from_u16(upstream_resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    let resp_headers = upstream_resp.headers().clone();
-    let content_type = header_value_str(&resp_headers, "content-type");
-    let content_encoding = header_value_str(&resp_headers, "content-encoding");
-    let captured_resp_headers = sanitize_headers_for_capture(&resp_headers);
-
-    let mut client_resp_headers = HeaderMap::new();
-    for (name, value) in &resp_headers {
-        if is_hop_by_hop_header(name.as_str()) {
-            continue;
-        }
-        client_resp_headers.append(name.clone(), value.clone());
-    }
-    if let Some(warning) = budget_warning(&served.soft_limits) {
-        client_resp_headers.insert(BUDGET_WARNING_HEADER, warning);
-    }
-    if served.fallback_count > 0
-        && let Ok(target) =
-            HeaderValue::from_str(&format!("{}/{effective_model}", served.provider.as_str()))
-    {
-        client_resp_headers.insert(FALLBACK_HEADER, target);
-    }
-
-    let observer = ResponseObserver::new(
-        content_type.as_deref(),
-        content_encoding.as_deref(),
-        operation,
-        timer,
-    );
-    let client_content_type = content_type.clone();
-    let (tx, rx) = oneshot::channel::<TeeCapture>();
-    let recorded = FinalizeContext {
-        store: state.store.clone(),
-        catalog: state.catalog.clone(),
-        telemetry: state.telemetry.clone(),
+    let turn = TurnMeta {
         caller,
         trace_id,
         span_id,
-        provider: served.provider,
-        model: effective_model,
+        requested_model,
         operation,
         runs_model,
-        endpoint: entry.endpoint(&rest),
-        fallback_count: served.fallback_count,
-        status_code: status.as_u16(),
+        submitted_usage: inbound.submitted_usage(operation),
         started_at,
         timer,
-        request_headers: captured_req_headers,
-        response_headers: captured_resp_headers,
-        request_body: match &served.translated {
-            Some(request) => request.body.clone(),
-            None => inbound.into_json(),
-        },
-        submitted_usage,
-        admission: decision.admission,
-        content_type,
-        content_encoding,
     };
-
-    let client_status = record_when_done(recorded, rx);
-
-    let byte_stream = TeeStream::new(upstream_resp.bytes_stream(), observer, tx);
-    let body =
-        if let Some(request) = &served.translated {
-            let translated =
-                match translate_body(request, status, client_content_type.as_deref(), byte_stream)
-                    .await
-                {
-                    Ok(translated) => translated,
-                    Err(err) => {
-                        let response = error_response(&err);
-                        let _ = client_status.send(response.status().as_u16());
-                        return response;
-                    }
-                };
-            client_resp_headers.remove(CONTENT_LENGTH);
-            client_resp_headers.insert(
-                CONTENT_TYPE,
-                HeaderValue::from_static(translated.content_type),
-            );
-            translated.body
-        } else {
-            Body::from_stream(byte_stream)
-        };
-    let mut response = Response::new(body);
-    *response.status_mut() = status;
-    *response.headers_mut() = client_resp_headers;
-    response
+    Exchange {
+        state,
+        key,
+        decision,
+        inbound,
+        entry,
+        rest,
+        method: parts.method,
+        headers: parts.headers,
+        query: parts.uri.query().map(str::to_owned),
+        turn,
+    }
+    .run()
+    .await
 }
 
 fn sanitize_headers_for_capture(headers: &HeaderMap) -> HashMap<String, String> {

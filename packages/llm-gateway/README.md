@@ -49,6 +49,24 @@ background responses (`background: true`) and OpenAI batches: the creating
 request returns no usage and is `unknown`, and the later retrieval is not
 charged. Nothing in this repository uses either through the gateway.
 
+### When the caller leaves
+
+A provider charges for what it was asked, whether or not the caller waited. So a
+request goes on without its caller, for at most 5 minutes:
+
+- **An answer that is not a stream** is read to its end, charged at its real usage and
+  recorded with the provider's status. If the caller leaves while the finished answer is
+  on its way to them, the rest is not read and the turn can have basis `unknown`.
+- **A stream** is closed, which stops the provider. If the caller left before it
+  started, it is recorded with basis `unknown`.
+- **A request with no answer** by then is recorded with status `499` and basis
+  `unknown`. A connection lost after sending is recorded the same way, with `502`.
+- **Fallbacks** are not asked any more.
+
+Abandoned requests of one replica share 32 MiB, which counts their text and its
+parsed form. One that finds no room ends at once and is recorded as `unknown`, so
+abandoned requests cannot hold up new ones.
+
 ## Routing
 
 ### `/v1`: any provider
@@ -142,10 +160,12 @@ Each replica stops sending such requests to a model after five consecutive failu
 and tries it again with one request every 30 seconds. Other models of the same
 provider are not affected. A request with no usable fallback is always sent.
 
-- **A failure** is a `5xx` answer, a lost connection, or a caller that gave up after
-  waiting at least 30 seconds without any part of an answer.
-- **Not a failure:** a caller that left sooner, who may have changed their mind. So a
-  model that hangs goes unnoticed if every caller waits for less than 30 seconds.
+- **A failure** is a `5xx` answer, a lost connection, a caller that left after waiting at
+  least 30 seconds without any part of an answer, or an abandoned request that
+  ended without an answer after at least 30 seconds. One request counts as at most one failure.
+- **Not a failure:** a caller that left sooner. What becomes of the request decides,
+  because a sound answer can take longer than 30 seconds.
+- **Any other answer** ends a row of failures, even if the caller is gone.
 - **A `429`** neither counts as a failure nor ends a row of failures.
 
 ## Budgets and rate limits
