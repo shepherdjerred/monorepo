@@ -9,6 +9,7 @@ import {
   parseMagnetDownloadSearch,
   resolveMagnetDownloadHash,
 } from "./magnetdownload.ts";
+import { magnetTorrentIds } from "./magnet.ts";
 import { torrentInfoHashes } from "./torrent.ts";
 import { QbittorrentClient } from "./qbittorrent.ts";
 
@@ -166,6 +167,56 @@ describe("public tracker contracts", () => {
     await expect(
       empty.search({ query: "Fixture", kind: "movie" }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe("older torrent hashes", () => {
+  it("reads listings that write the hash in base32, without losing the page", async () => {
+    // A real One Piece hash from Tokyo Toshokan, through Knaben on 25 December 2026.
+    const base32 = "3GPCIGU4YGIRCGXOQLJ7DFUO3V6MRD6L";
+    const hex = "d99e241a9cc191111aee82d3f1968edd7cc88fcb";
+    const listing = {
+      title: "One Piece",
+      bytes: 123,
+      seeders: 2,
+      details: "https://knaben.org/fixture",
+      link: null,
+    };
+    const provider = new KnabenProvider(() =>
+      Promise.resolve(
+        Response.json({
+          hits: [
+            {
+              ...listing,
+              id: "both",
+              hash: base32,
+              magnetUrl: `magnet:?xt=urn:btih:${base32}&tr=http%3A%2F%2Ft.example`,
+            },
+            {
+              ...listing,
+              id: "magnet-only",
+              hash: hex,
+              magnetUrl: `magnet:?xt=urn:btih:${base32}`,
+            },
+            {
+              ...listing,
+              id: "plain",
+              hash,
+              magnetUrl: `magnet:?xt=urn:btih:${hash}`,
+            },
+          ],
+        }),
+      ),
+    );
+    const found = await provider.search({ query: "One Piece", kind: "anime" });
+    expect(found.map((item) => item.infoHash)).toEqual([hex, hex, hash]);
+    expect(found[0]?.download.value).toBe(
+      `magnet:?xt=urn:btih:${hex}&tr=http%3A%2F%2Ft.example`,
+    );
+    for (const item of found)
+      expect(magnetTorrentIds(item.download.value, item.infoHash)).toEqual([
+        item.infoHash,
+      ]);
   });
 });
 
