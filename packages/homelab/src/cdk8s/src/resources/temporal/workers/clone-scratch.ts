@@ -27,6 +27,14 @@ export function cloneScratch(claimName: string) {
 }
 
 /**
+ * A job can leave a directory that its owner may not write to, and nothing in
+ * it can be deleted. Open those first. The first `find` changes a directory
+ * before it goes into it, and never follows a link out of `/tmp`. Anything that
+ * still cannot be deleted fails the init container.
+ */
+const EMPTY_TMP = String.raw`find /tmp -mindepth 1 -type d ! -perm -u=rwx -exec chmod u+rwx {} \; && find /tmp -mindepth 1 -delete`;
+
+/**
  * Mount a disposable claim at `/tmp`, on the HDD pool so clone and install
  * writes do not wear the NVMe pool. The claim outlives the pod, so an init
  * container empties it before the worker starts. That is safe only while one
@@ -56,7 +64,7 @@ export function mountCloneScratch(
   deployment.addInitContainer({
     name: "empty-tmp",
     image,
-    command: ["find", "/tmp", "-mindepth", "1", "-delete"],
+    command: ["sh", "-c", EMPTY_TMP],
     securityContext: {
       user: 1000,
       group: 1000,
