@@ -818,7 +818,8 @@
         "gpt-4o-mini-tts",
         "gpt-4o-transcribe",
         "gpt-6-luna",
-        "gpt-realtime-2.1"
+        "gpt-realtime-2.1",
+        "gpt-transcribe"
       ]
     },
     "woodpecker": {
@@ -869,6 +870,7 @@
         "gpt-6.2-astra",
         "gpt-6.2-sol",
         "gpt-realtime-2.1",
+        "gpt-transcribe",
         "omni-moderation-latest",
         "text-embedding-3-small"
       ]
