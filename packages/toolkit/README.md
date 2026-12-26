@@ -1165,6 +1165,12 @@ It also reports lost work over the same window:
 - Merge Trains: outcomes, how many multi-batch root trains bisected, bisect
   trees with no culprit (every member later landed with the same head) and
   their share of train pipeline-minutes, flake retries, and submit-to-land.
+  `no pipeline` is the time no train pipeline was running while at least one
+  batch waited (submitted, and not yet landed, cancelled or needing action).
+  Pipeline times come from Woodpecker; a train whose pipeline cannot be read
+  counts as unknown, not idle. It gives no reason, because the Merge API keeps
+  only each train's latest one. A batch that needed action and was resubmitted
+  counts as waiting throughout.
 - Incidents: hours each system had at least one incident open (maintenance
   excluded), and time from declaration to the first claim.
 

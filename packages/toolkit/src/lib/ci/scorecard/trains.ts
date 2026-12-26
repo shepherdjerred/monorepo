@@ -7,6 +7,7 @@ import type {
   MergeList,
   MergeMember,
 } from "@shepherdjerred/ops-model/merge.ts";
+import { occupiedSeconds } from "#lib/ci/timing.ts";
 import { MergeClient } from "#lib/merge/client.ts";
 import { loadToolkitConfig } from "#lib/toolkit-config.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
@@ -32,6 +33,17 @@ export type TrainScorecard = {
   readonly landedBatches: number;
   /** Batch submission to its train landing, for batches the API still lists. */
   readonly submitToLand: Spread;
+  readonly idle: IdleScorecard;
+};
+
+/** Time no train pipeline was running while at least one batch waited. */
+type IdleScorecard = {
+  /** Later than the trains' own date when the batch list was cut shorter. */
+  readonly coveredSince: string;
+  readonly waitingHours: number;
+  readonly idleHours: number;
+  /** Waiting time in which a train's pipeline ran at times nobody reports. */
+  readonly unknownHours: number;
 };
 
 function headKey(member: MergeMember): string {
@@ -54,9 +66,85 @@ function minutesByTrain(
   return minutes;
 }
 
+const seconds = (iso: string) => Date.parse(iso) / 1000;
+
+/**
+ * A capped batch list drops the finished batches updated longest ago, so
+ * nothing is known about waiting before the oldest update it still holds.
+ * Batches that need action are listed first whatever their age.
+ */
+function batchesCoveredSince(batches: MergeList, until: number): number {
+  if (batches.truncated !== true) return 0;
+  return Math.min(
+    until,
+    ...batches.items
+      .filter((batch) => batch.terminal && !batch.needsAction)
+      .map((batch) => seconds(batch.updatedAt)),
+  );
+}
+
+/** When a batch stopped waiting: it landed, was cancelled or needs its owner. */
+function waitEnd(batch: MergeList["items"][number], until: number): number {
+  if (batch.landedAt !== undefined) return seconds(batch.landedAt);
+  return batch.terminal || batch.needsAction ? seconds(batch.updatedAt) : until;
+}
+
+/**
+ * Pipelines come from Woodpecker, because a train that failed early records no
+ * `ci` times. A train whose pipeline is in neither source is unknown for its
+ * whole life, never idle.
+ */
+function idleScorecard(
+  trains: readonly MergeTrainStatus[],
+  batches: MergeList,
+  pipelines: readonly WoodpeckerPipeline[],
+  window: { readonly since: number; readonly until: number },
+): IdleScorecard {
+  const { until } = window;
+  const since = Math.max(window.since, batchesCoveredSince(batches, until));
+  const clip = (start: number, end: number) =>
+    end > since && start < until && end > start
+      ? [{ start: Math.max(start, since), end: Math.min(end, until) }]
+      : [];
+  const waiting = batches.items.flatMap((batch) =>
+    clip(seconds(batch.createdAt), waitEnd(batch, until)),
+  );
+  const running = pipelines.flatMap(({ branch, started = 0, finished = 0 }) =>
+    MERGE_TRAIN_BRANCH_RE.test(branch ?? "") && started > 0
+      ? clip(started, finished === 0 ? until : finished)
+      : [],
+  );
+  const read = new Set(pipelines.map((pipeline) => String(pipeline.number)));
+  const unread = trains.filter(
+    (train) =>
+      train.pipelineUrl !== undefined &&
+      !read.has(train.pipelineUrl.split("/").at(-1) ?? ""),
+  );
+  const unknown = unread.flatMap((train) => {
+    if (train.ci === undefined)
+      return clip(
+        seconds(train.createdAt),
+        train.terminal ? seconds(train.updatedAt) : until,
+      );
+    running.push(
+      ...clip(seconds(train.ci.startedAt), seconds(train.ci.finishedAt)),
+    );
+    return [];
+  });
+  const waitingOutside = (busy: typeof running) =>
+    (occupiedSeconds([...waiting, ...busy]) - occupiedSeconds(busy)) / 3600;
+  const idleHours = waitingOutside([...running, ...unknown]);
+  return {
+    coveredSince: new Date(since * 1000).toISOString(),
+    waitingHours: occupiedSeconds(waiting) / 3600,
+    idleHours,
+    unknownHours: waitingOutside(running) - idleHours,
+  };
+}
+
 export function trainScorecard(
   list: MergeTrainList,
-  batches: MergeList["items"],
+  batches: MergeList,
   pipelines: readonly WoodpeckerPipeline[],
   window: { readonly since: number; readonly until: number },
 ): TrainScorecard {
@@ -101,7 +189,7 @@ export function trainScorecard(
     nodes.reduce((sum, node) => sum + (minutes.get(node.id) ?? 0), 0);
 
   const submitted = new Map(
-    batches.map((batch) => [batch.id, Date.parse(batch.createdAt)]),
+    batches.items.map((batch) => [batch.id, Date.parse(batch.createdAt)]),
   );
   const landings = trains.flatMap((train) =>
     train.members
@@ -138,6 +226,10 @@ export function trainScorecard(
     flakeRetries: trains.reduce((sum, train) => sum + train.flakeRetries, 0),
     landedBatches: landings.length,
     submitToLand: spread(landings),
+    idle: idleScorecard(list.items, batches, pipelines, {
+      since: coveredSince,
+      until: window.until,
+    }),
   };
 }
 
@@ -152,11 +244,11 @@ export async function readTrains(
     client.trains(signal),
     client.list(false, signal),
   ]);
-  return trainScorecard(trains, batches.items, pipelines, window);
+  return trainScorecard(trains, batches, pipelines, window);
 }
 
 export function formatTrains(card: TrainScorecard): string[] {
-  const { bisectTrees } = card;
+  const { bisectTrees, idle } = card;
   return [
     `Merge Trains since ${card.coveredSince}: ${String(card.trains)}`,
     `  outcomes       ${Object.entries(card.outcomes)
@@ -169,5 +261,6 @@ export function formatTrains(card: TrainScorecard): string[] {
     `  flake retries  ${String(card.flakeRetries)}`,
     spreadLine("submit to land", card.submitToLand) +
       ` of ${String(card.landedBatches)} landed`,
+    `  no pipeline    ${idle.idleHours.toFixed(1)}h (${percent(idle.idleHours, idle.waitingHours)}) of ${idle.waitingHours.toFixed(1)}h with a batch waiting since ${idle.coveredSince}; ${idle.unknownHours.toFixed(1)}h more unknown`,
   ];
 }

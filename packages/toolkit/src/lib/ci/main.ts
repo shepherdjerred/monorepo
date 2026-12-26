@@ -88,12 +88,9 @@ async function selectMainRuns(
   listed: MainPipelineList,
   config: WoodpeckerConfig,
   signal?: AbortSignal,
-): Promise<Pick<MainStatus, "latest" | "lastVerdict">> {
-  const { load, hasNewerVerifyingRun } = createPipelineLoader(
-    listed,
-    config,
-    signal,
-  );
+): Promise<Pick<MainStatus, "latest" | "lastVerdict" | "state">> {
+  const { load, hasNewerVerifyingRun, isRecoveredConfigError } =
+    createPipelineLoader(listed, config, signal);
   let latest: WoodpeckerPipeline | null = null;
   let lastVerdict: WoodpeckerPipeline | null = null;
   for (const entry of listed) {
@@ -115,7 +112,13 @@ async function selectMainRuns(
       lastVerdict = pipeline;
     }
   }
-  return { latest, lastVerdict };
+  const recovered =
+    lastVerdict !== null && (await isRecoveredConfigError(lastVerdict));
+  return {
+    latest,
+    lastVerdict,
+    state: mainVerdict(latest, recovered ? null : lastVerdict),
+  };
 }
 
 const CommitShaSchema = z.object({
@@ -176,7 +179,7 @@ export async function getMainStatus(
       signal,
     ),
   ]);
-  const { latest, lastVerdict } = await selectMainRuns(
+  const { latest, lastVerdict, state } = await selectMainRuns(
     tip,
     listed,
     config,
@@ -186,7 +189,7 @@ export async function getMainStatus(
     headSha: tip,
     latest,
     lastVerdict,
-    state: mainVerdict(latest, lastVerdict),
+    state,
     url: latest === null ? null : pipelineUrl(latest, config),
   };
 }
