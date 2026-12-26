@@ -23,6 +23,7 @@ describe("workflow bundle", () => {
       "maintainStormForumWorkflow",
       "stormSeasonalCalendar",
       "runTrackerAttachmentCleanup",
+      "runContainerFaultWatch",
       "runHubRetentionPurge",
       "runStormStaffRetention",
       "runBrowserFreshnessCheck",

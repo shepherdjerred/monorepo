@@ -109,7 +109,7 @@ import type { RunHomelabAuditWorkflowInput } from "./homelab/homelab-audit.ts";
 import { agentTaskWorkflow as _agentTaskWorkflow } from "./agent-task.ts";
 import { cancelCiPipelinesWorkflow as _cancelCiPipelinesWorkflow } from "./ci/cancel-ci-pipelines.ts";
 import { checkPrMergeConflictsWorkflow as _checkPrMergeConflictsWorkflow } from "./ci/check-pr-merge-conflicts.ts";
-import * as failureWatch from "./workflow-failure-watch.ts";
+import * as failed from "./workflow-failure-watch.ts";
 import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
 import * as discordArchive from "./discord-archive/discord-archive.ts";
 import * as discordArchivePublishStats from "./discord-archive/discord-archive-publish-stats.ts";
@@ -161,6 +161,7 @@ export const runKometaWorkflow = () => runKometaWorkflowImplementation();
 export const runMainVulnScanWorkflow = vulnScan.runMainVulnScanWorkflow;
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
+export const runContainerFaultWatch = maintenanceWorkflows.containerFaultWatch;
 export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
 export const runStormStaffRetention = maintenanceWorkflows.stormStaffRetention;
 export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
@@ -310,8 +311,7 @@ export async function checkPrMergeConflictsWorkflow(
   return _checkPrMergeConflictsWorkflow(input);
 }
 
-export const pollWorkflowFailuresWorkflow =
-  failureWatch.pollWorkflowFailuresWorkflow;
+export const pollWorkflowFailuresWorkflow = failed.pollWorkflowFailuresWorkflow;
 
 export const {
   runDiscordArchiveInventory,

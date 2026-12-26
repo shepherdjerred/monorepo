@@ -1,6 +1,6 @@
+import type { VeleroBackupStatus } from "@shepherdjerred/ops-clients/kubernetes-storage.ts";
 import type {
   PodStatus,
-  VeleroBackupStatus,
   VeleroScheduleStatus,
 } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";

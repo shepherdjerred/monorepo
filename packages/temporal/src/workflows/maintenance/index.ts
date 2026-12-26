@@ -7,6 +7,7 @@ import * as webInsightsMonitorWorkflow from "#workflows/homelab/web-insights-mon
 import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.ts";
 import * as deliveryArtifactRetentionWorkflow from "#workflows/maintenance/delivery-artifact-retention.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
+import * as containerFaultWatchWorkflow from "#workflows/maintenance/container-fault-watch.ts";
 import * as hubRetentionWorkflow from "#workflows/maintenance/hub-retention.ts";
 import * as stormStaffRetentionWorkflow from "#workflows/maintenance/storm-staff-retention.ts";
 import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshness.ts";
@@ -23,6 +24,8 @@ export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
 export const scheduleReruns = scheduleRerunsWorkflow.runScheduleReruns;
+export const containerFaultWatch =
+  containerFaultWatchWorkflow.runContainerFaultWatch;
 export const hubRetentionPurge = hubRetentionWorkflow.runHubRetentionPurge;
 export const stormStaffRetention =
   stormStaffRetentionWorkflow.runStormStaffRetention;

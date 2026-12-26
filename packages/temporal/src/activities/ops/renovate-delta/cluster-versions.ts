@@ -10,7 +10,7 @@ import {
   type PodStatus,
 } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import { z } from "zod";
-import { createServiceAccountFetch } from "#activities/ops/temporal-schedule-reads.ts";
+import { createServiceAccountFetch } from "#activities/ops/sources/in-cluster-kubernetes.ts";
 import {
   normalizeImageRepo,
   normalizeVersionString,

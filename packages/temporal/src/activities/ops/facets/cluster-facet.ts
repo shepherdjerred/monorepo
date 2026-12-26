@@ -1,9 +1,9 @@
+import type { VeleroBackupStatus } from "@shepherdjerred/ops-clients/kubernetes-storage.ts";
 import type {
   ArgoApplication,
   KubernetesClient,
   NodeStatus,
   PodStatus,
-  VeleroBackupStatus,
   VeleroScheduleStatus,
 } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import type {

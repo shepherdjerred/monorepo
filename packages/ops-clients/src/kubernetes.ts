@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { isVerifiedRootReleaseTermination } from "@shepherdjerred/ops-model/argocd-release-receipt.ts";
 import {
+  VeleroBackupSchema,
+  type VeleroBackupStatus,
   VeleroMetadataSchema,
   VeleroRestoreSchema,
   ZfsVolumeSchema,
@@ -8,6 +10,11 @@ import {
   type DeletingZfsVolume,
   toVeleroRestoreStatus,
 } from "./kubernetes-storage.ts";
+import {
+  containerFaults,
+  FaultPodSchema,
+  type ContainerFault,
+} from "./kubernetes-container-faults.ts";
 import { BACKUP_MONITORING_ANNOTATIONS } from "@shepherdjerred/ops-model/backup-policy.ts";
 import {
   bearer,
@@ -294,52 +301,6 @@ export type VeleroScheduleStatus = z.infer<typeof BackupMonitoringSchema> & {
   paused: boolean;
 };
 
-const VeleroBackupSchema = z.object({
-  metadata: z.object({
-    name: z.string(),
-    namespace: z.string(),
-    creationTimestamp: z.iso.datetime({ offset: true }),
-    labels: z.record(z.string(), z.string()).default({}),
-  }),
-  status: z
-    .object({
-      // Newly created backups may not have been observed by the controller yet.
-      phase: z
-        .enum([
-          "New",
-          "Queued",
-          "ReadyToStart",
-          "FailedValidation",
-          "InProgress",
-          "WaitingForPluginOperations",
-          "WaitingForPluginOperationsPartiallyFailed",
-          "Finalizing",
-          "FinalizingPartiallyFailed",
-          "Completed",
-          "PartiallyFailed",
-          "Failed",
-          "Deleting",
-        ])
-        .optional(),
-      startTimestamp: z.iso.datetime({ offset: true }).nullable().optional(),
-      completionTimestamp: z.iso
-        .datetime({ offset: true })
-        .nullable()
-        .optional(),
-    })
-    .optional(),
-});
-
-export type VeleroBackupStatus = {
-  name: string;
-  namespace: string;
-  schedule: string | undefined;
-  createdAt: string;
-  startedAt: string | undefined;
-  completedAt: string | undefined;
-  phase: NonNullable<z.infer<typeof VeleroBackupSchema>["status"]>["phase"];
-};
-
 /**
  * Read-only Kubernetes API client for nodes, pods, and ArgoCD Applications.
  * Callers inject the token provider and `fetch`, so the in-cluster CA and
@@ -421,6 +382,12 @@ export class KubernetesClient {
       fieldSelector: "status.phase!=Succeeded",
     });
     return pods.map((pod) => toPodStatus(pod));
+  }
+
+  /** Containers that died or are stuck, across all namespaces. */
+  async listContainerFaults(): Promise<ContainerFault[]> {
+    const pods = await this.#list("/api/v1/pods", FaultPodSchema);
+    return pods.flatMap((pod) => containerFaults(pod));
   }
 
   async listArgoApplications(namespace = "argocd"): Promise<ArgoApplication[]> {

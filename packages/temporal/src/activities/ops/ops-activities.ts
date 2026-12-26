@@ -6,8 +6,6 @@ import {
   type MergedPullRequest,
   type OpenPullRequest,
 } from "@shepherdjerred/ops-clients/github.ts";
-import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
-import { KubernetesClient } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import { TrackerClient } from "@shepherdjerred/ops-clients/tracker.ts";
 import { LokiClient } from "@shepherdjerred/ops-clients/loki.ts";
 import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
@@ -60,7 +58,13 @@ import type {
   OpsSourceResult,
 } from "./ops-types.ts";
 import { readTemporalScheduleHealth } from "./temporal-schedules-client.ts";
-import { createServiceAccountFetch } from "./temporal-schedule-reads.ts";
+import {
+  clusterFetch,
+  inClusterKubernetes,
+  kubernetesBaseUrl,
+  optionalKubernetes,
+  serviceAccountToken,
+} from "./sources/in-cluster-kubernetes.ts";
 import { collectTemporalSchedules } from "./temporal-schedules-collector.ts";
 import { collectCiMaintenanceBlockedSignals } from "./ci-maintenance/ci-maintenance-ops.ts";
 import { collectExperiments } from "./experiments/collector.ts";
@@ -122,46 +126,7 @@ export const SECRET_ENVIRONMENT = [
   "TAILSCALE_OAUTH_CLIENT_SECRET",
 ] as const;
 
-const SERVICE_ACCOUNT_DIR = "/var/run/secrets/kubernetes.io/serviceaccount";
 const GITHUB_PR_CACHE_TTL_MS = 30_000;
-
-/** Trusts the cluster CA the pod's service account projects. */
-const clusterFetch: Fetch = createServiceAccountFetch(SERVICE_ACCOUNT_DIR);
-
-/** Re-read per request so a rotated projected token is picked up. */
-async function serviceAccountToken(): Promise<string> {
-  const token = await Bun.file(`${SERVICE_ACCOUNT_DIR}/token`).text();
-  return token.trim();
-}
-
-function kubernetesBaseUrl(): string | undefined {
-  const host = optionalEnvironment("KUBERNETES_SERVICE_HOST");
-  const port = optionalEnvironment("KUBERNETES_SERVICE_PORT");
-  return host === undefined || port === undefined
-    ? undefined
-    : `https://${host}:${port}`;
-}
-
-function inClusterKubernetes(): KubernetesClient {
-  const host = requiredEnvironment("KUBERNETES_SERVICE_HOST");
-  const port = requiredEnvironment("KUBERNETES_SERVICE_PORT");
-  return new KubernetesClient({
-    baseUrl: `https://${host}:${port}`,
-    token: serviceAccountToken,
-    fetch: clusterFetch,
-  });
-}
-
-function optionalKubernetes(): KubernetesClient | undefined {
-  const baseUrl = kubernetesBaseUrl();
-  return baseUrl === undefined
-    ? undefined
-    : new KubernetesClient({
-        baseUrl,
-        token: serviceAccountToken,
-        fetch: clusterFetch,
-      });
-}
 
 async function githubAppToken(): Promise<string> {
   const installation = await createGitHubAppInstallationToken();
