@@ -22,6 +22,7 @@ import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts"
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { PlayerLeaderboardPanel } from "@shepherdjerred/storm-stats/client/views/pvp-leaderboard-panel.tsx";
 import { ShareBreakdownPanel } from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
+import { FindMe } from "@shepherdjerred/storm-stats/client/components/find-me.tsx";
 import { CombatFeedTable } from "@shepherdjerred/storm-stats/client/components/combat-feed-table.tsx";
 import {
   kpi,
@@ -134,7 +135,9 @@ export function PvpView() {
       </PageHeader>
 
       {renderQueryGate(query, "Loading combat telemetry…", (data) => (
-        <PvpContent data={data} />
+        <FindMe>
+          <PvpContent data={data} />
+        </FindMe>
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 import { Switch } from "@base-ui/react/switch";
-import { Copy, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import type {
   ControlsSettings,
   RenderSettings,
@@ -25,7 +25,6 @@ export type DisplayPanelProps = {
   readonly onSetPauseTileLoading: (paused: boolean) => void;
   readonly onSetControlsSettings: (next: Partial<ControlsSettings>) => void;
   readonly onResetAllSettings: () => void;
-  readonly onCopyServerIp: () => void;
 };
 
 const APPEARANCE_OPTIONS: readonly {
@@ -67,7 +66,6 @@ export function DisplayPanel({
   onSetPauseTileLoading,
   onSetControlsSettings,
   onResetAllSettings,
-  onCopyServerIp,
 }: DisplayPanelProps): React.JSX.Element {
   const themes = getStormThemeCatalog();
   const sunlightPct = Math.round(renderSettings.sunlight * 100);
@@ -305,21 +303,6 @@ export function DisplayPanel({
           >
             <Switch.Thumb className="lm-switch-thumb" />
           </Switch.Root>
-        </div>
-
-        <div className="lm-row lm-row-inner">
-          <div>
-            <strong>Server IP: ts-mc.net</strong>
-            <div className="lm-muted-sub">Java &amp; Bedrock</div>
-          </div>
-          <button
-            type="button"
-            className="lm-mini-btn is-active"
-            onClick={onCopyServerIp}
-          >
-            <Copy size={12} aria-hidden="true" />
-            <span>Copy IP</span>
-          </button>
         </div>
 
         <button
