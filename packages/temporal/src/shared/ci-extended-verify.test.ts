@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  CI_EXTENDED_REQUIRED_WORKFLOWS,
   CI_EXTENDED_VERIFY_PREFIX,
   classifyRedNight,
   extendedVerifyDeadlineMessage,
@@ -111,6 +112,9 @@ test("a green receipt ran verify-extended to success; a skipped lane is not gree
     );
   }
   expect(extendedVerifySucceeded(receipt({ workflows: [] }))).toBe(false);
+  // The Paper trial is report-only: a night is green with or without it.
+  for (const name of ["paper-e2e-nightly", "paper-full-nightly"])
+    expect(CI_EXTENDED_REQUIRED_WORKFLOWS).not.toContain(name);
   expect(extendedVerifySucceeded(receipt({ status: "failure" }))).toBe(false);
   expect(
     extendedVerifySucceeded(

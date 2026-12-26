@@ -1,7 +1,7 @@
 import type { CiImages } from "#src/images.ts";
 import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
 import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
+import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import {
   TEST_ENGINE_INGEST_ENVIRONMENT,
   TEST_ENGINE_INGEST_TOKEN,
@@ -38,11 +38,11 @@ const PAPER_SERVICE_TIER = {
 } as const;
 
 /**
- * The smoke test drives Paper with scripted clients, which outgrows the
- * medium tier. Measured 2026-11-26 (286 pods): memory p90 4.2 GiB, max 4.4
+ * The suites drive Paper with scripted clients, which outgrows the medium
+ * tier. The smoke, measured 2026-11-26 (286 pods): memory p90 4.2 GiB, max 4.4
  * GiB; lifetime-average CPU p50 1.95 cores.
  */
-const STORM_SMOKE_TIER = {
+const STORM_SUITE_TIER = {
   ...MEDIUM_TIER,
   cpuRequest: "2",
   memoryRequest: "5Gi",
@@ -73,28 +73,130 @@ function paperStartCommand(dataDir: string, pluginDir: string): string {
 }
 
 export const PAPER_SMOKE_STEP_KEY = "paper-smoke-nightly";
+export const PAPER_E2E_STEP_KEY = "paper-e2e-nightly";
+export const PAPER_FULL_STEP_KEY = "paper-full-nightly";
+
+/** One `packages/the-storm` test script against its own Paper server. */
+type PaperSuite = {
+  readonly key:
+    | typeof PAPER_SMOKE_STEP_KEY
+    | typeof PAPER_E2E_STEP_KEY
+    | typeof PAPER_FULL_STEP_KEY;
+  readonly label: string;
+  readonly script: "test:smoke" | "test:e2e" | "test:full";
+  readonly timeoutMinutes: number;
+  /** Report results without failing the nightly. */
+  readonly reportOnly: boolean;
+  /**
+   * Added to the test step. A trial suite's deadline comes before the step's
+   * limit, so a run that is too slow still uploads what it has.
+   */
+  readonly environment: Readonly<Record<string, string>>;
+  /** Added to, or replacing, the Paper server's settings. */
+  readonly serverEnvironment: Readonly<Record<string, string>>;
+  readonly serverTier: ResourceTier;
+};
 
 /**
- * Light Paper smoke check. It is not part of the pull-request graph: the
- * nightly extended pipeline (`extended.ts`) runs it as a second workflow on
- * the newest verified main commit, and committers run `test:smoke` locally.
- * Extended Minecraft acceptance is committer-run.
+ * Settings the gameplay suites get from a local run (`basePaperEnv` in
+ * `packages/mc-harness`): the chat command length the safety suite sends, and
+ * a world without features.
+ */
+const GAMEPLAY_SERVER_ENVIRONMENT = {
+  JVM_DD_OPTS: "paper.maxChatCommandInputSize=4096",
+  GENERATOR_SETTINGS: JSON.stringify({
+    layers: [
+      { block: "minecraft:bedrock", height: 1 },
+      { block: "minecraft:dirt", height: 2 },
+      { block: "minecraft:grass_block", height: 1 },
+    ],
+    biome: "minecraft:plains",
+    features: false,
+    lakes: false,
+    structure_overrides: [],
+  }),
+} as const;
+
+/**
+ * The full profile's 8G heap under the 10Gi limit a local run uses
+ * (`fullResources` in `packages/the-storm/tests/e2e/gameplay-fixtures.ts`).
+ * Unmeasured in CI: the request covers the heap until the trial has numbers.
+ */
+const PAPER_FULL_SERVICE_TIER = {
+  ...PAPER_SERVICE_TIER,
+  cpuRequest: "1",
+  memoryRequest: "8Gi",
+  memoryLimit: "10Gi",
+} as const;
+
+const SUITES: readonly PaperSuite[] = [
+  {
+    key: PAPER_SMOKE_STEP_KEY,
+    label: "Paper 26.3 + The Storm smoke",
+    script: "test:smoke",
+    timeoutMinutes: 10,
+    reportOnly: false,
+    environment: { STORM_E2E_FULL: "0" },
+    serverEnvironment: {},
+    serverTier: PAPER_SERVICE_TIER,
+  },
+  {
+    key: PAPER_E2E_STEP_KEY,
+    label: "Paper 26.3 + The Storm gameplay (trial)",
+    script: "test:e2e",
+    timeoutMinutes: 75,
+    reportOnly: true,
+    environment: { STORM_E2E_FULL: "0", STORM_E2E_DEADLINE_MINUTES: "60" },
+    serverEnvironment: GAMEPLAY_SERVER_ENVIRONMENT,
+    serverTier: PAPER_SERVICE_TIER,
+  },
+  {
+    key: PAPER_FULL_STEP_KEY,
+    label: "Paper 26.3 + every Storm module (trial)",
+    script: "test:full",
+    timeoutMinutes: 135,
+    reportOnly: true,
+    environment: {
+      STORM_E2E_FULL: "1",
+      STORM_E2E_DEADLINE_MINUTES: "120",
+      STORM_E2E_QUERY_PORT: "25565",
+    },
+    serverEnvironment: {
+      ...GAMEPLAY_SERVER_ENVIRONMENT,
+      MEMORY: "8G",
+      ENABLE_QUERY: "true",
+      // Malformed on purpose: JDA rejects it locally, so nothing reaches
+      // Discord.
+      DISCORD_BOT_TOKEN: "invalid-storm-fixture-token",
+      DISCORD_CHANNEL_ID: "1",
+    },
+    serverTier: PAPER_FULL_SERVICE_TIER,
+  },
+];
+
+/**
+ * The Storm's suites on a real Paper server. None is part of the pull-request
+ * graph: the nightly extended pipeline (`extended.ts`) runs each as its own
+ * workflow on the newest verified main commit.
+ *
+ * The smoke must pass. The gameplay and all-module suites are a trial that
+ * measures their cost and failure rate, so their failures are reported to Test
+ * Engine and do not fail the night.
  */
 export function stormE2eSteps(images: CiImages): CiStep[] {
-  return [stormSmokeStep(images)];
+  return SUITES.map((suite) => paperStep(images, suite));
 }
 
-function stormSmokeStep(images: CiImages): CiStep {
+function paperStep(images: CiImages, suite: PaperSuite): CiStep {
   const workspace = PAPER_WORKSPACE;
   const pluginDir = `${workspace}/plugins`;
   const dataDir = `${workspace}/data`;
-  const junitReport =
-    ".ci-reports/junit/shepherdjerred__the-storm/vitest-paper-smoke.xml";
+  const junitReport = `.ci-reports/junit/shepherdjerred__the-storm/vitest-${suite.key.replace("-nightly", "")}.xml`;
   return {
-    key: PAPER_SMOKE_STEP_KEY,
-    label: "Paper 26.3 + The Storm smoke",
+    key: suite.key,
+    label: suite.label,
     image: images.base,
-    commands: diagnosticCommands(PAPER_SMOKE_STEP_KEY, [
+    commands: diagnosticCommands(suite.key, [
       "MISE_TOOLCHAIN_SCOPE=minecraft . ci/scripts/toolchain.sh",
       "rm -rf .ci-reports/junit",
       "mkdir -p .ci-reports/junit/shepherdjerred__the-storm",
@@ -102,7 +204,7 @@ function stormSmokeStep(images: CiImages): CiStep {
       "bun --no-install run --cwd packages/the-storm build:plugin",
       "bun --no-install packages/the-storm/tests/e2e/prepare-sidecar.ts",
       `export CI_JUNIT_REPORT_PATH="$PWD/${junitReport}"`,
-      "exit_code=0; bun --no-install run --cwd packages/the-storm test:smoke || exit_code=$?",
+      `exit_code=0; bun --no-install run --cwd packages/the-storm ${suite.script} || exit_code=$?`,
       `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-playwright-reports.ts --file "${junitReport}" "@shepherdjerred/the-storm"; fi`,
       'exit "$exit_code"',
     ]),
@@ -118,16 +220,17 @@ function stormSmokeStep(images: CiImages): CiStep {
       STORM_E2E_DATA_DIR: dataDir,
       // Paper and the suite share the selected plugin root.
       STORM_E2E_STORM_DATA_DIR: `${SHARED_PLUGINS}/TheStorm`,
-      STORM_E2E_FULL: "0",
       STORM_E2E_BRAIN_HOST: BRAIN_HOST,
       STORM_E2E_BRAIN_PORT: BRAIN_PORT,
       STORM_E2E_BRAIN_TOKEN: BRAIN_TOKEN,
+      ...suite.environment,
     },
-    timeoutMinutes: 10,
+    timeoutMinutes: suite.timeoutMinutes,
+    ...(suite.reportOnly ? { allowFailure: true } : {}),
     // The Paper and brain services hold admission quota before their test
     // step starts. One nightly request runs at a time.
-    concurrency: { limit: 1, group: PAPER_SMOKE_STEP_KEY },
-    resources: STORM_SMOKE_TIER,
+    concurrency: { limit: 1, group: suite.key },
+    resources: STORM_SUITE_TIER,
     secrets: [GITHUB_DOWNLOAD, TEST_ENGINE_INGEST_TOKEN, ...HANDOFF_KEYS],
     services: [
       {
@@ -163,8 +266,9 @@ function stormSmokeStep(images: CiImages): CiStep {
           EXTRA_ARGS: `--plugins ${SHARED_PLUGINS}`,
           COPY_CONFIG_SRC: `${dataDir}/config`,
           COPY_CONFIG_DEST: "/data",
+          ...suite.serverEnvironment,
         },
-        resources: PAPER_SERVICE_TIER,
+        resources: suite.serverTier,
       },
       {
         name: BRAIN_HOST,

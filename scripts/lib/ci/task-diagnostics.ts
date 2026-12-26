@@ -146,6 +146,8 @@ export const TaskDiagnosticsSchema = z.object({
     "verify-coverage-nightly",
     "verify-browser-coverage-nightly",
     "paper-smoke-nightly",
+    "paper-e2e-nightly",
+    "paper-full-nightly",
     "design-audit-nightly",
     "scout-design-audit-nightly",
   ]),

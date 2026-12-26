@@ -109,6 +109,8 @@ describe("InMemoryTestEngineRepository", () => {
     expect(deriveTestClass("alert-dashboard-sqlite")).toBe("smoke");
     expect(deriveTestClass("docker-e2e")).toBe("smoke");
     expect(deriveTestClass("paper-smoke-nightly")).toBe("smoke");
+    expect(deriveTestClass("paper-e2e-nightly")).toBe("e2e");
+    expect(deriveTestClass("paper-full-nightly")).toBe("e2e");
     expect(deriveTestClass("design-audit-nightly")).toBe("design-audit");
     expect(deriveTestClass("scout-design-audit-nightly")).toBe("design-audit");
 
