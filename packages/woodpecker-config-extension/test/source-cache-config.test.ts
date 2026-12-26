@@ -46,8 +46,7 @@ test("performance flags preserve explicit false, reject invalid values and use d
     copyfile: true,
     scratch: true,
     miseInstalls: true,
-    // Off in production until the RAM pool's live canary passes (AI-1474).
-    ramWorkspace: false,
+    ramWorkspace: true,
   };
   flag.mockResolvedValue(undefined);
   expect(await performanceConfig("main")).toEqual(defaults);
@@ -89,10 +88,9 @@ test("the RAM workspace route reads its own flag, defaults to its production dec
     flag.mock.calls
       .map((call) => call[0])
       .filter((request) => request.flag === "woodpecker-ram-workspace-enabled");
-  // Absent: the declared production default, off until the RAM pool's live
-  // canary passes (AI-1474).
+  // Absent: the declared production default.
   flag.mockResolvedValue(undefined);
-  expect(await ramWorkspace()).toBe(false);
+  expect(await ramWorkspace()).toBe(true);
   expect(requested()).toHaveLength(1);
   // Explicit false stops the chain; only this flag is turned off.
   flag.mockImplementation((request) =>
@@ -123,7 +121,7 @@ test("the RAM workspace route reads its own flag, defaults to its production dec
   await expect(ramWorkspace()).rejects.toThrow();
   // An unavailable source falls through to the declared default.
   flag.mockRejectedValue(new Error("Flag service unavailable"));
-  expect(await ramWorkspace()).toBe(false);
+  expect(await ramWorkspace()).toBe(true);
 });
 
 test("the extended verification lane defaults on in production, reads its flag and keeps that default on outage", async () => {

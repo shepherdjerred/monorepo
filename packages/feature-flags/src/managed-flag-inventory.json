@@ -1093,21 +1093,10 @@
       "source": "woodpecker-performance",
       "purpose": "Skip heavy per-PR Woodpecker verification for trusted ready PRs so full verification runs once per coalesced Merge Train on merge-train/* (FM-1088).",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Gates the Merge-Train-First CI cutover (FM-1088); remains off until the GitHub main ruleset removes ci/woodpecker/pr/ci-complete and Hub enables trainFirst mode.",
-          "issue": "AI-2022",
-          "enableWhen": "Merge-Train-First PRs (main ruleset update, Hub trainFirst preflight/coalescer, Woodpecker merge-train priority routing, and toolkit readiness) are deployed to prod.",
-          "reviewBy": "2027-01-21",
-          "experimentId": "c6ff9fbc-03a0-47e2-8a53-4f46cb9d823f"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-ram-workspace-enabled",
@@ -1119,18 +1108,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Routing waits for liskov's RAM workspace pool to pass its live canary after #5495-#5500 roll out; merging the routing change must not route workspaces before then.",
-          "issue": "AI-1474",
-          "enableWhen": "The ci-ram-pool pod runs with zfspv-pool-ram ONLINE, the RAM golden is seeded, the pr-ram and main-ram agents are Ready and connected, and the liskov README routing canary passes, including the velero.io/backup readback.",
-          "reviewBy": "2026-12-24",
-          "experimentId": "3584a24c-648c-4b69-b892-59583fd2b749"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-small-check-grouping-enabled",
@@ -3964,19 +3942,8 @@
       "namespace": "alert-dashboard",
       "source": "merge",
       "purpose": "Enable autonomous Merge Train coalescing, server-side GitHub API assembly, speculative overlap, and sequential native merge-async landing in Hub Merge Queue (FM-1088).",
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Gates the Phase 1 Autonomous Merge Train Hub Experiment (FM-1088); remains off until the server-side train assembly, merge-train-refs ruleset, and Hub Merge Queue consumer deploy.",
-          "issue": "AI-2022",
-          "enableWhen": "Phase 1 Autonomous Merge Train PRs (merge-train-refs ruleset, Hub Merge Queue coalescing, Temporal worker assembly, Woodpecker train pipelines, and Hub UI) land and deploy to production, and the Hub Experiment is started.",
-          "reviewBy": "2027-01-21",
-          "experimentId": "c6ff9fbc-03a0-47e2-8a53-4f46cb9d823f"
-        }
-      ],
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -3988,7 +3955,7 @@
       "source": "merge",
       "purpose": "JSON operational settings for autonomous Merge Train coalescing window, max batch/PR size, speculative overlap, and Merge-Train-First mode in Hub Merge Queue (FM-1088).",
       "type": "variant",
-      "default": "{\"coalesceWindowSeconds\":60,\"maxBatchSize\":6,\"maxPrsPerTrain\":15,\"speculativeOverlap\":true,\"trainFirst\":false}",
+      "default": "{\"coalesceWindowSeconds\":30,\"maxBatchSize\":25,\"maxPrsPerTrain\":25,\"speculativeOverlap\":true,\"trainFirst\":true}",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -4594,7 +4561,7 @@
         {
           "key": "woodpecker-ram-workspace-enabled",
           "type": "boolean",
-          "default": false,
+          "default": true,
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
@@ -5354,7 +5321,7 @@
         {
           "key": "seaweedfs-lifecycle-enforcer-buckets",
           "type": "variant",
-          "default": "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures,test-engine",
+          "default": "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures,test-engine,scout-support-prod",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

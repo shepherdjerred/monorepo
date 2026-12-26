@@ -1313,12 +1313,6 @@
       {
         "package": "@shepherdjerred/alert-dashboard",
         "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
-        "kind": "call-argument",
-        "count": 1
-      },
-      {
-        "package": "@shepherdjerred/alert-dashboard",
-        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
         "kind": "config-flag-name",
         "count": 1
       }

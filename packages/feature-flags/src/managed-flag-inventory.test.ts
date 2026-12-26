@@ -998,7 +998,7 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
         (flag) => flag.key === "seaweedfs-lifecycle-enforcer-buckets",
       )?.default,
     ).toBe(
-      "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures,test-engine",
+      "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures,test-engine,scout-support-prod",
     );
   });
 });
@@ -1030,7 +1030,7 @@ describe("Delivery artifact retention flags", () => {
 });
 
 describe("Autonomous Merge Train flags", () => {
-  test("declares merge-train-enabled default-off with tracked prod exception and merge-train-settings defaults in alert-dashboard/prod", () => {
+  test("declares merge trains on, with the live settings, in alert-dashboard/prod", () => {
     const prodFlags = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
@@ -1047,19 +1047,14 @@ describe("Autonomous Merge Train flags", () => {
       namespace: "alert-dashboard",
       source: "merge",
       type: "boolean",
-      default: false,
+      default: true,
       rollouts: [],
       rules: [],
       thresholdRollouts: [],
     });
-    expect(classifyManagedBoolean(enabled)).toBe("off");
-    expect(managedBooleanDefault("merge-train-enabled", "prod")).toBe(false);
-    expect(enabled.defaultOffExceptions).toEqual([
-      expect.objectContaining({
-        environment: "prod",
-        issue: "AI-2022",
-      }),
-    ]);
+    expect(classifyManagedBoolean(enabled)).toBe("on");
+    expect(managedBooleanDefault("merge-train-enabled", "prod")).toBe(true);
+    expect(enabled.defaultOffExceptions).toBeUndefined();
 
     const settings = prodFlags.find(
       (candidate) => candidate.key === "merge-train-settings",
@@ -1077,11 +1072,11 @@ describe("Autonomous Merge Train flags", () => {
       thresholdRollouts: [],
     });
     expect(JSON.parse(settings.default)).toEqual({
-      coalesceWindowSeconds: 60,
-      maxBatchSize: 6,
-      maxPrsPerTrain: 15,
+      coalesceWindowSeconds: 30,
+      maxBatchSize: 25,
+      maxPrsPerTrain: 25,
       speculativeOverlap: true,
-      trainFirst: false,
+      trainFirst: true,
     });
 
     for (const [key, source] of [
@@ -1115,13 +1110,8 @@ describe("Autonomous Merge Train flags", () => {
         "woodpecker-merge-train-first-enabled missing in woodpecker/prod",
       );
     }
-    expect(trainFirstFlag.default).toBe(false);
-    expect(trainFirstFlag.defaultOffExceptions).toEqual([
-      expect.objectContaining({
-        environment: "prod",
-        issue: "AI-2022",
-      }),
-    ]);
+    expect(trainFirstFlag.default).toBe(true);
+    expect(trainFirstFlag.defaultOffExceptions).toBeUndefined();
 
     const temporalProd = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
