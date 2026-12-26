@@ -201,6 +201,12 @@ describe("monitor (4.19)", () => {
     );
   });
 
+  test("the monitor of an unknown environment is not found", async () => {
+    await expect(
+      context.delivery.monitorStatus("no-such/environment"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   test("an alarm under automatic policy restores the last settled selection (W2, D3)", async () => {
     await declareMonitoredRecipe("automatic");
     const baseline = await deployAndAccept(context.fixture.versionSet.id);

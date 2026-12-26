@@ -12,6 +12,7 @@ import { prisma } from "#src/database/index.ts";
 import { createLogger } from "#src/logger.ts";
 import { webSessionRejectedTotal } from "#src/metrics/platform/web.ts";
 import type { User } from "#generated/prisma/client/index.js";
+import { parseCookies } from "#src/trpc/auth-web-helpers.ts";
 import { verifySession } from "#src/trpc/jwt.ts";
 
 const logger = createLogger("trpc-context");
@@ -53,21 +54,6 @@ export type Context = {
   /** Request ID for tracing */
   requestId: string;
 };
-
-function parseCookies(header: string | null): Map<string, string> {
-  const map = new Map<string, string>();
-  if (header === null) return map;
-  for (const part of header.split(";")) {
-    const trimmed = part.trim();
-    if (trimmed.length === 0) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq === -1) continue;
-    const name = trimmed.slice(0, eq);
-    const value = trimmed.slice(eq + 1);
-    map.set(name, decodeURIComponent(value));
-  }
-  return map;
-}
 
 /**
  * `User.lastSeenAt` is a DB-side activity marker (MAU/WAU without analytics).

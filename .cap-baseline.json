@@ -1365,7 +1365,7 @@
     "packages/scout-for-lol/packages/backend/src/temporal/recovery/recovery.ts": 459,
     "packages/scout-for-lol/packages/backend/src/temporal/starts.ts": 445,
     "packages/scout-for-lol/packages/backend/src/testing/riot/rate-simulation.ts": 482,
-    "packages/scout-for-lol/packages/backend/src/trpc/auth-web.ts": 477,
+    "packages/scout-for-lol/packages/backend/src/trpc/auth-web.ts": 463,
     "packages/scout-for-lol/packages/backend/src/trpc/router/competitions/duel.router.ts": 426,
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/community-insights.ts": 469,
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/consumer-champion.router.ts": 435,

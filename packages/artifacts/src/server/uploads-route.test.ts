@@ -154,15 +154,35 @@ describe("failure logs", () => {
     const error = vi.spyOn(console, "error").mockImplementation(vi.fn());
     try {
       const { sink } = sinkOf();
-      await rejection(
-        receiveBlob(sink, streamOf(text("short")), "a".repeat(64), 99),
-      );
+      sink.recordBlob = () => Promise.reject(new Error("database is down"));
+      const body = text("short");
+      await expect(
+        receiveBlob(sink, streamOf(body), await sha256Hex(body), body.length),
+      ).rejects.toThrow("database is down");
       const logged = error.mock.calls.flat().join("\n");
       expect(logged).toContain("artifacts_blob_upload_failed");
       expect(logged).toContain('"uploadId":"upload-1"');
-      expect(logged).toContain('"declaredSize":99');
+      expect(logged).toContain('"declaredSize":5');
     } finally {
       error.mockRestore();
+    }
+  });
+
+  it("logs a refused upload without reporting it as our error", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(vi.fn());
+    const warn = vi.spyOn(console, "warn").mockImplementation(vi.fn());
+    try {
+      const { sink } = sinkOf();
+      await rejection(
+        receiveBlob(sink, streamOf(text("short")), "a".repeat(64), 99),
+      );
+      expect(error).not.toHaveBeenCalled();
+      const logged = warn.mock.calls.flat().join("\n");
+      expect(logged).toContain("artifacts_blob_upload_rejected");
+      expect(logged).toContain('"code":"UNPROCESSABLE_CONTENT"');
+    } finally {
+      error.mockRestore();
+      warn.mockRestore();
     }
   });
 

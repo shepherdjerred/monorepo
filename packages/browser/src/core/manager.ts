@@ -259,8 +259,7 @@ export class BrowserManager {
     url: this.getOwnedTab(s, tabId).tab.page.url(),
   });
   async getHtml(s: Wire.ScopeName, tabId: string) {
-    const target = TA.activeTarget(this.getOwnedTab(s, tabId).tab);
-    return { html: await target.content(), url: target.url() };
+    return TQ.readHtml(TA.activeTarget(this.getOwnedTab(s, tabId).tab));
   }
   getText = (s: Wire.ScopeName, tabId: string, maxChars = 32_000) =>
     this.operations.text(this.getOwnedTab(s, tabId), maxChars);

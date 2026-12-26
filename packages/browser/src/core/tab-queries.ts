@@ -74,21 +74,41 @@ export async function readTabText(options: {
   };
 }
 
-/** The page was replaced while a script ran, so its result is unknown. */
-function pageReplaced(error: unknown): BrowserOperationError | null {
+const PAGE_REPLACED_MESSAGES = [
+  "Execution context was destroyed",
+  "the page is navigating and changing the content",
+];
+
+/** The page was replaced during the operation, so its result is unknown. */
+function pageReplaced(
+  error: unknown,
+  message: string,
+): BrowserOperationError | null {
   if (
     !(error instanceof Error) ||
-    !error.message.includes("Execution context was destroyed")
+    !PAGE_REPLACED_MESSAGES.some((text) => error.message.includes(text))
   ) {
     return null;
   }
   return new BrowserOperationError({
     code: "page_replaced",
     status: 409,
-    message:
-      "evaluate: the page navigated while the script ran; it may have taken effect",
+    message,
     cause: error,
   });
+}
+
+export async function readHtml(target: {
+  content: () => Promise<string>;
+  url: () => string;
+}): Promise<{ html: string; url: string }> {
+  try {
+    return { html: await target.content(), url: target.url() };
+  } catch (error) {
+    throw (
+      pageReplaced(error, "html: the page navigated while it was read") ?? error
+    );
+  }
 }
 
 export async function evaluateOnTab(options: {
@@ -107,7 +127,12 @@ export async function evaluateOnTab(options: {
       false,
     );
   } catch (error) {
-    throw pageReplaced(error) ?? error;
+    throw (
+      pageReplaced(
+        error,
+        "evaluate: the page navigated while the script ran; it may have taken effect",
+      ) ?? error
+    );
   }
   const guarded = applyIdpiGuard({
     content: "",
