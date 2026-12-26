@@ -119,10 +119,12 @@ export async function createHostTextfileCollector(
       group: 0,
     },
     // Without this, cdk8s-plus defaults to a 1 CPU / 512Mi request — 30d peak is <20m / <50Mi.
+    // The scripts are short bursts every few minutes: a 200m limit throttled
+    // them in 53-93% of scheduling periods while average use stayed tiny.
     resources: {
       cpu: {
         request: Cpu.millis(50),
-        limit: Cpu.millis(200),
+        limit: Cpu.millis(1000),
       },
       memory: {
         request: Size.mebibytes(64),

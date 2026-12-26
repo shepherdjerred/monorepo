@@ -127,6 +127,19 @@ describe("node PSI pressure alerts", () => {
   );
 });
 
+describe("production CPU thermal throttling alert", () => {
+  it("counts throttle events over an hour instead of sustained temperature", () => {
+    const alert = getResourceMonitoringRuleGroups()
+      .flatMap((group) => group.rules ?? [])
+      .find((rule) => rule.alert === "ProductionNodeCpuThermalThrottling");
+    expect(alert?.expr.value).toBe(
+      `max by (node) (increase(node_cpu_package_throttles_total{node="${PROD_NODE_HOSTNAME}"}[1h])) > 2000`,
+    );
+    expect(alert?.for).toBe("30m");
+    expect(alert?.labels?.["severity"]).toBe("warning");
+  });
+});
+
 function securityRules() {
   const groups = getResourceMonitoringRuleGroups();
   const group = groups.find(

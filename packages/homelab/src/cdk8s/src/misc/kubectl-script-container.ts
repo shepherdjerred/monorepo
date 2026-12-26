@@ -29,7 +29,9 @@ export function kubectlScriptContainer(
       readOnlyRootFilesystem: true,
     },
     resources: {
-      cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },
+      // Each loop starts several kubectl processes at once. A 100m limit
+      // throttled that burst in 90% of the route publisher's periods.
+      cpu: { request: Cpu.millis(10), limit: Cpu.millis(500) },
       memory: { request: Size.mebibytes(32), limit: Size.mebibytes(128) },
     },
   });
