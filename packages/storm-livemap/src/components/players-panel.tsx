@@ -1,5 +1,5 @@
 import { Avatar } from "@base-ui/react/avatar";
-import { ExternalLink, UserCheck } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 import type {
   OnlinePlayer,
@@ -105,22 +105,6 @@ export function PlayersPanel({
                 </div>
               </div>
               <div className="lm-row-actions">
-                {isMe || !named ? null : (
-                  <button
-                    type="button"
-                    className="lm-mini-btn"
-                    title={`Remember ${player.name} as me`}
-                    onClick={() => {
-                      onRememberPlayer({
-                        uuid: player.uuid,
-                        name: player.name,
-                      });
-                    }}
-                  >
-                    <UserCheck size={12} aria-hidden="true" />
-                    <span>Me</span>
-                  </button>
-                )}
                 <button
                   type="button"
                   className={`lm-mini-btn${isFollowing ? " is-active" : ""}`}

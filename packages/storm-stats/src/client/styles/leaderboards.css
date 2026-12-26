@@ -1,0 +1,27 @@
+.data-table .rank-col {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.data-table tbody tr.is-me :is(td, th[scope="row"]) {
+  background: var(--storm-selected-item-bg-color);
+}
+
+.data-table tbody .group-row th {
+  background: var(--storm-content-highlight-bg);
+  font-weight: bold;
+}
+
+.find-me {
+  max-inline-size: 16rem;
+}
+
+.group-row .find-me-result {
+  margin-inline-start: 12px;
+}
+
+.find-me-result {
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--text-primary);
+}

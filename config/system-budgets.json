@@ -732,16 +732,16 @@
     "packages/storm-stats": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 34144,
-        "modules": 137,
-        "transitivePairs": 1990,
-        "edgesPerModule": 4.5,
-        "exports": 857,
+        "sourceLines": 35021,
+        "modules": 144,
+        "transitivePairs": 2178,
+        "edgesPerModule": 4.52,
+        "exports": 899,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 7
       },
-      "reason": null
+      "reason": "Leaderboard ranks, the find-me box and arena grouping, plus the invalid-event replies in #7298, leave no headroom under the old baseline."
     },
     "packages/storm-theme": {
       "mode": "growing",

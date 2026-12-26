@@ -754,10 +754,10 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormAppearanceToggle {
   display: block;
-  width: 20px;
-  height: 18px;
-  margin-top: -1px;
-  padding: 3px 4px;
+  width: 24px;
+  height: 24px;
+  margin-top: -4px;
+  padding: 6px;
   color: #d5d5d5;
   background: transparent;
   border: 0;

@@ -1,11 +1,19 @@
 import { useMemo } from "react";
-import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
+import {
+  rankRows,
+  type ColumnAccessor,
+} from "@shepherdjerred/storm-stats/client/sort.ts";
 import { PlayerRowHeader } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {
   ResponsiveTable,
   SortableTh,
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
+import {
+  FindMeResult,
+  RankTh,
+  RankedRow,
+} from "@shepherdjerred/storm-stats/client/components/find-me.tsx";
 import type { LeaderboardColumn } from "@shepherdjerred/storm-stats/client/views/leaderboard-columns.ts";
 
 export function PlayerLeaderboardPanel<
@@ -35,7 +43,7 @@ export function PlayerLeaderboardPanel<
   readonly columns: readonly LeaderboardColumn<Row>[];
   readonly compact?: boolean;
 }) {
-  const { accessors, labels } = useMemo(() => {
+  const { accessors, labels, measure } = useMemo(() => {
     const acc: Record<string, ColumnAccessor<Row>> = {
       name: { kind: "text", getValue: (row) => row.name },
     };
@@ -46,21 +54,28 @@ export function PlayerLeaderboardPanel<
         lbl[col.key] = col.label;
       }
     }
-    return { accessors: acc, labels: lbl };
-  }, [columns, playerLabel]);
+    const main = columns.find((col) => col.key === initialColumn)?.getValue;
+    if (main === undefined) {
+      throw new Error(`Leaderboard column ${initialColumn} has no value`);
+    }
+    return { accessors: acc, labels: lbl, measure: main };
+  }, [columns, initialColumn, playerLabel]);
 
-  const { sortedRows, headerProps } = useClientTableSort({
+  const { sortedRows, sortState, headerProps } = useClientTableSort({
     rows,
     initial: { column: initialColumn, direction: "descending" },
     accessors,
     labels,
   });
 
+  const ranks = rankRows(rows, sortState, accessors, measure);
+
   return (
     <div className="panel">
       <div className="panel-header">
         <h2>{title}</h2>
         <span className="panel-subtitle">{subtitle}</span>
+        <FindMeResult rows={rows} ranks={ranks} />
       </div>
       {sortedRows.length === 0 ? (
         <p className="panel-subtitle">{emptyText}</p>
@@ -68,6 +83,7 @@ export function PlayerLeaderboardPanel<
         <ResponsiveTable caption={caption} compact={compact}>
           <thead>
             <tr>
+              <RankTh />
               <SortableTh label={playerLabel} {...headerProps("name")} />
               {columns.map((col) =>
                 col.getValue === undefined ? (
@@ -87,7 +103,7 @@ export function PlayerLeaderboardPanel<
           </thead>
           <tbody>
             {sortedRows.map((row) => (
-              <tr key={row.uuid}>
+              <RankedRow key={row.uuid} name={row.name} rank={ranks.get(row)}>
                 <PlayerRowHeader
                   uuid={row.uuid}
                   name={row.name}
@@ -105,7 +121,7 @@ export function PlayerLeaderboardPanel<
                     {col.render(row)}
                   </td>
                 ))}
-              </tr>
+              </RankedRow>
             ))}
           </tbody>
         </ResponsiveTable>

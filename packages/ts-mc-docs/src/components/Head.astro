@@ -1,5 +1,4 @@
 ---
-import { productionForumActive } from "#src/forum-release.ts";
 const brandRevision = import.meta.env.PUBLIC_STORM_BRAND_REVISION;
 const { head } = Astro.locals.starlightRoute;
 const path = Astro.url.pathname;
@@ -7,12 +6,10 @@ if (!Astro.site) throw new Error("Missing docs site URL");
 const calendarPage = path === "/calendar/";
 const image = calendarPage
   ? new URL("/storm/brand/social.png", Astro.site).href
-  : productionForumActive
-    ? `https://ts-mc.net/storm-theme/card?surface=docs&path=${encodeURIComponent(path)}&v=${brandRevision}`
-    : new URL(`/storm-card.png?v=${brandRevision}`, Astro.site).href;
+  : new URL(`/storm-card.png?v=${brandRevision}`, Astro.site).href;
 const imageAlt = calendarPage
   ? "The Storm wordmark over its Minecraft world."
-  : "The Storm wordmark over its archived spawn, with the page title.";
+  : "The Storm wordmark over its archived spawn, titled The Storm player docs.";
 ---
 
 {head

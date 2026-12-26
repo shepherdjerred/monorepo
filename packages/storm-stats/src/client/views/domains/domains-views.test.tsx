@@ -576,6 +576,33 @@ describe("domain views", () => {
     }
   });
 
+  test("arena leaderboards rank players within each arena under one heading", () => {
+    const [knight] = MINIGAMES_FIXTURE.survivalArenaLeaders;
+    if (knight === undefined) throw new Error("fixture has no survival leader");
+    const html = renderWithQueryCache(
+      "/api/v1/minigames",
+      {
+        ...MINIGAMES_FIXTURE,
+        survivalArenaLeaders: [
+          knight,
+          { ...knight, uuid: EVENT_UUID_1, name: "Second", xp: 900 },
+          { ...knight, uuid: EVENT_UUID_2, arenaId: "settlement", xp: 10 },
+        ],
+      },
+      <MinigamesView tab="arena" onTabChange={vi.fn()} />,
+    );
+    const board = html.slice(
+      html.indexOf("Survival Arena leaderboard</caption>"),
+    );
+    const groups = board.match(/<tbody>[\s\S]*?<\/tbody>/gu) ?? [];
+
+    expect(groups).toHaveLength(2);
+    expect(groups[1]).toContain("#1");
+    expect(groups[1]).not.toContain("#2");
+    expect(groups[0]).toMatch(/#1[\s\S]*StormKnight[\s\S]*#2[\s\S]*Second/u);
+    expect(board).not.toContain('data-label="Arena"');
+  });
+
   test("ServerHealthView renders Windmill Altar weather badges, moon phase, charts, and world telemetry", () => {
     const rainingHtml = renderWithQueryCache(
       "/api/v1/server-health?window=24h",
