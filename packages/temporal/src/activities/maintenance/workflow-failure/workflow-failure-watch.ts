@@ -25,6 +25,7 @@ import {
 } from "./workflow-failure-watch-timeout.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
+import type { WorkflowFailureReporter } from "./workflow-failure-report.ts";
 import type { WorkflowTaskFailureReporter } from "./workflow-task-failure-batch.ts";
 
 /**
@@ -85,8 +86,6 @@ export type PollWorkflowFailuresResult = {
     Record<TemporalNamespace, SerializedWorkflowTaskFailureCursor>
   >;
 };
-
-/** Narrow structural slice of `Client["workflow"]` — real client and test fakes both satisfy it. */
 
 function jsonLog(
   level: "info" | "warning" | "error",
@@ -247,9 +246,8 @@ async function postFailureBatch(
           now,
           ttlMs,
           rpcTimeoutMs,
-          ...(options.onWorkflowTaskFailure === undefined
-            ? {}
-            : { onWorkflowTaskFailure: options.onWorkflowTaskFailure }),
+          onWorkflowTaskFailure: options.onWorkflowTaskFailure,
+          onWorkflowFailure: options.onWorkflowFailure,
         }),
       ),
     );
@@ -414,6 +412,7 @@ export type PollWorkflowFailuresOptions = {
    */
   rpcTimeoutMs?: number;
   onWorkflowTaskFailure?: WorkflowTaskFailureReporter;
+  onWorkflowFailure?: WorkflowFailureReporter;
 };
 
 /**
