@@ -3,6 +3,7 @@ import { createPrivateKey } from "node:crypto";
 import {
   createGitHubAppInstallationToken,
   createGitHubAppJwt,
+  createPullRequestToken,
   normalizePrivateKey,
   resolveGitHubAppSlug,
   type FetchLike,
@@ -160,6 +161,28 @@ describe("github-app-token", () => {
         repositories: ["example-repo"],
       }),
     );
+  });
+
+  it("asks only for what a pull request to this repository needs", async () => {
+    const bodies: unknown[] = [];
+    const token = await createPullRequestToken({
+      env: makeEnv(await testPrivateKeyPem()),
+      fetch: async (_url, init) => {
+        bodies.push(init.body);
+        return Response.json(
+          { token: "narrow-token", expires_at: "2030-01-01T00:00:00Z" },
+          { status: 201 },
+        );
+      },
+      now: () => 1_800_000_000_000,
+    });
+    expect(token).toBe("narrow-token");
+    expect(bodies).toEqual([
+      JSON.stringify({
+        permissions: { contents: "write", pull_requests: "write" },
+        repositories: ["monorepo"],
+      }),
+    ]);
   });
 
   it("rejects token responses without a token", async () => {

@@ -269,6 +269,18 @@ export async function createGitHubAppInstallationToken(
   throw lastError ?? new Error("GitHub App installation token request failed");
 }
 
+/** A token that can push a branch to this repository and open its PR. */
+export async function createPullRequestToken(
+  deps: Omit<GitHubAppTokenDeps, "permissions" | "repositories"> = {},
+): Promise<string> {
+  const { token } = await createGitHubAppInstallationToken({
+    ...deps,
+    permissions: { contents: "write", pull_requests: "write" },
+    repositories: ["monorepo"],
+  });
+  return token;
+}
+
 function parseAppSlugResponse(value: unknown): string {
   const response = requireRecord(value);
   const slug = response["slug"];

@@ -290,16 +290,22 @@ describe("refreshSeasons", () => {
   });
 
   test.each([
-    ["emptied", (file: string) => Bun.write(file, "")],
-    ["removed", (file: string) => rm(file)],
-  ])("stops when an expected file was %s", async (_name, change) => {
+    ["emptied or removed", (file: string) => Bun.write(file, "")],
+    ["emptied or removed", (file: string) => rm(file)],
+    [
+      "not valid UTF-8",
+      (file: string) => Bun.write(file, new Uint8Array([0x2f, 0x2f, 0xff])),
+    ],
+  ])("stops when an expected file is %s", async (reason, change) => {
     const deps = dependencies(async (repoDir) => {
       await change(path.join(repoDir, SEASONS_FILE));
     });
     await expect(refreshSeasons({}, deps)).rejects.toMatchObject({
-      message: expect.stringContaining("emptied or removed"),
+      message: expect.stringContaining(reason),
       ...REFUSED,
     });
+    // The real formatter fails on such a file, and that error allows a retry.
+    expect(await recorded()).toBe("");
     expect(deps.publish).not.toHaveBeenCalled();
   });
 });

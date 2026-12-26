@@ -13,7 +13,7 @@ import {
   type OpenPrResult,
   type SeasonRefreshPrLocator,
 } from "#activities/scout/scout-season-refresh-git.ts";
-import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { createPullRequestToken } from "#lib/github-app-token.ts";
 import {
   ReportRemediationV1Schema,
   type ReportRemediationV1,
@@ -254,7 +254,7 @@ export async function publishVerifiedRemediationPr(
   const branch = remediationBranchName(input.slug, unifiedDiff);
   input.signal.throwIfAborted();
   const ghToken = await (input.deps.mintGitHubToken?.() ??
-    createGitHubAppInstallationToken().then((res) => res.token));
+    createPullRequestToken());
   const findOpenPr =
     input.deps.findOpenPr ??
     ((locator) => findOpenSeasonRefreshPr(locator, run));

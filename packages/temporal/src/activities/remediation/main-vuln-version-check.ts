@@ -4,6 +4,7 @@ import {
   compareSemver,
   parseSemver,
 } from "#activities/ops/renovate-delta/semver-utils.ts";
+import { NPM_SHA512 } from "#activities/renovate/bundle-bun.ts";
 import {
   FullCatalogSchema,
   VERSION_CATALOG_PATH,
@@ -325,7 +326,7 @@ const LockedPackageSchema = z.tuple([
   // Empty means the default registry.
   z.literal(""),
   z.unknown(),
-  z.string().startsWith("sha512-"),
+  z.string().regex(NPM_SHA512),
 ]);
 
 function splitLocked(entry: readonly unknown[]): [string, string] {
