@@ -1,3 +1,4 @@
+import { captureActivityException } from "#observability/activity-errors.ts";
 import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { reportMailboxForType } from "@shepherdjerred/ops-model/email/mailbox.ts";
 import type { ReportRunIngestItem } from "@shepherdjerred/ops-model/reports/report-ingest.ts";
@@ -310,16 +311,18 @@ async function collectBackfillItems(
   return [...itemsByRunId.values()];
 }
 
+type HubBackfillProgress = {
+  scanned: number;
+  pushed: number;
+  complete: boolean;
+};
+
 export async function runHubReportBackfillPage(input: {
   storage: HubBackfillStorage;
   ingestDeps?: HubReportIngestDependencies;
   now?: () => string;
   maxObjects?: number;
-}): Promise<{
-  scanned: number;
-  pushed: number;
-  complete: boolean;
-}> {
+}): Promise<HubBackfillProgress> {
   const ingestDeps = input.ingestDeps ?? {};
   if (resolveHubIngestConfig(ingestDeps.env ?? Bun.env) === undefined) {
     return { scanned: 0, pushed: 0, complete: false };
@@ -373,11 +376,7 @@ export async function runHubReportBackfillSafely(
     now?: () => string;
     maxObjects?: number;
   } = {},
-): Promise<{
-  scanned: number;
-  pushed: number;
-  complete: boolean;
-}> {
+): Promise<HubBackfillProgress> {
   const ingestDeps = options.ingestDeps ?? {};
   if (resolveHubIngestConfig(ingestDeps.env ?? Bun.env) === undefined) {
     return { scanned: 0, pushed: 0, complete: false };
@@ -396,6 +395,8 @@ export async function runHubReportBackfillSafely(
     });
   } catch (error: unknown) {
     reportHubIngestTotal.inc({ outcome: "failed" });
+    // The Activity still succeeds, so nothing else would report this.
+    captureActivityException(error);
     log("warning", "Hub historical report backfill step failed", {
       module: "report-hub-backfill",
       error,
