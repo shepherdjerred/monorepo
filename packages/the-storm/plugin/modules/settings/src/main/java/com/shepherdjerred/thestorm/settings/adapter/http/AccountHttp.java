@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -27,12 +28,7 @@ public final class AccountHttp implements AutoCloseable {
     var path =
         "/internal/v1/changes" + after.map(cursor -> "?wait=0&after=" + cursor).orElse("?wait=30");
     var response =
-        client.send(
-            request(path).timeout(Duration.ofSeconds(40)).GET().build(),
-            info ->
-                HttpResponse.BodySubscribers.limiting(
-                    HttpResponse.BodySubscribers.ofString(java.nio.charset.StandardCharsets.UTF_8),
-                    MAX_PAGE_BYTES));
+        client.send(request(path).timeout(Duration.ofSeconds(40)).GET().build(), _ -> bounded());
     if (after.isPresent() && response.statusCode() == 404) return List.of();
     requireStatus(response.statusCode(), 200);
     return AccountWire.changes(response.body());
@@ -58,8 +54,19 @@ public final class AccountHttp implements AutoCloseable {
             .PUT(HttpRequest.BodyPublishers.ofString(snapshot.json()))
             .build();
     return client
-        .sendAsync(request, HttpResponse.BodyHandlers.discarding())
-        .thenAccept(response -> requireStatus(response.statusCode(), 204));
+        .sendAsync(request, _ -> bounded())
+        .thenAccept(response -> {
+          if (response.statusCode() != 204) {
+            throw new IllegalStateException(
+                "Storm Account returned HTTP %d: %s"
+                    .formatted(response.statusCode(), response.body()));
+          }
+        });
+  }
+
+  private static HttpResponse.BodySubscriber<String> bounded() {
+    return HttpResponse.BodySubscribers.limiting(
+        HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8), MAX_PAGE_BYTES);
   }
 
   private HttpRequest.Builder request(String path) {

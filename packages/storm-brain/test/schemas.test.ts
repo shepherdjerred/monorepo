@@ -50,6 +50,20 @@ describe("storm-brain schemas", () => {
     ).toThrow();
   });
 
+  test("accepts Bedrock players, whose Floodgate IDs are version 0", () => {
+    const id = "00000000-0000-0000-0009-01f64f65c7c3";
+    const player = { id, name: ".SixteenCharsName" };
+    const lines = [{ text: "hi", at: "2017-06-01T12:00:00.000Z" }];
+    expect(ClassifyRequestSchema.parse({ player, lines }).player).toEqual(
+      player,
+    );
+    const body = TriageRequestSchema.parse(triageRequestBody());
+    const ticket = { ...body.ticket, reporter: id, claimer: id };
+    expect(TriageRequestSchema.parse({ ...body, ticket }).ticket.reporter).toBe(
+      id,
+    );
+  });
+
   test("the brain can only name enforceable offenses", () => {
     expect(() =>
       ClassifyVerdictSchema.parse({

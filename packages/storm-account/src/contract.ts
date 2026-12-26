@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export const PlayerId = z.uuid();
+/** Floodgate gives Bedrock players version-0 IDs, which `z.uuid()` rejects. */
+export const PlayerId = z.guid();
 const Key = z
   .string()
   .regex(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/u)

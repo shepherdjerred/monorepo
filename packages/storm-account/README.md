@@ -42,7 +42,7 @@ workspace after updating the executable validators.
   provides a synthetic key and exact output. Time fields use Unix seconds.
   Issue a random nonce and give the link at most ten minutes. Successful
   consumption creates a host-scoped, 30-day session and redirects to `/settings`.
-- `PUT /internal/v1/players/{uuid}/settings` accepts a `Snapshot` and returns 204. Each entry has an authoritative available value or a player-readable
+- `PUT /internal/v1/players/{uuid}/settings` accepts a `Snapshot` and returns 204. A refused snapshot returns 400 with a `reason` that names the field or setting, never its value. Player IDs can be Floodgate IDs, which are not RFC 4122 UUIDs. Each entry has an authoritative available value or a player-readable
   unavailability reason. Send only `web: true` keys from the player-settings
   catalog. A missing key is unavailable. Send the full current snapshot on join
   and after changes, in order per player.

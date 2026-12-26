@@ -120,6 +120,59 @@ async function batch(request: Response | Promise<Response>) {
   return ChangeBatch.parse(await response.json()).changes;
 }
 
+describe("Storm Account snapshots", () => {
+  test("lets a Bedrock player sync, sign in, and change a setting", async () => {
+    const bedrock = "00000000-0000-0000-0009-01f64f65c7c3";
+    expect(
+      await status(
+        internal(`/internal/v1/players/${bedrock}/settings`, "PUT", SNAPSHOT),
+      ),
+    ).toBe(204);
+    const rpc = browser(cookieFrom(await login(token({ playerId: bedrock }))));
+    const { id } = await rpc.change.mutate({
+      playerId: bedrock,
+      key: KEY,
+      value: false,
+    });
+    expect(await batch(internal(changesPath))).toEqual([
+      { id, playerId: bedrock, key: KEY, value: false },
+    ]);
+    expect(await status(ack(id, { status: "applied", value: false }))).toBe(
+      204,
+    );
+  });
+
+  test.each([
+    ["not-a-player", SNAPSHOT, "player ID is not a UUID"],
+    [PLAYER, undefined, "invalid field (body)"],
+    [PLAYER, { ...SNAPSHOT, playerName: "" }, "invalid field playerName"],
+    [
+      PLAYER,
+      { ...SNAPSHOT, settings: { "chat.missing": SNAPSHOT.settings[KEY] } },
+      "unknown setting chat.missing",
+    ],
+    [
+      PLAYER,
+      {
+        ...SNAPSHOT,
+        settings: { [KEY]: { status: "available", value: "secret-value" } },
+      },
+      `unaccepted value for ${KEY}`,
+    ],
+  ])("says why it refuses a snapshot: %s %#", async (player, body, reason) => {
+    const response = await internal(
+      `/internal/v1/players/${player}/settings`,
+      "PUT",
+      body,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_snapshot",
+      reason,
+    });
+  });
+});
+
 describe("Storm Account login", () => {
   test("accepts the shared JVM token test vector with its published encoding", async () => {
     const vectorFile = new URL(
