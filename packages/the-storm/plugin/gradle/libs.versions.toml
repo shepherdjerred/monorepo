@@ -38,7 +38,10 @@ grim = "2.3.75-9185ebb"
 log4j = "2.26.1"
 sentry = "8.68.0"
 security-jackson2 = "2.23.0"
-security-plexus-utils = "3.7.0"
+security-plexus-utils = "4.2.0"
+# plexus-utils 4 moved Xpp3Dom and the pull parser here; maven 3.9 (via paper-api)
+# still needs them. Stay on 3.x: plexus-xml 4.x is built on the Maven 4 XML API.
+security-plexus-xml = "3.1.1"
 security-netty = "4.2.21.Final"
 security-lz4 = "1.14.1"
 security-guava = "33.8.0-jre"
@@ -89,6 +92,7 @@ sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
 security-jackson2-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "security-jackson2" }
 security-jackson2-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "security-jackson2" }
 security-plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "security-plexus-utils" }
+security-plexus-xml = { module = "org.codehaus.plexus:plexus-xml", version.ref = "security-plexus-xml" }
 security-guava = { module = "com.google.guava:guava", version.ref = "security-guava" }
 onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 
