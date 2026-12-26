@@ -16,6 +16,7 @@ export const SavedItemSnapshotFields = {
   titleSnapshot: z.string().max(300).nullable().optional(),
   urlSnapshot: z.string().max(2048).nullable().optional(),
   authorSnapshot: z.string().max(64).nullable().optional(),
+  storyId: z.number().int().positive().nullable().optional(),
 };
 
 const CommentMutationTextSchema = z.string().trim().min(1).max(16_000);
@@ -24,10 +25,12 @@ export function buildSavedSnapshots(input: {
   readonly titleSnapshot?: string | null | undefined;
   readonly urlSnapshot?: string | null | undefined;
   readonly authorSnapshot?: string | null | undefined;
+  readonly storyId?: number | null | undefined;
 }): {
   readonly titleSnapshot?: string | null;
   readonly urlSnapshot?: string | null;
   readonly authorSnapshot?: string | null;
+  readonly storyId?: number | null;
 } {
   return {
     ...(input.titleSnapshot === undefined
@@ -39,6 +42,7 @@ export function buildSavedSnapshots(input: {
     ...(input.authorSnapshot === undefined
       ? {}
       : { authorSnapshot: input.authorSnapshot }),
+    ...(input.storyId === undefined ? {} : { storyId: input.storyId }),
   };
 }
 

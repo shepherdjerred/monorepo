@@ -107,6 +107,14 @@ export function createLiveHnUpstream(options?: {
     };
   }
 
+  async function getUserActivityPage(
+    username: string,
+    kind: "story" | "comment",
+    page: number,
+  ): Promise<UpstreamSearchResult> {
+    return algolia.fetchUserActivityPage(username, kind, page);
+  }
+
   async function search(
     input: SearchQueryInput,
   ): Promise<UpstreamSearchResult> {
@@ -139,6 +147,7 @@ export function createLiveHnUpstream(options?: {
     getItemDetail,
     getItemSummaries,
     getUserProfile,
+    getUserActivityPage,
     search,
     getFrontPageByDate,
     getTopStoriesByDay,

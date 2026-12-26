@@ -195,7 +195,7 @@ export function hydrateChronoStories(
   }));
 }
 
-function hydrateCommentList(input: {
+export function hydrateCommentList(input: {
   readonly comments: readonly UpstreamComment[];
   readonly depth: number;
   readonly opLower: string;
@@ -267,7 +267,7 @@ export function hydrateItemDetail(
   const comments = hydrateCommentList({
     comments: detail.comments,
     depth: 0,
-    opLower: detail.by.toLowerCase(),
+    opLower: detail.itemType === "comment" ? "" : detail.by.toLowerCase(),
     overlay,
     previousVisit,
     newCommentIds,
@@ -283,6 +283,9 @@ export function hydrateItemDetail(
     descendants: detail.descendants,
     time: detail.time,
     itemType: detail.itemType,
+    parentId: detail.parentId,
+    storyId: detail.storyId,
+    storyTitle: detail.storyTitle,
     textBlocks: detail.textBlocks,
     upvoted: overlay.upvotedIds.has(detail.id),
     bookmarked: overlay.bookmarkedIds.has(detail.id),

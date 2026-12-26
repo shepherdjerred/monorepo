@@ -45,6 +45,7 @@ export type StoredSavedItem = {
   readonly urlSnapshot: string | null;
   readonly authorSnapshot: string | null;
   readonly excerptSnapshot: string | null;
+  readonly storyId: number | null;
   readonly createdAt: Date;
 };
 
@@ -129,6 +130,7 @@ export function toMemorySavedDto(entry: StoredSavedItem): SavedItemDto {
     urlSnapshot: entry.urlSnapshot,
     authorSnapshot: entry.authorSnapshot,
     excerptSnapshot: entry.excerptSnapshot,
+    storyId: entry.storyId,
     createdAt: entry.createdAt.toISOString(),
   };
 }

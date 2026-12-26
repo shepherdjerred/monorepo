@@ -130,6 +130,8 @@ model SavedItem {
   authorSnapshot  String?   @map("author_snapshot")
   /// The start of a saved comment. Null for stories.
   excerptSnapshot String?   @map("excerpt_snapshot")
+  /// The story a saved comment belongs to. Null for stories.
+  storyId         Int?      @map("story_id")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@id([accountId, itemId, kind])

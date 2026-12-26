@@ -113,6 +113,10 @@ export function listMemorySavedItems(
   return items.map((item) => toMemorySavedDto(item));
 }
 
+function pickOrKeep<T>(next: T | null | undefined, prev: T | null): T | null {
+  return next ?? prev;
+}
+
 export function setMemorySavedItem(
   saved: Map<string, StoredSavedItem>,
   accountId: string,
@@ -123,6 +127,7 @@ export function setMemorySavedItem(
     readonly titleSnapshot?: string | null;
     readonly urlSnapshot?: string | null;
     readonly authorSnapshot?: string | null;
+    readonly storyId?: number | null;
   },
 ): void {
   const key = `${accountId}:${String(input.itemId)}:${input.kind}`;
@@ -135,10 +140,17 @@ export function setMemorySavedItem(
     accountId,
     itemId: input.itemId,
     kind: input.kind,
-    titleSnapshot: input.titleSnapshot ?? existing?.titleSnapshot ?? null,
-    urlSnapshot: input.urlSnapshot ?? existing?.urlSnapshot ?? null,
-    authorSnapshot: input.authorSnapshot ?? existing?.authorSnapshot ?? null,
+    titleSnapshot: pickOrKeep(
+      input.titleSnapshot,
+      existing?.titleSnapshot ?? null,
+    ),
+    urlSnapshot: pickOrKeep(input.urlSnapshot, existing?.urlSnapshot ?? null),
+    authorSnapshot: pickOrKeep(
+      input.authorSnapshot,
+      existing?.authorSnapshot ?? null,
+    ),
     excerptSnapshot: existing?.excerptSnapshot ?? null,
+    storyId: pickOrKeep(input.storyId, existing?.storyId ?? null),
     createdAt: existing?.createdAt ?? new Date(),
   });
 }
@@ -164,6 +176,7 @@ export function describeMemorySavedItems(
       urlSnapshot: summary.url,
       authorSnapshot: summary.by,
       excerptSnapshot: summary.excerpt,
+      storyId: summary.storyId,
     });
   }
 }
@@ -185,6 +198,7 @@ export function mergeMemorySyncedFavorites(
         urlSnapshot: null,
         authorSnapshot: null,
         excerptSnapshot: null,
+        storyId: null,
         createdAt: now,
       });
     }

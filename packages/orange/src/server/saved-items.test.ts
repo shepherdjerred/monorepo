@@ -83,6 +83,7 @@ test("live lookups ask Algolia for many IDs at once", async () => {
       url: null,
       by: "alice",
       excerpt: "It's good really",
+      storyId: 1,
     },
   ]);
   expect(requests).toHaveLength(1);

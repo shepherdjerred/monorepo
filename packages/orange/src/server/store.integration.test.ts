@@ -197,8 +197,22 @@ describe("PrismaHnStore accounts, sessions, and viewer data", () => {
 
     // Only items without a title are filled in, and unknown ones are left out.
     await s.describeSavedItems(acc.id, [
-      { id: 1001, title: "Late", url: null, by: "x", excerpt: null },
-      { id: 1002, title: "Story Two", url: null, by: "dang", excerpt: "Hi" },
+      {
+        id: 1001,
+        title: "Late",
+        url: null,
+        by: "x",
+        excerpt: null,
+        storyId: null,
+      },
+      {
+        id: 1002,
+        title: "Story Two",
+        url: null,
+        by: "dang",
+        excerpt: "Hi",
+        storyId: 999,
+      },
     ]);
     expect(await s.listSavedItems(acc.id, "BOOKMARK")).toMatchObject([
       { itemId: 1001, titleSnapshot: "Story One", authorSnapshot: "pg" },

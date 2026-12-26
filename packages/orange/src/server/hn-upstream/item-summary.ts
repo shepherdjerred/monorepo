@@ -48,5 +48,6 @@ export function summarizeHit(
     url: isComment ? null : hit.url,
     by: hit.by,
     excerpt: isComment ? excerptOf(hit.commentBlocks) : null,
+    storyId: isComment ? hit.storyId : null,
   };
 }

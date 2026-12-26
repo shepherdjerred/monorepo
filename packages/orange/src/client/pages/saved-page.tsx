@@ -136,15 +136,26 @@ export default function SavedPage(props: {
                         <Link
                           to="/user/$username"
                           params={{ username: item.authorSnapshot }}
+                          search={{ tab: undefined, page: 1 }}
                         >
                           {item.authorSnapshot}
                         </Link>
                       </span>
                     )}
                     <span aria-hidden="true">|</span>
-                    <Link to="/item/$id" params={{ id: String(item.itemId) }}>
-                      {item.excerptSnapshot === null ? "comments" : "context"}
-                    </Link>
+                    {item.storyId === null ? (
+                      <Link to="/item/$id" params={{ id: String(item.itemId) }}>
+                        {item.excerptSnapshot === null ? "comments" : "context"}
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/item/$id"
+                        params={{ id: String(item.storyId) }}
+                        hash={`c-${String(item.itemId)}`}
+                      >
+                        context
+                      </Link>
+                    )}
                     {item.kind === "BOOKMARK" && (
                       <>
                         <span aria-hidden="true">|</span>

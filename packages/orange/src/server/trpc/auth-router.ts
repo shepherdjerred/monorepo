@@ -58,8 +58,9 @@ async function syncAccountListsBestEffort(
     await Promise.all([
       deps.store.mergeSyncedUpvotes(account.id, lists.upvotedIds),
       deps.store.mergeSyncedFavorites(account.id, lists.favoritedIds),
+      deps.store.mergeSyncedHidden(account.id, lists.hiddenIds),
     ]);
-    await deps.store.markHnSynced(account.id, account.hnKarma);
+    await deps.store.markHnSynced(account.id, lists.karma ?? account.hnKarma);
   } catch (error) {
     reportRepeatingFailure("best_effort_hn_sync_failed", error, {
       operation: "sync-account-lists",

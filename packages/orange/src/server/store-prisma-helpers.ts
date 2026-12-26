@@ -81,6 +81,7 @@ export function toPrismaSavedDto(row: PrismaSavedItem): SavedItemDto {
     urlSnapshot: row.urlSnapshot,
     authorSnapshot: row.authorSnapshot,
     excerptSnapshot: row.excerptSnapshot,
+    storyId: row.storyId,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -228,6 +229,7 @@ export async function setPrismaSavedItem(
     readonly titleSnapshot?: string | null;
     readonly urlSnapshot?: string | null;
     readonly authorSnapshot?: string | null;
+    readonly storyId?: number | null;
   },
 ): Promise<void> {
   if (!input.saved) {
@@ -236,6 +238,21 @@ export async function setPrismaSavedItem(
     });
     return;
   }
+  const update: {
+    titleSnapshot?: string | null;
+    urlSnapshot?: string | null;
+    authorSnapshot?: string | null;
+    storyId?: number | null;
+  } = {};
+  if (input.titleSnapshot !== undefined) {
+    update.titleSnapshot = input.titleSnapshot;
+  }
+  if (input.urlSnapshot !== undefined) update.urlSnapshot = input.urlSnapshot;
+  if (input.authorSnapshot !== undefined) {
+    update.authorSnapshot = input.authorSnapshot;
+  }
+  if (input.storyId !== undefined) update.storyId = input.storyId;
+
   await prisma.savedItem.upsert({
     where: {
       accountId_itemId_kind: {
@@ -251,18 +268,9 @@ export async function setPrismaSavedItem(
       titleSnapshot: input.titleSnapshot ?? null,
       urlSnapshot: input.urlSnapshot ?? null,
       authorSnapshot: input.authorSnapshot ?? null,
+      storyId: input.storyId ?? null,
     },
-    update: {
-      ...(input.titleSnapshot === undefined
-        ? {}
-        : { titleSnapshot: input.titleSnapshot }),
-      ...(input.urlSnapshot === undefined
-        ? {}
-        : { urlSnapshot: input.urlSnapshot }),
-      ...(input.authorSnapshot === undefined
-        ? {}
-        : { authorSnapshot: input.authorSnapshot }),
-    },
+    update,
   });
 }
 

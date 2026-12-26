@@ -163,15 +163,19 @@ export function getFixtureItemDetail(
   if (story !== undefined) {
     return {
       ...toUpstreamStory(story),
+      parentId: null,
+      storyId: null,
+      storyTitle: null,
       comments: story.comments.map((c) => toUpstreamComment(c)),
       source: "fixture",
     };
   }
   const c = state.commentsById.get(itemId);
   if (c === undefined) return null;
+  const parentStoryTitle = state.storiesById.get(c.storyId)?.base.title ?? null;
   return {
     id: c.id,
-    title: state.storiesById.get(c.storyId)?.base.title ?? "",
+    title: parentStoryTitle ?? "",
     url: null,
     domain: null,
     by: c.by ?? "[deleted]",
@@ -179,6 +183,9 @@ export function getFixtureItemDetail(
     descendants: c.children.length,
     time: c.time,
     itemType: "comment",
+    parentId: c.parentId,
+    storyId: c.storyId,
+    storyTitle: parentStoryTitle,
     textBlocks: c.blocks,
     comments: c.children.map((child) => toUpstreamComment(child)),
     source: "fixture",
@@ -222,6 +229,32 @@ export function getFixtureUserProfile(
     aboutBlocks: parseHnHtmlToBlocks(seed?.[3]),
     recentStories,
     recentComments,
+  };
+}
+
+export function getFixtureUserActivityPage(
+  state: FixtureState,
+  username: string,
+  kind: "story" | "comment",
+  page: number,
+): UpstreamSearchResult {
+  const all =
+    kind === "story"
+      ? state.stories
+          .filter((s) => s.base.by === username)
+          .map((s) => storyToSearchHit(s))
+      : [...state.commentsById.values()]
+          .filter((c) => !c.deleted && c.by === username)
+          .map((c) => commentToSearchHit(c, state.storiesById));
+  all.sort((a, b) => b.time - a.time);
+  const pageSize = 30;
+  const safePage = Math.max(0, page);
+  const start = safePage * pageSize;
+  return {
+    hits: all.slice(start, start + pageSize),
+    nbHits: all.length,
+    page: safePage,
+    nbPages: Math.max(1, Math.ceil(all.length / pageSize)),
   };
 }
 

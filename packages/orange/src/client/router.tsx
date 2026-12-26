@@ -223,13 +223,46 @@ const itemRoute = createRoute({
   },
 });
 
+const USER_TABS = [
+  "replies",
+  "threads",
+  "comments",
+  "submissions",
+  "upvoted",
+  "hidden",
+] as const;
+
 const userRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/user/$username",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    readonly tab: (typeof USER_TABS)[number] | undefined;
+    readonly page: number;
+  } => {
+    const rawTab = search["tab"];
+    const tab = USER_TABS.find((t) => t === rawTab);
+    const parsedPage = Number(search["page"]);
+    const page =
+      Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 51
+        ? parsedPage
+        : 1;
+    return { tab, page };
+  },
   component: function UserRouteView() {
     const { username } = userRoute.useParams();
+    const { tab, page } = userRoute.useSearch();
     const viewer = useViewerState();
-    return <UserPage key={username} username={username} viewer={viewer} />;
+    return (
+      <UserPage
+        key={username}
+        username={username}
+        tab={tab}
+        page={page}
+        viewer={viewer}
+      />
+    );
   },
 });
 

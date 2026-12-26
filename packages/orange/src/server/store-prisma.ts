@@ -34,11 +34,14 @@ import {
   addPrismaMuteFilter,
   deletePrismaUserNote,
   getPrismaUserNote,
+  listPrismaHiddenItemIds,
   listPrismaMuteFilters,
   listPrismaSavedItems,
+  listPrismaUpvotedItemIds,
   listPrismaUserNotes,
   describePrismaSavedItems,
   mergePrismaSyncedFavorites,
+  mergePrismaSyncedHidden,
   mergePrismaSyncedUpvotes,
   removePrismaMuteFilter,
   setPrismaHiddenItem,
@@ -255,6 +258,7 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
       readonly titleSnapshot?: string | null;
       readonly urlSnapshot?: string | null;
       readonly authorSnapshot?: string | null;
+      readonly storyId?: number | null;
     },
   ): Promise<void> {
     return setPrismaSavedItem(this.prisma, accountId, input);
@@ -287,6 +291,21 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     itemIds: readonly number[],
   ): Promise<void> {
     return mergePrismaSyncedUpvotes(this.prisma, accountId, itemIds);
+  }
+
+  listUpvotedItemIds(accountId: string): Promise<readonly number[]> {
+    return listPrismaUpvotedItemIds(this.prisma, accountId);
+  }
+
+  listHiddenItemIds(accountId: string): Promise<readonly number[]> {
+    return listPrismaHiddenItemIds(this.prisma, accountId);
+  }
+
+  mergeSyncedHidden(
+    accountId: string,
+    itemIds: readonly number[],
+  ): Promise<void> {
+    return mergePrismaSyncedHidden(this.prisma, accountId, itemIds);
   }
 
   setHiddenItem(

@@ -32,6 +32,9 @@ export function findListedStory(
   if (story === undefined) return undefined;
   return {
     ...story,
+    parentId: null,
+    storyId: null,
+    storyTitle: null,
     categoryScores: [...story.categoryScores],
     mirrors: [...story.mirrors],
     textBlocks: [],

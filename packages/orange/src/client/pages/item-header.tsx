@@ -28,6 +28,44 @@ async function shareStory(detail: StoryDetail): Promise<void> {
   }
 }
 
+function CommentContextLinks(props: { readonly detail: StoryDetail }) {
+  const { detail } = props;
+  if (detail.itemType !== "comment") return null;
+  return (
+    <>
+      {detail.parentId !== null && (
+        <>
+          <span aria-hidden="true">|</span>
+          <Link to="/item/$id" params={{ id: String(detail.parentId) }}>
+            parent
+          </Link>
+        </>
+      )}
+      {detail.storyId !== null && (
+        <>
+          <span aria-hidden="true">|</span>
+          <Link
+            to="/item/$id"
+            params={{ id: String(detail.storyId) }}
+            hash={`c-${String(detail.id)}`}
+          >
+            context
+          </Link>
+          <span aria-hidden="true">|</span>
+          <span>on:</span>
+          <Link
+            to="/item/$id"
+            params={{ id: String(detail.storyId) }}
+            hash={`c-${String(detail.id)}`}
+          >
+            {detail.storyTitle ?? `Story #${String(detail.storyId)}`}
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 function ItemMetaRow(props: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
@@ -38,10 +76,11 @@ function ItemMetaRow(props: {
 }) {
   const { detail } = props;
   const isJob = detail.itemType === "job";
+  const isComment = detail.itemType === "comment";
 
   return (
     <div className="hn-story-meta">
-      {!isJob && (
+      {!isJob && !isComment && (
         <>
           <span>
             {detail.score} {detail.score === 1 ? "point" : "points"}
@@ -55,10 +94,18 @@ function ItemMetaRow(props: {
           />
         </>
       )}
+      {isComment && (
+        <UserBadge
+          username={detail.by}
+          note={detail.authorNote}
+          authenticated={props.authenticated}
+        />
+      )}
       <span title={formatExactUnix(detail.time)}>
         {formatRelativeUnix(detail.time)}
       </span>
-      {!isJob && (
+      <CommentContextLinks detail={detail} />
+      {!isJob && !isComment && (
         <>
           <span aria-hidden="true">|</span>
           <span>
@@ -177,6 +224,7 @@ export function ItemHeader(props: {
 }) {
   const { detail } = props;
   const isJob = detail.itemType === "job";
+  const isComment = detail.itemType === "comment";
   return (
     <header className="hn-item-header">
       <div className="hn-item-title-row">
@@ -188,7 +236,7 @@ export function ItemHeader(props: {
             className={
               detail.upvoted ? "hn-vote-btn is-upvoted" : "hn-vote-btn"
             }
-            aria-label={detail.upvoted ? "Unvote story" : "Upvote story"}
+            aria-label={detail.upvoted ? "Unvote item" : "Upvote item"}
             aria-pressed={detail.upvoted}
             onClick={props.onVoteStory}
           >
@@ -197,22 +245,24 @@ export function ItemHeader(props: {
         )}
 
         <div>
-          <h1 className="hn-item-title">
-            {detail.url === null ? (
-              detail.title
-            ) : (
-              <a
-                href={storyHref(detail.url, props.linkPrefs)}
-                rel="noopener noreferrer"
-                target={props.openExternalInNewTab ? "_blank" : undefined}
-              >
-                {detail.title}
-              </a>
-            )}
-            {detail.domain !== null && (
-              <span className="hn-story-domain">({detail.domain})</span>
-            )}
-          </h1>
+          {!isComment && (
+            <h1 className="hn-item-title">
+              {detail.url === null ? (
+                detail.title
+              ) : (
+                <a
+                  href={storyHref(detail.url, props.linkPrefs)}
+                  rel="noopener noreferrer"
+                  target={props.openExternalInNewTab ? "_blank" : undefined}
+                >
+                  {detail.title}
+                </a>
+              )}
+              {detail.domain !== null && (
+                <span className="hn-story-domain">({detail.domain})</span>
+              )}
+            </h1>
+          )}
 
           <ItemMetaRow
             detail={detail}
