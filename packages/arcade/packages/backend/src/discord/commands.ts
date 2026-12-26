@@ -8,20 +8,17 @@ import {
 import { GameIdSchema, games, type GameId } from "@arcade/common/catalog.ts";
 import type { createApplication } from "#src/web/application.ts";
 import { UserError } from "#src/errors.ts";
+import {
+  reportArcadeCommandError,
+  reportGameStartFailure,
+} from "#src/web/error-reporting.ts";
 import type { BotAccess } from "./access.ts";
 import type { Logger } from "@shepherdjerred/discord-plays-core/logger.ts";
 
 type Application = ReturnType<typeof createApplication>;
 
-export async function registerCommands(options: {
-  bot: Client;
-  application: Application;
-  access: BotAccess;
-  origin: string;
-  enabled: (gameId: GameId, guildId: string) => Promise<boolean>;
-  logger: Logger;
-}): Promise<void> {
-  const data = new SlashCommandBuilder()
+function buildArcadeCommandData() {
+  return new SlashCommandBuilder()
     .setName("arcade")
     .setDescription("Play together in the arcade")
     .addSubcommand((command) =>
@@ -73,6 +70,17 @@ export async function registerCommands(options: {
             .setRequired(true),
         ),
     );
+}
+
+export async function registerCommands(options: {
+  bot: Client;
+  application: Application;
+  access: BotAccess;
+  origin: string;
+  enabled: (gameId: GameId, guildId: string) => Promise<boolean>;
+  logger: Logger;
+}): Promise<void> {
+  const data = buildArcadeCommandData();
   const botApplication = options.bot.application;
   if (botApplication === null)
     throw new Error("Discord application is not ready");
@@ -87,8 +95,7 @@ export async function registerCommands(options: {
       try {
         await handle(interaction);
       } catch (error) {
-        if (!(error instanceof UserError))
-          options.logger.error("arcade slash command failed", error);
+        reportArcadeCommandError(options.logger, "discord.command", error);
         const content =
           error instanceof UserError
             ? error.message
@@ -98,7 +105,11 @@ export async function registerCommands(options: {
             ? interaction.editReply({ content })
             : interaction.reply({ content, flags: MessageFlags.Ephemeral }));
         } catch (replyError) {
-          options.logger.error("could not report command failure", replyError);
+          reportArcadeCommandError(
+            options.logger,
+            "discord.command_reply",
+            replyError,
+          );
         }
       }
     })();
@@ -171,7 +182,12 @@ export async function registerCommands(options: {
       return;
     }
     if (result.kind === "failed") {
-      options.logger.error("game start failed", result.error);
+      reportGameStartFailure(options.logger, {
+        error: result.error,
+        gameId,
+        guildId,
+        trigger: "discord",
+      });
       throw new UserError(
         500,
         "The game could not start. Your previous save is safe.",

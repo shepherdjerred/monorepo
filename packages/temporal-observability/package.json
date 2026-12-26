@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./activity-errors": "./src/activity-errors.ts",
+    "./activity-failure-tags": "./src/activity-errors/failure-tags.ts",
+    "./activity-safe-cause": "./src/activity-errors/safe-cause.ts",
     "./interceptors": "./src/interceptors.ts",
     "./log-fields": "./src/log-fields.ts",
     "./tracing-resource": "./src/tracing-resource.ts",

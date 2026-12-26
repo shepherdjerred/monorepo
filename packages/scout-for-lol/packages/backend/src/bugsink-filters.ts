@@ -1,4 +1,6 @@
 import type { ErrorEvent, EventHint } from "@sentry/bun";
+import { prepareServerError } from "@shepherdjerred/bugsink-config/server";
+import { currentActivityTags } from "@shepherdjerred/temporal-observability/activity-errors";
 import { ZodError } from "zod";
 import {
   endpointTemplate,
@@ -194,4 +196,22 @@ export function filterScoutBugsinkEvent(
   return isDiscordGatewayNoise(event, original)
     ? null
     : groupEvent(event, original);
+}
+
+/**
+ * Apply Scout's expected-noise filter, attach active Temporal Activity tags,
+ * then run the shared server scrubber, error diagnostics, and OTel trace link.
+ */
+export function prepareScoutServerError(
+  event: ErrorEvent,
+  hint: EventHint,
+  random?: () => number,
+): ErrorEvent | null {
+  const filtered = filterScoutBugsinkEvent(event, hint, random);
+  if (filtered === null) return null;
+  filtered.tags = {
+    ...currentActivityTags(),
+    ...filtered.tags,
+  };
+  return prepareServerError(filtered, hint);
 }

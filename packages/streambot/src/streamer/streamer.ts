@@ -19,6 +19,7 @@ import type {
 } from "@shepherdjerred/streambot/machine/types.ts";
 import {
   endedShortError,
+  recordAndReportStreamCrash,
   StreamCrashError,
   type StallListener,
 } from "@shepherdjerred/streambot/streamer/stream-errors.ts";
@@ -34,7 +35,6 @@ import { playbackObserverOptions } from "@shepherdjerred/streambot/observability
 import {
   recordStreamSegmentEnd,
   streamActive,
-  streamCrashesTotal,
 } from "@shepherdjerred/streambot/observability/metrics.ts";
 import type { AssistantAudioPort } from "@shepherdjerred/streambot/streamer/audio-ports.ts";
 import { AssistantTransport } from "@shepherdjerred/streambot/streamer/assistant-transport.ts";
@@ -521,10 +521,10 @@ export class StreambotStreamer implements StreamerLike {
           );
       if (shortEnd !== null) {
         outcome = "ended-short";
-        streamCrashesTotal.inc({
+        recordAndReportStreamCrash(shortEnd, {
+          kind: "ended-short",
           transport,
           pipeline: pipelineMode,
-          kind: "ended-short",
         });
         throw shortEnd;
       }
@@ -535,14 +535,14 @@ export class StreambotStreamer implements StreamerLike {
         // Mid-stream death (non-zero ffmpeg exit or demuxer error) after playback was up.
         outcome = "crash";
         const positionSeconds = this.getPosition() ?? startSeconds;
-        streamCrashesTotal.inc({
-          transport,
-          pipeline: pipelineMode,
-          kind: "crash",
-        });
         const crash = StreamCrashError.fromCause(error, {
           positionSeconds,
           pipelineMode,
+        });
+        recordAndReportStreamCrash(crash, {
+          kind: "crash",
+          transport,
+          pipeline: pipelineMode,
         });
         log.error("stream crashed mid-playback", {
           title: input.resolved.title,

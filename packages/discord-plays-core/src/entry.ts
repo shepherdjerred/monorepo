@@ -1,5 +1,8 @@
 import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import {
+  reportingServerOptions,
+  type ErrorContext,
+} from "@shepherdjerred/bugsink-config/server";
 import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { createGameBot } from "@shepherdjerred/discord-stream-lifecycle/lifecycle/game-bot";
 import type {
@@ -109,20 +112,14 @@ export function initializeGameObservability(
     "serviceName" | "bugsinkDsn" | "logger" | "wrapSpanProcessor"
   >,
 ): void {
-  Sentry.init({
-    ...bugsinkServerOptions({
+  Sentry.init(
+    reportingServerOptions({
       dsn: gameErrorsDsn(options.bugsinkDsn),
-      environment: Bun.env.NODE_ENV ?? "development",
+      environment: Bun.env["ENVIRONMENT"] ?? Bun.env.NODE_ENV ?? "development",
       // VERSION is baked into the image at build time.
       release: Bun.env["VERSION"],
     }),
-    // Don't let the Sentry SDK register the global OTel TracerProvider/Propagator/
-    // ContextManager. It runs before initializeTracing(), so it lands first and
-    // the NodeSDK below fails registration ("duplicate registration of API:
-    // trace") — spans then route through the Sentry SDK's sampler (tracesSampleRate
-    // unset) and never reach Tempo. The Sentry SDK stays for errors via captureException.
-    enableOpenTelemetrySetup: false,
-  });
+  );
 
   // Start OTLP tracing before any traced network work (Discord login, voice).
   initializeTracing({
@@ -132,4 +129,22 @@ export function initializeGameObservability(
       ? {}
       : { wrapSpanProcessor: options.wrapSpanProcessor }),
   });
+}
+
+/** Report a game backend or bot failure to Errors with searchable tags. */
+export function reportGameError(
+  error: unknown,
+  context: ErrorContext = {},
+  fingerprint?: string[],
+): void {
+  Sentry.captureException(error, {
+    level: "error",
+    tags: context,
+    ...(fingerprint === undefined ? {} : { fingerprint }),
+  });
+}
+
+/** Flush buffered game error events before exiting on a fatal failure. */
+export async function flushGameErrors(): Promise<void> {
+  await Sentry.flush(2000);
 }

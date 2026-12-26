@@ -5,6 +5,7 @@ import {
   GuildIdSchema,
 } from "@shepherdjerred/streambot/types/ids.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
+import { reportStreambotError } from "@shepherdjerred/streambot/observability/bugsink.ts";
 import { gatewayDisruptionsTotal } from "@shepherdjerred/streambot/observability/metrics.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 
@@ -55,9 +56,21 @@ export function registerGatewayHealthListeners(client: Client): void {
     log.error(
       "command gateway session invalidated — slash commands are dead until the process restarts",
     );
+    reportStreambotError(
+      new Error("command gateway session invalidated"),
+      {
+        component: "discord-gateway",
+        operation: "gateway.invalidated",
+      },
+      ["streambot-gateway-invalidated"],
+    );
   });
   client.on(Events.Error, (error) => {
     gatewayDisruptionsTotal.inc({ client: "command", kind: "error" });
     log.warn("command client error", { error: getErrorMessage(error) });
+    reportStreambotError(error, {
+      component: "discord-gateway",
+      operation: "gateway.error",
+    });
   });
 }

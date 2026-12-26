@@ -4,8 +4,9 @@
 // but never POSTed to Bugsink.
 import * as Sentry from "@sentry/bun";
 import {
-  bugsinkServerOptions,
+  reportingServerOptions,
   resolveErrorsDsn,
+  type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 
@@ -69,12 +70,7 @@ export function initializeBugsink(): BugsinkReporting | null {
   const environment = Bun.env["ENVIRONMENT"] ?? "production";
   const release = Bun.env["VERSION"];
 
-  Sentry.init({
-    ...bugsinkServerOptions({ dsn, environment, release }),
-    // Streambot owns the global OpenTelemetry providers so its manually bounded voice spans and
-    // OTLP logs reach Tempo and Loki. The Sentry SDK remains the error-only Bugsink client.
-    enableOpenTelemetrySetup: false,
-  });
+  Sentry.init(reportingServerOptions({ dsn, environment, release }));
 
   log.info("Bugsink initialized");
   return {
@@ -82,4 +78,70 @@ export function initializeBugsink(): BugsinkReporting | null {
     release: release === undefined || release === "" ? null : release,
     environment,
   };
+}
+
+/** Report a Streambot runtime failure to Errors with searchable operation/context tags. */
+export function reportStreambotError(
+  error: unknown,
+  context: ErrorContext,
+  fingerprint?: string[],
+): void {
+  Sentry.captureException(error, {
+    level: "error",
+    tags: context,
+    ...(fingerprint === undefined ? {} : { fingerprint }),
+  });
+}
+
+/** Report a mid-stream crash or short-end with standard streamer tags and fingerprint. */
+export function reportStreamCrash(
+  error: unknown,
+  details: {
+    readonly kind: "crash" | "ended-short";
+    readonly transport: string;
+    readonly pipeline: string;
+    readonly exitCode?: number | null;
+  },
+): void {
+  reportStreambotError(
+    error,
+    {
+      component: "streamer",
+      operation: "stream.playback",
+      kind: details.kind,
+      transport: details.transport,
+      pipeline: details.pipeline,
+      exitCode: details.exitCode ?? undefined,
+    },
+    [
+      "streambot-stream-crash",
+      details.kind,
+      details.transport,
+      details.pipeline,
+    ],
+  );
+}
+
+/** Flush buffered error events before exiting on a fatal startup failure. */
+export async function flushStreambotErrors(): Promise<void> {
+  await Sentry.flush(2000);
+}
+
+/** Run the Streambot entrypoint, reporting and flushing fatal startup errors. */
+export async function runWithStreambotErrors(
+  run: () => Promise<void>,
+): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    log.error("streambot fatal error", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    reportStreambotError(error, {
+      component: "streambot",
+      operation: "startup",
+    });
+    await flushStreambotErrors();
+    throw error;
+  }
 }

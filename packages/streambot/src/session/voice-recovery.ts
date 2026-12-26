@@ -1,4 +1,5 @@
 import type { PlaybackEvent } from "@shepherdjerred/streambot/machine/types.ts";
+import { reportStreambotError } from "@shepherdjerred/streambot/observability/bugsink.ts";
 import {
   voiceDisconnectsTotal,
   voiceReconnectsTotal,
@@ -180,10 +181,8 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
     }
     session.voiceRecoveryStarted = true;
     const closeSource = session.entry.userbot.captureVoiceCloseSource();
-    const classification = classifyVoiceLoss(
-      closeSource.lastVoiceCloseInfo(),
-      Date.now(),
-    );
+    const closeInfo = closeSource.lastVoiceCloseInfo();
+    const classification = classifyVoiceLoss(closeInfo, Date.now());
     voiceDisconnectsTotal.inc({
       deliberate: String(classification.deliberate),
     });
@@ -197,6 +196,21 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
       willReconnect,
       priorAttempts: session.reconnectAttempts,
     });
+    if (!classification.deliberate) {
+      reportStreambotError(
+        new Error(classification.detail),
+        {
+          component: "voice-recovery",
+          operation: "voice.session_lost",
+          guildId: session.guildId,
+          channelId: session.voiceChannelId,
+          closeCode: closeInfo?.code,
+          willReconnect,
+          priorAttempts: session.reconnectAttempts,
+        },
+        ["streambot-voice-lost", String(closeInfo?.code ?? "none")],
+      );
+    }
     // Checkpoint BEFORE dispatching: the machine clears the queue on the external stop, and
     // teardown latches `torndown` which blocks later writes. Position is still live — the
     // wall-clock tracker keeps advancing until the player is stopped.
@@ -279,6 +293,19 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
         channelId: params.channelId,
         attempts: params.attempts,
       });
+      reportStreambotError(
+        new Error(
+          `voice reconnect attempts exhausted after ${String(params.attempts)} attempts`,
+        ),
+        {
+          component: "voice-recovery",
+          operation: "voice.reconnect_exhausted",
+          guildId: params.guildId,
+          channelId: params.channelId,
+          attempts: params.attempts,
+        },
+        ["streambot-voice-reconnect-exhausted"],
+      );
       void this.deps.announce(
         params.statusChannelId,
         buildReconnectExhaustedAnnouncement(params.attempts),
@@ -365,7 +392,20 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
       });
     } catch (error) {
       recovery.closeSource.release();
-      throw error;
+      reportStreambotError(error, {
+        component: "voice-recovery",
+        operation: "voice.reconnect_attempt",
+        guildId: recovery.guildId,
+        channelId: recovery.channelId,
+        attempt,
+      });
+      log.error("voice reconnect attempt threw", {
+        guildId: recovery.guildId,
+        channelId: recovery.channelId,
+        attempt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return;
     }
     switch (result) {
       case "resumed":

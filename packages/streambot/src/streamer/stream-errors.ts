@@ -1,9 +1,24 @@
 import { FfmpegExitError } from "@shepherdjerred/discord-video-stream";
+import { reportStreamCrash } from "@shepherdjerred/streambot/observability/bugsink.ts";
+import { streamCrashesTotal } from "@shepherdjerred/streambot/observability/metrics.ts";
 import type { SendStallReason } from "@shepherdjerred/streambot/streamer/audio-ports.ts";
 import type {
   CrashReason,
   PipelineMode,
 } from "@shepherdjerred/streambot/machine/types.ts";
+
+/** Record metrics and report a stream crash or short-end to Errors. */
+export function recordAndReportStreamCrash(
+  crash: StreamCrashError,
+  details: {
+    readonly kind: "crash" | "ended-short";
+    readonly transport: string;
+    readonly pipeline: PipelineMode;
+  },
+): void {
+  streamCrashesTotal.inc(details);
+  reportStreamCrash(crash, { ...details, exitCode: crash.exitCode });
+}
 
 /**
  * A stream segment died mid-playback: ffmpeg crashed (non-zero exit / demuxer error) after
