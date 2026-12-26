@@ -729,7 +729,8 @@ export interface CertificateSpecPrivateKey {
   /**
    * Size is the key bit size of the corresponding private key for this certificate.
    *
-   * If `algorithm` is set to `RSA`, valid values are `2048`, `4096` or `8192`,
+   * If `algorithm` is set to `RSA`, valid values are between `2048` and `8192`,
+   * for example `2048`, `3072` or `4096`,
    * and will default to `2048` if not specified.
    * If `algorithm` is set to `ECDSA`, valid values are `256`, `384` or `521`,
    * and will default to `256` if not specified.
@@ -5349,7 +5350,8 @@ export interface ClusterIssuerSpecAcmeSolversDns01AzureDnsClientSecretSecretRef 
 /* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 export function toJson_ClusterIssuerSpecAcmeSolversDns01AzureDnsClientSecretSecretRef(
   obj:
-    ClusterIssuerSpecAcmeSolversDns01AzureDnsClientSecretSecretRef | undefined,
+    | ClusterIssuerSpecAcmeSolversDns01AzureDnsClientSecretSecretRef
+    | undefined,
 ): Record<string, any> | undefined {
   if (obj === undefined) {
     return undefined;
@@ -6052,7 +6054,8 @@ export interface ClusterIssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplate {
 /* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 export function toJson_ClusterIssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplate(
   obj:
-    ClusterIssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplate | undefined,
+    | ClusterIssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplate
+    | undefined,
 ): Record<string, any> | undefined {
   if (obj === undefined) {
     return undefined;
@@ -16370,7 +16373,8 @@ export interface IssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplateMetadata 
 /* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 export function toJson_IssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplateMetadata(
   obj:
-    IssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplateMetadata | undefined,
+    | IssuerSpecAcmeSolversHttp01GatewayHttpRoutePodTemplateMetadata
+    | undefined,
 ): Record<string, any> | undefined {
   if (obj === undefined) {
     return undefined;
