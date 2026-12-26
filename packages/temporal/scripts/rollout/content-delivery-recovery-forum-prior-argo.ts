@@ -37,6 +37,7 @@ const ArgoSyncResource = z.object({
   kind: z.string(),
   namespace: z.string().optional(),
   name: z.string(),
+  status: z.string().optional(),
   hookPhase: z.string().optional(),
 });
 
@@ -72,7 +73,9 @@ function classifyCandidateJobOutcome(
   const namespaceJobs = resources.filter(
     (resource) =>
       resource.kind === "Job" &&
-      (resource.namespace === namespace || resource.namespace === undefined),
+      (resource.namespace === namespace || resource.namespace === undefined) &&
+      // An earlier release's Job that awaits pruning; this sync never ran it.
+      (resource.name === jobName || resource.status !== "PruneSkipped"),
   );
   if (namespaceJobs.length === 0) return "absent";
   const single = namespaceJobs[0];

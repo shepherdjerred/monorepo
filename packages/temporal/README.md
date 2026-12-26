@@ -657,7 +657,8 @@ registered environments. These buckets require immutable artifact publication
 and cannot fall back to a legacy writer; unknown or mismatched owners refuse.
 
 Static archives and Forum releases use a foreground maintenance command rather
-than an automatic recovery worker. Pause `delivery-dispatch`, wait for every
+than an automatic recovery worker. Pause both the `delivery-dispatch` and
+`delivery-housekeeping` Schedules, wait for every
 claimed Delivery Workflow and original native Job/Pod to finish (once a content
 barrier is journaled, queued `deliveryDeploymentWorkflow` runs with no claim or
 stages stay fenced by `requireNoContentBarrier` and must not be terminated), and
@@ -733,7 +734,7 @@ release quarantine while preserving the failed result and last acceptance.
 Use `--action inspect` to resume a settled intent whose exact host restoration
 acknowledgement was lost.
 It restores only that host's UID/template and new Ready Pods. Stop the exact
-port-forward and resume dispatch after the restoration receipt is recorded.
+port-forward and resume both Schedules after the restoration receipt is recorded.
 
 If Delivery API or PostgreSQL is unavailable, restore availability before these
 commands. Keep dispatch paused and stop new release authority. Inspect the

@@ -482,6 +482,7 @@ function currentArgo(
     kind: string;
     namespace?: string;
     name: string;
+    status?: string;
     hookPhase?: string;
   }[],
 ) {
@@ -997,7 +998,51 @@ test.each([
   },
 );
 
+test("ignores an earlier release Job that the failed sync left unpruned (INC-258)", async () => {
+  const kube = useAbsentJobKubeFixture();
+  try {
+    const { context, failed, prior, selection, candidateJobName } =
+      priorContextFixture(kube.origin);
+    vi.mocked(argoApplicationRequest).mockResolvedValue(
+      currentArgo(failed, selection, [
+        {
+          kind: "Job",
+          namespace,
+          name: `storm-forum-release-${forumReleaseId(prior.deployment.id)}`,
+          status: "PruneSkipped",
+          hookPhase: "Succeeded",
+        },
+        {
+          kind: "Job",
+          namespace,
+          name: candidateJobName,
+          status: "Synced",
+          hookPhase: "Failed",
+        },
+      ]),
+    );
+    await expect(
+      inspectForumPrior(context, prior, kube.config, healthyForumExec()),
+    ).resolves.toEqual({ observedAt: expect.any(String) });
+  } finally {
+    await kube.stop();
+  }
+});
+
 test.each([
+  {
+    scenario: "Argo ran another release Job in the same sync",
+    resources: (jobName: string) => [
+      {
+        kind: "Job",
+        namespace,
+        name: "storm-forum-release-unexpected",
+        status: "Synced",
+        hookPhase: "Succeeded",
+      },
+      { kind: "Job", namespace, name: jobName, hookPhase: "Failed" },
+    ],
+  },
   {
     scenario: "Argo candidate Job hookPhase Running",
     resources: (jobName: string) => [
