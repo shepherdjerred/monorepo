@@ -22,7 +22,7 @@ export function interventionReason(operation: Pick<Operation, "result">) {
 
 // Temporal also calls transient waits, renewed authority checks and interrupted
 // attempts "reconciling". Their operation remains visible without paging anyone.
-const reviewRequired = new Set([
+export const reviewReasons: readonly string[] = [
   "archive_transition_reconciliation_required",
   "identity_source_changed",
   "movie_file_operation_conflict",
@@ -45,12 +45,14 @@ const reviewRequired = new Set([
   "torrent_ownership_conflict",
   "torrent_policy_drift",
   "upgrade_exposure_file_conflict",
-]);
+];
 
 export function needsOwnerReview(status: string, reason: string | null) {
   return (
     status === "failed" ||
-    (status === "reconciling" && reason !== null && reviewRequired.has(reason))
+    (status === "reconciling" &&
+      reason !== null &&
+      reviewReasons.includes(reason))
   );
 }
 
