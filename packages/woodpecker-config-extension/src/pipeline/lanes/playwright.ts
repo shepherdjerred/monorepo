@@ -75,6 +75,30 @@ export function playwrightSteps(
     : [primary];
 }
 
+/**
+ * Every browser suite in the nightly request, in the same three partitions as
+ * main and under the same names, so diagnostics, Test Engine and the RAM
+ * scratch profile treat them alike. Main runs only the suites a push affects.
+ * It publishes no bundle: `sites` ships only what main tested. One pod gets
+ * longer than on main because each partition runs in full.
+ */
+export function nightlyPlaywrightSteps(images: CiImages): CiStep[] {
+  const keys = [
+    "playwright-e2e",
+    APPS_BROWSER_WORKFLOW,
+    MEDIA_BROWSER_WORKFLOW,
+  ] as const;
+  return keys.map((key) => ({
+    ...browserStep(key, images, "", {
+      publishArtifacts: false,
+      partitioned: true,
+    }),
+    dependsOn: [],
+    timeoutMinutes: 60,
+    concurrency: { limit: 1, group: `${key}-nightly` },
+  }));
+}
+
 type BrowserWorkflowKey =
   | "playwright-e2e"
   | typeof APPS_BROWSER_WORKFLOW
@@ -82,7 +106,7 @@ type BrowserWorkflowKey =
 
 function browserPartitionConfig(
   key: BrowserWorkflowKey,
-  publishArtifacts: boolean,
+  partitioned: boolean,
 ): {
   readonly label: string;
   readonly secondary: boolean;
@@ -105,7 +129,7 @@ function browserPartitionConfig(
       historicalSource: `if [ ! -f ${PARTITION_MODULE} ] || ! grep -q '"apps"' ${PARTITION_MODULE}; then echo 'This source predates the apps browser partition. The paired primary workflow runs those targets.'; exit 0; fi`,
     };
   }
-  const command = publishArtifacts
+  const command = partitioned
     ? `if ${IS_IMAGE_PROMOTION_PR} || [ ! -f ${PARTITION_MODULE} ]; then ${BROWSER_RUNNER}; else ${BROWSER_RUNNER} --partition primary; fi`
     : BROWSER_RUNNER;
   return {
@@ -122,16 +146,19 @@ function browserStep(
   changedBase: string,
   {
     publishArtifacts,
+    partitioned = publishArtifacts,
     stack,
     mergeTrainBase,
   }: {
     publishArtifacts: boolean;
+    /** The primary workflow leaves the apps and Media suites to the others. */
+    partitioned?: boolean;
     stack?: StackVerification | undefined;
     mergeTrainBase?: string | undefined;
   },
 ): CiStep {
   const { label, secondary, command, historicalSource } =
-    browserPartitionConfig(key, publishArtifacts);
+    browserPartitionConfig(key, partitioned);
   return {
     key,
     label,

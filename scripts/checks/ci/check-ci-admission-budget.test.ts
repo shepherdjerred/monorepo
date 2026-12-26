@@ -34,12 +34,13 @@ test("the admission graph includes bounded RAM scratch alongside ordinary workfl
       .map((entry) => entry.resources.memoryRequest),
   ).toEqual(["20Gi", "20Gi", "20Gi"]);
   // RAM scratch raises only the limit: the request is the lane's measured
-  // working set, tmpfs pages included, with or without the profile.
+  // working set, tmpfs pages included, with or without the profile. Main and
+  // the nightly each run the browser lane, once with the profile and once without.
   expect(
     generated
       .filter((entry) => entry.key === "playwright-e2e")
       .map((entry) => entry.resources.memoryRequest),
-  ).toEqual(["4Gi", "4Gi"]);
+  ).toEqual(["4Gi", "4Gi", "4Gi", "4Gi"]);
   expect(
     pooledAdmissionBudgetViolations(
       generated,

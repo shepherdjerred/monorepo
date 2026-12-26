@@ -151,19 +151,24 @@ describe("extended verification request", () => {
   });
 });
 
+const NIGHTLY_KEYS = [
+  EXTENDED_STEP_KEY,
+  "paper-smoke-nightly",
+  COVERAGE_STEP_KEY,
+  BROWSER_COVERAGE_STEP_KEY,
+  SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
+  "playwright-e2e",
+  "playwright-apps-e2e",
+  "playwright-media-e2e",
+];
+
 describe("extended verification step", () => {
   const steps = extendedSteps(TEST_IMAGES, parsed);
   const step = steps[0];
   if (step === undefined) throw new Error("Missing extended step");
 
   test("is one verify-shaped workflow running the extended tier with diagnostics", () => {
-    expect(steps.map((candidate) => candidate.key)).toEqual([
-      EXTENDED_STEP_KEY,
-      "paper-smoke-nightly",
-      COVERAGE_STEP_KEY,
-      BROWSER_COVERAGE_STEP_KEY,
-      SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
-    ]);
+    expect(steps.map((candidate) => candidate.key)).toEqual(NIGHTLY_KEYS);
     expect(step.key).toBe(EXTENDED_STEP_KEY);
     expect(step.image).toBe(TEST_IMAGES.base);
     expect(step.dependsOn).toEqual([]);
@@ -361,6 +366,26 @@ describe("extended verification step", () => {
     expect(selected).not.toContain(BROWSER_COVERAGE_STEP_KEY);
     expect(selected).not.toContain("paper-smoke-nightly");
     expect(selected).not.toContain(SCOUT_DESIGN_AUDIT_NIGHTLY_KEY);
+  });
+});
+
+describe("nightly browser suites", () => {
+  test.each([
+    ["playwright-e2e", "primary"],
+    ["playwright-apps-e2e", "apps"],
+    ["playwright-media-e2e", "media"],
+  ])("%s runs all of its %s partition", (key, partition) => {
+    const suite = extendedSteps(TEST_IMAGES, parsed).find(
+      (candidate) => candidate.key === key,
+    );
+    const script = suite?.commands.join("\n") ?? "";
+    expect(script).toContain(`--partition ${partition}`);
+    // An empty base selects every suite rather than the affected ones.
+    expect(suite?.environment).toMatchObject({ CI_CHANGED_BASE: "" });
+    // Only main's own run may supply the bundles `sites` ships.
+    expect(script).not.toContain("ci-artifact.ts put");
+    expect(suite?.dependsOn).toEqual([]);
+    expect(suite?.concurrency).toEqual({ limit: 1, group: `${key}-nightly` });
   });
 });
 

@@ -48,6 +48,20 @@ function findingLines(finding: ExtendedVerifyWorkflowFinding): string[] {
   return [
     `- **${finding.name}** (${finding.state}): ${finding.detail}`,
     ...finding.failedTasks.map((task) => `  - \`${task}\``),
+    ...(finding.lastLines === undefined || finding.lastLines.length === 0
+      ? []
+      : [
+          "",
+          "  Last output:",
+          "",
+          "  ```text",
+          // A fence inside the log would end this block early.
+          ...finding.lastLines.map(
+            (line) => `  ${line.replaceAll("```", "~~~")}`,
+          ),
+          "  ```",
+          "",
+        ]),
   ];
 }
 
@@ -69,7 +83,7 @@ function failureSection(report: ExtendedVerifyNightReport): string[] {
   return [
     ...lines,
     ...(findings.length === 0
-      ? ["- no required workflow reported a failure"]
+      ? ["- no workflow reported a failure"]
       : findings.flatMap((finding) => findingLines(finding))),
   ];
 }

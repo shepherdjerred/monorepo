@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { z } from "zod";
 import {
   CI_EXTENDED_REQUIRED_WORKFLOWS,
@@ -28,6 +29,9 @@ export const COMMIT_LIST_LIMIT = 40;
 const HISTORY_PAGES = 30;
 /** Full reads while separating real nights from superseded no-work runs. */
 const HISTORY_READS = 12;
+/** How much of a failing step's output a report quotes. */
+const LAST_LINES = 10;
+const LAST_LINE_LENGTH = 200;
 /** Step states that mean the step never produced a verdict. */
 const UNFINISHED_STATES: ReadonlySet<string> = new Set([
   "created",
@@ -89,7 +93,41 @@ function mainStep(
     : { id: step.id, state: step.state ?? "pending" };
 }
 
-/** What a required workflow's state and main-step log say about it. */
+/**
+ * A step that failed before the main one could start, such as the checkout.
+ * Without it the night would read as starved of capacity.
+ */
+function earlierFailure(
+  pipeline: MaintenancePipeline,
+  name: string,
+): { id: number; name: string; state: string } | null {
+  const main = mainStep(pipeline, name);
+  // A killed or running main step did start, so its own state is the answer.
+  if (main !== null && !["created", "pending", "skipped"].includes(main.state))
+    return null;
+  const failed = pipeline.workflows
+    .find((workflow) => workflow.name === name)
+    ?.children?.find(
+      (child) =>
+        child.name !== name &&
+        child.type !== "service" &&
+        (child.state === "failure" || child.state === "error"),
+    );
+  return failed === undefined
+    ? null
+    : { id: failed.id, name: failed.name, state: failed.state ?? "failure" };
+}
+
+/** The end of a step's log, without colour codes or blank lines. */
+export function lastLogLines(log: readonly string[]): string[] {
+  return log
+    .map((line) => stripVTControlCharacters(line).trimEnd())
+    .filter((line) => line !== "")
+    .slice(-LAST_LINES)
+    .map((line) => line.slice(0, LAST_LINE_LENGTH));
+}
+
+/** What a workflow's state and main-step log say about it. */
 export function workflowFinding(
   name: string,
   state: string | null,
@@ -141,7 +179,36 @@ export function workflowFinding(
     totalTasks: summary?.totalTasks ?? null,
     finished: true,
     detail: `step ended ${step.state} without a failed turbo task`,
+    ...(log === null ? {} : { lastLines: lastLogLines(log) }),
   };
+}
+
+async function unsuccessfulWorkflow(
+  pipeline: MaintenancePipeline,
+  name: string,
+): Promise<ExtendedVerifyWorkflowFinding> {
+  const state =
+    pipeline.workflows.find((workflow) => workflow.name === name)?.state ??
+    null;
+  const earlier = earlierFailure(pipeline, name);
+  if (state !== null && earlier !== null)
+    return {
+      name,
+      state,
+      failedTasks: [],
+      totalTasks: null,
+      finished: true,
+      detail: `step ${earlier.name} ended ${earlier.state} before ${name} could start`,
+      lastLines: lastLogLines(
+        await maintenanceStepLog(pipeline.number, earlier.id),
+      ),
+    };
+  const step = mainStep(pipeline, name);
+  const log =
+    step === null || UNFINISHED_STATES.has(step.state)
+      ? null
+      : await maintenanceStepLog(pipeline.number, step.id);
+  return workflowFinding(name, state, step, log);
 }
 
 function nightRef(pipeline: NightPipeline): ExtendedVerifyNightRef {
@@ -274,9 +341,9 @@ async function commitRange(
 
 export const ciExtendedVerifyEvidenceActivities = {
   /**
-   * Evidence for a finished night: each unsuccessful required workflow's
-   * failed turbo tasks, and on a red night the previous and last green
-   * nights with the commits since each.
+   * Evidence for a finished night: each unsuccessful workflow's failed turbo
+   * tasks or, without any, its failing step's last output; and on a red night
+   * the previous and last green nights with the commits since each.
    */
   async collectExtendedVerifyEvidence(input: {
     pipeline: number;
@@ -288,17 +355,19 @@ export const ciExtendedVerifyEvidenceActivities = {
         `Pipeline ${input.pipeline.toString()} is not a nightly extended verify run`,
       );
     const night = nightRef(pipeline);
+    const passed = new Set(
+      pipeline.workflows
+        .filter((workflow) => workflow.state === "success")
+        .map((workflow) => workflow.name),
+    );
+    const expected = new Set([
+      ...CI_EXTENDED_REQUIRED_WORKFLOWS,
+      ...pipeline.workflows.map((workflow) => workflow.name),
+    ]);
     const findings: ExtendedVerifyWorkflowFinding[] = [];
-    for (const name of CI_EXTENDED_REQUIRED_WORKFLOWS) {
-      const workflow = pipeline.workflows.find((entry) => entry.name === name);
-      if (workflow?.state === "success") continue;
-      const step = workflow === undefined ? null : mainStep(pipeline, name);
-      const log =
-        step === null || UNFINISHED_STATES.has(step.state)
-          ? null
-          : await maintenanceStepLog(pipeline.number, step.id);
-      findings.push(workflowFinding(name, workflow?.state ?? null, step, log));
-    }
+    for (const name of expected)
+      if (!passed.has(name))
+        findings.push(await unsuccessfulWorkflow(pipeline, name));
     if (input.green)
       return {
         night,

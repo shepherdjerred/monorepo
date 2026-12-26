@@ -1,7 +1,9 @@
+import { styleText } from "node:util";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type * as MaintenanceClient from "#activities/maintenance/ci-maintenance-client.ts";
 import {
   ciExtendedVerifyEvidenceActivities,
+  lastLogLines,
   parseTurboSummary,
   workflowFinding,
 } from "./evidence.ts";
@@ -92,6 +94,7 @@ test("a workflow killed before turbo's summary did not finish; one with failed t
   ).toMatchObject({
     finished: true,
     detail: "step ended failure without a failed turbo task",
+    lastLines: ["smoke failed"],
   });
   expect(
     workflowFinding("verify-browser-coverage-nightly", null, null, null),
@@ -100,6 +103,22 @@ test("a workflow killed before turbo's summary did not finish; one with failed t
     finished: true,
     detail: "no verify-browser-coverage-nightly workflow ran",
   });
+});
+
+test("a quoted log is short, plain and without blank lines", () => {
+  const lines = Array.from(
+    { length: 12 },
+    (_, index) => `line ${index.toString()}`,
+  );
+  expect(
+    lastLogLines([
+      ...lines,
+      "",
+      `${styleText("red", "error: boom", { validateStream: false })}  `,
+      "  ",
+    ]),
+  ).toEqual([...lines.slice(-9), "error: boom"]);
+  expect(lastLogLines(["x".repeat(500)])[0]).toHaveLength(200);
 });
 
 const SOURCE = "f".repeat(40);
@@ -252,6 +271,52 @@ test("a red night's evidence reads failed tasks, the previous and last green nig
   );
   expect(evidence.sincePreviousNight).toMatchObject({ total: 2 });
   expect(evidence.sincePreviousNight?.commits).toHaveLength(2);
+});
+
+test("a failed checkout is named, and so is a workflow outside the required list", async () => {
+  const pipeline = night(300, "failure", SOURCE, [
+    ...ALL_GREEN.slice(1),
+    {
+      name: "verify-extended",
+      state: "failure",
+      children: [
+        { id: 40, name: "clone", type: "clone", state: "failure" },
+        {
+          id: 41,
+          name: "verify-extended",
+          type: "commands",
+          state: "skipped",
+        },
+      ],
+    },
+    workflow("playwright-e2e", "failure", 51),
+  ]);
+  mocks.api.mockImplementation((path: string) =>
+    Promise.resolve(path.startsWith("?") ? [] : pipeline),
+  );
+  mocks.log.mockImplementation((_, step) =>
+    Promise.resolve(step === 40 ? ["fatal: early EOF"] : RED_TAIL),
+  );
+  const { findings } =
+    await ciExtendedVerifyEvidenceActivities.collectExtendedVerifyEvidence({
+      pipeline: 300,
+      green: false,
+    });
+  expect(findings).toEqual([
+    {
+      name: "verify-extended",
+      state: "failure",
+      failedTasks: [],
+      totalTasks: null,
+      finished: true,
+      detail: "step clone ended failure before verify-extended could start",
+      lastLines: ["fatal: early EOF"],
+    },
+    expect.objectContaining({
+      name: "playwright-e2e",
+      detail: "3 of 111 tasks failed",
+    }),
+  ]);
 });
 
 test("a green night reads no logs and no history", async () => {
