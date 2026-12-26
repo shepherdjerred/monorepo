@@ -59,6 +59,7 @@ import {
 } from "#lib/delivery/content-recovery/request.ts";
 import { checkpointOriginalForumReceipt } from "./content-delivery-recovery-forum-prior-argo.ts";
 import { inspectForumPrior } from "./content-delivery-recovery-forum-prior.ts";
+import { requirePausedDeliverySchedules } from "./content-delivery-recovery-schedules.ts";
 
 /** The Forum's candidate web Deployment runs the frozen image (4.15). */
 async function forumWebReady(
@@ -191,18 +192,7 @@ export async function recoverContentWithOperator(
     namespace: "prod",
   });
   const paused = async (current: ContentRecoveryContext) => {
-    const schedule = await client.schedule
-      .getHandle("delivery-dispatch")
-      .describe();
-    if (
-      !schedule.state.paused ||
-      schedule.info.runningActions.length > 0 ||
-      schedule.action.workflowType !== "deliveryDispatchWorkflow" ||
-      schedule.action.taskQueue !== TASK_QUEUES.DELIVERY_WORKFLOWS
-    )
-      throw new Error(
-        "Pause the Delivery dispatch Schedule and wait for its running actions to finish before operator recovery",
-      );
+    await requirePausedDeliverySchedules(client.schedule);
     for await (const open of client.workflow.list({
       query: `ExecutionStatus = 'Running' AND TaskQueue = '${TASK_QUEUES.DELIVERY_WORKFLOWS}'`,
       pageSize: 100,

@@ -26,6 +26,7 @@ import {
   forumRuntimeImageMatches,
   inspectForumPreMigrationState,
 } from "./content-delivery-recovery-forum-prior-native.ts";
+import { requireForumReleaseNeverStarted } from "./content-delivery-recovery-forum-prior-storage.ts";
 
 const Namespace = z.enum(observer.namespaces);
 const CanonicalRuntime = "docker.io/shepherdjerred/storm-forum";
@@ -247,15 +248,52 @@ function requirePriorSelection(
     failed.environment.acceptedVersionSetRevisionId !== prior.versionSet.id ||
     prior.deployment.status !== "succeeded" ||
     failed.environment.id !== prior.environment.id ||
-    current.namespace !== accepted.namespace ||
+    current.namespace !== accepted.namespace
+  )
+    throw new Error("Forum prior recovery lacks a genuine prior acceptance");
+  requireAcceptedReceipt(prior, accepted);
+  return { failed, current, accepted };
+}
+
+/** Proves that whatever the candidate Job ran left the accepted storage as it was. */
+async function requireUnchangedForumStorage(
+  selection: ReturnType<typeof requirePriorSelection>,
+  state: Awaited<ReturnType<typeof inspectForumPreMigrationState>>,
+  web: Awaited<ReturnType<typeof readServingForum>>,
+  runtime: { config: KubeConfig; command: RolloutCommandRunner },
+) {
+  const { failed, current, accepted } = selection;
+  const { config, command } = runtime;
+  if (state.repaired === undefined) {
+    if (state.reapedCandidateJob)
+      await requireForumReleaseNeverStarted(
+        {
+          image: current.image,
+          releaseId: forumReleaseId(failed.deployment.id),
+        },
+        {
+          context: config.getCurrentContext(),
+          namespace: accepted.namespace,
+          pod: web.pod,
+        },
+        command,
+      );
+    return;
+  }
+  // A repair assembled the candidate archive before its journal guard refused.
+  if (
     current.bundle.digest !== accepted.bundle.digest ||
     current.bundle.version !== accepted.bundle.version
   )
     throw new Error(
-      "Forum prior recovery lacks the same licensed archive and genuine prior acceptance",
+      "Forum repair assembled a different licensed archive than the accepted release",
     );
-  requireAcceptedReceipt(prior, accepted);
-  return { failed, current, accepted };
+  await requireSameForumAssemblyLayers(
+    config,
+    { pod: state.repaired, image: current.image },
+    { node: web.node, image: accepted.image },
+    command,
+  );
 }
 
 /** Proves a Forum failure before migration with the accepted prior still serving. */
@@ -279,18 +317,12 @@ export async function inspectForumPrior(
     ),
     readServingForum(config, accepted),
   ]);
-  if (preMigration.repaired !== undefined || preMigration.reapedCandidateJob)
-    await requireSameForumAssemblyLayers(
-      config,
-      {
-        ...(preMigration.repaired === undefined
-          ? {}
-          : { pod: preMigration.repaired }),
-        image: current.image,
-      },
-      { node: web.node, image: accepted.image },
-      command,
-    );
+  await requireUnchangedForumStorage(
+    { failed, current, accepted },
+    preMigration,
+    web,
+    { config, command },
+  );
   for (let observation = 0; observation < 2; observation++) {
     const result = await command([
       "kubectl",

@@ -173,7 +173,8 @@ quarantine while preserving the failed deployment and accepted pointers.
 The matching `recovery` command and UI expose frozen operation identities,
 native receipts and refusal reasons. This path cannot authorize an image-only
 database rollback or delete a foreign maintenance lock.
-The request does not start automation. Pause the dispatcher Schedule and run
+The request does not start automation. Pause the `delivery-dispatch` and
+`delivery-housekeeping` Schedules and run
 `bun packages/temporal/scripts/rollout/content-delivery-recovery.ts --intent <ID>
 --action inspect|repair --context admin@torvalds --url <DELIVERY_URL>` through
 the existing operator credentials. The command journals and stops the ordinary
