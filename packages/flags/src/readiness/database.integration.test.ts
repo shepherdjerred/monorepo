@@ -1,5 +1,6 @@
-import { connect, createServer, type Socket } from "node:net";
+import { inspect } from "node:util";
 import { expect, test, vi } from "vitest";
+import { databaseLink } from "./database-link.test-support.ts";
 import {
   createFlagsPool,
   createFlagsPrismaClient,
@@ -9,69 +10,15 @@ import { createMigratedTestDatabase } from "@shepherdjerred/flags/postgres-test-
 import { PostgresFlagsStore } from "@shepherdjerred/flags/postgres-store.ts";
 import { startServer } from "@shepherdjerred/flags/server.ts";
 
-/**
- * A TCP proxy in front of PostgreSQL whose link a test can stall (open
- * sockets that never answer, as in a network partition) or cut.
- */
-async function databaseLink(databaseUrl: string) {
-  const target = new URL(databaseUrl);
-  let mode: "up" | "stalled" | "down" = "up";
-  const sockets = new Set<Socket>();
-  const server = createServer((client) => {
-    if (mode === "down") {
-      client.destroy();
-      return;
-    }
-    const upstream = connect(Number(target.port), target.hostname);
-    for (const [from, to] of [
-      [client, upstream],
-      [upstream, client],
-    ] as const) {
-      sockets.add(from);
-      // A socket opened or used during a stall stays dead afterwards.
-      let dead = false;
-      from.on("data", (chunk) => {
-        dead ||= mode === "stalled";
-        if (!dead) to.write(chunk);
-      });
-      from.on("error", () => to.destroy());
-      from.on("close", () => {
-        sockets.delete(from);
-        to.destroy();
-      });
-    }
-  });
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("the database link did not bind a TCP port");
-  }
-  const url = new URL(databaseUrl);
-  url.hostname = "127.0.0.1";
-  url.port = String(address.port);
-  const cut = () => {
-    for (const socket of sockets) socket.destroy();
-  };
-  return {
-    url: url.toString(),
-    up: () => {
-      mode = "up";
-    },
-    stall: () => {
-      mode = "stalled";
-    },
-    cut: () => {
-      mode = "down";
-      cut();
-    },
-    close: async () => {
-      cut();
-      await new Promise((resolve) => server.close(resolve));
-    },
-  };
-}
+/** Every error behind a 500, which the response hides. */
+const requestErrors: unknown[] = [];
+
+vi.mock(import("@shepherdjerred/console-server"), async (original) => ({
+  ...(await original()),
+  reportConsoleError: (error) => {
+    requestErrors.push(error);
+  },
+}));
 
 /** The TypeScript flag client's own request timeout. */
 const CONSUMER_TIMEOUT_MS = 10_000;
@@ -80,6 +27,7 @@ test("a server leaves readiness, not liveness, while PostgreSQL is stalled or do
   const database = await createMigratedTestDatabase();
   const link = await databaseLink(database.databaseUrl);
   const observer = createFlagsPrismaClient(database.databaseUrl);
+  const errorLog = vi.spyOn(console, "error");
   vi.stubEnv("FLAGS_DATABASE_URL", link.url);
   vi.stubEnv("FLAGS_EVALUATION_PORT", "0");
   vi.stubEnv("FLAGS_TRUSTED_PROXIES", "127.0.0.1");
@@ -119,6 +67,18 @@ test("a server leaves readiness, not liveness, while PostgreSQL is stalled or do
     await response.arrayBuffer();
     return response.status;
   };
+  /** Expects a 200, and otherwise says what the server logged and caught. */
+  const expectSnapshot = async () => {
+    errorLog.mockClear();
+    requestErrors.length = 0;
+    const status = await snapshot();
+    // Reads that the stall left behind may fail meanwhile, all alike.
+    const reasons = new Set([
+      ...errorLog.mock.calls.map(([line]) => String(line)),
+      ...requestErrors.map((error) => inspect(error)),
+    ]);
+    expect(status, [...reasons].join("\n")).toBe(200);
+  };
   // More at once than the serving pool has connections.
   const snapshots = async () =>
     Promise.allSettled(Array.from({ length: 40 }, snapshot));
@@ -137,7 +97,7 @@ test("a server leaves readiness, not liveness, while PostgreSQL is stalled or do
     // The stalled sockets never answer again; new ones must replace them.
     link.up();
     await recovers();
-    expect(await snapshot()).toBe(200);
+    await expectSnapshot();
     await stalled;
 
     link.cut();
@@ -145,10 +105,11 @@ test("a server leaves readiness, not liveness, while PostgreSQL is stalled or do
     expect(await probe("/healthz")).toEqual([200, 200]);
     link.up();
     await recovers();
-    expect(await snapshot()).toBe(200);
+    await expectSnapshot();
   } finally {
     await started.stop();
     vi.unstubAllEnvs();
+    errorLog.mockRestore();
     await observer.$disconnect();
     await link.close();
     await database.drop();

@@ -44,6 +44,37 @@ export type CachedDeployment = {
   readonly byKey: ReadonlyMap<string, FlagValue>;
 };
 
+/** What a recovery did, for the metrics. */
+export type ReadRecoveryEvent =
+  /** Dead idle connections were closed. */
+  | { readonly kind: "reset" }
+  /**
+   * A read ran a second time. `answered`: the second run answered. `slow`: the
+   * first one did after all, so its connection was alive. `failed`: neither.
+   */
+  | {
+      readonly kind: "retry";
+      readonly outcome: "answered" | "slow" | "failed";
+    };
+
+export type ReadRecovery = {
+  /**
+   * Runs a whole consumer read, and once more when its connection turned out
+   * dead, so `read` must not write or count anything.
+   */
+  readonly run: <T>(read: () => Promise<T>) => Promise<T>;
+  /** Calls `observer` for what `run` does from now on. */
+  readonly observe: (observer: (event: ReadRecoveryEvent) => void) => void;
+};
+
+/** For a store whose connections cannot die, or are not its own. */
+export const NO_READ_RECOVERY: ReadRecovery = {
+  run: (read) => read(),
+  observe: () => {
+    // Nothing is ever recovered.
+  },
+};
+
 export function duplicateKey(
   flags: readonly { readonly key: string }[],
 ): string | undefined {

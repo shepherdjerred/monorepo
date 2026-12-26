@@ -44,9 +44,29 @@ evaluation listener (`7361`).
   succeeded.
 - **Dead connections.** The server's own pool is bounded too
   (`FLAGS_SERVING_LIMITS` in `src/readiness/postgres-pool.ts`): PostgreSQL cancels a statement after 5 s, and a
-  connection that has not answered in 6 s is closed. After connections go
-  silently dead, evaluations therefore recover within seconds of `/readyz`.
-  The SQLite importer runs without these limits.
+  connection that has not answered in 6 s is closed. That alone recovers
+  slowly after the network silently drops connections: each read finds one
+  dead connection, until the 30 s idle timeout has closed the rest. So a
+  snapshot or evaluation read that gets no answer in 1 s, or whose connection
+  was lost, closes the idle connections that have not answered since and runs
+  once more (`src/readiness/read-recovery.ts`). The first read after a drop is
+  answered in about 1 s, or about 6 s when 25 or more stuck reads hold the
+  whole pool. Connections in use are never closed, writes are never repeated,
+  and a refused connection or a cancelled statement is not retried. While
+  PostgreSQL does not answer at all, a read fails with a 500 after 8.5 s, and
+  at once when connections are refused. The SQLite importer runs without these
+  limits.
+- **Slow database.** The first run of a repeated read is not cancelled, so it
+  finishes, or PostgreSQL cancels it at 5 s, and whichever run answers first is
+  used. If the first run turns out to have been alive, or the repeat gets no
+  answer either, the server repeats no unanswered read for 30 s. A slow
+  database is therefore asked twice only by the reads that start before the
+  first late answer. A connection known to be lost is still replaced.
+- **Seeing it.** `flags_database_idle_connection_resets_total` counts resets,
+  and `flags_database_read_retries_total{outcome}` counts repeated reads:
+  `answered` means dead connections were replaced, `slow` that the database
+  was only slow, and `failed` that it did not answer at all. Each reset also
+  logs `flags_database_idle_connections_reset` with the number closed.
 - **Drain.** `FLAGS_POD_NAME` (the downward API) turns on the shutdown drain
   (`src/drain.ts`). On `SIGTERM` both listeners keep serving, `/readyz` on each
   returns 503 `draining`, and every response carries `Connection: close` so

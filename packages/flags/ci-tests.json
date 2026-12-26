@@ -13,6 +13,7 @@
       "args": [
         "src/postgres-store.integration.test.ts",
         "src/readiness/database.integration.test.ts",
+        "src/readiness/read-recovery.integration.test.ts",
         "src/migration/import-sqlite.integration.test.ts",
         "--testTimeout",
         "60000",

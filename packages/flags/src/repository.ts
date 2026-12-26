@@ -3,11 +3,13 @@ import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type { FlagsEvaluateRead } from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
 import type { unreadFlagDocuments } from "@shepherdjerred/feature-flags/unread-documents.ts";
 import type { FlagAuditEntry, FlagsActor } from "./audit.ts";
-import type {
-  ApplyFailure,
-  DeploymentDocument,
-  DeploymentSummary,
-  RetireFailure,
+import {
+  NO_READ_RECOVERY,
+  type ApplyFailure,
+  type DeploymentDocument,
+  type DeploymentSummary,
+  type RetireFailure,
+  type ReadRecovery,
 } from "./store-shared.ts";
 import { FlagStore } from "./store.ts";
 
@@ -43,6 +45,8 @@ export type FlagsRepository = {
     deployments?: readonly FlagDeployment[],
   ) => Promise<FlagDeployment[]>;
   readonly close: () => Promise<void>;
+  /** Wraps the reads that consumers wait for. */
+  readonly recovery: ReadRecovery;
   readonly seedFromInventory: (actor: FlagsActor) => Promise<{
     readonly seeded: readonly string[];
   }>;
@@ -102,6 +106,7 @@ export type FlagsStoreInput = FlagsRepository | FlagStore;
 /** Adapts the synchronous SQLite `FlagStore` to the async `FlagsRepository`. */
 export function asyncFlagsRepository(store: FlagStore): FlagsRepository {
   return {
+    recovery: NO_READ_RECOVERY,
     audit: {
       startedAt: () => Promise.resolve(store.audit.startedAt()),
       history: (deploymentId, key, page) =>

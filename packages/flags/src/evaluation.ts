@@ -79,16 +79,27 @@ export async function readSnapshot(
   knownRevision: number | undefined,
   usage?: FlagsUsageTracker,
 ): Promise<FlagsSnapshotRead> {
+  const read = await store.recovery.run(() =>
+    loadSnapshot(store, id, knownRevision),
+  );
+  // Counted once, after any repeat of the read.
+  if (read.kind !== "unknown-deployment") {
+    usage?.recordFetch(id, read.kind === "snapshot" ? 200 : 304);
+  }
+  return read;
+}
+
+async function loadSnapshot(
+  store: FlagsRepository,
+  id: string,
+  knownRevision: number | undefined,
+): Promise<FlagsSnapshotRead> {
   const revision = await store.revision(id);
   if (revision === undefined) return { kind: "unknown-deployment" };
   // A matching revision never loads the flags.
-  if (knownRevision === revision) {
-    usage?.recordFetch(id, 304);
-    return { kind: "not-modified", revision };
-  }
+  if (knownRevision === revision) return { kind: "not-modified", revision };
   const document = await store.document(id);
   if (document === undefined) return { kind: "unknown-deployment" };
-  usage?.recordFetch(id, 200);
   return {
     kind: "snapshot",
     deployment: document.id,
@@ -102,10 +113,8 @@ export async function readEvaluation(
   input: FlagsEvaluateInput,
   usage?: FlagsUsageTracker,
 ): Promise<FlagsEvaluateRead> {
-  const evaluated = await store.evaluate(
-    input.deployment,
-    input.key,
-    input.context ?? {},
+  const evaluated = await store.recovery.run(() =>
+    store.evaluate(input.deployment, input.key, input.context ?? {}),
   );
   if (evaluated.kind !== "unknown-deployment" && evaluated.kind !== "missing") {
     usage?.recordEvaluation(input.deployment, input.key);

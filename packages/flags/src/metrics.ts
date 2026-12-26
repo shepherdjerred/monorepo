@@ -156,6 +156,25 @@ export function createFlagsMetrics(
       }
     },
   });
+  const resets = new Counter({
+    name: "flags_database_idle_connection_resets_total",
+    help: "Times the server closed idle PostgreSQL connections that had stopped answering.",
+    registers: [registry],
+  });
+  const retries = new Counter({
+    name: "flags_database_read_retries_total",
+    help: "Snapshot and evaluation reads run a second time, by what came of it: answered, slow (the first run answered after all) or failed.",
+    labelNames: ["outcome"] as const,
+    registers: [registry],
+  });
+  // Present at zero, so that the first increase is visible.
+  for (const outcome of ["answered", "slow", "failed"] as const) {
+    retries.inc({ outcome }, 0);
+  }
+  store.recovery.observe((event) => {
+    if (event.kind === "reset") resets.inc();
+    else retries.inc({ outcome: event.outcome });
+  });
   return {
     registry,
     recordRequest(surface, api, route, status) {
