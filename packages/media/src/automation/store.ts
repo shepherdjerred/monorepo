@@ -1,7 +1,7 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
-import { isRetryableTransaction } from "#infrastructure/locks.ts";
+import { retryConflicts } from "#infrastructure/locks.ts";
 import { queueIntervention } from "./notifications/interventions.ts";
 
 export type WorkflowStart = {
@@ -154,16 +154,10 @@ export async function serializable<T>(
   db: Database,
   work: (transaction: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      return await db.$transaction(work, {
-        isolationLevel: "Serializable",
-        timeout: 30_000,
-      });
-    } catch (error) {
-      if (isRetryableTransaction(error) && attempt < 3) continue;
-      throw error;
-    }
-  }
-  throw new Error("Transaction retry bound was not enforced");
+  return retryConflicts(() =>
+    db.$transaction(work, {
+      isolationLevel: "Serializable",
+      timeout: 30_000,
+    }),
+  );
 }
