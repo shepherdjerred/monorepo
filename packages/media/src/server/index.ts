@@ -4,6 +4,8 @@ import {
 } from "@shepherdjerred/feature-flags";
 import { MediaAuth } from "#application/media-auth.ts";
 import { mediaRequestFailure } from "./validation.ts";
+import { RequestTelemetry } from "./http/request-telemetry.ts";
+import { registerServiceRoutes } from "./http/service-routes.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
@@ -215,7 +217,11 @@ const playbackHistory = new PrismaPlaybackHistory(
   serverSections,
   () => new Date(),
 );
+const telemetry = new RequestTelemetry((entry) => {
+  console.error(JSON.stringify(entry));
+});
 const app = createMediaApp({
+  telemetry,
   auth,
   media,
   requestInterests: {
@@ -342,20 +348,13 @@ const app = createMediaApp({
   publicOrigin: bootstrap.PUBLIC_ORIGIN,
   ...requestGates,
 });
-app.get("/readyz", async (c) => {
-  try {
-    await database.$queryRaw`SELECT 1`;
-    return c.json({ status: "ready" });
-  } catch {
-    return c.json({ status: "unavailable", dependency: "database" }, 503);
-  }
-});
-app.get("/metrics", async (c) => {
-  c.header("Content-Type", "text/plain; version=0.0.4");
-  return c.body(
+telemetry.register(app.routes);
+registerServiceRoutes(app, {
+  pingDatabase: () => database.$queryRaw`SELECT 1`,
+  metrics: async () =>
     (await renderMediaMetrics(database, await capacityEnabled())) +
-      artwork.metrics(),
-  );
+    artwork.metrics() +
+    telemetry.render(),
 });
 async function capacityEnabled() {
   const config = mediaBehaviorConfig(bootstrap.ENVIRONMENT, true);

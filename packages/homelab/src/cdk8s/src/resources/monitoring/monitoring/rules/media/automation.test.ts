@@ -1,4 +1,4 @@
-import { test } from "vitest";
+import { expect, test } from "vitest";
 import { runPromtoolFixture } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import { getMediaRuleGroups } from "./automation.ts";
 
@@ -130,5 +130,71 @@ test("reconciliation alerts gate on active runtime and collapse pod rollouts to 
         ],
       },
     ],
+  });
+});
+
+function pageRequests(method: string, outcome: string): string {
+  return `media_http_requests_total{namespace="media",pod="media-api",method="${method}",route="/api/v1/requests",outcome="${outcome}"}`;
+}
+
+test("page alert summaries escape Prometheus templates for Helm", () => {
+  const rules = getMediaRuleGroups().flatMap((group) => group.rules ?? []);
+  for (const alert of ["MediaPageRequestsFailing", "MediaPageRequestsSlow"]) {
+    const summary = rules.find((rule) => rule.alert === alert)?.annotations?.[
+      "summary"
+    ];
+    if (typeof summary !== "string") {
+      throw new TypeError(`Missing ${alert} summary`);
+    }
+    expect(summary).toContain('{{ "{{" }}');
+    expect(summary).not.toMatch(/\{\{ \$labels/u);
+  }
+});
+
+test("page alerts fire on repeated failures and slow reads, not on one bad answer", async () => {
+  const failing = requireMediaExpression("MediaPageRequestsFailing");
+  const slow = requireMediaExpression("MediaPageRequestsSlow");
+  const failed = '{namespace="media",method="GET",route="/api/v1/requests"}';
+  const cases = [
+    {
+      expr: failing,
+      input: pageRequests("GET", "failed"),
+      values: "0x10 1x30",
+    },
+    {
+      expr: failing,
+      input: pageRequests("GET", "failed"),
+      values: "0x10 3x30",
+      labels: failed,
+      value: 3,
+    },
+    { expr: failing, input: pageRequests("GET", "ok"), values: "0x10 90x30" },
+    { expr: slow, input: pageRequests("GET", "slow"), values: "0x30 2x50" },
+    { expr: slow, input: pageRequests("POST", "slow"), values: "0x30 9x50" },
+    {
+      expr: slow,
+      input: pageRequests("GET", "slow"),
+      values: "0x30 9x50",
+      labels: '{namespace="media",route="/api/v1/requests"}',
+      value: 9,
+    },
+  ];
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: cases.map((entry, index) => ({
+      name: `case ${String(index)}`,
+      interval: "1m",
+      input_series: [{ series: entry.input, values: entry.values }],
+      promql_expr_test: [
+        {
+          expr: `round(${entry.expr})`,
+          eval_time: entry.expr === failing ? "35m" : "65m",
+          exp_samples:
+            entry.labels === undefined
+              ? []
+              : [{ labels: entry.labels, value: entry.value }],
+        },
+      ],
+    })),
   });
 });

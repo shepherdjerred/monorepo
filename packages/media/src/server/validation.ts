@@ -1,6 +1,7 @@
 import type { ErrorHandler } from "hono";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
+import { errorFacts } from "./http/request-telemetry.ts";
 import { MediaError } from "#application/errors.ts";
 import { PlexLoginFailure, plexUnavailable } from "#application/plex-login.ts";
 
@@ -63,6 +64,7 @@ export function mediaRequestFailure(error: Error, requestId: string) {
         : error instanceof SyntaxError
           ? "serialized_contract"
           : "unexpected",
+    ...errorFacts(error),
   };
 }
 
