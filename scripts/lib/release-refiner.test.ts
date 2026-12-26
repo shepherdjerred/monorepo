@@ -20,17 +20,14 @@ const refinedEnvelope = JSON.stringify({
     commitSha: refinedCommitSha,
   },
 });
+const deferredEnvelope = '{"result":{"status":"deferred"}}';
 const noOpenReleasePrEnvelope = '{"result":{"status":"no-open-release-pr"}}';
 
 afterEach(() => vi.restoreAllMocks());
 
 test("a human-ready release PR is frozen before invoking the refiner", async () => {
   const result = harness({
-    preflight: {
-      exitCode: 0,
-      stderr: "",
-      stdout: JSON.stringify([{ number: 1720, isDraft: false }]),
-    },
+    preflight: readyReleasePrList,
   });
   expect(await runReleaseRefiner(result.input)).toBe("deferred");
   expect(result.agentCalls).toBe(0);
@@ -40,6 +37,10 @@ const pendingReleasePrList: RunResult = {
   stdout: JSON.stringify([{ number: 1720, isDraft: true }]),
   stderr: "",
   exitCode: 0,
+};
+const readyReleasePrList: RunResult = {
+  ...pendingReleasePrList,
+  stdout: JSON.stringify([{ number: 1720, isDraft: false }]),
 };
 const noOpenReleasePrList: RunResult = {
   stdout: "[]",
@@ -93,6 +94,8 @@ type HarnessInput = {
   agentError?: Error;
   /** Errors for the first calls only; later calls succeed. */
   firstAgentErrors?: Error[];
+  /** Outputs for the first calls only; later calls use `agentOutcome`. */
+  firstAgentOutputs?: string[];
   commandResults?: RunResult[];
   preflight?: RunResult;
 };
@@ -138,6 +141,9 @@ function harness(options: HarnessInput = {}): {
       if (options.agentError !== undefined) throw options.agentError;
       const firstError = options.firstAgentErrors?.[state.agentCalls - 1];
       if (firstError !== undefined) throw firstError;
+      const firstOutput = options.firstAgentOutputs?.[state.agentCalls - 1];
+      if (firstOutput !== undefined)
+        return Promise.resolve({ kind: "completed", output: firstOutput });
       return Promise.resolve(
         options.agentOutcome ?? { kind: "completed", output: refinedEnvelope },
       );
@@ -274,11 +280,9 @@ describe("release refiner failure handling", () => {
 
     expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
     expect(testHarness.agentCalls).toBe(2);
-    expect(testHarness.calls[1]?.command).toEqual([
-      "rm",
-      "-rf",
-      "/tmp/monorepo",
-    ]);
+    expect(testHarness.calls[1]?.command.join(" ")).toBe(
+      "rm -rf /tmp/monorepo",
+    );
   });
 
   test("fails closed when the second run also hits the output limit", async () => {
@@ -291,6 +295,47 @@ describe("release refiner failure handling", () => {
       "max_output_tokens",
     );
     expect(testHarness.agentCalls).toBe(2);
+  });
+
+  test("starts over once, from a clean clone, when it defers on a draft", async () => {
+    const testHarness = harness({
+      firstAgentOutputs: [deferredEnvelope],
+      commandResults: [
+        pendingReleasePrList,
+        emptySuccess,
+        releasePr,
+        refinerCommit,
+      ],
+    });
+    expect(await runReleaseRefiner(testHarness.input)).toBe("codex");
+    expect(testHarness.agentCalls).toBe(2);
+    expect(testHarness.calls[2]?.command.join(" ")).toBe(
+      "rm -rf /tmp/monorepo",
+    );
+  });
+
+  test("fails closed when it defers on a draft twice", async () => {
+    const testHarness = harness({
+      agentOutcome: { kind: "completed", output: deferredEnvelope },
+      commandResults: [
+        pendingReleasePrList,
+        emptySuccess,
+        pendingReleasePrList,
+      ],
+    });
+    await expect(runReleaseRefiner(testHarness.input)).rejects.toThrow(
+      "Refiner deferred without a ready PR",
+    );
+    expect(testHarness.agentCalls).toBe(2);
+  });
+
+  test("accepts a deferral when a human marked the PR ready mid-run", async () => {
+    const testHarness = harness({
+      agentOutcome: { kind: "completed", output: deferredEnvelope },
+      commandResults: [readyReleasePrList, readyReleasePrList],
+    });
+    expect(await runReleaseRefiner(testHarness.input)).toBe("deferred");
+    expect(testHarness.agentCalls).toBe(1);
   });
 
   test("fails closed on an invalid result envelope", async () => {
