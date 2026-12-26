@@ -46,10 +46,10 @@ Visibility and History outside the workflow sandbox
 It scans `Running` executions (and already-fetched `TIMED_OUT` histories) with
 per-run page, inspection, and report caps plus rotating/retry cursor recovery, filters benign concurrency/sticky-cache retries
 (`UNHANDLED_COMMAND`, `UNHANDLED_UPDATE`, `RESET_STICKY_TASK_QUEUE`, and
-sticky `SCHEDULE_TO_START` task timeouts), and forwards one privacy-safe,
+sticky `SCHEDULE_TO_START` task timeouts), and forwards one
 `event_id`-deduplicated report per execution (`temporalNamespace`,
 `workflowType`, `workflowId`, `runId`, `taskQueue`, `cause`) to `errors/prod`
-via `sanitizeWorkerError`.
+via `prepareWorkerError`, which keeps details and removes only credentials.
 
 Prometheus also monitors these failures independently of Errors:
 `TemporalWorkflowTaskFailing` covers workflow task execution failures and

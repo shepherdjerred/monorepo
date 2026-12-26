@@ -11,7 +11,7 @@ import {
 } from "./activity-errors.ts";
 
 describe("activity error reporting", () => {
-  it("reports one payload-free event on the final bounded attempt and rethrows the original failure", async () => {
+  it("reports one event with the failure on the final bounded attempt and rethrows the original failure", async () => {
     const report = vi.fn();
     const runId = "11111111-1111-4111-8111-111111111111";
     const cause = Object.assign(new Error("private provider response"), {
@@ -40,8 +40,24 @@ describe("activity error reporting", () => {
     ).rejects.toBe(error);
     expect(report.mock.calls).toEqual([
       [
-        "Temporal activity failed: syncData",
-        { runId, attempt: "3", reason: "connection-reset" },
+        error,
+        {
+          tags: {
+            operation: "syncData",
+            activityType: "syncData",
+            runId,
+            attempt: 3,
+            reason: "connection-reset",
+            failureType: undefined,
+            errorCode: "ECONNRESET",
+          },
+          fingerprint: [
+            "temporal-activity-failure",
+            "syncData",
+            "untyped",
+            "ECONNRESET",
+          ],
+        },
       ],
     ]);
   });
@@ -69,10 +85,8 @@ describe("activity error reporting", () => {
         await expect(
           reportActivityFailure(
             { activityType: "syncData", attempt, maximumAttempts },
-            (_message, tags) => {
-              if (tags["attempt"] !== undefined) {
-                reportedAttempts.push(tags["attempt"]);
-              }
+            (_error, { tags }) => {
+              reportedAttempts.push(String(tags["attempt"]));
             },
             async () => {
               throw error;
@@ -85,7 +99,7 @@ describe("activity error reporting", () => {
   });
 
   it("does not report cancellation or async completion signals", async () => {
-    const reports: string[] = [];
+    const reports: unknown[] = [];
     for (const error of [
       new CancelledFailure("cancel"),
       new CompleteAsyncError(),
@@ -93,7 +107,7 @@ describe("activity error reporting", () => {
       await expect(
         reportActivityFailure(
           { activityType: "syncData", attempt: 3, maximumAttempts: 3 },
-          (message) => reports.push(message),
+          (reported) => reports.push(reported),
           async () => {
             throw error;
           },
@@ -104,7 +118,7 @@ describe("activity error reporting", () => {
   });
 
   it("exempts expected handled Home Assistant missing-entity failures across bounded and unbounded attempts", async () => {
-    const reports: string[] = [];
+    const reports: unknown[] = [];
     const missingEntity = ApplicationFailure.retryable(
       "Home Assistant has no entity light.christmas_tree",
       HA_ENTITY_NOT_FOUND_ERROR_TYPE,
@@ -117,7 +131,7 @@ describe("activity error reporting", () => {
       await expect(
         reportActivityFailure(
           info,
-          (message) => reports.push(message),
+          (reported) => reports.push(reported),
           async () => {
             throw missingEntity;
           },
@@ -143,13 +157,13 @@ describe("activity error reporting", () => {
   });
 
   it("reports a final attempt but suppresses a previously captured rethrow", async () => {
-    const reports: string[] = [];
+    const reports: unknown[] = [];
     const error = new Error("failed");
     const info = { activityType: "syncData", attempt: 3, maximumAttempts: 3 };
     await expect(
       reportActivityFailure(
         info,
-        (message) => reports.push(message),
+        (reported) => reports.push(reported),
         async () => {
           throw error;
         },
@@ -158,22 +172,24 @@ describe("activity error reporting", () => {
     await expect(
       reportActivityFailure(
         info,
-        (message) => reports.push(message),
+        (reported) => reports.push(reported),
         async () => {
           markActivityReported(error);
           throw error;
         },
       ),
     ).rejects.toBe(error);
-    expect(reports).toEqual(["Temporal activity failed: syncData"]);
+    expect(reports).toEqual([error]);
   });
+});
 
+describe("which activity failures are reported", () => {
   it("reports nonretryable errors on any attempt, primitive throws on report attempts, and unrelated errors independently across concurrent executions", async () => {
-    const reports: string[] = [];
+    const reports: unknown[] = [];
     const failure = ApplicationFailure.nonRetryable("private", "failure");
     const first = reportActivityFailure(
       { activityType: "syncData", attempt: 1, maximumAttempts: 5 },
-      (message) => reports.push(message),
+      (reported) => reports.push(reported),
       async () => {
         markActivityReported("handled");
         await Promise.resolve();
@@ -182,7 +198,7 @@ describe("activity error reporting", () => {
     );
     const second = reportActivityFailure(
       { activityType: "syncData", attempt: 3 },
-      (message) => reports.push(message),
+      (reported) => reports.push(reported),
       async () => {
         markActivityReported("other");
         await Promise.resolve();
@@ -195,20 +211,17 @@ describe("activity error reporting", () => {
       "rejected",
       "rejected",
     ]);
-    expect(reports).toEqual([
-      "Temporal activity failed: syncData",
-      "Temporal activity failed: syncData",
-    ]);
+    expect(new Set(reports)).toEqual(new Set([failure, "primitive"]));
   });
 
   it("recognizes an explicitly captured cause without suppressing unrelated failures", async () => {
-    const reports: string[] = [];
+    const reports: unknown[] = [];
     const cause = new Error("captured");
     const wrapped = new Error("wrapper", { cause });
     await expect(
       reportActivityFailure(
         { activityType: "syncData", attempt: 3, maximumAttempts: 3 },
-        (message) => reports.push(message),
+        (reported) => reports.push(reported),
         async () => {
           markActivityReported(cause);
           throw wrapped;

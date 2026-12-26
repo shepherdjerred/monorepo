@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { ApplicationFailure } from "@temporalio/activity";
 import { z } from "zod";
-import { describeSafeCause, sanitizeSafeStack } from "./safe-cause.ts";
+import { describeSafeCause } from "./safe-cause.ts";
 
 function thrownBy(error: Error): Error {
   return error;
@@ -21,7 +21,6 @@ test("names the class, code and code locations without the message", () => {
     /\(packages\/temporal\/src\/observability\/activity-reports\/safe-cause\.test\.ts:\d+:\d+\)$/u,
   );
   expect(JSON.stringify(cause)).not.toMatch(/private|plex/u);
-  expect(sanitizeSafeStack(cause.stack)).toEqual(cause.stack);
 });
 
 test("a message that imitates a stack frame is not reported as one", () => {
@@ -63,22 +62,6 @@ test("finds a code on the cause chain and a failure type", () => {
   expect(
     describeSafeCause(ApplicationFailure.create({ type: "StagingExpired" })),
   ).toMatchObject({ errorCode: "StagingExpired" });
-});
-
-test("the reporting boundary keeps only well-formed frames", () => {
-  expect(
-    sanitizeSafeStack([
-      "persistEpisode (packages/media/src/catalog.ts:10:5)",
-      "(packages/media/src/catalog.ts:11:5)",
-      "fetch (https://private.example/?token=x:1:2)",
-      "private message",
-      7,
-    ]),
-  ).toEqual([
-    "persistEpisode (packages/media/src/catalog.ts:10:5)",
-    "(packages/media/src/catalog.ts:11:5)",
-  ]);
-  expect(sanitizeSafeStack("private")).toEqual([]);
 });
 
 test("names the fields a schema check rejected without values or record keys", () => {
