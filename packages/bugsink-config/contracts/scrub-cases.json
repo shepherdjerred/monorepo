@@ -71,6 +71,11 @@
       "output": "DB_PASSWORD=[REDACTED] PORT=80"
     },
     {
+      "name": "secret assignment behind another name",
+      "input": "error: DB_PASSWORD=aaaa rejected",
+      "output": "error: DB_PASSWORD=[REDACTED] rejected"
+    },
+    {
       "name": "secret in JSON",
       "input": "{\"access_token\":\"aa\\\"aa\",\"page\":2}",
       "output": "{\"access_token\":\"[REDACTED]\",\"page\":2}"
