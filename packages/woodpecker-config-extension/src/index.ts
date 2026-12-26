@@ -1,7 +1,7 @@
 import type { KeyObject } from "node:crypto";
 import * as Sentry from "@sentry/bun";
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
 import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
 import { createMainCompare } from "#src/github-compare.ts";
@@ -41,10 +41,7 @@ process.on("SIGTERM", () => void shutdownTracingAndExit());
 process.on("SIGINT", () => void shutdownTracingAndExit());
 
 Sentry.init(
-  privateServerErrorOptions(
-    Bun.env.NODE_ENV ?? "development",
-    "CI config extension error (details redacted)",
-  ),
+  reportingOptionsFromEnv(Bun.env, Bun.env.NODE_ENV ?? "development"),
 );
 
 function requireEnv(name: string): string {

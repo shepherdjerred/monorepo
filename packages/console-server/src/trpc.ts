@@ -11,6 +11,7 @@ import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { identityOf, requestIdOf, type ConsoleEnv } from "./context.ts";
+import type { ReportError } from "./error-reporting.ts";
 import {
   IdentityRejectedError,
   type ConsoleIdentity,
@@ -170,7 +171,7 @@ export type MountTRPCOptions<TRouter extends AnyTRPCRouter> =
     readonly service: string;
     /** Ends live subscriptions when the server stops. */
     readonly shutdown: AbortSignal;
-    readonly onError: (error: unknown) => void;
+    readonly onError: ReportError;
   };
 
 async function contextIdentity(
@@ -228,7 +229,12 @@ export function mountTRPC<TRouter extends AnyTRPCRouter>(
           }),
         );
         if (error.code === "INTERNAL_SERVER_ERROR") {
-          options.onError(error.cause ?? error);
+          options.onError(error.cause ?? error, {
+            requestId: requestIdOf(c),
+            method: c.req.method,
+            route: `${endpoint}/${path ?? ""}`,
+            operation: type,
+          });
         }
       },
     });

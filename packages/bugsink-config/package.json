@@ -8,6 +8,9 @@
     ".": "./src/index.ts",
     "./server": "./src/server.ts",
     "./browser": "./src/browser.ts",
+    "./diagnostics": "./src/diagnostics.ts",
+    "./scrub": "./src/scrub.ts",
+    "./scrub-cases.json": "./contracts/scrub-cases.json",
     "./otel": "./src/otel.ts"
   },
   "scripts": {
@@ -18,6 +21,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/context-async-hooks": "^2.12.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
     "@opentelemetry/resources": "^2.12.0",
@@ -46,6 +50,7 @@
     "tsrs": "catalog:",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",
+    "zod": "^4.4.3",
     "@vitest/coverage-istanbul": "5.1.2"
   }
 }

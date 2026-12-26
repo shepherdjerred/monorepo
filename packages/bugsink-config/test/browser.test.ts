@@ -6,12 +6,12 @@ vi.mock("@sentry/browser", () => sentry);
 
 import {
   initStaticBrowserErrors,
-  sanitizeBrowserError,
+  prepareBrowserError,
 } from "@shepherdjerred/bugsink-config/browser";
 
 beforeEach(() => vi.clearAllMocks());
 
-test("reports only on permitted production hosts and removes private data", () => {
+test("reports only on permitted production hosts and removes only credentials", () => {
   const options = {
     dsn: "https://public@logging.sjer.red/20",
     service: "site",
@@ -33,19 +33,16 @@ test("reports only on permitted production hosts and removes private data", () =
   const event: ErrorEvent = {
     type: undefined,
     user: { email: "private@example.invalid" },
-    request: { url: "https://example.invalid/?private=1" },
-    contexts: { custom: { secret: "private" } },
-    transaction: "private",
-    server_name: "private",
-    logentry: { message: "private" },
-    tags: { secret: "private" },
+    request: { url: "https://example.invalid/a?token=abc" },
+    contexts: { browser: { name: "Firefox" }, custom: { token: "abc" } },
+    tags: { view: "settings" },
     exception: {
       values: [
         {
           type: "Error",
-          value: "private",
+          value: "failed for token=abc",
           stacktrace: {
-            frames: [{ filename: "app.js", vars: { secret: "private" } }],
+            frames: [{ filename: "app.js?v=1", vars: { a: "b" } }],
           },
         },
       ],
@@ -53,12 +50,19 @@ test("reports only on permitted production hosts and removes private data", () =
   };
   expect(config.beforeSend?.(event, { event_id: "test" })).toEqual({
     type: undefined,
-    tags: { service: "site", surface: "browser" },
+    request: { url: "https://example.invalid/a" },
+    contexts: { browser: { name: "Firefox" }, custom: { token: "[REDACTED]" } },
+    tags: {
+      route: "/a",
+      view: "settings",
+      service: "site",
+      surface: "browser",
+    },
     exception: {
       values: [
         {
           type: "Error",
-          value: "[redacted]",
+          value: "failed for token=[REDACTED]",
           stacktrace: { frames: [{ filename: "app.js" }] },
         },
       ],
@@ -66,7 +70,25 @@ test("reports only on permitted production hosts and removes private data", () =
   });
 });
 
-test("drops browser extension and stackless third-party noise in sanitizeBrowserError", () => {
+test("keeps an error the app reported itself, even without a stack", () => {
+  const event: ErrorEvent = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "TRPCClientError",
+          value: "Conflict",
+          mechanism: { type: "generic", handled: true },
+        },
+      ],
+    },
+  };
+  expect(
+    prepareBrowserError(event, "site")?.exception?.values?.[0]?.value,
+  ).toBe("Conflict");
+});
+
+test("drops browser extension and stackless third-party noise in prepareBrowserError", () => {
   for (const filename of [
     "webkit-masked-url://hidden/",
     "chrome-extension://abcdefghijklmnop/content.js",
@@ -88,7 +110,7 @@ test("drops browser extension and stackless third-party noise in sanitizeBrowser
         ],
       },
     };
-    expect(sanitizeBrowserError(extensionEvent, "wiki-sjer-red")).toBeNull();
+    expect(prepareBrowserError(extensionEvent, "wiki-sjer-red")).toBeNull();
   }
 
   const stacklessUnhandled: ErrorEvent = {
@@ -106,7 +128,7 @@ test("drops browser extension and stackless third-party noise in sanitizeBrowser
       ],
     },
   };
-  expect(sanitizeBrowserError(stacklessUnhandled, "wiki-sjer-red")).toBeNull();
+  expect(prepareBrowserError(stacklessUnhandled, "wiki-sjer-red")).toBeNull();
 
   const mixedWithFirstParty: ErrorEvent = {
     type: undefined,
@@ -125,14 +147,14 @@ test("drops browser extension and stackless third-party noise in sanitizeBrowser
       ],
     },
   };
-  expect(sanitizeBrowserError(mixedWithFirstParty, "wiki-sjer-red")).toEqual({
+  expect(prepareBrowserError(mixedWithFirstParty, "wiki-sjer-red")).toEqual({
     type: undefined,
     tags: { service: "wiki-sjer-red", surface: "browser" },
     exception: {
       values: [
         {
           type: "TypeError",
-          value: "[redacted]",
+          value: "first-party bug",
           stacktrace: {
             frames: [
               { filename: "chrome-extension://abc/wrap.js" },

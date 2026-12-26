@@ -1,75 +1,14 @@
 import * as Sentry from "@sentry/bun";
 import {
-  bugsinkServerOptions,
+  reportingServerOptions,
   resolveErrorsDsn,
-  sanitizeServerError,
+  type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
-import { TRPCError } from "@trpc/server";
-import { getHTTPStatusCodeFromError } from "@trpc/server/http";
-import { HTTPException } from "hono/http-exception";
 
 let initializedDsn: string | undefined;
 
-const PRISMA_ERROR_CODE = /^P\d{4}$/u;
-
-function prismaCode(error: Error): string | undefined {
-  // Each application owns its own generated Prisma client.
-  if (error.name !== "PrismaClientKnownRequestError" || !("code" in error)) {
-    return undefined;
-  }
-  const code = error.code;
-  return typeof code === "string" && PRISMA_ERROR_CODE.test(code)
-    ? code
-    : undefined;
-}
-
-function httpStatus(error: Error): string | undefined {
-  let status: number | undefined;
-  if (error instanceof HTTPException) status = error.status;
-  else if (error instanceof TRPCError)
-    status = getHTTPStatusCodeFromError(error);
-  if (
-    status !== undefined &&
-    Number.isInteger(status) &&
-    status >= 400 &&
-    status <= 599
-  ) {
-    return String(status);
-  }
-  return undefined;
-}
-
-function consoleDiagnostics(error: unknown): Record<string, string> {
-  let cause = error;
-  let code: string | undefined;
-  let status: string | undefined;
-  for (let depth = 0; depth < 16 && cause instanceof Error; depth++) {
-    code ??= prismaCode(cause);
-    status ??= httpStatus(cause);
-    if (code !== undefined && status !== undefined) break;
-    cause = cause.cause;
-  }
-  return {
-    ...(code === undefined ? {} : { prismaCode: code }),
-    ...(status === undefined ? {} : { httpStatus: status }),
-  };
-}
-
-/** Redact the SDK event, then retain diagnostic codes from the actual thrown error. */
-export function sanitizeConsoleError(
-  event: Sentry.ErrorEvent,
-  originalException: unknown,
-  replacement?: string,
-): Sentry.ErrorEvent {
-  const sanitized = sanitizeServerError(event, replacement);
-  try {
-    const tags = consoleDiagnostics(originalException);
-    if (Object.keys(tags).length > 0) sanitized.tags = tags;
-  } catch {
-    // A thrown object can have accessors. Still send the redacted event.
-  }
-  return sanitized;
-}
+/** Reports a failure with facts about the request or work that failed. */
+export type ReportError = (error: unknown, context?: ErrorContext) => void;
 
 type ConsoleErrorReportingConfig = {
   readonly dsn: string | undefined;
@@ -94,7 +33,7 @@ export function consoleErrorReportingFromEnv(
 /** Initialize only when a service explicitly supplies a DSN through bootstrap. */
 export function consoleErrorReporter(
   config: ConsoleErrorReportingConfig,
-): ((error: unknown) => void) | undefined {
+): ReportError | undefined {
   const { dsn, environment, release } = config;
   if (dsn === undefined || dsn === "") return undefined;
   if (initializedDsn !== undefined && initializedDsn !== dsn) {
@@ -103,29 +42,19 @@ export function consoleErrorReporter(
     );
   }
   if (initializedDsn === undefined) {
-    Sentry.init({
-      ...bugsinkServerOptions({
-        dsn,
-        environment,
-        release,
-      }),
-      // Console middleware reports failures itself; disable automatic hooks to
-      // avoid capturing the same exception twice or taking over OTel tracing.
-      defaultIntegrations: false,
-      enableOpenTelemetrySetup: false,
-      beforeSend: (event, hint) =>
-        sanitizeConsoleError(event, hint.originalException),
-    });
+    Sentry.init(reportingServerOptions({ dsn, environment, release }));
     initializedDsn = dsn;
   }
-  return (error) => {
-    Sentry.captureException(error);
-  };
+  return reportConsoleError;
 }
 
 /** Report a caught background or non-console listener failure, if enabled. */
-export function reportConsoleError(error: unknown): void {
-  if (initializedDsn !== undefined) Sentry.captureException(error);
+export function reportConsoleError(
+  error: unknown,
+  context: ErrorContext = {},
+): void {
+  if (initializedDsn !== undefined)
+    Sentry.captureException(error, { tags: context });
 }
 
 /** Initialize before importing a service and flush any failed startup. */

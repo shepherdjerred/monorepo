@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/browser";
 import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
-import { sanitizeBrowserError } from "@shepherdjerred/bugsink-config/browser";
+import { prepareBrowserError } from "@shepherdjerred/bugsink-config/browser";
 import {
   CONSOLE_ERROR_PROJECTS,
   type OperatorConsoleId,
@@ -30,7 +30,7 @@ export function initConsoleBrowserErrors(options: {
     }),
     initialScope: { tags: { service: options.service, surface: "browser" } },
     beforeSend(event) {
-      return sanitizeBrowserError(event, options.service);
+      return prepareBrowserError(event, options.service);
     },
   });
 }

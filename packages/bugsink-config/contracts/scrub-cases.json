@@ -1,0 +1,160 @@
+{
+  "text": [
+    {
+      "name": "keeps an ordinary message",
+      "input": "Cannot read properties of undefined (reading 'id') for player Steve",
+      "output": "Cannot read properties of undefined (reading 'id') for player Steve"
+    },
+    {
+      "name": "keeps token counts and parser tokens",
+      "input": "Unexpected token < in JSON; max_tokens: 4096",
+      "output": "Unexpected token < in JSON; max_tokens: 4096"
+    },
+    {
+      "name": "keeps ids, paths and plain URLs",
+      "input": "GET https://hub.example.test/api/issues/8f14e45f?limit=50 failed in /app/src/a.ts:12",
+      "output": "GET https://hub.example.test/api/issues/8f14e45f?limit=50 failed in /app/src/a.ts:12"
+    },
+    {
+      "name": "bearer token",
+      "input": "request had Authorization: Bearer abc.def-123",
+      "output": "request had Authorization: Bearer [REDACTED]"
+    },
+    {
+      "name": "bearer token alone",
+      "input": "sent Bearer abc.def-123 upstream",
+      "output": "sent Bearer [REDACTED] upstream"
+    },
+    {
+      "name": "basic authorization",
+      "input": "authorization: Basic dXNlcjpwYXNz",
+      "output": "authorization: Basic [REDACTED]"
+    },
+    {
+      "name": "authorization inside a command keeps the rest",
+      "input": "curl -H 'Authorization: Bearer abc.def' https://api.example.test/v1",
+      "output": "curl -H 'Authorization: Bearer [REDACTED]' https://api.example.test/v1"
+    },
+    {
+      "name": "authorization with an unknown scheme",
+      "input": "authorization: Custom abc def",
+      "output": "authorization: [REDACTED]"
+    },
+    {
+      "name": "authorization in JSON",
+      "input": "{\"authorization\":\"Bearer abc.def\",\"page\":2}",
+      "output": "{\"authorization\":\"Bearer [REDACTED]\",\"page\":2}"
+    },
+    {
+      "name": "cookie header to the end of its line",
+      "input": "Cookie: a=1; session=xyz\nnext line",
+      "output": "Cookie: [REDACTED]\nnext line"
+    },
+    {
+      "name": "password in a connection URL",
+      "input": "connect postgres://app:hunter2@db.example.test:5432/app failed",
+      "output": "connect postgres://[REDACTED]@db.example.test:5432/app failed"
+    },
+    {
+      "name": "secret query parameters",
+      "input": "GET https://api.example.test/v1?api_key=abc123&page=2 401",
+      "output": "GET https://api.example.test/v1?api_key=[REDACTED]&page=2 401"
+    },
+    {
+      "name": "signed URL",
+      "input": "https://s3.example.test/o?X-Amz-Expires=60&X-Amz-Signature=deadbeef",
+      "output": "https://s3.example.test/o?X-Amz-Expires=60&X-Amz-Signature=[REDACTED]"
+    },
+    {
+      "name": "secret assignment",
+      "input": "DB_PASSWORD=hunter2 PORT=80",
+      "output": "DB_PASSWORD=[REDACTED] PORT=80"
+    },
+    {
+      "name": "secret assignment behind another name",
+      "input": "error: DB_PASSWORD=aaaa rejected",
+      "output": "error: DB_PASSWORD=[REDACTED] rejected"
+    },
+    {
+      "name": "secret in JSON",
+      "input": "{\"access_token\":\"aa\\\"aa\",\"page\":2}",
+      "output": "{\"access_token\":\"[REDACTED]\",\"page\":2}"
+    },
+    {
+      "name": "printed object",
+      "input": "{ password: 'aaaa', page: 2 }",
+      "output": "{ password: '[REDACTED]', page: 2 }"
+    },
+    {
+      "name": "quoted assignment with a space",
+      "input": "password=\"aaaa aaaa\" host=db",
+      "output": "password=\"[REDACTED]\" host=db"
+    },
+    {
+      "name": "URL inside a query parameter",
+      "input": "https://a.example.test/cb?next=https://b.example.test/x?token=aaaa&page=2",
+      "output": "https://a.example.test/cb?next=https://b.example.test/x?token=[REDACTED]&page=2"
+    },
+    {
+      "name": "JSON that was cut off",
+      "input": "{\"password\":\"aaaa",
+      "output": "{\"password\":\"[REDACTED]\""
+    },
+    {
+      "name": "JSON inside JSON",
+      "input": "{\"body\":\"{\\\"password\\\":\\\"aaaa\\\",\\\"page\\\":2}\"}",
+      "output": "{\"body\":\"{\\\"password\\\":\\\"[REDACTED]\\\",\\\"page\\\":2}\"}"
+    },
+    {
+      "name": "keeps empty values and looks inside objects",
+      "input": "{\"token\":null,\"secret\":{\"page\":2,\"password\":\"aaaa\"}}",
+      "output": "{\"token\":null,\"secret\":{\"page\":2,\"password\":\"[REDACTED]\"}}"
+    },
+    {
+      "name": "GitHub token",
+      "input": "remote rejected ghp_aaaaaaaaaaaaaaaa",
+      "output": "remote rejected [REDACTED]"
+    },
+    {
+      "name": "provider key",
+      "input": "Incorrect API key provided: sk-proj-aaaaaaaaaaaaaaaa",
+      "output": "Incorrect API key provided: [REDACTED]"
+    },
+    {
+      "name": "JSON web token",
+      "input": "bad jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl here",
+      "output": "bad jwt [REDACTED] here"
+    },
+    {
+      "name": "Discord webhook",
+      "input": "POST https://discord.com/api/webhooks/123456/abcDEF_123 404",
+      "output": "POST [REDACTED] 404"
+    }
+  ],
+  "keys": {
+    "secret": [
+      "password",
+      "Authorization",
+      "cookie",
+      "Set-Cookie",
+      "x-api-key",
+      "accessToken",
+      "refresh_token",
+      "client_secret",
+      "privateKey",
+      "DB_PASSWORD",
+      "ERRORS_DSN",
+      "SECRET_KEY"
+    ],
+    "plain": [
+      "route",
+      "requestId",
+      "tokenCount",
+      "maxTokens",
+      "author",
+      "keyboard",
+      "traceId",
+      "primaryKey"
+    ]
+  }
+}
