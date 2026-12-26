@@ -63,6 +63,7 @@ model MediaReleaseDate {
   observedAt DateTime
 
   @@index([region, date, mediaId])
+  @@index([mediaId])
 }
 
 // Network worker only. Original artwork must survive a cache clear or a

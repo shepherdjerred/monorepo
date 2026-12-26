@@ -214,3 +214,18 @@ test("post-download status follows the current edition, attempt and coordinator"
     "importProgress",
   );
 });
+
+test("one request for only new episodes does not break the whole list", async () => {
+  const f = await activeDownload();
+  const from = new Date("2026-12-24T00:00:00.000Z");
+  await f.db.mediaRequest.update({
+    where: { id: f.request.id },
+    data: { newEpisodesFrom: from },
+  });
+  expect(await f.app.listRequests(f.member)).toEqual([
+    expect.objectContaining({
+      id: f.request.id,
+      newEpisodesFrom: from.toISOString(),
+    }),
+  ]);
+});

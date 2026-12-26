@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { requireOwner } from "#application/errors.ts";
@@ -47,6 +48,10 @@ const requestListOrder = [
   { updatedAt: "desc" },
   { id: "desc" },
 ] satisfies Prisma.MediaRequestOrderByWithRelationInput[];
+
+type RequestRow = Omit<z.input<typeof RequestListSchema>[number], "media"> & {
+  media: { id: string };
+};
 
 export class PrismaMediaApplication
   extends PrismaMediaCommands
@@ -140,7 +145,8 @@ export class PrismaMediaApplication
         requests.map((request) => rootMedia(request.media)),
       );
       return RequestListSchema.parse(
-        requests.map((request) => {
+        // Typed, so a value the page cannot read fails here and not on Home.
+        requests.map((request): RequestRow => {
           const download = downloads.get(request.id);
           const movieScope = movieScopes.get(request.id);
           const importProgress =
@@ -151,6 +157,7 @@ export class PrismaMediaApplication
           const app = arrivingFrom(rootMedia(request.media));
           return {
             ...request,
+            newEpisodesFrom: request.newEpisodesFrom?.toISOString() ?? null,
             ...rootReference(request.media),
             ...(app === undefined ? {} : { arrivingFrom: app }),
             ...(stuckRequest === undefined ? {} : { stuck: stuckRequest }),
