@@ -10,6 +10,11 @@ import {
   actorSummarySelect,
   presentActor,
 } from "#infrastructure/issue-repository.ts";
+import { Mentions } from "#infrastructure/mentions/index.ts";
+import {
+  BacklinksResultSchema,
+  MentionsInputSchema,
+} from "#shared/mentions.ts";
 import {
   BulkUpdateIssuesSchema,
   ColorSchema,
@@ -322,6 +327,14 @@ export const appRouter = t.router({
       )
       .query(({ ctx, input }) =>
         ctx.issues.search(input.query, input.teamKey, input.includeArchived),
+      ),
+  }),
+  mentions: t.router({
+    byRef: procedure
+      .input(MentionsInputSchema)
+      .output(BacklinksResultSchema)
+      .query(({ ctx, input }) =>
+        (ctx.mentions ?? new Mentions(ctx.issues.database)).byRef(input),
       ),
   }),
   actors: t.router({

@@ -382,16 +382,16 @@
     "packages/incidents": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9819,
-        "modules": 50,
-        "transitivePairs": 407,
-        "edgesPerModule": 3.68,
-        "exports": 374,
+        "sourceLines": 10655,
+        "modules": 56,
+        "transitivePairs": 477,
+        "edgesPerModule": 3.7,
+        "exports": 391,
         "entryPoints": 7,
         "versionedIds": 0,
-        "workspaceDeps": 9
+        "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "Added @shepherdjerred/ops-model for shared entity-ref mention parsing (D17 read-time backlinks) alongside main's @shepherdjerred/bugsink-config addition."
     },
     "packages/llm-observability": {
       "mode": "growing",

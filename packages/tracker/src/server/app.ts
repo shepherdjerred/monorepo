@@ -11,14 +11,17 @@ import { appRouter } from "./router.ts";
 import type { RouterContext } from "./rpc.ts";
 import { createEventsStream, type EventsRouteOptions } from "./events-route.ts";
 import type { Attachments } from "#infrastructure/attachments.ts";
+import { Mentions } from "#infrastructure/mentions/index.ts";
 import { TrackerError } from "#domain/error.ts";
 import { ActorSchema } from "#shared/actor.ts";
 import { avatarSvg } from "#shared/avatar.ts";
 import { CLIENT_REQUEST_ID_HEADER } from "#shared/live-updates.ts";
+import { MentionsInputSchema } from "#shared/mentions.ts";
 import { traceRequest, reportError } from "#infrastructure/observability.ts";
 
-type AppOptions = Omit<RouterContext, "requestId" | "liveEvents"> &
+type AppOptions = Omit<RouterContext, "requestId" | "liveEvents" | "mentions"> &
   EventsRouteOptions & {
+    mentions?: Mentions | undefined;
     attachments: Attachments;
     attachmentMaxBytes: () => Promise<number>;
     /** The built browser client; defaults to this package's `dist/client`. */
@@ -43,6 +46,28 @@ function reportProcedureError({
         operation: type,
       },
     );
+}
+
+function registerMentionsRoute(app: Hono, options: AppOptions): Mentions {
+  const mentions = options.mentions ?? new Mentions(options.issues.database);
+  app.get("/api/mentions", async (c) => {
+    const rawLimit = c.req.query("limit");
+    const parsed = MentionsInputSchema.safeParse({
+      ref: c.req.query("ref") ?? "",
+      ...(rawLimit === undefined ? {} : { limit: Number(rawLimit) }),
+    });
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: "Invalid mentions query",
+          details: z.treeifyError(parsed.error),
+        },
+        400,
+      );
+    }
+    return c.json(await mentions.byRef(parsed.data), 200);
+  });
+  return mentions;
 }
 
 export function createApp(options: AppOptions) {
@@ -185,6 +210,7 @@ export function createApp(options: AppOptions) {
           );
     },
   );
+  const mentions = registerMentionsRoute(app, options);
   const events = createEventsStream(options);
   app.all("/trpc/*", (c) =>
     fetchRequestHandler({
@@ -194,6 +220,7 @@ export function createApp(options: AppOptions) {
       onError: reportProcedureError,
       createContext: () => ({
         ...options,
+        mentions,
         liveEvents: events.liveEvents,
         requestId: c.res.headers.get("x-request-id") ?? crypto.randomUUID(),
       }),

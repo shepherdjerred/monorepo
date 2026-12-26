@@ -162,6 +162,43 @@ export function createInMemoryIncidentsRepository(): IncidentsRepository {
 
     timeline: (incidentId) => run(() => [...(events.get(incidentId) ?? [])]),
 
+    findMentionCandidates: (query) =>
+      run(() => {
+        const lowerTokens = query.tokens.map((token) => token.toLowerCase());
+        const lowerLinkRefs = new Set(
+          query.linkRefs.map((ref) => ref.toLowerCase()),
+        );
+        const linkKinds = new Set(query.linkKinds);
+        const hasToken = (text: string | null | undefined) => {
+          if (text === null || text === undefined || text === "") return false;
+          const lower = text.toLowerCase();
+          return lowerTokens.some((token) => lower.includes(token));
+        };
+        return [...incidents.values()]
+          .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+          .flatMap((incident) => {
+            const incidentEvents = events.get(incident.id) ?? [];
+            const linkHit = incident.links.some(
+              (link) =>
+                (linkKinds.has(link.kind) &&
+                  lowerLinkRefs.has(link.ref.toLowerCase())) ||
+                hasToken(link.ref) ||
+                hasToken(link.url),
+            );
+            const textHit =
+              hasToken(incident.title) ||
+              hasToken(incident.summary) ||
+              hasToken(incident.impact) ||
+              hasToken(incident.exitCondition) ||
+              hasToken(incident.resolutionNote) ||
+              incidentEvents.some((event) => hasToken(event.body));
+            return linkHit || textHit
+              ? [{ incident, events: [...incidentEvents] }]
+              : [];
+          })
+          .slice(0, query.limit);
+      }),
+
     create: (transition) => run(() => prepareCreate(transition)()),
 
     commit: (previous, transition) =>

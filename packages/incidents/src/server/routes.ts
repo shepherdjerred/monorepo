@@ -11,8 +11,10 @@ import {
   parseIncidentNumber,
   type IncidentStreamFrame,
 } from "#shared/contract.ts";
+import { MentionsInputSchema } from "#shared/mentions-contract.ts";
 import { AlertmanagerWebhookSchema } from "#shared/alertmanager.ts";
 import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
+import { IncidentError } from "#domain/errors.ts";
 import { hasBearer } from "#server/bearer.ts";
 import type { IncidentEventBus } from "#server/event-bus.ts";
 import type { IncidentsService } from "#server/service.ts";
@@ -131,6 +133,28 @@ export function registerIncidentRoutes(
       );
     const identifier = number === null ? null : incidentIdentifier(number);
     return streamSSE(context, (stream) => pump(stream, options, identifier));
+  });
+
+  app.get("/mentions", async (context) => {
+    const rawLimit = context.req.query("limit");
+    const parsed = MentionsInputSchema.safeParse({
+      ref: context.req.query("ref") ?? "",
+      ...(rawLimit === undefined ? {} : { limit: Number(rawLimit) }),
+    });
+    if (!parsed.success) {
+      return context.json(
+        { error: "Invalid mentions query", issues: parsed.error.issues },
+        400,
+      );
+    }
+    try {
+      return context.json(await options.service.mentions(parsed.data), 200);
+    } catch (error: unknown) {
+      if (error instanceof IncidentError && error.code === "BAD_REQUEST") {
+        return context.json({ error: error.message }, 400);
+      }
+      throw error;
+    }
   });
 
   app.post("/alertmanager", async (context) => {

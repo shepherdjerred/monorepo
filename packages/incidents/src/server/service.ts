@@ -59,6 +59,7 @@ import {
   type Decide,
   type ServiceOptions,
 } from "#server/service-core.ts";
+import { createMentionsQuery } from "#server/service-mentions.ts";
 import { createSignalIngest } from "#server/service-signals.ts";
 import { presentAt } from "#server/read-model.ts";
 
@@ -85,11 +86,9 @@ export function createIncidentsService(options: ServiceOptions) {
 
   const list = async (
     input: Out<typeof ListIncidentsInputSchema>,
-  ): Promise<IncidentSummary[]> => {
-    // The repository orders open listings by priority before the limit.
-    const records = await repository.listIncidents(input);
-    return core.summaries(records);
-  };
+  ): Promise<IncidentSummary[]> =>
+    core.summaries(await repository.listIncidents(input));
+  const mentions = createMentionsQuery(options);
 
   const check = async (
     input: Out<typeof CheckIncidentsInputSchema>,
@@ -290,6 +289,7 @@ export function createIncidentsService(options: ServiceOptions) {
     ready: () => repository.ping(),
     close: () => repository.close(),
     list,
+    mentions,
     check,
     byRef: async (ref: string) => detailOf(await core.load(ref)),
     declare: declareIncident,

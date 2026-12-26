@@ -1666,6 +1666,7 @@
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
+        "@shepherdjerred/ops-model": "workspace:*",
         "@tanstack/react-query": "^5.101.2",
         "@tanstack/react-router": "catalog:",
         "@trpc/server": "^11.18.0",

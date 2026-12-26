@@ -19,6 +19,7 @@ import {
   staleRevision,
   type IncidentConflictDetail,
 } from "#domain/errors.ts";
+import type { BacklinkSourceRunner } from "#domain/mentions.ts";
 import type {
   ActorRef,
   DomainContext,
@@ -60,6 +61,10 @@ export type ServiceOptions = {
   readonly newId: () => string;
   readonly newToken: () => string;
   readonly agents?: IncidentsAgentsReporter | undefined;
+  /** Additional read-time backlink sources aggregated alongside local incidents. */
+  readonly backlinkSources?: readonly BacklinkSourceRunner[] | undefined;
+  /** Per-source timeout for read-time backlink aggregation (ms). */
+  readonly backlinkTimeoutMs?: number | undefined;
 };
 
 export function actorRef(actor: ActorRecord): ActorRef {
