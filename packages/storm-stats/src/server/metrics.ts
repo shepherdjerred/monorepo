@@ -42,6 +42,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   WORLD_CHANGES_API_PATH,
   PROTECTION_DENIALS_API_PATH,
   "/api/v1/ingest",
+  "/api/v1/staff-records/retention",
   "/api/v1/livemap-presence",
   "/api/v1/livemap/locate-me",
   "/api/staff/network",

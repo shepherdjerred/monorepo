@@ -65,7 +65,16 @@ import {
   queryStaffSegment,
 } from "./queries/staff.ts";
 import { initializeSchema } from "./schema.ts";
-import { queryEvidenceChunk, queryModeration } from "./queries/moderation.ts";
+import {
+  isExpiredEvidence,
+  queryEvidenceChunk,
+  queryModeration,
+} from "./queries/moderation.ts";
+import { deleteEvidenceChunks } from "./ingest/staff.ts";
+import {
+  runStaffRetentionPage,
+  staffRetentionCutoffDay,
+} from "./staff-records/records.ts";
 import {
   queryProtectionDenials,
   queryStaffUnexpectedWorldChanges,
@@ -270,6 +279,25 @@ export class StormStatsStore {
 
   getEvidenceChunk(evidenceId: string, chunkIndex: number) {
     return queryEvidenceChunk(this.#db, evidenceId, chunkIndex);
+  }
+
+  isExpiredEvidence(evidenceId: string, now: Date): boolean {
+    return isExpiredEvidence(
+      this.#db,
+      evidenceId,
+      staffRetentionCutoffDay(now),
+    );
+  }
+
+  runStaffRetentionPage(
+    request: Omit<Parameters<typeof runStaffRetentionPage>[1], "onDelete">,
+  ) {
+    return runStaffRetentionPage(this.#db, {
+      ...request,
+      onDelete: (eventId) => {
+        deleteEvidenceChunks(this.#db, eventId);
+      },
+    });
   }
 
   getStaffBounces(now?: Date | string): StaffBouncesResponse {

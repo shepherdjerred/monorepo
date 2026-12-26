@@ -6,39 +6,25 @@ import {
   StaffModerationResponseSchema,
   type StaffModerationResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
+import {
+  MODERATION_LIST_LIMIT,
+  STAFF_RECORD_RETENTION_DAYS,
+} from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
-import { ApiError } from "@shepherdjerred/storm-stats/client/api.ts";
+import {
+  ApiError,
+  fetchForum,
+} from "@shepherdjerred/storm-stats/client/api.ts";
 import { formatDateTime } from "@shepherdjerred/storm-stats/client/format.ts";
+import { ChunkEvidence } from "./moderation-evidence.tsx";
 
-const FORUM = "https://ts-mc.net/storm-stats";
 const ForumViewerSchema = z.object({
   viewer: z
     .object({ id: z.number().int().positive(), username: z.string() })
     .nullable(),
   canView: z.boolean(),
 });
-
-async function fetchForum<T>(
-  path: string,
-  schema: z.ZodType<T>,
-  signal: AbortSignal,
-): Promise<T> {
-  const response = await fetch(`${FORUM}/${path}`, {
-    credentials: "include",
-    cache: "no-store",
-    signal,
-    headers: { accept: "application/json" },
-  });
-  if (!response.ok)
-    throw new ApiError(
-      response.status === 403
-        ? "Your forum account cannot view moderation records."
-        : `Forum request failed (${String(response.status)}).`,
-      response.status,
-    );
-  return schema.parse(await response.json());
-}
 
 export function useForumViewer() {
   return useQuery({
@@ -192,7 +178,7 @@ export function moderationQueryOptions(viewerId: number, player: string) {
   };
 }
 
-function Records({
+export function Records({
   data,
   viewerId,
 }: {
@@ -210,8 +196,13 @@ function Records({
           record. Signals support staff review and do not establish cheating.
           Historical records are limited to retained source data.
         </p>
+        <RetentionNote />
         {data.records.length === 0 ? (
-          <p>No records available.</p>
+          <p>
+            No records from the last {STAFF_RECORD_RETENTION_DAYS} days. Older
+            safety records may exist in the game, so this isn’t proof of a clean
+            history.
+          </p>
         ) : (
           <ol>
             {data.records.map(({ event, playerName, chunkCount }) => (
@@ -259,81 +250,18 @@ function Records({
   );
 }
 
-function ChunkEvidence({
-  viewerId,
-  eventId,
-  count,
-}: {
-  readonly viewerId: number;
-  readonly eventId: string;
-  readonly count: number;
-}) {
-  const [index, setIndex] = useState<number | null>(null);
-  const schema = z.strictObject({
-    index: z.number().int(),
-    count: z.number().int(),
-    text: z.string(),
-  });
-  const query = useQuery({
-    queryKey: ["storm-evidence-chunk", viewerId, eventId, index],
-    queryFn: ({ signal }) =>
-      fetchForum(
-        `evidence?event=${encodeURIComponent(eventId)}&chunk=${String(index)}`,
-        schema,
-        signal,
-      ),
-    enabled: index !== null,
-    retry: false,
-    gcTime: 0,
-  });
+export function RetentionNote() {
   return (
-    <div>
-      <button
-        type="button"
-        className="btn"
-        onClick={() => {
-          setIndex(index === null ? 0 : null);
-        }}
-      >
-        {index === null ? "View evidence parts" : "Close evidence"}
-      </button>
-      {index === null ? null : (
-        <>
-          <p>
-            Part {index + 1} of {count}. Original JSON, split into parts.
-          </p>
-          <button
-            type="button"
-            className="btn"
-            disabled={index === 0}
-            onClick={() => {
-              setIndex(index - 1);
-            }}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={index + 1 >= count}
-            onClick={() => {
-              setIndex(index + 1);
-            }}
-          >
-            Next
-          </button>
-          {query.isFetching ? (
-            <p>Loading part…</p>
-          ) : query.isError ? (
-            <p role="alert">Unable to load this part.</p>
-          ) : (
-            <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {query.data?.text}
-            </pre>
-          )}
-        </>
-      )}
-    </div>
+    <p>
+      This page shows the newest {MODERATION_LIST_LIMIT} records. Safety records
+      are kept here for {STAFF_RECORD_RETENTION_DAYS} days; bans, kicks,
+      warnings and mutes have no time limit. For other safety records, run{" "}
+      <code>/safety search &lt;player&gt; before:&lt;date&gt; [text]</code> in
+      the game, for example <code>before:2026-11-25</code>. It shows the 20
+      newest matches from before that UTC date, and the command for older ones.{" "}
+      <code>/history &lt;player&gt;</code> lists recent bans, kicks and
+      warnings, but not mutes.
+    </p>
   );
 }
 

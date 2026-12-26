@@ -15,6 +15,7 @@ import {
   flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { STORM_STATS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   blackboxProbeIngressRule,
@@ -38,7 +39,7 @@ export const STORM_STATS_ACTIVE = true;
 const STORM_STATS_PUBLIC_PORT = 7420;
 const STORM_STATS_ADMIN_PORT = 7421;
 /** The Storm game server posts its stats outbox here. */
-export const STORM_STATS_INGEST_PORT = 7422;
+export const STORM_STATS_INGEST_PORT = STORM_STATS_INGEST_ENDPOINT.port;
 
 export function createStormStatsDeployment(chart: Chart) {
   const webService = new FirstPartyWebService(
@@ -145,6 +146,16 @@ export function createStormStatsDeployment(chart: Chart) {
             blackboxProbeIngressRule(STORM_STATS_ADMIN_PORT),
             {
               from: [nsPeer("minecraft-tsmc")],
+              ports: [tcp(STORM_STATS_INGEST_PORT)],
+            },
+            // The daily staff record retention Activity.
+            {
+              from: [
+                {
+                  ...nsPeer("temporal"),
+                  podSelector: { matchLabels: { component: "infra-worker" } },
+                },
+              ],
               ports: [tcp(STORM_STATS_INGEST_PORT)],
             },
           ],

@@ -5,6 +5,7 @@ import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import {
   createStormStatsBehaviorResolver,
   loadStormStatsBootstrap,
+  readStaffRetentionMode,
   type EnvMap,
 } from "./config.ts";
 import { initStormStatsFlags, shutdownStormStatsFlags } from "./flags.ts";
@@ -145,6 +146,11 @@ export async function startStormStatsServer(
         store,
         ingestToken: bootstrap.ingestToken,
         ingestEnabled: () => behavior.value("ingestEnabled"),
+        staffRetentionMode: () =>
+          readStaffRetentionMode({
+            environmentStage: bootstrap.environment,
+            flagsDisabled: !flagsInitialized,
+          }),
         metrics,
         liveMapPresence,
       });

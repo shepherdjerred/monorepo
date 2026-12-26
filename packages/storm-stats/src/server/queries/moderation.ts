@@ -1,17 +1,36 @@
 import type { Database } from "bun:sqlite";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   StaffRecordSchema,
   type StaffModerationResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
+import { MODERATION_LIST_LIMIT } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { StaffStandingEventSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import {
+  listNewestStaffRecords,
+  readStaffRecordPart,
+} from "@shepherdjerred/storm-stats/server/staff-records/records.ts";
 import { findPlayerRowByIdOrName } from "./players.ts";
 
-type RecordRow = {
-  payload_json: string;
-  player_name: string | null;
-  chunk_count: number | null;
-};
+/** `sql` yields `id` and `value`, and holds `(?)` where the ids go. */
+function lookup<T>(
+  db: Database,
+  sql: string,
+  ids: readonly string[],
+  value: z.ZodType<T>,
+): ReadonlyMap<string, T> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const marks = unique.map(() => "?").join(", ");
+  return new Map(
+    db
+      .query<{ id: string; value: unknown }, string[]>(
+        sql.replace("(?)", `(${marks})`),
+      )
+      .all(...unique)
+      .map((row) => [row.id, value.parse(row.value)]),
+  );
+}
 
 export function queryModeration(
   db: Database,
@@ -20,15 +39,30 @@ export function queryModeration(
   const player =
     idOrName === undefined ? null : findPlayerRowByIdOrName(db, idOrName);
   if (idOrName !== undefined && player === null) return null;
-  const sql = `SELECT r.payload_json, p.name AS player_name,
-    COALESCE((SELECT MAX(chunk_count) FROM staff_evidence_chunks WHERE evidence_id = r.event_id), (SELECT MAX(chunk_count) FROM staff_moderation_chunks WHERE record_id = r.event_id), (length(r.payload_json) + 4095) / 4096) AS chunk_count
-    FROM staff_records r LEFT JOIN players p ON p.uuid = r.player_uuid
-    ${player === null ? "" : "WHERE r.player_uuid = ?"}
-    ORDER BY r.occurred_at DESC, r.event_id DESC LIMIT 200`;
-  const rows =
-    player === null
-      ? db.query<RecordRow, []>(sql).all()
-      : db.query<RecordRow, [string]>(sql).all(player.uuid);
+  const rows = listNewestStaffRecords(
+    db,
+    player?.uuid ?? null,
+    MODERATION_LIST_LIMIT,
+  );
+  const names = lookup(
+    db,
+    "SELECT uuid AS id, name AS value FROM players WHERE uuid IN (?)",
+    rows.map((row) => row.player_uuid),
+    z.string(),
+  );
+  const eventIds = rows.map((row) => row.event_id);
+  const evidenceChunks = lookup(
+    db,
+    "SELECT evidence_id AS id, MAX(chunk_count) AS value FROM staff_evidence_chunks WHERE evidence_id IN (?) GROUP BY evidence_id",
+    eventIds,
+    z.number(),
+  );
+  const moderationChunks = lookup(
+    db,
+    "SELECT record_id AS id, MAX(chunk_count) AS value FROM staff_moderation_chunks WHERE record_id IN (?) GROUP BY record_id",
+    eventIds,
+    z.number(),
+  );
   const brands =
     player === null
       ? []
@@ -74,8 +108,11 @@ export function queryModeration(
       event: summarizeRecord(
         StaffRecordSchema.parse(JSON.parse(row.payload_json) as unknown),
       ),
-      playerName: row.player_name?.slice(0, 64) ?? null,
-      chunkCount: row.chunk_count,
+      playerName: names.get(row.player_uuid)?.slice(0, 64) ?? null,
+      chunkCount:
+        evidenceChunks.get(row.event_id) ??
+        moderationChunks.get(row.event_id) ??
+        row.part_count,
     })),
     brands,
     lifetimeMining,
@@ -140,18 +177,20 @@ export function queryEvidenceChunk(
   chunkIndex: number,
 ) {
   // A summary row is written only after all chunks have arrived.
+  const inline = readStaffRecordPart(db, evidenceId, chunkIndex);
+  if (inline === null) return null;
   const row = db
     .query<{ data: string; chunk_count: number }, [string, number]>(
-      `SELECT c.data, c.chunk_count FROM staff_evidence_chunks c
-     JOIN staff_records r ON r.event_id = c.evidence_id
-     WHERE c.evidence_id = ?1 AND c.chunk_index = ?2
+      `SELECT data, chunk_count FROM staff_evidence_chunks
+     WHERE evidence_id = ?1 AND chunk_index = ?2
      UNION ALL
-     SELECT c.data, c.chunk_count FROM staff_moderation_chunks c
-     JOIN staff_records r ON r.event_id = c.record_id
-     WHERE c.record_id = ?1 AND c.chunk_index = ?2`,
+     SELECT data, chunk_count FROM staff_moderation_chunks
+     WHERE record_id = ?1 AND chunk_index = ?2`,
     )
     .get(evidenceId, chunkIndex);
-  if (row === null) return queryInlineEvidenceChunk(db, evidenceId, chunkIndex);
+  if (row === null) {
+    return chunkIndex >= inline.count ? null : { index: chunkIndex, ...inline };
+  }
   const bytes = Buffer.from(row.data, "base64");
   const prefix = precedingBytes(db, evidenceId, chunkIndex, bytes);
   const end = completeUtf8End(bytes, chunkIndex + 1 < row.chunk_count);
@@ -164,19 +203,23 @@ export function queryEvidenceChunk(
   };
 }
 
-function queryInlineEvidenceChunk(
+/**
+ * Whether a record that is no longer stored was safety evidence from before the
+ * retention cutoff. Ingest's ledger still knows its date, except for a record
+ * that arrived in chunks: the ledger lists its chunks, not the record.
+ */
+export function isExpiredEvidence(
   db: Database,
   evidenceId: string,
-  chunkIndex: number,
-) {
-  const row = db
-    .query<{ text: string; count: number }, [number, string]>(
-      "SELECT substr(payload_json, ?, 4096) AS text, (length(payload_json) + 4095) / 4096 AS count FROM staff_records WHERE event_id = ?",
+  cutoffDay: string,
+): boolean {
+  if (readStaffRecordPart(db, evidenceId, 0) !== null) return false;
+  const ledger = db
+    .query<{ occurred_at: string }, [string]>(
+      "SELECT occurred_at FROM processed_events WHERE event_id = ? AND event_type = 'staff_evidence'",
     )
-    .get(chunkIndex * 4096 + 1, evidenceId);
-  return row === null || chunkIndex >= row.count
-    ? null
-    : { index: chunkIndex, count: row.count, text: row.text };
+    .get(evidenceId);
+  return ledger !== null && ledger.occurred_at < cutoffDay;
 }
 
 function precedingBytes(
@@ -187,11 +230,10 @@ function precedingBytes(
 ): Buffer {
   if (chunkIndex > 0 && bytes.length > 0 && ((bytes[0] ?? 0) & 0xc0) === 0x80) {
     const previous = db
-      .query<
-        { data: string },
-        [string, number]
-      >(`SELECT data FROM staff_evidence_chunks WHERE evidence_id = ?1 AND chunk_index = ?2
-      UNION ALL SELECT data FROM staff_moderation_chunks WHERE record_id = ?1 AND chunk_index = ?2`)
+      .query<{ data: string }, [string, number]>(
+        `SELECT data FROM staff_evidence_chunks WHERE evidence_id = ?1 AND chunk_index = ?2
+      UNION ALL SELECT data FROM staff_moderation_chunks WHERE record_id = ?1 AND chunk_index = ?2`,
+      )
       .get(evidenceId, chunkIndex - 1);
     if (previous === null) throw new Error("Missing previous evidence chunk");
     const prior = Buffer.from(previous.data, "base64");

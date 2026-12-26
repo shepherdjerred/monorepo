@@ -115,7 +115,7 @@ import * as discordArchive from "./discord-archive/discord-archive.ts";
 import * as discordArchivePublishStats from "./discord-archive/discord-archive-publish-stats.ts";
 import * as glitterRefresh from "./glitter/glitter-context-refresh.ts";
 import * as glitterAudit from "./glitter/glitter-context-audit.ts";
-import { runMainVulnScanWorkflow as runMainVulnScanWorkflowImplementation } from "./ci/main-vuln-scan.ts";
+import * as vulnScan from "./ci/main-vuln-scan.ts";
 import * as linkRotScan from "./link-rot-scan.ts";
 import { runScheduleRehearsalWorkflow as runScheduleRehearsalWorkflowImplementation } from "./schedule-rehearsal.ts";
 import type { ScheduleRehearsalResult } from "#activities/scout/schedule-rehearsal.ts";
@@ -158,11 +158,11 @@ export const workerDeploymentCanaryWorkflow = (
 export const fetchSkillCappedManifest = (): Promise<void> =>
   _fetchSkillCappedManifest();
 export const runKometaWorkflow = () => runKometaWorkflowImplementation();
-export const runMainVulnScanWorkflow = () =>
-  runMainVulnScanWorkflowImplementation();
+export const runMainVulnScanWorkflow = vulnScan.runMainVulnScanWorkflow;
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
 export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
+export const runStormStaffRetention = maintenanceWorkflows.stormStaffRetention;
 export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
 export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;

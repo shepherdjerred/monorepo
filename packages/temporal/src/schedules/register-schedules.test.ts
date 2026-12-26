@@ -487,6 +487,7 @@ test.each([
   "the-storm-rwf-recording-archive",
   "artifacts-cleanup",
   "hub-retention-purge",
+  "storm-staff-retention",
   "starlight-karma-recap",
   "delivery-artifact-retention",
 ])("%s starts paused until its new Workflow is deployed", (scheduleId) => {
@@ -731,6 +732,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runCiWorkspaceReaperWorkflow",
   "runTrackerAttachmentCleanup",
   "runHubRetentionPurge",
+  "runStormStaffRetention",
   "runBrowserFreshnessCheck",
   "runMergeTick",
   "runStarlightKarmaRecap",

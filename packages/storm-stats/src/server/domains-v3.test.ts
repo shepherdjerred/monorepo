@@ -495,6 +495,7 @@ test("deduplicates all 4 new v3 event types and prunes server health samples old
       store,
       ingestToken: TEST_TOKEN,
       ingestEnabled: async () => true,
+      staffRetentionMode: async () => "report",
       maxBodyBytes: 65_536,
     });
     const playerUuid = "12121212-1212-4000-8000-000000000001";

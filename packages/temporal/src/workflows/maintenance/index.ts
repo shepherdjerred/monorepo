@@ -8,6 +8,7 @@ import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.
 import * as deliveryArtifactRetentionWorkflow from "#workflows/maintenance/delivery-artifact-retention.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
 import * as hubRetentionWorkflow from "#workflows/maintenance/hub-retention.ts";
+import * as stormStaffRetentionWorkflow from "#workflows/maintenance/storm-staff-retention.ts";
 import * as browserFreshnessWorkflow from "#workflows/maintenance/browser-freshness.ts";
 import * as scheduleRerunsWorkflow from "#workflows/maintenance/schedule-reruns.ts";
 import * as starlightKarmaRecapWorkflow from "#workflows/maintenance/starlight-karma-recap.ts";
@@ -23,6 +24,8 @@ export const webInsightsMonitor =
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
 export const scheduleReruns = scheduleRerunsWorkflow.runScheduleReruns;
 export const hubRetentionPurge = hubRetentionWorkflow.runHubRetentionPurge;
+export const stormStaffRetention =
+  stormStaffRetentionWorkflow.runStormStaffRetention;
 export const browserFreshness =
   browserFreshnessWorkflow.runBrowserFreshnessCheck;
 export const starlightKarmaRecap =
