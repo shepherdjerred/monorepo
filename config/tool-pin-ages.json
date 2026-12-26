@@ -7,13 +7,12 @@
       "source": "mise ls-remote bun --json"
     },
     "node": {
-      "version": "24.24.0",
-      "released": "2026-12-09T08:56:39.000Z",
-      "adopted": "2026-12-10T13:25:09.000Z",
-      "source": "https://github.com/nodejs/node/releases/tag/v24.24.0",
+      "version": "26.15.1",
+      "released": "2026-12-17T00:00:00.000Z",
+      "adopted": "2026-12-25T20:50:03.641Z",
+      "source": "mise ls-remote node --json",
       "exception": {
-        "kind": "starting-list",
-        "oldEnoughOn": "2027-01-08"
+        "kind": "targeted"
       }
     },
     "python": {
