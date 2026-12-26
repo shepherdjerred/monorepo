@@ -136,7 +136,10 @@ export async function verifyTrain(
   io: TrainLandIO,
 ): Promise<MergeTrainOutcome> {
   const currentMain = await io.main();
-  if (currentMain !== work.baseSha) {
+  // CI that ran while a sibling landed still finds failures, so let it finish.
+  const siblingLanded =
+    currentMain !== work.baseSha && currentMain === work.siblingLandedTip;
+  if (!siblingLanded && currentMain !== work.baseSha) {
     await cleanupStaleTrain(work, io);
     return {
       kind: "stale-base",
@@ -171,6 +174,14 @@ export async function verifyTrain(
     (workflow) =>
       workflow.name === "ci-complete" && workflow.state === "success",
   );
+  if (siblingLanded && complete && pipeline.status === "success") {
+    await cleanupStaleTrain(work, io);
+    return {
+      kind: "stale-base",
+      newBaseSha: currentMain,
+      reason: `Merge Train CI #${String(pipeline.number)} passed, but another train landed first; re-assembling onto ${currentMain.slice(0, 10)}.`,
+    };
+  }
   if (complete && pipeline.status === "success") {
     return {
       kind: "verified",

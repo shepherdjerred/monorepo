@@ -434,7 +434,13 @@
           "maximum": 30
         },
         "speculativeOverlap": { "type": "boolean" },
-        "trainFirst": { "default": false, "type": "boolean" }
+        "trainFirst": { "default": false, "type": "boolean" },
+        "maxParallelTrains": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        }
       },
       "required": [
         "coalesceWindowSeconds",

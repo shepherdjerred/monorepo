@@ -71,6 +71,7 @@ export async function setup(
     trainFirst: false,
     flakeRetryEnabled: true,
     ejectEnabled: false,
+    maxParallelTrains: 1,
     ...configOverrides,
   };
   const { app, module, post } = mountMergeTestApp({

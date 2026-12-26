@@ -11,6 +11,10 @@ const LandingRowSchema = z.object({
   dispatched: z.record(z.string(), z.string().nullable()),
 });
 
+const LandedRowSchema = z.object({
+  commits: z.array(z.array(z.string())),
+});
+
 export async function openLanding(sql: SQL, train: MergeTrainStatus) {
   await sql`INSERT INTO merge_train_landings(train_id, revision)
     VALUES (${train.id}, ${train.revision})`;
@@ -83,4 +87,23 @@ export async function landingEvidence(
       )
       .map((member) => member.batchId),
   };
+}
+
+/**
+ * Where main ends after another train that started from the same commit landed.
+ * Undefined when none has, so main can only have moved for another reason.
+ */
+export async function siblingLandedTip(
+  sql: SQL,
+  train: MergeTrainStatus,
+): Promise<string | undefined> {
+  const rows = await sql<unknown[]>`
+    SELECT jsonb_path_query_array(snapshot, '$.members[*].landedCommits') AS commits
+    FROM merge_trains
+    WHERE base_sha = ${train.baseSha} AND id <> ${train.id}
+      AND state IN ('landed', 'merged')
+    ORDER BY available_at DESC`;
+  return rows
+    .map((row) => LandedRowSchema.parse(row).commits.flat().at(-1))
+    .find((tip) => tip !== undefined);
 }
