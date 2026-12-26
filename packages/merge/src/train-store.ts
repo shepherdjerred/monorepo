@@ -14,8 +14,16 @@ import { z } from "zod";
 import type { CheckIncident } from "./batch-ops.ts";
 import { load } from "./read.ts";
 import { MergeError } from "./scheduler.ts";
-import { markIncidentRevoked, maybeCoalesceTrain } from "./train-coalesce.ts";
-import { landingEvidence, openLanding } from "./train-landing.ts";
+import {
+  claimableTrain,
+  markIncidentRevoked,
+  maybeCoalesceTrain,
+} from "./train-coalesce.ts";
+import {
+  landingEvidence,
+  openLanding,
+  siblingLandedTip,
+} from "./train-landing.ts";
 import {
   propagateTrainOutcome,
   type PersistBatchFn,
@@ -248,57 +256,7 @@ export async function nextTrainWork(
     persistBatch,
     createTrain: createTrainRecord,
   });
-  const [row] = await sql<unknown[]>`
-    SELECT snapshot, claimed, branch_cleaned FROM merge_trains
-    WHERE available_at <= clock_timestamp() AND (
-      state IN ('landing', 'reconciling', 'unknown', 'landed', 'verifying')
-      OR (
-        state IN ('coalescing', 'assembling')
-        AND (
-          snapshot->>'incidentId' IS NOT NULL
-          OR NOT EXISTS (
-            SELECT 1 FROM merge_trains other
-            WHERE other.id <> merge_trains.id
-              AND (
-                other.state IN ('verifying', 'ready', 'landing', 'reconciling', 'unknown')
-                OR (other.state = 'assembling' AND other.claimed = 'assemble')
-              )
-          )
-        )
-      )
-      OR (
-        state = 'ready'
-        AND NOT EXISTS (
-          SELECT 1 FROM merge_batches WHERE state IN ('dispatching', 'reconciling', 'unknown')
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM merge_trains WHERE state IN ('landing', 'reconciling', 'unknown')
-        )
-        AND (
-          snapshot->>'incidentId' IS NOT NULL
-          OR NOT EXISTS (
-            SELECT 1 FROM merge_trains
-            WHERE snapshot->>'incidentId' IS NOT NULL
-              AND state IN ('coalescing', 'assembling', 'verifying', 'ready')
-          )
-        )
-      )
-      OR (
-        state IN ('merged', 'bisected', 'failed', 'cancelled')
-        AND branch_name IS NOT NULL
-        AND NOT branch_cleaned
-      )
-    )
-    ORDER BY
-      (state IN ('landing', 'reconciling', 'unknown')) DESC,
-      (snapshot->>'incidentId' IS NOT NULL AND state NOT IN ('merged', 'bisected', 'failed', 'cancelled')) DESC,
-      (state = 'ready') DESC,
-      (state = 'verifying') DESC,
-      (state IN ('assembling', 'coalescing')) DESC,
-      (state = 'landed') DESC,
-      available_at,
-      id
-    LIMIT 1`;
+  const row = await claimableTrain(sql, config.maxParallelTrains);
   if (row === undefined) return null;
   const { status, branchCleaned } = parseTrainRow(row);
   const kind = trainClaimKind(status, branchCleaned);
@@ -325,12 +283,14 @@ export async function nextTrainWork(
   // Only a worker that asks for the record keeps one, and only that worker
   // accepts the extra field: both sides reject fields they do not know.
   if (kind === "land" && recordsLanding) await openLanding(sql, saved);
-  return trainWork(
-    saved,
-    kind,
-    config,
-    recordsLanding ? evidence.undispatched : undefined,
-  );
+  const siblingTip =
+    kind === "verify" && config.maxParallelTrains > 1
+      ? await siblingLandedTip(sql, saved)
+      : undefined;
+  return trainWork(saved, kind, config, {
+    undispatched: recordsLanding ? evidence.undispatched : undefined,
+    siblingLandedTip: siblingTip,
+  });
 }
 
 function trainOutcomeBackoff(outcome: MergeTrainOutcome): number {

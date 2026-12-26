@@ -82,7 +82,7 @@ export function trainWork(
   saved: MergeTrainStatus,
   kind: MergeTrainWork["kind"],
   config: MergeTrainConfig,
-  undispatched: string[] | undefined,
+  extra: Pick<MergeTrainWork, "undispatched" | "siblingLandedTip">,
 ): MergeTrainWork {
   return MergeTrainWorkSchema.parse({
     id: saved.id,
@@ -106,7 +106,12 @@ export function trainWork(
     trainSha: saved.trainSha,
     members: saved.members,
     landedAt: saved.landedAt,
-    ...(undispatched === undefined ? {} : { undispatched }),
+    ...(extra.undispatched === undefined
+      ? {}
+      : { undispatched: extra.undispatched }),
+    ...(extra.siblingLandedTip === undefined
+      ? {}
+      : { siblingLandedTip: extra.siblingLandedTip }),
   });
 }
 

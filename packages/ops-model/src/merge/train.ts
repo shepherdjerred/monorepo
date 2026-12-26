@@ -60,6 +60,8 @@ export const MergeTrainConfigSchema = z.strictObject({
   trainFirst: z.boolean().default(false),
   flakeRetryEnabled: z.boolean().default(true),
   ejectEnabled: z.boolean().default(false),
+  /** Trains that may run CI at once. Only one ever lands at a time. */
+  maxParallelTrains: z.int().min(1).max(2).default(1),
 });
 export type MergeTrainConfig = z.infer<typeof MergeTrainConfigSchema>;
 
@@ -72,6 +74,7 @@ export const DEFAULT_MERGE_TRAIN_CONFIG: MergeTrainConfig = {
   trainFirst: false,
   flakeRetryEnabled: true,
   ejectEnabled: false,
+  maxParallelTrains: 1,
 };
 
 export const MergeTrainStateSchema = z.enum([
@@ -217,6 +220,8 @@ export const MergeTrainWorkSchema = z.strictObject({
   trainSha: sha.nullable(),
   members: z.array(MergeTrainMemberSchema).min(1).max(MAX_TRAIN_MEMBERS),
   landedAt: z.iso.datetime().optional(),
+  // Where main ends after a train verified beside this one landed.
+  siblingLandedTip: sha.optional(),
   // Batches Hub can prove were never sent to GitHub. Absent means no proof.
   undispatched: z.array(MergeIdSchema).max(MAX_TRAIN_MEMBERS).optional(),
 });
