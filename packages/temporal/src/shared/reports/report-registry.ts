@@ -85,8 +85,8 @@ export const REPORT_SCHEDULE_REGISTRY: readonly ReportScheduleRegistration[] = [
   {
     scheduleId: "main-vuln-scan-weekly",
     reportType: "main-vuln-scan",
-    cadenceHours: 168,
-    graceHours: defaultReportGraceHours(168),
+    cadenceHours: 24,
+    graceHours: defaultReportGraceHours(24),
     receiptRequiredAfter: SCANNER_REPORT_ACTIVATION,
   },
   {

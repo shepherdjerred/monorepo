@@ -35,6 +35,7 @@ import { weatherActivities } from "./weather.ts";
 import { workflowFailureWatchActivities } from "./maintenance/workflow-failure/workflow-failure-watch-activity.ts";
 import { maintenanceActivities } from "./maintenance/maintenance.ts";
 import { mainVulnScanActivities } from "./maintenance/main-vuln-scan.ts";
+import { clusterImageActivities } from "./maintenance/cluster-images.ts";
 import { mainVulnRemediationActivities } from "./maintenance/main-vuln-remediation.ts";
 import { mainVulnScanAlertActivities } from "./maintenance/main-vuln-scan-alerts.ts";
 import { linkRotScanActivities } from "./maintenance/link-rot/link-rot-scan.ts";
@@ -148,6 +149,7 @@ export const infraActivities = {
   ...agentsDispatchActivities,
   ...anthropicBatchReconciliationActivities,
   ...renovateDeltaActivities,
+  ...clusterImageActivities,
 };
 
 export const stormWorkerActivities = {

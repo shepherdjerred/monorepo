@@ -329,6 +329,7 @@ async function collectRenovateRanking(input: {
       ...rankLookupTargets(inventory.targets, {
         advisories,
         releases: releases.evidence,
+        now: scannedAt,
       }),
       ...(xenforoSecurity.candidates ?? []),
     ].sort(compareRankedRenovateUpdates),

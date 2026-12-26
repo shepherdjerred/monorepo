@@ -4,6 +4,7 @@ import {
   getWoodpeckerQueueAlertRules,
   getWoodpeckerQueueRecordingRules,
 } from "./woodpecker-queue.ts";
+import { getMaintenanceWorkerStaleAlertRules } from "./woodpecker/trivy-db.ts";
 import { escapePrometheusTemplate } from "./shared.ts";
 import {
   CI_RAM_WORKSPACE_STORAGE_CLASS,
@@ -27,16 +28,8 @@ export const CI_POD_LIFETIME_WRITES_SEEN_24H_METRIC =
 export const CI_POD_PARENT_FS_WRITES_BYTES_BY_JOB_METRIC =
   "woodpecker:pod_parent_fs_writes_bytes_by_job_total";
 export const CI_BUN_CACHE_PVC = "woodpecker-bun-cache";
-/**
- * `maintenance_job` label on the Bun cache collector's metrics.
- *
- * This is the Temporal Schedule id and the MaintenanceKind literal in
- * packages/temporal/src/activities/maintenance/maintenance.ts -- the same
- * string in three places, because the metric label is produced there and
- * matched here. A rename in one is an alert that watches a job nothing
- * reports.
- */
 export const CI_BUN_CACHE_GC_ACTIVITY = "ci-bun-cache-gc";
+export const TURBO_CACHE_CLEAN_ACTIVITY = "turbo-cache-clean";
 
 /**
  * How old a per-workflow workspace claim may get before it is a leak.
@@ -65,91 +58,6 @@ export const CI_WORKSPACE_REAPER_GRACE_SECONDS = 2 * 60 * 60;
  * (CI_WORKSPACE_REAP_ACTIVITY in ci-workspace-reaper.ts).
  */
 export const CI_WORKSPACE_REAP_ACTIVITY = "ci-workspace-reap";
-export const TURBO_CACHE_CLEAN_ACTIVITY = "turbo-cache-clean";
-
-function maintenanceWorkerStaleExpression(
-  maintenanceJob: string,
-  maximumAgeSeconds: number,
-): string {
-  return `
-or (
-  absent(
-    kubernetes_maintenance_last_success_timestamp_seconds{
-      maintenance_job="${maintenanceJob}"
-    }
-  )
-  and on() (
-    time() - max(
-      temporal_worker_app_process_start_time_seconds{
-        namespace="woodpecker-ci",
-        pod=~"temporal-maintenance-worker-.*"
-      }
-    ) > ${String(maximumAgeSeconds)}
-    or time() - max(
-      kube_pod_start_time{
-        namespace="woodpecker-ci",
-        pod=~"temporal-maintenance-worker-.*"
-      }
-    ) > ${String(maximumAgeSeconds)}
-    or on() (
-      kube_deployment_status_condition{
-        namespace="woodpecker-ci",
-        deployment="temporal-maintenance-worker",
-        condition="Progressing",
-        status="false"
-      } == 1
-      or on() (
-        kube_deployment_status_condition{
-          namespace="woodpecker-ci",
-          deployment="temporal-maintenance-worker",
-          condition="Progressing",
-          status="true",
-          reason="NewReplicaSetAvailable"
-        } == 1
-        and on() (
-          absent(
-            kube_deployment_status_replicas_available{
-              namespace="woodpecker-ci",
-              deployment="temporal-maintenance-worker"
-            }
-          )
-          or max(
-            kube_deployment_status_replicas_available{
-              namespace="woodpecker-ci",
-              deployment="temporal-maintenance-worker"
-            }
-          ) == 0
-          or absent(
-            up{
-              namespace="woodpecker-ci",
-              service="temporal-maintenance-worker-app-metrics"
-            }
-          )
-        )
-      )
-    )
-  )
-)`;
-}
-
-const MAINTENANCE_WORKER_STALE_EXPRESSION = maintenanceWorkerStaleExpression(
-  CI_BUN_CACHE_GC_ACTIVITY,
-  1200,
-);
-
-const MAINTENANCE_STALE_EXPRESSION = `(
-  time() - kubernetes_maintenance_last_success_timestamp_seconds{
-    maintenance_job="${CI_BUN_CACHE_GC_ACTIVITY}"
-  } > 1200
-)
-${MAINTENANCE_WORKER_STALE_EXPRESSION}`;
-
-const TURBO_CACHE_CLEAN_STALE_EXPRESSION = `(
-  time() - kubernetes_maintenance_last_success_timestamp_seconds{
-    maintenance_job="${TURBO_CACHE_CLEAN_ACTIVITY}"
-  } > 129600
-)
-${maintenanceWorkerStaleExpression(TURBO_CACHE_CLEAN_ACTIVITY, 129_600)}`;
 
 /**
  * Pod metadata the generated pipeline stamps, flattened as kube-state-metrics
@@ -523,40 +431,10 @@ and on (namespace, persistentvolumeclaim)
             namespace: "woodpecker-ci",
           },
         },
-        {
-          alert: "WoodpeckerBunCacheCollectorStale",
-          annotations: {
-            summary: "Woodpecker Bun cache cleanup has stalled",
-            description:
-              "The Woodpecker Bun cache garbage-collection job has not succeeded in the last 20 minutes, allowing the shared Bun cache volume to fill unchecked. Check the temporal-maintenance-worker deployment in woodpecker-ci and the ci-bun-cache-gc schedule in the Temporal UI.",
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            MAINTENANCE_STALE_EXPRESSION,
-          ),
-          for: "1m",
-          labels: {
-            severity: "warning",
-            category: "ci",
-            namespace: "woodpecker-ci",
-          },
-        },
-        {
-          alert: "TurboCacheCleanupStale",
-          annotations: {
-            summary: "Turborepo cache cleanup has not succeeded in 36 hours",
-            description:
-              "The daily Turborepo cache cleanup job has not succeeded in 36 hours, risking unbounded cache storage growth. Check the turbo-cache-clean schedule in the Temporal UI and inspect the temporal-maintenance-worker logs in woodpecker-ci.",
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            TURBO_CACHE_CLEAN_STALE_EXPRESSION,
-          ),
-          for: "1m",
-          labels: {
-            severity: "warning",
-            category: "ci",
-            namespace: "ci-cache",
-          },
-        },
+        ...getMaintenanceWorkerStaleAlertRules({
+          bunCacheGc: CI_BUN_CACHE_GC_ACTIVITY,
+          turboCacheClean: TURBO_CACHE_CLEAN_ACTIVITY,
+        }),
       ],
     },
   ];

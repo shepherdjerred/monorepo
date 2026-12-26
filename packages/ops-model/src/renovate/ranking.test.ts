@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   groupRenovateUpdates,
+  isRenovateUpdateEligible,
+  RankedRenovateUpdateSchema,
+  RENOVATE_MIN_RELEASE_AGE_MS,
+  RENOVATE_SECURITY_CRITICAL_MIN_RELEASE_AGE_MS,
+  RENOVATE_SECURITY_HIGH_MIN_RELEASE_AGE_MS,
+  requiredReleaseAgeMs,
   type RankedRenovateUpdate,
   type RenovateRankingSnapshot,
   type RenovateTarget,
@@ -146,5 +152,148 @@ describe("grouping ranked dependency updates", () => {
 
     expect(group?.alternatives).toHaveLength(1);
     expect(group?.selected).toBeUndefined();
+  });
+});
+
+describe("security fast-track release-age eligibility", () => {
+  test("computes requiredReleaseAgeMs by advisory severity", () => {
+    const base = candidate("lib", PIN);
+    expect(requiredReleaseAgeMs(base)).toBe(RENOVATE_MIN_RELEASE_AGE_MS);
+    expect(
+      requiredReleaseAgeMs({
+        securityAdvisory: {
+          ids: ["GHSA-1"],
+          maxSeverity: "CRITICAL",
+          source: "osv",
+        },
+      }),
+    ).toBe(RENOVATE_SECURITY_CRITICAL_MIN_RELEASE_AGE_MS);
+    expect(
+      requiredReleaseAgeMs({
+        securityAdvisory: {
+          ids: ["GHSA-2"],
+          maxSeverity: "HIGH",
+          source: "trivy",
+        },
+      }),
+    ).toBe(RENOVATE_SECURITY_HIGH_MIN_RELEASE_AGE_MS);
+    expect(
+      requiredReleaseAgeMs({
+        securityAdvisory: {
+          ids: ["GHSA-3"],
+          maxSeverity: "MEDIUM",
+          source: "osv",
+        },
+      }),
+    ).toBe(RENOVATE_MIN_RELEASE_AGE_MS);
+    expect(
+      requiredReleaseAgeMs({
+        securityAdvisory: {
+          ids: ["GHSA-4"],
+          maxSeverity: "LOW",
+          source: "osv",
+        },
+      }),
+    ).toBe(RENOVATE_MIN_RELEASE_AGE_MS);
+  });
+
+  test("admits CRITICAL immediately and HIGH after 24h while never waiving unknown timestamps", () => {
+    const releaseAt = "2026-12-18T00:00:00Z";
+    const critical: RankedRenovateUpdate = RankedRenovateUpdateSchema.parse({
+      ...candidate("critical", PIN),
+      urgency: "high",
+      securityAdvisory: {
+        ids: ["GHSA-crit-1"],
+        maxSeverity: "CRITICAL",
+        source: "osv",
+      },
+      bake: {
+        state: "ready",
+        latestReleaseAt: releaseAt,
+        eligibleAt: releaseAt,
+        reason: "Fast-track",
+      },
+    });
+    expect(isRenovateUpdateEligible(critical, Date.parse(releaseAt))).toBe(
+      true,
+    );
+    expect(
+      groupRenovateUpdates(snapshot([critical]), Date.parse(releaseAt))[0]
+        ?.selected?.candidate.id,
+    ).toBe("critical");
+
+    const highAt24h: RankedRenovateUpdate = {
+      ...critical,
+      id: "high",
+      securityAdvisory: {
+        ids: ["GHSA-high-1"],
+        maxSeverity: "HIGH",
+        source: "osv",
+      },
+      bake: {
+        state: "ready",
+        latestReleaseAt: releaseAt,
+        eligibleAt: "2026-12-19T00:00:00Z",
+        reason: "Fast-track 24h",
+      },
+    };
+    expect(
+      isRenovateUpdateEligible(highAt24h, Date.parse("2026-12-18T12:00:00Z")),
+    ).toBe(false);
+    expect(
+      isRenovateUpdateEligible(highAt24h, Date.parse("2026-12-19T00:00:00Z")),
+    ).toBe(true);
+    // Reject a premature eligibleAt below 24h for HIGH
+    expect(
+      isRenovateUpdateEligible(
+        {
+          ...highAt24h,
+          bake: {
+            ...highAt24h.bake,
+            eligibleAt: "2026-12-18T12:00:00Z",
+          },
+        },
+        NOW,
+      ),
+    ).toBe(false);
+
+    // Routine or MEDIUM still requires full 30 days
+    expect(
+      isRenovateUpdateEligible(
+        {
+          ...highAt24h,
+          securityAdvisory: {
+            ids: ["GHSA-med-1"],
+            maxSeverity: "MEDIUM",
+            source: "osv",
+          },
+        },
+        NOW,
+      ),
+    ).toBe(false);
+
+    // Never waive unknown state or missing latestReleaseAt even for CRITICAL
+    expect(
+      isRenovateUpdateEligible(
+        {
+          ...critical,
+          bake: { state: "unknown", eligibleAt: null, reason: "Missing date" },
+        },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      isRenovateUpdateEligible(
+        {
+          ...critical,
+          bake: {
+            state: "ready",
+            eligibleAt: releaseAt,
+            reason: "Missing latestReleaseAt",
+          },
+        },
+        NOW,
+      ),
+    ).toBe(false);
   });
 });

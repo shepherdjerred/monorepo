@@ -157,13 +157,16 @@ function newerReleases(
     .sort((left, right) => Bun.semver.order(right.version, left.version));
 }
 
-function lockfileUpdate(
+function lockfileUpdates(
   config: AgeConfig,
   item: Occurrence,
   releases: readonly Release[],
   now: Date,
-): LookupUpdate | undefined {
+): LookupUpdate[] {
   const range = (item.dependency.currentValue ?? "").replace(/^npm:.+@/u, "");
+  const slug = item.name.replace(/^@/u, "").replaceAll("/", "-");
+  const updates: LookupUpdate[] = [];
+  let waitingAdded = false;
   for (const { version, releasedAt } of releases) {
     const updateType = updateTypeFor(item.installed, version);
     if (
@@ -178,10 +181,24 @@ function lockfileUpdate(
       update: { updateType, releaseTimestamp: releasedAt },
       now,
     });
-    if (bake.state !== "ready") continue;
-    const slug = item.name.replace(/^@/u, "").replaceAll("/", "-");
+    if (bake.state === "unknown") continue;
     const major = version.split(".", 1)[0] ?? "";
-    return {
+    if (bake.state === "waiting") {
+      if (!waitingAdded) {
+        waitingAdded = true;
+        updates.push({
+          branchName: `renovate/${slug}-${version}-lockfile-waiting`,
+          updateType,
+          isBreaking: updateType === "major",
+          isLockfileUpdate: true,
+          newVersion: version,
+          newValue: item.dependency.currentValue,
+          releaseTimestamp: releasedAt,
+        });
+      }
+      continue;
+    }
+    updates.push({
       branchName: `renovate/${slug}-${major}.x-lockfile`,
       updateType,
       isBreaking: updateType === "major",
@@ -189,9 +206,10 @@ function lockfileUpdate(
       newVersion: version,
       newValue: item.dependency.currentValue,
       releaseTimestamp: releasedAt,
-    };
+    });
+    break;
   }
-  return undefined;
+  return updates;
 }
 
 /** The dependency's occurrence, if bun.lock holds it behind its range. */
@@ -304,12 +322,12 @@ export async function addBunLockfileUpdates(
     const packument = packuments.get(item.lookupName);
     if (packument == null) continue;
     const releases = newerReleases(packument, item.installed);
-    const update = lockfileUpdate(config, item, releases, options.now);
-    if (update === undefined) continue;
+    const updates = lockfileUpdates(config, item, releases, options.now);
+    if (updates.length === 0) continue;
     // Renovate reports the locked version as current when it reads a lockfile.
     item.dependency.lockedVersion = item.installed;
     item.dependency.currentVersion = item.installed;
-    item.dependency.updates = [...(item.dependency.updates ?? []), update];
+    item.dependency.updates = [...(item.dependency.updates ?? []), ...updates];
   }
   const failed = [...packuments].flatMap(([name, packument]) =>
     packument === null ? [name] : [],

@@ -40,9 +40,8 @@ describe("buildMainVulnScanAlert", () => {
     expect(resolved.annotations["summary"]).toContain("resolved");
   });
 
-  test("the TTL outlives the weekly cadence so findings cannot self-expire", () => {
-    expect(MAIN_VULN_SCAN_ALERT_TTL_MS).toBeGreaterThan(
-      7 * 24 * 60 * 60 * 1000,
-    );
+  test("the TTL outlives the daily cadence so findings cannot self-expire", () => {
+    expect(MAIN_VULN_SCAN_ALERT_TTL_MS).toBe(36 * 60 * 60 * 1000);
+    expect(MAIN_VULN_SCAN_ALERT_TTL_MS).toBeGreaterThan(24 * 60 * 60 * 1000);
   });
 });

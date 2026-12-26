@@ -11,8 +11,13 @@ import type * as enrichmentStore from "#activities/ops/renovate-delta/s3-cache.t
 import { createScratchWorkspace } from "#activities/remediation/codex-pr-remediation-git.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import { actualPinFile, expectedPinFile } from "./bundle/pins.ts";
+import { choicePrompt } from "./bundle-choice.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
-import { canBundleTogether, targetArtifactPaths } from "./bundle-policy.ts";
+import {
+  canBundleTogether,
+  isSecurityFastTrackCandidate,
+  targetArtifactPaths,
+} from "./bundle-policy.ts";
 import { sandboxBundleVerification } from "./bundle-sandbox.ts";
 import { missingVerification } from "./bundle-verification-plan.ts";
 import {
@@ -400,6 +405,68 @@ describe("Renovate exact bundle pin verification", () => {
       canBundleTogether(candidate(), candidate("alternative", target())),
     ).toBe(false);
     expect(canBundleTogether(candidate(), candidate("second"))).toBe(true);
+  });
+
+  test("isolates security fast-track candidates from routine updates and scopes --minimum-release-age=0", () => {
+    const now = Date.parse("2026-08-02T00:00:00.000Z");
+    const routine = candidate("first");
+    const fastTrack: RankedRenovateUpdate = {
+      ...candidate("second"),
+      urgency: "high",
+      securityAdvisory: {
+        ids: ["GHSA-crit-1"],
+        maxSeverity: "CRITICAL",
+        source: "osv",
+      },
+      bake: {
+        state: "ready",
+        latestReleaseAt: "2026-08-01T12:00:00.000Z",
+        eligibleAt: "2026-08-01T12:00:00.000Z",
+        reason: "Security fast-track",
+      },
+    };
+    const agedSecurity: RankedRenovateUpdate = {
+      ...fastTrack,
+      id: "third",
+      name: "third",
+      targets: [target("third")],
+      bake: {
+        state: "ready",
+        latestReleaseAt: "2026-06-01T00:00:00.000Z",
+        eligibleAt: "2026-06-01T00:00:00.000Z",
+        reason: "Aged security update",
+      },
+    };
+
+    expect(isSecurityFastTrackCandidate(routine, now)).toBe(false);
+    expect(isSecurityFastTrackCandidate(fastTrack, now)).toBe(true);
+    expect(isSecurityFastTrackCandidate(agedSecurity, now)).toBe(false);
+
+    // Security fast-track (<30d) must never bundle with routine or another fast-track update.
+    expect(canBundleTogether(fastTrack, routine, now)).toBe(false);
+    expect(canBundleTogether(routine, fastTrack, now)).toBe(false);
+    expect(
+      canBundleTogether(
+        fastTrack,
+        { ...fastTrack, id: "other", targets: [target("other")] },
+        now,
+      ),
+    ).toBe(false);
+    // An already >=30d old security update can bundle normally with routine updates.
+    expect(canBundleTogether(agedSecurity, routine, now)).toBe(true);
+
+    // Prompt rules: routine keeps 30d rule; isolated fast-track allows --minimum-release-age=0.
+    const routinePrompt = choicePrompt([routine], undefined, now);
+    expect(routinePrompt).toContain("at least 30 full days ago");
+    expect(routinePrompt).not.toContain("--minimum-release-age=0");
+
+    const fastTrackPrompt = choicePrompt([fastTrack], undefined, now);
+    expect(fastTrackPrompt).toContain("--minimum-release-age=0");
+    expect(fastTrackPrompt).toContain("isolated security fast-track bundle");
+
+    // Defense-in-depth: a mixed list never enables --minimum-release-age=0.
+    const mixedPrompt = choicePrompt([fastTrack, routine], undefined, now);
+    expect(mixedPrompt).not.toContain("--minimum-release-age=0");
   });
 });
 

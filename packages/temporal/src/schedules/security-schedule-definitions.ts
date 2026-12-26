@@ -9,13 +9,13 @@ export const SECURITY_SCHEDULES = schedulesInNamespace("prod", [
     args: [],
     timing: {
       kind: "cron",
-      expression: "0 5 * * 0",
+      expression: "0 5 * * *",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "3 hours",
-    memo: "Weekly Trivy HIGH/CRITICAL vulnerability scan of main with report delivery",
+    memo: "Daily Trivy HIGH/CRITICAL vulnerability scan of main and running cluster images with Hub Security sync and report delivery",
   },
   {
     id: "link-rot-scan-weekly",

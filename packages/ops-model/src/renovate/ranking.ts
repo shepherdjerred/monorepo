@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const RENOVATE_MAX_SCAN_AGE_MS = 36 * 60 * 60 * 1000;
 export const RENOVATE_MIN_RELEASE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+export const RENOVATE_SECURITY_CRITICAL_MIN_RELEASE_AGE_MS = 0;
+export const RENOVATE_SECURITY_HIGH_MIN_RELEASE_AGE_MS = 24 * 60 * 60 * 1000;
 const CommitShaSchema = z.string().regex(/^[a-f0-9]{40}$/u);
 const UpstreamUrlSchema = z.url({ protocol: /^https?$/u });
 
@@ -29,6 +31,23 @@ export type RenovateTarget = z.infer<typeof RenovateTargetSchema>;
 const urgency = ["high", "medium", "low"] as const;
 const effort = ["xs", "s", "m", "l", "xl", "unknown"] as const;
 
+export const SecurityAdvisorySeveritySchema = z.enum([
+  "CRITICAL",
+  "HIGH",
+  "MEDIUM",
+  "LOW",
+]);
+export type SecurityAdvisorySeverity = z.infer<
+  typeof SecurityAdvisorySeveritySchema
+>;
+
+export const SecurityAdvisorySchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+  maxSeverity: SecurityAdvisorySeveritySchema,
+  source: z.enum(["osv", "trivy"]),
+});
+export type SecurityAdvisory = z.infer<typeof SecurityAdvisorySchema>;
+
 export const RankedRenovateUpdateSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -49,6 +68,7 @@ export const RankedRenovateUpdateSchema = z.object({
   }),
   blockers: z.array(z.string()),
   manualBlockers: z.array(z.string()).optional(),
+  securityAdvisory: SecurityAdvisorySchema.optional(),
 });
 export type RankedRenovateUpdate = z.infer<typeof RankedRenovateUpdateSchema>;
 
@@ -117,6 +137,21 @@ export const RenovateRankedQueueSchema = z.object({
 });
 export type RenovateRankedQueue = z.infer<typeof RenovateRankedQueueSchema>;
 
+export function requiredReleaseAgeMs(
+  update: Pick<RankedRenovateUpdate, "securityAdvisory">,
+): number {
+  switch (update.securityAdvisory?.maxSeverity) {
+    case "CRITICAL":
+      return RENOVATE_SECURITY_CRITICAL_MIN_RELEASE_AGE_MS;
+    case "HIGH":
+      return RENOVATE_SECURITY_HIGH_MIN_RELEASE_AGE_MS;
+    case "MEDIUM":
+    case "LOW":
+    case undefined:
+      return RENOVATE_MIN_RELEASE_AGE_MS;
+  }
+}
+
 export function isRenovateUpdateEligible(
   update: RankedRenovateUpdate,
   now: number,
@@ -129,7 +164,7 @@ export function isRenovateUpdateEligible(
     update.bake.latestReleaseAt !== undefined &&
     update.bake.eligibleAt !== null &&
     Date.parse(update.bake.eligibleAt) >=
-      Date.parse(update.bake.latestReleaseAt) + RENOVATE_MIN_RELEASE_AGE_MS &&
+      Date.parse(update.bake.latestReleaseAt) + requiredReleaseAgeMs(update) &&
     Date.parse(update.bake.eligibleAt) <= now
   );
 }
@@ -298,7 +333,7 @@ function isVerifiedOption(
     bake.latestReleaseAt !== undefined &&
     bake.eligibleAt !== null &&
     Date.parse(bake.eligibleAt) >=
-      Date.parse(bake.latestReleaseAt) + RENOVATE_MIN_RELEASE_AGE_MS &&
+      Date.parse(bake.latestReleaseAt) + requiredReleaseAgeMs(candidate) &&
     Date.parse(bake.eligibleAt) <= now
   );
 }

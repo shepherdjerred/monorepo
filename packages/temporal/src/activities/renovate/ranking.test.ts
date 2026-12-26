@@ -5,6 +5,7 @@ import {
   RenovateRankingSnapshotSchema,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
+import { parseOsvVulnSeverity } from "./advisories/osv-severity.ts";
 import {
   readRenovateAdvisories,
   renovateAdvisoryWarnings,
@@ -589,6 +590,11 @@ describe("Renovate advisory ranking", () => {
     ]);
     const fetchImpl: typeof fetch = Object.assign(
       async (url: string | Request | URL, init?: RequestInit) => {
+        if (url === "https://api.osv.dev/v1/vulns/GHSA-fixed") {
+          return Response.json({
+            database_specific: { severity: "HIGH" },
+          });
+        }
         expect(url).toBe("https://api.osv.dev/v1/querybatch");
         expect(init?.body).toBe(
           JSON.stringify({
@@ -620,6 +626,7 @@ describe("Renovate advisory ranking", () => {
     const [candidate] = rankLookupTargets(inventory.targets, {
       advisories,
       releases: new Map(),
+      now,
     });
     // Hub finds vulnerability fixes by this sentence: change it together with
     // `FIXED_ADVISORIES` in alert-dashboard's `renovate-group-state.ts`.
@@ -635,8 +642,183 @@ describe("Renovate advisory ranking", () => {
         "The target introduces an advisory absent from the installed version (GHSA-added).",
       ],
     });
+    // Introducing a new advisory prevents security fast-track attachment.
+    expect(candidate?.securityAdvisory).toBeUndefined();
   });
+});
 
+describe("Renovate security fast-track ranking", () => {
+  test("resolves OSV severities with per-run caching, CVSS v3 fallback, and fast-tracks CRITICAL/HIGH bake", async () => {
+    expect(
+      parseOsvVulnSeverity({ database_specific: { severity: "MODERATE" } }),
+    ).toBe("MEDIUM");
+    expect(
+      parseOsvVulnSeverity({
+        severity: [
+          {
+            type: "CVSS_V3",
+            score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          },
+        ],
+      }),
+    ).toBe("CRITICAL");
+    expect(
+      parseOsvVulnSeverity({
+        severity: [
+          {
+            type: "CVSS_V3",
+            score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+          },
+        ],
+      }),
+    ).toBe("HIGH");
+
+    // 2 hours old at `now` (2026-11-26T12:00:00Z): waiting under 30d rule,
+    // ready immediately for CRITICAL, still waiting under 24h for HIGH.
+    const twoHoursAgo = "2026-11-26T10:00:00Z";
+    const twoDaysAgo = "2026-11-24T12:00:00Z";
+    const inventory = lookup([
+      dependency("crit-lib", {
+        updates: [update("crit-lib", { releaseTimestamp: twoHoursAgo })],
+      }),
+      dependency("high-young", {
+        updates: [update("high-young", { releaseTimestamp: twoHoursAgo })],
+      }),
+      dependency("high-aged", {
+        updates: [update("high-aged", { releaseTimestamp: twoDaysAgo })],
+      }),
+      dependency("med-lib", {
+        updates: [update("med-lib", { releaseTimestamp: twoDaysAgo })],
+      }),
+      dependency("undated-crit", {
+        updates: [update("undated-crit", { releaseTimestamp: undefined })],
+      }),
+    ]);
+
+    const vulnFetches: string[] = [];
+    const fetchImpl: typeof fetch = Object.assign(
+      async (url: string | Request | URL) => {
+        const href =
+          typeof url === "string"
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url;
+        if (href === "https://api.osv.dev/v1/querybatch") {
+          return Response.json({
+            results: [
+              // crit-lib: 1.1.0 -> 2.0.0
+              { vulns: [{ id: "GHSA-crit" }] },
+              {},
+              // high-young: 1.1.0 -> 2.0.0
+              { vulns: [{ id: "GHSA-high" }] },
+              {},
+              // high-aged: 1.1.0 -> 2.0.0 (reuses GHSA-high to verify caching)
+              { vulns: [{ id: "GHSA-high" }] },
+              {},
+              // med-lib: 1.1.0 -> 2.0.0
+              { vulns: [{ id: "GHSA-med" }] },
+              {},
+              // undated-crit: 1.1.0 -> 2.0.0 (reuses GHSA-crit)
+              { vulns: [{ id: "GHSA-crit" }] },
+              {},
+            ],
+          });
+        }
+        vulnFetches.push(href);
+        if (href.endsWith("/GHSA-crit")) {
+          return Response.json({
+            severity: [
+              {
+                type: "CVSS_V3",
+                score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+              },
+            ],
+          });
+        }
+        if (href.endsWith("/GHSA-high")) {
+          return Response.json({ database_specific: { severity: "HIGH" } });
+        }
+        if (href.endsWith("/GHSA-med")) {
+          return Response.json({ database_specific: { severity: "MODERATE" } });
+        }
+        return new Response(null, { status: 404 });
+      },
+      { preconnect: fetch.preconnect },
+    );
+
+    const advisories = await readRenovateAdvisories(
+      inventory.targets,
+      fetchImpl,
+    );
+    // Each unique fixed ID fetched exactly once.
+    expect(vulnFetches.sort()).toEqual([
+      "https://api.osv.dev/v1/vulns/GHSA-crit",
+      "https://api.osv.dev/v1/vulns/GHSA-high",
+      "https://api.osv.dev/v1/vulns/GHSA-med",
+    ]);
+
+    const candidates = rankLookupTargets(inventory.targets, {
+      advisories,
+      releases: new Map(),
+      now,
+    });
+    const byName = new Map(candidates.map((item) => [item.name, item]));
+
+    const crit = byName.get("crit-lib");
+    expect(crit?.securityAdvisory).toEqual({
+      ids: ["GHSA-crit"],
+      maxSeverity: "CRITICAL",
+      source: "osv",
+    });
+    expect(crit?.bake).toMatchObject({
+      state: "ready",
+      latestReleaseAt: "2026-11-26T10:00:00.000Z",
+      eligibleAt: "2026-11-26T10:00:00.000Z",
+    });
+    expect(
+      crit !== undefined && isRenovateUpdateEligible(crit, now.getTime()),
+    ).toBe(true);
+
+    const highYoung = byName.get("high-young");
+    expect(highYoung?.securityAdvisory?.maxSeverity).toBe("HIGH");
+    expect(highYoung?.bake).toMatchObject({
+      state: "waiting",
+      latestReleaseAt: "2026-11-26T10:00:00.000Z",
+      eligibleAt: "2026-11-27T10:00:00.000Z",
+    });
+    expect(
+      highYoung !== undefined &&
+        isRenovateUpdateEligible(highYoung, now.getTime()),
+    ).toBe(false);
+
+    const highAged = byName.get("high-aged");
+    expect(highAged?.securityAdvisory?.maxSeverity).toBe("HIGH");
+    expect(highAged?.bake).toMatchObject({
+      state: "ready",
+      latestReleaseAt: "2026-11-24T12:00:00.000Z",
+      eligibleAt: "2026-11-25T12:00:00.000Z",
+    });
+    expect(
+      highAged !== undefined &&
+        isRenovateUpdateEligible(highAged, now.getTime()),
+    ).toBe(true);
+
+    const med = byName.get("med-lib");
+    expect(med?.securityAdvisory).toBeUndefined();
+    expect(med?.bake.state).toBe("waiting");
+
+    const undated = byName.get("undated-crit");
+    expect(undated?.securityAdvisory?.maxSeverity).toBe("CRITICAL");
+    expect(undated?.bake.state).toBe("unknown");
+    expect(undated?.bake.eligibleAt).toBeNull();
+    expect(
+      undated !== undefined && isRenovateUpdateEligible(undated, now.getTime()),
+    ).toBe(false);
+  });
+});
+
+describe("Renovate advisory edge cases", () => {
   test.each(["^1.1.0", "1.x", "npm:@scope/library@^1.1.0"])(
     "marks unresolved range %s as not assessed and skips the OSV query",
     async (currentValue) => {

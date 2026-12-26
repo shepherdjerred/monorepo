@@ -64,6 +64,7 @@ export class GithubStack extends HomelabStack {
       allowRebaseMerge: false,
       squashMergeCommitTitle: "PR_TITLE",
       squashMergeCommitMessage: "COMMIT_MESSAGES",
+      vulnerabilityAlerts: false,
     });
 
     new Repository(this, "shepherdjerred", {

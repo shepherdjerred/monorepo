@@ -11,6 +11,7 @@ import {
   parseSemver,
 } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { filterReleasesForComponent } from "#activities/ops/renovate-delta/tag-matching.ts";
+import { resolveSecurityFastTrack } from "./advisories/security-bake.ts";
 import { manualOnlyReason, platformVerificationReason } from "./manual-only.ts";
 import {
   extractReleaseAdvisories,
@@ -38,6 +39,7 @@ export type ReleaseEvidence = {
 type AssessmentEvidence = {
   readonly advisories: ReadonlyMap<LookupTarget, AdvisoryImpact>;
   readonly releases: ReadonlyMap<LookupTarget, ReleaseEvidence>;
+  readonly now?: Date;
 };
 
 export function githubReleaseSource(
@@ -265,6 +267,14 @@ function classifyGroup(input: {
     ...releaseNotes.flatMap((release) => release.advisories ?? []),
   ]);
   for (const id of added) fixed.delete(id);
+  const security = resolveSecurityFastTrack({
+    entries,
+    advisories: evidence.advisories,
+    fixed,
+    added,
+    baseBake: combinedBake(entries),
+    now: evidence.now,
+  });
   const manualBlockers = [
     ...new Set(
       entries.flatMap((entry) =>
@@ -353,9 +363,12 @@ function classifyGroup(input: {
         ...entries.flatMap((entry) => entry.evidenceUrls),
       ]),
     ].slice(0, 12),
-    bake: combinedBake(entries),
+    bake: security.bake,
     blockers,
     ...(manualBlockers.length === 0 ? {} : { manualBlockers }),
+    ...(security.securityAdvisory === undefined
+      ? {}
+      : { securityAdvisory: security.securityAdvisory }),
   };
 }
 

@@ -1,11 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { reportSubject } from "#shared/reports/report-presentation.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
-import { buildScanExcerpt, parseTrivyReport } from "./main-vuln-scan.ts";
+import {
+  buildScanExcerpt,
+  buildTrivyImageScanCommand,
+  parseTrivyReport,
+  scanClusterImages,
+} from "./main-vuln-scan.ts";
 import {
   buildMainVulnScanFailureReport,
   buildMainVulnScanReport,
   countCriticalVulnerabilities,
+  mainVulnFindingFingerprint,
+  type ClusterImageRef,
   type MainVulnScanResult,
 } from "#shared/reports/main-vuln-scan-report.ts";
 
@@ -310,5 +317,115 @@ describe("buildMainVulnScanFailureReport", () => {
     expect(report.verdict).toBe("inconclusive");
     expect(report.checks[0]?.status).toBe("failed");
     expect(report.evidence[0]?.excerpt).toContain("DB is corrupted");
+  });
+});
+
+describe("scanClusterImages", () => {
+  const FIRST_PARTY: ClusterImageRef = {
+    imageRef: `docker.io/shepherdjerred/temporal-worker@sha256:${"a".repeat(64)}`,
+    repository: "docker.io/shepherdjerred/temporal-worker",
+    digest: `sha256:${"a".repeat(64)}`,
+    isFirstParty: true,
+  };
+  const THIRD_PARTY: ClusterImageRef = {
+    imageRef: `ghcr.io/siderolabs/talos@sha256:${"b".repeat(64)}`,
+    repository: "ghcr.io/siderolabs/talos",
+    digest: `sha256:${"b".repeat(64)}`,
+    isFirstParty: false,
+  };
+
+  test("uses --pkg-types os for first-party and os,library for third-party images", () => {
+    const firstCmd = buildTrivyImageScanCommand(FIRST_PARTY);
+    const thirdCmd = buildTrivyImageScanCommand(THIRD_PARTY);
+    expect(firstCmd).toContain("--image-src");
+    expect(firstCmd).toContain("remote");
+    expect(
+      firstCmd.slice(
+        firstCmd.indexOf("--pkg-types"),
+        firstCmd.indexOf("--pkg-types") + 2,
+      ),
+    ).toEqual(["--pkg-types", "os"]);
+    expect(
+      thirdCmd.slice(
+        thirdCmd.indexOf("--pkg-types"),
+        thirdCmd.indexOf("--pkg-types") + 2,
+      ),
+    ).toEqual(["--pkg-types", "os,library"]);
+  });
+
+  test("caches per (digest, trivyDbUpdatedAt), forwards DOCKER_CONFIG, and warns on unreachable images", async () => {
+    const cache = new Map();
+    const calls: {
+      cmd: readonly string[];
+      dockerConfig: string | undefined;
+    }[] = [];
+    const runImageScan = async (
+      cmd: readonly string[],
+      env: Record<string, string>,
+    ) => {
+      calls.push({ cmd, dockerConfig: env["DOCKER_CONFIG"] });
+      const ref = cmd.at(-1);
+      if (ref === THIRD_PARTY.imageRef) {
+        throw new Error("registry 429 rate limited");
+      }
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({
+          SchemaVersion: 2,
+          Results: [
+            {
+              Target: "debian 12.8",
+              Vulnerabilities: [
+                {
+                  VulnerabilityID: "CVE-2026-4444",
+                  PkgName: "openssl",
+                  InstalledVersion: "3.0.1",
+                  FixedVersion: "3.0.2",
+                  Severity: "CRITICAL",
+                },
+              ],
+            },
+          ],
+        }),
+      };
+    };
+
+    const first = await scanClusterImages(
+      [FIRST_PARTY, THIRD_PARTY],
+      undefined,
+      {
+        runImageScan,
+        cache,
+        trivyDbUpdatedAt: "2026-12-26T00:00:00Z",
+        env: { DOCKER_CONFIG: "/etc/docker-auth" },
+      },
+    );
+    expect(first.scannedImageCount).toBe(1);
+    expect(first.warnings).toHaveLength(1);
+    expect(first.warnings[0]).toContain("ghcr.io/siderolabs/talos");
+    expect(first.vulnerabilities).toEqual([
+      expect.objectContaining({
+        vulnerabilityId: "CVE-2026-4444",
+        source: "image",
+        imageRepo: FIRST_PARTY.repository,
+        imageDigest: FIRST_PARTY.digest,
+      }),
+    ]);
+    expect(calls[0]?.dockerConfig).toBe("/etc/docker-auth");
+
+    // Second run with the same DB UpdatedAt hits cache for FIRST_PARTY.
+    calls.length = 0;
+    const second = await scanClusterImages([FIRST_PARTY], undefined, {
+      runImageScan,
+      cache,
+      trivyDbUpdatedAt: "2026-12-26T00:00:00Z",
+    });
+    expect(calls).toHaveLength(0);
+    expect(second.scannedImageCount).toBe(1);
+    expect(second.vulnerabilities).toHaveLength(1);
+
+    expect(mainVulnFindingFingerprint(second.vulnerabilities[0]!)).toBe(
+      "trivy:img:CVE-2026-4444:openssl:docker.io/shepherdjerred/temporal-worker",
+    );
   });
 });

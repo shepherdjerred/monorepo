@@ -1,6 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, it } from "vitest";
-import type { MainVulnScanResult } from "#shared/reports/main-vuln-scan-report.ts";
+import {
+  countCriticalVulnerabilities,
+  type ClusterImageRef,
+  type MainVulnScanResult,
+  type SyncMainVulnFindingsInput,
+  type SyncMainVulnFindingsResult,
+} from "#shared/reports/main-vuln-scan-report.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runMainVulnScanWorkflow } from "./main-vuln-scan.ts";
@@ -29,6 +35,7 @@ const CRITICAL_VULNERABILITY = {
   installedVersion: "1.3.0",
   severity: "CRITICAL" as const,
   target: "bun.lock",
+  source: "fs" as const,
 };
 
 const FIXABLE_CRITICAL_VULNERABILITY = {
@@ -36,9 +43,25 @@ const FIXABLE_CRITICAL_VULNERABILITY = {
   fixedVersion: "1.3.1",
 };
 
+const FIXABLE_HIGH_VULNERABILITY = {
+  vulnerabilityId: "CVE-2026-5678",
+  pkgName: "chalk",
+  installedVersion: "5.0.0",
+  fixedVersion: "5.0.1",
+  severity: "HIGH" as const,
+  target: "bun.lock",
+  source: "fs" as const,
+};
+
 async function runWorkflow(
   overrides: {
-    scan?: () => Promise<MainVulnScanResult>;
+    listClusterImages?: () => Promise<ClusterImageRef[]>;
+    scan?: (input?: {
+      readonly clusterImages?: readonly ClusterImageRef[];
+    }) => Promise<MainVulnScanResult>;
+    syncHubSecurity?: (
+      input: SyncMainVulnFindingsInput,
+    ) => Promise<SyncMainVulnFindingsResult>;
     remediate?: (input: MainVulnScanResult) => Promise<ReportRemediationV1>;
     publish?: () => Promise<void>;
   },
@@ -54,9 +77,25 @@ async function runWorkflow(
     taskQueue: TASK_QUEUES.MAINTENANCE,
     workers: [
       {
+        taskQueue: TASK_QUEUES.INFRA,
+        activities: {
+          listRunningClusterImages:
+            overrides.listClusterImages ?? (async () => []),
+        },
+      },
+      {
         taskQueue: TASK_QUEUES.REPORTS,
         activities: {
           deliverActivityReport: scannerTest.deliverScannerReport(harness),
+          syncMainVulnFindingsToHubSecurity:
+            overrides.syncHubSecurity ??
+            (async (input: SyncMainVulnFindingsInput) => ({
+              activeCriticalCount: countCriticalVulnerabilities(input.result),
+              suppressedCriticalCount: 0,
+              syncedCount: input.result.vulnerabilities.length,
+              suppressedFingerprints: [],
+              hubSynced: true,
+            })),
           publishMainVulnScanAlerts: scannerTest.publishScannerAlert(
             harness,
             overrides.publish,
@@ -97,7 +136,7 @@ describe("runMainVulnScanWorkflow", () => {
     scannerTest.expectCompleteScannerReport(harness, "clear", 0, REPO_SHA);
   }, 60_000);
 
-  it("fires the alert with the critical count without calling remediation when no fixedVersion exists", async () => {
+  it("suppresses the report email and fires Alertmanager alone when active CRITICAL findings exist", async () => {
     let remediationCalled = false;
     const { harness, failure } = await runWorkflow(
       {
@@ -110,10 +149,34 @@ describe("runMainVulnScanWorkflow", () => {
     );
     expect(failure).toBeUndefined();
     expect(remediationCalled).toBe(false);
-    scannerTest.expectCompleteScannerReport(harness, "attention", 1, REPO_SHA);
+    expect(harness.reports).toEqual([]);
+    expect(harness.alerts).toEqual([{ criticalCount: 1, repoSha: REPO_SHA }]);
   }, 60_000);
 
-  it("opens a review remediation PR for fixable advisories while still firing critical Alertmanager alert until main is clean", async () => {
+  it("resolves Alertmanager, skips remediation, and delivers report when all CRITICAL findings are accepted_risk in Hub Security", async () => {
+    let remediationCalled = false;
+    const { harness, failure } = await runWorkflow(
+      {
+        syncHubSecurity: async () => ({
+          activeCriticalCount: 0,
+          suppressedCriticalCount: 1,
+          syncedCount: 1,
+          suppressedFingerprints: ["trivy:fs:CVE-2026-1234:left-pad:bun.lock"],
+          hubSynced: true,
+        }),
+        remediate: () => {
+          remediationCalled = true;
+          return Promise.resolve({ outcome: "no-changes", changedFiles: [] });
+        },
+      },
+      [FIXABLE_CRITICAL_VULNERABILITY],
+    );
+    expect(failure).toBeUndefined();
+    expect(remediationCalled).toBe(false);
+    scannerTest.expectCompleteScannerReport(harness, "attention", 0, REPO_SHA);
+  }, 60_000);
+
+  it("opens a review remediation PR for fixable HIGH advisories and delivers report while Alertmanager stays resolved", async () => {
     const { harness, failure } = await runWorkflow(
       {
         remediate: () =>
@@ -126,20 +189,20 @@ describe("runMainVulnScanWorkflow", () => {
             changedFiles: ["bun.lock"],
             resolvedCount: 1,
             unresolvedCount: 0,
-            summary: "Upgraded left-pad to 1.3.1.",
+            summary: "Upgraded chalk to 5.0.1.",
           }),
       },
-      [FIXABLE_CRITICAL_VULNERABILITY],
+      [FIXABLE_HIGH_VULNERABILITY],
     );
     expect(failure).toBeUndefined();
-    scannerTest.expectCompleteScannerReport(harness, "attention", 1, REPO_SHA);
+    scannerTest.expectCompleteScannerReport(harness, "changed", 0, REPO_SHA);
     expect(harness.reports[0]?.remediation?.prUrl).toBe(
       "https://github.com/shepherdjerred/monorepo/pull/800",
     );
     expect(harness.reports[0]?.remediation?.autoMergeEnabled).toBe(false);
   }, 60_000);
 
-  it("isolates remediation errors so scan report and critical Alertmanager alert still publish", async () => {
+  it("isolates remediation errors so critical Alertmanager alert still publishes", async () => {
     const { harness, failure } = await runWorkflow(
       {
         remediate: () => Promise.reject(new Error("Codex timeout")),
@@ -147,8 +210,8 @@ describe("runMainVulnScanWorkflow", () => {
       [FIXABLE_CRITICAL_VULNERABILITY],
     );
     expect(failure).toBeUndefined();
-    scannerTest.expectCompleteScannerReport(harness, "attention", 1, REPO_SHA);
-    expect(harness.reports[0]?.remediation?.outcome).toBe("partial");
+    expect(harness.reports).toEqual([]);
+    expect(harness.alerts).toEqual([{ criticalCount: 1, repoSha: REPO_SHA }]);
   }, 60_000);
 
   it("reports a refused proposal with its reason and does not repeat the turn", async () => {
@@ -165,10 +228,9 @@ describe("runMainVulnScanWorkflow", () => {
           );
         },
       },
-      [FIXABLE_CRITICAL_VULNERABILITY],
+      [FIXABLE_HIGH_VULNERABILITY],
     );
     expect(attempts).toBe(1);
-    // An outcome of "partial" without a PR is a failed check in the report.
     expect(harness.reports[0]?.remediation).toMatchObject({
       outcome: "partial",
       summary: expect.stringContaining("not a version update"),
@@ -186,17 +248,13 @@ describe("runMainVulnScanWorkflow", () => {
   }, 60_000);
 
   it("never contradicts a delivered scan report when the alert publish fails", async () => {
-    // Regression guard: an Alertmanager outage after a successful scan and a
-    // delivered report must not send a second report claiming the scan failed.
-    // The workflow fails (temporal-failure-watch raises its own occurrence)
-    // with exactly one, accurate report on the wire.
     const { harness, failure } = await runWorkflow(
       {
         publish: () => {
           throw new Error("alertmanager unreachable");
         },
       },
-      [CRITICAL_VULNERABILITY],
+      [FIXABLE_HIGH_VULNERABILITY],
     );
     expect(failure).toBeInstanceOf(Error);
     scannerTest.expectNoContradictoryFailureReport(harness, "attention");

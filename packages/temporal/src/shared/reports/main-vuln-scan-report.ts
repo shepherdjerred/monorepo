@@ -5,6 +5,17 @@ import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/repo
 import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { buildScannerRemediationArtifacts } from "#shared/reports/scanner-remediation-report.ts";
 
+export type ClusterImageRef = {
+  /** Canonical digest-pinned image reference: `registry/repo@sha256:<64-hex>`. */
+  imageRef: string;
+  /** Normalized repository without digest (e.g. `docker.io/shepherdjerred/temporal-worker`). */
+  repository: string;
+  /** Exact `sha256:<64-hex>` digest. */
+  digest: string;
+  /** True for first-party images (`docker.io/shepherdjerred/*`). */
+  isFirstParty: boolean;
+};
+
 export type MainVulnScanVulnerability = {
   vulnerabilityId: string;
   pkgName: string;
@@ -14,6 +25,9 @@ export type MainVulnScanVulnerability = {
   target: string;
   title?: string;
   primaryUrl?: string;
+  source?: "fs" | "image";
+  imageDigest?: string;
+  imageRepo?: string;
 };
 
 export type MainVulnScanResult = {
@@ -24,11 +38,46 @@ export type MainVulnScanResult = {
   vulnerabilities: MainVulnScanVulnerability[];
   /** Bounded evidence excerpt (vulnerability ids per target). */
   excerpt: string;
+  /** Number of unique running cluster images scanned (0 when not provided). */
+  scannedImageCount?: number;
+  /** Non-fatal scan warnings (e.g. unreachable cluster images). */
+  warnings?: string[];
+};
+
+export type SyncMainVulnFindingsInput = {
+  result: MainVulnScanResult;
+  remediation?: ReportRemediationV1;
+};
+
+export type SyncMainVulnFindingsResult = {
+  activeCriticalCount: number;
+  suppressedCriticalCount: number;
+  syncedCount: number;
+  /** Fingerprints of findings suppressed in Hub Security (`accepted_risk` or `false_positive`). */
+  suppressedFingerprints: string[];
+  /** True when Hub Security was reachable and synced. */
+  hubSynced: boolean;
 };
 
 export const MAIN_VULN_SCAN_REPORT_TYPE = "main-vuln-scan";
 export const MAIN_VULN_SCAN_SCHEDULE_ID = "main-vuln-scan-weekly";
-export const MAIN_VULN_SCAN_TITLE = "Weekly Trivy vulnerability scan of main";
+export const MAIN_VULN_SCAN_TITLE = "Daily Trivy vulnerability scan of main";
+
+const FINGERPRINT_MAX_LENGTH = 300;
+
+/** Deterministic Hub Security fingerprint for a Trivy vulnerability. */
+export function mainVulnFindingFingerprint(
+  vulnerability: Pick<
+    MainVulnScanVulnerability,
+    "vulnerabilityId" | "pkgName" | "target" | "source" | "imageRepo"
+  >,
+): string {
+  const raw =
+    vulnerability.source === "image"
+      ? `trivy:img:${vulnerability.vulnerabilityId}:${vulnerability.pkgName}:${vulnerability.imageRepo ?? vulnerability.target}`
+      : `trivy:fs:${vulnerability.vulnerabilityId}:${vulnerability.pkgName}:${vulnerability.target}`;
+  return raw.slice(0, FINGERPRINT_MAX_LENGTH);
+}
 
 const SCAN_RECEIPT_ID = "trivy-scan";
 const REMEDIATION_RECEIPT_ID = "vuln-remediation";
@@ -43,6 +92,8 @@ export function groupVulnerabilities(
   const groups = new Map<string, GroupedVulnerability>();
   for (const vulnerability of vulnerabilities) {
     const key = JSON.stringify([
+      vulnerability.source ?? "fs",
+      vulnerability.imageRepo,
       vulnerability.vulnerabilityId,
       vulnerability.pkgName,
       vulnerability.installedVersion,
@@ -71,6 +122,9 @@ function findingSummary(
 function findingDetail(vulnerability: GroupedVulnerability): string {
   return [
     vulnerability.title,
+    vulnerability.source === "image" && vulnerability.imageRepo !== undefined
+      ? `Image: ${vulnerability.imageRepo}${vulnerability.imageDigest === undefined ? "" : `@${vulnerability.imageDigest}`}`
+      : undefined,
     `Targets (${String(vulnerability.targets.length)}): ${vulnerability.targets.join(", ")}`,
     vulnerability.fixedVersion === undefined
       ? "No fixed version published yet"
@@ -125,6 +179,51 @@ function vulnerabilityActions(
       ];
 }
 
+function resolveScanVerdict(
+  clean: boolean,
+  critical: number,
+  remediation: ReportRemediationV1 | undefined,
+): "clear" | "changed" | "attention" {
+  if (clean) return "clear";
+  const allHighAddressedInPr =
+    critical === 0 &&
+    remediation?.prUrl !== undefined &&
+    (remediation.unresolvedCount ?? 0) === 0;
+  return allHighAddressedInPr ? "changed" : "attention";
+}
+
+function buildScanHeadline(params: {
+  readonly clean: boolean;
+  readonly repoSha: string;
+  readonly critical: number;
+  readonly high: number;
+  readonly affectedRows: number;
+  readonly prUrl: string | undefined;
+}): string {
+  const shortSha = params.repoSha.slice(0, 12);
+  if (params.clean) {
+    return `Trivy found no HIGH/CRITICAL vulnerabilities on main@${shortSha}.`;
+  }
+  const prSuffix =
+    params.prUrl === undefined
+      ? ""
+      : ` Remediation PR opened for review (${params.prUrl}).`;
+  return `Trivy found ${String(params.critical)} CRITICAL and ${String(params.high)} HIGH advisory/package/version combinations across ${String(params.affectedRows)} affected package/target rows on main@${shortSha}.${prSuffix}`;
+}
+
+function buildScanLimitations(
+  result: MainVulnScanResult,
+  remediation: ReportRemediationV1 | undefined,
+): string[] {
+  return [
+    "Scan covers HIGH/CRITICAL vulnerability findings only (scanners=vuln; node_modules and sandbox skipped; .trivyignore applies).",
+    ...(result.warnings ?? []),
+    ...(remediation?.outcome === "partial" && remediation.summary !== undefined
+      ? [remediation.summary]
+      : []),
+  ];
+}
+
 export function buildMainVulnScanReport(
   startedAt: string,
   result: MainVulnScanResult,
@@ -136,24 +235,11 @@ export function buildMainVulnScanReport(
   const critical = countCriticalVulnerabilities(result);
   const high = total - critical;
   const clean = total === 0;
-  const allHighAddressedInPr =
-    !clean &&
-    critical === 0 &&
-    remediation?.prUrl !== undefined &&
-    (remediation.unresolvedCount ?? 0) === 0;
-  const verdict = clean
-    ? "clear"
-    : allHighAddressedInPr
-      ? "changed"
-      : "attention";
+  const verdict = resolveScanVerdict(clean, critical, remediation);
   const remediationArtifacts = buildVulnRemediationCheckAndEvidence(
     result.observedAt,
     remediation,
   );
-  const prHeadlineSuffix =
-    remediation?.prUrl === undefined
-      ? ""
-      : ` Remediation PR opened for review (${remediation.prUrl}).`;
 
   return {
     reportType: MAIN_VULN_SCAN_REPORT_TYPE,
@@ -162,9 +248,14 @@ export function buildMainVulnScanReport(
     startedAt,
     execution: "complete",
     verdict,
-    headline: clean
-      ? `Trivy found no HIGH/CRITICAL vulnerabilities on main@${result.repoSha.slice(0, 12)}.`
-      : `Trivy found ${String(critical)} CRITICAL and ${String(high)} HIGH advisory/package/version combinations across ${String(affectedRows)} affected package/target rows on main@${result.repoSha.slice(0, 12)}.${prHeadlineSuffix}`,
+    headline: buildScanHeadline({
+      clean,
+      repoSha: result.repoSha,
+      critical,
+      high,
+      affectedRows,
+      prUrl: remediation?.prUrl,
+    }),
     checks: [
       {
         id: "trivy-scan-completed",
@@ -198,13 +289,7 @@ export function buildMainVulnScanReport(
       detail: findingDetail(vulnerability),
       evidenceReceiptIds: [SCAN_RECEIPT_ID],
     })),
-    limitations: [
-      "Scan covers HIGH/CRITICAL vulnerability findings only (scanners=vuln; node_modules and sandbox skipped; .trivyignore applies).",
-      ...(remediation?.outcome === "partial" &&
-      remediation.summary !== undefined
-        ? [remediation.summary]
-        : []),
-    ],
+    limitations: buildScanLimitations(result, remediation),
     actions: vulnerabilityActions(clean, remediation),
     ...(remediation === undefined ? {} : { remediation }),
     provenance: {

@@ -3,6 +3,7 @@ import {
   REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
 } from "#shared/reports/report-delivery-policy.ts";
 import { patched, proxyActivities } from "@temporalio/workflow";
+import type { ClusterImageActivities } from "#activities/maintenance/cluster-images.ts";
 import type { MainVulnScanActivities } from "#activities/maintenance/main-vuln-scan.ts";
 import type { MainVulnRemediationActivities } from "#activities/maintenance/main-vuln-remediation.ts";
 import type { MainVulnScanAlertActivities } from "#activities/maintenance/main-vuln-scan-alerts.ts";
@@ -11,6 +12,8 @@ import {
   buildMainVulnScanFailureReport,
   buildMainVulnScanReport,
   countCriticalVulnerabilities,
+  mainVulnFindingFingerprint,
+  type ClusterImageRef,
   type MainVulnScanResult,
 } from "#shared/reports/main-vuln-scan-report.ts";
 import type { ReportRemediationV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
@@ -23,12 +26,19 @@ const RETRY = {
   maximumInterval: "10 minutes" as const,
 };
 
-// The scan runs on the workflow's own (maintenance) queue: that worker mounts
-// the warm Trivy DB PVC. Clone + scan of the repo fits well inside 20 minutes;
+// Cluster image inventory runs on INFRA, which holds the read-only cluster SA.
+const { listRunningClusterImages } = proxyActivities<ClusterImageActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "5 minutes",
+  retry: RETRY,
+});
+
+// The scan runs on the maintenance queue: that worker mounts the warm Trivy DB
+// PVC. Repo clone + fs scan + cached cluster image scans fit inside 30 minutes;
 // heartbeats fire every 15s, so worker death surfaces quickly.
 const { scanMainForVulnerabilities } = proxyActivities<MainVulnScanActivities>({
   taskQueue: TASK_QUEUES.MAINTENANCE,
-  startToCloseTimeout: "20 minutes",
+  startToCloseTimeout: "30 minutes",
   heartbeatTimeout: "90 seconds",
   retry: RETRY,
 });
@@ -48,9 +58,9 @@ const { remediateMainVulnerabilities } =
     },
   });
 
-// Delivery and alert publication run on the reports worker: Mail API,
-// report-state S3, and ALERTMANAGER_URL deliberately never reach the
-// maintenance pod.
+// Delivery, Hub Security sync, and alert publication run on the reports worker:
+// Mail API, report-state S3, OPS_DASHBOARD_URL, and ALERTMANAGER_URL
+// deliberately never reach the maintenance pod.
 const deliveryActivities = proxyActivities<ReportDeliveryActivities>({
   taskQueue: TASK_QUEUES.REPORTS,
   startToCloseTimeout: REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
@@ -58,25 +68,112 @@ const deliveryActivities = proxyActivities<ReportDeliveryActivities>({
 });
 const alertActivities = proxyActivities<MainVulnScanAlertActivities>({
   taskQueue: TASK_QUEUES.REPORTS,
-  startToCloseTimeout: "1 minute",
+  startToCloseTimeout: "5 minutes",
   retry: RETRY,
 });
 
+function formatRemediationError(error: unknown): ReportRemediationV1 {
+  const cause =
+    error instanceof Error && error.cause instanceof Error
+      ? error.cause.message
+      : error instanceof Error
+        ? error.message
+        : String(error);
+  return {
+    outcome: "partial",
+    changedFiles: [],
+    summary: `Automated vulnerability remediation failed: ${cause}`.slice(
+      0,
+      500,
+    ),
+  };
+}
+
+async function runDailyMainVulnScan(startedAt: string): Promise<void> {
+  let clusterImages: ClusterImageRef[];
+  try {
+    clusterImages = await listRunningClusterImages();
+  } catch {
+    // Degrade gracefully to FS-only scanning if cluster inventory is unavailable.
+    clusterImages = [];
+  }
+
+  let result: MainVulnScanResult;
+  try {
+    result = await scanMainForVulnerabilities({ clusterImages });
+  } catch (error) {
+    await deliveryActivities.deliverActivityReport(
+      buildMainVulnScanFailureReport(
+        startedAt,
+        new Date().toISOString(),
+        error,
+      ),
+    );
+    throw error;
+  }
+
+  const syncResult = await alertActivities.syncMainVulnFindingsToHubSecurity({
+    result,
+  });
+
+  const suppressedSet = new Set(syncResult.suppressedFingerprints);
+  const activeFsVulnerabilities = result.vulnerabilities.filter(
+    (vulnerability) =>
+      vulnerability.source !== "image" &&
+      !suppressedSet.has(mainVulnFindingFingerprint(vulnerability)),
+  );
+  const hasFixableFsVulnerability = activeFsVulnerabilities.some(
+    (vulnerability) => vulnerability.fixedVersion !== undefined,
+  );
+
+  let remediation: ReportRemediationV1 | undefined;
+  if (hasFixableFsVulnerability) {
+    try {
+      remediation = await remediateMainVulnerabilities({
+        ...result,
+        vulnerabilities: activeFsVulnerabilities,
+      });
+    } catch (error) {
+      remediation = formatRemediationError(error);
+    }
+  }
+
+  // Suppress report email when active CRITICAL findings exist so Alertmanager
+  // owns the single CRITICAL email without duplicate notifications.
+  if (syncResult.activeCriticalCount === 0) {
+    await deliveryActivities.deliverActivityReport(
+      buildMainVulnScanReport(startedAt, result, remediation),
+    );
+  }
+
+  await alertActivities.publishMainVulnScanAlerts({
+    criticalCount: syncResult.activeCriticalCount,
+    repoSha: result.repoSha,
+  });
+}
+
 /**
- * Weekly Trivy HIGH/CRITICAL scan of current `main`.
+ * Daily Trivy HIGH/CRITICAL scan of current `main` and running cluster images.
  *
- * Policy: the report email is delivered on every run; Alertmanager receives
- * exactly one fire/resolve occurrence per run — firing only while at least one
- * CRITICAL finding exists, resolving as soon as a run comes back clean.
+ * Policy:
+ * - Syncs all HIGH/CRITICAL findings to Hub Security (preserving existing
+ *   `accepted_risk` / `false_positive` triage states and marking resolved
+ *   findings `fixed`).
+ * - Opens a review remediation PR for active, unaccepted fixable FS findings.
+ * - Suppresses the report email when `activeCriticalCount > 0` so Alertmanager
+ *   owns the single CRITICAL email; delivers the report email otherwise.
+ * - Publishes exactly one fire/resolve Alertmanager occurrence per run based
+ *   on `activeCriticalCount`.
  */
 export async function runMainVulnScanWorkflow(): Promise<void> {
   const startedAt = new Date().toISOString();
-  // Only a clone/scan failure produces the failure report. Wrapping the
-  // delivery and alert calls too would let an Alertmanager outage — after the
-  // scan completed and its results were already emailed — send a second
-  // report claiming the scan failed, publishing contradictory receipts for one
-  // run. A publication failure instead fails the workflow, which
-  // `temporal-failure-watch` turns into its own occurrence.
+
+  if (patched("main-vuln-scan-daily-v1")) {
+    await runDailyMainVulnScan(startedAt);
+    return;
+  }
+
+  // Legacy replay path for executions started before `main-vuln-scan-daily-v1`.
   let result: MainVulnScanResult;
   try {
     result = await scanMainForVulnerabilities();
@@ -99,20 +196,7 @@ export async function runMainVulnScanWorkflow(): Promise<void> {
     try {
       remediation = await remediateMainVulnerabilities(result);
     } catch (error) {
-      const cause =
-        error instanceof Error && error.cause instanceof Error
-          ? error.cause.message
-          : error instanceof Error
-            ? error.message
-            : String(error);
-      remediation = {
-        outcome: "partial",
-        changedFiles: [],
-        summary: `Automated vulnerability remediation failed: ${cause}`.slice(
-          0,
-          500,
-        ),
-      };
+      remediation = formatRemediationError(error);
     }
   }
 

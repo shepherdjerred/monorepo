@@ -1,7 +1,9 @@
 import nodePath from "node:path";
-import type {
-  RankedRenovateUpdate,
-  RenovateTarget,
+import {
+  RENOVATE_MIN_RELEASE_AGE_MS,
+  requiredReleaseAgeMs,
+  type RankedRenovateUpdate,
+  type RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { isSafeRelativeRepoPath } from "#activities/remediation/codex-pr-remediation-git.ts";
 
@@ -121,10 +123,35 @@ export function bundleLanes(
   return lanes;
 }
 
+export function isSecurityFastTrackCandidate(
+  candidate: Pick<RankedRenovateUpdate, "securityAdvisory" | "bake">,
+  now?: number,
+): boolean {
+  if (requiredReleaseAgeMs(candidate) >= RENOVATE_MIN_RELEASE_AGE_MS) {
+    return false;
+  }
+  const { latestReleaseAt, eligibleAt } = candidate.bake;
+  if (latestReleaseAt === undefined) return false;
+  const releasedAtMs = Date.parse(latestReleaseAt);
+  if (!Number.isFinite(releasedAtMs)) return false;
+  if (now !== undefined) {
+    return now - releasedAtMs < RENOVATE_MIN_RELEASE_AGE_MS;
+  }
+  if (eligibleAt === null) return false;
+  return Date.parse(eligibleAt) - releasedAtMs < RENOVATE_MIN_RELEASE_AGE_MS;
+}
+
 export function canBundleTogether(
   left: RankedRenovateUpdate,
   right: RankedRenovateUpdate,
+  now?: number,
 ): boolean {
+  if (
+    isSecurityFastTrackCandidate(left, now) ||
+    isSecurityFastTrackCandidate(right, now)
+  ) {
+    return false;
+  }
   const leftLanes = bundleLanes(left);
   const rightLanes = bundleLanes(right);
   return (

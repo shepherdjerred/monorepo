@@ -1,4 +1,10 @@
 import type { GitHubReleaseNote } from "@shepherdjerred/ops-clients/github.ts";
+import type { SecurityAdvisorySeverity } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
+import {
+  fetchVulnSeverity,
+  higherAdvisorySeverity,
+} from "./advisories/osv-severity.ts";
 import type { LookupTarget } from "./ranking-report.ts";
 import { z } from "zod";
 
@@ -26,6 +32,7 @@ export function extractReleaseAdvisories(
 
 const OSV_QUERY_BATCH = "https://api.osv.dev/v1/querybatch";
 const QUERY_BATCH_SIZE = 100;
+const VULN_CONCURRENCY = 8;
 
 const OsvBatchSchema = z.object({
   results: z.array(
@@ -122,6 +129,7 @@ export type AdvisoryImpact = {
   readonly state: "assessed" | "missing-version" | "unavailable";
   readonly fixed: string[];
   readonly added: string[];
+  readonly maxFixedSeverity?: SecurityAdvisorySeverity;
 };
 
 export function renovateAdvisoryWarnings(
@@ -167,6 +175,43 @@ export function renovateAdvisoryMissingVersions(
   return [...missing].sort();
 }
 
+async function attachFixedSeverities(
+  assessedFixed: ReadonlyMap<
+    LookupTarget,
+    { readonly fixed: string[]; readonly added: string[] }
+  >,
+  impacts: Map<LookupTarget, AdvisoryImpact>,
+  fetchImpl: typeof fetch,
+  signal?: AbortSignal,
+): Promise<void> {
+  const uniqueFixedIds = [
+    ...new Set([...assessedFixed.values()].flatMap(({ fixed }) => fixed)),
+  ];
+  const severityById = new Map<string, SecurityAdvisorySeverity | undefined>(
+    await mapWithBoundedConcurrency(
+      uniqueFixedIds,
+      VULN_CONCURRENCY,
+      async (id) =>
+        [id, await fetchVulnSeverity(id, fetchImpl, signal)] as const,
+    ),
+  );
+  for (const [target, { fixed, added }] of assessedFixed) {
+    let maxFixedSeverity: SecurityAdvisorySeverity | undefined;
+    for (const id of fixed) {
+      maxFixedSeverity = higherAdvisorySeverity(
+        maxFixedSeverity,
+        severityById.get(id),
+      );
+    }
+    impacts.set(target, {
+      state: "assessed",
+      fixed,
+      added,
+      ...(maxFixedSeverity === undefined ? {} : { maxFixedSeverity }),
+    });
+  }
+}
+
 export async function readRenovateAdvisories(
   targets: readonly LookupTarget[],
   fetchImpl: typeof fetch = fetch,
@@ -208,19 +253,22 @@ export async function readRenovateAdvisories(
       // Successful earlier batches still supply evidence for other targets.
     }
   }
+  const assessedFixed = new Map<
+    LookupTarget,
+    { readonly fixed: string[]; readonly added: string[] }
+  >();
   for (const [target, { current, next }] of targetQueries) {
     const before = found.get(queryKey(current));
     const after = found.get(queryKey(next));
-    impacts.set(
-      target,
-      before === undefined || after === undefined
-        ? { state: "unavailable", fixed: [], added: [] }
-        : {
-            state: "assessed",
-            fixed: [...before].filter((id) => !after.has(id)),
-            added: [...after].filter((id) => !before.has(id)),
-          },
-    );
+    if (before === undefined || after === undefined) {
+      impacts.set(target, { state: "unavailable", fixed: [], added: [] });
+      continue;
+    }
+    assessedFixed.set(target, {
+      fixed: [...before].filter((id) => !after.has(id)),
+      added: [...after].filter((id) => !before.has(id)),
+    });
   }
+  await attachFixedSeverities(assessedFixed, impacts, fetchImpl, signal);
   return impacts;
 }
