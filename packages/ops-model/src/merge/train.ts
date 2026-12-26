@@ -59,7 +59,7 @@ export const MergeTrainConfigSchema = z.strictObject({
   speculativeOverlap: z.boolean(),
   trainFirst: z.boolean().default(false),
   flakeRetryEnabled: z.boolean().default(true),
-  ejectEnabled: z.boolean().default(false),
+  ejectEnabled: z.boolean().default(true),
   /** Trains that may run CI at once. Only one ever lands at a time. */
   maxParallelTrains: z.int().min(1).max(2).default(1),
 });
@@ -73,7 +73,7 @@ export const DEFAULT_MERGE_TRAIN_CONFIG: MergeTrainConfig = {
   speculativeOverlap: true,
   trainFirst: false,
   flakeRetryEnabled: true,
-  ejectEnabled: false,
+  ejectEnabled: true,
   maxParallelTrains: 1,
 };
 

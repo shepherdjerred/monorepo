@@ -51,7 +51,7 @@ describe("merge train flag configuration", () => {
     });
   });
 
-  it("applies schema defaults for maxPrsPerTrain, trainFirst, and flakeRetryEnabled when omitted", async () => {
+  it("applies schema defaults for maxPrsPerTrain, trainFirst, flakeRetryEnabled, and ejectEnabled when omitted", async () => {
     const answers: Record<string, unknown> = {
       mergeTrainEnabled: true,
       mergeTrainSettings: JSON.stringify({
@@ -72,7 +72,7 @@ describe("merge train flag configuration", () => {
       trainFirst: false,
       maxParallelTrains: 1,
       flakeRetryEnabled: true,
-      ejectEnabled: false,
+      ejectEnabled: true,
     });
   });
 
