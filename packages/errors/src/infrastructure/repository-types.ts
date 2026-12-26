@@ -6,8 +6,6 @@ import type {
   BulkUpdateIssuesResponse,
   CreateProjectInput,
   CreateReleaseInput,
-  EventDetail,
-  EventListResponse,
   IssueDetail,
   IssueListItem,
   IssueListQuery,
@@ -22,6 +20,7 @@ import type {
   UpdateProjectInput,
   Viewer,
 } from "#shared/contract.ts";
+import type { EventDetail, EventListResponse } from "#shared/event-contract.ts";
 
 export type RepositoryUrlOptions = {
   readonly publicIngestOrigin?: string | undefined;
@@ -143,6 +142,11 @@ export type MetricsSnapshot = {
   readonly pendingOutboxCount: number;
 };
 
+export type EventListOptions = {
+  readonly cursor?: string | undefined;
+  readonly limit?: number | undefined;
+};
+
 export type ErrorsRepository = {
   readonly ping: () => Promise<boolean>;
   readonly close: () => Promise<void>;
@@ -180,10 +184,7 @@ export type ErrorsRepository = {
   ) => Promise<IssueListItem | null>;
   readonly listEvents: (
     issueId: string,
-    options?: {
-      readonly cursor?: string | undefined;
-      readonly limit?: number | undefined;
-    },
+    options?: EventListOptions,
   ) => Promise<EventListResponse | null>;
   readonly getEvent: (idOrEventId: string) => Promise<EventDetail | null>;
   readonly listReleases: (

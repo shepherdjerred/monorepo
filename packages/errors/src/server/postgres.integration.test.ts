@@ -70,6 +70,9 @@ async function verifySeedRetentionAndOutbox(repo: ErrorsRepository): Promise<{
   const secondSeed = await repo.seedCanonicalProjects();
   expect(secondSeed).toBe(0);
 
+  const seeded = await repo.getProject("tracker");
+  expect(seeded?.retentionMaxEvents).toBe(200);
+
   const customProject = await repo.createProject({
     name: "Custom Sandbox Service",
     alertOnNewIssue: true,
@@ -139,6 +142,12 @@ async function verifySeedRetentionAndOutbox(repo: ErrorsRepository): Promise<{
     "pg_evt_4",
     "pg_evt_3",
   ]);
+
+  // Prisma rows carry the project slug that the event's links need.
+  const newest = await repo.getEvent("pg_evt_5");
+  expect(newest?.exceptions[0]?.type).toBe("ReferenceError");
+  expect(issueDetail?.latestEvent).toEqual(newest);
+  expect(await repo.getEvent(newest?.id ?? "")).toEqual(newest);
 
   const t0 = new Date();
   const firstClaim = await repo.claimPendingOutbox(10, t0);

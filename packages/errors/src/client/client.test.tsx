@@ -12,14 +12,13 @@ import {
 } from "@shepherdjerred/console-ui";
 import {
   buildProjectDsn,
-  type EventDetail,
-  type EventListItem,
   type IssueDetail,
   type IssueListItem,
   type OverviewResponse,
   type ProjectSummary,
   type ReleaseItem,
 } from "#shared/contract.ts";
+import type { EventDetail, EventListItem } from "#shared/event-contract.ts";
 import { trackerIssueRoute } from "#test-support/tracker-issue-route.ts";
 import { groupStackFrames, issueSeverity, trackerIssueUrl } from "./format.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
@@ -146,7 +145,23 @@ const SAMPLE_EVENT: EventDetail = {
   transaction: "GET /api/matches/:id",
   stacktraceMd:
     "TypeError: Cannot read properties of null (reading 'puuid')\n  at loadMatch (src/matches/loader.ts:42:15)",
+  requestLine: "GET /api/matches/:id",
+  operation: "load-match",
+  links: [
+    {
+      kind: "trace",
+      label: "Trace",
+      url: "https://grafana.tailnet-1a49.ts.net/explore?panes=trace",
+    },
+  ],
   exceptions: [
+    {
+      type: "UpstreamError",
+      value: "Riot answered 503",
+      mechanismType: "chained",
+      handled: true,
+      frames: [],
+    },
     {
       type: "TypeError",
       value: "Cannot read properties of null (reading 'puuid')",
@@ -394,9 +409,22 @@ describe("IssuesInboxView", () => {
   });
 });
 
+function renderSample(event: EventDetail): string {
+  return renderWithRouter(
+    <IssueDetailView
+      issue={SAMPLE_ISSUE_DETAIL}
+      activeEvent={event}
+      events={SAMPLE_EVENTS_LIST}
+      nowMs={NOW_MS}
+      onUpdateState={noop}
+      onOpenCreateTrackerDialog={noop}
+    />,
+  );
+}
+
 describe("IssueDetailView & stacktrace grouping", () => {
   test("groups consecutive vendor frames and expands in-app frames with context, vars, tags, breadcrumbs, and Tracker link", () => {
-    const groups = groupStackFrames(SAMPLE_EVENT.exceptions[0]?.frames ?? []);
+    const groups = groupStackFrames(SAMPLE_EVENT.exceptions[1]?.frames ?? []);
     expect(groups).toHaveLength(2);
     expect(groups[0]?.kind).toBe("vendor");
     if (groups[0]?.kind === "vendor") {
@@ -436,6 +464,38 @@ describe("IssueDetailView & stacktrace grouping", () => {
     expect(html).toContain("NA1_5123456789");
     expect(html).toContain("Breadcrumbs");
     expect(html).toContain("Raw Event JSON");
+  });
+
+  test("reads the cause chain from the thrown error down", () => {
+    const html = renderSample(SAMPLE_EVENT);
+    const thrown = html.indexOf("<strong>TypeError</strong>");
+    const cause = html.indexOf("Caused by");
+    expect(thrown).toBeGreaterThan(-1);
+    expect(cause).toBeGreaterThan(thrown);
+    expect(html.indexOf("<strong>UpstreamError</strong>")).toBeGreaterThan(
+      cause,
+    );
+    expect(html.match(/Caused by/gu)).toHaveLength(1);
+  });
+
+  test("shows the request, operation, tags and context, and links the trace", () => {
+    const html = renderSample(SAMPLE_EVENT);
+    expect(html).toContain("GET /api/matches/:id");
+    expect(html).toContain("load-match");
+    expect(html).toContain(
+      'href="https://grafana.tailnet-1a49.ts.net/explore?panes=trace" target="_blank" rel="noreferrer"',
+    );
+    expect(html).toContain('region<b class="ui-chip-value">na1</b>');
+    expect(html).toContain('aria-label="Context os"');
+
+    const bare = renderSample({
+      ...SAMPLE_EVENT,
+      requestLine: null,
+      operation: null,
+      links: [],
+    });
+    for (const label of ["Related", "Request</dt>", "Operation</dt>"])
+      expect(bare).not.toContain(label);
   });
 
   test("offers Create AI Issue when issue is not yet linked to Tracker", () => {

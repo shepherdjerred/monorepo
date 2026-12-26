@@ -30,7 +30,7 @@ model Project {
   storedEventCount   Int                @default(0) @map("stored_event_count")
   alertOnNewIssue    Boolean            @default(true) @map("alert_on_new_issue")
   alertOnRegression  Boolean            @default(true) @map("alert_on_regression")
-  retentionMaxEvents Int                @default(50) @map("retention_max_events")
+  retentionMaxEvents Int                @default(200) @map("retention_max_events")
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   issues             Issue[]
   fingerprints       IssueFingerprint[]

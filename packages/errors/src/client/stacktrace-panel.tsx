@@ -3,18 +3,21 @@ import {
   CodeBlock,
   CopyButton,
   DataTable,
+  DescriptionList,
   Disclosure,
   ExactTime,
   Section,
   State,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
+import { z } from "zod";
 import type {
   BreadcrumbView,
   EventDetail,
+  EventLink,
   ExceptionView,
   StackFrameView,
-} from "#shared/contract.ts";
+} from "#shared/event-contract.ts";
 import { groupStackFrames } from "./format.ts";
 
 function formatFrameLocation(frame: StackFrameView): string {
@@ -99,13 +102,16 @@ function StackFrameRow({
 
 function ExceptionBlock({
   exception,
+  isCause,
 }: {
   readonly exception: ExceptionView;
+  readonly isCause: boolean;
 }): React.JSX.Element {
   const groups = groupStackFrames(exception.frames);
   return (
     <article className="er-exception">
       <div className="er-exception-head">
+        {isCause ? <span className="ui-muted">Caused by</span> : null}
         <span className="er-exception-title ui-mono">
           <strong>{exception.type}</strong>
           {exception.value.length > 0 ? `: ${exception.value}` : ""}
@@ -221,41 +227,88 @@ function BreadcrumbsSection({
   );
 }
 
-function TagsAndContextSection({
+function RelatedSection({
+  links,
+}: {
+  readonly links: readonly EventLink[];
+}): React.JSX.Element | null {
+  return links.length === 0 ? null : (
+    <Section title="Related">
+      <div className="ui-chips er-tags">
+        {links.map((link) => (
+          <Chip key={link.kind} href={link.url} external>
+            {link.label}
+          </Chip>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function TagsSection({
   event,
 }: {
   readonly event: EventDetail;
 }): React.JSX.Element | null {
   const tagEntries = Object.entries(event.tags);
-  const contextEntries = Object.entries(event.contexts);
   const sdkLabel =
     event.sdk?.name === null || event.sdk?.name === undefined
       ? null
       : `${event.sdk.name}${event.sdk.version === null ? "" : `@${event.sdk.version}`}`;
-  const hasTags = sdkLabel !== null || tagEntries.length > 0;
-  const hasContext = event.request !== null || contextEntries.length > 0;
-  if (!hasTags && !hasContext) {
-    return null;
-  }
+  return sdkLabel === null && tagEntries.length === 0 ? null : (
+    <Section title="Tags">
+      <div className="ui-chips er-tags">
+        {tagEntries.map(([key, value]) => (
+          <Chip key={key} label={key} value={value} />
+        ))}
+        {sdkLabel === null ? null : <Chip label="sdk" value={sdkLabel} />}
+      </div>
+    </Section>
+  );
+}
 
-  return (
-    <Section title="Tags & Context">
-      {hasTags ? (
-        <div className="ui-chips er-tags">
-          {sdkLabel === null ? null : <Chip label="sdk" value={sdkLabel} />}
-          {tagEntries.map(([key, value]) => (
-            <Chip key={key} label={key} value={value} />
-          ))}
-        </div>
-      ) : null}
-      {event.request === null ? null : (
-        <Disclosure title="Request" defaultOpen>
-          <CodeBlock code={json(event.request)} label="Request" />
-        </Disclosure>
-      )}
-      {contextEntries.map(([name, value]) => (
+const FlatContextSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+
+/** Plain facts read as a list; anything nested stays JSON. */
+function ContextBody({
+  name,
+  value,
+}: {
+  readonly name: string;
+  readonly value: unknown;
+}): React.JSX.Element {
+  const flat = FlatContextSchema.safeParse(value);
+  return flat.success ? (
+    <DescriptionList
+      label={`Context ${name}`}
+      items={Object.entries(flat.data).map(([label, fact]) => ({
+        label,
+        value: String(fact),
+        mono: true,
+      }))}
+    />
+  ) : (
+    <CodeBlock code={json(value)} label={`Context ${name}`} />
+  );
+}
+
+function ContextSection({
+  event,
+}: {
+  readonly event: EventDetail;
+}): React.JSX.Element | null {
+  const entries = [
+    ...(event.request === null ? [] : ([["request", event.request]] as const)),
+    ...Object.entries(event.contexts),
+  ];
+  return entries.length === 0 ? null : (
+    <Section title="Context">
+      {entries.map(([name, value]) => (
         <Disclosure key={name} title={name} defaultOpen>
-          <CodeBlock code={json(value)} label={`Context ${name}`} />
+          <ContextBody name={name} value={value} />
         </Disclosure>
       ))}
     </Section>
@@ -277,6 +330,8 @@ export function EventInspectorPanels({
 
   return (
     <>
+      <RelatedSection links={event.links} />
+      <TagsSection event={event} />
       <Section
         title="Stacktrace"
         {...(event.exceptions.length > 0
@@ -295,12 +350,16 @@ export function EventInspectorPanels({
         }
       >
         {event.exceptions.length > 0 ? (
-          event.exceptions.map((exception, index) => (
-            <ExceptionBlock
-              key={`exc-${String(index)}`}
-              exception={exception}
-            />
-          ))
+          // The thrown error is last in the event; read down to its root cause.
+          event.exceptions
+            .toReversed()
+            .map((exception, depth) => (
+              <ExceptionBlock
+                key={`exc-${String(depth)}`}
+                exception={exception}
+                isCause={depth > 0}
+              />
+            ))
         ) : (
           <CodeBlock
             code={
@@ -314,7 +373,7 @@ export function EventInspectorPanels({
         )}
       </Section>
 
-      <TagsAndContextSection event={event} />
+      <ContextSection event={event} />
       <BreadcrumbsSection breadcrumbs={event.breadcrumbs} />
 
       <Disclosure title="Raw Event JSON">

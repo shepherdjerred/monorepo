@@ -3,6 +3,7 @@ import {
   type RawPlatformSurfaces,
 } from "./surfaces/platform-surfaces-schema.ts";
 import type { Link } from "./snapshot.ts";
+import { buildGrafanaExploreUrl, url } from "./links/urls.ts";
 
 /**
  * Browser-facing tool hosts. These are tailnet or public product URLs, not
@@ -175,11 +176,7 @@ export const CONSOLE_ERROR_PROJECTS: Readonly<
 };
 
 const WOODPECKER_REPOSITORY_ID = 1;
-const TEMPORAL_NAMESPACE = "prod";
-
-function url(host: string, path: string) {
-  return new URL(path, `${host}/`).toString();
-}
+export const TEMPORAL_NAMESPACE = "prod";
 
 export function woodpeckerPipelineLink(pipelineNumber: number): Link {
   return {
@@ -341,14 +338,6 @@ export function hubIncidentMailLink(outboxId: string): Link {
     label: "Hub incident mail",
     url: hubIncidentMailUrl(outboxId),
   };
-}
-
-function buildGrafanaExploreUrl(grafanaUrl: string, panes: unknown): string {
-  const explore = new URL("explore", `${grafanaUrl.replace(/\/+$/u, "")}/`);
-  explore.searchParams.set("schemaVersion", "1");
-  explore.searchParams.set("orgId", "1");
-  explore.searchParams.set("panes", JSON.stringify(panes));
-  return explore.toString();
 }
 
 /** Grafana Explore Loki log query targeting correlated logs for a given `traceId`. */

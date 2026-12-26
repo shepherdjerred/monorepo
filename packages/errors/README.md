@@ -14,6 +14,22 @@ The package enforces strict five-layer module boundaries via `@shepherdjerred/ar
   - `admin-app.ts` (`PORT`, default `7370`): the console listener on the shared server kit (`@shepherdjerred/console-server`): health, `/metrics`, request logs, tracing, identity, the tRPC router (`trpc-router.ts`) at `/trpc`, the client build, the `/api/v1/*` REST routes (`admin-routes.ts`), and legacy Bugsink `301` URL redirects. Both API surfaces share `admin-operations.ts`.
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, routed by TanStack Router (code-based routes; every search parameter validated with Zod) and reading through tRPC with TanStack Query (`@shepherdjerred/console-client`).
 
+## What an event page shows
+
+An event keeps its whole payload. The console and `toolkit errors` show its
+tags, contexts, request, operation and cause chain, from the thrown error down
+to the root cause. `src/domain/event-context.ts` adds links, each only when the
+event has the data for it:
+
+| Link         | Needs                                                                            |
+| ------------ | -------------------------------------------------------------------------------- |
+| Trace        | `contexts.trace.trace_id` from OpenTelemetry (not a trace Sentry's SDK made up)  |
+| Logs         | A project whose service has a namespace; narrowed to `server_name` when a pod    |
+| Temporal run | The `workflowId` tag; `runId` and `temporalNamespace` make it exact              |
+| Release      | A version with a commit, or a CI release number, which opens the pipeline's page |
+
+Each issue keeps its 200 newest events unless its project sets another limit.
+
 ## Bootstrap Environment Variables
 
 | Variable                      | Default                                         | Description                                                                       |

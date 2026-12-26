@@ -22,6 +22,7 @@ import {
 } from "@tanstack/react-query";
 import { useState, type SyntheticEvent } from "react";
 import {
+  DEFAULT_RETENTION_MAX_EVENTS,
   TrackerTriageEffortSchema,
   TrackerTriageImpactSchema,
   TrackerTriageUrgencySchema,
@@ -210,7 +211,10 @@ export function IssueDetailPage({
   );
 
   const eventsQuery = useQuery(
-    trpc.issues.events.queryOptions({ id: issueId, limit: 50 }),
+    trpc.issues.events.queryOptions({
+      id: issueId,
+      limit: DEFAULT_RETENTION_MAX_EVENTS,
+    }),
   );
 
   const specificEventQuery = useQuery(

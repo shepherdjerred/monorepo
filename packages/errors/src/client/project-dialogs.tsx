@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { useState, type SyntheticEvent } from "react";
 import {
+  DEFAULT_RETENTION_MAX_EVENTS,
   ProjectSlugSchema,
   type CreateProjectInput,
 } from "#shared/contract.ts";
@@ -30,7 +31,9 @@ export function NewProjectDialog({
 }): React.JSX.Element {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
-  const [retention, setRetention] = useState("50");
+  const [retention, setRetention] = useState(
+    String(DEFAULT_RETENTION_MAX_EVENTS),
+  );
   const [alertOnNewIssue, setAlertOnNewIssue] = useState(true);
   const [alertOnRegression, setAlertOnRegression] = useState(true);
   const [validationError, setValidationError] = useState<string | undefined>(
@@ -60,7 +63,7 @@ export function NewProjectDialog({
       parsedRetention >= 1 &&
       parsedRetention <= 1000
         ? parsedRetention
-        : 50;
+        : DEFAULT_RETENTION_MAX_EVENTS;
 
     setValidationError(undefined);
     onSubmit({

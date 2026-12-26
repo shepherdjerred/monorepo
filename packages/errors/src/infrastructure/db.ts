@@ -6,6 +6,10 @@ import {
   executePrismaReconcileImportedCounts,
 } from "#infrastructure/prisma-import-outbox.ts";
 import {
+  getPrismaEvent,
+  listPrismaEvents,
+} from "#infrastructure/prisma-events.ts";
+import {
   bulkUpdatePrismaIssues,
   completePrismaOutbox,
   createPrismaProject,
@@ -34,10 +38,8 @@ import {
 } from "#infrastructure/repository-aggregates.ts";
 import {
   EMPTY_PROJECT_AGGREGATES,
-  isUuidString,
   resolveUrlConfig,
   toEventDetail,
-  toEventListItem,
   toIssueListItem,
   toProjectSummary,
   TWENTY_FOUR_HOURS_MS,
@@ -54,35 +56,6 @@ import type { IssueListItem } from "#shared/contract.ts";
 
 export function createDatabase(connectionString: string): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-}
-
-async function listPrismaIssueEvents(
-  prisma: PrismaClient,
-  issueId: string,
-  listOptions?: {
-    readonly cursor?: string | undefined;
-    readonly limit?: number | undefined;
-  },
-) {
-  const where = issueUniqueWhere(issueId);
-  if (where === null) {
-    return null;
-  }
-  const exists = await prisma.issue.findUnique({ where, select: { id: true } });
-  if (exists === null) {
-    return null;
-  }
-  const limit = Math.min(200, Math.max(1, listOptions?.limit ?? 50));
-  const rows = await prisma.event.findMany({
-    where: { issueId: exists.id },
-    orderBy: [{ timestamp: "desc" }, { id: "desc" }],
-  });
-  const { page, nextCursor } = paginateWithIdCursor(
-    rows,
-    listOptions?.cursor,
-    limit,
-  );
-  return { items: page.map((row) => toEventListItem(row)), nextCursor };
 }
 
 export function createPrismaErrorsRepository(
@@ -298,7 +271,10 @@ export function createPrismaErrorsRepository(
       return {
         ...toIssueListItem(issue, issue.project),
         fingerprints: issue.fingerprints.map((fp) => fp.fingerprint),
-        latestEvent: latestEvent === null ? null : toEventDetail(latestEvent),
+        latestEvent:
+          latestEvent === null
+            ? null
+            : toEventDetail(latestEvent, issue.project),
       };
     },
 
@@ -311,21 +287,9 @@ export function createPrismaErrorsRepository(
       setPrismaTrackerIssue(prisma, issueId, trackerIssueIdentifier),
 
     listEvents: async (issueId, listOptions) =>
-      listPrismaIssueEvents(prisma, issueId, listOptions),
+      listPrismaEvents(prisma, issueId, listOptions),
 
-    getEvent: async (idOrEventId) => {
-      const byUuid = isUuidString(idOrEventId)
-        ? await prisma.event.findUnique({ where: { id: idOrEventId } })
-        : null;
-      if (byUuid !== null) {
-        return toEventDetail(byUuid);
-      }
-      const byEventId = await prisma.event.findFirst({
-        where: { eventId: idOrEventId },
-        orderBy: { timestamp: "desc" },
-      });
-      return byEventId === null ? null : toEventDetail(byEventId);
-    },
+    getEvent: async (idOrEventId) => getPrismaEvent(prisma, idOrEventId),
 
     listReleases: async (projectFilter) => {
       let projectIdFilter: number | undefined;

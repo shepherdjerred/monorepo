@@ -17,15 +17,28 @@ import {
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import type {
-  EventDetail,
-  EventListItem,
-  IssueDetail,
-  IssueState,
-} from "#shared/contract.ts";
+import type { IssueDetail, IssueState } from "#shared/contract.ts";
+import type { EventDetail, EventListItem } from "#shared/event-contract.ts";
 import { issueSeverity, issueStateLabel, trackerIssueUrl } from "./format.ts";
 import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
 import { EventInspectorPanels } from "./stacktrace-panel.tsx";
+
+/** What was running. Senders name it in different ways, so show what is set. */
+function workItems(
+  issue: IssueDetail,
+  activeEvent: EventDetail | null,
+): readonly DescriptionItem[] {
+  const facts = [
+    ["Request", activeEvent?.requestLine],
+    ["Operation", activeEvent?.operation],
+    ["Transaction", activeEvent?.transaction ?? issue.transaction],
+  ] as const;
+  return facts.flatMap(([label, value]) =>
+    value === undefined || value === null || value.length === 0
+      ? []
+      : [{ label, value, mono: true }],
+  );
+}
 
 function IssueDetails({
   issue,
@@ -49,13 +62,7 @@ function IssueDetails({
         </RouterLink>
       ),
     },
-    {
-      label: "Transaction",
-      mono: true,
-      value:
-        activeEvent?.transaction ??
-        (issue.transaction.length > 0 ? issue.transaction : "—"),
-    },
+    ...workItems(issue, activeEvent),
     {
       label: "First seen",
       mono: true,

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./contract": "./src/shared/contract.ts",
+    "./event-contract": "./src/shared/event-contract.ts",
     "./trpc-contract": "./src/shared/trpc-contract.ts"
   },
   "imports": {

@@ -2,8 +2,6 @@ import {
   IssueListItemSchema,
   type BulkUpdateIssuesResponse,
   type CreateTrackerIssueResponse,
-  type EventDetail,
-  type EventListItem,
   type IssueDetail,
   type IssueFilterTab,
   type IssueListItem,
@@ -16,6 +14,10 @@ import {
   type TrackerTriageImpact,
   type TrackerTriageUrgency,
 } from "@shepherdjerred/errors/contract";
+import type {
+  EventDetail,
+  EventListItem,
+} from "@shepherdjerred/errors/event-contract";
 import {
   collectCursorPages,
   errorsCall,

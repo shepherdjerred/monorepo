@@ -12,7 +12,6 @@ import { createIngestApp } from "#server/ingest-app.ts";
 import {
   BulkUpdateIssuesResponseSchema,
   CreateTrackerIssueResponseSchema,
-  EventDetailSchema,
   IssueDetailSchema,
   IssueListResponseSchema,
   OpsSummaryResponseSchema,
@@ -20,6 +19,7 @@ import {
   ProjectSummarySchema,
   ReleaseItemSchema,
 } from "#shared/contract.ts";
+import { EventDetailSchema } from "#shared/event-contract.ts";
 
 const StacktraceJsonSchema = z.object({
   id: z.uuid(),

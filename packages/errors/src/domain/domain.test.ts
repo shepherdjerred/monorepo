@@ -277,7 +277,10 @@ describe("fingerprinting and stacktrace markdown", () => {
     expect(md).not.toContain("step-0");
     expect(md).toContain("step-19");
 
-    const detail = extractEventDetailViews(eventA.rawData);
+    const detail = extractEventDetailViews(eventA.rawData, {
+      projectSlug: "scout-for-lol",
+      timestamp: eventA.timestamp,
+    });
     expect(detail.exceptions[0]?.frames).toHaveLength(2);
     expect(detail.tags["service"]).toBe("scout");
   });

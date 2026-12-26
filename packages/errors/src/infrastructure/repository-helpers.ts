@@ -9,12 +9,11 @@ import {
   buildProjectDsn,
   DEFAULT_PUBLIC_INGEST_HOST,
   DEFAULT_TAILNET_CONSOLE_URL,
-  type EventDetail,
-  type EventListItem,
   type IssueListItem,
   type IssueState,
   type ProjectSummary,
 } from "#shared/contract.ts";
+import type { EventDetail, EventListItem } from "#shared/event-contract.ts";
 import {
   formatIssueIdentifier,
   parseIssueIdentifier,
@@ -288,7 +287,9 @@ export function toIssueListItem(
   };
 }
 
-export function toEventListItem(event: StoredEventRow): EventListItem {
+export function toEventListItem(
+  event: Omit<StoredEventRow, "data" | "stacktraceMd">,
+): EventListItem {
   return {
     id: event.id,
     eventId: event.eventId,
@@ -304,18 +305,18 @@ export function toEventListItem(event: StoredEventRow): EventListItem {
   };
 }
 
-export function toEventDetail(event: StoredEventRow): EventDetail {
+export function toEventDetail(
+  event: StoredEventRow,
+  project: { readonly slug: string },
+): EventDetail {
   const rawData = coerceRawDataRecord(event.data);
-  const views = extractEventDetailViews(rawData);
   return {
     ...toEventListItem(event),
+    ...extractEventDetailViews(rawData, {
+      projectSlug: project.slug,
+      timestamp: event.timestamp,
+    }),
     stacktraceMd: event.stacktraceMd,
-    exceptions: views.exceptions,
-    breadcrumbs: views.breadcrumbs,
-    tags: views.tags,
-    contexts: views.contexts,
-    request: views.request,
-    sdk: views.sdk,
     rawData,
   };
 }
