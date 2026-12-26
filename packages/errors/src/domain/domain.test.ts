@@ -9,7 +9,7 @@ import {
 } from "#domain/envelope.ts";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import {
-  computeFingerprint,
+  computeFingerprints,
   extractIssueSummary,
   normalizeFrameLocation,
   parameterizeMessage,
@@ -213,14 +213,14 @@ function makeFramedEvent(
 }
 
 function messageFingerprint(fingerprint: string[], attempt = "3"): string {
-  return computeFingerprint(
+  return computeFingerprints(
     normalizeSentryEventPayload({
       level: "error",
       message: "Temporal activity failed: sweepMediaWork",
       tags: { attempt },
       fingerprint,
     }),
-  );
+  ).fingerprint;
 }
 
 describe("fingerprinting and stacktrace markdown", () => {
@@ -255,9 +255,11 @@ describe("fingerprinting and stacktrace markdown", () => {
     expect(
       normalizeFrameLocation("https://sjer.red/assets/match-AbCdEf12.js?x=1"),
     ).toBe("/assets/match.js");
-    expect(computeFingerprint(eventA)).toBe(computeFingerprint(eventB));
-    expect(computeFingerprint(eventCustom)).not.toBe(
-      computeFingerprint(eventA),
+    expect(computeFingerprints(eventA).fingerprint).toBe(
+      computeFingerprints(eventB).fingerprint,
+    );
+    expect(computeFingerprints(eventCustom).fingerprint).not.toBe(
+      computeFingerprints(eventA).fingerprint,
     );
 
     const summary = extractIssueSummary(eventA);

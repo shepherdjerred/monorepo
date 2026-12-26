@@ -60,6 +60,21 @@ function getOrCreateBucket(
   return created;
 }
 
+const ALLOWED: RateLimitDecision = {
+  allowed: true,
+  retryAfterSeconds: 0,
+  rateLimitHeader: "0:error:project",
+};
+
+function refuseFor(waitSeconds: number): RateLimitDecision {
+  const retryAfterSeconds = Math.max(1, Math.ceil(waitSeconds));
+  return {
+    allowed: false,
+    retryAfterSeconds,
+    rateLimitHeader: `${String(retryAfterSeconds)}:error:project`,
+  };
+}
+
 export function createIngestRateLimiter(
   options?: IngestRateLimiterOptions,
 ): IngestRateLimiter {
@@ -99,24 +114,64 @@ export function createIngestRateLimiter(
             : 0;
         const ipWait =
           ipBucket.tokens < 1 ? (1 - ipBucket.tokens) / ipRefillPerSec : 0;
-        const retryAfterSeconds = Math.max(
-          1,
-          Math.ceil(Math.max(projectWait, ipWait)),
-        );
-        return {
-          allowed: false,
-          retryAfterSeconds,
-          rateLimitHeader: `${String(retryAfterSeconds)}:error:project`,
-        };
+        return refuseFor(Math.max(projectWait, ipWait));
       }
 
       projectBucket.tokens -= 1;
       ipBucket.tokens -= 1;
-      return {
-        allowed: true,
-        retryAfterSeconds: 0,
-        rateLimitHeader: "0:error:project",
-      };
+      return ALLOWED;
+    },
+  };
+}
+
+export type UnprovenRequestGate = {
+  /** Takes one attempt, or refuses when none is left. */
+  readonly take: (ip: string, nowMs?: number) => RateLimitDecision;
+  /** Gives the attempt back once the request proves its key. */
+  readonly giveBack: (ip: string) => void;
+};
+
+/**
+ * Bounds requests that have not proven a project key, before their body is
+ * read. Requests that carry a valid key in a header or the query never use it,
+ * so a flood of bad requests cannot spend a project's own allowance.
+ */
+export function createUnprovenRequestGate(options?: {
+  readonly ipBurst?: number | undefined;
+  readonly ipRefillPerSec?: number | undefined;
+  readonly totalBurst?: number | undefined;
+  readonly totalRefillPerSec?: number | undefined;
+  readonly maxEntries?: number | undefined;
+}): UnprovenRequestGate {
+  const ipBurst = options?.ipBurst ?? 60;
+  const ipRefillPerSec = options?.ipRefillPerSec ?? 1;
+  const totalBurst = options?.totalBurst ?? 300;
+  const totalRefillPerSec = options?.totalRefillPerSec ?? 10;
+  const maxEntries = options?.maxEntries ?? 10_000;
+  const total: TokenBucket = { tokens: totalBurst, updatedAtMs: 0 };
+  const ipBuckets = new Map<string, TokenBucket>();
+
+  return {
+    take: (ip, nowMs = Date.now()) => {
+      const bucket = getOrCreateBucket(ipBuckets, ip, ipBurst, {
+        nowMs,
+        maxEntries,
+      });
+      refillBucket(bucket, ipBurst, ipRefillPerSec, nowMs);
+      refillBucket(total, totalBurst, totalRefillPerSec, nowMs);
+      const waitSeconds = Math.max(
+        (1 - bucket.tokens) / ipRefillPerSec,
+        (1 - total.tokens) / totalRefillPerSec,
+      );
+      if (waitSeconds > 0) return refuseFor(waitSeconds);
+      bucket.tokens -= 1;
+      total.tokens -= 1;
+      return ALLOWED;
+    },
+    giveBack: (ip) => {
+      total.tokens += 1;
+      const bucket = ipBuckets.get(ip);
+      if (bucket !== undefined) bucket.tokens += 1;
     },
   };
 }

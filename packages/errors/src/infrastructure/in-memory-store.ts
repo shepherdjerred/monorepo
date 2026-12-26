@@ -1,6 +1,7 @@
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
 import {
-  computeFingerprint,
+  computeFingerprints,
+  type EventFingerprints,
   extractIssueSummary,
 } from "#domain/fingerprint.ts";
 import {
@@ -12,14 +13,12 @@ import {
   buildNewIssueAttributes,
   constantTimeStringEquals,
   parsePositiveIntId,
-  shouldPreferCandidateIssueForFingerprint,
   type ResolvedUrlConfig,
   type StoredEventRow,
   type StoredIssueRow,
   type StoredProjectRow,
 } from "#infrastructure/repository-helpers.ts";
 import type {
-  ImportedEventInput,
   IngestEventInput,
   IngestEventResult,
 } from "#infrastructure/repository-types.ts";
@@ -237,6 +236,28 @@ function enqueueInMemoryOutboxIfNeeded(
   return outboxId;
 }
 
+/** The in-memory twin of `findIssueForEventInTx`. */
+function findInMemoryIssueForEvent(
+  store: InMemoryStore,
+  projectId: number,
+  { fingerprint, previousFingerprint }: EventFingerprints,
+): StoredIssueRow | null {
+  const key = `${String(projectId)}:${fingerprint}`;
+  const current = store.fingerprints.get(key);
+  const previous = store.fingerprints.get(
+    `${String(projectId)}:${String(previousFingerprint)}`,
+  );
+  if (previous !== undefined && current === undefined) {
+    store.fingerprints.set(key, {
+      ...previous,
+      fingerprint,
+      createdAt: store.urls.now(),
+    });
+  }
+  const owner = previous ?? current;
+  return owner === undefined ? null : (store.issues.get(owner.issueId) ?? null);
+}
+
 export function ingestInMemoryEvent(
   store: InMemoryStore,
   input: IngestEventInput,
@@ -266,24 +287,17 @@ export function ingestInMemoryEvent(
     });
   }
 
-  const fp = computeFingerprint(normalizedEvent);
+  const fingerprints = computeFingerprints(normalizedEvent);
+  const fp = fingerprints.fingerprint;
   const fpKey = `${String(project.id)}:${fp}`;
-  const fpRecord = store.fingerprints.get(fpKey);
-  const existingIssue =
-    fpRecord === undefined
-      ? null
-      : (store.issues.get(fpRecord.issueId) ?? null);
+  const existingIssue = findInMemoryIssueForEvent(
+    store,
+    project.id,
+    fingerprints,
+  );
 
   const decision = evaluateIssueIngestion({
-    existingIssue:
-      existingIssue === null
-        ? null
-        : {
-            state: existingIssue.state,
-            resolvedInRelease: existingIssue.resolvedInRelease,
-            regressedCount: existingIssue.regressedCount,
-            lastAlertedAt: existingIssue.lastAlertedAt,
-          },
+    existingIssue,
     incomingRelease: normalizedEvent.release,
     incomingTimestamp: normalizedEvent.timestamp,
     alertOnNewIssue: project.alertOnNewIssue,
@@ -343,62 +357,4 @@ export function ingestInMemoryEvent(
     isNewIssue: existingIssue === null,
     regressed: decision.regressed,
   };
-}
-
-export function insertInMemoryImportedEvent(
-  store: InMemoryStore,
-  input: ImportedEventInput,
-): { readonly inserted: boolean; readonly fingerprintRegistered: boolean } {
-  const dedupeKey = `${String(input.projectId)}:${input.eventId}`;
-  const inserted = !store.eventKeyIndex.has(dedupeKey);
-  if (inserted) {
-    store.events.set(input.id, {
-      id: input.id,
-      eventId: input.eventId,
-      issueId: input.issueId,
-      projectId: input.projectId,
-      timestamp: input.timestamp,
-      ingestedAt: input.ingestedAt,
-      release: input.release,
-      environment: input.environment,
-      platform: input.platform,
-      level: input.level,
-      transaction: input.transaction,
-      data: structuredClone(input.data),
-      stacktraceMd: input.stacktraceMd,
-    });
-    store.eventKeyIndex.set(dedupeKey, input.id);
-  }
-
-  const targetIssue = store.issues.get(input.issueId);
-  if (targetIssue === undefined) {
-    return { inserted, fingerprintRegistered: false };
-  }
-  const fpKey = `${String(input.projectId)}:${input.computedFingerprint}`;
-  const existingFp = store.fingerprints.get(fpKey);
-  let fingerprintRegistered = false;
-  if (existingFp === undefined) {
-    store.fingerprints.set(fpKey, {
-      projectId: input.projectId,
-      fingerprint: input.computedFingerprint,
-      issueId: targetIssue.id,
-      createdAt: store.urls.now(),
-    });
-    fingerprintRegistered = true;
-  } else if (existingFp.issueId !== targetIssue.id) {
-    const currentOwner = store.issues.get(existingFp.issueId);
-    if (
-      currentOwner === undefined ||
-      shouldPreferCandidateIssueForFingerprint(targetIssue, currentOwner)
-    ) {
-      store.fingerprints.set(fpKey, {
-        projectId: input.projectId,
-        fingerprint: input.computedFingerprint,
-        issueId: targetIssue.id,
-        createdAt: existingFp.createdAt,
-      });
-      fingerprintRegistered = true;
-    }
-  }
-  return { inserted, fingerprintRegistered };
 }

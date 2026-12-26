@@ -30,6 +30,28 @@ event has the data for it:
 
 Each issue keeps its 200 newest events unless its project sets another limit.
 
+## How events are grouped
+
+`src/domain/fingerprint.ts` picks an event's issue:
+
+1. An SDK `fingerprint` wins.
+2. An event with a stack groups by exception type and in-app frames.
+3. Any other event groups by exception type, operation (the `operation`,
+   `activity`, `activityType` or `component` tag) and message pattern.
+   `message-pattern.ts` removes times, URLs, quoted names, IDs and numbers.
+
+Rule 3 once used only the type and a narrower pattern. Ingest still looks
+for an issue under that older hash first, and adds the current one to it, so
+existing issues keep their events, state and mute.
+
+## Ingest limits
+
+A request that carries a valid key in `X-Sentry-Auth` or `sentry_key` spends its
+project's allowance: 120 events, refilled at 2 a second, and per address 60, at
+1 a second. Any other request first takes an attempt from a separate gate (60 per
+address at 1 a second, 300 in all at 10 a second) before its body is read. The
+attempt comes back when the envelope's DSN proves the key.
+
 ## Bootstrap Environment Variables
 
 | Variable                      | Default                                         | Description                                                                       |

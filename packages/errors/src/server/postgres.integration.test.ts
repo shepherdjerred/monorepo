@@ -14,6 +14,10 @@ import { createPrismaErrorsRepository } from "#infrastructure/db.ts";
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
 import { createAdminServer } from "#server/admin-app.ts";
+import {
+  expectExistingIssuesKeepTheirEvents,
+  expectOneIssueFromConcurrentFirstEvents,
+} from "#test-support/grouping-cases.ts";
 import { z } from "zod";
 import {
   IssueListResponseSchema,
@@ -351,5 +355,20 @@ describe("errors PostgreSQL 18 integration", () => {
     expect(
       releases.items.filter((entry) => entry.version === release),
     ).toHaveLength(1);
+  });
+
+  it("keeps existing issues whole when grouping changes, and makes one issue from concurrent first events", async () => {
+    if (prisma === undefined)
+      throw new Error("Prisma client was not initialized");
+    const repo = createPrismaErrorsRepository(prisma);
+    const project = {
+      id: 9104,
+      slug: "grouping-test",
+      name: "Grouping",
+      publicKey: "grouping-test-key",
+    };
+    await repo.seedCanonicalProjects([project]);
+    await expectExistingIssuesKeepTheirEvents(repo, project);
+    await expectOneIssueFromConcurrentFirstEvents(repo, project);
   });
 });

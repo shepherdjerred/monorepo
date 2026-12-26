@@ -149,13 +149,18 @@ export function slugifyProjectName(name: string): string {
   return base.length > 0 ? base : "project";
 }
 
+/** PostgreSQL's largest `INTEGER`, the type of a project ID. */
+const MAX_INT4 = 2_147_483_647;
+
 export function parsePositiveIntId(idOrSlug: string | number): number | null {
   if (typeof idOrSlug === "number") {
-    return Number.isInteger(idOrSlug) && idOrSlug > 0 ? idOrSlug : null;
+    return Number.isInteger(idOrSlug) && idOrSlug > 0 && idOrSlug <= MAX_INT4
+      ? idOrSlug
+      : null;
   }
   if (/^\d+$/u.test(idOrSlug.trim())) {
     const parsed = Number.parseInt(idOrSlug.trim(), 10);
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    return parsed > 0 && parsed <= MAX_INT4 ? parsed : null;
   }
   return null;
 }

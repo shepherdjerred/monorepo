@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
-  computeFingerprint,
+  computeFingerprints,
+  type EventFingerprints,
   extractIssueSummary,
 } from "#domain/fingerprint.ts";
 import { evaluateIssueIngestion } from "#domain/lifecycle.ts";
@@ -100,6 +101,39 @@ async function pruneOverflowEventsInTx(options: {
   }
 }
 
+/**
+ * The issue an event joins. The issue that grouped it before the current
+ * fingerprint existed comes first, and takes the current one as well.
+ */
+async function findIssueForEventInTx(
+  tx: Prisma.TransactionClient,
+  projectId: number,
+  { fingerprint, previousFingerprint }: EventFingerprints,
+) {
+  const matches = await tx.issueFingerprint.findMany({
+    where: {
+      projectId,
+      fingerprint: {
+        in:
+          previousFingerprint === null
+            ? [fingerprint]
+            : [previousFingerprint, fingerprint],
+      },
+    },
+    include: { issue: true },
+  });
+  const current = matches.find((row) => row.fingerprint === fingerprint);
+  const previous = matches.find(
+    (row) => row.fingerprint === previousFingerprint,
+  );
+  if (previous !== undefined && current === undefined) {
+    await tx.issueFingerprint.create({
+      data: { projectId, fingerprint, issueId: previous.issueId },
+    });
+  }
+  return (previous ?? current)?.issue ?? null;
+}
+
 export async function executePrismaIngestEvent(
   prisma: PrismaClient,
   input: IngestEventInput,
@@ -132,11 +166,14 @@ export async function executePrismaIngestEvent(
     };
   }
 
-  const fingerprint = computeFingerprint(normalizedEvent);
+  const fingerprints = computeFingerprints(normalizedEvent);
+  const { fingerprint } = fingerprints;
   const summary = extractIssueSummary(normalizedEvent);
   const stacktraceMd = renderStacktraceMarkdown(normalizedEvent);
 
   return prisma.$transaction(async (tx) => {
+    // First events of one group arrive together, and only one may create it.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${project.id}::int, hashtext(${fingerprint}))`;
     const raceDuplicate = await tx.event.findUnique({
       where: {
         projectId_eventId: {
@@ -170,27 +207,13 @@ export async function executePrismaIngestEvent(
       });
     }
 
-    const fpMatch = await tx.issueFingerprint.findUnique({
-      where: {
-        projectId_fingerprint: {
-          projectId: project.id,
-          fingerprint,
-        },
-      },
-      include: { issue: true },
-    });
-
-    const existingIssue = fpMatch?.issue ?? null;
+    const existingIssue = await findIssueForEventInTx(
+      tx,
+      project.id,
+      fingerprints,
+    );
     const decision = evaluateIssueIngestion({
-      existingIssue:
-        existingIssue === null
-          ? null
-          : {
-              state: existingIssue.state,
-              resolvedInRelease: existingIssue.resolvedInRelease,
-              regressedCount: existingIssue.regressedCount,
-              lastAlertedAt: existingIssue.lastAlertedAt,
-            },
+      existingIssue,
       incomingRelease: normalizedEvent.release,
       incomingTimestamp: normalizedEvent.timestamp,
       alertOnNewIssue: project.alertOnNewIssue,

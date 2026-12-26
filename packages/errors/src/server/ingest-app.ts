@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import {
   decompressEnvelopePayload,
+  extractPublicKey,
   MalformedEnvelopeError,
   MAX_COMPRESSED_BYTES,
   PayloadTooLargeError,
@@ -10,13 +11,19 @@ import {
 } from "#domain/envelope.ts";
 import {
   createIngestRateLimiter,
+  createUnprovenRequestGate,
   type IngestRateLimiter,
+  type RateLimitDecision,
+  type UnprovenRequestGate,
 } from "#domain/rate-limit.ts";
 import {
   constantTimeStringEquals,
   parsePositiveIntId,
 } from "#infrastructure/repository-helpers.ts";
-import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
+import type {
+  ErrorsRepository,
+  ProjectAuth,
+} from "#infrastructure/repository-types.ts";
 import {
   createErrorsMetrics,
   normalizeIgnoredItemType,
@@ -28,6 +35,7 @@ export type IngestAppDeps = {
   readonly repo: ErrorsRepository;
   readonly ingestEnabled?: (() => Promise<boolean>) | undefined;
   readonly rateLimiter?: IngestRateLimiter | undefined;
+  readonly unprovenGate?: UnprovenRequestGate | undefined;
   readonly metrics?: ErrorsMetrics | undefined;
   readonly onOutboxQueued?: (() => void) | undefined;
 };
@@ -114,6 +122,7 @@ export type ResolvedIngestRuntime = {
   readonly repo: ErrorsRepository;
   readonly ingestEnabled: () => Promise<boolean>;
   readonly rateLimiter: IngestRateLimiter;
+  readonly unprovenGate: UnprovenRequestGate;
   readonly metrics: ErrorsMetrics;
   readonly onOutboxQueued?: (() => void) | undefined;
 };
@@ -125,6 +134,7 @@ export function resolveIngestRuntime(
     repo: deps.repo,
     ingestEnabled: deps.ingestEnabled ?? (() => Promise.resolve(true)),
     rateLimiter: deps.rateLimiter ?? createIngestRateLimiter(),
+    unprovenGate: deps.unprovenGate ?? createUnprovenRequestGate(),
     metrics: deps.metrics ?? createErrorsMetrics(),
     onOutboxQueued: deps.onOutboxQueued,
   };
@@ -135,13 +145,42 @@ export function handleEnvelopeOptions(c: Context): Response {
   return c.body(null, 204);
 }
 
+/** Where an SDK puts its key outside the envelope. */
+function requestCredentials(c: Context) {
+  return {
+    sentryAuthHeader: c.req.header("X-Sentry-Auth"),
+    authorizationHeader: c.req.header("Authorization"),
+    querySentryKey: c.req.query("sentry_key"),
+  };
+}
+
+async function findProvenProject(
+  runtime: ResolvedIngestRuntime,
+  projectId: number,
+  publicKey: string | null,
+): Promise<ProjectAuth | null> {
+  if (publicKey === null) return null;
+  const project = await runtime.repo.getProjectAuth(projectId);
+  return project !== null &&
+    constantTimeStringEquals(project.publicKey, publicKey)
+    ? project
+    : null;
+}
+
+function rateLimited(c: Context, decision: RateLimitDecision): Response {
+  c.header("Retry-After", String(decision.retryAfterSeconds));
+  c.header("X-Sentry-Rate-Limits", decision.rateLimitHeader);
+  return c.json({ error: "rate_limited" }, 429);
+}
+
+type DecodedEnvelope =
+  | { readonly ok: true; readonly parsed: ParsedEnvelopeResult }
+  | { readonly ok: false; readonly response: Response };
+
 async function decodeIncomingEnvelope(
   c: Context,
   metrics: ErrorsMetrics,
-): Promise<
-  | { readonly ok: true; readonly parsed: ParsedEnvelopeResult }
-  | { readonly ok: false; readonly response: Response }
-> {
+): Promise<DecodedEnvelope> {
   try {
     const rawBytes = await readBoundedRequestBody(
       c.req.raw,
@@ -152,9 +191,7 @@ async function decodeIncomingEnvelope(
       c.req.header("Content-Encoding"),
     );
     const parsed = parseSentryEnvelope(decompressed, {
-      sentryAuthHeader: c.req.header("X-Sentry-Auth"),
-      authorizationHeader: c.req.header("Authorization"),
-      querySentryKey: c.req.query("sentry_key"),
+      ...requestCredentials(c),
       contentType: c.req.header("Content-Type"),
     });
     return { ok: true, parsed };
@@ -180,21 +217,12 @@ async function decodeIncomingEnvelope(
   }
 }
 
-async function handleNonEventEnvelope(
+function handleNonEventEnvelope(
   c: Context,
   runtime: ResolvedIngestRuntime,
-  projectId: number,
+  project: ProjectAuth,
   parsedEnvelope: ParsedEnvelopeResult,
-): Promise<Response> {
-  const project = await runtime.repo.getProjectAuth(projectId);
-  if (
-    project === null ||
-    parsedEnvelope.publicKey === null ||
-    !constantTimeStringEquals(project.publicKey, parsedEnvelope.publicKey)
-  ) {
-    runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
-    return c.json({ error: "unauthorized" }, 401);
-  }
+): Response {
   runtime.metrics.ingestEventsTotal.inc({ status: "ignored" });
   const ignoredTypes =
     parsedEnvelope.ignoredItemTypes.length === 0
@@ -210,6 +238,42 @@ async function handleNonEventEnvelope(
     { id: null, ignoredItemTypes: parsedEnvelope.ignoredItemTypes },
     200,
   );
+}
+
+/**
+ * Proves the sender by the key in its envelope. The body must be read first, so
+ * the gate for unproven requests bounds how often that happens.
+ */
+async function proveByEnvelope(
+  c: Context,
+  runtime: ResolvedIngestRuntime,
+  projectId: number,
+  ip: string,
+): Promise<
+  | {
+      readonly ok: true;
+      readonly project: ProjectAuth;
+      readonly parsed: ParsedEnvelopeResult;
+    }
+  | { readonly ok: false; readonly response: Response }
+> {
+  const attempt = runtime.unprovenGate.take(ip);
+  if (!attempt.allowed) {
+    runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
+    return { ok: false, response: rateLimited(c, attempt) };
+  }
+  const decoded = await decodeIncomingEnvelope(c, runtime.metrics);
+  if (!decoded.ok) return decoded;
+  const { parsed } = decoded;
+  const project = await findProvenProject(runtime, projectId, parsed.publicKey);
+  if (project === null) {
+    runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
+    const error =
+      parsed.publicKey === null ? "missing_public_key" : "unauthorized";
+    return { ok: false, response: c.json({ error }, 401) };
+  }
+  runtime.unprovenGate.giveBack(ip);
+  return { ok: true, project, parsed };
 }
 
 export async function handleEnvelopePost(
@@ -229,33 +293,37 @@ export async function handleEnvelopePost(
     return c.json({ error: "invalid_project_id" }, 400);
   }
 
-  const rateDecision = runtime.rateLimiter.consume({
+  const ip = extractClientIp(c);
+  let project = await findProvenProject(
+    runtime,
     projectId,
-    ip: extractClientIp(c),
-  });
-  if (!rateDecision.allowed) {
-    runtime.metrics.ingestEventsTotal.inc({ status: "rate_limited" });
-    c.header("Retry-After", String(rateDecision.retryAfterSeconds));
-    c.header("X-Sentry-Rate-Limits", rateDecision.rateLimitHeader);
-    return c.json({ error: "rate_limited" }, 429);
+    extractPublicKey(requestCredentials(c)),
+  );
+  let parsed: ParsedEnvelopeResult | null = null;
+  if (project === null) {
+    const proof = await proveByEnvelope(c, runtime, projectId, ip);
+    if (!proof.ok) return proof.response;
+    ({ project, parsed } = proof);
   }
 
-  const decoded = await decodeIncomingEnvelope(c, runtime.metrics);
-  if (!decoded.ok) {
-    return decoded.response;
+  const rateDecision = runtime.rateLimiter.consume({ projectId, ip });
+  if (!rateDecision.allowed) {
+    runtime.metrics.ingestEventsTotal.inc({ status: "rate_limited" });
+    return rateLimited(c, rateDecision);
   }
-  const { parsed } = decoded;
-  if (parsed.publicKey === null) {
-    runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
-    return c.json({ error: "missing_public_key" }, 401);
+
+  if (parsed === null) {
+    const decoded = await decodeIncomingEnvelope(c, runtime.metrics);
+    if (!decoded.ok) return decoded.response;
+    ({ parsed } = decoded);
   }
   if (parsed.event === null) {
-    return handleNonEventEnvelope(c, runtime, projectId, parsed);
+    return handleNonEventEnvelope(c, runtime, project, parsed);
   }
 
   const outcome = await runtime.repo.ingestEvent({
     projectId,
-    publicKey: parsed.publicKey,
+    publicKey: project.publicKey,
     normalizedEvent: parsed.event,
   });
 
