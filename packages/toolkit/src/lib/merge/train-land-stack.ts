@@ -55,7 +55,6 @@ type Attempt = {
   entry: MergeTrainMember;
   top: MergeTrainMember["members"][number];
   parentSha: string;
-  /** PRs this train has already merged. */
   landed: readonly number[];
   bypassRules: boolean;
 };

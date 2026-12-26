@@ -1,5 +1,6 @@
 import { setTimeout as pause } from "node:timers/promises";
 import type {
+  MergeTrainMember,
   MergeTrainMemberLandResult,
   MergeTrainOutcome,
   MergeTrainWork,
@@ -246,10 +247,8 @@ export async function landTrain(
   const entryIO = {
     ...io,
     sleep: io.sleep ?? ((ms: number) => pause(ms)),
-    readMergedCommits: (
-      entry: MergeTrainWork["members"][number],
-      parentSha: string,
-    ) => readMemberMergedCommits(entry, parentSha, io),
+    readMergedCommits: (entry: MergeTrainMember, parentSha: string) =>
+      readMemberMergedCommits(entry, parentSha, io),
   };
   const active = work.members.filter((member) => member.status === "included");
   const results: MergeTrainMemberLandResult[] = [];
