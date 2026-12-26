@@ -85,13 +85,12 @@
       "source": "mise ls-remote cargo:cargo-packager --json"
     },
     "dotnet": {
-      "version": "10.0.405",
+      "version": "11.0.101",
       "released": "2026-12-08T00:00:00.000Z",
-      "adopted": "2026-12-10T13:25:09.000Z",
+      "adopted": "2026-12-25T22:18:04.603Z",
       "source": "mise ls-remote dotnet --json",
       "exception": {
-        "kind": "starting-list",
-        "oldEnoughOn": "2027-01-07"
+        "kind": "targeted"
       }
     },
     "java": {

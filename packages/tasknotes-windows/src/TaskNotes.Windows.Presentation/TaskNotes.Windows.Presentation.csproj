@@ -21,7 +21,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <EmbeddedResource
       Include="../../../facet-protocol/presentation/color-policy.json"
       LogicalName="PresentationColorPolicy.json"

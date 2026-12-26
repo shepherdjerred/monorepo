@@ -152,7 +152,7 @@ public sealed partial class TaskListWorkspaceView
         SavedBar.Title = _outcomeNotice.Outcome is null ? "Saved" : _outcomeNotice.Title;
         SavedText.Text = string.Join(
             Environment.NewLine,
-            _savedWarnings.Concat(_savedMaintenance is null ? [] : [_savedMaintenance])
+            _savedWarnings.Concat((string[])(_savedMaintenance is null ? [] : [_savedMaintenance]))
         );
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
             SavedText,

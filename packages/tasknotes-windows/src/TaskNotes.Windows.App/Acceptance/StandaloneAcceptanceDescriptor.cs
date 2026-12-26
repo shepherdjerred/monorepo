@@ -86,7 +86,9 @@ internal sealed record StandaloneAcceptanceDescriptor(
             || relative
                 .Split('/')
                 .Any(part =>
-                    part.EndsWith(' ') || part.EndsWith('.') || IsDeviceName(part.Split('.')[0])
+                    part.EndsWith(' ', StringComparison.Ordinal)
+                    || part.EndsWith('.', StringComparison.Ordinal)
+                    || IsDeviceName(part.Split('.')[0])
                 )
             || Path.IsPathRooted(relative)
         )
