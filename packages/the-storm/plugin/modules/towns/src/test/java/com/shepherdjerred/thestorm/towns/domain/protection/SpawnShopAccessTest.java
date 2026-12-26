@@ -55,6 +55,8 @@ final class SpawnShopAccessTest {
     assertThat(parcel.definition().id()).isEqualTo("shared-shop");
     assertThat(parcel.owners()).hasSize(2);
     var spawnRegion = new Land.RegionLand(regions.byId("spawn").orElseThrow());
+    assertNobodySleeps(policy, parcel.owners(), spawn);
+    assertNobodySleeps(policy, parcel.owners(), shop);
     var sharedSwitches =
         List.of(
             new Act(Action.INTERACT, Subject.BUTTON),
@@ -92,6 +94,14 @@ final class SpawnShopAccessTest {
                   .isAllowed())
           .isTrue();
     }
+  }
+
+  private static void assertNobodySleeps(ProtectionEngine policy, Set<UUID> owners, Land spawn) {
+    var bed = new Act(Action.INTERACT, Subject.BED);
+    for (var owner : owners) {
+      assertThat(policy.decide(Actor.player(owner), bed, spawn).isAllowed()).isFalse();
+    }
+    assertThat(policy.decide(Actor.player(UUID.randomUUID()), bed, spawn).isAllowed()).isFalse();
   }
 
   private static void assertOwnersAllowed(

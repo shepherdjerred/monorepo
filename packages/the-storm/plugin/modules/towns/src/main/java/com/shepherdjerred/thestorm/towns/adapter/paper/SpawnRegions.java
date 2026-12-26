@@ -83,7 +83,6 @@ final class SpawnRegions implements Listener {
                           Subject.BELL)),
                   new RegionAllowance(
                       Action.INTERACT_ENTITY, Set.of(Subject.VILLAGER, Subject.VEHICLE)),
-                  new RegionAllowance(Action.OPEN_CONTAINER, Set.of(Subject.CONTAINER)),
                   new RegionAllowance(Action.TELEPORT_INTO, Set.of(Subject.LOCATION))),
               new RegionSpawns(true, Set.of("CUSTOM", "COMMAND")),
               RegionProfile.SAFE));
