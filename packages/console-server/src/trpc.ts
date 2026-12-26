@@ -174,6 +174,16 @@ export type MountTRPCOptions<TRouter extends AnyTRPCRouter> =
     readonly onError: ReportError;
   };
 
+/**
+ * tRPC wraps a thrown error as `INTERNAL_SERVER_ERROR`; the error itself is
+ * what failed. Any other code was chosen by the app, with its own message.
+ */
+export function reportableTRPCError(error: TRPCError): Error {
+  return error.code === "INTERNAL_SERVER_ERROR" && error.cause !== undefined
+    ? error.cause
+    : error;
+}
+
 async function contextIdentity(
   c: Context<ConsoleEnv>,
 ): Promise<ConsoleIdentity> {
@@ -184,6 +194,7 @@ async function contextIdentity(
       throw new TRPCError({
         code: REJECTION_CODES[error.status],
         message: error.message,
+        cause: error,
       });
     }
     throw error;
@@ -216,9 +227,13 @@ export function mountTRPC<TRouter extends AnyTRPCRouter>(
         });
       },
       onError: ({ error, path, type }) => {
+        const failed = getHTTPStatusCodeFromError(error) >= 500;
+        // The identity middleware has already reported these.
+        const reported =
+          error.cause instanceof IdentityRejectedError && error.cause.reported;
         console.warn(
           JSON.stringify({
-            level: error.code === "INTERNAL_SERVER_ERROR" ? "error" : "warn",
+            level: failed ? "error" : "warn",
             message: "trpc_error",
             service: options.service,
             requestId: requestIdOf(c),
@@ -228,8 +243,8 @@ export function mountTRPC<TRouter extends AnyTRPCRouter>(
             error: error.message,
           }),
         );
-        if (error.code === "INTERNAL_SERVER_ERROR") {
-          options.onError(error.cause ?? error, {
+        if (failed && !reported) {
+          options.onError(reportableTRPCError(error), {
             requestId: requestIdOf(c),
             method: c.req.method,
             route: `${endpoint}/${path ?? ""}`,

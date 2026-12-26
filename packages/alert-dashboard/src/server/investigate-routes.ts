@@ -34,6 +34,10 @@ import {
   runInvestigateTraces,
   type InvestigateTempoPort,
 } from "./investigate/tempo.ts";
+import {
+  operatorRefusal,
+  reportRequestFailure,
+} from "#server/platform/error-reports";
 
 const DEFAULT_CONCURRENCY = 6;
 
@@ -106,7 +110,9 @@ async function assertAuthorized(
   }
   const result = await verifyOperator(request);
   if ("error" in result) {
-    throw new InvestigateError(result.status, result.error);
+    throw new InvestigateError(result.status, result.error, {
+      cause: operatorRefusal(result),
+    });
   }
 }
 
@@ -131,6 +137,7 @@ async function respondJson(
       if (error.status === 499) {
         return Response.json({ error: error.message }, { status: 499 });
       }
+      if (error.status >= 500) reportRequestFailure(context, error);
       return context.json({ error: error.message }, error.status);
     }
     throw error;

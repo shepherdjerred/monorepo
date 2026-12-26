@@ -211,7 +211,9 @@ export function flagsIdentity(config: FlagsAuthConfig): IdentityScheme {
     const principal = await identify(request, peerAddress, config);
     if (principal === undefined) return;
     if ("status" in principal) {
-      throw new IdentityRejectedError(principal.status, principal.error);
+      throw new IdentityRejectedError(principal.status, principal.error, {
+        reported: principal.status === 503,
+      });
     }
     return principal.kind === "machine"
       ? { kind: "machine", id: FLAGS_MACHINE_ID, scopes: [] }

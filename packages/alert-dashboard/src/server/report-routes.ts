@@ -38,7 +38,11 @@ export function registerReportRoutes(
     }),
     async (context) => {
       if (
-        !hasBearer(context.req.header("authorization"), options.opsIngestToken)
+        !hasBearer(
+          context.req.header("authorization"),
+          options.opsIngestToken,
+          "report-ingest-auth",
+        )
       ) {
         options.metrics.increment("alert_dashboard_report_ingest_total", {
           result: "unauthorized",

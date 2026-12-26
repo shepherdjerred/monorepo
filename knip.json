@@ -751,8 +751,12 @@
     },
     "packages/bugsink-config": {
       // check-architecture loads this config by filename from the package root.
-      // The server test starts crash.ts as its own process.
-      "entry": ["architecture.config.ts", "test/fixtures/crash.ts"]
+      // The server test starts crash.ts and own-init.ts as their own processes.
+      "entry": [
+        "architecture.config.ts",
+        "test/fixtures/crash.ts",
+        "test/fixtures/own-init.ts"
+      ]
     },
     "packages/config": {
       // check-architecture loads this config by filename from the package root.

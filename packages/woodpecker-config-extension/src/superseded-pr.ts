@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { z } from "zod";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
 import type { Pipeline } from "#src/schemas.ts";
@@ -158,10 +159,12 @@ export async function cleanupSupersededPr(
   if (credentialless || !isPrVerificationEvent(pipeline)) return;
   try {
     await cancel?.(repoId, pipeline);
-  } catch {
+  } catch (error) {
     // An external cleanup failure must not suppress the replacement run.
-    console.warn(
-      "PR supersession cleanup failed; preserving full verification",
-    );
+    reportRepeatingFailure("pr_supersession_cleanup_failed", error, {
+      operation: "supersede-pr",
+      repoId,
+      pipeline: pipeline.number,
+    });
   }
 }

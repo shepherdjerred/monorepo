@@ -1,3 +1,7 @@
+import {
+  reportRepeatingFailure,
+  type ReportRepeatingFailure,
+} from "@shepherdjerred/bugsink-config/server";
 import { Client } from "pg";
 import type {
   ChangeStream,
@@ -35,9 +39,13 @@ function describe(message: string, error: unknown) {
  */
 export function createChangeHub(
   connectionString: string,
-  options: { report?: (error: unknown) => void } = {},
+  options: {
+    report?: typeof reportError;
+    reportFailure?: ReportRepeatingFailure;
+  } = {},
 ) {
   const report = options.report ?? reportError;
+  const reportFailure = options.reportFailure ?? reportRepeatingFailure;
   const subscribers = new Set<ChangeSubscriber>();
   let client: Client | null = null;
   let started: Promise<void> | undefined;
@@ -63,14 +71,17 @@ export function createChangeHub(
         // The trigger and this schema are one contract; a mismatch is a bug.
         // The change itself still committed, so subscribers refetch.
         console.error(describe("tracker_live_updates_payload_invalid", error));
-        report(error);
+        report(error, { operation: "live-updates-payload" });
         publish({ type: "resync" });
         return;
       }
       publish(message);
     });
     next.on("error", (error) => {
-      console.warn(describe("tracker_live_updates_connection_error", error));
+      reportFailure("tracker_live_updates_connection_error", error, {
+        operation: "live-updates-connection",
+        upstream: "postgres",
+      });
       void reconnect(next);
     });
     next.on("end", () => {
@@ -97,7 +108,10 @@ export function createChangeHub(
       await connect(next);
       return true;
     } catch (error) {
-      console.warn(describe("tracker_live_updates_connect_failed", error));
+      reportFailure("tracker_live_updates_connect_failed", error, {
+        operation: "live-updates-connect",
+        upstream: "postgres",
+      });
       await next.end().catch(() => null);
       return false;
     }

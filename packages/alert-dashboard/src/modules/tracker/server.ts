@@ -19,16 +19,15 @@ import {
   TriageQueueInputSchema,
   type TrackerActorEnvelope,
 } from "./contract.ts";
+import { operatorRefusal } from "#server/platform/error-reports";
 import { upstreamFailure } from "./upstream-failure.ts";
 
 export type TrackerOperatorVerification =
   | { readonly login: string; readonly displayName?: string | null }
   | { readonly status: 401 | 403 | 503; readonly error: string };
-
 export type TrackerOperatorVerifier = (
   request: Request,
 ) => Promise<TrackerOperatorVerification>;
-
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 export type TrackerUpstreamConfig = {
@@ -192,8 +191,8 @@ function createHttpTrackerBackend(
         signal: AbortSignal.any([signal, deadline]),
       });
       text = await response.text();
-    } catch {
-      throw upstreamFailure(procedure, deadline.aborted);
+    } catch (error) {
+      throw upstreamFailure(procedure, deadline.aborted, error);
     }
     if (!response.ok) {
       throw parseUpstreamTrpcError(response.status, text);
@@ -261,6 +260,7 @@ export function createTrackerBffRouter(
         throw new TRPCError({
           code: mapStatusToTrpcCode(verified.status),
           message: verified.error,
+          cause: operatorRefusal(verified),
         });
       }
       return next({

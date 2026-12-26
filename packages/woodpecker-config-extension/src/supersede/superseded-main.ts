@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import type { FetchLike } from "#src/http.ts";
 import type { Pipeline } from "#src/schemas.ts";
 import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";
@@ -240,9 +241,10 @@ export async function cancelSupersededMain(
         currentCreated: current.created,
       });
     } catch (error) {
-      console.warn(
-        `Main supersession skipped pipeline #${candidate.number.toString()}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      reportRepeatingFailure("main_supersession_candidate_failed", error, {
+        operation: "supersede-main-candidate",
+        pipeline: candidate.number,
+      });
       continue;
     }
     if (outcome === "canceled") {
@@ -291,8 +293,10 @@ export async function cleanupSupersededMain(input: {
     if ((await enabled?.()) !== true) return;
     await cancel?.(repoId, pipeline, defaultBranch);
   } catch (error) {
-    console.warn(
-      `Main supersession cleanup failed; preserving current pipeline: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    reportRepeatingFailure("main_supersession_cleanup_failed", error, {
+      operation: "supersede-main",
+      repoId,
+      pipeline: pipeline.number,
+    });
   }
 }

@@ -1,3 +1,7 @@
+import {
+  reportRepeatingFailure,
+  type ReportRepeatingFailure,
+} from "@shepherdjerred/bugsink-config/server";
 import { z } from "zod";
 
 const SERVICE_ACCOUNT_TOKEN_PATH =
@@ -146,43 +150,71 @@ async function fetchK8sJson(
   return response.json();
 }
 
-export async function startK8sTailscaleDiscovery(options?: {
+function createDisabledDiscovery(): K8sTailscaleDiscovery {
+  console.warn(
+    JSON.stringify({
+      message: "golink_k8s_discovery_disabled",
+      reason: "kubernetes_serviceaccount_unavailable",
+    }),
+  );
+  let stopped = false;
+  return {
+    getHosts: () => (stopped ? [] : []),
+    refresh: () => Promise.resolve([]),
+    stop: () => {
+      stopped = true;
+    },
+  };
+}
+
+type DiscoveryOptions = {
   readonly pollIntervalMs?: number;
   readonly tokenPath?: string;
   readonly caPath?: string;
   readonly serviceHost?: string;
   readonly servicePort?: string;
-}): Promise<K8sTailscaleDiscovery> {
-  const tokenPath = options?.tokenPath ?? SERVICE_ACCOUNT_TOKEN_PATH;
-  const caPath = options?.caPath ?? SERVICE_ACCOUNT_CA_PATH;
-  const serviceHost =
-    options?.serviceHost ?? Bun.env["KUBERNETES_SERVICE_HOST"]?.trim();
-  const servicePort =
-    options?.servicePort ?? Bun.env["KUBERNETES_SERVICE_PORT"]?.trim() ?? "443";
+  readonly reportFailure?: ReportRepeatingFailure;
+};
 
-  const tokenFile = Bun.file(tokenPath);
-  const caFile = Bun.file(caPath);
+function resolveDiscoveryConfig(options: DiscoveryOptions = {}) {
+  const {
+    pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+    reportFailure = reportRepeatingFailure,
+    tokenPath = SERVICE_ACCOUNT_TOKEN_PATH,
+    caPath = SERVICE_ACCOUNT_CA_PATH,
+    serviceHost = Bun.env["KUBERNETES_SERVICE_HOST"]?.trim(),
+    servicePort = Bun.env["KUBERNETES_SERVICE_PORT"]?.trim() ?? "443",
+  } = options;
+  return {
+    pollIntervalMs,
+    reportFailure,
+    tokenPath,
+    caPath,
+    serviceHost,
+    servicePort,
+  };
+}
+
+export async function startK8sTailscaleDiscovery(
+  options?: DiscoveryOptions,
+): Promise<K8sTailscaleDiscovery> {
+  const {
+    pollIntervalMs,
+    reportFailure,
+    tokenPath,
+    caPath,
+    serviceHost,
+    servicePort,
+  } = resolveDiscoveryConfig(options);
+
   const hasClusterCredentials =
     serviceHost !== undefined &&
     serviceHost !== "" &&
-    (await tokenFile.exists()) &&
-    (await caFile.exists());
+    (await Bun.file(tokenPath).exists()) &&
+    (await Bun.file(caPath).exists());
 
   if (!hasClusterCredentials) {
-    console.warn(
-      JSON.stringify({
-        message: "golink_k8s_discovery_disabled",
-        reason: "kubernetes_serviceaccount_unavailable",
-      }),
-    );
-    let stopped = false;
-    return {
-      getHosts: () => (stopped ? [] : []),
-      refresh: () => Promise.resolve([]),
-      stop: () => {
-        stopped = true;
-      },
-    };
+    return createDisabledDiscovery();
   }
 
   const baseUrl = serviceHost.includes(":")
@@ -210,13 +242,10 @@ export async function startK8sTailscaleDiscovery(options?: {
         servicesRaw,
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(
-        JSON.stringify({
-          message: "golink_k8s_discovery_poll_failed",
-          error: message,
-        }),
-      );
+      reportFailure("golink_k8s_discovery_poll_failed", error, {
+        operation: "k8s-discovery-poll",
+        upstream: "kubernetes",
+      });
     }
     return cachedHosts;
   };
@@ -227,7 +256,7 @@ export async function startK8sTailscaleDiscovery(options?: {
   // recurring business job).
   const timer = setInterval(() => {
     void refresh();
-  }, options?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);
+  }, pollIntervalMs);
   timer.unref();
 
   return {

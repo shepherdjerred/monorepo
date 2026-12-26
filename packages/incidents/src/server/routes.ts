@@ -12,6 +12,7 @@ import {
   type IncidentStreamFrame,
 } from "#shared/contract.ts";
 import { AlertmanagerWebhookSchema } from "#shared/alertmanager.ts";
+import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
 import { hasBearer } from "#server/bearer.ts";
 import type { IncidentEventBus } from "#server/event-bus.ts";
 import type { IncidentsService } from "#server/service.ts";
@@ -104,9 +105,14 @@ function authorize(
 ): Response | null {
   if (token === undefined || token === "")
     return context.json({ error: "Receiver is not configured" }, 503);
-  return hasBearer(context.req.header("authorization"), token)
-    ? null
-    : context.json({ error: "Unauthorized" }, 401);
+  if (hasBearer(context.req.header("authorization"), token)) return null;
+  reportRejectedMachine({
+    operation: "incidents-ingest-auth",
+    service: "hub",
+    module: "incidents",
+    route: context.req.path,
+  });
+  return context.json({ error: "Unauthorized" }, 401);
 }
 
 export function registerIncidentRoutes(

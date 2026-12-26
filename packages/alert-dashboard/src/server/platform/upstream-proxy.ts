@@ -7,6 +7,7 @@ import {
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
+import { reportRequestFailure } from "#server/platform/error-reports";
 import type { ServerModule } from "#server/platform/module";
 
 const BASE_HUB_INGRESS: Omit<TailscaleIngressIdentity, "directory"> = {
@@ -222,13 +223,27 @@ export function createAuthenticatedProxyModule(options: {
       });
       if (!isAcceptableUpstreamJson(upstream)) {
         await upstream.body?.cancel();
-        throw new Error(`Unexpected ${displayName} response`);
+        throw new Error(
+          `Unexpected ${displayName} response: HTTP ${String(upstream.status)}`,
+        );
+      }
+      if (upstream.status >= 500) {
+        reportRequestFailure(
+          context,
+          new Error(`${displayName} answered HTTP ${String(upstream.status)}`),
+          { module: id, upstream: displayName, upstreamPath: path },
+        );
       }
       return new Response(upstream.body, {
         status: upstream.status,
         headers: { ...PRIVATE_HEADERS, "content-type": "application/json" },
       });
-    } catch {
+    } catch (error) {
+      reportRequestFailure(context, error, {
+        module: id,
+        upstream: displayName,
+        upstreamPath: path,
+      });
       return context.json(
         { error: `${displayName} is currently unavailable` },
         502,

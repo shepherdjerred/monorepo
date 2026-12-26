@@ -359,7 +359,7 @@ async function brokenHiddenConsoles(): Promise<string[]> {
 
 describe("Hub rail-status hidden consoles", () => {
   test("sends the hidden consoles, and keeps the status dots when they are broken", async () => {
-    const warn = vi.spyOn(console, "warn").mockReturnValue();
+    const warn = vi.spyOn(console, "error").mockReturnValue();
     let answer = Promise.resolve(["agents"]);
     const app = new Hono();
     registerSearchRoutes(app, {

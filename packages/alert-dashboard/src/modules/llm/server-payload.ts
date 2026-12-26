@@ -3,6 +3,7 @@ import type { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import type { Context } from "hono";
 import { z } from "zod";
 
+import { reportRequestFailure } from "#server/platform/error-reports";
 import type { HubProxyUpstreamConfig } from "#server/platform/upstream-proxy";
 
 import {
@@ -53,7 +54,16 @@ export function unconfiguredResponse(context: Context): Response {
   );
 }
 
-export function unavailableResponse(context: Context): Response {
+/** Pass the failure, unless `sendUpstream` has already reported it. */
+export function unavailableResponse(
+  context: Context,
+  error?: unknown,
+): Response {
+  if (error !== undefined)
+    reportRequestFailure(context, error, {
+      module: "llm",
+      upstream: "llm-gateway",
+    });
   return context.json(
     { error: "LLM Gateway is currently unavailable" },
     502,
@@ -124,14 +134,23 @@ export async function sendUpstream(
         true
     ) {
       await upstream.body?.cancel();
-      return unavailableResponse(context);
+      throw new Error(
+        `Unexpected LLM Gateway response: HTTP ${String(upstream.status)}`,
+      );
+    }
+    if (upstream.status >= 500) {
+      reportRequestFailure(
+        context,
+        new Error(`LLM Gateway answered HTTP ${String(upstream.status)}`),
+        { module: "llm", upstream: "llm-gateway" },
+      );
     }
     return new Response(upstream.body, {
       status: upstream.status,
       headers: { ...PRIVATE_HEADERS, "content-type": "application/json" },
     });
-  } catch {
-    return unavailableResponse(context);
+  } catch (error) {
+    return unavailableResponse(context, error);
   }
 }
 
@@ -162,16 +181,27 @@ async function fetchGatewayTraceRows(
   });
   if (response.status !== 200) {
     await response.body?.cancel();
-    return { ok: false, response: unavailableResponse(context) };
+    return {
+      ok: false,
+      response: unavailableResponse(
+        context,
+        response.status >= 500
+          ? undefined
+          : new Error(`LLM Gateway answered HTTP ${String(response.status)}`),
+      ),
+    };
   }
   try {
     const raw: unknown = await response.json();
     const parsed = z.array(TraceArchiveRowSchema).safeParse(raw);
     return parsed.success
       ? { ok: true, rows: parsed.data }
-      : { ok: false, response: unavailableResponse(context) };
-  } catch {
-    return { ok: false, response: unavailableResponse(context) };
+      : {
+          ok: false,
+          response: unavailableResponse(context, parsed.error),
+        };
+  } catch (error) {
+    return { ok: false, response: unavailableResponse(context, error) };
   }
 }
 
@@ -261,8 +291,8 @@ export async function handleTracePayload(
       readArchivePayload(runtime, archiveKey),
       readTempoPayload(runtime, traceId),
     ]);
-  } catch {
-    return unavailableResponse(context);
+  } catch (error) {
+    return unavailableResponse(context, error);
   }
 
   if (archiveObject === null && tempoTrace === null && summary === null) {

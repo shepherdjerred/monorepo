@@ -1,6 +1,7 @@
 import "./bugsink.ts";
 
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { createFacetApp } from "./app.ts";
 import { config, initTaskNotesBehavior, selectStore } from "./config.ts";
 import { createDatabase } from "./infrastructure/database.ts";
@@ -64,7 +65,9 @@ async function updateGauges(): Promise<void> {
     tasksTotal.set(total);
     uptimeSeconds.set(Math.round((Date.now() - startTime) / 1000));
   } catch (error: unknown) {
-    console.error("[metrics] failed to update gauges:", error);
+    reportRepeatingFailure("gauge_update_failed", error, {
+      operation: "update-gauges",
+    });
   }
 }
 
@@ -80,7 +83,9 @@ async function tryRecoverPendingVoiceNotes(): Promise<void> {
     await voiceNoteProcessor.recoverPending();
     voiceNotesRecovered = true;
   } catch (error: unknown) {
-    console.error("[voice-notes] failed to recover pending notes:", error);
+    reportRepeatingFailure("voice_note_recovery_failed", error, {
+      operation: "recover-voice-notes",
+    });
   } finally {
     recoveringVoiceNotes = false;
   }
@@ -106,9 +111,15 @@ async function start(): Promise<void> {
   // plus one-shot startup crash-recovery retry for in-flight voice notes.
   // Not a durable recurring business schedule (those live in packages/temporal).
   const refreshLocalState = async (): Promise<void> => {
-    await updateGauges();
-    if (!voiceNotesRecovered && (await behavior.value("voiceNotesEnabled"))) {
-      await tryRecoverPendingVoiceNotes();
+    try {
+      await updateGauges();
+      if (!voiceNotesRecovered && (await behavior.value("voiceNotesEnabled"))) {
+        await tryRecoverPendingVoiceNotes();
+      }
+    } catch (error) {
+      reportRepeatingFailure("local_state_refresh_failed", error, {
+        operation: "refresh-local-state",
+      });
     }
   };
   setInterval(() => {

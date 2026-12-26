@@ -37,7 +37,9 @@ const app = createBrainApp(config, {
   logger,
   metrics,
   reportError: (error, flow) => {
-    Sentry.captureException(error, { tags: { flow } });
+    Sentry.captureException(error, {
+      tags: { flow, operation: flow, service: "storm-brain" },
+    });
   },
 });
 

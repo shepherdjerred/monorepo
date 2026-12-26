@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { voiceNotesProcessedTotal } from "../../metrics.ts";
 import {
   type Priority,
@@ -232,6 +233,11 @@ export class VoiceNoteProcessor {
       });
       voiceNotesProcessedTotal.inc({ status: "ready" });
     } catch (error: unknown) {
+      // Recovery retries every pending note, so one outage fails them all.
+      reportRepeatingFailure("voice_note_processing_failed", error, {
+        operation: "process-voice-note",
+        voiceNoteId: id,
+      });
       const errorMessage = formatErrorMessage(error);
       try {
         await this.store.updateVoiceNote(id, userId, {
@@ -239,10 +245,10 @@ export class VoiceNoteProcessor {
           errorMessage,
         });
       } catch (updateError: unknown) {
-        console.error(
-          `[voice-notes] failed to record failure state for ${id}:`,
-          updateError,
-        );
+        reportRepeatingFailure("voice_note_failure_not_recorded", updateError, {
+          operation: "record-voice-note-failure",
+          voiceNoteId: id,
+        });
       }
       voiceNotesProcessedTotal.inc({ status: "failed" });
     }

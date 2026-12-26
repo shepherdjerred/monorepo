@@ -68,10 +68,16 @@ describe("IncidentSweepDriver", () => {
     });
   });
 
-  it("keeps the last success time when no host can sweep", async () => {
+  it("keeps the last success time and reports when no host can sweep", async () => {
     let now = T0;
     const { runtime } = runtimeFor({});
-    const driver = new IncidentSweepDriver(runtime, WORKERS, () => now);
+    const reported: string[] = [];
+    const driver = new IncidentSweepDriver(
+      runtime,
+      WORKERS,
+      () => now,
+      (_message, _error, { operation }) => reported.push(operation),
+    );
     now = new Date(T0.getTime() + 3_600_000);
 
     driver.start();
@@ -81,5 +87,6 @@ describe("IncidentSweepDriver", () => {
       oldestUnownedSeconds: null,
       lastSuccessAt: T0,
     });
+    expect(new Set(reported)).toEqual(new Set(["incident-sweep-worker"]));
   });
 });

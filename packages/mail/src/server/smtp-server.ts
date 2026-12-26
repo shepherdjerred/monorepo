@@ -112,7 +112,7 @@ async function processSessionBuffer(
       }
     }
   } catch (error) {
-    reportConsoleError(error);
+    reportConsoleError(error, { service: "mail", operation: "smtp-session" });
     console.error(
       JSON.stringify({
         level: "error",

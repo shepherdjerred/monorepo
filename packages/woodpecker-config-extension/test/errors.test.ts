@@ -85,11 +85,13 @@ describe("configuration errors", () => {
     expect(reported).toHaveLength(1);
   });
 
-  test("maps typed domain errors in error boundary without reporting to Sentry", async () => {
+  test("reports an unavailable upstream but not a policy answer", async () => {
     const warnings = captureWarnings();
     const reported: unknown[] = [];
     const app = new Hono();
-    registerErrorBoundary(app, (error) => reported.push(error));
+    registerErrorBoundary(app, (error, context) =>
+      reported.push([String(error), context]),
+    );
     app.get("/superseded", () => {
       throw new StackSelectionSupersededError("head changed");
     });
@@ -127,7 +129,18 @@ describe("configuration errors", () => {
       error: "upstream service unavailable",
     });
 
-    expect(reported).toHaveLength(0);
+    expect(reported).toEqual([
+      [
+        "UpstreamLookupError: GitHub HTTP 503",
+        {
+          method: "GET",
+          route: "/upstream",
+          operation: "upstream-lookup",
+          upstream: "github",
+          upstreamStatus: 503,
+        },
+      ],
+    ]);
     expect(warnings).toHaveLength(4);
   });
 });
@@ -228,7 +241,7 @@ describe("HTTP error handling for stack, merge-train, and upstream failures", ()
     expect(reported).toHaveLength(0);
   });
 
-  test("transient GitHub and Woodpecker API failures return HTTP 503 with warn log and no Sentry report", async () => {
+  test("transient GitHub and Woodpecker API failures return HTTP 503 and are reported once", async () => {
     const warnings = captureWarnings();
 
     const githubDown = createErrorTestApp({
@@ -252,7 +265,7 @@ describe("HTTP error handling for stack, merge-train, and upstream failures", ()
     expect(await githubResponse.json()).toEqual({
       error: "upstream service unavailable",
     });
-    expect(githubDown.reported).toHaveLength(0);
+    expect(githubDown.reported).toHaveLength(1);
 
     const woodpeckerDown = createErrorTestApp({
       changedBase: (repoId, branch) =>
@@ -280,7 +293,7 @@ describe("HTTP error handling for stack, merge-train, and upstream failures", ()
     expect(await woodpeckerResponse.json()).toEqual({
       error: "upstream service unavailable",
     });
-    expect(woodpeckerDown.reported).toHaveLength(0);
+    expect(woodpeckerDown.reported).toHaveLength(1);
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain("upstream_lookup_failed");
     expect(warnings[1]).toContain("upstream_lookup_failed");

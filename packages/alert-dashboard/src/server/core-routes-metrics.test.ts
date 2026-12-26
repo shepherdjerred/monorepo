@@ -111,7 +111,7 @@ describe("core /metrics route with module metrics", () => {
   });
 
   it("stays non-fatal when Merge module is absent or its metrics query fails", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => {
       // Suppress expected warning log in test output.
     });
     try {

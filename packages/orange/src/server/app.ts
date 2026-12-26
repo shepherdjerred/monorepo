@@ -13,6 +13,7 @@ import {
 import {
   createInternalApp,
   createMetricsApp,
+  logProcedureFailure,
   logSurfaceError,
   mountStaticAndSpaRoutes,
   recordSurfaceMetrics,
@@ -121,20 +122,7 @@ function createTrpcHandler(
       router: appRouter,
       createContext: ({ resHeaders }) =>
         createRequestContext(c, deps, resHeaders, secureCookie),
-      onError: ({ error, path: procPath }) => {
-        if (error.code === "INTERNAL_SERVER_ERROR") {
-          deps.reportError?.(error.cause ?? error);
-          console.error(
-            JSON.stringify({
-              level: "error",
-              service: "orange",
-              message: "trpc_internal_error",
-              path: procPath,
-              error: error.message,
-            }),
-          );
-        }
-      },
+      onError: logProcedureFailure(deps.reportError, "public"),
     });
 
     const headers = new Headers(response.headers);

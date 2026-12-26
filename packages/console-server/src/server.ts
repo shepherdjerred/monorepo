@@ -4,11 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { Registry } from "prom-client";
 import { z } from "zod";
-import {
-  peerAddressOf,
-  type ConsoleBindings,
-  type ConsoleEnv,
-} from "./context.ts";
+import type { ConsoleBindings, ConsoleEnv } from "./context.ts";
 import { buildServerThemeCookie } from "./cors.ts";
 import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
 import {
@@ -16,12 +12,8 @@ import {
   flushConsoleReporting,
   type ReportError,
 } from "./error-reporting.ts";
-import {
-  IdentityRejectedError,
-  resolveIdentity,
-  type ConsoleIdentity,
-  type IdentityScheme,
-} from "./identity.ts";
+import { IdentityRejectedError, type IdentityScheme } from "./identity.ts";
+import { installIdentityMiddleware } from "./identity-middleware.ts";
 import { createConsoleRegistry, httpMetrics } from "./metrics.ts";
 import { initConsoleTracing, type ConsoleTracingOptions } from "./otel.ts";
 import { matchedRoute, traceRequest } from "./request-span.ts";
@@ -234,16 +226,12 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     }
   });
 
-  app.use(async (c, next) => {
-    let pending: Promise<ConsoleIdentity> | undefined;
-    c.set("identity", async () => {
-      pending ??= resolveIdentity(schemes, {
-        request: c.req.raw,
-        peerAddress: peerAddressOf(c),
-      });
-      return pending;
-    });
-    await next();
+  const reportIdentityFailure = installIdentityMiddleware({
+    app,
+    service: options.name,
+    schemes,
+    reportError,
+    requestContext,
   });
 
   options.middleware?.(app);
@@ -321,9 +309,13 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
 
   app.onError((error, c) => {
     if (error instanceof IdentityRejectedError) {
+      reportIdentityFailure(error, c);
       return c.json({ error: error.message }, error.status);
     }
-    if (error instanceof HTTPException) return error.getResponse();
+    if (error instanceof HTTPException) {
+      if (error.status >= 500) reportError(error, requestContext(c));
+      return error.getResponse();
+    }
     console.error(
       JSON.stringify({
         level: "error",

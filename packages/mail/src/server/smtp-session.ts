@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/console-server";
 import type { Socket } from "bun";
 import { isSenderDomainAllowed } from "./auth.ts";
 import { parseInboundMime } from "./mime.ts";
@@ -151,14 +152,10 @@ async function handleStartTls(
   try {
     tlsMaterial = await ctx.tlsLoader.load();
   } catch (error) {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        service: "mail",
-        message: "smtp_tls_cert_load_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("smtp_tls_cert_load_failed", error, {
+      operation: "smtp-tls-cert-load",
+      service: "mail",
+    });
     sendSmtpReply(socket, session, "454 4.7.0 Temporary TLS failure\r\n");
     return;
   }

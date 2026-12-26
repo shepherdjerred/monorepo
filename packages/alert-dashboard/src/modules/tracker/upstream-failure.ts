@@ -8,6 +8,7 @@ const UNANSWERED_CREATE_MESSAGE =
 export function upstreamFailure(
   procedure: string,
   timedOut: boolean,
+  cause: unknown,
 ): TRPCError {
   return new TRPCError({
     code: "SERVICE_UNAVAILABLE",
@@ -15,5 +16,6 @@ export function upstreamFailure(
       timedOut && procedure === "issues.create"
         ? UNANSWERED_CREATE_MESSAGE
         : "Tracker is unreachable.",
+    cause,
   });
 }

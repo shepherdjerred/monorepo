@@ -1,10 +1,12 @@
 import {
   consoleErrorReportingFromEnv,
   createConsoleServer,
+  reportRejectedMachine,
   type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
+import { routePath } from "hono/route";
 import type { Registry } from "prom-client";
 import {
   SendMessageRequestSchema,
@@ -106,6 +108,31 @@ async function parseSendPayload(request: Request): Promise<ParsedSendPayload> {
   return { kind: "ok", data: parsedBody.data };
 }
 
+function authenticateRestClient(
+  c: Context<ConsoleEnv>,
+  deps: SendDependencies,
+  operation: "send" | "receipt",
+) {
+  const authenticated = authenticateBearerClient(
+    c.req.header("authorization"),
+    deps.clients,
+  );
+  if (authenticated === null) {
+    reportRejectedMachine({
+      operation: "rest-auth",
+      service: "mail",
+      route: routePath(c),
+    });
+    return null;
+  }
+  deps.metrics?.apiRequestsTotal.inc({
+    surface: "rest",
+    operation,
+    client_id: authenticated.clientId,
+  });
+  return authenticated;
+}
+
 /**
  * `POST /v1/messages` and `GET /v1/messages/:id` as REST, unchanged. The
  * typed client (`@shepherdjerred/mail/sender`) calls the tRPC procedures in
@@ -117,18 +144,10 @@ function registerSubmissionRestRoutes(
   deps: SendDependencies,
 ): void {
   app.post("/v1/messages", async (c) => {
-    const authenticated = authenticateBearerClient(
-      c.req.header("authorization"),
-      deps.clients,
-    );
+    const authenticated = authenticateRestClient(c, deps, "send");
     if (authenticated === null) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-    deps.metrics?.apiRequestsTotal.inc({
-      surface: "rest",
-      operation: "send",
-      client_id: authenticated.clientId,
-    });
 
     const parsed = await parseSendPayload(c.req.raw);
     if (parsed.kind === "error") {
@@ -142,18 +161,10 @@ function registerSubmissionRestRoutes(
   });
 
   app.get("/v1/messages/:id", async (c) => {
-    const authenticated = authenticateBearerClient(
-      c.req.header("authorization"),
-      deps.clients,
-    );
+    const authenticated = authenticateRestClient(c, deps, "receipt");
     if (authenticated === null) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-    deps.metrics?.apiRequestsTotal.inc({
-      surface: "rest",
-      operation: "receipt",
-      client_id: authenticated.clientId,
-    });
 
     const receipt = await deps.store.getReceipt(
       authenticated.clientId,

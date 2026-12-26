@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { OperatorConsoleIdSchema } from "@shepherdjerred/ops-model/surfaces/platform-surfaces-schema.ts";
 import { z } from "zod";
 
@@ -11,13 +12,9 @@ export async function readHiddenConsoles(
   try {
     return HiddenConsolesSchema.parse(await load());
   } catch (error) {
-    console.warn(
-      JSON.stringify({
-        level: "warn",
-        message: "rail_status_hidden_consoles_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("rail_status_hidden_consoles_failed", error, {
+      operation: "hidden-consoles",
+    });
     return undefined;
   }
 }

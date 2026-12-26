@@ -1,6 +1,8 @@
 import * as Sentry from "@sentry/bun";
 import {
+  flushServerErrors,
   reportingServerOptions,
+  reportServerError,
   resolveErrorsDsn,
   type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
@@ -49,13 +51,9 @@ export function consoleErrorReporter(
 }
 
 /** Report a caught background or non-console listener failure, if enabled. */
-export function reportConsoleError(
-  error: unknown,
-  context: ErrorContext = {},
-): void {
-  if (initializedDsn !== undefined)
-    Sentry.captureException(error, { tags: context });
-}
+export const reportConsoleError: ReportError = (error, context) => {
+  reportServerError(error, context);
+};
 
 /** Initialize before importing a service and flush any failed startup. */
 export async function runWithConsoleErrorReporting<T>(
@@ -74,5 +72,5 @@ export async function runWithConsoleErrorReporting<T>(
 
 /** Flush without closing: a process may have multiple console listeners. */
 export async function flushConsoleReporting(): Promise<void> {
-  if (initializedDsn !== undefined) await Sentry.flush(2000);
+  await flushServerErrors();
 }

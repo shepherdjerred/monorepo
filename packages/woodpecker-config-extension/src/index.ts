@@ -1,7 +1,11 @@
 import type { KeyObject } from "node:crypto";
 import * as Sentry from "@sentry/bun";
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import {
+  reportingOptionsFromEnv,
+  reportRepeatingFailure,
+  reportServerError,
+} from "@shepherdjerred/bugsink-config/server";
 import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
 import { createMainCompare } from "#src/github-compare.ts";
@@ -83,9 +87,7 @@ await initFeatureFlags({
   },
 });
 const app = createApp({
-  reportError: (error) => {
-    Sentry.captureException(error);
-  },
+  reportError: reportServerError,
   deliveryPublicationEnabled,
   performanceOptions: performanceConfig,
   maintenanceEnabled: async (manual) => {
@@ -137,8 +139,10 @@ const app = createApp({
             try {
               await cancelSupersededMain(baseInput);
             } catch (error) {
-              console.warn(
-                `Delayed main supersession follow-up failed: ${error instanceof Error ? error.message : String(error)}`,
+              reportRepeatingFailure(
+                "main_supersession_follow_up_failed",
+                error,
+                { operation: "supersede-main-follow-up", repoId },
               );
             }
           })();

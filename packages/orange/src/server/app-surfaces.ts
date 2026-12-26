@@ -1,5 +1,11 @@
 import path from "node:path";
+import {
+  reportRejectedMachine,
+  type ErrorContext,
+} from "@shepherdjerred/bugsink-config/server";
+import type { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { Hono, type Context } from "hono";
 import type {
   Bootstrap,
@@ -24,6 +30,8 @@ import type { createHnTrpcRouters } from "./trpc/router.ts";
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 const SHORT_CACHE = "public, max-age=3600";
 
+type ReportError = (error: unknown, context?: ErrorContext) => void;
+
 export type CreateHnAppsDeps = {
   readonly store: HnStore;
   readonly upstream: HnUpstream;
@@ -36,7 +44,7 @@ export type CreateHnAppsDeps = {
   readonly clientDistDir: string;
   readonly metrics?: HnMetrics | undefined;
   readonly analytics?: OrangeServerAnalytics | undefined;
-  readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly reportError?: ReportError | undefined;
 };
 
 /** Prepares the app's HTML for one request. */
@@ -80,7 +88,7 @@ export function recordSurfaceMetrics(
 }
 
 export function logSurfaceError(
-  reportError: ((error: unknown) => void) | undefined,
+  reportError: ReportError | undefined,
   info: {
     readonly surface: "public" | "internal";
     readonly method: string;
@@ -88,7 +96,12 @@ export function logSurfaceError(
     readonly error: unknown;
   },
 ): void {
-  reportError?.(info.error);
+  reportError?.(info.error, {
+    service: "orange",
+    surface: info.surface,
+    method: info.method,
+    route: info.reqPath,
+  });
   console.error(
     JSON.stringify({
       level: "error",
@@ -100,6 +113,38 @@ export function logSurfaceError(
         info.error instanceof Error ? info.error.message : String(info.error),
     }),
   );
+}
+
+/** Reports a procedure that failed (5xx); a refusal (4xx) is an answer. */
+export function logProcedureFailure(
+  reportError: ReportError | undefined,
+  surface: "public" | "internal",
+) {
+  return (failure: {
+    readonly error: TRPCError;
+    readonly path: string | undefined;
+    readonly type: string;
+  }): void => {
+    const { error, path: procedure } = failure;
+    if (getHTTPStatusCodeFromError(error) < 500) return;
+    const internal = error.code === "INTERNAL_SERVER_ERROR";
+    reportError?.(internal ? (error.cause ?? error) : error, {
+      service: "orange",
+      surface,
+      route: `trpc/${procedure ?? ""}`,
+      operation: failure.type,
+    });
+    console.error(
+      JSON.stringify({
+        level: "error",
+        service: "orange",
+        surface,
+        message: internal ? "trpc_internal_error" : "trpc_upstream_error",
+        path: procedure,
+        error: error.message,
+      }),
+    );
+  };
 }
 
 async function tryServeStaticFile(
@@ -213,6 +258,7 @@ export function createInternalApp(
 
   const handleInternalTrpc = async (c: Context) => {
     if (!isAuthorizedMachineRequest(c, deps.secrets.machineToken)) {
+      reportRejectedMachine({ operation: "internal-auth", service: "orange" });
       return c.json({ error: "Unauthorized" }, 401);
     }
     return fetchRequestHandler({
@@ -220,6 +266,7 @@ export function createInternalApp(
       req: c.req.raw,
       router: internalRouter,
       createContext: () => ({}),
+      onError: logProcedureFailure(deps.reportError, "internal"),
     });
   };
 

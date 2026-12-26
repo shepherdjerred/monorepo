@@ -111,8 +111,11 @@ export function initializeTelemetry(
   }
 }
 
-export function reportError(error: unknown): void {
-  reportServerError(error);
+export function reportError(
+  error: unknown,
+  context?: Parameters<typeof reportServerError>[1],
+): void {
+  reportServerError(error, context);
 }
 
 export async function shutdownTelemetry(): Promise<void> {

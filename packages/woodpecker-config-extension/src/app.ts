@@ -1,3 +1,4 @@
+import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
 import { Hono, type Context } from "hono";
 import { ConfigExtensionRequestSchema, type Pipeline } from "#src/schemas.ts";
 import { authorizePipeline, TRUSTED_ACTORS } from "#src/authorization.ts";
@@ -51,7 +52,10 @@ async function authenticatedRequest(context: Context, options: AppOptions) {
     { method: context.req.method, url: context.req.url, headers, body },
     await options.publicKey(),
   );
-  if (!verified) return context.json({ error: "invalid signature" }, 401);
+  if (!verified) {
+    reportRejectedMachine({ operation: "webhook-signature" });
+    return context.json({ error: "invalid signature" }, 401);
+  }
   const parsed = ConfigExtensionRequestSchema.safeParse(
     parseSignedPayload(body),
   );
