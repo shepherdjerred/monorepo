@@ -1445,7 +1445,7 @@
     "packages/storm-stats/src/client/views/players-view.tsx": 426,
     "packages/storm-stats/src/client/views/staff-query-view.tsx": 470,
     "packages/storm-stats/src/seed-demo.ts": 497,
-    "packages/storm-stats/src/server/app.ts": 419,
+    "packages/storm-stats/src/server/app.ts": 408,
     "packages/storm-stats/src/server/demo/domains-events.ts": 437,
     "packages/storm-stats/src/server/player-activity.ts": 444,
     "packages/storm-stats/src/server/queries/combat-gameplay.ts": 417,

@@ -28,6 +28,7 @@ import java.util.function.Supplier;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 import tools.jackson.databind.json.JsonMapper;
 
 /** jOOQ SQLite implementation of {@link StatsStore} with bounded outbox retention. */
@@ -37,10 +38,17 @@ public final class JooqStatsStore implements StatsStore {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final StormDatabase database;
+  private final StatsOutbox outbox;
   private final int maxOutboxEvents;
 
   public JooqStatsStore(StormDatabase database) {
     this(database, DEFAULT_MAX_OUTBOX_EVENTS);
+  }
+
+  public static JooqStatsStore start(StormDatabase database, Logger logger) {
+    var store = new JooqStatsStore(database);
+    store.outbox.release(logger);
+    return store;
   }
 
   public JooqStatsStore(StormDatabase database, int maxOutboxEvents) {
@@ -48,6 +56,7 @@ public final class JooqStatsStore implements StatsStore {
       throw new IllegalArgumentException("maxOutboxEvents must be positive");
     }
     this.database = database;
+    this.outbox = new StatsOutbox(database);
     this.maxOutboxEvents = maxOutboxEvents;
   }
 
@@ -158,26 +167,17 @@ public final class JooqStatsStore implements StatsStore {
 
   @Override
   public CompletableFuture<List<PendingEvent>> pendingEvents(int limit) {
-    return database.read(dsl ->
-        dsl.select(STATS_OUTBOX.EVENT_ID, STATS_OUTBOX.EVENT_JSON)
-            .from(STATS_OUTBOX)
-            .orderBy(STATS_OUTBOX.SEQ.asc())
-            .limit(limit)
-            .fetch(row ->
-                new PendingEvent(
-                    UUID.fromString(row.get(STATS_OUTBOX.EVENT_ID)),
-                    row.get(STATS_OUTBOX.EVENT_JSON))));
+    return outbox.pending(limit);
   }
 
   @Override
   public CompletableFuture<Void> acknowledgeEvents(List<UUID> eventIds) {
-    if (eventIds.isEmpty()) {
-      return CompletableFuture.completedFuture(null);
-    }
-    var ids = eventIds.stream().map(UUID::toString).toList();
-    return database
-        .write(dsl -> dsl.deleteFrom(STATS_OUTBOX).where(STATS_OUTBOX.EVENT_ID.in(ids)).execute())
-        .thenAccept(deleted -> {});
+    return outbox.acknowledge(eventIds);
+  }
+
+  @Override
+  public CompletableFuture<Integer> quarantineEvents(Map<UUID, String> reasons, Instant at) {
+    return outbox.quarantine(reasons, at);
   }
 
   @Override

@@ -1,5 +1,19 @@
 # Mob attacks, including specific combinations of attacker and killing blow.
+# "npc.any" covers the server's named characters.
 pools:
+  "npc.any":
+    plain:
+      - "{player} was killed by {killer}."
+      - "{killer} struck down {player}."
+      - "{player} lost a fight with {killer}."
+      - "{player} fell to {killer}."
+    playful:
+      - "{player} picked a fight with {killer}. {killer} finished it."
+      - "{killer} has asked {player} to leave. Permanently."
+      - "{player} is no longer on speaking terms with {killer}."
+    throwback:
+      - "{player} was hoping {killer} had a quest. {killer} had a sword."
+
   "mob.any":
     plain:
       - "{killer} killed {player}."

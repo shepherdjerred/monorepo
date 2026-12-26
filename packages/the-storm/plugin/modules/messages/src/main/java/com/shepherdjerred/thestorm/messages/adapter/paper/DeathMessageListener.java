@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.NpcNames;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
@@ -49,8 +50,8 @@ public final class DeathMessageListener implements Listener {
     this.survival = survival;
   }
 
-  /** Time for observations and spam limiting, and randomness for the player-facing line. */
-  public record Sources(RandomGenerator random, InstantSource time) {}
+  /** Time for observations and spam limiting, randomness for the line, and NPC killers' names. */
+  public record Sources(RandomGenerator random, InstantSource time, NpcNames npcs) {}
 
   /** Game ownership is checked when the event fires, since arenas can start after enable. */
   public record Survival(SealedWorlds sealed, Predicate<UUID> inArena) {
@@ -95,7 +96,7 @@ public final class DeathMessageListener implements Listener {
           victim.getUniqueId(),
           new RecentAttacks.Attack(
               living.getUniqueId(),
-              living.name(),
+              sources.npcs().nameOf(living).orElseGet(living::name),
               kind,
               sources.time().instant(),
               victim.getTicksLived()));
@@ -132,7 +133,7 @@ public final class DeathMessageListener implements Listener {
         || event.deathMessage() == null) {
       return;
     }
-    var snapshot = DeathSnapshot.capture(victim, event.getDamageSource(), prior);
+    var snapshot = DeathSnapshot.capture(victim, event.getDamageSource(), prior, sources.npcs());
     var message = render(catalog.pick(snapshot.facts(), sources.random()), snapshot.names());
     var verdict = limiter.record(victim.getUniqueId(), now);
     limiter = verdict.next();

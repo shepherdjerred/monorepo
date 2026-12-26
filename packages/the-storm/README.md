@@ -2163,7 +2163,7 @@ until the ledger or database can be reconciled.
 
 The `messages` module loads its death templates from
 `server/owned/plugins/TheStorm/deaths/`. Use `environment.yml` for hazards,
-`mobs.yml` for creatures and their attacks, `players.yml` for PvP, and
+`mobs.yml` for creatures, named NPCs (`npc.any`) and their attacks, `players.yml` for PvP, and
 `sequences.yml` for a hit followed by a hazard. Each pool has three lists.
 The module draws `plain` 50% of the time, `playful` 35%, and `throwback` 15%,
 then picks a line uniformly from that list.
@@ -5178,8 +5178,10 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   `the-storm-stats-export-enabled` evaluates true, queued outbox events and latest snapshots are
   exported in bounded HTTP batches (`../storm-stats/contracts/ingest-v1.json`) on virtual threads.
   When both variables are unset, `stats` runs in local-only mode. Ordinary outbox events are capped
-  at 5,000; staff journal events are retained until acknowledged. storm-stats refuses a whole batch when any field breaks its schema, and the
-  exporter retries the same batch, so one wrong type stalls all ingest. `IngestContractTest`
+  at 5,000; staff journal events are retained until acknowledged. storm-stats refuses a whole batch when any field breaks its schema, and names
+  the invalid events. The exporter moves those to `stats_outbox_quarantine` with the reason, logs
+  them once, and sends the rest; each server start queues them again. An invalid snapshot or batch
+  field still stalls ingest. `IngestContractTest`
   therefore serializes sample snapshot batches to `../storm-stats/contracts/ingest-samples.json`,
   which storm-stats parses with its Zod schemas; after a deliberate wire change, rerun that test with
   `STORM_STATS_UPDATE_SAMPLES=1` to rewrite the fixture, then format it with `bunx oxfmt`.

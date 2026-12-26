@@ -105,7 +105,7 @@ final class ChatServiceTest {
                         new MessagingPolicy.LetterPolicy(2000, true)))
                 .isOk())
         .isFalse();
-    service.unmute(ALICE);
+    service.unmute(ALICE, "Dave");
     service.storedIdentities(id ->
         id.equals(BOB)
             ? com.shepherdjerred.thestorm.chat.domain.Identity.fresh().toggleMessages()
@@ -229,7 +229,7 @@ final class ChatServiceTest {
     service.mute(ALICE, Duration.ofMinutes(5), "spam", "Carol");
     assertThat(refusal(service.letterToMany(batch("hello", addressee(BOB)))))
         .contains("You are muted");
-    service.unmute(ALICE);
+    service.unmute(ALICE, "Dave");
     verdict(service.letterToMany(batch("hello", addressee(CAROL))));
     assertThat(refusal(service.letterToMany(batch("hello", addressee(BOB)))))
         .contains("before repeating");
@@ -377,12 +377,12 @@ final class ChatServiceTest {
 
   @Test
   void unmuteLiftsOnlyActiveMutes() {
-    assertThat(service.unmute(ALICE)).isFalse();
+    assertThat(service.unmute(ALICE, "Dave")).isFalse();
 
     service.mute(ALICE, Duration.ofMinutes(5), "spam", "Carol");
 
     assertThat(service.activeMute(ALICE)).map(Mute::issuer).contains("Carol");
-    assertThat(service.unmute(ALICE)).isTrue();
+    assertThat(service.unmute(ALICE, "Dave")).isTrue();
     assertThat(store.mutes).isEmpty();
     assertThat(service.prepare(ALICE_SPEAKS, ChannelKey.GLOBAL, "thanks").isOk()).isTrue();
   }

@@ -70,7 +70,7 @@ final class AgentFixtures {
     }
 
     @Override
-    public void deleteMute(UUID player) {
+    public void deleteMute(UUID player, String actor) {
       mutes.remove(player);
     }
   }

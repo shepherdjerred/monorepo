@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.shops.app.Background;
 import com.shepherdjerred.thestorm.shops.app.ShopStore;
 import com.shepherdjerred.thestorm.shops.domain.config.ChestShopSettings;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
+import com.shepherdjerred.thestorm.shops.domain.shop.CreationProblem;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
@@ -101,9 +102,15 @@ final class WorldShopDiscovery implements Listener {
         .ifPresent(problem -> {
           if (blocks.registry().closure(shop.id()).isEmpty())
             blocks.registry().close(shop.id(), problem.describe());
+          // Goods reserved for player shops are a standing rule, not a fault.
+          var level =
+              problem instanceof CreationProblem.PlayerTradeOnly
+                  ? org.slf4j.event.Level.INFO
+                  : org.slf4j.event.Level.ERROR;
           context
               .logger()
-              .error("Closed recovered admin shop {}: {}", shop.id(), problem.describe());
+              .atLevel(level)
+              .log("Closed recovered admin shop {}: {}", shop.id(), problem.describe());
         });
     Background.logFailure(store.indexShop(shop), context.logger(), "index world shop " + shop.id());
   }

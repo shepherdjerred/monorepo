@@ -22,6 +22,6 @@ public interface ChatStore {
   /** Stores {@code mute} for {@code player}, replacing any earlier one. */
   void saveMute(UUID player, Mute mute);
 
-  /** Removes {@code player}'s mute. */
-  void deleteMute(UUID player);
+  /** Removes {@code player}'s mute, recording {@code actor} as who lifted it. */
+  void deleteMute(UUID player, String actor);
 }

@@ -237,7 +237,7 @@ public final class SndBotsHarness implements AutoCloseable {
               public void saveMute(UUID player, Mute mute) {}
 
               @Override
-              public void deleteMute(UUID player) {}
+              public void deleteMute(UUID player, String actor) {}
             },
             clock,
             chat);
