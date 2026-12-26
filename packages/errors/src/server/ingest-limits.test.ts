@@ -24,7 +24,7 @@ async function setup() {
     rateLimiter: createIngestRateLimiter({ projectBurst: 3, ipBurst: 2 }),
     unprovenGate: createUnprovenRequestGate({ ipBurst: 2, totalBurst: 3 }),
   });
-  return { app, metrics };
+  return { repo, app, metrics };
 }
 
 type Harness = Awaited<ReturnType<typeof setup>>;
@@ -83,12 +83,14 @@ describe("ingest limits", () => {
       await send(harness, { headerKey: "wrong" });
     const good = await send(harness, { headerKey: PROJECT.publicKey });
     expect(good.status).toBe(200);
-    expect(await harness.metrics.ingestEventsTotal.get()).toMatchObject({
-      values: [
+    const { values } = await harness.metrics.ingestEventsTotal.get();
+    expect(values).toEqual(
+      expect.arrayContaining([
         { labels: { status: "unauthorized" }, value: 20 },
         { labels: { status: "accepted" }, value: 1 },
-      ],
-    });
+        { labels: { status: "rate_limited" }, value: 0 },
+      ]),
+    );
   });
 
   it("stops reading the bodies of requests that keep failing to prove a key", async () => {
@@ -142,4 +144,27 @@ describe("ingest limits", () => {
     });
     expect(result.status).toBe(400);
   });
+});
+
+it("counts the issues that events open and reopen", async () => {
+  const { repo, app, metrics } = await setup();
+  metrics.refreshFromSnapshot(await repo.getMetricsSnapshot());
+  const changes = async () => {
+    const { values } = await metrics.issueChangesTotal.get();
+    return Object.fromEntries(
+      values.map(({ labels, value }) => [labels.change, value]),
+    );
+  };
+  expect(await changes()).toEqual({ new: 0, regressed: 0 });
+
+  const harness = { repo, app, metrics };
+  await send(harness, { headerKey: PROJECT.publicKey });
+  const issues = await repo.listIssues({
+    sort: "last_seen",
+    order: "desc",
+    limit: 50,
+  });
+  await repo.updateIssueState(issues.items[0]?.id ?? "", { state: "RESOLVED" });
+  await send(harness, { headerKey: PROJECT.publicKey });
+  expect(await changes()).toEqual({ new: 1, regressed: 1 });
 });

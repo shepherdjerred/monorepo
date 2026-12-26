@@ -36,6 +36,8 @@ const KNOWN_IGNORED_ITEM_TYPES: ReadonlySet<string> = new Set([
   "empty",
 ]);
 
+const LOST_EVENT_STATUSES = ["error", "rejected", "rate_limited", "disabled"];
+
 export function normalizeIgnoredItemType(itemType: string): string {
   return KNOWN_IGNORED_ITEM_TYPES.has(itemType) ? itemType : "other";
 }
@@ -46,6 +48,7 @@ export type ErrorsMetrics = {
   readonly bugsinkProjectDigestedEvents: Gauge<"project">;
   readonly ingestEventsTotal: Counter<"status">;
   readonly ingestIgnoredItemsTotal: Counter<"project" | "item_type">;
+  readonly issueChangesTotal: Counter<"project" | "change">;
   readonly metricsSnapshotRefreshErrorsTotal: Counter;
   readonly metricsSnapshotStale: Gauge;
   readonly outboxPending: Gauge;
@@ -87,6 +90,18 @@ export function createErrorsMetrics(
     registers: [register],
   });
 
+  // Prometheus cannot see an increase in a series that starts above zero, so
+  // the outcomes that lose events exist before the first one happens.
+  for (const status of LOST_EVENT_STATUSES)
+    ingestEventsTotal.inc({ status }, 0);
+
+  const issueChangesTotal = new Counter({
+    name: "errors_issue_changes_total",
+    help: "Issues that an event opened (new) or reopened (regressed) by project slug",
+    labelNames: ["project", "change"] as const,
+    registers: [register],
+  });
+
   const metricsSnapshotRefreshErrorsTotal = new Counter({
     name: "errors_metrics_snapshot_refresh_errors_total",
     help: "Total errors encountered while refreshing database-backed metrics snapshots",
@@ -120,6 +135,7 @@ export function createErrorsMetrics(
     bugsinkProjectDigestedEvents,
     ingestEventsTotal,
     ingestIgnoredItemsTotal,
+    issueChangesTotal,
     metricsSnapshotRefreshErrorsTotal,
     metricsSnapshotStale,
     outboxPending,
@@ -135,6 +151,11 @@ export function createErrorsMetrics(
         bugsinkProjectDigestedEvents.set(
           { project: project.slug },
           project.digestedEventCount,
+        );
+        issueChangesTotal.inc({ project: project.slug, change: "new" }, 0);
+        issueChangesTotal.inc(
+          { project: project.slug, change: "regressed" },
+          0,
         );
       }
       outboxPending.set(snapshot.pendingOutboxCount);

@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { secureHeaders } from "hono/secure-headers";
+import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
 import {
   decompressEnvelopePayload,
   extractPublicKey,
@@ -276,6 +277,40 @@ async function proveByEnvelope(
   return { ok: true, project, parsed };
 }
 
+async function storeEvent(
+  c: Context,
+  runtime: ResolvedIngestRuntime,
+  project: ProjectAuth,
+  normalizedEvent: NormalizedSentryEvent,
+): Promise<Response> {
+  const outcome = await runtime.repo.ingestEvent({
+    projectId: project.id,
+    publicKey: project.publicKey,
+    normalizedEvent,
+  });
+
+  if (outcome.status === "unauthorized") {
+    runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
+    return c.json({ error: "unauthorized" }, 401);
+  }
+  if (outcome.status === "duplicate") {
+    runtime.metrics.ingestEventsTotal.inc({ status: "duplicate" });
+    return c.json({ id: outcome.eventId, duplicate: true }, 200);
+  }
+
+  runtime.metrics.ingestEventsTotal.inc({ status: "accepted" });
+  if (outcome.isNewIssue || outcome.regressed) {
+    runtime.metrics.issueChangesTotal.inc({
+      project: project.slug,
+      change: outcome.isNewIssue ? "new" : "regressed",
+    });
+  }
+  if (outcome.outboxId !== null && runtime.onOutboxQueued !== undefined) {
+    runtime.onOutboxQueued();
+  }
+  return c.json({ id: outcome.eventId }, 200);
+}
+
 export async function handleEnvelopePost(
   c: Context,
   runtime: ResolvedIngestRuntime,
@@ -321,26 +356,7 @@ export async function handleEnvelopePost(
     return handleNonEventEnvelope(c, runtime, project, parsed);
   }
 
-  const outcome = await runtime.repo.ingestEvent({
-    projectId,
-    publicKey: project.publicKey,
-    normalizedEvent: parsed.event,
-  });
-
-  if (outcome.status === "unauthorized") {
-    runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
-    return c.json({ error: "unauthorized" }, 401);
-  }
-  if (outcome.status === "duplicate") {
-    runtime.metrics.ingestEventsTotal.inc({ status: "duplicate" });
-    return c.json({ id: outcome.eventId, duplicate: true }, 200);
-  }
-
-  runtime.metrics.ingestEventsTotal.inc({ status: "accepted" });
-  if (outcome.outboxId !== null && runtime.onOutboxQueued !== undefined) {
-    runtime.onOutboxQueued();
-  }
-  return c.json({ id: outcome.eventId }, 200);
+  return storeEvent(c, runtime, project, parsed.event);
 }
 
 export function createIngestApp(deps: IngestAppDeps): Hono {

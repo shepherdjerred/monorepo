@@ -52,6 +52,20 @@ project's allowance: 120 events, refilled at 2 a second, and per address 60, at
 address at 1 a second, 300 in all at 10 a second) before its body is read. The
 attempt comes back when the envelope's DSN proves the key.
 
+## Alerts about Errors
+
+Errors cannot store its own failures, so Prometheus alerts on them. The rules
+are in homelab's `monitoring/rules/errors.ts`:
+
+- `ErrorsEventSpike`: a project stored over 100 events in an hour, and over five
+  times its hourly average for the day before.
+- `ErrorsRequestsFailing`: any ingest or console request got a server error.
+- `ErrorsEventsRefused`: over ten requests in an hour were rate limited, malformed
+  or sent while ingest was off.
+
+`errors_issue_changes_total{project,change}` counts new and regressed issues. No
+rule uses it, because each new issue and regression already sends its own email.
+
 ## Bootstrap Environment Variables
 
 | Variable                      | Default                                         | Description                                                                       |
