@@ -42,6 +42,7 @@
     "hadolint": "bun scripts/tools/hadolint.ts",
     "check-rust-lints": "bun scripts/checks/rust/check-rust-lints.ts",
     "golangci-fmt": "bun scripts/tools/golangci-fmt.ts",
+    "swift-format": "bun scripts/tools/swift-format/swift-format.ts",
     "gitleaks": "bun --no-install scripts/ci/gitleaks.ts",
     "jscpd": "bun scripts/tools/jscpd-check.ts",
     "quality-ratchet": "bun scripts/tools/quality-ratchet.ts",

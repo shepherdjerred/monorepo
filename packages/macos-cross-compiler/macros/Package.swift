@@ -15,31 +15,34 @@ import CompilerPluginSupport
 import PackageDescription
 
 let syntax: [Target.Dependency] = [
-  .product(name: "SwiftSyntax", package: "swift-syntax"),
-  .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+    .product(name: "SwiftSyntax", package: "swift-syntax"),
+    .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
 ]
 let settings: [SwiftSetting] = [.swiftLanguageMode(.v6)]
 
 let package = Package(
-  name: "AppleMacros",
-  platforms: [.macOS(.v15)],
-  dependencies: [
-    .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0")
-  ],
-  targets: [
-    // swift-syntax resolves a macro by matching `String(reflecting: type)`
-    // against "<module>.<type>", so the implementations must live in modules
-    // carrying Apple's plugin module names.
-    .target(name: "MacroSupport", dependencies: syntax, swiftSettings: settings),
-    .target(name: "SwiftUIMacros", dependencies: syntax + ["MacroSupport"], swiftSettings: settings),
-    .target(name: "PreviewsMacros", dependencies: syntax + ["MacroSupport"], swiftSettings: settings),
-    .executableTarget(
-      name: "AppleMacros",
-      dependencies: [
-        "SwiftUIMacros", "PreviewsMacros",
-        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-      ],
-      swiftSettings: settings
-    ),
-  ]
+    name: "AppleMacros",
+    platforms: [.macOS(.v15)],
+    dependencies: [
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0")
+    ],
+    targets: [
+        // swift-syntax resolves a macro by matching `String(reflecting: type)`
+        // against "<module>.<type>", so the implementations must live in modules
+        // carrying Apple's plugin module names.
+        .target(name: "MacroSupport", dependencies: syntax, swiftSettings: settings),
+        .target(
+            name: "SwiftUIMacros", dependencies: syntax + ["MacroSupport"], swiftSettings: settings),
+        .target(
+            name: "PreviewsMacros", dependencies: syntax + ["MacroSupport"], swiftSettings: settings
+        ),
+        .executableTarget(
+            name: "AppleMacros",
+            dependencies: [
+                "SwiftUIMacros", "PreviewsMacros",
+                .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            ],
+            swiftSettings: settings
+        ),
+    ]
 )

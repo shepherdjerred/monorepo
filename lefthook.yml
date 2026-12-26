@@ -153,6 +153,17 @@ pre-commit:
                     - "**/node_modules/**"
                   run: bun scripts/checks/check-directory-file-counts.ts {staged_files}
 
+                - name: swift-format
+                  glob: "**/*.swift"
+                  exclude:
+                    - "sandbox/**"
+                  skip:
+                    - run: test -n "$CLAUDE_CODE_REMOTE"
+                    - run: test -n "$CODEX_CI"
+                    - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
+                    - run: 'bun -e ''process.exit(process.platform === "win32" ? 0 : 1)'''
+                  run: bun scripts/tools/swift-format/swift-format.ts
+
                 # Swift is the one language Linux CI cannot build: the CI image ships
                 # SwiftLint's static binary but no toolchain, and standing up a
                 # Swift+Rust+bun image for one test layer is not worth ~5GB/arch and a
@@ -160,7 +171,7 @@ pre-commit:
                 # That leaves `bun run mac:verify` as the only real gate, and until now
                 # nothing enforced that anyone ran it. This is that enforcement.
                 # Deliberately the FAST subset, not `mac:verify` — that ends in a full
-                # xcodebuild. This is build + test + lint + format-check, ~5s, which is
+                # xcodebuild. This is build + test + lint, ~5s, which is
                 # proportionate for a hook. `mac:verify` (which adds xcodegen and the
                 # app build) stays the pre-PR command.
                 #
@@ -193,7 +204,6 @@ pre-commit:
                     bun run mac:build
                     bun run mac:test
                     swiftlint lint --strict
-                    xcrun swift-format lint --strict --parallel --recursive Sources Tests App UITests Package.swift
                     ./ci/no-suppressions.sh
 
                 # The bundle, as opposed to the code in it.

@@ -5,8 +5,8 @@
   "description": "Development-signed Mac Catalyst CLI for inspecting and organizing Apple HomeKit homes.",
   "scripts": {
     "lint": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config .swiftlint.yml App Sources Tests Package.swift",
-    "mac:format": "swift format format --in-place --recursive --parallel --configuration .swift-format Package.swift App Sources Tests",
-    "mac:format:check": "swift format lint --recursive --parallel --strict --configuration .swift-format Package.swift App Sources Tests",
+    "mac:format": "swift format format --in-place --recursive --parallel Package.swift App Sources Tests",
+    "mac:format:check": "swift format lint --recursive --parallel --strict Package.swift App Sources Tests",
     "mac:generate": "xcodegen generate --spec project.yml",
     "mac:build": "swift build -Xswiftc -warnings-as-errors",
     "mac:test": "swift test -Xswiftc -warnings-as-errors",

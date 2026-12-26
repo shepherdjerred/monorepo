@@ -9,14 +9,17 @@ swiftlint_scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 swiftlint_repository=$(cd "$swiftlint_scripts/../../.." && pwd)
 swiftlint_pins="$swiftlint_scripts/pins.json"
 swiftlint_version=$(python3 "$swiftlint_scripts/validate-inputs.py" "$swiftlint_repository")
+swift_format_version=$(bash "$swiftlint_scripts/verify-swift-format.sh" --pinned-version "$swiftlint_pins")
 swiftlint_config="$swiftlint_repository/packages/swift-config/.swiftlint.base.yml"
 
-if command -v swiftlint >/dev/null; then
+if command -v swiftlint >/dev/null && command -v swift-format >/dev/null; then
   # A corrupt executable fails at its actual boundary instead of triggering an
   # automatic replacement that hides the failure.
   swiftlint_current_version=$(swiftlint version)
-  if [[ "$swiftlint_current_version" == "$swiftlint_version" ]]; then
+  swift_format_current_version=$(swift-format --version)
+  if [[ "$swiftlint_current_version" == "$swiftlint_version" && "$swift_format_current_version" == "$swift_format_version" ]]; then
     bash "$swiftlint_scripts/verify-capabilities.sh" "$(command -v swiftlint)" "$swiftlint_config" "$swiftlint_version"
+    bash "$swiftlint_scripts/verify-swift-format.sh" "$(command -v swift-format)" "$swiftlint_pins"
     exit 0
   fi
 fi

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The check and the formatted tree need each other: without the 70 reformatted Swift files the new swift-format check fails, and without the check nothing keeps them formatted. All but a few dozen of the added lines are formatter output. Formatting one package at a time was rejected because each step would need a list of exempt packages in the check.",
+  "addedSourceLines": 8742,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "notRun": "Ran in parts: the forced root gates passed (53 tasks), and build, typecheck, test and lint for the changed packages passed 46 of 47 tasks. The dotfiles lint fails under Turbo on this Mac because it is not passed DEVELOPER_DIR, and passes when run directly. PR CI and the merge train run the rest."
+    },
+    "bun run verify:extended": {
+      "notRun": "The change is formatting and a root check, so the heavy suites are left to the nightly extended run."
+    },
+    "bun run e2e:affected": {
+      "notRun": "The change touches no browser code; the playwright-e2e lane on main runs those suites after the merge."
+    }
+  }
+}

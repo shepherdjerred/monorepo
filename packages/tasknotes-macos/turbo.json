@@ -9,8 +9,8 @@
     //
     // SwiftLint ships a static Linux binary (the CI toolchain image already
     // installs it for the iOS app's `lint:swift`), so the semantic gate runs on
-    // every PR. `swift build`, `swift test`, `swift-format`, and `xcodebuild`
-    // all need a Swift toolchain or Xcode, which the Linux CI image does not
+    // every PR, as does the root `swift-format` check. `swift build`,
+    // `swift test` and `xcodebuild` all need a Swift toolchain or Xcode, which the Linux CI image does not
     // have and should not grow — macOS work follows the existing iOS
     // precedent: Linux CI owns what runs on Linux, and anything needing a Mac
     // is a local pre-merge step (`bun run mac:verify`).

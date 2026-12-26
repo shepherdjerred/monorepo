@@ -2,23 +2,23 @@ import SwiftUI
 
 @main
 struct HelloApp: App {
-  var body: some Scene {
-    WindowGroup { ContentView() }
-  }
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
 }
 
 struct ContentView: View {
-  nonisolated static let title = "Built on Linux"
+    nonisolated static let title = "Built on Linux"
 
-  @State private var taps = 0
+    @State private var taps = 0
 
-  var body: some View {
-    VStack(spacing: 12) {
-      Text(Self.title).font(.largeTitle)
-      Button("Tapped \(taps) times") { taps += 1 }
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(Self.title).font(.largeTitle)
+            Button("Tapped \(taps) times") { taps += 1 }
+        }
+        .padding(40)
     }
-    .padding(40)
-  }
 }
 
 #Preview { ContentView() }
