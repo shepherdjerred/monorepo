@@ -154,6 +154,7 @@ bin/git_cleanup
 bin/git_cleanup*.ts
 bin/herdr-new-worktree
 bin/herdr_new_worktree*.ts
+bin/herdr_worktree
 bin/herdr-takeover
 bin/herdr_takeover*.ts
 bin/herdr_worker_cli.ts

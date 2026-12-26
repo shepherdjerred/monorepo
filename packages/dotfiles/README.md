@@ -128,6 +128,26 @@ to trust the managed identity hook. Model and effort can be marked **At launch**
 until the client reports them. If the active session or quota account is
 ambiguous, Usage leaves that data unavailable.
 
+### Machine load, chat filter and suggested agent
+
+With more than one machine, the sidebar shows each one's load under its name:
+CPU, memory, and **Memory tight** or **Memory critical** when macOS reports
+pressure. Hover for cores, free memory, active agents and battery. **Least
+busy** marks the connected machine with the most room; one that is saturated or
+under memory pressure is never marked. The figures come from each machine's
+agent reporter through `toolkit agent queue --json`. A machine with no reading
+from the last two minutes says **no data**.
+
+The filter menu hides Antigravity chats by the quota they spend: **Antigravity
+Gemini**, or **Antigravity Claude/GPT**. A chat counts by the model it reports,
+else the one it was started with, else Gemini. One on an unfamiliar model stays
+visible unless both are hidden. A quota that runs out hides its own chats.
+
+The New worktree and Take over dialogs show how much of each agent's plan is
+used and tag one agent **Suggested**. It is the agent auto-dispatch would pick
+for a standard task, and it never changes the selected row. A window that has
+reset since it was read says **out of date**, and that agent isn't suggested.
+
 ## New worktree dialog
 
 The Herdr `my-worktree` mod's New dialog takes the agent's first message
@@ -228,6 +248,12 @@ While a run is in progress it writes
 branch and path once known; no message text) and deletes it when the run
 finishes. The sidebar shows that file as a row under the repo.
 
+**Remove worktree** uses the same worker. The dialog checks for changed files
+and unpushed submodules, closes the space, and hands over the deletion, so it
+closes at once while the sidebar shows **Removing**. If git refuses, the row
+stays with the error; clicking it opens the dialog again, which repeats the
+checks. The branch is kept.
+
 Every run appends one line to `~/.local/state/herdr-worktree/events.jsonl`
 (no message text) and to the unified log; a failure also posts a macOS
 notification. `~/bin/herdr-new-worktree --status` prints the last runs and
@@ -271,7 +297,7 @@ On the same machine, the dialog excludes the current terminal's provider from
 the top choices. Choosing another target machine via **Move to machine…** or the
 `Machine` pill (`⌥D` on macOS, `Alt+D` on Windows) switches the dialog to
 cross-machine migration: it keeps the current provider selectable (and
-pre-selects it when under quota), runs a live git preflight on the source
+pre-selects it), runs a live git preflight on the source
 checkout to block dirty or unpushed work, and offers the same **Plan** button and
 ⌥M / ⌥O / ⌥E mode, model, and effort controls as `my-worktree` plus an optional handoff note.
 Enter closes the dialog immediately and starts `~/bin/herdr-takeover` detached:

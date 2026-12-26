@@ -24,6 +24,11 @@ export default recommended({
       },
     },
     {
+      // Deployed to ~/bin, where no package.json can define import aliases.
+      files: ["bin/herdr_worktree/*.ts"],
+      rules: { "custom-rules/no-parent-imports": "off" },
+    },
+    {
       files: [
         "bin/executable_update.ts",
         "bin/executable_update_windows.ts",
@@ -83,6 +88,7 @@ export default recommended({
       files: [
         "scripts/worktree-naming.test.ts",
         "scripts/worktree-agents.test.ts",
+        "scripts/agent/herdr-machine-load.test.ts",
         "scripts/herdr-registry-subagents.test.ts",
       ],
       rules: {

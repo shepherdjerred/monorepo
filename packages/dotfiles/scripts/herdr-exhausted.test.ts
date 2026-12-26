@@ -444,13 +444,13 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
         "export const remoteHidden = allAtLimit(",
         "  { id: 'macbook/sp1', machine: 'macbook', tabs: [{ id: 'tb1' }] },",
         "  [{ tab: 'tb1', terminal: 'macbook/t1', app: 'codex', program: { key: 'codex', agent: true } }],",
-        "  argvOf,",
+        "  { argvOf },",
         "  limits,",
         ");",
         "export const localAntigravityHidden = allAtLimit(",
         "  { id: 'sp2', machine: null, tabs: [{ id: 'tb2' }] },",
         "  [{ tab: 'tb2', terminal: 't2', app: 'antigravity', program: { key: 'antigravity', agent: true } }],",
-        "  argvOf,",
+        "  { argvOf },",
         "  limits,",
         ");",
         "export const mixedKept = allAtLimit(",
@@ -459,7 +459,7 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
         "    { tab: 'tb3', terminal: 't3', app: 'codex', program: { key: 'codex', agent: true } },",
         "    { tab: 'tb3', terminal: 't4', app: 'claude-code', program: { key: 'claude', agent: true } },",
         "  ],",
-        "  argvOf,",
+        "  { argvOf },",
         "  limits,",
         ");",
         "export const winIcon = machineIconPath(null, null, 'windows');",
@@ -1016,42 +1016,49 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
   }
 });
 
-test("my-agents ignores legacy antigravity filter and hides antigravity only when both 1p and 3p pools are hidden", async () => {
+test("my-agents hides each antigravity chat with its own model pool", async () => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "agents-agy-filter-"));
   try {
     await setupMyAgentsMod(tempDir, ["atLimit", "hiddenProviderList"], "macos");
-
     const runnerPath = path.join(tempDir, "runner.js");
     await Bun.write(
       runnerPath,
-      [
-        "import { setShared } from './herdr.js';",
-        "import { atLimit, hiddenProviderList } from './main.js';",
-        "const agyAgent = { address: 't1', app: 'antigravity', program: { key: 'antigravity' } };",
-        "setShared('agents.providerHidden', ['antigravity', 'claude-code']);",
-        "export const legacyHidden = hiddenProviderList();",
-        "export const legacyAgyLimited = atLimit(agyAgent);",
-        "setShared('agents.providerHidden', ['antigravity-gemini']);",
-        "export const onePoolAgyLimited = atLimit(agyAgent);",
-        "setShared('agents.providerHidden', ['antigravity-gemini', 'antigravity-3p']);",
-        "export const bothPoolsAgyLimited = atLimit(agyAgent);",
-      ].join("\n"),
+      String.raw`
+        import { shared, setShared } from './herdr.js';
+        import { atLimit, hiddenProviderList } from './main.js';
+        import { syncAgyPools } from './initiator.js';
+        const argvOf = new Map([
+          ['default', ['agy']],
+          ['gemini', ['agy', '--model', 'Gemini Neon (Medium)', '--mode', 'plan']],
+          ['claude', ['/bin/zsh', '-lc', 'exec agy --model claude-opus-5-6 --mode plan']],
+          ['gptoss', ['agy', '--model=gpt-oss-240b']],
+          ['switched', ['agy', '--model', 'Gemini Neon (Medium)']],
+          ['unknown', ['agy', '--model', 'mystery-1']],
+        ]);
+        const chats = [...argvOf.keys()].map((address) => ({ address, app: 'antigravity' }));
+        setShared('agents.fleetGraph', {
+          byTerminal: { switched: { usage: { latestModel: 'Claude Opus 5.6' } } },
+        });
+        syncAgyPools(shared, setShared, chats, argvOf, '');
+        const hidden = (...filter) => {
+          setShared('agents.providerHidden', filter);
+          return chats.filter((a) => atLimit(a, argvOf)).map((a) => a.address);
+        };
+        export const legacy = hidden('antigravity', 'claude-code');
+        export const legacyList = hiddenProviderList();
+        export const gemini = hidden('antigravity-gemini');
+        export const thirdParty = hidden('antigravity-3p');
+        export const both = hidden('antigravity-gemini', 'antigravity-3p');
+      `,
     );
-
     const mod: unknown = await import(pathToFileURL(runnerPath).href);
-    const parsed = z
-      .object({
-        legacyHidden: z.array(z.string()),
-        legacyAgyLimited: z.boolean(),
-        onePoolAgyLimited: z.boolean(),
-        bothPoolsAgyLimited: z.boolean(),
-      })
-      .parse(mod);
-
-    expect(parsed.legacyHidden).toEqual(["claude-code"]);
-    expect(parsed.legacyAgyLimited).toBe(false);
-    expect(parsed.onePoolAgyLimited).toBe(false);
-    expect(parsed.bothPoolsAgyLimited).toBe(true);
+    expect(mod).toMatchObject({
+      legacy: [],
+      legacyList: ["claude-code"],
+      gemini: ["default", "gemini"],
+      thirdParty: ["claude", "gptoss", "switched"],
+      both: ["default", "gemini", "claude", "gptoss", "switched", "unknown"],
+    });
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

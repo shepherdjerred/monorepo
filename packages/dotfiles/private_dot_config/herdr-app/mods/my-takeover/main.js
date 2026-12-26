@@ -21,6 +21,7 @@ import {
   readTextFile,
   home,
   knownAgents,
+  shared,
   window,
 } from "herdr";
 import {
@@ -29,13 +30,17 @@ import {
   offersPlan,
   planButton,
   agentArgs,
+  agentUsage,
   capabilities,
   defaultLabel,
   hasOtherModes,
   parseAgyModels,
   parseCodexModels,
   parseGrokModels,
+  suggestAgent,
+  suggestedTag,
   togglePlan,
+  usageCells,
 } from "./agents.js";
 
 const CATALOGS = {
@@ -188,42 +193,6 @@ function fromArgv(argv) {
     .filter((w, i) => i === 0 || /[\\/]/.test(w))
     .map((w) => PROVIDER[leaf(w)])
     .find(Boolean);
-}
-
-const pct = (n) => `${Math.round(n * 10) / 10}%`;
-const usedOf = (e) => e.budgetUsed ?? e.fallbackWindow?.[1] ?? null;
-
-function stats(e) {
-  if (Array.isArray(e.pools) && e.pools.length > 1) {
-    return e.pools
-      .map((p) => {
-        if (!p.available)
-          return `${p.name} ${p.fiveHourUsed != null && p.fiveHourUsed >= 90 ? "5h full" : "limit"}`;
-        const bits = [];
-        if (p.budgetUsed != null) bits.push(pct(p.budgetUsed));
-        if (p.fiveHourUsed != null) bits.push(`5h ${pct(p.fiveHourUsed)}`);
-        return `${p.name} ${bits.join(" · ")}`;
-      })
-      .join(" | ");
-  }
-  const parts = [];
-  if (e.budgetUsed != null && e.budgetKind)
-    parts.push(`${e.budgetKind} ${pct(e.budgetUsed)}`);
-  else if (e.fallbackWindow)
-    parts.push(`${e.fallbackWindow[0]} ${pct(e.fallbackWindow[1])}`);
-  parts.push(`5h ${e.fiveHourUsed == null ? "n/a" : pct(e.fiveHourUsed)}`);
-  if (e.pace) parts.push(e.pace);
-  if (e.budgetResetsIn) parts.push(e.budgetResetsIn);
-  return parts.join(" · ");
-}
-
-function pressure(e, t) {
-  const used = usedOf(e);
-  return used == null || used <= 70
-    ? t.done
-    : used <= 90
-      ? t.working
-      : t.blocked;
 }
 
 function providerIcon(provider, displayName, t, faded, size = 16) {
@@ -887,8 +856,6 @@ export default class Takeover extends View {
         const entry = {
           provider,
           displayName: a.name,
-          accountLabel: null,
-          planName: null,
           unranked: true,
         };
         if (!crossMachine && provider === src)
@@ -917,11 +884,9 @@ export default class Takeover extends View {
         );
         if (manualIdx >= 0) nextPick = manualIdx;
       } else if (crossMachine && src) {
-        const srcIdx = choices.findIndex((e) => {
-          if (e.provider !== src || e.available === false) return false;
-          const used = usedOf(e);
-          return used == null || used < 100;
-        });
+        const srcIdx = choices.findIndex(
+          (e) => e.provider === src && e.available !== false,
+        );
         if (srcIdx >= 0) nextPick = srcIdx;
       }
       this.pick = nextPick;
@@ -1539,6 +1504,9 @@ export default class Takeover extends View {
   renderAgents(t) {
     const a = this.agents;
     if (!a) return div().text_color(t.dim).child("Finding agents…");
+    const now = Date.now();
+    const cards = shared("gateway.quotas");
+    const suggested = suggestAgent(a.choices, cards, now);
     const heading = (text) =>
       div()
         .flex_none()
@@ -1552,7 +1520,7 @@ export default class Takeover extends View {
     const row = (e, i) => {
       const on = i === this.pick;
       const off = e.available === false;
-      const used = off ? null : usedOf(e);
+      const usage = off ? null : agentUsage(e.provider, cards, now);
       return h_flex()
         .id(`agent-${e.provider}`)
         .flex_none()
@@ -1588,49 +1556,11 @@ export default class Takeover extends View {
                 .when(on, (el) => el.font_semibold())
                 .child(e.displayName),
             )
-            .when(Boolean(e.planName ?? e.accountLabel), (el) =>
-              el.child(
-                div()
-                  .id(`plan-${e.provider}`)
-                  .min_w(0)
-                  .truncate()
-                  .text_size(11)
-                  .text_color(t.dim)
-                  .when(Boolean(e.planName && e.accountLabel), (el) =>
-                    el.tooltip(e.accountLabel),
-                  )
-                  .child(e.planName ?? e.accountLabel),
-              ),
+            .when(suggested?.provider === e.provider, (el) =>
+              el.child(suggestedTag(UI, t, suggested)),
             ),
         )
-        .when(used != null, (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .w(48)
-              .h(4)
-              .rounded(2)
-              .bg(t.border)
-              .child(
-                div()
-                  .h_full()
-                  .rounded(2)
-                  .bg(pressure(e, t))
-                  .w(Math.max(2, Math.round((Math.min(100, used) / 100) * 48))),
-              ),
-          ),
-        )
-        .when(!off && !e.unranked, (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .w(215)
-              .truncate()
-              .text_size(11)
-              .text_color(on ? t.muted : t.dim)
-              .child(stats(e)),
-          ),
-        )
+        .when(Boolean(usage), (el) => el.child(usageCells(UI, t, usage, on)))
         .when(off, (el) =>
           el.child(
             div()

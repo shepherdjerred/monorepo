@@ -3,17 +3,10 @@
 // `herdr-new-worktree '<request json>'`. See herdr_new_worktree_core.ts.
 // `herdr-new-worktree --status` prints the last runs.
 import { randomUUID } from "node:crypto";
-import {
-  chmod,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import path from "node:path";
+import { publishActive, sweepActive } from "./herdr_worktree/active.ts";
 import {
   activeRun,
   createWorktree,
@@ -28,13 +21,18 @@ import {
   type Step,
 } from "./herdr_new_worktree_core.ts";
 import { formatWorktreeJsonOutcome } from "./herdr_new_worktree_labels.ts";
+import {
+  captureOnMachine,
+  parseRemoveRequest,
+  removeWorktree,
+  runRemoval,
+  type RemoveRequest,
+} from "./herdr_worktree/remove.ts";
 import { writeAgentWorktreeRecord } from "./herdr_worktree_pool_record.ts";
 import {
-  captureHcExec,
   captureWorkerCommand as capture,
   describeWorkerError,
   dispatchWorkerCli,
-  errnoCode as errno,
   fields,
   firstErrorLine as firstLine,
   HEADLESS_SPACE_ERROR,
@@ -66,56 +64,6 @@ const namingPath = path.join(
 const eventsPath = path.join(home, ".local/state/herdr-worktree/events.jsonl");
 const activeDir = path.join(home, ".local/state/herdr-worktree/active");
 const logTag = "herdr-worktree";
-
-function alive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return errno(error) === "EPERM";
-  }
-}
-
-/** Drop leftover temp files and runs whose worker is gone. */
-async function sweepActive(): Promise<void> {
-  let names: string[];
-  try {
-    names = await readdir(activeDir);
-  } catch (error) {
-    if (errno(error) === "ENOENT") return;
-    throw error;
-  }
-  await Promise.all(
-    names.map(async (name) => {
-      const file = path.join(activeDir, name);
-      if (name.endsWith(".tmp")) {
-        await rm(file, { force: true });
-        return;
-      }
-      if (!name.endsWith(".json")) return;
-      try {
-        const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
-        const entry = fields(parsed, "active run");
-        if (entry.get("status") === "failed") return;
-        const pid = entry.get("pid");
-        if (typeof pid === "number" && alive(pid)) return;
-      } catch {
-        // Malformed or unreadable.
-      }
-      await rm(file, { force: true });
-    }),
-  );
-}
-
-async function publishActive(file: string, body: unknown): Promise<void> {
-  await mkdir(activeDir, { recursive: true, mode: 0o700 });
-  await chmod(activeDir, 0o700);
-  const tmp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(tmp, `${JSON.stringify(body)}\n`, { mode: 0o600 });
-  await chmod(tmp, 0o600);
-  await rename(tmp, file);
-}
 
 type Naming = {
   readonly keyService: string;
@@ -178,12 +126,6 @@ async function loadNaming(): Promise<Naming> {
     request,
     parse: (code, body) => named(parse(code, body)),
   };
-}
-
-function decoded(value: unknown): string {
-  return typeof value === "string"
-    ? Buffer.from(value, "base64").toString("utf8")
-    : "";
 }
 
 function fetchOptions(value: unknown): RequestInit {
@@ -300,30 +242,11 @@ function runtime(): Runtime {
         const worker = `${target}/bin/herdr-worktree-pool`;
         const remote =
           request.launcher === "profile" ? ["bun", `${worker}.ts`] : [worker];
-        const r = await captureHcExec([
-          hcPath,
-          "exec",
-          "--json",
-          "--on",
-          machine,
-          "--timeout",
-          "600",
-          "--",
+        result = await captureOnMachine(hcPath, machine, [
           ...remote,
           "--claim",
           encoded,
         ]);
-        if (r.code !== 0)
-          throw new Error(
-            `hc exec failed: ${firstLine(r.stderr || r.stdout, "no output")}`,
-          );
-        const out = fields(JSON.parse(r.stdout), "hc exec output");
-        const code = out.get("code");
-        result = {
-          code: typeof code === "number" ? code : 1,
-          stdout: decoded(out.get("stdout")),
-          stderr: decoded(out.get("stderr")),
-        };
       }
       if (result.code !== 0)
         throw new Error(
@@ -400,6 +323,49 @@ function summary(event: Event): string {
     : `${logTag}: FAILED at ${event.step}; ${where}; error: ${event.error ?? "unknown"}`;
 }
 
+async function remove(request: RemoveRequest): Promise<number> {
+  const started = Date.now();
+  await sweepActive(activeDir).catch(() => null);
+  const file = path.join(activeDir, `${request.retryId ?? randomUUID()}.json`);
+  const error = await runRemoval(request, {
+    publish: (status) => publishActive(file, status),
+    clear: () => rm(file, { force: true }),
+    remove: (r) => removeWorktree(r, hcPath),
+    pid: process.pid,
+    now: () => new Date(),
+  });
+  const event = {
+    ts: new Date(started).toISOString(),
+    host: hostname(),
+    action: "remove",
+    machine: request.machine,
+    path: request.repoTop,
+    ok: error === null,
+    ms: 0,
+    error,
+  };
+  await recordWorkerEvent(eventsPath, event, started);
+  const where = `${request.repoTop} on ${request.machine ?? event.host}`;
+  await reportWorkerOutcome({
+    ok: event.ok,
+    error: event.error,
+    logTag,
+    summary: `${logTag}: ${event.ok ? "removed" : "FAILED to remove"} ${where}${event.ok ? "" : `; error: ${event.error ?? "unknown"}`}`,
+    failureTitle: "Remove worktree failed",
+  });
+  return event.ok ? 0 : 1;
+}
+
+async function start(json: string, options: WorkerRunOptions): Promise<number> {
+  let removal: RemoveRequest | null = null;
+  try {
+    removal = parseRemoveRequest(json);
+  } catch {
+    // run() rejects a malformed request too, and records and reports it.
+  }
+  return removal === null ? run(json, options) : remove(removal);
+}
+
 async function run(json: string, options?: WorkerRunOptions): Promise<number> {
   const started = Date.now();
   let step: Step | "request" = "request";
@@ -431,7 +397,7 @@ async function run(json: string, options?: WorkerRunOptions): Promise<number> {
     publishActive(activeFile, body);
   try {
     try {
-      await sweepActive();
+      await sweepActive(activeDir);
     } catch {
       // A stale status file must not stop the worktree.
     }
@@ -498,5 +464,5 @@ process.exitCode = await dispatchWorkerCli({
       eventsPath,
       (parsed) => fields(parsed, "An event").get("ok") === true,
     ),
-  onRun: run,
+  onRun: start,
 });

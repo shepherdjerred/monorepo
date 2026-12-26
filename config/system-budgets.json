@@ -242,16 +242,16 @@
     "packages/dotfiles": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 21163,
-        "modules": 52,
-        "transitivePairs": 67,
-        "edgesPerModule": 0.98,
-        "exports": 353,
+        "sourceLines": 22026,
+        "modules": 54,
+        "transitivePairs": 77,
+        "edgesPerModule": 1.09,
+        "exports": 390,
         "entryPoints": 0,
         "versionedIds": 0,
-        "workspaceDeps": 2
+        "workspaceDeps": 3
       },
-      "reason": null
+      "reason": "Herdr sidebar and dialogs gained machine load, per-pool Antigravity filtering, agent usage with a suggestion, and background worktree removal; their logic sits in small tested modules instead of the main.js files, which are at their size limits."
     },
     "packages/errors": {
       "mode": "growing",

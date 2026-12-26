@@ -62,6 +62,7 @@ import {
   renderAutoPill,
   renderInitiatorTabs,
   summarizeInitiators,
+  syncAgyPools,
   writeInitiatorTab,
 } from "./initiator.js";
 import {
@@ -93,12 +94,7 @@ const hiddenProviderList = () => {
   return Array.isArray(raw) ? raw.filter(knownProvider) : [];
 };
 const autoHiddenList = () => {
-  const raw = readGatewayShared(
-    shared,
-    "gateway.autoHidden",
-    "brim.autoHidden",
-    [],
-  );
+  const raw = shared("gateway.autoHidden");
   return Array.isArray(raw) ? raw.filter(knownProvider) : [];
 };
 const limits = () => {
@@ -118,8 +114,9 @@ const providerOf = (a, argvOf) =>
   PROVIDER[a.app] ??
   PROVIDER[a.program?.key] ??
   fromArgv(argvOf?.get(a.address));
+const poolOf = (address) => shared("agents.agyPools")?.[address];
 const atLimit = (a, argvOf) =>
-  isProviderLimited(providerOf(a, argvOf), limits());
+  isProviderLimited(providerOf(a, argvOf), limits(), poolOf(a.address));
 
 // Live coding agents (by the program table, else their launch argv) that report no
 // status, like `claude attach`, still get a row, with no status: shaped like agents()
@@ -1361,6 +1358,8 @@ export default class Agents extends View {
       JSON.stringify(shared(EFFECTIVE_STATUS_KEY) ?? {})
     )
       setShared(EFFECTIVE_STATUS_KEY, activeOverrides);
+    const agy = list.filter((a) => providerOf(a, argvOf) === "antigravity");
+    syncAgyPools(shared, setShared, agy, argvOf);
     const hiddenProv = hiddenProviderList();
     const hidden = hiddenProv.length
       ? list.filter((a) => atLimit(a, argvOf)).length

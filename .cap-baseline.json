@@ -1094,7 +1094,7 @@
     "packages/discord-plays-pokemon/scripts/generate-battle-data.ts": 498,
     "packages/discord-plays-pokemon/scripts/knowledge/pokeapi.ts": 464,
     "packages/dotfiles/bin/executable_git_cleanup.ts": 453,
-    "packages/dotfiles/bin/executable_herdr_new_worktree.ts": 491,
+    "packages/dotfiles/bin/executable_herdr_new_worktree.ts": 458,
     "packages/dotfiles/bin/executable_herdr_takeover.ts": 484,
     "packages/dotfiles/bin/herdr_takeover_core.ts": 459,
     "packages/dotfiles/bin/herdr_worktree_pool_core.ts": 499,

@@ -1,4 +1,8 @@
-// Initiator tab state, filtering, summary, and segmented strip UI for my-agents.
+// Initiator tab state, filtering, summary, and segmented strip UI for my-agents,
+// and the Antigravity pools its provider filter goes by.
+
+import { lookupFleetEntry } from "./fleet-graph.js";
+import { agyPoolOf, launchModel } from "./quota.js";
 
 export const INITIATOR_TAB_KEY = "agents.initiatorTab";
 
@@ -234,4 +238,32 @@ export function renderInitiatorTabs({
           }),
         ),
     );
+}
+
+/**
+ * Address -> quota pool for these Antigravity chats, by the model each reports
+ * now, else the one it was started with. One with an unfamiliar model is left
+ * out.
+ */
+function agyPools(chats, argvOf, fleetGraph, localHost) {
+  const out = {};
+  for (const { address } of chats) {
+    const live = lookupFleetEntry(fleetGraph, address, localHost);
+    const pool = agyPoolOf(
+      live?.usage?.latestModel ??
+        live?.model ??
+        launchModel(argvOf.get(address)),
+    );
+    if (pool) out[address] = pool;
+  }
+  return out;
+}
+
+/** Shares the pools as "agents.agyPools", which my-spaces filters by too. */
+export function syncAgyPools(sharedFn, setSharedFn, chats, argvOf) {
+  const graph = sharedFn("agents.fleetGraph");
+  const localHost = sharedFn("herdr.local-host") ?? "";
+  const pools = agyPools(chats, argvOf, graph, localHost);
+  if (JSON.stringify(pools) !== JSON.stringify(sharedFn("agents.agyPools")))
+    setSharedFn("agents.agyPools", pools);
 }

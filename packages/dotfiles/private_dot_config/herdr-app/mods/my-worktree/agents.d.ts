@@ -54,3 +54,22 @@ export function parseGrokModels(text: string): CatalogModel[];
 export const CLAUDE_MODELS: CatalogModel[];
 export const PROVIDER: Record<string, string>;
 export const ICON: Record<string, string>;
+
+type AgentUsage = {
+  used: number | null;
+  text: string;
+  outdated: boolean;
+  reason: string;
+  remaining: number;
+  score: number | null;
+};
+export function agentUsage(
+  provider: string,
+  cards: unknown,
+  now: number,
+): AgentUsage | null;
+export function suggestAgent(
+  choices: readonly { provider: string | null; available?: boolean }[],
+  cards: unknown,
+  now: number,
+): { provider: string; reason: string } | null;
