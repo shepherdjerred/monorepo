@@ -35,6 +35,9 @@ function IssueDetails({
   readonly activeEvent: EventDetail | null;
 }): React.JSX.Element {
   const items: readonly DescriptionItem[] = [
+    ...(issue.identifier === undefined
+      ? []
+      : [{ label: "ID", mono: true, value: issue.identifier }]),
     {
       label: "Project",
       value: (
@@ -282,9 +285,19 @@ export function IssueDetailView(
     },
   ];
 
+  const issueRef = issue.identifier ?? issue.id;
+  const pageTitle =
+    issue.identifier === undefined
+      ? `${issue.type} · Errors`
+      : `${issue.identifier} · ${issue.type} · Errors`;
+  const headingTitle =
+    issue.identifier === undefined
+      ? issue.type
+      : `${issue.identifier} · ${issue.type}`;
+
   return (
     <main id="main">
-      <title>{`${issue.type} · Errors`}</title>
+      <title>{pageTitle}</title>
       <HeaderBar
         titleId="main-heading"
         lead={
@@ -294,7 +307,7 @@ export function IssueDetailView(
             renderLink={routerHrefLink}
           />
         }
-        title={issue.type}
+        title={headingTitle}
         actions={
           <DetailHeaderActions
             issue={issue}
@@ -318,7 +331,7 @@ export function IssueDetailView(
       <FigureStrip figures={figures} />
       <IssueDetails issue={issue} activeEvent={activeEvent} />
       <EventOccurrenceToolbar
-        issueId={issue.id}
+        issueId={issueRef}
         activeEvent={activeEvent}
         events={events}
       />

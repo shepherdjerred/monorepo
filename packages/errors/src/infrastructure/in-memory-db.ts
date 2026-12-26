@@ -30,6 +30,7 @@ import {
 } from "#infrastructure/repository-aggregates.ts";
 import {
   EMPTY_PROJECT_AGGREGATES,
+  findIssueInMap,
   isUuidString,
   resolveUrlConfig,
   toEventDetail,
@@ -49,6 +50,30 @@ export type InMemoryRepositoryOptions = RepositoryUrlOptions & {
   readonly healthy?: (() => boolean) | undefined;
 };
 
+function listInMemoryIssueEvents(
+  store: InMemoryStore,
+  issueId: string,
+  listOptions?: {
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+  },
+) {
+  const issue = findIssueInMap(store.issues, issueId);
+  if (issue === null) {
+    return null;
+  }
+  const limit = Math.min(200, Math.max(1, listOptions?.limit ?? 50));
+  const rows = [...store.events.values()]
+    .filter((e) => e.issueId === issue.id)
+    .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  const { page, nextCursor } = paginateWithIdCursor(
+    rows,
+    listOptions?.cursor,
+    limit,
+  );
+  return { items: page.map((row) => toEventListItem(row)), nextCursor };
+}
+
 export function createInMemoryErrorsRepository(
   options?: InMemoryRepositoryOptions,
 ): ErrorsRepository {
@@ -65,6 +90,7 @@ export function createInMemoryErrorsRepository(
     releases: new Map(),
     outbox: new Map(),
     nextProjectId: 100,
+    nextIssueNumber: 1,
   };
 
   return {
@@ -221,8 +247,8 @@ export function createInMemoryErrorsRepository(
     },
 
     getIssue: (id) => {
-      const issue = store.issues.get(id);
-      if (issue === undefined) {
+      const issue = findIssueInMap(store.issues, id);
+      if (issue === null) {
         return Promise.resolve(null);
       }
       const project = store.projects.get(issue.projectId);
@@ -256,24 +282,8 @@ export function createInMemoryErrorsRepository(
         setInMemoryTrackerIssue(store, issueId, trackerIssueIdentifier),
       ),
 
-    listEvents: (issueId, listOptions) => {
-      if (!store.issues.has(issueId)) {
-        return Promise.resolve(null);
-      }
-      const limit = Math.min(200, Math.max(1, listOptions?.limit ?? 50));
-      const rows = [...store.events.values()]
-        .filter((e) => e.issueId === issueId)
-        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-      const { page, nextCursor } = paginateWithIdCursor(
-        rows,
-        listOptions?.cursor,
-        limit,
-      );
-      return Promise.resolve({
-        items: page.map((row) => toEventListItem(row)),
-        nextCursor,
-      });
-    },
+    listEvents: (issueId, listOptions) =>
+      Promise.resolve(listInMemoryIssueEvents(store, issueId, listOptions)),
 
     getEvent: (idOrEventId) => {
       const direct = isUuidString(idOrEventId)

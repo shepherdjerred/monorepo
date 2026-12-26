@@ -6,6 +6,7 @@ import {
 import { computeAggregatesByProject } from "#infrastructure/repository-aggregates.ts";
 import {
   EMPTY_PROJECT_AGGREGATES,
+  findIssueInMap,
   generatePublicKey,
   resolveNextReleaseValue,
   slugifyProjectName,
@@ -149,8 +150,8 @@ export function updateInMemoryIssueState(
   id: string,
   input: UpdateIssueStateInput,
 ): UpdateIssueStateResult {
-  const current = store.issues.get(id);
-  if (current === undefined) {
+  const current = findIssueInMap(store.issues, id);
+  if (current === null) {
     return { status: "not_found" };
   }
   const project = store.projects.get(current.projectId);
@@ -161,10 +162,7 @@ export function updateInMemoryIssueState(
     input.expectedRevision !== undefined &&
     current.revision !== input.expectedRevision
   ) {
-    return {
-      status: "conflict",
-      current: toIssueListItem(current, project),
-    };
+    return { status: "conflict", current: toIssueListItem(current, project) };
   }
   const updated: StoredIssueRow = {
     ...current,
@@ -176,11 +174,8 @@ export function updateInMemoryIssueState(
     ),
     revision: current.revision + 1,
   };
-  store.issues.set(id, updated);
-  return {
-    status: "ok",
-    issue: toIssueListItem(updated, project),
-  };
+  store.issues.set(current.id, updated);
+  return { status: "ok", issue: toIssueListItem(updated, project) };
 }
 
 export function bulkUpdateInMemoryIssues(
@@ -188,11 +183,15 @@ export function bulkUpdateInMemoryIssues(
   input: BulkUpdateIssuesInput,
 ): BulkUpdateIssuesResponse {
   const items: IssueListItem[] = [];
-  for (const id of input.ids) {
-    const issue = store.issues.get(id);
+  const seenIds = new Set<string>();
+  for (const ref of input.ids) {
+    const issue = findIssueInMap(store.issues, ref);
     const project =
-      issue === undefined ? undefined : store.projects.get(issue.projectId);
-    if (issue !== undefined && project !== undefined) {
+      issue === null || seenIds.has(issue.id)
+        ? undefined
+        : store.projects.get(issue.projectId);
+    if (issue !== null && project !== undefined) {
+      seenIds.add(issue.id);
       const updated: StoredIssueRow = {
         ...issue,
         state: input.state,
@@ -203,7 +202,7 @@ export function bulkUpdateInMemoryIssues(
         ),
         revision: issue.revision + 1,
       };
-      store.issues.set(id, updated);
+      store.issues.set(issue.id, updated);
       items.push(toIssueListItem(updated, project));
     }
   }
@@ -215,12 +214,10 @@ export function setInMemoryTrackerIssue(
   issueId: string,
   trackerIssueIdentifier: string,
 ): IssueListItem | null {
-  const issue = store.issues.get(issueId);
-  if (issue === undefined) {
-    return null;
-  }
-  const project = store.projects.get(issue.projectId);
-  if (project === undefined) {
+  const issue = findIssueInMap(store.issues, issueId);
+  const project =
+    issue === null ? undefined : store.projects.get(issue.projectId);
+  if (issue === null || project === undefined) {
     return null;
   }
   const updated: StoredIssueRow = {
@@ -228,7 +225,7 @@ export function setInMemoryTrackerIssue(
     trackerIssueIdentifier,
     revision: issue.revision + 1,
   };
-  store.issues.set(issueId, updated);
+  store.issues.set(issue.id, updated);
   return toIssueListItem(updated, project);
 }
 
@@ -284,26 +281,25 @@ export function upsertInMemoryImportedIssue(
 ): void {
   const legacyFp = `legacy:bugsink:${input.id}`;
   const existing = store.issues.get(input.id);
-  store.issues.set(input.id, {
-    id: input.id,
-    projectId: input.projectId,
-    primaryFingerprint: existing?.primaryFingerprint ?? legacyFp,
-    type: input.type,
-    value: input.value,
-    transaction: input.transaction,
-    level: input.level,
-    state: input.state,
-    resolvedInRelease: existing?.resolvedInRelease ?? null,
-    regressedCount: existing?.regressedCount ?? 0,
+  const shared = {
+    ...input,
     digestedEventCount: BigInt(input.digestedEventCount),
-    storedEventCount: existing?.storedEventCount ?? input.storedEventCount,
-    firstSeen: input.firstSeen,
-    lastSeen: input.lastSeen,
-    lastRelease: existing?.lastRelease ?? null,
-    lastAlertedAt: existing?.lastAlertedAt ?? null,
-    trackerIssueIdentifier: existing?.trackerIssueIdentifier ?? null,
-    revision: existing?.revision ?? 1,
-  });
+  };
+  const row: StoredIssueRow =
+    existing === undefined
+      ? {
+          ...shared,
+          number: store.nextIssueNumber++,
+          primaryFingerprint: legacyFp,
+          resolvedInRelease: null,
+          regressedCount: 0,
+          lastRelease: null,
+          lastAlertedAt: null,
+          trackerIssueIdentifier: null,
+          revision: 1,
+        }
+      : { ...existing, ...shared, storedEventCount: existing.storedEventCount };
+  store.issues.set(input.id, row);
   store.fingerprints.set(`${String(input.projectId)}:${legacyFp}`, {
     projectId: input.projectId,
     fingerprint: legacyFp,

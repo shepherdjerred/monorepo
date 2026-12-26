@@ -12,6 +12,7 @@ import {
   createPrismaRelease,
   failPrismaOutbox,
   findProjectRow,
+  issueUniqueWhere,
   setPrismaTrackerIssue,
   updatePrismaIssueState,
   updatePrismaProject,
@@ -53,6 +54,35 @@ import type { IssueListItem } from "#shared/contract.ts";
 
 export function createDatabase(connectionString: string): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+}
+
+async function listPrismaIssueEvents(
+  prisma: PrismaClient,
+  issueId: string,
+  listOptions?: {
+    readonly cursor?: string | undefined;
+    readonly limit?: number | undefined;
+  },
+) {
+  const where = issueUniqueWhere(issueId);
+  if (where === null) {
+    return null;
+  }
+  const exists = await prisma.issue.findUnique({ where, select: { id: true } });
+  if (exists === null) {
+    return null;
+  }
+  const limit = Math.min(200, Math.max(1, listOptions?.limit ?? 50));
+  const rows = await prisma.event.findMany({
+    where: { issueId: exists.id },
+    orderBy: [{ timestamp: "desc" }, { id: "desc" }],
+  });
+  const { page, nextCursor } = paginateWithIdCursor(
+    rows,
+    listOptions?.cursor,
+    limit,
+  );
+  return { items: page.map((row) => toEventListItem(row)), nextCursor };
 }
 
 export function createPrismaErrorsRepository(
@@ -247,11 +277,12 @@ export function createPrismaErrorsRepository(
     },
 
     getIssue: async (id) => {
-      if (!isUuidString(id)) {
+      const where = issueUniqueWhere(id);
+      if (where === null) {
         return null;
       }
       const issue = await prisma.issue.findUnique({
-        where: { id },
+        where,
         include: {
           project: true,
           fingerprints: { orderBy: { createdAt: "asc" } },
@@ -279,29 +310,8 @@ export function createPrismaErrorsRepository(
     setTrackerIssue: async (issueId, trackerIssueIdentifier) =>
       setPrismaTrackerIssue(prisma, issueId, trackerIssueIdentifier),
 
-    listEvents: async (issueId, listOptions) => {
-      if (!isUuidString(issueId)) {
-        return null;
-      }
-      const exists = await prisma.issue.findUnique({
-        where: { id: issueId },
-        select: { id: true },
-      });
-      if (exists === null) {
-        return null;
-      }
-      const limit = Math.min(200, Math.max(1, listOptions?.limit ?? 50));
-      const rows = await prisma.event.findMany({
-        where: { issueId },
-        orderBy: [{ timestamp: "desc" }, { id: "desc" }],
-      });
-      const { page, nextCursor } = paginateWithIdCursor(
-        rows,
-        listOptions?.cursor,
-        limit,
-      );
-      return { items: page.map((row) => toEventListItem(row)), nextCursor };
-    },
+    listEvents: async (issueId, listOptions) =>
+      listPrismaIssueEvents(prisma, issueId, listOptions),
 
     getEvent: async (idOrEventId) => {
       const byUuid = isUuidString(idOrEventId)

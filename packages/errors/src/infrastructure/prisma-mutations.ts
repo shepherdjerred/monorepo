@@ -4,7 +4,7 @@ import { computeAggregatesByProject } from "#infrastructure/repository-aggregate
 import {
   EMPTY_PROJECT_AGGREGATES,
   generatePublicKey,
-  isUuidString,
+  parseIssueLookup,
   parsePositiveIntId,
   resolveNextReleaseValue,
   slugifyProjectName,
@@ -109,16 +109,27 @@ export async function updatePrismaProject(
   );
 }
 
+export function issueUniqueWhere(
+  ref: string,
+): { readonly id: string } | { readonly number: number } | null {
+  const lookup = parseIssueLookup(ref);
+  if (lookup === null) {
+    return null;
+  }
+  return lookup.kind === "uuid" ? { id: lookup.id } : { number: lookup.number };
+}
+
 export async function updatePrismaIssueState(
   prisma: PrismaClient,
   id: string,
   input: UpdateIssueStateInput,
 ): Promise<UpdateIssueStateResult> {
-  if (!isUuidString(id)) {
+  const where = issueUniqueWhere(id);
+  if (where === null) {
     return { status: "not_found" };
   }
   const current = await prisma.issue.findUnique({
-    where: { id },
+    where,
     include: { project: true },
   });
   if (current === null) {
@@ -153,9 +164,26 @@ export async function bulkUpdatePrismaIssues(
   prisma: PrismaClient,
   input: BulkUpdateIssuesInput,
 ): Promise<BulkUpdateIssuesResponse> {
-  const validIds = input.ids.filter((id) => isUuidString(id));
+  const uuids: string[] = [];
+  const numbers: number[] = [];
+  for (const ref of input.ids) {
+    const lookup = parseIssueLookup(ref);
+    if (lookup?.kind === "uuid") {
+      uuids.push(lookup.id);
+    } else if (lookup?.kind === "number") {
+      numbers.push(lookup.number);
+    }
+  }
+  if (uuids.length === 0 && numbers.length === 0) {
+    return { updatedCount: 0, items: [] };
+  }
   const existing = await prisma.issue.findMany({
-    where: { id: { in: validIds } },
+    where: {
+      OR: [
+        ...(uuids.length > 0 ? [{ id: { in: uuids } }] : []),
+        ...(numbers.length > 0 ? [{ number: { in: numbers } }] : []),
+      ],
+    },
     include: { project: true },
   });
   const updatedItems: IssueListItem[] = [];
@@ -183,15 +211,16 @@ export async function setPrismaTrackerIssue(
   issueId: string,
   trackerIssueIdentifier: string,
 ): Promise<IssueListItem | null> {
-  if (!isUuidString(issueId)) {
+  const where = issueUniqueWhere(issueId);
+  if (where === null) {
     return null;
   }
-  const existing = await prisma.issue.findUnique({ where: { id: issueId } });
+  const existing = await prisma.issue.findUnique({ where });
   if (existing === null) {
     return null;
   }
   const updated = await prisma.issue.update({
-    where: { id: issueId },
+    where: { id: existing.id },
     data: { trackerIssueIdentifier, revision: { increment: 1 } },
     include: { project: true },
   });

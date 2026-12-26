@@ -33,6 +33,9 @@
   gap: 2px 8px;
   min-width: 0;
 }
+.er-issue-id {
+  margin-right: var(--ui-space-2);
+}
 .er-issue-value {
   color: var(--ui-ink-2);
 }

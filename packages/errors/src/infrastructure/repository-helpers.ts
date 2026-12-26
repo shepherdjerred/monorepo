@@ -15,6 +15,10 @@ import {
   type IssueState,
   type ProjectSummary,
 } from "#shared/contract.ts";
+import {
+  formatIssueIdentifier,
+  parseIssueIdentifier,
+} from "#shared/issue-identifier.ts";
 
 export const DEFAULT_LEGACY_INGEST_HOST = "https://bugsink.sjer.red";
 export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -55,6 +59,7 @@ export type StoredProjectRow = {
 
 export type StoredIssueRow = {
   readonly id: string;
+  readonly number: number;
   readonly projectId: number;
   readonly primaryFingerprint: string;
   readonly type: string;
@@ -160,6 +165,41 @@ export function isUuidString(value: string): boolean {
   return z.uuid().safeParse(value).success;
 }
 
+export type IssueLookup =
+  | { readonly kind: "uuid"; readonly id: string }
+  | { readonly kind: "number"; readonly number: number };
+
+export function parseIssueLookup(ref: string): IssueLookup | null {
+  const trimmed = ref.trim();
+  if (isUuidString(trimmed)) {
+    return { kind: "uuid", id: trimmed };
+  }
+  const issueNumber = parseIssueIdentifier(trimmed);
+  if (issueNumber !== null) {
+    return { kind: "number", number: issueNumber };
+  }
+  return null;
+}
+
+export function findIssueInMap(
+  issues: ReadonlyMap<string, StoredIssueRow>,
+  ref: string,
+): StoredIssueRow | null {
+  const lookup = parseIssueLookup(ref);
+  if (lookup === null) {
+    return null;
+  }
+  if (lookup.kind === "uuid") {
+    return issues.get(lookup.id) ?? null;
+  }
+  for (const issue of issues.values()) {
+    if (issue.number === lookup.number) {
+      return issue;
+    }
+  }
+  return null;
+}
+
 export function shouldPreferCandidateIssueForFingerprint(
   candidate: { readonly state: IssueState; readonly lastSeen: Date },
   existing: { readonly state: IssueState; readonly lastSeen: Date },
@@ -226,6 +266,7 @@ export function toIssueListItem(
 ): IssueListItem {
   return {
     id: issue.id,
+    identifier: formatIssueIdentifier(issue.number),
     projectId: issue.projectId,
     projectSlug: project.slug,
     projectName: project.name,

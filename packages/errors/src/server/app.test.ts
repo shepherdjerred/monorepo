@@ -689,5 +689,19 @@ describe("admin-app auth, mutations, and static serving", () => {
     );
     expect(spaRoute.status).toBe(200);
     expect(await spaRoute.text()).toContain('<div id="root">spa</div>');
+
+    // Short ERR-N identifier works on both REST API and SPA routes
+    expect(issue.identifier).toBe("ERR-1");
+    const shortApiRes = await adminApp.request(
+      "http://errors.local/api/v1/issues/err-1",
+    );
+    expect(shortApiRes.status).toBe(200);
+    expect(IssueDetailSchema.parse(await shortApiRes.json()).id).toBe(issue.id);
+
+    const shortSpaRoute = await adminApp.request(
+      "http://errors.local/issues/ERR-1",
+    );
+    expect(shortSpaRoute.status).toBe(200);
+    expect(await shortSpaRoute.text()).toContain('<div id="root">spa</div>');
   });
 });

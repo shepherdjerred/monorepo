@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IssueIdentifierSchema, IssueRefSchema } from "./issue-identifier.ts";
 
 export const DEFAULT_PUBLIC_INGEST_HOST = "https://logging.sjer.red";
 export const DEFAULT_TAILNET_CONSOLE_URL = "https://errors.tailnet-1a49.ts.net";
@@ -82,6 +83,7 @@ export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
 
 export const IssueListItemSchema = z.object({
   id: z.uuid(),
+  identifier: IssueIdentifierSchema.optional(),
   projectId: z.number().int().positive(),
   projectSlug: z.string(),
   projectName: z.string(),
@@ -137,7 +139,7 @@ export const UpdateIssueStateInputSchema = z.object({
 export type UpdateIssueStateInput = z.infer<typeof UpdateIssueStateInputSchema>;
 
 export const BulkUpdateIssuesInputSchema = z.object({
-  ids: z.array(z.uuid()).min(1).max(200),
+  ids: z.array(IssueRefSchema).min(1).max(200),
   state: IssueStateSchema,
   resolvedInRelease: z.string().trim().min(1).max(250).nullable().optional(),
 });
@@ -306,6 +308,7 @@ export type OpsProjectSummary = z.infer<typeof OpsProjectSummarySchema>;
 
 export const OpsTopIssueSchema = z.object({
   id: z.uuid(),
+  identifier: IssueIdentifierSchema.optional(),
   projectSlug: z.string(),
   type: z.string(),
   value: z.string(),
