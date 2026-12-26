@@ -175,10 +175,10 @@
       }
     },
     "github:php/frankenphp": {
-      "version": "1.13.5",
-      "released": "2026-11-05T12:01:06.000Z",
-      "adopted": "2026-12-24T16:18:50.554Z",
-      "source": "https://github.com/php/frankenphp/releases/tag/v1.13.5"
+      "version": "1.13.6",
+      "released": "2026-11-19T17:58:26.000Z",
+      "adopted": "2026-12-25T19:57:43.604Z",
+      "source": "https://github.com/php/frankenphp/releases/tag/v1.13.6"
     },
     "github:composer/composer": {
       "version": "2.11.2",
@@ -187,13 +187,12 @@
       "source": "https://github.com/composer/composer/releases/tag/2.11.2"
     },
     "gh": {
-      "version": "2.106.1",
-      "released": "2026-12-04T00:13:44.000Z",
-      "adopted": "2026-12-10T13:25:09.000Z",
-      "source": "https://github.com/cli/cli/releases/tag/v2.106.1",
+      "version": "2.108.0",
+      "released": "2026-12-16T21:45:37.000Z",
+      "adopted": "2026-12-25T19:43:36.921Z",
+      "source": "https://github.com/cli/cli/releases/tag/v2.108.0",
       "exception": {
-        "kind": "starting-list",
-        "oldEnoughOn": "2027-01-03"
+        "kind": "targeted"
       }
     },
     "jq": {
@@ -231,13 +230,12 @@
       }
     },
     "opentofu": {
-      "version": "1.13.11",
-      "released": "2026-11-30T15:11:05.000Z",
-      "adopted": "2026-12-10T13:25:09.000Z",
-      "source": "https://github.com/opentofu/opentofu/releases/tag/v1.13.11",
+      "version": "1.13.13",
+      "released": "2026-12-22T15:08:45.000Z",
+      "adopted": "2026-12-25T19:43:36.921Z",
+      "source": "https://github.com/opentofu/opentofu/releases/tag/v1.13.13",
       "exception": {
-        "kind": "starting-list",
-        "oldEnoughOn": "2026-12-30"
+        "kind": "targeted"
       }
     },
     "kubeconform": {
