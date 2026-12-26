@@ -56,6 +56,18 @@ export function shiftIsoDay(isoDay: string, deltaDays: number): string {
     .slice(0, 10);
 }
 
+export function shiftIsoMonth(isoDay: string, deltaMonths: number): string {
+  const date = new Date(Date.parse(isoDay));
+  date.setUTCMonth(date.getUTCMonth() + deltaMonths);
+  return date.toISOString().slice(0, 10);
+}
+
+export function shiftIsoYear(isoDay: string, deltaYears: number): string {
+  const date = new Date(Date.parse(isoDay));
+  date.setUTCFullYear(date.getUTCFullYear() + deltaYears);
+  return date.toISOString().slice(0, 10);
+}
+
 export function formatCalendarDayLabel(isoDay: string): string {
   const label = dayHeaderFmt.format(new Date(isoDay));
   const today = todayIsoDay();

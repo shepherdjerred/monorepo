@@ -8,6 +8,8 @@ import {
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
+import type { FeedKind } from "@shepherdjerred/orange/shared/types.ts";
+import { createHnAliasRoutes } from "./hn-alias-routes.tsx";
 import { PageTitle } from "./lib/page-title.tsx";
 import {
   parseChronoSearch,
@@ -41,6 +43,10 @@ const FrontByDatePage = queryComponent(
 const LoginPage = queryComponent(
   "login",
   () => import("./pages/login-page.tsx"),
+);
+const NewCommentsPage = queryComponent(
+  "new-comments",
+  () => import("./pages/feeds/new-comments-page.tsx"),
 );
 const NotesPage = queryComponent(
   "notes",
@@ -112,69 +118,38 @@ const indexRoute = createRoute({
   component: HomeIndexRoute,
 });
 
-const topRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/top",
-  validateSearch: parsePageSearch,
-  component: function TopRouteView() {
-    const { page } = topRoute.useSearch();
-    const viewer = useViewerState();
-    return <FeedPage key={page} kind="top" page={page} viewer={viewer} />;
-  },
-});
+function createFeedRoute(
+  path: "/top" | "/new" | "/best" | "/ask" | "/show" | "/jobs",
+  kind: FeedKind,
+) {
+  const route = createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    validateSearch: parsePageSearch,
+    component: function FeedRouteView() {
+      const { page } = route.useSearch();
+      const viewer = useViewerState();
+      return <FeedPage key={page} kind={kind} page={page} viewer={viewer} />;
+    },
+  });
+  return route;
+}
 
-const newRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/new",
-  validateSearch: parsePageSearch,
-  component: function NewRouteView() {
-    const { page } = newRoute.useSearch();
-    const viewer = useViewerState();
-    return <FeedPage key={page} kind="new" page={page} viewer={viewer} />;
-  },
-});
+const topRoute = createFeedRoute("/top", "top");
+const newRoute = createFeedRoute("/new", "new");
+const bestRoute = createFeedRoute("/best", "best");
+const askRoute = createFeedRoute("/ask", "ask");
+const showRoute = createFeedRoute("/show", "show");
+const jobsRoute = createFeedRoute("/jobs", "jobs");
 
-const bestRoute = createRoute({
+const commentsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/best",
+  path: "/comments",
   validateSearch: parsePageSearch,
-  component: function BestRouteView() {
-    const { page } = bestRoute.useSearch();
+  component: function CommentsRouteView() {
+    const { page } = commentsRoute.useSearch();
     const viewer = useViewerState();
-    return <FeedPage key={page} kind="best" page={page} viewer={viewer} />;
-  },
-});
-
-const askRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/ask",
-  validateSearch: parsePageSearch,
-  component: function AskRouteView() {
-    const { page } = askRoute.useSearch();
-    const viewer = useViewerState();
-    return <FeedPage key={page} kind="ask" page={page} viewer={viewer} />;
-  },
-});
-
-const showRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/show",
-  validateSearch: parsePageSearch,
-  component: function ShowRouteView() {
-    const { page } = showRoute.useSearch();
-    const viewer = useViewerState();
-    return <FeedPage key={page} kind="show" page={page} viewer={viewer} />;
-  },
-});
-
-const jobsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/jobs",
-  validateSearch: parsePageSearch,
-  component: function JobsRouteView() {
-    const { page } = jobsRoute.useSearch();
-    const viewer = useViewerState();
-    return <FeedPage key={page} kind="jobs" page={page} viewer={viewer} />;
+    return <NewCommentsPage key={page} page={page} viewer={viewer} />;
   },
 });
 
@@ -336,6 +311,7 @@ const routeTree = rootRoute.addChildren([
   askRoute,
   showRoute,
   jobsRoute,
+  commentsRoute,
   chronoRoute,
   frontRoute,
   itemRoute,
@@ -348,6 +324,7 @@ const routeTree = rootRoute.addChildren([
   submitRoute,
   settingsRoute,
   loginRoute,
+  ...createHnAliasRoutes(rootRoute),
 ]);
 
 export function createHnRouter(services: {

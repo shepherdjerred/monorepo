@@ -216,14 +216,16 @@ export function createAlgoliaClient(
     page: number,
   ): Promise<UpstreamFeedPage> {
     const { startSec, endSec } = parseUtcDayWindow(dayIso);
+    // With no query text, Algolia's `search` ranks that day's stories by points
+    // (the `front_page` tag only reflects stories currently on the live front page).
     const params = new URLSearchParams({
       tags: "story",
       page: String(Math.max(0, page)),
       hitsPerPage: String(DEFAULT_HITS_PER_PAGE),
-      numericFilters: `created_at_i>=${String(startSec)},created_at_i<${String(endSec)},points>=20`,
+      numericFilters: `created_at_i>=${String(startSec)},created_at_i<${String(endSec)}`,
     });
     const parsed = AlgoliaSearchResponseSchema.parse(
-      await requestJson(`search_by_date?${params.toString()}`),
+      await requestJson(`search?${params.toString()}`),
     );
     const items: UpstreamStory[] = [];
     for (const rawHit of parsed.hits) {
