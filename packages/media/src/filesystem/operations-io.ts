@@ -246,6 +246,17 @@ export async function unlinkRegular(
   beforeEffect?.();
   await unlink(path);
 }
+/** A copy lost before it was recorded cannot be trusted, only made again. */
+export async function discardUnfinishedCopy(
+  partial: string,
+  beforeEffect: () => void,
+): Promise<void> {
+  if (!(await exists(partial))) return;
+  const info = await lstat(partial);
+  if (!info.isFile() || info.nlink !== 1)
+    throw new FileOperationConflict("Import partial is not an unfinished copy");
+  await unlinkRegular(partial, beforeEffect);
+}
 export async function syncFile(
   path: string,
   assertActive?: () => void,

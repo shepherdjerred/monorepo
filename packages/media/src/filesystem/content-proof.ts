@@ -17,6 +17,12 @@ type LocalMeasurement = {
 
 const EnoentErrorSchema = z.object({ code: z.literal("ENOENT") });
 
+/**
+ * Every use also compares the file's identity, size and change times. This only
+ * bounds an abandoned import, so it must outlast reading a whole season pack.
+ */
+const PROOF_LIFETIME_MS = 3_600_000;
+
 /** Process-local evidence, including absence. Never serialize this capability into a journal. */
 export class ContentProof {
   private readonly files = new Map<string, VerifiedFileProof | null>();
@@ -130,7 +136,10 @@ export class ContentProof {
 
   assertActive(): void {
     this.measurementGuard?.();
-    if (this.sealedAt === null || performance.now() - this.sealedAt > 60_000)
+    if (
+      this.sealedAt === null ||
+      performance.now() - this.sealedAt > PROOF_LIFETIME_MS
+    )
       throw new FileOperationConflict("Content proof is unsealed or expired");
   }
 

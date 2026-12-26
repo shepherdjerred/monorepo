@@ -7,6 +7,7 @@ import {
   rm,
   writeFile,
   access,
+  link,
   lstat,
 } from "node:fs/promises";
 import path from "node:path";
@@ -307,7 +308,7 @@ it.each(["torn", "changed source"])(
   },
 );
 
-it("expiry before the streamed-copy receipt leaves the unproven partial protected from cold adoption", async () => {
+it("a copy lost before it was recorded is made again, never adopted", async () => {
   const f = await fixture();
   let recording = false;
   observation.afterSync = (filename) => {
@@ -323,17 +324,48 @@ it("expiry before the streamed-copy receipt leaves the unproven partial protecte
     "Expired before copy acknowledgment",
   );
   expect(recording).toBe(true);
-  const before = await lstat(f.partial, { bigint: true });
   const raw = await readFile(f.journal, "utf8");
   expect(JSON.parse(raw)).not.toHaveProperty("streamedPartial");
   expect(JSON.parse(raw)).not.toHaveProperty("preparedPartial");
-  await expect(
-    new FileOperations(f.roots, f.options).prepareImport(f.input),
-  ).rejects.toThrow("Unproven import partial requires recovery");
-  const after = await lstat(f.partial, { bigint: true });
-  expect(after.ino).toBe(before.ino);
+  await writeFile(f.partial, "Damaged leftovers from the lost copy");
+  await new FileOperations(f.roots, f.options).prepareImport(f.input);
   expect(await readFile(f.partial, "utf8")).toBe(f.bytes);
-  expect(await readFile(f.journal, "utf8")).toBe(raw);
+  expect(JSON.parse(await readFile(f.journal, "utf8"))).toHaveProperty(
+    "preparedPartial",
+  );
+});
+
+it("imports a file whose copy and whose readback each take ten minutes", async () => {
+  const f = await fixture();
+  const clock = vi.spyOn(performance, "now");
+  let elapsed = performance.now();
+  clock.mockImplementation(() => elapsed);
+  observation.beforeCapture = (filename) => {
+    if (filename === f.partial) elapsed += 600_000;
+    return Promise.resolve();
+  };
+  const files = new FileOperations(f.roots, {
+    ...f.options,
+    checkpoint: (phase) => {
+      if (phase === "copying") elapsed += 600_000;
+      return Promise.resolve();
+    },
+  });
+  const prepared = await files.prepareImport(f.input);
+  await files.commitPreparedImport(prepared, f.authority);
+  expect(await readFile(f.staged, "utf8")).toBe(f.bytes);
+});
+
+it("never discards something that is not its own unfinished copy", async () => {
+  const f = await fixture();
+  const elsewhere = path.join(f.roots.library, "kept.mkv");
+  await writeFile(elsewhere, "Somebody's film");
+  await mkdir(path.dirname(f.partial), { recursive: true });
+  await link(elsewhere, f.partial);
+  await expect(f.files.prepareImport(f.input)).rejects.toThrow(
+    "Import partial is not an unfinished copy",
+  );
+  expect(await readFile(f.partial, "utf8")).toBe("Somebody's film");
 });
 
 it.each(["unchanged", "changed source", "changed partial"])(
@@ -486,7 +518,7 @@ it.each(["corrupt", "truncated"])(
   },
 );
 
-it("cancellation while copying leaves the exclusive partial unacknowledged and cold protected", async () => {
+it("a copy cut short by a restart starts again", async () => {
   const f = await fixture();
   const bytes = f.bytes.repeat(Math.ceil((2 * 1024 * 1024) / f.bytes.length));
   await writeFile(path.join(f.roots.downloads, f.input.downloadPath), bytes);
@@ -512,10 +544,9 @@ it("cancellation while copying leaves the exclusive partial unacknowledged and c
   expect(JSON.parse(await readFile(f.journal, "utf8"))).not.toHaveProperty(
     "preparedPartial",
   );
-  await expect(
-    new FileOperations(f.roots, f.options).prepareImport(input),
-  ).rejects.toThrow("Unproven import partial requires recovery");
   await expect(access(f.staged)).rejects.toMatchObject({ code: "ENOENT" });
+  await new FileOperations(f.roots, f.options).prepareImport(input);
+  expect(await readFile(f.partial, "utf8")).toBe(bytes);
 });
 
 it("an existing supplied ContentProof cannot gain unmeasured staging-path authority from the new-copy optimization", async () => {

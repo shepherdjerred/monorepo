@@ -377,7 +377,7 @@ test("the opt-in planning call stops on abort without persisting a plan or start
   expect(await exists(path.join(f.files.roots.control, "staging"))).toBe(false);
 });
 
-test("ordinary batch hints cannot adopt an unacknowledged torn partial or ignore an invalid schema", async () => {
+test("ordinary batch hints replace a torn partial and reject an invalid schema", async () => {
   const f = await fixture();
   await f.call(null);
   const plan = await f.plan(),
@@ -389,13 +389,13 @@ test("ordinary batch hints cannot adopt an unacknowledged torn partial or ignore
   );
   await mkdir(path.dirname(partial));
   await writeFile(partial, "torn");
-  const before = await lstat(partial, { bigint: true });
-  await expect(f.call(0)).rejects.toThrow(
-    "Unproven import partial requires recovery",
-  );
-  const after = await lstat(partial, { bigint: true });
-  expect(after.ino).toBe(before.ino);
-  expect(await readFile(partial, "utf8")).toBe("torn");
+  await f.call(0);
+  expect(await exists(partial)).toBe(false);
+  expect(
+    await exists(
+      path.join(f.files.roots.control, `staging/${first.operationId}`),
+    ),
+  ).toBe(true);
   const invalidHint = {
     schemaVersion: 1 as const,
     batchIndex: 0,
