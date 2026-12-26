@@ -26,6 +26,7 @@ final class MachineVitalsController: NSObject, NSApplicationDelegate, NSWindowDe
     private var dashboard: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MachineVitalsErrorReporting.start()
         configureMenus()
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover(_:))

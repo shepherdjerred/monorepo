@@ -17,6 +17,8 @@ namespace TaskNotes.Windows.App
         private readonly IHost _host;
         private readonly ILogger<App> _logger;
         private readonly UiOperationQueue _uiOperations;
+        private readonly FirstPartyErrorsClient _errorsClient;
+        private readonly OfflineErrorsSpool _errorsQueue;
         private MainWindow? _window;
         private FacetWriterLease? _writerLease;
         private bool _closing;
@@ -60,6 +62,11 @@ namespace TaskNotes.Windows.App
                 : localFolder;
 #endif
             JsonLineLoggerProvider diagnostics = new(Path.Combine(localFolder, "Logs"));
+            _errorsQueue = new OfflineErrorsSpool(Path.Combine(localFolder, "ErrorsQueue"));
+            _errorsClient = FirstPartyErrorsClient.CreateDefault(
+                release: typeof(App).Assembly.GetName().Version?.ToString()
+            );
+            _ = _errorsClient.FlushQueueAsync(_errorsQueue);
             _host = new HostBuilder()
                 .UseDefaultServiceProvider(
                     (_, options) =>
@@ -304,6 +311,7 @@ namespace TaskNotes.Windows.App
         )
         {
             _ = sender;
+            _errorsClient.EnqueueCrash("ui.unhandled_exception", args.Exception, _errorsQueue);
             LogUnhandledUiException(_logger, args.Exception);
         }
 
@@ -314,6 +322,7 @@ namespace TaskNotes.Windows.App
         {
             _ = sender;
             Exception? exception = args.ExceptionObject is Exception error ? error : null;
+            _errorsClient.EnqueueCrash("process.unhandled_exception", exception, _errorsQueue);
             LogUnhandledProcessException(_logger, exception);
         }
 
@@ -323,6 +332,11 @@ namespace TaskNotes.Windows.App
         )
         {
             _ = sender;
+            _ = _errorsClient.ReportOrQueueAsync(
+                "task.unobserved_exception",
+                args.Exception.GetType().Name,
+                _errorsQueue
+            );
             LogUnobservedTaskException(_logger, args.Exception);
         }
 

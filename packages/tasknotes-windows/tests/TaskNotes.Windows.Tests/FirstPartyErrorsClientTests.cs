@@ -18,6 +18,16 @@ public sealed class FirstPartyErrorsClientTests
         ) => Task.FromResult(handler(request));
     }
 
+    private sealed class AsyncStubHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler
+    ) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        ) => handler(request, cancellationToken);
+    }
+
     /// <summary>Verifies DSN parsing and Sentry envelope HTTP request construction.</summary>
     [TestMethod]
     public async Task ParsesCanonicalTaskNotesDsnAndBuildsEnvelopeRequest()
@@ -123,5 +133,152 @@ public sealed class FirstPartyErrorsClientTests
         );
         var failingClient = new FirstPartyErrorsClient(dsn!, httpClient: failingHttpClient);
         Assert.IsFalse(await failingClient.ReportAsync("sync.push", "TimeoutException"));
+    }
+
+    /// <summary>Verifies offline queueing on failure, synchronous crash enqueue, and FIFO flush on next launch.</summary>
+    [TestMethod]
+    public async Task QueuesOfflineAndCrashEventsAndFlushesOnNextLaunch()
+    {
+        Assert.IsTrue(
+            ParsedErrorsDsn.TryParse(ParsedErrorsDsn.CanonicalTaskNotesAppDsn, out var dsn)
+        );
+        var tempDir = Path.Combine(
+            Path.GetTempPath(),
+            $"tasknotes-errors-queue-{Guid.NewGuid():N}"
+        );
+        try
+        {
+            var queue = new OfflineErrorsSpool(tempDir);
+            using var offlineHttp = new HttpClient(
+                new StubHandler(_ => throw new HttpRequestException("offline"))
+            );
+            var offlineClient = new FirstPartyErrorsClient(dsn!, httpClient: offlineHttp);
+
+            Assert.IsFalse(
+                await offlineClient.ReportOrQueueAsync("sync.push", "HttpRequestException", queue)
+            );
+            offlineClient.EnqueueCrash(
+                "process.unhandled_exception",
+                new InvalidOperationException("boom"),
+                queue
+            );
+            Assert.AreEqual(2, queue.PendingCount);
+
+            var deliveredBodies = new List<string>();
+            using var onlineHttp = new HttpClient(
+                new AsyncStubHandler(
+                    async (request, ct) =>
+                    {
+                        var body = await request
+                            .Content!.ReadAsStringAsync(ct)
+                            .ConfigureAwait(false);
+                        deliveredBodies.Add(body);
+                        return new HttpResponseMessage(HttpStatusCode.OK);
+                    }
+                )
+            );
+            var onlineClient = new FirstPartyErrorsClient(dsn!, httpClient: onlineHttp);
+            var flushed = await onlineClient.FlushQueueAsync(queue);
+            Assert.AreEqual(2, flushed);
+            Assert.AreEqual(0, queue.PendingCount);
+            Assert.IsTrue(
+                deliveredBodies.Any(body =>
+                    body.Contains("HttpRequestException", StringComparison.Ordinal)
+                )
+            );
+            Assert.IsTrue(
+                deliveredBodies.Any(body =>
+                    body.Contains("InvalidOperationException", StringComparison.Ordinal)
+                )
+            );
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>Verifies spool overflow trimming, HTTP 2xx/4xx/5xx/cancellation handling, and null crash fallback.</summary>
+    [TestMethod]
+    public async Task HandlesSpoolOverflowAndHttpStatusBranches()
+    {
+        Assert.IsTrue(
+            ParsedErrorsDsn.TryParse(ParsedErrorsDsn.CanonicalTaskNotesAppDsn, out var dsn)
+        );
+        var tempDir = Path.Combine(
+            Path.GetTempPath(),
+            $"tasknotes-errors-branches-{Guid.NewGuid():N}"
+        );
+        try
+        {
+            var queue = new OfflineErrorsSpool(tempDir, maxQueuedEvents: 2);
+            Assert.AreEqual(0, queue.PendingCount);
+
+            using var okHttp = new HttpClient(
+                new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))
+            );
+            var okClient = new FirstPartyErrorsClient(dsn!, httpClient: okHttp);
+            Assert.IsTrue(await okClient.ReportOrQueueAsync("sync.ok", "None", queue));
+            Assert.AreEqual(0, queue.PendingCount);
+
+            using var badRequestHttp = new HttpClient(
+                new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.BadRequest))
+            );
+            var badRequestClient = new FirstPartyErrorsClient(dsn!, httpClient: badRequestHttp);
+            Assert.IsFalse(
+                await badRequestClient.ReportOrQueueAsync("sync.bad", "BadPayload", queue)
+            );
+            Assert.AreEqual(0, queue.PendingCount);
+
+            using var serverErrorHttp = new HttpClient(
+                new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError))
+            );
+            var serverErrorClient = new FirstPartyErrorsClient(dsn!, httpClient: serverErrorHttp);
+            Assert.IsFalse(
+                await serverErrorClient.ReportOrQueueAsync("sync.err", "ServerErr", queue)
+            );
+            serverErrorClient.EnqueueCrash("process.null", null, queue);
+            serverErrorClient.EnqueueCrash(
+                "process.overflow",
+                new InvalidOperationException("third"),
+                queue
+            );
+            Assert.AreEqual(2, queue.PendingCount);
+
+            using var canceledHttp = new HttpClient(
+                new StubHandler(_ => throw new TaskCanceledException("timeout"))
+            );
+            var canceledClient = new FirstPartyErrorsClient(dsn!, httpClient: canceledHttp);
+            Assert.AreEqual(0, await canceledClient.FlushQueueAsync(queue));
+            Assert.AreEqual(2, queue.PendingCount);
+
+            Assert.AreEqual(0, await badRequestClient.FlushQueueAsync(queue));
+            Assert.AreEqual(0, queue.PendingCount);
+
+            var defaultClient = FirstPartyErrorsClient.CreateDefault(
+                release: "1.2.3",
+                environment: "production",
+                httpClient: okHttp
+            );
+            Assert.IsTrue(await defaultClient.ReportAsync("app.startup", "SmokeCheck"));
+
+            var blockingFile = Path.Combine(tempDir, "not-a-directory");
+            await File.WriteAllTextAsync(blockingFile, "lock").ConfigureAwait(false);
+            var unwritableSpool = new OfflineErrorsSpool(blockingFile);
+            unwritableSpool.Enqueue(
+                "{\"dsn\":\"https://k@logging.sjer.red/10\"}\n{\"type\":\"event\"}\n{}"
+            );
+            Assert.AreEqual(0, unwritableSpool.PendingCount);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 }

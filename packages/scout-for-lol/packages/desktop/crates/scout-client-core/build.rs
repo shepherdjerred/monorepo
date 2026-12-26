@@ -13,6 +13,8 @@ use serde::Deserialize;
 
 #[path = "../../build-support/proactive_coach.rs"]
 mod proactive_coach;
+#[path = "../../build-support/release_version.rs"]
+mod release_version;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -69,7 +71,6 @@ struct EnvelopeStringLimits {
 fn invalid_contract(message: impl Into<String>) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, message.into())
 }
-
 fn require_positive(name: &str, value: usize) -> Result<(), io::Error> {
     if value == 0 {
         return Err(invalid_contract(format!("{name} must be positive")));
@@ -487,20 +488,19 @@ fn generate_profiles(manifest_dir: &Path, output_dir: &Path) -> Result<(), Box<d
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    release_version::emit();
     let manifest_dir = PathBuf::from(
         env::var_os("CARGO_MANIFEST_DIR")
             .ok_or_else(|| invalid_contract("CARGO_MANIFEST_DIR is not set"))?,
     );
     let contract_path = manifest_dir.join("../../../data/src/scout-client/protocol.contract.json");
     println!("cargo:rerun-if-changed={}", contract_path.display());
-
     let contract_json = fs::read_to_string(&contract_path)?;
     let contract: ProtocolContract = serde_json::from_str(&contract_json)?;
     validate_contract(&contract)?;
-
-    let output_dir =
-        env::var_os("OUT_DIR").ok_or_else(|| invalid_contract("OUT_DIR is not set"))?;
-    let output_dir = PathBuf::from(output_dir);
+    let output_dir = PathBuf::from(
+        env::var_os("OUT_DIR").ok_or_else(|| invalid_contract("OUT_DIR is not set"))?,
+    );
     generate_profiles(&manifest_dir, &output_dir)?;
     fs::write(
         output_dir.join("protocol_contract.rs"),

@@ -88,6 +88,85 @@ public sealed record ParsedErrorsDsn(
 }
 
 /// <summary>
+/// Bounded disk-backed queue for Sentry envelopes captured while offline or
+/// during unhandled crashes, flushed on next launch.
+/// </summary>
+public sealed class OfflineErrorsSpool
+{
+    /// <summary>Default maximum number of envelopes kept on disk.</summary>
+    public const int DefaultMaxQueuedEvents = 50;
+
+    private readonly string _directory;
+    private readonly int _maxQueuedEvents;
+
+    /// <summary>Creates a disk-backed queue rooted at <paramref name="directory"/>.</summary>
+    public OfflineErrorsSpool(string directory, int maxQueuedEvents = DefaultMaxQueuedEvents)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        _directory = directory;
+        _maxQueuedEvents = Math.Max(1, maxQueuedEvents);
+    }
+
+    /// <summary>Number of pending envelope files currently queued on disk.</summary>
+    public int PendingCount => GetSortedEnvelopePaths().Length;
+
+    /// <summary>Synchronously persists an envelope to disk for later flush.</summary>
+    public void Enqueue(string envelopePayload)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(envelopePayload);
+        try
+        {
+            Directory.CreateDirectory(_directory);
+            var stamp = DateTimeOffset
+                .UtcNow.ToUnixTimeMilliseconds()
+                .ToString("D16", CultureInfo.InvariantCulture);
+            var fileName =
+                $"{stamp}-{Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)}.envelope";
+            var path = Path.Combine(_directory, fileName);
+            File.WriteAllText(path, envelopePayload, Encoding.UTF8);
+            TrimOverflow();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Never disrupt the host app if disk is unavailable or unwritable.
+        }
+    }
+
+    internal string[] GetSortedEnvelopePaths()
+    {
+        if (!Directory.Exists(_directory))
+        {
+            return [];
+        }
+        var files = Directory.GetFiles(_directory, "*.envelope");
+        Array.Sort(files, StringComparer.Ordinal);
+        return files;
+    }
+
+    internal static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Best-effort cleanup.
+        }
+    }
+
+    private void TrimOverflow()
+    {
+        var files = GetSortedEnvelopePaths();
+        var overflow = files.Length - _maxQueuedEvents;
+        for (var i = 0; i < overflow; i++)
+        {
+            TryDelete(files[i]);
+        }
+    }
+}
+
+/// <summary>
 /// Lightweight, privacy-safe Sentry-envelope error reporter targeting
 /// <c>https://logging.sjer.red</c> for TaskNotes Windows.
 /// </summary>
@@ -113,6 +192,27 @@ public sealed class FirstPartyErrorsClient
         _environment = environment;
         _release = release;
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+    }
+
+    /// <summary>Creates a client from <c>ERRORS_DSN</c>/<c>BUGSINK_DSN</c>, falling back to the canonical TaskNotes DSN.</summary>
+    public static FirstPartyErrorsClient CreateDefault(
+        string? release = null,
+        string environment = "production",
+        HttpClient? httpClient = null
+    )
+    {
+        var raw = ResolveDsn() ?? ParsedErrorsDsn.CanonicalTaskNotesAppDsn;
+        if (!ParsedErrorsDsn.TryParse(raw, out var dsn) || dsn is null)
+        {
+            _ = ParsedErrorsDsn.TryParse(ParsedErrorsDsn.CanonicalTaskNotesAppDsn, out dsn);
+        }
+        return new FirstPartyErrorsClient(
+            dsn!,
+            "tasknotes-windows",
+            environment,
+            release,
+            httpClient
+        );
     }
 
     /// <summary>Resolves <c>ERRORS_DSN</c>, falling back to legacy <c>BUGSINK_DSN</c>.</summary>
@@ -158,17 +258,13 @@ public sealed class FirstPartyErrorsClient
         return $"{dsnHeader}\n{{\"type\":\"event\"}}\n{eventJson}";
     }
 
-    /// <summary>Builds an HTTP POST request targeting the Sentry envelope endpoint.</summary>
-    public HttpRequestMessage CreateRequest(
-        string operation,
-        string errorType,
-        string level = "error"
-    )
+    /// <summary>Builds an HTTP POST request from a serialized Sentry envelope.</summary>
+    public HttpRequestMessage CreateRequestFromEnvelope(string envelopePayload)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, _dsn.EnvelopeUri)
         {
             Content = new StringContent(
-                BuildEnvelope(operation, errorType, level),
+                envelopePayload,
                 Encoding.UTF8,
                 "application/x-sentry-envelope"
             ),
@@ -180,6 +276,13 @@ public sealed class FirstPartyErrorsClient
         return request;
     }
 
+    /// <summary>Builds an HTTP POST request targeting the Sentry envelope endpoint.</summary>
+    public HttpRequestMessage CreateRequest(
+        string operation,
+        string errorType,
+        string level = "error"
+    ) => CreateRequestFromEnvelope(BuildEnvelope(operation, errorType, level));
+
     /// <summary>Sends a sanitized error envelope, returning whether ingest acknowledged it.</summary>
     public async Task<bool> ReportAsync(
         string operation,
@@ -188,21 +291,104 @@ public sealed class FirstPartyErrorsClient
         CancellationToken cancellationToken = default
     )
     {
+        var status = await SendEnvelopeAsync(
+                BuildEnvelope(operation, errorType, level),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        return status is >= 200 and < 300;
+    }
+
+    /// <summary>Attempts immediate delivery and queues on disk if offline or ingest returns 5xx.</summary>
+    public async Task<bool> ReportOrQueueAsync(
+        string operation,
+        string errorType,
+        OfflineErrorsSpool queue,
+        string level = "error",
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        var envelope = BuildEnvelope(operation, errorType, level);
+        var status = await SendEnvelopeAsync(envelope, cancellationToken).ConfigureAwait(false);
+        if (status is >= 200 and < 300)
+        {
+            return true;
+        }
+        if (status == 0 || status == 429 || status >= 500)
+        {
+            queue.Enqueue(envelope);
+        }
+        return false;
+    }
+
+    /// <summary>Synchronously persists an unhandled exception envelope so it flushes on next launch.</summary>
+    public void EnqueueCrash(string operation, Exception? exception, OfflineErrorsSpool queue)
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        var errorType = exception?.GetType().Name ?? "UnhandledException";
+        queue.Enqueue(BuildEnvelope(operation, errorType, "fatal"));
+    }
+
+    /// <summary>Flushes queued offline/crash envelopes in FIFO order, returning delivered count.</summary>
+    public async Task<int> FlushQueueAsync(
+        OfflineErrorsSpool queue,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        var delivered = 0;
+        foreach (var path in queue.GetSortedEnvelopePaths())
+        {
+            string payload;
+            try
+            {
+                payload = await File.ReadAllTextAsync(path, Encoding.UTF8, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                OfflineErrorsSpool.TryDelete(path);
+                continue;
+            }
+            var status = await SendEnvelopeAsync(payload, cancellationToken).ConfigureAwait(false);
+            if (status is >= 200 and < 300)
+            {
+                delivered++;
+                OfflineErrorsSpool.TryDelete(path);
+            }
+            else if (status is >= 400 and < 500 and not 429)
+            {
+                OfflineErrorsSpool.TryDelete(path);
+            }
+            else
+            {
+                break;
+            }
+        }
+        return delivered;
+    }
+
+    private async Task<int> SendEnvelopeAsync(
+        string envelopePayload,
+        CancellationToken cancellationToken
+    )
+    {
         try
         {
-            using var request = CreateRequest(operation, errorType, level);
+            using var request = CreateRequestFromEnvelope(envelopePayload);
             using var response = await _httpClient
                 .SendAsync(request, cancellationToken)
                 .ConfigureAwait(false);
-            return response.IsSuccessStatusCode;
+            return (int)response.StatusCode;
         }
         catch (HttpRequestException)
         {
-            return false;
+            return 0;
         }
         catch (TaskCanceledException)
         {
-            return false;
+            return 0;
         }
     }
 }

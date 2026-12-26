@@ -10,6 +10,8 @@ public enum FacetMacApplicationBootstrap {
         let args = CommandLine.arguments
         if args.contains(UITesting.flagArgument) || args.contains("--facet-release-smoke") {
             UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
+        } else {
+            TaskNotesErrorReporting.start(component: "macos-app")
         }
     }
 }

@@ -21,6 +21,7 @@ struct FacetApp: App {
         FacetWatchBridge.shared.install(store: model)
 
         if !model.isIsolatedLaunch {
+            TaskNotesErrorReporting.start(component: "ios-app")
             bridge.activate(
                 onReceiveSnapshot: nil,
                 onReceiveCommand: { command in

@@ -10,6 +10,7 @@ struct FacetWatchApp: App {
     private let launchCoordinator = WatchRecordingLaunchCoordinator.shared
 
     init() {
+        TaskNotesErrorReporting.start(component: "watch-app")
         let watchSession = WatchVoiceNoteSession()
         watchSession.activate()
         let taskBridge = FacetWatchSyncBridge(transport: watchSession.taskSyncTransport)

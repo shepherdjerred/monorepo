@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import ErrorsClient
@@ -63,5 +64,49 @@ struct ErrorsEnvelopeClientTests {
             ]) == "https://old@logging.sjer.red/10"
         )
         #expect(ErrorsEnvelopeClient.resolveDsn(environment: [:]) == nil)
+    }
+
+    @Test("queues events while offline and flushes them on next launch")
+    func queuesOfflineAndFlushesOnNextLaunch() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("errors-swift-queue-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let dsn = try ParsedErrorsDsn(
+            rawValue: "https://af299d1967744476b01584b14d811556@logging.sjer.red/10"
+        )
+        let client = ErrorsEnvelopeClient(dsn: dsn, service: "tasknotes-app", release: "2.0.0")
+        let queue = ErrorsOfflineQueue(directory: dir)
+
+        let deliveredWhileOffline = await client.reportOrQueue(
+            operation: "sync.push",
+            errorType: "URLError.notConnectedToInternet",
+            queue: queue,
+            transport: { _ in throw URLError(.notConnectedToInternet) }
+        )
+        #expect(!deliveredWhileOffline)
+        #expect(await queue.pendingCount() == 1)
+
+        // Simulate a crash persisted synchronously before exit.
+        let crashEnvelope = try client.buildEnvelope(
+            operation: "apple.uncaught_exception",
+            errorType: "NSInvalidArgumentException",
+            level: "fatal"
+        )
+        ErrorsOfflineQueue.enqueueSynchronously(envelopeData: crashEnvelope, directory: dir)
+        #expect(await queue.pendingCount() == 2)
+
+        // Next launch flushes both queued envelopes when network returns.
+        let sentBodies = Mutex<[String]>([])
+        let flushed = await queue.flush(client: client) { request in
+            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            sentBodies.withLock { $0.append(body) }
+            return 200
+        }
+        #expect(flushed == 2)
+        #expect(await queue.pendingCount() == 0)
+        let bodies = sentBodies.withLock { $0 }
+        #expect(bodies.contains { $0.contains("URLError.notConnectedToInternet") })
+        #expect(bodies.contains { $0.contains("NSInvalidArgumentException") })
     }
 }
