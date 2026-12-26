@@ -1,8 +1,10 @@
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { assembleMetaServing } from "#src/meta/meta-assemble.ts";
+import { startMetaAssembly } from "#src/meta/meta-assemble.ts";
 import {
+  countPartialRows,
+  groupChampions,
   MAX_ROLLUP_SLICE_ROWS,
   readRollupRows,
 } from "#src/meta/meta-rollup-query.ts";
@@ -20,22 +22,26 @@ import {
   META_PARTIALS_VERSION,
   parquetFiles,
 } from "#src/report-lake/crawl/meta-partials.ts";
-import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts";
+import {
+  type DuckDBSession,
+  withMaintenanceDuckDBConnection,
+} from "#src/reports/duckdb/instance.ts";
 
 /**
  * The roll-up: sums a build's daily partials over its retained days and
  * writes the serving JSON (`meta-serving.ts`) into that same build.
  *
- * The sums are read a slice at a time (`meta-rollup-query.ts`), so scratch use
- * doesn't grow with the retained days.
+ * The champion files are summed, assembled and written one group of champions
+ * at a time (`meta-rollup-query.ts`), so neither DuckDB's scratch use nor the
+ * rows held in memory grow with the retained days.
  *
  * It runs inside the build that is about to be published, after crawl
  * erasure, never against `CURRENT`: the JSON is then exactly the sum of the
  * partials the build publishes. It replaces the build's `meta/v1` wholesale,
  * so it is idempotent and a stale file cannot survive a run. It is written to
- * a staging directory and renamed into place, so a failed run leaves the
- * build's previous serving files (a hardlinked copy of the published ones)
- * or none, never half of a new set.
+ * a staging directory and renamed into place once every file is there, so a
+ * failed run leaves the build's previous serving files (a hardlinked copy of
+ * the published ones) or none, never half of a new set.
  */
 
 const ROLLUP_TIMEOUT_MS = 30 * 60 * 1000;
@@ -93,6 +99,67 @@ async function writeJson(root: string, relative: string, value: unknown) {
   await Bun.write(target, `${JSON.stringify(value)}\n`);
 }
 
+/** Writes a full set of serving files under `staging`. */
+async function writeServingFiles(
+  session: DuckDBSession,
+  staging: string,
+  input: {
+    files: string[];
+    days: readonly string[];
+    buildId: string;
+    now: Date;
+    thresholds: MetaThresholds;
+    maxRowsPerSlice: number;
+    abortSignal?: AbortSignal | undefined;
+  },
+): Promise<Omit<MetaRollupSummary, "written" | "days">> {
+  const { files, thresholds, maxRowsPerSlice } = input;
+  const counts = await countPartialRows(session, files);
+  const lane = await session.run(LANE_DAYS_SQL, [session.list(files)]);
+  const assembly = startMetaAssembly({
+    overviewRows: await readRollupRows(session, files, {
+      thresholds,
+      maxRowsPerSlice,
+      part: { overviewRows: counts.overview },
+    }),
+    days: input.days,
+    laneDays: lane.map((row) => LaneDaySchema.parse(row).day),
+    buildId: input.buildId,
+    now: input.now,
+    thresholds,
+  });
+  await writeJson(staging, "manifest.json", assembly.manifest);
+  for (const [relative, file] of assembly.tiers) {
+    await writeJson(staging, relative, file);
+  }
+  for (const group of groupChampions(
+    assembly.championIds,
+    counts.detailByChampion,
+    maxRowsPerSlice,
+  )) {
+    input.abortSignal?.throwIfAborted();
+    const { champions, matchups } = assembly.championFiles(
+      group.championIds,
+      await readRollupRows(session, files, {
+        thresholds,
+        maxRowsPerSlice,
+        part: group,
+      }),
+    );
+    for (const [championId, file] of champions) {
+      await writeJson(staging, championFilePath(championId), file);
+    }
+    for (const [championId, file] of matchups) {
+      await writeJson(staging, matchupFilePath(championId), file);
+    }
+  }
+  return {
+    champions: assembly.championIds.length,
+    tierFiles: assembly.tiers.size,
+    slices: assembly.slices,
+  };
+}
+
 /**
  * Sum the build's partials and replace its `meta/v1` with the serving files.
  * A build with no partials has no serving files: any carried copy is removed
@@ -103,7 +170,7 @@ export async function rollUpMeta(input: {
   buildId: string;
   now: Date;
   thresholds?: MetaThresholds;
-  /** How many partial rows one query sums, on average. */
+  /** The most partial rows one query sums, on average. */
   maxRowsPerSlice?: number;
   abortSignal?: AbortSignal | undefined;
 }): Promise<MetaRollupSummary> {
@@ -115,62 +182,40 @@ export async function rollUpMeta(input: {
     await rm(metaRoot, { recursive: true, force: true });
     return { written: false, days: 0, champions: 0, tierFiles: 0, slices: 0 };
   }
-  const { rows, laneDays } = await withMaintenanceDuckDBConnection(
-    async (session) => {
-      const summed = await readRollupRows(session, files, {
-        thresholds,
-        maxRowsPerSlice: input.maxRowsPerSlice ?? MAX_ROLLUP_SLICE_ROWS,
-      });
-      const lane = await session.run(LANE_DAYS_SQL, [session.list(files)]);
-      return {
-        rows: summed,
-        laneDays: lane.map((row) => LaneDaySchema.parse(row).day),
-      };
-    },
-    {
-      timeoutMs: ROLLUP_TIMEOUT_MS,
-      ...(input.abortSignal === undefined
-        ? {}
-        : { abortSignal: input.abortSignal }),
-    },
-  );
-  input.abortSignal?.throwIfAborted();
-  const serving = assembleMetaServing({
-    rows,
-    days,
-    laneDays,
-    buildId: input.buildId,
-    now: input.now,
-    thresholds,
-  });
-
   const staging = path.join(input.buildDir, `.meta-${input.buildId}`);
-  await rm(staging, { recursive: true, force: true });
-  await writeJson(staging, "manifest.json", serving.manifest);
-  for (const [relative, file] of serving.tiers) {
-    await writeJson(staging, relative, file);
-  }
-  for (const [championId, file] of serving.champions) {
-    await writeJson(staging, championFilePath(championId), file);
-  }
-  for (const [championId, file] of serving.matchups) {
-    await writeJson(staging, matchupFilePath(championId), file);
+  let written: Omit<MetaRollupSummary, "written" | "days">;
+  try {
+    written = await withMaintenanceDuckDBConnection(
+      async (session) => {
+        await rm(staging, { recursive: true, force: true });
+        return await writeServingFiles(session, staging, {
+          files,
+          days,
+          buildId: input.buildId,
+          now: input.now,
+          thresholds,
+          maxRowsPerSlice: input.maxRowsPerSlice ?? MAX_ROLLUP_SLICE_ROWS,
+          abortSignal: input.abortSignal,
+        });
+      },
+      {
+        timeoutMs: ROLLUP_TIMEOUT_MS,
+        ...(input.abortSignal === undefined
+          ? {}
+          : { abortSignal: input.abortSignal }),
+      },
+    );
+    input.abortSignal?.throwIfAborted();
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true });
+    throw error;
   }
   // The old directory holds hardlinks shared with the published build:
   // unlinking them leaves that build's files alone.
   await rm(metaRoot, { recursive: true, force: true });
   await mkdir(metaRoot, { recursive: true });
   await rename(staging, servingDir);
-  return {
-    written: true,
-    days: days.length,
-    champions: serving.champions.size,
-    tierFiles: serving.tiers.size,
-    slices: [...serving.champions.values()].reduce(
-      (total, file) => total + file.slices.length,
-      0,
-    ),
-  };
+  return { written: true, days: days.length, ...written };
 }
 
 /**
