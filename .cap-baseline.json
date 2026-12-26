@@ -519,7 +519,6 @@
     "packages/temporal/scripts/promotion/sandbox-acceptance.ts#sandboxChecks": 16,
     "packages/temporal/scripts/rollout/content-delivery-recovery-forum-prior-native.ts#reviewedContainer": 18,
     "packages/temporal/scripts/rollout/content-delivery-recovery-forum-prior.ts#readServingForum": 20,
-    "packages/temporal/scripts/rollout/content-delivery-recovery-forum-prior.ts#requirePriorSelection": 17,
     "packages/temporal/scripts/rollout/content-delivery-recovery-forum-prior.ts#requireServingForumPod": 20,
     "packages/temporal/src/activities/agent/chat/run-agent-chat-turn.ts#runAgentChatTurnWithDependencies": 16,
     "packages/temporal/src/activities/ci/code-review-github.ts#verifyAndCheckBlockingThreadsImpl": 16,

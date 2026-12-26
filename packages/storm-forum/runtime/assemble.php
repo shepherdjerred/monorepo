@@ -107,9 +107,12 @@ foreach (['data', 'internal_data'] as $directory) {
         throw new RuntimeException('Cannot initialize writable storage');
     }
 }
-// XenForo distributes data/.htaccess; copy its safe contents before replacing the directory.
-$copy('/app/forum/data', '/var/lib/storm-forum/data');
-$remove('/app/forum/data');
+// XenForo's full package ships placeholders in data/, and its upgrade package omits
+// the directory. Copy any placeholders before the storage link replaces it.
+if (is_dir('/app/forum/data')) {
+    $copy('/app/forum/data', '/var/lib/storm-forum/data');
+    $remove('/app/forum/data');
+}
 if (!symlink('/var/lib/storm-forum/data', '/app/forum/data')) {
     throw new RuntimeException('Cannot link attachment storage');
 }

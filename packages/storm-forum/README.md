@@ -12,8 +12,9 @@ distribution, generated native style exports, or vendor add-on code.
 `config/forum.json` owns product content and topology. The language-neutral
 `packages/ops-model/src/forum-bundle-policy.json` owns XenForo and licensed
 style versions/checksums; PHP and TypeScript validate that same policy. A private release
-bundle contains a fresh licensed XenForo `upload/` tree and the two Flexile style
-archives under `vendor/`; no third-party add-ons are required for launch.
+bundle contains a fresh licensed XenForo `upload/` tree, from the full or the
+upgrade package, and the two Flexile style archives under `vendor/`; no
+third-party add-ons are required for launch.
 
 The parent styles are Flexile adaptations for XenForo 2, authored in
 `themes/flexile/`. The builder combines those tracked customizations with the

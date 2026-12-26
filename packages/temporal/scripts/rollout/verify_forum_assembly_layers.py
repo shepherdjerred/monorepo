@@ -30,9 +30,9 @@ IGNORED_CONTENT = {
 # The byte exceptions apply only to the reviewed init implementation. Its
 # persistent writes are the exact licensed archive's data and assets/history.
 REVIEWED_ASSEMBLY = {
-    "opt/storm-forum/src/cli.ts": "6a86947b5c0a506e627447b45e18c2a09539732d46bc03991c6fdf69831b9a5f",
-    "opt/storm-forum/src/release.ts": "0c509e2ac997a9bb9ba83f1adb199f75f4995ee95becd5baee4f97c7b5e02d73",
-    "opt/storm-forum/runtime/assemble.php": "eebcddab05251a71369843e35f5de8e1900adbdb71b74235809729e04f797cce",
+    "opt/storm-forum/src/cli.ts": "31cfac7898423c4dfae9b9dce70514ebd3b4a38a4199bd9e6db6e8eadf979b66",
+    "opt/storm-forum/src/release.ts": "6f5d83baf58b8cb8cd4ff884eb02a31f5a9a8337fae1118b6f21b96792df646a",
+    "opt/storm-forum/runtime/assemble.php": "0962371744c29154c6c4d70eba34a10aa2c94f443953c586083aae933890c4af",
 }
 MAX_COMPRESSED = 64 * 1024 * 1024
 MAX_EXPANDED = 128 * 1024 * 1024

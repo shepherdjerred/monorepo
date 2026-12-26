@@ -713,7 +713,11 @@ repair. When the original Forum release container never reached migration and
 the previously accepted deployment still serves, use `--action inspect-prior`
 with the same intent. It requires exact terminal Job evidence, the original
 accepted source in Argo CD history, and two matching read-only observations of
-the prior runtime and its storage. If the guarded sync was refused before Argo
+the prior runtime and its storage. The failed release may select another
+licensed bundle. Once Kubernetes has reaped the failed release Job, the inspector
+reads the live volume instead: the candidate must have written no release
+journal, and the stored history must match what the serving release packages. If
+the guarded sync was refused before Argo
 CD received any request, no release Job exists. The inspector then requires the
 last operation to be the prior release's own sync or automated self-heal,
 finished before this deployment's `step-apply-safety` started. An archive connection refusal or DNS lookup

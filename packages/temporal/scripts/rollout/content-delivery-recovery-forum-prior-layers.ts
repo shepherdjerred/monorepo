@@ -29,12 +29,6 @@ function imageConfigurations(raw: unknown) {
     : Object.values(z.record(z.string(), LayerConfiguration).parse(raw));
 }
 
-function imageArchitectures(raw: unknown): string[] {
-  return [
-    ...new Set(imageConfigurations(raw).map((image) => image.architecture)),
-  ].sort();
-}
-
 function assemblyLayers(raw: unknown, architecture: string) {
   const matches = imageConfigurations(raw).filter(
     (image) => image.architecture === architecture,
@@ -132,7 +126,7 @@ async function readLinuxNodeArchitecture(
     .parse(await core.readNode({ name })).status.nodeInfo.architecture;
 }
 
-async function inspectForumImageConfig(
+export async function inspectForumImageConfig(
   image: ArtifactVersion,
   command: RolloutCommandRunner,
 ): Promise<unknown> {
@@ -157,7 +151,7 @@ async function inspectForumImageConfig(
 
 export async function requireSameForumAssemblyLayers(
   config: KubeConfig,
-  repaired: { pod?: V1Pod; image: ArtifactVersion },
+  repaired: { pod: V1Pod; image: ArtifactVersion },
   serving: { node: string; image: ArtifactVersion },
   command: RolloutCommandRunner,
 ) {
@@ -167,38 +161,20 @@ export async function requireSameForumAssemblyLayers(
     inspectForumImageConfig(repaired.image, command),
     inspectForumImageConfig(serving.image, command),
   ]);
-  let architectures: string[];
-  if (repaired.pod === undefined) {
-    const candidateArchs = imageArchitectures(candidateRaw);
-    const priorArchs = imageArchitectures(priorRaw);
-    if (
-      candidateArchs.length === 0 ||
-      canonicalJson(candidateArchs) !== canonicalJson(priorArchs) ||
-      !candidateArchs.includes(servingArch)
-    )
-      throw new Error(
-        "Reaped Forum release image architectures differ from the accepted prior release",
-      );
-    architectures = candidateArchs;
-  } else {
-    const repairedArch = await readLinuxNodeArchitecture(
-      core,
-      z.string().min(1).parse(repaired.pod.spec?.nodeName),
+  const architecture = await readLinuxNodeArchitecture(
+    core,
+    z.string().min(1).parse(repaired.pod.spec?.nodeName),
+  );
+  if (architecture !== servingArch)
+    throw new Error(
+      "Forum repair and accepted web Pod ran on different native architectures",
     );
-    if (repairedArch !== servingArch)
-      throw new Error(
-        "Forum repair and accepted web Pod ran on different native architectures",
-      );
-    architectures = [repairedArch];
-  }
-  for (const architecture of architectures) {
-    await compareAssemblyLayersForArchitecture({
-      architecture,
-      candidateRaw,
-      priorRaw,
-      candidateImage: repaired.image,
-      priorImage: serving.image,
-      command,
-    });
-  }
+  await compareAssemblyLayersForArchitecture({
+    architecture,
+    candidateRaw,
+    priorRaw,
+    candidateImage: repaired.image,
+    priorImage: serving.image,
+    command,
+  });
 }
