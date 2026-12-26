@@ -7,6 +7,7 @@ import {
 } from "#infrastructure/prisma-import-outbox.ts";
 import {
   getPrismaEvent,
+  getPrismaIssue,
   listPrismaEvents,
 } from "#infrastructure/prisma-events.ts";
 import {
@@ -16,7 +17,6 @@ import {
   createPrismaRelease,
   failPrismaOutbox,
   findProjectRow,
-  issueUniqueWhere,
   setPrismaTrackerIssue,
   updatePrismaIssueState,
   updatePrismaProject,
@@ -24,6 +24,7 @@ import {
   upsertPrismaImportedProject,
   upsertPrismaImportedRelease,
 } from "#infrastructure/prisma-mutations.ts";
+import { createPrismaVerificationRepository } from "#infrastructure/prisma-verification.ts";
 import {
   executePrismaIngestEvent,
   syncProjectIdSequence,
@@ -39,7 +40,6 @@ import {
 import {
   EMPTY_PROJECT_AGGREGATES,
   resolveUrlConfig,
-  toEventDetail,
   toIssueListItem,
   toProjectSummary,
   TWENTY_FOUR_HOURS_MS,
@@ -249,34 +249,7 @@ export function createPrismaErrorsRepository(
       return { items, nextCursor };
     },
 
-    getIssue: async (id) => {
-      const where = issueUniqueWhere(id);
-      if (where === null) {
-        return null;
-      }
-      const issue = await prisma.issue.findUnique({
-        where,
-        include: {
-          project: true,
-          fingerprints: { orderBy: { createdAt: "asc" } },
-        },
-      });
-      if (issue === null) {
-        return null;
-      }
-      const latestEvent = await prisma.event.findFirst({
-        where: { issueId: issue.id },
-        orderBy: [{ timestamp: "desc" }, { ingestedAt: "desc" }],
-      });
-      return {
-        ...toIssueListItem(issue, issue.project),
-        fingerprints: issue.fingerprints.map((fp) => fp.fingerprint),
-        latestEvent:
-          latestEvent === null
-            ? null
-            : toEventDetail(latestEvent, issue.project),
-      };
-    },
+    getIssue: async (id) => getPrismaIssue(prisma, id),
 
     updateIssueState: async (id, input) =>
       updatePrismaIssueState(prisma, id, input),
@@ -319,6 +292,7 @@ export function createPrismaErrorsRepository(
     },
 
     createRelease: async (input) => createPrismaRelease(prisma, urls, input),
+    ...createPrismaVerificationRepository(prisma, urls),
 
     upsertImportedProject: async (input) =>
       upsertPrismaImportedProject(prisma, input),

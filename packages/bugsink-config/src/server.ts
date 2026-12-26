@@ -60,6 +60,100 @@ export function resolveTemporalErrorsDsn(
   return firstConfigured(env, ["TEMPORAL_ERRORS_DSN", "TEMPORAL_BUGSINK_DSN"]);
 }
 
+/** Parsed origin, key, and project ID from a Sentry/Errors DSN. */
+export type ParsedErrorsDsn = {
+  readonly origin: string;
+  readonly publicKey: string;
+  readonly projectId: number;
+};
+
+/** Parse a canonical Errors/Sentry DSN (`https://<key>@<host>/<projectId>`). */
+export function parseErrorsDsn(dsn: string): ParsedErrorsDsn | null {
+  try {
+    const parsed = new URL(dsn);
+    const publicKey = parsed.username.trim();
+    const firstSegment = parsed.pathname.split("/").find((s) => s.length > 0);
+    if (
+      firstSegment === undefined ||
+      publicKey.length === 0 ||
+      !/^\d+$/u.test(firstSegment)
+    ) {
+      return null;
+    }
+    const projectId = Number.parseInt(firstSegment, 10);
+    if (!Number.isSafeInteger(projectId) || projectId <= 0) {
+      return null;
+    }
+    return { origin: parsed.origin, publicKey, projectId };
+  } catch {
+    return null;
+  }
+}
+
+export type ErrorCheckInFetch = (
+  input: string,
+  init?: RequestInit,
+) => Promise<Response>;
+
+export type ErrorCheckInOptions = {
+  readonly dsn: string | undefined;
+  readonly component: string;
+  readonly release: string | undefined;
+  readonly environment?: string | undefined;
+  readonly fetchImpl?: ErrorCheckInFetch | undefined;
+  readonly timeoutMs?: number | undefined;
+};
+
+/**
+ * Send a fire-and-forget startup check-in to Errors so Delivery and operators
+ * can confirm this component + release booted with error reporting wired.
+ * Never throws, never delays or crashes process startup.
+ */
+export async function sendErrorCheckIn(
+  options: ErrorCheckInOptions,
+): Promise<boolean> {
+  const { dsn, component, release } = options;
+  if (
+    dsn === undefined ||
+    release === undefined ||
+    release.trim().length === 0 ||
+    component.trim().length === 0
+  ) {
+    return false;
+  }
+  const parsed = parseErrorsDsn(dsn);
+  if (parsed === null) {
+    return false;
+  }
+  const fetchFn: ErrorCheckInFetch = options.fetchImpl ?? fetch;
+  const trimmedEnv = options.environment?.trim();
+  const environment =
+    trimmedEnv !== undefined && trimmedEnv.length > 0
+      ? trimmedEnv
+      : "production";
+  try {
+    const response = await fetchFn(
+      `${parsed.origin}/api/${String(parsed.projectId)}/check-ins`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Sentry-Auth": `Sentry sentry_version=7, sentry_key=${parsed.publicKey}`,
+        },
+        body: JSON.stringify({
+          component: component.trim(),
+          release: release.trim(),
+          environment,
+        }),
+        signal: AbortSignal.timeout(options.timeoutMs ?? 3000),
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Initialize before importing application code so startup errors are captured. */
 export function initServerErrorReporting(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
@@ -73,11 +167,13 @@ export function initServerErrorReporting(
       );
     return;
   }
+  const component = firstConfigured(env, ["OTEL_SERVICE_NAME", "SERVICE_NAME"]);
   init(
     reportingServerOptions({
       dsn,
       environment: env["ENVIRONMENT"] ?? "production",
       release: env["VERSION"],
+      ...(component === undefined ? {} : { component }),
     }),
   );
   reportingDsn = dsn;
@@ -141,7 +237,20 @@ export function reportingServerOptions(config: {
   readonly dsn: string | undefined;
   readonly environment: string;
   readonly release: string | undefined;
+  readonly component?: string | undefined;
 }) {
+  if (
+    config.component !== undefined &&
+    config.dsn !== undefined &&
+    config.release !== undefined
+  ) {
+    void sendErrorCheckIn({
+      dsn: config.dsn,
+      component: config.component,
+      release: config.release,
+      environment: config.environment,
+    });
+  }
   return {
     ...errorsServerOptions(config),
     defaultIntegrations: serverErrorIntegrations(),

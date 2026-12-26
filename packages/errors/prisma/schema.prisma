@@ -22,20 +22,23 @@ enum OutboxKind {
 }
 
 model Project {
-  id                 Int                @id @default(autoincrement())
-  slug               String             @unique
-  name               String
-  publicKey          String             @unique @map("public_key")
-  digestedEventCount BigInt             @default(0) @map("digested_event_count")
-  storedEventCount   Int                @default(0) @map("stored_event_count")
-  alertOnNewIssue    Boolean            @default(true) @map("alert_on_new_issue")
-  alertOnRegression  Boolean            @default(true) @map("alert_on_regression")
-  retentionMaxEvents Int                @default(200) @map("retention_max_events")
-  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  issues             Issue[]
-  fingerprints       IssueFingerprint[]
-  events             Event[]
-  releases           Release[]
+  id                    Int                    @id @default(autoincrement())
+  slug                  String                 @unique
+  name                  String
+  publicKey             String                 @unique @map("public_key")
+  digestedEventCount    BigInt                 @default(0) @map("digested_event_count")
+  storedEventCount      Int                    @default(0) @map("stored_event_count")
+  alertOnNewIssue       Boolean                @default(true) @map("alert_on_new_issue")
+  alertOnRegression     Boolean                @default(true) @map("alert_on_regression")
+  retentionMaxEvents    Int                    @default(200) @map("retention_max_events")
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  issues                Issue[]
+  fingerprints          IssueFingerprint[]
+  events                Event[]
+  releases              Release[]
+  checkIns              CheckIn[]
+  selfTestVerifications SelfTestVerification[]
+  sourceMaps            SourceMap[]
 
   @@map("projects")
 }
@@ -133,4 +136,52 @@ model NotificationOutbox {
 
   @@index([sentAt, nextAttemptAt])
   @@map("notification_outbox")
+}
+
+model CheckIn {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   Int      @map("project_id")
+  component   String
+  release     String
+  environment String   @default("production")
+  checkedInAt DateTime @default(now()) @map("checked_in_at") @db.Timestamptz(6)
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, component, release, environment])
+  @@index([release, component])
+  @@index([projectId, checkedInAt(sort: Desc)])
+  @@map("check_ins")
+}
+
+model SelfTestVerification {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      Int      @map("project_id")
+  eventId        String   @map("event_id")
+  component      String
+  release        String
+  environment    String   @default("production")
+  receivedFields Json     @map("received_fields")
+  verifiedAt     DateTime @default(now()) @map("verified_at") @db.Timestamptz(6)
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, component, release, environment])
+  @@index([release, component])
+  @@index([projectId, verifiedAt(sort: Desc)])
+  @@map("self_test_verifications")
+}
+
+model SourceMap {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId Int      @map("project_id")
+  release   String
+  fileUrl   String   @map("file_url")
+  mapJson   String   @map("map_json")
+  sizeBytes Int      @map("size_bytes")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, release, fileUrl])
+  @@index([projectId, release])
+  @@map("source_maps")
 }

@@ -256,16 +256,16 @@
     "packages/errors": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 11866,
-        "modules": 58,
-        "transitivePairs": 533,
-        "edgesPerModule": 3.12,
-        "exports": 324,
+        "sourceLines": 14006,
+        "modules": 68,
+        "transitivePairs": 735,
+        "edgesPerModule": 3.37,
+        "exports": 401,
         "entryPoints": 3,
-        "versionedIds": 0,
+        "versionedIds": 2,
         "workspaceDeps": 13
       },
-      "reason": "Requirement: render event context/cause chains and Tempo/Loki/Temporal evidence links without loading full payloads on 200-event lists (AI-2400). Existing modules contract.ts, db.ts, and in-memory-mutations.ts already handled schemas and storage, and were split into event-contract.ts, event-context.ts, prisma-events.ts, in-memory-events.ts, and in-memory-outbox.ts because each existing file was at its file-size cap. Deleted in exchange: inline event schemas in contract.ts and inline event/outbox logic in db.ts and in-memory-mutations.ts (~180 lines removed); net modules and pairs rise because five focused modules replace the monolithic files."
+      "reason": "1. Requirement: Phase 2/4 of the Errors plan adds startup check-ins, synthetic self-test verification excluded from issues/alerts, and release-keyed Source Map v3 upload and browser stack symbolication (building on the stacked context/limits/alerts branches). 2. Existing modules: contract.ts, db.ts, in-memory-db.ts, and admin-routes.ts already handle schemas, persistence, and REST routes, but each is near its oxlint file-size cap and none provides Source Map v3 VLQ decoding or self-test/check-in storage, so new pure domain modules (source-map.ts, self-test.ts), contract (verification-contract.ts), storage adapters (prisma-verification.ts, in-memory-verification.ts), and routes (verification-routes.ts) were added. 3. Deleted in exchange: nothing is deleted because startup check-ins, self-test proofs, and source-map symbolication are net-new capabilities with no prior implementation to replace."
     },
     "packages/experiments": {
       "mode": "growing",

@@ -13,6 +13,7 @@
         "src/server/app.test.ts",
         "src/server/ingest-limits.test.ts",
         "src/server/trpc.test.ts",
+        "src/server/verification.test.ts",
         "src/architecture-boundaries.test.ts",
         "--testTimeout",
         "30000",

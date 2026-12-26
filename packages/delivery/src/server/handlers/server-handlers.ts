@@ -109,6 +109,7 @@ export type AppOptions = {
   streamsEnd?: AbortSignal;
   /** Counts requests in flight and logs slow ones, for the memory watch. */
   load?: RequestLoad;
+  errorsApiUrl?: string | undefined;
   qualifyBuild: (
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">;
@@ -136,6 +137,9 @@ export function createServerHandlers(
     ...(options.inspectRecovery === undefined
       ? {}
       : { inspectRecovery: options.inspectRecovery }),
+    ...(options.errorsApiUrl === undefined
+      ? {}
+      : { errorsApiUrl: options.errorsApiUrl }),
   });
   return {
     delivery,

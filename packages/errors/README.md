@@ -66,6 +66,46 @@ are in homelab's `monitoring/rules/errors.ts`:
 `errors_issue_changes_total{project,change}` counts new and regressed issues. No
 rule uses it, because each new issue and regression already sends its own email.
 
+## Startup check-ins and synthetic test errors
+
+Hosted processes prove they booted with error reporting wired by posting a
+startup check-in keyed by `(projectId, component, release, environment)`:
+
+- `POST /api/:projectId/check-ins` (ingest and console listeners, authenticated
+  with the project's DSN public key via `X-Sentry-Auth`, `Authorization`, or
+  `sentry_key`): records `{ component, release, environment }` and updates
+  `checkedInAt` on repeat boots.
+- `POST /api/v1/check-ins` (console listener, machine-token or Tailscale auth)
+  and `GET /api/v1/check-ins?project=&component=&release=&environment=`:
+  record or query check-ins. Delivery queries this endpoint after a release and
+  warns when a check-in is missing, always failing open if Errors is
+  unreachable.
+
+To verify the full scrubber and ingest pipeline without polluting real issues
+or sending alert mail, send an envelope tagged with `errors_self_test: "true"`
+(or `self_test: "true"`). Ingest inspects the arriving fields (exception,
+message, release, environment, component, trace ID, stacktrace, and tag keys),
+stores a proof row queryable at `GET /api/v1/self-tests`, and returns
+`{ id, syntheticTest: true, verified: true, verification }` without creating an
+issue, event, or alert outbox entry.
+
+## Source maps by release
+
+Upload Source Map v3 files keyed by `(project, release, fileUrl)` so minified
+browser stack frames resolve to original sources, line/column numbers, symbol
+names, and `sourcesContent` context lines:
+
+- `POST /api/v1/source-maps` (console listener, machine-token or Tailscale
+  auth): accepts `{ project, release, fileUrl, map }` up to 10 MiB (`413` if
+  larger, `400` if not valid Source Map v3 JSON).
+- `GET /api/v1/source-maps?project=&release=`: lists uploaded source map
+  metadata.
+
+Matching source maps are applied both at ingest time (when rendering
+`stacktraceMd` for stored events and alerts) and at read time (when viewing
+events via `/api/v1/events/:id` or `/stacktrace`, so source maps uploaded after
+an event still symbolicate it).
+
 ## Bootstrap Environment Variables
 
 | Variable                      | Default                                         | Description                                                                       |
@@ -103,6 +143,8 @@ Runtime behavior is controlled through `@shepherdjerred/feature-flags` (`managed
 - `GET /healthz`
 - `OPTIONS /api/:projectId/envelope` & `OPTIONS /api/:projectId/envelope/`
 - `POST /api/:projectId/envelope` & `POST /api/:projectId/envelope/`
+- `OPTIONS /api/:projectId/check-ins` & `OPTIONS /api/:projectId/check-ins/`
+- `POST /api/:projectId/check-ins` & `POST /api/:projectId/check-ins/`
 
 ### Console Listener (`admin-app.ts`)
 
@@ -132,7 +174,10 @@ Runtime behavior is controlled through `@shepherdjerred/feature-flags` (`managed
   - `GET /api/v1/issues/:id/events`
   - `GET /api/v1/events/:id`, `GET /api/v1/events/:id/stacktrace` (`text/markdown` or `?format=json`)
   - `GET /api/v1/releases`, `POST /api/v1/releases`
-- `OPTIONS`/`POST /api/:projectId/envelope(/)` (Sentry envelopes; the same handler as the ingest listener)
+  - `GET /api/v1/check-ins`, `POST /api/v1/check-ins`
+  - `GET /api/v1/self-tests`
+  - `GET /api/v1/source-maps`, `POST /api/v1/source-maps`
+- `OPTIONS`/`POST /api/:projectId/envelope(/)` and `/api/:projectId/check-ins(/)` (same handlers as the ingest listener)
 - Legacy Bugsink redirects: `GET /issues/issue/:uuid(/*)` -> `301 /issues/:uuid`, `GET /issues/:projectId(/)` -> `301 /projects/:slug`
 
 ### REST callers left

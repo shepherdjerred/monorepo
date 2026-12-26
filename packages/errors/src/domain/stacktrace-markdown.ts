@@ -11,6 +11,10 @@ import {
   eventRequestLine,
 } from "#domain/event-context.ts";
 import { extractIssueSummary } from "#domain/fingerprint.ts";
+import {
+  symbolicateEvent,
+  type StoredSourceMapRef,
+} from "#domain/source-map.ts";
 import type {
   EventDetail,
   BreadcrumbView,
@@ -201,8 +205,13 @@ function toStackFrameView(frame: NormalizedStackFrame): StackFrameView {
 export function extractEventDetailViews(
   rawData: Record<string, unknown>,
   stored: { readonly projectSlug: string; readonly timestamp: Date },
+  sourceMaps: readonly StoredSourceMapRef[] = [],
 ): ExtractedEventDetailViews {
-  const normalized = normalizeSentryEventPayload(rawData);
+  const baseNormalized = normalizeSentryEventPayload(rawData);
+  const normalized =
+    sourceMaps.length > 0
+      ? symbolicateEvent(baseNormalized, sourceMaps)
+      : baseNormalized;
   const exceptions: ExceptionView[] = normalized.exceptions.map((exc) => ({
     type: exc.type,
     value: exc.value,

@@ -8,7 +8,15 @@ import {
   evaluateIssueIngestion,
   type OutboxAlertKind,
 } from "#domain/lifecycle.ts";
+import { symbolicateEvent } from "#domain/source-map.ts";
 import { renderStacktraceMarkdown } from "#domain/stacktrace-markdown.ts";
+import type {
+  IngestEventInput,
+  IngestEventResult,
+  StoredCheckInRow,
+  StoredSelfTestRow,
+  StoredSourceMapRow,
+} from "#infrastructure/repository-types.ts";
 import {
   buildNewIssueAttributes,
   constantTimeStringEquals,
@@ -18,10 +26,6 @@ import {
   type StoredIssueRow,
   type StoredProjectRow,
 } from "#infrastructure/repository-helpers.ts";
-import type {
-  IngestEventInput,
-  IngestEventResult,
-} from "#infrastructure/repository-types.ts";
 
 export type StoredReleaseRow = {
   readonly id: string;
@@ -59,6 +63,9 @@ export type InMemoryStore = {
   readonly eventKeyIndex: Map<string, string>;
   readonly releases: Map<string, StoredReleaseRow>;
   readonly outbox: Map<string, StoredOutboxRow>;
+  readonly checkIns: Map<string, StoredCheckInRow>;
+  readonly selfTests: Map<string, StoredSelfTestRow>;
+  readonly sourceMaps: Map<string, StoredSourceMapRow>;
   nextProjectId: number;
   nextIssueNumber: number;
 };
@@ -314,6 +321,22 @@ export function ingestInMemoryEvent(
     decision,
   });
 
+  const releaseSourceMaps =
+    normalizedEvent.release !== null &&
+    normalizedEvent.exceptions.some((exc) => exc.frames.length > 0)
+      ? [...store.sourceMaps.values()]
+          .filter(
+            (sm) =>
+              sm.projectId === project.id &&
+              sm.release === normalizedEvent.release,
+          )
+          .map((sm) => ({ fileUrl: sm.fileUrl, mapJson: sm.mapJson }))
+      : [];
+  const renderedEvent =
+    releaseSourceMaps.length > 0
+      ? symbolicateEvent(normalizedEvent, releaseSourceMaps)
+      : normalizedEvent;
+
   const eventUuid = crypto.randomUUID();
   store.events.set(eventUuid, {
     id: eventUuid,
@@ -328,7 +351,7 @@ export function ingestInMemoryEvent(
     level: normalizedEvent.level,
     transaction: normalizedEvent.transaction,
     data: structuredClone(normalizedEvent.rawData),
-    stacktraceMd: renderStacktraceMarkdown(normalizedEvent),
+    stacktraceMd: renderStacktraceMarkdown(renderedEvent),
   });
   store.eventKeyIndex.set(dedupeKey, eventUuid);
 

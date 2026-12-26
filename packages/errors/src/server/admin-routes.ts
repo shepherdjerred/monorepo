@@ -10,6 +10,7 @@ import {
   type AdminApiDeps,
   type AdminFailureKind,
 } from "#server/admin-operations.ts";
+import { registerVerificationRoutes } from "#server/verification-routes.ts";
 import {
   BulkUpdateIssuesInputSchema,
   CreateProjectInputSchema,
@@ -323,5 +324,10 @@ export function registerAdminApiRoutes(
     return created === null
       ? c.json({ error: "Project not found." }, 404)
       : c.json(created, 201);
+  });
+
+  registerVerificationRoutes(app, deps, {
+    isAuthorizedMutation,
+    parseJsonBody,
   });
 }

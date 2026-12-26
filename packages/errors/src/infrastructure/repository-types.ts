@@ -1,5 +1,6 @@
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
 import type { OutboxAlertKind } from "#domain/lifecycle.ts";
+import type { StoredSourceMapRef } from "#domain/source-map.ts";
 import type { CanonicalProjectSeed } from "#infrastructure/seed-projects.ts";
 import type {
   BulkUpdateIssuesInput,
@@ -21,6 +22,75 @@ import type {
   Viewer,
 } from "#shared/contract.ts";
 import type { EventDetail, EventListResponse } from "#shared/event-contract.ts";
+import type {
+  AdminCheckInInput,
+  CheckInItem,
+  CheckInListQuery,
+  CheckInListResponse,
+  SelfTestListQuery,
+  SelfTestListResponse,
+  SelfTestReceivedFields,
+  SelfTestVerificationItem,
+  SourceMapListQuery,
+  SourceMapListResponse,
+  SourceMapSummary,
+} from "#shared/verification-contract.ts";
+
+export type RecordCheckInInput = {
+  readonly projectId: number;
+  readonly component: string;
+  readonly release: string;
+  readonly environment: string;
+  readonly checkedInAt?: Date | undefined;
+};
+
+export type RecordSelfTestInput = {
+  readonly projectId: number;
+  readonly eventId: string;
+  readonly component: string;
+  readonly release: string;
+  readonly environment: string;
+  readonly receivedFields: SelfTestReceivedFields;
+  readonly verifiedAt?: Date | undefined;
+};
+
+export type UpsertSourceMapInput = {
+  readonly project: string | number;
+  readonly release: string;
+  readonly fileUrl: string;
+  readonly mapJson: string;
+  readonly sizeBytes: number;
+};
+
+export type StoredCheckInRow = {
+  readonly id: string;
+  readonly projectId: number;
+  readonly component: string;
+  readonly release: string;
+  readonly environment: string;
+  readonly checkedInAt: Date;
+};
+
+export type StoredSelfTestRow = {
+  readonly id: string;
+  readonly projectId: number;
+  readonly eventId: string;
+  readonly component: string;
+  readonly release: string;
+  readonly environment: string;
+  readonly receivedFields: SelfTestReceivedFields;
+  readonly verifiedAt: Date;
+};
+
+export type StoredSourceMapRow = {
+  readonly id: string;
+  readonly projectId: number;
+  readonly release: string;
+  readonly fileUrl: string;
+  readonly mapJson: string;
+  readonly sizeBytes: number;
+  readonly updatedAt: Date;
+};
 
 export type RepositoryUrlOptions = {
   readonly publicIngestOrigin?: string | undefined;
@@ -193,6 +263,31 @@ export type ErrorsRepository = {
   readonly createRelease: (
     input: CreateReleaseInput,
   ) => Promise<ReleaseItem | null>;
+  readonly recordCheckIn: (
+    input: RecordCheckInInput,
+  ) => Promise<CheckInItem | null>;
+  readonly recordCheckInByProjectRef: (
+    input: AdminCheckInInput,
+  ) => Promise<CheckInItem | null>;
+  readonly listCheckIns: (
+    query: CheckInListQuery,
+  ) => Promise<CheckInListResponse>;
+  readonly recordSelfTest: (
+    input: RecordSelfTestInput,
+  ) => Promise<SelfTestVerificationItem | null>;
+  readonly listSelfTests: (
+    query: SelfTestListQuery,
+  ) => Promise<SelfTestListResponse>;
+  readonly upsertSourceMap: (
+    input: UpsertSourceMapInput,
+  ) => Promise<SourceMapSummary | null>;
+  readonly listSourceMaps: (
+    query: SourceMapListQuery,
+  ) => Promise<SourceMapListResponse>;
+  readonly getSourceMapsForRelease: (
+    projectId: number,
+    release: string,
+  ) => Promise<StoredSourceMapRef[]>;
   readonly upsertImportedProject: (
     input: ImportedProjectInput,
   ) => Promise<void>;
