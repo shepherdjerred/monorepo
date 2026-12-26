@@ -12,7 +12,10 @@ import {
 } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { filterReleasesForComponent } from "#activities/ops/renovate-delta/tag-matching.ts";
 import { manualOnlyReason, platformVerificationReason } from "./manual-only.ts";
-import type { AdvisoryImpact } from "./ranking-advisories.ts";
+import {
+  extractReleaseAdvisories,
+  type AdvisoryImpact,
+} from "./ranking-advisories.ts";
 import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
 import { independentParts } from "./ranking-lookup/ranking-partition.ts";
 import { candidateId, targetKey, type LookupTarget } from "./ranking-report.ts";
@@ -29,6 +32,7 @@ export type ReleaseEvidence = {
   readonly urls: string[];
   readonly complete: boolean;
   readonly sourceStatus?: ReleaseSourceStatus;
+  readonly advisories?: readonly string[];
 };
 
 type AssessmentEvidence = {
@@ -94,6 +98,7 @@ export function extractReleaseEvidence(
           Infinity) <= 0,
     );
   const effectiveComplete = !emptyBodies && lowerCovered && complete;
+  const advisories = extractReleaseAdvisories(matching);
   return {
     complete: effectiveComplete,
     sourceStatus: emptyBodies ? "empty-notes" : "ok",
@@ -102,6 +107,7 @@ export function extractReleaseEvidence(
         release.body,
       ),
     ),
+    ...(advisories.length === 0 ? {} : { advisories }),
     urls: (withNotes.length > 0 ? withNotes : matching)
       .slice(0, 4)
       .flatMap((release) => {
@@ -247,16 +253,18 @@ function classifyGroup(input: {
     ...new Set(targets.map((target) => target.packageName)),
   ].sort();
   const paths = new Set(targets.map((target) => target.filePath));
-  const fixed = new Set(
-    entries.flatMap((entry) => evidence.advisories.get(entry)?.fixed ?? []),
-  );
-  const added = new Set(
-    entries.flatMap((entry) => evidence.advisories.get(entry)?.added ?? []),
-  );
   const releaseNotes = entries.flatMap((entry) => {
     const impact = evidence.releases.get(entry);
     return impact === undefined ? [] : [impact];
   });
+  const added = new Set(
+    entries.flatMap((entry) => evidence.advisories.get(entry)?.added ?? []),
+  );
+  const fixed = new Set([
+    ...entries.flatMap((entry) => evidence.advisories.get(entry)?.fixed ?? []),
+    ...releaseNotes.flatMap((release) => release.advisories ?? []),
+  ]);
+  for (const id of added) fixed.delete(id);
   const manualBlockers = [
     ...new Set(
       entries.flatMap((entry) =>
@@ -338,7 +346,7 @@ function classifyGroup(input: {
     rationale,
     evidenceUrls: [
       ...new Set([
-        ...[...fixed, ...added].map(
+        ...[...[...fixed].slice(0, 4), ...[...added].slice(0, 4)].map(
           (id) => `https://osv.dev/vulnerability/${encodeURIComponent(id)}`,
         ),
         ...releaseNotes.flatMap((release) => release.urls),
