@@ -1,0 +1,37 @@
+# Builds a standalone Bun AOT native executable for agent-statusline on Windows.
+# Source hash: {{ include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "dot_local/share/agent-statusline.mjs") | sha256sum }}
+# Build flags: --compile --aot --trim
+$ErrorActionPreference = 'Stop'
+
+$DestDir = '{{ .chezmoi.destDir | replace "'" "''" }}'
+$SrcScript = Join-Path $DestDir '.local\share\agent-statusline.mjs'
+$BinDir = Join-Path $DestDir '.local\bin'
+$OutExe = Join-Path $BinDir 'agent-statusline.exe'
+$TmpExe = Join-Path $BinDir "agent-statusline.$([System.Guid]::NewGuid().ToString('N')).tmp.exe"
+
+if (-not (Test-Path -LiteralPath $SrcScript -PathType Leaf)) {
+    throw "Missing agent-statusline source script: $SrcScript"
+}
+
+$BunExe = Join-Path $BinDir 'bun.exe'
+if (-not (Test-Path -LiteralPath $BunExe -PathType Leaf)) {
+    $cmd = Get-Command bun.exe -ErrorAction Stop
+    $BunExe = $cmd.Source
+}
+
+New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+
+try {
+    & $BunExe build --compile --aot --trim $SrcScript --outfile $TmpExe
+    if ($LASTEXITCODE -ne 0) {
+        throw "bun build --compile --aot --trim failed with exit code $LASTEXITCODE"
+    }
+    if (-not (Test-Path -LiteralPath $TmpExe -PathType Leaf)) {
+        throw "Expected compiled binary at $TmpExe"
+    }
+    Move-Item -LiteralPath $TmpExe -Destination $OutExe -Force
+} finally {
+    if (Test-Path -LiteralPath $TmpExe -PathType Leaf) {
+        Remove-Item -LiteralPath $TmpExe -Force -ErrorAction SilentlyContinue
+    }
+}
