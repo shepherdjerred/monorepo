@@ -13,10 +13,12 @@ import org.bukkit.Server;
  * @param replies messages and main-thread completion
  * @param time the clock, for confirmations and cooldowns
  * @param confirmWindow how long a two-step confirmation stays open
+ * @param refusals says why a purchase was refused
  */
 record Paper(
     Server server,
     PlayerDirectory players,
     Replies replies,
     InstantSource time,
-    Duration confirmWindow) {}
+    Duration confirmWindow,
+    Refusals refusals) {}

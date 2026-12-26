@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.essentials.adapter.files.FieldGuides;
 import com.shepherdjerred.thestorm.essentials.adapter.files.SavedRespawn;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
@@ -152,7 +153,8 @@ public final class EssentialsPaper {
                     .require(com.shepherdjerred.thestorm.core.players.VisitPass.class),
                 context
                     .services()
-                    .require(com.shepherdjerred.thestorm.core.world.TravelIntents.class)),
+                    .require(com.shepherdjerred.thestorm.core.world.TravelIntents.class),
+                context.services().require(EarningTips.class)),
             teleports.warmup());
     context
         .services()

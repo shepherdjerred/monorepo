@@ -3,10 +3,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 
 /** The one-time note sent after a player's first automatic lock, with a click to the settings. */
 final class PlacementTip {
@@ -15,13 +12,17 @@ final class PlacementTip {
 
   private PlacementTip() {}
 
-  /** Says who the new lock opens for, then offers {@code /lock settings}. */
-  static Component message(Lock.Options starting) {
-    var settings =
-        Component.text(COMMAND, NamedTextColor.AQUA, TextDecoration.UNDERLINED)
-            .clickEvent(ClickEvent.runCommand(COMMAND))
-            .hoverEvent(HoverEvent.showText(Component.text(TownsCopy.lockTipHover())));
-    return Notices.info(Notices.LOCKS, TownsCopy.lockTipPrefix(who(starting))).append(settings);
+  /**
+   * Says who the new lock opens for, then offers {@code /lock settings}. A player {@code inTown}
+   * whose lock is shared also learns that town mates can open it and how to stop that.
+   */
+  static Component message(Lock.Options starting, boolean inTown) {
+    var tip = Notices.info(Notices.LOCKS, who(starting) + " ");
+    if (inTown && starting.sharedWithTown()) {
+      tip = tip.append(LockHints.sharedWithTown()).append(Component.space());
+    }
+    return tip.append(Component.text(TownsCopy.lockTipSettings(), NamedTextColor.GRAY))
+        .append(LockHints.command(COMMAND, TownsCopy.lockTipHover()));
   }
 
   private static String who(Lock.Options starting) {

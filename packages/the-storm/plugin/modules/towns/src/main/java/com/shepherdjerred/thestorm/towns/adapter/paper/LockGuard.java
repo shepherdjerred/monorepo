@@ -106,6 +106,11 @@ final class LockGuard {
     return keptAt(entity.getLocation().getBlock());
   }
 
+  /** True when {@code player} belongs to a town or camp, whose members share new locks. */
+  boolean inTown(UUID player) {
+    return towns.townOf(player).isPresent();
+  }
+
   /** A lock stored at {@code block} even when that block is not itself a container. */
   @Nullable Lock keptAt(Block block) {
     if (isSealed(block.getWorld())) {
@@ -135,7 +140,7 @@ final class LockGuard {
                 new LockAccess.Approach(
                     landTown(block),
                     knowsPassword(player.getUniqueId(), lock),
-                    inGroup(player, lock)));
+                    LockGroups.includes(player, lock)));
     if (allowed.isPresent()) {
       return true;
     }
@@ -241,7 +246,9 @@ final class LockGuard {
   private boolean permits(Player actor, List<Block> blocks, Operation operation) {
     var who = Guard.actor(actor);
     return permits(
-        blocks, operation, new Who(who.player(), who.bypass(), lock -> inGroup(actor, lock)));
+        blocks,
+        operation,
+        new Who(who.player(), who.bypass(), lock -> LockGroups.includes(actor, lock)));
   }
 
   private boolean permits(UUID player, boolean bypass, List<Block> blocks, Operation operation) {
@@ -276,16 +283,6 @@ final class LockGuard {
       }
     }
     return true;
-  }
-
-  private static boolean inGroup(Player player, Lock lock) {
-    for (var group : lock.options().groups()) {
-      var node = "thestorm.towns.lock.group." + group;
-      if (player.isPermissionSet(node) && player.hasPermission(node)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private boolean report(Player player, List<Block> blocks, Operation operation) {
@@ -451,7 +448,9 @@ final class LockGuard {
         actor.player(),
         actor.bypass(),
         new LockAccess.Approach(
-            landTown(block), knowsPassword(actor.player(), lock), inGroup(player, lock)));
+            landTown(block),
+            knowsPassword(actor.player(), lock),
+            LockGroups.includes(player, lock)));
   }
 
   /** Offline automation uses durable owner/trust/town rights, without online permission groups. */

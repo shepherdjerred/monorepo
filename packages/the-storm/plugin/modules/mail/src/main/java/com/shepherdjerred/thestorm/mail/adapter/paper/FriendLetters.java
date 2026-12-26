@@ -157,7 +157,7 @@ final class FriendLetters {
     for (var recipient : delivered) {
       var online = context.plugin().getServer().getPlayer(recipient);
       if (online != null)
-        online.sendMessage(Component.text(MailCopy.letterArrived(actor.getName())));
+        online.sendMessage(LetterCommands.opensInbox(MailCopy.letterArrived(actor.getName())));
     }
   }
 

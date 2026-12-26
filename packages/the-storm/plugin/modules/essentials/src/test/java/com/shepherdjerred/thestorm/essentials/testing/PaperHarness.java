@@ -97,6 +97,9 @@ public final class PaperHarness implements AutoCloseable {
     services.provide(
         CatalogCommands.class, CatalogCommands.load(PaperHarness.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
+    services.provide(
+        com.shepherdjerred.thestorm.economy.app.EarningTips.class,
+        new com.shepherdjerred.thestorm.economy.app.EarningTips(harness.clock));
     services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, harness.metrics);
     database.migrate("core", SqlPlayerDirectory.class.getClassLoader());
     services.provide(PlayerDirectory.class, harness.players);

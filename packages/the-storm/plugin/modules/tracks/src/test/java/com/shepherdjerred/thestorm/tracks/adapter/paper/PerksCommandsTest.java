@@ -165,9 +165,11 @@ final class PerksCommandsTest {
     var alice = join("Alice");
 
     server.dispatchCommand(alice, "perks buy mechanic");
-
-    assertThat(awaitLine(alice, "You need"))
+    assertThat(awaitLine(alice, "Earn crystals from"))
         .contains("[Tracks]: You need 200 crystals and have 0 crystals.");
+
+    server.dispatchCommand(alice, "perks buy mechanic");
+    assertThat(awaitLine(alice, "You need")).noneMatch(line -> line.contains("Earn crystals from"));
   }
 
   @Test

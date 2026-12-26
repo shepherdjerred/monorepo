@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.economy.app.LedgerWallets;
 import com.shepherdjerred.thestorm.economy.domain.EconomyConfig;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -31,7 +32,8 @@ public final class EconomyPaper {
                 context.services().require(PlayerDirectory.class),
                 PlayerNames.from(context),
                 context.analytics(),
-                IgnoreLookup.from(context.services())));
+                IgnoreLookup.from(context.services()),
+                context.services().require(EarningTips.class)));
     context
         .lifecycle()
         .registerEventHandler(
