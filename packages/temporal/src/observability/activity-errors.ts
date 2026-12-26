@@ -37,7 +37,7 @@ type ActivityScope = {
   readonly tags: ActivityTags;
 };
 
-const activityScope = new AsyncLocalStorage<ActivityScope>();
+const activityScope = new AsyncLocalStorage<ActivityScope | undefined>();
 type ReportActivityError = (
   /** The error that failed the Activity, before any wrapper replaced it. */
   error: unknown,
@@ -50,6 +50,11 @@ type ReportActivityError = (
 /** Identifies the running Activity on every event it reports. */
 export function currentActivityTags(): ActivityTags {
   return activityScope.getStore()?.tags ?? {};
+}
+
+/** For an Activity that reports about other Workflows than its own. */
+export function withoutActivityTags(report: () => void): void {
+  activityScope.run(undefined, report);
 }
 
 function tagsOf(info: ActivityInfo): ActivityTags {
