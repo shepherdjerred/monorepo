@@ -208,7 +208,7 @@ definitions:
   title_arena_champion_mini: "<gradient:#ff5555:#ffd700>Arena Champion</gradient>"
   title_arena_champion_hint: "Reach Arena Wave 50"
   title_staff_name: "Staff"
-  title_staff_mini: "<gradient:#4dccc4:#ffd700>Staff</gradient>"
+  title_staff_mini: "<#4dccc4>Staff</#4dccc4>"
   title_staff_hint: "Storm staff"
   track_tier_peddler_name: "Peddler"
   track_tier_peddler_mini: "<yellow>Peddler</yellow>"

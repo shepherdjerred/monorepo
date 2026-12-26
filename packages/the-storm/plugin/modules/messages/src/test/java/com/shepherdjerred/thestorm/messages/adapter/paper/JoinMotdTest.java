@@ -25,8 +25,8 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 final class JoinMotdTest {
 
   private static final String FIRST_JOIN = "<#4DCCC4><player></#4DCCC4> joined for the first time!";
-  private static final PlayerPresentation.Tab TAB =
-      new PlayerPresentation.Tab(Component.text("header"), Component.text("footer"));
+  private static final TabFrame TAB =
+      new TabFrame(Component.text("header"), Component.text("footer"));
 
   private static final List<Component> LINES =
       List.of(
@@ -56,7 +56,7 @@ final class JoinMotdTest {
   @Test
   void sendsJoinMotdToHumanPlayersOnJoin() {
     var presentation =
-        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
+        new PlayerPresentation(LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var player = server.addPlayer("Steve");
 
     presentation.onJoin(new PlayerJoinEvent(player, Component.empty()));
@@ -71,7 +71,7 @@ final class JoinMotdTest {
   @Test
   void replacesJoinMessageOnlyOnFirstJoin() {
     var presentation =
-        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
+        new PlayerPresentation(LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var newcomer = new PlayerMock(server, "Newcomer", randomUUID());
     var firstJoin = new PlayerJoinEvent(newcomer, Component.text("Newcomer joined the game"));
 
@@ -98,7 +98,7 @@ final class JoinMotdTest {
   @Test
   void escapesPlayerNamesInFirstJoinMessage() {
     var presentation =
-        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
+        new PlayerPresentation(LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var player = new PlayerMock(server, "<red>Alex", randomUUID());
     var event = new PlayerJoinEvent(player, Component.text("joined"));
 
@@ -110,7 +110,7 @@ final class JoinMotdTest {
   @Test
   void skipsJoinMotdForCitizensNpcs() {
     var presentation =
-        new PlayerPresentation(TAB, LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
+        new PlayerPresentation(LINES, FIRST_JOIN, new SeasonalPresence(ignored -> {}));
     var npc =
         new PlayerMock(server, "Bot", randomUUID()) {
           @Override
@@ -154,7 +154,7 @@ final class JoinMotdTest {
   void addsTheSeasonToTheJoinBannerAndTabWithoutReplacingTheirOrdinaryCopy() {
     var player = new TabPlayer(server);
     var presence = new SeasonalPresence(lines -> TAB.show(player, lines));
-    var presentation = new PlayerPresentation(TAB, LINES, FIRST_JOIN, presence);
+    var presentation = new PlayerPresentation(LINES, FIRST_JOIN, presence);
     var season =
         new SeasonalPresence.Lines(
             Component.text("Seasonal MOTD"),
@@ -172,7 +172,7 @@ final class JoinMotdTest {
         .isEqualTo("[The Storm]: Discord: https://discord.gg/TvTCcWnYUT");
     assertThat(plain(player.nextComponentMessage())).isEqualTo("Welcome to the Winter Vigil");
     assertThat(player.nextComponentMessage()).isNull();
-    assertThat(plain(player.header)).isEqualTo("header");
+    assertThat(plain(player.header)).startsWith("header\n");
     assertThat(plain(player.footer)).isEqualTo("footer\nVigil tab");
 
     presence.clear();
@@ -180,9 +180,28 @@ final class JoinMotdTest {
     assertThat(player.nextComponentMessage()).isNull();
   }
 
+  @Test
+  void theTabFrameCountsPlayersAndIsSentOnlyWhenItChanges() {
+    server.setMaxPlayers(20);
+    var player = new TabPlayer(server);
+    server.addPlayer(player);
+
+    TAB.show(player, Optional.empty());
+    TAB.show(player, Optional.empty());
+    assertThat(plain(player.header)).isEqualTo("header\n1/20 online");
+    assertThat(plain(player.footer)).isEqualTo("footer");
+    assertThat(player.sent).isEqualTo(1);
+
+    server.addPlayer("Steve");
+    TAB.show(player, Optional.empty());
+    assertThat(plain(player.header)).isEqualTo("header\n2/20 online");
+    assertThat(player.sent).isEqualTo(2);
+  }
+
   private static final class TabPlayer extends PlayerMock {
     private Component header = Component.empty();
     private Component footer = Component.empty();
+    private int sent;
 
     TabPlayer(ServerMock server) {
       super(server, "Vigil", randomUUID());
@@ -192,6 +211,17 @@ final class JoinMotdTest {
     public void sendPlayerListHeaderAndFooter(Component header, Component footer) {
       this.header = header;
       this.footer = footer;
+      sent++;
+    }
+
+    @Override
+    public Component playerListHeader() {
+      return header;
+    }
+
+    @Override
+    public Component playerListFooter() {
+      return footer;
     }
   }
 

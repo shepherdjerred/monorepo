@@ -11,12 +11,11 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
- * Renders a {@link WelcomeBack} as chat lines with clickable commands and links, and as the plain
- * text of the matching letter. Names and towns are inserted as text, never parsed as MiniMessage.
+ * Renders a {@link WelcomeBack} as the plain text of its letter, and as a short chat greeting that
+ * points at that letter. Names and towns are inserted as text, never parsed as MiniMessage.
  */
 final class WelcomeMessages {
 
@@ -29,30 +28,22 @@ final class WelcomeMessages {
     this.config = config;
   }
 
-  /** Each part of the welcome, greeting first, in the order chat and the letter show them. */
+  /** Each part of the welcome, greeting first, in the order the letter shows them. */
   List<Component> sections(WelcomeBack plan) {
     var sections = new ArrayList<Component>();
     sections.add(greeting(plan.greeting()));
     if (plan.ogTitle()) {
       sections.add(
           MiniCopy.render(
-              ReturningCopy.richWelcomeOgTitle(),
-              MiniCopy.component(
-                  "command",
-                  suggest("/title og <text>", "/title og ", ReturningCopy.welcomeHoverOg()))));
+              ReturningCopy.richWelcomeOgTitle(), MiniCopy.text("command", "/title og <text>")));
     }
     sections.add(town(plan.town()));
     sections.add(
         MiniCopy.render(
             ReturningCopy.richWelcomeDiscord(),
-            MiniCopy.component("invite", url(config.discordInviteUrl())),
-            MiniCopy.component(
-                "command",
-                suggest(
-                    "/discord link <code>",
-                    "/discord link ",
-                    ReturningCopy.welcomeHoverSuggest("/discord link")))));
-    var register = MiniCopy.component("register", url(config.forumRegisterUrl()));
+            MiniCopy.text("invite", config.discordInviteUrl()),
+            MiniCopy.text("command", "/discord link <code>")));
+    var register = MiniCopy.text("register", config.forumRegisterUrl());
     sections.add(
         plan.forumName()
             .map(forum ->
@@ -62,16 +53,10 @@ final class WelcomeMessages {
     return List.copyOf(sections);
   }
 
-  /** The chat lines: the labelled greeting, then each further section on its own line. */
+  /** The chat lines: the labelled greeting, then where to read everything else. */
   List<Component> chat(List<Component> sections) {
-    var lines = new ArrayList<Component>();
-    lines.add(HouseStyle.success(ReturningCopy.welcomeLabel(), sections.getFirst()));
-    for (var section : sections.subList(1, sections.size())) {
-      lines.add(
-          Component.text(" » ", NamedTextColor.DARK_GRAY)
-              .append(section.colorIfAbsent(NamedTextColor.GRAY)));
-    }
-    lines.add(
+    return List.of(
+        HouseStyle.success(ReturningCopy.welcomeLabel(), sections.getFirst()),
         Component.text(" » ", NamedTextColor.DARK_GRAY)
             .append(
                 MiniCopy.render(
@@ -79,7 +64,6 @@ final class WelcomeMessages {
                         MiniCopy.component(
                             "command", run("/mail", ReturningCopy.welcomeHoverRun("/mail"))))
                     .colorIfAbsent(NamedTextColor.GRAY)));
-    return List.copyOf(lines);
   }
 
   /** The letter: the same sections as plain text, trimmed from the end to {@code maxLength}. */
@@ -111,40 +95,22 @@ final class WelcomeMessages {
           MiniCopy.render(
               ReturningCopy.richWelcomeTownOwned(),
               MiniCopy.text("town", name),
-              MiniCopy.component("command", run("/town", ReturningCopy.welcomeHoverRun("/town"))));
+              MiniCopy.text("command", "/town"));
       case WelcomeBack.Town.Reclaimable(var names) ->
           MiniCopy.render(
               names.size() == 1
                   ? ReturningCopy.richWelcomeTownReclaimableOne()
                   : ReturningCopy.richWelcomeTownReclaimableMany(),
               MiniCopy.text("towns", String.join(", ", names)),
-              MiniCopy.component(
-                  "command",
-                  suggest("/ticket", "/ticket ", ReturningCopy.welcomeHoverSuggest("/ticket"))));
+              MiniCopy.text("command", "/ticket"));
       case WelcomeBack.Town.Homes() ->
-          MiniCopy.render(
-              ReturningCopy.richWelcomeHomes(),
-              MiniCopy.component(
-                  "command", run("/homes", ReturningCopy.welcomeHoverRun("/homes"))));
+          MiniCopy.render(ReturningCopy.richWelcomeHomes(), MiniCopy.text("command", "/homes"));
     };
   }
 
   private static Component run(String command, String hover) {
-    return clickable(command, ClickEvent.runCommand(command), hover);
-  }
-
-  private static Component suggest(String shown, String typed, String hover) {
-    return clickable(shown, ClickEvent.suggestCommand(typed), hover);
-  }
-
-  private static Component url(String url) {
-    return clickable(url, ClickEvent.openUrl(url), ReturningCopy.welcomeHoverOpen(url))
-        .decorate(TextDecoration.UNDERLINED);
-  }
-
-  private static Component clickable(String shown, ClickEvent<?> click, String hover) {
-    return Component.text(shown, HouseStyle.BRAND)
-        .clickEvent(click)
+    return Component.text(command, HouseStyle.BRAND)
+        .clickEvent(ClickEvent.runCommand(command))
         .hoverEvent(HoverEvent.showText(Component.text(hover)));
   }
 }

@@ -27,9 +27,6 @@ import org.junit.jupiter.api.Test;
 
 final class DiscordRelayTest {
 
-  private static final String MATCH_LINKS =
-      "\n[LiveMap](https://livemap.ts-mc.net/) · [Stats](https://stats.ts-mc.net/)";
-
   static final DiscordConfig CONFIG =
       new DiscordConfig(
           "DISCORD_BOT_TOKEN",
@@ -541,11 +538,10 @@ final class DiscordRelayTest {
 
   @Test
   void postsServerEvents() {
-    var alice = UUID.randomUUID();
     relay.onJoin("Alice");
     relay.onLeave("Alice");
-    relay.onDeath("Alice was slain by Zombie", alice, "Alice");
-    relay.onDeath(" ", alice, "Alice");
+    relay.onDeath("Alice was slain by Zombie");
+    relay.onDeath(" ");
     relay.onAdvancement("Alice", "story/mine_stone", "Stone Age", true);
     relay.onAdvancement("Alice", "recipes/misc/torch", "", false);
     relay.onAdvancement("Alice", "story/secret", "Hidden", false);
@@ -557,10 +553,7 @@ final class DiscordRelayTest {
         .containsExactly(
             "**Alice** joined",
             "**Alice** left",
-            "Alice was slain by Zombie\n[LiveMap](https://livemap.ts-mc.net/?player=Alice)"
-                + " · [Stats](https://stats.ts-mc.net/player/"
-                + alice
-                + ")",
+            "Alice was slain by Zombie",
             "**Alice** got **Stone Age**",
             "The Storm is online",
             "Storm\\*night\\* until Nov 2",
@@ -611,8 +604,8 @@ final class DiscordRelayTest {
         .containsExactly(
             "PING[123456789012345678] <@&123456789012345678> **Alice\\_** opened a Search and"
                 + " Destroy lobby",
-            "Desert \\*Ruins\\*: **Red Team** won in 12m 5s. GG Alice, bob" + MATCH_LINKS,
-            "Docks: draw after 42s: alice, Carol" + MATCH_LINKS);
+            "Desert \\*Ruins\\*: **Red Team** won in 12m 5s. GG Alice, bob",
+            "Docks: draw after 42s: alice, Carol");
   }
 
   @Test
@@ -655,21 +648,20 @@ final class DiscordRelayTest {
     assertThat(posts)
         .containsExactly(
             "Rust\\*works\\* boss wave 30: The Foreman",
-            "Rustworks (Ominous II) over at 34: Alice (34), bob (31)" + MATCH_LINKS,
-            "Rustworks (Ominous II) record 50: Carol (50)" + MATCH_LINKS);
+            "Rustworks (Ominous II) over at 34: Alice (34), bob (31)",
+            "Rustworks (Ominous II) record 50: Carol (50)");
   }
 
   @Test
   void postsTownQuestAndSkillMilestones() {
     var town = UUID.randomUUID();
     var alice = UUID.randomUUID();
-    var bob = UUID.randomUUID();
     var map = "https://livemap.ts-mc.net/#world:8:64:-8:250:0:0:0:0:perspective";
     relay.onTownFounded("Rivers*end*", alice, "Alice", map);
     relay.onTownGrew(town, "Riversend", 24, map);
     relay.onTownGrew(town, "Riversend", 25, map);
     relay.onTownGrew(town, "Riversend", 25, map);
-    relay.onQuestMilestone(bob, "Bob", "The Storm Watch");
+    relay.onQuestMilestone("Bob", "The Storm Watch");
     relay.onSkillLevelUp("Carol", "Mining", 98, 99);
     relay.onSkillLevelUp("Carol", "Mining", 99, 201);
 
@@ -681,10 +673,7 @@ final class DiscordRelayTest {
                 + alice
                 + ")",
             "Riversend claims 25\n[LiveMap](" + map + ") · [Stats](https://stats.ts-mc.net/)",
-            "**Bob** completed The Storm Watch\n[LiveMap](https://livemap.ts-mc.net/?player=Bob)"
-                + " · [Stats](https://stats.ts-mc.net/player/"
-                + bob
-                + ")",
+            "**Bob** completed The Storm Watch",
             "**Carol** Mining 200");
   }
 
@@ -780,9 +769,9 @@ final class DiscordRelayTest {
 
     assertThat(posts)
         .containsExactly(
-            "Docks: draw after 42s: Alice, Bob" + MATCH_LINKS,
+            "Docks: draw after 42s: Alice, Bob",
             "DM42 Docks: draw after 42s: Alice, Bob",
-            "Rustworks (Ominous I) over at 4: Alice (4), Bob (3)" + MATCH_LINKS,
+            "Rustworks (Ominous I) over at 4: Alice (4), Bob (3)",
             "DM42 Rustworks (Ominous I) over at 4: Alice (4), Bob (3)");
   }
 
