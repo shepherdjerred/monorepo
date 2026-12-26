@@ -107,3 +107,15 @@ test.each([
     untraced: [],
   });
 });
+
+test("reports a container with no Dockerfile as not running the source", async () => {
+  await write({
+    [SERVICE]: "createConsoleServer({});",
+  });
+  expect(
+    await checkTraceEntryPoints(root, new Map([["example", SERVICE]])),
+  ).toEqual({
+    misnamed: [`example does not run ${SERVICE}`],
+    untraced: [],
+  });
+});
