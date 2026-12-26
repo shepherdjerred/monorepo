@@ -57,12 +57,12 @@ RUN XDG_CACHE_HOME=/out/renovate-cache bun install --frozen-lockfile \
   --filter '@homelab/cdk8s' \
   --filter '@shepherdjerred/toolkit'
 
-# Seed the locked Temporal SDK's time-skipping server for offline verification.
-FROM deps AS renovate-test-server
-COPY --from=renovate-node /usr/local/bin/node /usr/local/bin/node
+# Seed Temporal's time-skipping server on renovate-node (has libatomic1 for Node 26) with deps CA certs.
+FROM renovate-node AS renovate-test-server
+COPY --from=deps /etc/ssl/certs /etc/ssl/certs
+COPY --from=deps /app /app
 WORKDIR /app/packages/temporal
-RUN mkdir -p /out/temporal-test-server \
-    && TMPDIR=/out/temporal-test-server node --input-type=module -e 'import { TestWorkflowEnvironment } from "@temporalio/testing"; const environment = await TestWorkflowEnvironment.createTimeSkipping(); await environment.teardown();' \
+RUN mkdir -p /out/temporal-test-server && TMPDIR=/out/temporal-test-server node --input-type=module -e 'import { TestWorkflowEnvironment } from "@temporalio/testing"; const environment = await TestWorkflowEnvironment.createTimeSkipping(); await environment.teardown();' \
     && test -x "$(find /out/temporal-test-server -type f -name 'temporal-test-server-sdk-typescript-*')"
 
 # ── build: Git-ignored shared dist artifacts and the Argo CD bundle ──────────
