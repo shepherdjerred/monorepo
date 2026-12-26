@@ -81,7 +81,9 @@ const DEFINITION = {
   mergeTrainEnabled: {
     schema: z.boolean(),
     sources: ["flag", "default"],
-    default: managedBooleanDefault("merge-train-enabled"),
+    // Off without Flags, though production is on: Woodpecker then runs full
+    // checks on every PR, and Hub must land PRs one batch at a time to match.
+    default: DEFAULT_MERGE_TRAIN_CONFIG.enabled,
     names: { flag: "merge-train-enabled" },
   },
   mergeTrainFlakeRetryEnabled: {
