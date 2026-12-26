@@ -3,6 +3,7 @@ import { XMLParser } from "fast-xml-parser";
 import { SyntaxValidator } from "fast-xml-validator";
 import path from "node:path";
 import { z } from "zod";
+import { isCancelledExit } from "./ci-reporting.ts";
 
 const XmlValueSchema = z.json();
 const junitParser = new XMLParser({
@@ -91,7 +92,8 @@ function numericSuiteAttribute(
 
 // Combines per-class JUnit files into one <testsuites> document, keeping each
 // <testsuite> (and its failures, errors, and skips) intact. A failed run whose
-// reports record no failure gains an invocation failure, as Cargo's does.
+// reports record no failure gains an invocation failure, or a skip when CI
+// cancelled it, as Cargo's does.
 export function mergeJUnitReports(
   reports: readonly { readonly source: string; readonly xml: string }[],
   runner: string,
@@ -118,17 +120,23 @@ export function mergeJUnitReports(
   });
   if (exitCode !== 0 && totals.failures + totals.errors === 0) {
     totals.tests += 1;
-    totals.failures += 1;
+    const cancelled = isCancelledExit(exitCode);
+    totals[cancelled ? "skipped" : "failures"] += 1;
     suites.push({
       "@_name": runner,
       "@_tests": "1",
-      "@_failures": "1",
+      "@_failures": cancelled ? "0" : "1",
+      "@_skipped": cancelled ? "1" : "0",
       testcase: {
         "@_classname": runner,
         "@_name": `${runner} invocation`,
-        failure: {
-          "@_message": `${runner} exited with status ${exitCode.toString()}`,
-        },
+        ...(cancelled
+          ? { skipped: { "@_message": "cancelled" } }
+          : {
+              failure: {
+                "@_message": `${runner} exited with status ${exitCode.toString()}`,
+              },
+            }),
       },
     });
   }

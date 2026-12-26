@@ -19,7 +19,6 @@ export type MatrixRunExecutionInput = {
   readonly runner: string;
   readonly status: string;
   readonly durationMs: number;
-  readonly retries: number;
 };
 
 export type MatrixRunInput = {
@@ -81,7 +80,6 @@ function normalizeRunStatus(status: string): "passed" | "failed" | "flaky" {
 export function aggregateExecutionStatus(
   executions: readonly {
     readonly status: string;
-    readonly retries: number;
   }[],
 ): "passed" | "failed" | "flaky" {
   let hasFlaky = false;
@@ -89,7 +87,7 @@ export function aggregateExecutionStatus(
     if (exec.status === "failed") {
       return "failed";
     }
-    if (isFlakyExecution(exec.status, exec.retries)) {
+    if (isFlakyExecution(exec.status)) {
       hasFlaky = true;
     }
   }

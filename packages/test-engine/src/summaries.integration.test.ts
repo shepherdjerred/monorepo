@@ -72,10 +72,10 @@ type Counts = {
 
 function countResult(
   counts: Counts,
-  result: { readonly status: string; readonly retries: number },
+  result: { readonly status: string },
 ): void {
   counts.total += 1;
-  if (isFlakyExecution(result.status, result.retries)) counts.flaky += 1;
+  if (isFlakyExecution(result.status)) counts.flaky += 1;
   else if (result.status === "passed") counts.passed += 1;
   else if (result.status === "failed") counts.failed += 1;
   else counts.skipped += 1;
@@ -94,7 +94,6 @@ function expectedSummaries(
     readonly runId: string;
     readonly testCaseId: string;
     readonly status: string;
-    readonly retries: number;
     readonly durationMs: number;
     readonly createdAt: Date;
     readonly testCase: { readonly workspace: string; readonly runner: string };

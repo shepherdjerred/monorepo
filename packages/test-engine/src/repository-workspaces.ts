@@ -91,7 +91,7 @@ function recordRunExecutions(
     if (exec.status !== "skipped") {
       acc.durations.push(exec.durationMs);
     }
-    if (isFlakyExecution(exec.status, exec.retries)) {
+    if (isFlakyExecution(exec.status)) {
       acc.flakyCaseIds.add(exec.testCaseId);
     }
 

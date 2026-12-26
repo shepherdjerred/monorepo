@@ -179,7 +179,7 @@ export function buildSampleRuns(
           caseName: "resolves tailscale alias with query string",
           filePath: "packages/golink/src/server/redirect.test.ts",
           runner: "vitest",
-          status: "passed",
+          status: "flaky",
           durationMs: 1400,
           retries: 1,
         },

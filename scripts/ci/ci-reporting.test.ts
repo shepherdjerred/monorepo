@@ -291,6 +291,18 @@ describe("CI test reporting", () => {
     expect(xml).toContain("status 7");
   });
 
+  test.each([130, 143])("records exit %i as a cancelled skip", (exitCode) => {
+    for (const xml of [
+      syntheticJUnit("package", "shell", 1.25, exitCode),
+      cargoTestJUnit({ stdout: "", stderr: "" }, "cargo", 1, exitCode),
+    ]) {
+      expect(xml).toContain('failures="0"');
+      expect(xml).toContain('skipped="1"');
+      expect(xml).toContain('<skipped message="cancelled"');
+      expect(xml).not.toContain("<failure");
+    }
+  });
+
   test("converts individual cargo results to JUnit", () => {
     const xml = cargoTestJUnit(
       {

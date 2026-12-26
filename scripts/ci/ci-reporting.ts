@@ -254,18 +254,26 @@ export function namespaceJUnit(xml: string, workspace: string): string {
   return `${new XMLBuilder({ ignoreAttributes: false }).build(parsed)}\n`;
 }
 
+/** CI stopped the command (SIGINT or SIGTERM), usually after another failed. */
+export function isCancelledExit(exitCode: number): boolean {
+  return exitCode === 130 || exitCode === 143;
+}
+
 export function syntheticJUnit(
   workspace: string,
   name: string,
   durationSeconds: number,
   exitCode: number,
 ): string {
-  const failures = exitCode === 0 ? "0" : "1";
+  const cancelled = isCancelledExit(exitCode);
+  const failures = exitCode === 0 || cancelled ? "0" : "1";
+  const skipped = cancelled ? "1" : "0";
   const testcase = {
     "@_classname": `${workspace}::command`,
     "@_name": name,
     "@_time": durationSeconds.toFixed(3),
-    ...(exitCode === 0
+    ...(cancelled ? { skipped: { "@_message": "cancelled" } } : {}),
+    ...(failures === "0"
       ? {}
       : {
           failure: {
@@ -281,10 +289,12 @@ export function syntheticJUnit(
       "@_name": workspace,
       "@_tests": "1",
       "@_failures": failures,
+      "@_skipped": skipped,
       testsuite: {
         "@_name": `${workspace}::${name}`,
         "@_tests": "1",
         "@_failures": failures,
+        "@_skipped": skipped,
         "@_time": durationSeconds.toFixed(3),
         testcase,
       },
@@ -318,7 +328,12 @@ export function cargoTestJUnit(
   const invocationFailure =
     exitCode === 0 || hasReportedFailure
       ? []
-      : [{ name: "cargo invocation", status: "FAILED" }];
+      : [
+          {
+            name: "cargo invocation",
+            status: isCancelledExit(exitCode) ? "ignored, cancelled" : "FAILED",
+          },
+        ];
   const cases = [...testCases, ...invocationFailure];
   const failures = cases.filter(({ status }) => status === "FAILED").length;
   const skipped = cases.filter(({ status }) =>
@@ -344,7 +359,13 @@ export function cargoTestJUnit(
               },
             }
           : {}),
-        ...(status.startsWith("ignored") ? { skipped: {} } : {}),
+        ...(status.startsWith("ignored")
+          ? {
+              skipped: {
+                "@_message": status.replace(/^ignored(?:, )?/, ""),
+              },
+            }
+          : {}),
       })),
     },
   })}\n`;

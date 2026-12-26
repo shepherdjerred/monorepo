@@ -110,7 +110,6 @@ export class InMemoryTestEngineRepository implements TestEngineRepository {
         runner: tc.runner,
         status: exec.status,
         durationMs: exec.durationMs,
-        retries: exec.retries,
       };
       const list = execsByRun.get(exec.runId);
       if (list === undefined) {
