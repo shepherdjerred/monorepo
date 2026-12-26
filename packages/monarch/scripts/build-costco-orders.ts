@@ -94,8 +94,9 @@ function parseWarehouse(name: string, lines: string[]): Order {
     // "coupon amount-" row; applies to the most recent item.
     const bareDisc = /^(\d+)\s+(\d+\.\d{2})-$/.exec(line);
     if (bareDisc?.[2] !== undefined) {
-      const target = items[items.length - 1];
-      if (!target) throw new Error(`${name}: bare discount with no prior item`);
+      const target = items.at(-1);
+      if (target === undefined)
+        throw new Error(`${name}: bare discount with no prior item`);
       target.price = Number((target.price - Number(bareDisc[2])).toFixed(2));
       continue;
     }

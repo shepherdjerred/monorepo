@@ -37,13 +37,14 @@ const atkinsonFont = readFileSync(
 
 export default defineConfig({
   vite: {
-    define: process.env["TURBO_HASH"]
-      ? {
-          "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-            `glitter-boys@turbo:${process.env["TURBO_HASH"]}`,
-          ),
-        }
-      : {},
+    define:
+      (process.env["TURBO_HASH"] ?? "") !== ""
+        ? {
+            "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+              `glitter-boys@turbo:${process.env["TURBO_HASH"]}`,
+            ),
+          }
+        : {},
   },
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
   // these overrides and custom styles were written against.
