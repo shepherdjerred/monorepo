@@ -51,7 +51,7 @@
     "@trpc/server": "catalog:",
     "asciinema-player": "^3.15.1",
     "hono": "catalog:",
-    "katex": "0.16.47",
+    "katex": "0.19.1",
     "lucide-react": "catalog:",
     "mermaid": "12.3.0",
     "pdfjs-dist": "^6.4.299",
