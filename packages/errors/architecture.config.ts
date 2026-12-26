@@ -62,5 +62,19 @@ export default defineArchitecture({
       module: "test-support",
       tests: "exempt",
     },
+    {
+      name: "memory-store-is-for-dev",
+      comment:
+        "The in-memory store loses every write on restart. Only the dev entry point, which selects it under --fixture, may import it.",
+      module: "infrastructure/in-memory-db",
+      allowedFrom: ["server/dev.ts"],
+      tests: "exempt",
+    },
+    {
+      name: "dev-entry-is-not-imported",
+      comment:
+        "The dev entry point loads the in-memory store, so importing it from anywhere would load that store too.",
+      module: "server/dev",
+    },
   ],
 });

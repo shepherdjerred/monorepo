@@ -7,7 +7,8 @@
     "./*": "./src/*"
   },
   "imports": {
-    "#generated/*": "./generated/*"
+    "#generated/*": "./generated/*",
+    "#architecture": "./architecture.config.ts"
   },
   "scripts": {
     "generate": "prisma generate",
