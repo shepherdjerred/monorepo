@@ -36,7 +36,7 @@ export type FilteredFleet = {
   readonly events: readonly BrowserEvent[];
 };
 
-function matchesQuery(
+export function matchesQuery(
   query: string | undefined,
   fields: readonly (string | null | undefined)[],
 ): boolean {

@@ -418,6 +418,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
   } catch (error: unknown) {
     return await failPromotionAgent({
       error,
+      browser: transport.browser,
       workload: credentialWorkload,
       health: { ...input, targetId: input.target.id },
       diagnostic: {
@@ -425,7 +426,6 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
         occurrenceId: input.occurrenceId,
         tokens: redact,
         diagnostic: {
-          error: promotionErrorDetail(error),
           draft: draft ?? null,
           observations: transport.journal.observations,
           browserTrace,

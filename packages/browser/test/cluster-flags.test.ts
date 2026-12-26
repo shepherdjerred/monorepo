@@ -30,12 +30,14 @@ describe("cluster browser feature-flag config", () => {
       useXvfbForStealth: true,
       maxEphemeralContexts: 16,
       maxPersistentBrowsers: 8,
+      failureReportsEnabled: true,
     });
   });
 
   test("honors explicit false and overrides from flag source with provenance", async () => {
     const flagSource = memoryFlagSource({
       "browser-stealth-xvfb-enabled": false,
+      "browser-failure-reports-enabled": false,
       "browser-idpi-block-mode": "strict-all",
       "browser-pool-max-ephemeral-contexts": 8,
       "browser-pool-max-persistent-browsers": 2,
@@ -51,6 +53,7 @@ describe("cluster browser feature-flag config", () => {
       useXvfbForStealth: false,
       maxEphemeralContexts: 8,
       maxPersistentBrowsers: 2,
+      failureReportsEnabled: false,
     });
   });
 

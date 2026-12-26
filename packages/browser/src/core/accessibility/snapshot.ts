@@ -5,6 +5,7 @@ import type {
   AccessibilitySnapshotResult,
   PairedCaptureResult,
 } from "#contract/accessibility-schemas.ts";
+import { refLabels } from "#core/report-redaction.ts";
 import {
   type AccessibilityRefs,
   BrowserIdpiBlockedError,
@@ -181,12 +182,14 @@ export async function buildAccessibilitySnapshot(
   const url = tab.page.url();
   const title = await tab.page.title();
   const scanned = await scan(context, { url, title, trees: read.trees, nodes });
+  const published = publish(refs, read.trees, nodes);
+  tab.refLabels = refLabels(published.nodes);
   return {
     tabId: tab.id,
     mode: "accessibility",
     url,
     title,
-    ...publish(refs, read.trees, nodes),
+    ...published,
     dialogScoped: read.modal !== null,
     omittedFrames: read.trees.omittedFrames,
     ...scanned,
@@ -232,6 +235,7 @@ export async function capturePage(
   });
   const scanned = await scan(context, { url, title, trees, nodes });
   const published = publish(refs, trees, nodes);
+  tab.refLabels = refLabels(published.nodes);
   return {
     tabId: tab.id,
     status: "ok",

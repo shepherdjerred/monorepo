@@ -1,4 +1,5 @@
 import type { BrowserContext, Frame, Page } from "patchright-core";
+import type { FailedRequest, ReportStep } from "#contract/report-schemas.ts";
 import type {
   ConsoleEntry,
   IdpiBlockMode,
@@ -33,11 +34,16 @@ export type ManagedTab = {
   readonly page: Page;
   activeFrame: Frame | null;
   lastSnapshotText: string | undefined;
+  /** What each ref of the latest snapshot names, such as `button "Save"`. */
+  refLabels: ReadonlyMap<string, string>;
   /** Refs of the last accessibility snapshot; null while refs are ARIA refs. */
   accessibility: AccessibilityRefs | null;
   readonly consoleLog: ConsoleEntry[];
   readonly pageErrors: PageErrorEntry[];
   readonly networkLog: NetworkEntry[];
+  /** What was done to the tab, and what the page failed to load. */
+  readonly steps: ReportStep[];
+  readonly failedRequests: FailedRequest[];
   readonly createdAt: string;
   lastActiveAt: number;
 };
@@ -62,6 +68,11 @@ export type ManagedSession = {
   readonly ttlMs: number;
 };
 
+export type OwnedTab = {
+  readonly tab: ManagedTab;
+  readonly session: ManagedSession;
+};
+
 export type BrowserManagerOptions = {
   readonly host?: string | undefined;
   readonly hostKind?: "cluster" | "workstation" | undefined;
@@ -69,6 +80,9 @@ export type BrowserManagerOptions = {
   readonly extensionsDir: string;
   readonly browsersDir: string;
   readonly recordingsDir: string;
+  readonly reportsDir: string;
+  readonly failureReportsEnabled?: boolean | undefined;
+  readonly onReportSaveError?: ((error: unknown) => void) | undefined;
   readonly extensionsManifestPath?: string | undefined;
   readonly adapter?: BrowserEngineAdapter | undefined;
   readonly idpiMode?: IdpiBlockMode | undefined;

@@ -8,6 +8,10 @@ import { z } from "zod";
 import type { ServerModule } from "#server/platform/module";
 
 import {
+  FIXTURE_REPORT_SUMMARIES,
+  fixtureReportDetail,
+} from "./fixture-reports.ts";
+import {
   closeTabInState,
   revokeSessionInState,
   startProfileInState,
@@ -307,6 +311,11 @@ function applyFixtureProcedure(
       recentEvents: state.recentEvents,
     };
     return overview;
+  }
+  if (procedure === "reports.list") return FIXTURE_REPORT_SUMMARIES;
+  if (procedure === "reports.get") {
+    const { id } = z.object({ id: z.string() }).parse(input);
+    return fixtureReportDetail(id);
   }
   if (procedure === "sessions.revoke") {
     const { sessionId } = z.object({ sessionId: z.string() }).parse(input);

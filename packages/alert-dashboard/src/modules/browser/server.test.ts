@@ -42,6 +42,23 @@ function buildBrowserProxyApp(options?: {
   return { server, fetchSpy };
 }
 
+describe("Browsers Hub failure reports", () => {
+  it("reads failure reports but never files one", async () => {
+    const { server, fetchSpy } = buildBrowserProxyApp();
+    for (const procedure of ["reports.list", "reports.get"]) {
+      const res = await server.request(`/api/browsers/trpc/${procedure}`);
+      expect(res.status).toBe(200);
+    }
+    const created = await server.request("/api/browsers/trpc/reports.create", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(created.status).toBe(404);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("Browsers Hub proxy", () => {
   it("forwards authorized batched tRPC reads with the Hub token and no-store headers", async () => {
     const { server, fetchSpy } = buildBrowserProxyApp();

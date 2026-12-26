@@ -92,6 +92,12 @@ export async function runLocalDaemon(): Promise<void> {
     extensionsDir: paths.extensionsDir,
     browsersDir: paths.browsersDir,
     recordingsDir: paths.recordingsDir,
+    reportsDir: paths.reportsDir,
+    onReportSaveError: (error) => {
+      log("failure report could not be saved", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    },
     extensionsManifestPath: manifestPath,
     idpiMode,
     onActivity: () => {

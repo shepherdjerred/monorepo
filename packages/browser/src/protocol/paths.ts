@@ -37,6 +37,7 @@ export type BrowserPaths = {
   readonly extensionsDir: string;
   readonly browsersDir: string;
   readonly recordingsDir: string;
+  readonly reportsDir: string;
   readonly runtimeHintPath: string;
 };
 
@@ -56,6 +57,7 @@ export function resolveBrowserPaths(
     extensionsDir: path.join(rootDir, "extensions"),
     browsersDir: path.join(rootDir, "browsers"),
     recordingsDir: path.join(rootDir, "recordings"),
+    reportsDir: path.join(rootDir, "reports"),
     runtimeHintPath: path.join(rootDir, "runtime.json"),
   };
 }

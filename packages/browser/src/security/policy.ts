@@ -13,7 +13,8 @@ export type BrowserCapability =
   | "admin"
   | "manageProfiles"
   | "deleteTemporaryProfile"
-  | "heartbeat";
+  | "heartbeat"
+  | "readReports";
 
 export type ScopePolicy = {
   readonly capabilities: ReadonlySet<BrowserCapability>;
@@ -40,11 +41,16 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
       "admin",
       "heartbeat",
       "deleteTemporaryProfile",
+      "readReports",
     ]),
     allowedProfilePatterns: ALL_PROFILES,
   },
   streambot: {
-    capabilities: new Set<BrowserCapability>(["browse", "networkIntercept"]),
+    capabilities: new Set<BrowserCapability>([
+      "browse",
+      "networkIntercept",
+      "readReports",
+    ]),
     allowedProfilePatterns: [/^streambot(?:-[a-z0-9-]+)?$/iu],
   },
   temporal: {
@@ -53,6 +59,7 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
       "evaluate",
       "addInitScript",
       "deleteTemporaryProfile",
+      "readReports",
     ]),
     // One signed-in profile per promotion account (Reddit's is
     // storm-promotion-reddit), and the anonymous ones.
@@ -62,17 +69,29 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
     ],
   },
   media: {
-    capabilities: new Set<BrowserCapability>(["browse", "evaluate"]),
+    capabilities: new Set<BrowserCapability>([
+      "browse",
+      "evaluate",
+      "readReports",
+    ]),
     allowedProfilePatterns: [/^subhd(?:-[\w.-]+)?$/iu],
   },
   bazarr: {
-    capabilities: new Set<BrowserCapability>(["browse", "evaluate"]),
+    capabilities: new Set<BrowserCapability>([
+      "browse",
+      "evaluate",
+      "readReports",
+    ]),
     allowedProfilePatterns: [/^subhd(?:-[\w.-]+)?$/iu],
   },
   hub: {
     // Operators start and stop profiles from Hub but never drive a page, so
     // this scope has no "browse".
-    capabilities: new Set<BrowserCapability>(["admin", "manageProfiles"]),
+    capabilities: new Set<BrowserCapability>([
+      "admin",
+      "manageProfiles",
+      "readReports",
+    ]),
     allowedProfilePatterns: ALL_PROFILES,
   },
   device: {

@@ -76,6 +76,7 @@ describe("cluster consumers over the /v1 REST API with real Chromium", () => {
       extensionsDir: path.join(tmpDir, "extensions"),
       browsersDir: path.join(tmpDir, "browsers"),
       recordingsDir: path.join(tmpDir, "recordings"),
+      reportsDir: path.join(tmpDir, "reports"),
     });
     await manager.init();
     app = createBrowserApp({

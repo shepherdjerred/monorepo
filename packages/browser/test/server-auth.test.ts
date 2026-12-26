@@ -17,6 +17,7 @@ async function withManager(
       extensionsDir: path.join(tmp, "extensions"),
       browsersDir: path.join(tmp, "browsers"),
       recordingsDir: path.join(tmp, "recordings"),
+      reportsDir: path.join(tmp, "reports"),
     });
     await manager.init();
     await run(manager);

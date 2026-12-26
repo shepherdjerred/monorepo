@@ -19,6 +19,14 @@ const BrowsersFleetPage = queryComponent(
   },
 );
 
+const BrowserReportPage = queryComponent(
+  "hub-browsers:BrowserReportPage",
+  async () => {
+    const mod = await import("./report-page.tsx");
+    return { default: mod.BrowserReportPageView };
+  },
+);
+
 export function createBrowserRoutes(getParentRoute: () => AnyRootRoute) {
   return [
     createRoute({
@@ -26,6 +34,11 @@ export function createBrowserRoutes(getParentRoute: () => AnyRootRoute) {
       path: "/browsers",
       validateSearch: browsersFleetSearch,
       component: () => <BrowsersFleetPage />,
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/browsers/reports/$reportId",
+      component: () => <BrowserReportPage />,
     }),
   ];
 }
@@ -100,6 +113,8 @@ export const browsersClientModule: ClientModule = {
         "profiles",
         "extensions",
         "idpi",
+        "failures",
+        "screenshots",
       ],
     },
   ],
@@ -111,6 +126,15 @@ export const browsersClientModule: ClientModule = {
       keywords: ["browsers", "chromium", "sessions", "tabs", "profiles"],
       run: ({ navigate }) => {
         navigate("/browsers");
+      },
+    },
+    {
+      id: "failures",
+      label: "Open browser failures",
+      icon: GlobeIcon,
+      keywords: ["browsers", "failure", "report", "screenshot", "debug"],
+      run: ({ navigate }) => {
+        navigate("/browsers?tab=failures");
       },
     },
   ],

@@ -14,6 +14,7 @@ import {
   type PromotionBrowserConnection,
   requestPromotionBrowser,
 } from "./access/browser-connection.ts";
+import { saveFailureReport } from "./access/failure-report.ts";
 import {
   parsePromotionActionResult,
   type PromotionActionResult,
@@ -58,6 +59,7 @@ import {
 } from "./access/browser-profile.ts";
 import {
   readPairedPromotionReceipt,
+  readControlState,
   readPromotionScreenshot,
 } from "./access/paired-receipt.ts";
 
@@ -294,18 +296,11 @@ export class PromotionBrowser {
   }
   async controlState(ref: string) {
     await this.accessibleControl(ref);
-    const query = new URLSearchParams({ selector: ref, checked: "true" });
-    const visible = z
-      .object({ visible: z.boolean(), onScreen: z.boolean().optional() })
-      .parse(await this.json(`${this.tab()}/visible?${query.toString()}`));
-    const enabled = z
-      .object({ enabled: z.boolean() })
-      .parse(await this.json(`${this.tab()}/enabled?${query.toString()}`));
-    return {
-      rendered: visible.visible,
-      onScreen: visible.onScreen ?? null,
-      enabled: enabled.enabled,
-    };
+    return await readControlState(
+      (suffix) => this.json(suffix),
+      this.tab(),
+      ref,
+    );
   }
   async isRedditFlairDisclosure(ref: string) {
     return isRedditFlairDisclosure(
@@ -406,6 +401,10 @@ export class PromotionBrowser {
       this.request(suffix),
     );
   }
+
+  /** Saves what the page shows. Null without a page, or when saving fails. */
+  readonly reportFailure = (reason: string) =>
+    saveFailureReport(this.connection, this.tabId, this.target.id, reason);
 
   pairedReceipt() {
     const path = this.tab();

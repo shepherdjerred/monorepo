@@ -336,3 +336,24 @@ it("never repeats another script that a reload interrupted", async () => {
     },
   );
 });
+
+it("saves what a failed page shows, and survives a service that cannot", async () => {
+  const report = vi.fn<Route>(() => Response.json({ reportId: "rpt_1" }));
+  await withBrowser(
+    {
+      route: (path, body) =>
+        path.endsWith("/report") ? report(path, body) : undefined,
+    },
+    async ({ browser, url }) => {
+      expect(await browser.reportFailure("nothing is open")).toBeNull();
+      expect(report).not.toHaveBeenCalled();
+      await browser.open(url);
+      expect(await browser.reportFailure("human check")).toBe("rpt_1");
+      expect(report).toHaveBeenCalledWith("/v1/tabs/page/report", {
+        reason: "pmc: human check",
+      });
+      report.mockReturnValueOnce(new Response("no", { status: 404 }));
+      expect(await browser.reportFailure("old service")).toBeNull();
+    },
+  );
+});

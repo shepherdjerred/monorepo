@@ -14,6 +14,7 @@ export type ClusterRuntimeSettings = {
   readonly useXvfbForStealth: boolean;
   readonly maxEphemeralContexts: number;
   readonly maxPersistentBrowsers: number;
+  readonly failureReportsEnabled: boolean;
 };
 
 export function createClusterBehaviorConfig(options?: {
@@ -36,6 +37,7 @@ export function createClusterBehaviorConfig(options?: {
           kinds: {
             idpiMode: flagValueKind("browser-idpi-block-mode"),
             useXvfbForStealth: "boolean",
+            failureReportsEnabled: "boolean",
             maxEphemeralContexts: flagValueKind(
               "browser-pool-max-ephemeral-contexts",
             ),
@@ -61,6 +63,15 @@ export function createClusterBehaviorConfig(options?: {
           flagEnvironment,
         ),
         names: { flag: "browser-stealth-xvfb-enabled" },
+      },
+      failureReportsEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "browser-failure-reports-enabled",
+          flagEnvironment,
+        ),
+        names: { flag: "browser-failure-reports-enabled" },
       },
       maxEphemeralContexts: {
         schema: flagValueSchema("browser-pool-max-ephemeral-contexts"),
@@ -104,16 +115,19 @@ export async function readClusterRuntimeSettings(options?: {
     useXvfbForStealth,
     maxEphemeralContexts,
     maxPersistentBrowsers,
+    failureReportsEnabled,
   ] = await Promise.all([
     cfg.get("idpiMode"),
     cfg.get("useXvfbForStealth"),
     cfg.get("maxEphemeralContexts"),
     cfg.get("maxPersistentBrowsers"),
+    cfg.get("failureReportsEnabled"),
   ]);
   return {
     idpiMode: idpiMode.value,
     useXvfbForStealth: useXvfbForStealth.value,
     maxEphemeralContexts: maxEphemeralContexts.value,
     maxPersistentBrowsers: maxPersistentBrowsers.value,
+    failureReportsEnabled: failureReportsEnabled.value,
   };
 }

@@ -4174,6 +4174,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "browser-failure-reports-enabled",
+      "owner": "browser",
+      "namespace": "browser",
+      "source": "code",
+      "purpose": "Save a screenshot and recent steps when a page on the cluster browser fails.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "browser-pool-max-ephemeral-contexts",
       "owner": "browser",
       "namespace": "browser",

@@ -56,6 +56,12 @@ Usage:
   toolkit browser screenshot --tab <id> -o <path> [--full] [--selector <css>] [--ref <ref>] [--format png|jpeg] [--json]
   toolkit browser capture --tab <id> -o <dir> [--full] [-i] [--json]
   toolkit browser diff <before.png> <after.png> [-o <diff.png>] [--threshold 18] [--json]
+  toolkit browser reports list [--query <text>] [--limit <n>] [--local] [--json]
+  toolkit browser reports view <reportId> [-o <screenshot.jpg>] [--local] [--json]
+  toolkit browser reports create --tab <id> --reason <text> [--json]
+      Failure reports from the cluster browser, read through Hub. --local reads
+      this machine's; create always reports a page open on this machine.
+
   toolkit browser record save --tab <id> -o <path.webm> [--json]
 `.trim();
 

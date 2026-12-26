@@ -101,3 +101,23 @@ export function parsePairedPromotionReceipt(raw: unknown, tabId: string) {
     omittedFrames: pair.omittedFrames,
   };
 }
+
+/** Whether a control is drawn, in view, and enabled. */
+export async function readControlState(
+  json: (suffix: string) => Promise<unknown>,
+  tab: string,
+  ref: string,
+) {
+  const query = new URLSearchParams({ selector: ref, checked: "true" });
+  const visible = z
+    .object({ visible: z.boolean(), onScreen: z.boolean().optional() })
+    .parse(await json(`${tab}/visible?${query.toString()}`));
+  const { enabled } = z
+    .object({ enabled: z.boolean() })
+    .parse(await json(`${tab}/enabled?${query.toString()}`));
+  return {
+    rendered: visible.visible,
+    onScreen: visible.onScreen ?? null,
+    enabled,
+  };
+}

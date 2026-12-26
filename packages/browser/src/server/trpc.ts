@@ -2,6 +2,11 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { HostHeartbeatSchema } from "#contract/fleet-schemas.ts";
 import {
+  CreateReportInputSchema,
+  ListReportsInputSchema,
+  ReportIdSchema,
+} from "#contract/report-schemas.ts";
+import {
   ActionInputSchema,
   AddInitScriptInputSchema,
   CreateSessionInputSchema,
@@ -219,6 +224,20 @@ export const browserRouter = t.router({
       .mutation(({ ctx, input }) =>
         ctx.manager.saveVideoPath(ctx.scope, input.tabId),
       ),
+  }),
+
+  reports: t.router({
+    create: proc
+      .input(CreateReportInputSchema)
+      .mutation(({ ctx, input }) =>
+        ctx.manager.reports.create(ctx.scope, input),
+      ),
+    list: proc
+      .input(ListReportsInputSchema)
+      .query(({ ctx, input }) => ctx.manager.reports.list(ctx.scope, input)),
+    get: proc
+      .input(z.object({ id: ReportIdSchema }))
+      .query(({ ctx, input }) => ctx.manager.reports.get(ctx.scope, input.id)),
   }),
 
   fleet: t.router({

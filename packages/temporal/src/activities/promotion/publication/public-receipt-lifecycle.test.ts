@@ -298,3 +298,14 @@ it("makes successful disposal idempotent without touching persistent browser lif
   expect(test.calls).toHaveLength(requests);
   expect([...test.profiles.values()]).toEqual([test.persistent]);
 });
+
+it("reports a failed public page before its profile closes", async () => {
+  const test = harness({ fault: "snapshot" });
+  await expect(capturePublicRedditReceipt(test.input)).rejects.toThrow();
+  const paths = test.calls.map((call) => call.path);
+  const reported = paths.indexOf("/v1/tabs/page/report");
+  expect(reported).toBeGreaterThan(-1);
+  expect(paths.findIndex((path) => path.endsWith("/stop"))).toBeGreaterThan(
+    reported,
+  );
+});
