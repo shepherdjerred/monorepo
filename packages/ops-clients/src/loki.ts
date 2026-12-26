@@ -75,8 +75,13 @@ export const ERROR_LEVEL_FILTER = 'detected_level=~"error|fatal|critical"';
 export const NAMESPACE_BYTES_24H_QUERY =
   'sum by (namespace) (bytes_over_time({namespace=~".+"}[24h]))';
 
+/**
+ * The event exporter sends only Warning events, with `app` as their only label;
+ * everything else is in the JSON line. The fields get new names first, because
+ * events stored before 2026-12-26 have unfilled `namespace` and `reason` labels.
+ */
 export const WARNING_EVENTS_1H_QUERY =
-  'sum by (namespace, reason) (count_over_time({app="kubernetes-events", type="Warning"}[1h]))';
+  'sum by (namespace, reason) (count_over_time({app="kubernetes-events"} | json ns="involvedObject.namespace", why="reason" | label_format namespace=ns, reason=why [1h]))';
 
 export function errorLogQuery(namespaceSelector: string): string {
   return `{${namespaceSelector}} | ${ERROR_LEVEL_FILTER}`;
