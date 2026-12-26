@@ -1,3 +1,4 @@
+import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   MuteFilterDto,
   MuteFilterKind,
@@ -105,7 +106,10 @@ export function listMemorySavedItems(
       items.push(entry);
     }
   }
-  items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  items.sort(
+    (a, b) =>
+      b.createdAt.getTime() - a.createdAt.getTime() || b.itemId - a.itemId,
+  );
   return items.map((item) => toMemorySavedDto(item));
 }
 
@@ -134,8 +138,34 @@ export function setMemorySavedItem(
     titleSnapshot: input.titleSnapshot ?? existing?.titleSnapshot ?? null,
     urlSnapshot: input.urlSnapshot ?? existing?.urlSnapshot ?? null,
     authorSnapshot: input.authorSnapshot ?? existing?.authorSnapshot ?? null,
+    excerptSnapshot: existing?.excerptSnapshot ?? null,
     createdAt: existing?.createdAt ?? new Date(),
   });
+}
+
+export function describeMemorySavedItems(
+  saved: Map<string, StoredSavedItem>,
+  accountId: string,
+  summaries: readonly UpstreamItemSummary[],
+): void {
+  const byId = new Map(summaries.map((summary) => [summary.id, summary]));
+  for (const [key, entry] of saved) {
+    const summary = byId.get(entry.itemId);
+    if (
+      summary === undefined ||
+      entry.accountId !== accountId ||
+      entry.titleSnapshot !== null
+    ) {
+      continue;
+    }
+    saved.set(key, {
+      ...entry,
+      titleSnapshot: summary.title,
+      urlSnapshot: summary.url,
+      authorSnapshot: summary.by,
+      excerptSnapshot: summary.excerpt,
+    });
+  }
 }
 
 export function mergeMemorySyncedFavorites(
@@ -154,6 +184,7 @@ export function mergeMemorySyncedFavorites(
         titleSnapshot: null,
         urlSnapshot: null,
         authorSnapshot: null,
+        excerptSnapshot: null,
         createdAt: now,
       });
     }

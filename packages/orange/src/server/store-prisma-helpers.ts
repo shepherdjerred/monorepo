@@ -80,6 +80,7 @@ export function toPrismaSavedDto(row: PrismaSavedItem): SavedItemDto {
     titleSnapshot: row.titleSnapshot,
     urlSnapshot: row.urlSnapshot,
     authorSnapshot: row.authorSnapshot,
+    excerptSnapshot: row.excerptSnapshot,
     createdAt: row.createdAt.toISOString(),
   };
 }

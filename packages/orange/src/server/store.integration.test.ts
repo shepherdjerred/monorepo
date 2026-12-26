@@ -195,6 +195,25 @@ describe("PrismaHnStore accounts, sessions, and viewer data", () => {
     expect(await s.listSavedItems(acc.id, "HN_FAVORITE")).toHaveLength(2);
     expect(await s.listSavedItems(acc.id)).toHaveLength(3);
 
+    // Only items without a title are filled in, and unknown ones are left out.
+    await s.describeSavedItems(acc.id, [
+      { id: 1001, title: "Late", url: null, by: "x", excerpt: null },
+      { id: 1002, title: "Story Two", url: null, by: "dang", excerpt: "Hi" },
+    ]);
+    expect(await s.listSavedItems(acc.id, "BOOKMARK")).toMatchObject([
+      { itemId: 1001, titleSnapshot: "Story One", authorSnapshot: "pg" },
+    ]);
+    // Favorites stored together list the newest item first.
+    expect(await s.listSavedItems(acc.id, "HN_FAVORITE")).toMatchObject([
+      {
+        itemId: 1002,
+        titleSnapshot: "Story Two",
+        authorSnapshot: "dang",
+        excerptSnapshot: "Hi",
+      },
+      { itemId: 1001 },
+    ]);
+
     await s.setUpvotedItem(acc.id, 1001, true);
     await s.mergeSyncedUpvotes(acc.id, [1001, 1003]);
     await s.setHiddenItem(acc.id, 1004, true, false);

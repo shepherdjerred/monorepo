@@ -1,3 +1,4 @@
+import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   AccountPreferences,
   MuteFilterDto,
@@ -36,6 +37,7 @@ import {
   listMemoryMuteFilters,
   listMemorySavedItems,
   listMemoryUserNotes,
+  describeMemorySavedItems,
   mergeMemorySyncedFavorites,
   mergeMemorySyncedUpvotes,
   removeMemoryMuteFilter,
@@ -255,16 +257,17 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
 
   setSavedItem(
     accountId: string,
-    input: {
-      readonly itemId: number;
-      readonly kind: SavedKind;
-      readonly saved: boolean;
-      readonly titleSnapshot?: string | null;
-      readonly urlSnapshot?: string | null;
-      readonly authorSnapshot?: string | null;
-    },
+    input: Parameters<HnStore["setSavedItem"]>[1],
   ): Promise<void> {
     setMemorySavedItem(this.state.saved, accountId, input);
+    return Promise.resolve();
+  }
+
+  describeSavedItems(
+    accountId: string,
+    summaries: readonly UpstreamItemSummary[],
+  ): Promise<void> {
+    describeMemorySavedItems(this.state.saved, accountId, summaries);
     return Promise.resolve();
   }
 

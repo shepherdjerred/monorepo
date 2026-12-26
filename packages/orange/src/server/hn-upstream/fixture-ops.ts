@@ -11,10 +11,12 @@ import {
   type MutableStory,
   type SeedUser,
 } from "./fixture-seeds.ts";
+import { summarizeHit } from "./item-summary.ts";
 import { parseHnHtmlToBlocks } from "./rich-text.ts";
 import type {
   UpstreamFeedPage,
   UpstreamItemDetail,
+  UpstreamItemSummary,
   UpstreamSearchHit,
   UpstreamSearchResult,
   UpstreamStory,
@@ -181,6 +183,19 @@ export function getFixtureItemDetail(
     comments: c.children.map((child) => toUpstreamComment(child)),
     source: "fixture",
   };
+}
+
+export function getFixtureItemSummaries(
+  state: FixtureState,
+  ids: readonly number[],
+): readonly UpstreamItemSummary[] {
+  return ids.flatMap((id) => {
+    const story = state.storiesById.get(id);
+    if (story !== undefined) return summarizeHit(storyToSearchHit(story)) ?? [];
+    const comment = state.commentsById.get(id);
+    if (comment === undefined || comment.deleted) return [];
+    return summarizeHit(commentToSearchHit(comment, state.storiesById)) ?? [];
+  });
 }
 
 export function getFixtureUserProfile(

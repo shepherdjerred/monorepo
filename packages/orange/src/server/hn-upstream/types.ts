@@ -70,6 +70,17 @@ export type UpstreamFeedPage = {
   readonly hasMore: boolean;
 };
 
+/** Enough to list an item without opening it. */
+export type UpstreamItemSummary = {
+  readonly id: number;
+  /** A comment has the title of its story. */
+  readonly title: string;
+  readonly url: string | null;
+  readonly by: string;
+  /** The start of a comment's text. Null for stories. */
+  readonly excerpt: string | null;
+};
+
 export type HnUpstream = {
   readonly getFeedPage: (
     kind: FeedKind,
@@ -83,6 +94,10 @@ export type HnUpstream = {
   readonly getItemDetail: (
     itemId: number,
   ) => Promise<UpstreamItemDetail | null>;
+  /** Leaves out items that are deleted or unknown. */
+  readonly getItemSummaries: (
+    ids: readonly number[],
+  ) => Promise<readonly UpstreamItemSummary[]>;
   readonly getUserProfile: (
     username: string,
   ) => Promise<UpstreamUserProfile | null>;
