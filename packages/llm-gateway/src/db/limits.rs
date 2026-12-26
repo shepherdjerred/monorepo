@@ -55,6 +55,7 @@ impl LimitStore for PostgresStore {
         soft_limit_usd: Option<f64>,
         hard_limit_usd: f64,
     ) -> Result<SharedBudget, GatewayError> {
+        let mut tx = self.policy_change().await?;
         let row = sqlx::query_as::<_, SharedBudgetRow>(
             "INSERT INTO shared_budgets (id, provider, period, soft_limit_usd, hard_limit_usd) \
              VALUES ($1, $2, $3, $4, $5) \
@@ -69,9 +70,12 @@ impl LimitStore for PostgresStore {
         .bind(period.as_str())
         .bind(soft_limit_usd)
         .bind(hard_limit_usd)
-        .fetch_one(self.pool())
+        .fetch_one(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("upsert_shared_budget", err))?;
+        tx.commit()
+            .await
+            .map_err(|err| map_sqlx_err("upsert_shared_budget", err))?;
         shared_budget(row)
     }
 
@@ -186,7 +190,7 @@ fn current_bucket() -> Result<DateTime<Utc>, GatewayError> {
 }
 
 impl MemoryState {
-    fn rate_usage(&self, key_id: Uuid, bucket: DateTime<Utc>) -> RateUsage {
+    pub(super) fn rate_usage(&self, key_id: Uuid, bucket: DateTime<Utc>) -> RateUsage {
         let oldest = bucket - TimeDelta::seconds(RATE_LIMIT_WINDOW_SECONDS);
         self.rate_buckets
             .iter()
@@ -201,7 +205,10 @@ impl MemoryState {
 #[async_trait]
 impl LimitStore for MemoryStore {
     async fn list_shared_budgets(&self) -> Result<Vec<SharedBudget>, GatewayError> {
-        Ok(self.state.read().await.shared_budgets.clone())
+        let mut budgets = self.state.read().await.shared_budgets.clone();
+        // As PostgreSQL orders them: the first one exceeded names the reason for a refusal.
+        budgets.sort_by_key(|b| (b.provider.map(Provider::as_str), b.period.as_str()));
+        Ok(budgets)
     }
 
     async fn upsert_shared_budget(

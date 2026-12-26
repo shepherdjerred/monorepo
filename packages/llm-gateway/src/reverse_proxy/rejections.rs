@@ -1,7 +1,7 @@
 use super::error_response;
 use crate::types::limits::SoftLimit;
 use crate::types::{PolicyRejection, Provider, TelemetrySink};
-use axum::http::{HeaderName, HeaderValue};
+use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::Response;
 
 pub(super) const BUDGET_WARNING_HEADER: HeaderName =
@@ -33,13 +33,15 @@ impl RejectionRecorder<'_> {
 }
 
 /// `scope:period` for each soft limit the request went over.
-pub(super) fn budget_warning(exceeded: &[SoftLimit]) -> Option<HeaderValue> {
+pub(super) fn add_budget_warning(headers: &mut HeaderMap, exceeded: &[SoftLimit]) {
     if exceeded.is_empty() {
-        return None;
+        return;
     }
     let limits: Vec<String> = exceeded
         .iter()
         .map(|limit| format!("{}:{}", limit.scope.as_str(), limit.period.as_str()))
         .collect();
-    HeaderValue::from_str(&limits.join(", ")).ok()
+    if let Ok(warning) = HeaderValue::from_str(&limits.join(", ")) {
+        headers.insert(BUDGET_WARNING_HEADER, warning);
+    }
 }

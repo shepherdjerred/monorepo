@@ -2,6 +2,8 @@ use super::*;
 use crate::types::{BillingMode, NormalizedUsage, SpendEventDetails};
 
 #[cfg(feature = "postgres-tests")]
+mod admin_writes;
+#[cfg(feature = "postgres-tests")]
 mod fallback_chains;
 #[cfg(feature = "postgres-tests")]
 mod shared_limits;
@@ -24,6 +26,7 @@ async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), Gat
                 rpm_limit: Some(60),
                 tpm_limit: Some(100_000),
                 expires_at: None,
+                ..Default::default()
             },
             "gw_deadbeef".to_owned(),
             "hash123".to_owned(),

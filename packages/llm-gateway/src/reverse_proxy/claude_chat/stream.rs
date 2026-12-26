@@ -1,4 +1,4 @@
-use super::response::{error_body, finish_reason, usage};
+use super::response::{error_body, finish_reason, is_callable, usage};
 use memchr::memchr;
 use serde_json::{Map, Value, json};
 
@@ -119,6 +119,9 @@ impl ChunkTranslator {
 
     fn block_start(&mut self, block: &Value, out: &mut Vec<u8>) {
         match block["type"].as_str() {
+            Some("tool_use") if !is_callable(block) => {
+                self.fail(&Value::Null, "Claude sent an unreadable tool call", out);
+            }
             Some("tool_use") => {
                 let index = self.tool_calls;
                 self.tool_calls += 1;

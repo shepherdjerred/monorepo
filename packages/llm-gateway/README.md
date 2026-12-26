@@ -106,6 +106,9 @@ cache prompts.
   content part or a tool. Without one, a request that already contains an
   assistant message is cached automatically. A first question is not, because
   writing a cache costs more than plain input.
+- **Schema descriptions:** Claude has one place for the description of a
+  `response_format`, inside the schema. The outer one is used only if the schema has
+  none of its own.
 - **Defaults:** `max_tokens` is 64,000 when the caller sets no limit, because
   Anthropic requires one.
 - **System messages** before the conversation become the system prompt. Later ones
@@ -115,7 +118,7 @@ cache prompts.
   message at the start, and an assistant message without text or tool calls. Claude
   sometimes answers with nothing, clients send that back, and Anthropic
   [joins the user messages](https://platform.claude.com/docs/en/api/messages/create)
-  on either side.
+  on either side. Text parts without text are left out of every message.
 - **Thinking** is billed and counted in `reasoning_tokens`, but its text is not
   returned because the format has no field for it. Reasoning is therefore not kept
   between requests, including the steps of a tool loop: Claude sees its earlier tool
@@ -145,9 +148,14 @@ the saved value.
 
 - **When it moves on:** a connection that was never made, a status in
   `retry_on_statuses`, or a chat completion that
-  [cannot be translated for Claude](#chat-completions-with-claude). A timeout
+  [cannot be translated for Claude](#chat-completions-with-claude). It also skips a
+  model that keeps failing, as described below. Once a fallback is being asked, any `4xx`
+  except `408` moves on too: that provider cannot take the request. A timeout
   (`408`, `504`) or a connection lost after sending ends the request, because the
   provider may have run it.
+- **When it does not:** if the first target has no API key, or lacks the endpoint.
+  Every such request would fail, so the alias or the configuration is wrong, and a
+  fallback would hide that and charge another provider.
 - **What a key may reach:** a key may use an alias if it allows the alias name or
   its first target. A fallback is stricter: the key must allow the fallback model
   itself. Kill switches and budgets are checked again for each fallback.
@@ -196,12 +204,48 @@ A request over a hard limit gets `429`. A request over a soft limit proceeds, an
 its response carries `X-LLM-Budget-Warning`, for example
 `virtual_key:daily, global:monthly`. Budgets are checked before a request runs,
 so requests already in flight can finish above the cap. An Anthropic batch instead
-reserves its estimate before it is sent. Batch and Realtime responses carry no warning
-header.
+reserves its estimate before it is sent. Realtime responses carry no
+warning header.
 
 ## Admin API
 
 All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
+
+### Policy
+
+| Route                                                       | Purpose                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET`, `POST /keys`                                         | List keys with spend and current rate, or create one         |
+| `PATCH /keys/{id}`                                          | Change limits, allowed providers and models, or metadata     |
+| `POST /keys/{id}/toggle`                                    | Enable or disable a key                                      |
+| `POST /keys/{id}/rotate`                                    | Replace the secret; `{"grace_seconds": n}` keeps the old one |
+| `DELETE /keys/{id}`                                         | Revoke a key for good                                        |
+| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`               | Budgets of one key, with what is spent, reserved and left    |
+| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}` | Budgets across keys, reported the same way                   |
+| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`   | Kill switches                                                |
+| `GET /audit-log`                                            | Policy changes, newest first                                 |
+
+- In a `PATCH`, an absent field stays as it is. `null` clears `rpm_limit`,
+  `tpm_limit` or `expires_at`. An empty list of providers or models allows all.
+- A secret is returned once, by create and rotate. No response contains a hash.
+- Without `grace_seconds`, a rotation ends the old secret at once. The limit is
+  seven days. Replicas on a release older than migration 11 refuse the old secret
+  immediately.
+- Only the latest old secret has a grace period. Rotating again while one runs
+  ends the older secret at once, whatever time it had left. That is also how to end
+  a grace period early: rotate with `grace_seconds` again, so that callers on the
+  current secret keep working while they move to the new one.
+- A deleted key keeps its row, so its spend and batches stay attributed. Its
+  budgets go, and its name becomes free.
+- `last_used_at` is exact to the minute.
+
+Migration 11 adds triggers that write each change to a key, budget, alias, kill
+switch or provider priority to `policy_audit_log`, in the same transaction. That
+covers direct SQL too, whose actor is `unattributed`. All admin callers share one
+token, so the actor is only what the `X-LLM-Admin-Actor` header claims, or
+`admin` without it. `GET /audit-log` accepts `resource_type`, `resource_id`,
+`limit` (100 by default, at most 1000) and `before`, the ID of the last entry on
+the previous page. It needs PostgreSQL.
 
 ### `GET /admin/v1/spend/daily?since=&until=`
 

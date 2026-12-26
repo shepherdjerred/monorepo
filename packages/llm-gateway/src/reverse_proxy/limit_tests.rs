@@ -38,7 +38,15 @@ async fn a_soft_limit_warns_the_caller_and_a_hard_limit_refuses() -> TestResult 
     gw.set_shared_budget(None, 0.0, 0.0).await?;
     let refused = ask(&gw, "/openai/v1/responses").await?;
     assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(gw.rejection_reasons().await, ["budget_global"]);
+    // The order in which budgets were saved does not decide which one is named.
+    gw.set_shared_budget(Some(Provider::Openai), 0.0, 0.0)
+        .await?;
+    gw.set_shared_budget(None, 0.0, 0.0).await?;
+    ask(&gw, "/openai/v1/responses").await?;
+    assert_eq!(
+        gw.rejection_reasons().await,
+        ["budget_global", "budget_global"]
+    );
     Ok(())
 }
 
