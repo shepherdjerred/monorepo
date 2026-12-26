@@ -48,13 +48,16 @@ export function getArgoCDRuleGroups(): PrometheusRuleSpecGroups[] {
               "Argo CD application {{ $labels.name }} is out of sync",
             ),
             description: escapePrometheusTemplate(
-              "Argo CD application {{ $labels.name }} has remained out of sync for over 14 days, leaving live cluster resources drifted from Git. Inspect the application diff and sync errors in Argo CD and reconcile or fix the blocking manifest.",
+              "Argo CD application {{ $labels.name }} has not been in sync at any point in the last 14 days, so live resources differ from Git. Often these are resources removed from Git that are still running. Inspect the application diff in Argo CD, and remove leftovers only through the release-root workflow.",
             ),
           },
+          // argocd_app_info changes labels on every release, which restarts a
+          // 14-day hold, so look back over the window by application instead.
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'argocd_app_info{sync_status!="Synced"} == 1',
+            `max by (name) (argocd_app_info{sync_status!="Synced"})
+unless on (name) max by (name) (max_over_time(argocd_app_info{sync_status="Synced"}[14d]))`,
           ),
-          for: "14d",
+          for: "1h",
           labels: {
             severity: "warning",
           },

@@ -65,6 +65,24 @@ export function getProductionResourceMonitoringRuleGroups(): PrometheusRuleSpecG
           labels: { severity: "critical" },
         },
         {
+          // Counts kills inside containers that keep running, such as a
+          // PostgreSQL backend. Those leave no restart, so
+          // ContainerOutOfMemory cannot see them. Daily kills in the week to
+          // 2026-12-25 ran from 0 to 186.
+          alert: "ProductionNodeOomKillsHigh",
+          annotations: {
+            summary: "Production node is killing processes for memory",
+            description: escapePrometheusTemplate(
+              'The kernel on {{ $labels.node }} killed {{ $value | printf "%.0f" }} processes for running out of memory in the last 24 hours. Most happen inside a container at its own memory limit and leave no restart. Find the victims in the kernel log (talosctl dmesg) and raise the limit of the container that is pinned at it.',
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (node) (increase(node_vmstat_oom_kill{node="${PROD_NODE_HOSTNAME}"}[1d])) >= 20`,
+          ),
+          for: "15m",
+          labels: { severity: "warning" },
+        },
+        {
           alert: "ProductionNodeCpuPressureHigh",
           annotations: {
             summary: "Production node CPU PSI waiting exceeds 70 percent",

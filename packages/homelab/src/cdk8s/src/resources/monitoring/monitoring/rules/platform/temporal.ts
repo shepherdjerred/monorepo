@@ -314,25 +314,6 @@ export function getTemporalRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
-          // Daily homelab-audit failing twice in a row — the agent is hitting
-          // the 45-min activity wall. The historical subprocess exit metric
-          // name is retained across the native Claude Agent SDK cutover.
-          alert: "HomelabAuditFailedTwoDays",
-          annotations: {
-            summary: "Daily homelab audit failed two days in a row",
-            description: escapePrometheusTemplate(
-              "The daily homelab audit workflow has exited non-zero {{ $value }} times in the last 48 hours, leaving automated cluster audit reports incomplete. Check the agent worker logs, traces, and Temporal UI for timeouts or SDK errors.",
-            ),
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'increase(homelab_audit_subprocess_exit_total{exit_code!="0"}[48h]) >= 2',
-          ),
-          for: "30m",
-          labels: {
-            severity: "warning",
-          },
-        },
-        {
           // Retain the historical CLI soft-kill alert while old series remain
           // queryable. Native SDK cancellation is covered by current SDK and
           // common LLM outcome metrics.
