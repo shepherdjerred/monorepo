@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/bun";
 import type { Client } from "@temporalio/client";
 import {
   HomeAssistantEventClient,
@@ -264,6 +265,9 @@ export async function startEventBridge(
     } catch (error: unknown) {
       const detail = error instanceof Error ? error.message : String(error);
       console.error(`Failed to reconcile ${label}: ${detail}`);
+      Sentry.captureException(error, {
+        tags: { component: "ha-event-bridge", operation: `sync ${label}` },
+      });
     }
   };
 
@@ -301,6 +305,12 @@ export async function startEventBridge(
       const message =
         detail instanceof Error ? detail.message : JSON.stringify(detail);
       console.error(`HA event bridge error: ${message}`);
+      // A lost connection is retried; a failed handler lost an event.
+      if (state === "handler-error") {
+        Sentry.captureException(detail, {
+          tags: { component: "ha-event-bridge", operation: "handle event" },
+        });
+      }
       return;
     }
     console.warn(`HA event bridge state: ${state}`);

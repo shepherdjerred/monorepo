@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import * as Sentry from "@sentry/bun";
+import { withoutActivityTags } from "#observability/activity-errors.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import {
@@ -70,36 +71,38 @@ export function workflowTaskFailureEventId(
     .slice(0, 32);
 }
 
-/** Forward one bounded, privacy-safe Workflow Task failure event to `errors/prod`. */
+/** Forward one bounded Workflow Task failure event to Errors. */
 export function reportWorkflowTaskFailureToErrors(
   failure: WorkflowTaskFailureReport,
 ): void {
   const workflowType = sanitizeToken(failure.workflowType, 80, "unknown");
   const cause = sanitizeToken(failure.cause, 80, "UNKNOWN");
   try {
-    Sentry.captureEvent({
-      event_id: workflowTaskFailureEventId(
-        failure.temporalNamespace,
-        failure.workflowId,
-        failure.runId,
-      ),
-      level: "error",
-      message: `Temporal workflow task failed: ${workflowType} (${cause})`,
-      fingerprint: [
-        "temporal-workflow-task-failure",
-        failure.temporalNamespace,
-        workflowType,
-        failure.taskQueue,
-        cause,
-      ],
-      tags: {
-        temporalNamespace: failure.temporalNamespace,
-        workflowType,
-        workflowId: failure.workflowId,
-        runId: failure.runId,
-        taskQueue: failure.taskQueue,
-        cause,
-      },
+    withoutActivityTags(() => {
+      Sentry.captureEvent({
+        event_id: workflowTaskFailureEventId(
+          failure.temporalNamespace,
+          failure.workflowId,
+          failure.runId,
+        ),
+        level: "error",
+        message: `Temporal workflow task failed: ${workflowType} (${cause})`,
+        fingerprint: [
+          "temporal-workflow-task-failure",
+          failure.temporalNamespace,
+          workflowType,
+          failure.taskQueue,
+          cause,
+        ],
+        tags: {
+          temporalNamespace: failure.temporalNamespace,
+          workflowType,
+          workflowId: failure.workflowId,
+          runId: failure.runId,
+          taskQueue: failure.taskQueue,
+          cause,
+        },
+      });
     });
   } catch {
     // Reporting must never alter failure-watcher progress or checkpointing.

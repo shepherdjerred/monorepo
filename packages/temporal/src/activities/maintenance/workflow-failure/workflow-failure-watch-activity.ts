@@ -13,6 +13,7 @@ import {
   requiredEnv,
   type PollWorkflowFailuresResult,
 } from "./workflow-failure-watch.ts";
+import { createWorkflowFailureReporter } from "./workflow-failure-report.ts";
 import {
   parseWorkflowFailureWatchCheckpoints,
   parseWorkflowFailureWatchLookbackSince,
@@ -174,9 +175,10 @@ async function runPollWorkflowFailuresImpl(
           workflow: temporalClient.workflow,
         };
         const checkpoint = checkpointForPolling(checkpoints[namespace]);
+        const now = new Date();
         const result = await pollWorkflowFailuresOnce(client, poster, {
           namespace,
-          now: new Date(),
+          now,
           lookbackMs: DEFAULT_LOOKBACK_MS,
           lookbackSince,
           ttlMs: readTtlMs(),
@@ -187,6 +189,7 @@ async function runPollWorkflowFailuresImpl(
             workflowTaskReported += 1;
             reportWorkflowTaskFailureToErrors(failure);
           },
+          onWorkflowFailure: createWorkflowFailureReporter(now),
           ...(checkpoint === undefined ? {} : { checkpoint }),
         });
         aggregate.scanned += result.scanned;
@@ -219,7 +222,7 @@ async function runPollWorkflowFailuresImpl(
       },
     );
   }
-  if (workflowTaskReported > 0) {
+  if (workflowTaskReported > 0 || aggregate.scanned > 0) {
     await Sentry.flush(2000);
   }
   return Object.keys(nextWorkflowTaskCursors).length > 0

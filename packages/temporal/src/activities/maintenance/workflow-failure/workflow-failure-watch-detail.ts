@@ -24,6 +24,7 @@ import {
 import type { WorkflowVisibilityClient } from "#shared/infra/workflow-visibility-client.ts";
 import { extractWorkflowTaskFailureFromHistory } from "./workflow-task-failure-history.ts";
 import type { WorkflowTaskFailureReporter } from "./workflow-task-failure-batch.ts";
+import type { WorkflowFailureReporter } from "./workflow-failure-report.ts";
 
 const COMPONENT = "temporal-failure-watch";
 
@@ -188,7 +189,13 @@ async function fetchFailureDetail(
   client: WorkflowVisibilityClient,
   execution: FailedWorkflowExecution,
   rpcTimeoutMs: number,
-  onWorkflowTaskFailure?: WorkflowTaskFailureReporter,
+  {
+    onWorkflowTaskFailure,
+    onWorkflowFailure,
+  }: Pick<
+    BuildFailureAlertOptions,
+    "onWorkflowTaskFailure" | "onWorkflowFailure"
+  >,
 ): Promise<WorkflowFailureDetail> {
   const handle = client.workflow.getHandle(
     execution.workflowId,
@@ -231,7 +238,9 @@ async function fetchFailureDetail(
           cause: inspection.workflowTaskFailureCause,
         });
       }
-      return workflowFailureDetail(error, execution, inspection);
+      const detail = workflowFailureDetail(error, execution, inspection);
+      onWorkflowFailure?.(execution, error, detail);
+      return detail;
     }
     throw error;
   }
@@ -241,7 +250,8 @@ export type BuildFailureAlertOptions = {
   now: Date;
   ttlMs: number;
   rpcTimeoutMs?: number;
-  onWorkflowTaskFailure?: WorkflowTaskFailureReporter;
+  onWorkflowTaskFailure?: WorkflowTaskFailureReporter | undefined;
+  onWorkflowFailure?: WorkflowFailureReporter | undefined;
 };
 
 export async function buildFailureAlertForExecution(
@@ -256,7 +266,7 @@ export async function buildFailureAlertForExecution(
       client,
       execution,
       rpcTimeoutMs,
-      options.onWorkflowTaskFailure,
+      options,
     );
     return buildWorkflowFailureAlert(
       execution,
