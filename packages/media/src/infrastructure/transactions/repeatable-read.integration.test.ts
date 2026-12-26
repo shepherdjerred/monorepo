@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { serializable } from "#automation/store.ts";
 import {
   isRetryableTransaction,
   repeatableRead,
@@ -42,7 +43,24 @@ test("a read snapshot retries the real PostgreSQL conflict and returns fresh row
   expect(result).toEqual([{ id: user.id, displayName: "After" }]);
 });
 
-test("continual committed interference exhausts exactly four snapshots instead of retrying indefinitely", async () => {
+test("a writer that stays busy for a moment is waited out", async () => {
+  const user = await account();
+  const db = cluster.database;
+  const busyUntil = performance.now() + 300;
+  const read = await serializable(db, async (tx) => {
+    await tx.mediaUser.findUniqueOrThrow({ where: { id: user.id } });
+    if (performance.now() < busyUntil)
+      await db.mediaUser.update({
+        where: { id: user.id },
+        data: { displayName: "Busy" },
+      });
+    return tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "MediaUser" WHERE id=${user.id} FOR UPDATE`;
+  });
+  expect(read).toEqual([{ id: user.id }]);
+});
+
+test("continual committed interference exhausts exactly six snapshots instead of retrying indefinitely", async () => {
   const user = await account();
   const db = cluster.database;
   let attempts = 0;
@@ -61,10 +79,10 @@ test("continual committed interference exhausts exactly four snapshots instead o
     failure = error;
   }
   expect(isRetryableTransaction(failure)).toBe(true);
-  expect(attempts).toBe(4);
+  expect(attempts).toBe(6);
   expect(
     await db.mediaUser.findUniqueOrThrow({ where: { id: user.id } }),
-  ).toMatchObject({ displayName: "Committed 4" });
+  ).toMatchObject({ displayName: "Committed 6" });
 });
 
 test("an unrelated contract failure is returned unchanged without a second read", async () => {

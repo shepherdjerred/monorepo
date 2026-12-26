@@ -4,7 +4,7 @@ import { MediaError } from "#application/errors.ts";
 import { tokenHash } from "#application/security.ts";
 import type { Database } from "./database.ts";
 import { CommandResultSchema } from "#shared/api.ts";
-import { isRetryableTransaction } from "./locks.ts";
+import { retryConflicts } from "./locks.ts";
 type Transaction = Prisma.TransactionClient;
 type JsonResult = Prisma.InputJsonObject;
 function canonical(value: unknown): string {
@@ -66,27 +66,21 @@ export class MediaCommandBase {
       // External access refresh happens once, before transaction/authority locks.
       await protocol.beforeNewCommand();
     }
-    for (let attempt = 0; attempt < 4; attempt++) {
-      try {
-        return await this.database.$transaction(
-          async (db) => {
-            const replay = await this.readReplay(db, replayInput);
-            if (replay.found) return replay.result;
-            const result = await work(db);
-            await db.idempotencyRecord.create({
-              data: { userId: actor.id, key, requestHash, response: result },
-            });
-            const decoded = decode(result);
-            return decoded;
-          },
-          { isolationLevel: "Serializable", timeout: 15_000 },
-        );
-      } catch (error) {
-        if (isRetryableTransaction(error) && attempt < 3) continue;
-        throw error;
-      }
-    }
-    throw new Error("Transaction retry limit was not enforced");
+    return retryConflicts(() =>
+      this.database.$transaction(
+        async (db) => {
+          const replay = await this.readReplay(db, replayInput);
+          if (replay.found) return replay.result;
+          const result = await work(db);
+          await db.idempotencyRecord.create({
+            data: { userId: actor.id, key, requestHash, response: result },
+          });
+          const decoded = decode(result);
+          return decoded;
+        },
+        { isolationLevel: "Serializable", timeout: 15_000 },
+      ),
+    );
   }
 
   private async readReplay<T>(
