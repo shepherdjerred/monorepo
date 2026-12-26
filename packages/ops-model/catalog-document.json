@@ -4193,7 +4193,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tempo/prod/6",
-      "configurationRevisionId": "tempo/prod/8"
+      "configurationRevisionId": "tempo/prod/9"
     },
     {
       "id": "pyroscope/prod",

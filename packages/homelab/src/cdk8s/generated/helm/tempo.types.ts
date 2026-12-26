@@ -61,10 +61,6 @@ export type TempoHelmValuesTempo = {
    */
   streamOverHttpEnabled?: boolean;
   /**
-   * @default 1024
-   */
-  memBallastSizeMbs?: number;
-  /**
    * @default false
    */
   multitenancyEnabled?: boolean;
@@ -75,16 +71,36 @@ export type TempoHelmValuesTempo = {
    */
   reportingEnabled?: boolean;
   /**
-   * @default {...} (6 keys)
+   * @default {...} (5 keys)
    */
   metricsGenerator?: TempoHelmValuesTempoMetricsGenerator;
   /**
-   * Configuration options for the ingester.
-   * Refers to: https://grafana.com/docs/tempo/latest/configuration/#ingester
+   * Configuration options for the live-store, which holds recent traces in memory
+   * and flushes them to storage. Replaces the ingester of Tempo 2.x.
+   * Refers to: https://grafana.com/docs/tempo/latest/configuration/#live-store
    *
    * @default {}
    */
-  ingester?: TempoHelmValuesTempoIngester;
+  liveStore?: TempoHelmValuesTempoLiveStore;
+  /**
+   * Configuration options for the backend scheduler, which creates the compaction and
+   * retention jobs. Replaces the compactor of Tempo 2.x. Compaction settings are inherited
+   * by the backend worker and override `tempo.retention`, unless overridden in
+   * `tempo.backendWorker.compaction`.
+   * Refers to: https://grafana.com/docs/tempo/latest/configuration/#backend-scheduler
+   *
+   * @default {}
+   */
+  backendScheduler?: TempoHelmValuesTempoBackendScheduler;
+  /**
+   * Configuration options for the backend worker, which runs the jobs of the backend
+   * scheduler. Compaction settings override those inherited from `tempo.backendScheduler`,
+   * including the `block_retention` set by `tempo.retention`.
+   * Refers to: https://grafana.com/docs/tempo/latest/configuration/#backend-worker
+   *
+   * @default {}
+   */
+  backendWorker?: TempoHelmValuesTempoBackendWorker;
   /**
    * Configuration options for the querier.
    * Refers to: https://grafana.com/docs/tempo/latest/configuration/#querier
@@ -100,6 +116,11 @@ export type TempoHelmValuesTempo = {
    */
   queryFrontend?: TempoHelmValuesTempoQueryFrontend;
   /**
+   * Duration to keep blocks. Rendered into
+   * `backend_worker.compaction.block_retention`, where Tempo enforces retention, and
+   * `backend_scheduler.provider.compaction.compaction.block_retention`. Explicit compaction
+   * settings in `tempo.backendScheduler` or `tempo.backendWorker` take precedence.
+   *
    * @default "24h"
    */
   retention?: string;
@@ -171,7 +192,7 @@ export type TempoHelmValuesTempoMetricsGenerator = {
   remoteWriteUrl?: string;
   /**
    * Processor-specific configuration for metrics generator (optional)
-   * Supports service_graphs, span_metrics, and local_blocks processors
+   * Supports the service_graphs, span_metrics and host_info processors
    *
    * @default {}
    */
@@ -189,13 +210,6 @@ export type TempoHelmValuesTempoMetricsGenerator = {
    * @default {"path":"/tmp/tempo","remote_write":[]}
    */
   storage?: TempoHelmValuesTempoMetricsGeneratorStorage;
-  /**
-   * Traces storage (WAL) configuration for metrics generator
-   * This configures the Write Ahead Log for traces used by the metrics generator
-   *
-   * @default {"path":"/tmp/traces"}
-   */
-  traces_storage?: TempoHelmValuesTempoMetricsGeneratorTracesstorage;
 };
 
 export type TempoHelmValuesTempoMetricsGeneratorProcessor = object;
@@ -217,21 +231,11 @@ export type TempoHelmValuesTempoMetricsGeneratorStorage = {
   remote_write?: unknown[];
 };
 
-export type TempoHelmValuesTempoMetricsGeneratorTracesstorage = {
-  /**
-   * This type allows arbitrary additional properties beyond those defined below.
-   * This is common for config maps, custom settings, and extensible configurations.
-   */
-  [key: string]: unknown;
-  /**
-   * Path for traces storage WAL used by metrics generator
-   *
-   * @default "/tmp/traces"
-   */
-  path?: string;
-};
+export type TempoHelmValuesTempoLiveStore = object;
 
-export type TempoHelmValuesTempoIngester = object;
+export type TempoHelmValuesTempoBackendScheduler = object;
+
+export type TempoHelmValuesTempoBackendWorker = object;
 
 export type TempoHelmValuesTempoQuerier = object;
 
@@ -977,7 +981,7 @@ export type TempoHelmValues = {
    */
   annotations?: TempoHelmValuesAnnotations;
   /**
-   * @default {...} (27 keys)
+   * @default {...} (28 keys)
    */
   tempo?: TempoHelmValuesTempo;
   /**
@@ -1072,14 +1076,12 @@ export type TempoHelmParameters = {
   "tempo.updateStrategy"?: string;
   "tempo.resources"?: string;
   "tempo.streamOverHttpEnabled"?: string;
-  "tempo.memBallastSizeMbs"?: string;
   "tempo.multitenancyEnabled"?: string;
   "tempo.reportingEnabled"?: string;
   "tempo.metricsGenerator.enabled"?: string;
   "tempo.metricsGenerator.remoteWriteUrl"?: string;
   "tempo.metricsGenerator.storage.path"?: string;
   "tempo.metricsGenerator.storage.remote_write"?: string;
-  "tempo.metricsGenerator.traces_storage.path"?: string;
   "tempo.retention"?: string;
   "tempo.overrides.per_tenant_override_config"?: string;
   "tempo.server.http_listen_port"?: string;

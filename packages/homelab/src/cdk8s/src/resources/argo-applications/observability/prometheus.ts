@@ -511,8 +511,8 @@ export async function createPrometheusApp(chart: Chart) {
         retention: "365d", // Keep data for 1 year
         retentionSize: "200GB", // Safety limit - keep headroom below PVC usage alerts
         resources: PROMETHEUS_RESOURCES,
-        // Required so Tempo's metrics-generator can push service-graph,
-        // span-metrics, and local-blocks samples to Prometheus via remote_write.
+        // Required so Tempo's metrics-generator can push service-graph and
+        // span-metrics samples to Prometheus via remote_write.
         enableRemoteWriteReceiver: true,
         storageSpec: {
           volumeClaimTemplate: {
