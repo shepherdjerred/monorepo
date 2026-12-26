@@ -1,5 +1,6 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import { DISPOSABLE_NAMESPACES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/kubernetes-event-rules.ts";
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 
 export function getClusterHygieneRuleGroups(): PrometheusRuleSpecGroups[] {
@@ -84,6 +85,23 @@ export function getClusterHygieneRuleGroups(): PrometheusRuleSpecGroups[] {
             "time() - prometheus_tsdb_lowest_timestamp_seconds < 86400",
           ),
           for: "5m",
+          labels: {
+            severity: "warning",
+          },
+        },
+        // Kubernetes has no event for this. The window joins the restarts of one
+        // crash loop, which would otherwise alert again after every pause.
+        {
+          alert: "ContainerOutOfMemory",
+          annotations: {
+            summary: "A container was killed for using too much memory",
+            description: escapePrometheusTemplate(
+              "Container {{ $labels.container }} in pod {{ $labels.pod }} (namespace {{ $labels.namespace }}) restarted in the last 3 hours after being killed for memory. Compare its memory use with its limit before the kill: raise the limit if the use is normal, or find the leak if it kept growing.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (namespace, pod, container) ((increase(kube_pod_container_status_restarts_total{namespace!~"${DISPOSABLE_NAMESPACES}"}[3h]) > 0) and on (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1))`,
+          ),
           labels: {
             severity: "warning",
           },

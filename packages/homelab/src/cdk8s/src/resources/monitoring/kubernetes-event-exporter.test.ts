@@ -42,6 +42,20 @@ test("keeps up with the cluster by not looking up each event's object", () => {
   expect(rules.flatMap((rule) => rule.resources)).toEqual(["events"]);
 });
 
+test("labels its log stream only with text that needs no template", () => {
+  const { data } = manifest(
+    z.object({
+      kind: z.literal("ConfigMap"),
+      data: z.object({ "config.yaml": z.string() }),
+    }),
+  );
+  // The Loki sink sends labels as written, so a template would arrive unfilled.
+  expect(parse(data["config.yaml"])).toMatchObject({
+    receivers: [{ loki: { streamLabels: { app: "kubernetes-events" } } }],
+  });
+  expect(data["config.yaml"]).not.toContain("{{");
+});
+
 test("restarts the exporter when its configuration changes", () => {
   const { data } = manifest(
     z.object({

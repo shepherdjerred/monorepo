@@ -4,7 +4,7 @@
  *
  * This ensures the same rendering pipeline as ArgoCD: content with {{ "{{" }}
  * escape sequences is processed by Helm, producing the correct output for
- * each consumer (Prometheus, event-exporter, HA Jinja2, Python).
+ * each consumer (Prometheus, HA Jinja2, Python).
  *
  * Modes:
  *   --render  (default) Write rendered YAML to rendered/ for inspection
