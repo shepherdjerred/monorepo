@@ -62,6 +62,12 @@ ARG VERSION=dev
 ENV VERSION=${VERSION}
 ENV NODE_ENV=production HOME=/tmp
 ENV CHECKPOINT_DISABLE=1
+# A second `migrate deploy` would wait for Prisma's advisory lock, and its waiting
+# session deadlocks with CREATE INDEX CONCURRENTLY, which leaves an invalid index.
+# Without the lock it fails at once and the pod retries. Two that start at the same
+# moment can both run a migration, so each one must fail or change nothing when
+# repeated.
+ENV PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7420
 USER 1000:1000

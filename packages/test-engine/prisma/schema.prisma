@@ -75,7 +75,9 @@ model TestExecution {
   run      TestRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
   testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
 
-  @@index([testCaseId, createdAt])
+  /// The migration only INCLUDEs durationMs and status. Prisma can't express
+  /// that, and reads them back as ordinary index columns.
+  @@index([testCaseId, createdAt, durationMs, status], map: "test_executions_test_case_id_created_at_covering_idx")
   @@index([runId, status])
   @@index([createdAt])
   @@map("test_executions")
