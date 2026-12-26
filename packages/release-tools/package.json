@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "release-please": "release-please",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"

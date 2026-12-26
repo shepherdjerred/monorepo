@@ -13,7 +13,7 @@
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
     "watch": "bunx --no-install @typescript/native --watch",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "lint:fix": "oxlint-run . --fix",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run",
     "test:watch": "bun --no-install --bun vitest --config ../../../../vitest.config.ts",

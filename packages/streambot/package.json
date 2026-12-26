@@ -49,7 +49,7 @@
     "voice:keywords:generate": "bun run scripts/voice-keywords-generate.ts",
     "e2e:local": "bun run e2e/local.ts",
     "typecheck": "bun --no-install run tsrs --noEmit && bun --no-install run tsrs --project src/web/client/tsconfig.json --noEmit",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/streambot:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t streambot:dev -f Dockerfile ../..",
     "docker:build:smoke": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/streambot:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --target smoke --load -t streambot:smoke -f Dockerfile ../..",
     "smoke": "bun run scripts/smoke.ts",

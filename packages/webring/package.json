@@ -19,7 +19,7 @@
   "type": "module",
   "version": "1.12.0",
   "scripts": {
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
     "test": "bun run typedoc && bun --no-install --bun vitest --config ../../vitest.config.ts run src/",

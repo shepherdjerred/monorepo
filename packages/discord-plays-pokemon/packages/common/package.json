@@ -7,7 +7,7 @@
     "typecheck": "bun --no-install run tsrs --noEmit",
     "build": "bunx --no-install @typescript/native",
     "watch": "bunx --no-install @typescript/native --watch",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "lint:fix": "oxlint-run . --fix"
   },
   "dependencies": {

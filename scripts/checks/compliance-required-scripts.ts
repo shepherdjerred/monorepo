@@ -195,6 +195,48 @@ function lintScriptNameMatches(name: string): boolean {
   return /^(?:pre|post)?lint(?::|$)/.test(name);
 }
 
+function isLintFixScript(name: string): boolean {
+  return name.endsWith(":fix");
+}
+
+function hasMaxWarningsZero(args: readonly string[]): boolean {
+  let value: string | undefined;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (arg.startsWith("--max-warnings=")) {
+      value = arg.slice("--max-warnings=".length);
+    } else if (arg === "--max-warnings") {
+      value = args[index + 1];
+      index += 1;
+    }
+  }
+  return value === "0";
+}
+
+/**
+ * Every `oxlint-run` invocation in a workspace's `lint`, `prelint`, `postlint`
+ * and `lint:*` scripts (excluding `*:fix`) must pass `--max-warnings=0` so
+ * warnings fail lint instead of being silently ignored.
+ */
+export function collectLintMaxWarningsErrors(opts: {
+  directory: string;
+  scripts: Readonly<Record<string, string>> | undefined;
+}): string[] {
+  const { directory } = opts;
+  const errors: string[] = [];
+  for (const [name, command] of Object.entries(opts.scripts ?? {})) {
+    if (!lintScriptNameMatches(name) || isLintFixScript(name)) continue;
+    for (const args of oxlintRunInvocations(command)) {
+      if (!hasMaxWarningsZero(args)) {
+        errors.push(
+          `${directory} ${name} script invokes oxlint-run without --max-warnings=0`,
+        );
+      }
+    }
+  }
+  return errors;
+}
+
 /** The arguments of every `oxlint-run` invocation in a shell command. */
 function oxlintRunInvocations(command: string): string[][] {
   const invocations: string[][] = [];

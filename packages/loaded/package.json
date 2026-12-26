@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "bun build ./src/index.ts ./src/react.tsx ./src/query-component.tsx --target browser --outdir dist --external react --external react/jsx-runtime --external @tanstack/react-query",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit"

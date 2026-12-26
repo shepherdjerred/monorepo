@@ -14,7 +14,7 @@
     "migrate": "bun run scripts/migrate.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "format": "bunx oxfmt --check .",
     "format:fix": "bunx oxfmt --write .",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/starlight-karma-bot:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t starlight-karma-bot:dev -f Dockerfile ../..",
