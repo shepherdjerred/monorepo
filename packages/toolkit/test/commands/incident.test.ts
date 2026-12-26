@@ -50,6 +50,8 @@ function contextFor(
     repo: () => REPO,
     handles: hub.handles,
     hubUrl: hub.hub.url,
+    resolveAutoProvider: () =>
+      Promise.resolve({ provider: "antigravity", note: "test choice" }),
     log: (line) => {
       hub.logs.push(line);
     },

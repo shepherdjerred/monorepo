@@ -51,7 +51,12 @@ export type ForumResourceLease = {
 };
 
 export type QuotaSource = {
+  /** Every provider; one without a reading counts as fully available. */
   readonly listQuotas: () => Promise<readonly ProviderQuotaSnapshot[]>;
+  /** Only providers with a reading, or null when usage could not be read. */
+  readonly measureQuotas: () => Promise<
+    readonly ProviderQuotaSnapshot[] | null
+  >;
 };
 
 export type ForumLeasesSource = {

@@ -130,10 +130,10 @@ function windowsForProvider(
 function mapUpstreamSnapshot(
   provider: DispatchProvider,
   snapshot: UpstreamQuotaSnapshot,
-): ProviderQuotaSnapshot {
+): ProviderQuotaSnapshot | null {
   const windows = windowsForProvider(provider, snapshot);
   // No window for this provider's pool is unknown, not exhausted.
-  if (windows.length === 0) return createDefaultQuotaSnapshot(provider);
+  if (windows.length === 0) return null;
 
   let fiveHourUsedPct: number | null = null;
   let weeklyUsedPct: number | null = null;
@@ -170,7 +170,8 @@ function mapUpstreamSnapshot(
   });
 }
 
-export function mapUpstreamQuotaSnapshots(
+/** The latest reading of each provider that has one. */
+function measuredSnapshots(
   rows: readonly UpstreamQuotaSnapshot[],
 ): ProviderQuotaSnapshot[] {
   const latestByProvider = new Map<DispatchProvider, UpstreamQuotaSnapshot>();
@@ -188,13 +189,23 @@ export function mapUpstreamQuotaSnapshots(
       latestByProvider.set(mapped, row);
     }
   }
-  // A provider the gateway has not measured is unknown, not unavailable.
-  return DISPATCH_PROVIDERS.map((provider) => {
+  return DISPATCH_PROVIDERS.flatMap((provider) => {
     const row = latestByProvider.get(provider);
-    return row === undefined
-      ? createDefaultQuotaSnapshot(provider)
-      : mapUpstreamSnapshot(provider, row);
+    const snapshot =
+      row === undefined ? null : mapUpstreamSnapshot(provider, row);
+    return snapshot === null ? [] : [snapshot];
   });
+}
+
+/** A provider the gateway has not measured is unknown, not unavailable. */
+function withDefaults(
+  measured: readonly ProviderQuotaSnapshot[],
+): ProviderQuotaSnapshot[] {
+  return createDefaultQuotaSnapshots().map(
+    (fallback) =>
+      measured.find((quota) => quota.provider === fallback.provider) ??
+      fallback,
+  );
 }
 
 export function createLlmGatewayQuotaSource(
@@ -204,6 +215,7 @@ export function createLlmGatewayQuotaSource(
   if (adminUrl === null) {
     return {
       listQuotas: () => Promise.resolve(createDefaultQuotaSnapshots()),
+      measureQuotas: () => Promise.resolve(null),
     };
   }
 
@@ -213,29 +225,35 @@ export function createLlmGatewayQuotaSource(
   const doFetch: FetchLike =
     options.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
-  return {
-    async listQuotas(): Promise<readonly ProviderQuotaSnapshot[]> {
-      try {
-        const headers: Record<string, string> = { accept: "application/json" };
-        if (adminToken !== null) {
-          headers["authorization"] = `Bearer ${adminToken}`;
-        }
-        const response = await doFetch(endpoint, {
-          method: "GET",
-          headers,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        if (!response.ok) {
-          await response.body?.cancel();
-          return createDefaultQuotaSnapshots();
-        }
-        const raw: unknown = await response.json();
-        const parsed = UpstreamQuotasResponseSchema.safeParse(raw);
-        if (!parsed.success) return createDefaultQuotaSnapshots();
-        return mapUpstreamQuotaSnapshots(parsed.data);
-      } catch {
-        return createDefaultQuotaSnapshots();
+  const measureQuotas = async (): Promise<
+    readonly ProviderQuotaSnapshot[] | null
+  > => {
+    try {
+      const headers: Record<string, string> = { accept: "application/json" };
+      if (adminToken !== null) {
+        headers["authorization"] = `Bearer ${adminToken}`;
       }
+      const response = await doFetch(endpoint, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const raw: unknown = await response.json();
+      const parsed = UpstreamQuotasResponseSchema.safeParse(raw);
+      return parsed.success ? measuredSnapshots(parsed.data) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    measureQuotas,
+    async listQuotas(): Promise<readonly ProviderQuotaSnapshot[]> {
+      return withDefaults((await measureQuotas()) ?? []);
     },
   };
 }

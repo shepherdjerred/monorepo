@@ -5,8 +5,10 @@ import {
   DispatchTickInputSchema,
   EnqueueDispatchInputSchema,
   ForIssuesDispatchInputSchema,
+  RecommendProviderInputSchema,
   TakeOverDispatchInputSchema,
 } from "@shepherdjerred/agent-identity/dispatch-contract";
+import { recommendProvider } from "#domain/dispatch/recommend-provider.ts";
 import {
   opsProcedure,
   readProcedure,
@@ -36,6 +38,16 @@ export const dispatchRouter = router({
     .input(ForIssuesDispatchInputSchema)
     .query(({ ctx, input }) =>
       ctx.dispatcher.forIssues(input.issueIdentifiers),
+    ),
+
+  recommendProvider: readProcedure
+    .input(RecommendProviderInputSchema)
+    .query(async ({ ctx, input }) =>
+      recommendProvider(
+        await ctx.dispatcher.quotas.measureQuotas(),
+        input,
+        new Date(),
+      ),
     ),
 
   enqueue: dispatchWriteProcedure

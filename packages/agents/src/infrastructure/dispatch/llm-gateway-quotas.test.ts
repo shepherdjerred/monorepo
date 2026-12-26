@@ -173,12 +173,34 @@ describe("createLlmGatewayQuotaSource", () => {
       fetch: () => Promise.resolve(new Response("boom", { status: 503 })),
     });
     expect(await httpErrSource.listQuotas()).toHaveLength(5);
+    expect(await httpErrSource.measureQuotas()).toBeNull();
 
     const netErrSource = createLlmGatewayQuotaSource({
       adminUrl: "https://gw.internal",
       fetch: () => Promise.reject(new Error("ECONNREFUSED")),
     });
     expect(await netErrSource.listQuotas()).toHaveLength(5);
+    expect(await netErrSource.measureQuotas()).toBeNull();
+  });
+
+  it("measures only the providers the gateway has a reading for", async () => {
+    const source = createLlmGatewayQuotaSource({
+      adminUrl: "https://gw.internal",
+      fetch: () =>
+        Promise.resolve(
+          Response.json([
+            {
+              provider: "openai",
+              windows: [{ window_id: "7d", used_percent: 40 }],
+            },
+            { provider: "xai", windows: [] },
+          ]),
+        ),
+    });
+    const measured = await source.measureQuotas();
+    expect(measured?.map((q) => [q.provider, q.remainingPct])).toEqual([
+      ["codex", 60],
+    ]);
   });
 });
 

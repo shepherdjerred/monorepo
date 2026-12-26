@@ -59,7 +59,7 @@ export class DispatchController {
   private readonly assignments: DispatchAssignmentsPort;
   private readonly agents: DispatchAgentsPort;
   private readonly runtime: ExecutionRuntime;
-  private readonly quotas: QuotaSource;
+  readonly quotas: QuotaSource;
   private readonly forumLeases: ForumLeasesSource;
   private readonly workers: readonly RuntimeWorkerConfig[];
   private readonly enabled: boolean;

@@ -187,6 +187,22 @@ export type DispatchStatusResponse = z.infer<
   typeof DispatchStatusResponseSchema
 >;
 
+export const RecommendProviderInputSchema = z.object({
+  candidates: z.array(DispatchProviderSchema).min(1),
+});
+export type RecommendProviderInput = z.infer<
+  typeof RecommendProviderInputSchema
+>;
+
+export const RecommendProviderResponseSchema = z.object({
+  provider: optNullable(DispatchProviderSchema),
+  reason: z.string(),
+  remainingPct: optNullable(pct()),
+});
+export type RecommendProviderResponse = z.infer<
+  typeof RecommendProviderResponseSchema
+>;
+
 function stripTrailingSlashes(raw: string): string {
   return raw.trim().replace(/\/+$/u, "");
 }
@@ -287,6 +303,20 @@ export class AgentDispatchClient {
       input: VoidInputSchema,
       output: DispatchStatusResponseSchema,
       rawInput: undefined,
+      callOptions: options,
+    });
+  }
+
+  recommendProvider(
+    input: RecommendProviderInput,
+    options?: AgentsRegistryCallOptions,
+  ): Promise<RecommendProviderResponse> {
+    return runDispatchProcedure(this.transport, {
+      method: "GET",
+      procedure: "dispatch.recommendProvider",
+      input: RecommendProviderInputSchema,
+      output: RecommendProviderResponseSchema,
+      rawInput: input,
       callOptions: options,
     });
   }

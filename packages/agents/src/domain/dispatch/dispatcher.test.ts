@@ -350,7 +350,10 @@ function createHarness(options?: {
     assignments,
     agents: agents.port,
     runtime: fake.runtime,
-    quotas: { listQuotas: () => Promise.resolve(defaultQuotas()) },
+    quotas: {
+      listQuotas: () => Promise.resolve(defaultQuotas()),
+      measureQuotas: () => Promise.resolve(defaultQuotas()),
+    },
     forumLeases: { listLeases: () => Promise.resolve([]) },
     workers: options?.workers ?? [WORKER_A],
     enabled: options?.enabled ?? true,
