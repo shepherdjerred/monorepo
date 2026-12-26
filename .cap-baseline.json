@@ -160,7 +160,7 @@
     "packages/homelab/src/helm-types/src/yaml-preprocess.ts#isExcludedCommentedKey": 18,
     "packages/homelab/src/talos/promotion-sandbox.ts#operatePromotionSandbox": 19,
     "packages/macos-machine-vitals/scripts/release.ts#main": 16,
-    "packages/macos-machine-vitals/scripts/release.ts#parseReleaseArgs": 23,
+    "packages/macos-machine-vitals/scripts/release.ts#parseReleaseArgs": 17,
     "packages/mail/src/server/server.ts#startMailServer": 17,
     "packages/mc-build/components/house/index.ts#resolve": 18,
     "packages/mc-build/components/ramparts/index.ts#gatehouse": 16,

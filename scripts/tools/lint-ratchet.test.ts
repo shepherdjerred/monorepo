@@ -123,6 +123,12 @@ const SEEDED_VIOLATIONS: readonly [rule: string, body: string][] = [
   ],
 ];
 
+/** JSX that violates one accessibility rule on probation exactly once each. */
+const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
+  ["jsx-a11y/media-has-caption", '<video src="/clip.mp4" />'],
+  ["jsx-a11y/no-autofocus", '<input aria-label="Name" autoFocus />'],
+];
+
 function hook(body: string): string {
   return [
     'import { useEffect, useRef, useState } from "react";',
@@ -132,6 +138,25 @@ function hook(body: string): string {
     "",
   ].join("\n");
 }
+
+/**
+ * Each seeded source and the files it is written to: hooks go in a hook file
+ * and a component, markup in a component.
+ */
+const SEEDED_FILES = [
+  ...SEEDED_VIOLATIONS.map(
+    ([rule, body]) =>
+      [rule, ["src/use-bad.ts", "src/bad.tsx"], hook(body)] as const,
+  ),
+  ...SEEDED_MARKUP.map(
+    ([rule, markup]) =>
+      [
+        rule,
+        ["src/bad.tsx"],
+        `export function Bad() {\n  return ${markup};\n}\n`,
+      ] as const,
+  ),
+];
 
 /**
  * The real binary and the built plugin on a fixture tree: the gate's negative
@@ -285,21 +310,27 @@ describe("count pass", { timeout: 60_000 }, () => {
     ).rejects.toThrow(/unknown argument/u);
   });
 
-  test.each(SEEDED_VIOLATIONS)(
-    "%s fails on a seeded violation in a hook file and in a component",
-    async (rule, body) => {
+  test.each(SEEDED_FILES)(
+    "%s fails on a seeded violation",
+    async (rule, files, source) => {
       await seed();
-      await fixture("src/use-bad.ts", hook(body));
-      await fixture("src/bad.tsx", hook(body));
+      for (const file of files) {
+        await fixture(file, source);
+      }
       const { code, output } = await invoke([]);
       expect(code).toBe(1);
-      expect(output).toContain(`FAIL ${rule} new offender src/use-bad.ts: 1`);
-      expect(output).toContain(`FAIL ${rule} new offender src/bad.tsx: 1`);
+      for (const file of files) {
+        expect(output).toContain(`FAIL ${rule} new offender ${file}: 1`);
+      }
     },
   );
 
   test("every rule on probation has a seeded violation", () => {
-    const seeded = new Set([RULE, ...SEEDED_VIOLATIONS.map(([rule]) => rule)]);
+    const seeded = new Set([
+      RULE,
+      ...SEEDED_VIOLATIONS.map(([rule]) => rule),
+      ...SEEDED_MARKUP.map(([rule]) => rule),
+    ]);
     expect([...seeded].toSorted()).toEqual([...PROBATION_RULES].toSorted());
   });
 
@@ -314,7 +345,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 2 rules, expected 6/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 2 rules, expected 8/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {

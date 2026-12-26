@@ -198,7 +198,8 @@ function configureAssetServer(
   middlewares.use((request, response, next) => {
     const requestPath = request.url?.split("?")[0];
     const url =
-      basePrefix.length > 0 && requestPath?.startsWith(`${basePrefix}/`)
+      basePrefix.length > 0 &&
+      requestPath?.startsWith(`${basePrefix}/`) === true
         ? requestPath.slice(basePrefix.length)
         : requestPath;
     if (url === "/assets/scout/brand/theme-bootstrap.js") {
