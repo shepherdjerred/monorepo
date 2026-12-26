@@ -17,6 +17,9 @@ waves:
   firstWave: PT5S
   # The pause between clearing a wave and the next one.
   between: PT8S
+  # The pause instead after every fifth wave, when fighters pick a perk from a
+  # Care Package. Nothing spawns until it ends.
+  perkPick: PT20S
   # If a wave is not cleared this long after it starts (a mob stuck in a
   # wall), the next wave comes anyway. The final wave never times out.
   timeout: PT3M

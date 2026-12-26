@@ -548,6 +548,7 @@ care_package:
   heart_container: "Boss Heart Container! +1 Max Heart ({maxHearts} hearts), full heal, and +1 Care Package reroll (wave {wave})."
   ready_prefix: "{tier} Care Package ready! Right-click your crate or "
   open_draft_button: "[Open Draft]"
+  pick_countdown: "Pick your perk · next wave in {seconds}s"
   none_ready: "You have no Care Package ready to open right now."
   no_rerolls: "No rerolls remaining — defeat a boss to earn another."
   claimed: "Claimed {perk}: {description}"

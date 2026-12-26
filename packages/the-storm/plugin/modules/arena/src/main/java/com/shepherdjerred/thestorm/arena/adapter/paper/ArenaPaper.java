@@ -37,6 +37,7 @@ import org.bukkit.event.Listener;
 public final class ArenaPaper {
 
   private static final Duration TICK = Duration.ofMillis(250);
+  private static final Duration SPARKLE = Duration.ofSeconds(1);
 
   private final Arenas arenas;
   private final List<Listener> listeners;
@@ -143,6 +144,7 @@ public final class ArenaPaper {
             events);
     var problems = new ArrayList<String>();
     var runners = new ArrayList<ArenaRunner>();
+    var loot = new ArrayList<LootChests>();
     for (var definition : content.arenas()) {
       var world = context.server().getWorld(definition.world());
       if (world == null) {
@@ -155,6 +157,7 @@ public final class ArenaPaper {
         continue;
       }
       var chests = new LootChests(world, definition.lootChests(), settings.lootChests(), items);
+      loot.add(chests);
       var parts =
           new ArenaWorld.Parts(
               context,
@@ -259,11 +262,21 @@ public final class ArenaPaper {
             guard,
             new WorldListener(arenas, keys),
             new CarePackageListener(arenas, keys),
+            new ArenaTotems(arenas),
             new CompassNavigation(arenas, module.plugin()),
             new SurvivalListener(arenas));
     listeners.forEach(
         listener -> context.server().getPluginManager().registerEvents(listener, module.plugin()));
-    var clock = module.scheduler().repeatOnMainThread(TICK, TICK, arenas::tick);
+    var pulse = module.scheduler().repeatOnMainThread(TICK, TICK, arenas::tick);
+    var sparkle =
+        module
+            .scheduler()
+            .repeatOnMainThread(SPARKLE, SPARKLE, () -> loot.forEach(LootChests::sparkle));
+    com.shepherdjerred.thestorm.core.schedule.Cancellable clock =
+        () -> {
+          pulse.cancel();
+          sparkle.cancel();
+        };
     snapshots.load(player -> arenas.arenaOf(player).isPresent());
     var started =
         new ArenaPaper(arenas, runners, listeners, clock, permissions, provisioners, events);
