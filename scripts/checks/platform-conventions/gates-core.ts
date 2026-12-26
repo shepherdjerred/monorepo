@@ -4,8 +4,6 @@ import { checkErrorReporting } from "../error-reporting.ts";
 import {
   ERRORS_BUGSINK_URL_ALLOWLIST,
   NON_ANALYTICS_PUBLIC_HOSTS,
-  OTEL_LEGACY_DIALECT_ALLOWLIST,
-  OTEL_MISSING_INIT_ALLOWLIST,
 } from "./rules.ts";
 import {
   anyFileMatches,
@@ -15,7 +13,11 @@ import {
   type GateReport,
 } from "./helpers.ts";
 import { FLAGS_MISSING_EGRESS_ALLOWLIST } from "./infra-allowlists.ts";
-import { CAPABILITY_MATRIX, type CapabilityMatrixEntry } from "./matrix.ts";
+import {
+  CAPABILITY_MATRIX,
+  isHosted,
+  type CapabilityMatrixEntry,
+} from "./matrix.ts";
 
 const POSTHOG_MARKERS = [
   "us.i.posthog.com",
@@ -56,18 +58,6 @@ const ERRORS_SDK_PATTERNS = [
   "initSentry",
   "initBugsink",
   "captureException",
-] as const;
-
-const OTEL_INIT_PATTERNS = [
-  "NodeSDK",
-  "initServerTracing",
-  "initConsoleTracing",
-  "createConsoleServer",
-  "opentelemetry_otlp",
-  "tracing_opentelemetry",
-  "OtlpTraceExporter",
-  "initObservability",
-  "initializeTelemetry",
 ] as const;
 
 const PlatformModelSubsetSchema = z.object({
@@ -180,100 +170,11 @@ export async function runErrorsGate(root: string): Promise<GateReport> {
   };
 }
 
-async function checkWorkloadOtelSymmetry(
-  root: string,
-  entry: CapabilityMatrixEntry,
-): Promise<"skipped" | "ok" | "missing"> {
-  if (entry.cdk8sSource === undefined) return "skipped";
-  const cdk8sPaths = await resolveCdk8sPaths(root, entry.cdk8sSource);
-  const injectsOtel = await anyFileMatches(
-    root,
-    cdk8sPaths,
-    (text) =>
-      text.includes("otelEnv(") || text.includes("OTEL_EXPORTER_OTLP_ENDPOINT"),
-  );
-  if (!injectsOtel) return "skipped";
-  const wsFiles = await scanFiles(
-    root,
-    `${entry.workspace}/**/*.{ts,tsx,rs,go}`,
-  );
-  const hasInit = await anyFileMatches(root, wsFiles, (text) =>
-    OTEL_INIT_PATTERNS.some((pattern) => text.includes(pattern)),
-  );
-  return hasInit ? "ok" : "missing";
-}
-
-export async function runOtelGate(root: string): Promise<GateReport> {
-  const violations: string[] = [];
-  const staleAllowlist: string[] = [];
-
-  const nonHomelabFiles = await scanFiles(
-    root,
-    "packages/**/*.{ts,tsx,js,rs,go}",
-    (relPath) => !relPath.startsWith("packages/homelab/"),
-  );
-  for (const relPath of nonHomelabFiles) {
-    const text = await Bun.file(path.join(root, relPath)).text();
-    if (text.includes("tempo.tempo.svc.cluster.local")) {
-      violations.push(
-        `Hardcoded tempo.tempo.svc.cluster.local bypass in ${relPath}; route through alloy-gateway:4318`,
-      );
-    }
-  }
-
-  const cdk8sFiles = await scanFiles(
-    root,
-    "packages/homelab/src/cdk8s/src/**/*.ts",
-  );
-  const legacyOtelFiles: string[] = [];
-  for (const relPath of cdk8sFiles) {
-    const text = await Bun.file(path.join(root, relPath)).text();
-    if (/\bOTLP_ENDPOINT\b|\bTELEMETRY_ENABLED\b/u.test(text)) {
-      legacyOtelFiles.push(relPath);
-    }
-  }
-  let allowlistedCount = recordAllowlistResult({
-    label: "legacy-otel-dialect",
-    observed: legacyOtelFiles,
-    allowlist: OTEL_LEGACY_DIALECT_ALLOWLIST,
-    violations,
-    staleAllowlist,
-  });
-
-  const missingOtelInit: string[] = [];
-  let symmetricCount = 0;
-  for (const entry of CAPABILITY_MATRIX) {
-    const status = await checkWorkloadOtelSymmetry(root, entry);
-    if (status === "ok") symmetricCount += 1;
-    else if (status === "missing") missingOtelInit.push(entry.workspace);
-  }
-  allowlistedCount += recordAllowlistResult({
-    label: "otel-source-init",
-    observed: missingOtelInit,
-    allowlist: OTEL_MISSING_INIT_ALLOWLIST,
-    violations,
-    staleAllowlist,
-  });
-
-  return {
-    id: "otel",
-    ok: violations.length === 0 && staleAllowlist.length === 0,
-    violations,
-    staleAllowlist,
-    allowlistedCount,
-    summary: `0 Tempo bypasses, ${String(symmetricCount)} CDK8s<->source OTel workloads verified, ${String(allowlistedCount)} allowlisted`,
-  };
-}
-
 async function isHostedFlagConsumer(
   root: string,
   entry: CapabilityMatrixEntry,
 ): Promise<boolean> {
-  const isHosted =
-    entry.workloadClass === "console" ||
-    entry.workloadClass === "hosted-web" ||
-    entry.workloadClass === "hosted-worker";
-  if (!isHosted || entry.workspace === "packages/flags") return false;
+  if (!isHosted(entry) || entry.workspace === "packages/flags") return false;
   const pkgFile = Bun.file(path.join(root, entry.workspace, "package.json"));
   if (!(await pkgFile.exists())) return false;
   const pkgText = await pkgFile.text();

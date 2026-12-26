@@ -7,7 +7,7 @@
  * allowlists (new violations fail; stale allowlist entries fail):
  *
  *   1. errors       — error-reporting inventory + SDK init + bugsink.sjer.red ban
- *   2. otel         — OTel source<->CDK8s symmetry + Tempo bypass & legacy dialect bans
+ *   2. otel         — OTel source<->CDK8s symmetry, container entry points, Tempo bypass & legacy dialect bans
  *   3. flags        — FLAGS_TRANSPORT=trpc default + UndeclaredFlagDocument ban + deployment/env symmetry
  *   4. analytics    — platform-model public/static coverage in analytics-sites.json + repo-wide PostHog ban
  *   5. console      — CONSOLES <-> operator console registry alignment
@@ -22,12 +22,8 @@
 import path from "node:path";
 import { z } from "zod";
 import { ALL_GATES, type GateId } from "./rules.ts";
-import {
-  runAnalyticsGate,
-  runErrorsGate,
-  runFlagsGate,
-  runOtelGate,
-} from "./gates-core.ts";
+import { runAnalyticsGate, runErrorsGate, runFlagsGate } from "./gates-core.ts";
+import { runOtelGate } from "./gate-otel.ts";
 import {
   runCdk8sGate,
   runConsoleGate,

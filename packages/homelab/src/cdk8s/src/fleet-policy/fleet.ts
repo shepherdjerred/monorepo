@@ -31,6 +31,7 @@ const ContainerSchema = z.looseObject({
   name: z.string(),
   image: z.string().optional(),
   command: z.array(z.string()).optional(),
+  args: z.array(z.string()).optional(),
   ports: z
     .array(
       z.looseObject({

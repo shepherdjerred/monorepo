@@ -2,11 +2,12 @@ import path from "node:path";
 import { z } from "zod";
 import { CatalogCoreSchema } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
 import { renderServicesDocument } from "@shepherdjerred/ops-model/delivery-catalog/ops-view.ts";
+import { TAILNET_DOMAIN } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
 import {
-  activationConstant,
-  serviceTailnetDomain,
-} from "./new-service-activate-helpers.ts";
-import { insertBefore } from "./new-service/registration-helpers.ts";
+  activateResourceSource,
+  detectReportingSource,
+  traceEntryPointEdits,
+} from "./new-service/registration-helpers.ts";
 
 /**
  * Mechanical service activation (`--activate <name>` / `toolkit service activate <name>`):
@@ -22,7 +23,9 @@ import { insertBefore } from "./new-service/registration-helpers.ts";
  *    entry and swaps prepared inline `host` to `tailnetService("<host>")`
  * 6. Removes `<name>` from `chartsWithoutRecipe` in `service-registration-exemptions.json`
  * 7. Registers `<name>` in `scripts/checks/error-reporting-inventory.json`
- * 8. Provides deterministic helpers for inserting missing prerequisite edges
+ * 8. For a service that exports traces: names the file its image starts in
+ *    `fleet-policy/trace-entry-points.ts`
+ * 9. Provides deterministic helpers for inserting missing prerequisite edges
  *    and bumping immutable revision IDs on changed `registrations/v2` files.
  */
 
@@ -41,58 +44,14 @@ export type CatalogEdge = {
   readonly rule: "any-accepted" | "same-or-later-order-key";
 };
 
-export type ActivationPlan = {
+type ActivationPlan = {
   readonly name: string;
   readonly host: string | null;
   readonly files: readonly string[];
 };
 
-const PREPARED_HOST_BLOCK_PATTERN =
-  /(?:\/\/[^\n]*\n\s*)*host:\s*\{\s*host:\s*"([a-z][a-z0-9-]*)",\s*namespace:\s*"[a-z][a-z0-9-]*",\s*exposure:\s*"ingress",?\s*\}/u;
-
-/** Extracts the prepared tailnet host label from `resources/<name>/index.ts`, if any. */
-export function extractPreparedHost(resourceSource: string): string | null {
-  const match = PREPARED_HOST_BLOCK_PATTERN.exec(resourceSource);
-  return match?.[1] ?? null;
-}
-
-/** Flips `<NAME>_ACTIVE` to `true` and replaces the prepared host literal with `tailnetService(...)`. */
-export function activateResourceSource(
-  source: string,
-  name: string,
-): { readonly source: string; readonly host: string | null } {
-  const gate = activationConstant(name);
-  const falseDecl = `export const ${gate} = false;`;
-  const trueDecl = `export const ${gate} = true;`;
-  if (!source.includes(falseDecl)) {
-    throw new Error(
-      `Expected \`${falseDecl}\` in resources/${name}/index.ts (is ${name} already active?)`,
-    );
-  }
-  let next = source.replace(falseDecl, trueDecl);
-  const host = extractPreparedHost(next);
-  if (host !== null) {
-    next = next.replace(
-      PREPARED_HOST_BLOCK_PATTERN,
-      `host: tailnetService("${host}")`,
-    );
-    if (!next.includes('from "homelab/src/platform-model.ts"')) {
-      next = insertBefore(
-        next,
-        `import { firstPartyImageRecipe }`,
-        `import { tailnetService } from "homelab/src/platform-model.ts";\n`,
-        `resources/${name}/index.ts`,
-      );
-    }
-  }
-  return { source: next, host };
-}
-
 /** Updates `catalog-document.json` to activate `<name>/prod`. */
-export function activateCatalogDocument(
-  catalogText: string,
-  name: string,
-): string {
+function activateCatalogDocument(catalogText: string, name: string): string {
   const core = CatalogCoreSchema.parse(JSON.parse(catalogText));
   const serviceIndex = core.services.findIndex((svc) => svc.id === name);
   if (serviceIndex === -1) {
@@ -160,7 +119,7 @@ export function activateCatalogDocument(
 }
 
 /** Adds `host` to `tailnetServices` in `packages/homelab/src/platform-model.json`. */
-export function addTailnetServiceToPlatformModel(
+function addTailnetServiceToPlatformModel(
   modelText: string,
   name: string,
   host: string,
@@ -192,7 +151,7 @@ export function addTailnetServiceToPlatformModel(
 }
 
 /** Deletes `<name>` from `chartsWithoutRecipe` in `service-registration-exemptions.json`. */
-export function removePreparedChartExemption(
+function removePreparedChartExemption(
   exemptionsText: string,
   name: string,
 ): string {
@@ -214,7 +173,7 @@ export function removePreparedChartExemption(
 }
 
 /** Adds `<name>` to `scripts/checks/error-reporting-inventory.json`. */
-export function registerErrorReportingInventory(
+function registerErrorReportingInventory(
   inventoryText: string,
   name: string,
   reportingSource: string,
@@ -257,7 +216,7 @@ function ordinaryPipelineJson(name: string, host: string | null): string {
   const base = {
     kind: "argocd",
     application: name,
-    chartRepository: `https://charts.${serviceTailnetDomain()}`,
+    chartRepository: `https://charts.${TAILNET_DOMAIN}`,
     chartName: name,
     chartComponent: `chart:${name}`,
     namespace: name,
@@ -269,7 +228,7 @@ function ordinaryPipelineJson(name: string, host: string | null): string {
       ? {}
       : {
           verification: {
-            url: `https://${host}.${serviceTailnetDomain()}/readyz`,
+            url: `https://${host}.${TAILNET_DOMAIN}/readyz`,
             expectedStatus: 200,
           },
         }),
@@ -366,23 +325,6 @@ export function bumpRevisionIdsForV2Paths(
   };
 }
 
-async function detectReportingSource(
-  root: string,
-  name: string,
-): Promise<string> {
-  const candidates = [
-    `packages/${name}/src/observability.ts`,
-    `packages/${name}/src/index.ts`,
-    `packages/${name}/src/main.rs`,
-  ];
-  for (const candidate of candidates) {
-    if (await Bun.file(path.join(root, candidate)).exists()) {
-      return candidate;
-    }
-  }
-  return `packages/${name}/src/index.ts`;
-}
-
 /**
  * Applies all mechanical file edits required to activate a prepared service in
  * `root`, returning the sorted list of created/updated paths and detected host.
@@ -447,6 +389,11 @@ export async function activateService(
       reportingSource,
     );
   }
+
+  Object.assign(
+    edits,
+    await traceEntryPointEdits(root, name, resourceResult.source),
+  );
 
   for (const [file, content] of Object.entries(edits)) {
     await Bun.write(path.join(root, file), await formatFile(file, content), {
