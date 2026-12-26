@@ -211,7 +211,7 @@ ARG TALOSCTL_VERSION=v1.14.8
 # renovate: datasource=github-releases depName=opentofu/opentofu
 ARG TOFU_VERSION=1.13.13
 # renovate: datasource=github-releases depName=argoproj/argo-cd
-ARG ARGOCD_CLI_VERSION=v3.6.3
+ARG ARGOCD_CLI_VERSION=v3.6.7
 # renovate: datasource=github-releases depName=vmware-tanzu/velero
 ARG VELERO_CLI_VERSION=v1.18.4
 # renovate: datasource=github-releases depName=woodpecker-ci/woodpecker

@@ -149,7 +149,7 @@ export type ArgocdHelmValuesGlobal = {
   /**
    * Default network policy rules used by all components
    *
-   * @default {"create":true,"defaultDenyIngress":false}
+   * @default {"create":true,"defaultDenyIngress":false,"metricsNamespaceSelector":{}}
    */
   networkPolicy?: ArgocdHelmValuesGlobalNetworkPolicy;
   /**
@@ -276,7 +276,16 @@ export type ArgocdHelmValuesGlobalNetworkPolicy = {
    * @default false
    */
   defaultDenyIngress?: boolean;
+  /**
+   * Namespace selector for metrics
+   *
+   * @default {}
+   */
+  metricsNamespaceSelector?: ArgocdHelmValuesGlobalNetworkPolicyMetricsNamespaceSelector;
 };
+
+export type ArgocdHelmValuesGlobalNetworkPolicyMetricsNamespaceSelector =
+  object;
 
 export type ArgocdHelmValuesGlobalDeploymentStrategy = object;
 
@@ -664,7 +673,7 @@ export type ArgocdHelmValuesConfigsSsh = {
   /**
    * Known hosts to be added to the known host list by default.
    *
-   * @default "[ssh.github.com]:443 ecdsa-sha2-nistp256 AAAAE2..."
+   * @default "[altssh.bitbucket.org]:443 ecdsa-sha2-nistp256 ..."
    */
   knownHosts?: string;
   /**
@@ -945,7 +954,12 @@ export type ArgocdHelmValuesController = {
   volumes?: unknown[];
   /**
    * Application controller emptyDir volumes
+   * Volume sources for `home`, `tmp`. Unset entries use the component emptyDir settings.
    *
+   * @default {}
+   */
+  existingVolumes?: ArgocdHelmValuesControllerExistingVolumes;
+  /**
    * @default {"sizeLimit":""}
    */
   emptyDir?: ArgocdHelmValuesControllerEmptyDir;
@@ -1244,6 +1258,8 @@ export type ArgocdHelmValuesControllerImage = {
    */
   imagePullPolicy?: string;
 };
+
+export type ArgocdHelmValuesControllerExistingVolumes = object;
 
 export type ArgocdHelmValuesControllerEmptyDir = {
   /**
@@ -1830,7 +1846,12 @@ export type ArgocdHelmValuesDex = {
   volumes?: unknown[];
   /**
    * Dex server emptyDir volumes
+   * Volume sources for `staticFiles`, `dexConfig`. Unset entries use the component emptyDir settings.
    *
+   * @default {}
+   */
+  existingVolumes?: ArgocdHelmValuesDexExistingVolumes;
+  /**
    * @default {"sizeLimit":""}
    */
   emptyDir?: ArgocdHelmValuesDexEmptyDir;
@@ -2299,6 +2320,8 @@ export type ArgocdHelmValuesDexInitImage = {
     limits?: Record<string, string | number>;
   };
 };
+
+export type ArgocdHelmValuesDexExistingVolumes = object;
 
 export type ArgocdHelmValuesDexEmptyDir = {
   /**
@@ -3040,7 +3063,7 @@ export type ArgocdHelmValuesRedisExporter = {
   /**
    * Prometheus redis-exporter image
    *
-   * @default {"repository":"ghcr.io/oliver006/redis_exporter","tag":"v1.99.0","imagePullPolicy":""}
+   * @default {"repository":"ghcr.io/oliver006/redis_exporter","tag":"v1.100.0","imagePullPolicy":""}
    */
   image?: ArgocdHelmValuesRedisExporterImage;
   /**
@@ -3079,7 +3102,7 @@ export type ArgocdHelmValuesRedisExporterImage = {
   /**
    * Tag to use for the redis-exporter
    *
-   * @default "v1.99.0"
+   * @default "v1.100.0"
    */
   tag?: string;
   /**
@@ -3587,7 +3610,7 @@ export type ArgocdHelmValuesRedisha = {
   /**
    * Prometheus redis-exporter sidecar
    *
-   * @default {"enabled":false,"image":"ghcr.io/oliver006/redis_exporter","tag":"v1.99.0"}
+   * @default {"enabled":false,"image":"ghcr.io/oliver006/redis_exporter","tag":"v1.100.0"}
    */
   exporter?: ArgocdHelmValuesRedishaExporter;
   /**
@@ -3697,7 +3720,7 @@ export type ArgocdHelmValuesRedishaExporter = {
   /**
    * Tag to use for the redis-exporter
    *
-   * @default "v1.99.0"
+   * @default "v1.100.0"
    */
   tag?: string;
 };
@@ -3936,6 +3959,9 @@ export type ArgocdHelmValuesExternalRedis = {
 export type ArgocdHelmValuesExternalRedisSecretAnnotations = object;
 
 export type ArgocdHelmValuesRedisSecretInit = {
+  activeDeadlineSeconds?: unknown;
+  backoffLimit?: unknown;
+  automountServiceAccountToken?: unknown;
   /**
    * Enable Redis secret initialization. If disabled, secret must be provisioned by alternative methods
    *
@@ -4232,7 +4258,12 @@ export type ArgocdHelmValuesServer = {
   volumes?: unknown[];
   /**
    * Argo CD server emptyDir volumes
+   * Volume sources for `pluginsHome`, `tmp`, `extensions`. Unset entries use the component emptyDir settings.
    *
+   * @default {}
+   */
+  existingVolumes?: ArgocdHelmValuesServerExistingVolumes;
+  /**
    * @default {"sizeLimit":""}
    */
   emptyDir?: ArgocdHelmValuesServerEmptyDir;
@@ -4636,7 +4667,7 @@ export type ArgocdHelmValuesServerExtensions = {
   /**
    * Argo CD extension installer image
    *
-   * @default {"repository":"quay.io/argoprojlabs/argocd-extension-installer","tag":"v1.1.0","imagePullPolicy":""}
+   * @default {"repository":"quay.io/argoprojlabs/argocd-extension-installer","tag":"v1.1.1","imagePullPolicy":""}
    */
   image?: ArgocdHelmValuesServerExtensionsImage;
   extensionList?: unknown[];
@@ -4665,7 +4696,7 @@ export type ArgocdHelmValuesServerExtensionsImage = {
   /**
    * Tag to use for extension installer image
    *
-   * @default "v1.1.0"
+   * @default "v1.1.1"
    */
   tag?: string;
   /**
@@ -4715,6 +4746,8 @@ export type ArgocdHelmValuesServerExtensionsContainerSecurityContextCapabilities
   {
     drop?: string[];
   };
+
+export type ArgocdHelmValuesServerExistingVolumes = object;
 
 export type ArgocdHelmValuesServerEmptyDir = {
   /**
@@ -7001,7 +7034,12 @@ export type ArgocdHelmValuesApplicationSet = {
   extraVolumes?: unknown[];
   /**
    * ApplicationSet controller emptyDir volumes
+   * Volume sources for `gpgKeyring`, `tmp`. Unset entries use the component emptyDir settings.
    *
+   * @default {}
+   */
+  existingVolumes?: ArgocdHelmValuesApplicationSetExistingVolumes;
+  /**
    * @default {"sizeLimit":""}
    */
   emptyDir?: ArgocdHelmValuesApplicationSetEmptyDir;
@@ -7306,6 +7344,8 @@ export type ArgocdHelmValuesApplicationSetImage = {
    */
   imagePullPolicy?: string;
 };
+
+export type ArgocdHelmValuesApplicationSetExistingVolumes = object;
 
 export type ArgocdHelmValuesApplicationSetEmptyDir = {
   /**
@@ -9599,7 +9639,7 @@ export type ArgocdHelmValues = {
    * Specific implementation for ingress controller. One of `generic`, `aws` or `gke`
    * Additional configuration might be required in related configuration sections
    *
-   * @default {...} (46 keys)
+   * @default {...} (47 keys)
    */
   controller?: ArgocdHelmValuesController;
   /**
@@ -9609,7 +9649,7 @@ export type ArgocdHelmValues = {
    * Dex log level. One of: `debug`, `info`, `warn`, `error`
    * Redis
    *
-   * @default {...} (47 keys)
+   * @default {...} (48 keys)
    */
   dex?: ArgocdHelmValuesDex;
   /**
@@ -9632,13 +9672,13 @@ export type ArgocdHelmValues = {
    */
   externalRedis?: ArgocdHelmValuesExternalRedis;
   /**
-   * @default {...} (20 keys)
+   * @default {...} (23 keys)
    */
   redisSecretInit?: ArgocdHelmValuesRedisSecretInit;
   /**
    * Server
    *
-   * @default {...} (54 keys)
+   * @default {...} (55 keys)
    */
   server?: ArgocdHelmValuesServer;
   /**
@@ -9650,7 +9690,7 @@ export type ArgocdHelmValues = {
   /**
    * ApplicationSet controller
    *
-   * @default {...} (44 keys)
+   * @default {...} (45 keys)
    */
   applicationSet?: ArgocdHelmValuesApplicationSet;
   /**
@@ -10053,6 +10093,9 @@ export type ArgocdHelmParameters = {
   "externalRedis.password"?: string;
   "externalRedis.port"?: string;
   "externalRedis.existingSecret"?: string;
+  "redisSecretInit.activeDeadlineSeconds"?: string;
+  "redisSecretInit.backoffLimit"?: string;
+  "redisSecretInit.automountServiceAccountToken"?: string;
   "redisSecretInit.enabled"?: string;
   "redisSecretInit.name"?: string;
   "redisSecretInit.image.repository"?: string;
