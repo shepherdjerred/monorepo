@@ -95,7 +95,7 @@ export async function keepReplacedTotals(
 }
 
 export async function writeWorkspaceStats(
-  tx: Prisma.TransactionClient,
+  tx: { readonly $executeRaw: (query: Prisma.Sql) => Promise<number> },
   runId: string,
 ): Promise<void> {
   await tx.$executeRaw(

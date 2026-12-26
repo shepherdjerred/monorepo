@@ -9,7 +9,7 @@ import {
 
 const IdRowsSchema = z.array(z.object({ id: z.string() }));
 const CountRowsSchema = z.tuple([z.object({ count: z.coerce.number().int() })]);
-const StaleRowsSchema = z.array(
+const CountedRowsSchema = z.array(
   z.object({ id: z.string(), countedDay: z.iso.date() }),
 );
 const DayRowsSchema = z.array(z.object({ day: z.iso.date() }));
@@ -129,15 +129,30 @@ export async function findDifferingDays(
 /**
  * Counts one UTC day again from its stored results.
  *
- * A release without summaries may have moved a counted run to this day. Its old
- * day is counted again too, because afterwards nothing remembers that day.
+ * Rewrites `run_workspace_stats` for every already-counted run on the day (not
+ * only stale ones) so runs summarized before a counting-rule change (such as
+ * #7317's flaky definition) are updated alongside `test_day_stats`. A release
+ * without summaries may also have moved a counted run to this day; its old day
+ * is counted again too, because afterwards nothing remembers that day.
  *
  * It holds the table lock that uploads need for their last step, so they wait
  * until it commits. Results of runs that aren't counted yet stay out: counting
  * those runs adds them.
  */
+type RecountTransaction = {
+  readonly $queryRaw: (query: Prisma.Sql) => Promise<unknown>;
+  readonly $executeRaw: (query: Prisma.Sql) => Promise<number>;
+};
+
+type RecountDatabase = {
+  readonly $transaction: <T>(
+    fn: (tx: RecountTransaction) => Promise<T>,
+    options?: typeof TRANSACTION_OPTIONS,
+  ) => Promise<T>;
+};
+
 export async function recountDay(
-  prisma: PrismaClient,
+  prisma: RecountDatabase,
   value: string,
 ): Promise<void> {
   const { from, to } = dayBounds(value);
@@ -146,19 +161,19 @@ export async function recountDay(
       Prisma.sql`LOCK TABLE test_day_stats IN SHARE ROW EXCLUSIVE MODE`,
     );
     // Locked, so nothing replaces their results before they are counted.
-    const stale = StaleRowsSchema.parse(
+    const counted = CountedRowsSchema.parse(
       await tx.$queryRaw(Prisma.sql`
         SELECT id, summarised_day::text AS "countedDay" FROM test_runs
         WHERE started_at >= ${from} AND started_at < ${to}
-          AND summarised_ingest_at <> ingested_at
+          AND summarised_ingest_at IS NOT NULL
         ORDER BY id
         FOR UPDATE
       `),
     );
-    for (const { id } of stale) {
+    for (const { id } of counted) {
       await writeWorkspaceStats(tx, id);
     }
-    const days = new Set([value, ...stale.map((run) => run.countedDay)]);
+    const days = new Set([value, ...counted.map((run) => run.countedDay)]);
     for (const countedDay of days) {
       const bounds = dayBounds(countedDay);
       await tx.$executeRaw(
@@ -177,7 +192,9 @@ export async function recountDay(
     await tx.$executeRaw(Prisma.sql`
       UPDATE test_runs SET summarised_ingest_at = ingested_at,
         summarised_day = ${value}::date
-      WHERE id = ANY(${stale.map(({ id }) => id)}::text[])
+      WHERE id = ANY(${counted.map(({ id }) => id)}::text[])
+        AND (summarised_ingest_at IS DISTINCT FROM ingested_at
+          OR summarised_day IS DISTINCT FROM ${value}::date)
     `);
   }, TRANSACTION_OPTIONS);
 }
