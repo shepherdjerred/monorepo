@@ -54,7 +54,7 @@ Skills below level 50 earn +25% XP during the calm phase. The bonus shrinks with
 
 ## Survival NPCs
 
-For all 12 hours, you and survival NPCs cannot damage each other. This includes the Spawn cast, South Mines characters, and roaming companions. You can still talk to them, train, and take quests. The truce ends at 12 hours.
+For all 12 hours, you and survival NPCs cannot damage each other. This includes the Spawn cast and South Mines characters. You can still talk to them, train, and take quests. The truce ends at 12 hours.
 
 ## Chat messages
 

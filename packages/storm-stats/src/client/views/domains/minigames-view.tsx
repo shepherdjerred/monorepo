@@ -12,6 +12,7 @@ import {
   type TabDescriptor,
 } from "@shepherdjerred/storm-stats/client/components/tabs.tsx";
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
+import { FindMe } from "@shepherdjerred/storm-stats/client/components/find-me.tsx";
 import { ArenaTabPanel } from "./minigames-arena-panels.tsx";
 import { RwfBotsTabPanel } from "./minigames-rwf-matches.tsx";
 import { RwfTabPanel } from "./minigames-rwf-panels.tsx";
@@ -57,11 +58,13 @@ export function MinigamesView({
       </PageHeader>
 
       {renderQueryGate(query, "Loading minigames statistics…", (data) => (
-        <MinigamesContent
-          data={data}
-          activeTab={activeTab}
-          onTabChange={onTabChange}
-        />
+        <FindMe>
+          <MinigamesContent
+            data={data}
+            activeTab={activeTab}
+            onTabChange={onTabChange}
+          />
+        </FindMe>
       ))}
     </div>
   );

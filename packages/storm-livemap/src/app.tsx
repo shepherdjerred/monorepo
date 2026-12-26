@@ -299,7 +299,7 @@ function LiveMapHud({
       const outcome = await autoLocate.locateOrToggleFollow();
       if (outcome === "needs-identity") {
         setOpenTab("players");
-        showToast("Pick yourself from Online Players or link your username");
+        showToast("Link your username to locate yourself");
       }
     });
   }, [autoLocate, runEngineAction, showToast]);
@@ -491,7 +491,6 @@ function LiveMapHud({
           engine.resetAllSettings();
           showToast("Reset map settings");
         }}
-        onCopyServerIp={handleCopyServerIp}
       />
 
       <ToastRegion message={toastMessage} />

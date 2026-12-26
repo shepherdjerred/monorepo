@@ -43,5 +43,4 @@ export type SharedInspectorProps = {
   readonly onSetPauseTileLoading: (paused: boolean) => void;
   readonly onSetControlsSettings: (next: Partial<ControlsSettings>) => void;
   readonly onResetAllSettings: () => void;
-  readonly onCopyServerIp: () => void;
 };
