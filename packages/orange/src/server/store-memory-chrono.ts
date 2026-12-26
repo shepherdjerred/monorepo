@@ -1,13 +1,4 @@
-import type { ChronoFilter } from "@shepherdjerred/orange/shared/types.ts";
 import type { StoryRankRecord, UpsertStoryRankInput } from "./store-types.ts";
-
-const MEMORY_CHRONO_MAX_RANK: Readonly<Record<ChronoFilter, number | null>> = {
-  top10: 10,
-  top20: 20,
-  top50pct: 15,
-  homepage: 30,
-  all: null,
-};
 
 export function upsertMemoryRankSnapshots(
   snapshots: Map<number, StoryRankRecord>,
@@ -36,6 +27,7 @@ export function upsertMemoryRankSnapshots(
       descendants: item.descendants,
       firstSeenAt: existing?.firstSeenAt ?? now,
       lastSeenAt: now,
+      frontPageAt: existing?.frontPageAt ?? item.frontPageAt,
     });
   }
   if (clearOtherCurrentRanks) {
@@ -48,29 +40,49 @@ export function upsertMemoryRankSnapshots(
   return seenIds.size;
 }
 
-export function queryMemoryChronoStories(
+export function listMemoryTrackedStories(
   snapshots: ReadonlyMap<number, StoryRankRecord>,
-  input: {
-    readonly filter: ChronoFilter;
-    readonly beforeTime?: Date | undefined;
-    readonly limit: number;
-  },
+  limit: number,
 ): readonly StoryRankRecord[] {
-  const maxRank = MEMORY_CHRONO_MAX_RANK[input.filter];
-  const beforeMs = input.beforeTime?.getTime();
-  const matched: StoryRankRecord[] = [];
-  for (const record of snapshots.values()) {
-    if (maxRank !== null && record.bestRank > maxRank) continue;
-    if (beforeMs !== undefined && record.storyTime.getTime() >= beforeMs) {
-      continue;
-    }
-    matched.push(record);
-  }
-  matched.sort(
-    (a, b) =>
-      b.storyTime.getTime() - a.storyTime.getTime() || b.itemId - a.itemId,
+  return [...snapshots.values()]
+    .toSorted(
+      (a, b) =>
+        b.storyTime.getTime() - a.storyTime.getTime() || b.itemId - a.itemId,
+    )
+    .slice(0, limit);
+}
+
+export function listMemoryFrontPageStories(
+  snapshots: ReadonlyMap<number, StoryRankRecord>,
+  from: Date,
+  to: Date,
+): readonly StoryRankRecord[] {
+  return [...snapshots.values()].filter(
+    ({ frontPageAt }) =>
+      frontPageAt !== null && frontPageAt >= from && frontPageAt < to,
   );
-  return matched.slice(0, input.limit);
+}
+
+export function listMemoryCurrentFrontPage(
+  snapshots: ReadonlyMap<number, StoryRankRecord>,
+  maxRank: number,
+): readonly StoryRankRecord[] {
+  return [...snapshots.values()].filter(
+    ({ currentRank }) => currentRank !== null && currentRank <= maxRank,
+  );
+}
+
+export function latestMemoryFrontPageAt(
+  snapshots: ReadonlyMap<number, StoryRankRecord>,
+  before: Date | null,
+): Date | null {
+  let latest: Date | null = null;
+  for (const { frontPageAt } of snapshots.values()) {
+    if (frontPageAt === null) continue;
+    if (before !== null && frontPageAt >= before) continue;
+    if (latest === null || frontPageAt > latest) latest = frontPageAt;
+  }
+  return latest;
 }
 
 export function getMemoryBestRanksByIds(

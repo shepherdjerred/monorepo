@@ -125,7 +125,7 @@ test.describe("Orange frontend E2E", () => {
     await expect.poll(events).toEqual([
       ["orange:login_completed", { method: "password" }],
       ["orange:feed_viewed", { feed: "top", page: 1 }],
-      ["orange:chrono_viewed", { filter: "homepage" }],
+      ["orange:chrono_viewed", { filter: "all" }],
       ["orange:chrono_viewed", { filter: "top10" }],
     ]);
 

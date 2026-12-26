@@ -53,7 +53,7 @@ export type ArchiveProvider = z.infer<typeof ArchiveProviderSchema>;
 
 export const AccountPreferencesSchema = z.object({
   defaultHome: z.enum(["top", "chrono"]).default("top"),
-  chronoFilter: ChronoFilterSchema.default("homepage"),
+  chronoFilter: ChronoFilterSchema.default("all"),
   theme: ThemePreferenceSchema.default("system"),
   archiveProvider: ArchiveProviderSchema.default("archive-today"),
   xMirrorPreference: XMirrorPreferenceSchema.default("original"),

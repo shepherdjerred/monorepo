@@ -28,10 +28,7 @@ import {
   useFilteredStories,
   useFilters,
 } from "@shepherdjerred/orange/client/lib/use-filters.ts";
-import {
-  formatCalendarDayLabel,
-  localCalendarDayKey,
-} from "@shepherdjerred/orange/client/lib/time.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/orange/client/lib/time.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
 const FILTER_OPTIONS: readonly {
@@ -45,8 +42,6 @@ const FILTER_OPTIONS: readonly {
   { value: "all", label: "all" },
 ];
 
-const CHRONO_PAGE_SIZE = 80;
-
 type IndexedStory = {
   readonly story: StoryItem;
   readonly index: number;
@@ -58,11 +53,7 @@ function ChronoFilterBar(props: {
 }) {
   return (
     <div className="hn-chrono-bar">
-      <div
-        className="hn-filter-pills"
-        role="group"
-        aria-label="Peak rank filter"
-      >
+      <div className="hn-filter-pills" role="group" aria-label="Story filter">
         {FILTER_OPTIONS.map((opt) => (
           <button
             key={opt.value}
@@ -79,9 +70,6 @@ function ChronoFilterBar(props: {
           </button>
         ))}
       </div>
-      <span style={{ fontSize: "11.5px", color: "var(--hn-ink-meta)" }}>
-        comments · points · chronological by peak HN rank
-      </span>
     </div>
   );
 }
@@ -214,33 +202,33 @@ export function ChronoPage(props: {
 
   const query = useInfiniteQuery(
     trpc.feeds.chrono.infiniteQueryOptions(
-      { filter: activeFilter, limit: CHRONO_PAGE_SIZE },
-      { getNextPageParam: (lastPage) => lastPage.nextBeforeTimeIso },
+      { filter: activeFilter },
+      { getNextPageParam: (lastPage) => lastPage.nextBeforeDay },
     ),
   );
   const loaded = Loaded.fromQuery(query);
 
-  const items = useMemo(
-    () => query.data?.pages.flatMap((page) => page.items) ?? [],
+  const days = useMemo(
+    () => query.data?.pages.flatMap((page) => page.days) ?? [],
     [query.data],
   );
+  const items = useMemo(() => days.flatMap((day) => day.items), [days]);
   const filters = useFilters(props.viewer);
   const stories = useFilteredStories(items, filters.active);
   const visibleItems = stories.visible;
 
   const groupedByDay = useMemo(() => {
-    const groups = new Map<string, IndexedStory[]>();
-    for (const [index, story] of visibleItems.entries()) {
-      const dayKey = localCalendarDayKey(story.time);
-      const bucket = groups.get(dayKey);
-      if (bucket === undefined) {
-        groups.set(dayKey, [{ story, index }]);
-      } else {
-        bucket.push({ story, index });
-      }
-    }
-    return [...groups.entries()];
-  }, [visibleItems]);
+    const indexById = new Map(
+      visibleItems.map((story, index) => [story.id, index]),
+    );
+    return days.flatMap(({ day, items: dayItems }) => {
+      const entries = dayItems.flatMap((story): IndexedStory[] => {
+        const index = indexById.get(story.id);
+        return index === undefined ? [] : [{ story, index }];
+      });
+      return entries.length === 0 ? [] : [{ day, entries }];
+    });
+  }, [days, visibleItems]);
 
   const shortcuts = useMemo(
     () => ({
@@ -293,16 +281,12 @@ export function ChronoPage(props: {
             <FilterStrip filters={filters.active} stories={stories} />
 
             {items.length === 0 ? (
-              <p className="hn-loading-box">
-                No stories match the <strong>{activeFilter}</strong> peak-rank
-                filter yet. Try <strong>homepage</strong> or{" "}
-                <strong>all</strong>.
-              </p>
+              <p className="hn-loading-box">No stories yet.</p>
             ) : (
-              groupedByDay.map(([dayKey, entries]) => (
+              groupedByDay.map(({ day, entries }) => (
                 <ChronoDayGroup
-                  key={dayKey}
-                  dayKey={dayKey}
+                  key={day}
+                  dayKey={day}
                   entries={entries}
                   focusIdx={focusIdx}
                   prefs={prefs}

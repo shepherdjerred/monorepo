@@ -111,10 +111,11 @@ export function createLiveHnUpstream(options?: {
     return algolia.fetchFrontPageByDate(dayIso, page);
   }
 
-  async function getRecentFrontPageBackfill(
-    days: number,
+  async function getTopStoriesByDay(
+    dayIso: string,
+    limit: number,
   ): Promise<readonly UpstreamStory[]> {
-    return algolia.fetchRecentFrontPageBackfill(days);
+    return algolia.fetchTopStoriesByDay(dayIso, limit);
   }
 
   function invalidateItemCache(itemId: number): void {
@@ -130,7 +131,7 @@ export function createLiveHnUpstream(options?: {
     getUserProfile,
     search,
     getFrontPageByDate,
-    getRecentFrontPageBackfill,
+    getTopStoriesByDay,
     invalidateItemCache,
   };
 }

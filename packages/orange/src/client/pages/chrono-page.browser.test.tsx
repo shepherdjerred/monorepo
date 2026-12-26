@@ -18,6 +18,8 @@ import { ChronoPage } from "./chrono-page.tsx";
 const TOTAL_PAGES = 4;
 const PAGE_SIZE = 80;
 const NEWEST_SECONDS = 1_790_000_000;
+const NEWEST_DAY_MS = Date.UTC(2026, 8, 21);
+const DAY_MS = 86_400_000;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -48,30 +50,27 @@ function story(index: number): StoryItem {
   };
 }
 
-test("pages past the first 200 stories with the time cursor", async () => {
+test("pages past the first 200 stories one day at a time", async () => {
   const cursors: (string | null)[] = [];
   vi.stubGlobal("fetch", (input: string) => {
     const raw = new URL(input).searchParams.get("input") ?? "{}";
     const cursor = /"cursor":"([^"]+)"/u.exec(raw)?.[1] ?? null;
     cursors.push(cursor);
     const page =
-      cursor === null
-        ? 0
-        : (NEWEST_SECONDS - Date.parse(cursor) / 1000) / 60 / PAGE_SIZE;
+      cursor === null ? 0 : (NEWEST_DAY_MS - Date.parse(cursor)) / DAY_MS + 1;
     const items = Array.from({ length: PAGE_SIZE }, (_, i) =>
       story(page * PAGE_SIZE + i),
     );
-    const next = NEWEST_SECONDS - (page + 1) * PAGE_SIZE * 60;
+    const day = new Date(NEWEST_DAY_MS - page * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
     return Promise.resolve(
       Response.json([
         {
           result: {
             data: {
-              items,
-              nextBeforeTimeIso:
-                page + 1 < TOTAL_PAGES
-                  ? new Date(next * 1000).toISOString()
-                  : null,
+              days: [{ day, items }],
+              nextBeforeDay: page + 1 < TOTAL_PAGES ? day : null,
             },
           },
         },

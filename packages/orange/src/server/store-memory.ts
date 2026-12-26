@@ -1,6 +1,5 @@
 import type {
   AccountPreferences,
-  ChronoFilter,
   MuteFilterDto,
   MuteFilterKind,
   NoteColor,
@@ -12,7 +11,10 @@ import type {
 import { MemoryCategoryStore } from "./store-memory-categories.ts";
 import {
   getMemoryBestRanksByIds,
-  queryMemoryChronoStories,
+  latestMemoryFrontPageAt,
+  listMemoryCurrentFrontPage,
+  listMemoryFrontPageStories,
+  listMemoryTrackedStories,
   upsertMemoryRankSnapshots,
 } from "./store-memory-chrono.ts";
 import {
@@ -338,10 +340,6 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
     );
   }
 
-  countStoryRankSnapshots(): Promise<number> {
-    return Promise.resolve(this.state.rankSnapshots.size);
-  }
-
   upsertStoryRankSnapshots(
     items: readonly UpsertStoryRankInput[],
     clearOtherCurrentRanks: boolean,
@@ -355,13 +353,32 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
     );
   }
 
-  listChronoStories(input: {
-    readonly filter: ChronoFilter;
-    readonly beforeTime?: Date | undefined;
-    readonly limit: number;
-  }): Promise<readonly StoryRankRecord[]> {
+  listTrackedStories(limit: number): Promise<readonly StoryRankRecord[]> {
     return Promise.resolve(
-      queryMemoryChronoStories(this.state.rankSnapshots, input),
+      listMemoryTrackedStories(this.state.rankSnapshots, limit),
+    );
+  }
+
+  listFrontPageStories(
+    from: Date,
+    to: Date,
+  ): Promise<readonly StoryRankRecord[]> {
+    return Promise.resolve(
+      listMemoryFrontPageStories(this.state.rankSnapshots, from, to),
+    );
+  }
+
+  listCurrentFrontPageStories(
+    maxRank: number,
+  ): Promise<readonly StoryRankRecord[]> {
+    return Promise.resolve(
+      listMemoryCurrentFrontPage(this.state.rankSnapshots, maxRank),
+    );
+  }
+
+  latestFrontPageAt(before: Date | null): Promise<Date | null> {
+    return Promise.resolve(
+      latestMemoryFrontPageAt(this.state.rankSnapshots, before),
     );
   }
 

@@ -91,8 +91,10 @@ export type HnUpstream = {
     dayIso: string,
     page: number,
   ) => Promise<UpstreamFeedPage>;
-  readonly getRecentFrontPageBackfill: (
-    days: number,
+  /** The highest-scoring stories submitted on a UTC day. */
+  readonly getTopStoriesByDay: (
+    dayIso: string,
+    limit: number,
   ) => Promise<readonly UpstreamStory[]>;
   readonly invalidateItemCache: (itemId: number) => void;
 };

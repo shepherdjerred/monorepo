@@ -6,6 +6,7 @@ import {
 } from "./config.ts";
 import { createFixtureCategorizer } from "./server/categorizer/fixture.ts";
 import { createHnApps } from "./server/app.ts";
+import { FRONT_PAGE_SIZE } from "./server/chrono/selection.ts";
 import { createFixtureHnProxy } from "./server/hn-proxy/fixture.ts";
 import {
   createFixtureHnUpstream,
@@ -44,6 +45,7 @@ export async function seedFixtureRankSnapshots(
       currentRank: isToday ? rank : null,
       score: story.score,
       descendants: story.descendants,
+      frontPageAt: rank <= FRONT_PAGE_SIZE ? new Date(storyTimeMs) : null,
     };
   });
 
