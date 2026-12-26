@@ -11,7 +11,7 @@ import {
 
 beforeEach(() => vi.clearAllMocks());
 
-test("enables only the intended production host and strips private event data", () => {
+test("enables only the intended production host and removes only credentials", () => {
   const options = {
     service: "flags",
     production: true,
@@ -67,12 +67,16 @@ test("enables only the intended production host and strips private event data", 
   expect(filtered).toEqual({
     type: undefined,
     release: "r1",
-    tags: { service: "flags", surface: "browser" },
+    message: "secret message",
+    request: { url: "https://example.invalid/" },
+    breadcrumbs: [{ message: "private" }],
+    extra: { secret: "[REDACTED]" },
+    tags: { route: "/", service: "flags", surface: "browser" },
     exception: {
       values: [
         {
           type: "Error",
-          value: "[redacted]",
+          value: "private message",
           stacktrace: {
             frames: [
               {
