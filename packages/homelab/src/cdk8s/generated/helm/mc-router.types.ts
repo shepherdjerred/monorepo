@@ -237,11 +237,11 @@ export type McrouterHelmValuesMinecraftRouterAutoScale = {
   /**
    * Specify a server allow/deny list to restrict which players may trigger the scalers.
    * For more info on the schema, check out the file in `mc-router`
-   * https://github.com/itzg/mc-router/blob/1.29.0/docs/allow-deny-list.schema.json
+   * https://github.com/itzg/mc-router/blob/main/docs/allow-deny-list.schema.json
    *
    * @default {}
    */
-  allowDeny?: unknown;
+  allowDeny?: McrouterHelmValuesMinecraftRouterAutoScaleAllowDeny;
 };
 
 export type McrouterHelmValuesMinecraftRouterAutoScaleUp = {
@@ -276,6 +276,8 @@ export type McrouterHelmValuesMinecraftRouterAutoScaleDown = {
    */
   after?: string;
 };
+
+export type McrouterHelmValuesMinecraftRouterAutoScaleAllowDeny = object;
 
 export type McrouterHelmValuesMinecraftRouterDebug = {
   /**
@@ -434,7 +436,6 @@ export type McrouterHelmParameters = {
   "minecraftRouter.autoScale.down.enabled"?: string;
   "minecraftRouter.autoScale.down.after"?: string;
   "minecraftRouter.autoScale.configObject"?: string;
-  "minecraftRouter.autoScale.allowDeny"?: string;
   "minecraftRouter.connectionRateLimit"?: string;
   "minecraftRouter.cpuProfilePath"?: string;
   "minecraftRouter.debug.enabled"?: string;
