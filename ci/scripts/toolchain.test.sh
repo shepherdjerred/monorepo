@@ -102,7 +102,7 @@ if ! rg -Fq 'bash ci/scripts/swiftlint/bootstrap.sh' "$TOOLCHAIN" \
   echo "CI must bootstrap capability-checked SwiftLint instead of a SourceKit-disabled binary" >&2
   exit 1
 fi
-bash "${SCRIPT_DIR}/swiftlint/verify-capabilities.test.sh"
+for swift_test in verify-capabilities verify-swift-format; do bash "${SCRIPT_DIR}/swiftlint/${swift_test}.test.sh"; done
 bash "${SCRIPT_DIR}/swiftlint/verify-runtime-libraries.test.sh"
 python3 "${SCRIPT_DIR}/swiftlint/runtime-dependencies.test.py"
 bash "${SCRIPT_DIR}/swiftlint/install-runtime.test.sh"

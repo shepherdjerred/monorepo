@@ -149,6 +149,73 @@ test("CI base authenticates tool downloads through a scoped BuildKit secret", as
   );
 });
 
+/** Repository files a COPY or ADD reads; none when it copies from a stage. */
+function copiedFiles(words: readonly string[]): readonly string[] {
+  return words.some((word) => word.startsWith("--from="))
+    ? []
+    : words.filter((word) => !word.startsWith("--")).slice(0, -1);
+}
+
+/** The repository file a `--mount=type=bind` option reads, if it is one. */
+function boundFiles(word: string): readonly string[] {
+  if (!word.startsWith("--mount=")) return [];
+  const mount = new Map(
+    word
+      .slice("--mount=".length)
+      .split(",")
+      .map((option) => {
+        const [key = "", value = ""] = option.split("=");
+        return [key, value] as const;
+      }),
+  );
+  if (mount.get("type") !== "bind" || mount.has("from")) return [];
+  const source = mount.get("source") ?? mount.get("src");
+  if (source === undefined) throw new Error(`Whole-context mount: ${word}`);
+  return [source];
+}
+
+/** Repository files the stages up to and including `finalStage` read. */
+function stageInputs(dockerfile: string, finalStage: string): string[] {
+  const instructions = dockerfile
+    .replaceAll(/^\s*#.*\n/gmu, "")
+    .replaceAll("\\\n", " ")
+    .split("\n");
+  const last = instructions.findIndex(
+    (line) => line.startsWith("FROM ") && line.endsWith(` AS ${finalStage}`),
+  );
+  if (last === -1) throw new Error(`No ${finalStage} stage`);
+  const next = instructions.findIndex(
+    (line, index) => index > last && line.startsWith("FROM "),
+  );
+  const inputs = instructions
+    .slice(0, next === -1 ? undefined : next)
+    .flatMap((line) => {
+      const [instruction = "", ...words] = line.trim().split(/\s+/u);
+      return ["COPY", "ADD"].includes(instruction)
+        ? copiedFiles(words)
+        : words.flatMap((word) => boundFiles(word));
+    });
+  return [...new Set(inputs)].sort();
+}
+
+test("the SwiftLint bootstrap sends every file its Dockerfile stages read", async () => {
+  const root = new URL("../../../", import.meta.url);
+  const definition = ciImageDefinition("ci-base");
+  const read = async (file: string) => Bun.file(new URL(file, root)).text();
+  const inputs = stageInputs(
+    await read(definition.dockerfile),
+    "swiftlint-export",
+  );
+  const list = /^for swiftlint_input in \\\n([\s\S]*?); do$/mu.exec(
+    await read("ci/scripts/swiftlint/bootstrap.sh"),
+  )?.[1];
+  const sent = (list ?? "").split(/[\s\\]+/u).filter((file) => file !== "");
+  expect(inputs).toContain("ci/scripts/apt-snapshot.sh");
+  expect(sent.toSorted()).toEqual([definition.dockerfile, ...inputs].sort());
+  // The same files decide when a new image is built.
+  expect(definition.sourceFiles).toEqual(expect.arrayContaining(sent));
+});
+
 test("requires a canonical Buildx image digest", () => {
   const digest = `sha256:${"a".repeat(64)}`;
   expect(builtImageDigest({ "containerimage.digest": digest })).toBe(digest);

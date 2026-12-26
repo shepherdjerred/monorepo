@@ -44,8 +44,10 @@ def install(export: Path, pins_path: Path, destination: Path) -> Path:
             raise ValueError("SwiftLint producer path escapes its private runtime")
         manifest[name] = digest
     required = {
+        "opt/swiftlint/bin/swift-format",
         "opt/swiftlint/bin/swiftlint",
         "opt/swiftlint/lib/libsourcekitdInProc.so",
+        "opt/swiftlint/swift-format",
         "opt/swiftlint/swiftlint",
         "opt/swiftlint/contract/pins.json",
         "opt/swiftlint/licenses/SwiftLint-LICENSE",
@@ -103,7 +105,8 @@ def install(export: Path, pins_path: Path, destination: Path) -> Path:
         # still fail their ownership and permission checks without repair.
         for directory in [staged, *(path for path in staged.rglob("*") if path.is_dir())]:
             directory.chmod(directory.stat().st_mode & 0o755)
-        for executable in (staged / "bin/swiftlint", staged / "swiftlint"):
+        binaries = [staged / "bin/swiftlint", staged / "bin/swift-format"]
+        for executable in (*binaries, staged / "swiftlint", staged / "swift-format"):
             if executable.stat().st_mode & 0o111 != 0o111:
                 raise ValueError("SwiftLint producer launcher or binary is not executable")
         if json.loads((staged / "contract/pins.json").read_text(encoding="utf-8")) != pins:
@@ -112,7 +115,7 @@ def install(export: Path, pins_path: Path, destination: Path) -> Path:
         machine = machines.get(platform.machine())
         if machine is None:
             raise ValueError("Unsupported SwiftLint runtime host architecture")
-        for binary in [staged / "bin/swiftlint", *(staged / "lib").glob("*.so")]:
+        for binary in [*binaries, *(staged / "lib").glob("*.so")]:
             header = binary.read_bytes()[:20]
             if (
                 len(header) != 20
