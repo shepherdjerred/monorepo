@@ -282,10 +282,6 @@
       }
     }
   },
-  "pinchtab": {
-    "kind": "excluded",
-    "reason": "The PinchTab chart runs the upstream PinchTab image; temporal-worker is a release image reference, not a workload in this chart. First-party Temporal workers are inventoried separately."
-  },
   "prometheus": {
     "kind": "excluded",
     "reason": "Upstream Prometheus stack and shared Caddy proxy; no first-party runtime image in this service."

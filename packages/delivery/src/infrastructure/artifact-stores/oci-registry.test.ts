@@ -78,10 +78,10 @@ describe("registryLocation", () => {
       repository: "library/postgres",
       uri: "docker.io/postgres",
     });
-    expect(registryLocation("https://docker.io", "pinchtab/pinchtab")).toEqual({
+    expect(registryLocation("https://docker.io", "grafana/tempo")).toEqual({
       origin: "https://registry-1.docker.io",
-      repository: "pinchtab/pinchtab",
-      uri: "docker.io/pinchtab/pinchtab",
+      repository: "grafana/tempo",
+      uri: "docker.io/grafana/tempo",
     });
   });
   test("keeps other registries verbatim, including a path prefix", () => {

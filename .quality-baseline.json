@@ -102,7 +102,6 @@
     "packages/homelab/src/cdk8s/src/resources/monitoring/smartctl.ts": 5,
     "packages/homelab/src/cdk8s/src/resources/monitoring/zfs-snapshots.ts": 5,
     "packages/homelab/src/cdk8s/src/resources/monitoring/zfs-zpool.ts": 5,
-    "packages/homelab/src/cdk8s/src/resources/pinchtab/index.ts": 2,
     "packages/homelab/src/cdk8s/src/resources/scout/activity-worker.ts": 2,
     "packages/homelab/src/cdk8s/src/resources/scout/gateway.ts": 2,
     "packages/homelab/src/cdk8s/src/resources/scout/index.ts": 2,

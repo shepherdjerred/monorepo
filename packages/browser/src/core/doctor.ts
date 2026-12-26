@@ -1,4 +1,3 @@
-import os from "node:os";
 import type { Browser } from "patchright-core";
 import type {
   DoctorCheck,
@@ -7,7 +6,6 @@ import type {
   ExtensionStatus,
 } from "#contract/fleet-schemas.ts";
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
-import { legacyPinchtabBrowsersDir } from "#engine/chromium.ts";
 import {
   inspectInstalledExtensions,
   loadExtensionManifest,
@@ -82,14 +80,6 @@ export class BrowserEnvironment {
   }
 }
 
-/** A browser from PinchTab's folder works, but disappears with that folder. */
-function legacyBrowserAdvice(binaryPath: string): string {
-  const legacyDir = legacyPinchtabBrowsersDir(os.homedir(), Bun.env);
-  return legacyDir !== null && binaryPath.startsWith(legacyDir)
-    ? "; this belongs to PinchTab, run `toolkit browser setup` to install our own"
-    : "";
-}
-
 export async function runBrowserDoctor(options: {
   readonly host: string;
   readonly binaryPath: string | null;
@@ -105,7 +95,7 @@ export async function runBrowserDoctor(options: {
       detail:
         options.binaryPath === null
           ? "No Chrome for Testing or Playwright Chromium binary found; run `toolkit browser setup`"
-          : `${options.binaryPath} (${options.binaryVersion ?? "unknown version"})${legacyBrowserAdvice(options.binaryPath)}`,
+          : `${options.binaryPath} (${options.binaryVersion ?? "unknown version"})`,
     },
   ];
 

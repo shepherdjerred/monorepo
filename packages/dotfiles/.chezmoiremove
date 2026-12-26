@@ -48,3 +48,4 @@ Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
 .agents/skills/pr-health
 .agents/skills/pr-monitor
 .agents/skills/chezmoi-update
+.agents/skills/pinchtab-helper

@@ -768,18 +768,6 @@
       "component": true
     },
     {
-      "name": "pinchtab/pinchtab",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "0.15.2@sha256:a2205fc99765e42ce566dae3c8ff9fc3e3338cf44decb816ddb3d54d8d4bc05d"
-    },
-    {
       "name": "texlive/texlive",
       "category": "upstream",
       "artifactType": "image",

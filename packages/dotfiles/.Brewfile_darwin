@@ -7,7 +7,6 @@ tap "jdx/tap", trusted: true
 tap "lightpanda-io/browser"
 tap "mobile-dev-inc/tap"
 tap "openai/tools", trusted: { formulae: ["softnet", "tart"] }
-tap "pinchtab/tap"
 tap "rsteube/tap"
 tap "schpet/tap"
 tap "siderolabs/tap"
@@ -200,8 +199,6 @@ brew "lightpanda-io/browser/lightpanda", trusted: true
 brew "mobile-dev-inc/tap/maestro", trusted: true
 # Run macOS and Linux VMs on Apple Hardware
 brew "openai/tools/tart", trusted: true
-# High-performance browser automation bridge and multi-instance orchestrator for AI agents
-brew "pinchtab/tap/pinchtab", trusted: true
 # A multi-shell completion binary
 brew "rsteube/tap/carapace", trusted: true
 # CLI for out-of-band management of Kubernetes nodes created by Talos

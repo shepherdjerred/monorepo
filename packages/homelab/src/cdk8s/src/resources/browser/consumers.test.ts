@@ -177,12 +177,3 @@ describe.each(CONSUMERS)(
     });
   },
 );
-
-test("no media workload keeps an address or credential for PinchTab", () => {
-  // The unused egress rules stay until the PinchTab chart drops its ingress.
-  const workloads = media.filter(
-    (entry) => entry.kind !== "ConfigMap" && entry.kind !== "NetworkPolicy",
-  );
-  expect(workloads.length).toBeGreaterThan(0);
-  expect(JSON.stringify(workloads)).not.toMatch(/pinchtab|9867/iu);
-});

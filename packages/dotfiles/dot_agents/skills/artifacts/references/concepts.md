@@ -23,7 +23,7 @@ Proactively use for UI/UX work, or when Jerred asks for options, directions, or
   muted accents, real serif/sans/mono typography, and zero AI-slop clichés (no
   neon glowing borders, rainbow category stripes, emoji-pill badges, or dark
   dashboard card grids for text proposals).
-- Render each concept at its viewport yourself first (PinchTab) and fix visible
+- Render each concept at its viewport yourself first (`toolkit browser`) and fix visible
   breakage before publishing.
 
 ```bash

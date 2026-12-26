@@ -275,7 +275,7 @@ describe("promotion worker sandbox isolation", () => {
 });
 
 describe("promotion worker browser access", () => {
-  it("opens the same port on both sides and no longer reaches PinchTab", () => {
+  it("opens the same port on both sides", () => {
     const app = new App();
     const chart = new Chart(app, "temporal", { namespace: "temporal" });
     createTemporalPromotionWorker(chart, {
@@ -293,7 +293,6 @@ describe("promotion worker browser access", () => {
       to: [BROWSER_ENDPOINT.peer()],
       ports: [{ port: BROWSER_ENDPOINT.port, protocol: "TCP" }],
     });
-    expect(JSON.stringify(egress)).not.toContain("pinchtab");
 
     const rules = createBrowserNetworkPolicies().flatMap(
       (policy) => policy.ingress ?? [],
@@ -349,7 +348,6 @@ describe("promotion worker authority", () => {
         },
       },
     });
-    expect(names.filter((name) => name.startsWith("PINCHTAB"))).toEqual([]);
     expect(container.env).toContainEqual({
       name: "STORM_PROMOTION_LOGINS",
       valueFrom: {

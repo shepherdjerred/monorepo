@@ -21,8 +21,6 @@ export const LeaseKindSchema = z.enum([
   "dir",
   "process",
   "browser",
-  // TEMPORARY: read-only for leftovers; see leases/legacy-pinchtab.ts.
-  "pinchtab",
   "temporal",
 ]);
 export type LeaseKind = z.infer<typeof LeaseKindSchema>;

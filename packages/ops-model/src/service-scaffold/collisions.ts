@@ -64,7 +64,6 @@ export const KNOWN_SERVICE_PORTS: readonly PortRegistration[] = [
   { port: 7440, owner: "artifacts" },
   { port: 7460, owner: "agents / analytics" },
   { port: 7461, owner: "analytics (ingest)" },
-  { port: 9867, owner: "pinchtab" },
 ];
 
 /** Default Hub module IDs mirrored from `packages/alert-dashboard/architecture.config.ts`. */

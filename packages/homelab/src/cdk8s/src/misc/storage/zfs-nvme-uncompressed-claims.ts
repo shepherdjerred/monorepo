@@ -35,7 +35,6 @@ export const ZFS_NVME_UNCOMPRESSED_CLAIMS: ReadonlySet<string> = new Set([
   "media/streambot-state-pvc",
   "media/streambot-subs-cache-pvc",
   "media/tautulli-pvc",
-  "pinchtab/pinchtab-data",
   "scout-beta/scout-storage-claim",
   "scout-prod/scout-storage-claim",
   "starlight-karma-bot-beta/starlight-karma-bot-storage-claim",

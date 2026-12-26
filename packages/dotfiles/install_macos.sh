@@ -143,7 +143,6 @@ if command -v brew &>/dev/null; then
       "cormacrelf/tap/dark-notify"
       "dsully/tap/macos-defaults"
       "lightpanda-io/browser/lightpanda"
-      "pinchtab/tap/pinchtab"
       "rsteube/tap/carapace"
       "siderolabs/tap/talosctl"
     )

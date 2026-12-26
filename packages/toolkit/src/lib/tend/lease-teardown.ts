@@ -2,10 +2,6 @@ import {
   type BrowserLeaseTeardownResult,
   reapBrowserLeaseTarget,
 } from "#lib/browser/spawn.ts";
-import {
-  type LegacyPinchtabOptions,
-  reapLegacyPinchtabLeaseTarget,
-} from "./leases/legacy-pinchtab.ts";
 import type {
   ClassifiedLease,
   Lease,
@@ -39,7 +35,6 @@ export async function teardownExternalLease(options: {
 export async function teardownLeaseTarget(options: {
   readonly lease: Lease;
   readonly onTailscaleServe: (target: string) => Promise<void>;
-  readonly pinchtab?: LegacyPinchtabOptions | undefined;
 }): Promise<string | null> {
   switch (options.lease.kind) {
     case "tailscale-serve": {
@@ -48,13 +43,6 @@ export async function teardownLeaseTarget(options: {
     }
     case "browser": {
       const res = await reapBrowserLeaseTarget(options.lease.target);
-      return !res.ok && res.detail !== undefined ? res.detail : null;
-    }
-    case "pinchtab": {
-      const res = await reapLegacyPinchtabLeaseTarget(
-        options.lease.target,
-        options.pinchtab,
-      );
       return !res.ok && res.detail !== undefined ? res.detail : null;
     }
     case "cloudflared":
@@ -68,7 +56,4 @@ export async function teardownLeaseTarget(options: {
 
 export type ExternalLeaseReapers = {
   readonly reapBrowser: (target: string) => Promise<BrowserLeaseTeardownResult>;
-  readonly reapPinchtab: (
-    target: string,
-  ) => Promise<BrowserLeaseTeardownResult>;
 };

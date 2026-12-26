@@ -298,8 +298,7 @@ decisions as part of routine setup.
 - `cf --version` matches the pin in `~/.local/bin/cf`, and
   `env | grep -c '^CLOUDFLARE_API_TOKEN='` returns `0` so a bare `tofu apply`
   still fails closed without `op run`.
-- `pinchtab health` succeeds with `PINCHTAB_CONFIG` pointing at the launchd
-  daemon's config under `~/Library/Application Support/pinchtab/`.
+- After `toolkit browser setup`, `toolkit browser doctor` reports `OK`.
 - `lightpanda fetch --dump markdown https://example.com` returns the rendered
   Example Domain page as Markdown.
 - `docling --version`, `docling-tools models download --help`,

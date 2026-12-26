@@ -363,18 +363,6 @@
     "powershell|lint": {
       "closes": "D-N7: PSScriptAnalyzer"
     },
-    "python|format": {
-      "closes": "B1: ruff format --check",
-      "files": {
-        "packages/dotfiles-windows": 1
-      }
-    },
-    "python|lint": {
-      "closes": "A5: ruff and pyright for .pyw",
-      "files": {
-        "packages/dotfiles-windows": 1
-      }
-    },
     "rust|format": {
       "closes": "A4, B4: cargo fmt for every crate",
       "files": {

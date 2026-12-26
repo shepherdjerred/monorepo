@@ -1,11 +1,6 @@
 {
   "reads": [
     {
-      "reader": "@homelab/cdk8s",
-      "inputs": ["packages/dotfiles/scripts/pinchtab-install-extensions.py"],
-      "reason": "the PinchTab chart embeds the extension installer that dotfiles owns"
-    },
-    {
       "reader": "@homelab/cdktn",
       "inputs": [
         "packages/hkctl/project.yml",

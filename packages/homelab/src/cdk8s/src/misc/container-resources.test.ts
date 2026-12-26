@@ -137,13 +137,6 @@ const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
     },
   ],
   [
-    "pinchtab/main",
-    {
-      requests: { cpu: "250m", memory: "1024Mi" },
-      limits: { cpu: "2000m", memory: "4096Mi" },
-    },
-  ],
-  [
     "scout-beta-scout-backend/main",
     {
       requests: { cpu: "50m", memory: "2816Mi" },

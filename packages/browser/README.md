@@ -1,7 +1,7 @@
 # @shepherdjerred/browser
 
 First-party browser automation daemon, Kubernetes service, and typed client
-replacing PinchTab across macOS, Windows, Linux, and the homelab cluster.
+for macOS, Windows, Linux, and the homelab cluster.
 
 ## Architecture
 
@@ -111,12 +111,12 @@ with `POST /v1/tabs/:tabId/report`. Read reports in Hub at `/browsers`, or with
 
 `toolkit browser setup` installs the Chromium that Patchright pins into
 `~/.toolkit/browser/browsers`, and that copy is preferred over any other. A
-device that has not run setup still starts from PinchTab's folder;
-`toolkit browser doctor` says so. Run setup before deleting that folder.
+Playwright browser in the usual cache folder also works. When a device has
+neither, `toolkit browser doctor` fails and names `toolkit browser setup`.
 
 On macOS, Chromium 156 (the pinned version) and Chrome 158 or later cannot read
 each other's cookies under Patchright's mock keychain. A Mac profile that signed
-in with PinchTab's newer Chrome must sign in again after setup. Linux profiles
+in with a newer Chrome must sign in again after setup. Linux profiles
 are not affected.
 
 ## Commands
