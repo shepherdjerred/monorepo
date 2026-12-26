@@ -95,10 +95,10 @@ final class GoalBars {
     bar.name(
         Component.text(
             SeasonalCopy.goalBar(
-                goal.title(),
                 activity.name(),
                 SeasonalText.number(total),
-                SeasonalText.number(activity.target())),
+                SeasonalText.number(activity.target()),
+                activity.howTo()),
             NamedTextColor.GOLD));
     bar.progress(GoalRules.progress(activity, total));
   }

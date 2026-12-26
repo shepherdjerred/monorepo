@@ -38,6 +38,7 @@ final class ActivityRulesTest {
         new Activity.Goal(
             "light",
             "Light the Vigil",
+            "Place lanterns, candles or campfires",
             new Metric.BlocksPlaced(Set.of("LANTERN")),
             10,
             List.of(

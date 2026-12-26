@@ -275,7 +275,8 @@ final class SeasonalCommands {
               name,
               SeasonalText.number(progress.total()),
               SeasonalText.number(goal.target()),
-              SeasonalText.number(progress.tally()));
+              SeasonalText.number(progress.tally()),
+              goal.howTo());
       case Activity.Contest _ ->
           progress.rank() > 0
               ? SeasonalCopy.commandContestRanked(

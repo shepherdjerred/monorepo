@@ -170,7 +170,8 @@ final class Contributions {
             SeasonalCopy.goalMilestone(
                 goal.name(),
                 SeasonalText.number(tier.at()),
-                SeasonalText.number(goal.minContribution()));
+                SeasonalText.number(goal.minContribution()),
+                goal.howTo());
         server.broadcast(HouseStyle.success(active.title(), Component.text(milestone)));
         discord.ifPresent(relay -> relay.onSeasonalGoalMilestone(active.title(), milestone));
       }
