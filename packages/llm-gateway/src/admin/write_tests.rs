@@ -27,6 +27,15 @@ impl Admin {
         })
     }
 
+    /// For a state with stores of its own; `store` stays empty.
+    #[cfg(feature = "postgres-tests")]
+    pub(super) fn over(state: AdminState) -> Self {
+        Self {
+            app: router(Arc::new(state)),
+            store: Arc::new(MemoryStore::new()),
+        }
+    }
+
     pub(super) async fn send(
         &self,
         method: &str,

@@ -77,7 +77,7 @@ fn check_key_settings(
 pub(super) async fn list_keys(State(state): State<Arc<AdminState>>) -> Response {
     let read = async || {
         let keys = state.store.list_virtual_keys().await?;
-        let usage = state.ledger.key_usage(Utc::now()).await?;
+        let usage = state.report_ledger.key_usage(Utc::now()).await?;
         Ok::<_, GatewayError>((keys, usage))
     };
     match read().await {

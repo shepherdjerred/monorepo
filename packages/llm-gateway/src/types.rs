@@ -17,6 +17,7 @@ mod rejection;
 pub mod routing;
 mod store;
 mod trace_query;
+pub(crate) mod turn_filter;
 pub use alias::{
     FallbackTarget, KeepSaved, ModelAlias, RETRYABLE_STATUSES, RouteTarget, default_retry_statuses,
 };
@@ -24,6 +25,7 @@ pub use recorded_provider::{RecordedProvider, RetiredProvider};
 pub use rejection::{PolicyRejection, RejectionReason};
 pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
 pub use trace_query::{TraceCursor, TraceQuery};
+pub use turn_filter::TurnFilter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -350,6 +352,8 @@ pub struct SpendEventDetails {
     pub complimentary_discount_usd: f64,
     /// Targets passed over before the one that answered.
     pub fallback_count: u16,
+    /// With the trace ID, names the turn's archive.
+    pub span_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -454,6 +458,12 @@ pub enum GatewayError {
     RateLimited(String),
     #[error("kill switch active: {0}")]
     KillSwitched(String),
+    /// Worth trying again soon.
+    #[error("busy: {0}")]
+    Busy(String),
+    /// Would take too long again.
+    #[error("timed out: {0}")]
+    TimedOut(String),
     #[error("upstream error: {0}")]
     Upstream(String),
     #[error("storage error: {0}")]

@@ -1,6 +1,7 @@
 //! [`SpendLedger`] for the PostgreSQL and in-memory stores, plus the `spend_events` and
 //! `trace_archive_index` writes shared with [`GatewayStore`](crate::types::GatewayStore).
 
+use crate::db::report_pool::report;
 use crate::db::{MemoryStore, PostgresStore, map_sqlx_err, u64_to_i64};
 use crate::types::{
     CostBasis, DailySpendRow, GatewayError, QuotaSnapshot, SpendEventRecord, SpendLedger,
@@ -46,10 +47,10 @@ macro_rules! insert_spend_event_sql {
           response_model, service_tier, ttft_ms, cache_write_5m_tokens, cache_write_1h_tokens, \
           audio_input_tokens, cached_audio_input_tokens, audio_output_tokens, \
           audio_duration_seconds, web_search_requests, cost_basis_model, \
-          gross_catalog_cost_usd, complimentary_discount_usd, fallback_count) \
+          gross_catalog_cost_usd, complimentary_discount_usd, fallback_count, span_id) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, \
                  $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, \
-                 $33, $34, $35, $36, $37)"
+                 $33, $34, $35, $36, $37, $38)"
     };
 }
 
@@ -105,6 +106,7 @@ pub(crate) fn insert_spend_event<'q>(
         .bind(event.details.gross_catalog_cost_usd)
         .bind(event.details.complimentary_discount_usd)
         .bind(i16::try_from(event.details.fallback_count).unwrap_or(i16::MAX))
+        .bind(event.details.span_id.clone())
 }
 
 macro_rules! insert_trace_archive_sql {
@@ -214,7 +216,7 @@ impl SpendLedger for PostgresStore {
         since: DateTime<Utc>,
         until: DateTime<Utc>,
     ) -> Result<Vec<DailySpendRow>, GatewayError> {
-        let rows = sqlx::query(concat!(
+        let query = sqlx::query(concat!(
             "SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day, \
              provider, billing_mode, \
              COALESCE(SUM(cost_usd), 0.0)::DOUBLE PRECISION AS cost_usd, \
@@ -228,10 +230,11 @@ impl SpendLedger for PostgresStore {
              ORDER BY day, provider, billing_mode",
         ))
         .bind(since)
-        .bind(until)
-        .fetch_all(self.pool())
-        .await
-        .map_err(|err| map_sqlx_err("daily_spend", err))?;
+        .bind(until);
+        let rows = report(self.pool(), "daily_spend", async |conn| {
+            query.fetch_all(conn).await
+        })
+        .await?;
 
         rows.iter().map(row_to_daily_spend).collect()
     }

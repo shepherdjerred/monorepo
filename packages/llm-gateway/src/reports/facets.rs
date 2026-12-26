@@ -1,23 +1,25 @@
 use super::{PROVIDER, Reports};
 use crate::db::traces::push_trace_filters;
-use crate::types::{GatewayError, TraceQuery};
+use crate::types::{GatewayError, TraceQuery, TurnFilter};
 use serde_json::{Map, Value};
 use sqlx::QueryBuilder;
 
 /// Clears the filter of the facet itself, so that its other values stay selectable.
-type Without = fn(&mut TraceQuery);
+type Without = fn(&mut TurnFilter);
 
 const FACETS: [(&str, &str, Without); 7] = [
-    ("provider", PROVIDER, |q| q.provider = None),
-    ("host", "host", |q| q.host = None),
-    ("billing_mode", "billing_mode", |q| q.billing_mode = None),
-    ("caller", "caller", |q| q.caller = None),
-    ("model", "model", |q| q.model = None),
-    ("status_class", "(status_code / 100)::text || 'xx'", |q| {
-        (q.status_min, q.status_max) = (None, None);
+    ("provider", PROVIDER, |f| f.provider.clear()),
+    ("host", "host", |f| f.host.clear()),
+    ("billing_mode", "billing_mode", |f| f.billing_mode.clear()),
+    ("caller", "caller", |f| f.caller.clear()),
+    ("model", "model", |f| f.model.clear()),
+    ("status_class", "(status_code / 100)::text || 'xx'", |f| {
+        f.status_class.clear();
+        (f.status_min, f.status_max) = (None, None);
     }),
-    ("cost_basis", "cost_basis", |q| {
-        (q.cost_basis, q.unpriced_only) = (None, false);
+    ("cost_basis", "cost_basis", |f| {
+        f.cost_basis.clear();
+        f.unpriced_only = false;
     }),
 ];
 
@@ -40,7 +42,7 @@ impl Reports {
                 after: None,
                 ..query.clone()
             };
-            without(&mut filters);
+            without(&mut filters.filter);
             push_trace_filters(&mut builder, filters);
             builder.push(format!(
                 " GROUP BY 2 ORDER BY 3 DESC, 2 LIMIT {VALUES_PER_FACET})"

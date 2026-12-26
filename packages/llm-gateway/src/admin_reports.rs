@@ -21,14 +21,15 @@ pub(crate) const TRACE_IMPORT_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 pub(crate) async fn summarize_spend(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<ReportParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     if let Some(group_by) = params.group_by {
-        return grouped_spend(&state, params, group_by, false).await;
+        return grouped_spend(&state, params, &pairs, group_by, false).await;
     }
     let since = params
         .since
         .unwrap_or_else(|| Utc::now() - Duration::hours(24));
-    match state.store.summarize_spend(since).await {
+    match state.report_store.summarize_spend(since).await {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
         Err(err) => error_response(&err),
     }
@@ -37,9 +38,10 @@ pub(crate) async fn summarize_spend(
 pub(crate) async fn daily_spend(
     State(state): State<Arc<AdminState>>,
     Query(params): Query<ReportParams>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     if let Some(group_by) = params.group_by {
-        return grouped_spend(&state, params, group_by, true).await;
+        return grouped_spend(&state, params, &pairs, group_by, true).await;
     }
     let until = params.until.unwrap_or_else(Utc::now);
     let since = params
@@ -50,7 +52,7 @@ pub(crate) async fn daily_spend(
             "since must be earlier than until".to_owned(),
         ));
     }
-    match state.ledger.daily_spend(since, until).await {
+    match state.report_ledger.daily_spend(since, until).await {
         Ok(rows) => (StatusCode::OK, Json(rows)).into_response(),
         Err(err) => error_response(&err),
     }
