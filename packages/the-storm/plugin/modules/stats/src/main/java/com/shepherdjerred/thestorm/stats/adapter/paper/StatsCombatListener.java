@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.NpcNames;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier.CombatActor;
@@ -63,7 +64,7 @@ public final class StatsCombatListener implements Listener {
       var mob = resolveNonHumanEntity(byEntity.getDamager());
       if (mob.isPresent() && !mob.orElseThrow().getUniqueId().equals(victim.getUniqueId())) {
         var mobEntity = mob.orElseThrow();
-        var target = new MobTarget(mobEntity.getType().name(), stateReader.mobLevelOf(mobEntity));
+        var target = new MobTarget(mobType(mobEntity), stateReader.mobLevelOf(mobEntity));
         CombatClassifier.pveDeath(victimActor, target, damagerWeapon(byEntity), context)
             .ifPresent(service::recordCombat);
         return;
@@ -99,6 +100,11 @@ public final class StatsCombatListener implements Listener {
             service.recordHighestMobLevel(killer.getUniqueId(), mobLevel);
           }
         });
+  }
+
+  /** An NPC in a player's body is still an NPC, not a player. */
+  private static String mobType(Entity entity) {
+    return NpcNames.isNpc(entity) ? "NPC" : entity.getType().name();
   }
 
   private static boolean isHostileMob(Entity entity) {

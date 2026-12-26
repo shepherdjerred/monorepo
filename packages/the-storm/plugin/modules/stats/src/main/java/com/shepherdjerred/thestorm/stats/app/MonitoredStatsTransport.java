@@ -20,7 +20,8 @@ public final class MonitoredStatsTransport implements StatsTransport {
     return delegate
         .send(batch)
         .whenComplete((done, failure) -> {
-          if (failure == null) {
+          // A refused event is a contract problem; storm-stats itself answered.
+          if (failure == null || RejectedEventsException.in(failure).isPresent()) {
             health.succeeded();
           } else if (!closed) {
             // Closing cuts off a request in flight, which is not storm-stats failing.

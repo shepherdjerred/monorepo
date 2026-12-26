@@ -329,7 +329,7 @@
     "packages/the-storm/plugin/modules/safety/src/test/java/com/shepherdjerred/thestorm/safety/adapter/paper/TextGateTest.java": 512,
     "packages/the-storm/plugin/modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/adapter/db/JooqShopStore.java": 516,
     "packages/the-storm/plugin/modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/adapter/paper/HistoricalShops.java": 547,
-    "packages/the-storm/plugin/modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/app/ChestShops.java": 519,
+    "packages/the-storm/plugin/modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/app/ChestShops.java": 507,
     "packages/the-storm/plugin/modules/shops/src/test/java/com/shepherdjerred/thestorm/shops/adapter/paper/HistoricalShopsTest.java": 597,
     "packages/the-storm/plugin/modules/shops/src/test/java/com/shepherdjerred/thestorm/shops/app/ChestShopsTest.java": 931,
     "packages/the-storm/plugin/modules/shops/src/test/java/com/shepherdjerred/thestorm/shops/app/TradeEngineTest.java": 514,

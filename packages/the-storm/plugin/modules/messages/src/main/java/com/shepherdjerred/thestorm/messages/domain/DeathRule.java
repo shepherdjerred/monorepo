@@ -26,6 +26,7 @@ final class DeathRule {
       case "exact", "self" -> require(damage(value), VICTIM, key);
       case "block" -> require(DeathFacts.BLOCKS.contains(value), VICTIM, key);
       case "mob" -> require(entity(value), ATTACK, key);
+      case "npc" -> require("any".equals(value), ATTACK, key);
       case "player" ->
           switch (value) {
             case "named_weapon", "weapon" -> WEAPON;

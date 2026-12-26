@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.players.NpcNames;
 import com.shepherdjerred.thestorm.messages.domain.DeathCause;
 import com.shepherdjerred.thestorm.messages.domain.DeathFacts;
 import com.shepherdjerred.thestorm.messages.domain.DeathFacts.Weapon;
@@ -25,12 +26,12 @@ import org.jspecify.annotations.Nullable;
  */
 record DeathSnapshot(DeathFacts facts, Map<Placeholder, Component> names) {
   static DeathSnapshot capture(
-      Player victim, DamageSource source, Optional<RecentAttacks.Attack> recent) {
+      Player victim, DamageSource source, Optional<RecentAttacks.Attack> recent, NpcNames npcs) {
     var names = new EnumMap<Placeholder, Component>(Placeholder.class);
     names.put(Placeholder.PLAYER, victim.name());
     var actor = source.getCausingEntity();
     boolean self = actor != null && victim.getUniqueId().equals(actor.getUniqueId());
-    var killer = killer(actor, self, names);
+    var killer = killer(actor, self, names, npcs);
     var key = source.getDamageType().key().asString();
     var cause =
         DeathCause.fromDamageType(key)
@@ -40,7 +41,7 @@ record DeathSnapshot(DeathFacts facts, Map<Placeholder, Component> names) {
             ignored -> killer instanceof Killer.None && !self && DeathFacts.sequenceHazard(cause));
     prior.ifPresent(attack -> names.put(Placeholder.KILLER, attack.name()));
     var weapon =
-        actor instanceof Player player && !self
+        killer instanceof Killer.Player && actor instanceof Player player
             ? weapon(source, player, cause, names)
             : Weapon.UNKNOWN;
     return new DeathSnapshot(
@@ -56,11 +57,15 @@ record DeathSnapshot(DeathFacts facts, Map<Placeholder, Component> names) {
   }
 
   private static Killer killer(
-      @Nullable Entity actor, boolean self, Map<Placeholder, Component> names) {
+      @Nullable Entity actor, boolean self, Map<Placeholder, Component> names, NpcNames npcs) {
     if (self || !(actor instanceof LivingEntity living)) {
       return new Killer.None();
     }
-    names.put(Placeholder.KILLER, living.name());
+    var npc = npcs.nameOf(living);
+    names.put(Placeholder.KILLER, npc.orElseGet(living::name));
+    if (npc.isPresent()) {
+      return new Killer.Npc();
+    }
     return living instanceof Player
         ? new Killer.Player()
         : new Killer.Mob(living.getType().key().value());

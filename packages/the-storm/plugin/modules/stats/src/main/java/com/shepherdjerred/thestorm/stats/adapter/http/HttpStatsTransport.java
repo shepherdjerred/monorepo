@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats.adapter.http;
 
+import com.shepherdjerred.thestorm.stats.app.RejectedEventsException;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import java.io.IOException;
@@ -7,9 +8,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Sends {@link StatsWire.IngestBatch} JSON over HTTP using an owned virtual-thread executor. */
@@ -72,7 +77,13 @@ public final class HttpStatsTransport implements StatsTransport {
 
   private void execute(HttpRequest request) {
     try {
-      var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+      var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() == 400) {
+        rejectedEvents(response.body())
+            .ifPresent(rejected -> {
+              throw rejected;
+            });
+      }
       if (response.statusCode() != 200) {
         throw new IllegalStateException(
             "storm-stats ingest returned HTTP " + response.statusCode());
@@ -84,6 +95,25 @@ public final class HttpStatsTransport implements StatsTransport {
       throw new IllegalStateException(
           "storm-stats ingest failed: " + failure.getMessage(), failure);
     }
+  }
+
+  /**
+   * The refused events a 400 reply names. A reply without them, such as one about the batch itself,
+   * is an ordinary failure.
+   */
+  private Optional<RejectedEventsException> rejectedEvents(String body) {
+    var reasons = new HashMap<UUID, String>();
+    try {
+      for (var event : json.readTree(body).path("invalidEvents")) {
+        reasons.put(
+            UUID.fromString(event.required("eventId").asString()),
+            event.required("reason").asString());
+      }
+    } catch (JacksonException | IllegalArgumentException malformed) {
+      throw new IllegalStateException(
+          "storm-stats ingest returned HTTP 400 with an unreadable body", malformed);
+    }
+    return reasons.isEmpty() ? Optional.empty() : Optional.of(new RejectedEventsException(reasons));
   }
 
   @Override

@@ -15,6 +15,7 @@ import {
 import { MAX_INGEST_BODY_BYTES, verifyBearerToken } from "./config.ts";
 import { logStormStatsRequestError } from "./error-reporting.ts";
 import { readBoundedBodyText } from "./http-body.ts";
+import { refuseBatch } from "./invalid-events.ts";
 import type { SkinTextureService } from "./skin-textures.ts";
 import type { LiveMapPresenceCache } from "./livemap-presence.ts";
 import {
@@ -42,7 +43,6 @@ import {
   registerTravelStaffRoutes,
 } from "./travel-routes.ts";
 
-const MAX_LOGGED_INGEST_ISSUES = 20;
 const SKIN_HEAD_FILE_PATTERN = /^([0-9a-f]{16,64})\.png$/u;
 
 export type ReadAppDependencies = {
@@ -397,21 +397,7 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     const parsed = IngestBatchSchema.safeParse(rawJson);
     if (!parsed.success) {
       metrics.ingestBatchesTotal.inc({ result: "invalid" });
-      const issues = parsed.error.issues.map((i) => ({
-        path: i.path.join("."),
-        message: i.message,
-      }));
-      // The exporter retries a rejected batch unchanged, so one invalid item
-      // stalls ingest until someone can see which field the contract refused.
-      // Paths and messages only: payload values may carry player data.
-      console.warn(
-        JSON.stringify({
-          msg: "storm-stats ingest batch rejected",
-          issueCount: issues.length,
-          issues: issues.slice(0, MAX_LOGGED_INGEST_ISSUES),
-        }),
-      );
-      return c.json({ error: "Invalid ingest batch payload", issues }, 400);
+      return c.json(refuseBatch(rawJson, parsed.error.issues), 400);
     }
 
     const ack = deps.store.ingestBatch(parsed.data);

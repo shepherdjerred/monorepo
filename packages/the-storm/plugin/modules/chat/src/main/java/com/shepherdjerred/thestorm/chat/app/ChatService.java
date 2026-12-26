@@ -339,23 +339,23 @@ public final class ChatService {
     return mute;
   }
 
-  /** Lifts {@code player}'s mute. Returns whether they were muted. */
-  public boolean unmute(UUID player) {
+  /** Lifts {@code player}'s mute as {@code actor}. Returns whether they were muted. */
+  public boolean unmute(UUID player, String actor) {
     var wasMuted = activeMute(player).isPresent();
     var removed = mutes.remove(player);
     if (removed != null) {
-      store.deleteMute(player);
+      store.deleteMute(player, actor);
     }
     return wasMuted;
   }
 
   /** Lifts only the mute issued for this evidence, preserving any later staff action. */
-  public boolean unmute(UUID player, String issuer, UUID evidence) {
+  public boolean unmute(UUID player, String actor, String issuer, UUID evidence) {
     return activeMute(player)
             .filter(mute ->
                 mute.issuer().equals(issuer) && mute.reason().endsWith(" evidence " + evidence))
             .isPresent()
-        && unmute(player);
+        && unmute(player, actor);
   }
 
   /** {@code player}'s mute, if it has not ended. */

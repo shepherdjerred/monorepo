@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.NpcNames;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.season.ActiveSeasons;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 
 /**
@@ -101,6 +103,14 @@ public final class NpcsPaper {
         .services()
         .find(ServerShops.class)
         .ifPresent(shops -> registerShops(shops, parts.actions(), world));
+    context
+        .services()
+        .require(NpcNames.class)
+        .register(entity ->
+            world
+                .npcOf(entity)
+                .or(() -> world.riderOf(entity))
+                .map(npc -> Component.text(npc.name())));
     var displays = new MarkerEntities(plugin, keys, config.markers(), world::location);
     var markers = new MarkerService(parts.catalog(), displays);
     world.attach(displays, markers);

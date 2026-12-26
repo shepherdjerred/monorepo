@@ -60,6 +60,11 @@ public record ModuleContext(
           com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class,
           new com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry());
     }
+    if (services.find(com.shepherdjerred.thestorm.core.players.NpcNames.class).isEmpty()) {
+      services.provide(
+          com.shepherdjerred.thestorm.core.players.NpcNames.class,
+          new com.shepherdjerred.thestorm.core.players.NpcNames());
+    }
     if (services.find(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class).isEmpty()) {
       services.provide(
           com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class,

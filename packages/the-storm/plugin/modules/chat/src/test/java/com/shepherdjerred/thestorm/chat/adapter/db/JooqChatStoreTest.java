@@ -97,7 +97,15 @@ final class JooqChatStoreTest {
     assertThat(store.loadAll(NOW, ChannelKey.GLOBAL).get(5, TimeUnit.SECONDS).mutes())
         .containsExactlyEntriesOf(Map.of(ALICE, longer));
 
-    store.removeMute(ALICE).get(5, TimeUnit.SECONDS);
+    store.removeMute(ALICE, "Erin").get(5, TimeUnit.SECONDS);
+
+    var lifted =
+        database
+            .read(dsl ->
+                dsl.fetchSingle(
+                    "SELECT issuer, reason FROM chat_mute_audit WHERE action = 'mute_removed'"))
+            .get(5, TimeUnit.SECONDS);
+    assertThat(lifted.intoList()).containsExactly("Erin", "spam again");
 
     assertThat(store.loadAll(NOW, ChannelKey.GLOBAL).get(5, TimeUnit.SECONDS).mutes()).isEmpty();
   }
@@ -106,7 +114,7 @@ final class JooqChatStoreTest {
   void fireAndForgetWritesLand() throws Exception {
     store.saveProfile(ALICE, ChatProfile.fresh(ChannelKey.WAR)).join();
     store.saveMute(BOB, Mute.starting(NOW, Duration.ofHours(1), "spam", "Carol"));
-    store.deleteMute(BOB);
+    store.deleteMute(BOB, "Dave");
 
     var snapshot = store.loadAll(NOW, ChannelKey.GLOBAL).get(5, TimeUnit.SECONDS);
 

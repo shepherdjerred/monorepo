@@ -7,7 +7,6 @@ import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import com.shepherdjerred.thestorm.world.domain.WorldConfig;
 import com.shepherdjerred.thestorm.world.domain.WorldSpec;
 import java.util.ArrayList;
-import org.bukkit.GameRules;
 import org.bukkit.Server;
 import org.bukkit.World;
 
@@ -40,11 +39,6 @@ public final class WorldPaper {
       var border = world.getWorldBorder();
       border.setCenter(spec.centerX(), spec.centerZ());
       border.setSize(spec.size());
-    }
-    for (var world : server.getWorlds()) {
-      if (world.getEnvironment() == World.Environment.NORMAL) {
-        world.setGameRule(GameRules.PLAYERS_SLEEPING_PERCENTAGE, config.sleepPercentage());
-      }
     }
     return new ListedWorlds(loaded);
   }
