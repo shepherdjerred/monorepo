@@ -1,7 +1,9 @@
+import type { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/bun";
 import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
 import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
 import { appRouter } from "./router.ts";
@@ -22,6 +24,22 @@ type AppOptions = Omit<RouterContext, "requestId" | "liveEvents"> &
     clientRoot?: string;
   };
 const builtClientRoot = `${import.meta.dir}/../../dist/client`;
+
+function reportProcedureError({
+  error,
+  path,
+  type,
+}: {
+  readonly error: TRPCError;
+  readonly path: string | undefined;
+  readonly type: string;
+}): void {
+  if (error.code === "INTERNAL_SERVER_ERROR")
+    reportError(error.cause ?? error, {
+      route: `/trpc/${path ?? ""}`,
+      operation: type,
+    });
+}
 
 export function createApp(options: AppOptions) {
   const app = new Hono();
@@ -169,9 +187,7 @@ export function createApp(options: AppOptions) {
       endpoint: "/trpc",
       req: c.req.raw,
       router: appRouter,
-      onError: ({ error }) => {
-        if (error.code === "INTERNAL_SERVER_ERROR") reportError(error.cause);
-      },
+      onError: reportProcedureError,
       createContext: () => ({
         ...options,
         liveEvents: events.liveEvents,
@@ -224,7 +240,7 @@ export function createApp(options: AppOptions) {
     console.error(
       JSON.stringify({ message: "request_failed", error: error.message }),
     );
-    reportError(error);
+    reportError(error, { method: c.req.method, route: routePath(c, -1) });
     return c.json({ error: "Internal server error" }, 500);
   });
   return app;

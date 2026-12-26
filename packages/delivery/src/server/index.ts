@@ -1,10 +1,7 @@
 import { hostname } from "node:os";
 import * as Sentry from "@sentry/bun";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
-import {
-  initConsoleTracing,
-  sanitizeConsoleError,
-} from "@shepherdjerred/console-server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import { initConsoleTracing } from "@shepherdjerred/console-server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -38,15 +35,7 @@ import { runShutdown, shutdownSteps } from "./shutdown/shutdown.ts";
 import { createRequestLoad, MEMORY_WATCH_MS } from "./request-load.ts";
 import { createEndpointDrainObserver } from "#infrastructure/kubernetes/endpoint-reader.ts";
 
-const errorReplacement = "Delivery error (details redacted)";
-Sentry.init({
-  ...privateServerErrorOptions(
-    Bun.env["ENVIRONMENT"] ?? "production",
-    errorReplacement,
-  ),
-  beforeSend: (event, hint) =>
-    sanitizeConsoleError(event, hint.originalException, errorReplacement),
-});
+Sentry.init(reportingOptionsFromEnv());
 const tracing = initConsoleTracing({ defaultServiceName: "delivery" });
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({

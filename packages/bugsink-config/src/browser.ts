@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/browser";
 import type { ErrorEvent, StackFrame } from "@sentry/browser";
 import { errorsBrowserOptions } from "./index.ts";
+import { scrubErrorEvent } from "./scrub.ts";
 
 const EXTENSION_FRAME_SCHEMES = [
   "webkit-masked-url://",
@@ -48,12 +49,9 @@ function isAnonymousFrame(frame: StackFrame): boolean {
  * Identifies third-party browser extension errors (frames originating solely
  * from extension/masked URL schemes without any first-party frames) and
  * stackless third-party noise (unhandled global errors/rejections with no
- * stack frames, or any stackless exception when messages are redacted).
+ * stack frames). An error the app reported itself is kept without a stack.
  */
-export function isThirdPartyBrowserError(
-  event: ErrorEvent,
-  options?: { readonly dropStacklessExceptions?: boolean },
-): boolean {
+export function isThirdPartyBrowserError(event: ErrorEvent): boolean {
   const exceptions = event.exception?.values ?? [];
   if (exceptions.length === 0) return false;
   const frames = exceptions.flatMap(
@@ -67,7 +65,6 @@ export function isThirdPartyBrowserError(
       )
     );
   }
-  if (options?.dropStacklessExceptions === true) return true;
   return exceptions.every(
     (exception) =>
       exception.mechanism?.handled === false ||
@@ -90,27 +87,23 @@ export function sanitizeBrowserStackFrames(event: ErrorEvent): ErrorEvent {
   return event;
 }
 
-/** Retain stack locations and controlled tags without browser or application data. */
-export function sanitizeBrowserError(
+/** Add where the error happened, then remove credentials. */
+export function prepareBrowserError(
   event: ErrorEvent,
   service: string,
 ): ErrorEvent | null {
-  if (isThirdPartyBrowserError(event, { dropStacklessExceptions: true })) {
-    return null;
-  }
-  delete event.request;
-  delete event.user;
-  delete event.breadcrumbs;
-  delete event.extra;
-  delete event.message;
-  delete event.contexts;
-  delete event.transaction;
-  delete event.server_name;
-  delete event.logentry;
-  event.tags = { service, surface: "browser" };
-  for (const exception of event.exception?.values ?? [])
-    exception.value = "[redacted]";
-  return sanitizeBrowserStackFrames(event);
+  if (isThirdPartyBrowserError(event)) return null;
+  const url =
+    event.request?.url === undefined ? null : URL.parse(event.request.url);
+  event.tags = {
+    ...(url === null ? {} : { route: url.pathname }),
+    ...event.tags,
+    service,
+    surface: "browser",
+  };
+  if (event.request?.url !== undefined)
+    event.request.url = stripUrlParameters(event.request.url);
+  return sanitizeBrowserStackFrames(scrubErrorEvent(event));
 }
 
 /** Start a static site's reporting only on explicitly declared production hosts. */
@@ -132,7 +125,7 @@ export function initStaticBrowserErrors(options: {
     }),
     initialScope: { tags: { service: options.service, surface: "browser" } },
     beforeSend(event) {
-      return sanitizeBrowserError(event, options.service);
+      return prepareBrowserError(event, options.service);
     },
   });
 }

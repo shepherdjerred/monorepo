@@ -6,8 +6,8 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createPublicApp } from "./app.ts";
 import {
+  createStormStatsErrorOptions,
   extractSqliteErrorMeta,
-  sanitizeStormStatsError,
 } from "./error-reporting.ts";
 import { configureSqlitePragmas, StormStatsStore } from "./store.ts";
 import { createTestSkinTextures } from "./test-harness.ts";
@@ -79,49 +79,23 @@ describe("storm-stats sqlite pragmas and error reporting", () => {
     }
   });
 
-  test("preserves safe sqliteCode and sqliteErrno tags while redacting sensitive event fields", () => {
+  test("reports SQLite failures with their message and code", () => {
     const sqliteError = createRealSqliteError();
     expect(extractSqliteErrorMeta(sqliteError)).toEqual({
       sqliteCode: "SQLITE_ERROR",
       sqliteErrno: 1,
     });
-
     const event: ErrorEvent = {
       type: undefined,
-      user: { username: "Alice" },
-      extra: { secret: "player-ip" },
-      tags: { player: "Alice", sqliteCode: "unsafe player text" },
-      exception: {
-        values: [{ type: "SQLiteError", value: "table players leaked" }],
-      },
+      exception: { values: [{ type: "SQLiteError", value: "no such table" }] },
     };
-    const sanitized = sanitizeStormStatsError(event, {
-      originalException: sqliteError,
-    });
-    expect(sanitized.tags).toEqual({
-      sqliteCode: "SQLITE_ERROR",
-      sqliteErrno: "1",
-    });
-    expect(sanitized.user).toBeUndefined();
-    expect(sanitized.extra).toBeUndefined();
-    expect(sanitized.exception?.values?.[0]?.value).toBe(
-      "Storm stats error (details redacted)",
-    );
-
-    const fromTagsOnly: ErrorEvent = {
-      type: undefined,
-      tags: {
-        sqliteCode: "SQLITE_BUSY",
-        sqliteErrno: "5",
-        secretTag: "drop-me",
-      },
-      exception: {
-        values: [{ type: "SQLiteError", value: "database is locked" }],
-      },
-    };
-    expect(sanitizeStormStatsError(fromTagsOnly).tags).toEqual({
-      sqliteCode: "SQLITE_BUSY",
-      sqliteErrno: "5",
+    expect(
+      createStormStatsErrorOptions("test").beforeSend?.(event, {
+        originalException: sqliteError,
+      }),
+    ).toMatchObject({
+      tags: { sqliteCode: "SQLITE_ERROR", sqliteErrno: "1" },
+      exception: { values: [{ value: "no such table" }] },
     });
   });
 

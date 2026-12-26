@@ -1,18 +1,30 @@
-const SECRET_KEY_PATTERN =
-  /^(?:authorization|cookie|cookies|set-cookie|x-api-key|api[_-]?key|api[_-]?token|access[_-]?key|secret(?:[_-]?(?:key|token|access[_-]?key))?|password|token|webhook[_-]?(?:url|token)?|invite[_-]?code)$/i;
+import {
+  isSecretKey,
+  removeCredentials,
+} from "@shepherdjerred/bugsink-config/scrub";
 
-const BEARER_PATTERN = /Bearer\s+[\w.\-+/=]+/g;
-const DISCORD_SENSITIVE_URL_PATTERN =
-  /(?:https?:\/\/)?(?:(?:canary\.|ptb\.)?discord(?:app)?\.com\/(?:api\/webhooks\/\d+|invite)|discord\.gg)\/[\w-]+/gi;
+/** Names that are secret here in addition to the shared `isSecretKey` list. */
+const LINK_KEY_PATTERN = /^(?:webhook[_-]?url|invite[_-]?code)$/i;
+/** Provider payload fields that end like a secret and are not one. */
+const PLAIN_KEY_PATTERN = /^signature$/i;
+
+const DISCORD_INVITE_PATTERN =
+  /(?:https?:\/\/)?(?:(?:canary\.|ptb\.)?discord(?:app)?\.com\/invite|discord\.gg)\/[\w-]+/gi;
+
+function isRedactedKey(key: string): boolean {
+  return (
+    LINK_KEY_PATTERN.test(key) ||
+    (isSecretKey(key) && !PLAIN_KEY_PATTERN.test(key))
+  );
+}
 
 /**
  * Walk an arbitrary JSON-serializable value and redact known secret patterns.
  *
  * Two layers:
- *   1. Object keys matching `SECRET_KEY_PATTERN` (case-insensitive) have their
+ *   1. Object keys named like a secret (`isRedactedKey`) have their
  *      value replaced with `[REDACTED]`.
- *   2. String values containing `Bearer <token>` substrings have the token
- *      replaced (covers Authorization headers that leak into request logs).
+ *   2. String values go through `redactText`.
  *
  * Always returns a *copy* — the input is never mutated. Returns `unknown`
  * because the redacted shape may differ from the input (string fields become
@@ -73,7 +85,8 @@ const SECRET_JSON_PATTERN = new RegExp(
  *      explicitly supplied secret regardless of length.
  *   2. Unquoted `NAME=value` assignments with secret-shaped names.
  *   3. Quoted JSON `"name": "value"` fields with secret-shaped names.
- *   4. `Bearer <token>` substrings.
+ *   4. The credential shapes that error reports also remove
+ *      (`removeCredentials`), and Discord invites.
  */
 export function redactText(
   value: string,
@@ -99,8 +112,8 @@ export function redactText(
     SECRET_JSON_PATTERN,
     (_match, prefix: string) => `${prefix}"[REDACTED]"`,
   );
-  out = out.replaceAll(DISCORD_SENSITIVE_URL_PATTERN, "[REDACTED]");
-  return out.replaceAll(BEARER_PATTERN, "Bearer [REDACTED]");
+  out = out.replaceAll(DISCORD_INVITE_PATTERN, "[REDACTED]");
+  return removeCredentials(out);
 }
 
 const MAX_WALK_DEPTH = 64;
@@ -132,7 +145,7 @@ function walk(
     }
     const result: Record<string, unknown> = {};
     for (const [key, inner] of Object.entries(value)) {
-      result[key] = SECRET_KEY_PATTERN.test(key)
+      result[key] = isRedactedKey(key)
         ? "[REDACTED]"
         : walk(inner, additionalSecretValues, depth + 1, seen);
     }

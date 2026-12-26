@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
 import { initConsoleTracing } from "@shepherdjerred/console-server";
 import { startStalledCollector } from "@shepherdjerred/console-server/testing";
 import { expect, test, vi } from "vitest";
@@ -17,7 +17,7 @@ test("traces REST and tRPC without credentials, queries or input, and never wait
   const collector = startStalledCollector();
   // As the server starts: error reporting first, which must not take the
   // process-wide tracer provider.
-  Sentry.init(privateServerErrorOptions("test", "redacted"));
+  Sentry.init(reportingOptionsFromEnv(Bun.env, "test"));
   const tracing = initConsoleTracing({
     defaultServiceName: "delivery",
     env: { OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint },

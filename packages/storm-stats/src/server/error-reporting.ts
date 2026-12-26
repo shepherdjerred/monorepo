@@ -1,13 +1,8 @@
 import * as Sentry from "@sentry/bun";
-import type { BunOptions, ErrorEvent, EventHint } from "@sentry/bun";
-import {
-  privateServerErrorOptions,
-  sanitizeServerError,
-} from "@shepherdjerred/bugsink-config/server";
+import type { BunOptions } from "@sentry/bun";
+import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
 
-const REDACTED_MESSAGE = "Storm stats error (details redacted)";
 const SAFE_SQLITE_CODE_PATTERN = /^SQLITE_[A-Z0-9_]{1,64}$/u;
-const SAFE_ERRNO_TAG_PATTERN = /^-?\d{1,5}$/u;
 
 export type SqliteErrorMeta = {
   readonly sqliteCode?: string;
@@ -16,15 +11,6 @@ export type SqliteErrorMeta = {
 
 function readSafeSqliteCode(value: unknown): string | undefined {
   return typeof value === "string" && SAFE_SQLITE_CODE_PATTERN.test(value)
-    ? value
-    : undefined;
-}
-
-function readSafeSqliteErrnoTag(value: unknown): string | undefined {
-  if (typeof value === "number" && Number.isInteger(value)) {
-    return String(value);
-  }
-  return typeof value === "string" && SAFE_ERRNO_TAG_PATTERN.test(value)
     ? value
     : undefined;
 }
@@ -63,59 +49,12 @@ export function extractSqliteErrorMeta(
   return cause === undefined ? {} : extractSqliteErrorMeta(cause, seen);
 }
 
-export function extractSqliteErrorTags(error: unknown): Record<string, string> {
-  const meta = extractSqliteErrorMeta(error);
-  const tags: Record<string, string> = {};
-  if (meta.sqliteCode !== undefined) {
-    tags["sqliteCode"] = meta.sqliteCode;
-  }
-  if (meta.sqliteErrno !== undefined) {
-    tags["sqliteErrno"] = String(meta.sqliteErrno);
-  }
-  return tags;
-}
-
-export function sanitizeStormStatsError(
-  event: ErrorEvent,
-  hint?: EventHint,
-): ErrorEvent {
-  const existingTags = event.tags;
-  const hintTags = extractSqliteErrorTags(hint?.originalException);
-  const sqliteCode =
-    hintTags["sqliteCode"] ?? readSafeSqliteCode(existingTags?.["sqliteCode"]);
-  const sqliteErrno =
-    hintTags["sqliteErrno"] ??
-    readSafeSqliteErrnoTag(existingTags?.["sqliteErrno"]);
-
-  const sanitized = sanitizeServerError(event, REDACTED_MESSAGE);
-  const safeTags: Record<string, string> = {};
-  if (sqliteCode !== undefined) {
-    safeTags["sqliteCode"] = sqliteCode;
-  }
-  if (sqliteErrno !== undefined) {
-    safeTags["sqliteErrno"] = sqliteErrno;
-  }
-  if (Object.keys(safeTags).length > 0) {
-    sanitized.tags = safeTags;
-  }
-  return sanitized;
-}
-
 export function createStormStatsErrorOptions(environment: string): BunOptions {
-  return {
-    ...privateServerErrorOptions(environment, REDACTED_MESSAGE),
-    beforeSend: (event: ErrorEvent, hint: EventHint) =>
-      sanitizeStormStatsError(event, hint),
-  };
+  return reportingOptionsFromEnv(Bun.env, environment);
 }
 
 export function captureStormStatsError(error: unknown): void {
-  const tags = extractSqliteErrorTags(error);
-  if (Object.keys(tags).length > 0) {
-    Sentry.captureException(error, { tags });
-  } else {
-    Sentry.captureException(error);
-  }
+  Sentry.captureException(error);
 }
 
 export function logStormStatsRequestError(path: string, error: Error): void {
