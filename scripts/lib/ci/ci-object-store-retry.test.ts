@@ -15,7 +15,7 @@ describe("CI object-store retry boundary", () => {
       withCiObjectStoreRetry(
         () => {
           attempts++;
-          return attempts < 5
+          return attempts < 7
             ? Promise.reject(failure)
             : Promise.resolve("uploaded");
         },
@@ -25,11 +25,11 @@ describe("CI object-store retry boundary", () => {
         },
       ),
     ).resolves.toBe("uploaded");
-    expect(attempts).toBe(5);
-    expect(delays).toEqual([1000, 2000, 4000, 8000]);
+    expect(attempts).toBe(7);
+    expect(delays).toEqual([1000, 2000, 4000, 8000, 16_000, 32_000]);
   });
 
-  test("caps persistent connection failures at five attempts and throws the last error", async () => {
+  test("caps persistent connection failures at seven attempts and throws the last error", async () => {
     const firstFailure = Object.assign(new Error("connection failed"), {
       code: "ConnectionRefused",
     });
@@ -42,7 +42,7 @@ describe("CI object-store retry boundary", () => {
       withCiObjectStoreRetry(
         () => {
           attempts++;
-          return Promise.reject(attempts < 5 ? firstFailure : lastFailure);
+          return Promise.reject(attempts < 7 ? firstFailure : lastFailure);
         },
         (milliseconds) => {
           delays.push(milliseconds);
@@ -50,8 +50,8 @@ describe("CI object-store retry boundary", () => {
         },
       ),
     ).rejects.toBe(lastFailure);
-    expect(attempts).toBe(5);
-    expect(delays).toEqual([1000, 2000, 4000, 8000]);
+    expect(attempts).toBe(7);
+    expect(delays).toEqual([1000, 2000, 4000, 8000, 16_000, 32_000]);
   });
 
   test.each([403, 404, 422])(
