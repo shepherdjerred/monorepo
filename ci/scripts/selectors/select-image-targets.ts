@@ -13,10 +13,8 @@ import {
   closureFingerprint,
   closurePackageIds,
   patchedDependencyKey,
-} from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
-import type {
-  FilePair,
-  LockfilePair,
+  type FilePair,
+  type LockfilePair,
 } from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   manifestReasons,
@@ -29,8 +27,8 @@ import {
   pathMatchesPrefix,
   targetInstallClosureDirs,
   workspaceSourceChanges,
+  type WorkspacePackage,
 } from "./select-image-targets-workspaces.ts";
-import type { WorkspacePackage } from "./select-image-targets-workspaces.ts";
 import {
   ALL_IMAGE_TARGETS,
   APPLICATION_IMAGE_TARGETS,
@@ -95,8 +93,11 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     "ci-cache": ["packages/errors-rust/", "packages/otel-rust/"],
     // golink's client build and runtime both copy the platform model.
     golink: ["packages/homelab/src/platform-model.json"],
-    // llm-gateway bundles the model catalog into the runtime image.
-    "llm-gateway": ["packages/llm-models/src/catalog.json"],
+    // llm-gateway bundles the model catalog and errors-rust into the runtime image.
+    "llm-gateway": [
+      "packages/llm-models/src/catalog.json",
+      "packages/errors-rust/",
+    ],
     errors: [APT_SNAPSHOT, "ci/scripts/images/smoke/errors-postgres.ts"],
     infra: [
       APT_SNAPSHOT,
@@ -529,18 +530,17 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   const changedPaths = await changedPathsSince(base);
-  const inputs: SelectorInputs = {};
+  const toolingPackageJsons: Record<string, FilePair> = {};
+  const inputs: SelectorInputs = { toolingPackageJsons };
   if (changedPaths.includes("bun.lock"))
     inputs.lockfiles = await changedFilePair(base, "bun.lock");
   if (changedPaths.includes("package.json"))
     inputs.rootPackageJson = await changedFilePair(base, "package.json");
-  const toolingPackageJsons: Record<string, FilePair> = {};
   for (const dir of NON_IMAGE_WORKSPACE_DIRS) {
     const manifest = `${dir}package.json`;
     if (changedPaths.includes(manifest))
       toolingPackageJsons[manifest] = await changedFilePair(base, manifest);
   }
-  inputs.toolingPackageJsons = toolingPackageJsons;
   const { targets, report } = await selectImageTargetsWithReasons(
     changedPaths,
     process.cwd(),

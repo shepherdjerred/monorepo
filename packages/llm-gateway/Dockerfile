@@ -30,7 +30,8 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \
     SCCACHE_DIR=/var/cache/sccache
 
 FROM rust-toolchain AS rust-build
-WORKDIR /src
+WORKDIR /src/packages/llm-gateway
+COPY packages/errors-rust /src/packages/errors-rust
 COPY packages/llm-gateway/Cargo.toml packages/llm-gateway/Cargo.lock ./
 COPY packages/llm-gateway/migrations ./migrations
 COPY packages/llm-gateway/src ./src
@@ -41,7 +42,7 @@ RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharin
     && sccache --show-stats
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
-COPY --from=rust-build /src/target/release/llm-gateway /usr/local/bin/llm-gateway
+COPY --from=rust-build /src/packages/llm-gateway/target/release/llm-gateway /usr/local/bin/llm-gateway
 COPY --from=rust-build /etc/ssl/certs/ /etc/ssl/certs/
 COPY packages/llm-models/src/catalog.json /etc/llm-gateway/catalog.json
 ARG VERSION=dev
