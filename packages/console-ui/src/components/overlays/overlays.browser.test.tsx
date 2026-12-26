@@ -19,6 +19,7 @@ import {
 import {
   Menu,
   MenuItem,
+  Submenu,
 } from "@shepherdjerred/console-ui/components/overlays/menu.tsx";
 import {
   Popover,
@@ -137,6 +138,100 @@ describe("ContextMenu with targets", () => {
     expect(opened).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
     expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+});
+
+/** Where the finger presses, and so where the lift's mouse events land. */
+const PRESSED = { clientX: 40, clientY: 40 };
+
+/** The mouse events a browser emulates at a point, as a finger lifts. */
+function emulateMouse(
+  target: Element,
+  point: { readonly clientX: number; readonly clientY: number },
+): void {
+  for (const type of [
+    "mouseover",
+    "mousemove",
+    "mousedown",
+    "mouseup",
+    "click",
+  ]) {
+    target.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, ...point }),
+    );
+  }
+}
+
+/** Presses until the menu opens, and returns its submenu's trigger. */
+function longPress(): HTMLElement {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const page = mount(
+    <ContextMenu
+      label="Actions"
+      menu={
+        <Submenu label="Priority">
+          <MenuItem>Urgent</MenuItem>
+        </Submenu>
+      }
+    >
+      <p>AI-1</p>
+    </ContextMenu>,
+  );
+  const row = page.querySelector("p");
+  if (row === null) throw new Error("no row");
+  const touch = new Touch({ identifier: 1, target: row, ...PRESSED });
+  act(() => {
+    row.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        pointerType: "touch",
+        ...PRESSED,
+      }),
+    );
+    row.dispatchEvent(
+      new TouchEvent("touchstart", {
+        bubbles: true,
+        cancelable: true,
+        touches: [touch],
+      }),
+    );
+    vi.advanceTimersByTime(500);
+  });
+  const trigger = document.querySelector<HTMLElement>(
+    '[role="menuitem"][aria-haspopup="menu"]',
+  );
+  if (trigger === null) throw new Error("no submenu trigger");
+  return trigger;
+}
+
+describe("ContextMenu opened by a long press", () => {
+  test("lifting the finger over a submenu's row leaves it closed", () => {
+    const trigger = longPress();
+    act(() => {
+      emulateMouse(trigger, PRESSED);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("a mouse moved elsewhere on the menu still opens a submenu", () => {
+    const trigger = longPress();
+    act(() => {
+      emulateMouse(trigger, PRESSED);
+      vi.advanceTimersByTime(1000);
+      trigger.dispatchEvent(
+        new MouseEvent("mousemove", {
+          bubbles: true,
+          clientX: PRESSED.clientX + 60,
+          clientY: PRESSED.clientY + 60,
+        }),
+      );
+      vi.advanceTimersByTime(1000);
+    });
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
   });
 });
 

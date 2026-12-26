@@ -215,7 +215,10 @@ export async function selectRows(
 ) {
   for (const identifier of identifiers) {
     await openMenu(page, identifier, mobile);
-    await page.getByRole("menuitem", { name: "Select", exact: true }).click();
+    const select = page.getByRole("menuitem", { name: "Select", exact: true });
+    // A click would leave a mouse on the page, where no phone has one: it
+    // hovers whichever item later menus put under it.
+    await (mobile ? select.tap() : select.click());
     await expect(
       page.locator(`li[data-row-issue="${identifier}"]`),
     ).toHaveAttribute("data-selected", "true");
