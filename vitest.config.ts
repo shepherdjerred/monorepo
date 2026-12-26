@@ -18,6 +18,10 @@ const defaultTestExclude = [
 
 const defaultRepositoryRoot = __dirname;
 
+// A busy CI pod can pause a healthy test for longer than Vitest's 5 s test and
+// 10 s hook limits, which stay in force everywhere else.
+const CI_TIME_LIMITS = { testTimeout: 15_000, hookTimeout: 30_000 };
+
 function sanitizeWorkspaceCacheSlug(workspacePath: string): string {
   if (workspacePath === "" || workspacePath === ".") return "root";
   const normalized = workspacePath
@@ -301,23 +305,20 @@ function createVitestConfig(
     "repositoryRoot" in overridesOrConfigEnv
       ? overridesOrConfigEnv
       : undefined;
-  const repositoryRoot = custom?.repositoryRoot ?? defaultRepositoryRoot;
-  const workspaceRoot = custom?.workspaceRoot ?? process.cwd();
+  const options: VitestConfigTestOverrides = custom ?? {
+    repositoryRoot: defaultRepositoryRoot,
+    workspaceRoot: process.cwd(),
+    tier: env["CI_TEST_TIER"],
+    group: env["CI_TEST_GROUP"],
+    ci: env["CI"],
+  };
+  const { repositoryRoot, workspaceRoot } = options;
   const workspace = path
     .relative(repositoryRoot, workspaceRoot)
     .split(path.sep)
     .join("/");
 
-  const cachePaths = resolveVitestCachePaths(
-    custom ?? {
-      repositoryRoot,
-      workspaceRoot,
-      tier: env["CI_TEST_TIER"],
-      group: env["CI_TEST_GROUP"],
-      ci: env["CI"],
-      tempDir: tmpdir(),
-    },
-  );
+  const cachePaths = resolveVitestCachePaths(options);
 
   const setupFilesByWorkspace: Readonly<Record<string, readonly string[]>> = {
     "packages/streambot": [path.join(workspaceRoot, "test/setup.ts")],
@@ -411,9 +412,10 @@ function createVitestConfig(
       },
     ],
     test: {
-      env: { TZ: "UTC", FC_NUM_RUNS: propertyRuns(custom?.tier) },
+      env: { TZ: "UTC", FC_NUM_RUNS: propertyRuns(options.tier) },
       pool: "forks",
       fsModuleCachePath: cachePaths.fsModuleCachePath,
+      ...((options.ci ?? "") === "" ? {} : CI_TIME_LIMITS),
       // Verify runs several package tasks at once on a 12-CPU pod and sets
       // CI_VITEST_MAX_WORKERS so nested worker pools cannot oversubscribe it.
       maxWorkers: positiveInteger("CI_VITEST_MAX_WORKERS", 4),

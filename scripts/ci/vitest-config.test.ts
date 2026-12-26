@@ -16,6 +16,18 @@ function propertyRunsInTier(tier: string): string {
   }).test.env.FC_NUM_RUNS;
 }
 
+function timeLimits(ci: string | undefined) {
+  const { test: options } = createVitestConfig({
+    repositoryRoot: "/app",
+    workspaceRoot: "/app/packages/media",
+    ci,
+  });
+  return {
+    test: "testTimeout" in options ? options.testTimeout : undefined,
+    hook: "hookTimeout" in options ? options.hookTimeout : undefined,
+  };
+}
+
 describe("vitest.config.ts", () => {
   let directory = "";
 
@@ -61,6 +73,12 @@ describe("vitest.config.ts", () => {
     vi.stubEnv("FC_NUM_RUNS", "7");
     expect(propertyRunsInTier("extended")).toBe("7");
     vi.unstubAllEnvs();
+  });
+
+  test("allows tests and hooks more time in CI only", () => {
+    expect(timeLimits("woodpecker")).toEqual({ test: 15_000, hook: 30_000 });
+    expect(timeLimits(undefined)).toEqual({ test: undefined, hook: undefined });
+    expect(timeLimits("")).toEqual({ test: undefined, hook: undefined });
   });
 
   test("isolates cacheDir and fsModuleCachePath per workspace, tier, and runtime inside node_modules/.vitest-cache", () => {
