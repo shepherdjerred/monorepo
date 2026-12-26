@@ -427,23 +427,23 @@ url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606619"
 provenance = "github-attestations"
 
 [[tools."github:composer/composer"]]
-version = "2.11.2"
+version = "2.11.3"
 backend = "github:composer/composer"
-specifiers = ["2.11.2"]
+specifiers = ["2.11.3"]
 
 [tools."github:composer/composer".options]
 asset_pattern = "composer.phar"
 
 [tools."github:composer/composer"."platforms.linux-x64"]
-checksum = "sha256:dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028"
-url = "https://github.com/composer/composer/releases/download/2.11.2/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/730809739"
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.macos-arm64"]
-checksum = "sha256:dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028"
-url = "https://github.com/composer/composer/releases/download/2.11.2/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/730809739"
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
 provenance = "github-attestations"
 
 [[tools."github:php/frankenphp"]]
