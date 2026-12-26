@@ -102,7 +102,14 @@ lock and maintenance marker for inspection; restarting a pod never retries a
 migration. Keep the owning lock and maintenance marker until same-owner recovery
 independently verifies completion.
 Release code rejects an incomplete installation rather than overwriting tables.
-An upgrade to a different XenForo version requires an explicit migration change.
+The release's install step upgrades an existing database with XenForo's own
+`xf:upgrade` when the bundle is newer, and refuses a database from a newer
+release. To move to a new XenForo version, set it in the bundle policy and
+`packages/delivery/registrations/specialized/storm-forum/environment.json`,
+rebuild and pin the styles, and test the upgrade with `--upgrade-from` (see
+[Development](#development)). Then publish and register the private bundle from
+the pushed commit before that commit merges: Delivery only pairs a runtime with
+a qualified bundle that matches its policy.
 Renovate tracks numbered XenForo releases as a reminder to prepare a licensed
 bundle and migration. Its ranking scan also surfaces separately announced XenForo
 security bulletins as manual-only reminders, including fixes that do not change
@@ -440,6 +447,12 @@ localhost installation. Its native template anchors fail explicitly if a
 XenForo upgrade changes the underlying layout. Keep generated exports and the
 licensed input distributions out of Git; `.local/` is excluded from Git and the
 Docker context. The theme source and builder are version-controlled.
+
+The upload directory must contain both `vendor/` archives. For a new XenForo
+version they do not exist yet: put placeholder files there, export, pin the new
+checksums, rebuild the image, copy the exports into `vendor/`, and run again.
+Add `--upgrade-from <older-upload>` to install that release first and run every
+check on the upgraded database.
 
 The integration harness uses random credentials and isolated, disposable Docker
 containers. It exercises actual XenForo entities, repeated configuration, private

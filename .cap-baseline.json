@@ -1430,7 +1430,7 @@
     "packages/starlight-karma-bot/src/karma/commands.ts": 427,
     "packages/storm-brain/src/moderation.ts": 417,
     "packages/storm-forum/scripts/enrich-history.ts": 441,
-    "packages/storm-forum/scripts/local-integration.ts": 486,
+    "packages/storm-forum/scripts/local-integration.ts": 483,
     "packages/storm-livemap/src/app.tsx": 500,
     "packages/storm-livemap/src/engine/livemap-bridge.ts": 496,
     "packages/storm-stats/src/client/app.tsx": 406,

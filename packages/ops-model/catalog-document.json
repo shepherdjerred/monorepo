@@ -3812,7 +3812,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "storm-forum/3",
-      "configurationRevisionId": "storm-forum/2"
+      "configurationRevisionId": "storm-forum/3"
     },
     {
       "id": "temporal/prod",

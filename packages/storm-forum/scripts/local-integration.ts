@@ -1,29 +1,12 @@
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
+import { readIntegrationOptions } from "./local-integration-options.ts";
+import { upgradeInstalledForum } from "./local-integration-upgrade.ts";
 
-// Vendor source is an explicit local input, outside the public Docker build context.
-const upload = Bun.argv[2];
-const exportFlag = Bun.argv.indexOf("--export-styles");
-const exportDirectory =
-  exportFlag === -1 ? undefined : Bun.argv[exportFlag + 1];
-if (
-  exportFlag !== -1 &&
-  (exportDirectory === undefined || exportDirectory.startsWith("--"))
-) {
-  throw new Error("--export-styles requires an output directory");
-}
-if (
-  upload === undefined ||
-  !(await Bun.file(path.resolve(upload, "src/XF.php")).exists())
-) {
-  throw new Error(
-    "Usage: local-integration.ts <licensed XenForo upload directory>",
-  );
-}
+const { upload, upgradeFrom, exportDirectory, preview, keepOnFailure } =
+  await readIntegrationOptions(Bun.argv);
 const suffix = randomBytes(4).toString("hex");
-const preview = Bun.argv.includes("--preview");
-const keepOnFailure = Bun.argv.includes("--keep-on-failure");
 let succeeded = false;
 const network = `storm-forum-test-${suffix}`;
 const db = `${network}-db`;
@@ -179,6 +162,9 @@ try {
     "/var/lib/storm-forum",
     "-v",
     `${path.resolve(upload)}:/private/upload:ro`,
+    ...(upgradeFrom === undefined
+      ? []
+      : ["-v", `${path.resolve(upgradeFrom)}:/private/upgrade-from:ro`]),
     "-v",
     `${path.resolve(import.meta.dirname, "../../storm-theme")}:/opt/storm-theme:ro`,
     ...[
@@ -203,13 +189,17 @@ try {
     "sleep infinity",
   ]);
   // Finish copying the licensed fixture before any installer reads its autoloader.
-  await run([
-    "exec",
-    app,
-    "sh",
-    "-c",
-    "cp -R /private/upload/. /app/forum/ && cp /opt/storm-forum/runtime/config.php /app/forum/src/config.php && cp -R /opt/storm-forum/addon/Storm /app/forum/src/addons/Storm && mkdir -p /var/lib/storm-forum/internal_data /tmp/storm-forum",
-  ]);
+  const assemble = (source: string) =>
+    run([
+      "exec",
+      app,
+      "sh",
+      "-c",
+      `find /app/forum -mindepth 1 -delete && cp -R ${source}/. /app/forum/ && cp /opt/storm-forum/runtime/config.php /app/forum/src/config.php && cp -R /opt/storm-forum/addon/Storm /app/forum/src/addons/Storm && mkdir -p /var/lib/storm-forum/internal_data /tmp/storm-forum`,
+    ]);
+  await assemble(
+    upgradeFrom === undefined ? "/private/upload" : "/private/upgrade-from",
+  );
   let ready = false;
   for (let attempt = 0; attempt < 120; attempt++) {
     const probe = Bun.spawn(
@@ -254,6 +244,12 @@ try {
     "Storm/Forum",
     "-n",
   ]);
+  if (upgradeFrom !== undefined) {
+    await upgradeInstalledForum(
+      () => assemble("/private/upload"),
+      runNativePhp,
+    );
+  }
   await run([
     "exec",
     "-w",
