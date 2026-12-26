@@ -225,9 +225,12 @@ class LiveMapTests(unittest.TestCase):
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
         target = self.root / "bluemap" / "web"
-        ownership = (1000, 1000) if os.getuid() == 0 else (os.getuid(), os.getgid())
         if os.getuid() == 0:
+            ownership = (1000, 1000)
             os.chown(self.root, *ownership)
+        else:
+            ownership = (os.getuid(), os.getgid())
+            os.chown(self.root, -1, ownership[1])
         result = self.install(target)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((target / "storm" / "brand" / "mark.svg").exists())
