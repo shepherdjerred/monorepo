@@ -36,30 +36,84 @@ const SHAPES: readonly RegExp[] = [
   /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/gu,
 ];
 
+const ASSIGNED_NAME =
+  /(?<![\w-])([\w-]+)((?:\\*["'])?)([ \t]{0,8}[:=][ \t]{0,8})/gu;
+const OPENING_QUOTE = /\\*["']/uy;
+/** An object or list is looked inside instead, and these words say nothing. */
+const PLAIN_VALUE =
+  /(?!(?:null|undefined|true|false)\b)[^\s"',}{[\]\\][^\s"',}]*/uy;
+const QUERY_VALUE = /[^\s"'&#]+/uy;
+
+function matchAt(pattern: RegExp, text: string, index: number): string {
+  pattern.lastIndex = index;
+  return pattern.exec(text)?.[0] ?? "";
+}
+
+/** Where a quoted value ends, or the end of its line when it was cut off. */
+function endOfQuoted(text: string, start: number, quote: string): number {
+  for (
+    let end = text.indexOf(quote, start);
+    end !== -1;
+    end = text.indexOf(quote, end + 1)
+  ) {
+    let slashes = 0;
+    while (end - slashes > start && text[end - slashes - 1] === "\\")
+      slashes += 1;
+    if (slashes % 2 === 0) return end + quote.length;
+  }
+  const line = text.indexOf("\n", start);
+  return line === -1 ? text.length : line;
+}
+
+function endOfValue(
+  text: string,
+  start: number,
+  quote: string,
+  isParameter: boolean,
+): number {
+  if (quote !== "") return endOfQuoted(text, start + quote.length, quote);
+  const value = isParameter ? QUERY_VALUE : PLAIN_VALUE;
+  return start + matchAt(value, text, start).length;
+}
+
+function isSecretName(name: string, isParameter: boolean): boolean {
+  // The header rule has done authorization.
+  if (/authorization$/iu.test(name)) return false;
+  return isSecretKey(name) || (isParameter && SECRET_PARAMETER.test(name));
+}
+
 /**
- * `name=value` and `name: value`. A plain name is passed over without its
- * value, because the value can be another assignment: `error: PASSWORD=x`.
+ * `name=value`, `name: "value"`, `"name":"value"` and `?name=value`. A plain
+ * name is passed over without its value, because the value can hold another
+ * assignment: `error: PASSWORD=x`.
  */
 function scrubAssignments(text: string): string {
-  const names = /(?<![?&\w-])([\w-]+)(=|: ?)/gu;
-  const value = /[^\s"',}]+/uy;
   let scrubbed = "";
   let copied = 0;
-  for (let match = names.exec(text); match !== null; match = names.exec(text)) {
-    const [, name = "", separator] = match;
-    // The header rule has done authorization, and "Unexpected token: x" is a
-    // parser talking.
+  ASSIGNED_NAME.lastIndex = 0;
+  for (
+    let match = ASSIGNED_NAME.exec(text);
+    match !== null;
+    match = ASSIGNED_NAME.exec(text)
+  ) {
+    const [, name = "", nameQuote = "", separator = ""] = match;
+    const start = ASSIGNED_NAME.lastIndex;
+    const isParameter = /[?&]/u.test(text[match.index - 1] ?? "");
+    if (!isSecretName(name, isParameter)) continue;
+    const quote = matchAt(OPENING_QUOTE, text, start);
+    // "Unexpected token: x" is a parser talking.
     if (
-      !isSecretKey(name) ||
-      /authorization$/iu.test(name) ||
-      (separator !== "=" && /^token$/iu.test(name))
+      quote === "" &&
+      nameQuote === "" &&
+      separator.includes(":") &&
+      /^token$/iu.test(name)
     )
       continue;
-    value.lastIndex = names.lastIndex;
-    if (!value.test(text)) continue;
-    scrubbed += text.slice(copied, names.lastIndex) + REDACTED;
-    copied = value.lastIndex;
-    names.lastIndex = copied;
+    const end = endOfValue(text, start, quote, isParameter);
+    if (end === start) continue;
+    scrubbed += `${text.slice(copied, start)}${quote}${REDACTED}${quote}`;
+    copied = end;
+    ASSIGNED_NAME.lastIndex = end;
   }
   return scrubbed + text.slice(copied);
 }
@@ -73,7 +127,7 @@ const RULES: readonly Rule[] = [
   // A known scheme has one credential; any other value runs to the end of the line.
   (text) =>
     text.replaceAll(
-      /\b((?:proxy-)?authorization["']?\s*[:=]\s*["']?)(?:((?:bearer|basic|token)\s+)[^\s"',}]+|(?!(?:bearer|basic|token)\s)[^\n\r"',}]+)/giu,
+      /\b((?:proxy-)?authorization(?:\\*["'])?\s*[:=]\s*(?:\\*["'])?)(?:((?:bearer|basic|token)\s+)[^\s"',}\\]+|(?!(?:bearer|basic|token)\s)[^\n\r"',}\\]+)/giu,
       (_match, name: string, scheme: string | undefined) =>
         `${name}${scheme ?? ""}${REDACTED}`,
     ),
@@ -82,20 +136,6 @@ const RULES: readonly Rule[] = [
   (text) => text.replaceAll(/\bBearer [\w.\-+/=]+/gu, `Bearer ${REDACTED}`),
   // user:password@host
   (text) => text.replaceAll(/:\/\/[^\s/@"'?#]+@/gu, `://${REDACTED}@`),
-  (text) =>
-    text.replaceAll(
-      /([?&])([\w-]+)=[^&\s#"']+/gu,
-      (match, start: string, name: string) =>
-        isSecretKey(name) || SECRET_PARAMETER.test(name)
-          ? `${start}${name}=${REDACTED}`
-          : match,
-    ),
-  (text) =>
-    text.replaceAll(
-      /"([\w-]+)"(\s*:\s*)"(?:[^"\\]|\\.)*"/gu,
-      (match, name: string, separator: string) =>
-        isSecretKey(name) ? `"${name}"${separator}"${REDACTED}"` : match,
-    ),
   scrubAssignments,
 ];
 
