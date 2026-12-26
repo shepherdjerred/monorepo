@@ -332,7 +332,15 @@ function createServer(
     help: "Experiments process availability.",
     registers: [registry],
   }).set(1);
-  const rest = createRestApi(options);
+  new Gauge({
+    name: `${name}_overdue`,
+    help: "Running experiments at least a day past review.",
+    registers: [registry],
+    async collect() {
+      const dayAgo = new Date(now().getTime() - 86_400_000);
+      this.set(await store.countDue(pacificDate(dayAgo)));
+    },
+  });
   return createConsoleServer({
     name,
     errorReporting: consoleErrorReportingFromEnv(),
@@ -352,7 +360,7 @@ function createServer(
       : { staticDir: extras.browserRoot }),
     routes: (app) => {
       extras.routes?.(app);
-      app.route(EXPERIMENTS_API_PATH, rest);
+      app.route(EXPERIMENTS_API_PATH, createRestApi(options));
     },
     ...(options.onShutdown === undefined
       ? {}

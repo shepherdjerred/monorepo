@@ -6,7 +6,10 @@ import {
   OPS_SNAPSHOT_SOURCE_STALE_SECONDS,
   OPS_SNAPSHOT_STALE_SECONDS,
 } from "./ops-snapshot.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import {
+  evaluatePromqlAt5m,
+  runPromtoolFixture,
+} from "./platform/promtool-fixture.ts";
 
 function rule(name: string) {
   const found = getOpsSnapshotRuleGroups()
@@ -47,6 +50,23 @@ describe("ops snapshot freshness rules", () => {
 
     expect(sourceStale.annotations?.["summary"]).toContain(
       '{{ "{{" }} $labels.source {{ "}}" }}',
+    );
+  });
+});
+
+describe("ExperimentReviewOverdue", () => {
+  it.each([
+    { overdue: 0, samples: [] },
+    { overdue: 2, samples: [{ labels: "{}", value: 2 }] },
+  ])("handles $overdue overdue reviews", async ({ overdue, samples }) => {
+    await evaluatePromqlAt5m(
+      [
+        {
+          series: 'experiments_overdue{pod="experiments-a"}',
+          values: `${String(overdue)}x10`,
+        },
+      ],
+      { [String(rule("ExperimentReviewOverdue").expr.value)]: samples },
     );
   });
 });
