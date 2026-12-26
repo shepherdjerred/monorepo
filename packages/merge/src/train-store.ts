@@ -19,6 +19,7 @@ import {
   propagateTrainOutcome,
   type PersistBatchFn,
 } from "./train-propagate.ts";
+import { withoutBatch } from "./train-reassemble.ts";
 import {
   applyTrainOutcome,
   claimTrainSnapshot,
@@ -175,6 +176,22 @@ async function createTrainRecord(
     );
   }
   return created;
+}
+
+/** Once the worker claims a train, its combined commit may hold the batch. */
+export async function removeFromWaitingTrain(
+  sql: SQL,
+  trainId: string,
+  batchId: string,
+  actor: string,
+): Promise<void> {
+  const { status, claimed } = await loadTrain(sql, trainId);
+  if (claimed !== null || status.state !== "assembling")
+    throw new MergeError(
+      `Batch is currently active in Merge Train ${trainId} (${status.state}). It can be cancelled only while the train waits to assemble.`,
+    );
+  const left = withoutBatch(status, batchId, "Cancelled by operator");
+  await persistTrain(sql, left, { actor, event: "member-cancelled" });
 }
 
 async function revokeInvalidRecoveryTrain(

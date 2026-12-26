@@ -385,13 +385,13 @@ test("auto-bisects a failing multi-batch train and isolates the guilty single ba
   expect(secondChild).toMatchObject({ id: children[1]?.id, kind: "assemble" });
 });
 
-test("an ejected PR needs action while the rest re-assemble as the same train", async () => {
-  await using fx = await setup({ ejectEnabled: true });
-  const batches = [
-    await fx.submitPr(311),
-    await fx.submitPr(312),
-    await fx.submitPr(313),
-  ];
+/** Submit single PRs that pass preparation and wait for a train. */
+async function queueForTrain(
+  fx: Awaited<ReturnType<typeof setup>>,
+  prs: readonly number[],
+) {
+  const batches = [];
+  for (const pr of prs) batches.push(await fx.submitPr(pr));
   for (const expected of batches) {
     const work = await fx.claimBatch();
     if (!work) throw new Error("Expected prepare");
@@ -402,6 +402,12 @@ test("an ejected PR needs action while the rest re-assemble as the same train", 
       reason: "Eligible",
     });
   }
+  return batches;
+}
+
+test("an ejected PR needs action while the rest re-assemble as the same train", async () => {
+  await using fx = await setup({ ejectEnabled: true });
+  const batches = await queueForTrain(fx, [311, 312, 313]);
   const [first, guilty, last] = batches;
   if (!first || !guilty || !last) throw new Error("Expected three batches");
   const assemble = await fx.claimTrain();
@@ -457,6 +463,56 @@ test("an ejected PR needs action while the rest re-assemble as the same train", 
   // Nothing was split.
   const trains = await fx.app.request(`${base}/trains`, { headers: operator });
   expect(MergeTrainListSchema.parse(await trains.json()).items).toHaveLength(1);
+});
+
+test("an operator can take a batch out of a train only while it waits to assemble", async () => {
+  await using fx = await setup();
+  const batches = await queueForTrain(fx, [321, 322]);
+  const [first, second] = batches;
+  if (!first || !second) throw new Error("Expected two batches");
+  const cancel = (id: string) =>
+    fx.post(`${base}/${id}/cancel`, {
+      requestId: uuid(),
+      expectedAttempt: 1,
+    });
+  const readTrain = async () => {
+    const res = await fx.app.request(`${base}/trains`, { headers: operator });
+    const [train] = MergeTrainListSchema.parse(await res.json()).items;
+    return train;
+  };
+
+  // The worker holds the train, so its commit may already contain the batch.
+  const assemble = await fx.claimTrain();
+  if (!assemble) throw new Error("Expected assemble");
+  const refused = await cancel(first.id);
+  expect(refused.status).toBe(409);
+  expect(await refused.text()).toContain("only while the train waits");
+
+  // Main moved: the train waits to assemble again and nobody holds it.
+  await fx.reportTrain(assemble, {
+    kind: "stale-base",
+    newBaseSha: baseSha,
+    reason: "Main advanced",
+  });
+  const accepted = await cancel(first.id);
+  expect(accepted.status).toBe(200);
+  const cancelled = MergeStatusSchema.parse(await accepted.json());
+  expect(cancelled.state).toBe("cancelled");
+  expect(cancelled.trainId).toBeUndefined();
+  const waiting = await readTrain();
+  expect(waiting?.state).toBe("assembling");
+  expect(waiting?.members.map(({ status }) => status)).toEqual([
+    "aborted",
+    "included",
+  ]);
+
+  const last = await cancel(second.id);
+  expect(last.status).toBe(200);
+  expect(await readTrain()).toMatchObject({
+    state: "cancelled",
+    terminal: true,
+  });
+  expect(await fx.claimTrain()).toBeNull();
 });
 
 test("idle single fresh ready batch uses 0s fast-path without spawning a Merge Train", async () => {

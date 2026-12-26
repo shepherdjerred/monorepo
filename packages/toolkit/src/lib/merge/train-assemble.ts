@@ -100,6 +100,16 @@ async function validateMemberHeads(
         },
       };
     }
+    if (pull.draft === true) {
+      return {
+        ok: false,
+        eviction: {
+          batchId: entry.batchId,
+          pr: member.pr,
+          reason: `PR #${String(member.pr)} is a draft again. Mark it ready, then retry.`,
+        },
+      };
+    }
     if (pull.mergeable === false) hasConflict = true;
     else if (pull.mergeable !== true) hasUnknown = true;
   }
