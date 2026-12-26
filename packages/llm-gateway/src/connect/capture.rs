@@ -120,14 +120,29 @@ impl Digest {
         }
         if scanner.is_stream() {
             let events = later.into_events();
+            let extra = events
+                .len()
+                .saturating_sub(body.bytes.capacity() - body.bytes.len());
+            if extra > 0
+                && let Some(more) = self.budget.hold(extra)
+            {
+                match &mut body.held {
+                    Some(held) => held.merge(more),
+                    held => *held = Some(more),
+                }
+            }
             body.bytes.reserve_exact(events.len());
             body.bytes.extend_from_slice(&events);
             return body;
         }
-        // Half a JSON document cannot be read, so its fields replace it.
+        // Half a JSON document cannot be read, so its tiny accounting fields replace it.
+        // Drop the larger start buffer first so its permits return before holding the replacement.
+        drop(body);
+        let bytes = later.into_document();
+        let held = self.budget.hold(bytes.len());
         Captured {
-            bytes: later.into_document(),
-            held: None,
+            bytes,
+            held,
             cut: self.cut,
         }
     }

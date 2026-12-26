@@ -25,11 +25,15 @@ pub(super) fn read(ca_cert: &CertificateDer<'_>) -> Result<Option<NameConstraint
     };
 
     // x509-parser drops a list that it cannot read, and whatever follows it, without an
-    // error. Every element of the extension must have become one of the two lists.
+    // error. Every element of the extension must have become one of the two non-empty lists
+    // (RFC 5280 GeneralSubtrees ::= SEQUENCE SIZE (1..MAX) OF GeneralSubtree).
     let (rest, sequence) = parse_der(extension.value).map_err(|_| unreadable())?;
     let elements = sequence.as_sequence().map_err(|_| unreadable())?.len();
-    let lists = usize::from(constraints.permitted_subtrees.is_some())
-        + usize::from(constraints.excluded_subtrees.is_some());
+    let non_empty = |list: &Option<Vec<extensions::GeneralSubtree<'_>>>| {
+        list.as_ref().is_some_and(|subtrees| !subtrees.is_empty())
+    };
+    let lists = usize::from(non_empty(&constraints.permitted_subtrees))
+        + usize::from(non_empty(&constraints.excluded_subtrees));
     if !rest.is_empty() || lists == 0 || elements != lists {
         return Err(unreadable());
     }
@@ -107,6 +111,8 @@ mod tests {
         for (case, extension) in [
             ("not a sequence", vec![0x05, 0x00]),
             ("empty", sequence(&[])?),
+            ("empty permitted", sequence(&[b"\xa0\x00"])?),
+            ("empty excluded", sequence(&[b"\xa1\x00"])?),
             ("unreadable permitted", sequence(&[unknown_permitted])?),
             (
                 "unreadable excluded",
