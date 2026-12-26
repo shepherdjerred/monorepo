@@ -141,7 +141,7 @@ describe("application image runtime and smoke contracts", () => {
   test("ships the local in-image smoke harness with fallback Bun binary for pure-Rust images", async () => {
     const dockerfile = await read("ci/application-image-smoke.Dockerfile");
     expect(dockerfile).toContain(
-      "FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS bun-harness",
+      "FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS bun-harness",
     );
     expect(dockerfile).toContain(
       'exec "$(command -v bun || echo /tmp/smoke-bun)" /app/ci/scripts/images/smoke-app-in-image.ts',

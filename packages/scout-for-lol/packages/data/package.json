@@ -45,7 +45,7 @@
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "ajv": "^8.20.0",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "oxfmt": "catalog:",
     "sharp": "^0.35.5",
     "typescript": "^6.0.3",

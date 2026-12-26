@@ -1,4 +1,7 @@
-type CommandResult = { readonly exitCode: number; readonly stdout: string };
+type CommandResult = {
+  readonly exitCode: number | null;
+  readonly stdout: string;
+};
 type Executor = (command: readonly string[]) => Promise<CommandResult>;
 
 /**

@@ -28,7 +28,7 @@
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
-    "bun-types": "1.4.5",
+    "bun-types": "1.5.0",
     "typescript": "^6.0.3",
     "tsrs": "catalog:",
     "vitest": "5.1.2",

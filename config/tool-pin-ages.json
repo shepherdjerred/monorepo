@@ -1,10 +1,13 @@
 {
   "tools": {
     "bun": {
-      "version": "1.4.5",
-      "released": "2026-11-19T08:47:28.000Z",
-      "adopted": "2026-12-24T13:24:35.457Z",
-      "source": "mise ls-remote bun --json"
+      "version": "1.5.0",
+      "released": "2026-12-18T22:02:22.000Z",
+      "adopted": "2026-12-25T21:55:21.738Z",
+      "source": "mise ls-remote bun --json",
+      "exception": {
+        "kind": "targeted"
+      }
     },
     "node": {
       "version": "24.24.0",

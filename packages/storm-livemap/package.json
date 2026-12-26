@@ -32,7 +32,7 @@
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "tsrs": "catalog:",

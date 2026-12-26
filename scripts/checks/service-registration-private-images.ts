@@ -32,7 +32,7 @@ function runGit(
   root: string,
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
-): { exitCode: number; stdout: string } {
+): { exitCode: number | null; stdout: string } {
   const res = Bun.spawnSync(["git", ...args], {
     cwd: root,
     env,

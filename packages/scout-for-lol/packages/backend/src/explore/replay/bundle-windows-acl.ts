@@ -18,7 +18,7 @@ export function currentWindowsUserSid(): string {
   });
   if (result.exitCode !== 0) {
     throw new Error(
-      `whoami /user failed (exit ${result.exitCode.toString()}): ${result.stderr.toString().trim()}`,
+      `whoami /user failed (exit ${String(result.exitCode)}): ${result.stderr.toString().trim()}`,
     );
   }
   const line = result.stdout.toString().trim();
@@ -59,7 +59,7 @@ export function restrictWindowsPathToCurrentUser(
   );
   if (result.exitCode !== 0) {
     throw new Error(
-      `icacls failed for ${targetPath} (exit ${result.exitCode.toString()}): ${result.stderr.toString().trim() || result.stdout.toString().trim()}`,
+      `icacls failed for ${targetPath} (exit ${String(result.exitCode)}): ${result.stderr.toString().trim() || result.stdout.toString().trim()}`,
     );
   }
 }
@@ -128,7 +128,7 @@ export async function windowsBundleAclIssues(
   );
   if (result.exitCode !== 0) {
     return [
-      `${dir}: Windows ACL check failed (exit ${result.exitCode.toString()}): ${result.stderr.toString().trim()}`,
+      `${dir}: Windows ACL check failed (exit ${String(result.exitCode)}): ${result.stderr.toString().trim()}`,
     ];
   }
 

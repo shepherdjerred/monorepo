@@ -49,7 +49,7 @@ afterEach(async () => {
 });
 
 type EnsureRunResult = {
-  readonly exitCode: number;
+  readonly exitCode: number | null;
   readonly stdout: string;
   readonly stderr: string;
   readonly log: string;

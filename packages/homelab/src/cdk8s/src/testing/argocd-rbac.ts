@@ -75,7 +75,7 @@ export type ResolveNativeArgoCdOptions = {
   spawnMiseWhich?: (options: {
     cwd: string;
     env: Record<string, string | undefined>;
-  }) => { exitCode: number; stdout: string };
+  }) => { exitCode: number | null; stdout: string };
   which?: (
     command: string,
     options: { cwd: string; PATH: string },
@@ -91,7 +91,7 @@ export function resetNativeArgoCdCache(): void {
 function defaultSpawnMiseWhich(options: {
   cwd: string;
   env: Record<string, string | undefined>;
-}): { exitCode: number; stdout: string } {
+}): { exitCode: number | null; stdout: string } {
   try {
     const child = Bun.spawnSync(["mise", "which", "argocd"], {
       cwd: options.cwd,

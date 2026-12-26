@@ -239,7 +239,7 @@ describe("static Dockerfile workspace-copy guard (synthetic fixtures)", () => {
       );
 
       const brokenDockerfile = [
-        "FROM oven/bun:1.4.5 AS base",
+        "FROM oven/bun:1.5.0 AS base",
         "WORKDIR /app",
         "FROM base AS manifests",
         "RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \\",

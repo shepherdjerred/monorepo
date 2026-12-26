@@ -59,7 +59,7 @@
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/lodash": "^4.17.24",
     "tsrs": "catalog:",
     "cdk8s-cli": "2.207.92",

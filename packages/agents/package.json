@@ -49,7 +49,7 @@
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@shepherdjerred/toolkit": "workspace:*",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/react": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "catalog:",
