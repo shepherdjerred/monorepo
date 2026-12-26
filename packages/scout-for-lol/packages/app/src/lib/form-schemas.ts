@@ -32,15 +32,18 @@ import {
   ReportScheduleTimezoneSchema,
 } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 
-export const RiotIdTextSchema = z.string().superRefine((value, context) => {
-  const parsed = RiotIdSchema.safeParse(value);
-  if (!parsed.success) {
-    context.addIssue({
-      code: "custom",
-      message: "Enter a Riot ID in the form game_name#TAG.",
-    });
-  }
-});
+export const RiotIdTextSchema = z
+  .string()
+  .trim()
+  .superRefine((value, context) => {
+    const parsed = RiotIdSchema.safeParse(value);
+    if (!parsed.success) {
+      context.addIssue({
+        code: "custom",
+        message: "Enter a Riot ID in the form game_name#TAG.",
+      });
+    }
+  });
 
 export const AddAccountFormSchema = z.object({
   riotId: RiotIdTextSchema,
