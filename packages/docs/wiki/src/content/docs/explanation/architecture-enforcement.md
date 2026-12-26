@@ -444,8 +444,8 @@ Every other rule, including the reason for a raise, holds in the train.
 Budgets bound a package, not the change that grows it. Over the 90 days before
 this rule, the median commit on `main` added 70 source lines and one in twenty
 added more than 3,000. The largest added over 200,000. A change that size is
-hard to review, and pull requests skip the extended and browser tiers, so
-nothing on it shows that those suites ran.
+hard to review, and pull requests skip the extended and browser tiers, so the
+author states what ran and why the rest did not.
 
 There is no hard cap, because some changes really are one piece. Instead,
 `bun run check-large-change` (`scripts/checks/large-change/`) fails a change
@@ -460,7 +460,9 @@ unless the change adds a file such as `config/large-changes/saved-views.json`:
   "createdWorkspaces": [],
   "checks": {
     "bun run verify": { "result": "passed, 128 tasks" },
-    "bun run verify:extended": { "result": "passed, 3 suites" },
+    "bun run verify:extended": {
+      "notRun": "The extended tier runs nightly on main."
+    },
     "bun run e2e:affected": {
       "notRun": "The change is server-only, so it selects no browser suite."
     }
@@ -468,10 +470,12 @@ unless the change adds a file such as `config/large-changes/saved-views.json`:
 }
 ```
 
-Each check has a `result`, or a `notRun` reason. `bun run verify` includes this
-check, so expect that one failure until the file is committed. The check cannot
-prove that a command ran. It makes the author state it, and the reviewer reads
-it.
+Each check has a `result` (at least 10 characters), or a `notRun` reason (at
+least 20). "Runs nightly", said in that many characters, is a fine reason: the
+declaration does not ask anyone to run the heavy suites. `bun run verify`
+includes this check, so expect that one failure until the file is committed. The
+check cannot prove that a command ran. It makes the author state it, and the
+reviewer reads it.
 
 Lines are the added lines of `git diff --numstat -M` in hand-written TypeScript,
 JavaScript, Astro, Go, Python, Rust, Swift, C#, Java and Kotlin. Moved files

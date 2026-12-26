@@ -4,9 +4,8 @@
  * Runs the browser suites that a change affects, the way CI does: Playwright
  * end-to-end projects and Vitest browser-mode `test:browser` targets.
  *
- * Pull requests no longer run the Playwright lane (it runs on the default
- * branch, and on pull requests that change `ci/ci-playwright/**`), so the
- * committer runs the affected projects before marking a PR ready:
+ * The Playwright lane runs on the default branch, and on pull requests that
+ * change `ci/ci-playwright/**`. This command runs the same selection locally:
  *
  *   bun run e2e:affected                  # projects affected since the merge base with origin/main
  *   bun run e2e:affected -- --base <ref>  # compare against another base instead

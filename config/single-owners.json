@@ -117,12 +117,6 @@
     },
     {
       "rule": "canonical-json",
-      "path": "scripts/checks/extended-verification/fingerprint.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
       "path": "scripts/lib/delivery/immutable-revisions.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."

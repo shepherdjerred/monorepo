@@ -724,20 +724,6 @@
       "cache": false,
       "passThroughEnv": ["CI_CHANGED_BASE"]
     },
-    // A pull request that affects extended-tier tasks carries an
-    // Extended-Verified receipt (printed by verify:extended) for the tree at
-    // HEAD, or an Extended-Waived reason. The verdict depends on the merge
-    // base and commit messages, which no input hash covers, so it is never
-    // cached. It skips itself outside pull-request pipelines and for hosted
-    // automation authors (CI_PIPELINE_EVENT, CI_COMMIT_AUTHOR).
-    "//#check-extended-verification": {
-      "cache": false,
-      "passThroughEnv": [
-        "CI_CHANGED_BASE",
-        "CI_PIPELINE_EVENT",
-        "CI_COMMIT_AUTHOR"
-      ]
-    },
     // Same verdict rules as the cap ratchet, so never cached either. The pass
     // loads the built custom-rules plugin from packages/oxlint-config/dist.
     "//#lint-ratchet": {

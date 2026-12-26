@@ -140,50 +140,6 @@ first store with a contract.
 `test:extended` is `cache: false` in the root `turbo.json`: the run exists to
 execute suites against servers Turbo cannot hash.
 
-## Extended-tier receipt
-
-No pull request needs a receipt. A passing `bun run verify:extended` prints a
-commit trailer naming the
-`test:extended` Turbo tasks that ran, each with a fingerprint of the content it
-depends on:
-
-```text
-Extended-Verified: tasks=<task id>@<fingerprint>,<task id>@<fingerprint> result=passed
-```
-
-No trailer is printed when the run fails, selects no extended task, or the
-working tree changes during the run.
-
-A fingerprint is computed from git objects, so it is the same on every machine
-and after a rebase. It covers:
-
-| Input               | What counts                                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Workspaces          | Every tracked file of the task's workspace and of each workspace it depends on, transitively, through `package.json` or the Turbo task graph                                                     |
-| Lockfile            | The packages those workspaces and the root resolve in `bun.lock`. An edit that changes only other workspaces' packages does not count, except for `//#test:extended`, which reads the whole file |
-| Task graph          | The command and resolved definition of each Turbo task the task depends on, and the files outside those workspaces that these tasks declare as inputs                                            |
-| Global Turbo files  | `globalDependencies` and `.gitattributes`                                                                                                                                                        |
-| `turbo.json`        | Everything outside `tasks`; a task's own entry counts through the task graph                                                                                                                     |
-| Root `package.json` | Every field except `scripts`, `workspaces`, `catalog`, `catalogs`, `overrides` and the dependency lists, which count through the rows above                                                      |
-| Shared runner       | The root files `test:ci` declares as inputs (`scripts/ci/run-ci-test.ts` and its helpers, `vitest.config.ts`)                                                                                    |
-| Never               | Environment-variable values                                                                                                                                                                      |
-
-`check-extended-verification` (`scripts/checks/extended-verification/`, root
-Turbo task, part of `bun run verify`) reads it on pull requests.
-
-| Rule             | Behaviour                                                                                                                                                                                                                                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Required tasks   | The `verify:extended` selection for `--filter='...[<merge base>...HEAD]'` (`.mise.toml` narrowing included), read from `turbo run test:extended --dry=json`. A root task with explicit `inputs` and no `dependsOn` (`//#test:extended`) counts only when the change touches one of its inputs or a global Turbo input |
-| Covered          | Every required task appears in some `Extended-Verified` line in `<merge base>..HEAD` with the fingerprint it has at `HEAD`. A rebase or a later commit that changes none of a task's inputs keeps the receipt; a change to any of them voids it for that task. Several receipts can each cover part of the set        |
-| Unreadable       | A truncated or edited line, or one in the earlier `tree=... steps=...` format, is reported and covers nothing                                                                                                                                                                                                         |
-| Waiver           | `Extended-Waived: <reason>` in any branch commit passes; the check prints the reason and the uncovered tasks for the reviewer                                                                                                                                                                                         |
-| Where it applies | `CI_PIPELINE_EVENT` `pull_request` or `pull_request_metadata`, and local runs. Main pushes and other events skip it (the nightly covers main), as do pull requests opened by `renovate[bot]` or `long-summer-intern[bot]` (`CI_COMMIT_AUTHOR`)                                                                        |
-| Base             | `CI_CHANGED_BASE` (the pull request's merge base in Woodpecker), else `origin/main`; an unresolvable base fails                                                                                                                                                                                                       |
-| Enforcement      | Reports without failing. `bun run check-extended-verification -- --enforce` fails on a missing receipt                                                                                                                                                                                                                |
-
-The receipt records that a run was claimed for that content; it does not prove the
-run happened. It guards against omission, not forgery.
-
 ## Browser and Paper smoke lanes
 
 Woodpecker runs browser and Paper smoke checks in their own workflows.

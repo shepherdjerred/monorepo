@@ -1,30 +1,19 @@
 import path from "node:path";
 import { z } from "zod";
-import {
-  defaultExtendedRuntime,
-  receiptFor,
-  receiptInstructions,
-  type ExtendedRuntime,
-} from "./checks/extended-verification/producer.ts";
 
 /**
  * Runs the extended test tier: every `test:extended` task in the Turbo graph,
  * the steps marked `tier: "extended"` in workspaces' ci-tests.json (suites that
  * start PostgreSQL, the Temporal test server, ffmpeg or a game server, or
  * exceed a three-minute p50). Pull-request verification never runs this tier;
- * the committer runs it locally for affected workspaces and the nightly
- * ci-extended-verify pipeline runs it on main.
+ * the nightly ci-extended-verify pipeline runs it on main. A committer runs one
+ * workspace's suite locally when a change is about what that suite tests.
  *
  * Extra arguments reach Turbo unchanged, except when a git-range `--filter`
  * (`--filter=...[<range>]`) includes `.mise.toml` without changing any runtime
  * `[tools]` entry used by extended suites: `.mise.toml` stays in root
  * `turbo.json` `globalDependencies` for task caching, so we narrow the filter
  * to the non-`.mise.toml` changed workspaces (or exit 0 when none changed).
- *
- * After a passing run it prints an `Extended-Verified:` trailer naming the
- * extended tasks that ran and a hash of what each depends on; the committer copies
- * it into the commit message, where `check-extended-verification` reads it on
- * the pull request (scripts/checks/extended-verification/).
  */
 export const EXTENDED_TASK = "test:extended";
 export const EXTENDED_CONCURRENCY = 1;
@@ -353,11 +342,25 @@ export function extendedEnvironment(
   };
 }
 
+export type TurboRunner = (
+  command: string[],
+  environment: Record<string, string | undefined>,
+) => Promise<number>;
+
+const spawnTurbo: TurboRunner = (command, environment) =>
+  Bun.spawn(command, {
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+    env: environment,
+    windowsHide: true,
+  }).exited;
+
 export async function main(
   argv: readonly string[] = process.argv.slice(2),
   environment: Readonly<Record<string, string | undefined>> = Bun.env,
   reader?: ExtendedGitRangeReader,
-  runtime: ExtendedRuntime = defaultExtendedRuntime,
+  runTurbo: TurboRunner = spawnTurbo,
 ): Promise<number> {
   const forwardedArgs = argv.filter((argument) => argument !== "--");
   const resolved = await resolveExtendedForwardedArgs(forwardedArgs, reader);
@@ -365,25 +368,10 @@ export async function main(
     console.log(resolved.reason);
     return 0;
   }
-  const treeBefore = await runtime.treeHash();
-  const steps = await runtime.selectTasks(resolved.args);
-  const receipt =
-    steps.length === 0
-      ? undefined
-      : receiptFor(steps, await runtime.fingerprints(treeBefore));
-  const exitCode = await runtime.runTurbo(
+  return runTurbo(
     extendedTurboCommand(resolved.args),
     extendedEnvironment(environment),
   );
-  if (exitCode !== 0 || receipt === undefined) return exitCode;
-  if ((await runtime.treeHash()) !== treeBefore) {
-    console.error(
-      "[verify:extended] Passed, but the working tree changed during the run, so no Extended-Verified trailer is printed. Re-run on a stable tree.",
-    );
-    return 0;
-  }
-  for (const line of receiptInstructions(receipt)) console.log(line);
-  return 0;
 }
 
 if (import.meta.main) process.exitCode = await main();
