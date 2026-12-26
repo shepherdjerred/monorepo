@@ -38,3 +38,25 @@ export function generateCsrfToken(): string {
   globalThis.crypto.getRandomValues(bytes);
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+function decodeCookie(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+/** Skips cookies we could not have set: anyone can send a malformed one. */
+export function parseCookies(header: string | null): Map<string, string> {
+  const map = new Map<string, string>();
+  if (header === null) return map;
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const value = decodeCookie(trimmed.slice(eq + 1));
+    if (value !== null) map.set(trimmed.slice(0, eq), value);
+  }
+  return map;
+}

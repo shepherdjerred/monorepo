@@ -374,9 +374,12 @@ export async function monitorStatus(
   this: DeliveryContext,
   environmentId: string,
 ) {
-  const env = await this.database.environment.findUniqueOrThrow({
-    where: { id: environmentId },
-  });
+  const env = required(
+    await this.database.environment.findUnique({
+      where: { id: environmentId },
+    }),
+    "Environment",
+  );
   if (env.acceptedDeploymentId === null)
     return MonitorStatusSchema.parse({
       deploymentId: null,

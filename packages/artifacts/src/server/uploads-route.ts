@@ -11,7 +11,7 @@ import { ArtifactsError } from "#application/errors.ts";
 import type { Services } from "#application/services.ts";
 import type { Caller } from "#application/types.ts";
 import type { ObjectStore } from "#infrastructure/object-store.ts";
-import { reportError } from "#infrastructure/log.ts";
+import { logEvent, reportError } from "#infrastructure/log.ts";
 
 const JSON_LIMIT = 1024 * 1024;
 
@@ -96,12 +96,13 @@ export async function receiveBlob(
     return { status: "exists" };
   } catch (error) {
     // The object may be partial or lost the race; either way it is ours to remove.
-    reportError(error, "artifacts_blob_upload_failed", {
-      uploadId: sink.uploadId,
-      sha256,
-      received,
-      declaredSize,
-    });
+    const fields = { uploadId: sink.uploadId, sha256, received, declaredSize };
+    if (error instanceof ArtifactsError)
+      logEvent("artifacts_blob_upload_rejected", {
+        ...fields,
+        code: error.code,
+      });
+    else reportError(error, "artifacts_blob_upload_failed", fields);
     await deleteQuietly(sink.store, key);
     throw error;
   }

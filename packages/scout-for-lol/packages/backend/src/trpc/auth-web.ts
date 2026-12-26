@@ -41,6 +41,7 @@ import {
   generateCsrfToken,
   getAppOrigin,
   safeReturnTo,
+  parseCookies,
 } from "#src/trpc/auth-web-helpers.ts";
 
 const logger = createLogger("auth-web");
@@ -85,21 +86,6 @@ function buildClearCookie(
   const parts = [`${name}=`, "Path=/", "Max-Age=0", `SameSite=${sameSite}`];
   if (secure) parts.push("Secure");
   return parts.join("; ");
-}
-
-function parseCookies(header: string | null): Map<string, string> {
-  const map = new Map<string, string>();
-  if (header === null) return map;
-  for (const part of header.split(";")) {
-    const trimmed = part.trim();
-    if (trimmed === "") continue;
-    const eq = trimmed.indexOf("=");
-    if (eq === -1) continue;
-    const name = trimmed.slice(0, eq);
-    const value = trimmed.slice(eq + 1);
-    map.set(name, decodeURIComponent(value));
-  }
-  return map;
 }
 
 /**
