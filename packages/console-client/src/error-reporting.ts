@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/browser";
 import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
 import { prepareBrowserError } from "@shepherdjerred/bugsink-config/browser";
+import { recoverFromStalePage } from "@shepherdjerred/bugsink-config/browser-failures";
 import {
   CONSOLE_ERROR_PROJECTS,
   type OperatorConsoleId,
@@ -9,7 +10,8 @@ import {
 /**
  * Only production builds running on the console's own canonical tailnet host
  * send browser errors; tests, development, excluded consoles (`errors`), and
- * unseeded projects stay local.
+ * unseeded projects stay local. Call it from a module that `main.tsx` imports
+ * before the application, so a failure while the page loads is reported too.
  */
 export function initConsoleBrowserErrors(options: {
   readonly service: OperatorConsoleId;
@@ -19,6 +21,7 @@ export function initConsoleBrowserErrors(options: {
 }): void {
   const project = CONSOLE_ERROR_PROJECTS[options.service];
   if (!options.production) return;
+  recoverFromStalePage(options.release);
   if (project?.publicKey === undefined || project.publicKey === null) return;
   if (project.projectId === null) return;
   if (options.hostname !== project.hostname) return;

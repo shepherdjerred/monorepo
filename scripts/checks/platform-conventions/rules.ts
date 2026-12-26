@@ -106,7 +106,7 @@ export const ERRORS_BUGSINK_URL_ALLOWLIST: readonly AllowlistEntry[] = [
       "Switch fixture URL to logging.sjer.red after bugsink.sjer.red DNS cutover",
   },
   {
-    id: "packages/better-skill-capped/src/main.tsx",
+    id: "packages/better-skill-capped/src/report-errors.ts",
     reason: "Browser DSN still targets bugsink.sjer.red alias during cutover",
     owner: "ws3-errors",
     removalCondition: "Point browser DSN to logging.sjer.red",

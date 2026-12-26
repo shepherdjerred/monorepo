@@ -1,12 +1,12 @@
 import {
   keepPreviousData,
   matchQuery,
-  QueryCache,
-  QueryClient,
+  type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { createConsoleQueryClient } from "@shepherdjerred/console-client";
 import { TRPCClientError } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { z } from "zod";
@@ -92,29 +92,27 @@ function keepSummariesFresh(
  * invalidates what it writes, so nothing refetches on its own.
  */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
-    queryCache: new QueryCache({
-      onError: (error, query) => {
-        const status = httpStatusOf(error);
-        if (
-          status !== undefined &&
-          [401, 403, 404].includes(status) &&
-          query.state.data !== undefined
-        ) {
-          // Keep the refusal visible and discard the last usable response.
-          // The next transient failure must have no old data to restore.
-          query.setState({ data: undefined, dataUpdatedAt: 0 });
-        }
-      },
-    }),
-    defaultOptions: {
+  return createConsoleQueryClient(
+    {
       queries: {
         retry: false,
         refetchOnWindowFocus: false,
         staleTime: Number.POSITIVE_INFINITY,
       },
     },
-  });
+    (error, query) => {
+      const status = httpStatusOf(error);
+      if (
+        status !== undefined &&
+        [401, 403, 404].includes(status) &&
+        query.state.data !== undefined
+      ) {
+        // Keep the refusal visible and discard the last usable response.
+        // The next transient failure must have no old data to restore.
+        query.setState({ data: undefined, dataUpdatedAt: 0 });
+      }
+    },
+  );
 }
 
 /** The query client and tRPC client one page (or one test) shares. */

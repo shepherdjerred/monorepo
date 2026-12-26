@@ -5,10 +5,12 @@ import {
   httpSubscriptionLink,
   splitLink,
 } from "@trpc/client";
-import { QueryClient } from "@tanstack/react-query";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { inferRouterOutputs } from "@trpc/server";
-import { createConsoleTRPCReact } from "@shepherdjerred/console-client";
+import {
+  createConsoleQueryClient,
+  createConsoleTRPCReact,
+} from "@shepherdjerred/console-client";
 import type { AppRouter } from "#shared/contract.ts";
 import { CLIENT_REQUEST_ID_HEADER } from "#shared/contract.ts";
 import { ownRequests } from "#client/live/request-ids.ts";
@@ -60,8 +62,8 @@ export const keepaliveApi = createTRPCClient<AppRouter>({
     }),
   ],
 });
-export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 5000, retry: 1 } },
+export const queryClient = createConsoleQueryClient({
+  queries: { staleTime: 5000 },
 });
 /** React TanStack Query bindings: `TRPCProvider`, `useTRPC`, `useTRPCClient`. */
 export const { TRPCProvider, useTRPC, useTRPCClient } =

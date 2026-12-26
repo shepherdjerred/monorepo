@@ -5,6 +5,7 @@
     "@tsconfig/recommended/tsconfig.json"
   ],
   "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["@types/bun"],
     "moduleResolution": "Bundler",
     "module": "ESNext",

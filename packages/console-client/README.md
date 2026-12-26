@@ -33,6 +33,10 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
 - Query defaults (`CONSOLE_QUERY_DEFAULTS`): `retry: 1` (a blip is retried
   once, an outage shows at once), `staleTime: 15_000` (returning within 15
   seconds reuses data), `refetchOnWindowFocus: true`.
+- `createConsoleQueryClient` reports a query or mutation that still fails after
+  its retries to Errors, once per key and page load. A refusal (4xx), a
+  cancelled request and an offline reader are not reported. Pass `onQueryError`
+  as the second argument to act on a failed query as well.
 - The tRPC client batches queries and mutations over HTTP and streams
   subscriptions over SSE (`httpSubscriptionLink`), split on the operation type.
 - Components use `useTRPC()` with TanStack Query:
@@ -43,6 +47,27 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
   `CONFLICT`, …); `trpcErrorMessage(error, fallback)` is what to show the
   reader: the server's Zod issues when it refused the input, otherwise its
   message.
+
+## Error reporting
+
+Call `initConsoleBrowserErrors` from its own module and import that module
+first in `main.tsx`, so a failure while the other modules load is reported:
+
+```tsx
+// report-errors.ts
+import { initConsoleBrowserErrors } from "@shepherdjerred/console-client/error-reporting";
+
+initConsoleBrowserErrors({
+  service: "mail",
+  production: import.meta.env.PROD,
+  release: import.meta.env["VITE_RELEASE"], // set by the Dockerfile
+  hostname: location.hostname,
+});
+```
+
+It also handles a page left open across a deploy, whose chunks no longer exist:
+the page is reported and reloads, once per release and tab. A page with text in
+a text area is never reloaded.
 
 ## Router
 

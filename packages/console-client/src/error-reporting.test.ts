@@ -9,7 +9,25 @@ import {
   reportCaughtConsoleError,
 } from "./error-reporting.ts";
 
+const recoverFromStalePage = vi.hoisted(() => vi.fn());
+vi.mock("@shepherdjerred/bugsink-config/browser-failures", () => ({
+  recoverFromStalePage,
+}));
+
 beforeEach(() => vi.clearAllMocks());
+
+test("recovers a stale page in production, even where nothing is reported", () => {
+  const options = {
+    service: "errors",
+    hostname: "errors.tailnet-1a49.ts.net",
+    release: "r1",
+  } as const;
+  initConsoleBrowserErrors({ ...options, production: false });
+  expect(recoverFromStalePage).not.toHaveBeenCalled();
+  initConsoleBrowserErrors({ ...options, production: true });
+  expect(recoverFromStalePage).toHaveBeenCalledExactlyOnceWith("r1");
+  expect(sentry.init).not.toHaveBeenCalled();
+});
 
 test("enables only the intended production host and removes only credentials", () => {
   const options = {

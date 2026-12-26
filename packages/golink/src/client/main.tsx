@@ -1,3 +1,4 @@
+import "./report-errors.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -8,20 +9,11 @@ import {
   migrateLegacyThemeInBrowser,
 } from "@shepherdjerred/console-ui";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
-import {
-  initConsoleBrowserErrors,
-  reportCaughtConsoleError,
-} from "@shepherdjerred/console-client/error-reporting";
+import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 import { createGolinkRouter, missingSlugUrl } from "./router.tsx";
 import { createGolinkTRPCClient, TRPCProvider } from "./trpc.ts";
 import "./styles.css";
 
-initConsoleBrowserErrors({
-  service: "golink",
-  production: import.meta.env.PROD,
-  release: import.meta.env["VITE_RELEASE"],
-  hostname: location.hostname,
-});
 const root = document.querySelector("#root");
 if (root === null) {
   throw new Error("Missing #root mount element");
