@@ -536,16 +536,16 @@
     "packages/orange": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 27114,
-        "modules": 158,
-        "transitivePairs": 3060,
-        "edgesPerModule": 3.6,
-        "exports": 692,
+        "sourceLines": 27354,
+        "modules": 159,
+        "transitivePairs": 3414,
+        "edgesPerModule": 3.64,
+        "exports": 699,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "HN parity features across #7380-#7383: comment edit/delete & deep links, profile replies/threads/upvoted/hidden tabs, comment/story moderation & polls, /comments feed & classic HN URL aliases."
+      "reason": "React SSR renderToString + hydrateRoot (server/trpc/embedded-data.ts -> client/entry-server.tsx) and anonymous edge caching headers (#7384)."
     },
     "packages/oxlint-config": {
       "mode": "growing",

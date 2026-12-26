@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from "react";
 import knownUsers from "@shepherdjerred/orange/shared/known-users.json";
-import { getAppearance, subscribeAppearance } from "./appearance.ts";
+import {
+  getAppearance,
+  getDefaultAppearance,
+  subscribeAppearance,
+} from "./appearance.ts";
 
 type KnownUser = (typeof knownUsers)[number];
 
@@ -13,6 +17,7 @@ export function useKnownUser(username: string): KnownUser | null {
   const { showKnownUsers } = useSyncExternalStore(
     subscribeAppearance,
     getAppearance,
+    getDefaultAppearance,
   );
   return showKnownUsers ? (BY_USERNAME.get(username) ?? null) : null;
 }

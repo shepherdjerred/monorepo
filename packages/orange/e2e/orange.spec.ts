@@ -121,6 +121,9 @@ test.describe("Orange frontend E2E", () => {
       .getAttribute("content");
     expect(colorScheme).toBe("dark");
 
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeVisible();
     const settingsAxe = await new AxeBuilder({ page }).analyze();
     expect(settingsAxe.violations).toEqual([]);
   });

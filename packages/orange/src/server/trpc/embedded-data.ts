@@ -3,12 +3,16 @@ import {
   DEFAULT_ACCOUNT_PREFERENCES,
   pickChoice,
 } from "@shepherdjerred/orange/shared/choices.ts";
-import type { EmbeddedQuery } from "@shepherdjerred/orange/shared/embedded.ts";
+import type {
+  EmbeddedPayload,
+  EmbeddedQuery,
+} from "@shepherdjerred/orange/shared/embedded.ts";
 import { EMBEDDED_DATA_ID } from "@shepherdjerred/orange/shared/embedded.ts";
 import {
   FeedKindSchema,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
+import { renderOrangeRoute } from "@shepherdjerred/orange/client/entry-server.tsx";
 import type { HnAppRouter } from "./router.ts";
 
 type Caller = ReturnType<HnAppRouter["createCaller"]>;
@@ -18,6 +22,17 @@ type PendingQuery = Omit<EmbeddedQuery, "data"> & {
 
 // Anything slower would hold up the page more than it helps.
 const MAX_WAIT_MS = 100;
+const ROOT_PLACEHOLDER = '<div id="root"></div>';
+const HOISTED_TITLE_RE = /^<title>[\s\S]*?<\/title>/u;
+const HEAD_TITLE_RE = /<title>[\s\S]*?<\/title>/u;
+
+function parsePositivePage(raw: string | null): number | null {
+  if (raw === null) return 1;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 50
+    ? parsed
+    : null;
+}
 
 /** The list or thread that the page at `url` shows first. */
 function pageQuery(
@@ -41,9 +56,12 @@ function pageQuery(
   }
 
   const kind = FeedKindSchema.safeParse(isHome ? "top" : url.pathname.slice(1));
-  if (kind.success && !url.searchParams.has("page")) {
-    const input = { kind: kind.data, page: 1 };
-    return { path: "feeds.list", input, data: caller.feeds.list(input) };
+  if (kind.success) {
+    const page = isHome ? 1 : parsePositivePage(url.searchParams.get("page"));
+    if (page !== null) {
+      const input = { kind: kind.data, page };
+      return { path: "feeds.list", input, data: caller.feeds.list(input) };
+    }
   }
 
   const itemId = /^\/item\/(\d{1,12})$/u.exec(url.pathname)?.[1];
@@ -79,34 +97,88 @@ async function loadEmbeddedQueries(
   caller: Caller,
   url: URL,
   deadline: Promise<null>,
-): Promise<EmbeddedQuery[]> {
+): Promise<{
+  readonly queries: readonly EmbeddedQuery[];
+  readonly hasPageData: boolean;
+}> {
   const viewer = await Promise.race([caller.auth.me(), deadline]);
-  if (viewer === null) return [];
+  if (viewer === null) return { queries: [], hasPageData: false };
   const page = pageQuery(caller, url, viewer);
-  const queries = await Promise.all([
+  const [categories, settledPage] = await Promise.all([
     settle(
       { path: "categories.list", input: {}, data: caller.categories.list() },
       deadline,
     ),
     page === null ? null : settle(page, deadline),
   ]);
-  return [
+  const queries: EmbeddedQuery[] = [
     { path: "auth.me", input: {}, data: viewer },
-    ...queries.flatMap((query) => query ?? []),
+    ...(categories === null ? [] : [categories]),
+    ...(settledPage === null ? [] : [settledPage]),
   ];
+  return { queries, hasPageData: settledPage !== null };
 }
 
-/** Adds the first answers to the page, which saves the browser a round trip. */
-export async function embedData(
-  html: string,
-  caller: Caller,
-  url: URL,
-  deadline: Promise<null>,
-): Promise<string> {
-  const queries = await loadEmbeddedQueries(caller, url, deadline);
-  if (queries.length === 0) return html;
+export type EmbeddedPageResult = {
+  readonly html: string;
+  readonly didSsr: boolean;
+};
+
+/**
+ * Adds the first answers to the page (saving a browser round trip) and, when
+ * the route's primary data is ready, server-renders the React tree into `#root`
+ * so the browser paints real content before JavaScript boots.
+ */
+export async function embedData(input: {
+  readonly html: string;
+  readonly caller: Caller;
+  readonly url: URL;
+  readonly deadline: Promise<null>;
+  readonly onSsrError?: ((error: unknown) => void) | undefined;
+}): Promise<EmbeddedPageResult> {
+  const { html, caller, url, deadline, onSsrError } = input;
+  const { queries, hasPageData } = await loadEmbeddedQueries(
+    caller,
+    url,
+    deadline,
+  );
+  if (queries.length === 0) return { html, didSsr: false };
+
+  const renderedAt = Date.now();
+  let outputHtml = html;
+  let didSsr = false;
+
+  if (hasPageData && html.includes(ROOT_PLACEHOLDER)) {
+    try {
+      const routeUrl = `${url.pathname}${url.search}`;
+      const appHtml = await renderOrangeRoute({
+        url: routeUrl,
+        queries,
+        renderedAt,
+      });
+      const titleMatch = HOISTED_TITLE_RE.exec(appHtml);
+      const bodyHtml =
+        titleMatch === null ? appHtml : appHtml.slice(titleMatch[0].length);
+      if (titleMatch !== null) {
+        outputHtml = outputHtml.replace(HEAD_TITLE_RE, () => titleMatch[0]);
+      }
+      outputHtml = outputHtml.replace(
+        ROOT_PLACEHOLDER,
+        () => `<div id="root">${bodyHtml}</div>`,
+      );
+      didSsr = true;
+    } catch (error) {
+      // Fall back cleanly to the empty SPA shell; client rendering still works.
+      onSsrError?.(error);
+    }
+  }
+
+  const payload: EmbeddedPayload = { renderedAt, queries };
   // An escaped "<" keeps story titles from closing the script element.
-  const json = JSON.stringify(queries).replaceAll("<", String.raw`\u003c`);
+  const json = JSON.stringify(payload).replaceAll("<", String.raw`\u003c`);
   const block = `<script type="application/json" id="${EMBEDDED_DATA_ID}">${json}</script>`;
-  return html.replace("</body>", () => `${block}</body>`);
+  return {
+    html: outputHtml.replace("</body>", () => `${block}</body>`),
+    didSsr,
+  };
 }

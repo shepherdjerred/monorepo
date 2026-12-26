@@ -249,6 +249,23 @@ test("both tRPC surfaces report failures and upstream outages, not refusals", as
   );
 });
 
+async function cleanupStaticDir(staticDir: string): Promise<void> {
+  const files = [
+    path.join(staticDir, "index.html"),
+    path.join(staticDir, "assets", "app-abc123.js"),
+    path.join(staticDir, "manifest.webmanifest"),
+  ];
+  await Promise.all(
+    files.map(async (filePath) => {
+      try {
+        await Bun.file(filePath).delete();
+      } catch {
+        // ignore if already removed
+      }
+    }),
+  );
+}
+
 describe("surface isolation, static caching, and CSRF protection", () => {
   const staticDir = path.join(
     os.tmpdir(),
@@ -270,8 +287,8 @@ describe("surface isolation, static caching, and CSRF protection", () => {
     );
   });
 
-  afterAll(() => {
-    Bun.spawnSync(["rm", "-rf", staticDir], { windowsHide: true });
+  afterAll(async () => {
+    await cleanupStaticDir(staticDir);
   });
 
   test("enforces listener separation across public, internal, and metrics apps", async () => {
@@ -378,7 +395,10 @@ describe("surface isolation, static caching, and CSRF protection", () => {
       new Request(`${TEST_ORIGIN}/chrono`),
     );
     expect(spaRes.status).toBe(200);
-    expect(spaRes.headers.get("cache-control")).toBe("no-cache");
+    expect(spaRes.headers.get("cache-control")).toBe(
+      "public, max-age=15, stale-while-revalidate=60",
+    );
+    expect(spaRes.headers.get("vary")).toBe("Cookie");
     const csp = spaRes.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("https://t.sjer.red");
     expect(csp).toContain("'sha256-");
@@ -395,22 +415,25 @@ describe("surface isolation, static caching, and CSRF protection", () => {
     const html = await page.text();
     const text = /id="orange-data">(.*?)<\/script>/su.exec(html)?.[1];
     expect(text).not.toContain("<");
-    const queries: unknown = JSON.parse(text ?? "");
-    expect(queries).toMatchObject([
-      { path: "auth.me", data: { authenticated: false } },
-      { path: "categories.list", input: {} },
-      {
-        path: "feeds.list",
-        input: { kind: "new", page: 1 },
-        data: {
-          items: expect.arrayContaining([
-            expect.objectContaining({
-              title: "</script><script>alert(1)</script>",
-            }),
-          ]),
+    const payload: unknown = JSON.parse(text ?? "");
+    expect(payload).toMatchObject({
+      renderedAt: expect.any(Number),
+      queries: [
+        { path: "auth.me", data: { authenticated: false } },
+        { path: "categories.list", input: {} },
+        {
+          path: "feeds.list",
+          input: { kind: "new", page: 1 },
+          data: {
+            items: expect.arrayContaining([
+              expect.objectContaining({
+                title: "</script><script>alert(1)</script>",
+              }),
+            ]),
+          },
         },
-      },
-    ]);
+      ],
+    });
 
     const settings = await apps.publicApp.fetch(
       new Request(`${TEST_ORIGIN}/settings`),

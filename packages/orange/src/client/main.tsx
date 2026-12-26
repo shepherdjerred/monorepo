@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/views.css";
@@ -12,6 +12,7 @@ import {
   startErrorReporting,
 } from "./lib/browser-errors.ts";
 import { readEmbeddedData } from "./lib/embedded-data.ts";
+import { setSsrClock } from "./lib/time.ts";
 import { createHnQueryClient, createHnTrpcClient } from "./lib/trpc.ts";
 import { createHnRouter } from "./router.tsx";
 
@@ -40,10 +41,26 @@ const services = {
 startAppEvents(services);
 readEmbeddedData(queryClient);
 
-createRoot(rootElement, {
-  onCaughtError: reportCaughtError,
-}).render(
+const app = (
   <StrictMode>
     <HnApp services={services} />
-  </StrictMode>,
+  </StrictMode>
 );
+
+if (rootElement.hasChildNodes()) {
+  // Match the server's pre-loaded router state (and skip TanStack Router's
+  // CSR-only Suspense wrapper) before hydrating so React sees the exact same tree.
+  services.router.ssr = { manifest: undefined };
+  await services.router.load();
+  hydrateRoot(rootElement, app, {
+    onCaughtError: reportCaughtError,
+  });
+  // Release the pinned SSR timestamp once initial hydration has painted.
+  requestAnimationFrame(() => {
+    setSsrClock(undefined);
+  });
+} else {
+  createRoot(rootElement, {
+    onCaughtError: reportCaughtError,
+  }).render(app);
+}
