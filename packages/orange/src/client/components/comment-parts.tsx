@@ -9,6 +9,13 @@ import {
 import { RichText } from "./rich-text.tsx";
 import { UserBadge } from "./user-badge.tsx";
 
+/** The browser looks for the linked comment before comments have loaded. */
+export function scrollToLinkedComment(element: HTMLElement | null): void {
+  if (element !== null && location.hash === `#${element.id}`) {
+    element.scrollIntoView();
+  }
+}
+
 export function MutedCommentCard(props: {
   readonly comment: CommentNode;
   readonly authorNote: UserNoteDto;
@@ -23,21 +30,18 @@ export function MutedCommentCard(props: {
 
   return (
     <article
+      ref={scrollToLinkedComment}
       className="hn-comment"
       id={`c-${String(comment.id)}`}
       data-comment-id={comment.id}
       data-deep={comment.depth >= 4 ? "true" : undefined}
     >
-      <div className="hn-comment-muted">
+      <div className="hn-comment-head hn-comment-muted">
         <span>
           muted: <strong>{comment.by ?? "[deleted]"}</strong>
           {noteSuffix}
         </span>
-        <button
-          type="button"
-          className="hn-comment-toggle"
-          onClick={props.onReveal}
-        >
+        <button type="button" onClick={props.onReveal}>
           [show {repliesSuffix}]
         </button>
       </div>
@@ -51,7 +55,7 @@ export function CommentVoteControl(props: {
 }) {
   const { comment } = props;
   if (comment.deleted || comment.dead) {
-    return <div style={{ width: "20px" }} />;
+    return <span />;
   }
 
   return (
@@ -115,7 +119,6 @@ export function CommentHead(props: {
           <span aria-hidden="true">|</span>
           <button
             type="button"
-            className="hn-comment-toggle"
             onClick={() => {
               props.onJumpTo(props.rootId);
             }}
@@ -125,7 +128,6 @@ export function CommentHead(props: {
           <span aria-hidden="true">|</span>
           <button
             type="button"
-            className="hn-comment-toggle"
             onClick={() => {
               props.onJumpTo(comment.parentId);
             }}
@@ -140,7 +142,6 @@ export function CommentHead(props: {
           <span aria-hidden="true">|</span>
           <button
             type="button"
-            className="hn-comment-toggle"
             onClick={() => {
               props.onJumpTo(prevSiblingId);
             }}
@@ -155,7 +156,6 @@ export function CommentHead(props: {
           <span aria-hidden="true">|</span>
           <button
             type="button"
-            className="hn-comment-toggle"
             onClick={() => {
               props.onJumpTo(nextSiblingId);
             }}
@@ -167,7 +167,6 @@ export function CommentHead(props: {
 
       <button
         type="button"
-        className="hn-comment-toggle"
         aria-expanded={!isCollapsed}
         aria-label={
           isCollapsed
@@ -187,18 +186,10 @@ export function CommentHead(props: {
 export function CommentBody(props: { readonly comment: CommentNode }) {
   const { comment } = props;
   if (comment.deleted) {
-    return (
-      <div className="hn-richtext" style={{ color: "var(--hn-ink-meta)" }}>
-        [deleted]
-      </div>
-    );
+    return <div className="hn-richtext hn-hint">[deleted]</div>;
   }
   if (comment.dead) {
-    return (
-      <div className="hn-richtext" style={{ color: "var(--hn-ink-meta)" }}>
-        [flagged]
-      </div>
-    );
+    return <div className="hn-richtext hn-hint">[flagged]</div>;
   }
   return <RichText blocks={comment.blocks} />;
 }

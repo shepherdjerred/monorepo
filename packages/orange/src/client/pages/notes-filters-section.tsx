@@ -17,15 +17,10 @@ export function MuteFiltersSection(props: {
   const [mutePattern, setMutePattern] = useState("");
 
   return (
-    <section className="hn-section-card">
-      <h2>Domain &amp; Keyword Mute Filters ({props.filters.length})</h2>
+    <section className="hn-block">
+      <h2>Muted sites and words ({props.filters.length})</h2>
       <form
-        style={{
-          display: "flex",
-          gap: "8px",
-          flexWrap: "wrap",
-          marginBottom: "10px",
-        }}
+        className="hn-form-actions"
         onSubmit={(e) => {
           e.preventDefault();
           const trimmed = mutePattern.trim();
@@ -56,32 +51,19 @@ export function MuteFiltersSection(props: {
             setMutePattern(e.target.value);
           }}
         />
-        <button type="submit" className="hn-btn hn-btn-primary">
+        <button type="submit" className="hn-btn">
           Add filter
         </button>
       </form>
 
       {props.filters.length === 0 ? (
-        <p style={{ color: "var(--hn-ink-meta)", fontSize: "12.5px" }}>
-          No domain or keyword mute filters configured.
-        </p>
+        <p className="hn-hint">Nothing muted.</p>
       ) : (
-        <ul className="hn-story-list">
+        <ul className="hn-plain-list">
           {props.filters.map((f) => (
-            <li
-              key={f.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "4px 2px",
-                borderBottom: "1px solid var(--hn-border)",
-              }}
-            >
+            <li key={f.id}>
               <span>
-                <strong style={{ fontFamily: "var(--hn-font-mono)" }}>
-                  [{f.kind.toLowerCase()}]
-                </strong>{" "}
+                <span className="hn-hint">{f.kind.toLowerCase()}</span>{" "}
                 {f.pattern}
               </span>
               <button

@@ -10,6 +10,7 @@ import {
   CommentHead,
   CommentVoteControl,
   MutedCommentCard,
+  scrollToLinkedComment,
 } from "./comment-parts.tsx";
 
 export type CommentActions = {
@@ -147,15 +148,6 @@ function CommentChildren(props: {
 
   return (
     <div className="hn-comment-children">
-      <button
-        type="button"
-        className="hn-collapse-rail"
-        aria-label={`Collapse replies to ${comment.by ?? "comment"}`}
-        title="Collapse branch"
-        onClick={() => {
-          actions.onToggleCollapse(comment.id);
-        }}
-      />
       {comment.children.map((child, idx) => (
         <CommentItem
           key={child.id}
@@ -206,6 +198,7 @@ export function CommentItem(props: {
 
   return (
     <article
+      ref={scrollToLinkedComment}
       className="hn-comment"
       id={`c-${String(comment.id)}`}
       data-comment-id={comment.id}

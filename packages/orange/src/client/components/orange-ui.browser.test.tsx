@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -16,12 +17,14 @@ import type {
 import type { CommentActions } from "./comment-item.tsx";
 import { CommentTree } from "./comment-tree.tsx";
 import { RichText } from "./rich-text.tsx";
+import { Header } from "./header.tsx";
 import { StoryRow } from "./story-row.tsx";
 import {
   TRPCProvider,
   createHnQueryClient,
   createHnTrpcClient,
 } from "@shepherdjerred/orange/client/lib/trpc.ts";
+import { applyAppearance } from "@shepherdjerred/orange/client/lib/appearance.ts";
 import "@shepherdjerred/orange/client/styles/tokens.css";
 import "@shepherdjerred/orange/client/styles/layout.css";
 import "@shepherdjerred/orange/client/styles/views.css";
@@ -57,6 +60,121 @@ function TestHarness(props: { readonly children: ReactNode }) {
     </QueryClientProvider>
   );
 }
+
+const LINK_PREFS = {
+  archiveProvider: "archive-today",
+  xMirrorPreference: "original",
+} as const;
+
+function plainStory(rank: number): StoryItem {
+  return {
+    id: rank,
+    rank,
+    bestRank: rank,
+    title: `Story number ${String(rank)}`,
+    url: `https://example.com/${String(rank)}`,
+    domain: "example.com",
+    by: rank === 1 ? "pg" : "alice",
+    score: 100,
+    descendants: 20,
+    time: Math.floor(Date.now() / 1000) - 3600,
+    itemType: "story",
+    dead: false,
+    upvoted: false,
+    bookmarked: false,
+    favorited: false,
+    hidden: false,
+    visited: rank % 2 === 0,
+    newCommentsCount: 0,
+    filteredReason: null,
+    authorNote: null,
+  };
+}
+
+function FrontPage() {
+  return (
+    <TestHarness>
+      <Header viewer={undefined} pinnedFolders={[]} onOpenShortcuts={vi.fn()} />
+      <ol className="hn-story-list">
+        {Array.from({ length: 30 }, (_, index) => (
+          <StoryRow
+            key={index}
+            story={plainStory(index + 1)}
+            focused={index === 2}
+            authenticated
+            writesEnabled
+            linkPrefs={LINK_PREFS}
+            openExternalInNewTab={false}
+            onVote={vi.fn()}
+            onToggleBookmark={vi.fn()}
+            onToggleHide={vi.fn()}
+          />
+        ))}
+      </ol>
+    </TestHarness>
+  );
+}
+
+afterEach(() => {
+  applyAppearance({
+    palette: "classic",
+    colorMode: "system",
+    showKnownUsers: true,
+  });
+});
+
+describe("Hacker News density and themes", () => {
+  test("fits as many stories on a desktop screen as Hacker News", async () => {
+    await page.viewport(1280, 800);
+    const screen = await render(<FrontPage />);
+    await expect.element(screen.getByText("Story number 30")).toBeVisible();
+
+    const header = screen.container.querySelector(".hn-header");
+    expect(header?.getBoundingClientRect().height).toBeLessThanOrEqual(24);
+
+    const rows = [...screen.container.querySelectorAll(".hn-story-row")].map(
+      (row) => row.getBoundingClientRect(),
+    );
+    const pitches = rows
+      .slice(1)
+      .map((row, index) => row.top - (rows[index]?.top ?? 0));
+    expect(Math.max(...pitches)).toBeLessThanOrEqual(36);
+    expect(rows.filter((row) => row.bottom <= 800).length).toBeGreaterThan(20);
+  });
+
+  test("names well-known users until that is switched off", async () => {
+    const screen = await render(<FrontPage />);
+    await expect.element(screen.getByText("YC co-founder")).toBeVisible();
+    applyAppearance({
+      palette: "classic",
+      colorMode: "system",
+      showKnownUsers: false,
+    });
+    await expect
+      .element(screen.getByText("YC co-founder"))
+      .not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["classic", "light"],
+    ["classic", "dark"],
+    ["catppuccin", "light"],
+    ["catppuccin", "dark"],
+  ] as const)("%s %s passes axe", async (palette, colorMode) => {
+    const meta = document.createElement("meta");
+    meta.name = "color-scheme";
+    document.head.append(meta);
+    applyAppearance({ palette, colorMode, showKnownUsers: true });
+    const screen = await render(<FrontPage />);
+    await expect.element(screen.getByText("Story number 30")).toBeVisible();
+    expect(getComputedStyle(document.documentElement).colorScheme).toBe(
+      colorMode,
+    );
+    const results = await axe.run(screen.container);
+    meta.remove();
+    expect(results.violations).toEqual([]);
+  });
+});
 
 describe("Minimal HN UI components", () => {
   test("RichText renders HN blocks safely without raw HTML injection", async () => {
@@ -131,10 +249,7 @@ describe("Minimal HN UI components", () => {
             focused={false}
             authenticated
             writesEnabled
-            linkPrefs={{
-              archiveProvider: "archive-today",
-              xMirrorPreference: "original",
-            }}
+            linkPrefs={LINK_PREFS}
             openExternalInNewTab={false}
             onVote={onVote}
             onToggleBookmark={vi.fn()}
@@ -149,7 +264,6 @@ describe("Minimal HN UI components", () => {
       .toBeVisible();
     await expect.element(screen.getByText("sqlite author")).toBeVisible();
     await expect.element(screen.getByText("(+14 new)")).toBeVisible();
-    await expect.element(screen.getByText("#2")).toBeVisible();
 
     const results = await axe.run(screen.container);
     expect(results.violations).toEqual([]);

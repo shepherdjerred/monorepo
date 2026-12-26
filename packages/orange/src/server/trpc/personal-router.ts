@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  AccountPreferencesSchema,
+  AccountPreferencesPatchSchema,
   MuteFilterKindSchema,
   SavedKindSchema,
   UpsertUserNoteInputSchema,
@@ -28,7 +28,9 @@ const ImportNoteInputSchema = UpsertUserNoteInputSchema.extend({
 function stripUndefinedPreferences(input: {
   readonly defaultHome?: AccountPreferences["defaultHome"] | undefined;
   readonly chronoFilter?: AccountPreferences["chronoFilter"] | undefined;
-  readonly theme?: AccountPreferences["theme"] | undefined;
+  readonly palette?: AccountPreferences["palette"] | undefined;
+  readonly colorMode?: AccountPreferences["colorMode"] | undefined;
+  readonly showKnownUsers?: boolean | undefined;
   readonly archiveProvider?: AccountPreferences["archiveProvider"] | undefined;
   readonly xMirrorPreference?:
     | AccountPreferences["xMirrorPreference"]
@@ -43,7 +45,11 @@ function stripUndefinedPreferences(input: {
     ...(input.chronoFilter === undefined
       ? {}
       : { chronoFilter: input.chronoFilter }),
-    ...(input.theme === undefined ? {} : { theme: input.theme }),
+    ...(input.palette === undefined ? {} : { palette: input.palette }),
+    ...(input.colorMode === undefined ? {} : { colorMode: input.colorMode }),
+    ...(input.showKnownUsers === undefined
+      ? {}
+      : { showKnownUsers: input.showKnownUsers }),
     ...(input.archiveProvider === undefined
       ? {}
       : { archiveProvider: input.archiveProvider }),
@@ -200,7 +206,7 @@ function createLibraryRouter(deps: HnTrpcDeps) {
       })),
 
     updatePreferences: authedProcedure
-      .input(AccountPreferencesSchema.partial())
+      .input(AccountPreferencesPatchSchema)
       .mutation(({ ctx, input }) =>
         deps.store.updatePreferences(
           ctx.viewer.account.id,

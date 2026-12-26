@@ -15,8 +15,10 @@ import {
   useFilters,
 } from "@shepherdjerred/orange/client/lib/use-filters.ts";
 import { FilterStrip } from "@shepherdjerred/orange/client/components/filter-strip.tsx";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
-import { StoryListItems, useStoryActions } from "./feed-shared.tsx";
+import { useStoryActions, useStoryShortcuts } from "./feed-actions.ts";
+import { StoryActionError, StoryListItems } from "./feed-shared.tsx";
 
 const NO_STORIES: readonly StoryItem[] = [];
 
@@ -38,60 +40,39 @@ export function FrontByDatePage(props: {
     query.data?.items ?? NO_STORIES,
     filters.active,
   );
-
+  const focusedId = useStoryShortcuts(stories.visible, actions, props.viewer);
   return (
     <div>
-      <div className="hn-chrono-bar">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            flexWrap: "wrap",
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: "13.5px" }}>
-            Front page for {activeDay}
-          </h1>
-          <Link
-            to="/front"
-            search={{ day: shiftIsoDay(activeDay, -1), page: 1 }}
-            className="hn-btn"
-          >
-            ← Prev day
-          </Link>
+      <PageTitle name={`Front page for ${activeDay}`} />
+      <div className="hn-block hn-inline">
+        <h1>Front page for {activeDay}</h1>
+        <Link to="/front" search={{ day: shiftIsoDay(activeDay, -1), page: 1 }}>
+          previous day
+        </Link>
+        {activeDay < todayIsoDay() && (
           <Link
             to="/front"
             search={{ day: shiftIsoDay(activeDay, 1), page: 1 }}
-            className="hn-btn"
           >
-            Next day →
+            next day
           </Link>
-        </div>
-        <label
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-            fontSize: "12px",
+        )}
+        <input
+          type="date"
+          aria-label="Go to a date"
+          value={activeDay}
+          max={todayIsoDay()}
+          onChange={(e) => {
+            if (e.target.value.length === 10) {
+              void navigate({
+                to: "/front",
+                search: { day: e.target.value, page: 1 },
+              });
+            }
           }}
-        >
-          <span>Jump to date:</span>
-          <input
-            type="date"
-            value={activeDay}
-            max={todayIsoDay()}
-            onChange={(e) => {
-              if (e.target.value.length === 10) {
-                void navigate({
-                  to: "/front",
-                  search: { day: e.target.value, page: 1 },
-                });
-              }
-            }}
-          />
-        </label>
+        />
       </div>
+      <StoryActionError actions={actions} />
 
       <LoadingBlock values={{ feed: loaded }}>
         {({ feed }) => (
@@ -100,28 +81,20 @@ export function FrontByDatePage(props: {
             <StoryListItems
               items={stories.visible}
               filters={filters.active}
-              focusIdx={-1}
+              focusedId={focusedId}
               viewer={props.viewer}
               actions={actions}
             />
-            <div className="hn-pagination">
-              {feed.page > 1 && (
-                <Link
-                  to="/front"
-                  search={{ day: activeDay, page: feed.page - 1 }}
-                >
-                  ← Prev
-                </Link>
-              )}
-              {feed.hasMore && (
+            {feed.hasMore && (
+              <div className="hn-pagination">
                 <Link
                   to="/front"
                   search={{ day: activeDay, page: feed.page + 1 }}
                 >
-                  More →
+                  More
                 </Link>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </LoadingBlock>

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 
 const SHORTCUTS: readonly { readonly key: string; readonly desc: string }[] = [
@@ -22,24 +23,18 @@ export function KeyboardHelpDialog(props: {
       <Dialog.Portal>
         <Dialog.Backdrop className="hn-dialog-backdrop" />
         <Dialog.Popup className="hn-dialog-popup">
-          <Dialog.Title style={{ margin: "0 0 10px", fontSize: "15px" }}>
-            Keyboard Shortcuts
-          </Dialog.Title>
-          <dl className="hn-kv-grid" style={{ margin: 0 }}>
+          <Dialog.Title>Keyboard shortcuts</Dialog.Title>
+          <dl className="hn-kv-grid">
             {SHORTCUTS.map((item) => (
-              <div key={item.key} style={{ display: "contents" }}>
-                <dt
-                  style={{ fontFamily: "var(--hn-font-mono)", fontWeight: 700 }}
-                >
-                  {item.key}
+              <Fragment key={item.key}>
+                <dt>
+                  <kbd>{item.key}</kbd>
                 </dt>
-                <dd style={{ margin: 0 }}>{item.desc}</dd>
-              </div>
+                <dd>{item.desc}</dd>
+              </Fragment>
             ))}
           </dl>
-          <div style={{ marginTop: "14px", textAlign: "right" }}>
-            <Dialog.Close className="hn-btn">Close</Dialog.Close>
-          </div>
+          <Dialog.Close className="hn-btn">Close</Dialog.Close>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

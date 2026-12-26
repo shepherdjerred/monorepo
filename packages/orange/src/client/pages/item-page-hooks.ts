@@ -112,12 +112,6 @@ export function useThreadNavigation(detail: StoryDetail | null | undefined) {
     if (targetId !== undefined) jumpToComment(targetId);
   };
 
-  const toggleCollapseAll = () => {
-    setCollapsedIds((prev) =>
-      prev.size > 0 ? new Set() : new Set(rootComments.map((c) => c.id)),
-    );
-  };
-
   const shortcuts = useMemo(
     () => ({
       j: focusNextRoot,
@@ -141,9 +135,6 @@ export function useThreadNavigation(detail: StoryDetail | null | undefined) {
     collapsedIds,
     focusedCommentId,
     toggleCollapse,
-    toggleCollapseAll,
-    focusPrevRoot,
-    focusNextRoot,
     jumpNextNew,
   };
 }

@@ -103,7 +103,6 @@ export function StoryRow(props: {
   readonly onVote: (story: StoryItem) => void;
   readonly onToggleBookmark: (story: StoryItem) => void;
   readonly onToggleHide: (story: StoryItem) => void;
-  readonly onShare?: (story: StoryItem) => void;
 }) {
   const { story } = props;
   const rowClasses = [
@@ -140,10 +139,8 @@ export function StoryRow(props: {
         <StoryMetaLine
           story={story}
           authenticated={props.authenticated}
-          linkPrefs={props.linkPrefs}
           onToggleBookmark={props.onToggleBookmark}
           onToggleHide={props.onToggleHide}
-          onShare={props.onShare}
         />
       </div>
     </li>

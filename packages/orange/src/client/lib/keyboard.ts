@@ -38,6 +38,14 @@ export function useKeyboardShortcuts(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isEditableTarget(event.target)) return;
+      // Enter on a focused link or button activates that control.
+      if (
+        event.key === "Enter" &&
+        event.target instanceof Element &&
+        event.target.closest("a, button, summary") !== null
+      ) {
+        return;
+      }
       const fn = handlers[event.key];
       if (fn !== undefined) {
         event.preventDefault();

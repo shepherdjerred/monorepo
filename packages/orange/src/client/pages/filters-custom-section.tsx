@@ -70,7 +70,7 @@ function CategoryForm(props: {
             setPromptText(event.target.value);
           }}
         />
-        <span id={`${id}-count`} className="hn-format-hint">
+        <span id={`${id}-count`} className="hn-hint">
           {promptText.length} of {MAX_CUSTOM_CATEGORY_PROMPT_CHARS} characters
         </span>
       </div>
@@ -136,7 +136,7 @@ export function CustomCategoriesSection(props: {
   const full = rules.length >= MAX_CUSTOM_CATEGORIES_PER_ACCOUNT;
 
   return (
-    <section className="hn-section-card">
+    <section className="hn-block">
       <h2>
         Your categories ({rules.length} of {MAX_CUSTOM_CATEGORIES_PER_ACCOUNT})
       </h2>
@@ -146,7 +146,7 @@ export function CustomCategoriesSection(props: {
         </p>
       )}
       {rules.length > 0 && (
-        <ul className="hn-rule-list">
+        <ul className="hn-plain-list hn-rule-list">
           {rules.map((rule) => (
             <RuleRow key={rule.id} rule={rule} onChange={props.onChange}>
               <span className="hn-rule-prompt">{rule.promptText}</span>
@@ -202,9 +202,7 @@ export function CustomCategoriesSection(props: {
         </ul>
       )}
       {!canEdit && (
-        <p className="hn-page-intro">
-          Adding and editing categories is switched off right now.
-        </p>
+        <p>Adding and editing categories is switched off right now.</p>
       )}
       {canEdit && !full && (
         <CategoryForm

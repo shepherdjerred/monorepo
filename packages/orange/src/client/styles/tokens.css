@@ -1,6 +1,19 @@
-/* Classic Hacker News aesthetic tokens with native light-dark() support.
- * Mirrors <meta name="color-scheme"> back to :root so JS-free system default
- * and explicit Light/Dark overrides both flow through CSS natively. */
+/* Latin subset of the fonts in packages/console-ui, which are 1 MB each. */
+@font-face {
+  font-family: "Berkeley Mono";
+  src: url("./fonts/BerkeleyMono-Regular.latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Berkeley Mono";
+  src: url("./fonts/BerkeleyMono-Bold.latin.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* The page follows the system unless the color-scheme meta tag names one
+ * scheme. Every color is a light-dark() pair, so a palette is one block. */
 :root {
   color-scheme: light dark;
 
@@ -12,42 +25,26 @@
     color-scheme: light;
   }
 
+  /* Classic: Hacker News, with its #828282 grey darkened to stay readable. */
   --hn-bg-outer: light-dark(#ffffff, #10100e);
-  --hn-bg-main: light-dark(#f6f6ef, #181815);
+  --hn-bg-main: light-dark(#f6f6ef, #1a1a17);
   --hn-bg-elevated: light-dark(#ffffff, #22221e);
-  --hn-bg-hover: light-dark(#ecece2, #252520);
-  --hn-bg-focus-row: light-dark(#efeede, #24241e);
-  --hn-bg-code: light-dark(#ebeae0, #23231f);
+  --hn-bg-focus-row: light-dark(#ecece1, #2a2a24);
+  --hn-bg-code: light-dark(#ebeae0, #26261f);
   --hn-bg-header: light-dark(#ff6600, #b54506);
-
   --hn-header-ink: light-dark(#000000, #ffffff);
-  --hn-header-brand: light-dark(#000000, #ffffff);
-  --hn-header-active: light-dark(#000000, #ffffff);
-
-  --hn-ink: light-dark(#000000, #e5e5de);
-  --hn-ink-visited: light-dark(#6c6c64, #8a8a82);
-  --hn-ink-meta: light-dark(#5c5c55, #9c9c92);
-  --hn-ink-muted: light-dark(#6b6b63, #8f8f85);
-  --hn-link: light-dark(#000000, #e5e5de);
-  --hn-link-comment: light-dark(#000000, #e5e5de);
-  --hn-link-underline: light-dark(#6b6b63, #8a8a80);
-
+  --hn-ink: light-dark(#000000, #dededa);
+  --hn-ink-visited: light-dark(#696969, #92928a);
+  --hn-ink-meta: light-dark(#696969, #92928a);
   --hn-accent: light-dark(#b84000, #ff7b29);
-  --hn-accent-soft: light-dark(#fff0e5, #331f12);
-  --hn-border: light-dark(#dfdfd4, #2c2c27);
-  --hn-border-strong: light-dark(#c8c8bc, #3d3d36);
-  --hn-rail: light-dark(#dadacf, #30302a);
-  --hn-rail-hover: light-dark(#ff6600, #ff7b29);
-  --hn-new-rail: light-dark(#ff6600, #ff7b29);
-  --hn-new-bg: light-dark(#fff7ef, #231b14);
-  --hn-op-bg: light-dark(#ffe4cf, #3a2313);
-  --hn-op-ink: light-dark(#9a3400, #ffb07a);
+  --hn-border: light-dark(#dfdfd4, #33332d);
+  --hn-border-strong: light-dark(#8f8f88, #66665e);
+  --hn-new-bg: light-dark(#fff1e3, #2b2118);
   --hn-danger: light-dark(#b42318, #f97066);
-  --hn-danger-bg: light-dark(#fef3f2, #2c1615);
 
-  /* User note tag colors (accessible contrast in both schemes) */
-  --hn-note-none-bg: light-dark(#eaeae0, #2a2a24);
-  --hn-note-none-ink: light-dark(#3b3b35, #d5d5cc);
+  /* Note tag colors, readable on their backgrounds in both schemes. */
+  --hn-note-none-bg: light-dark(#e6e6db, #2c2c26);
+  --hn-note-none-ink: light-dark(#55554e, #b9b9b0);
   --hn-note-amber-bg: light-dark(#fef0c7, #382a10);
   --hn-note-amber-ink: light-dark(#7a4b00, #fbd07c);
   --hn-note-green-bg: light-dark(#dcfce7, #143222);
@@ -59,25 +56,67 @@
   --hn-note-gray-bg: light-dark(#e5e7eb, #2c2e33);
   --hn-note-gray-ink: light-dark(#374151, #cbd5e1);
 
-  --hn-font-sans:
-    Verdana, Geneva, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --hn-font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --hn-font-sans: Verdana, Geneva, sans-serif;
+  --hn-font-mono: "Berkeley Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  --hn-text-base: 13.33px;
-  --hn-text-story: 13.5px;
-  --hn-text-meta: 11px;
-  --hn-text-comment: 12.75px;
-  --hn-radius: 3px;
-  --hn-focus-ring: 2px solid var(--hn-accent);
+  /* Hacker News uses 10pt titles, 9pt comments, and 7pt metadata. */
+  --hn-text-base: 13.333px;
+  --hn-line-base: 17px;
+  --hn-text-comment: 12px;
+  --hn-line-comment: 15.5px;
+  --hn-text-meta: 10.5px;
+  --hn-line-meta: 13px;
+  --hn-row-gap: 5px;
+  --hn-indent: 40px;
+  /* Where titles start: after the rank and the vote arrow. */
+  --hn-gutter: 42px;
 }
 
-@media (max-width: 768px) {
+/* Catppuccin: Latte in light, Mocha in dark. Latte's own peach and subtext0
+ * are too faint for small text, so those two are darkened. */
+:root[data-palette="catppuccin"] {
+  --hn-bg-outer: light-dark(#dce0e8, #11111b);
+  --hn-bg-main: light-dark(#eff1f5, #1e1e2e);
+  --hn-bg-elevated: light-dark(#ffffff, #313244);
+  --hn-bg-focus-row: light-dark(#dce0e8, #313244);
+  --hn-bg-code: light-dark(#e6e9ef, #181825);
+  --hn-bg-header: light-dark(#fe640b, #fab387);
+  --hn-header-ink: #11111b;
+  --hn-ink: light-dark(#4c4f69, #cdd6f4);
+  --hn-ink-visited: light-dark(#696c82, #9399b2);
+  --hn-ink-meta: light-dark(#5c5f77, #a6adc8);
+  --hn-accent: light-dark(#b84600, #fab387);
+  --hn-border: light-dark(#ccd0da, #313244);
+  --hn-border-strong: light-dark(#8c8fa1, #6c7086);
+  --hn-new-bg: light-dark(#fbe6da, #35304a);
+  --hn-danger: light-dark(#d20f39, #f38ba8);
+
+  --hn-note-none-bg: light-dark(#dce0e8, #313244);
+  --hn-note-none-ink: light-dark(#5c5f77, #bac2de);
+  --hn-note-amber-bg: light-dark(#f5e6cc, #45402f);
+  --hn-note-amber-ink: light-dark(#7a4b00, #f9e2af);
+  --hn-note-green-bg: light-dark(#d5ebd3, #2c4038);
+  --hn-note-green-ink: light-dark(#1f5c14, #a6e3a1);
+  --hn-note-blue-bg: light-dark(#d3e0fb, #2b3a58);
+  --hn-note-blue-ink: light-dark(#1546b0, #89b4fa);
+  --hn-note-red-bg: light-dark(#f6d3da, #4a2f40);
+  --hn-note-red-ink: light-dark(#a00c2c, #f38ba8);
+  --hn-note-gray-bg: light-dark(#ccd0da, #45475a);
+  --hn-note-gray-ink: light-dark(#4c4f69, #cdd6f4);
+}
+
+/* Hacker News also enlarges its text at this width. */
+@media (max-width: 750px) {
   :root {
-    --hn-text-base: 15px;
-    --hn-text-story: 15.5px;
-    --hn-text-meta: 12.5px;
-    --hn-text-comment: 14.5px;
+    --hn-text-base: 14.667px;
+    --hn-line-base: 18.667px;
+    --hn-text-comment: 14px;
+    --hn-line-comment: 18.5px;
+    --hn-text-meta: 12px;
+    --hn-line-meta: 15px;
+    --hn-row-gap: 8px;
+    --hn-indent: 12px;
+    --hn-gutter: 49px;
   }
 }
 
@@ -92,21 +131,30 @@ html {
   color: var(--hn-ink);
   font-family: var(--hn-font-sans);
   font-size: var(--hn-text-base);
-  line-height: 1.45;
+  line-height: var(--hn-line-base);
   -webkit-text-size-adjust: 100%;
-  overflow-x: clip;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  padding: 0;
-  background: var(--hn-bg-outer);
-  color: var(--hn-ink);
-  overflow-x: clip;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-size: inherit;
 }
 
 a {
-  color: var(--hn-link);
+  color: var(--hn-ink);
   text-decoration: none;
 }
 
@@ -114,13 +162,9 @@ a:hover {
   text-decoration: underline;
 }
 
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: var(--hn-focus-ring);
-  outline-offset: 2px;
+:is(a, button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--hn-accent);
+  outline-offset: 1px;
 }
 
 button {
@@ -136,7 +180,21 @@ select {
   color: var(--hn-ink);
   background: var(--hn-bg-elevated);
   border: 1px solid var(--hn-border-strong);
-  border-radius: var(--hn-radius);
+  border-radius: 0;
+  max-width: 100%;
+  padding: 1px 3px;
+}
+
+::placeholder {
+  color: var(--hn-ink-meta);
+  opacity: 1;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--hn-font-mono);
+  font-size: 0.95em;
 }
 
 .sr-only {
@@ -149,4 +207,14 @@ select {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* iOS zooms into controls whose text is under 16px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]),
+  textarea,
+  select {
+    font-size: 16px;
+    min-height: 32px;
+  }
 }

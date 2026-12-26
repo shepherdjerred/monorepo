@@ -80,8 +80,8 @@ export function AddNoteSection(props: {
   const [newMuted, setNewMuted] = useState(false);
 
   return (
-    <section className="hn-section-card">
-      <h2>Add or Update User Note</h2>
+    <section className="hn-block">
+      <h2>Add a note</h2>
       <form
         className="hn-form"
         onSubmit={(e) => {
@@ -103,39 +103,31 @@ export function AddNoteSection(props: {
           );
         }}
       >
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: "8px",
-          }}
-        >
-          <div className="hn-field">
-            <label htmlFor="notes-add-user">HN Username</label>
-            <input
-              id="notes-add-user"
-              type="text"
-              required
-              placeholder="pg"
-              value={newUser}
-              onChange={(e) => {
-                setNewUser(e.target.value);
-              }}
-            />
-          </div>
-          <div className="hn-field">
-            <label htmlFor="notes-add-tag">Short Tag</label>
-            <input
-              id="notes-add-tag"
-              type="text"
-              maxLength={24}
-              placeholder="author / rust / expert"
-              value={newTag}
-              onChange={(e) => {
-                setNewTag(e.target.value);
-              }}
-            />
-          </div>
+        <div className="hn-field">
+          <label htmlFor="notes-add-user">HN Username</label>
+          <input
+            id="notes-add-user"
+            type="text"
+            required
+            placeholder="pg"
+            value={newUser}
+            onChange={(e) => {
+              setNewUser(e.target.value);
+            }}
+          />
+        </div>
+        <div className="hn-field">
+          <label htmlFor="notes-add-tag">Tag</label>
+          <input
+            id="notes-add-tag"
+            type="text"
+            maxLength={24}
+            placeholder="rust"
+            value={newTag}
+            onChange={(e) => {
+              setNewTag(e.target.value);
+            }}
+          />
         </div>
 
         <div className="hn-field">
@@ -151,15 +143,8 @@ export function AddNoteSection(props: {
           />
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            flexWrap: "wrap",
-          }}
-        >
-          <label style={{ fontSize: "12px" }}>
+        <div className="hn-form-actions">
+          <label>
             Color:{" "}
             <select
               value={newColor}
@@ -174,14 +159,7 @@ export function AddNoteSection(props: {
               ))}
             </select>
           </label>
-          <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "5px",
-              fontSize: "12px",
-            }}
-          >
+          <label className="hn-check">
             <input
               type="checkbox"
               checked={newMuted}
@@ -191,11 +169,7 @@ export function AddNoteSection(props: {
             />
             Mute user
           </label>
-          <button
-            type="submit"
-            className="hn-btn hn-btn-primary"
-            disabled={props.isPending}
-          >
+          <button type="submit" className="hn-btn" disabled={props.isPending}>
             Save note
           </button>
         </div>
@@ -237,83 +211,57 @@ export function SavedNotesSection(props: {
   };
 
   return (
-    <section className="hn-section-card">
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "8px",
-          flexWrap: "wrap",
-          marginBottom: "8px",
-        }}
-      >
-        <h2 style={{ margin: 0 }}>Saved User Notes ({props.notes.length})</h2>
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+    <section className="hn-block">
+      <h2>Your notes ({props.notes.length})</h2>
+      <div className="hn-form-actions">
+        <input
+          type="search"
+          aria-label="Filter user notes"
+          placeholder="Filter notes…"
+          value={filterText}
+          onChange={(e) => {
+            setFilterText(e.target.value);
+          }}
+        />
+        <button
+          type="button"
+          className="hn-btn"
+          onClick={() => {
+            exportNotesJson(props.notes, props.filters);
+          }}
+        >
+          Export
+        </button>
+        <label className="hn-btn">
+          Import
           <input
-            type="search"
-            aria-label="Filter user notes"
-            placeholder="Filter notes…"
-            value={filterText}
+            type="file"
+            accept="application/json"
+            className="sr-only"
             onChange={(e) => {
-              setFilterText(e.target.value);
+              const file = e.target.files?.[0];
+              if (file === undefined) return;
+              void importFile(file);
             }}
           />
-          <button
-            type="button"
-            className="hn-btn"
-            onClick={() => {
-              exportNotesJson(props.notes, props.filters);
-            }}
-          >
-            Export JSON
-          </button>
-          <label className="hn-btn" style={{ cursor: "pointer" }}>
-            Import JSON
-            <input
-              type="file"
-              accept="application/json"
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file === undefined) return;
-                void importFile(file);
-              }}
-            />
-          </label>
-        </div>
+        </label>
       </div>
 
       {filteredNotes.length === 0 ? (
-        <p style={{ color: "var(--hn-ink-meta)", fontSize: "12.5px" }}>
-          No user notes yet. Click any username&apos;s note icon in a thread or
-          add one above.
+        <p className="hn-hint">
+          No notes. Add one here, or with the icon beside a username.
         </p>
       ) : (
-        <ul className="hn-story-list">
+        <ul className="hn-plain-list">
           {filteredNotes.map((entry) => (
-            <li
-              key={entry.id}
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "space-between",
-                gap: "10px",
-                padding: "6px 4px",
-                borderBottom: "1px solid var(--hn-border)",
-              }}
-            >
+            <li key={entry.id}>
               <div>
                 <UserBadge
                   username={entry.targetUsername}
                   note={entry}
                   authenticated
                 />
-                {entry.note.length > 0 && (
-                  <div style={{ marginTop: "3px", fontSize: "12.5px" }}>
-                    {entry.note}
-                  </div>
-                )}
+                {entry.note.length > 0 && <div>{entry.note}</div>}
               </div>
               <button
                 type="button"

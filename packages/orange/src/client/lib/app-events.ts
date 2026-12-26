@@ -11,7 +11,11 @@ import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
 import type { HnRouter } from "@shepherdjerred/orange/client/router.tsx";
 import { trackOrangeEvent } from "./analytics.ts";
 import { readLocalFilters, writeLocalFilters } from "./filters.ts";
-import { adoptAccountTheme, startThemeStorageSync } from "./theme.ts";
+import {
+  applyAppearance,
+  pickAppearance,
+  startAppearanceSync,
+} from "./appearance.ts";
 import type { HnTrpcClient } from "./trpc.ts";
 
 export type HnServices = {
@@ -52,7 +56,7 @@ export function startAppEvents(services: HnServices): () => void {
     queryClient,
   });
 
-  const stopThemeSync = startThemeStorageSync();
+  const stopAppearanceSync = startAppearanceSync();
 
   // Filters chosen while signed out move into the account at sign-in.
   const moveLocalFiltersToAccount = async () => {
@@ -77,15 +81,23 @@ export function startAppEvents(services: HnServices): () => void {
   const viewerKey = trpc.auth.me.queryKey();
   const viewerHash = hashKey(viewerKey);
   let accountId: string | undefined;
-  let accountTheme: string | undefined;
+  let accountAppearance: string | undefined;
   const stopViewer = queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return;
     if (event.query.queryHash !== viewerHash) return;
     const viewer = queryClient.getQueryData(viewerKey);
-    const theme = viewer?.account?.preferences.theme;
-    if (theme !== accountTheme) {
-      accountTheme = theme;
-      if (theme !== undefined) adoptAccountTheme(theme);
+    const preferences = viewer?.account?.preferences;
+    const saving = queryClient.isMutating({
+      mutationKey: trpc.library.updatePreferences.mutationKey(),
+    });
+    // While a choice is being saved, the account still holds the old one.
+    if (preferences !== undefined && saving === 0) {
+      const appearance = pickAppearance(preferences);
+      const key = JSON.stringify(appearance);
+      if (key !== accountAppearance) {
+        accountAppearance = key;
+        applyAppearance(appearance);
+      }
     }
     const id = viewer?.account?.id;
     if (id !== accountId) {
@@ -180,7 +192,7 @@ export function startAppEvents(services: HnServices): () => void {
   });
 
   return () => {
-    stopThemeSync();
+    stopAppearanceSync();
     stopViewer();
     stopRouter();
   };

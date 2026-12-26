@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { MuteFiltersSection } from "./notes-filters-section.tsx";
 import { AddNoteSection, SavedNotesSection } from "./notes-sections.tsx";
@@ -80,7 +81,8 @@ export function NotesPage(props: { readonly viewer: ViewerState | undefined }) {
 
   if (!authenticated) {
     return (
-      <div className="hn-section-card">
+      <div className="hn-block">
+        <PageTitle name="Notes and mutes" />
         <h1>User Notes &amp; Mute Filters</h1>
         <p>
           <Link to="/login">Sign in with Hacker News</Link> to sync user notes,
@@ -92,6 +94,7 @@ export function NotesPage(props: { readonly viewer: ViewerState | undefined }) {
 
   return (
     <div>
+      <PageTitle name="Notes and mutes" />
       <h1 className="sr-only">User Notes &amp; Mute Filters</h1>
       {statusMessage !== null && (
         <div className="hn-banner" role="status">

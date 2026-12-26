@@ -12,93 +12,91 @@ export function Header(props: {
 
   return (
     <header className="hn-header">
-      <div className="hn-header-left">
-        <Link to="/" className="hn-logo-link" data-track="nav-home">
-          <span className="hn-logo-mark" aria-hidden="true">
-            O
-          </span>
-          <span>Orange</span>
-        </Link>
+      <Link to="/" className="hn-logo-link" data-track="nav-home">
+        <span className="hn-logo-mark" aria-hidden="true">
+          O
+        </span>
+        <span>Orange</span>
+      </Link>
 
-        <nav className="hn-nav" aria-label="Primary feeds">
-          <Link to="/chrono" search={{ filter: undefined }}>
-            chrono
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/new" search={{ page: 1 }}>
-            new
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/best" search={{ page: 1 }}>
-            best
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/front" search={{ day: undefined, page: 1 }}>
-            past
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/ask" search={{ page: 1 }}>
-            ask
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/show" search={{ page: 1 }}>
-            show
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/jobs" search={{ page: 1 }}>
-            jobs
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link
-            to="/search"
-            search={{
-              q: "",
-              type: "story",
-              sort: "relevance",
-              range: "all",
-              page: 0,
-            }}
-          >
-            search
-          </Link>
-          <span className="hn-nav-sep" aria-hidden="true">
-            |
-          </span>
-          <Link to="/filters">filters</Link>
-          {props.pinnedFolders.map((folder) => (
-            <Fragment key={folder.id}>
-              <span className="hn-nav-sep" aria-hidden="true">
-                |
-              </span>
-              <Link to="/folder/$slug" params={{ slug: folder.slug }}>
-                {folder.name}
-              </Link>
-            </Fragment>
-          ))}
-          {account !== null && (
-            <>
-              <span className="hn-nav-sep" aria-hidden="true">
-                |
-              </span>
-              <Link to="/submit">submit</Link>
-            </>
-          )}
-        </nav>
-      </div>
+      <nav className="hn-nav" aria-label="Primary feeds">
+        <Link to="/chrono" search={{ filter: undefined }}>
+          chrono
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/new" search={{ page: 1 }}>
+          new
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/best" search={{ page: 1 }}>
+          best
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/front" search={{ day: undefined, page: 1 }}>
+          past
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/ask" search={{ page: 1 }}>
+          ask
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/show" search={{ page: 1 }}>
+          show
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/jobs" search={{ page: 1 }}>
+          jobs
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link
+          to="/search"
+          search={{
+            q: "",
+            type: "story",
+            sort: "relevance",
+            range: "all",
+            page: 0,
+          }}
+        >
+          search
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
+        <Link to="/filters">filters</Link>
+        {props.pinnedFolders.map((folder) => (
+          <Fragment key={folder.id}>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+            <Link to="/folder/$slug" params={{ slug: folder.slug }}>
+              {folder.name}
+            </Link>
+          </Fragment>
+        ))}
+        {account !== null && (
+          <>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+            <Link to="/submit">submit</Link>
+          </>
+        )}
+      </nav>
 
       <div className="hn-header-right">
         {account === null ? (

@@ -6,14 +6,15 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
   type AccountPreferences,
-  type ThemePreference,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
-  applyThemePreference,
-  getTheme,
-  subscribeTheme,
-} from "@shepherdjerred/orange/client/lib/theme.ts";
+  applyAppearance,
+  getAppearance,
+  subscribeAppearance,
+  type Appearance,
+} from "@shepherdjerred/orange/client/lib/appearance.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import {
   AccountSection,
@@ -22,16 +23,13 @@ import {
   SessionsList,
 } from "./settings-sections.tsx";
 
-export function SettingsPage(props: {
-  readonly viewer: ViewerState | undefined;
-}) {
+export function SettingsPage(props: { readonly viewer: ViewerState }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const account =
-    props.viewer?.authenticated === true ? props.viewer.account : null;
+  const account = props.viewer.authenticated ? props.viewer.account : null;
   const authenticated = account !== null;
   const prefs: AccountPreferences =
     account?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
@@ -40,9 +38,11 @@ export function SettingsPage(props: {
     trpc.auth.listSessions.queryOptions(undefined, { enabled: authenticated }),
   );
 
-  const theme = useSyncExternalStore(subscribeTheme, getTheme);
+  const appearance = useSyncExternalStore(subscribeAppearance, getAppearance);
   const updatePrefs = useMutation(
     trpc.library.updatePreferences.mutationOptions({
+      // One at a time, so two quick changes cannot overwrite each other.
+      scope: { id: "preferences" },
       onSuccess: () => {
         setStatusMessage("Preferences saved.");
         void queryClient.invalidateQueries({
@@ -91,15 +91,14 @@ export function SettingsPage(props: {
     }),
   );
 
-  const handleThemeSelect = (next: ThemePreference) => {
-    applyThemePreference(next);
-    if (authenticated) {
-      updatePrefs.mutate({ theme: next });
-    }
+  const changeAppearance = (patch: Partial<Appearance>) => {
+    applyAppearance({ ...appearance, ...patch });
+    if (authenticated) updatePrefs.mutate(patch);
   };
 
   return (
     <div>
+      <PageTitle name="Settings" />
       <h1 className="sr-only">Settings</h1>
       {statusMessage !== null && (
         <div className="hn-banner" role="status">
@@ -116,15 +115,14 @@ export function SettingsPage(props: {
         </div>
       )}
 
-      <AppearanceSection theme={theme} onSelectTheme={handleThemeSelect} />
+      <AppearanceSection appearance={appearance} onChange={changeAppearance} />
 
       {account === null ? (
-        <section className="hn-section-card">
+        <section className="hn-block">
           <h2>Account</h2>
-          <p style={{ fontSize: "12.5px", margin: "0 0 8px" }}>
-            <Link to="/login">Sign in with Hacker News</Link> to sync user
-            notes, read history, bookmarks, mute filters, and HN upvotes across
-            devices.
+          <p>
+            <Link to="/login">Sign in with Hacker News</Link> to vote, reply,
+            and keep notes, saved stories, and settings on every device.
           </p>
         </section>
       ) : (
@@ -148,8 +146,8 @@ export function SettingsPage(props: {
             }}
           />
 
-          <section className="hn-section-card">
-            <h2>Active Sessions</h2>
+          <section className="hn-block">
+            <h2>Signed-in devices</h2>
             <LoadingBlock
               values={{
                 sessions: Loaded.strict(Loaded.fromQuery(sessionsQuery)),

@@ -1,0 +1,326 @@
+[
+  {
+    "username": "aaronsw",
+    "tag": "RSS, Reddit",
+    "about": "Aaron Swartz (1986–2013), programmer and activist who worked on RSS, Creative Commons and Reddit.",
+    "source": "https://en.wikipedia.org/wiki/Aaron_Swartz"
+  },
+  {
+    "username": "acemarke",
+    "tag": "Redux maintainer",
+    "about": "Mark Erikson, Redux maintainer.",
+    "source": "https://news.ycombinator.com/user?id=acemarke"
+  },
+  {
+    "username": "alankay",
+    "tag": "Smalltalk pioneer",
+    "about": "Alan Kay, computer scientist and pioneer of object-oriented programming.",
+    "source": "https://en.wikipedia.org/wiki/Alan_Kay"
+  },
+  {
+    "username": "Animats",
+    "tag": "Nagle's algorithm",
+    "about": "John Nagle, who devised Nagle's algorithm for TCP.",
+    "source": "https://news.ycombinator.com/user?id=Animats"
+  },
+  {
+    "username": "antirez",
+    "tag": "Redis creator",
+    "about": "Salvatore Sanfilippo, creator of Redis.",
+    "source": "https://antirez.com/"
+  },
+  {
+    "username": "bcantrill",
+    "tag": "DTrace, Oxide",
+    "about": "Bryan Cantrill, co-creator of DTrace and co-founder of Oxide Computer.",
+    "source": "https://en.wikipedia.org/wiki/Bryan_Cantrill"
+  },
+  {
+    "username": "bradfitz",
+    "tag": "memcached, Go",
+    "about": "Brad Fitzpatrick, creator of LiveJournal and memcached, and former Go team member.",
+    "source": "https://news.ycombinator.com/user?id=bradfitz"
+  },
+  {
+    "username": "brendangregg",
+    "tag": "performance",
+    "about": "Brendan Gregg, computer performance expert and author of Systems Performance.",
+    "source": "https://www.brendangregg.com/"
+  },
+  {
+    "username": "burntsushi",
+    "tag": "ripgrep creator",
+    "about": "Andrew Gallant, creator of ripgrep and Rust's regex crate.",
+    "source": "https://burntsushi.net/"
+  },
+  {
+    "username": "colmmacc",
+    "tag": "AWS engineer",
+    "about": "Colm MacCárthaigh, distinguished engineer at Amazon Web Services.",
+    "source": "https://news.ycombinator.com/user?id=colmmacc"
+  },
+  {
+    "username": "cperciva",
+    "tag": "Tarsnap founder",
+    "about": "Colin Percival, founder of Tarsnap.",
+    "source": "https://news.ycombinator.com/user?id=cperciva"
+  },
+  {
+    "username": "dang",
+    "tag": "HN moderator",
+    "about": "Daniel Gackle, who moderates Hacker News.",
+    "source": "https://news.ycombinator.com/item?id=43558671"
+  },
+  {
+    "username": "eastdakota",
+    "tag": "Cloudflare CEO",
+    "about": "Matthew Prince, co-founder and CEO of Cloudflare.",
+    "source": "https://news.ycombinator.com/user?id=eastdakota"
+  },
+  {
+    "username": "FiloSottile",
+    "tag": "Go cryptography",
+    "about": "Filippo Valsorda, cryptography engineer and Go cryptography maintainer.",
+    "source": "https://filippo.io/"
+  },
+  {
+    "username": "ggerganov",
+    "tag": "llama.cpp creator",
+    "about": "Georgi Gerganov, creator of llama.cpp and whisper.cpp.",
+    "source": "https://ggerganov.com/"
+  },
+  {
+    "username": "grellas",
+    "tag": "startup lawyer",
+    "about": "George Grellas, Silicon Valley startup lawyer.",
+    "source": "https://news.ycombinator.com/user?id=grellas"
+  },
+  {
+    "username": "gwern",
+    "tag": "gwern.net",
+    "about": "Gwern Branwen, who writes gwern.net.",
+    "source": "https://news.ycombinator.com/user?id=gwern"
+  },
+  {
+    "username": "hadley",
+    "tag": "ggplot2, tidyverse",
+    "about": "Hadley Wickham, creator of ggplot2 and the tidyverse.",
+    "source": "https://hadley.nz/"
+  },
+  {
+    "username": "jart",
+    "tag": "Cosmopolitan Libc",
+    "about": "Justine Tunney, creator of Cosmopolitan Libc and llamafile.",
+    "source": "https://justine.lol/"
+  },
+  {
+    "username": "jedberg",
+    "tag": "early Reddit",
+    "about": "Jeremy Edberg, who ran Reddit's servers and then reliability at Netflix.",
+    "source": "https://news.ycombinator.com/user?id=jedberg"
+  },
+  {
+    "username": "jeffbarr",
+    "tag": "AWS",
+    "about": "Jeff Barr, long-time AWS evangelist and blogger.",
+    "source": "https://aws.amazon.com/blogs/aws/author/jbarr/"
+  },
+  {
+    "username": "jgrahamc",
+    "tag": "ex-Cloudflare CTO",
+    "about": "John Graham-Cumming, former CTO of Cloudflare.",
+    "source": "https://jgc.org/"
+  },
+  {
+    "username": "jph00",
+    "tag": "fast.ai",
+    "about": "Jeremy Howard, co-founder of fast.ai and Answer.AI.",
+    "source": "https://news.ycombinator.com/user?id=jph00"
+  },
+  {
+    "username": "karpathy",
+    "tag": "AI researcher",
+    "about": "Andrej Karpathy, AI researcher formerly at OpenAI and Tesla.",
+    "source": "https://news.ycombinator.com/user?id=karpathy"
+  },
+  {
+    "username": "kentonv",
+    "tag": "Cloudflare Workers",
+    "about": "Kenton Varda, tech lead of Cloudflare Workers and creator of Cap'n Proto.",
+    "source": "https://news.ycombinator.com/user?id=kentonv"
+  },
+  {
+    "username": "kn0thing",
+    "tag": "Reddit co-founder",
+    "about": "Alexis Ohanian, co-founder of Reddit.",
+    "source": "https://news.ycombinator.com/user?id=kn0thing"
+  },
+  {
+    "username": "matklad",
+    "tag": "rust-analyzer",
+    "about": "Alex Kladov, creator of rust-analyzer.",
+    "source": "https://matklad.github.io/"
+  },
+  {
+    "username": "mitchellh",
+    "tag": "HashiCorp, Ghostty",
+    "about": "Mitchell Hashimoto, co-founder of HashiCorp and creator of Ghostty.",
+    "source": "https://mitchellh.com/"
+  },
+  {
+    "username": "mjg59",
+    "tag": "Linux security",
+    "about": "Matthew Garrett, Linux kernel and security developer.",
+    "source": "https://news.ycombinator.com/user?id=mjg59"
+  },
+  {
+    "username": "mojombo",
+    "tag": "GitHub co-founder",
+    "about": "Tom Preston-Werner, co-founder of GitHub and creator of Gravatar.",
+    "source": "https://news.ycombinator.com/user?id=mojombo"
+  },
+  {
+    "username": "munificent",
+    "tag": "Crafting Interpreters",
+    "about": "Bob Nystrom, author of Crafting Interpreters and Game Programming Patterns.",
+    "source": "https://news.ycombinator.com/user?id=munificent"
+  },
+  {
+    "username": "mwseibel",
+    "tag": "Justin.tv founder",
+    "about": "Michael Seibel, co-founder of Justin.tv and Socialcam, and Y Combinator partner.",
+    "source": "https://news.ycombinator.com/user?id=mwseibel"
+  },
+  {
+    "username": "natfriedman",
+    "tag": "ex-GitHub CEO",
+    "about": "Nat Friedman, former CEO of GitHub.",
+    "source": "https://nat.org/"
+  },
+  {
+    "username": "patio11",
+    "tag": "Bits about Money",
+    "about": "Patrick McKenzie, who writes about financial infrastructure and previously worked at Stripe.",
+    "source": "https://news.ycombinator.com/user?id=patio11"
+  },
+  {
+    "username": "paul",
+    "tag": "Gmail creator",
+    "about": "Paul Buchheit, creator of Gmail.",
+    "source": "https://en.wikipedia.org/wiki/Paul_Buchheit"
+  },
+  {
+    "username": "pc",
+    "tag": "Stripe co-founder",
+    "about": "Patrick Collison, co-founder of Stripe.",
+    "source": "https://news.ycombinator.com/user?id=pc"
+  },
+  {
+    "username": "pg",
+    "tag": "YC co-founder",
+    "about": "Paul Graham, co-founder of Y Combinator and creator of Hacker News.",
+    "source": "https://paulgraham.com/bio.html"
+  },
+  {
+    "username": "rachelbythebay",
+    "tag": "sysadmin writer",
+    "about": "Rachel Kroll, who writes about systems and outages.",
+    "source": "https://news.ycombinator.com/user?id=rachelbythebay"
+  },
+  {
+    "username": "rsc",
+    "tag": "Go",
+    "about": "Russ Cox, long-time technical lead of the Go project.",
+    "source": "https://swtch.com/~rsc/"
+  },
+  {
+    "username": "sama",
+    "tag": "OpenAI CEO",
+    "about": "Sam Altman, CEO of OpenAI and former president of Y Combinator.",
+    "source": "https://en.wikipedia.org/wiki/Sam_Altman"
+  },
+  {
+    "username": "saurik",
+    "tag": "Cydia creator",
+    "about": "Jay Freeman, creator of Cydia.",
+    "source": "https://www.saurik.com/"
+  },
+  {
+    "username": "simonw",
+    "tag": "Django, Datasette",
+    "about": "Simon Willison, creator of Datasette and co-creator of Django.",
+    "source": "https://news.ycombinator.com/user?id=simonw"
+  },
+  {
+    "username": "snowmaker",
+    "tag": "YC partner",
+    "about": "Jared Friedman, Scribd co-founder and Y Combinator partner.",
+    "source": "https://news.ycombinator.com/user?id=snowmaker"
+  },
+  {
+    "username": "spolsky",
+    "tag": "Stack Overflow",
+    "about": "Joel Spolsky, co-founder of Stack Overflow and author of Joel on Software.",
+    "source": "https://news.ycombinator.com/user?id=spolsky"
+  },
+  {
+    "username": "SQLite",
+    "tag": "SQLite creator",
+    "about": "D. Richard Hipp, creator of SQLite and Fossil.",
+    "source": "https://news.ycombinator.com/user?id=SQLite"
+  },
+  {
+    "username": "steveklabnik",
+    "tag": "Rust book author",
+    "about": "Steve Klabnik, co-author of The Rust Programming Language.",
+    "source": "https://steveklabnik.com/"
+  },
+  {
+    "username": "swyx",
+    "tag": "Latent Space",
+    "about": "Shawn Wang, who runs the Latent Space podcast and AI Engineer conference.",
+    "source": "https://news.ycombinator.com/user?id=swyx"
+  },
+  {
+    "username": "sytse",
+    "tag": "GitLab co-founder",
+    "about": "Sid Sijbrandij, co-founder and executive chair of GitLab.",
+    "source": "https://news.ycombinator.com/user?id=sytse"
+  },
+  {
+    "username": "titzer",
+    "tag": "WebAssembly",
+    "about": "Ben Titzer, WebAssembly co-founder and former V8 compiler lead.",
+    "source": "https://news.ycombinator.com/user?id=titzer"
+  },
+  {
+    "username": "tlb",
+    "tag": "YC co-founder",
+    "about": "Trevor Blackwell, co-founder of Y Combinator.",
+    "source": "https://tlb.org/"
+  },
+  {
+    "username": "tomhow",
+    "tag": "HN moderator",
+    "about": "Tom Howard, who moderates Hacker News.",
+    "source": "https://news.ycombinator.com/item?id=43558671"
+  },
+  {
+    "username": "tptacek",
+    "tag": "security",
+    "about": "Thomas Ptacek, security researcher and developer.",
+    "source": "https://sockpuppet.org/"
+  },
+  {
+    "username": "WalterBright",
+    "tag": "D creator",
+    "about": "Walter Bright, creator of the D programming language.",
+    "source": "https://en.wikipedia.org/wiki/Walter_Bright"
+  },
+  {
+    "username": "wesm",
+    "tag": "pandas creator",
+    "about": "Wes McKinney, creator of pandas.",
+    "source": "https://news.ycombinator.com/user?id=wesm"
+  }
+]
