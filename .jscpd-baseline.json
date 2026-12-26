@@ -145,8 +145,8 @@
       "tokens": 87
     },
     "packages/temporal/src/workflows/media/core.ts|packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": {
-      "clones": 5,
-      "tokens": 1519
+      "clones": 6,
+      "tokens": 1387
     }
   }
 }

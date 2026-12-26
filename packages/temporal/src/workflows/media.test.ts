@@ -1,3 +1,4 @@
+import { ApplicationFailure } from "@temporalio/common";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
@@ -768,11 +769,8 @@ test.each(["protected", "cancelled"] as const)(
   60_000,
 );
 
-test("seeding survives incomplete downloads, live source dependencies, and a final guard deferral", async () => {
-  let evaluations = 0;
-  let removals = 0;
-  let finishes = 0;
-  const result = await runScenario({
+const maintainTorrent = (network: Partial<MediaNetworkActivities>) =>
+  runScenario({
     workflow: "maintainMediaTorrentWorkflow",
     args: { operationId: "seed", torrentId: "torrent" },
     files: {
@@ -780,32 +778,64 @@ test("seeding survives incomplete downloads, live source dependencies, and a fin
         throw new Error("Seeding must not stage files");
       },
     },
-    network: {
-      evaluateMediaSeeding: async () => {
-        evaluations++;
-        return evaluations < 3
-          ? {
-              status: "protected",
-              reason:
-                evaluations === 1 ? "download_incomplete" : "source_in_use",
-            }
-          : { status: "removable", reason: null };
-      },
-      removeMediaTorrent: async () => {
-        removals++;
-        return removals === 1
-          ? { status: "protected", reason: "source_dependencies_changed" }
-          : { status: "removed", reason: null };
-      },
-      finishMediaOperation: async () => {
-        finishes++;
-      },
+    network,
+  });
+
+test("seeding survives incomplete downloads, live source dependencies, and a final guard deferral", async () => {
+  let evaluations = 0;
+  let removals = 0;
+  let finishes = 0;
+  const result = await maintainTorrent({
+    evaluateMediaSeeding: async () => {
+      evaluations++;
+      return evaluations < 3
+        ? {
+            status: "protected",
+            reason: evaluations === 1 ? "download_incomplete" : "source_in_use",
+          }
+        : { status: "removable", reason: null };
+    },
+    removeMediaTorrent: async () => {
+      removals++;
+      return removals === 1
+        ? { status: "protected", reason: "source_dependencies_changed" }
+        : { status: "removed", reason: null };
+    },
+    finishMediaOperation: async () => {
+      finishes++;
     },
   });
   expect(result).toEqual({ status: "completed" });
   expect(evaluations).toBe(4);
   expect(removals).toBe(2);
   expect(finishes).toBe(1);
+}, 60_000);
+
+const outage = () => ApplicationFailure.nonRetryable("database unavailable");
+
+test("a download keeps its cleanup through an outage of either step", async () => {
+  let evaluations = 0;
+  let removals = 0;
+  let finishes = 0;
+  const result = await maintainTorrent({
+    evaluateMediaSeeding: async () => {
+      evaluations++;
+      if (evaluations === 1) throw outage();
+      return { status: "removable", reason: null };
+    },
+    removeMediaTorrent: async () => {
+      removals++;
+      if (removals === 1) throw outage();
+      return { status: "removed", reason: null };
+    },
+    finishMediaOperation: async () => {
+      finishes++;
+    },
+  });
+  expect(finishes).toBe(1);
+  expect(result).toEqual({ status: "completed" });
+  expect(evaluations).toBe(3);
+  expect(removals).toBe(2);
 }, 60_000);
 
 test.each(["rolled_back", "protected"] as const)(

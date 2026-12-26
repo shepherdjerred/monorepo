@@ -25,6 +25,7 @@ import {
 import * as cleanup from "./cleanup.ts";
 import * as notifications from "./notifications.ts";
 import * as retention from "./retention.ts";
+import * as torrentCleanup from "./torrent-cleanup.ts";
 import { stageAcquisition } from "./acquisition/staging.ts";
 import { publishAcquisitionFiles } from "./series-pack/publication-flow.ts";
 import { rollbackPublishedSeriesPack } from "./series-pack/bounded-publication.ts";
@@ -335,23 +336,8 @@ export async function installMediaSubtitleWorkflow(input: {
   return finish(input.operationId, subtitleInstallResult(result));
 }
 
-export async function maintainMediaTorrentWorkflow(input: {
-  operationId: string;
-  torrentId: string;
-}): Promise<MediaWorkflowResult> {
-  for (let poll = 0; poll < 100; poll++) {
-    const result = await network.evaluateMediaSeeding(input);
-    if (result.status === "removed")
-      return finish(input.operationId, { status: "completed" });
-    if (result.status === "removable") {
-      const removed = await writes.removeMediaTorrent(input);
-      if (removed.status === "removed")
-        return finish(input.operationId, { status: "completed" });
-    }
-    await sleep("10 minutes");
-  }
-  return continueAsNew<typeof maintainMediaTorrentWorkflow>(input);
-}
+export const maintainMediaTorrentWorkflow =
+  torrentCleanup.maintainMediaTorrentWorkflow;
 
 export const retainMediaWorkflow = retention.retainMediaWorkflow;
 
