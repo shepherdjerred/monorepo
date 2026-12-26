@@ -140,7 +140,7 @@ public static partial class FacetFilterEvaluator
         string trimmed = query.Trim();
         if (trimmed.Length == 0)
             return new ParsedFacetFilter(static (_, _) => true, includesCompleted: false);
-        if (trimmed.StartsWith('{'))
+        if (trimmed.StartsWith('{', StringComparison.Ordinal))
         {
             throw new FacetFilterParseException(
                 FacetFilterErrorKind.InvalidSyntax,
@@ -371,14 +371,14 @@ public static partial class FacetFilterEvaluator
                 return task.Priority == Priority.P4;
         }
 
-        if (term.StartsWith('#'))
+        if (term.StartsWith('#', StringComparison.Ordinal))
         {
             string projectNeedle = Unquote(term[1..]);
             return index.ActiveProjectsById.TryGetValue(task.ProjectId, out Project? project)
                 && project.Name.Contains(projectNeedle, StringComparison.OrdinalIgnoreCase);
         }
 
-        if (term.StartsWith('@'))
+        if (term.StartsWith('@', StringComparison.Ordinal))
         {
             string labelNeedle = Unquote(term[1..]);
             foreach (string labelId in task.LabelIds)
@@ -394,7 +394,7 @@ public static partial class FacetFilterEvaluator
             return false;
         }
 
-        if (term.StartsWith('/'))
+        if (term.StartsWith('/', StringComparison.Ordinal))
         {
             string sectionNeedle = Unquote(term[1..]);
             return task.SectionId is not null

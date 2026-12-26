@@ -128,7 +128,7 @@ public sealed class FacetPresentationWave5Tests
         );
         string clipped = MarkdownPreviewFormatter.ToSingleLinePreview(new string('a', 40), 10);
         Assert.AreEqual(10, clipped.Length);
-        Assert.IsTrue(clipped.EndsWith('…'));
+        Assert.IsTrue(clipped.EndsWith('…', StringComparison.Ordinal));
     }
 
     /// <summary>Covers ShellViewModel Wave 5 workspace properties, week strip, overdue reschedule, and entity CRUD delegations.</summary>

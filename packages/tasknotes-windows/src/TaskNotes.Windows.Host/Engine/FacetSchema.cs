@@ -281,7 +281,7 @@ public sealed class FacetSchema
                     ? BigInteger.Parse(parts[1], CultureInfo.InvariantCulture)
                     : BigInteger.Zero;
             string mantissa = parts[0];
-            int sign = mantissa.StartsWith('-') ? -1 : 1;
+            int sign = mantissa.StartsWith('-', StringComparison.Ordinal) ? -1 : 1;
             if (sign < 0)
                 mantissa = mantissa[1..];
             int dot = mantissa.IndexOf('.', StringComparison.Ordinal);
