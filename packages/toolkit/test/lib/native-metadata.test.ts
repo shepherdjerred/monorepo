@@ -40,6 +40,9 @@ plugin({
         resolveCredentials(names) {
           throw new Error("credential-resolver-sentinel:" + names.join(","));
         },
+        resolveCredentialValues(names) {
+          throw new Error("credential-resolver-sentinel:" + names.join(","));
+        },
       },
     }));
   },

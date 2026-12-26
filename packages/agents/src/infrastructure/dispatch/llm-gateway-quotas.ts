@@ -171,7 +171,7 @@ function mapUpstreamSnapshot(
 }
 
 /** The latest reading of each provider that has one. */
-function measuredSnapshots(
+export function mapUpstreamQuotaSnapshots(
   rows: readonly UpstreamQuotaSnapshot[],
 ): ProviderQuotaSnapshot[] {
   const latestByProvider = new Map<DispatchProvider, UpstreamQuotaSnapshot>();
@@ -244,7 +244,7 @@ export function createLlmGatewayQuotaSource(
       }
       const raw: unknown = await response.json();
       const parsed = UpstreamQuotasResponseSchema.safeParse(raw);
-      return parsed.success ? measuredSnapshots(parsed.data) : null;
+      return parsed.success ? mapUpstreamQuotaSnapshots(parsed.data) : null;
     } catch {
       return null;
     }
