@@ -1,6 +1,7 @@
 import path from "node:path";
 import { defineConfig, mergeConfig } from "vitest/config";
 import { z } from "zod";
+import { runDeadline } from "./tests/e2e/harness/external/run-deadline.ts";
 
 // The repository-wide Vitest config is untyped TypeScript; loading it by a
 // computed path keeps it out of this package's strict type program.
@@ -24,6 +25,11 @@ export function paperTestConfig(include: string[]) {
     typeof Bun === "undefined"
       ? undefined
       : Bun.env["CI_JUNIT_REPORT_PATH"]?.trim();
+  // The nightly trial sets a deadline so a slow run still reports its results.
+  const deadline =
+    typeof Bun === "undefined"
+      ? undefined
+      : Bun.env["STORM_E2E_DEADLINE_MINUTES"];
   return mergeConfig(
     rootConfig,
     defineConfig({
@@ -31,7 +37,15 @@ export function paperTestConfig(include: string[]) {
         include,
         ...(junitPath !== undefined && junitPath.length > 0
           ? {
-              reporters: ["default", ["junit", { outputFile: junitPath }]],
+              reporters: [
+                "default",
+                ["junit", { outputFile: junitPath }],
+                ...(deadline === undefined
+                  ? []
+                  : [
+                      runDeadline(z.coerce.number().positive().parse(deadline)),
+                    ]),
+              ],
             }
           : {}),
         globalSetup: [

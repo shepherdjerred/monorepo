@@ -224,12 +224,32 @@ describe("nightly design audit", () => {
       limit: 1,
       group: SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
     });
-    const audit = step.commands.find((command) =>
-      command.includes("test:e2e:ci"),
+    expect(step.commands[0]).toBe(
+      "MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh",
     );
-    expect(audit).toBe(
+    expect(step.commands[1]?.split("\n")).toContain(
       "bun --no-install run --cwd packages/scout-for-lol/packages/design-audit test:e2e:ci || audit_status=$?",
     );
+  });
+
+  test("sends its results to Test Engine, which no pull-request audit can", () => {
+    expect(step.commands).toHaveLength(2);
+    expect(step.commands[1]).toContain(
+      `run-with-diagnostics.ts ${SCOUT_DESIGN_AUDIT_NIGHTLY_KEY} --`,
+    );
+    expect(step.environment).toHaveProperty("TEST_ENGINE_INGEST_URL");
+    expect(step.secrets?.map((grant) => grant.env).toSorted()).toEqual([
+      "GITHUB_DOWNLOAD_TOKEN",
+      "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
+      "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
+      "TEST_ENGINE_INGEST_TOKEN",
+    ]);
+    for (const pullRequest of scoutDesignAuditPullRequestSteps(TEST_IMAGES)) {
+      expect(pullRequest.environment).toBeUndefined();
+      expect(pullRequest.commands.join("\n")).not.toContain(
+        "run-with-diagnostics",
+      );
+    }
   });
 
   test("is not part of the ordinary graph", () => {

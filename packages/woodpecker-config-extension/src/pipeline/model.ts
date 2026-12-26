@@ -151,10 +151,10 @@ export type CiStep = {
   /**
    * Treat a non-zero exit as advisory rather than failing the build.
    *
-   * Reserved for optional scanners whose FINDINGS must not block a merge.
-   * Note this also swallows scanner crashes; distinguish findings from
-   * crashes by exit code inside the command itself rather than relying on
-   * this flag alone.
+   * For optional scanners whose FINDINGS must not block a merge, and for a
+   * nightly trial that measures a suite before it may fail the night. Note
+   * this also swallows crashes; distinguish findings from crashes by exit code
+   * inside the command itself rather than relying on this flag alone.
    */
   readonly allowFailure?: boolean;
   /** The workflow needs no source checkout. */

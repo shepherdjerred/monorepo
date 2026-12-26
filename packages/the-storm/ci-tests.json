@@ -36,6 +36,7 @@
         "tests/server-files.test.ts",
         "tests/server-facing.test.ts",
         "tests/external-server.test.ts",
+        "tests/run-deadline.test.ts",
         "tools/sandbox-qualification",
         "tests/capacity/capacity-bars.test.ts",
         "tests/capacity/runtime.test.ts",
@@ -101,11 +102,11 @@
   "excludedSuites": [
     {
       "path": "tests/e2e",
-      "reason": "The nightly paper-smoke-nightly Woodpecker workflow (not pull requests) runs only plugin.e2e.test.ts and server.e2e.test.ts through test:smoke. The committer runs applicable extended gameplay checks locally through test:e2e. The reporting task does not start Paper."
+      "reason": "The nightly paper-smoke-nightly Woodpecker workflow (not pull requests) runs only plugin.e2e.test.ts and server.e2e.test.ts through test:smoke. The nightly paper-e2e-nightly trial runs the rest through test:e2e and only reports its failures. The reporting task does not start Paper."
     },
     {
       "path": "tests/full",
-      "reason": "The committer runs applicable all-module acceptance checks locally through test:full with disposable world fixtures. This extended Minecraft suite does not run in CI."
+      "reason": "The nightly paper-full-nightly trial (not pull requests) runs this all-module suite through test:full and only reports its failures. The committer runs it locally when it directly proves a change."
     },
     {
       "path": "tests/startup",

@@ -426,6 +426,7 @@ lane (`playwright-e2e` is `defaultBranchOnly`, with a `pullRequestInclude` excep
 group, holds only the checkout download grant, and shares the request's
 draft-priority PR-pool routing. The dispatcher treats the pipeline as green only
 when both required workflows are present and succeed, so a red or missing `paper-smoke-nightly` fails the night.
+Two more Paper workflows, `paper-e2e-nightly` and `paper-full-nightly`, set `allowFailure`: their test failures reach Test Engine but leave the night green.
 
 Woodpecker starts the manual pipeline at main's tip. When `CI_EXTENDED_SOURCE`
 is the tip, the workflow runs there. When it is behind the tip but still the
