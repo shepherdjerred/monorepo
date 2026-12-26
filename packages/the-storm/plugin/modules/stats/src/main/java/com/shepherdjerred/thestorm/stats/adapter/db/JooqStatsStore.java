@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.stats.adapter.db;
 
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_LIVEMAP_HIDDEN;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OPEN_SESSION;
-import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OUTBOX;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_JOURNEY;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_MILESTONES;
@@ -39,7 +38,6 @@ public final class JooqStatsStore implements StatsStore {
 
   private final StormDatabase database;
   private final StatsOutbox outbox;
-  private final int maxOutboxEvents;
 
   public JooqStatsStore(StormDatabase database) {
     this(database, DEFAULT_MAX_OUTBOX_EVENTS);
@@ -56,8 +54,7 @@ public final class JooqStatsStore implements StatsStore {
       throw new IllegalArgumentException("maxOutboxEvents must be positive");
     }
     this.database = database;
-    this.outbox = new StatsOutbox(database);
-    this.maxOutboxEvents = maxOutboxEvents;
+    this.outbox = new StatsOutbox(database, maxOutboxEvents);
   }
 
   @Override
@@ -76,10 +73,10 @@ public final class JooqStatsStore implements StatsStore {
                 .execute();
           }
           for (var draft : write.events()) {
-            enqueueDraft(dsl, draft);
+            outbox.enqueueDraft(dsl, draft);
           }
           if (!write.events().isEmpty()) {
-            trimOutbox(dsl);
+            outbox.trim(dsl);
           }
           return true;
         })
@@ -110,7 +107,7 @@ public final class JooqStatsStore implements StatsStore {
                 null,
                 null,
                 null);
-        insertOutbox(
+        outbox.insert(
             dsl,
             UUID.fromString(ended.eventId()),
             row.getCheckpointMs(),
@@ -118,7 +115,7 @@ public final class JooqStatsStore implements StatsStore {
       }
       if (!openRows.isEmpty()) {
         dsl.deleteFrom(STATS_OPEN_SESSION).execute();
-        trimOutbox(dsl);
+        outbox.trim(dsl);
       }
       return openRows.size();
     });
@@ -576,69 +573,6 @@ public final class JooqStatsStore implements StatsStore {
         .set(STATS_OPEN_SESSION.CONNECTED_MS, row.connectedMs())
         .set(STATS_OPEN_SESSION.ACTIVE_MS, row.activeMs())
         .execute();
-  }
-
-  private static void enqueueDraft(DSLContext dsl, StatsWrite.OutboxDraft draft) {
-    StatsWire.IngestEvent event =
-        switch (draft) {
-          case StatsWrite.OutboxDraft.Ready ready -> ready.wireEvent();
-          case StatsWrite.OutboxDraft.SessionStartNeedsFirstSeen pending -> {
-            var storedFirstSeen =
-                dsl.select(STATS_PLAYER.FIRST_SEEN_MS)
-                    .from(STATS_PLAYER)
-                    .where(STATS_PLAYER.PLAYER_UUID.eq(pending.playerUuid().toString()))
-                    .fetchOne(STATS_PLAYER.FIRST_SEEN_MS);
-            long firstSeenMs =
-                storedFirstSeen == null ? pending.occurredAt().toEpochMilli() : storedFirstSeen;
-            yield new StatsWire.SessionStartedEvent(
-                "session_started",
-                pending.eventId().toString(),
-                pending.occurredAt().toString(),
-                pending.sessionId().toString(),
-                pending.playerUuid().toString(),
-                pending.playerName(),
-                Instant.ofEpochMilli(firstSeenMs).toString(),
-                pending.platform(),
-                pending.clientVersion(),
-                pending.clientBrand(),
-                pending.joinAddress(),
-                pending.countryCode(),
-                pending.countryName());
-          }
-        };
-    insertOutbox(
-        dsl, draft.eventId(), draft.occurredAt().toEpochMilli(), JSON.writeValueAsString(event));
-  }
-
-  private static void insertOutbox(
-      DSLContext dsl, UUID eventId, long occurredMs, String eventJson) {
-    dsl.insertInto(STATS_OUTBOX)
-        .columns(STATS_OUTBOX.EVENT_ID, STATS_OUTBOX.OCCURRED_MS, STATS_OUTBOX.EVENT_JSON)
-        .values(eventId.toString(), occurredMs, eventJson)
-        .onConflict(STATS_OUTBOX.EVENT_ID)
-        .doNothing()
-        .execute();
-  }
-
-  private void trimOutbox(DSLContext dsl) {
-    int count = dsl.fetchCount(STATS_OUTBOX);
-    if (count > maxOutboxEvents) {
-      int excess = count - maxOutboxEvents;
-      dsl.deleteFrom(STATS_OUTBOX)
-          .where(
-              STATS_OUTBOX.SEQ.in(
-                  dsl.select(STATS_OUTBOX.SEQ)
-                      .from(STATS_OUTBOX)
-                      // Staff journal checkpoints cannot be rewound after an outbox trim.
-                      // Retain those events until the receiving service acknowledges them.
-                      .where(
-                          DSL.condition(
-                              "json_extract({0}, '$.type') NOT IN ('staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset')",
-                              STATS_OUTBOX.EVENT_JSON))
-                      .orderBy(STATS_OUTBOX.SEQ.asc())
-                      .limit(excess)))
-          .execute();
-    }
   }
 
   private static Optional<UUID> tryParseUuid(String candidate) {

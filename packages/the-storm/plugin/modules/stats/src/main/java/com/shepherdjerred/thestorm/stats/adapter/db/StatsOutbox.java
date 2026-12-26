@@ -2,23 +2,93 @@ package com.shepherdjerred.thestorm.stats.adapter.db;
 
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OUTBOX;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OUTBOX_QUARANTINE;
+import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.stats.app.StatsStore.PendingEvent;
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.app.StatsWrite;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 import org.slf4j.Logger;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Queued events: read, acknowledged, or set aside when storm-stats refuses them. */
 final class StatsOutbox {
-  private final StormDatabase database;
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  StatsOutbox(StormDatabase database) {
+  private final StormDatabase database;
+  private final int maxEvents;
+
+  StatsOutbox(StormDatabase database, int maxEvents) {
     this.database = database;
+    this.maxEvents = maxEvents;
+  }
+
+  void enqueueDraft(DSLContext dsl, StatsWrite.OutboxDraft draft) {
+    StatsWire.IngestEvent event =
+        switch (draft) {
+          case StatsWrite.OutboxDraft.Ready ready -> ready.wireEvent();
+          case StatsWrite.OutboxDraft.SessionStartNeedsFirstSeen pending -> {
+            var storedFirstSeen =
+                dsl.select(STATS_PLAYER.FIRST_SEEN_MS)
+                    .from(STATS_PLAYER)
+                    .where(STATS_PLAYER.PLAYER_UUID.eq(pending.playerUuid().toString()))
+                    .fetchOne(STATS_PLAYER.FIRST_SEEN_MS);
+            long firstSeenMs =
+                storedFirstSeen == null ? pending.occurredAt().toEpochMilli() : storedFirstSeen;
+            yield new StatsWire.SessionStartedEvent(
+                "session_started",
+                pending.eventId().toString(),
+                pending.occurredAt().toString(),
+                pending.sessionId().toString(),
+                pending.playerUuid().toString(),
+                pending.playerName(),
+                Instant.ofEpochMilli(firstSeenMs).toString(),
+                pending.platform(),
+                pending.clientVersion(),
+                pending.clientBrand(),
+                pending.joinAddress(),
+                pending.countryCode(),
+                pending.countryName());
+          }
+        };
+    insert(dsl, draft.eventId(), draft.occurredAt().toEpochMilli(), JSON.writeValueAsString(event));
+  }
+
+  void insert(DSLContext dsl, UUID eventId, long occurredMs, String eventJson) {
+    dsl.insertInto(STATS_OUTBOX)
+        .columns(STATS_OUTBOX.EVENT_ID, STATS_OUTBOX.OCCURRED_MS, STATS_OUTBOX.EVENT_JSON)
+        .values(eventId.toString(), occurredMs, eventJson)
+        .onConflict(STATS_OUTBOX.EVENT_ID)
+        .doNothing()
+        .execute();
+  }
+
+  void trim(DSLContext dsl) {
+    int count = dsl.fetchCount(STATS_OUTBOX);
+    if (count > maxEvents) {
+      int excess = count - maxEvents;
+      dsl.deleteFrom(STATS_OUTBOX)
+          .where(
+              STATS_OUTBOX.SEQ.in(
+                  dsl.select(STATS_OUTBOX.SEQ)
+                      .from(STATS_OUTBOX)
+                      // Staff journal checkpoints cannot be rewound after an outbox trim.
+                      // Retain those events until the receiving service acknowledges them.
+                      .where(
+                          DSL.condition(
+                              "json_extract({0}, '$.type') NOT IN ('staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset')",
+                              STATS_OUTBOX.EVENT_JSON))
+                      .orderBy(STATS_OUTBOX.SEQ.asc())
+                      .limit(excess)))
+          .execute();
+    }
   }
 
   CompletableFuture<List<PendingEvent>> pending(int limit) {
