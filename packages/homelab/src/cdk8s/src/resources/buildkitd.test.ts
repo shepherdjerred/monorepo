@@ -107,7 +107,7 @@ describe("buildkitd daemon image", () => {
       disableResourceNameHashes: true,
     });
     createBuildkitdDeployment(chart);
-    expect(daemonImage(chart)).toMatch(/^moby\/buildkit:v0\.35\.1@sha256:/u);
+    expect(daemonImage(chart)).toMatch(/^moby\/buildkit:v0\.35\.2@sha256:/u);
   });
 
   it("binds the rewrite-reuse image through its Delivery recipe", () => {

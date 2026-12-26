@@ -1,7 +1,7 @@
 # The upstream 3.6.0 plugin with GUID-based restore, rotation, expiry sweep
 # and age encryption of streams and backup metadata.
 ARG SMOKE_SOURCE=image
-FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS builder
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/openebs/velero-plugin.git \
   && git fetch --depth 1 origin cea57783e3ed887d2b7b0e7bafc436ff26bd9a7b \

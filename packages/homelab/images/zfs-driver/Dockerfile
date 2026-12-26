@@ -1,6 +1,6 @@
 # Preserve OpenEBS 2.11.2 and its runtime utilities; change only the netcat stream bounds.
 ARG SMOKE_SOURCE=image
-FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS builder
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/openebs/zfs-localpv.git \
   && git fetch --depth 1 origin 24bbd8942d5fba8897e83a2c69b532c0215157da \
