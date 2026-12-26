@@ -139,7 +139,11 @@ function pageRequests(method: string, outcome: string): string {
 
 test("page alert summaries escape Prometheus templates for Helm", () => {
   const rules = getMediaRuleGroups().flatMap((group) => group.rules ?? []);
-  for (const alert of ["MediaPageRequestsFailing", "MediaPageRequestsSlow"]) {
+  for (const alert of [
+    "MediaPageRequestsFailing",
+    "MediaPageRequestsSlow",
+    "MediaPageRequestsRefused",
+  ]) {
     const summary = rules.find((rule) => rule.alert === alert)?.annotations?.[
       "summary"
     ];
@@ -151,10 +155,12 @@ test("page alert summaries escape Prometheus templates for Helm", () => {
   }
 });
 
-test("page alerts fire on repeated failures and slow reads, not on one bad answer", async () => {
+test("page alerts fire on repeated failures, slow reads, and refused reads, not on one bad answer", async () => {
   const failing = requireMediaExpression("MediaPageRequestsFailing");
   const slow = requireMediaExpression("MediaPageRequestsSlow");
+  const refused = requireMediaExpression("MediaPageRequestsRefused");
   const failed = '{namespace="media",method="GET",route="/api/v1/requests"}';
+  const readRoute = '{namespace="media",route="/api/v1/requests"}';
   const cases = [
     {
       expr: failing,
@@ -175,8 +181,25 @@ test("page alerts fire on repeated failures and slow reads, not on one bad answe
       expr: slow,
       input: pageRequests("GET", "slow"),
       values: "0x30 9x50",
-      labels: '{namespace="media",route="/api/v1/requests"}',
+      labels: readRoute,
       value: 9,
+    },
+    {
+      expr: refused,
+      input: pageRequests("GET", "refused"),
+      values: "0x10 1x30",
+    },
+    {
+      expr: refused,
+      input: pageRequests("POST", "refused"),
+      values: "0x10 3x30",
+    },
+    {
+      expr: refused,
+      input: pageRequests("GET", "refused"),
+      values: "0x10 3x30",
+      labels: readRoute,
+      value: 3,
     },
   ];
   await runPromtoolFixture({
@@ -188,7 +211,7 @@ test("page alerts fire on repeated failures and slow reads, not on one bad answe
       promql_expr_test: [
         {
           expr: `round(${entry.expr})`,
-          eval_time: entry.expr === failing ? "35m" : "65m",
+          eval_time: entry.expr === slow ? "65m" : "35m",
           exp_samples:
             entry.labels === undefined
               ? []
