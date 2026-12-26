@@ -86,6 +86,9 @@ const workflowTypes: Readonly<Record<string, string>> = {
   cleanup_upgrade: "cleanupMediaUpgradeWorkflow",
 };
 
+/** Every kind of job a worker can still run. */
+export const startableKinds: readonly string[] = Object.keys(workflowTypes);
+
 export function createOutboxActivities(
   database: Database,
   start: WorkflowStarter,

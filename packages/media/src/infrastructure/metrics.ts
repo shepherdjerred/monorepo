@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Database } from "./database.ts";
+import { countOwnerReviews } from "./system/owner-review.ts";
 import { visibilityMetrics } from "./visibility/metrics.ts";
 import { readCapacityView } from "./capacity/read.ts";
 import { renderCapacityMetrics } from "./capacity/metrics.ts";
@@ -11,14 +12,13 @@ export async function renderMediaMetrics(
   const pending = await database.outboxCommand.count({
     where: { dispatchedAt: null },
   });
+  // A command can be written long before it is due, so its age starts then.
   const oldest = await database.outboxCommand.findFirst({
     where: { dispatchedAt: null },
-    orderBy: { createdAt: "asc" },
-    select: { createdAt: true },
+    orderBy: { availableAt: "asc" },
+    select: { availableAt: true },
   });
-  const uncertain = await database.operation.count({
-    where: { status: "reconciling" },
-  });
+  const uncertain = await countOwnerReviews(database);
   const runtime = await database.mediaRuntimeState.findUniqueOrThrow({
     where: { id: "singleton" },
   });
@@ -51,7 +51,7 @@ export async function renderMediaMetrics(
     media_outbox_oldest_age_seconds:
       oldest === null
         ? 0
-        : Math.max(0, (Date.now() - oldest.createdAt.getTime()) / 1000),
+        : Math.max(0, (Date.now() - oldest.availableAt.getTime()) / 1000),
     media_operations_reconciling: uncertain,
     media_watch_evidence_required:
       watch.required > 0n && runtime.mode === "active" ? 1 : 0,
