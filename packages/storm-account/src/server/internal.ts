@@ -1,10 +1,10 @@
 import { reportServerError } from "@shepherdjerred/bugsink-config/server";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { Acknowledgement, PlayerId, Snapshot } from "#account/contract.ts";
 import { bearerMatches } from "./auth.ts";
-import { validSnapshot } from "./catalog.ts";
+import { snapshotProblem } from "./catalog.ts";
 import type { ChangeQueue } from "./change-queue.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 
@@ -12,6 +12,13 @@ const Wait = z
   .string()
   .regex(/^(?:\d|[12]\d|30)$/u)
   .transform(Number);
+
+/** The game server is the only caller, so the reason goes back to its report. */
+function invalidSnapshot(c: Context, reason: string) {
+  const bounded = reason.slice(0, 500);
+  console.error(`Storm Account refused a settings snapshot: ${bounded}`);
+  return c.json({ error: "invalid_snapshot", reason: bounded }, 400);
+}
 
 export function internalApp(
   queue: ChangeQueue,
@@ -43,12 +50,19 @@ export function internalApp(
 
   app.put("/internal/v1/players/:uuid/settings", async (c) => {
     const id = PlayerId.safeParse(c.req.param("uuid"));
+    if (!id.success) return invalidSnapshot(c, "player ID is not a UUID");
     const body = Snapshot.safeParse(
       await c.req.json<unknown>().catch(() => null),
     );
-    if (!id.success || !body.success || !validSnapshot(body.data)) {
-      return c.json({ error: "invalid_snapshot" }, 400);
+    if (!body.success) {
+      const paths = body.error.issues.map((issue) => issue.path.join("."));
+      return invalidSnapshot(
+        c,
+        `invalid field ${paths.map((path) => path || "(body)").join(", ")}`,
+      );
     }
+    const problem = snapshotProblem(body.data);
+    if (problem !== null) return invalidSnapshot(c, problem);
     queue.store.replaceSnapshot(id.data.toLowerCase(), body.data);
     return c.body(null, 204);
   });

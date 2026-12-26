@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   Acknowledgement,
   Change,
+  PlayerId,
   SettingValue,
   Snapshot,
   type NewChange,
@@ -79,7 +80,7 @@ export class AccountStore {
       .get(sessionHash(token), now);
     return result === null
       ? null
-      : z.object({ player_id: z.uuid() }).parse(result).player_id;
+      : z.object({ player_id: PlayerId }).parse(result).player_id;
   }
 
   signOut(token: string): void {
@@ -177,7 +178,7 @@ export class AccountStore {
       const row = z
         .object({
           id: z.uuid(),
-          playerId: z.uuid(),
+          playerId: PlayerId,
           key: z.string(),
           value: z.string(),
         })
@@ -200,7 +201,7 @@ export class AccountStore {
         const row = z
           .object({
             key: z.string(),
-            player_id: z.uuid(),
+            player_id: PlayerId,
             ack: z.string().nullable(),
           })
           .parse(raw);

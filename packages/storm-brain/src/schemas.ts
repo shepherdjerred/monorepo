@@ -7,6 +7,8 @@ import { z } from "zod";
  */
 
 const IsoDateTime = z.iso.datetime();
+/** Floodgate gives Bedrock players version-0 IDs, which `z.uuid()` rejects. */
+const PlayerId = z.guid();
 
 const ChatLineSchema = z.strictObject({
   text: z.string().min(1).max(2000),
@@ -15,8 +17,8 @@ const ChatLineSchema = z.strictObject({
 
 export const ClassifyRequestSchema = z.strictObject({
   player: z.strictObject({
-    id: z.uuid(),
-    name: z.string().min(1).max(16),
+    id: PlayerId,
+    name: z.string().min(1).max(32),
   }),
   /** The suspicious line and its context, newest first. */
   lines: z.array(ChatLineSchema).min(1).max(8),
@@ -74,7 +76,7 @@ const TriageSnapshotSchema = z.strictObject({
 
 const TicketSchema = z.strictObject({
   id: z.number().int().positive(),
-  reporter: z.uuid(),
+  reporter: PlayerId,
   categoryId: z.string().min(1).max(32),
   statusId: z.string().min(1).max(32),
   priorityId: z.string().min(1).max(32),
@@ -82,13 +84,13 @@ const TicketSchema = z.strictObject({
   location: LocationSchema.nullable(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
-  claimer: z.uuid().nullable(),
+  claimer: PlayerId.nullable(),
   triage: TriageSnapshotSchema.nullable(),
 });
 
 const CommentSchema = z.strictObject({
   id: z.number().int().positive(),
-  author: z.uuid(),
+  author: PlayerId,
   staffOnly: z.boolean(),
   body: z.string().min(1).max(2000),
   at: IsoDateTime,
@@ -134,7 +136,7 @@ export type TriageResponse = z.infer<typeof TriageResponseSchema>;
 
 export const WelcomeRequestSchema = z.strictObject({
   player: z.strictObject({
-    id: z.uuid(),
+    id: PlayerId,
     name: z.string().min(1).max(32),
   }),
   onlinePlayers: z.array(z.string().min(1).max(32)).max(50),

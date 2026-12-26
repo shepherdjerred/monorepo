@@ -108,12 +108,14 @@ export const webCategories = catalog.categories
   }))
   .filter((category) => category.settings.length > 0);
 
-export function validSnapshot(snapshot: Snapshot): boolean {
-  return Object.entries(snapshot.settings).every(([key, entry]) => {
+/** Why the catalog refuses a snapshot, naming the setting but not its value. */
+export function snapshotProblem(snapshot: Snapshot): string | null {
+  for (const [key, entry] of Object.entries(snapshot.settings)) {
     const definition = webSettings.get(key);
-    return (
-      definition !== undefined &&
-      (entry.status === "unavailable" || accepts(definition, entry.value))
-    );
-  });
+    if (definition === undefined) return `unknown setting ${key}`;
+    if (entry.status === "available" && !accepts(definition, entry.value)) {
+      return `unaccepted value for ${key}`;
+    }
+  }
+  return null;
 }
