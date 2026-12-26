@@ -132,7 +132,7 @@ export function promotionTransport(input: {
       return await input.enabled();
     },
     now: Date.now,
-    capture: async () => {
+    capture: async (post) => {
       if (builtByBitReceipt !== undefined) return builtByBitReceipt;
       if (browser === undefined) {
         if (discordTransport === undefined)
@@ -140,16 +140,17 @@ export function promotionTransport(input: {
         return discordTransport.capture();
       }
       if (input.target.id.startsWith("reddit-")) {
-        if (expectedReceipt === null)
+        const selected = post ?? expectedReceipt;
+        if (selected === null)
           throw new Error("Public capture requires the selected receipt");
-        const page = await browser.receiptSnapshot();
+        const { url } = post ?? (await browser.receiptSnapshot());
         return capturePublicRedditReceipt({
           target: input.target,
-          url: page.url,
+          url,
           ...promotionBrowserConnection(),
           signal: input.signal,
           saveEvidence,
-          expectedQuote: expectedReceipt.quote,
+          expectedQuote: selected.quote,
           beforeRedditNavigation: input.beforeRedditNavigation,
         });
       }

@@ -35,3 +35,9 @@ export const focusedControlScript = String.raw`(() => {
     inPicker,
   };
 })()`;
+
+/** Newest posts first. Only IDs and times leave the page, never its text. */
+export const redditPublicFeedScript = `[...document.querySelectorAll("shreddit-post")].map((post) => ({
+  id: post.id.replace(/^t3_/, ""),
+  createdAt: post.getAttribute("created-timestamp"),
+}))`;

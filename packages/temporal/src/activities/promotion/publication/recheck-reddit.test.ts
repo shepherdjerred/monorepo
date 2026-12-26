@@ -44,7 +44,8 @@ it("holds a later Reddit removal while preserving the original receipt", async (
     ],
   }));
   capture.mockResolvedValue({
-    text: "Sorry, this post was removed by Reddit’s filters.",
+    removed: true,
+    missingFromFeed: false,
     screenshotKey: "late-removal.png",
   });
   await expect(
@@ -60,6 +61,7 @@ it("holds a later Reddit removal while preserving the original receipt", async (
     expect.objectContaining({
       url: receiptUrl,
       expectedQuote: "The Storm SMP",
+      checkFeed: true,
     }),
   );
   const latest = await readPromotionState(store, target.id);
