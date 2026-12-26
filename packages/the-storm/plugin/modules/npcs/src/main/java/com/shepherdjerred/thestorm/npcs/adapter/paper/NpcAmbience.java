@@ -86,6 +86,11 @@ final class NpcAmbience {
     }
   }
 
+  /** Holds chatter back from a player who just joined, whose chat is already busy. */
+  void quietPlayer(UUID playerId, long tick) {
+    director.markHeard(playerId, tick);
+  }
+
   void forgetPlayer(UUID playerId) {
     director.forgetPlayer(playerId);
   }

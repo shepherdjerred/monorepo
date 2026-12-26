@@ -115,6 +115,8 @@ public final class ForumPaper implements Listener, AutoCloseable {
   public void joined(PlayerJoinEvent event) {
     var player = event.getPlayer();
     if (!Humans.isHuman(player)) return;
+    // A first join already has a full chat; the news waits for the next visit.
+    var returning = player.hasPlayedBefore();
     var _ =
         forum
             .latest()
@@ -122,7 +124,7 @@ public final class ForumPaper implements Listener, AutoCloseable {
                 latest -> {
                   if (closed) return;
                   announcement = latest;
-                  if (player.isOnline()) {
+                  if (returning && player.isOnline()) {
                     latest.ifPresent(item ->
                         player.sendMessage(
                             HouseStyle.info(

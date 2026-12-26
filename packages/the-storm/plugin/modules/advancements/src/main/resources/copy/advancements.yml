@@ -78,7 +78,6 @@ survival:
   world_title: "Visit {name}"
   world_description: "Visit {name}."
   world_names:
-    world: "Spawn"
     map2: "Main Map 2"
     frontier: "Frontier"
     skylands: "Skylands"

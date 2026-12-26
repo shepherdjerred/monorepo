@@ -63,10 +63,7 @@ client:
   me_on_map: "Me on LiveMap"
   web_settings: "Web Settings"
   shortcuts_disabled: "The shortcuts are unavailable right now. You can still type the commands."
-  town_prefix: "[{town}] "
   online: "{count}/{capacity} online"
-  world: "World: {world}"
-  season: "Season: {events}"
 forum:
   player_command: "Run /forum link as your Minecraft player."
   code_prompt: "Enter the one-time code shown on the forum."

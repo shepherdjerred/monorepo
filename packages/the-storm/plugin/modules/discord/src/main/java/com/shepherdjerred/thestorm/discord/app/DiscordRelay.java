@@ -280,13 +280,10 @@ public final class DiscordRelay {
   }
 
   /** Posts a death, given the game's final plain death message. */
-  public void onDeath(String deathMessage, UUID player, String name) {
+  public void onDeath(String deathMessage) {
     var text = DiscordText.forDiscord(deathMessage);
     if (!text.isEmpty()) {
-      postWithLinks(
-          config.messages().deathTemplate().render(Map.of("message", text)),
-          PublicLinks.playerOnMap(name),
-          PublicLinks.profile(player));
+      post(config.messages().deathTemplate().render(Map.of("message", text)));
     }
   }
 
@@ -460,7 +457,7 @@ public final class DiscordRelay {
                 "tier", DiscordText.forDiscord(run.tier()),
                 "wave", Integer.toString(run.furthest()),
                 "players", String.join(", ", players)));
-    postWithLinks(text, PublicLinks.MAP, PublicLinks.STATS);
+    post(text);
     directMessage(run.players().stream().map(ArenaRunResult.Player::id).toList(), text);
   }
 
@@ -498,17 +495,15 @@ public final class DiscordRelay {
   }
 
   /** Posts a completed story or questline quest. */
-  public void onQuestMilestone(UUID player, String name, String quest) {
-    postWithLinks(
+  public void onQuestMilestone(String name, String quest) {
+    post(
         config
             .messages()
             .questMilestoneTemplate()
             .render(
                 Map.of(
                     "player", DiscordText.forDiscord(name),
-                    "quest", DiscordText.forDiscord(quest))),
-        PublicLinks.playerOnMap(name),
-        PublicLinks.profile(player));
+                    "quest", DiscordText.forDiscord(quest))));
   }
 
   /** Posts a skill level up that crossed a configured milestone; other level ups are dropped. */
@@ -710,7 +705,7 @@ public final class DiscordRelay {
                     .render(
                         Map.of(
                             "map", map, "players", names(result.players()), "duration", length)));
-    postWithLinks(text, PublicLinks.MAP, PublicLinks.STATS);
+    post(text);
     directMessage(result.humans(), text);
   }
 
@@ -962,6 +957,7 @@ public final class DiscordRelay {
     gateway.post(DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
   }
 
+  /** For rare posts about a place worth opening on the map. Frequent posts go out bare. */
   private void postWithLinks(String text, String map, String stats) {
     var links = DiscordCopy.relayPostLinks(map, stats);
     gateway.post(DiscordText.truncate(text, DiscordText.DISCORD_LIMIT - links.length()) + links);

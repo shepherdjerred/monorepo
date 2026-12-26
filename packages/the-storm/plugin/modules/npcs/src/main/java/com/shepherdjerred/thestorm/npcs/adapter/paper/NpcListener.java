@@ -24,6 +24,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -193,10 +194,17 @@ final class NpcListener implements Listener {
   }
 
   @EventHandler
+  void onJoin(PlayerJoinEvent event) {
+    if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getPlayer())) return;
+    world.withAmbience(
+        (ambience, now) -> ambience.quietPlayer(event.getPlayer().getUniqueId(), now));
+  }
+
+  @EventHandler
   void onQuit(PlayerQuitEvent event) {
     if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getPlayer())) return;
     talk.forget(event.getPlayer());
     markers.forget(event.getPlayer());
-    world.forgetPlayer(event.getPlayer().getUniqueId());
+    world.withAmbience((ambience, now) -> ambience.forgetPlayer(event.getPlayer().getUniqueId()));
   }
 }

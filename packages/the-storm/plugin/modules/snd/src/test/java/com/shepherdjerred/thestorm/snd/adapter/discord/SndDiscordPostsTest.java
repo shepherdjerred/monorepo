@@ -125,8 +125,7 @@ final class SndDiscordPostsTest {
             "S&D: **Alice** is on a killstreak of **4** (supply crate)!",
             "S&D: **Alice** is last man standing for **Red Team**!",
             "S&D: **Blue Team**'s bomb exploded!",
-            "Search and Destroy on **Docks**: **Red Team** won in 1m 0s. GG Alice"
-                + "\n[LiveMap](https://livemap.ts-mc.net/) · [Stats](https://stats.ts-mc.net/)");
+            "Search and Destroy on **Docks**: **Red Team** won in 1m 0s. GG Alice");
   }
 
   private static MatchNotification notify(

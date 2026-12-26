@@ -69,13 +69,7 @@ final class ReturningWelcomeTest {
     assertThat(chat)
         .containsExactly(
             "[Welcome back]: Welcome back, Miksuu! You were here in 2015.",
-            " » You've earned the OG title — /title og <text> to make it yours.",
-            " » Your old homes were restored — /homes",
-            " » Join our Discord: https://discord.gg/JWwcwpfHhq — then run /link there and"
-                + " /discord link <code> here.",
-            " » Your old forum profile Miksuu is preserved: register at https://ts-mc.net/register/"
-                + " and post in Private Support → Account Recovery.",
-            " » A copy of this welcome is in your mail: /mail");
+            " » Your towns, homes and old accounts are explained in your mail: /mail");
     var letter = only(plugin.letters.posted);
     assertThat(letter.sender()).isEqualTo(Letters.SERVER);
     assertThat(letter.senderName()).isEqualTo("The Storm");
@@ -102,7 +96,7 @@ final class ReturningWelcomeTest {
   }
 
   @Test
-  void theWelcomeCarriesClickableCommandsAndLinks() {
+  void theChatLineOpensTheMailWithOneClick() {
     var player = join(MIKSUU, "Miksuu");
     var components = new ArrayList<Component>();
     until(() -> {
@@ -111,17 +105,10 @@ final class ReturningWelcomeTest {
           next = player.nextComponentMessage()) {
         components.add(next);
       }
-      return components.size() >= 6;
+      return components.size() >= 2;
     });
 
-    assertThat(clicks(components))
-        .contains(
-            ClickEvent.suggestCommand("/title og "),
-            ClickEvent.runCommand("/homes"),
-            ClickEvent.openUrl("https://discord.gg/JWwcwpfHhq"),
-            ClickEvent.suggestCommand("/discord link "),
-            ClickEvent.openUrl("https://ts-mc.net/register/"),
-            ClickEvent.runCommand("/mail"));
+    assertThat(clicks(components)).containsExactly(ClickEvent.runCommand("/mail"));
   }
 
   @Test
@@ -130,26 +117,28 @@ final class ReturningWelcomeTest {
         TACTICAL,
         new HeritageRead.PlayerTowns(
             List.of(), List.of(town("riverton", "<red>River</red> Town"), town("port", "Port"))));
-    var reclaim = welcome(join(TACTICAL, "Tacticalpole01"));
-    assertThat(reclaim)
+    welcome(join(TACTICAL, "Tacticalpole01"));
+    assertThat(plugin.letters.posted.getLast().text())
         .contains(
-            " » <red>River</red> Town, Port are preserved and unclaimed — open a /ticket to"
+            "<red>River</red> Town, Port are preserved and unclaimed — open a /ticket to"
                 + " reclaim them.",
-            " » Had a forum account? Register at https://ts-mc.net/register/ and post in Private"
+            "Had a forum account? Register at https://ts-mc.net/register/ and post in Private"
                 + " Support → Account Recovery to get it back.");
 
     plugin.towns.towns.put(
         MIKSUU, new HeritageRead.PlayerTowns(List.of(town("oak", "Oak Vale")), List.of()));
-    assertThat(welcome(join(MIKSUU, "Miksuu")))
-        .contains(" » Your town Oak Vale is waiting — /town");
+    welcome(join(MIKSUU, "Miksuu"));
+    assertThat(plugin.letters.posted.getLast().text())
+        .contains("Your town Oak Vale is waiting — /town");
   }
 
   @Test
   void oneReclaimableTownIsSingular() {
     plugin.towns.towns.put(
         TACTICAL, new HeritageRead.PlayerTowns(List.of(), List.of(town("riverton", "Riverton"))));
-    assertThat(welcome(join(TACTICAL, "Tacticalpole01")))
-        .contains(" » Riverton is preserved and unclaimed — open a /ticket to reclaim it.");
+    welcome(join(TACTICAL, "Tacticalpole01"));
+    assertThat(only(plugin.letters.posted).text())
+        .contains("Riverton is preserved and unclaimed — open a /ticket to reclaim it.");
   }
 
   @Test
@@ -165,7 +154,7 @@ final class ReturningWelcomeTest {
         .get(5, TimeUnit.SECONDS);
     var lines = welcome(join(granted, "Granted"));
     assertThat(lines.getFirst()).isEqualTo("[Welcome back]: Welcome back, Granted!");
-    assertThat(lines).anyMatch(line -> line.startsWith(" » Had a forum account?"));
+    assertThat(plugin.letters.posted.getLast().text()).contains("Had a forum account?");
   }
 
   @Test
@@ -182,7 +171,8 @@ final class ReturningWelcomeTest {
   @Test
   void withTheTitleFlagOffTheOgLineIsLeftOut() {
     plugin.flags.put(ManagedGameplay.LEGACY_TITLES, false);
-    assertThat(welcome(join(MIKSUU, "Miksuu"))).noneMatch(line -> line.contains("OG title"));
+    welcome(join(MIKSUU, "Miksuu"));
+    assertThat(only(plugin.letters.posted).text()).doesNotContain("OG title");
   }
 
   @Test
@@ -253,7 +243,7 @@ final class ReturningWelcomeTest {
     var lines = new ArrayList<String>();
     until(() -> {
       lines.addAll(drain(player));
-      return !lines.isEmpty() && lines.getLast().startsWith(" » A copy of this welcome");
+      return !lines.isEmpty() && lines.getLast().startsWith(" » Your towns, homes");
     });
     return List.copyOf(lines);
   }

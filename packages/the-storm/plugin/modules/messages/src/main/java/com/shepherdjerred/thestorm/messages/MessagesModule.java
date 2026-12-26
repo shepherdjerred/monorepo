@@ -31,6 +31,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.PublicQueryListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerInfoCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
+import com.shepherdjerred.thestorm.messages.adapter.paper.TabFrame;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
@@ -97,7 +98,7 @@ public final class MessagesModule implements StormModule {
             .toList();
     var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
     var tab =
-        new PlayerPresentation.Tab(
+        new TabFrame(
             MiniText.parse(config.tab().header(), "tab.header"),
             MiniText.parse(config.tab().footer(), "tab.footer"));
     var server = context.plugin().getServer();
@@ -144,7 +145,7 @@ public final class MessagesModule implements StormModule {
                 .toList(),
             hostPresence,
             () -> seasonal.current().map(SeasonalPresence.Lines::motd)),
-        new PlayerPresentation(tab, joinMotd, config.firstJoinMessage(), seasonal),
+        new PlayerPresentation(joinMotd, config.firstJoinMessage(), seasonal),
         new CommandBlocklistListener(
             commands.blocklist(ServerInfoCommands.labels(catalog)),
             commands.staffBypassPermission(),
@@ -153,7 +154,7 @@ public final class MessagesModule implements StormModule {
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
     var forum = ForumPaper.install(context);
     forum.ifPresent(link -> subscriptions.add(link::close));
-    announcers.add(ClientTabList.start(context, tab.header(), tab.footer(), forum));
+    announcers.add(ClientTabList.start(context, tab, seasonal, forum));
 
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
