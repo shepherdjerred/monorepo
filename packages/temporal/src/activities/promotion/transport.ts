@@ -35,6 +35,30 @@ import {
   publicRedditReceiptUrl,
 } from "./publication/public-receipt.ts";
 
+async function captureSelectedRedditReceipt(input: {
+  target: PromotionTarget;
+  post: { url: string; quote: string } | undefined;
+  expectedReceipt: PromotionTaskResult["receipt"];
+  browser: PromotionBrowser;
+  signal: AbortSignal;
+  saveEvidence: (bytes: Uint8Array) => Promise<string>;
+  beforeRedditNavigation?: (() => Promise<void>) | undefined;
+}) {
+  const selected = input.post ?? input.expectedReceipt;
+  if (selected === null)
+    throw new Error("Public capture requires the selected receipt");
+  const { url } = input.post ?? (await input.browser.receiptSnapshot());
+  return capturePublicRedditReceipt({
+    target: input.target,
+    url,
+    ...promotionBrowserConnection(),
+    signal: input.signal,
+    saveEvidence: input.saveEvidence,
+    expectedQuote: selected.quote,
+    beforeRedditNavigation: input.beforeRedditNavigation,
+  });
+}
+
 export function promotionRequiredEnv(name: string): string {
   const value = Bun.env[name];
   if (value === undefined || value === "")
@@ -139,21 +163,16 @@ export function promotionTransport(input: {
           throw new Error("Discord transport unavailable");
         return discordTransport.capture();
       }
-      if (input.target.id.startsWith("reddit-")) {
-        const selected = post ?? expectedReceipt;
-        if (selected === null)
-          throw new Error("Public capture requires the selected receipt");
-        const { url } = post ?? (await browser.receiptSnapshot());
-        return capturePublicRedditReceipt({
+      if (input.target.id.startsWith("reddit-"))
+        return captureSelectedRedditReceipt({
           target: input.target,
-          url,
-          ...promotionBrowserConnection(),
+          post,
+          expectedReceipt,
+          browser,
           signal: input.signal,
           saveEvidence,
-          expectedQuote: selected.quote,
           beforeRedditNavigation: input.beforeRedditNavigation,
         });
-      }
       if (promotionNeedsNews(input.target)) {
         if (
           expectedReceipt === null ||
