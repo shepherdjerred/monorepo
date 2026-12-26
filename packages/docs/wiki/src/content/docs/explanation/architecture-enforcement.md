@@ -630,7 +630,8 @@ hadolint, kube-linter, golangci-lint, SwiftLint and PHPStan configs (with every
 `allow*` exception under a PHPStan `disallowed*` rule) and SwiftLint baselines; `.editorconfig` analyzer severities lowered below `warning`, and
 MSBuild `NoWarn` or analyzers switched off; PMD excludes and suppress
 properties; Cargo lints set to `allow`; ruff and pyright excludes, ignored
-rules and quieted reports; markdownlint, oxfmt, jscpd and knip ignores; the
+rules and quieted reports; markdownlint, oxfmt, jscpd and knip ignores, and the
+import patterns and comments jscpd skips; the
 gitleaks allowlist; `.trivyignore` and `.shellcheckrc`; flags that loosen a
 linter in a package's lint scripts or a `scripts/tools` wrapper (such as
 `--disable-nested-config` or `--severity=warning`); and the compliance check's
@@ -696,6 +697,47 @@ tracked: build output never counts, while hand-written code under `dist/` does.
 
 The task's Turbo `inputs` list every one of those extensions, so a cached pass
 cannot hide a Java file that grew.
+
+## Duplicated code may only shrink, in any language
+
+`bun run jscpd` (`scripts/tools/jscpd/`) finds exact copies of 70 tokens or
+more and holds each language to its own committed baseline: TypeScript to
+`.jscpd-baseline.json`, and every other language to
+`.jscpd-baseline.<language>.json`. One repository-wide percentage would let new
+copies in one package hide behind deletions in another. A baseline instead lists
+each pair of files that share code, with the number of clones and their tokens.
+Line numbers are not part of it, so moving code inside a file changes nothing.
+
+The comparison is exact in both directions. A new pair, another clone in a
+known pair, or a larger clone fails. So does an entry whose clone is gone or
+smaller, until `bun run jscpd --update` lowers it. An update that would add
+duplication writes nothing: it needs `--allow-new-clones=<language>`, which is
+for deliberate, reviewed copies. A language whose scan reads no files fails
+too, because an empty scan would otherwise pass forever.
+
+`.jscpd.json` configures TypeScript and `.jscpd-languages.json` the rest: Java,
+Kotlin, Go, Rust, Swift, C#, Python, PHP, CSS, JavaScript, Astro, shell,
+PowerShell and Lua. SQL migrations are left out because they are immutable, so
+their copies could never shrink. Files with no extension are not read. Three
+choices there are easy to get wrong:
+
+- File-header statements are ignored, by a pattern for each style: imports and
+  package statements, and PHP's `declare`, `namespace` and `use`, Rust's `use`,
+  and C#'s `using` directives. The patterns match only at the start of a line, so
+  a closure's `use (...)`, a trait's `use` and C#'s `using var` still count. A single
+  pattern that runs from `import` to the next `;` works for Java, but Go and
+  Swift have almost no semicolons, so it swallows the code after the imports and
+  hid half of Go's clones.
+- Comments are skipped for Java only, because its Javadoc pads short matches past
+  70 tokens.
+- Ignored paths are exact and each has a reason in `.quality-baseline.json`.
+  There is no `dist` or `archive` glob, because hand-written Java and Rust live
+  in directories with those names. Build output is untracked and jscpd reads
+  `.gitignore`.
+
+The languages are scanned in parallel, and those with the same settings share a
+scan, because the check runs before every commit and walking the tree is most
+of its cost.
 
 ## PHP findings may only fall
 

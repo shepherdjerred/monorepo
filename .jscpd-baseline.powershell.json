@@ -1,0 +1,12 @@
+{
+  "pairs": {
+    "packages/native-release/windows/preflight-signing.ps1|packages/native-release/windows/sign-artifact.ps1": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "scripts/onepassword/enroll-service-account.ps1|scripts/onepassword/enroll-workstation-secret.ps1": {
+      "clones": 1,
+      "tokens": 119
+    }
+  }
+}

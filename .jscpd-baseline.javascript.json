@@ -1,0 +1,48 @@
+{
+  "pairs": {
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-agents/initiator.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js": {
+      "clones": 1,
+      "tokens": 99
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-agents/machines.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-menu/graph-actions.js": {
+      "clones": 1,
+      "tokens": 94
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-agents/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-spaces/main.js": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-menu/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-menu/main.js": {
+      "clones": 2,
+      "tokens": 196
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-spaces/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js": {
+      "clones": 1,
+      "tokens": 107
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/agents.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/agents.js": {
+      "clones": 1,
+      "tokens": 1107
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js": {
+      "clones": 1,
+      "tokens": 85
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js": {
+      "clones": 16,
+      "tokens": 2719
+    },
+    "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js": {
+      "clones": 2,
+      "tokens": 151
+    },
+    "packages/landing-pages/public/the-storm/pinterest.js|packages/storm-forum/assets/pinterest.js": {
+      "clones": 1,
+      "tokens": 130
+    },
+    "packages/scout-for-lol/packages/docs-site/public/analytics-bootstrap.js|packages/scout-for-lol/packages/frontend/public/analytics-bootstrap.js": {
+      "clones": 5,
+      "tokens": 1207
+    }
+  }
+}

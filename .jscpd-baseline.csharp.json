@@ -1,0 +1,24 @@
+{
+  "pairs": {
+    "packages/tasknotes-windows/src/TaskNotes.Windows.App/Views/BoardView.xaml.cs|packages/tasknotes-windows/src/TaskNotes.Windows.App/Views/QuickAddView.xaml.cs": {
+      "clones": 1,
+      "tokens": 70
+    },
+    "packages/tasknotes-windows/src/TaskNotes.Windows.Host/FacetSqliteCache.cs|packages/tasknotes-windows/src/TaskNotes.Windows.Host/FacetSqliteCache.cs": {
+      "clones": 2,
+      "tokens": 152
+    },
+    "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/FacetConformanceTests.cs|packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/FacetConformanceTests.cs": {
+      "clones": 1,
+      "tokens": 88
+    },
+    "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/ServerIntegrationTests.cs|packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/ServerIntegrationTests.cs": {
+      "clones": 1,
+      "tokens": 73
+    },
+    "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/Sync/FacetSyncStoreTests.cs|packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/Sync/FacetSyncStoreTests.cs": {
+      "clones": 2,
+      "tokens": 153
+    }
+  }
+}
