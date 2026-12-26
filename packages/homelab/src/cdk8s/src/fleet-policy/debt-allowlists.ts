@@ -114,3 +114,51 @@ export const UNRECIPROCATED_INGRESS_RULES: ReadonlySet<string> = new Set();
  */
 export const UPSTREAM_CONTAINERS_WITHOUT_REQUESTS: ReadonlySet<string> =
   new Set();
+
+/**
+ * Long-running containers of a first-party image that are not told to send
+ * traces to the collector (`<namespace>/<workload>/<container>`), each with
+ * the reason. Tracked in AI-2130. To remove one, make its entry point start
+ * tracing first: the environment alone sends nothing. Then give the container
+ * `otelEnv()` and its policy `otlpEgress()`, and name the entry point in
+ * `TRACE_ENTRY_POINTS`, which is checked against the code. A workspace no
+ * container of which exports is also on `OTEL_MISSING_ENV_ALLOWLIST` in
+ * `scripts/checks/platform-conventions/rules.ts`.
+ */
+export const CONTAINERS_WITHOUT_TRACE_EXPORT: ReadonlyMap<string, string> =
+  new Map([
+    [
+      "artifacts/artifacts/artifacts",
+      "The console kit traces it; needs only the environment, egress and an entry point",
+    ],
+    ["browser/browser/browser", "The service has no tracing code"],
+    [
+      "feeds/feeds/feeds",
+      "The console kit traces it; needs only the environment, egress and an entry point",
+    ],
+    [
+      "glitter-boys-launcher/glitter-boys-launcher-service/glitter-boys-launcher",
+      "The service has no tracing code",
+    ],
+    [
+      "media/media-media-api/media-api",
+      "Only the media Temporal workers are traced; the API has no tracing code",
+    ],
+    [
+      "scout-beta/scout-beta-scout-workflow-worker-candidate/scout-workflow-worker-candidate",
+      "workflow-worker.ts sets up Temporal metrics only; it has no tracing code",
+    ],
+    [
+      "scout-prod/scout-prod-scout-workflow-worker-candidate/scout-workflow-worker-candidate",
+      "workflow-worker.ts sets up Temporal metrics only; it has no tracing code",
+    ],
+    [
+      "storm-forum/storm-forum-web/activities",
+      "The Forum's Bun activities have no tracing code",
+    ],
+    ["storm-forum/storm-forum-web/php", "Flarum's PHP has no tracing code"],
+    [
+      "temporal/temporal-delivery-workflows/temporal-delivery-workflows",
+      "Runs only deterministic workflow code; the activity workers it schedules are traced",
+    ],
+  ]);

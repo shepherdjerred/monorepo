@@ -38,8 +38,14 @@ import {
 import { unreciprocatedRules } from "./policy-reciprocity.ts";
 import { probePortsNotAdmitted } from "./probe-admission.ts";
 import {
+  containersWithoutTraceExport,
+  THIRD_PARTY_CONTAINERS,
+  traceEntryPointMismatches,
+} from "./trace-export.ts";
+import {
   CONTAINERS_ALLOWING_PRIVILEGE_ESCALATION,
   CONTAINERS_WITHOUT_SECCOMP,
+  CONTAINERS_WITHOUT_TRACE_EXPORT,
   PORT_CONTAINERS_WITHOUT_PROBE,
   PROBE_PORTS_NOT_ADMITTED,
   SERVED_WORKLOADS_WITHOUT_PROBE,
@@ -132,6 +138,19 @@ const RULES: readonly {
   {
     name: "every other Temporal worker that runs as root names a user for its agents",
     violations: rootWorkersWithoutAgentUser,
+    allowlist: NO_DEBT,
+  },
+  {
+    name: "every first-party container sends its traces to the collector",
+    violations: containersWithoutTraceExport,
+    allowlist: new Set([
+      ...CONTAINERS_WITHOUT_TRACE_EXPORT.keys(),
+      ...THIRD_PARTY_CONTAINERS.keys(),
+    ]),
+  },
+  {
+    name: "every container given the trace collector runs a known entry point",
+    violations: (current) => traceEntryPointMismatches(current),
     allowlist: NO_DEBT,
   },
   {

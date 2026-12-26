@@ -137,6 +137,20 @@ implements. Repo-wide platform conventions (Errors, OTel, Flags, Analytics,
 `bun run check-platform-conventions` (`toolkit check conventions`). See
 [Add a hosted service](/how-to/add-a-hosted-service/).
 
+Every hosted workspace exports traces: its CDK8s source calls `otelEnv()` and
+`otlpEgress()`, and the console kit does the rest. The conventions check covers
+each workspace, and the homelab fleet policy test each rendered container and
+its egress. A container given the collector must also name the file it starts in
+[`trace-entry-points.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/fleet-policy/trace-entry-points.ts);
+the conventions check follows that file's imports to the code that starts
+tracing. For a Rust service it searches every file beside `main.rs` instead, so
+tracing code that nothing calls would pass. Neither search can see a runtime
+flag that skips the call, so confirm a new service's traces in Tempo. Exceptions carry a reason and are listed in
+[`rules.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/checks/platform-conventions/rules.ts)
+and
+[`debt-allowlists.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/fleet-policy/debt-allowlists.ts);
+an entry that no longer applies fails until it is deleted.
+
 ## Related
 
 - [Console UI reference](/reference/console-ui/)

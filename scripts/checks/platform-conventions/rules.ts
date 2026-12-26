@@ -184,6 +184,13 @@ export const OTEL_LEGACY_DIALECT_ALLOWLIST: readonly AllowlistEntry[] = [
       "Remove once all telemetryEnv() callers migrate to otelEnv()",
   },
   {
+    id: "packages/homelab/src/cdk8s/src/fleet-policy/trace-export.ts",
+    reason:
+      "Fleet-policy check fails a container that sets TELEMETRY_ENABLED=false",
+    owner: "ws3-otel",
+    removalCondition: "Remove once no service reads TELEMETRY_ENABLED",
+  },
+  {
     id: "packages/homelab/src/cdk8s/src/misc/first-party/runtime-env.ts",
     reason:
       "Shared telemetryEnv() bridge emits both canonical OTEL_EXPORTER_OTLP_ENDPOINT and legacy aliases",
@@ -207,24 +214,75 @@ export const OTEL_LEGACY_DIALECT_ALLOWLIST: readonly AllowlistEntry[] = [
   },
 ];
 
-export const OTEL_MISSING_INIT_ALLOWLIST: readonly AllowlistEntry[] = [
+/**
+ * Hosted workspaces whose CDK8s source configures no trace export. The
+ * rendered check is per container: `CONTAINERS_WITHOUT_TRACE_EXPORT` in
+ * `packages/homelab/src/cdk8s/src/fleet-policy/debt-allowlists.ts`.
+ */
+export const OTEL_MISSING_ENV_ALLOWLIST: readonly AllowlistEntry[] = [
   {
-    id: "packages/charts",
+    id: "packages/artifacts",
     reason:
-      "Rust Axum console emits traces via tracing-subscriber; OTLP exporter wiring pending",
-    owner: "ws3-otel",
-    removalCondition:
-      "Add opentelemetry-otlp + tracing-opentelemetry to packages/charts",
+      "The console kit instruments it, but its pod has no collector address or egress",
+    owner: "AI-2130",
+    removalCondition: "Add otelEnv() and otlpEgress() to its CDK8s source",
   },
   {
-    id: "packages/ci-cache",
+    id: "packages/browser",
+    reason: "The service has no tracing code",
+    owner: "AI-2130",
+    removalCondition: "Add initConsoleTracing(), otelEnv() and otlpEgress()",
+  },
+  {
+    id: "packages/feeds",
     reason:
-      "Rust Axum console emits traces via tracing-subscriber; OTLP exporter wiring pending",
-    owner: "ws3-otel",
+      "The console kit instruments it, but its pod has no collector address or egress",
+    owner: "AI-2130",
+    removalCondition: "Add otelEnv() and otlpEgress() to its CDK8s source",
+  },
+  {
+    id: "packages/glitter-boys-launcher",
+    reason: "The service has no tracing code",
+    owner: "AI-2130",
+    removalCondition: "Add initConsoleTracing(), otelEnv() and otlpEgress()",
+  },
+  {
+    id: "packages/storm-forum",
+    reason: "Neither Flarum's PHP nor the Bun activities have tracing code",
+    owner: "AI-2130",
     removalCondition:
-      "Add opentelemetry-otlp + tracing-opentelemetry to packages/ci-cache",
+      "Instrument both containers and add otelEnv() and otlpEgress()",
+  },
+  {
+    id: "packages/storm-livemap",
+    reason: "Served from the Minecraft server pod, with no tracing code",
+    owner: "AI-2130",
+    removalCondition:
+      "Instrument it and configure the collector in the Minecraft chart",
+  },
+  {
+    id: "packages/the-storm",
+    reason: "The Minecraft plugins have no tracing code",
+    owner: "AI-2130",
+    removalCondition:
+      "Instrument them and configure the collector in the Minecraft chart",
   },
 ];
+
+/** Hosted workspaces with no code that starts tracing, or that turn it off. */
+export const OTEL_MISSING_INIT_ALLOWLIST: readonly AllowlistEntry[] = [
+  {
+    id: "packages/media",
+    reason:
+      "Its Temporal workers run packages/temporal, which starts tracing; the API has no tracing code",
+    owner: "AI-2130",
+    removalCondition:
+      "Trace the media API with initConsoleTracing(), otelEnv() and otlpEgress()",
+  },
+];
+
+/** Entry points of `TRACE_ENTRY_POINTS` that never start tracing. */
+export const UNTRACED_ENTRY_POINT_ALLOWLIST: readonly AllowlistEntry[] = [];
 
 // ---------------------------------------------------------------------------
 // Gate 4 (Analytics): Explicitly non-JS / API / webhook / upstream public hosts
