@@ -104,6 +104,8 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics/body_memory.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/body_cut.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     },
@@ -137,6 +139,8 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics/body_memory.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/body_cut.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     },
@@ -159,6 +163,8 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics/body_memory.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/body_cut.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     },
@@ -181,6 +187,8 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/metrics/body_memory.rs",
+        "$TURBO_ROOT$/packages/llm-gateway/src/types/body_cut.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/types/rejection.rs"
       ]
     }

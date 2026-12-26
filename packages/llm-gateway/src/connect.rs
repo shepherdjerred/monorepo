@@ -1,22 +1,22 @@
-use crate::attribution::apply_proxy_caller_identity;
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::catalog::ModelCatalog;
 use crate::lifecycle::Lifecycle;
-use crate::parsers::{
-    HttpExchange, ParsedExchange, WsExchange, parse_http_exchange, parse_ws_exchange,
-};
-use crate::tls::{CertAuthority, is_intercepted_host, strip_port};
+use crate::parsers::{HttpExchange, parse_http_exchange, reads_bodies};
+use crate::tls::{CertAuthority, strip_port};
 use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
+use capture::{BodyCapture, Captured, TeeBody};
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
 use headers::copy_filtered_request_headers;
 use http::{HeaderMap, Method, Request, Response, StatusCode, Version, header};
 use http_body_util::{BodyExt, Empty, Full, combinators::BoxBody};
-use hyper::body::{Body, Frame, Incoming, SizeHint};
+use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
+pub use interception::Passthroughs;
+use recording::{Recording, WsSession, finish_request, record, record_ws_turn};
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use std::collections::HashMap;
@@ -24,7 +24,7 @@ use std::convert::Infallible;
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
@@ -35,10 +35,14 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::Role;
 use ws_turn::{ServerSignal, WsTurn};
 
+mod capture;
 mod headers;
+mod interception;
+mod recording;
 mod ws_turn;
 
-const DEFAULT_MAX_CAPTURE_BYTES: usize = 4 * 1024 * 1024;
+/// Decoded bytes kept of one body.
+const DEFAULT_MAX_CAPTURE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CONNECT_HEAD_BYTES: usize = 16 * 1024;
 
 /// Shared runtime state for [`ConnectProxy`].
@@ -51,6 +55,8 @@ pub struct ConnectProxyState {
     pub catalog: Option<Arc<ModelCatalog>>,
     pub max_capture_bytes: usize,
     pub lifecycle: Lifecycle,
+    passthroughs: Passthroughs,
+    recording: Recording,
 }
 
 impl ConnectProxyState {
@@ -70,6 +76,8 @@ impl ConnectProxyState {
             catalog: None,
             max_capture_bytes: DEFAULT_MAX_CAPTURE_BYTES,
             lifecycle: Lifecycle::default(),
+            passthroughs: Passthroughs::default(),
+            recording: Recording::default(),
         })
     }
 
@@ -87,6 +95,13 @@ impl ConnectProxyState {
     #[must_use]
     pub fn with_upstream_client_config(mut self, cfg: Arc<rustls::ClientConfig>) -> Self {
         self.upstream_client_config = cfg;
+        self
+    }
+
+    /// Let operators pass a subscription host on without decrypting it.
+    #[must_use]
+    pub fn with_passthroughs(mut self, passthroughs: Passthroughs) -> Self {
+        self.passthroughs = passthroughs;
         self
     }
 
@@ -226,12 +241,7 @@ async fn handle_client_connection(
         inner: stream,
     };
 
-    if !is_intercepted_host(&req.bare_host) {
-        tracing::info!(
-            host = %req.bare_host,
-            caller = %req.caller_identity.host,
-            "blind CONNECT tunnel"
-        );
+    if !interception::intercepts(&state, &req.bare_host, &req.caller_identity.host).await {
         let mut upstream = connect_upstream_tcp(&state, &req.bare_host, req.port).await?;
         let _ = tokio::io::copy_bidirectional(&mut client_stream, &mut upstream).await;
         return Ok(());
@@ -637,6 +647,13 @@ async fn relay_websocket_frames<C, U>(
     U: AsyncRead + AsyncWrite + Unpin + Send,
 {
     let mut turn = WsTurn::new(started_at);
+    let session = Arc::new(WsSession {
+        state: Arc::clone(&ctx.state),
+        caller: ctx.caller_identity.clone(),
+        host: ctx.bare_host.clone(),
+        path,
+        handshake_headers,
+    });
 
     loop {
         tokio::select! {
@@ -669,22 +686,9 @@ async fn relay_websocket_frames<C, U>(
                 let send_err = client_ws.send(msg).await.is_err();
 
                 if let Some((signal, text)) = signal {
-                    let ended_at = Utc::now();
-                    let mut parsed = parse_ws_exchange(&WsExchange {
-                        host: &ctx.bare_host,
-                        path: &path,
-                        handshake_headers: &handshake_headers,
-                        frames: &turn.frames(text.as_str(), received_at),
-                        caller_host: &ctx.caller_identity.host,
-                        started_at: turn.started_at(),
-                        ended_at,
-                    });
-                    if let Some(captured) = &mut parsed.turn {
-                        captured.ttft_ms = turn.ttft_ms();
-                    }
-                    emit_parsed_exchange(&ctx.state, &ctx.caller_identity, parsed).await;
+                    record_ws_turn(&session, &turn, text.as_str(), received_at);
                     if signal == ServerSignal::Completed {
-                        turn = WsTurn::new(ended_at);
+                        turn = WsTurn::new(Utc::now());
                     }
                 }
 
@@ -720,13 +724,16 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let negotiated_h2 = upstream_tls.get_ref().1.alpn_protocol() == Some(b"h2");
 
     let (parts, req_incoming) = req.into_parts();
-    let req_capture = Arc::new(Mutex::new(Vec::new()));
-    let req_tee = TeeBody::new(
-        req_incoming,
-        Arc::clone(&req_capture),
-        ctx.state.max_capture_bytes,
-        None,
-    );
+    let capture = |headers: &HashMap<String, String>| {
+        if reads_bodies(&ctx.bare_host) {
+            let state = &ctx.state;
+            BodyCapture::new(headers, state.max_capture_bytes, &state.recording.captured)
+        } else {
+            BodyCapture::off()
+        }
+    };
+    let req_capture = capture(&req_headers_map);
+    let req_tee = TeeBody::new(req_incoming, Arc::clone(&req_capture), None);
 
     let target_uri_str = if negotiated_h2 {
         let authority = if ctx.port == 443 {
@@ -831,45 +838,36 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let resp_headers = resp.headers().clone();
     let resp_headers_map = header_map_to_hashmap(&resp_headers);
 
-    let resp_capture = Arc::new(Mutex::new(Vec::new()));
+    let resp_capture = capture(&resp_headers_map);
     let ctx_done = Arc::clone(&ctx);
-    let req_capture_done = Arc::clone(&req_capture);
 
-    let on_complete: CompletionFn = Box::new(move |resp_bytes: Vec<u8>| {
+    let on_complete = Box::new(move |response: Captured| {
         let ended_at = Utc::now();
-        let req_bytes = req_capture_done
-            .lock()
-            .map(|g| g.clone())
-            .unwrap_or_default();
+        let request = finish_request(&ctx_done.state, &req_capture, &response);
 
         let lifecycle = ctx_done.state.lifecycle.clone();
         lifecycle.spawn(async move {
-            let parsed = {
-                let ex = HttpExchange {
-                    host: &ctx_done.bare_host,
+            let ctx = Arc::clone(&ctx_done);
+            let parse = move || {
+                parse_http_exchange(&HttpExchange {
+                    host: &ctx.bare_host,
                     method: &method_str,
                     path: &path,
                     status_code: status.as_u16(),
                     request_headers: &req_headers_map,
                     response_headers: &resp_headers_map,
-                    request_body: &req_bytes,
-                    response_body: &resp_bytes,
-                    caller_host: &ctx_done.caller_identity.host,
+                    request_body: &request.bytes,
+                    response_body: &response.bytes,
+                    caller_host: &ctx.caller_identity.host,
                     started_at,
                     ended_at,
-                };
-                parse_http_exchange(&ex)
+                })
             };
-            emit_parsed_exchange(&ctx_done.state, &ctx_done.caller_identity, parsed).await;
+            record(&ctx_done.state, &ctx_done.caller_identity, parse).await;
         });
     });
 
-    let resp_tee = TeeBody::new(
-        resp.into_body(),
-        resp_capture,
-        ctx.state.max_capture_bytes,
-        Some(on_complete),
-    );
+    let resp_tee = TeeBody::new(resp.into_body(), resp_capture, Some(on_complete));
 
     let mut client_resp = Response::new(resp_tee.boxed());
     *client_resp.status_mut() = status;
@@ -910,113 +908,10 @@ fn header_map_to_hashmap(headers: &HeaderMap) -> HashMap<String, String> {
     out
 }
 
-async fn emit_parsed_exchange(
-    state: &ConnectProxyState,
-    caller_identity: &ProxyCallerIdentity,
-    mut parsed: ParsedExchange,
-) {
-    if let Some(mut turn) = parsed.turn.take() {
-        apply_proxy_caller_identity(&mut turn, caller_identity);
-        turn.price_subscription(state.catalog.as_deref());
-        let spend_event = turn.spend_event(&turn.model);
-        state.telemetry.record_turn(turn).await;
-        if let Err(err) = state.store.record_spend(spend_event).await {
-            tracing::warn!(error = %err, "failed to record proxy spend event");
-        }
-    }
-
-    if let Some(response) = parsed.agy_quota_response {
-        state.telemetry.record_agy_quota_response(response);
-    }
-
-    for snapshot in parsed.quotas {
-        state.telemetry.record_quota(snapshot.clone()).await;
-        if let Err(err) = state.store.upsert_quota_snapshot(snapshot).await {
-            tracing::warn!(error = %err, "failed to persist proxy quota snapshot");
-        }
-    }
-}
-
-type CompletionFn = Box<dyn FnOnce(Vec<u8>) + Send + Sync>;
-
-struct TeeBody {
-    inner: Incoming,
-    buffer: Arc<Mutex<Vec<u8>>>,
-    max_bytes: usize,
-    on_complete: Option<CompletionFn>,
-}
-
-impl TeeBody {
-    fn new(
-        inner: Incoming,
-        buffer: Arc<Mutex<Vec<u8>>>,
-        max_bytes: usize,
-        on_complete: Option<CompletionFn>,
-    ) -> Self {
-        Self {
-            inner,
-            buffer,
-            max_bytes,
-            on_complete,
-        }
-    }
-
-    fn finish(&mut self) {
-        if let Some(cb) = self.on_complete.take() {
-            let captured = self
-                .buffer
-                .lock()
-                .map(|mut g| std::mem::take(&mut *g))
-                .unwrap_or_default();
-            cb(captured);
-        }
-    }
-}
-
-impl Body for TeeBody {
-    type Data = Bytes;
-    type Error = hyper::Error;
-
-    fn poll_frame(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
-        let res = Pin::new(&mut self.inner).poll_frame(cx);
-        match &res {
-            Poll::Ready(Some(Ok(frame))) => {
-                if let Some(data) = frame.data_ref()
-                    && let Ok(mut guard) = self.buffer.lock()
-                {
-                    let remaining = self.max_bytes.saturating_sub(guard.len());
-                    if remaining > 0 {
-                        let take = data.len().min(remaining);
-                        guard.extend_from_slice(&data[..take]);
-                    }
-                }
-            }
-            Poll::Ready(None) | Poll::Ready(Some(Err(_))) => {
-                self.finish();
-            }
-            Poll::Pending => {}
-        }
-        res
-    }
-
-    fn is_end_stream(&self) -> bool {
-        self.inner.is_end_stream()
-    }
-
-    fn size_hint(&self) -> SizeHint {
-        self.inner.size_hint()
-    }
-}
-
-impl Drop for TeeBody {
-    fn drop(&mut self) {
-        self.finish();
-    }
-}
-
+#[cfg(test)]
+mod capture_tests;
+#[cfg(test)]
+mod interception_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

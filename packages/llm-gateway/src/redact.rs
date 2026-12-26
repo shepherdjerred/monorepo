@@ -1,5 +1,6 @@
 use regex::Regex;
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -23,7 +24,7 @@ static SECRET_ASSIGNMENT_PATTERN: LazyLock<Option<Regex>> = LazyLock::new(|| {
 
 static SECRET_JSON_PATTERN: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(
-        r#"(?i)("\w*(?:API[_-]?KEY|ACCESS[_-]?KEY|SECRET|PASSWORD|TOKEN|CREDENTIAL)\w*"\s*:\s*)"(?:[^"\\]|\\.)*""#,
+        r#"(?i)("(?:\w*(?:API[_-]?KEY|ACCESS[_-]?KEY|SECRET|PASSWORD|TOKEN|CREDENTIAL)\w*|authorization|(?:set-)?cookies?|webhook[_-]?url|webhook|invite[_-]?code)"\s*:\s*)"(?:[^"\\]|\\.)*(?:"|\\?$)"#,
     )
     .ok()
 });
@@ -64,23 +65,21 @@ pub fn redact_text(input: &str, extra_secrets: &[String]) -> String {
         }
     }
 
-    if let Some(re) = SECRET_ASSIGNMENT_PATTERN.as_ref() {
-        out = re.replace_all(&out, "${1}${2}[REDACTED]").into_owned();
-    }
+    out = replace_all(out, &SECRET_ASSIGNMENT_PATTERN, "${1}${2}[REDACTED]");
+    out = replace_all(out, &SECRET_JSON_PATTERN, "${1}\"[REDACTED]\"");
+    out = replace_all(out, &DISCORD_SENSITIVE_URL_PATTERN, REDACTED);
+    replace_all(out, &BEARER_PATTERN, "Bearer [REDACTED]")
+}
 
-    if let Some(re) = SECRET_JSON_PATTERN.as_ref() {
-        out = re.replace_all(&out, "${1}\"[REDACTED]\"").into_owned();
+/// Texts can be long, so one without a match is not copied.
+fn replace_all(text: String, pattern: &Option<Regex>, replacement: &str) -> String {
+    let Some(pattern) = pattern else {
+        return text;
+    };
+    match pattern.replace_all(&text, replacement) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(replaced) => replaced,
     }
-
-    if let Some(re) = DISCORD_SENSITIVE_URL_PATTERN.as_ref() {
-        out = re.replace_all(&out, REDACTED).into_owned();
-    }
-
-    if let Some(re) = BEARER_PATTERN.as_ref() {
-        out = re.replace_all(&out, "Bearer [REDACTED]").into_owned();
-    }
-
-    out
 }
 
 #[must_use]
@@ -239,6 +238,23 @@ mod tests {
 
         let redacted = redact_json(&input, &[]);
         assert_eq!(redacted, input);
+    }
+
+    #[test]
+    fn redacts_secret_keys_in_a_body_kept_as_text() {
+        for text in [
+            r#"{"Cookie": "sid=xyz""#,
+            r#"{"authorization":"Basic xyz","a":1}"#,
+            r#"{"webhook_url": "https://example.com/xyz"}"#,
+            r#"{"invite_code":"xyz"}"#,
+            r#"{"api_token":"cut off in xyz"#,
+            r#"{"api_token":"cut off in xyz\"#,
+        ] {
+            let out = redact_text(text, &[]);
+            assert!(out.contains("[REDACTED]") && !out.contains("xyz"), "{out}");
+        }
+        let text = r#"{"token_count":"{\"x\":1}","tokens":3}"#;
+        assert!(redact_text(text, &[]).ends_with(r#","tokens":3}"#));
     }
 
     #[test]

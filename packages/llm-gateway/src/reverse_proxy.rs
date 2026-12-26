@@ -19,7 +19,7 @@ use chrono::Utc;
 use exchange::abandoned::AbandonedRequests;
 use exchange::{Exchange, TurnMeta};
 use google_path::extract_google_path_model;
-use inbound::InboundBody;
+use inbound::{InboundBody, RequestMemory};
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
 use recording::record_api_turn;
@@ -38,7 +38,6 @@ mod claude_chat;
 mod exchange;
 mod google_path;
 mod inbound;
-mod json_scan;
 mod multipart;
 mod observer;
 mod operation;
@@ -65,6 +64,7 @@ pub struct ReverseProxyState {
     pub(crate) batches: Option<BatchProxy>,
     breaker: Arc<CircuitBreaker>,
     abandoned: AbandonedRequests,
+    memory: RequestMemory,
     /// What the process has to wait for before it exits.
     pub lifecycle: Lifecycle,
 }
@@ -92,6 +92,7 @@ impl ReverseProxyState {
             batches: None,
             breaker: Arc::default(),
             abandoned: AbandonedRequests::default(),
+            memory: RequestMemory::default(),
             lifecycle: Lifecycle::default(),
         })
     }
@@ -246,13 +247,9 @@ async fn handle_proxy(
                         "Anthropic batches require persistent PostgreSQL accounting".to_owned(),
                     ));
                 };
-                let body = match axum::body::to_bytes(body, MAX_REQUEST_BODY_BYTES).await {
-                    Ok(bytes) => bytes,
-                    Err(_) => {
-                        return error_response(&GatewayError::BadRequest(
-                            "failed to read Anthropic batch request body".to_owned(),
-                        ));
-                    }
+                let (body, _memory) = match state.memory.read_batch(body).await {
+                    Ok(read) => read,
+                    Err(err) => return error_response(&err),
                 };
                 let result = proxy
                     .handle(route, &caller, &key, &state.policy, &parts.headers, body)
@@ -301,7 +298,7 @@ async fn handle_proxy(
         }
     };
 
-    let inbound = match InboundBody::parse(&parts.headers, body_bytes) {
+    let inbound = match InboundBody::parse(&parts.headers, body_bytes, &state.memory).await {
         Ok(inbound) => inbound,
         Err(err) => return error_response(&err),
     };

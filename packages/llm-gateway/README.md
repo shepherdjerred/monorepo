@@ -24,6 +24,50 @@ provider is rejected with `400`.
 All events of a session share its trace. A response that is cut off is recorded with
 basis `unknown`, and a session without any response with `not_applicable`.
 
+### Subscription CONNECT proxy
+
+The proxy decrypts connections to the hosts in `INTERCEPTED_HOSTS` (`src/tls.rs`)
+and tunnels every other host unread. Two things also leave a listed host
+unread. Each such connection is logged and counted in
+`gateway_connect_unrecorded_total{host, reason}`:
+
+- `passthrough`: an operator listed the host. Use this when a CLI update breaks
+  under interception. `PUT /admin/v1/connect-passthrough` with
+  `{"host": "api2.cursor.sh", "reason": "..."}` applies to the next connection
+  and needs no deploy. While PostgreSQL is unreachable, each replica keeps the
+  last list it read. The first read is at startup, before the proxy port opens,
+  and the gateway exits if it fails.
+- `ca_not_permitted`: the CA's name constraints leave the host out, so clients
+  would refuse its certificates.
+
+The proxy keeps the first 8 MiB of a decoded body. From the rest it keeps only
+the fields that accounting needs, such as usage and model, marked
+`"truncated": true`. It reads plain and gzip bodies.
+
+Memory for recording is bounded for the whole process, whatever clients send:
+
+- One of these fields is dropped if it is over 8 KiB, or if parsing it would
+  take over 64 KiB.
+- All captured bodies share 64 MiB. A body that finds no room is cut short, as
+  if it were over 8 MiB.
+- Turns are parsed one at a time, after the client has its answer.
+- Parsed JSON can take 70 times the memory of its text. A body whose JSON would
+  need over 32 MiB besides its strings is archived as
+  `{"unparsed": true, "bytes": ..., "text": ...}`. Its usage and model are still
+  recorded. A coding session of 8 MiB needs about 8 MiB.
+- Bodies waiting for the archive share 64 MiB. A turn that finds no room within
+  two seconds is recorded with its usage and without its bodies.
+
+`gateway_archive_body_cuts_total{reason}` counts every body that the archive has
+less than the whole of: `too_long`, `capture_full`, `unparsed` or
+`archive_full`. All but `too_long`, which is normal for a long session, raise
+the `LlmGatewayArchiveBodiesCut` warning.
+
+Grok Build's calls to `api2.cursor.sh` are Protocol Buffers without a published
+schema. Each streaming call (Connect streaming, or gRPC) is recorded as one xAI
+turn of model `unknown`, with no usage, price or body. Unary Connect calls are
+not recorded.
+
 ### Multipart requests
 
 Audio and image uploads name their model inside a `multipart/form-data` body.
@@ -37,6 +81,11 @@ parse, a Responses call that names only a stored `prompt`, or an OpenAI batch,
 whose models are inside a file. An endpoint the gateway does not know is treated
 as running a model. Listing, retrieving, cancelling, file uploads and token
 counting stay available.
+
+Parsed requests share 64 MiB besides their strings, and those that need at most
+64 KiB share another 32 MiB, so that large ones cannot hold them up. A request whose JSON would
+need over 32 MiB is refused with `400`, and one that finds no room within ten
+seconds with `429`.
 
 ### What is recorded from a response
 
@@ -213,18 +262,21 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
 
 ### Policy
 
-| Route                                                       | Purpose                                                      |
-| ----------------------------------------------------------- | ------------------------------------------------------------ |
-| `GET`, `POST /keys`                                         | List keys with spend and current rate, or create one         |
-| `PATCH /keys/{id}`                                          | Change limits, allowed providers and models, or metadata     |
-| `POST /keys/{id}/toggle`                                    | Enable or disable a key                                      |
-| `POST /keys/{id}/rotate`                                    | Replace the secret; `{"grace_seconds": n}` keeps the old one |
-| `DELETE /keys/{id}`                                         | Revoke a key for good                                        |
-| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`               | Budgets of one key, with what is spent, reserved and left    |
-| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}` | Budgets across keys, reported the same way                   |
-| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`   | Kill switches                                                |
-| `GET /audit-log`                                            | Policy changes, newest first                                 |
+| Route                                                                   | Purpose                                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `GET`, `POST /keys`                                                     | List keys with spend and current rate, or create one         |
+| `PATCH /keys/{id}`                                                      | Change limits, allowed providers and models, or metadata     |
+| `POST /keys/{id}/toggle`                                                | Enable or disable a key                                      |
+| `POST /keys/{id}/rotate`                                                | Replace the secret; `{"grace_seconds": n}` keeps the old one |
+| `DELETE /keys/{id}`                                                     | Revoke a key for good                                        |
+| `GET`, `PUT /budgets`, `DELETE /budgets/{id}`                           | Budgets of one key, with what is spent, reserved and left    |
+| `GET`, `PUT /shared-budgets`, `DELETE /shared-budgets/{id}`             | Budgets across keys, reported the same way                   |
+| `GET`, `PUT /kill-switches`, `DELETE /kill-switches/{id}`               | Kill switches                                                |
+| `GET`, `PUT /connect-passthrough`, `DELETE /connect-passthrough/{host}` | Subscription hosts to tunnel without decrypting              |
+| `GET /audit-log`                                                        | Policy changes, newest first                                 |
 
+- Kill switches, budgets and rate limits apply to API traffic only. No kill switch, not
+  even the global one, stops subscription traffic through the CONNECT proxy.
 - In a `PATCH`, an absent field stays as it is. `null` clears `rpm_limit`,
   `tpm_limit` or `expires_at`. An empty list of providers or models allows all.
 - A secret is returned once, by create and rotate. No response contains a hash.
@@ -239,8 +291,8 @@ All `/admin/v1/*` routes require `Authorization: Bearer $ADMIN_TOKEN`.
   budgets go, and its name becomes free.
 - `last_used_at` is exact to the minute.
 
-Migration 11 adds triggers that write each change to a key, budget, alias, kill
-switch or provider priority to `policy_audit_log`, in the same transaction. That
+Triggers write each change to a key, budget, alias, kill switch, provider
+priority, plan, credit grant or passthrough host to `policy_audit_log`, in the same transaction. That
 covers direct SQL too, whose actor is `unattributed`. All admin callers share one
 token, so the actor is only what the `X-LLM-Admin-Actor` header claims, or
 `admin` without it. `GET /audit-log` accepts `resource_type`, `resource_id`,

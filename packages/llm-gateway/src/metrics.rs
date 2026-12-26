@@ -1,20 +1,25 @@
+mod body_memory;
 mod dispatch;
 mod labels;
 
 use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
+use crate::types::body_cut::BodyCut;
 use crate::types::limits::SoftLimit;
+use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
 use crate::types::{
     AgyQuotaResponse, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider, QuotaSnapshot,
     RejectionReason, TelemetrySink,
 };
 use async_trait::async_trait;
-use dispatch::dispatch_event;
+use body_memory::{BodyCuts, BodyMemory};
+pub use dispatch::TelemetryEvent;
+use dispatch::{QueuedEvent, dispatch_event, dispatch_queued};
 pub use labels::{
     BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
-    TokenLabels, TurnDimensionLabels,
+    TokenLabels, TurnDimensionLabels, UnrecordedTunnelLabels,
 };
 use labels::{LabelLimiter, non_empty_label};
 use prometheus_client::encoding::prometheus_text::encode;
@@ -51,6 +56,8 @@ pub struct GatewayMetrics {
     tier_rate_missing: Family<TierLabels, Counter>,
     soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
     fallback_attempts: Family<FallbackLabels, Counter>,
+    unrecorded_tunnels: Family<UnrecordedTunnelLabels, Counter>,
+    body_cuts: BodyCuts,
     models: LabelLimiter,
     callers: LabelLimiter,
     tiers: LabelLimiter,
@@ -85,6 +92,7 @@ impl GatewayMetrics {
         let tier_rate_missing = Family::<TierLabels, Counter>::default();
         let soft_limit_exceeded = Family::<SoftLimitLabels, Counter>::default();
         let fallback_attempts = Family::<FallbackLabels, Counter>::default();
+        let unrecorded_tunnels = Family::<UnrecordedTunnelLabels, Counter>::default();
 
         registry.register(
             "gateway_llm_requests",
@@ -151,6 +159,12 @@ impl GatewayMetrics {
             "Total fallback targets considered after a provider failed",
             fallback_attempts.clone(),
         );
+        registry.register(
+            "gateway_connect_unrecorded",
+            "Total connections to subscription hosts passed on without being decrypted",
+            unrecorded_tunnels.clone(),
+        );
+        let body_cuts = BodyCuts::register(&mut registry);
 
         Self {
             registry,
@@ -167,6 +181,8 @@ impl GatewayMetrics {
             tier_rate_missing,
             soft_limit_exceeded,
             fallback_attempts,
+            unrecorded_tunnels,
+            body_cuts,
             models: LabelLimiter::default(),
             callers: LabelLimiter::default(),
             tiers: LabelLimiter::default(),
@@ -299,6 +315,12 @@ impl GatewayMetrics {
             .inc();
     }
 
+    pub fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
+        self.unrecorded_tunnels
+            .get_or_create(&UnrecordedTunnelLabels::new(host, reason))
+            .inc();
+    }
+
     pub fn render_metrics(&self) -> Result<String, GatewayError> {
         let mut buffer = String::new();
         encode(&mut buffer, &self.registry).map_err(|err| {
@@ -316,21 +338,9 @@ impl GatewayMetrics {
             return;
         }
         self.tokens
-            .get_or_create(&TokenLabels {
-                provider: dims.provider.clone(),
-                model: dims.model.clone(),
-                billing_mode: dims.billing_mode.clone(),
-                caller: dims.caller.clone(),
-                token_type: token_type.to_owned(),
-            })
+            .get_or_create(&TokenLabels::new(dims, token_type))
             .inc_by(count);
     }
-}
-
-#[derive(Debug, Clone)]
-pub enum TelemetryEvent {
-    Turn(Box<CapturedTurn>),
-    Quota(QuotaSnapshot),
 }
 
 pub struct TelemetryPipeline {
@@ -338,7 +348,8 @@ pub struct TelemetryPipeline {
     archive: ArchiveClient,
     otlp: OtlpTraceExporter,
     metrics: Arc<GatewayMetrics>,
-    sender: mpsc::Sender<TelemetryEvent>,
+    sender: mpsc::Sender<QueuedEvent>,
+    bodies: BodyMemory,
     /// Tells the worker to take no more events and to end with the last one.
     finishing: CancellationToken,
     worker: Mutex<Option<JoinHandle<()>>>,
@@ -380,25 +391,17 @@ impl TelemetryPipeline {
         capacity: usize,
     ) -> Self {
         let bounded_capacity = capacity.max(1);
-        let (sender, mut receiver) = mpsc::channel::<TelemetryEvent>(bounded_capacity);
+        let (sender, receiver) = mpsc::channel::<QueuedEvent>(bounded_capacity);
         let metrics = Arc::new(GatewayMetrics::new());
 
-        let worker_store = Arc::clone(&store);
-        let worker_archive = archive.clone();
-        let worker_otlp = otlp.clone();
         let finishing = CancellationToken::new();
-        let finish = finishing.clone();
-        let handle = tokio::spawn(async move {
-            loop {
-                tokio::select! {
-                    event = receiver.recv() => {
-                        let Some(event) = event else { break };
-                        dispatch_event(&worker_store, &worker_archive, &worker_otlp, event).await;
-                    }
-                    () = finish.cancelled(), if !receiver.is_closed() => receiver.close(),
-                }
-            }
-        });
+        let handle = tokio::spawn(dispatch_queued(
+            receiver,
+            finishing.clone(),
+            Arc::clone(&store),
+            archive.clone(),
+            otlp.clone(),
+        ));
 
         Self {
             store,
@@ -406,6 +409,7 @@ impl TelemetryPipeline {
             otlp,
             metrics,
             sender,
+            bodies: BodyMemory::default(),
             finishing,
             worker: Mutex::new(Some(handle)),
         }
@@ -439,16 +443,21 @@ impl TelemetryPipeline {
 
 #[async_trait]
 impl TelemetrySink for TelemetryPipeline {
-    async fn record_turn(&self, turn: CapturedTurn) {
+    async fn record_turn(&self, mut turn: CapturedTurn) {
         self.metrics.record_turn(&turn);
-        if let Err(err) = self.sender.try_send(TelemetryEvent::Turn(Box::new(turn))) {
+        let held = self.bodies.hold(&mut turn, &self.metrics.body_cuts).await;
+        let event = TelemetryEvent::Turn(Box::new(turn));
+        if let Err(err) = self.sender.try_send((event, held)) {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping turn event");
         }
     }
 
     async fn record_quota(&self, snapshot: QuotaSnapshot) {
         self.metrics.record_quota(&snapshot);
-        if let Err(err) = self.sender.try_send(TelemetryEvent::Quota(snapshot)) {
+        if let Err(err) = self
+            .sender
+            .try_send((TelemetryEvent::Quota(snapshot), None))
+        {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping quota event");
         }
     }
@@ -474,6 +483,14 @@ impl TelemetrySink for TelemetryPipeline {
 
     fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
         self.metrics.record_fallback_attempt(attempt);
+    }
+
+    fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
+        self.metrics.record_unrecorded_tunnel(host, reason);
+    }
+
+    fn record_body_cut(&self, reason: BodyCut) {
+        self.metrics.body_cuts.count(reason);
     }
 }
 

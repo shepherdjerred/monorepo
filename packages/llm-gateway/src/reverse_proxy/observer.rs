@@ -1,16 +1,13 @@
 //! What a proxied response reported, read from its bytes as they pass through.
 
-use super::json_scan::{Document, JsonScanner};
 use super::operation::Operation;
+use crate::body_scan::{BodyScanner, Document};
 use crate::types::NormalizedUsage;
 use crate::usage::{extract_usage_from_value, finalize_total_tokens};
 use flate2::write::GzDecoder;
-use memchr::memchr;
 use serde_json::Value;
 use std::io::{self, Write};
 use std::time::Instant;
-
-const SSE_DATA_FIELD: &[u8] = b"data:";
 
 /// Usage, model and timing taken from a whole response, however much of its body was archived.
 #[derive(Debug, Default)]
@@ -44,12 +41,7 @@ impl ResponseObserver {
             return Self::Closed(Box::default());
         }
         let reader = FactReader {
-            framing: if content_type.contains("text/event-stream") {
-                Framing::Sse(SseLine::default())
-            } else {
-                Framing::Undetermined
-            },
-            scanner: JsonScanner::default(),
+            scanner: BodyScanner::new(&content_type),
             facts: ResponseFacts::default(),
             operation,
             started,
@@ -90,32 +82,8 @@ impl ResponseObserver {
     }
 }
 
-#[derive(Debug)]
-enum Framing {
-    /// No content yet, and the headers did not say.
-    Undetermined,
-    Json,
-    Sse(SseLine),
-}
-
-/// Position within the current Server-Sent Events line.
-#[derive(Debug, Clone, Copy)]
-enum SseLine {
-    /// This many bytes of the line matched `data:` so far.
-    Field(usize),
-    Data,
-    Ignored,
-}
-
-impl Default for SseLine {
-    fn default() -> Self {
-        Self::Field(0)
-    }
-}
-
 pub(super) struct FactReader {
-    framing: Framing,
-    scanner: JsonScanner,
+    scanner: BodyScanner,
     facts: ResponseFacts,
     operation: Operation,
     started: Instant,
@@ -134,27 +102,14 @@ impl Write for FactReader {
 
 impl FactReader {
     fn read(&mut self, bytes: &[u8]) {
-        if matches!(self.framing, Framing::Undetermined)
-            && let Some(first) = bytes.iter().find(|b| !b.is_ascii_whitespace())
-        {
-            self.framing = if matches!(first, b'{' | b'[') {
-                Framing::Json
-            } else {
-                Framing::Sse(SseLine::default())
-            };
-        }
         let mut context = Context {
             facts: &mut self.facts,
             operation: self.operation,
             started: self.started,
-            is_stream: matches!(self.framing, Framing::Sse(_)),
         };
-        let mut emit = |document| context.record(document);
-        match &mut self.framing {
-            Framing::Undetermined => {}
-            Framing::Json => self.scanner.feed(bytes, &mut emit),
-            Framing::Sse(line) => read_sse(line, &mut self.scanner, bytes, &mut emit),
-        }
+        self.scanner.feed(bytes, &mut |document, is_stream| {
+            context.record(document, is_stream)
+        });
     }
 
     fn finish(&mut self) -> ResponseFacts {
@@ -162,49 +117,11 @@ impl FactReader {
             facts: &mut self.facts,
             operation: self.operation,
             started: self.started,
-            is_stream: false,
         };
-        self.scanner.reset(&mut |document| context.record(document));
+        self.scanner
+            .finish(&mut |document, _| context.record(document, false));
         finalize_total_tokens(&mut self.facts.usage);
         std::mem::take(&mut self.facts)
-    }
-}
-
-fn read_sse(
-    line: &mut SseLine,
-    scanner: &mut JsonScanner,
-    mut input: &[u8],
-    emit: &mut dyn FnMut(Document),
-) {
-    while let Some((&byte, rest)) = input.split_first() {
-        match *line {
-            SseLine::Field(matched) if SSE_DATA_FIELD.get(matched) == Some(&byte) => {
-                input = rest;
-                *line = if matched + 1 == SSE_DATA_FIELD.len() {
-                    SseLine::Data
-                } else {
-                    SseLine::Field(matched + 1)
-                };
-            }
-            SseLine::Field(0) if byte == b'\r' => input = rest,
-            SseLine::Field(0) if byte == b'\n' => {
-                // A blank line ends the event.
-                scanner.reset(emit);
-                input = rest;
-            }
-            SseLine::Field(_) => *line = SseLine::Ignored,
-            SseLine::Data | SseLine::Ignored => {
-                let end = memchr(b'\n', input).map_or(input.len(), |at| at + 1);
-                let (content, rest) = input.split_at_checked(end).unwrap_or((input, &[]));
-                if matches!(*line, SseLine::Data) {
-                    scanner.feed(content, emit);
-                }
-                if content.ends_with(b"\n") {
-                    *line = SseLine::default();
-                }
-                input = rest;
-            }
-        }
     }
 }
 
@@ -212,14 +129,13 @@ struct Context<'a> {
     facts: &'a mut ResponseFacts,
     operation: Operation,
     started: Instant,
-    is_stream: bool,
 }
 
 impl Context<'_> {
-    fn record(&mut self, document: Document) {
+    fn record(&mut self, document: Document, is_stream: bool) {
         let facts = &mut *self.facts;
         if facts.ttft_ms.is_none()
-            && (self.is_stream || document.in_chunk_array)
+            && (is_stream || document.in_chunk_array)
             && document.has_output()
         {
             facts.ttft_ms = u64::try_from(self.started.elapsed().as_millis()).ok();

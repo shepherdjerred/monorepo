@@ -13,6 +13,8 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_budget_rejected_total{provider, caller, reason}`
  * - `gateway_budget_soft_limit_exceeded_total{provider, caller, scope, period}`
  * - `gateway_fallback_attempts_total{from_provider, to_provider, reason, outcome}`
+ * - `gateway_connect_unrecorded_total{host, reason}`
+ * - `gateway_archive_body_cuts_total{reason}`
  * - `gateway_llm_ttft_seconds_bucket{provider, model, billing_mode, caller, le}`
  * - `gateway_llm_unpriced_requests_total{provider, model, billing_mode, caller}`
  * - `gateway_llm_tier_rate_missing_total{provider, model, tier}`
@@ -277,6 +279,23 @@ function addLlmGatewayAccountingPanels(
         },
       ],
       gridPos: { x: 0, y: 164, w: 12, h: 8 },
+      unit: "short",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Subscription Connections Not Recorded (15m)",
+      description:
+        "Connections to subscription hosts that the proxy passed on without decrypting, by host and reason. Turns on them have no usage or trace.",
+      targets: [
+        {
+          query:
+            "sum by (host, reason) (increase(gateway_connect_unrecorded_total[15m])) or on() vector(0)",
+          legend: "{{host}}: {{reason}}",
+        },
+      ],
+      gridPos: { x: 12, y: 164, w: 12, h: 8 },
       unit: "short",
     }),
   );

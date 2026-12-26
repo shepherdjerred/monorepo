@@ -1,5 +1,7 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import { llmGatewayArchiveBodiesCutRule } from "./llm-gateway/archive.ts";
+import { LLM_GATEWAY_LIMIT_REASONS } from "./llm-gateway/limits.ts";
 import { escapePrometheusTemplate } from "./shared.ts";
 
 /**
@@ -78,20 +80,6 @@ export const LLM_BILLED_PROJECT_CAP_WARNING_RATIO = 0.85;
  * whose cap has already stopped its spend.
  */
 export const LLM_BILLED_PROJECT_IN_USE_WEEKLY_USD = 1;
-
-/**
- * Rejections caused by a virtual key running into a limit. The metric also counts
- * kill-switch, ACL and disabled-key refusals, which are policy working as set.
- */
-export const LLM_GATEWAY_LIMIT_REASONS = [
-  "budget_daily",
-  "budget_weekly",
-  "budget_monthly",
-  "budget_provider",
-  "budget_global",
-  "rpm_limit",
-  "tpm_limit",
-] as const;
 
 /**
  * Minimum number of upstream HTTP 429 responses on API-billed gateway traffic
@@ -492,7 +480,11 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
     {
       name: "llm.alerts",
       interval: "30s",
-      rules: [...getLlmSpendAlertRules(), ...getLlmCapAndGatewayAlertRules()],
+      rules: [
+        ...getLlmSpendAlertRules(),
+        ...getLlmCapAndGatewayAlertRules(),
+        llmGatewayArchiveBodiesCutRule,
+      ],
     },
   ];
 }

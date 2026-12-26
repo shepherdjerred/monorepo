@@ -48,7 +48,12 @@ async fn codex_session(
         }
     }
     while session.ws.next().await.is_some() {}
-    let _ = session.stop.send(true);
+    // Turns are recorded after the client has its answer.
+    let servers = std::future::ready(());
+    session
+        .lifecycle
+        .finish_within(DRAIN_LIMIT, &session.stop, servers)
+        .await;
     Ok(session.mock)
 }
 
@@ -96,8 +101,9 @@ where
     let proxy = TcpListener::bind("127.0.0.1:0").await?;
     let proxy_addr = proxy.local_addr()?;
     let (stop, rx) = watch::channel(false);
+    let served = Arc::clone(&state);
     tokio::spawn(async move {
-        let _ = ConnectProxy::serve(proxy, state, rx).await;
+        let _ = ConnectProxy::serve(proxy, served, rx).await;
     });
 
     let mut tcp = TcpStream::connect(proxy_addr).await?;

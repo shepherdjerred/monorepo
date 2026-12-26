@@ -2,8 +2,10 @@ pub mod agy;
 pub(crate) mod agy_quota;
 pub mod claude;
 pub mod codex;
+pub mod cursor;
 pub mod grok;
 pub mod muse;
+mod readable;
 
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;
@@ -20,6 +22,7 @@ use std::io::Read;
 use uuid::Uuid;
 
 const MAX_DECOMPRESSED_BYTES: usize = 8 * 1024 * 1024;
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 
 /// Result of parsing an intercepted HTTP or WebSocket exchange.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -80,15 +83,26 @@ pub struct SseEvent {
     pub data: String,
 }
 
+/// Whether the host's parser reads request and response bodies.
+#[must_use]
+pub fn reads_bodies(host: &str) -> bool {
+    !strip_port(host).eq_ignore_ascii_case(cursor::HOST)
+}
+
 /// Dispatch an intercepted HTTP exchange to the matching provider parser.
 #[must_use]
 pub fn parse_http_exchange(exchange: &HttpExchange<'_>) -> ParsedExchange {
+    readable::parse_http_bodies(exchange, parse_readable)
+}
+
+fn parse_readable(exchange: &HttpExchange<'_>) -> ParsedExchange {
     match strip_port(exchange.host).to_ascii_lowercase().as_str() {
         "api.anthropic.com" => claude::parse_http(exchange),
         "chatgpt.com" => codex::parse_http(exchange),
         "daily-cloudcode-pa.googleapis.com" => agy::parse_http(exchange),
         "cli-chat-proxy.grok.com" => grok::parse_http(exchange),
         "api.meta.ai" => muse::parse_http(exchange),
+        cursor::HOST => cursor::parse_http(exchange),
         _ => ParsedExchange::default(),
     }
 }
@@ -148,7 +162,7 @@ pub(crate) fn price_subscription_usage<'a>(
 #[must_use]
 pub fn parse_ws_exchange(exchange: &WsExchange<'_>) -> ParsedExchange {
     match strip_port(exchange.host).to_ascii_lowercase().as_str() {
-        "chatgpt.com" => codex::parse_ws(exchange),
+        "chatgpt.com" => readable::parse_ws_frames(exchange, codex::parse_ws),
         _ => ParsedExchange::default(),
     }
 }
@@ -224,7 +238,8 @@ pub(crate) fn maybe_decompress_body<'a>(
 ) -> Cow<'a, [u8]> {
     let is_gzip = header_ci(headers, "content-encoding")
         .is_some_and(|enc| enc.to_ascii_lowercase().contains("gzip"));
-    if !is_gzip || body.is_empty() {
+    // The CONNECT proxy hands over bodies already decoded, with the headers they arrived with.
+    if !is_gzip || !body.starts_with(&GZIP_MAGIC) {
         return Cow::Borrowed(body);
     }
 
@@ -356,9 +371,9 @@ pub(crate) fn parse_json_or_null(body: &[u8]) -> serde_json::Value {
 }
 
 pub(crate) fn sse_events_to_json_array(
-    events: &[(Option<String>, serde_json::Value)],
+    events: Vec<(Option<String>, serde_json::Value)>,
 ) -> serde_json::Value {
-    serde_json::Value::Array(events.iter().map(|(_, v)| v.clone()).collect())
+    serde_json::Value::Array(events.into_iter().map(|(_, event)| event).collect())
 }
 
 pub(crate) fn strip_query(path: &str) -> &str {
