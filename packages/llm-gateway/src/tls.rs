@@ -11,6 +11,8 @@ use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+mod name_constraints;
+
 /// Upstream hostnames whose TLS traffic is intercepted for subscription CLI observability.
 pub const INTERCEPTED_HOSTS: [&str; 6] = [
     "api.anthropic.com",
@@ -46,6 +48,7 @@ pub struct CertAuthority {
     issuer: Issuer<'static, KeyPair>,
     ca_cert_der: CertificateDer<'static>,
     ca_cert_pem: String,
+    name_constraints: Option<NameConstraints>,
     cache: RwLock<HashMap<String, Arc<rustls::ServerConfig>>>,
 }
 
@@ -95,6 +98,7 @@ impl CertAuthority {
 
         Ok(Self {
             issuer,
+            name_constraints: name_constraints::read(&ca_cert_der)?,
             ca_cert_der,
             ca_cert_pem: cert_pem.to_owned(),
             cache: RwLock::new(HashMap::new()),
@@ -143,6 +147,7 @@ impl CertAuthority {
 
         let authority = Self {
             issuer: Issuer::new(params, ca_key),
+            name_constraints: name_constraints::read(&ca_cert_der)?,
             ca_cert_der,
             ca_cert_pem: cert_pem.clone(),
             cache: RwLock::new(HashMap::new()),
@@ -153,7 +158,7 @@ impl CertAuthority {
     /// Whether the CA's name constraints let clients accept its certificates for `host`.
     #[must_use]
     pub fn permits(&self, host: &str) -> bool {
-        let Some(constraints) = &self.ca_cert.params().name_constraints else {
+        let Some(constraints) = &self.name_constraints else {
             return true;
         };
         let bare = strip_port(host).to_ascii_lowercase();
