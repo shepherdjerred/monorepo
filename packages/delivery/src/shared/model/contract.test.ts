@@ -96,6 +96,110 @@ describe("CreateDeploymentV2Schema", () => {
     ).toBe(false);
   });
 
+  test("accepts a deploy with a reviewed prune list", () => {
+    const pruneSelected = [
+      {
+        group: "onepassword.com",
+        kind: "OnePasswordItem",
+        namespace: "temporal",
+        name: "temporal-freshrss-sync",
+        uid: "uid-1",
+      },
+      {
+        group: "",
+        kind: "ConfigMap",
+        namespace: "temporal",
+        name: "temporal-freshrss-manifest",
+        uid: "uid-2",
+      },
+    ];
+    const parsed = CreateDeploymentV2Schema.parse({
+      ...request,
+      kind: "deploy",
+      versionSetRevisionId: "arcade/12",
+      pruneSelected,
+    });
+    expect(parsed.pruneSelected).toEqual(pruneSelected);
+  });
+
+  test.each([
+    [
+      "a reviewed prune list on promote",
+      {
+        kind: "promote",
+        sourceEnvironmentId: "arcade/beta",
+        pruneSelected: [
+          {
+            group: "",
+            kind: "ConfigMap",
+            namespace: "arcade",
+            name: "old-cm",
+            uid: "uid-1",
+          },
+        ],
+      },
+    ],
+    [
+      "duplicate reviewed prune targets",
+      {
+        kind: "deploy",
+        versionSetRevisionId: "arcade/12",
+        pruneSelected: [
+          {
+            group: "",
+            kind: "ConfigMap",
+            namespace: "arcade",
+            name: "old-cm",
+            uid: "uid-1",
+          },
+          {
+            group: "",
+            kind: "ConfigMap",
+            namespace: "arcade",
+            name: "old-cm",
+            uid: "uid-2",
+          },
+        ],
+      },
+    ],
+    [
+      "a protected PersistentVolumeClaim in pruneSelected",
+      {
+        kind: "deploy",
+        versionSetRevisionId: "arcade/12",
+        pruneSelected: [
+          {
+            group: "",
+            kind: "PersistentVolumeClaim",
+            namespace: "arcade",
+            name: "data-pvc",
+            uid: "uid-1",
+          },
+        ],
+      },
+    ],
+    [
+      "a protected PostgreSQL cluster in pruneSelected",
+      {
+        kind: "deploy",
+        versionSetRevisionId: "arcade/12",
+        pruneSelected: [
+          {
+            group: "acid.zalan.do",
+            kind: "postgresql",
+            namespace: "temporal",
+            name: "temporal-postgresql",
+            uid: "uid-1",
+          },
+        ],
+      },
+    ],
+  ])("refuses %s", (_name, fields) => {
+    expect(
+      CreateDeploymentV2Schema.safeParse({ ...request, ...fields }).success,
+    ).toBe(false);
+  });
+
   test("lists the model's deployment kinds", () => {
     expect(DeploymentKindV2Schema.options).toEqual([
       "deploy",

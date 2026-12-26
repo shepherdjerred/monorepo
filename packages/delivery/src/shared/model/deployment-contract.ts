@@ -6,6 +6,7 @@ import { ControlPlaneUpgradeSnapshotSchema } from "#shared/control-plane-contrac
 import { ForumBaselineSnapshotSchema } from "#shared/forum-contract.ts";
 import { MonitorStateSchema } from "#shared/model/monitor-contract.ts";
 import { AdmissionSnapshotSchema } from "#shared/model/admission-contract.ts";
+import { ReviewedPruneListSchema } from "#shared/reviewed-prune-contract.ts";
 
 const TimestampSchema = z.iso.datetime();
 export const DeploymentStatusSchema = z.enum([
@@ -36,6 +37,7 @@ export const DeploymentSchema = z.object({
   restoredDeploymentId: IdentifierSchema.nullable().default(null),
   sourceEnvironmentId: IdentifierSchema.nullable().default(null),
   admissionSnapshot: AdmissionSnapshotSchema.nullable().default(null),
+  pruneSelected: ReviewedPruneListSchema.nullable().default(null),
   catalogRevision: z.string().min(1),
   expectedGeneration: z.number().int().nonnegative(),
   kind: z.enum([

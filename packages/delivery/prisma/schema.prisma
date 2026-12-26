@@ -255,6 +255,7 @@ model Deployment {
   controlPlaneSnapshot                 Json?
   forumBaselineSnapshot                Json?
   admissionSnapshot                    Json?
+  pruneSelected                        Json?
   platformSourceBuildId                String?
   platformSourceBuild                  Build?                      @relation("PlatformSource", fields: [platformSourceBuildId], references: [id], onDelete: Restrict)
   platformArtifacts                    PlatformArtifactReference[]

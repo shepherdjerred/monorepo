@@ -58,7 +58,7 @@ import {
   type ApplicationStep,
 } from "./refused-sync.ts";
 import { reconciliationEvidence } from "./reconciliation-evidence.ts";
-import { pruneRetiredHosts } from "./retired-host-prune.ts";
+import { pruneAfterSync } from "./retired-host-prune.ts";
 
 const DEFAULT_READBACK_TIMEOUT_SECONDS = 600;
 const READBACK_INTERVAL_MS = 5000;
@@ -395,23 +395,21 @@ async function syncOwned(
     requestId,
     current.deployment.id,
   );
-  const pruned = await pruneRetiredHosts({
+  const pruned = await pruneAfterSync({
     current,
     rendered,
     requestId,
     operationId: synced.operationId,
+    resumed: before.requested,
     timeoutSeconds: syncTimeoutSeconds,
   });
   const proof =
-    pruned === null
+    pruned.length === 0
       ? synced
       : await waitForReadback(rendered, requestId, current.deployment.id);
   await recordStage(current, key, "succeeded", {
     operationId: requestId,
-    evidence: [
-      ...reconciliationEvidence(proof, rendered),
-      ...(pruned === null ? [] : [pruned]),
-    ],
+    evidence: [...reconciliationEvidence(proof, rendered), ...pruned],
   });
 }
 

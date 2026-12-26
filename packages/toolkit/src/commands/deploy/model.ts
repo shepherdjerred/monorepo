@@ -25,6 +25,8 @@ import {
   reconcileDocument,
   requestId,
   requireMachine,
+  reviewedPruneOption,
+  validateVerbFlags,
   type ModelOptions,
   type ModelResult,
 } from "./model-io.ts";
@@ -108,22 +110,6 @@ function validateAdmin(
   }
 }
 
-/** Flags that belong to one verb are refused on every other. */
-function validateVerbFlags(command: string, options: DeployOptions) {
-  if (options.override && !["start", "approve", "reject"].includes(command)) {
-    throw new Error("--override applies to deploy start, approve and reject");
-  }
-  if (command !== "retire" && options["force-while-on-main"]) {
-    throw new Error("--force-while-on-main applies to deploy retire");
-  }
-  if (command !== "recovery" && (options.abandon || options.pending)) {
-    throw new Error("--abandon and --pending apply to deploy recovery");
-  }
-  if (options.pending && options.abandon) {
-    throw new Error("--pending lists intents; --abandon closes one");
-  }
-}
-
 /**
  * Checks that need no credential and no network, run before either is
  * resolved. Commands outside the model have nothing to check here.
@@ -198,6 +184,7 @@ async function start(
     throw new Error(
       `Only a deploy takes an override; ${environmentId} runs ${kind}`,
     );
+  const prunes = await reviewedPruneOption(options, kind, environmentId);
   const result = await client.createDeployment({
     requestId: requestId(options),
     environmentId,
@@ -205,6 +192,7 @@ async function start(
     kind,
     versionSetRevisionId,
     ...(options.override ? { override: true } : {}),
+    ...prunes,
   });
   return { result, exitCode: 0 };
 }

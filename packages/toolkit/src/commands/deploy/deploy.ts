@@ -61,7 +61,7 @@ platform recover <DEPLOYMENT_ID> [--failed-approval-proof]  Request bounded infr
 platform recovery <INTENT_ID>          Inspect frozen recovery, native jobs and saved plan
 platform recovery-approve <INTENT_ID>  Human decision for exact reviewed recovery plan
 diff <FROM|none> <TO>                  Compare component artifacts
-start <ENVIRONMENT> <VERSION>          Request a set revision as the recipe realises it (deploy, channel-publish, operator-run)
+start <ENVIRONMENT> <VERSION> [--prune-selected <PATH>]  Request a set revision (optional reviewed prune JSON)
 promote <SOURCE_ENV> <DEST_ENV>        Promote the source's accepted selection
 candidates <ENVIRONMENT>               List accepted selections and why any is excluded
 rollback <ENVIRONMENT> <DEPLOYMENT_ID> Restore the selection that deployment froze
