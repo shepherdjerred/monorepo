@@ -7,9 +7,9 @@ export const OVER_MS = [
 ] as const;
 
 const RAN = Prisma.sql`te.status <> 'skipped'`;
-const PASSED = Prisma.sql`te.status = 'passed' AND te.retries = 0`;
+const PASSED = Prisma.sql`te.status = 'passed'`;
 const FAILED = Prisma.sql`te.status = 'failed'`;
-const FLAKY = Prisma.sql`te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)`;
+const FLAKY = Prisma.sql`te.status = 'flaky'`;
 
 /**
  * Each ran duration's bucket is about 10% wide. Skipped results have none.
@@ -104,7 +104,7 @@ async function writeWorkspaceStats(
       passed, failed, flaky, skipped, buckets, bucket_counts)
     WITH results AS (
       SELECT tc.workspace, tc.runner = 'vitest-browser' AS is_browser,
-        ${BUCKET} AS bucket, te.status, te.retries
+        ${BUCKET} AS bucket, te.status
       FROM test_executions te
       JOIN test_cases tc ON tc.id = te.test_case_id
       WHERE te.run_id = ${runId}

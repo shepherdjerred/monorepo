@@ -114,7 +114,7 @@ export async function queryOverviewExecutionStats(
     SELECT
       COUNT(*)::int AS "totalExecutions",
       COUNT(DISTINCT te.test_case_id) FILTER (
-        WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+        WHERE te.status = 'flaky'
       )::int AS "flakyTestCount"
     FROM test_executions te
     ${triggerJoin}
@@ -142,7 +142,7 @@ export async function queryMatrixRunGroups(
       (tc.runner = 'vitest-browser') AS "isBrowser",
       COUNT(*)::int AS "caseCount",
       BOOL_OR(te.status = 'failed') AS "hasFailed",
-      BOOL_OR(te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)) AS "hasFlaky"
+      BOOL_OR(te.status = 'flaky') AS "hasFlaky"
     FROM test_executions te
     JOIN test_runs tr ON tr.id = te.run_id
     JOIN test_cases tc ON tc.id = te.test_case_id
@@ -190,7 +190,7 @@ export async function queryWorkspaceStats(
       tc.workspace AS "workspace",
       COUNT(*)::int AS "totalExecutions",
       COUNT(DISTINCT te.test_case_id) FILTER (
-        WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+        WHERE te.status = 'flaky'
       )::int AS "flakyCount",
       COALESCE(
         PERCENTILE_DISC(0.95) WITHIN GROUP (ORDER BY te.duration_ms)
@@ -222,7 +222,7 @@ export async function queryWorkspaceLatestClasses(
         tr.started_at AS "startedAt",
         COUNT(*)::int AS "caseCount",
         BOOL_OR(te.status = 'failed') AS "hasFailed",
-        BOOL_OR(te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)) AS "hasFlaky"
+        BOOL_OR(te.status = 'flaky') AS "hasFlaky"
       FROM test_executions te
       JOIN test_runs tr ON tr.id = te.run_id
       JOIN test_cases tc ON tc.id = te.test_case_id
@@ -302,7 +302,7 @@ export async function queryFlakyTests(
         te.test_case_id AS "testCaseId",
         COUNT(*)::int AS "totalExecutions",
         COUNT(*) FILTER (
-          WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+          WHERE te.status = 'flaky'
         )::int AS "flakyExecutions",
         COUNT(*) FILTER (WHERE te.status = 'failed')::int AS "failedExecutions",
         ROUND(AVG(te.duration_ms))::int AS "avgDurationMs"
@@ -313,14 +313,14 @@ export async function queryFlakyTests(
         ${runnerFilter}
       GROUP BY te.test_case_id
       HAVING COUNT(*) FILTER (
-        WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+        WHERE te.status = 'flaky'
       ) > 0
       ORDER BY
         (COUNT(*) FILTER (
-          WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+          WHERE te.status = 'flaky'
         )::double precision / COUNT(*)) DESC,
         COUNT(*) FILTER (
-          WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+          WHERE te.status = 'flaky'
         ) DESC,
         COUNT(*) DESC
       LIMIT ${input.limit}
@@ -473,10 +473,10 @@ export async function queryRunExecutionCounts(
       te.run_id AS "runId",
       COUNT(*)::int AS "totalCases",
       COUNT(*) FILTER (
-        WHERE te.status = 'flaky' OR (te.status = 'passed' AND te.retries > 0)
+        WHERE te.status = 'flaky'
       )::int AS "flakyCases",
       COUNT(*) FILTER (
-        WHERE te.status = 'passed' AND te.retries = 0
+        WHERE te.status = 'passed'
       )::int AS "passedCases",
       COUNT(*) FILTER (WHERE te.status = 'failed')::int AS "failedCases",
       COUNT(*) FILTER (WHERE te.status = 'skipped')::int AS "skippedCases"

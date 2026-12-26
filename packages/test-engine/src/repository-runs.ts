@@ -74,7 +74,6 @@ export function summarizeRunRow(
   input: RunSummaryBase & {
     readonly executions: readonly {
       readonly status: string;
-      readonly retries: number;
     }[];
   },
 ): RunSummaryRow {
@@ -83,7 +82,7 @@ export function summarizeRunRow(
   let flakyCases = 0;
   let skippedCases = 0;
   for (const exec of input.executions) {
-    if (isFlakyExecution(exec.status, exec.retries)) {
+    if (isFlakyExecution(exec.status)) {
       flakyCases += 1;
       continue;
     }

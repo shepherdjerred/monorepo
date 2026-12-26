@@ -132,6 +132,17 @@ describe("Gradle JUnit reporting", () => {
     expect(merged).toContain('message="gradle exited with status 1"');
   });
 
+  test("records a cancelled invocation as skipped, not failed", () => {
+    const merged = mergeJUnitReports(
+      [{ source: "a.xml", xml: gradlePassingSuite }],
+      "gradle",
+      143,
+    );
+    expect(merged).toMatch(/<testsuites tests="3" failures="0"/);
+    expect(merged).toContain('name="gradle invocation"');
+    expect(merged).toContain('<skipped message="cancelled"');
+  });
+
   test("rejects reports without suites or with malformed XML", () => {
     expect(() => mergeJUnitReports([], "gradle", 0)).toThrow(
       "No JUnit reports",

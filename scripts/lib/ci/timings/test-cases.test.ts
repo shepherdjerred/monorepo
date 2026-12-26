@@ -67,6 +67,19 @@ describe("inferRunner", () => {
   });
 });
 
+const parseProjects = (...suites: (readonly [string, string])[]) =>
+  parseTestCases(
+    "site/playwright.xml",
+    `<testsuites>${suites
+      .map(
+        ([project, result]) =>
+          `<testsuite name="site::nav.spec.ts" hostname="${project}">
+                <testcase classname="site::nav.spec.ts" name="opens" time="1">${result}</testcase>
+              </testsuite>`,
+      )
+      .join("")}</testsuites>`,
+  );
+
 describe("parseTestCases", () => {
   test("parses passed, failed, and skipped cases and ignores system-out/system-err", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -188,6 +201,53 @@ describe("parseTestCases", () => {
         failureKind: "NetworkError",
         failureMessage: "ECONNRESET",
       },
+    ]);
+  });
+
+  describe("one test run in several Playwright projects", () => {
+    const failure = '<failure message="closed"/>';
+
+    test.each([
+      {
+        name: "passes when every project passes",
+        cases: parseProjects(["desktop", ""], ["mobile", ""]),
+        expected: { status: "passed", retries: 0 },
+      },
+      {
+        name: "fails when one project fails",
+        cases: parseProjects(["desktop", failure], ["mobile", ""]),
+        expected: { status: "failed", retries: 0, failureMessage: "closed" },
+      },
+      {
+        name: "is flaky when a project fails and then passes",
+        cases: parseProjects(
+          ["desktop", failure],
+          ["desktop", ""],
+          ["mobile", ""],
+        ),
+        expected: { status: "flaky", retries: 1, failureMessage: "closed" },
+      },
+      {
+        name: "passes when a project skips it",
+        cases: parseProjects(["desktop", ""], ["mobile", "<skipped/>"]),
+        expected: { status: "passed", retries: 0 },
+      },
+    ])("$name", ({ cases, expected }) => {
+      expect(cases).toHaveLength(1);
+      expect(cases[0]).toMatchObject({
+        durationMs: expect.any(Number),
+        ...expected,
+      });
+    });
+  });
+
+  test("does not count passing tests that share a name as retries", () => {
+    const cases = parseTestCases(
+      "pkg/vitest-1.xml",
+      `<testsuite name="pkg::a.test.ts"><testcase name="same" time="1"/><testcase name="same" time="1"/></testsuite>`,
+    );
+    expect(cases).toMatchObject([
+      { status: "passed", retries: 0, durationMs: 2000 },
     ]);
   });
 

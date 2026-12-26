@@ -1,12 +1,12 @@
 import path from "node:path";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
-import {
-  IngestTestCaseSchema,
-  type ExecutionStatus,
-  type IngestTestCase,
-  type RunnerKind,
+import type {
+  ExecutionStatus,
+  IngestTestCase,
+  RunnerKind,
 } from "../../../../packages/test-engine/src/shared/ingest-schema.ts";
+import { mergeAttempts, type RawAttempt } from "./merge-attempts.ts";
 import { reportFiles } from "./test-timings.ts";
 
 /**
@@ -192,19 +192,6 @@ function readRetryProperty(node: XmlObject): number {
   return 0;
 }
 
-type RawAttempt = {
-  readonly workspace: string;
-  readonly suiteName: string;
-  readonly caseName: string;
-  readonly filePath?: string;
-  readonly runner: RunnerKind;
-  readonly status: ExecutionStatus;
-  readonly durationMs: number;
-  readonly retries: number;
-  readonly failureKind?: string;
-  readonly failureMessage?: string;
-};
-
 function classifyAttemptOutcome(
   element: XmlObject,
   explicitRetries: number,
@@ -263,6 +250,7 @@ type SuiteContext = {
   readonly suiteWorkspace?: string;
   readonly suiteName: string;
   readonly suiteFile?: string;
+  readonly project: string;
   readonly runner: RunnerKind;
 };
 
@@ -291,6 +279,7 @@ function parseTestCaseElement(
     workspace,
     suiteName,
     caseName,
+    project: context.project,
     ...(filePath === undefined ? {} : { filePath }),
     runner: context.runner,
     status: outcome.status,
@@ -325,6 +314,7 @@ function collectSuiteAttempts(
       : { suiteWorkspace: suiteParts.workspace }),
     suiteName: suiteParts.rest ?? context.stepName,
     ...(suiteFile === undefined ? {} : { suiteFile }),
+    project: stringAttr(suite, "@_hostname") ?? "",
     runner: context.runner,
   };
 
@@ -361,81 +351,6 @@ function collectAttemptsFromNode(
     const suiteObj = asXmlObject(suite);
     if (suiteObj !== undefined) collectSuiteAttempts(suiteObj, context, into);
   }
-}
-
-function resolveGroupStatus(group: readonly RawAttempt[]): ExecutionStatus {
-  const hasFailed = group.some((item) => item.status === "failed");
-  const hasPassed = group.some((item) => item.status === "passed");
-  const hasFlaky = group.some((item) => item.status === "flaky");
-  if (hasFlaky || (hasFailed && hasPassed)) return "flaky";
-  if (hasFailed) return "failed";
-  return group.every((item) => item.status === "skipped")
-    ? "skipped"
-    : "passed";
-}
-
-function mergeGroup(group: readonly RawAttempt[]): IngestTestCase | undefined {
-  const first = group[0];
-  if (first === undefined) return undefined;
-  if (group.length === 1) {
-    const parsed = IngestTestCaseSchema.safeParse(first);
-    return parsed.success ? parsed.data : undefined;
-  }
-
-  const durationMs = group.reduce((sum, item) => sum + item.durationMs, 0);
-  const maxRetries = group.reduce(
-    (max, item) => Math.max(max, item.retries),
-    0,
-  );
-  const lastFailure = [...group]
-    .reverse()
-    .find(
-      (item) =>
-        item.failureMessage !== undefined || item.failureKind !== undefined,
-    );
-  const filePath = group.find((item) => item.filePath !== undefined)?.filePath;
-
-  const parsed = IngestTestCaseSchema.safeParse({
-    workspace: first.workspace,
-    suiteName: first.suiteName,
-    caseName: first.caseName,
-    ...(filePath === undefined ? {} : { filePath }),
-    runner: first.runner,
-    status: resolveGroupStatus(group),
-    durationMs,
-    retries: Math.max(group.length - 1, maxRetries),
-    ...(lastFailure?.failureKind === undefined
-      ? {}
-      : { failureKind: lastFailure.failureKind }),
-    ...(lastFailure?.failureMessage === undefined
-      ? {}
-      : { failureMessage: lastFailure.failureMessage }),
-  });
-  return parsed.success ? parsed.data : undefined;
-}
-
-function mergeAttempts(attempts: readonly RawAttempt[]): IngestTestCase[] {
-  const grouped = new Map<string, RawAttempt[]>();
-  const order: string[] = [];
-
-  for (const attempt of attempts) {
-    const key = `${attempt.workspace}\0${attempt.suiteName}\0${attempt.caseName}`;
-    const existing = grouped.get(key);
-    if (existing === undefined) {
-      grouped.set(key, [attempt]);
-      order.push(key);
-    } else {
-      existing.push(attempt);
-    }
-  }
-
-  const results: IngestTestCase[] = [];
-  for (const key of order) {
-    const group = grouped.get(key);
-    const merged = group === undefined ? undefined : mergeGroup(group);
-    if (merged !== undefined) results.push(merged);
-  }
-  return results;
 }
 
 export function parseTestCases(

@@ -99,8 +99,8 @@ export function percentile(
   return sortedAscending[index] ?? 0;
 }
 
-export function isFlakyExecution(status: string, retries: number): boolean {
-  return status === "flaky" || (status === "passed" && retries > 0);
+export function isFlakyExecution(status: string): boolean {
+  return status === "flaky";
 }
 
 export function windowCutoff(windowDays: WindowDays, now: Date): Date {
@@ -194,7 +194,7 @@ export function computeFlakyRows(
     }
     entry.total += 1;
     entry.durationSum += exec.durationMs;
-    if (isFlakyExecution(exec.status, exec.retries)) {
+    if (isFlakyExecution(exec.status)) {
       entry.flaky += 1;
     }
     if (exec.status === "failed") {
@@ -400,13 +400,12 @@ export function buildOverviewSummary(
     readonly executions: readonly {
       readonly testCaseId: string;
       readonly status: string;
-      readonly retries: number;
     }[];
   },
 ): OverviewSummary {
   const flakyCaseIds = new Set<string>();
   for (const exec of input.executions) {
-    if (isFlakyExecution(exec.status, exec.retries)) {
+    if (isFlakyExecution(exec.status)) {
       flakyCaseIds.add(exec.testCaseId);
     }
   }
