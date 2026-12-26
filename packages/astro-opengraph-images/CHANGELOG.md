@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.5](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.4...astro-opengraph-images-v1.20.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **temporal:** keep image refresh histories replayable ([#6939](https://github.com/shepherdjerred/monorepo/issues/6939)) ([e6bfe03](https://github.com/shepherdjerred/monorepo/commit/e6bfe03f84a2dea0fdff615dcba987f19f4c8f9c))
+
 ## [1.20.4](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.3...astro-opengraph-images-v1.20.4) (2026-10-09)
 
 Small rendering compatibility and dependency improvements for the built-in presets.
