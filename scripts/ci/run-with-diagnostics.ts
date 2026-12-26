@@ -25,6 +25,8 @@ const DIAGNOSTIC_WORKFLOWS = [
   "verify-coverage-nightly",
   "verify-browser-coverage-nightly",
   "paper-smoke-nightly",
+  "paper-e2e-nightly",
+  "paper-full-nightly",
   "design-audit-nightly",
   "scout-design-audit-nightly",
 ] as const satisfies readonly Identity["workflow"][];

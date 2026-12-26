@@ -43,7 +43,8 @@ import {
  * night on the newest verified main commit through this manual lane, and the
  * workflow that dispatched the request reads the result. The Paper smoke
  * (`lanes/storm-e2e.ts`) is the second workflow of the same request: it also
- * left pull requests, and the pipeline is green only when both pass.
+ * left pull requests, and the pipeline is green only when every workflow but the
+ * report-only Paper trial passes.
  */
 
 /** Dispatcher-chosen identity of one request; echoed into the step's environment. */
@@ -174,6 +175,7 @@ function buildNightlyBaseStep(options: {
  * The Paper smoke is a separate workflow with its own services and
  * concurrency group, so a game-server failure names itself in the receipt
  * (`paper-smoke-nightly=failure`) without waiting on the 90-minute tier. The
+ * gameplay and all-module Paper suites beside it are a report-only trial. The
  * Scout design audit (`lanes/scout-design-audit.ts`) is the same: a third
  * workflow in the `ci-playwright` image, because the extended tier's own image
  * has no browsers. So are the three browser workflows, which run every
@@ -260,8 +262,8 @@ export function extendedSteps(
     [withSharedToolCaches(withSharedBunCache(browserCoverageStep))],
     "trusted",
   );
-  const paper = stormE2eSteps(images).map((smoke) =>
-    withSharedToolCaches(withSharedBunCache({ ...smoke, dependsOn: [] })),
+  const paper = stormE2eSteps(images).map((suite) =>
+    withSharedToolCaches(withSharedBunCache({ ...suite, dependsOn: [] })),
   );
   const audit = withSharedToolCaches(
     withSharedBunCache(scoutDesignAuditNightlyStep(images)),

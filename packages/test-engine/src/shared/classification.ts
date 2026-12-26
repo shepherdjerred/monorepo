@@ -39,7 +39,9 @@ export function deriveTestClass(workflow: string): TestClass {
   if (
     workflow === "playwright-e2e" ||
     workflow === "playwright-apps-e2e" ||
-    workflow === "playwright-media-e2e"
+    workflow === "playwright-media-e2e" ||
+    workflow === "paper-e2e-nightly" ||
+    workflow === "paper-full-nightly"
   ) {
     return "e2e";
   }

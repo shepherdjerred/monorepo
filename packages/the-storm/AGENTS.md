@@ -23,9 +23,11 @@ layout, layering table and commands.
 - The plugin never writes files the repository owns (config and content YAML).
 - Pull-request CI runs unit tests only. The explicit `test:smoke` selection
   runs nightly on main (`paper-smoke-nightly`). Keep the smoke selection to
-  quick startup, plugin loading and client interactions; extended gameplay,
-  all-module, load and native-client acceptance belongs to the committer
-  outside CI. Run one only for the reasons in the root `AGENTS.md`, and record
+  quick startup, plugin loading and client interactions. `test:e2e` and
+  `test:full` also run nightly as a report-only trial: read their results in
+  Test Engine, and do not treat a green night as proof they passed. Startup,
+  restart, load and native-client acceptance belongs to the committer outside
+  CI. Run one only for the reasons in the root `AGENTS.md`, and record
   the result (see README.md). Paper suites stay in `excludedSuites`, outside both test
   tiers of the repository-wide rule in the root `AGENTS.md`.
 - Tag tests that play whole matches or long scenarios `@Tag("simulation")`.
