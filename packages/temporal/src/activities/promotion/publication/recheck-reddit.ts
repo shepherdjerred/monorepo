@@ -17,11 +17,7 @@ import type {
   PromotionTarget,
 } from "#shared/promotion/model.ts";
 import { savePromotionEvidence } from "./evidence.ts";
-import { promotionObservationText } from "./observation.ts";
-import {
-  capturePublicRedditReceipt,
-  publicRedditRemoval,
-} from "./public-receipt.ts";
+import { capturePublicRedditReceipt } from "./public-receipt.ts";
 
 type RedditPostCheck = {
   target: PromotionTarget;
@@ -43,7 +39,10 @@ export async function assertPreviousRedditPostVisible(input: RedditPostCheck) {
     );
 }
 
-/** Records a later removal. A post without a checkable receipt counts as visible. */
+/**
+ * Records a removal, or a post held out of its community's feed. A post without
+ * a checkable receipt counts as visible.
+ */
 export async function redditPostStillVisible(
   input: RedditPostCheck,
   assertWritable?: (current: PromotionState) => void,
@@ -64,8 +63,9 @@ export async function redditPostStillVisible(
     saveEvidence: (bytes) =>
       savePromotionEvidence(target.id, occurrenceId, bytes, false),
     expectedQuote,
+    checkFeed: true,
   });
-  if (!publicRedditRemoval(promotionObservationText(page.text))) return true;
+  if (!page.removed && !page.missingFromFeed) return true;
   await updatePromotionState(store, target.id, (current) => {
     assertWritable?.(current);
     return {

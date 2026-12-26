@@ -10,6 +10,7 @@ import {
   type PromotionRunInput,
   type PromotionTarget,
 } from "#shared/promotion/model.ts";
+import { isRedditPost } from "#shared/promotion/cadence.ts";
 import {
   assertPromotionOwnership,
   readPromotionState,
@@ -25,6 +26,18 @@ import {
   promotionObservationText,
   promotionObservationQuote,
 } from "./observation.ts";
+
+type ReceiptPage = {
+  url: string;
+  text: string;
+  screenshotKey: string;
+  publishedAt?: string | null;
+  redditComment?: RedditCommentReceipt;
+  removed?: boolean;
+};
+
+const redditPostId = (url: string) =>
+  /^\/r\/\w+\/comments\/([a-z0-9]+)(?:\/|$)/i.exec(new URL(url).pathname)?.[1];
 
 /** Checkpoints execution effects and rechecks the caller's saved schedule. */
 export class PromotionTaskJournal {
@@ -60,13 +73,8 @@ export class PromotionTaskJournal {
       enabled: () => Promise<boolean>;
       beforeMutation?: () => Promise<void>;
       now: () => number;
-      capture: () => Promise<{
-        url: string;
-        text: string;
-        screenshotKey: string;
-        publishedAt?: string | null;
-        redditComment?: RedditCommentReceipt;
-      }>;
+      /** Reads the receipt page, or the given Reddit post, for settlement. */
+      capture: (post?: { url: string; quote: string }) => Promise<ReceiptPage>;
     },
   ) {}
 
@@ -232,9 +240,49 @@ export class PromotionTaskJournal {
     if (field === undefined) this.started = true;
   }
 
+  /**
+   * The agent only has to reach the new post. The post's public page decides
+   * whether Reddit kept or removed it, whatever the agent called the result.
+   */
+  private async settleRedditPost(
+    result: PromotionTaskResult,
+  ): Promise<ReceiptPage | undefined> {
+    const { mode, target, store, occurrenceId } = this.input;
+    if (mode === "preview" || !isRedditPost(target)) return;
+    const state = await readPromotionState(store, target.id);
+    const pending = state.attempts.find(
+      (item) =>
+        item.status === "uncertain" &&
+        (mode === "reconcile" || item.occurrenceId === occurrenceId),
+    );
+    const quote = pending?.contentExcerpt?.split("\n")[0]?.trim();
+    if (quote === undefined || quote === "") return;
+    const seen = this.observations.findLast(
+      (page) =>
+        redditPostId(page.url) !== undefined &&
+        promotionObservationText(page.text).includes(quote),
+    );
+    if (seen === undefined) return;
+    const page = await this.input.capture({ url: seen.url, quote });
+    if (redditPostId(page.url) !== redditPostId(seen.url))
+      throw new Error("Reddit opened a different post than the one submitted");
+    const removed = page.removed === true;
+    result.receipt = {
+      status: removed ? "filtered" : "verified",
+      url: page.url,
+      quote,
+      occurrenceId: null,
+    };
+    result.status = removed ? "blocked" : "verified";
+    if (removed) result.summary = "Reddit removed this post after it was sent";
+    result.performedAction = true;
+    return page;
+  }
+
   private async receiptKey(
     receipt: PromotionTaskResult["receipt"],
     resolving: string,
+    settled: ReceiptPage | undefined,
   ): Promise<string | null> {
     if (receipt === null) return null;
     const { target, store } = this.input;
@@ -245,7 +293,7 @@ export class PromotionTaskJournal {
     );
     if (pending === undefined)
       throw new Error("Receipt does not match an uncertain attempt");
-    const page = await this.input.capture();
+    const page = settled ?? (await this.input.capture());
     assertPromotionTaskReceipt({ target, pending, receipt, page });
     return page.screenshotKey;
   }
@@ -302,6 +350,7 @@ export class PromotionTaskJournal {
         result.status === "verified")
     )
       throw new Error("Preview cannot claim a publication or settle a receipt");
+    const settled = await this.settleRedditPost(result);
     await this.bindReceiptOccurrence(result);
     const receipt = result.receipt;
     if (
@@ -312,7 +361,7 @@ export class PromotionTaskJournal {
       throw new Error("Verified result requires a remote receipt");
     this.assertPreviewEvidence(result);
     const resolving = receipt?.occurrenceId ?? occurrenceId;
-    const screenshotKey = await this.receiptKey(receipt, resolving);
+    const screenshotKey = await this.receiptKey(receipt, resolving, settled);
     if (mode === "reconcile" && receipt === null) return;
     await updatePromotionState(store, target.id, (state) => {
       assertPromotionOwnership(state, occurrenceId);

@@ -2027,8 +2027,13 @@ The account makes one scheduled Reddit post a day. Each sweep picks two due
 communities: the one that waited longest posts first, and the one with the best
 share of posts that stayed up is the backup. The backup starts an hour later. It
 opens today's post in a signed-out browser and stands down when that post is
-still public. It posts when the first run failed, was not confirmed, or was
-removed. Manual runs skip this limit but keep each community's interval.
+still public and listed in its community. A post held for moderators opens by its
+link but is missing from the community's feed, so it counts as removed. The backup
+posts when the first run failed, was not confirmed, or was removed. Manual runs skip this limit but keep each community's interval.
+
+The agent only has to open its new post. The post's public page then decides
+whether the attempt is recorded as published or removed, whatever the agent
+reported.
 
 Reddit receipts are checked independently in a new anonymous profile. Its browser
 instance is stopped and its profile is deleted by the returned profile ID after

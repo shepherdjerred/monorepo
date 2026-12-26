@@ -131,25 +131,25 @@ export function promotionTransport(input: {
       return await input.enabled();
     },
     now: Date.now,
-    capture: async () => {
+    capture: async (post) => {
       if (builtByBitReceipt !== undefined) return builtByBitReceipt;
       if (browser === undefined) {
         if (discordTransport === undefined)
           throw new Error("Discord transport unavailable");
         return discordTransport.capture();
       }
-      const save = saveEvidence;
       if (input.target.id.startsWith("reddit-")) {
-        if (expectedReceipt === null)
+        const selected = post ?? expectedReceipt;
+        if (selected === null)
           throw new Error("Public capture requires the selected receipt");
-        const page = await browser.receiptSnapshot();
+        const { url } = post ?? (await browser.receiptSnapshot());
         return capturePublicRedditReceipt({
           target: input.target,
-          url: page.url,
+          url,
           ...promotionBrowserConnection(),
           signal: input.signal,
-          saveEvidence: save,
-          expectedQuote: expectedReceipt.quote,
+          saveEvidence,
+          expectedQuote: selected.quote,
           beforeRedditNavigation: input.beforeRedditNavigation,
         });
       }
@@ -173,14 +173,14 @@ export function promotionTransport(input: {
           );
           return {
             ...page,
-            screenshotKey: await save(await publicBrowser.screenshot()),
+            screenshotKey: await saveEvidence(await publicBrowser.screenshot()),
           };
         } finally {
           await publicBrowser.close();
         }
       }
       const page = await browser.receiptSnapshot();
-      const screenshotKey = await save(await browser.screenshot());
+      const screenshotKey = await saveEvidence(await browser.screenshot());
       return { ...page, screenshotKey };
     },
   });

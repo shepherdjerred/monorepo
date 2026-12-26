@@ -32,6 +32,7 @@ import {
   captchaResponsePresent,
   captchaChallengePresent,
   focusedControlScript,
+  redditPublicFeedScript,
 } from "./browser-scripts.ts";
 import {
   installChallengeCapture,
@@ -283,12 +284,11 @@ export class PromotionBrowser {
   async readRedditThread(input: { account: string }) {
     return await readRedditThread(this.redditReader(), input);
   }
-  async readRedditThreadSnapshot(input: { account: string }) {
-    return await readRedditThreadSnapshot(this.redditReader(), input);
-  }
-  async readRedditCommentReceipt() {
-    return await readRedditCommentReceipt(this.redditReader());
-  }
+  readonly readRedditThreadSnapshot = (input: { account: string }) =>
+    readRedditThreadSnapshot(this.redditReader(), input);
+  readonly readRedditCommentReceipt = () =>
+    readRedditCommentReceipt(this.redditReader());
+  readonly readRedditPublicFeed = () => this.evaluate(redditPublicFeedScript);
   async assertRedditReplyThread() {
     assertRedditReplyPlacement(this.target, new URL(await this.currentUrl()));
   }
