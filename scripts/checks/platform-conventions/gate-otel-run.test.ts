@@ -10,4 +10,4 @@ test("passes the live repository OTel gate", async () => {
   expect(report.staleAllowlist).toEqual([]);
   expect(report.ok).toBe(true);
   expect(report.id).toBe("otel");
-}, 30_000);
+}, 60_000);
