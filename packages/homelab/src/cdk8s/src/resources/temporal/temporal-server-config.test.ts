@@ -176,7 +176,7 @@ describe("Temporal server configuration", () => {
     expect(env.get("GOMAXPROCS")).toBe("2");
   });
 
-  test("drops only the unused matching-service histograms", () => {
+  test("drops only metrics nothing reads", () => {
     const monitor = z
       .object({
         spec: z.object({
@@ -210,6 +210,17 @@ describe("Temporal server configuration", () => {
       "task_dispatch_latency_bucket",
       "syncmatch_latency_sum",
       "pri_task_write_latency_bucket",
+      "asyncmatch_latency_bucket",
+      "activity_end_to_end_latency_bucket",
+      "activity_schedule_to_close_latency_sum",
+      "workflow_schedule_to_close_latency_count",
+      "client_latency_bucket",
+      "service_latency_userlatency_bucket",
+      "service_latency_nouserlatency_bucket",
+      "tasks_added",
+      "task_queue_started",
+      "pri_lease_requests",
+      "fair_lease_requests",
     ]) {
       expect(dropped.test(name), name).toBe(true);
     }
@@ -219,6 +230,13 @@ describe("Temporal server configuration", () => {
       "schedule_action_delay_bucket",
       "service_errors_nondeterministic",
       "service_latency_bucket",
+      "persistence_latency_bucket",
+      "activity_start_to_close_latency_bucket",
+      "approximate_backlog_count",
+      "approximate_backlog_age_seconds",
+      "activity_fail",
+      "workflow_success",
+      "service_requests",
     ]) {
       expect(dropped.test(name), name).toBe(false);
     }

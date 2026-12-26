@@ -26,6 +26,10 @@ import { ALERTMANAGER_EMAIL_TEMPLATE_HELM_ESCAPED } from "@shepherdjerred/homela
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 import {
+  KUBE_API_SERVER,
+  PROMETHEUS_RESOURCES,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-budget.ts";
+import {
   INCIDENT_ALERTMANAGER_PATH,
   INCIDENT_ALERT_RECEIVER,
   INCIDENTS_ROUTE,
@@ -188,6 +192,7 @@ export async function createPrometheusApp(chart: Chart) {
         etcdDatabaseHighFragmentationRatio: true,
       },
     },
+    kubeApiServer: KUBE_API_SERVER,
     kubeProxy: {
       // disable components that fail
       // https://github.com/prometheus-operator/kube-prometheus/issues/718
@@ -505,18 +510,7 @@ export async function createPrometheusApp(chart: Chart) {
         externalUrl: tailnetService("prometheus").origin,
         retention: "365d", // Keep data for 1 year
         retentionSize: "200GB", // Safety limit - keep headroom below PVC usage alerts
-        // Baseline request so Prometheus isn't BestEffort (first evicted under
-        // memory pressure). Sized from anonymous memory, not working set: over
-        // 14 days (2026-11-08) RSS was p95 2.57Gi / max 3.06Gi, while the
-        // working set (p95 5.4Gi, spikes to ~26.6Gi on compaction and large
-        // queries) is mostly reclaimable TSDB mmap page cache. Deliberately no
-        // limit.
-        resources: {
-          requests: {
-            cpu: "200m",
-            memory: "3584Mi",
-          },
-        },
+        resources: PROMETHEUS_RESOURCES,
         // Required so Tempo's metrics-generator can push service-graph,
         // span-metrics, and local-blocks samples to Prometheus via remote_write.
         enableRemoteWriteReceiver: true,
