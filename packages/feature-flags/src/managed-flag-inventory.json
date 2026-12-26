@@ -4065,6 +4065,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "analytics-console-capture-enabled",
+      "owner": "analytics",
+      "namespace": "analytics",
+      "source": "code",
+      "purpose": "Store route views and slow API calls that the operator consoles report over the tailnet.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "analytics-sql-explorer-enabled",
       "owner": "analytics",
       "namespace": "analytics",
@@ -4131,20 +4143,10 @@
       "source": "code",
       "purpose": "Refuse chart uploads that would exceed CHARTS_QUOTA_BYTES. Off accepts and counts them.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "A refused upload fails helm-push and blocks every deployment, including one that raises the quota.",
-          "issue": "AI-2128",
-          "enableWhen": "The Charts image, the charts/prod flag document and the ChartsStorageQuota alerts are live, and usage is below the warning threshold.",
-          "reviewBy": "2027-01-15"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "home-christmas-tree-enabled",
