@@ -14,8 +14,6 @@ import {
   LandingPullSchema,
   pullPath,
 } from "#lib/git-spice/merge-stack.ts";
-import type { TrainGitApi } from "./train-assemble.ts";
-import { readMemberMergedCommits } from "./train-reconcile.ts";
 
 const MAX_RETRIES = 2;
 const RETRY_WAIT_MS = 3000;
@@ -27,12 +25,18 @@ const combinedStatus = z.object({
   statuses: z.array(z.object({ context: z.string(), state: z.string() })),
 });
 
-export type EntryLandIO = Pick<TrainGitApi, "read" | "main"> & {
+export type EntryLandIO = {
+  read: (path: string) => Promise<unknown>;
+  main: () => Promise<string>;
   put: PutMerge;
   mergeCommit: (pr: number) => Promise<string | null>;
   /** Store one landing step in Hub. False means Hub did not store it. */
   record: (step: Omit<MergeTrainDispatch, "kind">) => Promise<boolean>;
   sleep: (ms: number) => Promise<void>;
+  readMergedCommits: (
+    entry: MergeTrainMember,
+    parentSha: string,
+  ) => Promise<{ commits: string[]; tipSha: string } | null>;
 };
 
 export type EntryOutcome =
@@ -97,7 +101,7 @@ async function attemptEntry(
     top,
     io.put,
     async () => {
-      const readback = await readMemberMergedCommits(entry, parentSha, io);
+      const readback = await io.readMergedCommits(entry, parentSha);
       return readback === null
         ? { kind: "unknown", reason: "Could not verify merged commit chain" }
         : { kind: "merged", commits: readback.commits };
@@ -156,7 +160,7 @@ async function attemptEntry(
       githubRequestId,
     };
   }
-  const readback = await readMemberMergedCommits(entry, parentSha, io);
+  const readback = await io.readMergedCommits(entry, parentSha);
   if (readback === null || readback.tipSha !== settled.sha) {
     return {
       kind: "unknown",

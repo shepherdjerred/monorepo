@@ -26,8 +26,9 @@ import {
   type EntryOutcome,
 } from "./train-land-stack.ts";
 import { mainVerificationReady } from "./train-main-gate.ts";
+import { readMemberMergedCommits } from "./train-reconcile.ts";
 
-export type TrainLandIO = Omit<EntryLandIO, "sleep"> & {
+export type TrainLandIO = Omit<EntryLandIO, "sleep" | "readMergedCommits"> & {
   send: TrainGitApi["send"];
   mainStatus: () => Promise<MainStatus>;
   trainPipeline: (
@@ -242,7 +243,14 @@ export async function landTrain(
     return blocked;
   }
 
-  const entryIO = { ...io, sleep: io.sleep ?? ((ms: number) => pause(ms)) };
+  const entryIO = {
+    ...io,
+    sleep: io.sleep ?? ((ms: number) => pause(ms)),
+    readMergedCommits: (
+      entry: MergeTrainWork["members"][number],
+      parentSha: string,
+    ) => readMemberMergedCommits(entry, parentSha, io),
+  };
   const active = work.members.filter((member) => member.status === "included");
   const results: MergeTrainMemberLandResult[] = [];
   const landed: number[] = [];
