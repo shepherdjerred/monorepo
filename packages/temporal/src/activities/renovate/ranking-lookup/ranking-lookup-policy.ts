@@ -78,7 +78,7 @@ export function matchingGroups(
   });
 }
 
-const ExactDisableRuleSchema = z.object({
+export const ExactDisableRuleSchema = z.object({
   enabled: z.boolean(),
   matchManagers: z.array(z.string()).optional(),
   matchDepNames: z.array(z.string()).optional(),

@@ -2541,6 +2541,13 @@ proposed digest; images whose digest cannot be matched stay `unknown` and
 ineligible. Declarations of one package that move between unrelated versions
 rank as separate candidates, unless a `groupName` rule keeps them together.
 
+Renovate's bun manager does not read `bun.lock`, so it reports no update while a
+newer version still fits the declared range. The ranking compares each Bun and
+root catalog range with `bun.lock` and reads the public npm registry for the
+newest stable version that passes the age policy and the disabling package
+rules. These lockfile-only updates are shown but never published automatically.
+A failed registry read names the package and marks coverage partial.
+
 The same scan hashes the unversioned Plutonium updater against the checked-out
 catalog. A changed digest or size appears as a manual reminder; an unavailable
 download marks coverage partial and retains an unresolved prior observation as

@@ -42,6 +42,7 @@ import {
   type LookupTarget,
 } from "./ranking-report.ts";
 import { readInstalledVersionEvidence } from "./ranking-evidence/ranking-lock-evidence.ts";
+import { addBunLockfileUpdates } from "./ranking-lookup/ranking-bun-lockfile.ts";
 import { dateDockerUpdates } from "./ranking-lookup/ranking-docker-dates.ts";
 import { readRenovateSourceLookups } from "./ranking-lookup/ranking-source-lookups.ts";
 import {
@@ -266,13 +267,23 @@ async function collectRenovateRanking(input: {
   const dated = await dateDockerUpdates(JSON.parse(reportText), config, {
     signal,
   });
+  safeHeartbeat({ phase: "bun-lockfile-updates" });
+  const locked = await addBunLockfileUpdates(dated.report, config, {
+    resolveInstalledVersion,
+    now: scannedAt,
+    signal,
+  });
   const inventory = parseRenovateLookupInventory(
-    dated.report,
+    locked.report,
     config,
     scannedAt,
     { resolveInstalledVersion, sourceLookups },
   );
-  const warnings = [...inventory.warnings, ...dated.warnings];
+  const warnings = [
+    ...inventory.warnings,
+    ...dated.warnings,
+    ...locked.warnings,
+  ];
   safeHeartbeat({
     phase: "collect-evidence",
     targets: inventory.targets.length,
