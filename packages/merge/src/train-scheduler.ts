@@ -6,6 +6,7 @@ import type {
   MergeTrainWorkKind,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { MergeError } from "./scheduler.ts";
+import { applyEject, applyStaleBase } from "./train-reassemble.ts";
 
 export function trainOwnsMain(state: MergeTrainState): boolean {
   return state === "landing" || state === "reconciling" || state === "unknown";
@@ -177,7 +178,9 @@ function validateTrainTransition(
   }
   if (
     kind === "verify" &&
-    !["pending", "verified", "ci-failed", "stale-base"].includes(outcome.kind)
+    !["pending", "verified", "ci-failed", "stale-base", "eject"].includes(
+      outcome.kind,
+    )
   ) {
     throw new MergeError("Invalid verify train outcome");
   }
@@ -292,27 +295,10 @@ export function applyTrainOutcome(
       return applyPendingOrVerified(status, kind, outcome);
     case "ci-failed":
       return applyCiFailed(status, outcome);
+    case "eject":
+      return applyEject(status, outcome);
     case "stale-base":
-      return {
-        ...status,
-        state: "assembling",
-        attempt: status.attempt + 1,
-        flakeRetries:
-          outcome.flakeRetry === true
-            ? status.flakeRetries + 1
-            : status.flakeRetries,
-        baseSha: outcome.newBaseSha,
-        branchName: null,
-        trainSha: null,
-        pipelineUrl: undefined,
-        ci: undefined,
-        reason: outcome.reason,
-        members: status.members.map((member) =>
-          member.status === "included"
-            ? { ...member, expectedTreeSha: null }
-            : member,
-        ),
-      };
+      return applyStaleBase(status, outcome);
     case "landed":
       return {
         ...status,

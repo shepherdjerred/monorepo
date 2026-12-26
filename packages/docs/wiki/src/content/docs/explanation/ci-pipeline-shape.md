@@ -214,9 +214,24 @@ and `ci/code-review`), while drafts keep `draft-preflight`. Once authorized,
 Hub coalesces waiting batches (up to 8 batches and 15 pull requests), assembles
 a single combined commit onto current `main`, and pushes it to `merge-train/*`.
 Woodpecker verifies that signed Merge App commit once across the combined diff.
-If combined CI fails, Hub bisects the train automatically to isolate the failing
-member without discarding unrelated work, then lands the verified members
-sequentially onto `main`. Queued authors do not rebase just because `main`
+Passing members then land one after another onto `main`.
+
+When combined CI fails, Hub finds the member at fault in one of two ways:
+
+- **A cheap root gate failed**, such as a size budget or the duplicate-code
+  check. The `train-gates` step
+  ([`train-gates.ts`](scripts/ci/train-gates/index.ts)) runs those gates on `main`
+  alone and on `main` plus some of the members until it finds the pull request
+  that turns the gate red. Hub takes out only that one and assembles the rest
+  again as the same train. A pull request that passed on its own can still be
+  at fault: a shared limit is crossed by whichever member comes after it is
+  full. Nobody is taken out when `main` fails the gate by itself.
+- **Anything else failed**, such as a test. Hub splits the train in half and
+  verifies each half, because running every suite once per member would cost
+  more than the split.
+
+`merge-train-eject-enabled` turns the first way on; without it every failure
+splits the train. Queued authors do not rebase just because `main`
 advanced: the train assembles against current `main` and evicts a batch only on
 a real conflict or CI failure.
 
@@ -236,7 +251,7 @@ flowchart LR
   HUB -->|"shepherdjerred-merge[bot]\n(merge-train-refs)"| REF["merge-train/*\ncombined commit"]
   REF --> WP["Woodpecker CI\nfull combined verify"]
   WP -->|green| LAND["shepherdjerred-merge[bot]\n(merge-writer bypass)"]
-  WP -->|red| BISECT["Bisect & evict culprit"]
+  WP -->|red| BISECT["Take out the culprit,\nor split the train"]
   LAND --> MAIN["main\n(main ruleset: zero App bypass)"]
 ```
 

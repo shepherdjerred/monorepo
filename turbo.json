@@ -1019,6 +1019,7 @@
         "config/large-changes/**",
         "scripts/checks/large-change/**",
         "scripts/checks/check-directory-file-counts.ts",
+        "scripts/lib/merge-train/rebuild.ts",
         "scripts/lib/run.ts",
         "scripts/tools/change-scope.ts",
         "scripts/tools/quality-ratchet-files.ts",

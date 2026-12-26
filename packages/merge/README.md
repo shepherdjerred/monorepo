@@ -40,12 +40,25 @@ Incident priority applies only to one repair PR linked by the current
 commander of an open `main-ci` incident. Hub verifies that grant at
 submission, preparation and dispatch. Priority leaves the other checks intact.
 
-Automatic grouping is observation only. Merge checks at most ten already
-waiting singles without waiting for arrivals. It records distinct groups of
-five to ten ready routine PRs with the same base. Candidate counts measure
-opportunities. They do not establish compatibility, CI savings or permission
-to restack. Executing such groups requires positive Hub Experiment evidence,
-provider-enforced fencing and an explicit implementation change.
+## Merge Trains
+
+Waiting batches are grouped into a Merge Train: one commit on
+`merge-train/MT-N-aM` that combines them on current main and gets one full CI
+run. One train verifies at a time, and one owner lands at a time.
+
+| CI result                                          | What happens                                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Passed                                             | Members land in order.                                                        |
+| Main moved                                         | The train assembles again on the new main.                                    |
+| `train-gates` named a PR                           | That batch becomes `needs-action`. The rest assemble again as the same train. |
+| Failed another way, two or more batches            | The train splits in half and each half verifies on its own.                   |
+| Failed another way, one batch                      | The batch becomes `needs-action`.                                             |
+| Ended before any workflow failed, or only timeouts | The train assembles again, a limited number of times.                         |
+
+The transitions are in [`train-scheduler.ts`](src/train-scheduler.ts), and the
+worker's decisions are in toolkit's `src/lib/merge`. The wiki explains
+[why verification runs on the train](../docs/wiki/src/content/docs/explanation/ci-pipeline-shape.md)
+and [how to operate it](../docs/wiki/src/content/docs/how-to/operate-merge-train-first.md).
 
 ## Worker and recovery
 

@@ -459,7 +459,10 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(verify).toContain("GRADLE_BUILD_CACHE_USERNAME: ci-main");
     expect(verify).toContain("woodpecker-source-main:/woodpecker/source-cache");
     expectRoutedLabels(verify, "main", "ci-main", "verify");
-    for (const key of ["semgrep", "pr-dryrun"]) {
+    expect(workflowData(configs, "train-gates")).toContain(
+      "scripts/ci/train-gates/index.ts",
+    );
+    for (const key of ["semgrep", "pr-dryrun", "train-gates"]) {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
 
@@ -467,6 +470,7 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(complete).toBeDefined();
     expect(complete).toContain("ci/woodpecker/push/verify");
     expect(complete).toContain("ci/woodpecker/push/pr-dryrun");
+    expect(complete).toContain("ci/woodpecker/push/train-gates");
     expect(complete).not.toContain("ci/woodpecker/pr/verify");
     expectRoutedLabels(complete, "completion", "ci-main", "ci-complete");
     expect(parse(complete ?? "")).toMatchObject({ skip_clone: true });
