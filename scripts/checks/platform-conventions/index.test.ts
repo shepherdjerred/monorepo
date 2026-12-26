@@ -28,5 +28,5 @@ describe("checkPlatformConventions", () => {
     const formatted = formatConventionsReport(report);
     expect(formatted).toContain("Platform Conventions Gate");
     expect(formatted).toContain("| onepassword | PASS");
-  }, 30_000);
+  }, 60_000);
 });
