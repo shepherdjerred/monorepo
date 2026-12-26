@@ -126,6 +126,16 @@ it("preserves the original plan and maintains a Pacific review queue through ext
     }),
   );
   expect(ExperimentListSchema.parse(due).items).toHaveLength(1);
+  const overdue = async () => {
+    const scrape = await publicApp.request("/metrics");
+    return /^experiments_overdue\{[^}]*\} (\d+)$/mu.exec(
+      await scrape.text(),
+    )?.[1];
+  };
+  expect(await overdue()).toBe("0");
+  setNow("2026-11-28T08:00:00.000Z");
+  expect(await overdue()).toBe("1");
+  setNow("2026-11-27T08:00:00.000Z");
 
   const amendment = await result(
     mutate(`${path}/amend`, {

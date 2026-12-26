@@ -108,6 +108,22 @@ export function getOpsSnapshotRuleGroups(): PrometheusRuleSpecGroups[] {
           labels: { severity: "warning", category: "ops" },
         },
         {
+          // The service counts an experiment only once its review date is a
+          // full day past, so the hold just rides out a restart.
+          alert: "ExperimentReviewOverdue",
+          annotations: {
+            summary: "Running experiments are past their review date",
+            description: escapePrometheusTemplate(
+              "{{ $value }} running experiment(s) passed their review date over a day ago without a decision, so a live change is being kept or dropped by default. List them with toolkit experiments list --view due, then record a review or extend the date.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "max(experiments_overdue) > 0",
+          ),
+          for: "15m",
+          labels: { severity: "warning", category: "ops" },
+        },
+        {
           alert: "TemporalScheduledCurrentFailure",
           annotations: {
             summary: escapePrometheusTemplate(
