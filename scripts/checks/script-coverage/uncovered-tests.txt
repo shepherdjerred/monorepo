@@ -104,7 +104,6 @@ scripts/release/windows-cross-compiler.test.ts: loads scripts/release/docker-cli
 scripts/renovate-base-images.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
 scripts/renovate-config.test.ts: loads packages/version-catalog/src/index.ts, which is 39% covered
 scripts/renovate-mirrored-pins.test.ts: loads packages/version-catalog/src/index.ts, which is 39% covered
-scripts/tools/coverage-ratchet.test.ts: loads scripts/tools/coverage-ratchet.ts, which is 87% covered
 scripts/tools/ensure-prisma-engines.test.ts: loads scripts/tools/ensure-prisma-engines.ts, which is 65% covered
 scripts/tools/hadolint.test.ts: loads scripts/tools/hadolint.ts, which is 42% covered
 scripts/tools/jscpd-check.test.ts: loads scripts/tools/jscpd-check.ts, which is 77% covered

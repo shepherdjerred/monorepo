@@ -936,6 +936,32 @@
         "ci/scripts/toolchain.sh"
       ]
     },
+    // Runs no test: it compares .coverage-baseline.json with every workspace's
+    // ci-tests.json and tracked test files, and a lowered figure with the merge
+    // base (CI_CHANGED_BASE or origin/main), which no input hash covers, so it
+    // is never cached.
+    "//#check-coverage-baseline": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"],
+      "inputs": [
+        ".coverage-baseline.json",
+        "package.json",
+        "**/ci-tests.json",
+        "**/package.json",
+        "**/*Tests.swift",
+        "**/test_*.py",
+        "**/*_test.py",
+        "!**/node_modules/**",
+        "scripts/checks/coverage-baseline/**",
+        "scripts/ci-test-manifest.json",
+        "scripts/ci/test-manifest-schema.ts",
+        "scripts/lib/lcov/**",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "scripts/tools/change-scope.ts",
+        "scripts/tools/value-ratchet.ts"
+      ]
+    },
     // Offline: it reads recorded release dates. Its starting list may only
     // shrink against the merge base (CI_CHANGED_BASE or origin/main), which no
     // input hash covers, so it is never cached.

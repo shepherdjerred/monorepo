@@ -116,6 +116,10 @@ pre-commit:
                   glob: "{.mise.toml,config/tool-pin-ages.json,scripts/checks/tool-pin-age/**}"
                   run: bun scripts/checks/tool-pin-age/index.ts
 
+                - name: check-coverage-baseline
+                  glob: "{.coverage-baseline.json,scripts/ci-test-manifest.json,**/ci-tests.json,**/package.json,scripts/checks/coverage-baseline/**}"
+                  run: bun scripts/checks/coverage-baseline/index.ts
+
                 # Trains and main hold a row only to its headroom, so this is
                 # where a written baseline must equal the measured numbers.
                 - name: check-system-budgets

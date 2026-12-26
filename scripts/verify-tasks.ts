@@ -24,6 +24,7 @@ export const VERIFY_TASKS = [
   "check-config-suppressions",
   "check-single-owners",
   "check-test-standardization",
+  "check-coverage-baseline",
   "script-coverage",
   "markdownlint",
   "format:check",

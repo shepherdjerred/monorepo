@@ -64,6 +64,7 @@
     "check-single-owners": "bun scripts/checks/single-owners/index.ts",
     "check-system-budgets": "bun scripts/checks/system-budgets/index.ts",
     "check-large-change": "bun scripts/checks/large-change/index.ts",
+    "check-coverage-baseline": "bun scripts/checks/coverage-baseline/index.ts",
     "check-tool-pin-age": "bun scripts/checks/tool-pin-age/index.ts",
     "renovate-hints": "bun scripts/checks/deps/check-renovate-hints.ts",
     "renovate-dry-run": "bun scripts/tools/renovate-dry-run.ts",

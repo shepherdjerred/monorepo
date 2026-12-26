@@ -5,7 +5,12 @@ import path from "node:path";
 import { minimatch } from "minimatch";
 import { z } from "zod";
 import { vitestSelection } from "./test-manifest-coverage.ts";
-import type { TestManifest, TestStep } from "./test-manifest-schema.ts";
+import {
+  coverageArtifactFilename,
+  sanitizeWorkspace,
+  type TestManifest,
+  type TestStep,
+} from "./test-manifest-schema.ts";
 
 type DotnetTestStep = Extract<TestStep, { runner: "dotnet" }>;
 
@@ -22,10 +27,6 @@ type CompletedJUnitReport = {
   exitCode: number;
   reportingError?: Error;
 };
-
-export function sanitizeWorkspace(value: string): string {
-  return value.replaceAll("@", "").replaceAll("/", "__");
-}
 
 export function applyDefaultEnvironment(
   environment: Record<string, string | undefined>,
@@ -63,27 +64,6 @@ export function reportedWorkspacesForReports(
     reported.add(workspace);
   }
   return [...reported].sort();
-}
-
-export function testStepReportName(step: TestStep, index: number): string {
-  return step.name ?? `${step.runner}-${(index + 1).toString()}`;
-}
-
-export function coverageArtifactFilename(step: TestStep): string | undefined {
-  switch (step.runner) {
-    case "vitest":
-      return "lcov.info";
-    case "go":
-      return "coverage.out";
-    case "dotnet":
-      return step.coverageConfig === undefined
-        ? undefined
-        : "coverage.cobertura.xml";
-    case "cargo":
-    case "gradle":
-    case "command":
-      return undefined;
-  }
 }
 
 export function shouldCollectCoverageForStep(

@@ -1,12 +1,488 @@
 {
   "workspaces": {
+    "@arcade/backend": {
+      "lines": 79.5,
+      "functions": 79.5
+    },
+    "@arcade/common": {
+      "lines": 84.3,
+      "functions": 100
+    },
+    "@arcade/frontend": {
+      "lines": 55.1,
+      "functions": 40.6
+    },
+    "@discord-plays-mario-kart/backend": {
+      "lines": 76.7,
+      "functions": 74.5
+    },
+    "@discord-plays-pokemon/backend": {
+      "lines": 68.3,
+      "functions": 70.2
+    },
+    "@homelab/cdk8s": {
+      "lines": 23.7,
+      "functions": 14.9
+    },
+    "@homelab/cdktn": {
+      "lines": 21.9,
+      "functions": 8.4
+    },
+    "@scout-for-lol/app": {
+      "lines": 63.2,
+      "functions": 59.1
+    },
     "@scout-for-lol/backend": {
-      "lines": 66.8,
-      "functions": 66.9
+      "lines": 67.7,
+      "functions": 67.8
+    },
+    "@scout-for-lol/data": {
+      "lines": 83.3,
+      "functions": 85.4
+    },
+    "@scout-for-lol/design-audit": {
+      "lines": 77.9,
+      "functions": 78
+    },
+    "@scout-for-lol/design-system": {
+      "lines": 62.1,
+      "functions": 54.5
+    },
+    "@scout-for-lol/desktop": {
+      "lines": 45.5,
+      "functions": 72.2
+    },
+    "@scout-for-lol/docs-site": {
+      "lines": 100,
+      "functions": 100
+    },
+    "@scout-for-lol/domain": {
+      "lines": 89.5,
+      "functions": 97.2
+    },
+    "@scout-for-lol/frontend": {
+      "lines": 96,
+      "functions": 97.5
+    },
+    "@scout-for-lol/report": {
+      "lines": 62.3,
+      "functions": 60.6
+    },
+    "@scout-for-lol/temporal": {
+      "lines": 42.9,
+      "functions": 47.6
+    },
+    "@shepherdjerred/agent-identity": {
+      "lines": 93.8,
+      "functions": 92.2
+    },
+    "@shepherdjerred/agents": {
+      "lines": 79.2,
+      "functions": 76
+    },
+    "@shepherdjerred/alert-dashboard": {
+      "lines": 74.3,
+      "functions": 68.6
+    },
+    "@shepherdjerred/analytics": {
+      "lines": 80.6,
+      "functions": 74
+    },
+    "@shepherdjerred/analytics-client": {
+      "lines": 86.1,
+      "functions": 84.6
+    },
+    "@shepherdjerred/architecture": {
+      "lines": 96.7,
+      "functions": 99.1
+    },
+    "@shepherdjerred/artifacts": {
+      "lines": 38.2,
+      "functions": 29
+    },
+    "@shepherdjerred/better-skill-capped-manifest": {
+      "lines": 100,
+      "functions": 100
+    },
+    "@shepherdjerred/browser": {
+      "lines": 54.1,
+      "functions": 45.4
+    },
+    "@shepherdjerred/bugsink-config": {
+      "lines": 91.3,
+      "functions": 88.6
+    },
+    "@shepherdjerred/charts": {
+      "lines": 69.6,
+      "functions": 74.5
+    },
+    "@shepherdjerred/ci-cache": {
+      "lines": 85.4,
+      "functions": 77.7
+    },
+    "@shepherdjerred/code-review": {
+      "lines": 89.4,
+      "functions": 93.1
+    },
+    "@shepherdjerred/config": {
+      "lines": 96.3,
+      "functions": 97.2
+    },
+    "@shepherdjerred/console-audit": {
+      "lines": 37.1,
+      "functions": 28.1
+    },
+    "@shepherdjerred/console-client": {
+      "lines": 63.1,
+      "functions": 50
+    },
+    "@shepherdjerred/console-server": {
+      "lines": 94.7,
+      "functions": 91.3
+    },
+    "@shepherdjerred/console-ui": {
+      "lines": 68.9,
+      "functions": 65
+    },
+    "@shepherdjerred/delivery": {
+      "lines": 49.9,
+      "functions": 46.5
+    },
+    "@shepherdjerred/discord-plays-core": {
+      "lines": 78.3,
+      "functions": 69.4
+    },
+    "@shepherdjerred/discord-plays-mario-kart-scripts": {
+      "lines": 100,
+      "functions": 100
+    },
+    "@shepherdjerred/discord-plays-pokemon-scripts": {
+      "lines": 59.6,
+      "functions": 49.3
+    },
+    "@shepherdjerred/discord-plays-web": {
+      "lines": 20,
+      "functions": 33.3
+    },
+    "@shepherdjerred/discord-stream-lifecycle": {
+      "lines": 90.3,
+      "functions": 86.9
+    },
+    "@shepherdjerred/discord-video-stream": {
+      "lines": 70.3,
+      "functions": 65
+    },
+    "@shepherdjerred/docs-wiki": {
+      "lines": 92.5,
+      "functions": 100
+    },
+    "@shepherdjerred/dotfiles-scripts": {
+      "lines": 74.2,
+      "functions": 72.6
+    },
+    "@shepherdjerred/errors": {
+      "lines": 77.4,
+      "functions": 76.9
+    },
+    "@shepherdjerred/experiments": {
+      "lines": 83.3,
+      "functions": 82.5
+    },
+    "@shepherdjerred/facet-protocol": {
+      "lines": 85.4,
+      "functions": 91.4
+    },
+    "@shepherdjerred/feature-flags": {
+      "lines": 90.7,
+      "functions": 91.9
+    },
+    "@shepherdjerred/feeds": {
+      "lines": 64,
+      "functions": 56.6
+    },
+    "@shepherdjerred/flags": {
+      "lines": 82.2,
+      "functions": 80.9
+    },
+    "@shepherdjerred/glitter-context": {
+      "lines": 96.5,
+      "functions": 96.8
+    },
+    "@shepherdjerred/golink": {
+      "lines": 71.8,
+      "functions": 63.9
+    },
+    "@shepherdjerred/helm-types": {
+      "lines": 80.3,
+      "functions": 88.4
+    },
+    "@shepherdjerred/home-assistant": {
+      "lines": 87,
+      "functions": 90.2
+    },
+    "@shepherdjerred/incidents": {
+      "lines": 75.3,
+      "functions": 67
+    },
+    "@shepherdjerred/leetcode": {
+      "lines": 10,
+      "functions": 10.5
+    },
+    "@shepherdjerred/llm-models": {
+      "lines": 87.4,
+      "functions": 92.5
+    },
+    "@shepherdjerred/llm-observability": {
+      "lines": 91.1,
+      "functions": 91.6
+    },
+    "@shepherdjerred/llm-runtime": {
+      "lines": 95.2,
+      "functions": 95.2
+    },
+    "@shepherdjerred/loaded": {
+      "lines": 85.6,
+      "functions": 89.1
+    },
+    "@shepherdjerred/mail": {
+      "lines": 76,
+      "functions": 76.6
+    },
+    "@shepherdjerred/mc-build": {
+      "lines": 89.7,
+      "functions": 89.8
+    },
+    "@shepherdjerred/mc-harness": {
+      "lines": 77.7,
+      "functions": 79.2
+    },
+    "@shepherdjerred/media": {
+      "lines": 61.2,
+      "functions": 58.2
+    },
+    "@shepherdjerred/merge": {
+      "lines": 57.2,
+      "functions": 64.9
+    },
+    "@shepherdjerred/monarch": {
+      "lines": 49.8,
+      "functions": 50.7
+    },
+    "@shepherdjerred/native-release": {
+      "lines": 86.9,
+      "functions": 89.6
+    },
+    "@shepherdjerred/ops-clients": {
+      "lines": 90.8,
+      "functions": 90.7
+    },
+    "@shepherdjerred/ops-model": {
+      "lines": 86.5,
+      "functions": 83.1
+    },
+    "@shepherdjerred/orange": {
+      "lines": 78.9,
+      "functions": 79
+    },
+    "@shepherdjerred/oxlint-config": {
+      "lines": 87.9,
+      "functions": 92.7
+    },
+    "@shepherdjerred/pr-fleet-controller": {
+      "lines": 73.2,
+      "functions": 73.2
+    },
+    "@shepherdjerred/pr-fleet-web": {
+      "lines": 86.1,
+      "functions": 100
+    },
+    "@shepherdjerred/release-tools": {
+      "lines": 93.5,
+      "functions": 88.8
+    },
+    "@shepherdjerred/root-scripts": {
+      "lines": 82.7,
+      "functions": 86.3
+    },
+    "@shepherdjerred/s3-signed-request": {
+      "lines": 100,
+      "functions": 100
+    },
+    "@shepherdjerred/script-kit": {
+      "lines": 73.1,
+      "functions": 69.2
+    },
+    "@shepherdjerred/security": {
+      "lines": 54.8,
+      "functions": 43.4
+    },
+    "@shepherdjerred/statically-typed": {
+      "lines": 76.1,
+      "functions": 83.3
+    },
+    "@shepherdjerred/storm-account": {
+      "lines": 92,
+      "functions": 90.2
+    },
+    "@shepherdjerred/storm-brain": {
+      "lines": 88.2,
+      "functions": 80.2
+    },
+    "@shepherdjerred/storm-forum": {
+      "lines": 71.8,
+      "functions": 70.5
+    },
+    "@shepherdjerred/storm-livemap": {
+      "lines": 64.7,
+      "functions": 63.4
+    },
+    "@shepherdjerred/storm-stats": {
+      "lines": 83,
+      "functions": 74.5
+    },
+    "@shepherdjerred/storm-theme": {
+      "lines": 48.6,
+      "functions": 63.5
+    },
+    "@shepherdjerred/streambot": {
+      "lines": 83.6,
+      "functions": 85.1
+    },
+    "@shepherdjerred/tasknotes-web": {
+      "lines": 64.6,
+      "functions": 56.3
+    },
+    "@shepherdjerred/temporal": {
+      "lines": 74.2,
+      "functions": 74.2
+    },
+    "@shepherdjerred/temporal-observability": {
+      "lines": 69.6,
+      "functions": 72.7
+    },
+    "@shepherdjerred/terraform-provider-apple": {
+      "lines": 21.6
+    },
+    "@shepherdjerred/terraform-provider-asuswrt": {
+      "lines": 30.9
+    },
+    "@shepherdjerred/test-engine": {
+      "lines": 68.2,
+      "functions": 47.9
+    },
+    "@shepherdjerred/test-postgres": {
+      "lines": 42.4,
+      "functions": 38.8
+    },
+    "@shepherdjerred/text": {
+      "lines": 96,
+      "functions": 100
+    },
+    "@shepherdjerred/the-storm": {
+      "lines": 71.7,
+      "functions": 73.6
+    },
+    "@shepherdjerred/toolkit": {
+      "lines": 77.3,
+      "functions": 79.5
+    },
+    "@shepherdjerred/tracker": {
+      "lines": 83.2,
+      "functions": 80.6
+    },
+    "@shepherdjerred/ts-mc-docs": {
+      "lines": 97.4,
+      "functions": 90.6
+    },
+    "@shepherdjerred/unix-socket-daemon": {
+      "lines": 78.4,
+      "functions": 84.3
+    },
+    "@shepherdjerred/version-catalog": {
+      "lines": 95.4,
+      "functions": 100
+    },
+    "@shepherdjerred/voice-assistant": {
+      "lines": 72.7,
+      "functions": 70.3
+    },
+    "@shepherdjerred/woodpecker-config-extension": {
+      "lines": 93.8,
+      "functions": 96.9
+    },
+    "astro-opengraph-images": {
+      "lines": 83.8,
+      "functions": 89.4
+    },
+    "better-skill-capped": {
+      "lines": 91.6,
+      "functions": 90.8
+    },
+    "cooklang-for-obsidian": {
+      "lines": 83.9,
+      "functions": 83
+    },
+    "glitter": {
+      "lines": 100,
+      "functions": 100
+    },
+    "homelab": {
+      "lines": 74.3,
+      "functions": 76.3
     },
     "scout-for-lol": {
-      "lines": 60.9,
-      "functions": 67.4
+      "lines": 65.1,
+      "functions": 70.6
+    },
+    "sjer.red": {
+      "lines": 90.9,
+      "functions": 80
+    },
+    "starlight-karma-bot": {
+      "lines": 88.1,
+      "functions": 81.4
+    },
+    "tasknotes-macos": {
+      "lines": 66.4,
+      "functions": 63.7
+    },
+    "tasknotes-server": {
+      "lines": 65.5,
+      "functions": 64.7
+    },
+    "tasknotes-windows": {
+      "lines": 92.8,
+      "functions": 93.7
+    },
+    "tasks-for-obsidian": {
+      "lines": 55.6,
+      "functions": 60
+    },
+    "webring": {
+      "lines": 89.3,
+      "functions": 100
+    },
+    "windows-cross-compiler": {
+      "lines": 89.2,
+      "functions": 100
     }
+  },
+  "exemptions": {
+    "@shepherdjerred/arcade": "Its tests load only the nested packages, which have their own figures.",
+    "@shepherdjerred/errors-go": "Its only step is a command that runs go test -race; command steps have no collector.",
+    "@shepherdjerred/glitter-boys": "Owner-requested local-only tests; CI never runs them, so no nightly report exists.",
+    "@shepherdjerred/glitter-boys-launcher": "Owner-requested local-only tests; CI never runs them, so no nightly report exists.",
+    "@shepherdjerred/hkctl": "Swift tests, run in the hkctl native macOS lane; Swift has no collector.",
+    "@shepherdjerred/llm-gateway": "Rust tests only; cargo has no collector.",
+    "@shepherdjerred/macos-cross-compiler": "Compiler image smoke tests, paused in CI; they run no source of this workspace.",
+    "@shepherdjerred/macos-machine-vitals": "Swift tests, run in the machine-vitals-native macOS lane; Swift has no collector.",
+    "@shepherdjerred/otel-rust": "Rust tests only; cargo has no collector."
+  },
+  "unmeasured": {
+    "cargo": "cargo test writes no coverage report; cargo-llvm-cov would be a new tool.",
+    "command": "A command step runs any program (code generation, a shell test, go test -race of a nested module), so there is no one report to read.",
+    "gradle": "The Storm's Gradle steps: JaCoCo writes no XML report yet. Follow-up: the H8-jacoco part of AI-1778.",
+    "python": "Python tests run as command steps or root checks without coverage.py.",
+    "swift": "Swift tests run only in the macOS lanes, outside the nightly coverage run."
   }
 }
