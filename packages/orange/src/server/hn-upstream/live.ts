@@ -142,6 +142,7 @@ export function createLiveHnUpstream(options?: {
     search,
     getFrontPageByDate,
     getTopStoriesByDay,
+    refreshItemCache: algolia.refreshItem,
     invalidateItemCache,
   };
 }

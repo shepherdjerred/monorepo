@@ -1,5 +1,12 @@
 import { z } from "zod";
 import {
+  CHRONO_FILTERS,
+  DEFAULT_ACCOUNT_PREFERENCES,
+  SEARCH_RANGES,
+  SEARCH_SORTS,
+  SEARCH_TYPES,
+} from "./choices.ts";
+import {
   XMirrorPreferenceSchema,
   type StoryCategoryScoreDto,
   type StoryMirrorLink,
@@ -16,13 +23,7 @@ export const FeedKindSchema = z.enum([
 ]);
 export type FeedKind = z.infer<typeof FeedKindSchema>;
 
-export const ChronoFilterSchema = z.enum([
-  "top10",
-  "top20",
-  "top50pct",
-  "homepage",
-  "all",
-]);
+export const ChronoFilterSchema = z.enum(CHRONO_FILTERS);
 export type ChronoFilter = z.infer<typeof ChronoFilterSchema>;
 
 export const NoteColorSchema = z.enum([
@@ -51,37 +52,50 @@ export const ArchiveProviderSchema = z.enum([
 ]);
 export type ArchiveProvider = z.infer<typeof ArchiveProviderSchema>;
 
-/** A change to some preferences. It has no defaults, so the rest are kept. */
-export const AccountPreferencesPatchSchema = z
-  .object({
-    defaultHome: z.enum(["top", "chrono"]),
-    chronoFilter: ChronoFilterSchema,
-    palette: PaletteSchema,
-    colorMode: ColorModeSchema,
-    showKnownUsers: z.boolean(),
-    archiveProvider: ArchiveProviderSchema,
-    xMirrorPreference: XMirrorPreferenceSchema,
-    dimMutedSubmissions: z.boolean(),
-    openExternalInNewTab: z.boolean(),
-  })
-  .partial();
-
-const preferenceFields = AccountPreferencesPatchSchema.required().shape;
-export const AccountPreferencesSchema = z.object({
-  defaultHome: preferenceFields.defaultHome.default("top"),
-  chronoFilter: preferenceFields.chronoFilter.default("all"),
-  palette: preferenceFields.palette.default("classic"),
-  colorMode: preferenceFields.colorMode.default("system"),
-  showKnownUsers: preferenceFields.showKnownUsers.default(true),
-  archiveProvider: preferenceFields.archiveProvider.default("archive-today"),
-  xMirrorPreference: preferenceFields.xMirrorPreference.default("original"),
-  dimMutedSubmissions: preferenceFields.dimMutedSubmissions.default(true),
-  openExternalInNewTab: preferenceFields.openExternalInNewTab.default(false),
+const preferenceFields = z.object({
+  defaultHome: z.enum(["top", "chrono"]),
+  chronoFilter: ChronoFilterSchema,
+  palette: PaletteSchema,
+  colorMode: ColorModeSchema,
+  showKnownUsers: z.boolean(),
+  archiveProvider: ArchiveProviderSchema,
+  xMirrorPreference: XMirrorPreferenceSchema,
+  dimMutedSubmissions: z.boolean(),
+  openExternalInNewTab: z.boolean(),
 });
-export type AccountPreferences = z.infer<typeof AccountPreferencesSchema>;
+export type AccountPreferences = z.infer<typeof preferenceFields>;
 
-export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences =
-  AccountPreferencesSchema.parse({});
+/** A change to some preferences. It has no defaults, so the rest are kept. */
+export const AccountPreferencesPatchSchema = preferenceFields.partial();
+
+const preferenceShape = preferenceFields.shape;
+export const AccountPreferencesSchema = z.object({
+  defaultHome: preferenceShape.defaultHome.default(
+    DEFAULT_ACCOUNT_PREFERENCES.defaultHome,
+  ),
+  chronoFilter: preferenceShape.chronoFilter.default(
+    DEFAULT_ACCOUNT_PREFERENCES.chronoFilter,
+  ),
+  palette: preferenceShape.palette.default(DEFAULT_ACCOUNT_PREFERENCES.palette),
+  colorMode: preferenceShape.colorMode.default(
+    DEFAULT_ACCOUNT_PREFERENCES.colorMode,
+  ),
+  showKnownUsers: preferenceShape.showKnownUsers.default(
+    DEFAULT_ACCOUNT_PREFERENCES.showKnownUsers,
+  ),
+  archiveProvider: preferenceShape.archiveProvider.default(
+    DEFAULT_ACCOUNT_PREFERENCES.archiveProvider,
+  ),
+  xMirrorPreference: preferenceShape.xMirrorPreference.default(
+    DEFAULT_ACCOUNT_PREFERENCES.xMirrorPreference,
+  ),
+  dimMutedSubmissions: preferenceShape.dimMutedSubmissions.default(
+    DEFAULT_ACCOUNT_PREFERENCES.dimMutedSubmissions,
+  ),
+  openExternalInNewTab: preferenceShape.openExternalInNewTab.default(
+    DEFAULT_ACCOUNT_PREFERENCES.openExternalInNewTab,
+  ),
+});
 
 export type RichTextInline =
   | { readonly type: "text"; readonly value: string }
@@ -290,56 +304,11 @@ export type HnRankSnapshotSummary = z.infer<typeof HnRankSnapshotSummarySchema>;
 
 export const SearchQueryInputSchema = z.object({
   q: z.string().trim().max(200).default(""),
-  type: z.enum(["all", "story", "comment"]).default("story"),
-  sort: z.enum(["relevance", "date"]).default("relevance"),
-  range: z.enum(["24h", "week", "month", "year", "all"]).default("all"),
+  type: z.enum(SEARCH_TYPES).default("story"),
+  sort: z.enum(SEARCH_SORTS).default("relevance"),
+  range: z.enum(SEARCH_RANGES).default("all"),
   author: z.string().trim().max(64).optional(),
   minPoints: z.number().int().min(0).max(100_000).optional(),
   page: z.number().int().min(0).max(50).default(0),
 });
 export type SearchQueryInput = z.infer<typeof SearchQueryInputSchema>;
-
-export function extractDomain(
-  rawUrl: string | null | undefined,
-): string | null {
-  if (rawUrl === null || rawUrl === undefined || rawUrl.length === 0) {
-    return null;
-  }
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return null;
-    }
-    const host = parsed.hostname.toLowerCase().replace(/^www\./u, "");
-    if (host === "github.com" || host === "twitter.com" || host === "x.com") {
-      const seg = parsed.pathname.split("/").find((part) => part.length > 0);
-      return seg === undefined ? host : `${host}/${seg}`;
-    }
-    return host;
-  } catch {
-    return null;
-  }
-}
-
-export function buildArchiveUrl(
-  url: string,
-  provider: ArchiveProvider,
-): string | null {
-  if (provider === "none") return null;
-  if (provider === "wayback") {
-    return `https://web.archive.org/web/*/${encodeURI(url)}`;
-  }
-  return `https://archive.today/newest/${encodeURIComponent(url)}`;
-}
-
-export function hnItemUrl(itemId: number): string {
-  return `https://news.ycombinator.com/item?id=${String(itemId)}`;
-}
-
-export function hnReplyUrl(itemId: number): string {
-  return `https://news.ycombinator.com/reply?id=${String(itemId)}`;
-}
-
-export function hnUserUrl(username: string): string {
-  return `https://news.ycombinator.com/user?id=${encodeURIComponent(username)}`;
-}

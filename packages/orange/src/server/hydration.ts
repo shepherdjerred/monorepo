@@ -1,4 +1,4 @@
-import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/types.ts";
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
 import type {
   AccountPreferences,
   CommentNode,

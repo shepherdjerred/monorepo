@@ -23,7 +23,6 @@ import type { createHnTrpcRouters } from "./trpc/router.ts";
 
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 const SHORT_CACHE = "public, max-age=3600";
-const NO_CACHE = "no-cache";
 
 export type CreateHnAppsDeps = {
   readonly store: HnStore;
@@ -39,6 +38,16 @@ export type CreateHnAppsDeps = {
   readonly analytics?: OrangeServerAnalytics | undefined;
   readonly reportError?: ((error: unknown) => void) | undefined;
 };
+
+/** Prepares the app's HTML for one request. */
+type PageRenderer = (
+  c: Context,
+  html: string,
+) => Promise<{
+  readonly html: string;
+  readonly cacheControl: string;
+  readonly cookies: readonly string[];
+}>;
 
 export type HnApps = {
   readonly publicApp: Hono;
@@ -114,7 +123,10 @@ async function tryServeStaticFile(
 export function mountStaticAndSpaRoutes(
   app: Hono,
   resolvedDistDir: string,
-  environment: Bootstrap["ENVIRONMENT"],
+  options: {
+    readonly environment: Bootstrap["ENVIRONMENT"];
+    readonly renderPage: PageRenderer;
+  },
 ): void {
   const indexHtmlPath = path.join(resolvedDistDir, "index.html");
 
@@ -145,10 +157,14 @@ export function mountStaticAndSpaRoutes(
     const hashes = computeInlineScriptHashes(html);
     c.header(
       "Content-Security-Policy",
-      buildContentSecurityPolicy(hashes, environment),
+      buildContentSecurityPolicy(hashes, options.environment),
     );
-    c.header("Cache-Control", NO_CACHE);
-    return c.html(html, 200);
+    const page = await options.renderPage(c, html);
+    c.header("Cache-Control", page.cacheControl);
+    for (const cookie of page.cookies) {
+      c.header("Set-Cookie", cookie, { append: true });
+    }
+    return c.html(page.html, 200);
   });
 }
 

@@ -1,4 +1,4 @@
-import { extractDomain } from "@shepherdjerred/orange/shared/types.ts";
+import { extractDomain } from "@shepherdjerred/orange/shared/links.ts";
 import {
   getFixtureFeedPage,
   getFixtureFrontPageByDate,
@@ -261,6 +261,7 @@ export function createFixtureHnUpstream(): FixtureHnUpstream {
       Promise.resolve(getFixtureFrontPageByDate(state, dayIso, page)),
     getTopStoriesByDay: (dayIso, limit) =>
       Promise.resolve(getFixtureTopStoriesByDay(state, dayIso, limit)),
+    refreshItemCache: () => Promise.resolve(),
     invalidateItemCache: noopInvalidate,
     reset() {
       state = buildInitialState();

@@ -1,13 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type StoryDetail,
-  type ViewerState,
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type {
+  StoryDetail,
+  ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { CommentTree } from "@shepherdjerred/orange/client/components/comment-tree.tsx";
+import { findListedStory } from "@shepherdjerred/orange/client/lib/listed-story.ts";
 import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { ItemHeader, ThreadToolbar } from "./item-header.tsx";
@@ -21,6 +22,8 @@ import {
 
 function ItemDetailView(props: {
   readonly detail: StoryDetail;
+  /** Only the story is known so far, from the list the reader came from. */
+  readonly commentsPending: boolean;
   readonly hasStaleError: boolean;
   readonly viewer: ViewerState | undefined;
   readonly mutations: ItemMutations;
@@ -104,19 +107,31 @@ function ItemDetailView(props: {
         onJumpNextNew={nav.jumpNextNew}
       />
 
-      <CommentTree comments={detail.comments} actions={commentActions} />
+      {props.commentsPending ? (
+        <div className="hn-loading-box" role="status">
+          Loading comments…
+        </div>
+      ) : (
+        <CommentTree comments={detail.comments} actions={commentActions} />
+      )}
     </>
   );
 }
 
-export function ItemPage(props: {
+export default function ItemPage(props: {
   readonly itemId: number;
   readonly viewer: ViewerState | undefined;
 }) {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const detailQuery = useQuery(
-    trpc.items.detail.queryOptions({ id: props.itemId }),
+    trpc.items.detail.queryOptions(
+      { id: props.itemId },
+      {
+        placeholderData: () => findListedStory(queryClient, trpc, props.itemId),
+      },
+    ),
   );
   const loaded = Loaded.fromQuery(detailQuery);
 
@@ -157,6 +172,7 @@ export function ItemPage(props: {
           return (
             <ItemDetailView
               detail={detail}
+              commentsPending={detailQuery.isPlaceholderData}
               hasStaleError={meta.errors.length > 0}
               viewer={props.viewer}
               mutations={mutations}

@@ -1,11 +1,10 @@
-import { Temporal } from "@js-temporal/polyfill";
-
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const dayHeaderFmt = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
   month: "short",
   day: "numeric",
   year: "numeric",
+  timeZone: "UTC",
 });
 const exactFmt = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -44,30 +43,23 @@ export function formatExactUnix(unixSeconds: number): string {
   return exactFmt.format(new Date(unixSeconds * 1000));
 }
 
-export function localCalendarDayKey(unixSeconds: number): string {
-  const tz = Temporal.Now.timeZoneId();
-  const zoned = Temporal.Instant.fromEpochMilliseconds(
-    unixSeconds * 1000,
-  ).toZonedDateTimeISO(tz);
-  return zoned.toPlainDate().toString();
-}
+const DAY_MS = 86_400_000;
 
-export function formatCalendarDayLabel(isoDay: string): string {
-  const plain = Temporal.PlainDate.from(isoDay);
-  const today = Temporal.Now.plainDateISO();
-  if (plain.equals(today)) {
-    return `Today — ${dayHeaderFmt.format(new Date(plain.year, plain.month - 1, plain.day))}`;
-  }
-  if (plain.equals(today.subtract({ days: 1 }))) {
-    return `Yesterday — ${dayHeaderFmt.format(new Date(plain.year, plain.month - 1, plain.day))}`;
-  }
-  return dayHeaderFmt.format(new Date(plain.year, plain.month - 1, plain.day));
+// Days are UTC days, as on hckrnews.com and Hacker News' own /front.
+export function todayIsoDay(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 export function shiftIsoDay(isoDay: string, deltaDays: number): string {
-  return Temporal.PlainDate.from(isoDay).add({ days: deltaDays }).toString();
+  return new Date(Date.parse(isoDay) + deltaDays * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 }
 
-export function todayIsoDay(): string {
-  return Temporal.Now.plainDateISO().toString();
+export function formatCalendarDayLabel(isoDay: string): string {
+  const label = dayHeaderFmt.format(new Date(isoDay));
+  const today = todayIsoDay();
+  if (isoDay === today) return `Today — ${label}`;
+  if (isoDay === shiftIsoDay(today, -1)) return `Yesterday — ${label}`;
+  return label;
 }

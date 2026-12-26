@@ -11,10 +11,10 @@ import {
   FolderSortModeSchema,
   MAX_CUSTOM_CATEGORIES_PER_ACCOUNT,
   MAX_CUSTOM_CATEGORY_PROMPT_CHARS,
-  PRESET_CATEGORIES,
   shortCategoryLabel,
   type CategoryRuleDto,
 } from "@shepherdjerred/orange/shared/categories.ts";
+import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import { loadFolderFeed, toFolderDto } from "./folder-feed.ts";
 import {
   authedProcedure,

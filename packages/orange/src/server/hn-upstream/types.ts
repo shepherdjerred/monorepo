@@ -111,5 +111,7 @@ export type HnUpstream = {
     dayIso: string,
     limit: number,
   ) => Promise<readonly UpstreamStory[]>;
+  /** Loads a newer copy of a thread, so the next reader does not wait. */
+  readonly refreshItemCache: (itemId: number) => Promise<void>;
   readonly invalidateItemCache: (itemId: number) => void;
 };

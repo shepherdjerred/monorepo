@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import {
-  THRESHOLD_MIN_PROBABILITY,
-  type StoryCategoryScoreDto,
-  type TweetPreview,
+import type {
+  StoryCategoryScoreDto,
+  TweetPreview,
 } from "@shepherdjerred/orange/shared/categories.ts";
+import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/preset-categories.ts";
 
 function percent(score: StoryCategoryScoreDto): string {
   return `${String(Math.round(score.probability * 100))}%`;

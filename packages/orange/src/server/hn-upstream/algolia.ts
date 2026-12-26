@@ -21,7 +21,10 @@ import type {
 
 const ALGOLIA_BASE_URL = "https://hn.algolia.com/api/v1";
 const REQUEST_TIMEOUT_MS = 10_000;
-const ITEM_CACHE_TTL_MS = 45_000;
+const ITEM_FRESH_MS = 45_000;
+// Loading a thread takes Algolia seconds at times, so an older copy is served
+// while a new one loads.
+const ITEM_STALE_MS = 10 * 60_000;
 const ITEM_CACHE_MAX_ENTRIES = 1000;
 const USER_ACTIVITY_LIMIT = 20;
 const IDS_PER_REQUEST = 100;
@@ -62,12 +65,13 @@ export type AlgoliaClient = {
   readonly fetchUserActivity: (
     username: string,
   ) => Promise<AlgoliaUserActivity>;
+  readonly refreshItem: (itemId: number) => Promise<void>;
   readonly invalidateItem: (itemId: number) => void;
 };
 
 type CachedItemEntry = {
   readonly value: UpstreamItemDetail | null;
-  readonly expiresAt: number;
+  readonly loadedAt: number;
 };
 
 async function requestAlgoliaJson(
@@ -117,6 +121,7 @@ export function createAlgoliaClient(
   const onMetric = options.onMetric;
   const now = options.now ?? (() => Date.now());
   const itemCache = new Map<number, CachedItemEntry>();
+  const itemRequests = new Map<number, Promise<UpstreamItemDetail | null>>();
 
   function requestJson(path: string, allowNotFound = false): Promise<unknown> {
     return requestAlgoliaJson(
@@ -124,22 +129,6 @@ export function createAlgoliaClient(
       path,
       allowNotFound,
     );
-  }
-
-  function readCachedItem(
-    itemId: number,
-  ):
-    | { readonly hit: true; readonly value: UpstreamItemDetail | null }
-    | { readonly hit: false } {
-    const entry = itemCache.get(itemId);
-    if (entry === undefined) return { hit: false };
-    if (now() >= entry.expiresAt) {
-      itemCache.delete(itemId);
-      return { hit: false };
-    }
-    itemCache.delete(itemId);
-    itemCache.set(itemId, entry);
-    return { hit: true, value: entry.value };
   }
 
   function writeCachedItem(
@@ -152,20 +141,53 @@ export function createAlgoliaClient(
       const oldestKey = itemCache.keys().next().value;
       if (oldestKey !== undefined) itemCache.delete(oldestKey);
     }
-    itemCache.set(itemId, { value, expiresAt: now() + ITEM_CACHE_TTL_MS });
+    itemCache.set(itemId, { value, loadedAt: now() });
+  }
+
+  async function requestItem(
+    itemId: number,
+  ): Promise<UpstreamItemDetail | null> {
+    const raw = await requestJson(`items/${String(itemId)}`, true);
+    return raw === null
+      ? null
+      : mapAlgoliaItemToDetail(AlgoliaRawItemSchema.parse(raw));
+  }
+
+  /** Loads an item, sharing one request between everyone who asks for it. */
+  async function loadItem(itemId: number): Promise<UpstreamItemDetail | null> {
+    const request = itemRequests.get(itemId) ?? requestItem(itemId);
+    itemRequests.set(itemId, request);
+    // A write during the request replaces it, as its answer is out of date.
+    const isCurrent = () => itemRequests.get(itemId) === request;
+    try {
+      const detail = await request;
+      if (isCurrent()) writeCachedItem(itemId, detail);
+      return detail;
+    } finally {
+      if (isCurrent()) itemRequests.delete(itemId);
+    }
+  }
+
+  async function refreshItem(itemId: number): Promise<void> {
+    try {
+      await loadItem(itemId);
+    } catch {
+      // The metric records the failure, and the older copy is still served.
+    }
   }
 
   async function getItem(itemId: number): Promise<UpstreamItemDetail | null> {
-    const cached = readCachedItem(itemId);
-    if (cached.hit) return cached.value;
-    const raw = await requestJson(`items/${String(itemId)}`, true);
-    if (raw === null) {
-      writeCachedItem(itemId, null);
-      return null;
-    }
-    const detail = mapAlgoliaItemToDetail(AlgoliaRawItemSchema.parse(raw));
-    writeCachedItem(itemId, detail);
-    return detail;
+    const cached = itemCache.get(itemId);
+    if (cached === undefined) return loadItem(itemId);
+    const age = now() - cached.loadedAt;
+    // A missing item may have been posted moments ago, so ask again sooner.
+    const usableMs = cached.value === null ? ITEM_FRESH_MS : ITEM_STALE_MS;
+    if (age >= usableMs) return loadItem(itemId);
+    // Reinserting keeps the most recently read items when the cache is full.
+    itemCache.delete(itemId);
+    itemCache.set(itemId, cached);
+    if (age >= ITEM_FRESH_MS) void refreshItem(itemId);
+    return cached.value;
   }
 
   async function search(
@@ -276,7 +298,9 @@ export function createAlgoliaClient(
     fetchTopStoriesByDay: getTopStoriesByDay,
     fetchItemsByIds: getItemsByIds,
     fetchUserActivity: getUserActivity,
+    refreshItem,
     invalidateItem: (itemId: number) => {
+      itemRequests.delete(itemId);
       itemCache.delete(itemId);
     },
   };

@@ -1,4 +1,4 @@
-import { hnItemUrl, hnReplyUrl } from "@shepherdjerred/orange/shared/types.ts";
+import { hnItemUrl, hnReplyUrl } from "@shepherdjerred/orange/shared/links.ts";
 import {
   assertActionSucceeded,
   assertAllowed,

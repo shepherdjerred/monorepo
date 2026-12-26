@@ -20,6 +20,7 @@ import {
   type HnApps,
 } from "./app-surfaces.ts";
 import { hashSessionToken } from "./crypto.ts";
+import { embedData, startDeadline } from "./trpc/embedded-data.ts";
 import { createHnMetrics, type HnMetrics } from "./metrics.ts";
 import {
   formatSetCookieHeader,
@@ -27,6 +28,7 @@ import {
   SESSION_TOUCH_INTERVAL_MS,
   SESSION_TTL_MS,
   SESSION_TTL_SECONDS,
+  type HnTrpcContext,
   type HnViewer,
 } from "./trpc/context.ts";
 import { createHnTrpcRouters } from "./trpc/router.ts";
@@ -63,6 +65,34 @@ async function resolveViewerFromCookie(
   return found;
 }
 
+async function createRequestContext(
+  c: Context,
+  deps: CreateHnAppsDeps,
+  resHeaders: Headers,
+  secureCookie: boolean,
+): Promise<HnTrpcContext> {
+  const setCookie = (value: string, maxAgeSeconds: number) => {
+    resHeaders.append(
+      "Set-Cookie",
+      formatSetCookieHeader({
+        name: SESSION_COOKIE_NAME,
+        value,
+        maxAgeSeconds,
+        secure: secureCookie,
+      }),
+    );
+  };
+  return {
+    viewer: await resolveViewerFromCookie(c, deps, resHeaders, secureCookie),
+    clientIp: extractClientIp(c),
+    userAgent: c.req.header("user-agent") ?? null,
+    setSessionCookie: setCookie,
+    clearSessionCookie: () => {
+      setCookie("", 0);
+    },
+  };
+}
+
 function isStateChangingMethod(method: string): boolean {
   const upper = method.toUpperCase();
   return upper !== "GET" && upper !== "HEAD" && upper !== "OPTIONS";
@@ -89,41 +119,8 @@ function createTrpcHandler(
       endpoint: "/trpc",
       req: c.req.raw,
       router: appRouter,
-      createContext: async ({ resHeaders }) => {
-        const viewer = await resolveViewerFromCookie(
-          c,
-          deps,
-          resHeaders,
-          secureCookie,
-        );
-        return {
-          viewer,
-          clientIp: extractClientIp(c),
-          userAgent: c.req.header("user-agent") ?? null,
-          setSessionCookie: (rawToken, maxAgeSeconds) => {
-            resHeaders.append(
-              "Set-Cookie",
-              formatSetCookieHeader({
-                name: SESSION_COOKIE_NAME,
-                value: rawToken,
-                maxAgeSeconds,
-                secure: secureCookie,
-              }),
-            );
-          },
-          clearSessionCookie: () => {
-            resHeaders.append(
-              "Set-Cookie",
-              formatSetCookieHeader({
-                name: SESSION_COOKIE_NAME,
-                value: "",
-                maxAgeSeconds: 0,
-                secure: secureCookie,
-              }),
-            );
-          },
-        };
-      },
+      createContext: ({ resHeaders }) =>
+        createRequestContext(c, deps, resHeaders, secureCookie),
       onError: ({ error, path: procPath }) => {
         if (error.code === "INTERNAL_SERVER_ERROR") {
           deps.reportError?.(error.cause ?? error);
@@ -203,7 +200,39 @@ function createPublicApp(
   app.all("/trpc", handleTrpc);
   app.all("/trpc/*", handleTrpc);
 
-  mountStaticAndSpaRoutes(app, resolvedDistDir, deps.environment);
+  mountStaticAndSpaRoutes(app, resolvedDistDir, {
+    environment: deps.environment,
+    renderPage: async (c, html) => {
+      const headers = new Headers();
+      const deadline = startDeadline();
+      try {
+        const context = await Promise.race([
+          createRequestContext(c, deps, headers, secureCookie),
+          deadline,
+        ]);
+        if (context === null) {
+          return { html, cacheControl: "no-cache", cookies: [] };
+        }
+        const caller = appRouter.createCaller(context);
+        return {
+          html: await embedData(html, caller, new URL(c.req.url), deadline),
+          // `no-store` would also stop the browser's instant "back".
+          cacheControl:
+            context.viewer === null ? "no-cache" : "private, no-cache",
+          cookies: headers.getSetCookie(),
+        };
+      } catch (error) {
+        // The page still works, and asks for its data itself.
+        logSurfaceError(deps.reportError, {
+          surface: "public",
+          method: c.req.method,
+          reqPath: c.req.path,
+          error,
+        });
+        return { html, cacheControl: "no-cache", cookies: [] };
+      }
+    },
+  });
   return app;
 }
 

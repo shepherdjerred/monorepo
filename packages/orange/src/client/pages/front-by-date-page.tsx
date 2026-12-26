@@ -22,7 +22,7 @@ import { StoryActionError, StoryListItems } from "./feed-shared.tsx";
 
 const NO_STORIES: readonly StoryItem[] = [];
 
-export function FrontByDatePage(props: {
+export default function FrontByDatePage(props: {
   readonly day: string | undefined;
   readonly page: number;
   readonly viewer: ViewerState | undefined;

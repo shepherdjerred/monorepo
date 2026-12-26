@@ -1,5 +1,5 @@
 import type { FixtureHnUpstream } from "@shepherdjerred/orange/server/hn-upstream/fixture.ts";
-import { hnItemUrl, hnReplyUrl } from "@shepherdjerred/orange/shared/types.ts";
+import { hnItemUrl, hnReplyUrl } from "@shepherdjerred/orange/shared/links.ts";
 import {
   HnProxyError,
   type HnLoginResult,

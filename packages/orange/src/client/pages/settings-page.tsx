@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type AccountPreferences,
-  type ViewerState,
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type {
+  AccountPreferences,
+  ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   applyAppearance,
@@ -23,7 +23,7 @@ import {
   SessionsList,
 } from "./settings-sections.tsx";
 
-export function SettingsPage(props: { readonly viewer: ViewerState }) {
+export default function SettingsPage(props: { readonly viewer: ViewerState }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigate();

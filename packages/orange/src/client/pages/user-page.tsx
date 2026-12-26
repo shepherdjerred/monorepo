@@ -3,10 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import {
-  hnUserUrl,
-  type ViewerState,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { hnUserUrl } from "@shepherdjerred/orange/shared/links.ts";
+import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
 import {
@@ -18,7 +16,7 @@ import { useKnownUser } from "@shepherdjerred/orange/client/lib/known-users.ts";
 import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
-export function UserPage(props: {
+export default function UserPage(props: {
   readonly username: string;
   readonly viewer: ViewerState | undefined;
 }) {

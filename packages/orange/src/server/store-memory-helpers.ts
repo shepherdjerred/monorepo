@@ -1,13 +1,13 @@
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type AccountPreferences,
-  type MuteFilterDto,
-  type MuteFilterKind,
-  type NoteColor,
-  type SavedItemDto,
-  type SavedKind,
-  type UserNoteDto,
-  type ViewerSessionInfo,
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type {
+  AccountPreferences,
+  MuteFilterDto,
+  MuteFilterKind,
+  NoteColor,
+  SavedItemDto,
+  SavedKind,
+  UserNoteDto,
+  ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type {
   AccountCategoryPrefRecord,

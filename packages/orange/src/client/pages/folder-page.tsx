@@ -86,7 +86,7 @@ function FolderFeed(props: {
   );
 }
 
-export function FolderPage(props: {
+export default function FolderPage(props: {
   readonly slug: string;
   readonly viewer: ViewerState | undefined;
 }) {

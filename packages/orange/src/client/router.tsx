@@ -1,76 +1,65 @@
+import type { QueryClient } from "@tanstack/react-query";
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Link,
 } from "@tanstack/react-router";
-import { z } from "zod";
-import {
-  ChronoFilterSchema,
-  SearchQueryInputSchema,
-  type SearchQueryInput,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
 import { PageTitle } from "./lib/page-title.tsx";
+import {
+  parseChronoSearch,
+  parseFrontSearch,
+  parsePageSearch,
+  parseSearchRoute,
+} from "./lib/search-params.ts";
+import type { HnTrpcClient } from "./lib/trpc.ts";
 import { ChronoPage } from "./pages/chrono-page.tsx";
 import { FeedPage } from "./pages/feed-page.tsx";
-import { FiltersPage } from "./pages/filters-page.tsx";
-import { FolderPage } from "./pages/folder-page.tsx";
-import { FrontByDatePage } from "./pages/front-by-date-page.tsx";
-import { ItemPage } from "./pages/item-page.tsx";
-import { LoginPage } from "./pages/login-page.tsx";
-import { NotesPage } from "./pages/notes-page.tsx";
-import { SavedPage } from "./pages/saved-page.tsx";
-import { SearchPage } from "./pages/search-page.tsx";
-import { SettingsPage } from "./pages/settings-page.tsx";
-import { SubmitPage } from "./pages/submit-page.tsx";
-import { UserPage } from "./pages/user-page.tsx";
-import {
-  DEFAULT_SEARCH_ROUTE,
-  RootShell,
-  useViewerState,
-} from "./root-shell.tsx";
+import { RootShell, useViewerState } from "./root-shell.tsx";
 
-const PageSearchSchema = z.object({
-  page: z.coerce.number().int().min(1).max(20).default(1),
-});
-
-const ChronoSearchSchema = z.object({
-  filter: ChronoFilterSchema.optional(),
-});
-
-const FrontSearchSchema = z.object({
-  day: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/u)
-    .optional(),
-  page: z.coerce.number().int().min(1).max(10).default(1),
-});
-
-const SearchRouteSchema = SearchQueryInputSchema;
-
-function parsePageSearch(search: Record<string, unknown>) {
-  const result = PageSearchSchema.safeParse(search);
-  return result.success ? result.data : { page: 1 };
-}
-
-function parseChronoSearch(search: Record<string, unknown>) {
-  const result = ChronoSearchSchema.safeParse(search);
-  return result.success ? result.data : { filter: undefined };
-}
-
-function parseFrontSearch(search: Record<string, unknown>) {
-  const dayResult = FrontSearchSchema.shape.day.safeParse(search["day"]);
-  const pageResult = FrontSearchSchema.shape.page.safeParse(search["page"]);
-  return {
-    day: dayResult.success ? dayResult.data : undefined,
-    page: pageResult.success ? pageResult.data : 1,
-  };
-}
-
-function parseSearchRoute(search: Record<string, unknown>): SearchQueryInput {
-  const result = SearchRouteSchema.safeParse(search);
-  return result.success ? result.data : DEFAULT_SEARCH_ROUTE;
-}
+// The lists are in the first script. Other pages load when they are opened.
+const loadItemPage = () => import("./pages/item-page.tsx");
+const ItemPage = queryComponent("item", loadItemPage);
+const FiltersPage = queryComponent(
+  "filters",
+  () => import("./pages/filters-page.tsx"),
+);
+const FolderPage = queryComponent(
+  "folder",
+  () => import("./pages/folder-page.tsx"),
+);
+const FrontByDatePage = queryComponent(
+  "front-by-date",
+  () => import("./pages/front-by-date-page.tsx"),
+);
+const LoginPage = queryComponent(
+  "login",
+  () => import("./pages/login-page.tsx"),
+);
+const NotesPage = queryComponent(
+  "notes",
+  () => import("./pages/notes-page.tsx"),
+);
+const SavedPage = queryComponent(
+  "saved",
+  () => import("./pages/saved-page.tsx"),
+);
+const SearchPage = queryComponent(
+  "search",
+  () => import("./pages/search-page.tsx"),
+);
+const SettingsPage = queryComponent(
+  "settings",
+  () => import("./pages/settings-page.tsx"),
+);
+const SubmitPage = queryComponent(
+  "submit",
+  () => import("./pages/submit-page.tsx"),
+);
+const UserPage = queryComponent("user", () => import("./pages/user-page.tsx"));
 
 function HomeIndexRoute() {
   const viewer = useViewerState();
@@ -106,7 +95,11 @@ function NotFoundPage() {
   );
 }
 
-const rootRoute = createRootRoute({
+type HnRouterContext = {
+  readonly preloadItem: (itemId: number) => void;
+};
+
+const rootRoute = createRootRouteWithContext<HnRouterContext>()({
   component: RootShell,
 });
 
@@ -214,6 +207,10 @@ const frontRoute = createRoute({
 const itemRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/item/$id",
+  // Also runs when a reader points at or touches a link to the thread.
+  loader: ({ params, context }) => {
+    context.preloadItem(Number(params.id));
+  },
   component: function ItemRouteView() {
     const { id } = itemRoute.useParams();
     const viewer = useViewerState();
@@ -329,9 +326,32 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
 ]);
 
-export function createHnRouter() {
+export function createHnRouter(services: {
+  readonly queryClient: QueryClient;
+  readonly trpcClient: HnTrpcClient;
+}) {
+  const { queryClient, trpcClient } = services;
+  const trpc = createTRPCOptionsProxy<AppRouter>({
+    client: trpcClient,
+    queryClient,
+  });
+  const loadThread = async (id: number) => {
+    try {
+      await queryClient.query(trpc.items.detail.queryOptions({ id }));
+    } catch {
+      // The thread's page asks again and shows the failure.
+    }
+  };
   return createRouter({
     routeTree,
+    context: {
+      preloadItem: (itemId) => {
+        void loadItemPage();
+        if (!Number.isInteger(itemId) || itemId <= 0) return;
+        void loadThread(itemId);
+      },
+    },
+    defaultPreload: "intent",
     scrollRestoration: true,
     defaultNotFoundComponent: NotFoundPage,
   });

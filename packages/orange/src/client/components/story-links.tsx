@@ -1,14 +1,14 @@
-import {
-  isXStatusUrl,
-  rewriteXUrl,
-  type StoryMirrorLink,
-  type XMirrorPreference,
+import type {
+  StoryMirrorLink,
+  XMirrorPreference,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import {
   buildArchiveUrl,
   hnItemUrl,
-  type ArchiveProvider,
-} from "@shepherdjerred/orange/shared/types.ts";
+  isXStatusUrl,
+  rewriteXUrl,
+} from "@shepherdjerred/orange/shared/links.ts";
+import type { ArchiveProvider } from "@shepherdjerred/orange/shared/types.ts";
 import { trackOrangeEvent } from "@shepherdjerred/orange/client/lib/analytics.ts";
 
 type ReaderLink = {

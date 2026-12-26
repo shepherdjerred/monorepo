@@ -710,7 +710,7 @@
       "browser": {
         "kind": "project",
         "project": "orange",
-        "source": "packages/orange/src/client/main.tsx"
+        "source": "packages/orange/src/client/lib/browser-errors.ts"
       }
     }
   },

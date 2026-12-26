@@ -20,7 +20,9 @@ const KIND_OPTIONS: readonly {
   { value: "HN_FAVORITE", label: "hn favorites" },
 ];
 
-export function SavedPage(props: { readonly viewer: ViewerState | undefined }) {
+export default function SavedPage(props: {
+  readonly viewer: ViewerState | undefined;
+}) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<SavedKind | "ALL">("ALL");

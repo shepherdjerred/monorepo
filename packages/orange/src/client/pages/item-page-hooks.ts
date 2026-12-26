@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  hnItemUrl,
-  type StoryDetail,
-} from "@shepherdjerred/orange/shared/types.ts";
+import { hnItemUrl } from "@shepherdjerred/orange/shared/links.ts";
+import type { StoryDetail } from "@shepherdjerred/orange/shared/types.ts";
 import type { CommentActions } from "@shepherdjerred/orange/client/components/comment-item.tsx";
 import { useKeyboardShortcuts } from "@shepherdjerred/orange/client/lib/keyboard.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";

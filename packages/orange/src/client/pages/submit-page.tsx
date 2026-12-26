@@ -5,7 +5,7 @@ import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
-export function SubmitPage(props: {
+export default function SubmitPage(props: {
   readonly viewer: ViewerState | undefined;
 }) {
   const trpc = useTRPC();

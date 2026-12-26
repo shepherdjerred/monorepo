@@ -1,11 +1,11 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
-import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/categories.ts";
-import {
-  DEFAULT_ACCOUNT_PREFERENCES,
-  type ChronoFilter,
-  type CommentNode,
-  type ViewerState,
+import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import type {
+  ChronoFilter,
+  CommentNode,
+  ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
 import type { HnRouter } from "@shepherdjerred/orange/client/router.tsx";
