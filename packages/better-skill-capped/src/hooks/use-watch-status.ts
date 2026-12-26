@@ -66,7 +66,7 @@ export function useWatchStatus(): UseWatchStatusResult {
         {
           uuid: item.uuid,
           kind: item.kind,
-          watched: !existing?.watched,
+          watched: existing?.watched !== true,
           updatedAt: new Date().toISOString(),
         },
         ...rest,

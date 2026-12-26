@@ -40,6 +40,7 @@ import {
 import {
   bunRunner,
   capture,
+  envValue,
   run as runCommand,
   type ProcessRunner,
 } from "../../native-release/src/runner.ts";
@@ -125,12 +126,11 @@ export function parseReleaseArgs(
   let skipBuild = false;
   let skipReadiness = false;
   let help = false;
-  let teamId = env["MACHINE_VITALS_TEAM_ID"]?.trim() || DEFAULT_TEAM_ID;
+  let teamId = envValue(env, "MACHINE_VITALS_TEAM_ID") ?? DEFAULT_TEAM_ID;
   let onePasswordVault =
-    env["MACHINE_VITALS_SIGNING_VAULT"]?.trim() || "homelab";
-  let onePasswordItem = env["MACHINE_VITALS_SIGNING_ITEM"]?.trim() || undefined;
-  let onePasswordSection =
-    env["MACHINE_VITALS_SIGNING_SECTION"]?.trim() || undefined;
+    envValue(env, "MACHINE_VITALS_SIGNING_VAULT") ?? "homelab";
+  let onePasswordItem = envValue(env, "MACHINE_VITALS_SIGNING_ITEM");
+  let onePasswordSection = envValue(env, "MACHINE_VITALS_SIGNING_SECTION");
 
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];

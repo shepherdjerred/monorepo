@@ -1388,14 +1388,7 @@
       "off typescript/strict-boolean-expressions @ **/*.test.tsx": "legacy: unreviewed",
       "off typescript/strict-void-return @ **/*.integration.test.ts": "legacy: unreviewed",
       "off typescript/strict-void-return @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/strict-void-return @ **/*.test.tsx": "legacy: unreviewed",
-      "warn regexp/confusing-quantifier": "legacy: unreviewed",
-      "warn regexp/no-empty-alternative": "legacy: unreviewed",
-      "warn regexp/no-lazy-ends": "legacy: unreviewed",
-      "warn regexp/no-potentially-useless-backreference": "legacy: unreviewed",
-      "warn regexp/no-useless-flag": "legacy: unreviewed",
-      "warn regexp/optimal-lookaround-quantifier": "legacy: unreviewed",
-      "warn typescript/strict-boolean-expressions": "legacy: unreviewed"
+      "off typescript/strict-void-return @ **/*.test.tsx": "legacy: unreviewed"
     },
     "packages/pr-fleet-controller/oxlint.config.ts": {
       "ignore packages/**": "legacy: unreviewed",

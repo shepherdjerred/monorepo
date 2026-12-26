@@ -38,7 +38,8 @@ async function ciTestsRunCargo(directory: string): Promise<boolean> {
   const file = Bun.file(`${directory}/ci-tests.json`);
   if (!(await file.exists())) return false;
   return CiTestsSchema.parse(await file.json()).steps.some(
-    (step) => step.runner === "cargo" || step.command?.includes("cargo"),
+    (step) =>
+      step.runner === "cargo" || (step.command?.includes("cargo") ?? false),
   );
 }
 

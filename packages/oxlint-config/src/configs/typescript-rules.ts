@@ -133,7 +133,7 @@ export const typescriptRules: DummyRuleMap = {
   "typescript/no-unsafe-type-assertion": "error",
   "typescript/strict-void-return": "error",
   "typescript/switch-exhaustiveness-check": "error",
-  "typescript/strict-boolean-expressions": "warn",
+  "typescript/strict-boolean-expressions": "error",
   "typescript/prefer-readonly": "error",
   "typescript/require-array-sort-compare": "error",
   "typescript/method-signature-style": ["error", "property"],

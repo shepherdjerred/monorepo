@@ -120,7 +120,7 @@ export default defineConfig({
   build: { format: "directory", inlineStylesheets: "always" },
   vite: {
     define: {
-      ...(process.env["TURBO_HASH"]
+      ...((process.env["TURBO_HASH"] ?? "") !== ""
         ? {
             "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
               `landing-pages@turbo:${process.env["TURBO_HASH"]}`,

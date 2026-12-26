@@ -201,6 +201,32 @@
     "packages/tasknotes-web/src/workspace/voice-notes/voice-notes-sections.tsx": 2,
     "packages/tasknotes-web/src/workspace/voice-notes/voice-notes.tsx": 1
   },
+  "jsx-a11y/media-has-caption": {
+    "packages/artifacts/src/client/viewers/video-viewer.tsx": 1,
+    "packages/tasknotes-web/src/workspace/voice-notes/voice-notes-sections.tsx": 1
+  },
+  "jsx-a11y/no-autofocus": {
+    "packages/alert-dashboard/src/modules/tracker/quick-create-dialog.tsx": 1,
+    "packages/artifacts/src/client/pages/placement-composer.tsx": 1,
+    "packages/artifacts/src/client/threads/thread-card.tsx": 2,
+    "packages/console-ui/src/components/pickers/combobox-input.tsx": 1,
+    "packages/delivery/src/client/components/confirm-dialog.tsx": 1,
+    "packages/feeds/src/client/user-feed-dialog.tsx": 2,
+    "packages/golink/src/client/link-dialogs.tsx": 2,
+    "packages/incidents/src/client/detail-command.tsx": 1,
+    "packages/incidents/src/client/ui.tsx": 1,
+    "packages/media/src/client/request-sheet/controls.tsx": 2,
+    "packages/media/src/client/request-sheet/fields.tsx": 2,
+    "packages/media/src/client/request-sheet/sheet.tsx": 2,
+    "packages/tasknotes-web/src/workspace/capture.tsx": 1,
+    "packages/tasknotes-web/src/workspace/inspector-fields.tsx": 1,
+    "packages/tracker/src/client/controls/issue-search.tsx": 1,
+    "packages/tracker/src/client/due/due-panel.tsx": 1,
+    "packages/tracker/src/client/forum/forum-modals.tsx": 1,
+    "packages/tracker/src/client/hierarchy/parent-field.tsx": 2,
+    "packages/tracker/src/client/hierarchy/sub-issues.tsx": 1,
+    "packages/tracker/src/client/views/filter-bar.tsx": 1
+  },
   "react/immutability": {
     "packages/artifacts/src/client/canvas/arrange/use-layout.ts": 1,
     "packages/artifacts/src/client/canvas/use-camera.ts": 1,

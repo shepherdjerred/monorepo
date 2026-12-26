@@ -107,3 +107,12 @@ export async function succeeds(
   const result = await runner(command, { ...options, output: "ignore" });
   return result.exitCode === 0;
 }
+
+/** A trimmed environment value, or undefined when it is unset or blank. */
+export function envValue(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+): string | undefined {
+  const value = env[name]?.trim();
+  return value === "" ? undefined : value;
+}

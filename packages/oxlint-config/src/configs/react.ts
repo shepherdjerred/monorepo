@@ -17,7 +17,7 @@ export const reactRules: DummyRuleMap = {
   "react/jsx-props-no-spread-multi": "error",
   "react/no-array-index-key": "error",
   "react/no-children-prop": "error",
-  "react/no-danger": "warn",
+  "react/no-danger": "error",
   "react/no-danger-with-children": "error",
   "react/no-deriving-state-in-effects": "error",
   "react/no-direct-mutation-state": "error",

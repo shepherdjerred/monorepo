@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recommended } from "./index.js";
-import { jsxA11yRules } from "./configs/accessibility.js";
+import { astroJsxA11yRules, jsxA11yRules } from "./configs/accessibility.js";
 import { coreRules } from "./configs/base-rules.js";
 import { importRules } from "./configs/import-rules.js";
 import { reactRules } from "./configs/react.js";
@@ -110,8 +110,11 @@ describe("ESLint parity regression pins", () => {
     expect(missing).toEqual([]);
   });
 
-  it("enables all 34 jsx-a11y rules uniformly across JSX and Astro", () => {
-    expect(Object.keys(jsxA11yRules).length).toBeGreaterThanOrEqual(34);
+  it("enables all 34 jsx-a11y rules on Astro, and all but the two ratcheted ones on JSX", () => {
+    expect(Object.keys(astroJsxA11yRules).length).toBeGreaterThanOrEqual(34);
+    expect(
+      Object.keys(astroJsxA11yRules).filter((rule) => !(rule in jsxA11yRules)),
+    ).toEqual(["jsx-a11y/media-has-caption", "jsx-a11y/no-autofocus"]);
     for (const rule of [
       "jsx-a11y/anchor-has-content",
       "jsx-a11y/aria-activedescendant-has-tabindex",

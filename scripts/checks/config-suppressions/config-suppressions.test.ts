@@ -168,9 +168,12 @@ describe("configEntries", () => {
       ),
       defaultIgnorePatterns,
     );
-    expect(entries).toContain("warn typescript/strict-boolean-expressions");
+    expect(entries.filter((entry) => entry.startsWith("warn "))).toEqual([]);
     expect(entries.some((entry) => entry.includes("no-use-effect"))).toBe(
       false,
+    );
+    expect(entries).toContain(
+      "off typescript/strict-boolean-expressions @ **/*.test.ts",
     );
     expect(entries).toContain("off typescript/no-explicit-any @ **/*.test.ts");
     expect(entries).toContain("ignore **/dist/**/*");

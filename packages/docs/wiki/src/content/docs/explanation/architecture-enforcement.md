@@ -562,6 +562,14 @@ errors, but the preset's React rules apply only to `.tsx` files in workspaces
 that set `react: true`, and most hooks live in `.ts` files. The ratchet counts
 all four in both.
 
+`jsx-a11y/no-autofocus` and `jsx-a11y/media-has-caption` are counted because
+some findings are intended: focus moved into an opened dialog or search box, and
+uploaded or recorded media that has no caption track. The ratchet does not read
+`.astro`, so the preset still errors on both there.
+
+No preset rule is set to `warn`; a test in `packages/oxlint-config` fails if one
+is.
+
 `custom-rules/no-render-phase-updates` covers what the native rules leave out.
 The preset's `react/set-state-in-render` reports only unconditional updates,
 which loop forever and so never survive a first run; the updates that do survive

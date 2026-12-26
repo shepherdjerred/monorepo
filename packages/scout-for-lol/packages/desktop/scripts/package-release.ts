@@ -44,7 +44,7 @@ if (!dryRun) {
     "CARGO_PACKAGER_SIGN_PRIVATE_KEY",
     "CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD",
   ]) {
-    if (!process.env[name]) {
+    if ((process.env[name] ?? "") === "") {
       throw new Error(
         `${name} is not set; run through with-release-credentials.ts so the key is injected`,
       );

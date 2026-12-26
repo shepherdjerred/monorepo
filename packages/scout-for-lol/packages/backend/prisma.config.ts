@@ -14,7 +14,7 @@ function migrationDatabaseUrl(databaseUrl: string): string {
   // Prisma Migrate's native PostgreSQL engine uses sslaccept for certificate
   // and hostname checks. OpenSSL loads every root in the mounted bundle.
   const caFile = url.searchParams.get("sslrootcert");
-  if (process.platform !== "linux" || !caFile) {
+  if (process.platform !== "linux" || caFile === null || caFile === "") {
     throw new Error(
       "Scout Prisma migrations with verify-full need a CA bundle on Linux",
     );

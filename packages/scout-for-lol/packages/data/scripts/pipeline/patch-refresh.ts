@@ -91,7 +91,7 @@ function mergeReplacement(
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
-      model: { type: "string" },
+      model: { type: "string", default: "" },
       "max-cost-usd": { type: "string" },
       "summary-path": { type: "string" },
       plan: { type: "boolean" },
@@ -100,8 +100,8 @@ async function main(): Promise<void> {
   const model = values.model;
   const maxCostUsd = Number(values["max-cost-usd"]);
   if (
-    !model ||
-    (!values.plan && (!Number.isFinite(maxCostUsd) || maxCostUsd <= 0))
+    model === "" ||
+    (values.plan !== true && (!Number.isFinite(maxCostUsd) || maxCostUsd <= 0))
   ) {
     throw new Error(
       "Specify --model and a positive --max-cost-usd for a paid run",
@@ -136,7 +136,7 @@ async function main(): Promise<void> {
   console.log(
     `Published corpus: ${index.champions.length.toString()} champions; ${plan.candidates.length.toString()} affected and ${plan.current.toString()} unchanged units`,
   );
-  if (values.plan) return;
+  if (values.plan === true) return;
   const budget = new GenerationBudget(maxCostUsd);
   const summary = {
     current: plan.current,

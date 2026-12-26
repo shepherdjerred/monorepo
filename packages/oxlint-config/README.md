@@ -104,6 +104,12 @@ and holds each rule's per-file count to `.lint-ratchet-baseline.json`. A
 probation rule is never set in `recommended()` or in a workspace config; when
 its count reaches zero, one change adds it to the preset as an error.
 
+No preset rule is set to `warn`; `src/severity.test.ts` fails if one is.
+
+`jsx-a11y/no-autofocus` and `jsx-a11y/media-has-caption` are on probation for
+TypeScript files. The ratchet does not read `.astro`, so `astroJsxA11yRules`
+keeps both as errors there.
+
 `custom-rules/no-use-effect` is on probation: it counts every call of
 `useEffect`, `useLayoutEffect` and `useInsertionEffect` imported from `react`
 (named, aliased, or through the default or namespace import). An effect is
