@@ -8,7 +8,32 @@ import { immutableArchiveKey } from "./immutable-archive.ts";
 const endpointError =
   'fatal error: Could not connect to the endpoint URL: "https://seaweedfs-s3.tailnet-1a49.ts.net/delivery-artifacts/example"';
 
+const isUpload = (call: string) => call.includes(" --if-none-match ");
+
+const uploadServerError =
+  "aws: [ERROR]: An error occurred (InternalError) when calling the PutObject operation (reached max retries: 2): We encountered an internal error, please try again.";
+
 test.each([
+  {
+    name: "a store restart that failed the upload and its readback",
+    uploadExit: 0,
+    uploadFailures: 2,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 2,
+    readbackError:
+      "fatal error: An error occurred (500) when calling the HeadObject operation (reached max retries: 2): Internal Server Error",
+    expectedDelays: [1000, 2000],
+  },
+  {
+    name: "a store that returned without the archive it failed to accept",
+    uploadExit: 0,
+    uploadFailures: 1,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 1,
+    readbackError:
+      "fatal error: An error occurred (404) when calling the HeadObject operation: Key does not exist",
+    expectedDelays: [1000],
+  },
   {
     name: "lost upload response with matching bytes",
     uploadExit: 75,
@@ -65,9 +90,9 @@ test.each([
     name: "persistent endpoint outage",
     uploadExit: 254,
     remoteBytes: "reviewed bytes",
-    readbackFailures: 5,
+    readbackFailures: 7,
     readbackError: endpointError,
-    expectedDelays: [1000, 2000, 4000, 8000],
+    expectedDelays: [1000, 2000, 4000, 8000, 16_000, 32_000],
     failure: "publication is unconfirmed (upload exit 254, readback exit 1)",
   },
   {
@@ -110,8 +135,8 @@ test.each([
     expectedDelays: [],
     ageDays: 8,
     refresh: "denied",
-    refreshes: ["cp", "cp", "cp", "cp", "cp"],
-    refreshDelays: [1000, 2000, 4000, 8000],
+    refreshes: Array.from({ length: 7 }, () => "cp"),
+    refreshDelays: [1000, 2000, 4000, 8000, 16_000, 32_000],
     failure: "Reused archive was not refreshed (upload exit 254)",
   },
   {
@@ -123,8 +148,8 @@ test.each([
     expectedDelays: [],
     ageDays: 8,
     refresh: "same-etag",
-    refreshes: ["cp", "cp", "cp", "cp", "cp"],
-    refreshDelays: [1000, 2000, 4000, 8000],
+    refreshes: Array.from({ length: 7 }, () => "cp"),
+    refreshDelays: [1000, 2000, 4000, 8000, 16_000, 32_000],
     failure: "Reused archive was not refreshed (upload exit 0)",
   },
   {
@@ -165,7 +190,13 @@ refresh() {
   printf '%s\\t%s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" > "$FIXTURE_STATE"
 }
 if [ "$2" = "put-object" ]; then
-  case "$*" in *--if-none-match*) exit "$FIXTURE_UPLOAD_EXIT" ;; esac
+  case "$*" in *--if-none-match*)
+    if [ "$(grep -c -e '--if-none-match' "$FIXTURE_LOG")" -le "$FIXTURE_UPLOAD_FAILURES" ]; then
+      printf '%s\\n' "$FIXTURE_UPLOAD_ERROR" >&2
+      exit 254
+    fi
+    exit "$FIXTURE_UPLOAD_EXIT" ;;
+  esac
   refresh '"e"'
   exit 0
 fi
@@ -208,6 +239,8 @@ cp "$FIXTURE_REMOTE" "$4"
           FIXTURE_STATE: state,
           FIXTURE_REFRESH: fixture.refresh ?? "",
           FIXTURE_UPLOAD_EXIT: String(fixture.uploadExit),
+          FIXTURE_UPLOAD_FAILURES: String(fixture.uploadFailures ?? 0),
+          FIXTURE_UPLOAD_ERROR: uploadServerError,
           FIXTURE_READBACK_FAILURES: String(fixture.readbackFailures),
           FIXTURE_READBACK_ERROR: fixture.readbackError,
           DELIVERY_ARCHIVE_PUBLISHER_ACCESS_KEY_ID: "test-only",
@@ -230,12 +263,15 @@ cp "$FIXTURE_REMOTE" "$4"
     const callLog = await Bun.file(log).text();
     const calls = callLog.split("\n");
     expect(calls[0]).toMatch(/^s3api put-object .* --if-none-match \* /u);
+    expect(calls.filter((call) => isUpload(call))).toHaveLength(
+      (fixture.uploadFailures ?? 0) + 1,
+    );
     expect(calls.filter((call) => call.startsWith("s3 cp s3:"))).toHaveLength(
       fixture.expectedDelays.length + 1,
     );
     expect(
       calls
-        .slice(1)
+        .filter((call) => !isUpload(call))
         .filter((call) => /put-object|copy-object|^s3 cp \//u.test(call))
         .map((call) => call.split(" ")[1]),
     ).toEqual(fixture.refreshes ?? []);

@@ -1,6 +1,10 @@
 import { isTransientError } from "../transient.ts";
 
-const MAX_ATTEMPTS = 5;
+/**
+ * Delays of 1 to 32 seconds, 63 in total, outlast a SeaweedFS filer restart:
+ * a routine release on 2026-12-26 left the store unavailable for 35 seconds.
+ */
+const MAX_ATTEMPTS = 7;
 
 export class CiObjectStoreHttpError extends Error {
   constructor(

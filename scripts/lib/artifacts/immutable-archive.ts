@@ -8,8 +8,9 @@ import { staticArchiveDigest } from "../static-site-archive.ts";
 import { TransientError } from "../transient-error.ts";
 
 const ARCHIVE_SUFFIXES = [".json", ".tar", ".tgz", ".tar.gz"] as const;
-const AWS_TRANSIENT_READBACK =
-  /^(?:fatal error: Could not connect to the endpoint URL:|download failed: .* (?:AWS_ERROR_S3_INTERNAL_ERROR|AWS_IO_DNS_[A-Z_]+):)/mu;
+/** An unreachable or restarting store; never a refusal such as 403 or 412. */
+const AWS_TRANSIENT_FAILURE =
+  /^(?:(?:fatal error|aws: \[ERROR\]): (?:Could not connect to the endpoint URL:|An error occurred \((?:5\d\d|InternalError|ServiceUnavailable|SlowDown)\) )|download failed: .* (?:AWS_ERROR_S3_INTERNAL_ERROR|AWS_IO_DNS_[A-Z_]+):)/mu;
 
 /**
  * The delivery-artifacts key of an immutable archive URI. The key ends in the
@@ -134,8 +135,10 @@ async function refreshReusedArchive(
 
 /**
  * Conditional creation plus byte readback survives both retries and lost
- * upload responses. An archive that already existed also has its retention
- * age restarted, so the caller can register it.
+ * upload responses. An upload the store could not serve is repeated with its
+ * readback, since a new archive is otherwise missing once the store returns.
+ * An archive that already existed also has its retention age restarted, so the
+ * caller can register it.
  */
 export async function publishImmutableArchive(input: {
   uri: string;
@@ -154,11 +157,16 @@ export async function publishImmutableArchive(input: {
     },
     unsetEnv: ["OP_SERVICE_ACCOUNT_TOKEN", "AWS_SESSION_TOKEN"],
   };
-  const publication = await runAllowExit(
-    s3api("put-object", key, "--body", input.file, "--if-none-match", "*"),
-    options,
-  );
+  let publication: Awaited<ReturnType<typeof runAllowExit>> | undefined;
   await withCiObjectStoreRetry(async () => {
+    if (
+      publication === undefined ||
+      AWS_TRANSIENT_FAILURE.test(publication.stderr)
+    )
+      publication = await runAllowExit(
+        s3api("put-object", key, "--body", input.file, "--if-none-match", "*"),
+        options,
+      );
     const readback = await runAllowExit(
       [
         "aws",
@@ -173,14 +181,17 @@ export async function publishImmutableArchive(input: {
     );
     if (readback.exitCode === 0) return;
     const message = `Immutable archive publication is unconfirmed (upload exit ${String(publication.exitCode)}, readback exit ${String(readback.exitCode)})`;
-    if (AWS_TRANSIENT_READBACK.test(readback.stderr))
+    if (
+      AWS_TRANSIENT_FAILURE.test(publication.stderr) ||
+      AWS_TRANSIENT_FAILURE.test(readback.stderr)
+    )
       throw new TransientError(message);
     throw new Error(message);
   });
   const digest = await staticArchiveDigest(input.readback);
   if (digest !== input.digest)
     throw new Error("Published archive failed immutable byte readback");
-  if (publication.exitCode !== 0)
+  if (publication?.exitCode !== 0)
     await refreshReusedArchive(
       { key, uri: input.uri, file: input.file },
       options,
