@@ -10,7 +10,6 @@ import {
   type PromotionRunInput,
   type PromotionTarget,
 } from "#shared/promotion/model.ts";
-import { isRedditPost } from "#shared/promotion/cadence.ts";
 import {
   assertPromotionOwnership,
   readPromotionState,
@@ -248,7 +247,12 @@ export class PromotionTaskJournal {
     result: PromotionTaskResult,
   ): Promise<ReceiptPage | undefined> {
     const { mode, target, store, occurrenceId } = this.input;
-    if (mode === "preview" || !isRedditPost(target)) return;
+    if (
+      mode === "preview" ||
+      target.account !== "reddit" ||
+      target.action !== "repost"
+    )
+      return;
     const state = await readPromotionState(store, target.id);
     const pending = state.attempts.find(
       (item) =>
