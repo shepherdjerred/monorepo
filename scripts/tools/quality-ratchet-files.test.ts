@@ -109,6 +109,20 @@ describe("isTestPath", () => {
     expect(isTestPath("a/MainTests.swift")).toBe(true);
     expect(isTestPath("a/main.ts")).toBe(false);
   });
+
+  test("reads Rust unit-test and test-support files outside tests/", () => {
+    expect(isTestPath("tests.rs")).toBe(true);
+    expect(isTestPath("a/src/db/tests.rs")).toBe(true);
+    expect(isTestPath("a/src/limit_tests.rs")).toBe(true);
+    expect(isTestPath("a/src/quota_test.rs")).toBe(true);
+    expect(isTestPath("a/src/connect/test_support.rs")).toBe(true);
+    expect(isTestPath("a/src/latest.rs")).toBe(false);
+    expect(isTestPath("a/src/contests.rs")).toBe(false);
+    expect(isTestPath("a/src/testing.rs")).toBe(false);
+    expect(isTestPath("a/src/test_store.rs")).toBe(false);
+    expect(isTestPath("a/src/latest_support.rs")).toBe(false);
+    expect(isTestPath("a/src/tests.rs.orig")).toBe(false);
+  });
 });
 
 describe("isLengthChecked", () => {

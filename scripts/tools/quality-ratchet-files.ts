@@ -304,6 +304,7 @@ export function isTestPath(path: string): boolean {
     /(?:^|\/)(?:Tests?|tests?|__tests__|src\/test)\//u.test(path) ||
     /_test\.(?:go|py)$/u.test(path) ||
     /(?:^|\/)test_[^/]*\.py$/u.test(path) ||
+    /(?:^|\/)(?:tests|test_support|[^/]*_tests?)\.rs$/u.test(path) ||
     /Tests?\.(?:swift|cs)$/u.test(path)
   );
 }
