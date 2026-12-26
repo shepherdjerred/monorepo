@@ -733,7 +733,7 @@
     "scripts/lib/run.ts#runAllowExit": 18,
     "scripts/release/release.ts#main": 20,
     "scripts/verify-extended.ts#readMiseTomlPair": 18,
-    "vitest.config.ts#createVitestConfig": 20
+    "vitest.config.ts#createVitestConfig": 17
   },
   "max-depth": {
     "ci/scripts/images/install-projection/check-install-projection.ts": 4,

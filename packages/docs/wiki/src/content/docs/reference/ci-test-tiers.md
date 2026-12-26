@@ -27,6 +27,16 @@ Vitest workspaces split by file name: the `ci` step adds
 positional substring `.integration.test.ts`. The standardization check accepts
 a test file when any step in either tier selects it.
 
+## Time limits
+
+The root `vitest.config.ts` sets the default limits. A limit in a test, in a
+step's `args`, or in a package's own Vitest config wins.
+
+| Where            | Each test | Each hook |
+| ---------------- | --------- | --------- |
+| CI (`CI` is set) | 15 s      | 30 s      |
+| Everywhere else  | 5 s       | 10 s      |
+
 ## Type tests
 
 A `*.test-d.ts` file holds compile-time assertions (`expectTypeOf`,
