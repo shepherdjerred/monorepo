@@ -77,6 +77,9 @@ import {
   SORTS,
   STATUS_CHOICES,
   STATUS_LABEL,
+  buildKidsByParent,
+  buildLabeler,
+  buildPriorityLookup,
   device as resolveDevice,
   deviceTitle as resolveDeviceTitle,
   duration,
@@ -117,23 +120,27 @@ const providerOf = (a, argvOf) =>
   PROVIDER[a.app] ??
   PROVIDER[a.program?.key] ??
   fromArgv(argvOf?.get(a.address));
-const poolOf = (address) => shared("agents.agyPools")?.[address];
-const atLimit = (a, argvOf) =>
-  isProviderLimited(providerOf(a, argvOf), limits(), poolOf(a.address));
+const atLimit = (
+  a,
+  argvOf,
+  currentLimits = limits(),
+  pools = shared("agents.agyPools"),
+) =>
+  isProviderLimited(providerOf(a, argvOf), currentLimits, pools?.[a.address]);
 
 // Live coding agents (by the program table, else their launch argv) that report no
 // status, like `claude attach`, still get a row, with no status: shaped like agents()
 // from their pane and tab.
-function quiet(listed, all) {
+function quiet(listed, all, allSpaces = spaces(), allPanes = panes()) {
   const byAddr = new Map(
     all.filter((k) => k.state === "live").map((k) => [k.address, k]),
   );
   const where = new Map(
-    spaces().flatMap((s) =>
+    allSpaces.flatMap((s) =>
       (s.tabs ?? []).map((tab, i) => [tab.id, { s, tab, i }]),
     ),
   );
-  return panes().flatMap((p) => {
+  return allPanes.flatMap((p) => {
     const w = where.get(p.tab);
     const term = p.terminal ? byAddr.get(p.terminal) : null;
     if (!p.terminal || p.status || listed.has(p.terminal) || !term || !w)
@@ -191,13 +198,6 @@ function toggleSidebar() {
 }
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
-
-function lead(tab, all = panes()) {
-  const mine = all.filter((p) => p.tab === tab.id && p.terminal);
-  return (
-    mine.find((p) => p.program?.agent) ?? mine.find((p) => p.focused) ?? mine[0]
-  );
-}
 
 function title(tab, l) {
   const prog = l?.program?.name;
@@ -265,9 +265,14 @@ function clearPendingOverride(address, token) {
   setShared(OVERRIDE_PENDING_KEY, next);
 }
 
-function readOverrideRaw(address, term, now = Date.now()) {
+function readOverrideRaw(
+  address,
+  term,
+  now = Date.now(),
+  pendingMap = pendingOverrides(),
+) {
   const labelVal = term?.labels?.[OVERRIDE_LABEL] || null;
-  const pending = pendingOverrides()[address];
+  const pending = pendingMap[address];
   if (pending) {
     if (
       pending.value === labelVal ||
@@ -281,11 +286,17 @@ function readOverrideRaw(address, term, now = Date.now()) {
   return { raw: labelVal, fromLabel: true, labelVal };
 }
 
-function resolveStatusOverride(agent, term, now = Date.now()) {
+function resolveStatusOverride(
+  agent,
+  term,
+  now = Date.now(),
+  pendingMap = pendingOverrides(),
+) {
   const { raw, fromLabel, labelVal } = readOverrideRaw(
     agent.address,
     term,
     now,
+    pendingMap,
   );
   const parsed = parseStatusOverride(raw);
   if (!parsed) {
@@ -356,11 +367,6 @@ const sortOf = () => {
 };
 
 const loadMachineAliases = () => fetchMachineAliases(hc, shared, setShared);
-const device = (machine) => resolveDevice(machine, window()?.platform);
-const deviceTitle = (machine, localHost = "") =>
-  resolveDeviceTitle(machine, localHost, window()?.platform);
-const machineRank = (machine, localHost) =>
-  resolveMachineRank(machine, localHost, window()?.platform);
 const priorityMarks = () => {
   const marks = shared("agents.priorities");
   return marks && typeof marks === "object" ? marks : {};
@@ -1129,13 +1135,13 @@ export default class Agents extends View {
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
-  tree(all, addr, lead = []) {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live");
+  tree(kidsByParent, addr, lead = []) {
+    const kids = kidsByParent.get(addr) ?? [];
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
         { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
+        ...this.tree(kidsByParent, k.address, [...lead, last ? "" : "│"]),
       ];
     });
   }
@@ -1316,17 +1322,29 @@ export default class Agents extends View {
     if (props()?.statusMenu) return this.statusMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
+    const platform = window()?.platform;
+    const deviceOf = (machine) => resolveDevice(machine, platform);
+    const deviceTitleOf = (machine) =>
+      resolveDeviceTitle(machine, this.hostName, platform);
+    const machineRankOf = (machine) =>
+      resolveMachineRank(machine, this.hostName, platform);
     const all = terminals();
+    const allSpaces = spaces();
+    const allPanes = panes();
     const now = Date.now();
     const termByAddr = new Map(all.map((term) => [term.address, term]));
     const argvOf = new Map(all.map((term) => [term.address, term.argv ?? []]));
+    const pendingMap = pendingOverrides();
     this.migratePins(all);
     let list = agents();
-    list = [...list, ...quiet(new Set(list.map((a) => a.address)), all)];
+    list = [
+      ...list,
+      ...quiet(new Set(list.map((a) => a.address)), all, allSpaces, allPanes),
+    ];
     const activeOverrides = {};
     list = list.map((a) => {
       const term = termByAddr.get(a.address);
-      const resolved = resolveStatusOverride(a, term, now);
+      const resolved = resolveStatusOverride(a, term, now, pendingMap);
       if (resolved.staleLabel && resolved.labelVal) {
         const key = `${a.address}\u0000${resolved.labelVal}`;
         if (!this.clearingOverrides.has(key)) {
@@ -1359,10 +1377,11 @@ export default class Agents extends View {
     const agy = list.filter((a) => providerOf(a, argvOf) === "antigravity");
     syncAgyPools(shared, setShared, agy, argvOf);
     const hiddenProv = hiddenProviderList();
-    const hidden = hiddenProv.length
-      ? list.filter((a) => atLimit(a, argvOf)).length
-      : 0;
-    if (hidden) list = list.filter((a) => !atLimit(a, argvOf));
+    const currentLimits = limits();
+    const agyPools = shared("agents.agyPools") ?? {};
+    const isAtLimit = (a) => atLimit(a, argvOf, currentLimits, agyPools);
+    const hidden = hiddenProv.length ? list.filter(isAtLimit).length : 0;
+    if (hidden) list = list.filter((a) => !isAtLimit(a));
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const shown = focused()?.agent;
     this.track(list, now);
@@ -1371,8 +1390,15 @@ export default class Agents extends View {
     const hiddenPri = hiddenPriorities();
     const filterActive = hiddenProv.length > 0 || hiddenPri.length > 0;
     const hadAgents = list.length > 0;
+    const priLookup = buildPriorityLookup(
+      priorityMarks(),
+      PRIORITIES,
+      PRIORITY_BUCKETS,
+    );
     const matched = hiddenPri.length
-      ? list.filter((a) => !hiddenPri.includes(priorityOf(a.address) ?? "none"))
+      ? list.filter(
+          (a) => !hiddenPri.includes(priLookup.idOf(a.address) ?? "none"),
+        )
       : list;
     const initiatorTab = readInitiatorTab(shared);
     const { humanCount, machineCount, machineAttention } = summarizeInitiators(
@@ -1382,19 +1408,7 @@ export default class Agents extends View {
     list = filterByInitiatorTab(matched, termByAddr, initiatorTab);
 
     // Compute row labels/details before sorting so Name sort matches displayed text.
-    const tabs = spaces().flatMap((s) => s.tabs);
-    const allPanes = panes();
-    const namedAgents = new Map(
-      all.map((term) => [term.address, term.labels?.["herdr.agent-name"]]),
-    );
-    const label = (a) => {
-      const name = namedAgents.get(a.address);
-      if (name) return name;
-      const tab = tabs.find((tab) => tab.id === a.tab);
-      return tab
-        ? title(tab, lead(tab, allPanes))
-        : a.title || a.program?.name || "";
-    };
+    const label = buildLabeler(all, allSpaces, allPanes, title);
     const detail = new Map(
       list.map((a) => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]),
     );
@@ -1408,11 +1422,12 @@ export default class Agents extends View {
         detail.set(a.address, label(a));
     }
 
+    const kidsByParent = buildKidsByParent(all);
     const childCache = new Map();
     const childrenOf = (address) => {
       const cached = childCache.get(address);
       if (cached) return cached;
-      const hc = this.tree(all, address);
+      const hc = this.tree(kidsByParent, address);
       const extra = registrySubagents(
         address,
         this.registryAgents ?? [],
@@ -1440,13 +1455,7 @@ export default class Agents extends View {
       rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq;
     const machineOf = (a) =>
       a.address.includes("/") ? a.address.split("/")[0] : null;
-    const bucketOf = (a) => {
-      const id = priorityOf(a.address) ?? "none";
-      return (
-        PRIORITY_BUCKETS.find((b) => b.id === id) ??
-        PRIORITY_BUCKETS.find((b) => b.id === "none")
-      );
-    };
+    const bucketOf = (a) => priLookup.bucketOf(a.address);
     const displayKey = (a) =>
       `${a.space_name || label(a)} ${detail.get(a.address) ?? ""}`
         .trim()
@@ -1473,10 +1482,8 @@ export default class Agents extends View {
         const mx = machineOf(x);
         const my = machineOf(y);
         return (
-          machineRank(mx, this.hostName) - machineRank(my, this.hostName) ||
-          deviceTitle(mx, this.hostName).localeCompare(
-            deviceTitle(my, this.hostName),
-          ) ||
+          machineRankOf(mx) - machineRankOf(my) ||
+          deviceTitleOf(mx).localeCompare(deviceTitleOf(my)) ||
           byUrgency(x, y)
         );
       });
@@ -1534,11 +1541,13 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
+    const fleetGraph = shared("agents.fleetGraph");
+
     const row = (a, i, subs = []) => {
       const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       const machine = machineOf(a);
-      const host = device(machine);
+      const host = deviceOf(machine);
       if (collapsed) {
         return h_flex()
           .id(`ag-${a.address}`)
@@ -1574,10 +1583,10 @@ export default class Agents extends View {
       }
       const when = this.since(a);
       const idle = (a.status === "idle" || !a.status) && !a.focused;
-      const pri = PRIORITIES.find((p) => p.id === priorityOf(a.address));
+      const pri = priLookup.priorityOf(a.address);
       const pinnedRow = this.isPinned(a);
       const hovered = this.hovered === a.address;
-      const limited = atLimit(a, argvOf);
+      const limited = isAtLimit(a);
       const takeover = div()
         .id(`takeover-${a.address}`)
         .size(20)
@@ -1649,11 +1658,7 @@ export default class Agents extends View {
         : (more ??
           (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a)));
       const hasDetail = full && Boolean(more);
-      const fleetEntry = lookupFleetEntry(
-        shared("agents.fleetGraph"),
-        a.address,
-        this.hostName,
-      );
+      const fleetEntry = lookupFleetEntry(fleetGraph, a.address, this.hostName);
       const spendHint = usageHint(fleetEntry);
       const machineInitiated = isMachineTerminal(termByAddr.get(a.address));
       return h_flex()
@@ -1798,7 +1803,7 @@ export default class Agents extends View {
                 .flex()
                 .items_center()
                 .justify_center()
-                .tooltip(deviceTitle(machine, this.hostName))
+                .tooltip(deviceTitleOf(machine))
                 .child(
                   svg(
                     host
@@ -1917,13 +1922,7 @@ export default class Agents extends View {
         pushGroup(`sp-${a.space}`, a.space_name || "", null, false, a);
       } else if (sort.id === "machine") {
         const m = machineOf(a);
-        pushGroup(
-          `mc-${m ?? "local"}`,
-          deviceTitle(m, this.hostName),
-          null,
-          true,
-          a,
-        );
+        pushGroup(`mc-${m ?? "local"}`, deviceTitleOf(m), null, true, a);
       } else if (sort.id === "agent") {
         const kind = agentTypeName(a);
         pushGroup(`agp-${kind}`, kind, null, true, a);

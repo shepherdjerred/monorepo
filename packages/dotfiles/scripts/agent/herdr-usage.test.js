@@ -1,4 +1,9 @@
 import { expect, test } from "vitest";
+import {
+  buildKidsByParent,
+  buildLabeler,
+  buildPriorityLookup,
+} from "../../private_dot_config/herdr-app/mods/my-agents/machines.js";
 import mine from "../../private_dot_config/herdr-app/layouts/mine.json";
 import {
   accountUsage,
@@ -318,4 +323,55 @@ test("keeps zero measurements and distinguishes launch settings and estimated AP
     "Estimated cost",
     undefined,
   ]);
+});
+
+test("my-agents render index helpers index kids, cache labels, and resolve priorities", () => {
+  const byParent = buildKidsByParent([
+    { address: "t1", state: "live", parent: null },
+    { address: "t2", state: "live", parent: "t1" },
+    { address: "t3", state: "exited", parent: "t1" },
+    { address: "t4", state: "live", parent: "t2" },
+  ]);
+  expect(byParent.get("t1")?.map((k) => k.address)).toEqual(["t2"]);
+  expect(byParent.get("t2")?.map((k) => k.address)).toEqual(["t4"]);
+
+  let formatCalls = 0;
+  const label = buildLabeler(
+    [
+      { address: "t1", labels: { "herdr.agent-name": "named-agent" } },
+      { address: "t2", labels: {} },
+    ],
+    [{ id: "s1", tabs: [{ id: "tab1", name: "Work" }] }],
+    [
+      { tab: "tab1", terminal: "t9", focused: true, title: "shell" },
+      {
+        tab: "tab1",
+        terminal: "t2",
+        program: { agent: true },
+        title: "claude",
+      },
+    ],
+    (tab, lead) => {
+      formatCalls += 1;
+      return `${tab.name}:${lead?.title ?? ""}`;
+    },
+  );
+  expect(label({ address: "t1", tab: "tab1" })).toBe("named-agent");
+  expect(label({ address: "t2", tab: "tab1" })).toBe("Work:claude");
+  expect(label({ address: "t2", tab: "tab1" })).toBe("Work:claude");
+  expect(formatCalls).toBe(1);
+
+  const lookup = buildPriorityLookup(
+    { t1: "high", t2: "bogus" },
+    [{ id: "high", label: "P1" }],
+    [
+      { id: "high", order: 0 },
+      { id: "none", order: 9 },
+    ],
+  );
+  expect(lookup.idOf("t1")).toBe("high");
+  expect(lookup.priorityOf("t1")?.label).toBe("P1");
+  expect(lookup.bucketOf("t1")?.order).toBe(0);
+  expect(lookup.idOf("t2")).toBeNull();
+  expect(lookup.bucketOf("t2")?.order).toBe(9);
 });
