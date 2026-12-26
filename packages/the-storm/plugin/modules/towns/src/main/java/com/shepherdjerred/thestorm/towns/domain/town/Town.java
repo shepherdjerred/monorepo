@@ -24,6 +24,7 @@ import java.util.UUID;
  * @param expiryWarned whether the camp's members have already been warned about this idle period
  * @param historicalCustody an archived town with an unidentified mayor, held without player members
  * @param autoClaim whether members who may claim take a bordering chunk by building in it
+ * @param grants what staff have given it beyond the shared rules
  */
 public record Town(
     UUID id,
@@ -36,7 +37,8 @@ public record Town(
     int activeDays,
     boolean expiryWarned,
     boolean historicalCustody,
-    boolean autoClaim) {
+    boolean autoClaim,
+    StaffGrants grants) {
 
   /** The highest Governor level, matching the tracks module's highest level. */
   public static final int MAX_GOVERNOR_LEVEL = 5;
@@ -68,6 +70,9 @@ public record Town(
     if (kind == TownKind.TOWN && (lastActive.isPresent() || expiryWarned || activeDays != 0)) {
       throw new IllegalArgumentException("a town has no activity clock");
     }
+    if (kind == TownKind.TOWN && grants.keptUntil().isPresent()) {
+      throw new IllegalArgumentException("only a camp can be kept from lapsing");
+    }
   }
 
   /**
@@ -86,13 +91,25 @@ public record Town(
         0,
         false,
         false,
-        true);
+        true,
+        StaffGrants.NONE);
   }
 
   /** A recorded town whose mayor has not been identified. No player receives ownership. */
   public static Town historical(UUID id, String name, Instant createdAt) {
     return new Town(
-        id, name, createdAt, Map.of(), 0, TownKind.TOWN, Optional.empty(), 0, false, true, true);
+        id,
+        name,
+        createdAt,
+        Map.of(),
+        0,
+        TownKind.TOWN,
+        Optional.empty(),
+        0,
+        false,
+        true,
+        true,
+        StaffGrants.NONE);
   }
 
   /** A new camp named {@code name}, owned by {@code founder}, active as of {@code createdAt}. */
@@ -108,7 +125,8 @@ public record Town(
         1,
         false,
         false,
-        true);
+        true,
+        StaffGrants.NONE);
   }
 
   public boolean isCamp() {
@@ -163,7 +181,8 @@ public record Town(
           0,
           false,
           false,
-          autoClaim);
+          autoClaim,
+          grants);
     }
     var next = new HashMap<>(members);
     next.put(owner(), TownRole.ASSISTANT);
@@ -220,7 +239,36 @@ public record Town(
         activeDays,
         expiryWarned,
         historicalCustody,
-        on);
+        on,
+        grants);
+  }
+
+  public Town withBonusChunks(int chunks) {
+    return granted(expiryWarned, grants.withBonus(chunks));
+  }
+
+  /** This camp, which cannot lapse before {@code at}. Members are warned again before then. */
+  public Town keptUntil(Instant at) {
+    if (!isCamp()) {
+      throw new IllegalArgumentException("only a camp can be kept from lapsing");
+    }
+    return granted(false, grants.until(at));
+  }
+
+  private Town granted(boolean warned, StaffGrants next) {
+    return new Town(
+        id,
+        name,
+        createdAt,
+        members,
+        governorLevel,
+        kind,
+        lastActive,
+        activeDays,
+        warned,
+        historicalCustody,
+        autoClaim,
+        next);
   }
 
   /** This camp as a town named {@code newName}, owned at Governor {@code level}. */
@@ -239,7 +287,8 @@ public record Town(
         0,
         false,
         false,
-        autoClaim);
+        autoClaim,
+        grants.chartered());
   }
 
   private Town copy(String nextName, Map<UUID, TownRole> nextMembers, int level) {
@@ -254,12 +303,24 @@ public record Town(
         activeDays,
         expiryWarned,
         historicalCustody,
-        autoClaim);
+        autoClaim,
+        grants);
   }
 
   private Town clock(Optional<Instant> active, int days, boolean warned) {
     return new Town(
-        id, name, createdAt, members, governorLevel, kind, active, days, warned, false, autoClaim);
+        id,
+        name,
+        createdAt,
+        members,
+        governorLevel,
+        kind,
+        active,
+        days,
+        warned,
+        false,
+        autoClaim,
+        grants);
   }
 
   private static LocalDate utcDay(Instant at) {

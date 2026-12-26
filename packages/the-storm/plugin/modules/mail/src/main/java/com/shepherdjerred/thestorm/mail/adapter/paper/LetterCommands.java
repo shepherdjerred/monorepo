@@ -6,6 +6,7 @@ import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.shepherdjerred.thestorm.chat.app.MessagingPolicy;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
@@ -36,6 +37,7 @@ public final class LetterCommands {
   private final Letters.Limits limits;
   private final MainThreadCallbacks callbacks;
   private final FriendLetters friendLetters;
+  private final StaffLetters staffLetters;
 
   public LetterCommands(ModuleContext context, Letters letters) {
     this.context = context;
@@ -46,19 +48,15 @@ public final class LetterCommands {
             settings.letterLength(), settings.letterIntervalSeconds(), settings.inboxLimit());
     callbacks = new MainThreadCallbacks(context);
     friendLetters = new FriendLetters(context, letters, limits, callbacks);
+    staffLetters = new StaffLetters(context, letters, limits);
   }
 
   public void decorate(LiteralArgumentBuilder<CommandSourceStack> root) {
     root.then(
-        literal("send")
+        forPlayers("send")
             .then(
                 argument("player", word())
-                    .suggests(
-                        new PlayerNameSuggestions(
-                                context.plugin().getServer(),
-                                context.services().find(Friends.class),
-                                Optional.of(context.services().require(PlayerDirectory.class)))
-                            .provider(PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS))
+                    .suggests(knownPlayers())
                     .then(
                         argument("text", greedyString())
                             .executes(command -> {
@@ -73,7 +71,7 @@ public final class LetterCommands {
                               return 1;
                             }))));
     root.then(
-        literal("friends")
+        forPlayers("friends")
             .then(
                 argument("text", greedyString())
                     .executes(command -> {
@@ -86,7 +84,7 @@ public final class LetterCommands {
                     })));
     for (var action : java.util.List.of("read", "delete", "reply")) {
       var node =
-          literal(action)
+          forPlayers(action)
               .then(
                   argument("id", word())
                       .executes(command -> {
@@ -98,7 +96,7 @@ public final class LetterCommands {
                       }));
       if ("reply".equals(action))
         node =
-            literal(action)
+            forPlayers(action)
                 .then(
                     argument("id", word())
                         .then(
@@ -116,6 +114,34 @@ public final class LetterCommands {
                                 })));
       root.then(node);
     }
+    root.then(
+        literal("staff")
+            .requires(source -> source.getSender().hasPermission(StaffLetters.PERMISSION))
+            .then(
+                argument("player", word())
+                    .suggests(knownPlayers())
+                    .then(
+                        argument("text", greedyString())
+                            .executes(command -> {
+                              staffLetters.send(
+                                  command.getSource().getSender(),
+                                  command.getArgument("player", String.class),
+                                  command.getArgument("text", String.class));
+                              return 1;
+                            }))));
+  }
+
+  /** A subcommand about the sender's own mailbox, so the console cannot run it. */
+  private static LiteralArgumentBuilder<CommandSourceStack> forPlayers(String name) {
+    return literal(name).requires(source -> source.getSender() instanceof Player);
+  }
+
+  private SuggestionProvider<CommandSourceStack> knownPlayers() {
+    return new PlayerNameSuggestions(
+            context.plugin().getServer(),
+            context.services().find(Friends.class),
+            Optional.of(context.services().require(PlayerDirectory.class)))
+        .provider(PlayerNameSuggestions.Scope.ONLINE_AND_OFFLINE_FRIENDS);
   }
 
   public void list(Player player) {
@@ -218,10 +244,7 @@ public final class LetterCommands {
     switch (policy) {
       case Result.Err<String, String>(var error) -> actor.sendMessage(Component.text(error));
       case Result.Ok<String, String>(var accepted) -> {
-        var id =
-            new UUID(
-                (context.random().nextLong() & 0xffffffffffff0fffL) | 0x4000L,
-                (context.random().nextLong() & 0x3fffffffffffffffL) | 0x8000000000000000L);
+        var id = LetterIds.next(context.random());
         var letter =
             new Letters.Letter(
                 id,

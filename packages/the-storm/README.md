@@ -1393,6 +1393,17 @@ the town ([Reclaim a historical town](../docs/wiki/src/content/docs/how-to/recla
 | `/town admin assign <town> <player>` | `thestorm.towns.admin` | Checks that the town is in historical custody and the player has no town or camp, then asks for confirmation. RCON misses replies sent after a lookup or save. |
 | `/town admin confirm`                | `thestorm.towns.admin` | Within 30 seconds, rechecks and makes the player the mayor and only member. An online player is told.                                                          |
 
+Staff can also adjust one holding or write to a player as the server. These
+commands work from the console and for offline players, and each writes a log
+line naming who ran it (`town-bonus-set`, `camp-extended`, `staff-letter-sent`):
+
+| Command                                   | Permission             | Effect                                                                                                                   |
+| ----------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `/town admin bonus <town\|camp> <chunks>` | `thestorm.towns.admin` | Sets extra chunks on top of the usual limit, up to 1,000. 0 removes them. A camp keeps its bonus when it becomes a town. |
+| `/camp admin extend <camp> <days>`        | `thestorm.towns.admin` | Moves the time the camp lapses 1 to 365 days later.                                                                      |
+| `/camp admin info <camp>`                 | `thestorm.towns.admin` | Shows the camp's members, chunk limit, last visit and when it lapses.                                                    |
+| `/mail staff <player> <text>`             | `thestorm.chat.staff`  | Sends a letter from The Storm. The player does not see who wrote it and cannot reply.                                    |
+
 Shared server land stays in `towns` protection, with required `SAFE`, `ARENA`
 and `PRESERVE` region profiles. Every loaded world's spawn gets a full-height
 safe region from its actual spawn position, except the End: its spawn is the dragon

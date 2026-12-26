@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.towns.app.PlotRentals;
 import com.shepherdjerred.thestorm.towns.app.PvpService;
 import com.shepherdjerred.thestorm.towns.app.RecoveryStore;
 import com.shepherdjerred.thestorm.towns.app.Settling;
+import com.shepherdjerred.thestorm.towns.app.StaffGrantService;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
@@ -343,6 +344,9 @@ public final class TownsPaper {
     }
     spawnChunks.start();
     spawnComfort.refreshOnline(server);
+    var grants =
+        new StaffGrantCommands(
+            new StaffGrantService(loaded.settling(), config.camps()), towns, runtime);
     var townCommands =
         new TownCommands(
             towns,
@@ -356,7 +360,10 @@ public final class TownsPaper {
                 runtime,
                 config.claims().autoClaim(),
                 borders,
-                new TownAdminCommands(members, loaded.settling(), names, runtime),
+                new TownAdminCommands(
+                    members,
+                    loaded.settling(),
+                    new TownAdminCommands.Parts(names, runtime, grants)),
                 new GuestCommands(towns, names, runtime)));
     TownsPermissions.register(plugin.getServer().getPluginManager());
     var lockCommands =
@@ -391,7 +398,8 @@ public final class TownsPaper {
                           config.camps(),
                           config.claims().limits(),
                           context.time(),
-                          campLife))
+                          campLife,
+                          grants))
                   .register(context.commands(event.registrar()));
               lockCommands.register(context.commands(event.registrar()));
               pvpCommands.register(context.commands(event.registrar()));

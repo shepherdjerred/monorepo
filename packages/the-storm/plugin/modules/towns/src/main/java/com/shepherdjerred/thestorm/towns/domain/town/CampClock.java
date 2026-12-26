@@ -44,9 +44,11 @@ public final class CampClock {
 
   /**
    * When {@code camp} lapses if nobody is seen again: its protection for the days it has been
-   * active, counted from when a member was last seen.
+   * active, counted from when a member was last seen, or later if staff have kept it for longer.
    */
   public static Instant lapsesAt(Town camp, CampPolicy policy) {
-    return camp.lastActive().orElseGet(camp::createdAt).plus(policy.idleFor(camp.activeDays()));
+    var earned =
+        camp.lastActive().orElseGet(camp::createdAt).plus(policy.idleFor(camp.activeDays()));
+    return camp.grants().keptUntil().filter(earned::isBefore).orElse(earned);
   }
 }

@@ -54,25 +54,30 @@ final class TownAdminCommands {
           new CommandUsage(
               TownsCopy.adminTownUsageAssignCmd(), TownsCopy.adminTownUsageAssignDesc()),
           new CommandUsage(
-              TownsCopy.adminTownUsageConfirmCmd(), TownsCopy.adminTownUsageConfirmDesc()));
+              TownsCopy.adminTownUsageConfirmCmd(), TownsCopy.adminTownUsageConfirmDesc()),
+          new CommandUsage(TownsCopy.adminBonusUsageCmd(), TownsCopy.adminBonusUsageDesc()));
 
   private final MembershipService members;
   private final TownsState state;
   private final Names names;
   private final TownCommands.Services runtime;
   private final InstantSource time;
+  private final StaffGrantCommands grants;
   private final Map<String, Pending> confirming = new HashMap<>();
   private final Map<String, Object> resolving = new HashMap<>();
 
   private record Pending(Instant until, String town, PlayerRef target) {}
 
-  TownAdminCommands(
-      MembershipService members, Settling settling, Names names, TownCommands.Services runtime) {
+  /** What the commands reply with and hand over to. */
+  record Parts(Names names, TownCommands.Services runtime, StaffGrantCommands grants) {}
+
+  TownAdminCommands(MembershipService members, Settling settling, Parts parts) {
     this.members = members;
     this.state = settling.state();
-    this.names = names;
-    this.runtime = runtime;
+    this.names = parts.names();
+    this.runtime = parts.runtime();
     this.time = settling.clocks().time();
+    this.grants = parts.grants();
   }
 
   /** Adds {@code admin} to {@code /town}; players without the permission never see it. */
@@ -83,6 +88,7 @@ final class TownAdminCommands {
             .executes(context -> help(context.getSource().getSender()))
             .then(
                 Commands.literal("help").executes(context -> help(context.getSource().getSender())))
+            .then(grants.bonus())
             .then(
                 Commands.literal("assign")
                     .then(
