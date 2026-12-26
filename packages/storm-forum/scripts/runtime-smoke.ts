@@ -63,6 +63,8 @@ assert.match(
   /^[a-f0-9]{12}$/,
   "Storm theme runtime asset revision must be a 12-char hex digest",
 );
+await execute(["php", "/opt/storm-forum/test/error-scrubber.php"]);
+await execute(["php", "/opt/storm-forum/test/error-details.php"]);
 await execute(["php", "/opt/storm-forum/test/error-attribution.php"]);
 await execute(["php", "/opt/storm-forum/test/missing-records.php"]);
 await execute(["php", "/opt/storm-forum/test/unreadable-files.php"]);

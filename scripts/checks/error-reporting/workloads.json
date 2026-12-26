@@ -23,14 +23,6 @@
     "kind": "excluded",
     "reason": "Errors cannot report to itself; independent Prometheus alerts cover availability, storage, PostgreSQL, and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/errors.ts)."
   },
-  "packages/errors-rust": {
-    "kind": "excluded",
-    "reason": "Shared Rust Errors reporting library; host services initialize and report."
-  },
-  "packages/errors-swift": {
-    "kind": "excluded",
-    "reason": "Shared Swift Errors reporting library; host native apps initialize and report."
-  },
   "packages/fonts": {
     "kind": "excluded",
     "reason": "Build-time font patching script; no runtime process."

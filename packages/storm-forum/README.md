@@ -75,11 +75,13 @@ volumes are the only backup.
 | `bun src/cli.ts worker`   | Poll the stage's Temporal activity queue for housekeeping.                                                                                                                                            |
 
 The separate error-import activity reports XenForo error-log entries originating
-in `src/addons/Storm/Forum/` plus sanitized in-process `Throwable` boundary
-records for add-on failures that external XenForo or vendor code wraps before
-logging. Both paths record only timestamps, owned add-on filenames and lines,
-and static entrypoint/exception-class identifiers; neither ever reads the
-message, trace string, request state, user, or IP fields, and the importer
+in `src/addons/Storm/Forum/` plus in-process `Throwable` boundary records for
+add-on failures that external XenForo or vendor code wraps before logging. An
+event has the exception type, message, and stack; a boundary record also has the
+cause chain and the entrypoint. `ErrorScrubber.php` removes credentials from
+messages before they reach the spool, by the policy that
+[`bugsink-config`](../bugsink-config/README.md) describes. Neither path ever
+reads call arguments, request state, or the user and IP fields. The importer
 deduplicates matching `xf_error_log` and boundary records. The initial run
 records the current high-water IDs without backfilling old entries; each later
 run handles at most 10 entries.

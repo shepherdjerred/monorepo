@@ -82,6 +82,7 @@ USER 1000:1000
 CMD ["php-fpm", "--nodaemonize", "--force-stderr", "--fpm-config", "/usr/local/etc/php-fpm.conf"]
 
 FROM runtime AS smoke
+COPY packages/bugsink-config/contracts/scrub-cases.json /app/packages/bugsink-config/contracts/scrub-cases.json
 RUN bun scripts/runtime-smoke.ts
 
 FROM runtime AS image

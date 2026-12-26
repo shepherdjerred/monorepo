@@ -12,6 +12,24 @@ const row = {
   exception_date: 1_700_000_000,
   filename: "src/addons/Storm/Forum/Service/Theme.php",
   line: 12,
+  exceptions: [
+    {
+      type: "TypeError",
+      message: "Unknown theme moss for player Steve, api_key=hunter2",
+      frames: [
+        {
+          file: "src/XF/Mvc/Dispatcher.php",
+          line: 362,
+          function: String.raw`XF\Mvc\Dispatcher->dispatchClass`,
+        },
+        {
+          file: "src/addons/Storm/Forum/Service/Theme.php",
+          line: 12,
+          function: String.raw`Storm\Forum\Service\Theme->select`,
+        },
+      ],
+    },
+  ],
   anchor,
 };
 const run = async (args: readonly string[]) =>
@@ -240,10 +258,28 @@ const boundaryEntry = {
   entrypoint: String.raw`Storm\Forum\Mail\RequiredStartTlsTransport::doHeloCommand`,
   origin: "addon" as const,
   exception_class: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
+  exceptions: [
+    {
+      type: "RuntimeException",
+      message: "stream_socket_enable_crypto(): SSL: Connection reset by peer",
+      frames: [{ file: null, line: 0, function: null }],
+    },
+    {
+      type: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
+      message: "Unable to connect with STARTTLS, password=hunter2",
+      frames: [
+        {
+          file: "src/vendor/symfony/mailer/Transport/Smtp/EsmtpTransport.php",
+          line: 130,
+          function: null,
+        },
+      ],
+    },
+  ],
   anchor: boundaryAnchor,
 };
 
-const BoundaryEnvelopeSchema = z.object({
+const EventSchema = z.object({
   tags: z.record(z.string(), z.string()),
   exception: z.object({
     values: z.array(
@@ -257,8 +293,44 @@ const BoundaryEnvelopeSchema = z.object({
     ),
   }),
 });
+function eventOf(envelope: { body: string }): z.infer<typeof EventSchema> {
+  return EventSchema.parse(
+    JSON.parse(envelope.body.trim().split("\n")[2] ?? ""),
+  );
+}
 
-test("builds deterministic redacted envelopes for boundary-attributed errors", () => {
+test("sends an error log entry with its message and stack, without credentials", () => {
+  const event = eventOf(forumErrorEnvelope("prod", row));
+  expect(event.tags).toEqual({
+    service: "storm-forum",
+    location: "src/addons/Storm/Forum/Service/Theme.php:12",
+    attribution: "error_log",
+  });
+  expect(event.exception.values).toEqual([
+    {
+      type: "TypeError",
+      value: "Unknown theme moss for player Steve, api_key=[REDACTED]",
+      stacktrace: {
+        frames: [
+          {
+            filename: "src/XF/Mvc/Dispatcher.php",
+            lineno: 362,
+            function: String.raw`XF\Mvc\Dispatcher->dispatchClass`,
+            in_app: false,
+          },
+          {
+            filename: "src/addons/Storm/Forum/Service/Theme.php",
+            lineno: 12,
+            function: String.raw`Storm\Forum\Service\Theme->select`,
+            in_app: true,
+          },
+        ],
+      },
+    },
+  ]);
+});
+
+test("builds deterministic envelopes with the cause chain of boundary errors", () => {
   const first = forumErrorEnvelope("prod", boundaryEntry);
   expect(
     forumErrorEnvelope("prod", {
@@ -267,28 +339,54 @@ test("builds deterministic redacted envelopes for boundary-attributed errors", (
     }).id,
   ).not.toBe(first.id);
   expect(forumErrorEnvelope("beta", boundaryEntry).id).not.toBe(first.id);
-  const payload = BoundaryEnvelopeSchema.parse(
-    JSON.parse(first.body.trim().split("\n")[2] ?? ""),
-  );
-  expect(payload.tags).toEqual({
+  const event = eventOf(first);
+  expect(event.tags).toEqual({
+    service: "storm-forum",
+    location: "src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php:22",
     attribution: "boundary",
+    operation: String.raw`Storm\Forum\Mail\RequiredStartTlsTransport::doHeloCommand`,
     origin: "addon",
     exception_class: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
   });
-  expect(payload.exception.values[0]).toEqual({
-    type: "ForumAddonError",
-    value: "Forum addon error (details redacted)",
-    stacktrace: {
-      frames: [
-        {
-          filename: "src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php",
-          lineno: 22,
-          function: String.raw`Storm\Forum\Mail\RequiredStartTlsTransport::doHeloCommand`,
-          in_app: true,
-        },
-      ],
+  const caller = {
+    filename: "src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php",
+    lineno: 22,
+    function: String.raw`Storm\Forum\Mail\RequiredStartTlsTransport::doHeloCommand`,
+    in_app: true,
+  };
+  expect(event.exception.values).toEqual([
+    {
+      type: "RuntimeException",
+      value: "stream_socket_enable_crypto(): SSL: Connection reset by peer",
+      stacktrace: { frames: [{ filename: "[internal]", in_app: false }] },
     },
-  });
+    {
+      type: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
+      value: "Unable to connect with STARTTLS, password=[REDACTED]",
+      stacktrace: {
+        frames: [
+          caller,
+          {
+            filename:
+              "src/vendor/symfony/mailer/Transport/Smtp/EsmtpTransport.php",
+            lineno: 130,
+            in_app: false,
+          },
+        ],
+      },
+    },
+  ]);
+  // A record from before messages were kept still says what failed and where.
+  const older = eventOf(
+    forumErrorEnvelope("prod", { ...boundaryEntry, exceptions: [] }),
+  );
+  expect(older.exception.values).toEqual([
+    {
+      type: String.raw`Symfony\Component\Mailer\Exception\TransportException`,
+      value: "The forum recorded this error before it kept messages",
+      stacktrace: { frames: [caller] },
+    },
+  ]);
 });
 
 test("imports wrapped boundary errors, retries safely, and advances deduplicated cursor", async () => {

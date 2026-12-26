@@ -43,7 +43,7 @@ func TestSnapshotWrapperPreservesError(t *testing.T) {
 	}
 }
 
-func TestSnapshotWrapperClassifiesFailuresWithoutLeakingDetails(t *testing.T) {
+func TestSnapshotWrapperClassifiesFailuresAndKeepsTheirDetails(t *testing.T) {
 	received := make(chan string, 8)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -55,47 +55,47 @@ func TestSnapshotWrapperClassifiesFailuresWithoutLeakingDetails(t *testing.T) {
 	t.Setenv("ERRORS_DSN", "http://publickey@"+srv.Listener.Addr().String()+"/46")
 
 	cases := []struct {
-		name      string
-		err       error
-		want      string
-		forbidden []string
+		name string
+		err  error
+		want string
+		kept []string
 	}{
 		{
-			name:      "zfs backup failure",
-			err:       errors.New("zfs: error in uploading snapshot, status:{Failed} pvc=secret-pv-id"),
-			want:      "Velero plugin failure: snapshot.create (zfs)",
-			forbidden: []string{"secret-pv-id", "status:{Failed}"},
+			name: "zfs backup failure",
+			err:  errors.New("zfs: error in uploading snapshot, status:{Failed} pvc=pv-7"),
+			want: "Velero plugin failure: snapshot.create (zfs)",
+			kept: []string{"pvc=pv-7", "status:{Failed}"},
 		},
 		{
-			name:      "timeout",
-			err:       context.DeadlineExceeded,
-			want:      "Velero plugin failure: snapshot.create (timeout)",
-			forbidden: []string{"secret-pv-id"},
+			name: "timeout",
+			err:  context.DeadlineExceeded,
+			want: "Velero plugin failure: snapshot.create (timeout)",
+			kept: []string{"context deadline exceeded"},
 		},
 		{
-			name:      "upstream 5xx",
-			err:       awserr.NewRequestFailure(awserr.New("ServiceUnavailable", "secret-b2-host", nil), http.StatusServiceUnavailable, "req-secret"),
-			want:      "Velero plugin failure: snapshot.create (upstream_5xx)",
-			forbidden: []string{"secret-b2-host", "req-secret"},
+			name: "upstream 5xx",
+			err:  awserr.NewRequestFailure(awserr.New("ServiceUnavailable", "b2-host", nil), http.StatusServiceUnavailable, "req-7"),
+			want: "Velero plugin failure: snapshot.create (upstream_5xx)",
+			kept: []string{"b2-host", "req-7"},
 		},
 		{
-			name:      "auth",
-			err:       awserr.New("AccessDenied", "secret-token", nil),
-			want:      "Velero plugin failure: snapshot.create (auth)",
-			forbidden: []string{"secret-token"},
+			name: "auth",
+			err:  awserr.New("AccessDenied", "no access to backups", nil),
+			want: "Velero plugin failure: snapshot.create (auth)",
+			kept: []string{"no access to backups"},
 		},
 		{
-			name:      "unknown",
-			err:       errors.New("bucket=secret-bucket key=secret-key"),
-			want:      "Velero plugin failure: snapshot.create (unknown)",
-			forbidden: []string{"secret-bucket", "secret-key"},
+			name: "unknown",
+			err:  errors.New("bucket=backups object=daily-7"),
+			want: "Velero plugin failure: snapshot.create (unknown)",
+			kept: []string{"bucket=backups", "object=daily-7"},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &reportedSnapshotter{snapshotStub{tc.err}}
-			if _, err := p.CreateSnapshot("secret-pv-id", "us-west-004", nil); err != tc.err {
+			if _, err := p.CreateSnapshot("pv-7", "us-west-004", nil); err != tc.err {
 				t.Fatalf("error changed: got %v, want %v", err, tc.err)
 			}
 			select {
@@ -113,9 +113,9 @@ func TestSnapshotWrapperClassifiesFailuresWithoutLeakingDetails(t *testing.T) {
 				if payload.Message != tc.want {
 					t.Fatalf("envelope message = %q, want %q", payload.Message, tc.want)
 				}
-				for _, token := range tc.forbidden {
-					if strings.Contains(raw, token) {
-						t.Fatalf("envelope leaked %q: %s", token, raw)
+				for _, detail := range tc.kept {
+					if !strings.Contains(raw, detail) {
+						t.Fatalf("envelope lost %q: %s", detail, raw)
 					}
 				}
 			case <-time.After(2 * time.Second):

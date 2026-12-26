@@ -8,6 +8,7 @@ import io.sentry.SentryOptions;
 import io.sentry.protocol.Message;
 import io.sentry.protocol.SentryException;
 import io.sentry.protocol.SentryStackFrame;
+import io.sentry.protocol.User;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -19,6 +20,7 @@ import java.util.Collections;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -42,7 +44,6 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
   private static final List<String> OWN_PACKAGES =
       List.of("com.shepherdjerred.thestorm.", "com.shepherdjerred.mcbridge.");
   private static final Pattern LAMBDA = Pattern.compile("^lambda\\$(.+)\\$\\d+$");
-  private static final String REDACTED = "[redacted]";
 
   // Paper's watchdog logs a frozen main thread as plain lines through the server's own logger.
   private static final String WATCHDOG_LOGGER = "Minecraft";
@@ -159,30 +160,85 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
     return appender;
   }
 
+  /** Keeps what explains the failure and removes credentials; see {@link ErrorScrubber}. */
   static SentryEvent sanitize(SentryEvent event) {
-    event.setUser(null);
+    event.setUser(onlyId(event.getUser()));
     event.setRequest(null);
     event.setBreadcrumbs(null);
-    event.setExtras(null);
-    var exceptions = event.getExceptions();
-    var location = exceptions == null ? List.<String>of() : codeLocation(exceptions);
-    if (isFlagProviderUnavailable(event)) {
-      event.setFingerprints(List.of(FLAG_PROVIDER_UNAVAILABLE));
-    } else if (exceptions != null && !location.isEmpty() && isUngrouped(event)) {
-      // The default groups by every frame, so one bug reached two ways became two issues.
-      var fingerprint = new ArrayList<String>();
-      fingerprint.add(Objects.requireNonNullElse(exceptions.getFirst().getType(), "Unknown"));
-      fingerprint.addAll(location);
-      event.setFingerprints(fingerprint);
+    var extras = event.getExtras();
+    if (extras != null) {
+      event.setExtras(ErrorScrubber.scrubFields(extras));
     }
+    scrubMessage(event.getMessage());
+    var exceptions = event.getExceptions();
     if (exceptions != null) {
-      // Messages can hold player data; where the code failed cannot, and names the issue.
-      var value = location.isEmpty() ? REDACTED : "at " + String.join(", from ", location);
+      var location = codeLocation(exceptions);
+      if (!location.isEmpty()) {
+        event.setTag("location", String.join(", from ", location));
+      }
+      group(event, exceptions, location);
       for (var exception : exceptions) {
-        exception.setValue(value);
+        var value = exception.getValue();
+        if (value != null) {
+          exception.setValue(ErrorScrubber.scrubText(value));
+        }
       }
     }
+    if (isFlagProviderUnavailable(event)) {
+      event.setFingerprints(List.of(FLAG_PROVIDER_UNAVAILABLE));
+    }
+    scrubTags(event);
     return event;
+  }
+
+  /** The default groups by every frame, so one bug reached two ways became two issues. */
+  private static void group(
+      SentryEvent event, List<SentryException> exceptions, List<String> location) {
+    if (location.isEmpty() || !isUngrouped(event)) {
+      return;
+    }
+    var fingerprint = new ArrayList<String>();
+    fingerprint.add(Objects.requireNonNullElse(exceptions.getFirst().getType(), "Unknown"));
+    fingerprint.addAll(location);
+    event.setFingerprints(fingerprint);
+  }
+
+  private static @Nullable User onlyId(@Nullable User user) {
+    if (user == null || user.getId() == null) {
+      return null;
+    }
+    var kept = new User();
+    kept.setId(user.getId());
+    return kept;
+  }
+
+  private static void scrubMessage(@Nullable Message message) {
+    if (message == null) {
+      return;
+    }
+    message.setParams(null);
+    var template = message.getMessage();
+    if (template != null) {
+      message.setMessage(ErrorScrubber.scrubText(template));
+    }
+    var formatted = message.getFormatted();
+    if (formatted != null) {
+      message.setFormatted(ErrorScrubber.scrubText(formatted));
+    }
+  }
+
+  private static void scrubTags(SentryEvent event) {
+    var tags = event.getTags();
+    if (tags == null) {
+      return;
+    }
+    for (var tag : Map.copyOf(tags).entrySet()) {
+      event.setTag(
+          tag.getKey(),
+          ErrorScrubber.isSecretKey(tag.getKey())
+              ? ErrorScrubber.REDACTED
+              : ErrorScrubber.scrubText(tag.getValue()));
+    }
   }
 
   private static boolean isUngrouped(SentryEvent event) {
@@ -258,7 +314,8 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
     return false;
   }
 
-  static String safeMessageTemplate(LogEvent event) {
+  /** What a log line says before its values are filled in, which groups its repeats. */
+  static String messageTemplate(LogEvent event) {
     var message = event.getMessage();
     if (message == null) {
       return "message";
@@ -290,27 +347,37 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
   static SentryEvent buildLogEvent(LogEvent event) {
     var sentryEvent = new SentryEvent();
     sentryEvent.setLevel(SentryLevel.ERROR);
-    var message = new Message();
-    message.setMessage("The Storm logged an error without an exception");
-    sentryEvent.setMessage(message);
+    describeLog(sentryEvent, event);
+    sentryEvent.setFingerprints(List.of(loggerName(event), messageTemplate(event)));
+    return sentryEvent;
+  }
 
-    var rawLogger = event.getLoggerName();
-    var loggerName = rawLogger == null || rawLogger.isBlank() ? "unknown" : rawLogger;
-    var template = safeMessageTemplate(event);
-    sentryEvent.setTag("logger", loggerName);
+  private static String loggerName(LogEvent event) {
+    var name = event.getLoggerName();
+    return name == null || name.isBlank() ? "unknown" : name;
+  }
+
+  /** Adds what we logged and where, which an exception alone does not say. */
+  private static void describeLog(SentryEvent sentryEvent, LogEvent event) {
+    var template = messageTemplate(event);
+    var logged = event.getMessage();
+    var message = new Message();
+    message.setMessage(template);
+    message.setFormatted(logged == null ? template : logged.getFormattedMessage());
+    sentryEvent.setMessage(message);
+    sentryEvent.setTag("logger", loggerName(event));
     sentryEvent.setTag("template", template);
     var source = event.getSource();
-    if (source != null) {
-      var sourceClass = source.getClassName();
-      if (sourceClass != null && !sourceClass.isBlank()) {
-        sentryEvent.setTag("sourceClass", sourceClass);
-      }
-      if (source.getLineNumber() > 0) {
-        sentryEvent.setTag("sourceLine", Integer.toString(source.getLineNumber()));
-      }
+    if (source == null) {
+      return;
     }
-    sentryEvent.setFingerprints(List.of(loggerName, template));
-    return sentryEvent;
+    var sourceClass = source.getClassName();
+    if (sourceClass != null && !sourceClass.isBlank()) {
+      sentryEvent.setTag("sourceClass", sourceClass);
+    }
+    if (source.getLineNumber() > 0) {
+      sentryEvent.setTag("sourceLine", Integer.toString(source.getLineNumber()));
+    }
   }
 
   static void printUncaught(Thread thread, Throwable error) {
@@ -328,20 +395,18 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
     var error = event.getThrown();
     if (error != null) {
       if (belongsToStorm(error)) {
-        capture(error);
+        capture(error, List.of(), event);
       } else if (isOwnLogger(event.getLoggerName())) {
         // An async client's failure has none of our frames, so group it by what we logged.
         capture(
             error,
             List.of(
-                error.getClass().getSimpleName(),
-                event.getLoggerName(),
-                safeMessageTemplate(event)));
+                error.getClass().getSimpleName(), event.getLoggerName(), messageTemplate(event)),
+            event);
       }
     } else if (isFreezeWarning(event)) {
       captureFreeze(event.getTimeMillis());
     } else if (isOwnLogger(event.getLoggerName())) {
-      // Log messages can contain player data. Send only bounded non-PII metadata.
       sink.accept(buildLogEvent(event));
     }
   }
@@ -371,15 +436,15 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
     if (belongsToStorm(stall)) {
       capture(stall);
     } else {
-      capture(stall, List.of("MainThreadStall", "external"));
+      capture(stall, List.of("MainThreadStall", "external"), null);
     }
   }
 
   private void capture(Throwable error) {
-    capture(error, List.of());
+    capture(error, List.of(), null);
   }
 
-  private void capture(Throwable error, List<String> fingerprint) {
+  private void capture(Throwable error, List<String> fingerprint, @Nullable LogEvent logged) {
     synchronized (reported) {
       if (!reported.add(error)) {
         return;
@@ -388,6 +453,9 @@ final class StormErrors extends AbstractAppender implements AutoCloseable {
     var event = new SentryEvent(error);
     if (!fingerprint.isEmpty()) {
       event.setFingerprints(fingerprint);
+    }
+    if (logged != null) {
+      describeLog(event, logged);
     }
     sink.accept(event);
   }

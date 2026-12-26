@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Storm\Forum\Service\ErrorBoundary;
+use Storm\Forum\Service\ErrorDetails;
 
 if (!class_exists(ErrorBoundary::class)) {
     require_once dirname(__DIR__) . '/addon/Storm/Forum/Service/ErrorBoundary.php';
@@ -22,19 +23,24 @@ function stormForumBoundaryAnchor(array $record): string
     );
 }
 
-/** @return array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string} */
+/** @return array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string,exceptions:list<array{type:string,message:string,frames:list<array{file:?string,line:int,function:?string}>}>} */
 function stormForumParseSpoolLine(string $line): array
 {
     $decoded = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
     if (!is_array($decoded)) {
         throw new \RuntimeException('Spool record must be a JSON object');
     }
-    $expected = ['schema', 'id', 'occurred_at', 'filename', 'line', 'entrypoint', 'origin', 'exception_class'];
+    $expected = ['schema', 'id', 'occurred_at', 'filename', 'line', 'entrypoint', 'origin', 'exception_class', 'exceptions'];
+    // The spool outlives an update, so it can still hold records without exceptions.
+    if (($decoded['schema'] ?? null) === 1 && !array_key_exists('exceptions', $decoded)) {
+        $decoded['schema'] = 2;
+        $decoded['exceptions'] = [];
+    }
     $keys = array_keys($decoded);
     if (array_diff($expected, $keys) !== [] || array_diff($keys, $expected) !== []) {
         throw new \RuntimeException('Unexpected keys in spool record');
     }
-    if ($decoded['schema'] !== 1
+    if ($decoded['schema'] !== 2
         || !is_string($decoded['id']) || preg_match('/^[a-f0-9]{32}$/D', $decoded['id']) !== 1
         || !is_int($decoded['occurred_at']) || $decoded['occurred_at'] < 0
         || !is_string($decoded['filename']) || preg_match(ErrorBoundary::FILENAME_PATTERN, $decoded['filename']) !== 1
@@ -44,10 +50,11 @@ function stormForumParseSpoolLine(string $line): array
         || !is_string($decoded['exception_class']) || preg_match(ErrorBoundary::EXCEPTION_CLASS_PATTERN, $decoded['exception_class']) !== 1) {
         throw new \RuntimeException('Invalid field in spool record');
     }
+    $decoded['exceptions'] = ErrorDetails::parse($decoded['exceptions'] ?? null);
     return $decoded;
 }
 
-/** @return list<array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string}> */
+/** @return list<array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string,exceptions:list<array{type:string,message:string,frames:list<array{file:?string,line:int,function:?string}>}>}> */
 function stormForumReadSpool(string $spoolPath): array
 {
     if (!is_file($spoolPath)) {
@@ -145,7 +152,7 @@ function stormForumCompactSpool(
  * Match boundary spool entries 1-to-1 against direct xf_error_log addon rows
  * sharing the exact filename and line within +/- 5 seconds.
  *
- * @param list<array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string}> $records
+ * @param list<array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string,exceptions:list<array{type:string,message:string,frames:list<array{file:?string,line:int,function:?string}>}>}> $records
  * @return array<int, true>
  */
 function stormForumDeduplicatedBoundaryIndices(object $db, array $records, int $startIdx, int $endIdx): array
@@ -247,9 +254,9 @@ function stormForumReportableErrorsBatch(
 ): array {
     $now ??= time();
     $anchorSql = stormForumErrorAnchorSql();
-    // Never select message, trace_string, request_state, user_id or ip_address.
+    // Never select request_state, user_id or ip_address.
     $rows = $db->fetchAll(
-        "SELECT error_id, exception_date, filename, line, $anchorSql AS anchor FROM xf_error_log WHERE error_id > ? AND filename LIKE ? ORDER BY error_id ASC LIMIT 10",
+        "SELECT error_id, exception_date, exception_type, message, filename, line, trace_string, $anchorSql AS anchor FROM xf_error_log WHERE error_id > ? AND filename LIKE ? ORDER BY error_id ASC LIMIT 10",
         [$afterId, 'src/addons/Storm/Forum/%'],
     );
     $xfErrors = [];
@@ -260,6 +267,7 @@ function stormForumReportableErrorsBatch(
             'exception_date' => (int) $row['exception_date'],
             'filename' => (string) $row['filename'],
             'line' => (int) $row['line'],
+            'exceptions' => ErrorDetails::fromLog($row),
             'anchor' => (string) $row['anchor'],
         ];
     }
@@ -321,6 +329,7 @@ function stormForumReportableErrorsBatch(
             'entrypoint' => $record['entrypoint'],
             'origin' => $record['origin'],
             'exception_class' => $record['exception_class'],
+            'exceptions' => $record['exceptions'],
             'anchor' => $anchor,
         ];
         $remaining--;

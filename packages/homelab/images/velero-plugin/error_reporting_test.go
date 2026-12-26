@@ -8,7 +8,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"regexp"
 	"strings"
 	"syscall"
 	"testing"
@@ -42,19 +41,41 @@ type causeWrapper struct {
 func (c causeWrapper) Error() string { return c.msg }
 func (c causeWrapper) Cause() error  { return c.cause }
 
-func decodeEnvelopeMessage(t *testing.T, envelope string) string {
+type reportedEvent struct {
+	Message   string            `json:"message"`
+	Tags      map[string]string `json:"tags"`
+	Exception struct {
+		Values []struct {
+			Type       string `json:"type"`
+			Value      string `json:"value"`
+			Stacktrace struct {
+				Frames []struct {
+					Function string `json:"function"`
+				} `json:"frames"`
+			} `json:"stacktrace"`
+		} `json:"values"`
+	} `json:"exception"`
+}
+
+func decodeEvent(t *testing.T, envelope string) reportedEvent {
 	t.Helper()
 	lines := strings.Split(strings.TrimSpace(envelope), "\n")
 	if len(lines) < 3 {
 		t.Fatalf("malformed envelope: %q", envelope)
 	}
-	var payload struct {
-		Message string `json:"message"`
-	}
+	var payload reportedEvent
 	if err := json.Unmarshal([]byte(lines[2]), &payload); err != nil {
 		t.Fatalf("unmarshal envelope event: %v", err)
 	}
-	return payload.Message
+	return payload
+}
+
+// outerValue is the reported error itself; its causes come before it.
+func (e reportedEvent) outerValue() string {
+	if len(e.Exception.Values) == 0 {
+		return ""
+	}
+	return e.Exception.Values[len(e.Exception.Values)-1].Value
 }
 
 func waitForPending(t *testing.T) {
@@ -76,7 +97,7 @@ func TestMissingOrInvalidDSNDoesNotSend(t *testing.T) {
 	defer func() { client = old }()
 	for _, dsn := range []string{"", "not-a-dsn", "http://publickey:password@errors.test/46", "http://publickey@errors.test/not-a-project", "http://publickey@errors.test/46?extra=1"} {
 		t.Setenv("BUGSINK_DSN", dsn)
-		if err := send("object.get"); !errors.Is(err, errorsgo.ErrInvalidDSN) {
+		if err := send(failure{operation: "object.get"}); !errors.Is(err, errorsgo.ErrInvalidDSN) {
 			t.Errorf("DSN %q: expected ErrInvalidDSN, got %v", dsn, err)
 		}
 	}
@@ -89,12 +110,12 @@ func TestRejectedReportIsAnError(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusInternalServerError, Body: io.NopCloser(strings.NewReader("{}")), Header: make(http.Header)}, nil
 	})}
 	defer func() { client = old }()
-	if err := send("object.get"); !errors.Is(err, errorsgo.ErrEnvelopeRejected) {
+	if err := send(failure{operation: "object.get"}); !errors.Is(err, errorsgo.ErrEnvelopeRejected) {
 		t.Fatalf("expected ErrEnvelopeRejected, got %v", err)
 	}
 }
 
-func TestObserveReportsOnlyFixedOperationAndPreservesFailures(t *testing.T) {
+func TestObserveReportsTheFailureAndPreservesIt(t *testing.T) {
 	t.Setenv("BUGSINK_DSN", "http://publickey@errors.test/46")
 	received := make(chan string, 4)
 	old := client
@@ -113,32 +134,39 @@ func TestObserveReportsOnlyFixedOperationAndPreservesFailures(t *testing.T) {
 		waitForPending(t)
 		client = old
 	}()
-	secret := errors.New("secret credentials and object path")
-	func() { err := secret; defer Observe("object.get", &err) }()
+	original := errors.New("read backups/daily-7: token=abc")
+	func() { err := original; defer Observe("object.get", &err) }()
 	select {
 	case event := <-received:
-		if strings.Contains(event, "secret") || decodeEnvelopeMessage(t, event) != "Velero plugin failure: object.get (unknown)" {
-			t.Fatalf("unsafe or unexpected event: %s", event)
+		got := decodeEvent(t, event)
+		if got.Message != "Velero plugin failure: object.get (unknown)" || got.outerValue() != "read backups/daily-7: token=[REDACTED]" {
+			t.Fatalf("unexpected event: %s", event)
 		}
-		t.Log("object error reported with fixed operation and bounded class without private details")
+		if got.Tags["operation"] != "object.get" || got.Tags["error_class"] != "unknown" {
+			t.Fatalf("unexpected tags: %v", got.Tags)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("missing event")
 	}
 	func() { err := context.Canceled; defer Observe("object.get", &err) }()
 	func() {
 		defer func() {
-			if recover() != secret {
+			if recover() != original {
 				t.Error("panic changed")
 			}
 		}()
 		err := error(nil)
 		defer Observe("snapshot.create", &err)
-		panic(secret)
+		panic(original)
 	}()
 	select {
 	case event := <-received:
-		if strings.Contains(event, "secret") || decodeEnvelopeMessage(t, event) != "Velero plugin failure: snapshot.create (panic)" {
-			t.Fatalf("unsafe panic event: %s", event)
+		got := decodeEvent(t, event)
+		if got.Message != "Velero plugin failure: snapshot.create (panic)" || got.outerValue() != "panic: read backups/daily-7: token=[REDACTED]" {
+			t.Fatalf("unexpected panic event: %s", event)
+		}
+		if !strings.Contains(event, t.Name()) {
+			t.Fatalf("the panic's stack does not show where it started: %s", event)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("missing panic event")
@@ -198,11 +226,11 @@ func TestObserveAllowNotFoundSuppressesObjectNotFoundAndReportsOtherErrors(t *te
 	func() { err := error(noSuchBucket); defer ObserveAllowNotFound("object.get", &err) }()
 	select {
 	case event := <-received:
-		if got := decodeEnvelopeMessage(t, event); got != "Velero plugin failure: object.get (not_found)" {
+		if got := decodeEvent(t, event).Message; got != "Velero plugin failure: object.get (not_found)" {
 			t.Fatalf("expected first event to be NoSuchBucket (proving earlier NotFound probes were suppressed), got %q", got)
 		}
-		if strings.Contains(event, "secret-bucket") || strings.Contains(event, "req-2") {
-			t.Fatalf("leaked private details: %s", event)
+		if !strings.Contains(event, "secret-bucket") || !strings.Contains(event, "req-2") {
+			t.Fatalf("the provider's details are missing: %s", event)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("missing NoSuchBucket event")
@@ -212,7 +240,7 @@ func TestObserveAllowNotFoundSuppressesObjectNotFoundAndReportsOtherErrors(t *te
 	func() { err := gcNotFound; defer Observe("snapshot.create", &err) }()
 	select {
 	case event := <-received:
-		if got := decodeEnvelopeMessage(t, event); got != "Velero plugin failure: snapshot.create (not_found)" {
+		if got := decodeEvent(t, event).Message; got != "Velero plugin failure: snapshot.create (not_found)" {
 			t.Fatalf("expected snapshot.create not_found, got %q", got)
 		}
 	case <-time.After(time.Second):
@@ -282,7 +310,7 @@ func TestClassifyErrorBoundedClasses(t *testing.T) {
 	}
 }
 
-func TestPrivacyAndRedactionInvariants(t *testing.T) {
+func TestReportsKeepProviderDetailsAndRemoveCredentials(t *testing.T) {
 	t.Setenv("ERRORS_DSN", "http://publickey@errors.test/46")
 	received := make(chan string, 8)
 	old := client
@@ -299,48 +327,45 @@ func TestPrivacyAndRedactionInvariants(t *testing.T) {
 		client = old
 	}()
 
-	sensitiveTokens := []string{
-		"prod-secret-bucket",
-		"torvalds/zfs/backups/daily/secret-pv.tar.gz",
-		"TOPSECRET123",
-		"backblazeb2.com",
-		"req-id-99999",
-		"leaked-class",
-	}
-
-	inputs := []func(){
-		func() {
-			err := awserr.NewRequestFailure(
-				awserr.New("AccessDenied", "s3://prod-secret-bucket/torvalds/zfs/backups/daily/secret-pv.tar.gz token=TOPSECRET123 https://s3.us-west-004.backblazeb2.com", nil),
+	const object = "torvalds/zfs/backups/daily/pv.tar.gz"
+	for _, tc := range []struct {
+		err     error
+		message string
+		kept    []string
+	}{
+		{
+			err: awserr.NewRequestFailure(
+				awserr.New("AccessDenied", "s3://backups/"+object+" https://s3.example.test/o?X-Amz-Signature=abc", nil),
 				http.StatusForbidden,
 				"req-id-99999",
-			)
-			var e error = err
-			defer ObserveAllowNotFound("object.get", &e)
+			),
+			message: "Velero plugin failure: object.put (auth)",
+			kept:    []string{object, "req-id-99999", "X-Amz-Signature=[REDACTED]"},
 		},
-		func() {
-			err := errors.New("zfs: failed on prod-secret-bucket torvalds/zfs/backups/daily/secret-pv.tar.gz TOPSECRET123")
-			defer Observe("snapshot.create", &err)
+		{
+			err:     fmt.Errorf("zfs: upload %s: %w", object, errors.New("secret_key=abc rejected")),
+			message: "Velero plugin failure: object.put (zfs)",
+			kept:    []string{object, "secret_key=[REDACTED] rejected"},
 		},
-		func() {
-			// Forged non-enum ErrorClass must be clamped to unknown.
-			ReportClass("object.put", ErrorClass("leaked-class-prod-secret-bucket"))
+		{
+			// A class outside the fixed set must not create an issue of its own.
+			err:     WithClass(errors.New("failed"), ErrorClass("made-up")),
+			message: "Velero plugin failure: object.put (unknown)",
 		},
-	}
-
-	allowedPattern := regexp.MustCompile(`^Velero plugin failure: [a-z.-]+ \([a-z0-9_]+\)$`)
-	for _, fn := range inputs {
-		fn()
+	} {
+		func() { err := tc.err; defer Observe("object.put", &err) }()
 		select {
 		case raw := <-received:
-			msg := decodeEnvelopeMessage(t, raw)
-			if !allowedPattern.MatchString(msg) {
-				t.Fatalf("message %q violates bounded format", msg)
+			if got := decodeEvent(t, raw).Message; got != tc.message {
+				t.Errorf("message is %q, want %q", got, tc.message)
 			}
-			for _, token := range sensitiveTokens {
-				if strings.Contains(raw, token) {
-					t.Fatalf("envelope leaked sensitive token %q: %s", token, raw)
+			for _, detail := range tc.kept {
+				if !strings.Contains(raw, detail) {
+					t.Errorf("event lost %q: %s", detail, raw)
 				}
+			}
+			if strings.Contains(raw, "abc") {
+				t.Errorf("event holds a credential: %s", raw)
 			}
 		case <-time.After(time.Second):
 			t.Fatal("missing event")

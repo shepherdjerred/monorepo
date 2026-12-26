@@ -1,9 +1,13 @@
 package errorsgo
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -115,6 +119,61 @@ func TestSendMessagePostsSentryEnvelope(t *testing.T) {
 		t.Fatalf("unexpected envelope body: %s", capturedBody)
 	}
 }
+
+func TestSendKeepsErrorDetailsAndRemovesCredentials(t *testing.T) {
+	var body []byte
+	httpClient := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		data, err := io.ReadAll(r.Body)
+		body = data
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}")), Header: make(http.Header)}, err
+	})}
+	cause := &url.Error{Op: "Get", URL: "https://s3.example.test/b/k?X-Amz-Signature=abc", Err: io.ErrUnexpectedEOF}
+	err := Send(t.Context(), httpClient, "http://publickey@errors.test/46", &Event{
+		Message:     "restore failed",
+		Err:         fmt.Errorf("read backup daily-7: %w", errors.Join(cause, legacyError{})),
+		Stack:       CaptureStack(),
+		Release:     "1.2.3",
+		Tags:        map[string]string{"operation": "object.get", "api_key": "abc"},
+		Fingerprint: []string{"object.get"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var event wireEvent
+	if err := json.Unmarshal([]byte(strings.Split(string(body), "\n")[2]), &event); err != nil {
+		t.Fatal(err)
+	}
+	if event.Message != "restore failed" || event.Environment != "production" || event.Release != "1.2.3" {
+		t.Errorf("unexpected event: %s", body)
+	}
+	if event.Tags["operation"] != "object.get" || event.Tags["api_key"] != redacted {
+		t.Errorf("unexpected tags: %v", event.Tags)
+	}
+	types := make([]string, 0, len(event.Exception.Values))
+	for _, exception := range event.Exception.Values {
+		types = append(types, exception.Type)
+	}
+	want := []string{"*errors.errorString", "*errors.errorString", "errorsgo.legacyError", "*url.Error", "*errors.joinError", "*fmt.wrapError"}
+	if !slices.Equal(types, want) {
+		t.Errorf("cause chain is %v, want %v", types, want)
+	}
+	outer := event.Exception.Values[len(event.Exception.Values)-1]
+	if !strings.Contains(outer.Value, "read backup daily-7") || !strings.Contains(outer.Value, "X-Amz-Signature="+redacted) {
+		t.Errorf("unexpected message: %s", outer.Value)
+	}
+	frames := outer.Stacktrace.Frames
+	if last := frames[len(frames)-1]; !strings.HasSuffix(last.Function, t.Name()) || last.Line == 0 {
+		t.Errorf("the stack does not end where it was captured: %+v", last)
+	}
+	if strings.Contains(string(body), "abc") {
+		t.Errorf("event holds a credential: %s", body)
+	}
+}
+
+type legacyError struct{}
+
+func (legacyError) Error() string { return "legacy" }
+func (legacyError) Cause() error  { return errors.New("root") }
 
 func TestSendMessageRejectsNon2xxResponses(t *testing.T) {
 	for _, status := range []int{http.StatusMultipleChoices, http.StatusTooManyRequests, http.StatusInternalServerError} {

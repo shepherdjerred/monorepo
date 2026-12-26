@@ -10,6 +10,7 @@ describe("macOS native lanes", () => {
 
   test("cover the native surfaces", () => {
     expect(steps.map((s) => s.key)).toEqual([
+      "errors-swift-native",
       "hkctl-native",
       "machine-vitals-native",
       "tasknotes-native",

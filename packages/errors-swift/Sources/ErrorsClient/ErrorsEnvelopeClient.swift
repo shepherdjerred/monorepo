@@ -1,9 +1,4 @@
 public import Foundation
-import Synchronization
-
-#if canImport(MetricKit) && !os(watchOS)
-    import MetricKit
-#endif
 
 /// Canonical public ingest host for first-party Errors.
 public let firstPartyErrorsPublicHost = "logging.sjer.red"
@@ -24,23 +19,33 @@ public struct ParsedErrorsDsn: Equatable, Sendable {
 
     public init(rawValue: String) throws(ErrorsDsnError) {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let components = URLComponents(string: trimmed) else { throw .invalidFormat }
-        guard let scheme = components.scheme, scheme == "http" || scheme == "https" else {
+        guard let components = URLComponents(string: trimmed) else {
+            throw .invalidFormat
+        }
+        guard let parsedScheme = components.scheme,
+            parsedScheme == "http" || parsedScheme == "https"
+        else {
             throw .invalidScheme
         }
         if components.query != nil || components.fragment != nil {
             throw .queryOrFragmentNotAllowed
         }
-        guard let user = components.user, !user.isEmpty else { throw .missingPublicKey }
-        if components.password != nil { throw .passwordNotAllowed }
-        guard let host = components.host, !host.isEmpty else { throw .invalidFormat }
+        guard let user = components.user, !user.isEmpty else {
+            throw .missingPublicKey
+        }
+        if components.password != nil {
+            throw .passwordNotAllowed
+        }
+        guard let parsedHost = components.host, !parsedHost.isEmpty else {
+            throw .invalidFormat
+        }
         let project = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard !project.isEmpty, project.allSatisfy(\.isASCII), project.allSatisfy(\.isNumber) else {
             throw .invalidProjectId
         }
-        self.scheme = scheme
+        self.scheme = parsedScheme
         self.publicKey = user
-        self.host = host
+        self.host = parsedHost
         self.port = components.port
         self.projectId = project
     }
@@ -72,8 +77,10 @@ public func urlSessionEnvelopeTransport(session: URLSession = .shared) -> Errors
     }
 }
 
-/// Lightweight, privacy-safe first-party Errors reporter speaking the Sentry
-/// envelope protocol to `https://logging.sjer.red`.
+/// Lightweight first-party Errors reporter speaking the Sentry envelope protocol
+/// to `https://logging.sjer.red`. Events keep the whole message and cause chain;
+/// `ErrorScrubber` removes credentials. Never pass request bodies, headers or
+/// user details other than an ID as tags.
 public struct ErrorsEnvelopeClient: Sendable {
     public let dsn: ParsedErrorsDsn
     public let service: String
@@ -106,6 +113,29 @@ public struct ErrorsEnvelopeClient: Sendable {
         return nil
     }
 
+    /// Build a Sentry envelope for an error, with its whole chain of causes.
+    public func buildEnvelope(
+        operation: String,
+        error: any Error,
+        tags: [String: String] = [:],
+        level: String = "error"
+    ) throws -> Data {
+        let causes = ReportedCause.chain(of: error)
+        let errorType = causes.last?.type ?? "Error"
+        var payload = basePayload(
+            operation: operation, errorType: errorType, tags: tags, level: level)
+        payload["message"] = "\(service) failure in \(operation)"
+        payload["exception"] = [
+            "values": causes.map {
+                ["type": $0.type, "value": ErrorScrubber.scrubText($0.message)]
+            }
+        ]
+        // Swift errors carry no stack, and their messages name single objects.
+        payload["fingerprint"] = [service, operation, errorType]
+        return try envelope(payload)
+    }
+
+    /// Build a Sentry envelope for a failure that has no error value.
     public func buildEnvelope(
         operation: String,
         errorType: String,
@@ -113,20 +143,40 @@ public struct ErrorsEnvelopeClient: Sendable {
         message: String? = nil,
         tags: [String: String] = [:]
     ) throws -> Data {
-        var mergedTags: [String: String] = [
-            "service": service, "operation": operation, "error_type": errorType,
-        ]
-        for (key, value) in tags { mergedTags[key] = value }
+        var payload = basePayload(
+            operation: operation, errorType: errorType, tags: tags, level: level)
+        let detail = message.map { ": \($0)" } ?? ""
+        payload["message"] = ErrorScrubber.scrubText(
+            "\(service) failure in \(operation): \(errorType)\(detail)"
+        )
+        return try envelope(payload)
+    }
+
+    private func basePayload(
+        operation: String,
+        errorType: String,
+        tags: [String: String],
+        level: String
+    ) -> [String: Any] {
+        var allTags = tags
+        allTags["service"] = service
+        allTags["operation"] = operation
+        allTags["error_type"] = errorType
         var payload: [String: Any] = [
             "event_id": UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased(),
             "level": level,
             "platform": "cocoa",
             "environment": environment,
             "logger": service,
-            "message": message ?? "\(service) failure in \(operation): \(errorType)",
-            "tags": mergedTags,
+            "tags": ErrorScrubber.scrubTags(allTags),
         ]
-        if let release, !release.isEmpty { payload["release"] = release }
+        if let release, !release.isEmpty {
+            payload["release"] = release
+        }
+        return payload
+    }
+
+    private func envelope(_ payload: [String: Any]) throws -> Data {
         let eventJson = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         let header =
             "{\"dsn\":\"\(dsn.scheme)://\(dsn.publicKey)@\(dsn.host)/\(dsn.projectId)\"}\n{\"type\":\"event\"}\n"
@@ -135,8 +185,11 @@ public struct ErrorsEnvelopeClient: Sendable {
         return envelope
     }
 
+    /// Construct a `URLRequest` from a prebuilt Sentry envelope payload.
     public func makeRequest(envelopeData: Data) throws -> URLRequest {
-        guard let url = dsn.envelopeURL else { throw ErrorsDsnError.invalidFormat }
+        guard let url = dsn.envelopeURL else {
+            throw ErrorsDsnError.invalidFormat
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 5
@@ -149,6 +202,20 @@ public struct ErrorsEnvelopeClient: Sendable {
         return request
     }
 
+    /// Construct a `URLRequest` that reports an error via `URLSession`.
+    public func makeRequest(
+        operation: String,
+        error: any Error,
+        tags: [String: String] = [:],
+        level: String = "error"
+    ) throws -> URLRequest {
+        try makeRequest(
+            envelopeData: buildEnvelope(
+                operation: operation, error: error, tags: tags, level: level)
+        )
+    }
+
+    /// Construct a `URLRequest` that reports a failure with no error value.
     public func makeRequest(
         operation: String,
         errorType: String,
@@ -164,14 +231,38 @@ public struct ErrorsEnvelopeClient: Sendable {
 
     public func report(
         operation: String,
-        errorType: String,
+        error: any Error,
+        tags: [String: String] = [:],
         level: String = "error",
         session: URLSession = .shared
     ) async {
-        guard
-            let request = try? makeRequest(operation: operation, errorType: errorType, level: level)
-        else { return }
-        _ = try? await session.data(for: request)
+        do {
+            let request = try makeRequest(
+                operation: operation, error: error, tags: tags, level: level)
+            _ = try await session.data(for: request)
+        } catch {
+            // Telemetry failures must never disrupt the native app.
+        }
+    }
+
+    /// Fire-and-forget report of a failure that has no error value.
+    public func report(
+        operation: String,
+        errorType: String,
+        level: String = "error",
+        message: String? = nil,
+        tags: [String: String] = [:],
+        session: URLSession = .shared
+    ) async {
+        do {
+            let request = try makeRequest(
+                operation: operation, errorType: errorType, level: level, message: message,
+                tags: tags
+            )
+            _ = try await session.data(for: request)
+        } catch {
+            // Telemetry failures must never disrupt the native app.
+        }
     }
 
     /// Attempt immediate delivery and persist to `queue` if offline or ingest returns 5xx.
@@ -185,13 +276,17 @@ public struct ErrorsEnvelopeClient: Sendable {
         queue: ErrorsOfflineQueue,
         transport: @escaping ErrorsEnvelopeTransport = urlSessionEnvelopeTransport()
     ) async -> Bool {
-        guard
-            let envelope = try? buildEnvelope(
+        let envelope: Data
+        let request: URLRequest
+        do {
+            envelope = try buildEnvelope(
                 operation: operation, errorType: errorType, level: level, message: message,
                 tags: tags
-            ),
-            let request = try? makeRequest(envelopeData: envelope)
-        else { return false }
+            )
+            request = try makeRequest(envelopeData: envelope)
+        } catch {
+            return false
+        }
         do {
             let status = try await transport(request)
             if (200..<300).contains(status) { return true }
@@ -203,251 +298,5 @@ public struct ErrorsEnvelopeClient: Sendable {
             await queue.enqueue(envelopeData: envelope)
             return false
         }
-    }
-}
-
-/// Bounded, disk-backed queue for Sentry envelopes captured while offline or
-/// immediately before a crash, flushed on the next launch.
-public actor ErrorsOfflineQueue {
-    public static let defaultMaxQueuedEvents = 50
-    public let directory: URL
-    public let maxQueuedEvents: Int
-
-    public init(directory: URL, maxQueuedEvents: Int = defaultMaxQueuedEvents) {
-        self.directory = directory
-        self.maxQueuedEvents = max(1, maxQueuedEvents)
-    }
-
-    public static func enqueueSynchronously(
-        envelopeData: Data,
-        directory: URL,
-        maxQueuedEvents: Int = defaultMaxQueuedEvents
-    ) {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let stamp = String(format: "%016llu", UInt64(Date().timeIntervalSince1970 * 1000))
-        let fileURL = directory.appendingPathComponent(
-            "\(stamp)-\(UUID().uuidString.lowercased()).envelope"
-        )
-        try? envelopeData.write(to: fileURL, options: [.atomic])
-        trimOverflow(in: directory, maxQueuedEvents: max(1, maxQueuedEvents))
-    }
-
-    public func enqueue(envelopeData: Data) {
-        Self.enqueueSynchronously(
-            envelopeData: envelopeData, directory: directory, maxQueuedEvents: maxQueuedEvents
-        )
-    }
-
-    public func pendingCount() -> Int { Self.sortedEnvelopeFiles(in: directory).count }
-
-    @discardableResult
-    public func flush(
-        client: ErrorsEnvelopeClient,
-        transport: @escaping ErrorsEnvelopeTransport = urlSessionEnvelopeTransport()
-    ) async -> Int {
-        var delivered = 0
-        for fileURL in Self.sortedEnvelopeFiles(in: directory) {
-            guard let data = try? Data(contentsOf: fileURL),
-                let request = try? client.makeRequest(envelopeData: data)
-            else {
-                try? FileManager.default.removeItem(at: fileURL)
-                continue
-            }
-            do {
-                let status = try await transport(request)
-                if (200..<300).contains(status) {
-                    delivered += 1
-                    try? FileManager.default.removeItem(at: fileURL)
-                } else if (400..<500).contains(status), status != 429 {
-                    try? FileManager.default.removeItem(at: fileURL)
-                } else {
-                    break
-                }
-            } catch {
-                break
-            }
-        }
-        return delivered
-    }
-
-    private static func sortedEnvelopeFiles(in directory: URL) -> [URL] {
-        guard
-            let items = try? FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
-            )
-        else { return [] }
-        return items.filter { $0.pathExtension == "envelope" }.sorted {
-            $0.lastPathComponent < $1.lastPathComponent
-        }
-    }
-
-    private static func trimOverflow(in directory: URL, maxQueuedEvents: Int) {
-        let files = sortedEnvelopeFiles(in: directory)
-        guard files.count > maxQueuedEvents else { return }
-        for fileURL in files.prefix(files.count - maxQueuedEvents) {
-            try? FileManager.default.removeItem(at: fileURL)
-        }
-    }
-}
-
-private struct UncaughtHandlerContext: Sendable {
-    let client: ErrorsEnvelopeClient
-    let queueDirectory: URL
-    let component: String
-}
-
-private let activeUncaughtContext = Mutex<UncaughtHandlerContext?>(nil)
-
-#if os(macOS) || os(iOS)
-    private func handleUncaughtNSException(_ exception: NSException) {
-        guard let context = activeUncaughtContext.withLock({ $0 }) else { return }
-        let typeName = exception.name.rawValue
-        if let data = try? context.client.buildEnvelope(
-            operation: "apple.uncaught_exception",
-            errorType: typeName,
-            level: "fatal",
-            message:
-                "\(context.client.service) uncaught exception (\(context.component)): \(typeName)",
-            tags: ["component": context.component, "crash_source": "nsexception"]
-        ) {
-            ErrorsOfflineQueue.enqueueSynchronously(
-                envelopeData: data, directory: context.queueDirectory)
-        }
-    }
-#endif
-
-#if canImport(MetricKit) && !os(watchOS)
-    private final class MetricKitCrashSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
-        private let client: ErrorsEnvelopeClient
-        private let queue: ErrorsOfflineQueue
-        private let component: String
-
-        init(client: ErrorsEnvelopeClient, queue: ErrorsOfflineQueue, component: String) {
-            self.client = client
-            self.queue = queue
-            self.component = component
-            super.init()
-        }
-
-        func didReceive(_ payloads: [MXDiagnosticPayload]) {
-            for crash in payloads.compactMap(\.crashDiagnostics).joined() {
-                let exceptionType = crash.exceptionType?.stringValue ?? "unknown"
-                let signal = crash.signal?.stringValue ?? "unknown"
-                let appVersion = crash.applicationVersion
-                let message =
-                    "\(client.service) Apple crash report (\(component), v\(appVersion)): exception=\(exceptionType) signal=\(signal)"
-                Task {
-                    await client.reportOrQueue(
-                        operation: "apple.crash_report",
-                        errorType: "MXCrashDiagnostic(\(exceptionType)/\(signal))",
-                        level: "fatal",
-                        message: message,
-                        tags: [
-                            "component": component, "crash_source": "metrickit",
-                            "app_version": appVersion,
-                        ],
-                        queue: queue
-                    )
-                }
-            }
-        }
-    }
-#endif
-
-/// Native Apple app error reporter: manages offline queueing, flushes prior
-/// crash/offline reports on launch, and subscribes to Apple crash diagnostics.
-public final class ErrorsReporter: Sendable {
-    public let client: ErrorsEnvelopeClient
-    public let queue: ErrorsOfflineQueue
-    public let component: String
-    private let started = Mutex(false)
-    #if canImport(MetricKit) && !os(watchOS)
-        private let metricKitSubscriber: MetricKitCrashSubscriber
-    #endif
-
-    public init(client: ErrorsEnvelopeClient, component: String, queueDirectory: URL? = nil) {
-        let dir =
-            queueDirectory
-            ?? Self.defaultQueueDirectory(service: client.service, component: component)
-        self.client = client
-        self.component = component
-        self.queue = ErrorsOfflineQueue(directory: dir)
-        #if canImport(MetricKit) && !os(watchOS)
-            self.metricKitSubscriber = MetricKitCrashSubscriber(
-                client: client, queue: self.queue, component: component
-            )
-        #endif
-    }
-
-    public static func defaultQueueDirectory(
-        service: String,
-        component: String,
-        appGroupIdentifier: String? = nil
-    ) -> URL {
-        let fm = FileManager.default
-        let base: URL
-        if let appGroupIdentifier,
-            let groupURL = fm.containerURL(
-                forSecurityApplicationGroupIdentifier: appGroupIdentifier)
-        {
-            base = groupURL.appendingPathComponent("Library/Caches", isDirectory: true)
-        } else {
-            base =
-                fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
-        }
-        return
-            base
-            .appendingPathComponent("ErrorsQueue", isDirectory: true)
-            .appendingPathComponent("\(service)-\(component)", isDirectory: true)
-    }
-
-    public func start(
-        transport: @escaping ErrorsEnvelopeTransport = urlSessionEnvelopeTransport()
-    ) {
-        let shouldStart = started.withLock { isStarted -> Bool in
-            if isStarted { return false }
-            isStarted = true
-            return true
-        }
-        guard shouldStart else { return }
-
-        activeUncaughtContext.withLock {
-            $0 = UncaughtHandlerContext(
-                client: client, queueDirectory: queue.directory, component: component
-            )
-        }
-        #if os(macOS) || os(iOS)
-            NSSetUncaughtExceptionHandler(handleUncaughtNSException)
-        #endif
-        #if canImport(MetricKit) && !os(watchOS)
-            MXMetricManager.shared.add(metricKitSubscriber)
-        #endif
-        let queue = self.queue
-        let client = self.client
-        Task.detached(priority: .utility) {
-            _ = await queue.flush(client: client, transport: transport)
-        }
-    }
-
-    @discardableResult
-    public func report(
-        operation: String,
-        errorType: String,
-        level: String = "error",
-        message: String? = nil,
-        tags: [String: String] = [:],
-        transport: @escaping ErrorsEnvelopeTransport = urlSessionEnvelopeTransport()
-    ) async -> Bool {
-        var allTags = tags
-        allTags["component"] = component
-        return await client.reportOrQueue(
-            operation: operation,
-            errorType: errorType,
-            level: level,
-            message: message,
-            tags: allTags,
-            queue: queue,
-            transport: transport
-        )
     }
 }

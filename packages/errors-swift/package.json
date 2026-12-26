@@ -1,0 +1,14 @@
+{
+  "name": "@shepherdjerred/errors-swift",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared first-party Errors SDK for Swift apps and CLIs",
+  "scripts": {
+    "mac:build": "swift build",
+    "mac:format": "swift format format --in-place --recursive --parallel --configuration ../../.swift-format Package.swift Sources Tests",
+    "mac:format:check": "swift format lint --recursive --parallel --strict --configuration ../../.swift-format Package.swift Sources Tests",
+    "mac:lint": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config .swiftlint.yml Package.swift Sources Tests",
+    "mac:test": "swift test",
+    "mac:verify": "bun run mac:format:check && bun run mac:lint && bun run mac:test"
+  }
+}

@@ -1220,6 +1220,14 @@
     "packages/errors-go": {
       "name": "@shepherdjerred/errors-go",
     },
+    "packages/errors-rust": {
+      "name": "@shepherdjerred/errors-rust",
+      "version": "0.1.0",
+    },
+    "packages/errors-swift": {
+      "name": "@shepherdjerred/errors-swift",
+      "version": "0.1.0",
+    },
     "packages/experiments": {
       "name": "@shepherdjerred/experiments",
       "version": "0.1.0",
@@ -5344,6 +5352,10 @@
     "@shepherdjerred/errors": ["@shepherdjerred/errors@workspace:packages/errors"],
 
     "@shepherdjerred/errors-go": ["@shepherdjerred/errors-go@workspace:packages/errors-go"],
+
+    "@shepherdjerred/errors-rust": ["@shepherdjerred/errors-rust@workspace:packages/errors-rust"],
+
+    "@shepherdjerred/errors-swift": ["@shepherdjerred/errors-swift@workspace:packages/errors-swift"],
 
     "@shepherdjerred/experiments": ["@shepherdjerred/experiments@workspace:packages/experiments"],
 

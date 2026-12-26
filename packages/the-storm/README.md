@@ -5137,8 +5137,11 @@ though their hits are recorded.
 The tsmc deployment supplies `THESTORM_ERRORS_DSN` to the plugin. When set,
 The Storm reports uncaught server exceptions and owned error logs, including
 MCBridge failures, to the first-party Errors service with the plugin release
-and environment. Exception messages, request and user data, and breadcrumbs
-are removed before delivery. Reporting runs asynchronously and unavailable
+and environment. An event keeps the full messages, the cause chain, the stack,
+what was logged and by which logger, and a `location` tag naming the code that
+failed. `ErrorScrubber` removes credentials and cuts text to 8 KiB; requests,
+breadcrumbs and every user field except the ID are never sent. Delivery runs
+asynchronously and unavailable
 reporting must not stop gameplay; local sandboxes without a DSN retain their
 normal logs.
 Errors carry failures, not health: tick time, lag, kicks and world travel are

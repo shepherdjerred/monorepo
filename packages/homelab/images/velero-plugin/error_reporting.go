@@ -3,6 +3,7 @@ package errorreporting
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -20,9 +21,8 @@ import (
 	errorsgo "github.com/shepherdjerred/monorepo/packages/errors-go"
 )
 
-// ErrorClass is a bounded, privacy-safe classification of a plugin failure.
-// Values are fixed static strings and never contain provider messages, bucket
-// names, object keys, endpoints, or credentials.
+// ErrorClass is a bounded classification of a plugin failure. Values are fixed
+// static strings, so they group reports whose messages differ.
 type ErrorClass string
 
 const (
@@ -90,18 +90,27 @@ func formatMessage(operation string, class ErrorClass) string {
 	return "Velero plugin failure: " + operation + " (" + string(validClass(class)) + ")"
 }
 
-// Report emits fixed operation names only, and never affects the operation.
+// failure is one report: what the plugin was doing and what went wrong.
+type failure struct {
+	operation string
+	class     ErrorClass
+	err       error
+	stack     []uintptr
+}
+
+// Report emits an operation that failed without an error value, and never
+// affects the operation.
 func Report(operation string) {
-	report(operation, "")
+	report(failure{operation: operation})
 }
 
-// ReportClass emits a fixed operation name with a bounded static error class
-// suffix, and never affects the operation.
-func ReportClass(operation string, class ErrorClass) {
-	report(operation, validClass(class))
+// ReportError emits a failed operation with its error, cause chain and stack,
+// and never affects the operation.
+func ReportError(operation string, err error) {
+	report(failure{operation: operation, class: ClassifyError(err), err: err, stack: errorsgo.CaptureStack()})
 }
 
-func report(operation string, class ErrorClass) {
+func report(failed failure) {
 	if errorsgo.ResolveDSN() == "" {
 		return
 	}
@@ -132,7 +141,7 @@ func report(operation string, class ErrorClass) {
 			pending.Unlock()
 			_ = recover()
 		}()
-		logFailure(operation, sendClass(operation, class))
+		logFailure(failed.operation, send(failed))
 	}()
 }
 
@@ -158,7 +167,9 @@ func flush(timeout time.Duration) {
 }
 
 // ReportPanic makes a bounded attempt before a rethrown panic ends the process.
-func ReportPanic(operation string) {
+// Call it from the deferred function that recovered value, while the stack still
+// shows where the panic started.
+func ReportPanic(operation string, value any) {
 	if errorsgo.ResolveDSN() == "" {
 		return
 	}
@@ -167,33 +178,45 @@ func ReportPanic(operation string) {
 	if strings.HasSuffix(operation, ".panic") {
 		class = ""
 	}
-	logFailure(operation, sendClass(operation, class))
+	logFailure(operation, send(failure{operation: operation, class: class, err: panicError(value), stack: errorsgo.CaptureStack()}))
+}
+
+func panicError(value any) error {
+	if err, ok := value.(error); ok {
+		return fmt.Errorf("panic: %w", err)
+	}
+	return fmt.Errorf("panic: %v", value)
 }
 
 // RecoverPanic reports a process entrypoint panic and preserves its value.
 func RecoverPanic(operation string) {
 	if value := recover(); value != nil {
-		ReportPanic(operation)
+		ReportPanic(operation, value)
 		panic(value)
 	}
 }
 
-// send makes one delivery attempt for an unclassified operation failure.
-func send(operation string) error {
-	return sendClass(operation, "")
-}
-
-// sendClass makes one delivery attempt. Reports are detached from the operation
-// that failed, so the attempt has its own root context bounded by the client
-// timeout.
-func sendClass(operation string, class ErrorClass) error {
-	return errorsgo.SendMessage(context.Background(), client, errorsgo.ResolveDSN(), formatMessage(operation, class), "production")
+// send makes one delivery attempt. Reports are detached from the operation that
+// failed, so the attempt has its own root context bounded by the client timeout.
+// Errors groups by operation and class, because messages name single objects.
+func send(failed failure) error {
+	message := formatMessage(failed.operation, failed.class)
+	tags := map[string]string{"service": "velero-plugin", "operation": failed.operation}
+	if failed.class != "" {
+		tags["error_class"] = string(validClass(failed.class))
+	}
+	return errorsgo.Send(context.Background(), client, errorsgo.ResolveDSN(), &errorsgo.Event{
+		Message:     message,
+		Err:         failed.err,
+		Stack:       failed.stack,
+		Tags:        tags,
+		Fingerprint: []string{message},
+	})
 }
 
 // logFailure records a failed delivery on the plugin's stderr, which Velero
 // captures, so an unreachable or rejecting Errors endpoint is visible without
-// changing the operation's outcome. The fixed operation name and the client's
-// error carry no provider messages or credentials.
+// changing the operation's outcome.
 func logFailure(operation string, err error) {
 	if err != nil {
 		log.Printf("errors report for %s not delivered: %v", operation, err)
@@ -254,9 +277,8 @@ type classSignals struct {
 	hint          ErrorClass
 }
 
-// ClassifyError maps err to a bounded, privacy-safe static ErrorClass.
-// It inspects structured error types and fixed error prefixes without ever
-// emitting provider messages, bucket names, object keys, or credentials.
+// ClassifyError maps err to a bounded static ErrorClass from structured error
+// types and fixed error prefixes.
 func ClassifyError(err error) ErrorClass {
 	if err == nil {
 		return ClassUnknown
@@ -422,7 +444,7 @@ func resolveSignals(signals classSignals) ErrorClass {
 // and clean EOF.
 func Observe(operation string, err *error) {
 	if value := recover(); value != nil {
-		ReportPanic(operation)
+		ReportPanic(operation, value)
 		panic(value)
 	}
 	observeErr(operation, *err, false)
@@ -433,7 +455,7 @@ func Observe(operation string, err *error) {
 // cancellation and clean EOF.
 func ObserveAllowNotFound(operation string, err *error) {
 	if value := recover(); value != nil {
-		ReportPanic(operation)
+		ReportPanic(operation, value)
 		panic(value)
 	}
 	observeErr(operation, *err, true)
@@ -446,5 +468,5 @@ func observeErr(operation string, err error, allowNotFound bool) {
 	if allowNotFound && IsObjectNotFound(err) {
 		return
 	}
-	ReportClass(operation, ClassifyError(err))
+	ReportError(operation, err)
 }

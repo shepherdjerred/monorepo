@@ -327,6 +327,8 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/discord-user-gateway", workloadClass: "library" },
   { workspace: "packages/discord-video-stream", workloadClass: "library" },
   { workspace: "packages/errors-go", workloadClass: "library" },
+  { workspace: "packages/errors-rust", workloadClass: "library" },
+  { workspace: "packages/errors-swift", workloadClass: "library" },
   { workspace: "packages/facet-protocol", workloadClass: "library" },
   { workspace: "packages/feature-flags", workloadClass: "library" },
   { workspace: "packages/glitter", workloadClass: "library" },

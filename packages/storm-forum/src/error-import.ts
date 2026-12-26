@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { rename } from "node:fs/promises";
+import { removeCredentials } from "@shepherdjerred/bugsink-config/scrub";
 import { z } from "zod";
 import type { Stage } from "./config.ts";
 import { runPhp } from "./process.ts";
@@ -23,6 +24,18 @@ const Cursor = z.strictObject({
   boundaryLastId: BoundaryId.nullable().optional(),
   boundaryAnchor: Anchor.optional(),
 });
+/** Cut to 8 KiB and without credentials or call arguments (ErrorDetails.php). */
+const ReportedError = z.strictObject({
+  type: z.string(),
+  message: z.string(),
+  frames: z.array(
+    z.strictObject({
+      file: z.string().nullable(),
+      line: z.number().int().nonnegative(),
+      function: z.string().nullable(),
+    }),
+  ),
+});
 const Id = z.coerce.number().int().nonnegative();
 const XfErrorLogEntry = z.strictObject({
   source: z.literal("xf_error_log").optional(),
@@ -30,6 +43,7 @@ const XfErrorLogEntry = z.strictObject({
   exception_date: Id,
   filename: AddonFilename,
   line: Id,
+  exceptions: z.array(ReportedError),
   anchor: Anchor.refine((value) => value !== null),
 });
 const AddonBoundaryEntry = z.strictObject({
@@ -41,6 +55,7 @@ const AddonBoundaryEntry = z.strictObject({
   entrypoint: Entrypoint,
   origin: z.enum(["addon", "trace", "entrypoint"]),
   exception_class: ExceptionClass,
+  exceptions: z.array(ReportedError),
   anchor: Anchor.refine((value) => value !== null),
 });
 const Entry = z.union([XfErrorLogEntry, AddonBoundaryEntry]);
@@ -60,6 +75,7 @@ const Latest = z.strictObject({
 const Receipt = z.object({ id: z.string() });
 
 type Entry = z.infer<typeof Entry>;
+type ReportedError = z.infer<typeof ReportedError>;
 type Batch = z.infer<typeof Batch>;
 type CursorState = z.infer<typeof Cursor>;
 type Run = (args: readonly string[]) => Promise<string>;
@@ -67,6 +83,73 @@ type Send = (input: URL, init: RequestInit) => Promise<Response>;
 
 function lastJson(output: string): unknown {
   return JSON.parse(output.trim().split("\n").at(-1) ?? "") as unknown;
+}
+
+type EventException = {
+  type: string;
+  value: string;
+  stacktrace: {
+    frames: {
+      filename: string;
+      lineno?: number;
+      function?: string;
+      in_app: boolean;
+    }[];
+  };
+};
+
+function isAddonFile(file: string | null): boolean {
+  return (
+    file?.startsWith("src/addons/Storm/Forum/") === true &&
+    file !== "src/addons/Storm/Forum/Service/ErrorBoundary.php"
+  );
+}
+
+function eventException(error: ReportedError): EventException {
+  return {
+    type: error.type,
+    value: removeCredentials(error.message),
+    stacktrace: {
+      frames: error.frames.map((frame) => ({
+        filename: frame.file ?? "[internal]",
+        ...(frame.line === 0 ? {} : { lineno: frame.line }),
+        ...(frame.function === null ? {} : { function: frame.function }),
+        in_app: isAddonFile(frame.file),
+      })),
+    },
+  };
+}
+
+/** The deepest cause first, as Errors expects. */
+function eventExceptions(entry: Entry): EventException[] {
+  const exceptions = entry.exceptions.map((error) => eventException(error));
+  const isTraced = exceptions.some(({ stacktrace }) =>
+    stacktrace.frames.some((frame) => frame.in_app),
+  );
+  if (isTraced) return exceptions;
+  // Errors groups by the frames that are ours. When the stack has none, the
+  // entrypoint that caught the exception is its outermost call.
+  const caller = {
+    filename: entry.filename,
+    ...(entry.line === 0 ? {} : { lineno: entry.line }),
+    ...(entry.source === "addon_boundary"
+      ? { function: entry.entrypoint }
+      : {}),
+    in_app: true,
+  };
+  const caught = exceptions.pop() ?? {
+    type:
+      entry.source === "addon_boundary" ? entry.exception_class : "Throwable",
+    value: "The forum recorded this error before it kept messages",
+    stacktrace: { frames: [] },
+  };
+  return [
+    ...exceptions,
+    {
+      ...caught,
+      stacktrace: { frames: [caller, ...caught.stacktrace.frames] },
+    },
+  ];
 }
 
 /** Stable ids make a retry safe if the worker dies after a successful POST. */
@@ -83,18 +166,6 @@ export function forumErrorEnvelope(
     )
     .digest("hex")
     .slice(0, 32);
-  const frame = isBoundary
-    ? {
-        filename: entry.filename,
-        lineno: entry.line,
-        function: entry.entrypoint,
-        in_app: true,
-      }
-    : {
-        filename: entry.filename,
-        lineno: entry.line,
-        in_app: true,
-      };
   const event = {
     event_id: id,
     timestamp: entry.exception_date,
@@ -104,26 +175,19 @@ export function forumErrorEnvelope(
     ...(Bun.env["VERSION"] === undefined
       ? {}
       : { release: Bun.env["VERSION"] }),
-    ...(isBoundary
-      ? {
-          tags: {
+    tags: {
+      service: "storm-forum",
+      location: `${entry.filename}:${String(entry.line)}`,
+      ...(isBoundary
+        ? {
             attribution: "boundary",
+            operation: entry.entrypoint,
             origin: entry.origin,
             exception_class: entry.exception_class,
-          },
-        }
-      : {}),
-    exception: {
-      values: [
-        {
-          type: "ForumAddonError",
-          value: "Forum addon error (details redacted)",
-          stacktrace: {
-            frames: [frame],
-          },
-        },
-      ],
+          }
+        : { attribution: "error_log" }),
     },
+    exception: { values: eventExceptions(entry) },
   };
   return {
     id,

@@ -6,7 +6,6 @@ package errorsgo
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -83,27 +82,24 @@ func FormatEnvelope(eventJSON []byte) []byte {
 	return append([]byte("{}\n{\"type\":\"event\"}\n"), eventJSON...)
 }
 
-// SendMessage posts a fixed, privacy-safe message event to the parsed Errors DSN.
-// A transport failure or a non-2xx response is an error; the latter wraps
-// ErrEnvelopeRejected.
+// SendMessage reports a failure that has no error value.
 func SendMessage(ctx context.Context, httpClient *http.Client, rawDSN, message, environment string) error {
+	return Send(ctx, httpClient, rawDSN, &Event{Message: message, Environment: environment})
+}
+
+// Send posts an event to the Errors DSN with its credentials removed. A
+// transport failure or a non-2xx response is an error; the latter wraps
+// ErrEnvelopeRejected.
+func Send(ctx context.Context, httpClient *http.Client, rawDSN string, event *Event) error {
 	parsed, err := ParseDSN(rawDSN)
 	if err != nil {
 		return err
 	}
-	if environment == "" {
-		environment = "production"
-	}
-	event, err := json.Marshal(map[string]any{
-		"message":     message,
-		"level":       "error",
-		"platform":    "go",
-		"environment": environment,
-	})
+	encoded, err := marshalEvent(event)
 	if err != nil {
 		return err
 	}
-	payload := FormatEnvelope(event)
+	payload := FormatEnvelope(encoded)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.EnvelopeURL, bytes.NewReader(payload))
 	if err != nil {
 		return fmt.Errorf("build errors envelope request: %w", err)

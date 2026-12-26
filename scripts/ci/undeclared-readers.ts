@@ -146,10 +146,16 @@ export const UNDECLARED_READERS: readonly {
       "@scout-for-lol/desktop",
       "@shepherdjerred/charts",
       "@shepherdjerred/ci-cache",
+      "@shepherdjerred/errors-rust",
       "@shepherdjerred/glitter-boys-launcher",
       "@shepherdjerred/llm-gateway",
       "@shepherdjerred/otel-rust",
     ],
+  },
+  {
+    // Shared Errors credential-scrubber test vectors verified by non-TS SDKs.
+    input: "packages/bugsink-config/contracts/scrub-cases.json",
+    readers: ["@shepherdjerred/errors-go", "@shepherdjerred/errors-rust"],
   },
   {
     // The sites that carry the analytics snippet, and the cdk8s chart and alert

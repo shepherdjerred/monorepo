@@ -160,46 +160,66 @@ pub fn format_envelope(event_json: &str) -> String {
 }
 
 #[cfg(feature = "sentry-sdk")]
+pub mod scrub;
+
+#[cfg(feature = "sentry-sdk")]
 pub mod sdk {
-    //! Shared privacy-preserving Sentry SDK initialization for Rust services.
+    //! Shared Sentry SDK initialization for Rust services. Events keep every
+    //! detail except credentials, request bodies and headers, locals, and user
+    //! fields other than the ID.
 
     use crate::resolve_dsn_from_env;
+    use crate::scrub::{REDACTED, is_secret_key, scrub_text, scrub_value};
+    use sentry::protocol::{Context, Event, Map, Request, Stacktrace, User, Value};
 
-    /// Strip private source lines, absolute paths, registers, and frame locals.
-    pub fn scrub_stacktrace(stack: &mut sentry::protocol::Stacktrace) {
+    /// Remove registers and frame locals, which can hold any value.
+    pub fn scrub_stacktrace(stack: &mut Stacktrace) {
         stack.registers.clear();
         for frame in &mut stack.frames {
             frame.vars.clear();
-            frame.abs_path = None;
-            frame.pre_context.clear();
-            frame.context_line = None;
-            frame.post_context.clear();
         }
     }
 
-    /// Strip untrusted request/user/breadcrumb/extra/thread fields from a server event
-    /// while preserving a fixed service-scoped logger summary and scrubbed stack frames.
-    pub fn scrub_server_event(
-        service_label: &str,
-        mut event: sentry::protocol::Event<'static>,
-    ) -> Option<sentry::protocol::Event<'static>> {
-        event.user = None;
-        event.request = None;
-        event.breadcrumbs.values.clear();
-        event.extra.clear();
-        event.tags.clear();
-        event.contexts.clear();
-        event.server_name = None;
-        event.transaction = None;
-        event.culprit = None;
-        event.logentry = None;
-        event.threads.values.clear();
-        event.message = Some(format!(
-            "{service_label} error in {}",
-            event.logger.as_deref().unwrap_or("unknown")
-        ));
+    fn scrub_optional(text: &mut Option<String>) {
+        if let Some(value) = text {
+            *value = scrub_text(value);
+        }
+    }
+
+    fn scrub_map(values: &mut Map<String, Value>) {
+        for (key, value) in values {
+            *value = if is_secret_key(key) {
+                Value::from(REDACTED)
+            } else {
+                scrub_value(value)
+            };
+        }
+    }
+
+    /// Of a request only the method and the scrubbed URL are kept.
+    fn scrub_request(request: Request) -> Request {
+        Request {
+            url: request
+                .url
+                .and_then(|url| scrub_text(url.as_str()).parse().ok()),
+            method: request.method,
+            ..Request::default()
+        }
+    }
+
+    fn scrub_contexts(contexts: &mut Map<String, Context>) {
+        // A response context holds headers and cookies.
+        contexts.retain(|_, context| !matches!(context, Context::Response(_)));
+        for context in contexts.values_mut() {
+            if let Context::Other(values) = context {
+                scrub_map(values);
+            }
+        }
+    }
+
+    fn scrub_stacks(event: &mut Event<'static>) {
         for exception in &mut event.exception.values {
-            exception.value = Some("[redacted]".to_owned());
+            scrub_optional(&mut exception.value);
             for stack in [&mut exception.stacktrace, &mut exception.raw_stacktrace]
                 .into_iter()
                 .flatten()
@@ -207,6 +227,52 @@ pub mod sdk {
                 scrub_stacktrace(stack);
             }
         }
+        for thread in &mut event.threads.values {
+            for stack in [&mut thread.stacktrace, &mut thread.raw_stacktrace]
+                .into_iter()
+                .flatten()
+            {
+                scrub_stacktrace(stack);
+            }
+        }
+        if let Some(stack) = &mut event.stacktrace {
+            scrub_stacktrace(stack);
+        }
+    }
+
+    /// Remove credentials from an event, keep everything that explains the
+    /// failure, and name the service in a tag.
+    pub fn scrub_server_event(
+        service_label: &str,
+        mut event: Event<'static>,
+    ) -> Option<Event<'static>> {
+        let log_entry = event.logentry.take().map(|entry| entry.message);
+        event.message = event.message.or(log_entry);
+        scrub_optional(&mut event.message);
+        scrub_optional(&mut event.transaction);
+        scrub_optional(&mut event.culprit);
+        event.request = event.request.map(scrub_request);
+        event.user = event.user.and_then(|user| user.id).map(|id| User {
+            id: Some(id),
+            ..User::default()
+        });
+        scrub_map(&mut event.extra);
+        scrub_contexts(&mut event.contexts);
+        for (key, value) in &mut event.tags {
+            *value = if is_secret_key(key) {
+                REDACTED.to_owned()
+            } else {
+                scrub_text(value)
+            };
+        }
+        event
+            .tags
+            .insert("service".to_owned(), service_label.to_owned());
+        for breadcrumb in &mut event.breadcrumbs.values {
+            scrub_optional(&mut breadcrumb.message);
+            scrub_map(&mut breadcrumb.data);
+        }
+        scrub_stacks(&mut event);
         Some(event)
     }
 
@@ -323,36 +389,91 @@ mod tests {
 
     #[cfg(feature = "sentry-sdk")]
     #[test]
-    fn scrubs_server_event_fields_and_stack_locals() -> Result<(), serde_json::Error> {
-        let input = serde_json::json!({
+    fn keeps_event_details_and_removes_credentials() -> Result<(), serde_json::Error> {
+        let event = serde_json::from_value(serde_json::json!({
             "logger": "charts::storage",
-            "message": "private input",
-            "extra": {"secret": "private"},
-            "exception": {
-                "values": [{
-                    "type": "Error",
-                    "value": "private message",
-                    "stacktrace": {
-                        "frames": [{
-                            "function": "run",
-                            "abs_path": "/private/path",
-                            "vars": {"token": "private-token"},
-                            "context_line": "private-source"
-                        }]
-                    }
-                }]
+            "message": "upload of chart scout failed: password=hunter2",
+            "user": {"id": "42", "email": "a@example.test", "ip_address": "192.0.2.1"},
+            "request": {
+                "url": "https://charts.example.test/api?token=abc&page=2",
+                "method": "POST",
+                "data": "body",
+                "headers": {"x-any": "1"},
+                "cookies": "a=1"
             },
-            "threads": {"values": [{"id": 1, "name": "private-thread"}]}
-        });
-        let event = serde_json::from_value(input)?;
-        let scrubbed = super::sdk::scrub_server_event("Charts", event);
-        assert!(scrubbed.as_ref().is_some_and(|item| {
-            item.extra.is_empty()
-                && item.message.as_deref() == Some("Charts error in charts::storage")
-        }));
-        let output = serde_json::to_string(&scrubbed)?;
-        assert!(!output.contains("private"));
-        assert!(output.contains("run"));
+            "tags": {"route": "/api/charts", "api_key": "abc"},
+            "extra": {"nested": {"token": "abc", "chart": "scout"}},
+            "contexts": {
+                "Rust Tracing Fields": {"type": "unknown", "requestId": "r-1", "secret": "abc"},
+                "response": {"type": "response", "cookies": "a=1"}
+            },
+            "breadcrumbs": {"values": [
+                {"message": "sent Bearer abc", "data": {"token": "abc", "path": "/a"}}
+            ]},
+            "exception": {"values": [
+                {"type": "SqliteError", "value": "database is locked"},
+                {
+                    "type": "UploadError",
+                    "value": "connect postgres://app:hunter2@db/app",
+                    "stacktrace": {"frames": [{
+                        "function": "run",
+                        "abs_path": "/src/main.rs",
+                        "vars": {"body": "local"}
+                    }]}
+                }
+            ]},
+            "threads": {"values": [{
+                "name": "worker",
+                "stacktrace": {"frames": [{"function": "poll", "vars": {"body": "local"}}]}
+            }]}
+        }))?;
+        let scrubbed = serde_json::to_value(super::sdk::scrub_server_event("Charts", event))?;
+        assert_eq!(
+            scrubbed["message"],
+            "upload of chart scout failed: password=[REDACTED]"
+        );
+        assert_eq!(scrubbed["user"], serde_json::json!({"id": "42"}));
+        assert_eq!(scrubbed["request"]["method"], "POST");
+        assert_eq!(
+            scrubbed["tags"],
+            serde_json::json!({
+                "route": "/api/charts", "api_key": "[REDACTED]", "service": "Charts"
+            })
+        );
+        assert_eq!(
+            scrubbed["extra"]["nested"],
+            serde_json::json!({"token": "[REDACTED]", "chart": "scout"})
+        );
+        assert_eq!(
+            scrubbed["contexts"]["Rust Tracing Fields"]["requestId"],
+            "r-1"
+        );
+        assert_eq!(
+            scrubbed["exception"]["values"][0]["value"],
+            "database is locked"
+        );
+        assert_eq!(
+            scrubbed["exception"]["values"][1]["value"],
+            "connect postgres://[REDACTED]@db/app"
+        );
+        assert_eq!(
+            scrubbed["exception"]["values"][1]["stacktrace"]["frames"][0]["abs_path"],
+            "/src/main.rs"
+        );
+        assert_eq!(scrubbed["threads"]["values"][0]["name"], "worker");
+        let text = scrubbed.to_string();
+        for gone in [
+            "abc",
+            "hunter2",
+            "body",
+            "x-any",
+            "cookies",
+            "local",
+            "example.test\"",
+            "192.0.2.1",
+        ] {
+            assert!(!text.contains(gone), "event still holds {gone}: {text}");
+        }
         Ok(())
     }
 }

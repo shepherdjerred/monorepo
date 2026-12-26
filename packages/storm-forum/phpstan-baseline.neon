@@ -4189,97 +4189,97 @@ parameters:
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Function stormForumParseSpoolLine() should return array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string} but returns non-empty-array<mixed, mixed>.'
+			rawMessage: 'Function stormForumParseSpoolLine() should return array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...} but returns non-empty-array.'
 			identifier: return.type
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Function stormForumReportableErrorsBatch() should return array{latest: int, anchor: string|null, boundary_latest: string|null, boundary_anchor: string|null, errors: list<array<string, mixed>>} but returns array{latest: int, anchor: mixed, boundary_latest: string|null, boundary_anchor: string|null, errors: list<array{source: ''addon_boundary'', boundary_id: string, exception_date: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}|array{source: ''xf_error_log'', error_id: int, exception_date: int, filename: string, line: int, anchor: string}>}.'
+			rawMessage: 'Function stormForumReportableErrorsBatch() should return array{latest: int, anchor: string|null, boundary_latest: string|null, boundary_anchor: string|null, errors: list<array<string, mixed>>} but returns array{latest: int, anchor: mixed, boundary_latest: string|null, boundary_anchor: string|null, errors: list<array{source: ''addon_boundary'', boundary_id: string, exception_date: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}|array{source: ''xf_error_log'', error_id: int, exception_date: int, filename: string, line: int, exceptions: list<array{type: string, message: string, frames: list<array{file: string|null, line: int, function: string|null}>}>, anchor: string}>}.'
 			identifier: return.type
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''entrypoint'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'entrypoint' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''exception_class'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'exception_class' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''filename'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'filename' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''id'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'id' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''line'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'line' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''occurred_at'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'occurred_at' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''origin'' might not exist on non-empty-array<mixed, mixed>.'
+			rawMessage: Offset 'origin' might not exist on non-empty-array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset ''schema'' might not exist on array<mixed, mixed>.'
+			rawMessage: Offset 'schema' might not exist on array.
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset int might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset int might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset int<0, max> might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset int<0, max> might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 6
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset int<0, max> might not exist on non-empty-list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset int<0, max> might not exist on non-empty-list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset int<1, max> might not exist on non-empty-list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset int<1, max> might not exist on non-empty-list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Offset int<200, max> might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset int<200, max> might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: runtime/reportable-errors-lib.php
 
 		-
-			rawMessage: 'Parameter #1 $record of function stormForumBoundaryAnchor expects array{id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}, array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string} given.'
+			rawMessage: 'Parameter #1 $record of function stormForumBoundaryAnchor expects array{id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}, array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...} given.'
 			identifier: argument.type
 			count: 7
 			path: runtime/reportable-errors-lib.php
@@ -5155,55 +5155,55 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:233::anchor() has parameter $row with no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:238::anchor() has parameter $row with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:233::fetchAll() has parameter $params with no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:238::fetchAll() has parameter $params with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:233::fetchAll() return type has no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:238::fetchAll() return type has no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:233::fetchOne() has parameter $params with no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:238::fetchOne() has parameter $params with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:233::fetchRow() has parameter $params with no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:238::fetchRow() has parameter $params with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:233::fetchRow() return type has no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:238::fetchRow() return type has no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:379::fetchAll() has parameter $params with no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:387::fetchAll() has parameter $params with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:379::fetchAll() return type has no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:387::fetchAll() return type has no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Method class@anonymous/test/error-attribution.php:379::fetchOne() has parameter $params with no value type specified in iterable type array.'
+			rawMessage: 'Method class@anonymous/test/error-attribution.php:387::fetchOne() has parameter $params with no value type specified in iterable type array.'
 			identifier: missingType.iterableValue
 			count: 1
 			path: test/error-attribution.php
@@ -5221,7 +5221,7 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset ''entrypoint'' might not exist on array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}|null.'
+			rawMessage: 'Offset ''entrypoint'' might not exist on array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}|null.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: test/error-attribution.php
@@ -5239,7 +5239,7 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset ''exception_class'' might not exist on array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}|null.'
+			rawMessage: 'Offset ''exception_class'' might not exist on array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}|null.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: test/error-attribution.php
@@ -5281,7 +5281,7 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset 0 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset 0 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 3
 			path: test/error-attribution.php
@@ -5299,7 +5299,7 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset 1 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset 1 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 2
 			path: test/error-attribution.php
@@ -5317,19 +5317,19 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset 2 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset 2 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 4
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset 205 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset 205 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 2
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset 206 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset 206 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 1
 			path: test/error-attribution.php
@@ -5341,13 +5341,13 @@ parameters:
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Offset 3 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}>.'
+			rawMessage: 'Offset 3 might not exist on list<array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...}>.'
 			identifier: offsetAccess.notFound
 			count: 4
 			path: test/error-attribution.php
 
 		-
-			rawMessage: 'Parameter #1 $record of function stormForumBoundaryAnchor expects array{id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}, array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string} given.'
+			rawMessage: 'Parameter #1 $record of function stormForumBoundaryAnchor expects array{id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string}, array{schema: int, id: string, occurred_at: int, filename: string, line: int, entrypoint: string, origin: string, exception_class: string, ...} given.'
 			identifier: argument.type
 			count: 2
 			path: test/error-attribution.php
