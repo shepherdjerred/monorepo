@@ -7,5 +7,20 @@ import { securityHubClient } from "@shepherdjerred/security/hub-client";
 
 import type { ClientModule } from "#client/platform/module.ts";
 
-export const securityClientModule: ClientModule =
-  securityHubClient satisfies ClientModule;
+export const securityClientModule: ClientModule = {
+  ...securityHubClient,
+  nav: securityHubClient.nav.map((item) =>
+    item.path === ""
+      ? {
+          ...item,
+          label: "Security",
+          group: "Security & Storm",
+          sidebarOrder: 10,
+        }
+      : {
+          ...item,
+          group: "Security & Storm",
+          sidebar: false,
+        },
+  ),
+} satisfies ClientModule;

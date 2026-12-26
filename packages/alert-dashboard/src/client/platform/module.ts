@@ -42,6 +42,17 @@ export type ModuleNavItem = {
   readonly path: string;
   /** Extra words the command palette matches besides the label and group. */
   readonly keywords?: readonly string[];
+  /**
+   * Whether the entry appears in the left sidebar (`true` by default). Set to
+   * `false` for secondary pages that remain reachable by URL, internal links,
+   * and the command palette without crowding the sidebar.
+   */
+  readonly sidebar?: boolean;
+  /**
+   * Sort key within the entry's sidebar group (ascending; unset entries keep
+   * declaration order after explicitly ordered entries).
+   */
+  readonly sidebarOrder?: number;
 };
 
 export type ModuleCommandContext = {
@@ -100,6 +111,9 @@ export type ResolvedNavItem = {
   /** Absolute link target. */
   readonly to: string;
   readonly keywords?: readonly string[];
+  /** Whether the entry is rendered in the sidebar (`true` by default). */
+  readonly sidebar: boolean;
+  readonly sidebarOrder?: number;
 };
 
 export type ResolvedNavGroup = {
@@ -210,6 +224,14 @@ function checkRelativePath(module: ClientModule, path: string): void {
     );
 }
 
+export type ResolveModulesOptions = {
+  /**
+   * Explicit ordering of sidebar group headings. Groups not listed here are
+   * appended after listed groups in first-appearance order.
+   */
+  readonly groupOrder?: readonly string[];
+};
+
 /**
  * Validate a module list and flatten its nav entries into absolute links. A
  * broken composition fails at startup rather than as a nav link that leads
@@ -217,12 +239,13 @@ function checkRelativePath(module: ClientModule, path: string): void {
  */
 export function resolveModules(
   modules: readonly ClientModule[],
+  options?: ResolveModulesOptions,
 ): ModuleRegistry {
   const seenIds = new Set<string>();
   for (const module of modules) checkIdentity(module, seenIds);
   checkBasePaths(modules);
   const nav = resolveNav(modules);
-  return { modules, nav, navGroups: groupNav(nav) };
+  return { modules, nav, navGroups: groupNav(nav, options?.groupOrder) };
 }
 
 /**
@@ -265,20 +288,48 @@ function resolveNav(modules: readonly ClientModule[]): ResolvedNavItem[] {
         group,
         icon: item.icon,
         to,
+        sidebar: item.sidebar ?? true,
+        ...(item.sidebarOrder === undefined
+          ? {}
+          : { sidebarOrder: item.sidebarOrder }),
         ...(item.keywords === undefined ? {} : { keywords: item.keywords }),
       };
     }),
   );
 }
 
-function groupNav(nav: readonly ResolvedNavItem[]): ResolvedNavGroup[] {
+function groupNav(
+  nav: readonly ResolvedNavItem[],
+  groupOrder?: readonly string[],
+): ResolvedNavGroup[] {
   const groups = new Map<string, ResolvedNavItem[]>();
   for (const item of nav) {
+    if (!item.sidebar) continue;
     const items = groups.get(item.group) ?? [];
     items.push(item);
     groups.set(item.group, items);
   }
-  return [...groups].map(([label, items]) => ({ label, items }));
+  const orderedLabels: string[] = [];
+  if (groupOrder !== undefined) {
+    for (const label of groupOrder) {
+      if (groups.has(label)) orderedLabels.push(label);
+    }
+  }
+  for (const label of groups.keys()) {
+    if (!orderedLabels.includes(label)) orderedLabels.push(label);
+  }
+  return orderedLabels.map((label) => {
+    const items = groups.get(label) ?? [];
+    const sorted = items
+      .map((item, index) => ({ item, index }))
+      .toSorted((a, b) => {
+        const orderA = a.item.sidebarOrder ?? Number.POSITIVE_INFINITY;
+        const orderB = b.item.sidebarOrder ?? Number.POSITIVE_INFINITY;
+        return orderA === orderB ? a.index - b.index : orderA - orderB;
+      })
+      .map(({ item }) => item);
+    return { label, items: sorted };
+  });
 }
 
 /** A module's basePath owns its whole first segment; no two modules share one. */

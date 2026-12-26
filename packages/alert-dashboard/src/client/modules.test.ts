@@ -33,7 +33,7 @@ describe("the composed module registry", () => {
     expect(prepared.nav.map((item) => item.to)).not.toContain("/experiments");
   });
 
-  it("groups the primary navigation under Ops, Alerts, The Storm, and Security", () => {
+  it("groups the primary navigation into 5 groups (Overview, Operations, Engineering, AI & Agents, Security & Storm)", () => {
     expect(
       registry.navGroups.map((group) => ({
         label: group.label,
@@ -41,68 +41,69 @@ describe("the composed module registry", () => {
       })),
     ).toEqual([
       {
-        label: "Ops",
+        label: "Overview",
+        items: ["Home /", "Investigate /investigate"],
+      },
+      {
+        label: "Operations",
         items: [
-          "Home /",
-          "Investigate /investigate",
-          "Cluster /cluster",
-          "Services /services",
-          "Monorepo /monorepo",
-          "Code review /code-review",
-          "Flow /flow",
-          "Renovate /renovate",
-          "Product /product",
-          "Maintenance /maintenance",
-          "Review /review",
+          "Alerts /alerts",
+          "Incidents /incidents",
           "Reports /reports",
+          "Maintenance /maintenance",
+          "System /system",
+        ],
+      },
+      {
+        label: "Engineering",
+        items: [
+          "Flow /flow",
           "Merge /merge",
+          "Renovate /renovate",
+          "Code review /code-review",
+          "Monorepo /monorepo",
+        ],
+      },
+      {
+        label: "AI & Agents",
+        items: [
           "Agents /agents",
-          "Browsers /browsers",
           "LLM Console /llm",
+          "Browsers /browsers",
           "Experiments /experiments",
         ],
       },
       {
-        label: "Alerts",
+        label: "Security & Storm",
         items: [
-          "Active /alerts",
-          "House /house",
-          "History /history",
-          "System /system",
-          "Incidents /incidents",
+          "Security /security",
+          "The Storm /the-storm",
+          "Promotion /promotion",
         ],
-      },
-      {
-        label: "The Storm",
-        items: ["Overview /the-storm", "Promotion /promotion"],
-      },
-      {
-        label: "Security",
-        items: ["Attack surface /security", "Findings /security/findings"],
       },
     ]);
   });
 
-  it("lists every module's navigation entries in module declaration order, with full names", () => {
+  it("keeps every route in registry.nav for the command palette, including secondary pages hidden from the sidebar", () => {
     expect(registry.nav.map((item) => item.title)).toEqual([
       "Home",
       "Investigate",
-      "Cluster",
-      "Services",
-      "Monorepo",
-      "Code review",
+      "Active alerts",
+      "Reports",
+      "Maintenance",
+      "System",
       "Flow",
       "Renovate",
-      "Product",
-      "Maintenance",
-      "Review",
-      "Reports",
-      "Active alerts",
-      "House",
-      "History",
-      "System",
+      "Code review",
+      "Monorepo",
       "The Storm overview",
       "Promotion",
+      "Cluster",
+      "Services",
+      "Product",
+      "Review",
+      "House",
+      "History",
       "Open incidents",
       "Merge queue",
       "Agents",
@@ -166,6 +167,57 @@ describe("module validation", () => {
       "Notes: Notes archive",
       "Notes: Entries",
     ]);
+  });
+
+  it("omits sidebar: false entries from navGroups while keeping them in nav, and applies groupOrder and sidebarOrder", () => {
+    const resolved = resolveModules(
+      [
+        core,
+        module({
+          nav: [
+            {
+              label: "Second",
+              group: "Beta",
+              icon: GaugeIcon,
+              path: "second",
+              sidebarOrder: 20,
+            },
+            {
+              label: "Hidden",
+              group: "Beta",
+              icon: GaugeIcon,
+              path: "hidden",
+              sidebar: false,
+            },
+            {
+              label: "First",
+              group: "Beta",
+              icon: GaugeIcon,
+              path: "first",
+              sidebarOrder: 10,
+            },
+            {
+              label: "AlphaItem",
+              group: "Alpha",
+              icon: GaugeIcon,
+              path: "alpha",
+            },
+          ],
+        }),
+      ],
+      { groupOrder: ["Alpha", "Beta"] },
+    );
+    expect(
+      resolved.navGroups.map((group) => ({
+        label: group.label,
+        items: group.items.map((item) => item.label),
+      })),
+    ).toEqual([
+      { label: "Alpha", items: ["AlphaItem"] },
+      { label: "Beta", items: ["First", "Second"] },
+      { label: "Notes", items: ["Notes"] },
+    ]);
+    expect(resolved.nav.map((item) => item.to)).toContain("/notes/hidden");
   });
 
   it("rejects a blank nav group", () => {
@@ -259,12 +311,18 @@ describe("module validation", () => {
 describe("resolveActiveNavTarget", () => {
   it("picks the single most-specific matching sidebar item", () => {
     expect(resolveActiveNavTarget("/", registry.navGroups)).toBe("/");
-    expect(resolveActiveNavTarget("/history", registry.navGroups)).toBe(
-      "/history",
+    expect(resolveActiveNavTarget("/system", registry.navGroups)).toBe(
+      "/system",
     );
     expect(
-      resolveActiveNavTarget("/services/scout-for-lol", registry.navGroups),
-    ).toBe("/services");
+      resolveActiveNavTarget("/incidents/INC-12", registry.navGroups),
+    ).toBe("/incidents");
+    expect(resolveActiveNavTarget("/llm/traces", registry.navGroups)).toBe(
+      "/llm",
+    );
+    expect(
+      resolveActiveNavTarget("/browsers/reports/rep-1", registry.navGroups),
+    ).toBe("/browsers");
     expect(resolveActiveNavTarget("/security", registry.navGroups)).toBe(
       "/security",
     );
@@ -273,16 +331,22 @@ describe("resolveActiveNavTarget", () => {
     );
     expect(
       resolveActiveNavTarget("/security/findings", registry.navGroups),
-    ).toBe("/security/findings");
+    ).toBe("/security");
     expect(
       resolveActiveNavTarget("/security/findings/", registry.navGroups),
-    ).toBe("/security/findings");
+    ).toBe("/security");
     expect(
       resolveActiveNavTarget("/security/monorepo", registry.navGroups),
     ).toBe("/security");
     expect(
       resolveActiveNavTarget("/security/monorepo/findings", registry.navGroups),
     ).toBe("/security");
+    expect(
+      resolveActiveNavTarget("/history", registry.navGroups),
+    ).toBeUndefined();
+    expect(
+      resolveActiveNavTarget("/services/scout-for-lol", registry.navGroups),
+    ).toBeUndefined();
     expect(
       resolveActiveNavTarget("/security-other", registry.navGroups),
     ).toBeUndefined();

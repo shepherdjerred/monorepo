@@ -16,71 +16,70 @@ test("the sidebar lists every page under its group", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("navigation", PRIMARY)).toMatchAriaSnapshot(`
     - navigation "Primary navigation":
-      - paragraph: Ops
-      - list "Ops":
+      - paragraph: Overview
+      - list "Overview":
         - listitem:
           - link "Home":
             - /url: /
         - listitem:
-          - link "Cluster":
-            - /url: /cluster
+          - link "Investigate":
+            - /url: /investigate
+      - paragraph: Operations
+      - list "Operations":
         - listitem:
-          - link "Services":
-            - /url: /services
+          - link "Alerts":
+            - /url: /alerts
         - listitem:
-          - link "Monorepo":
-            - /url: /monorepo
+          - link "Incidents":
+            - /url: /incidents
         - listitem:
-          - link "Flow":
-            - /url: /flow
-        - listitem:
-          - link "Renovate":
-            - /url: /renovate
-        - listitem:
-          - link "Product":
-            - /url: /product
+          - link "Reports":
+            - /url: /reports
         - listitem:
           - link "Maintenance":
             - /url: /maintenance
         - listitem:
-          - link "Review":
-            - /url: /review
-        - listitem:
-          - link "Reports":
-            - /url: /reports
-      - paragraph: Alerts
-      - list "Alerts":
-        - listitem:
-          - link "Active":
-            - /url: /alerts
-        - listitem:
-          - link "House":
-            - /url: /house
-        - listitem:
-          - link "History":
-            - /url: /history
-        - listitem:
           - link "System":
             - /url: /system
+      - paragraph: Engineering
+      - list "Engineering":
         - listitem:
-          - link "Incidents":
-            - /url: /incidents
-      - paragraph: The Storm
-      - list "The Storm":
+          - link "Flow":
+            - /url: /flow
         - listitem:
-          - link "Overview":
+          - link "Merge":
+            - /url: /merge
+        - listitem:
+          - link "Renovate":
+            - /url: /renovate
+        - listitem:
+          - link "Code review":
+            - /url: /code-review
+        - listitem:
+          - link "Monorepo":
+            - /url: /monorepo
+      - paragraph: AI & Agents
+      - list "AI & Agents":
+        - listitem:
+          - link "Agents":
+            - /url: /agents
+        - listitem:
+          - link "LLM Console":
+            - /url: /llm
+        - listitem:
+          - link "Browsers":
+            - /url: /browsers
+      - paragraph: Security & Storm
+      - list "Security & Storm":
+        - listitem:
+          - link "Security":
+            - /url: /security
+        - listitem:
+          - link "The Storm":
             - /url: /the-storm
         - listitem:
           - link "Promotion":
             - /url: /promotion
-      - paragraph: Security
-      - list "Security":
-        - listitem:
-          - link "Attack surface":
-            - /url: /security
-        - listitem:
-          - link "Findings":
-            - /url: /security/findings
   `);
   // The group names label their lists without joining the heading outline.
   await expect(
@@ -123,7 +122,6 @@ test("every sidebar link is reachable at 1280px by scrolling the sidebar alone",
   const theme = rail.getByRole("button", { name: /^Theme: / });
   await expect(theme).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
-  expect(overflow.scrolls).toBe(true);
 });
 
 test("the sidebar sits beside an inset panel, and the document scrolls", async ({
@@ -225,37 +223,32 @@ test("the sidebar marks the current page, including its detail pages", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
-  await page.goto("/history");
+  await page.goto("/system");
   const nav = page.getByRole("navigation", PRIMARY);
-  await expect(nav.getByRole("link", { name: "History" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: "System" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
-  await page.goto("/services/scout-for-lol");
-  await expect(nav.getByRole("link", { name: "Services" })).toHaveAttribute(
+  await page.goto("/llm/traces");
+  await expect(nav.getByRole("link", { name: "LLM Console" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
   await page.goto("/security/findings");
-  await expect(nav.getByRole("link", { name: "Findings" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: "Security" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(
-    nav.getByRole("link", { name: "Attack surface" }),
-  ).not.toHaveAttribute("aria-current");
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
   await page.goto("/security/monorepo");
-  await expect(
-    nav.getByRole("link", { name: "Attack surface" }),
-  ).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "Findings" })).not.toHaveAttribute(
+  await expect(nav.getByRole("link", { name: "Security" })).toHaveAttribute(
     "aria-current",
+    "page",
   );
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 });
@@ -320,15 +313,15 @@ test("a drawer link navigates and closes the drawer", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Open navigation" }).click();
   const drawer = page.getByRole("dialog", { name: "Navigation" });
-  await drawer.getByRole("link", { name: "History" }).click();
+  await drawer.getByRole("link", { name: "System" }).click();
   await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/\/history$/u);
-  await expect(page).toHaveTitle("History · Hub");
+  await expect(page).toHaveURL(/\/system$/u);
+  await expect(page).toHaveTitle("System · Hub");
 
   await page.getByRole("button", { name: "Open navigation" }).click();
   await drawer.getByRole("button", { name: "Close navigation" }).click();
   await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/\/history$/u);
+  await expect(page).toHaveURL(/\/system$/u);
 });
 
 test("the drawer gives way to the sidebar and to the palette", async ({

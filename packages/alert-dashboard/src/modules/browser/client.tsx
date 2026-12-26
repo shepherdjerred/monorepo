@@ -99,11 +99,12 @@ export const browsersClientModule: ClientModule = {
   basePath: "/browsers",
   nav: [
     {
-      group: "Ops",
+      group: "AI & Agents",
       label: "Browsers",
       title: "Browsers",
       path: "",
       icon: GlobeIcon,
+      sidebarOrder: 30,
       keywords: [
         "browser",
         "chromium",
