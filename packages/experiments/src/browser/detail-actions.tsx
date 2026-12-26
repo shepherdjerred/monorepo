@@ -25,6 +25,11 @@ export const ACTIONS = {
     submit: "Start experiment",
     success: "Experiment started.",
   },
+  discard: {
+    title: "Discard draft",
+    submit: "Discard draft",
+    success: "Draft discarded.",
+  },
   amend: {
     title: "Amend plan",
     submit: "Save amendment",
@@ -63,6 +68,19 @@ function ActionFields({
           Start the saved draft and keep a copy of the current plan for review.
         </p>
       );
+    case "discard":
+      return (
+        <>
+          <p>
+            Discard this draft experiment. It will remain in the audit history
+            and can no longer be edited or started.
+          </p>
+          <TextArea
+            label="Why are you discarding this draft? (optional)"
+            name="reason"
+          />
+        </>
+      );
     case "amend":
       return (
         <>
@@ -90,6 +108,10 @@ function actionPayload(
   switch (action) {
     case "start":
       return {};
+    case "discard": {
+      const reason = fieldText(form, "reason");
+      return reason === "" ? {} : { reason };
+    }
     case "amend":
       return { rationale: fieldText(form, "rationale"), plan: readPlan(form) };
     case "link":
@@ -159,6 +181,7 @@ function ExperimentActionForm({
       <FormActions
         submit={ACTIONS[action].submit}
         pending={mutation.isPending}
+        {...(action === "discard" ? { pendingLabel: "Discarding…" } : {})}
         cancel={
           <Button
             type="button"

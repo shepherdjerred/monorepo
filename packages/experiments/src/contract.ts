@@ -6,13 +6,19 @@ export const EXPERIMENTS_OPERATOR_HEADER = "X-Experiments-Operator";
 export const EXPERIMENTS_MAX_BODY_BYTES = 384 * 1024;
 
 export const ExperimentIdSchema = z.uuid().toLowerCase();
-export const ExperimentStatusSchema = z.enum(["draft", "running", "decided"]);
+export const ExperimentStatusSchema = z.enum([
+  "draft",
+  "running",
+  "decided",
+  "discarded",
+]);
 export const ExperimentViewSchema = z.enum([
   "all",
   "due",
   "running",
   "drafts",
   "decided",
+  "discarded",
 ]);
 export const ExperimentDecisionSchema = z.enum([
   "keep",
@@ -85,6 +91,11 @@ export const ExperimentEventSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...attribution, kind: z.literal("created") }),
   z.strictObject({ ...attribution, kind: z.literal("edited") }),
   z.strictObject({ ...attribution, kind: z.literal("started") }),
+  z.strictObject({
+    ...attribution,
+    kind: z.literal("discarded"),
+    reason: requiredText.optional(),
+  }),
   z.strictObject({
     ...attribution,
     kind: z.literal("amendment"),
@@ -171,6 +182,10 @@ export const EditExperimentSchema = z
     "Provide at least one draft change",
   );
 export const StartExperimentSchema = z.strictObject(mutation);
+export const DiscardExperimentSchema = z.strictObject({
+  ...mutation,
+  reason: requiredText.optional(),
+});
 export const AmendExperimentSchema = z.strictObject({
   ...mutation,
   rationale: requiredText,

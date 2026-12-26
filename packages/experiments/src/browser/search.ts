@@ -12,6 +12,7 @@ export const ExperimentViewSchema = z.enum([
   "running",
   "drafts",
   "decided",
+  "discarded",
 ]);
 
 /** `?view=` (the status tab) and `?q=` (the search text). */

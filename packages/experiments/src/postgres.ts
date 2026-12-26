@@ -163,6 +163,7 @@ export function createPostgresExperimentStore(
         drafts: "draft",
         running: "running",
         decided: "decided",
+        discarded: "discarded",
       } as const;
       const where: Prisma.ExperimentRecordWhereInput =
         view === "due"
