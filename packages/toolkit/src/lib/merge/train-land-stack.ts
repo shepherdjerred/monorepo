@@ -30,7 +30,6 @@ export type EntryLandIO = {
   main: () => Promise<string>;
   put: PutMerge;
   mergeCommit: (pr: number) => Promise<string | null>;
-  /** Store one landing step in Hub. False means Hub did not store it. */
   record: (step: Omit<MergeTrainDispatch, "kind">) => Promise<boolean>;
   sleep: (ms: number) => Promise<void>;
   readMergedCommits: (
