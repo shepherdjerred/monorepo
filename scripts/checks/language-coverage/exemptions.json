@@ -424,7 +424,6 @@
     "typescript|lint": {
       "closes": "A2: workspaces lint . instead of a path list; A3: TypeScript no lint reaches",
       "files": {
-        ".": 1,
         "packages/agents": 1,
         "packages/astro-opengraph-images": 4,
         "packages/better-skill-capped": 1,

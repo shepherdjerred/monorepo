@@ -61,12 +61,20 @@ export function oxlintRuns(workspace: Workspace): OxlintRun[] {
   const runs: OxlintRun[] = [];
   for (const command of workspace.commands) {
     if (/\btools\/lint-ci-scripts\.ts\b/u.test(command)) {
-      // scripts/tools/lint-ci-scripts.ts: oxlint-run from ci/ over ci/scripts.
-      runs.push({
-        base: "ci",
-        config: "scripts/oxlint.config.ts",
-        targets: ["scripts"],
-      });
+      // scripts/tools/lint-ci-scripts.ts: oxlint-run from ci/ over ci/scripts
+      // and from the repository root over vitest.config.ts.
+      runs.push(
+        {
+          base: "ci",
+          config: "scripts/oxlint.config.ts",
+          targets: ["scripts"],
+        },
+        {
+          base: "",
+          config: "scripts/oxlint.config.ts",
+          targets: ["vitest.config.ts"],
+        },
+      );
       continue;
     }
     const match = /(?:^|\s)(?:oxlint-run|\S*\/oxlint-run\.js)\s(.*)$/u.exec(
