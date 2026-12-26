@@ -2026,7 +2026,8 @@ with the earliest safe time including the community interval and buffer.
 This records the deadline without inventing a workflow receipt. It also
 acknowledges a previously filtered attempt for that specific destination.
 
-The account makes one scheduled Reddit post a day. Each sweep picks two due
+The account aims for one public scheduled Reddit post a day and sends at most three,
+counting removed and unconfirmed ones. Each sweep picks two due
 communities: the one that waited longest posts first, and the one with the best
 share of posts that stayed up is the backup. The backup starts an hour later. It
 opens today's post in a signed-out browser and stands down when that post is
@@ -2065,7 +2066,9 @@ itself. The agent must inspect the resulting page to establish actual access.
 `runStormPromotion({ targetId, mode })` accepts `run`, `preview`, or `reconcile`.
 The stable Workflow ID is `storm-promotion/<targetId>`.
 
-The production dispatcher uses Pacific sweeps at 08:00, 12:00, 16:00 and 20:00.
+The production dispatcher uses Pacific sweeps at 08:00, 12:00, 16:00, 18:00
+and 20:00. The 18:00 sweep picks up daily sources whose 16:00 run failed or whose
+cooldown had not ended.
 Daily and less frequent sources are assigned in the 16:00–20:00 window;
 a durable Workflow timer waits for a source's recorded cooldown within that
 window. Fast sources allow at most four attempted publications per Pacific day.
@@ -2496,7 +2499,7 @@ allowance; defaults are an empty target list, 80 steps, 15 minutes and $10 month
 solver spending. Both declared Schedules start paused. An authenticated publishing
 canary and its receipt are separate acceptance requirements before activation.
 
-The dispatch schedule selects 08:00, 12:00, 16:00 and 20:00 Pacific sweeps.
+The dispatch schedule selects 08:00, 12:00, 16:00, 18:00 and 20:00 Pacific sweeps.
 Daily and less-frequent sources use 16:00–20:00, with durable Workflow timers
 waiting for a stored cooldown within that window. Scheduled actions recheck the
 window before mutation. Source cooldowns and four-attempt daily limits remain

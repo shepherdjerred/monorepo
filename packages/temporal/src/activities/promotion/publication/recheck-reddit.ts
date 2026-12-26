@@ -4,7 +4,10 @@ import {
   readRedditPromotionAccount,
   recoverClosedRedditOwner,
 } from "#activities/promotion/reddit-outreach/ownership.ts";
-import { isRedditPost } from "#shared/promotion/cadence.ts";
+import {
+  isRedditPost,
+  REDDIT_POSTS_PER_DAY,
+} from "#shared/promotion/cadence.ts";
 import {
   assertPromotionOwnership,
   readPromotionState,
@@ -107,10 +110,29 @@ export async function redditAccountDeferral(
   if (account.owner !== null)
     return "The Reddit promotion account is already owned";
   if (!input.scheduled || !isRedditPost(target)) return null;
+  if ((await redditPostsToday(store)) >= REDDIT_POSTS_PER_DAY)
+    return `Reddit already got ${String(REDDIT_POSTS_PER_DAY)} posts today`;
   const posted = await visibleRedditPostToday(input);
   return posted === null
     ? null
     : `Today's Reddit post is already up: ${posted}`;
+}
+
+/** Counts every post sent today, including removed and unconfirmed ones. */
+export async function redditPostsToday(store: PromotionStore): Promise<number> {
+  const today = promotionSpendDay(new Date());
+  const states = await Promise.all(
+    promotionManifest.targets
+      .filter((target) => isRedditPost(target))
+      .map((target) => readPromotionState(store, target.id)),
+  );
+  return states
+    .flatMap((state) => state.attempts)
+    .filter(
+      (attempt) =>
+        attempt.status !== "no-action" &&
+        promotionSpendDay(new Date(attempt.attemptedAt)) === today,
+    ).length;
 }
 
 /** Names today's Reddit post in another community when the public can see it. */

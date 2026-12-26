@@ -5,7 +5,11 @@ import type {
 import { promotionDispatchAt } from "#shared/promotion/model.ts";
 import { PROMOTION_TIMEZONE } from "./execution-health.ts";
 
-export const PROMOTION_SWEEP_HOURS = [8, 12, 16, 20] as const;
+/**
+ * Daily targets post from 16:00 to 20:00. The 18:00 sweep picks up those whose
+ * 16:00 run failed or whose interval had not ended yet.
+ */
+export const PROMOTION_SWEEP_HOURS = [8, 12, 16, 18, 20] as const;
 export const REDDIT_OUTREACH_INTERVAL_MS = 5 * 60_000;
 
 /** Preferred times add constraints; they never shorten the source's actual cooldown. */
@@ -61,6 +65,8 @@ export function promotionWindow(
   };
 }
 
+/** Reddit removes posts more often from an account that posts a lot. */
+export const REDDIT_POSTS_PER_DAY = 3;
 export const REDDIT_BACKUP_DELAY_MS = 60 * 60_000;
 
 export function isRedditPost(target: PromotionTarget): boolean {
