@@ -908,3 +908,21 @@ test("decodePowerShellCapture reads Windows PowerShell 5.1 UTF-16LE output", () 
   expect(decodePowerShellCapture(bytes)).toBe(text);
   expect(decodePowerShellCapture(new TextEncoder().encode(text))).toBe(text);
 });
+
+test("unelevated PowerShell helper avoids chezmoi run_ prefix and is ignored off Windows", async () => {
+  const binDir = path.join(import.meta.dirname, "../../bin");
+  const entries = await readdir(binDir);
+  expect(entries).toContain("update_windows_unelevated.ps1");
+  expect(entries.filter((name) => /^run_.*\.ps1$/u.test(name))).toEqual([]);
+
+  const tsSource = await Bun.file(
+    path.join(binDir, "update_windows_unelevated.ts"),
+  ).text();
+  expect(tsSource).toContain('"update_windows_unelevated.ps1"');
+  expect(tsSource).not.toContain('"run_unelevated.ps1"');
+
+  const ignoreFile = await Bun.file(
+    path.join(import.meta.dirname, "../../.chezmoiignore"),
+  ).text();
+  expect(ignoreFile).toContain("bin/update_windows_unelevated.ps1");
+});
