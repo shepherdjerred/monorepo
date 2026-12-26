@@ -859,7 +859,9 @@
     },
     "packages/test-engine": {
       // check-architecture loads this config by filename from the package root.
-      "entry": ["architecture.config.ts"]
+      // The architecture fixtures are deliberately unimported production-invalid
+      // modules, so Knip needs them as explicit entries.
+      "entry": ["architecture.config.ts", "architecture-fixtures/**/*.ts"]
     },
     "packages/version-catalog": {
       // check-architecture loads this config by filename from the package root.
