@@ -60,7 +60,18 @@ export type HnProxy = {
     accountKey: string,
     cookie: string,
     itemId: number,
-    direction: "up" | "un",
+    direction: "up" | "down" | "un",
+  ) => Promise<void>;
+  readonly flag: (
+    accountKey: string,
+    cookie: string,
+    itemId: number,
+    flagged: boolean,
+  ) => Promise<void>;
+  readonly vouch: (
+    accountKey: string,
+    cookie: string,
+    itemId: number,
   ) => Promise<void>;
   readonly favorite: (
     accountKey: string,
@@ -85,6 +96,12 @@ export type HnProxy = {
     cookie: string,
     itemId: number,
     text: string,
+  ) => Promise<void>;
+  readonly editStory: (
+    accountKey: string,
+    cookie: string,
+    itemId: number,
+    input: { readonly title: string; readonly text?: string | undefined },
   ) => Promise<void>;
   readonly deleteComment: (
     accountKey: string,

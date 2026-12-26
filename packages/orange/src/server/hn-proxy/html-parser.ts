@@ -42,13 +42,37 @@ function hasNonEmptyParam(url: URL, key: string): boolean {
 export function extractVoteLink(
   html: string,
   itemId: number,
-  direction: "up" | "un",
+  direction: "up" | "down" | "un",
 ): string | null {
   const expectedId = String(itemId);
   return findMatchingAnchorHref(html, (url) => {
     if (url.pathname !== "/vote") return false;
     if (url.searchParams.get("id") !== expectedId) return false;
     if (url.searchParams.get("how") !== direction) return false;
+    return hasNonEmptyParam(url, "auth");
+  });
+}
+
+export function extractFlagLink(
+  html: string,
+  itemId: number,
+  flagged: boolean,
+): string | null {
+  const expectedId = String(itemId);
+  return findMatchingAnchorHref(html, (url) => {
+    if (url.pathname !== "/flag") return false;
+    if (url.searchParams.get("id") !== expectedId) return false;
+    if (!hasNonEmptyParam(url, "auth")) return false;
+    const isUnflag = url.searchParams.get("how") === "un";
+    return flagged ? !isUnflag : isUnflag;
+  });
+}
+
+export function extractVouchLink(html: string, itemId: number): string | null {
+  const expectedId = String(itemId);
+  return findMatchingAnchorHref(html, (url) => {
+    if (url.pathname !== "/vouch") return false;
+    if (url.searchParams.get("id") !== expectedId) return false;
     return hasNonEmptyParam(url, "auth");
   });
 }

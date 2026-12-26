@@ -172,6 +172,53 @@
   border-bottom: 9px solid currentColor;
 }
 
+.hn-vote-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+@media (pointer: coarse) {
+  .hn-vote-stack {
+    gap: 6px;
+  }
+
+  .hn-vote-stack .hn-vote-btn {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hn-vote-stack .hn-vote-btn::after {
+    inset: 0;
+  }
+}
+
+.hn-vote-triangle-down {
+  display: block;
+  border: 5px solid transparent;
+  border-bottom: 0;
+  border-top: 9px solid currentColor;
+}
+
+.hn-poll-options {
+  list-style: none;
+  margin: 10px 10px 0 var(--hn-gutter);
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.hn-poll-option {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 4px;
+  align-items: start;
+}
+
 .hn-story-title-line {
   overflow-wrap: anywhere;
 }

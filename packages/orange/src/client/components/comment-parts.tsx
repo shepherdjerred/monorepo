@@ -64,7 +64,10 @@ export function MutedCommentCard(props: {
 
 export function CommentVoteControl(props: {
   readonly comment: CommentNode;
+  readonly canDownvote?: boolean | undefined;
+  readonly downvoted?: boolean | undefined;
   readonly onVote: (comment: CommentNode) => void;
+  readonly onDownvote?: ((comment: CommentNode) => void) | undefined;
 }) {
   const { comment } = props;
   if (comment.deleted || comment.dead) {
@@ -72,21 +75,42 @@ export function CommentVoteControl(props: {
   }
 
   return (
-    <button
-      type="button"
-      className={comment.upvoted ? "hn-vote-btn is-upvoted" : "hn-vote-btn"}
-      aria-label={
-        comment.upvoted
-          ? `Remove upvote on comment by ${comment.by ?? "user"}`
-          : `Upvote comment by ${comment.by ?? "user"}`
-      }
-      aria-pressed={comment.upvoted}
-      onClick={() => {
-        props.onVote(comment);
-      }}
-    >
-      <span className="hn-vote-triangle" aria-hidden="true" />
-    </button>
+    <div className="hn-vote-stack">
+      <button
+        type="button"
+        className={comment.upvoted ? "hn-vote-btn is-upvoted" : "hn-vote-btn"}
+        aria-label={
+          comment.upvoted
+            ? `Remove upvote on comment by ${comment.by ?? "user"}`
+            : `Upvote comment by ${comment.by ?? "user"}`
+        }
+        aria-pressed={comment.upvoted}
+        onClick={() => {
+          props.onVote(comment);
+        }}
+      >
+        <span className="hn-vote-triangle" aria-hidden="true" />
+      </button>
+      {props.canDownvote === true && props.onDownvote !== undefined && (
+        <button
+          type="button"
+          className={
+            props.downvoted === true ? "hn-vote-btn is-upvoted" : "hn-vote-btn"
+          }
+          aria-label={
+            props.downvoted === true
+              ? `Remove downvote on comment by ${comment.by ?? "user"}`
+              : `Downvote comment by ${comment.by ?? "user"}`
+          }
+          aria-pressed={props.downvoted === true}
+          onClick={() => {
+            props.onDownvote?.(comment);
+          }}
+        >
+          <span className="hn-vote-triangle-down" aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -76,6 +76,14 @@ export function mapAlgoliaItemToDetail(
     mapAlgoliaComment(c, parsed.id),
   );
   const url = nonEmptyUrl(parsed.url);
+  const pollOptions =
+    parsed.options !== undefined && parsed.options.length > 0
+      ? parsed.options.map((opt) => ({
+          id: opt.id,
+          text: opt.text ?? opt.title ?? "",
+          points: opt.points ?? 0,
+        }))
+      : undefined;
   return {
     id: parsed.id,
     title: parsed.title ?? "",
@@ -89,6 +97,7 @@ export function mapAlgoliaItemToDetail(
     parentId: parsed.parent_id ?? null,
     storyId: parsed.story_id ?? null,
     storyTitle: parsed.type === "comment" ? (parsed.title ?? null) : null,
+    ...(pollOptions === undefined ? {} : { pollOptions }),
     textBlocks: parseHnHtmlToBlocks(parsed.text),
     comments,
     source: "algolia",

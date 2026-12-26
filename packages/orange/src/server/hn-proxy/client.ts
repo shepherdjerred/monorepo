@@ -19,8 +19,10 @@ import {
 } from "./html-parser-forms.ts";
 import {
   extractFaveLink,
+  extractFlagLink,
   extractHideLink,
   extractVoteLink,
+  extractVouchLink,
 } from "./html-parser.ts";
 import { createHnProxyRateLimiter } from "./rate-limit.ts";
 import type { HnProxy, HnSubmitInput } from "./types.ts";
@@ -66,6 +68,22 @@ export function createLiveHnProxy(options?: {
           extractLink: (html) => extractVoteLink(html, itemId, direction),
         }),
       ),
+    flag: (accountKey, cookie, itemId, flagged) =>
+      performItemLinkAction(runtime, {
+        action: "flag",
+        accountKey,
+        cookie,
+        itemId,
+        extractLink: (html) => extractFlagLink(html, itemId, flagged),
+      }),
+    vouch: (accountKey, cookie, itemId) =>
+      performItemLinkAction(runtime, {
+        action: "vouch",
+        accountKey,
+        cookie,
+        itemId,
+        extractLink: (html) => extractVouchLink(html, itemId),
+      }),
     favorite: (accountKey, cookie, itemId, favorited) =>
       invalidatingSync(
         accountKey,
@@ -100,6 +118,27 @@ export function createLiveHnProxy(options?: {
           return hmac === null
             ? null
             : new URLSearchParams({ id: String(itemId), hmac, text });
+        },
+      });
+    },
+    editStory: async (accountKey, cookie, itemId, input) => {
+      await performFormPostAction(runtime, {
+        action: "edit_story",
+        accountKey,
+        cookie,
+        getPath: `edit?id=${String(itemId)}`,
+        postPath: "xedit",
+        fallbackUrl: `${HN_ORIGIN}/edit?id=${String(itemId)}`,
+        buildBody: (html) => {
+          const hmac = extractEditHmac(html, itemId);
+          if (hmac === null) return null;
+          const body = new URLSearchParams({
+            id: String(itemId),
+            hmac,
+            title: input.title,
+          });
+          if (input.text !== undefined) body.set("text", input.text);
+          return body;
         },
       });
     },

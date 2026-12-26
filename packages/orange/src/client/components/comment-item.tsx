@@ -15,12 +15,18 @@ import {
 export type CommentActions = {
   readonly authenticated: boolean;
   readonly viewerUsername: string | null;
+  readonly viewerKarma?: number | null | undefined;
   readonly writesEnabled: boolean;
   readonly storyId: number;
   readonly focusedCommentId: number | null;
   readonly collapsedIds: ReadonlySet<number>;
+  readonly downvotedIds?: ReadonlySet<number> | undefined;
+  readonly flaggedIds?: ReadonlySet<number> | undefined;
   readonly onToggleCollapse: (commentId: number) => void;
   readonly onVote: (comment: CommentNode) => void;
+  readonly onDownvote?: ((comment: CommentNode) => void) | undefined;
+  readonly onFlag?: ((comment: CommentNode) => void) | undefined;
+  readonly onVouch?: ((comment: CommentNode) => void) | undefined;
   readonly onFavorite: (comment: CommentNode) => void;
   readonly onReply: (parentId: number, text: string) => Promise<void>;
   readonly onEdit: (itemId: number, text: string) => Promise<void>;
@@ -39,6 +45,34 @@ function isViewerComment(
   );
 }
 
+function CommentFlagButton(props: {
+  readonly comment: CommentNode;
+  readonly actions: CommentActions;
+  readonly isOwnComment: boolean;
+  readonly canWrite: boolean;
+}) {
+  const { comment, actions } = props;
+  const karma = actions.viewerKarma ?? 0;
+  if (
+    !props.canWrite ||
+    props.isOwnComment ||
+    karma < 31 ||
+    actions.onFlag === undefined
+  ) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        actions.onFlag?.(comment);
+      }}
+    >
+      {actions.flaggedIds?.has(comment.id) === true ? "unflag" : "flag"}
+    </button>
+  );
+}
+
 function CommentFooter(props: {
   readonly comment: CommentNode;
   readonly actions: CommentActions;
@@ -49,11 +83,28 @@ function CommentFooter(props: {
   readonly onRequestDelete: () => void;
 }) {
   const { comment, actions } = props;
-  if (comment.deleted || comment.dead) {
+  const canWrite = actions.authenticated && actions.writesEnabled;
+  const karma = actions.viewerKarma ?? 0;
+
+  if (comment.deleted) {
     return null;
   }
 
-  const canWrite = actions.authenticated && actions.writesEnabled;
+  if (comment.dead) {
+    if (!canWrite || karma < 31 || actions.onVouch === undefined) return null;
+    return (
+      <div className="hn-comment-footer">
+        <button
+          type="button"
+          onClick={() => {
+            actions.onVouch?.(comment);
+          }}
+        >
+          vouch
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="hn-comment-footer">
@@ -81,6 +132,13 @@ function CommentFooter(props: {
           {comment.favorited ? "unfavorite" : "favorite"}
         </button>
       )}
+
+      <CommentFlagButton
+        comment={comment}
+        actions={actions}
+        isOwnComment={props.isOwnComment}
+        canWrite={canWrite}
+      />
 
       {props.isOwnComment && actions.writesEnabled && (
         <>
@@ -220,7 +278,18 @@ export function CommentItem(props: {
       data-deep={comment.depth >= 4 ? "true" : undefined}
     >
       <div className={innerClasses}>
-        <CommentVoteControl comment={comment} onVote={actions.onVote} />
+        <CommentVoteControl
+          comment={comment}
+          canDownvote={
+            actions.authenticated &&
+            actions.writesEnabled &&
+            !isOwnComment &&
+            (actions.viewerKarma ?? 0) >= 501
+          }
+          downvoted={actions.downvotedIds?.has(comment.id) === true}
+          onVote={actions.onVote}
+          onDownvote={actions.onDownvote}
+        />
 
         <div className="hn-comment-content">
           <CommentHead

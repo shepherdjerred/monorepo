@@ -240,6 +240,12 @@ export type CommentNode = {
   readonly children: readonly CommentNode[];
 };
 
+export type PollOption = {
+  readonly id: number;
+  readonly text: string;
+  readonly points: number;
+};
+
 export type ItemDetailBase = {
   readonly id: number;
   readonly title: string;
@@ -250,9 +256,11 @@ export type ItemDetailBase = {
   readonly descendants: number;
   readonly time: number;
   readonly itemType: "story" | "job" | "poll" | "comment";
+  readonly dead?: boolean | undefined;
   readonly parentId: number | null;
   readonly storyId: number | null;
   readonly storyTitle: string | null;
+  readonly pollOptions?: readonly PollOption[] | undefined;
   readonly textBlocks: readonly RichTextBlock[];
   readonly source: "algolia" | "firebase" | "fixture";
 };

@@ -13,9 +13,13 @@ export type OrangeProxyActionName =
   | "vote"
   | "favorite"
   | "hide"
+  | "flag"
+  | "vouch"
   | "reply"
   | "edit_comment"
   | "delete_comment"
+  | "edit_story"
+  | "delete_story"
   | "submit";
 
 export type OrangeServerAnalytics = {
