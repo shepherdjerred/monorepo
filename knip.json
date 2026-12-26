@@ -43,7 +43,13 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/delivery": {
-      "entry": ["playwright.config.ts", "e2e/**/*.ts"]
+      // Architecture fixtures are deliberately unimported invalid modules.
+      "entry": [
+        "playwright.config.ts",
+        "e2e/**/*.ts",
+        "architecture.config.ts",
+        "architecture-fixtures/**/*.ts"
+      ]
     },
     "packages/agents": {
       "entry": ["architecture.config.ts", "src/**/*.test.{ts,tsx}"],
