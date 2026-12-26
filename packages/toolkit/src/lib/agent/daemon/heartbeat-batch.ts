@@ -5,6 +5,8 @@ import {
   type HeartbeatEntry,
   type VanishedTerminal,
 } from "@shepherdjerred/agent-identity/registry-contract";
+import { AgentsRegistryError } from "@shepherdjerred/agent-identity/client";
+import { z } from "zod";
 import type { AgentsClient } from "#lib/agent/client.ts";
 import {
   buildHeartbeatEntry,
@@ -181,6 +183,33 @@ export async function resolveHostVitals(params: {
   }
 }
 
+const RejectedHostVitalsSchema = z
+  .array(
+    z.object({
+      code: z.literal("unrecognized_keys"),
+      keys: z.tuple([z.literal("memoryPressure")]),
+      path: z.tuple([z.literal("hostVitals")]),
+    }),
+  )
+  .min(1);
+
+/**
+ * Whether a server that predates `memoryPressure` refused the batch only for
+ * carrying it. Its strict schema rejects the whole batch, heartbeats included,
+ * so every agent on this host would otherwise go stale until it is deployed.
+ */
+function rejectedMemoryPressure(error: unknown): boolean {
+  if (!(error instanceof AgentsRegistryError) || error.status !== 400) {
+    return false;
+  }
+  try {
+    return RejectedHostVitalsSchema.safeParse(JSON.parse(error.message))
+      .success;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendHeartbeatBatchIfNeeded(params: {
   readonly client: Pick<AgentsClient, "heartbeatBatch">;
   readonly entries: readonly HeartbeatEntry[];
@@ -196,13 +225,21 @@ export async function sendHeartbeatBatchIfNeeded(params: {
   ) {
     return null;
   }
-  return client.heartbeatBatch({
-    entries: [...entries],
-    ...(vanishedTerminals.length === 0
-      ? {}
-      : { vanishedTerminals: [...vanishedTerminals] }),
-    ...(hostVitals === undefined ? {} : { hostVitals }),
-    source: "agent-reporter",
-    observedAt,
-  });
+  const send = (vitals: HostVitals | undefined) =>
+    client.heartbeatBatch({
+      entries: [...entries],
+      ...(vanishedTerminals.length === 0
+        ? {}
+        : { vanishedTerminals: [...vanishedTerminals] }),
+      ...(vitals === undefined ? {} : { hostVitals: vitals }),
+      source: "agent-reporter",
+      observedAt,
+    });
+  try {
+    return await send(hostVitals);
+  } catch (error: unknown) {
+    if (hostVitals === undefined || !rejectedMemoryPressure(error)) throw error;
+    const { memoryPressure: _unsupported, ...supported } = hostVitals;
+    return send(supported);
+  }
 }

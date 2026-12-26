@@ -104,6 +104,9 @@ score = remainingPct × tierWeight × resetUrgencyMultiplier
   throttles low-remaining providers far from reset (down to `0.85×`).
 - **Exhaustion guard:** Providers marked exhausted, at `0%` remaining, at `>= 90%`
   five-hour usage, or at `>= 100%` weekly usage are excluded before scoring.
+  Antigravity counts only its Gemini pool, because its third-party pool can run
+  out while Gemini runs still work. A provider with no reading for its pool is
+  unknown and stays eligible.
 
 ## Worker scheduling spreads load and respects shared locks
 
@@ -121,6 +124,12 @@ chooses among Karpathy, MacBook, and Windows hosts in three stages:
 3. **Banded round-robin:** Eligible workers within 15 load points of the
    quietest host are ordered by oldest `lastDispatchedAt`, spreading bursts
    across idle hosts rather than stacking work onto one workstation.
+
+Each worker's own reporter measures its load. On macOS, memory use comes from the
+kernel's availability level rather than free pages, because macOS fills spare RAM
+with cache it can reclaim at once and would otherwise look saturated. Worker
+summaries also carry the kernel's memory pressure and when the vitals were
+sampled. Both are for readers: neither changes eligibility.
 
 Lock checks merge explicit locks on active assignments with open Tracker Forum
 `notice` leases parsed by

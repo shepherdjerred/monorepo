@@ -10,6 +10,11 @@ function quotasFor(rows: readonly unknown[]) {
   }).listQuotas();
 }
 
+async function antigravityFor(windows: readonly unknown[]) {
+  const quotas = await quotasFor([{ provider: "google", windows }]);
+  return quotas.find((quota) => quota.provider === "antigravity");
+}
+
 describe("createLlmGatewayQuotaSource", () => {
   it("returns default healthy snapshots when unconfigured", async () => {
     const source = createLlmGatewayQuotaSource();
@@ -73,7 +78,7 @@ describe("createLlmGatewayQuotaSource", () => {
               captured_at: "2026-12-22T11:50:00Z",
               windows: [
                 {
-                  window_id: "gemini_pro",
+                  window_id: "antigravity-gemini-5h",
                   used_percent: 20,
                   resets_at: "2026-12-22T16:00:00Z",
                 },
@@ -174,6 +179,74 @@ describe("createLlmGatewayQuotaSource", () => {
       fetch: () => Promise.reject(new Error("ECONNREFUSED")),
     });
     expect(await netErrSource.listQuotas()).toHaveLength(5);
+  });
+});
+
+describe("LLM Gateway quota windows", () => {
+  it("ignores the third-party pool when reading Antigravity quota", async () => {
+    expect(
+      await antigravityFor([
+        {
+          window_id: "antigravity-3p-5h",
+          used_percent: 100,
+          resets_at: "2026-12-26T00:00:00Z",
+        },
+        { window_id: "antigravity-3p-weekly", used_percent: 100 },
+        {
+          window_id: "antigravity-gemini-5h",
+          used_percent: 10,
+          resets_at: "2026-12-25T23:00:00Z",
+        },
+        { window_id: "antigravity-gemini-weekly", used_percent: 35 },
+      ]),
+    ).toEqual({
+      provider: "antigravity",
+      remainingPct: 65,
+      fiveHourUsedPct: 10,
+      weeklyUsedPct: 35,
+      resetsAt: "2026-12-25T23:00:00Z",
+      exhausted: false,
+    });
+  });
+
+  it("marks Antigravity exhausted when its Gemini pool is", async () => {
+    const quota = await antigravityFor([
+      { window_id: "antigravity-gemini-5h", used_percent: 95 },
+      { window_id: "antigravity-3p-5h", used_percent: 0 },
+    ]);
+    expect(quota?.exhausted).toBe(true);
+  });
+
+  it("treats Antigravity without Gemini windows as unknown, not exhausted", async () => {
+    expect(
+      await antigravityFor([
+        { window_id: "antigravity-3p-5h", used_percent: 100 },
+      ]),
+    ).toEqual({
+      provider: "antigravity",
+      remainingPct: 100,
+      fiveHourUsedPct: null,
+      weeklyUsedPct: null,
+      resetsAt: null,
+      exhausted: false,
+    });
+  });
+
+  it("reads Muse's 300m window as its five-hour window", async () => {
+    const quotas = await quotasFor([
+      {
+        provider: "meta",
+        windows: [
+          { window_id: "300m", used_percent: 92 },
+          { window_id: "weekly", used_percent: 15 },
+        ],
+      },
+    ]);
+    expect(quotas.find((quota) => quota.provider === "muse")).toMatchObject({
+      fiveHourUsedPct: 92,
+      weeklyUsedPct: 15,
+      exhausted: true,
+    });
   });
 });
 

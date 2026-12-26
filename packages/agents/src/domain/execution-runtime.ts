@@ -5,6 +5,8 @@ export type RuntimeWorkerPlatform = z.infer<typeof RuntimeWorkerPlatformSchema>;
 
 export const RuntimeWorkerConfigSchema = z.object({
   id: z.string().min(1),
+  /** The machine ID its reporter sends, when the computer is not named `id`. */
+  machineId: z.string().min(1).optional(),
   host: z.string().min(1),
   user: z.string().min(1),
   port: z.number().int().min(1).max(65_535).default(22),

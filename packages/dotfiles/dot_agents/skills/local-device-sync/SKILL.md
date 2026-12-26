@@ -63,7 +63,9 @@ uncommitted edit. Stop on that device and report it instead.
 Use the full device update only when the change needs package upkeep
 too. A plain dotfiles change needs only the chezmoi update. After a
 `toolkit` or dotfiles update on a device, a new agent session may be
-needed before the new launch settings show up.
+needed before the new launch settings show up. `install:local` restarts the
+device's agent reporter itself; if it prints a restart failure, report that
+device as failed.
 
 ## CI for local-only changes
 

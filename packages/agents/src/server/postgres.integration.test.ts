@@ -966,6 +966,7 @@ describe("PostgreSQL AgentsRepository — initiator and WorkerVitals", () => {
           cpuCores: 16,
           memoryUsedPct: 42,
           freeMemoryMb: 32_000,
+          memoryPressure: "warn",
           onBattery: false,
           observedAt: t1.toISOString(),
         },
@@ -974,6 +975,9 @@ describe("PostgreSQL AgentsRepository — initiator and WorkerVitals", () => {
     );
     const promoted = await repo.findAgentByKey("codex:pg-machine");
     expect(promoted?.initiator).toBe("human");
+
+    const initialVitals = await repo.listWorkerVitals();
+    expect(initialVitals[0]?.memoryPressure).toBe("warn");
 
     const dispatchedAt = new Date(T0.getTime() + 6000);
     await db().workerVitals.update({
@@ -1005,6 +1009,7 @@ describe("PostgreSQL AgentsRepository — initiator and WorkerVitals", () => {
       platform: "linux",
       cpuUtilPct: 75,
       freeMemoryMb: 20_000,
+      memoryPressure: null,
       onBattery: false,
       observedAt: t2.toISOString(),
       lastDispatchedAt: dispatchedAt.toISOString(),

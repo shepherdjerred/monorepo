@@ -18,7 +18,15 @@ const UPSTREAM_PROVIDER_MAP: Readonly<Record<string, DispatchProvider>> = {
   meta: "muse",
 };
 
-const FIVE_HOUR_PATTERN = /(?:^|[_\s-])5\s*-?h(?:our)?/iu;
+/**
+ * Dispatched Antigravity runs use Gemini models. The `antigravity-3p-*` windows
+ * meter a separate pool, so using that up does not make Antigravity unavailable.
+ */
+const ANTIGRAVITY_WINDOW_PREFIX = "antigravity-gemini-";
+
+// Muse names its five-hour window by its length in minutes: `300m`.
+const FIVE_HOUR_PATTERN =
+  /(?:^|[_\s-])(?:5\s*-?h(?:our)?|300\s*-?m(?:in(?:ute)?s?)?\b)/iu;
 const WEEKLY_PATTERN = /7\s*-?d(?:ay)?|week(?:ly)?/iu;
 
 const UpstreamQuotaWindowSchema = z.object({
@@ -108,15 +116,30 @@ function pickBindingReset(
   return bestReset;
 }
 
+function windowsForProvider(
+  provider: DispatchProvider,
+  snapshot: UpstreamQuotaSnapshot,
+): readonly UpstreamQuotaWindow[] {
+  return provider === "antigravity"
+    ? snapshot.windows.filter((window) =>
+        window.window_id.startsWith(ANTIGRAVITY_WINDOW_PREFIX),
+      )
+    : snapshot.windows;
+}
+
 function mapUpstreamSnapshot(
   provider: DispatchProvider,
   snapshot: UpstreamQuotaSnapshot,
 ): ProviderQuotaSnapshot {
+  const windows = windowsForProvider(provider, snapshot);
+  // No window for this provider's pool is unknown, not exhausted.
+  if (windows.length === 0) return createDefaultQuotaSnapshot(provider);
+
   let fiveHourUsedPct: number | null = null;
   let weeklyUsedPct: number | null = null;
   let maxAnyUsed = 0;
 
-  for (const window of snapshot.windows) {
+  for (const window of windows) {
     const used = clampPct(window.used_percent);
     if (used > maxAnyUsed) maxAnyUsed = used;
     if (isFiveHourWindow(window)) {
@@ -142,7 +165,7 @@ function mapUpstreamSnapshot(
     remainingPct,
     fiveHourUsedPct,
     weeklyUsedPct,
-    resetsAt: pickBindingReset(snapshot.windows),
+    resetsAt: pickBindingReset(windows),
     exhausted,
   });
 }

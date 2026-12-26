@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { recordBrowserRuntimeHint } from "#lib/browser/spawn.ts";
+import { spawnCapture } from "#lib/spawn-capture.ts";
 import { resolveToolkitBuildStamp } from "#lib/version/build-stamp.ts";
 import {
   buildSteps,
@@ -14,6 +15,7 @@ import {
   syncTurboShimHardlink,
   windowsTurboShimPath,
 } from "./install-core.ts";
+import { restartAgentReporter } from "./install-reporter.ts";
 
 if (import.meta.main) {
   const home = os.homedir();
@@ -67,4 +69,12 @@ if (import.meta.main) {
     await rm(paths.legacyBinary, { force: true });
   }
   await recordBrowserRuntimeHint(path.resolve(root, "../.."));
+  console.log(
+    await restartAgentReporter({
+      platform,
+      binary: paths.binary,
+      uid: os.userInfo().uid,
+      run: spawnCapture,
+    }),
+  );
 }

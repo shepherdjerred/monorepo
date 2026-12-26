@@ -215,6 +215,7 @@ model WorkerVitals {
   cpuCores         Int       @map("cpu_cores")
   memoryUsedPct    Float     @map("memory_used_pct")
   freeMemoryMb     Int       @map("free_memory_mb")
+  memoryPressure   String?   @map("memory_pressure")
   onBattery        Boolean?  @map("on_battery")
   observedAt       DateTime  @map("observed_at") @db.Timestamptz(6)
   lastDispatchedAt DateTime? @map("last_dispatched_at") @db.Timestamptz(6)

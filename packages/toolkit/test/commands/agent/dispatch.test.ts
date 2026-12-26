@@ -72,6 +72,8 @@ const SAMPLE_STATUS: DispatchStatusResponse = {
       cpuCores: 16,
       memoryUsedPct: 58.2,
       freeMemoryMb: 24_000,
+      memoryPressure: "warn",
+      vitalsObservedAt: NOW_ISO,
       onBattery: false,
       activeAgents: 2,
       activeMachineAgents: 1,
@@ -89,6 +91,8 @@ const SAMPLE_STATUS: DispatchStatusResponse = {
       cpuCores: null,
       memoryUsedPct: null,
       freeMemoryMb: null,
+      memoryPressure: null,
+      vitalsObservedAt: null,
       onBattery: null,
       activeAgents: 0,
       activeMachineAgents: 0,
@@ -314,7 +318,7 @@ describe("toolkit agent dispatch / queue / cancel subcommands", () => {
     expect(text).toContain("karpathy");
     expect(text).toContain("online");
     expect(text).toContain("42%");
-    expect(text).toContain("58%");
+    expect(text).toContain("58% (warn)");
     expect(text).toContain("test-postgres, docker");
     expect(text).toContain("windows");
     expect(text).toContain("offline");
@@ -338,6 +342,23 @@ describe("toolkit agent dispatch / queue / cancel subcommands", () => {
     });
     expect(emptyText).toContain("No workers reported.");
     expect(emptyText).toContain("No active or queued assignments.");
+  });
+
+  test("queue reads a server that predates memoryPressure and vitalsObservedAt", async () => {
+    const workers = SAMPLE_STATUS.workers.map(
+      ({ memoryPressure: _pressure, vitalsObservedAt: _observed, ...worker }) =>
+        worker,
+    );
+    const client = new AgentDispatchClient({
+      baseUrl: "https://agents.example",
+      fetch: async () =>
+        Response.json({ result: { data: { ...SAMPLE_STATUS, workers } } }),
+    });
+    const text = await captureLog(() =>
+      handleQueueSubcommand([], async () => client),
+    );
+    expect(text).toContain("58%");
+    expect(text).not.toContain("58% (");
   });
 
   test("cancel resolves issue vs assignment ID, supports --reason and --json, and validates target", async () => {

@@ -351,6 +351,7 @@ test("only the dispatcher container receives the worker SSH key", () => {
     .array(
       z.looseObject({
         id: z.string(),
+        machineId: z.string().optional(),
         port: z.number(),
         knownHostsFile: z.string(),
       }),
@@ -366,5 +367,11 @@ test("only the dispatcher container receives the worker SSH key", () => {
     ["karpathy", 2222],
     ["macbook", 2222],
     ["desktop", 22],
+  ]);
+  // Windows reports load under its computer name, not its tailnet name.
+  expect(workers.map(({ machineId }) => machineId)).toEqual([
+    undefined,
+    undefined,
+    "jerred-desktop",
   ]);
 });

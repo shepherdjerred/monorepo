@@ -16,16 +16,19 @@ const { agentWorkers } = platformDefinitions().model;
 
 /** `HERDR_RUNTIME_WORKERS`, parsed by packages/agents. */
 export const HERDR_RUNTIME_WORKERS = JSON.stringify(
-  agentWorkers.map(({ host, user, sshPort, platform, repoRoot }) => ({
-    id: host,
-    host: tailnetFqdn(host),
-    user,
-    port: sshPort,
-    platform,
-    repoRoot,
-    identityFile: `${KEY_DIR}/${KEY_FILE}`,
-    knownHostsFile: `${KNOWN_HOSTS_DIR}/${KNOWN_HOSTS_FILE}`,
-  })),
+  agentWorkers.map(
+    ({ host, machineId, user, sshPort, platform, repoRoot }) => ({
+      id: host,
+      machineId,
+      host: tailnetFqdn(host),
+      user,
+      port: sshPort,
+      platform,
+      repoRoot,
+      identityFile: `${KEY_DIR}/${KEY_FILE}`,
+      knownHostsFile: `${KNOWN_HOSTS_DIR}/${KNOWN_HOSTS_FILE}`,
+    }),
+  ),
 );
 
 const KNOWN_HOSTS = agentWorkers

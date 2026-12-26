@@ -27,7 +27,7 @@ export function findVitalsForWorker(
   worker: RuntimeWorkerConfig,
   vitalsByMachine: ReadonlyMap<string, WorkerVitalsRecord>,
 ): WorkerVitalsRecord | undefined {
-  const direct = vitalsByMachine.get(worker.id);
+  const direct = vitalsByMachine.get(worker.machineId ?? worker.id);
   if (direct !== undefined) return direct;
   for (const vitals of vitalsByMachine.values()) {
     if (vitals.hostname === worker.id || vitals.hostname === worker.host) {

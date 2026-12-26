@@ -17,6 +17,9 @@ export function buildWorkerVitalsRecord(
     cpuCores: input.cpuCores,
     memoryUsedPct: input.memoryUsedPct,
     freeMemoryMb: input.freeMemoryMb,
+    // Unlike onBattery, an omitted reading is unknown, not unchanged:
+    // carrying the last one over would report old pressure as current.
+    memoryPressure: input.memoryPressure ?? null,
     onBattery:
       input.onBattery === undefined
         ? (existing?.onBattery ?? null)
