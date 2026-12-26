@@ -28,6 +28,9 @@ final class HeritageRule {
             == com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel.Phase.RESETTING) {
       return new Verdict.Deny(new Denial.ByRegion(land.site().name(), act.action()));
     }
+    if (sleepsAtSpawn(act, land) && !actor.bypass()) {
+      return new Verdict.Deny(new Denial.ByRegion(land.site().name(), act.action()));
+    }
     var permitted =
         switch (act.action()) {
           case ATTACK_PLAYER -> land.site().profile() == RegionProfile.ARENA;
@@ -46,6 +49,13 @@ final class HeritageRule {
             act.action() == Action.ATTACK_PLAYER
                 ? new Denial.NoPvp()
                 : new Denial.ByRegion(land.site().name(), act.action()));
+  }
+
+  /** Nobody respawns at Spawn, not even in a shop they own there. */
+  private static boolean sleepsAtSpawn(Act act, Land.HeritageLand land) {
+    return act.action() == Action.INTERACT
+        && act.subject() == Subject.BED
+        && land.site().id().equals("spawn");
   }
 
   private static boolean publicUse(Act act, Land.HeritageLand land) {
