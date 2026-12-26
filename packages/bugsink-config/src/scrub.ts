@@ -36,6 +36,34 @@ const SHAPES: readonly RegExp[] = [
   /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/gu,
 ];
 
+/**
+ * `name=value` and `name: value`. A plain name is passed over without its
+ * value, because the value can be another assignment: `error: PASSWORD=x`.
+ */
+function scrubAssignments(text: string): string {
+  const names = /(?<![?&\w-])([\w-]+)(=|: ?)/gu;
+  const value = /[^\s"',}]+/uy;
+  let scrubbed = "";
+  let copied = 0;
+  for (let match = names.exec(text); match !== null; match = names.exec(text)) {
+    const [, name = "", separator] = match;
+    // The header rule has done authorization, and "Unexpected token: x" is a
+    // parser talking.
+    if (
+      !isSecretKey(name) ||
+      /authorization$/iu.test(name) ||
+      (separator !== "=" && /^token$/iu.test(name))
+    )
+      continue;
+    value.lastIndex = names.lastIndex;
+    if (!value.test(text)) continue;
+    scrubbed += text.slice(copied, names.lastIndex) + REDACTED;
+    copied = value.lastIndex;
+    names.lastIndex = copied;
+  }
+  return scrubbed + text.slice(copied);
+}
+
 const RULES: readonly Rule[] = [
   ...SHAPES.map(
     (shape): Rule =>
@@ -68,18 +96,7 @@ const RULES: readonly Rule[] = [
       (match, name: string, separator: string) =>
         isSecretKey(name) ? `"${name}"${separator}"${REDACTED}"` : match,
     ),
-  (text) =>
-    text.replaceAll(
-      /(?<![?&\w-])([\w-]+)(=|: ?)[^\s"',}]+/gu,
-      (match, name: string, separator: string) =>
-        // The header rule has done authorization, and "Unexpected token: x" is
-        // a parser talking.
-        isSecretKey(name) &&
-        !/authorization$/iu.test(name) &&
-        !(separator !== "=" && /^token$/iu.test(name))
-          ? `${name}${separator}${REDACTED}`
-          : match,
-    ),
+  scrubAssignments,
 ];
 
 /** Remove credentials from free text, keeping everything else. */
