@@ -69,6 +69,8 @@ logs/
 # Test coverage output
 coverage/
 /.ci-reports/
+# Stryker mutation-testing sandbox (cleaned on exit)
+**/.stryker-tmp*/
 # Written by ci/scripts/selection/run-playwright.ts (CI and `bun run e2e:affected`)
 /playwright-selection-report.json
 /.delivery-artifacts/

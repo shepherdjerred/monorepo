@@ -1,0 +1,10 @@
+{
+  "testRunner": "vitest",
+  "coverageAnalysis": "perTest",
+  "mutate": ["src/evaluate.ts"],
+  "thresholds": {
+    "high": 94,
+    "low": 89,
+    "break": 89
+  }
+}
