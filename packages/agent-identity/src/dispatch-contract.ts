@@ -226,6 +226,28 @@ export type DispatchStatusResponse = z.infer<
 export const DispatchStatusSchema = DispatchStatusResponseSchema;
 export type DispatchStatus = DispatchStatusResponse;
 
+export const RecommendProviderInputSchema = z.object({
+  /** Providers the caller can launch. */
+  candidates: z.array(DispatchProviderSchema).min(1),
+});
+export type RecommendProviderInput = z.infer<
+  typeof RecommendProviderInputSchema
+>;
+
+export const RecommendProviderResponseSchema = z.object({
+  /** Null when usage could not be read or no measured candidate has quota left. */
+  provider: DispatchProviderSchema.nullable(),
+  reason: z.enum([
+    "highest_ranked_provider",
+    "all_providers_exhausted",
+    "usage_unavailable",
+  ]),
+  remainingPct: z.number().min(0).max(100).nullable(),
+});
+export type RecommendProviderResponse = z.infer<
+  typeof RecommendProviderResponseSchema
+>;
+
 export const DispatchTickInputSchema = z
   .object({
     maxDispatches: z.number().int().min(1).max(20).optional(),

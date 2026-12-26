@@ -188,6 +188,8 @@ export async function startTestHub(
       repo: () => REPO,
       handles,
       hubUrl: hub.url,
+      resolveAutoProvider: () =>
+        Promise.resolve({ provider: "antigravity", note: "test choice" }),
       log: (line) => {
         logs.push(`${actor.key}: ${line}`);
       },

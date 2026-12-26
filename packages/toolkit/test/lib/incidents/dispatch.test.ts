@@ -4,13 +4,13 @@ import type {
   ActorInput,
   IncidentDetail,
 } from "@shepherdjerred/incidents/contract";
+import { resolveAutoProvider } from "#lib/incidents/auto-provider.ts";
 import {
-  AUTO_PROVIDER_FALLBACK,
   dispatchCommander,
-  resolveAutoProvider,
   type DispatchDeps,
   type DispatchLease,
 } from "#lib/incidents/dispatch.ts";
+import type { RecommendProviderResponse } from "#lib/agent/dispatch/client.ts";
 import { worktreeSlug, type SpawnRequest } from "#lib/incidents/spawn.ts";
 import { memoryHandles, REPO } from "./harness.ts";
 
@@ -100,6 +100,8 @@ function makeDeps(overrides: Partial<DispatchDeps> = {}) {
     repo: () => REPO,
     handles,
     hubUrl: null,
+    resolveAutoProvider: () =>
+      Promise.resolve({ provider: "codex", note: "test choice" }),
     log: (line) => {
       logs.push(line);
     },
@@ -109,20 +111,55 @@ function makeDeps(overrides: Partial<DispatchDeps> = {}) {
   return { deps, spawns, updates, releases, logs };
 }
 
+const answer = (response: RecommendProviderResponse) => () =>
+  Promise.resolve({ recommendProvider: () => Promise.resolve(response) });
+
 describe("resolveAutoProvider", () => {
-  test("returns the deterministic fallback provider or explicit override", async () => {
-    await expect(resolveAutoProvider()).resolves.toBe(AUTO_PROVIDER_FALLBACK);
-    await expect(resolveAutoProvider({ fallback: "codex" })).resolves.toBe(
-      "codex",
-    );
+  test("takes the provider with the best remaining usage", async () => {
+    await expect(
+      resolveAutoProvider(
+        answer({
+          provider: "grok",
+          reason: "highest_ranked_provider",
+          remainingPct: 99.8,
+        }),
+      ),
+    ).resolves.toEqual({
+      provider: "grok",
+      note: "chosen by remaining usage with 100% left",
+    });
+  });
+
+  test.each([
+    {
+      reason: "all_providers_exhausted",
+      note: "default provider, because every provider is out of quota",
+    },
+    {
+      reason: "usage_unavailable",
+      note: "default provider, because usage could not be read",
+    },
+  ])("falls back and says why on $reason", async ({ reason, note }) => {
+    await expect(
+      resolveAutoProvider(
+        answer({ provider: null, reason, remainingPct: null }),
+      ),
+    ).resolves.toEqual({ provider: "antigravity", note });
+  });
+
+  test("falls back when the agents service is unreachable", async () => {
+    await expect(
+      resolveAutoProvider(() => Promise.reject(new Error("offline"))),
+    ).resolves.toEqual({
+      provider: "antigravity",
+      note: "default provider, because usage could not be read: offline",
+    });
   });
 });
 
 describe("dispatchCommander", () => {
   test("resolves auto and records provider auto -> <resolved> on the timeline", async () => {
-    const { deps, spawns, updates, logs } = makeDeps({
-      resolveAutoProvider: () => Promise.resolve("codex"),
-    });
+    const { deps, spawns, updates, logs } = makeDeps();
 
     const attempt = await dispatchCommander(deps, "INC-50", makeLease("auto"));
 
@@ -139,30 +176,8 @@ describe("dispatchCommander", () => {
       "-c",
       'model_reasoning_effort="high"',
     ]);
-    expect(updates[0]).toContain("(provider auto -> codex;");
-    expect(logs[0]).toContain("(provider auto -> codex)");
-  });
-
-  test("falls back deterministically without crashing when resolveAutoProvider throws", async () => {
-    const { deps, spawns, updates, logs } = makeDeps({
-      resolveAutoProvider: () =>
-        Promise.reject(new Error("unexpected brim cache corruption")),
-    });
-
-    const attempt = await dispatchCommander(deps, "INC-50", makeLease("auto"));
-
-    expect(attempt).toMatchObject({
-      outcome: "spawned",
-      provider: AUTO_PROVIDER_FALLBACK,
-      error: null,
-    });
-    expect(spawns[0]?.provider).toBe(AUTO_PROVIDER_FALLBACK);
-    expect(updates[0]).toContain(
-      `(provider auto -> ${AUTO_PROVIDER_FALLBACK};`,
-    );
-    expect(
-      logs.some((line) => line.includes("falling back to antigravity")),
-    ).toBe(true);
+    expect(updates[0]).toContain("(provider auto -> codex, test choice;");
+    expect(logs[0]).toContain("(provider auto -> codex, test choice)");
   });
 
   test("keeps explicit providers unchanged without invoking auto resolution", async () => {
@@ -170,7 +185,7 @@ describe("dispatchCommander", () => {
     const { deps, spawns, updates } = makeDeps({
       resolveAutoProvider: () => {
         called = true;
-        return Promise.resolve("codex");
+        return Promise.resolve({ provider: "codex", note: "unused" });
       },
     });
 
@@ -199,7 +214,6 @@ describe("dispatchCommander", () => {
       path.join(REPO.root, worktreeSlug("incident/inc-50-2")),
     ]);
     const { deps, spawns } = makeDeps({
-      resolveAutoProvider: () => Promise.resolve("antigravity"),
       worktreeCheck: {
         pathExists: (worktreePath) => occupiedPaths.has(worktreePath),
         branchExists: () => false,

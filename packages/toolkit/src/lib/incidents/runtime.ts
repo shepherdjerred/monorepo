@@ -6,6 +6,10 @@ import {
 } from "#lib/toolkit-config.ts";
 import { sessionActor } from "#lib/tracker/context.ts";
 import {
+  resolveAutoProvider,
+  type AutoProviderChoice,
+} from "./auto-provider.ts";
+import {
   hubBaseUrl,
   incidentActor,
   incidentsApi,
@@ -45,6 +49,7 @@ export type IncidentRuntime = {
   readonly repo: () => RepoLocation;
   readonly handles: DispatchHandles;
   readonly hubUrl: string | null;
+  readonly resolveAutoProvider: () => Promise<AutoProviderChoice>;
   readonly log: (line: string) => void;
   readonly signal?: AbortSignal | undefined;
 };
@@ -88,6 +93,7 @@ export async function buildIncidentRuntime(
       ((line) => {
         console.error(line);
       }),
+    resolveAutoProvider: () => resolveAutoProvider(),
     signal: options.signal,
   };
 }
