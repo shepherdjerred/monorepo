@@ -257,6 +257,10 @@ and keeps focus, closes on Escape and reports `aria-expanded`. The sticky
 header's small logo leaves the tab order. Space activates href-less button
 triggers such as menu carets, as Enter already does.
 
+That file also reports unexpected script failures on `ts-mc.net` to the
+`storm-forum` project in Errors, including those of XenForo's own scripts. It
+downloads the reporter, `styles/storm/errors.js`, only after something fails.
+
 Above the 650 px off-canvas breakpoint, tabs that do not fit fold from the end
 into a native "More" menu, as on docs and stats; the selected tab stays in the
 row. `browser/nav-more.ts` measures the row whenever the header resizes. Without

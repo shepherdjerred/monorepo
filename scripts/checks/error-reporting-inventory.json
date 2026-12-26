@@ -53,6 +53,11 @@
       "prod-and-beta-workers": {
         "kind": "unverified",
         "reason": "Retained and active Temporal worker pools have not each been exercised against Errors."
+      },
+      "docs": {
+        "kind": "project",
+        "project": "scout-for-lol",
+        "source": "packages/scout-for-lol/packages/docs-site/src/components/overrides/Head.astro"
       }
     }
   },
@@ -67,6 +72,11 @@
       "deployed-api": {
         "kind": "unverified",
         "reason": "A controlled error has not been verified in the active TaskNotes API."
+      },
+      "web": {
+        "kind": "project",
+        "project": "tasknotes-app",
+        "source": "packages/tasknotes-web/src/report-errors.ts"
       }
     }
   },
@@ -109,6 +119,10 @@
       "server-and-workers": {
         "kind": "unverified",
         "reason": "Media application API and Temporal activity workers were detached from streambot/prod; dedicated Errors project and SDK wiring are not yet configured."
+      },
+      "browser": {
+        "kind": "unverified",
+        "reason": "The page reports as soon as VITE_ERRORS_DSN names an Errors project (packages/media/src/client/startup/report-errors.ts); that project does not exist yet."
       }
     }
   },
@@ -258,8 +272,18 @@
     }
   },
   "cross-compilers": {
-    "kind": "excluded",
-    "reason": "Delivery publishes a static archive of compiler toolchains; it is not a hosted executable service (packages/delivery/registrations/v2/cross-compilers/prod/recipe.json)."
+    "kind": "components",
+    "components": {
+      "browser": {
+        "kind": "project",
+        "project": "sjerred",
+        "source": "packages/cross-compilers-site/src/layouts/Layout.astro"
+      },
+      "published-site": {
+        "kind": "unverified",
+        "reason": "Reporting is source-configured but not deployed or live verified."
+      }
+    }
   },
   "temporal": {
     "kind": "excluded",
@@ -311,6 +335,11 @@
         "project": "the-storm",
         "source": "packages/the-storm/plugin/dist/src/main/java/com/shepherdjerred/thestorm/StormErrors.java"
       },
+      "livemap": {
+        "kind": "project",
+        "project": "the-storm",
+        "source": "packages/storm-livemap/src/report-errors.ts"
+      },
       "paper-server-and-sandbox": {
         "kind": "unverified",
         "reason": "Errors outside The Storm plugin and sandbox deployment have not been exercised."
@@ -351,6 +380,10 @@
       "php-wrapped-addon-errors": {
         "kind": "unverified",
         "reason": "Storm Forum entrypoints record sanitized in-process Throwable boundary attributions deduplicated against xf_error_log by reportable-errors.php and error-import.ts; live delivery against the pinned licensed XenForo release remains unverified."
+      },
+      "browser": {
+        "kind": "unverified",
+        "reason": "Source reporting is configured in packages/storm-forum/browser/report-errors.ts; deployed behavior remains unverified."
       }
     }
   },

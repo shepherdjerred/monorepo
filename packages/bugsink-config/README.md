@@ -75,6 +75,10 @@ A caught failure in a page needs a helper from `./browser-failures`:
 - `recoverFromStalePage(release)` reports `vite:preloadError`, which follows a
   deploy, and reloads the page once per release and tab.
 
+Public pages that are mostly text start with `reportStaticErrorsOnDemand`
+(`./browser-on-demand`) instead of `initStaticBrowserErrors`. It takes the same
+options and downloads the SDK only after something fails.
+
 Applications pass `ERRORS_DSN` (with `resolveErrorsDsn` falling back to legacy
 `BUGSINK_DSN`), `release`, and `environment` explicitly from their own bootstrap
 configuration. The new name wins when the two differ, and a blank value counts as

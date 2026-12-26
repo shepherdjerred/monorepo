@@ -63,7 +63,10 @@ COPY --parents \
   packages/tasknotes-web \
   packages/loaded \
   packages/facet-protocol \
+  packages/bugsink-config \
   ./
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 RUN cd packages/tasknotes-web && bun run build
 
 # ── runtime: COPY-only — no install, no build tooling, no network ───────────

@@ -12,6 +12,10 @@ const analyticsRegistry = JSON.parse(
   ),
 );
 
+// Turbo's content hash of this build, as on the other static sites. A build
+// outside Turbo has no release.
+const turboHash = process.env["TURBO_HASH"] ?? "";
+
 export default defineConfig({
   site: "https://cross-compilers.sjer.red",
   compressHTML: true,
@@ -21,6 +25,13 @@ export default defineConfig({
       "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN": JSON.stringify(
         analyticsRegistry.projectToken,
       ),
+      ...(turboHash === ""
+        ? {}
+        : {
+            "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
+              `cross-compilers@turbo:${turboHash}`,
+            ),
+          }),
     },
     plugins: [tailwindcss()],
   },

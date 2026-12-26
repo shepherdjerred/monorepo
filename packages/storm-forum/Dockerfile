@@ -65,7 +65,8 @@ COPY --exclude=composer.json --exclude=composer.lock --exclude=.php-cs-fixer.dis
 RUN ln -s /app/packages/storm-forum/node_modules /opt/storm-forum/node_modules \
     && ln -s /app/packages/storm-theme /opt/storm-theme
 RUN bun build /opt/storm-forum/browser/minecraft.ts --target browser --minify --outfile /opt/storm-forum/dist/minecraft.js \
-    && bun build /opt/storm-forum/browser/keyboard.ts --target browser --minify --outfile /opt/storm-forum/dist/keyboard.js
+    && bun build /opt/storm-forum/browser/keyboard.ts --target browser --minify --external ./errors.js --outfile /opt/storm-forum/dist/keyboard.js \
+    && bun build /opt/storm-forum/browser/errors.ts --target browser --minify --outfile /opt/storm-forum/dist/errors.js
 COPY packages/storm-forum/runtime/php.ini /usr/local/etc/php/conf.d/storm.ini
 COPY packages/storm-forum/runtime/fpm.conf /usr/local/etc/php-fpm.conf
 # Build identity rides in ENV like every application image, where the release

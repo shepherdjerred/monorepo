@@ -795,6 +795,7 @@
       "dependencies": {
         "@astrojs/sitemap": "^3.7.3",
         "@iconify-json/heroicons": "^1.2.3",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@tailwindcss/vite": "^4.2.4",
         "astro": "^7.3.3",
         "astro-icon": "^1.1.5",
@@ -2546,6 +2547,7 @@
         "@expressive-code/core": "^0.44.1",
         "@scout-for-lol/data": "workspace:*",
         "@scout-for-lol/design-system": "workspace:*",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "astro": "^7.3.3",
         "astro-opengraph-images": "workspace:*",
         "react": "19.3.1",
@@ -2947,6 +2949,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@base-ui/react": "catalog:",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@shepherdjerred/storm-theme": "workspace:*",
         "@tanstack/react-query": "catalog:",
@@ -3141,6 +3144,7 @@
       "name": "@shepherdjerred/tasknotes-web",
       "version": "0.1.0",
       "dependencies": {
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/facet-protocol": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@tanstack/react-query": "catalog:",

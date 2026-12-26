@@ -1,7 +1,7 @@
 import { captureException, flush } from "@sentry/browser";
 
 type FailedRequest = {
-  readonly kind: "query" | "mutation";
+  readonly kind: "query" | "mutation" | "sync";
   /** What was asked for, such as TanStack Query's `queryHash`. */
   readonly key: string;
 };
@@ -58,6 +58,39 @@ export function createFailedRequestReporter(
       },
       contexts: { failed_request: { kind, key, status } },
     });
+  };
+}
+
+/**
+ * `onError` handlers for TanStack Query's caches: `new QueryCache(on.query)`
+ * and `new MutationCache(on.mutation)`. They run after the retries.
+ */
+export function failedRequestHandlers(
+  report: ReturnType<typeof createFailedRequestReporter>,
+) {
+  return {
+    query: {
+      onError(error: Error, query: { readonly queryHash: string }): void {
+        report(error, { kind: "query", key: query.queryHash });
+      },
+    },
+    mutation: {
+      onError(
+        error: Error,
+        _variables: unknown,
+        _onMutateResult: unknown,
+        mutation: {
+          readonly options: { readonly mutationKey?: readonly unknown[] };
+        },
+      ): void {
+        const { mutationKey } = mutation.options;
+        const key =
+          mutationKey === undefined
+            ? error.message
+            : JSON.stringify(mutationKey);
+        report(error, { kind: "mutation", key });
+      },
+    },
   };
 }
 

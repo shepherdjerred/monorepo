@@ -1,3 +1,4 @@
+import "./report-errors.ts";
 import "@shepherdjerred/storm-theme/browser";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

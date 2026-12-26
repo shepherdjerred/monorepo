@@ -939,6 +939,7 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
       "ppl.glitter-boys.com",
       "cook.sjer.red",
       "webring.sjer.red",
+      "cross-compilers.sjer.red",
     ]) {
       const site = staticSites.find((entry) => entry.hostname === hostname);
       const connect = site?.responseHeaders?.["Content-Security-Policy"]

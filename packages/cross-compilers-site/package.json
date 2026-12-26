@@ -19,6 +19,7 @@
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",
     "@iconify-json/heroicons": "^1.2.3",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@tailwindcss/vite": "^4.2.4",
     "astro": "^7.3.3",
     "astro-icon": "^1.1.5",

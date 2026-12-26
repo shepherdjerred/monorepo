@@ -18,3 +18,14 @@ const hasTwitterCard = Astro.locals.starlightRoute.head.some(
 <meta property="og:image:height" content="630" />
 {!hasTwitterCard && <meta name="twitter:card" content="summary_large_image" />}
 <meta name="twitter:image" content={ogImageUrl} />
+<script>
+  import { reportStaticErrorsOnDemand } from "@shepherdjerred/bugsink-config/browser-on-demand";
+  reportStaticErrorsOnDemand({
+    dsn: "https://337945d2208840dca4a573be311a1bbb@logging.sjer.red/1",
+    service: "scout-docs",
+    hostname: location.hostname,
+    allowedHosts: ["scout-for-lol.com", "beta.scout-for-lol.com"],
+    production: import.meta.env.PROD,
+    release: import.meta.env["PUBLIC_BUGSINK_RELEASE"],
+  });
+</script>

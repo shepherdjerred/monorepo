@@ -34,6 +34,13 @@ bun run --cwd packages/tasknotes-web test:e2e
 Playwright builds the production client and starts a private in-memory
 TaskNotes server on a free loopback port.
 
+## Error reporting
+
+The production page reports unexpected failures to the `tasknotes-app` project
+in Errors, tagged `service: tasknotes-web`. This includes failed sync requests:
+a server or network failure is reported once per page load, and a refusal or an
+offline browser is not. Reports hold no credentials.
+
 ## Data on this device
 
 The web app uses the Facet wire protocol and `POST /api/v1/sync`. IndexedDB

@@ -3,6 +3,8 @@
 // focus there. Off-canvas navigation neither takes nor keeps focus, ignores
 // Escape and has no expanded state. These extend XenForo's own click handlers.
 // Href-less triggers such as menu carets act as buttons but answer only Enter.
+// First, so a failure in the rest of this file is reported.
+import "./report-errors.ts";
 import { startNavMore } from "./nav-more.ts";
 
 type MenuHandler = {

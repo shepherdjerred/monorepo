@@ -66,6 +66,17 @@ const jsonLd = JSON.stringify({
       data-ingest="https://t.sjer.red"
       data-allowed-hosts="cross-compilers.sjer.red"
     ></script>
+    <script>
+      import { reportStaticErrorsOnDemand } from "@shepherdjerred/bugsink-config/browser-on-demand";
+      reportStaticErrorsOnDemand({
+        dsn: "https://41fb03e17fb24ceb98a910ad7dea3572@logging.sjer.red/2",
+        service: "cross-compilers",
+        hostname: location.hostname,
+        allowedHosts: ["cross-compilers.sjer.red"],
+        production: import.meta.env.PROD,
+        release: import.meta.env.PUBLIC_BUGSINK_RELEASE,
+      });
+    </script>
   </head>
   <body class="bg-white text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
     <a

@@ -1,12 +1,14 @@
 import {
-  hashKey,
   MutationCache,
   type Query,
   QueryCache,
   QueryClient,
   type DefaultOptions,
 } from "@tanstack/react-query";
-import { createFailedRequestReporter } from "@shepherdjerred/bugsink-config/browser-failures";
+import {
+  createFailedRequestReporter,
+  failedRequestHandlers,
+} from "@shepherdjerred/bugsink-config/browser-failures";
 
 /**
  * The one set of query defaults every console uses (Hub's, before the kit):
@@ -30,23 +32,15 @@ export function createConsoleQueryClient(
   overrides: DefaultOptions = {},
   onQueryError?: OnQueryError,
 ): QueryClient {
-  const report = createFailedRequestReporter();
+  const on = failedRequestHandlers(createFailedRequestReporter());
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        report(error, { kind: "query", key: query.queryHash });
+        on.query.onError(error, query);
         onQueryError?.(error, query);
       },
     }),
-    mutationCache: new MutationCache({
-      onError: (error, _variables, _result, mutation) => {
-        const { mutationKey } = mutation.options;
-        report(error, {
-          kind: "mutation",
-          key: mutationKey === undefined ? error.message : hashKey(mutationKey),
-        });
-      },
-    }),
+    mutationCache: new MutationCache(on.mutation),
     defaultOptions: {
       ...overrides,
       queries: { ...CONSOLE_QUERY_DEFAULTS.queries, ...overrides.queries },
