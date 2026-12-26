@@ -6,7 +6,7 @@ import { DeleteConfirmDialog } from "./link-dialogs.tsx";
 import { LinksSection, summaryFigures } from "./links-card.tsx";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LinksTable } from "./links-table.tsx";
-import { GolinkShell } from "./shell.tsx";
+import { buildGolinkPaletteSections, GolinkShell } from "./shell.tsx";
 
 const noop = (): void => undefined;
 
@@ -59,10 +59,11 @@ function renderTable(
 }
 
 describe("LinksTable", () => {
-  test("renders one body row per link with its source label", () => {
+  test("renders one body row per link with its source label and data-key", () => {
     const html = renderTable(true);
     const body = html.slice(html.indexOf("<tbody>"));
-    expect(body.match(/<tr>/gu)).toHaveLength(LINKS.length);
+    expect(body.match(/<tr\b/gu)).toHaveLength(LINKS.length);
+    expect(body).toContain('data-key="docs"');
     expect(body).toContain("go/docs");
     expect(body).toContain("Manual</span>");
     expect(body).toContain("Tailnet Ingress</span>");
@@ -102,11 +103,13 @@ describe("LinksTable", () => {
     expect(renderTable(true, [], 0)).toContain("No shortlinks yet.");
   });
 
-  test("is a plain ui-table whose cells carry their phone labels", () => {
+  test("renders a sortable DataTable with export controls and phone labels", () => {
     const html = renderTable(true);
-    expect(html).toMatch(
-      /^<div class="ui-table-scroll"><table class="ui-table" data-stack="true">/u,
-    );
+    expect(html).toContain('class="ui-table"');
+    expect(html).toContain("data-stack");
+    expect(html).toContain('aria-sort="none"');
+    expect(html).toContain("Copy CSV");
+    expect(html).toContain("Copy JSON");
     for (const label of ["Destination", "Source", "Clicks", "Last clicked"]) {
       expect(html).toContain(`data-label="${label}"`);
     }
@@ -167,6 +170,46 @@ describe("GolinkShell", () => {
   test("shows Go links as the current app and a theme row", () => {
     expect(html).toContain("Go links");
     expect(html).toContain('aria-label="Theme: system. Switch to light."');
+  });
+
+  test("builds local palette sections with shortlinks, actions, and source filters", () => {
+    const sections = buildGolinkPaletteSections({
+      links: LINKS,
+      writesEnabled: true,
+      onKindFilterChange: noop,
+      onNewLink: noop,
+    });
+    expect(sections.map((section) => section.heading)).toEqual([
+      "Shortlinks",
+      "Actions",
+      "Filter sources",
+    ]);
+    const shortlinkItems = sections[0]?.items ?? [];
+    expect(shortlinkItems).toHaveLength(LINKS.length);
+    expect(shortlinkItems[0]).toMatchObject({
+      id: "golink:link:docs",
+      label: "go/docs",
+      detail: "https://docs.example.com/guide",
+      href: "/docs",
+    });
+    expect(sections[1]?.items[0]).toMatchObject({
+      id: "golink:action:new",
+      label: "New link",
+      hint: "c",
+    });
+  });
+
+  test("omits New link action from palette when writes are disabled", () => {
+    const sections = buildGolinkPaletteSections({
+      links: LINKS,
+      writesEnabled: false,
+      onKindFilterChange: noop,
+      onNewLink: noop,
+    });
+    expect(sections.map((section) => section.heading)).toEqual([
+      "Shortlinks",
+      "Filter sources",
+    ]);
   });
 });
 

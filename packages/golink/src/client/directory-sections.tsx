@@ -1,4 +1,5 @@
 import {
+  CommandIcon,
   CornerDownRightIcon,
   GlobeIcon,
   ListIcon,
@@ -34,6 +35,26 @@ export const KIND_FILTER_OPTIONS: readonly {
   { value: "site", label: "Public sites", icon: GlobeIcon },
   { value: "alias", label: "Auto-aliases", icon: CornerDownRightIcon },
 ];
+
+export function sourceKindIcon(kind: LinkKind): LucideIcon {
+  switch (kind) {
+    case "manual": {
+      return PencilIcon;
+    }
+    case "ingress": {
+      return NetworkIcon;
+    }
+    case "site": {
+      return GlobeIcon;
+    }
+    case "alias": {
+      return CornerDownRightIcon;
+    }
+    case "shortcut": {
+      return CommandIcon;
+    }
+  }
+}
 
 export function describeDynamicKind(kind: DynamicLinkKind): string {
   switch (kind) {
