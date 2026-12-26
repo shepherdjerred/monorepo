@@ -769,6 +769,27 @@
       "enabled": false
     },
     {
+      "description": "Hold the Glitter Boys clients until our game archives are rebuilt (Tracker AI-2395). boiii 3.1.0 accepts only a newer BlackOps3.exe than our archive has. IW4x launcher 1.1.9 exits without iw4mp.exe, which our MW2 archive does not have; PR #4311 caused that outage before.",
+      "matchPackageNames": ["Ezz-lol/boiii-free"],
+      "allowedVersions": "/^v3\\.0\\.0$/"
+    },
+    {
+      "description": "IW4x launcher half of the Glitter Boys hold above (Tracker AI-2395).",
+      "matchPackageNames": ["iw4x/launcher"],
+      "allowedVersions": "/^v1\\.1\\.8-b\\.24$/"
+    },
+    {
+      "description": "Hold react-router below 8.5 in Media (Tracker AI-2391). 8.5 deprecates useViewTransitionState, which fails Media lint, and its replacement does not animate browser Back.",
+      "matchFileNames": ["packages/media/package.json"],
+      "matchPackageNames": ["react-router"],
+      "allowedVersions": "<8.5.0"
+    },
+    {
+      "description": "plexus-xml 4.x is built on the Maven 4 XML API. Paper's API brings in Maven 3.9, which needs 3.x.",
+      "matchPackageNames": ["org.codehaus.plexus:plexus-xml"],
+      "allowedVersions": "<4"
+    },
+    {
       "description": "Hold the OpenTelemetry JS 2.x / 0.223 SDK line below API 1.10 (Tracker AI-872). Every 2.x package (sdk-trace-base, core, resources, sdk-node and the rest) declares the peer range @opentelemetry/api >=1.0.0 <1.10.0, and API 1.10 breaks it in practice: with API 1.10.0 the streambot web-telemetry suite records no spans and returns an empty x-trace-id. The 3.x line requires API >=1.10.0 <1.11.0, so API 1.10 moves only with the whole SDK to v3 (AI-872), never alone.",
       "matchPackageNames": ["@opentelemetry/api"],
       "allowedVersions": "<1.10.0"
