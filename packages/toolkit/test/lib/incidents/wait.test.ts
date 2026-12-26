@@ -559,7 +559,10 @@ describe("toolkit incident wait auto dispatch", () => {
       {
         ...baseDeps,
         resolveAutoProvider: () =>
-          Promise.resolve(providers.shift() ?? "antigravity"),
+          Promise.resolve({
+            provider: providers.shift() ?? "antigravity",
+            note: "test",
+          }),
         worktreeCheck: {
           pathExists: (worktreePath) => occupiedPaths.has(worktreePath),
           branchExists: () => false,

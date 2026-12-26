@@ -5,6 +5,7 @@ import {
   EnqueueDispatchResultSchema,
   ForIssueDispatchResponseSchema,
   ForIssuesDispatchResponseSchema,
+  RecommendProviderResponseSchema,
 } from "@shepherdjerred/agent-identity/dispatch-contract";
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createAgentsServer } from "#server/app.ts";
@@ -72,6 +73,18 @@ describe("dispatch tRPC router and server config", () => {
     expect(DispatchStatusResponseSchema.parse(statusRes.data).enabled).toBe(
       true,
     );
+
+    const recommendRes = await trpcQuery(
+      server.app,
+      "dispatch.recommendProvider",
+      { candidates: ["grok"] },
+      TOKENS.hub,
+    );
+    expect(recommendRes.status).toBe(200);
+    // This server has no gateway configured, so there is no usage to read.
+    expect(
+      RecommendProviderResponseSchema.parse(recommendRes.data).reason,
+    ).toBe("usage_unavailable");
 
     const enqRes = await trpcMutate(
       server.app,
