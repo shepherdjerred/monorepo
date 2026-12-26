@@ -22,6 +22,7 @@ import {
 import type { ElementFacts, FrameTree } from "./tree.ts";
 
 const REF_RE = /^@?e\d+$/iu;
+const FRAME_GONE_RE = /Frame with the given frameId is not found/u;
 const UNSUPPORTED_SELECTOR_RE =
   /^(?:text|find|semantic|role|label|placeholder|alt|title|testid|first|last|nth):/iu;
 
@@ -107,20 +108,40 @@ export type PageTrees = {
   readonly omittedFrames: number;
 };
 
+/** Chrome's tree of one frame; null when an embedded frame has closed. */
+async function readFrameTree(
+  cdp: CDPSession,
+  frame: FrameSummary,
+): Promise<FrameTree | null> {
+  try {
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree", {
+      frameId: frame.frameId,
+    });
+    return { frame, nodes };
+  } catch (error) {
+    const closed =
+      frame.owner !== null &&
+      error instanceof Error &&
+      FRAME_GONE_RE.test(error.message);
+    if (closed) return null;
+    throw error;
+  }
+}
+
+/** Reads every frame; null when an embedded frame closed during the read. */
 export async function readPageTrees(
   cdp: CDPSession,
   page: Page,
-): Promise<PageTrees> {
+): Promise<PageTrees | null> {
   const framesBefore = page.frames().length;
   const summaries = await readFrames(cdp);
   const [main] = summaries;
   if (main === undefined) throw staleElementError("document");
   const frames: FrameTree[] = [];
   for (const frame of summaries) {
-    const { nodes } = await cdp.send("Accessibility.getFullAXTree", {
-      frameId: frame.frameId,
-    });
-    frames.push({ frame, nodes });
+    const tree = await readFrameTree(cdp, frame);
+    if (tree === null) return null;
+    frames.push(tree);
   }
   const facts = await readElementFacts(cdp);
   // A frame that closes during the read must not hide one that was left out.
