@@ -242,7 +242,7 @@
     "packages/dotfiles": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 24324,
+        "sourceLines": 24338,
         "modules": 61,
         "transitivePairs": 99,
         "edgesPerModule": 1.21,
@@ -251,7 +251,7 @@
         "versionedIds": 0,
         "workspaceDeps": 3
       },
-      "reason": "Herdr sidebar and dialogs gained machine load, per-pool Antigravity filtering, agent usage with a suggestion, and background worktree removal; their logic sits in small tested modules instead of the main.js files, which are at their size limits."
+      "reason": "Requirement: add Bulk Takeover UI and serial worker, session/plan artifact handoff with cross-provider model/effort/plan carry-over, agy monorepo workspace auto-trust, and inline host health vitals. Reuse: existing my-takeover/main.js, herdr_takeover_core.ts, my-agents/main.js, and my-spaces/main.js are already at their file-length baselines, so new bulk/artifact/carry-over logic cannot be added inline and lives in small tested modules under bin/takeover/ and my-takeover/bulk*.js. Deleted in exchange: removed 4 redundant Agent context menu entries from my-menu/main.js (-22 lines), removed Backpressure pill and quota icon strip from my-status/main.js, removed linked work chips and spend cost from my-agents/main.js (-21 lines), and shrank my-takeover/main.js, my-agents/main.js, my-spaces/main.js, executable_herdr_takeover.ts, and herdr_takeover_core.ts below their prior baselines."
     },
     "packages/errors": {
       "mode": "growing",
@@ -872,7 +872,7 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 105794,
+        "sourceLines": 105799,
         "modules": 515,
         "transitivePairs": 7871,
         "edgesPerModule": 2.93,
@@ -881,7 +881,7 @@
         "versionedIds": 2,
         "workspaceDeps": 24
       },
-      "reason": "Added --prune-selected option and validation on deploy start for guarded child-app reviewed pruning (AI-1319), on top of earlier Merge Train triage, incident sweep, and push gates."
+      "reason": "Requirement: report disk, inode, iowait, load, and process vitals from every workstation and safely fast-forward clean ~/git/monorepo main checkouts every 30m. Reuse: host-vitals.ts is at the 400-line cap-ratchet ceiling so platform probes live in host-vitals-probes.ts, and no existing daemon module syncs workstation main checkouts (in-cluster Temporal cannot access local checkouts). Deleted in exchange: removed duplicated readDarwinMemorySafely/readCpusSafely/readBatterySafely wrappers in host-vitals.ts and replaced 24/7 background SSH polling of all 4 workstations in packages/macos-machine-vitals with single-HTTP reads from this unified toolkit pipeline."
     },
     "packages/tracker": {
       "mode": "growing",

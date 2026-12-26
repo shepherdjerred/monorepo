@@ -42,7 +42,6 @@ import {
 import {
   buildFleetGraph,
   lookupFleetEntry,
-  primaryWorkChip,
   pushServerPriority,
   readGatewayShared,
   shortModelName,
@@ -1655,7 +1654,6 @@ export default class Agents extends View {
         a.address,
         this.hostName,
       );
-      const workChip = primaryWorkChip(fleetEntry);
       const spendHint = usageHint(fleetEntry);
       const machineInitiated = isMachineTerminal(termByAddr.get(a.address));
       return h_flex()
@@ -1737,30 +1735,11 @@ export default class Agents extends View {
             .when(initiatorTab === "all" && machineInitiated, (el) =>
               el.child(renderAutoPill(div, t)),
             )
-            .when(Boolean(workChip), (el) =>
-              el.child(
-                div()
-                  .flex_none()
-                  .px(4)
-                  .py(1)
-                  .rounded(4)
-                  .bg(t.raised)
-                  .text_size(9.5)
-                  .font_medium()
-                  .text_color(t.muted)
-                  .tooltip(
-                    [workChip.title ?? workChip.refId, spendHint]
-                      .filter(Boolean)
-                      .join(" · "),
-                  )
-                  .child(workChip.label),
-              ),
-            )
             .when(Boolean(spendHint), (el) =>
               el.child(
                 div()
                   .flex_none()
-                  .max_w(72)
+                  .max_w(90)
                   .truncate()
                   .text_size(9.5)
                   .text_color(t.dim)

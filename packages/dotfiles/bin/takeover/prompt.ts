@@ -152,6 +152,26 @@ function agentCommand(req: PromptRequest, args: string[]): string[] {
   return [...(req.safe ? ["agent-safe"] : []), cmd, ...args];
 }
 
+const GENERIC_TITLES = new Set(["session takeover", "session"]);
+
+function resolveTabTitle(
+  req: PromptRequest,
+  preparedTitle: string,
+  shortTitle: (t: string) => string,
+): string | null {
+  const explicit = req.tabName?.trim() ?? "";
+  if (explicit !== "") return explicit;
+  const session = req.sessionTitle?.trim() ?? "";
+  if (session !== "" && !GENERIC_TITLES.has(session.toLowerCase())) {
+    return shortTitle(session);
+  }
+  const prep = preparedTitle.trim();
+  if (prep !== "" && !GENERIC_TITLES.has(prep.toLowerCase())) {
+    return shortTitle(prep);
+  }
+  return null;
+}
+
 export function launchAgent<T extends PromptRequest>(
   req: T,
   prepared: { readonly title: string; readonly prompt: string },
@@ -159,10 +179,12 @@ export function launchAgent<T extends PromptRequest>(
     readonly shortTitle: (t: string) => string;
     readonly isCrossMachine: (r: T) => boolean;
   },
-): { argv: string[]; task: string | null; tabTitle: string } {
-  const tabTitle = req.tabName ?? helpers.shortTitle(prepared.title);
+): { argv: string[]; task: string | null; tabTitle: string | null } {
+  const tabTitle = resolveTabTitle(req, prepared.title, helpers.shortTitle);
   const extra = [...req.agentArgs];
-  if (req.provider === "claude-code") extra.push("--name", tabTitle);
+  if (tabTitle !== null && req.provider === "claude-code") {
+    extra.push("--name", tabTitle);
+  }
   if (req.provider === "antigravity") extra.push("-i", prepared.prompt);
   const asTask = req.provider !== "antigravity";
   const inline = req.splitTab && !helpers.isCrossMachine(req);

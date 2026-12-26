@@ -495,7 +495,6 @@ test("single-pane tab replacement runs prepare -> tab.new -> tab.move -> tab.clo
     {
       space: "sp1",
       folder: "/repo",
-      name: "Session takeover",
       argv: ["codex", "--"],
       task: expect.stringContaining("Run bun test first"),
     },
@@ -762,7 +761,6 @@ test("cross-machine main checkout migration fast-forwards clean target main, pre
       machine: "mac-mini",
       name: "monorepo",
       folder: "/Users/jerred/git/monorepo/packages/dotfiles",
-      tab: "Session takeover",
       argv: ["codex", "--"],
       task: expect.stringContaining("/Users/jerred/.toolkit/takeovers/t7.md"),
       focus: true,
@@ -868,7 +866,6 @@ test("cross-machine linked worktree migration creates suffixed worktree, attache
       space: "sp-local-wt",
       folder:
         "/Users/jerred/.herdr/worktrees/monorepo/cross-provider-takeover-2",
-      name: "Session takeover",
       argv: ["codex", "--"],
       task: expect.stringContaining("/Users/jerred/.toolkit/takeovers/t7.md"),
       focus: true,

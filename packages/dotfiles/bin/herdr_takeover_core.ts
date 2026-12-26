@@ -366,13 +366,15 @@ async function openOnTarget(ctx: Ctx, target: { top: string; cwd: string }, laun
     (s) => (s.machine ?? null) === ctx.req.targetMachine && s.folder !== null && samePath(s.folder, target.top, ctx.dstEnv.windows),
   );
   const taskOpt = launched.task === null ? {} : { task: launched.task };
+  const tabOpt = launched.tabTitle === null ? {} : { tab: launched.tabTitle };
+  const nameOpt = launched.tabTitle === null ? {} : { name: launched.tabTitle };
   if (open === undefined) {
     return ctx.rt.newSpace({
-      machine: ctx.req.targetMachine ?? "", name: ctx.req.spaceName ?? launched.tabTitle,
-      folder: target.cwd, tab: launched.tabTitle, argv: launched.argv, ...taskOpt, focus: true,
+      machine: ctx.req.targetMachine ?? "", name: ctx.req.spaceName ?? launched.tabTitle ?? "Session",
+      folder: target.cwd, ...tabOpt, argv: launched.argv, ...taskOpt, focus: true,
     });
   }
-  const tab = await ctx.rt.newTab({ space: open.id, folder: target.cwd, name: launched.tabTitle, argv: launched.argv, ...taskOpt, focus: true });
+  const tab = await ctx.rt.newTab({ space: open.id, folder: target.cwd, ...nameOpt, argv: launched.argv, ...taskOpt, focus: true });
   await ctx.rt.selectSpace({ id: open.id });
   return { space: open.id, tab: tab.tab, terminal: tab.terminal };
 }
@@ -402,7 +404,7 @@ async function migrateAcrossMachines(req: Request, rt: Runtime, report: Reporter
   else if (req.spaceTabCount <= 1) await rt.closeSpace({ id: req.space, confirmed: true });
   else await rt.closeTab({ id: req.tab, confirmed: true });
   return {
-    title: launched.tabTitle, cwd: target.cwd, handoffPath: th, terminal: created.terminal,
+    title: launched.tabTitle ?? prepared.title, cwd: target.cwd, handoffPath: th, terminal: created.terminal,
     tab: created.tab, space: created.space, targetMachine: req.targetMachine, migrated: true,
     splitTab: req.splitTab, messageSent: "argument",
   };
@@ -428,10 +430,8 @@ export async function takeOverSession(req: Request, rt: Runtime, progress?: (upd
     await rt.closePane({ pane: req.pane });
   } else {
     opened = await rt.newTab({
-      space: req.space,
-      folder: prepared.cwd,
-      name: tabTitle,
-      argv,
+      space: req.space, folder: prepared.cwd, argv,
+      ...(tabTitle === null ? {} : { name: tabTitle }),
       ...(task === null ? {} : { task }),
       ...(req.focus === undefined ? {} : { focus: req.focus }),
     });
@@ -441,7 +441,7 @@ export async function takeOverSession(req: Request, rt: Runtime, progress?: (upd
     await rt.closeTab({ id: req.tab, confirmed: true });
   }
   return {
-    title: tabTitle, cwd: prepared.cwd, handoffPath: prepared.handoffPath, terminal: opened.terminal,
+    title: tabTitle ?? prepared.title, cwd: prepared.cwd, handoffPath: prepared.handoffPath, terminal: opened.terminal,
     tab: opened.tab, space: req.space, targetMachine: req.machine, migrated: false,
     splitTab: req.splitTab, messageSent: "argument",
   };

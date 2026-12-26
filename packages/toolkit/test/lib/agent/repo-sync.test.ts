@@ -110,4 +110,28 @@ describe("syncMainRepoIfDue", () => {
     });
     expect(res.status).toBe("skipped");
   });
+
+  test("skips without merging if branch changes while fetch is in flight", async () => {
+    const calls: string[] = [];
+    let fetched = false;
+    const res = await syncMainRepoIfDue({
+      repoDir: "/repo",
+      now,
+      runGit: (_cwd, args) => {
+        const key = args.join(" ");
+        calls.push(key);
+        if (key === "symbolic-ref --quiet --short HEAD") {
+          return Promise.resolve(ok(fetched ? "feat/switched\n" : "main\n"));
+        }
+        if (key === "status --porcelain") return Promise.resolve(ok(""));
+        if (key === "fetch --no-tags origin main") {
+          fetched = true;
+          return Promise.resolve(ok(""));
+        }
+        return Promise.resolve(fail(`should not run after switch: ${key}`));
+      },
+    });
+    expect(res.status).toBe("skipped");
+    expect(calls).not.toContain("merge --ff-only refs/remotes/origin/main");
+  });
 });

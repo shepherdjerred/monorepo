@@ -187,5 +187,10 @@ export async function syncMainRepoIfDue(params: {
     };
   }
 
+  const postFetchSkip = await checkCleanMainCheckout(repoDir, runGit);
+  if (postFetchSkip !== null) {
+    return { status: "skipped", detail: postFetchSkip, lastSyncedAt: nowIso };
+  }
+
   return fastForwardMain(repoDir, runGit, nowIso);
 }
