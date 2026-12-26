@@ -41,7 +41,10 @@ const LokiRetentionSchema = z.object({
         tee_config: z.object({ batch_size: z.number() }),
       }),
     }),
-    limits_config: z.object({ retention_period: z.string() }),
+    limits_config: z.object({
+      retention_period: z.string(),
+      max_query_bytes_read: z.string(),
+    }),
     compactor: z.object({
       working_directory: z.string(),
       retention_enabled: z.literal(true),
@@ -199,6 +202,14 @@ describe("Loki Argo CD application", () => {
       "/var/loki/compactor",
     );
     expect(retention.loki.compactor.delete_request_store).toBe("filesystem");
+  });
+
+  it("refuses a query too large for its memory, but not a day of all logs", () => {
+    const limits = LokiRetentionSchema.parse(lokiValues()).loki.limits_config;
+    // Loki's size parser accepts "GB", meaning GiB, and rejects "GiB".
+    const limit = /^(\d+)GB$/u.exec(limits.max_query_bytes_read)?.[1];
+    expect(Number(limit)).toBeGreaterThan(60);
+    expect(Number(limit)).toBeLessThan(179);
   });
 
   it("alerts on the profiler's unwind-table rejection log per node", () => {

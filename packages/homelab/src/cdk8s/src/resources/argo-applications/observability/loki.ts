@@ -321,6 +321,12 @@ export function createLokiApp(chart: Chart) {
       limits_config: {
         retention_period: "90d",
         allow_structured_metadata: true, // Required for OTLP ingestion
+        // Refuse a query before it starts if its streams hold more than this
+        // over its whole time range. On 2026-12-25 one of at least 179 GiB got
+        // Loki killed for memory. Hub totals one day of all logs, which reached
+        // 60 GiB that month. Alert rules are not limited. Loki reads GB as GiB
+        // and does not start on "GiB".
+        max_query_bytes_read: "80GB",
       },
       // retention_period alone deletes nothing: retention only applies when
       // the compactor has retention_enabled. Without this block the PVC grew
