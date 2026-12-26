@@ -1367,6 +1367,12 @@ idempotently creates or upvotes+comments deduplicated `[ci-budget]` `AI`
 Tracker improvement issues (`ci-verification` project) only when a budget is
 breached.
 
+The daily `llm-price-backfill` schedule (`runLlmPriceBackfill`, `infra` queue,
+SKIP overlap) prices LLM turns that the gateway recorded without a price, in
+pages of 1000 and at most 100 pages per run. It is initially paused. Review the
+dry run from the gateway's `POST /admin/v1/finance/backfill` before unpausing it,
+because the added cost counts against current budgets.
+
 The work collector reads Tracker through the credentialless `TRACKER_URL`
 bootstrap endpoint and builds issue links from `TRACKER_PUBLIC_URL`, which the
 browser can reach. New Workflow histories use the `ops-tracker-source` patch
