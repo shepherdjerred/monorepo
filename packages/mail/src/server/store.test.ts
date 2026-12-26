@@ -11,6 +11,7 @@ import { loadMailConfig } from "./config.ts";
 import { parseInboundMime, synthesizeMimeMessage } from "./mime.ts";
 import { MailStore } from "./store.ts";
 import {
+  buildSampleEnqueueInput,
   registerMailRepositoryContractSuite,
   type HarnessCreator,
 } from "./store-contract.ts";
@@ -79,5 +80,34 @@ describe("MIME synthesis and auth/domain helpers", () => {
     expect(cfg.port).toBe(7370);
     expect(cfg.clients).toEqual({});
     expect(authenticateBearerClient("Bearer nope", cfg.clients)).toBeNull();
+  });
+
+  test("cancelMessage transitions queued/retrying to failed and rejects other states", () => {
+    const store = MailStore.open(":memory:");
+    try {
+      const queued = store.enqueueMessage(buildSampleEnqueueInput());
+      const cancelled = store.cancelMessage(queued.message.id, {
+        nowIso: "2026-11-24T12:08:00.000Z",
+        reason: "Duplicate notification",
+      });
+      expect(cancelled.kind).toBe("ok");
+      if (cancelled.kind === "ok") {
+        expect(cancelled.message.status).toBe("failed");
+        expect(cancelled.message.failedAt).toBe("2026-11-24T12:08:00.000Z");
+        expect(cancelled.message.lastError).toBe(
+          "Cancelled by operator: Duplicate notification",
+        );
+      }
+
+      expect(store.cancelMessage(queued.message.id)).toEqual({
+        kind: "invalid_status",
+        status: "failed",
+      });
+      expect(store.cancelMessage("does-not-exist")).toEqual({
+        kind: "not_found",
+      });
+    } finally {
+      store.close();
+    }
   });
 });

@@ -1,6 +1,8 @@
 import { MESSAGE_STATUSES } from "@shepherdjerred/mail/shared/contract.ts";
-import type { RelayOverviewMetadata } from "@shepherdjerred/mail/server/store-queries.ts";
-import type { MailRepository } from "@shepherdjerred/mail/server/store-types.ts";
+import type {
+  MailRepository,
+  RelayOverviewMetadata,
+} from "@shepherdjerred/mail/server/store-types.ts";
 import type { MailSqliteSnapshot } from "./sqlite-to-postgres.ts";
 import { forEachKeysetBatch } from "./streaming-parity.ts";
 

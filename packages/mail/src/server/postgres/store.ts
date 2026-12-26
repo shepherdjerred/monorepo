@@ -7,23 +7,24 @@ import type {
   MessageReceiptResponse,
   MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import type {
-  ListMessagesFilter,
-  RelayOverviewMetadata,
-} from "@shepherdjerred/mail/server/store-queries.ts";
 import {
   MAIL_DEFAULT_PRUNE_LIMIT,
   MAIL_DEFAULT_RETENTION_DAYS,
   MAIL_MS_PER_DAY,
+  type CancelMessageOptions,
+  type CancelMessageResult,
   type ClaimedMessage,
   type EnqueueMessageInput,
   type EnqueueMessageResult,
+  type ListMessagesFilter,
   type MailRepository,
   type MailStoreOpenOptions,
   type RecordAttemptInput,
+  type RelayOverviewMetadata,
   type RetryMessageResult,
 } from "@shepherdjerred/mail/server/store-types.ts";
 import {
+  cancelPostgresMessage,
   claimNextDuePostgresMessage,
   enqueuePostgresMessage,
   recordPostgresAttempt,
@@ -207,6 +208,19 @@ export class PostgresMailStore implements MailRepository {
     nowIso = new Date().toISOString(),
   ): Promise<RetryMessageResult> {
     return await retryPostgresMessage(this.prisma, id, nowIso);
+  }
+
+  async cancelMessage(
+    id: string,
+    options?: CancelMessageOptions,
+  ): Promise<CancelMessageResult> {
+    const nowIso = options?.nowIso ?? new Date().toISOString();
+    return await cancelPostgresMessage(
+      this.prisma,
+      id,
+      nowIso,
+      options?.reason,
+    );
   }
 
   async getReceipt(

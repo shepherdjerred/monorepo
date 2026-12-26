@@ -928,16 +928,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 107557,
-        "modules": 520,
-        "transitivePairs": 7800,
+        "sourceLines": 108178,
+        "modules": 524,
+        "transitivePairs": 7858,
         "edgesPerModule": 2.94,
-        "exports": 2816,
+        "exports": 2829,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 25
       },
-      "reason": "Agents need workbook creation, exact-revision reads and updates, input requests, and CSV/XLSX interchange. Commands reuse the existing Artifacts client and error handling and keep workbook validation and file encoders in Artifacts. The duplicate help-command registry and its public constants are removed. Unknown-command diagnostics now use the actual dispatch registry."
+      "reason": "Agents need a toolkit mail CLI (list, show, retry, cancel) to inspect and manage outbound mail delivery via the Mail admin tRPC API. No existing toolkit module wraps the Mail admin API; the client reuses #lib/trpc-link.ts (timedFetch) and ops-model APP_HOSTS with a structural tRPC router type, adding zero workspace dependencies. Nothing is deleted in packages/toolkit because no prior mail CLI existed to replace; in packages/mail, query helpers were split out of store.ts to remove its .cap-baseline.json entry."
     },
     "packages/tracker": {
       "mode": "growing",

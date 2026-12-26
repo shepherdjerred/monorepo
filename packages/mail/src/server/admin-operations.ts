@@ -1,10 +1,10 @@
 import type {
+  AdminCancelResponse,
   AdminOverviewResponse,
   AdminRetryResponse,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import type { MailSettings } from "./config.ts";
-import type { MailRepository } from "./store-types.ts";
-import type { ListMessagesFilter } from "./store-queries.ts";
+import type { ListMessagesFilter, MailRepository } from "./store-types.ts";
 
 export type TlsExpirySnapshot = {
   readonly iso: string;
@@ -92,4 +92,31 @@ export async function retryAdminMessage(
   }
   deps.onMessageQueued();
   return { kind: "ok", response: { message: retried.message } };
+}
+
+export type CancelOutcome =
+  | { readonly kind: "ok"; readonly response: AdminCancelResponse }
+  | { readonly kind: "not_found"; readonly error: string }
+  | { readonly kind: "conflict"; readonly error: string };
+
+/** Cancels a queued or retrying message so the relay will not deliver it. */
+export async function cancelAdminMessage(
+  deps: AdminDependencies,
+  id: string,
+  reason?: string,
+): Promise<CancelOutcome> {
+  const cancelled = await deps.store.cancelMessage(id, {
+    nowIso: (deps.now ?? (() => new Date()))().toISOString(),
+    ...(reason === undefined ? {} : { reason }),
+  });
+  if (cancelled.kind === "not_found") {
+    return { kind: "not_found", error: "Message not found" };
+  }
+  if (cancelled.kind === "invalid_status") {
+    return {
+      kind: "conflict",
+      error: `Cannot cancel message in '${cancelled.status}' status`,
+    };
+  }
+  return { kind: "ok", response: { message: cancelled.message } };
 }

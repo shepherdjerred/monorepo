@@ -4,17 +4,20 @@ import {
   type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { z } from "zod";
 import {
   AdminStatusFilterSchema,
   MESSAGE_STATUSES,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import {
+  cancelAdminMessage,
   listFilter,
   readAdminOverview,
   retryAdminMessage,
   type AdminDependencies,
+  type CancelOutcome,
+  type RetryOutcome,
 } from "./admin-operations.ts";
 import { adminRouter } from "./admin-router.ts";
 import { createMailMetrics, type MailMetrics } from "./metrics.ts";
@@ -49,8 +52,29 @@ export type AdminAppDependencies = AdminDependencies & {
   readonly hostname?: string;
 };
 
+const AdminCancelBodySchema = z.object({
+  reason: z.string().trim().optional(),
+});
+
 function normalizedQueryValue(raw: string | undefined): string | undefined {
   return raw === undefined || raw.trim().length === 0 ? undefined : raw.trim();
+}
+
+function respondActionOutcome(
+  c: Context<ConsoleEnv>,
+  outcome: RetryOutcome | CancelOutcome,
+): Response {
+  switch (outcome.kind) {
+    case "ok": {
+      return c.json(outcome.response, 200);
+    }
+    case "not_found": {
+      return c.json({ error: outcome.error }, 404);
+    }
+    case "conflict": {
+      return c.json({ error: outcome.error }, 409);
+    }
+  }
 }
 
 /**
@@ -87,19 +111,33 @@ function registerAdminRestRoutes(
       : c.json(detail, 200);
   });
 
-  app.post("/api/admin/messages/:id/retry", async (c) => {
-    const outcome = await retryAdminMessage(deps, c.req.param("id"));
-    switch (outcome.kind) {
-      case "ok": {
-        return c.json(outcome.response, 200);
+  app.post("/api/admin/messages/:id/retry", async (c) =>
+    respondActionOutcome(c, await retryAdminMessage(deps, c.req.param("id"))),
+  );
+
+  app.post("/api/admin/messages/:id/cancel", async (c) => {
+    let reason: string | undefined;
+    const rawBody = await c.req.text();
+    if (rawBody.trim().length > 0) {
+      let json: unknown;
+      try {
+        json = JSON.parse(rawBody);
+      } catch {
+        return c.json({ error: "Invalid JSON body" }, 400);
       }
-      case "not_found": {
-        return c.json({ error: outcome.error }, 404);
+      const parsed = AdminCancelBodySchema.safeParse(json);
+      if (!parsed.success) {
+        return c.json({ error: "Invalid request body" }, 400);
       }
-      case "conflict": {
-        return c.json({ error: outcome.error }, 409);
-      }
+      reason =
+        parsed.data.reason !== undefined && parsed.data.reason.length > 0
+          ? parsed.data.reason
+          : undefined;
     }
+    return respondActionOutcome(
+      c,
+      await cancelAdminMessage(deps, c.req.param("id"), reason),
+    );
   });
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

@@ -122,6 +122,83 @@ describe("the operator console's tRPC procedures", () => {
       client.messages.retry.mutate({ id: "missing" }),
     ).rejects.toMatchObject({ data: { code: "NOT_FOUND" } });
   });
+
+  test("cancel transitions a queued message to failed over tRPC and REST", async () => {
+    const { store, server, client } = openAdmin();
+    const enqueued = store.enqueueMessage({
+      clientId: "media",
+      protocol: "http",
+      rfcMessageId: "<cancel-me@sjer.red>",
+      mailFrom: "media@sjer.red",
+      recipients: ["ops@sjer.red"],
+      fromHeader: "Media <media@sjer.red>",
+      toHeader: "ops@sjer.red",
+      subject: "Cancel me",
+      tag: "media-request",
+      plainBody: "Body content",
+      htmlBody: null,
+      headers: { subject: "Cancel me" },
+      rawMime: new TextEncoder().encode("Subject: Cancel me\r\n\r\nBody\r\n"),
+    });
+
+    const cancelled = await client.messages.cancel.mutate({
+      id: enqueued.message.id,
+      reason: "Superseded",
+    });
+    expect(cancelled.message.status).toBe("failed");
+    expect(cancelled.message.lastError).toBe(
+      "Cancelled by operator: Superseded",
+    );
+
+    await expect(
+      client.messages.cancel.mutate({ id: enqueued.message.id }),
+    ).rejects.toMatchObject({
+      message: "Cannot cancel message in 'failed' status",
+      data: { code: "CONFLICT", httpStatus: 409 },
+    });
+    await expect(
+      client.messages.cancel.mutate({ id: "missing" }),
+    ).rejects.toMatchObject({ data: { code: "NOT_FOUND", httpStatus: 404 } });
+
+    const second = store.enqueueMessage({
+      clientId: "media",
+      protocol: "http",
+      rfcMessageId: "<cancel-rest@sjer.red>",
+      mailFrom: "media@sjer.red",
+      recipients: ["ops@sjer.red"],
+      fromHeader: "Media <media@sjer.red>",
+      toHeader: "ops@sjer.red",
+      subject: "Cancel via REST",
+      tag: null,
+      plainBody: "Body",
+      htmlBody: null,
+      headers: { subject: "Cancel via REST" },
+      rawMime: new TextEncoder().encode(
+        "Subject: Cancel via REST\r\n\r\nBody\r\n",
+      ),
+    });
+    const restRes = await server.app.request(
+      `/api/admin/messages/${second.message.id}/cancel`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: "No longer needed" }),
+      },
+    );
+    expect(restRes.status).toBe(200);
+    await expect(restRes.json()).resolves.toMatchObject({
+      message: {
+        id: second.message.id,
+        status: "failed",
+        lastError: "Cancelled by operator: No longer needed",
+      },
+    });
+    const conflictRes = await server.app.request(
+      `/api/admin/messages/${second.message.id}/cancel`,
+      { method: "POST" },
+    );
+    expect(conflictRes.status).toBe(409);
+  });
 });
 
 describe("both listeners on the console kit", () => {
