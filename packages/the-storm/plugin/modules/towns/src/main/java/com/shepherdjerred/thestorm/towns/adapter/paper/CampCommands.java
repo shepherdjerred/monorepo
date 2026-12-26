@@ -42,6 +42,7 @@ final class CampCommands {
   private final ClaimAllowance allowance;
   private final InstantSource time;
   private final CampLife life;
+  private final StaffGrantCommands grants;
 
   record Parts(
       TownService towns,
@@ -53,7 +54,8 @@ final class CampCommands {
       CampPolicy policy,
       ClaimAllowance allowance,
       InstantSource time,
-      CampLife life) {}
+      CampLife life,
+      StaffGrantCommands grants) {}
 
   CampCommands(Parts parts) {
     this.towns = parts.towns();
@@ -66,6 +68,7 @@ final class CampCommands {
     this.allowance = parts.allowance();
     this.time = parts.time();
     this.life = parts.life();
+    this.grants = parts.grants();
   }
 
   void register(CommandRegistrar commands) {
@@ -78,6 +81,7 @@ final class CampCommands {
         .then(
             Commands.literal("create")
                 .executes(context -> TownCommands.asPlayer(context, this::create)))
+        .then(grants.camp())
         .then(invite())
         .then(join())
         .then(
@@ -167,7 +171,7 @@ final class CampCommands {
                 town.members().size(),
                 policy.members(),
                 claims,
-                policy.chunks(),
+                towns.maxClaims(town),
                 CampText.days(town.activeDays()),
                 CampText.kept(town, policy),
                 CampText.days(Math.max(0, days)),
@@ -182,10 +186,11 @@ final class CampCommands {
     }
     var governorLevel = levels.of(player);
     if (governorLevel >= 1) {
-      return TownsCopy.campUpgradeHintReady(allowance.forLevel(governorLevel));
+      return TownsCopy.campUpgradeHintReady(
+          allowance.forLevel(governorLevel) + camp.grants().bonusChunks());
     }
-    if (claims >= policy.chunks()) {
-      return TownsCopy.campUpgradeHintLimit(policy.chunks());
+    if (claims >= towns.maxClaims(camp)) {
+      return TownsCopy.campUpgradeHintLimit(towns.maxClaims(camp));
     }
     return "";
   }

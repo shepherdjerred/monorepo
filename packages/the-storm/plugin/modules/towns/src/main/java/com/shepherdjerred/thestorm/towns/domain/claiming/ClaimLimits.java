@@ -21,12 +21,13 @@ public interface ClaimLimits {
 
   /**
    * Towns use {@code allowance}, including the Governor bonus. A camp uses {@code campChunks} and
-   * ignores that bonus.
+   * ignores that bonus. Both add what staff have granted.
    */
   static ClaimLimits holding(ClaimAllowance allowance, int campChunks) {
     if (campChunks < 1) {
       throw new IllegalArgumentException("a camp chunk cap must be at least 1: " + campChunks);
     }
-    return town -> town.isCamp() ? campChunks : allowance.maxClaims(town);
+    return town ->
+        town.isCamp() ? campChunks + town.grants().bonusChunks() : allowance.maxClaims(town);
   }
 }
