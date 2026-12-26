@@ -83,7 +83,7 @@ import { registerActivityRoute } from "./household/activity.ts";
 import type { NotificationApplication } from "#application/notification-ports.ts";
 import { UpdateNotificationPreferencesSchema } from "#shared/notifications/preferences.ts";
 
-export type MediaAppDependencies = {
+export type MediaAppDependencies = Parameters<typeof mediaRequestContext>[0] & {
   auth: Pick<
     MediaAuth,
     "start" | "poll" | "authenticate" | "verifyCsrf" | "logout"
@@ -113,8 +113,6 @@ export type MediaAppDependencies = {
   issues?: MediaIssuesPort;
   publicOrigin: string;
   requestsEnabled: () => Promise<boolean>;
-  onError: (error: Error, requestId: string) => void;
-  afterWrite?: () => Promise<void>;
 };
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
