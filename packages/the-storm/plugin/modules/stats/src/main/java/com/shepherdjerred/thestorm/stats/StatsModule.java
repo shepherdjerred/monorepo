@@ -125,7 +125,7 @@ public final class StatsModule implements StormModule {
     var endpoint = StatsEndpoint.resolve(config, environment);
 
     context.database().migrate(id(), StatsModule.class.getClassLoader());
-    var store = new JooqStatsStore(context.database());
+    var store = JooqStatsStore.start(context.database(), context.logger());
     var privacy = new LiveMapPrivacy(context, store);
     activePrivacy = privacy;
     var exportHealth =

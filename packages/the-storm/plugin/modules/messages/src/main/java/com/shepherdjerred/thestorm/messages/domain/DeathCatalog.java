@@ -14,7 +14,7 @@ public record DeathCatalog(Map<String, DeathTones> pools) {
 
   public DeathCatalog {
     pools = Map.copyOf(pools);
-    var missing = new HashSet<>(Set.of("mob.any", "player.any"));
+    var missing = new HashSet<>(Set.of("mob.any", "npc.any", "player.any"));
     Arrays.stream(DeathCause.values()).forEach(cause -> missing.add("cause." + cause.key()));
     missing.removeAll(pools.keySet());
     if (!missing.isEmpty()) {

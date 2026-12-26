@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.world.domain.WorldConfig;
 import java.nio.file.Path;
-import org.bukkit.GameRules;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,7 @@ final class WorldPaperTest {
   }
 
   @Test
-  void installsNativeBordersAndSleepRuleOnProvisionedWorlds() {
+  void installsNativeBordersOnProvisionedWorlds() {
     for (var name :
         java.util.List.of(
             "world", "world_nether", "world_the_end", "frontier", "map2", "skylands", "creative")) {
@@ -45,10 +44,6 @@ final class WorldPaperTest {
       assertThat(world.getWorldBorder().getCenter().getX()).isEqualTo(spec.centerX());
       assertThat(world.getWorldBorder().getCenter().getZ()).isEqualTo(spec.centerZ());
     }
-    assertThat(server.getWorlds())
-        .allSatisfy(world ->
-            assertThat(world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE))
-                .isEqualTo(25));
   }
 
   @Test

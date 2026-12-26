@@ -28,6 +28,9 @@ public sealed interface Killer {
     }
   }
 
+  /** A named character controlled by the server, whatever body it wears. */
+  record Npc() implements Killer {}
+
   /** Another player. */
   record Player() implements Killer {}
 }

@@ -5,7 +5,6 @@ import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.CombatKind;
 import com.shepherdjerred.thestorm.stats.domain.EndReason;
 import com.shepherdjerred.thestorm.stats.domain.SessionLedger;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -369,21 +368,12 @@ public final class StatsService implements AutoCloseable {
     if (stopped) {
       return CompletableFuture.completedFuture(null);
     }
-    var selected = selectEvents(pending);
+    var selected = OutboxBatch.select(pending);
     var serverSnap = pendingServerSnapshot.getAndSet(null);
     var domainSnaps = pendingDomainSnapshots.getAndSet(null);
     var playerSnaps = takePlayerSnapshots();
     var candidateSnapshots = new BatchSnapshots(serverSnap, domainSnaps, playerSnaps);
-    int eventBytes =
-        selected.stream()
-            .mapToInt(event -> event.eventJson().getBytes(StandardCharsets.UTF_8).length)
-            .sum();
-    if (!selected.isEmpty()
-        && eventBytes
-                + JSON.writeValueAsString(candidateSnapshots)
-                    .getBytes(StandardCharsets.UTF_8)
-                    .length
-            > 1_800_000) {
+    if (OutboxBatch.crowdsOut(selected, JSON.writeValueAsString(candidateSnapshots))) {
       restoreSnapshots(candidateSnapshots);
       serverSnap = null;
       domainSnaps = null;
@@ -407,20 +397,30 @@ public final class StatsService implements AutoCloseable {
     var snapshots = new BatchSnapshots(serverSnap, domainSnaps, playerSnaps);
     return activeTransport
         .send(batch)
-        .handle((done, failure) -> handleBatchOutcome(failure, selected.size(), snapshots))
-        .thenCompose(sent -> afterBatchSent(activeTransport, selected, sent, !pending.isEmpty()));
+        .handle((done, failure) ->
+            new BatchOutcome(
+                handleBatchOutcome(failure, selected.size(), snapshots),
+                RejectedEventsException.in(failure)))
+        .thenCompose(outcome ->
+            outcome
+                .rejection()
+                .map(rejected -> quarantine(activeTransport, rejected.reasons()))
+                .orElseGet(() ->
+                    afterBatchSent(activeTransport, selected, outcome.sent(), !pending.isEmpty())));
   }
 
-  private static List<StatsStore.PendingEvent> selectEvents(List<StatsStore.PendingEvent> pending) {
-    var selected = new ArrayList<StatsStore.PendingEvent>();
-    int bytes = 0;
-    for (var event : pending) {
-      int size = event.eventJson().getBytes(StandardCharsets.UTF_8).length;
-      if (!selected.isEmpty() && bytes + size > 1_000_000) break;
-      selected.add(event);
-      bytes += size;
-    }
-    return List.copyOf(selected);
+  private record BatchOutcome(boolean sent, Optional<RejectedEventsException> rejection) {}
+
+  private CompletableFuture<Void> quarantine(
+      StatsTransport activeTransport, Map<UUID, String> reasons) {
+    return store
+        .quarantineEvents(reasons, now())
+        .thenCompose(moved -> {
+          if (moved > 0) {
+            logger.warn("storm-stats refused {} events, now quarantined: {}", moved, reasons);
+          }
+          return moved > 0 ? drain(activeTransport) : CompletableFuture.completedFuture(null);
+        });
   }
 
   private boolean handleBatchOutcome(

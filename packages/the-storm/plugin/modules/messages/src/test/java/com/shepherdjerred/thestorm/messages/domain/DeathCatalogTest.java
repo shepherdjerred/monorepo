@@ -35,6 +35,8 @@ final class DeathCatalogTest {
     assertThat(catalog.keyFor(facts("sonic_boom", new Killer.Mob("warden"))))
         .isEqualTo("cause.sonic_boom");
     assertThat(catalog.keyFor(facts("arrow", new Killer.Player()))).isEqualTo("player.any");
+    assertThat(catalog.keyFor(facts("player_attack", new Killer.Npc()))).isEqualTo("npc.any");
+    assertThat(catalog.keyFor(facts("fall", new Killer.Npc()))).isEqualTo("cause.fall");
   }
 
   @Test
@@ -136,6 +138,7 @@ final class DeathCatalogTest {
         "sequence.shot.arrow",
         "dimension.moon.fall",
         "block.glass",
+        "npc.rowan",
         "mob.any.arrow"
       })
   void rejectsAnInvalidKey(String key) {
@@ -234,6 +237,16 @@ final class DeathCatalogTest {
                   false,
                   Optional.empty())));
     }
+    winners.add(
+        catalog.keyFor(
+            new DeathFacts(
+                damage,
+                new Killer.Npc(),
+                "overworld",
+                Optional.empty(),
+                UNKNOWN,
+                false,
+                Optional.empty())));
     var mobs = new HashSet<>(catalog.mobTypes());
     // Include a real attacker whose generic attacks use the shared mob catalog.
     mobs.add("panda");
@@ -266,6 +279,7 @@ final class DeathCatalogTest {
     var pools = new HashMap<String, DeathTones>();
     Arrays.stream(DeathCause.values()).forEach(cause -> pools.put("cause." + cause.key(), tones()));
     pools.put("player.any", tones());
+    pools.put("npc.any", tones());
     pools.put("mob.any", tones());
     return pools;
   }

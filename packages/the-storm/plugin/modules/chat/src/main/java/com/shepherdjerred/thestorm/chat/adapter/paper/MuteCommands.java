@@ -96,7 +96,7 @@ public final class MuteCommands {
     var sender = context.getSource().getSender();
     var name = StringArgumentType.getString(context, PLAYER);
     var target = known(name);
-    if (target.isEmpty() || !service.unmute(target.get())) {
+    if (target.isEmpty() || !service.unmute(target.get(), sender.getName())) {
       sender.sendMessage(Feedback.error(ChatCopy.adminUnmuteNotMuted(name)));
       return Command.SINGLE_SUCCESS;
     }
