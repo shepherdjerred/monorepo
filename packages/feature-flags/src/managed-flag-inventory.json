@@ -4017,6 +4017,28 @@
       "thresholdRollouts": []
     },
     {
+      "key": "merge-train-eject-enabled",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "merge",
+      "purpose": "When the train-gates check names the PR that breaks a cheap root gate, take only that PR out of the Merge Train and re-assemble the rest, instead of splitting the train in half.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "rollout_gated",
+          "reason": "A merge worker from before this feature cannot parse the work Hub sends with it on, which would stop every merge.",
+          "issue": "AI-2202",
+          "enableWhen": "The Hub image, the merge worker and the CI config extension that contain train ejection are all live.",
+          "reviewBy": "2027-01-15"
+        }
+      ]
+    },
+    {
       "key": "agent-owner-wakeup-enabled",
       "owner": "alert-dashboard",
       "namespace": "alert-dashboard",
