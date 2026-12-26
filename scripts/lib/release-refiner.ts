@@ -6,6 +6,13 @@ import {
 import { z } from "zod";
 
 import { retryOnceAfterOutputLimit } from "../release/output-limit-retry.ts";
+import {
+  hasReadyReleasePr,
+  listOpenReleasePrs,
+  ReleaseRefinerResultSchema,
+  verifyReleaseRefinerResult,
+  type ReleaseRefinerResult,
+} from "../release/refiner-verification.ts";
 import { runAllowExit, type RunOptions, type RunResult } from "./run.ts";
 
 const CODEX_MODEL = "gpt-5.6-luna";
@@ -24,68 +31,11 @@ const AGENT_CREDENTIAL_ENVIRONMENT = [
 ];
 const OUTPUT_TAIL_LIMIT = 16_384;
 
-const ReleaseRefinerResultSchema = z.discriminatedUnion("status", [
-  z
-    .object({
-      status: z.literal("refined"),
-      prNumber: z.number().int().positive(),
-      packagesRefined: z
-        .array(
-          z.enum([
-            "astro-opengraph-images",
-            "webring",
-            "helm-types",
-            "home-assistant",
-          ]),
-        )
-        .min(1)
-        .refine(
-          (packages) => new Set(packages).size === packages.length,
-          "packagesRefined must contain unique package names",
-        ),
-      commitSha: z.string().regex(/^[0-9a-f]{40}$/),
-    })
-    .strict(),
-  z.object({ status: z.literal("no-open-release-pr") }).strict(),
-  z.object({ status: z.literal("deferred") }).strict(),
-]);
 // Structured Outputs requires an object at the root, so keep the status union
 // under result. The same Zod contract validates the final SDK response.
 const ReleaseRefinerOutputSchema = z
   .object({ result: z.union(ReleaseRefinerResultSchema.options) })
   .strict();
-const ReleasePrSchema = z
-  .object({
-    number: z.number().int().positive(),
-    state: z.literal("OPEN"),
-    baseRefName: z.literal("main"),
-    headRefName: z.literal("release-please--branches--main"),
-    headRefOid: z.string().regex(/^[0-9a-f]{40}$/),
-    labels: z.array(z.object({ name: z.string() }).loose()),
-    body: z.string(),
-  })
-  .loose();
-const OpenReleasePrSchema = z.array(
-  z
-    .object({ number: z.number().int().positive(), isDraft: z.boolean() })
-    .loose(),
-);
-const RefinerCommitSchema = z
-  .object({
-    sha: z.string().regex(/^[0-9a-f]{40}$/),
-    commit: z
-      .object({
-        author: z.object({
-          name: z.literal("release-please-refiner[bot]"),
-          email: z.literal("release-please-refiner@users.noreply.github.com"),
-        }),
-        message: z.string(),
-      })
-      .loose(),
-    files: z.array(z.object({ filename: z.string() }).loose()),
-  })
-  .loose();
-
 export type RefinerProvider = "codex" | "none" | "deferred";
 
 export type RefinerCommandRunner = (
@@ -111,7 +61,7 @@ export type ReleaseAgentRunner = (
 
 function parseReleaseRefinerResult(
   output: string,
-): z.infer<typeof ReleaseRefinerResultSchema> | null {
+): ReleaseRefinerResult | null {
   try {
     const raw: unknown = JSON.parse(output);
     const parsed = ReleaseRefinerOutputSchema.safeParse(raw);
@@ -131,7 +81,7 @@ function outputTail(value: string): string {
 function requireSuccessfulResult(
   provider: string,
   output: string,
-): z.infer<typeof ReleaseRefinerResultSchema> {
+): ReleaseRefinerResult {
   const result = parseReleaseRefinerResult(output);
   if (result === null) {
     throw new Error(
@@ -286,25 +236,6 @@ async function runCodexSdk(
   return { kind: "completed", output: result.finalResponse };
 }
 
-function packageChangelog(
-  packageName:
-    | "astro-opengraph-images"
-    | "webring"
-    | "helm-types"
-    | "home-assistant",
-): string {
-  switch (packageName) {
-    case "astro-opengraph-images":
-      return "packages/astro-opengraph-images/CHANGELOG.md";
-    case "webring":
-      return "packages/webring/CHANGELOG.md";
-    case "helm-types":
-      return "packages/homelab/src/helm-types/CHANGELOG.md";
-    case "home-assistant":
-      return "packages/home-assistant/CHANGELOG.md";
-  }
-}
-
 async function verifiedCommand(
   input: RunReleaseRefinerInput,
   execute: RefinerCommandRunner,
@@ -322,106 +253,13 @@ async function verifiedCommand(
   return result.stdout;
 }
 
-async function listOpenReleasePrs(
-  input: RunReleaseRefinerInput,
-  execute: RefinerCommandRunner,
-): Promise<z.infer<typeof OpenReleasePrSchema>> {
-  const stdout = await verifiedCommand(input, execute, [
-    "gh",
-    "pr",
-    "list",
-    "--repo",
-    "shepherdjerred/monorepo",
-    "--base",
-    "main",
-    "--label",
-    "autorelease: pending",
-    "--state",
-    "open",
-    "--json",
-    "number,isDraft",
-    "--limit",
-    "1",
-  ]);
-  const raw: unknown = JSON.parse(stdout);
-  return OpenReleasePrSchema.parse(raw);
-}
-
-async function verifyReleaseRefinerResult(
-  input: RunReleaseRefinerInput,
-  result: z.infer<typeof ReleaseRefinerResultSchema>,
-  execute: RefinerCommandRunner,
-): Promise<void> {
-  if (result.status === "deferred") {
-    const prs = await listOpenReleasePrs(input, execute);
-    if (!prs.some((pr) => !pr.isDraft))
-      throw new Error("Refiner deferred without a ready PR");
-    return;
-  }
-  if (result.status === "no-open-release-pr") {
-    const openReleasePrs = await listOpenReleasePrs(input, execute);
-    if (openReleasePrs.length > 0) {
-      throw new Error(
-        "Release refiner reported no open release PR, but GitHub has one",
-      );
-    }
-    return;
-  }
-
-  const prStdout = await verifiedCommand(input, execute, [
-    "gh",
-    "pr",
-    "view",
-    result.prNumber.toString(),
-    "--repo",
-    "shepherdjerred/monorepo",
-    "--json",
-    "number,state,baseRefName,headRefName,headRefOid,labels,body",
-  ]);
-  const releasePr = ReleasePrSchema.parse(JSON.parse(prStdout));
-  if (
-    releasePr.number !== result.prNumber ||
-    releasePr.headRefOid !== result.commitSha ||
-    !releasePr.labels.some((label) => label.name === "autorelease: pending")
-  ) {
-    throw new Error(
-      "Release refiner result does not match the open pending release PR head",
-    );
-  }
-
-  const commitStdout = await verifiedCommand(input, execute, [
-    "gh",
-    "api",
-    `repos/shepherdjerred/monorepo/commits/${result.commitSha}`,
-  ]);
-  const commit = RefinerCommitSchema.parse(JSON.parse(commitStdout));
-  const expectedFiles = new Set(
-    result.packagesRefined.map((packageName) => packageChangelog(packageName)),
-  );
-  const actualFiles = new Set(commit.files.map((file) => file.filename));
-  if (
-    commit.sha !== result.commitSha ||
-    !/^chore\(root\): refine release notes for \d{4}-\d{2}-\d{2}(?:\n|$)/.test(
-      commit.commit.message,
-    ) ||
-    actualFiles.size !== expectedFiles.size ||
-    [...actualFiles].some((file) => !expectedFiles.has(file)) ||
-    result.packagesRefined.some(
-      (packageName) =>
-        !releasePr.body.includes(`<details><summary>${packageName}:`),
-    )
-  ) {
-    throw new Error(
-      "Release refiner result does not match the remote refiner commit and PR body",
-    );
-  }
-}
-
 export async function runReleaseRefiner(
   input: RunReleaseRefinerInput,
 ): Promise<RefinerProvider> {
   const execute = input.execute ?? runAllowExit;
-  const openReleasePrs = await listOpenReleasePrs(input, execute);
+  const read = async (command: string[]): Promise<string> =>
+    verifiedCommand(input, execute, command);
+  const openReleasePrs = await listOpenReleasePrs(read);
   if (openReleasePrs.length === 0) {
     return "none";
   }
@@ -430,11 +268,26 @@ export async function runReleaseRefiner(
   // Starting over is safe: the prompt exits early on an already-refined PR, the
   // publisher needs the exact expected head, and GitHub is re-read below. The
   // prompt (refine-release-please.md) clones into /tmp/monorepo.
-  const codex = await retryOnceAfterOutputLimit(
-    async () => (input.runCodex ?? runCodexSdk)(input),
-    async () => verifiedCommand(input, execute, ["rm", "-rf", "/tmp/monorepo"]),
-  );
-  const result = requireSuccessfulResult("Codex", codex.output);
-  await verifyReleaseRefinerResult(input, result, execute);
+  const resetClone = async (): Promise<string> =>
+    verifiedCommand(input, execute, ["rm", "-rf", "/tmp/monorepo"]);
+  const refine = async (): Promise<ReleaseRefinerResult> => {
+    const codex = await retryOnceAfterOutputLimit(
+      async () => (input.runCodex ?? runCodexSdk)(input),
+      resetClone,
+    );
+    return requireSuccessfulResult("Codex", codex.output);
+  };
+
+  let result = await refine();
+  // The model sometimes reports that a human marked the PR ready when nobody
+  // did. A second false report fails verification below.
+  if (result.status === "deferred" && !(await hasReadyReleasePr(read))) {
+    console.warn(
+      "The refiner deferred, but the release PR is still a draft; starting over once.",
+    );
+    await resetClone();
+    result = await refine();
+  }
+  await verifyReleaseRefinerResult(read, result);
   return result.status === "deferred" ? "deferred" : "codex";
 }
