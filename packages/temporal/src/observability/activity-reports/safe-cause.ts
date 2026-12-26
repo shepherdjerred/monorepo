@@ -3,9 +3,9 @@ import { z } from "zod";
 import { classifyActivityFailure, ERROR_CLASS } from "./failure-tags.ts";
 
 /**
- * What a sanitizing Activity wrapper may say about the error it replaces.
- * Messages are never included: they can hold provider URLs, tokens, titles and
- * queries. Every field is matched against a closed shape instead of redacted.
+ * What a sanitizing Activity wrapper logs about the error it replaces. Every
+ * field is matched against a closed shape. The error itself goes to Errors,
+ * where only credentials are removed.
  */
 export type SafeCause = {
   readonly errorClass: string;
@@ -33,7 +33,6 @@ const INTEGRATION_KINDS: ReadonlySet<string> = new Set([
 ]);
 const STACK_LINE =
   /^\s*at (?:([\w$.<>#[\] ]{1,120}) \()?(?:file:\/\/)?([\w./@+-]{1,300}):(\d{1,7}):(\d{1,7})\)?$/u;
-const STACK_FRAME = /^(?:[\w$.<>#[\] ]{1,120} )?\([\w./@+-]{1,300}:\d+:\d+\)$/u;
 /** A field name from a schema. Ids, titles and other record keys do not match. */
 const FIELD_NAME = /^[a-z][A-Za-z]{0,39}$/u;
 /** Records keyed by text the owner types, which can look like a field name. */
@@ -43,10 +42,9 @@ const MAX_PATH_DEPTH = 8;
 const MAX_FRAMES = 12;
 const MAX_CAUSE_DEPTH = 16;
 
-/** The Errors event context that carries a replaced error's code locations. */
-export const ACTIVITY_CAUSE_CONTEXT = "activityCause";
+type RecordedCause = { readonly original: unknown; readonly safe: SafeCause };
 
-const causes = new WeakMap<Error, SafeCause>();
+const causes = new WeakMap<Error, RecordedCause>();
 
 /** Drop the machine-specific prefix, so a frame reads as a repository path. */
 function repositoryPath(path: string): string {
@@ -163,24 +161,11 @@ export function describeSafeCause(error: unknown): SafeCause {
   };
 }
 
-/** Attach a description to the failure that replaces the original error. */
-export function recordSafeCause(failure: Error, cause: SafeCause): void {
+/** Remember the error that a wrapper's failure replaces. */
+export function recordCause(failure: Error, cause: RecordedCause): void {
   causes.set(failure, cause);
 }
 
-export function recordedSafeCause(failure: unknown): SafeCause | undefined {
+export function recordedCause(failure: unknown): RecordedCause | undefined {
   return failure instanceof Error ? causes.get(failure) : undefined;
-}
-
-const SafeFrameSchema = z.string().regex(STACK_FRAME);
-
-/** Keep only well-formed frames of a stack that is about to leave the worker. */
-export function sanitizeSafeStack(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .flatMap((candidate) => {
-      const frame = SafeFrameSchema.safeParse(candidate);
-      return frame.success ? [frame.data] : [];
-    })
-    .slice(0, MAX_FRAMES);
 }
