@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { LiveJournalEntry } from "@shepherdjerred/mc-harness/protocol/live.ts";
 import {
-  liveWriteFlags,
-  parseSince,
   renderLiveJournal,
   renderLiveStatus,
-} from "#lib/mc/live.ts";
+  type LiveJournalEntry,
+} from "@shepherdjerred/mc-harness/protocol/live.ts";
+import { liveWriteFlags, parseSince } from "#lib/mc/live.ts";
 
 describe("live helpers", () => {
   const now = new Date("2026-10-04T20:00:00Z");
@@ -50,6 +49,21 @@ describe("live helpers", () => {
     });
     expect(text).toContain("NOT USABLE");
     expect(text).toContain("refused: minecraft-tsmc is asleep");
+  });
+
+  test("a daemon without the bridge token renders as NOT USABLE", () => {
+    const missing = renderLiveStatus({
+      replicas: 1,
+      readyReplicas: 1,
+      podPhase: "Running",
+      podReady: true,
+      image: "tsmc:1",
+      tokenConfigured: false,
+      bridge: { connected: false, localPort: null },
+      refusal: null,
+    });
+    expect(missing).toContain("NOT USABLE");
+    expect(missing).toContain("toolkit mc daemon stop");
   });
 
   test("renders journal entries with box, tier and snapshot", () => {

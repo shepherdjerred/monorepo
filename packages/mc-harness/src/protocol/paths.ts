@@ -27,6 +27,12 @@ export const STATE_PATH = path.join(MC_DIR, "state.json");
 export const LOGS_DIR = path.join(MC_DIR, "logs");
 export const SANDBOXES_DIR = path.join(MC_DIR, "sandboxes");
 export const CACHE_DIR = path.join(SHARED_DIR, "cache");
+/**
+ * One directory per documentation suite run, shared by every worktree. A run
+ * has its own ID and daemon, and that daemon's socket path must stay within
+ * 103 bytes, which a worktree's instance directory would exceed.
+ */
+export const SUITES_DIR = path.join(SHARED_DIR, "suites");
 /** One directory per playtest run: report.json, events.jsonl, server.log, schematics. */
 export const RUNS_DIR = path.join(MC_DIR, "runs");
 

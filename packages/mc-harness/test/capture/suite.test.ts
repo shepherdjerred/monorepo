@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { deflateSync } from "node:zlib";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
@@ -431,4 +431,21 @@ it("uses authored presentation metadata without changing scenario actions", asyn
   };
   await presentScene(scenario).run(context);
   expect(captures).toEqual(["A pot"]);
+});
+
+it("a suite run from a worktree keeps its daemon socket path short", async () => {
+  vi.stubEnv("TOOLKIT_MC_DIRECTORY", undefined);
+  vi.stubEnv("TOOLKIT_MC_INSTANCE", "wt-explain-tsmc-engineer-b45631");
+  vi.resetModules();
+  const { MC_DIR, SHARED_DIR, SUITES_DIR } = await import("#protocol/paths.ts");
+  vi.unstubAllEnvs();
+  vi.resetModules();
+
+  expect(MC_DIR).toContain("wt-explain-tsmc-engineer-b45631");
+  const socket = path.relative(
+    SHARED_DIR,
+    path.join(SUITES_DIR, crypto.randomUUID(), "harness", "daemon.sock"),
+  );
+  // Leaves 39 of the 103 bytes for the home directory and .toolkit/mc.
+  expect(Buffer.byteLength(socket)).toBeLessThanOrEqual(64);
 });
