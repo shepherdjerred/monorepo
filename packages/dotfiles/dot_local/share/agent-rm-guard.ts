@@ -18,10 +18,11 @@ const TOP_LEVEL = new Set(
 const HOME_PARENTS = new Set(["users", "home", "volumes", "mnt", "media"]);
 const VARIABLE = /\$(?:\{(\w+|[@*])([^\w}][^}]*)?\}|(\w+|[@*]))/;
 const MAX_STEPS = 500;
+/** Stands for text only the shell will know, which may turn out empty. */
+const UNKNOWN = "\0";
 
 type Place = { home: string; cwd: string };
 type Context = Place & { assignments: Map<string, string[]> };
-type Candidate = { text: string; unknown: boolean };
 type Output = {
   hookSpecificOutput: {
     hookEventName: "PermissionRequest";
@@ -87,53 +88,38 @@ function readAssignments(command: string): Map<string, string[]> {
   return assignments;
 }
 
-/** What a variable can hold. Nothing known counts as empty, the worst case. */
+/** What a variable can hold. */
 function variableValues(
   name: string,
   modifier: string,
   context: Context,
-): Candidate[] {
+): string[] {
   const assigned = context.assignments.get(name);
-  if (assigned !== undefined) {
-    return assigned.map((text) => ({ text, unknown: false }));
-  }
-  if (name === "HOME" || name === "USERPROFILE") {
-    return [{ text: context.home, unknown: false }];
-  }
-  if (name === "PWD" || name === "OLDPWD") {
-    return [{ text: context.cwd, unknown: false }];
-  }
+  if (assigned !== undefined) return assigned;
+  if (name === "HOME" || name === "USERPROFILE") return [context.home];
+  if (name === "PWD" || name === "OLDPWD") return [context.cwd];
   // ${NAME:?} stops the shell when NAME is empty.
-  return /^:?\?/.test(modifier)
-    ? [{ text: "guarded-value", unknown: false }]
-    : [{ text: "", unknown: true }];
+  return /^:?\?/.test(modifier) ? ["guarded-value"] : [UNKNOWN];
 }
 
 /** Every spelling a target can take, or null when there are too many. */
-function resolveVariables(
-  target: string,
-  context: Context,
-): Candidate[] | null {
-  const done: Candidate[] = [];
-  const queue: Candidate[] = [{ text: target, unknown: false }];
+function resolveVariables(target: string, context: Context): string[] | null {
+  const done: string[] = [];
+  const queue = [target];
   let steps = 0;
-  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+  for (let text = queue.pop(); text !== undefined; text = queue.pop()) {
     steps += 1;
     if (steps > MAX_STEPS) return null;
-    const { text, unknown } = next;
     const match = VARIABLE.exec(text);
     if (match === null) {
-      done.push(next);
+      done.push(text);
       continue;
     }
     const before = text.slice(0, match.index);
     const after = text.slice(match.index + match[0].length);
     const name = match[1] ?? match[3] ?? "";
     for (const value of variableValues(name, match[2] ?? "", context)) {
-      queue.push({
-        text: `${before}${value.text}${after}`,
-        unknown: unknown || value.unknown,
-      });
+      queue.push(`${before}${value}${after}`);
     }
   }
   return done;
@@ -158,20 +144,23 @@ function splitGlob(target: string): { directory: string; glob: boolean } {
 }
 
 function isRiskyCandidate(
-  { text, unknown }: Candidate,
+  candidate: string,
   recursive: boolean,
   context: Context,
 ): boolean {
-  if (text.includes("$(") || text.includes("`")) {
-    return recursive && !/^(?:\$\(|`)\s*mktemp\b[^)`]*[)`]?$/.test(text);
+  const marked = candidate.replaceAll(/\$\([^)]*\)?|`[^`]*`?/g, UNKNOWN);
+  const text = marked.replaceAll(UNKNOWN, "");
+  if (text === "") {
+    // An unset variable leaves rm nothing to remove. Output such as $(pwd)
+    // can be any folder, except a fresh one from mktemp.
+    const isOutput = marked !== candidate;
+    return recursive && isOutput && !/^(?:\$\(|`)\s*mktemp\b/.test(candidate);
   }
-  // An unset variable on its own leaves rm with nothing to remove.
-  if (unknown && text === "") return false;
   const { directory, glob } = splitGlob(text);
   if (!recursive && !glob) return false;
-  if (!unknown) return isCriticalPath(directory, context);
-  // With the variable empty, "$DIR/x" is "/x": only flag real folders.
-  const name = normalize(directory).slice(1);
+  if (!marked.startsWith(UNKNOWN)) return isCriticalPath(directory, context);
+  // "$DIR/x" becomes "/x" when DIR is empty: only flag real system folders.
+  const name = normalize(directory).replace(/^[/.]+/, "");
   return name === "" || TOP_LEVEL.has(name);
 }
 

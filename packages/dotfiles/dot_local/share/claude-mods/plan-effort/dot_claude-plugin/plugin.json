@@ -1,0 +1,5 @@
+{
+  "name": "plan-effort",
+  "version": "0.1.0",
+  "description": "Think at extra-high effort in plan mode, then return to the session's effort"
+}

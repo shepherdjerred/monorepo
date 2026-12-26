@@ -133,11 +133,34 @@ ambiguous, Usage leaves that data unavailable.
 The Herdr `my-worktree` mod's New dialog takes the agent's first message
 instead of a branch name. Pick an installed agent and, for agents that
 take them, a mode, model and effort: click a chip, or step it with ⌥M, ⌥O and
-⌥E. Model lists come from each CLI's own catalog and are cached; choices are
-remembered per agent. Plan modes run with `AGENT_SAFE=1`, so the wrapper adds
-no bypass flag that would contradict them.
+⌥E. **Plan** (⌥P) starts the agent in Plan mode at a higher effort in one
+click, and a second click goes back. A muted chip shows the managed default:
 
-For Codex, select **Mode → Plan**. Herdr opens Codex without a prompt,
+| Agent       | Default             | Plan effort |
+| ----------- | ------------------- | ----------- |
+| Claude Code | Opus, medium        | extra-high  |
+| Codex       | GPT-6.2 Sol, medium | extra-high  |
+| Antigravity | Gemini Neon, medium | extra-high  |
+| Grok        | its own             | extra-high  |
+
+Once you approve the plan, the agent implements it at its default effort:
+
+- Codex has a setting for this, and it applies wherever you switch to Plan.
+- Claude Code uses the `plan-effort` mod in `~/.local/share/claude-mods`, which
+  raises each plan-mode request to extra-high. It also applies when you switch
+  to Plan with **Shift+Tab**. Sub-agents keep their own effort.
+- Antigravity starts on its Orchestrator model, which plans at extra-high and
+  hands the work to medium. It plans briefly before each later message too.
+  This applies only to a session that a Herdr dialog starts in Plan, and a
+  model you pick there keeps the effort in its name.
+- Grok cannot switch, so a session started in Plan stays at extra-high.
+
+Model lists come from each CLI's own catalog and are cached; choices are
+remembered per agent. Plan modes run with `AGENT_SAFE=1`, so the wrapper adds
+no bypass flag that would contradict them. In Claude Code, approving the plan
+with the first choice switches the session to bypass mode.
+
+For Codex, click **Plan**. Herdr opens Codex without a prompt,
 switches to Plan with **Shift+Tab** and checks the mode in the footer before
 sending the first message. If it cannot confirm Plan, it leaves the message
 unsent and reports the failure. Turning off **Send as first message** still
@@ -249,8 +272,8 @@ the top choices. Choosing another target machine via **Move to machine…** or t
 `Machine` pill (`⌥D` on macOS, `Alt+D` on Windows) switches the dialog to
 cross-machine migration: it keeps the current provider selectable (and
 pre-selects it when under quota), runs a live git preflight on the source
-checkout to block dirty or unpushed work, and offers the same ⌥M / ⌥O / ⌥E
-mode, model, and effort controls as `my-worktree` plus an optional handoff note.
+checkout to block dirty or unpushed work, and offers the same **Plan** button and
+⌥M / ⌥O / ⌥E mode, model, and effort controls as `my-worktree` plus an optional handoff note.
 Enter closes the dialog immediately and starts `~/bin/herdr-takeover` detached:
 
 1. It reads recent terminal output via `hc read --lines 200` and writes a
@@ -282,7 +305,7 @@ prints the last runs and exits non-zero when the latest failed:
 
 ## Codex defaults and appearance
 
-New sessions default to GPT-6.2 Sol with high reasoning and extra-high
+New sessions default to GPT-6.2 Sol with medium reasoning and extra-high
 reasoning in Plan mode. Select a model or effort in Herdr to override it
 for one launch. The managed configuration keeps the Vim editor, session
 working directory on resume, and session ID in the footer.

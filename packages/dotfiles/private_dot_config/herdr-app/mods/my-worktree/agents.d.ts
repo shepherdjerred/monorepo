@@ -17,6 +17,27 @@ export type Capabilities = {
 export type CatalogModel = { id: string; label: string; efforts?: string[] };
 type LauncherOptions = { codexPlan?: boolean };
 
+type Choice = {
+  mode: string | null;
+  model: string | null;
+  effort: string | null;
+};
+export const DEFAULTS: Record<
+  string,
+  {
+    model: string | null;
+    effort: string | null;
+    planEffort: string;
+    planArgs?: string[];
+  }
+>;
+export function defaultLabel(
+  kind: "mode" | "model" | "effort",
+  provider: string,
+  choice: Choice,
+): string | null;
+export function togglePlan(choice: Choice): Choice;
+export function hasOtherModes(caps: Capabilities): boolean;
 export const AGENTS: Record<string, Capabilities>;
 export function capabilities(
   provider: string,
@@ -24,7 +45,7 @@ export function capabilities(
 ): Capabilities;
 export function agentArgs(
   provider: string,
-  choice: { mode: string | null; model: string | null; effort: string | null },
+  choice: Choice,
   options?: LauncherOptions,
 ): { args: string[]; safe: boolean; env: Record<string, string> };
 export function parseCodexModels(text: string): CatalogModel[];

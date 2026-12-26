@@ -16,6 +16,11 @@
       "set": {
         "editorMode": "vim",
         "colorScheme": "terminal",
+        "model": "Gemini Neon (Medium)",
+        "orchestrator": {
+          "planner": "Gemini Neon (XHigh)",
+          "executor": "Gemini Neon (Medium)"
+        },
         "toolPermission": "always-proceed",
         "enableTerminalSandbox": false,
         "allowNonWorkspaceAccess": true,
@@ -32,6 +37,9 @@
   "claude": {
     "json": {
       "set": {
+        "env": {
+          "CLAUDE_CODE_PLUGIN_DIRS": "~/.local/share/claude-mods/plan-effort"
+        },
         "model": "opus",
         "modelSettings": {
           "claude-opus-5-6": {
@@ -50,11 +58,6 @@
         },
         "autoMemoryEnabled": false,
         "feedbackDrafts": "off",
-        "modelSettings": {
-          "claude-opus-5-6": {
-            "effortLevel": "medium"
-          }
-        },
         "skipDangerousModePermissionPrompt": true,
         "skipAutoPermissionPrompt": true,
         "permissions": {
@@ -119,7 +122,7 @@
     "toml": {
       "topLevel": {
         "model": "\"gpt-6.2-sol\"",
-        "model_reasoning_effort": "\"high\"",
+        "model_reasoning_effort": "\"medium\"",
         "plan_mode_reasoning_effort": "\"xhigh\"",
         "approval_policy": "\"never\"",
         "sandbox_mode": "\"danger-full-access\"",

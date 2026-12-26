@@ -28,6 +28,63 @@ export const ICON = {
   muse: "icons/muse.svg",
 };
 
+/**
+ * What each agent uses when a control is left on its default, and the effort
+ * the Plan button raises it to. The values come from the dotfiles'
+ * agent-policy/agent-preferences.json; a test keeps them equal. `planArgs` are
+ * the flags a launch needs for that effort. Codex (config) and Claude Code (the
+ * plan-effort mod) need none, and return to `effort` once the plan is approved.
+ * So does Antigravity's orchestrator, which plans and implements at the two
+ * efforts in its settings. Grok has no such split and stays at its plan effort.
+ */
+export const DEFAULTS = {
+  "claude-code": { model: "Opus", effort: "medium", planEffort: "xhigh" },
+  codex: { model: "GPT-6.2 Sol", effort: "medium", planEffort: "xhigh" },
+  antigravity: {
+    model: "Gemini Neon",
+    effort: "medium",
+    planEffort: "xhigh",
+    planArgs: ["--model", "gemini-pro-orchestrator-neon"],
+  },
+  grok: {
+    model: null,
+    effort: null,
+    planEffort: "xhigh",
+    planArgs: ["--effort", "xhigh"],
+  },
+};
+
+/** Antigravity's model names carry their effort and refuse a second one. */
+function fixesEffort(provider, choice) {
+  return provider === "antigravity" && Boolean(choice.model);
+}
+
+/** The default a control stands for right now, or null when it isn't managed. */
+export function defaultLabel(kind, provider, choice) {
+  const known = DEFAULTS[provider];
+  if (!known || kind === "mode") return null;
+  if (kind === "model") return known.model;
+  if (fixesEffort(provider, choice)) return null;
+  return choice.mode === "plan" ? known.planEffort : known.effort;
+}
+
+/**
+ * The choice after a click on Plan. Both ways clear a picked effort, so one
+ * click always raises it to the plan effort and the next always lowers it.
+ */
+export function togglePlan(choice) {
+  return {
+    ...choice,
+    mode: choice.mode === "plan" ? null : "plan",
+    effort: null,
+  };
+}
+
+/** True when the agent has modes besides Plan, which the Plan button covers. */
+export function hasOtherModes(caps) {
+  return caps.modes.some((mode) => mode.id !== "plan");
+}
+
 /** provider -> { modes, efforts, modelFlag, effortFlag(e) }. */
 export const AGENTS = {
   "claude-code": {
@@ -35,7 +92,13 @@ export const AGENTS = {
       {
         id: "plan",
         label: "Plan",
-        args: ["--permission-mode", "plan"],
+        // Starts in Plan, and approving the plan switches to bypass. The
+        // wrapper's own bypass flag would skip Plan, hence `safe`.
+        args: [
+          "--permission-mode",
+          "plan",
+          "--allow-dangerously-skip-permissions",
+        ],
         safe: true,
       },
       {
@@ -137,6 +200,12 @@ export function agentArgs(provider, choice, options) {
     if (!caps.model) throw new Error(`${provider} takes no model.`);
     args.push(...caps.model(choice.model));
   }
+  if (
+    choice.mode === "plan" &&
+    !choice.effort &&
+    !fixesEffort(provider, choice)
+  )
+    args.push(...(DEFAULTS[provider]?.planArgs ?? []));
   if (choice.effort) {
     if (!caps.effort) throw new Error(`${provider} takes no effort.`);
     args.push(...caps.effort(choice.effort));
@@ -193,3 +262,83 @@ export const CLAUDE_MODELS = ["fable", "opus", "sonnet", "haiku"].map((id) => ({
   id,
   label: id[0].toUpperCase() + id.slice(1),
 }));
+
+// The Plan button and the Mode, Model and Effort chips of both dialogs. `ui` is
+// Herdr's { div, h_flex, window }, passed in to keep this file import-free;
+// `view` is the dialog, which owns the choices and the open list.
+
+export function offersPlan(provider, options) {
+  return capabilities(provider, options).modes.some((m) => m.id === "plan");
+}
+
+function pill(ui, t, id, active) {
+  return ui
+    .h_flex()
+    .id(id)
+    .flex_none()
+    .h(24)
+    .gap(4)
+    .items_center()
+    .rounded(6)
+    .border(1)
+    .border_color(active ? t.accent : t.border)
+    .cursor_pointer();
+}
+
+/** One click to Plan mode and its higher effort, and one click back. */
+export function planButton(ui, view, t, provider) {
+  const on = view.choiceFor(provider).mode === "plan";
+  const effort = DEFAULTS[provider]?.planEffort;
+  const keys = ui.window()?.platform === "windows" ? "Alt+P" : "\u2325P";
+  return pill(ui, t, "choice-plan", on)
+    .px(10)
+    .when(on, (el) => el.bg(t.accent))
+    .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+    .tooltip(
+      `Start in Plan mode${effort ? ` with ${effort} effort` : ""} (${keys})`,
+    )
+    .on_click((_e, cx) => view.flipPlan(cx))
+    .child(
+      ui
+        .div()
+        .text_size(12)
+        .font_medium()
+        .text_color(on ? t.accent_foreground : t.foreground)
+        .child("Plan"),
+    );
+}
+
+/** A control's current value; muted when it is the agent's own default. */
+export function choiceChip(ui, view, t, kind, provider) {
+  const choice = view.choiceFor(provider);
+  const options = view.options(kind, provider);
+  const at = options.findIndex((o) => o.id === choice[kind]);
+  const label =
+    choice[kind] === null
+      ? (defaultLabel(kind, provider, choice) ?? "Default")
+      : (options[at]?.label ?? choice[kind]);
+  const open = view.choosing === kind;
+  return pill(ui, t, `choice-${kind}`, open)
+    .px(8)
+    .hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => {
+      view.choosing = open ? null : kind;
+      view.optionAt = Math.max(0, at);
+      if (kind === "model") view.loadCatalog(provider, cx);
+      cx.notify();
+    })
+    .child(
+      ui
+        .div()
+        .text_size(11)
+        .text_color(t.dim)
+        .child(kind[0].toUpperCase() + kind.slice(1)),
+    )
+    .child(
+      ui
+        .div()
+        .text_size(12)
+        .text_color(choice[kind] ? t.foreground : t.muted)
+        .child(`${label} \u25be`),
+    );
+}

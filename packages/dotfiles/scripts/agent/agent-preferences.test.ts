@@ -373,7 +373,7 @@ test("Codex merges defaults into new and existing homes without replacing app or
     .parse(Bun.TOML.parse(fresh.output));
   expect(config).toMatchObject({
     model: "gpt-6.2-sol",
-    model_reasoning_effort: "high",
+    model_reasoning_effort: "medium",
     plan_mode_reasoning_effort: "xhigh",
   });
   const existing = `model = "previous"

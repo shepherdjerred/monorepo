@@ -125,6 +125,7 @@ AGENTS.md
 .local/share/agent-bin
 .local/share/agent-rm-guard.ts
 .local/share/agent-statusline.mjs
+.local/share/claude-mods
 .local/share/toolkit
 install-claude-managed-settings.sh
 llm-proxy-setup.sh
