@@ -129,6 +129,8 @@ async function servePage(route: Route): Promise<void> {
 export type PageHooks = {
   /** Runs once, right after the next screenshot. */
   afterScreenshot: (() => Promise<void>) | null;
+  /** Runs before Chrome reads the accessibility tree of each frame. */
+  beforeFrameTree: (() => Promise<void>) | null;
 };
 
 async function withPages(
@@ -137,6 +139,18 @@ async function withPages(
 ): Promise<BrowserContext> {
   const context = await pending;
   await context.route("**/*", servePage);
+  const attach = context.newCDPSession.bind(context);
+  context.newCDPSession = async (page) => {
+    const cdp = await attach(page);
+    const send = cdp.send.bind(cdp);
+    cdp.send = async (method, params) => {
+      if (method === "Accessibility.getFullAXTree") {
+        await hooks.beforeFrameTree?.();
+      }
+      return send(method, params);
+    };
+    return cdp;
+  };
   context.on("page", (page) => {
     const screenshot = page.screenshot.bind(page);
     page.screenshot = async (options) => {

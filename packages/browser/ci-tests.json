@@ -31,6 +31,10 @@
     {
       "path": "test/promotion-snapshot.integration.test.ts",
       "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
+    },
+    {
+      "path": "test/closed-frame.integration.test.ts",
+      "reason": "Needs Chromium: runs as test:browser in the Playwright lane (ci/scripts/selection/playwright-targets.ts)."
     }
   ]
 }

@@ -41,7 +41,7 @@ export class PromotionHarness {
 
   static async start(): Promise<PromotionHarness> {
     const dir = await mkdtemp(path.join(os.tmpdir(), "browser-promotion-"));
-    const hooks: PageHooks = { afterScreenshot: null };
+    const hooks: PageHooks = { afterScreenshot: null, beforeFrameTree: null };
     const manager = new BrowserManager({
       hostKind: "cluster",
       adapter: promotionPagesAdapter(hooks),

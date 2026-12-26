@@ -135,7 +135,7 @@ type StableRead = {
   readonly modal: ElementAddress | null;
 };
 
-/** Reads the page once; null when it navigated or changed dialog meanwhile. */
+/** Reads the page once; null when it navigated, lost a frame or changed dialog. */
 async function readOnce(
   cdp: CDPSession,
   tab: ManagedTab,
@@ -148,6 +148,7 @@ async function readOnce(
       ? modal
       : await resolveElement(cdp, tab, { target: selector, purpose: "act" });
   const trees = await readPageTrees(cdp, tab.page);
+  if (trees === null) return null;
   const modalAfter = await findTopmostModal(cdp, trees.main.frameId);
   const after = await readMainDocument(cdp);
   const stable =
@@ -206,6 +207,9 @@ export async function capturePage(
   const before = await readMainDocument(cdp);
   const image = await tab.page.screenshot({ type: "png", timeout: 20_000 });
   const trees = await readPageTrees(cdp, tab.page);
+  if (trees === null) {
+    throw pageChanged("An embedded frame closed during the capture");
+  }
   const url = tab.page.url();
   const title = await tab.page.title();
   const after = await readMainDocument(cdp);
