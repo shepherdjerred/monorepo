@@ -43,7 +43,7 @@
     {
       "name": "authorization in JSON",
       "input": "{\"authorization\":\"Bearer abc.def\",\"page\":2}",
-      "output": "{\"authorization\":\"[REDACTED]\",\"page\":2}"
+      "output": "{\"authorization\":\"Bearer [REDACTED]\",\"page\":2}"
     },
     {
       "name": "cookie header to the end of its line",
@@ -79,6 +79,36 @@
       "name": "secret in JSON",
       "input": "{\"access_token\":\"aa\\\"aa\",\"page\":2}",
       "output": "{\"access_token\":\"[REDACTED]\",\"page\":2}"
+    },
+    {
+      "name": "printed object",
+      "input": "{ password: 'aaaa', page: 2 }",
+      "output": "{ password: '[REDACTED]', page: 2 }"
+    },
+    {
+      "name": "quoted assignment with a space",
+      "input": "password=\"aaaa aaaa\" host=db",
+      "output": "password=\"[REDACTED]\" host=db"
+    },
+    {
+      "name": "URL inside a query parameter",
+      "input": "https://a.example.test/cb?next=https://b.example.test/x?token=aaaa&page=2",
+      "output": "https://a.example.test/cb?next=https://b.example.test/x?token=[REDACTED]&page=2"
+    },
+    {
+      "name": "JSON that was cut off",
+      "input": "{\"password\":\"aaaa",
+      "output": "{\"password\":\"[REDACTED]\""
+    },
+    {
+      "name": "JSON inside JSON",
+      "input": "{\"body\":\"{\\\"password\\\":\\\"aaaa\\\",\\\"page\\\":2}\"}",
+      "output": "{\"body\":\"{\\\"password\\\":\\\"[REDACTED]\\\",\\\"page\\\":2}\"}"
+    },
+    {
+      "name": "keeps empty values and looks inside objects",
+      "input": "{\"token\":null,\"secret\":{\"page\":2,\"password\":\"aaaa\"}}",
+      "output": "{\"token\":null,\"secret\":{\"page\":2,\"password\":\"[REDACTED]\"}}"
     },
     {
       "name": "GitHub token",
