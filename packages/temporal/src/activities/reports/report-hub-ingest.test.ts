@@ -184,6 +184,43 @@ describe("report Hub ingest", () => {
     expect(await counterValue("succeeded")).toBe(2);
   });
 
+  test("splits large reports so no request exceeds Hub's body limit", async () => {
+    const hubLimitBytes = 8 * 1024 * 1024;
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      ...buildHubReportIngestItem({
+        report: sampleReport(`homelab-audit:run-${String(index + 1)}`),
+        addresses: {
+          sender: "Homelab Audit <ops@sjer.red>",
+          recipient: "ops@sjer.red",
+        },
+        delivery: { deliveryStatus: "skipped", skipReason: "unchanged" },
+      }),
+      htmlBody: "é".repeat(1024 * 1024),
+    }));
+    const sizes: number[] = [];
+    const runIds: string[] = [];
+
+    const result = await pushReportRunsToHub(items, {
+      env: {
+        OPS_DASHBOARD_URL: "https://hub.internal.test",
+        OPS_INGEST_TOKEN: "secret-ingest-token",
+      },
+      fetchImpl: async (_url, init) => {
+        const body = typeof init.body === "string" ? init.body : "{}";
+        sizes.push(Buffer.byteLength(body));
+        const batch = ReportRunIngestBatchSchema.parse(JSON.parse(body));
+        runIds.push(...batch.items.map((item) => item.report.reportRunId));
+        return Response.json({
+          result: { data: { accepted: batch.items.length } },
+        });
+      },
+    });
+
+    expect(result).toEqual({ pushed: 10 });
+    expect(Math.max(...sizes)).toBeLessThan(hubLimitBytes);
+    expect(runIds).toEqual(items.map((item) => item.report.reportRunId));
+  });
+
   test("tryPushReportRunToHub swallows HTTP and network failures and records outcome=failed", async () => {
     const httpError = await tryPushReportRunToHub(
       {

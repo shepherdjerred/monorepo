@@ -16,6 +16,8 @@ import type { ReportEnvelopeV1 } from "#shared/reports/report.ts";
 import type { SkippedNotification } from "./report-notification-policy.ts";
 
 export const HUB_REPORT_INGEST_BATCH_LIMIT = 50;
+/** Leaves room for the envelope under Hub's 8 MiB tRPC body limit. */
+export const HUB_REPORT_INGEST_BATCH_BYTES = 6 * 1024 * 1024;
 export const HUB_REPORT_INGEST_TIMEOUT_MS = 10_000;
 
 export type HubReportDeliveryInput =
@@ -89,6 +91,28 @@ export function buildHubReportIngestItem(input: {
   });
 }
 
+/** Splits by count and size. A report over the size limit is sent alone. */
+function* ingestBatches(
+  items: readonly ReportRunIngestItem[],
+): Generator<ReportRunIngestItem[]> {
+  let batch: ReportRunIngestItem[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    const size = Buffer.byteLength(JSON.stringify(item));
+    if (
+      batch.length === HUB_REPORT_INGEST_BATCH_LIMIT ||
+      (batch.length > 0 && bytes + size > HUB_REPORT_INGEST_BATCH_BYTES)
+    ) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(item);
+    bytes += size;
+  }
+  if (batch.length > 0) yield batch;
+}
+
 export async function pushReportRunsToHub(
   items: readonly ReportRunIngestItem[],
   deps: HubReportIngestDependencies = {},
@@ -98,10 +122,6 @@ export async function pushReportRunsToHub(
     reportHubIngestTotal.inc({ outcome: "unconfigured" });
     return { pushed: 0 };
   }
-  if (items.length === 0) {
-    return { pushed: 0 };
-  }
-
   const fetchImpl: HubIngestFetch =
     deps.fetchImpl ?? ((url, init) => fetch(url, init));
   let lastHttpStatus: number | undefined;
@@ -124,12 +144,7 @@ export async function pushReportRunsToHub(
   });
   let pushed = 0;
 
-  for (
-    let offset = 0;
-    offset < items.length;
-    offset += HUB_REPORT_INGEST_BATCH_LIMIT
-  ) {
-    const chunk = items.slice(offset, offset + HUB_REPORT_INGEST_BATCH_LIMIT);
+  for (const chunk of ingestBatches(items)) {
     const batch = ReportRunIngestBatchSchema.parse({ items: chunk });
     lastHttpStatus = undefined;
     try {
