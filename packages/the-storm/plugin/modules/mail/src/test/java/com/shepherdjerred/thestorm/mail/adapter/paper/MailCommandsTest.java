@@ -41,7 +41,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.entity.Player;
+import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -296,6 +296,52 @@ final class MailCommandsTest {
         .isEqualTo(HoverEvent.showText(Component.text("Open this letter from Amy")));
   }
 
+  @Test
+  void staffMailComesFromTheServerAndReachesOfflinePlayers() throws Exception {
+    var bea = befriendOffline("Bea");
+    var dispatcher = new CommandDispatcher<CommandSourceStack>();
+    var root = Commands.literal("mail");
+    new LetterCommands(context, letters).decorate(root);
+    dispatcher.getRoot().addChild(root.build());
+    var console = server.getConsoleSender();
+
+    dispatcher.execute("mail staff Bea Your camp is safe.", source(console));
+    waitFor(() -> !await(letters.inbox(bea)).isEmpty());
+
+    var letter = await(letters.inbox(bea)).getFirst();
+    assertThat(letter.sender()).isEqualTo(Letters.SERVER);
+    assertThat(letter.senderName()).isEqualTo("The Storm");
+    assertThat(letter.text()).isEqualTo("Your camp is safe.");
+  }
+
+  @Test
+  void onlyStaffMaySendAsTheServerAndTheConsoleHasNoMailbox() {
+    var root = Commands.literal("mail");
+    new LetterCommands(context, letters).decorate(root);
+    var node = root.build();
+    var player = source(server.addPlayer("Viewer"));
+    var console = source(server.getConsoleSender());
+
+    assertThat(node.getChild("staff").canUse(player)).isFalse();
+    assertThat(node.getChild("staff").canUse(console)).isTrue();
+    assertThat(node.getChild("send").canUse(player)).isTrue();
+    assertThat(node.getChild("send").canUse(console)).isFalse();
+  }
+
+  @Test
+  void staffMailExplainsAnUnknownPlayerAndAFullMailbox() {
+    var staff = server.addPlayer("Mod");
+    befriendOffline("Bea");
+    var staffLetters = new StaffLetters(context, letters, LIMITS);
+
+    staffLetters.send(staff, "Nobody", "hi");
+    assertThat(await(staff, 1)).containsExactly("No player with that username has joined.");
+    staffLetters.send(staff, "Bea", "first");
+    assertThat(await(staff, 1)).containsExactly("Letter sent to Bea from The Storm.");
+    staffLetters.send(staff, "Bea", "second");
+    assertThat(await(staff, 1)).containsExactly("That mailbox is full.");
+  }
+
   private FriendLetters friendLetters() {
     return new FriendLetters(context, letters, LIMITS, new MainThreadCallbacks(context));
   }
@@ -387,7 +433,7 @@ final class MailCommandsTest {
     };
   }
 
-  private static CommandSourceStack source(Player viewer) {
+  private static CommandSourceStack source(CommandSender viewer) {
     return (CommandSourceStack)
         java.lang.reflect.Proxy.newProxyInstance(
             CommandSourceStack.class.getClassLoader(),

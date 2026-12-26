@@ -51,10 +51,22 @@ public final class MailCommands implements Listener {
   public void register(CommandRegistrar commands) {
     var root =
         Commands.literal("mail")
-            .requires(source -> source.getSender() instanceof Player)
-            .executes(command -> list((Player) command.getSource().getSender()))
+            .requires(source ->
+                source.getSender() instanceof Player
+                    || source.getSender().hasPermission(StaffLetters.PERMISSION))
+            .executes(command -> {
+              if (command.getSource().getSender() instanceof Player player) {
+                return list(player);
+              }
+              command
+                  .getSource()
+                  .getSender()
+                  .sendMessage(Component.text(MailCopy.letterStaffUsage()));
+              return Command.SINGLE_SUCCESS;
+            })
             .then(
                 Commands.literal("claim")
+                    .requires(source -> source.getSender() instanceof Player)
                     .then(
                         Commands.argument("id", word())
                             .then(

@@ -69,7 +69,8 @@ final class TownRulesTest {
                 0,
                 false,
                 false,
-                true))
+                true,
+                StaffGrants.NONE))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new Town(
@@ -83,7 +84,8 @@ final class TownRulesTest {
                 0,
                 false,
                 false,
-                true))
+                true,
+                StaffGrants.NONE))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(Fixtures.townA().owner()).isEqualTo(OWNER);
     assertThat(Fixtures.townA().roleOf(ASSISTANT)).contains(TownRole.ASSISTANT);
