@@ -237,31 +237,6 @@ export function createTemporalDashboard() {
       // the panels while native SDK series provide post-cutover continuity.
       // -----------------------------------------------------------------
       timeseriesPanel({
-        id: 300,
-        title: "Homelab Agent Wall-clock p50 / p95 / p99",
-        description:
-          "Wall-clock duration distribution of homelab-audit Claude Agent SDK runs over 7d. The historical metric name is retained across the native SDK cutover so the timeline remains continuous.",
-        targets: [
-          {
-            expr: "histogram_quantile(0.5, sum by (le) (rate(homelab_audit_subprocess_duration_seconds_bucket[7d]))) or on() vector(0)",
-            legend: "homelab-audit p50",
-          },
-          {
-            expr: "histogram_quantile(0.95, sum by (le) (rate(homelab_audit_subprocess_duration_seconds_bucket[7d]))) or on() vector(0)",
-            legend: "homelab-audit p95",
-          },
-          {
-            expr: "histogram_quantile(0.99, sum by (le) (rate(homelab_audit_subprocess_duration_seconds_bucket[7d]))) or on() vector(0)",
-            legend: "homelab-audit p99",
-          },
-        ],
-        x: 0,
-        y: 68,
-        w: 12,
-        h: 8,
-        unit: "s",
-      }),
-      timeseriesPanel({
         id: 301,
         title: "Agent Failures by Runtime",
         description:
@@ -276,9 +251,9 @@ export function createTemporalDashboard() {
             legend: "historical CLI {{provider}} exit_code={{exit_code}}",
           },
         ],
-        x: 12,
+        x: 0,
         y: 68,
-        w: 12,
+        w: 24,
         h: 8,
       }),
       timeseriesPanel({

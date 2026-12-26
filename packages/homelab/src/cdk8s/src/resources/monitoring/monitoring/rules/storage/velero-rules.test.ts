@@ -20,7 +20,7 @@ describe("ZFS dataset snapshot count alert", () => {
 });
 
 describe("Velero backup duration alert", () => {
-  it("counts each backup over 60 minutes with namespace label for InfoInhibitor", () => {
+  it("counts each backup over 60 minutes at a severity Hub lists", () => {
     const rule = getVeleroRuleGroups()
       .flatMap((group) => group.rules ?? [])
       .find((candidate) => candidate.alert === "VeleroBackupDurationExcessive");
@@ -35,7 +35,7 @@ describe("Velero backup duration alert", () => {
     expect(expression).toContain("velero_backup_duration_seconds_count");
     expect(expression).not.toContain("velero_backup_duration_seconds_sum");
     expect(expression).not.toMatch(/velero_backup_duration_seconds\)/u);
-    expect(rule.labels).toEqual({ severity: "info", namespace: "velero" });
+    expect(rule.labels).toEqual({ severity: "warning", namespace: "velero" });
     expect(rule.annotations?.["message"]).toBeUndefined();
     expect(rule.annotations?.["description"]).toContain('printf "%.0f"');
     expect(rule.annotations?.["description"]).toContain(

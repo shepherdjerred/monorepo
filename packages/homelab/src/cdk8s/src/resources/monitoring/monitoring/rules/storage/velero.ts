@@ -283,7 +283,7 @@ and on(schedule) (max(velero_backup_success_total{schedule!="",schedule=~"${sche
           ),
           for: "5m",
           labels: {
-            severity: "info",
+            severity: "warning",
             namespace: "velero",
           },
         },
@@ -309,21 +309,10 @@ and on(schedule) (max(velero_backup_success_total{schedule!="",schedule=~"${sche
             severity: "warning",
           },
         },
-        {
-          alert: "VeleroBackupWarnings",
-          annotations: {
-            summary: "Velero backups are completing with warnings",
-            description:
-              "Velero backups logged warnings in the last 15 minutes, which may indicate skipped resources, hook issues, or deprecated APIs. Run velero backup describe on recent backups to review the warnings.",
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "rate(velero_backup_warning_total[15m]) > 0",
-          ),
-          for: "15m",
-          labels: {
-            severity: "info",
-          },
-        },
+        // No alert on velero_backup_warning_total: nearly every backup warns
+        // about volumes excluded by policy and pods replaced mid-backup, and
+        // the metric cannot tell those from anything else. Items that were not
+        // backed up raise VeleroBackupItemErrors.
         {
           alert: "VeleroBackupItemErrors",
           annotations: {
