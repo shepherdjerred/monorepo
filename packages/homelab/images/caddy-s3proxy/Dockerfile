@@ -33,6 +33,8 @@ RUN setcap -r /usr/bin/caddy
 
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 
+USER 1000:1000
+
 FROM ${SMOKE_SOURCE} AS smoke
 # Alpine base: busybox ash supports pipefail, so a failing `caddy list-modules`
 # fails the smoke check instead of being masked by grep.

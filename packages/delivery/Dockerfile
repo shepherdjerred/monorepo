@@ -3,22 +3,30 @@ FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f1456
 WORKDIR /app
 
 FROM base AS native-tools
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.3
+ARG KUBECTL_SHA256_AMD64=9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c
+ARG KUBECTL_SHA256_ARM64=da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f
 ARG TARGETARCH
-# Bun's HTTPS client and SHA-256 implementation avoid extra unpinned build tools.
-RUN bun -e '\
+# Bun's HTTPS client avoids extra unpinned build tools; verify against the
+# committed per-arch SHA-256 via sha256sum.
+RUN set -eu; \
+    case "${TARGETARCH}" in \
+      amd64) sha256="${KUBECTL_SHA256_AMD64}" ;; \
+      arm64) sha256="${KUBECTL_SHA256_ARM64}" ;; \
+      *) echo "Unsupported kubectl architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    bun -e '\
     const arch = process.env.TARGETARCH; \
-    if (!["amd64", "arm64"].includes(arch)) throw new Error("Unsupported kubectl architecture"); \
-    const base = "https://dl.k8s.io/release/" + process.env.KUBECTL_VERSION + "/bin/linux/" + arch + "/kubectl"; \
-    const [binary, checksum] = await Promise.all([fetch(base), fetch(base + ".sha256")]); \
-    if (!binary.ok || !checksum.ok) throw new Error("Pinned kubectl download failed"); \
-    const bytes = new Uint8Array(await binary.arrayBuffer()); \
-    const expected = (await checksum.text()).trim(); \
-    if (!/^[a-f0-9]{64}$/.test(expected) || new Bun.CryptoHasher("sha256").update(bytes).digest("hex") !== expected) throw new Error("Pinned kubectl checksum mismatch"); \
-    await Bun.write("/usr/local/bin/kubectl", bytes); \
-    await (await import("node:fs/promises")).chmod("/usr/local/bin/kubectl", 0o755); \
-    ' && kubectl version --client
+    const url = "https://dl.k8s.io/release/" + process.env.KUBECTL_VERSION + "/bin/linux/" + arch + "/kubectl"; \
+    const response = await fetch(url); \
+    if (!response.ok) throw new Error("Pinned kubectl download failed: HTTP " + response.status); \
+    await Bun.write("/usr/local/bin/kubectl", new Uint8Array(await response.arrayBuffer())); \
+    '; \
+    printf '%s  %s\n' "$sha256" /usr/local/bin/kubectl | sha256sum -c -; \
+    chmod 0755 /usr/local/bin/kubectl; \
+    kubectl version --client
 
 # ── manifests: the install closure's manifests and projected lockfile ───────
 # Every manifest, bun.lock and patch reaches this cheap stage; installs copy only

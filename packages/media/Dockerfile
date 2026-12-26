@@ -65,19 +65,14 @@ RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot
     bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libxml2 && rm -rf /var/lib/apt/lists/*
 # renovate: datasource=github-releases depName=theseus-rs/postgresql-binaries
 ARG POSTGRESQL_BINARIES_VERSION=18.7.0
-RUN set -eu; \
-    arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) pgarch=x86_64 ;; arm64) pgarch=aarch64 ;; *) exit 1 ;; esac; \
-    base="https://github.com/theseus-rs/postgresql-binaries/releases/download/${POSTGRESQL_BINARIES_VERSION}"; \
-    tarball="postgresql-${POSTGRESQL_BINARIES_VERSION}-${pgarch}-unknown-linux-gnu.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/postgresql.tar.gz; \
-    curl -fsSL "$base/$tarball.sha256" -o /tmp/postgresql.sha256; \
-    expected="$(awk '{print $1}' /tmp/postgresql.sha256)"; \
-    actual="$(sha256sum /tmp/postgresql.tar.gz | awk '{print $1}')"; \
-    test -n "$expected"; test "$expected" = "$actual"; \
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -eu; \
+    bun /tmp/fetch-mise-locked-tool.ts github:theseus-rs/postgresql-binaries /tmp/postgresql.tar.gz \
+      --expected-version "${POSTGRESQL_BINARIES_VERSION}"; \
     mkdir -p /opt/postgresql; \
     tar -xzf /tmp/postgresql.tar.gz -C /opt/postgresql --strip-components=1; \
-    rm /tmp/postgresql.tar.gz /tmp/postgresql.sha256
+    rm /tmp/postgresql.tar.gz
 ENV PATH="/opt/postgresql/bin:${PATH}"
 USER 1000:1000
 RUN bun scripts/image-smoke.ts

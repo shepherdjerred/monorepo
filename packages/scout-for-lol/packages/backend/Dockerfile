@@ -59,7 +59,7 @@ RUN cd packages/llm-models && bun run build
 # be produced in-image). Engines download at build time — that's expected.
 # Only `prisma generate` here — the package's full `generate` script also runs
 # brand-types + prettier + a test-template DB build, which are dev/test-only.
-RUN cd packages/scout-for-lol/packages/backend && bun x --trust prisma generate
+RUN cd packages/scout-for-lol/packages/backend && bunx --no-install --trust prisma generate
 
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base AS prod-deps
@@ -170,7 +170,7 @@ COPY --parents \
 # fetches them at build time; uid 1000 then only reads them at runtime.
 # Mirrors the discord-plays-mario-kart runtime fix (2.0.0-6322 crash-loop).
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/scout-for-lol/packages/backend && CHECKPOINT_DISABLE=1 bun x --trust prisma generate \
+RUN cd packages/scout-for-lol/packages/backend && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 # Built artifacts from the build stage.
 COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist
@@ -206,10 +206,12 @@ EXPOSE 3000
 
 WORKDIR /app/packages/scout-for-lol/packages/backend
 
+ENV HOME=/tmp
+USER 1000:1000
 # Run from source (the backend build bundles with `--external '@duckdb/*'`,
 # but the old CI image ran source directly). Boot order is load-bearing:
 # migrations update Postgres before the runtime starts accepting traffic.
-CMD ["/bin/sh", "-c", "bun x prisma migrate deploy && bun run src/index.ts"]
+CMD ["/bin/sh", "-c", "bunx --no-install prisma migrate deploy && bun run src/index.ts"]
 
 FROM runtime AS voice-smoke
 # Model loading runs as the non-root deploy uid, never root: the published image

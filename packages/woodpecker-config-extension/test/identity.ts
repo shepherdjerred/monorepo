@@ -38,12 +38,12 @@ export const TEST_IMAGES: CiImages = {
   base: `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`,
   playwright: `docker.io/shepherdjerred/ci-playwright@sha256:${"b".repeat(64)}`,
   catalog: {
-    "aquasec/trivy": "aquasec/trivy:0.72.0",
-    "semgrep/semgrep": "semgrep/semgrep:1.170.0",
-    "texlive/texlive": "texlive/texlive:TL2024-historic",
-    "grafana/tempo": "grafana/tempo:3.0.3",
-    "mikefarah/yq": "mikefarah/yq:latest",
-    "pgsty/silo": "pgsty/silo:RELEASE",
+    "aquasec/trivy": `aquasec/trivy:0.72.0@sha256:${"1".repeat(64)}`,
+    "semgrep/semgrep": `semgrep/semgrep:1.170.0@sha256:${"2".repeat(64)}`,
+    "texlive/texlive": `texlive/texlive:TL2024-historic@sha256:${"3".repeat(64)}`,
+    "grafana/tempo": `grafana/tempo:3.0.3@sha256:${"4".repeat(64)}`,
+    "mikefarah/yq": `mikefarah/yq:4.54.3@sha256:${"5".repeat(64)}`,
+    "pgsty/silo": `pgsty/silo:RELEASE@sha256:${"6".repeat(64)}`,
     "plexinc/pms-docker": `plexinc/pms-docker:1.43.4.10903-e5521bd8c-amd64@sha256:${"c".repeat(64)}`,
   },
 };

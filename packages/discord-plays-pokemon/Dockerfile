@@ -27,16 +27,14 @@ ENV OTTOHG_SHA=c101be5ac2ae53c5d18ee063f16eeeda751639f8
 # Toolchain: modern LLVM for wasm32 clang + wasm-ld, build-essential for the
 # decomp host tools, libpng/zlib + pkg-config for gbagfx, python3 + uv for the
 # sound-data tooling.
-# renovate: datasource=pypi depName=uv
-ARG UV_VERSION=0.13.13
+COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /uvx /usr/local/bin/
 # apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
 RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
     bash /tmp/apt-snapshot.sh && apt-get update \
   && apt-get install -y --no-install-recommends \
     clang lld llvm build-essential libpng-dev zlib1g-dev pkg-config \
-    git make ca-certificates python3 python3-pip \
-  && pip3 install --break-system-packages --no-cache-dir "uv==${UV_VERSION}" \
+    git make ca-certificates python3 \
   && uv --version \
   && rm -rf /var/lib/apt/lists/*
 

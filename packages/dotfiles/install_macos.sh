@@ -89,7 +89,13 @@ if ! command -v brew &>/dev/null; then
   tmpfile="$(mktemp)"
   # Renovate tracks this source commit in both bootstrap scripts.
   HOMEBREW_INSTALL_COMMIT="fd85e9884c1263aa12486391775880304aedf65c"
+  HOMEBREW_INSTALL_SHA256="1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b"
   retry 5 3 curl -fsSL "https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh" -o "$tmpfile"
+  if ! printf '%s  %s\n' "$HOMEBREW_INSTALL_SHA256" "$tmpfile" | shasum -a 256 --check --status; then
+    rm -f "$tmpfile"
+    log_error "Homebrew install script checksum mismatch; refusing to execute"
+    exit 1
+  fi
   /bin/bash "$tmpfile"
   rm -f "$tmpfile"
   eval "$(/opt/homebrew/bin/brew shellenv)"
@@ -158,14 +164,22 @@ if command -v brew &>/dev/null; then
   # toolkit.
   # renovate: datasource=github-releases depName=woodpecker-ci/woodpecker
   woodpecker_cli_version="3.21.0"
+  woodpecker_cli_sha256="a91871cfc64d621123f7c4126419e8eef26cad1fb5d4b343d02b801ef22b270a"
   if [ "${DOTFILES_PROFILE}" != "assistant-host" ] && [ ! -x "${HOME}/.local/bin/woodpecker-cli" ]; then
     log_info "Installing woodpecker-cli ${woodpecker_cli_version}"
     mkdir -p "${HOME}/.local/bin"
-    woodpecker_archive="$(mktemp -d)/woodpecker-cli.tar.gz"
+    woodpecker_tmp_dir="$(mktemp -d)"
+    woodpecker_archive="${woodpecker_tmp_dir}/woodpecker-cli.tar.gz"
     retry 3 5 curl -fsSL -o "${woodpecker_archive}" \
       "https://github.com/woodpecker-ci/woodpecker/releases/download/v${woodpecker_cli_version}/woodpecker-cli_darwin_arm64.tar.gz"
+    if ! printf '%s  %s\n' "${woodpecker_cli_sha256}" "${woodpecker_archive}" | shasum -a 256 --check --status; then
+      rm -rf "${woodpecker_tmp_dir}"
+      log_error "woodpecker-cli archive checksum mismatch; refusing to extract"
+      exit 1
+    fi
     tar -xzf "${woodpecker_archive}" -C "${HOME}/.local/bin" woodpecker-cli
     chmod 755 "${HOME}/.local/bin/woodpecker-cli"
+    rm -rf "${woodpecker_tmp_dir}"
     log_success "woodpecker-cli installed"
   fi
 
@@ -286,7 +300,17 @@ fi
 if command -v fish &>/dev/null; then
   log_info "Installing Fisher and fish plugins"
   FISHER_COMMIT="8531fd88e71c97d1019307d2cfe808f6410ca179"
-  fish -c "curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/${FISHER_COMMIT}/functions/fisher.fish | source && fisher install jorgebucaran/fisher@${FISHER_COMMIT}"
+  FISHER_SHA256="3400180d25fe069ccb792efff76f7560a1e2faac5fcae943ce54a0d62ce33c36"
+  fisher_script="$(mktemp)"
+  retry 3 3 curl -fsSL "https://raw.githubusercontent.com/jorgebucaran/fisher/${FISHER_COMMIT}/functions/fisher.fish" -o "$fisher_script"
+  if ! printf '%s  %s\n' "$FISHER_SHA256" "$fisher_script" | shasum -a 256 --check --status; then
+    rm -f "$fisher_script"
+    log_error "Fisher bootstrap script checksum mismatch; refusing to execute"
+    exit 1
+  fi
+  # $argv is expanded by fish, not bash.
+  fish -c "source \"\$argv[1]\" && fisher install \"jorgebucaran/fisher@\$argv[2]\"" "$fisher_script" "$FISHER_COMMIT"
+  rm -f "$fisher_script"
   chezmoi apply --force --exclude templates && fish -c "fisher update"
   log_success "Fisher and plugins installed"
 else
@@ -368,10 +392,28 @@ if command -v bat &>/dev/null; then
   theme_dir="$(bat --config-dir)/themes"
   mkdir -p "${theme_dir}"
   CATPPUCCIN_BAT_COMMIT="6810349b28055dce54076712fc05fc68da4b8ec0"
-  retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Latte.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Latte.tmTheme"
-  retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Frappe.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Frappe.tmTheme"
-  retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Macchiato.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Macchiato.tmTheme"
-  retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Mocha.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Mocha.tmTheme"
+  bat_themes_tmp="$(mktemp -d)"
+  bat_theme_entries=(
+    "Catppuccin Latte.tmTheme|Catppuccin%20Latte.tmTheme|a2ddb65bfcf7328802ee4770d1e34ef4093a20fd5c300be3138c99f8a45ed5cb"
+    "Catppuccin Frappe.tmTheme|Catppuccin%20Frappe.tmTheme|3446d8a3cfb9eb559bc65a3894e6ae8f3579030fac6130c4f96ff524f3e2784f"
+    "Catppuccin Macchiato.tmTheme|Catppuccin%20Macchiato.tmTheme|110090f655b970e569d82fb3780c161769b59ba234c290d0039c1e8c49bb5a06"
+    "Catppuccin Mocha.tmTheme|Catppuccin%20Mocha.tmTheme|395566f08ceb301b936b91c077690ef94f7aeb651b121553f201c99c2bd4aa77"
+  )
+  for entry in "${bat_theme_entries[@]}"; do
+    IFS='|' read -r theme_name theme_url_name theme_sha256 <<<"${entry}"
+    retry 3 3 curl -fsSL -o "${bat_themes_tmp}/${theme_name}" \
+      "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/${theme_url_name}"
+    if ! printf '%s  %s\n' "${theme_sha256}" "${bat_themes_tmp}/${theme_name}" | shasum -a 256 --check --status; then
+      rm -rf "${bat_themes_tmp}"
+      log_error "Bat theme checksum mismatch for ${theme_name}; aborting theme install"
+      exit 1
+    fi
+  done
+  for entry in "${bat_theme_entries[@]}"; do
+    IFS='|' read -r theme_name _ <<<"${entry}"
+    cp "${bat_themes_tmp}/${theme_name}" "${theme_dir}/${theme_name}"
+  done
+  rm -rf "${bat_themes_tmp}"
   bat cache --build || log_warn "bat cache rebuild failed"
   log_success "Bat themes installed"
 fi

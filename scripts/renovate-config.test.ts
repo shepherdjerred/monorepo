@@ -582,7 +582,6 @@ test("updates application Dockerfile tool pins without hardcoded test fixtures",
     currentValue,
   }));
   expect(pins).toEqual([
-    { depName: "uv", currentValue: expect.stringMatching(/^\d/) },
     { depName: "yt-dlp/yt-dlp", currentValue: expect.stringMatching(/^\d/) },
   ]);
 
@@ -597,6 +596,9 @@ test("updates application Dockerfile tool pins without hardcoded test fixtures",
     groupName: "yt-dlp image binary",
     matchDepNames: ["yt-dlp/yt-dlp"],
     matchFileNames: ["packages/streambot/Dockerfile"],
+    prBodyNotes: [
+      "**Half upgrade.** Refresh `YT_DLP_SHA256_AMD64` and `YT_DLP_SHA256_ARM64` in `packages/streambot/Dockerfile` from the release's `SHA2-256SUMS`.",
+    ],
   });
 });
 
@@ -736,7 +738,6 @@ const HINTED_PINS: [
   shape: "plain" | "v" | "tag" | "commit",
 ][] = [
   ["ci/ci-image/Dockerfile", "github-releases", "jdx/mise", "v"],
-  ["ci/ci-image/Dockerfile", "pypi", "uv", "plain"],
   ["ci/ci-playwright/Dockerfile", "github-releases", "jdx/mise", "v"],
   ["ci/scripts/toolchain.sh", "github-releases", "jdx/mise", "v"],
   [
@@ -745,7 +746,6 @@ const HINTED_PINS: [
     "kubernetes/kubernetes",
     "v",
   ],
-  ["packages/discord-plays-pokemon/Dockerfile", "pypi", "uv", "plain"],
   [
     "packages/dotfiles/install_macos.sh",
     "github-releases",
@@ -777,6 +777,12 @@ const HINTED_PINS: [
     "commit",
   ],
   ["packages/macos-cross-compiler/Dockerfile", "rust-version", "rust", "plain"],
+  [
+    "packages/macos-cross-compiler/Dockerfile",
+    "github-tags",
+    "rust-lang/rustup",
+    "plain",
+  ],
   [
     "packages/macos-cross-compiler/Dockerfile",
     "github-releases",
@@ -839,13 +845,6 @@ const HINTED_PINS: [
     "plain",
   ],
   ["packages/temporal/Dockerfile", "github-releases", "grafana/gcx", "plain"],
-  ["packages/temporal/Dockerfile", "pypi", "uv", "plain"],
-  [
-    "packages/temporal/Dockerfile",
-    "github-releases",
-    "aquasecurity/trivy",
-    "plain",
-  ],
   [
     "packages/temporal/Dockerfile",
     "github-releases",

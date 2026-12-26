@@ -11,7 +11,7 @@
   "env": {
     "BUN_CONFIG_MAX_HTTP_REQUESTS": "4"
   },
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "hostRules": [
     {
       "hostType": "docker",
@@ -612,7 +612,10 @@
       "description": "Keep the yt-dlp binary pin synchronized across application images",
       "groupName": "yt-dlp image binary",
       "matchDepNames": ["yt-dlp/yt-dlp"],
-      "matchFileNames": ["packages/streambot/Dockerfile"]
+      "matchFileNames": ["packages/streambot/Dockerfile"],
+      "prBodyNotes": [
+        "**Half upgrade.** Refresh `YT_DLP_SHA256_AMD64` and `YT_DLP_SHA256_ARM64` in `packages/streambot/Dockerfile` from the release's `SHA2-256SUMS`."
+      ]
     },
     {
       "description": "Allow eligible infrastructure updates at any time with manual review",
@@ -951,7 +954,7 @@
       "description": "Every .mise.toml bump is a half upgrade: Mend-hosted Renovate cannot run mise, so scripts/checks/deps/check-mise-lock-sync.ts and scripts/checks/tool-pin-age fail until a human refreshes the lockfile and the recorded release date.",
       "matchFileNames": [".mise.toml"],
       "prBodyNotes": [
-        "**Half upgrade.** Run `mise lock --platform linux-x64,macos-arm64` and `bun run check-tool-pin-age --update`, then commit `mise.lock` and `config/tool-pin-ages.json`."
+        "**Half upgrade.** Run `mise lock --platform linux-x64,linux-arm64,macos-arm64` and `bun run check-tool-pin-age --update`, then commit `mise.lock` and `config/tool-pin-ages.json`."
       ]
     },
     {
@@ -982,9 +985,9 @@
     {
       "description": "Keep the uv binary pin equal across the CI and application images.",
       "groupName": "uv image binary",
-      "matchManagers": ["custom.regex"],
-      "matchDatasources": ["pypi"],
-      "matchPackageNames": ["uv"]
+      "matchManagers": ["dockerfile"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/astral-sh/uv"]
     },
     {
       "description": "mise gh and the Temporal worker GH_CLI_VERSION move together.",
@@ -1023,6 +1026,9 @@
         "woodpecker-ci/woodpecker",
         "woodpeckerci/woodpecker-server",
         "woodpeckerci/woodpecker-agent"
+      ],
+      "prBodyNotes": [
+        "**Half upgrade.** Refresh `WOODPECKER_CLI_SHA256_AMD64`/`WOODPECKER_CLI_SHA256_ARM64` in `packages/temporal/Dockerfile`, `woodpecker_cli_sha256` in `packages/dotfiles/install_macos.sh`, and `WOODPECKER_AGENT_PINNED_VERSION`/`WOODPECKER_AGENT_SHA256` in `packages/homelab/mac-ci/bootstrap.sh` from the release's `checksums.txt`."
       ]
     },
     {
@@ -1051,7 +1057,16 @@
     {
       "description": "The Temporal worker's Kometa checkout is a pinned git tag.",
       "groupName": "Kometa",
-      "matchPackageNames": ["Kometa-Team/Kometa"]
+      "matchPackageNames": ["Kometa-Team/Kometa"],
+      "prBodyNotes": [
+        "**Half upgrade.** Refresh `KOMETA_REQUIREMENTS_SHA256` in `packages/temporal/Dockerfile` and recompile `packages/temporal/kometa-requirements.txt` with `uv pip compile --python-version 3.13 --universal --generate-hashes --no-emit-index-url`."
+      ]
+    },
+    {
+      "description": "packages/temporal/kometa-requirements.txt is a hash-locked transitive compilation of upstream Kometa's requirements.txt; refresh it only when Kometa bumps.",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["packages/temporal/kometa-requirements.txt"],
+      "enabled": false
     },
     {
       "description": "WINE_VERSION and WINEHQ_PACKAGE_VERSION move together (packages/windows-cross-compiler/src/pins.test.ts). Half upgrade: Renovate cannot compute the source checksum or re-apply the Wine patches.",
@@ -1063,14 +1078,35 @@
     },
     {
       "description": "Half upgrade: each of these pins has checksum ARGs directly below it that Renovate cannot compute.",
-      "matchFileNames": ["packages/windows-cross-compiler/Dockerfile"],
+      "matchFileNames": [
+        "packages/windows-cross-compiler/Dockerfile",
+        "packages/macos-cross-compiler/Dockerfile",
+        "packages/temporal/Dockerfile",
+        "packages/delivery/Dockerfile"
+      ],
       "matchPackageNames": [
         "rust-lang/rustup",
         "rust-cross/cargo-xwin",
-        "Winetricks/winetricks"
+        "Winetricks/winetricks",
+        "indygreg/apple-platform-rs",
+        "kubernetes/kubernetes",
+        "siderolabs/talos",
+        "vmware-tanzu/velero",
+        "grafana/gcx"
       ],
       "prBodyNotes": [
         "**Half upgrade.** Refresh the `*_SHA256*` ARGs directly below {{{depName}}} in `{{{packageFile}}}`."
+      ]
+    },
+    {
+      "description": "Half upgrade: bootstrap scripts pin SHA-256 digests beside commit pins.",
+      "matchDepNames": [
+        "Homebrew/install",
+        "jorgebucaran/fisher",
+        "catppuccin/bat"
+      ],
+      "prBodyNotes": [
+        "**Half upgrade.** Refresh the companion `*_SHA256` constants beside {{{depName}}} in `{{{packageFile}}}`."
       ]
     },
     {

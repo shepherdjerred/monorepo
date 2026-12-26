@@ -81,9 +81,18 @@ fi
 # --- 1. Homebrew -----------------------------------------------------------
 if ! command -v brew >/dev/null 2>&1; then
   echo "==> Installing Homebrew"
-  HOMEBREW_INSTALL_COMMIT="c9c975046f78e6e6d662deb801bd461ebd6a54ed"
-  NONINTERACTIVE=1 /bin/bash -c \
-    "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh)"
+  HOMEBREW_INSTALL_COMMIT="fd85e9884c1263aa12486391775880304aedf65c"
+  HOMEBREW_INSTALL_SHA256="1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b"
+  homebrew_installer="$(mktemp)"
+  curl -fsSL -o "$homebrew_installer" \
+    "https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh"
+  if ! printf '%s  %s\n' "$HOMEBREW_INSTALL_SHA256" "$homebrew_installer" | shasum -a 256 --check --status; then
+    rm -f "$homebrew_installer"
+    echo "error: Homebrew installer checksum mismatch" >&2
+    exit 1
+  fi
+  NONINTERACTIVE=1 /bin/bash "$homebrew_installer"
+  rm -f "$homebrew_installer"
 fi
 # Load brew into this shell's PATH (Apple Silicon prefix first, then Intel).
 if [[ -x /opt/homebrew/bin/brew ]]; then
@@ -108,7 +117,7 @@ echo "==> Installing native CI packages"
 brew install mise xcodes xcodegen swiftlint coreutils git-lfs tailscale
 
 echo "==> Installing the repository-pinned Bun and Rust toolchains"
-mise install --cd "$REPO_ROOT" --yes bun rust
+mise install --locked --cd "$REPO_ROOT" --yes bun rust
 mise reshim
 
 # The agent must match the in-cluster server protocol. Read the same catalog
@@ -138,17 +147,31 @@ read -r WOODPECKER_AGENT_VERSION PLUGIN_GIT_VERSION PLUGIN_GIT_SHA256 <<<"$catal
 # versioned gRPC protocol, and a silently-upgraded agent is how a working host
 # stops claiming jobs.
 WOODPECKER_AGENT_BIN="$HOME/.local/bin/woodpecker-agent"
+WOODPECKER_AGENT_PINNED_VERSION="3.21.0"
+WOODPECKER_AGENT_SHA256="210426b2547dfec34e16d431345c69f5859b2f832eccf4001b0dc9ec73e38412"
 AGENT_BUILD_PATH="$HOME/.woodpecker/builds"
+
+if [[ "$WOODPECKER_AGENT_VERSION" != "$WOODPECKER_AGENT_PINNED_VERSION" ]]; then
+  echo "error: WOODPECKER_AGENT_SHA256 is pinned for ${WOODPECKER_AGENT_PINNED_VERSION}, but catalog requests ${WOODPECKER_AGENT_VERSION}" >&2
+  exit 1
+fi
 
 if [[ ! -x "$WOODPECKER_AGENT_BIN" ||
   "$("$WOODPECKER_AGENT_BIN" --version)" != "woodpecker-agent version $WOODPECKER_AGENT_VERSION" ]]; then
   echo "==> Installing woodpecker-agent $WOODPECKER_AGENT_VERSION"
   mkdir -p "$(dirname "$WOODPECKER_AGENT_BIN")"
-  ARCHIVE="$(mktemp -d)/agent.tar.gz"
+  archive_dir="$(mktemp -d)"
+  ARCHIVE="$archive_dir/agent.tar.gz"
   curl -fsSL -o "$ARCHIVE" \
     "https://github.com/woodpecker-ci/woodpecker/releases/download/v${WOODPECKER_AGENT_VERSION}/woodpecker-agent_darwin_arm64.tar.gz"
+  if ! printf '%s  %s\n' "$WOODPECKER_AGENT_SHA256" "$ARCHIVE" | shasum -a 256 -c -; then
+    rm -rf "$archive_dir"
+    echo "error: woodpecker-agent archive checksum mismatch" >&2
+    exit 1
+  fi
   tar -xzf "$ARCHIVE" -C "$(dirname "$WOODPECKER_AGENT_BIN")" woodpecker-agent
   chmod 755 "$WOODPECKER_AGENT_BIN"
+  rm -rf "$archive_dir"
 fi
 
 # The local backend executes the clone plugin as a host binary, not a

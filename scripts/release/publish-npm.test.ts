@@ -462,6 +462,20 @@ describe("npm-publish.yml workflow contract", () => {
     expect(workflow).toContain('npm publish "./${PKG_DIR}"');
     expect(workflow).not.toContain('npm publish "${PKG_DIR}"');
   });
+
+  test("pins every GitHub Action to a 40-char commit SHA and avoids npm@latest", async () => {
+    const workflow = await Bun.file(
+      new URL("../../.github/workflows/npm-publish.yml", import.meta.url),
+    ).text();
+    const usesLines = [...workflow.matchAll(/^\s+uses:\s+(\S+)/gmu)].map(
+      (match) => match[1] ?? "",
+    );
+    expect(usesLines.length).toBeGreaterThanOrEqual(3);
+    for (const ref of usesLines) {
+      expect(ref).toMatch(/^[\w.-]+\/[\w.-]+@[\da-f]{40}$/u);
+    }
+    expect(workflow).not.toContain("npm@latest");
+  });
 });
 
 function extractStaticModuleSpecifiers(

@@ -1,20 +1,21 @@
 import { describe, expect, test } from "vitest";
 import { bootstrapViolations, lockViolations } from "./check-mise-lock-sync.ts";
 
-const artifact = { url: "https://example.test/a.tgz", checksum: "sha256:00" };
+const validChecksum = `sha256:${"a".repeat(64)}`;
+const artifact = { url: "https://example.test/a.tgz", checksum: validChecksum };
 
 function lock(tools: Record<string, unknown[]>): unknown {
   return { lockfile_version: 3, tools };
 }
 
 describe("lockViolations", () => {
-  test("accepts entries bound to each requested version on both platforms", () => {
+  test("accepts entries bound to each requested version on all platforms", () => {
     expect(
       lockViolations(
         {
           tools: {
             node: "24.21.0",
-            "cargo:cargo-mutants": "27.1.0",
+            "cargo:cargo-packager": "0.11.8",
             "github:o/pg": { version: "18.6.0", bin_path: "bin" },
           },
         },
@@ -25,17 +26,19 @@ describe("lockViolations", () => {
               backend: "core:node",
               specifiers: ["24.21.0"],
               "platforms.linux-x64": artifact,
+              "platforms.linux-arm64": artifact,
               "platforms.macos-arm64": artifact,
             },
           ],
-          "cargo:cargo-mutants": [
-            { version: "27.1.0", backend: "cargo:cargo-mutants" },
+          "cargo:cargo-packager": [
+            { version: "0.11.8", backend: "cargo:cargo-packager" },
           ],
           "github:o/pg": [
             {
               version: "18.6.0",
               backend: "github:o/pg",
               "platforms.linux-x64": artifact,
+              "platforms.linux-arm64": artifact,
               "platforms.macos-arm64": artifact,
             },
           ],
@@ -70,7 +73,57 @@ describe("lockViolations", () => {
         }),
       ),
     ).toEqual([
-      { file: "mise.lock", message: "jq@1.8.2 has no artifact for linux-x64" },
+      {
+        file: "mise.lock",
+        message: "jq@1.8.2 has no artifact for linux-x64, linux-arm64",
+      },
+    ]);
+  });
+
+  test("rejects non-allowlisted backends with no platform artifacts", () => {
+    expect(
+      lockViolations(
+        { tools: { jq: "1.8.2" } },
+        lock({
+          jq: [{ version: "1.8.2", backend: "aqua:jqlang/jq" }],
+        }),
+      ),
+    ).toEqual([
+      {
+        file: "mise.lock",
+        message: "jq@1.8.2 (aqua:jqlang/jq) has no platform artifacts",
+      },
+    ]);
+  });
+
+  test("rejects platform artifacts with missing or malformed checksums", () => {
+    expect(
+      lockViolations(
+        { tools: { jq: "1.8.2" } },
+        lock({
+          jq: [
+            {
+              version: "1.8.2",
+              backend: "aqua:jqlang/jq",
+              "platforms.linux-x64": { url: "https://example.test/a.tgz" },
+              "platforms.linux-arm64": {
+                url: "https://example.test/b.tgz",
+                checksum: "sha256:short",
+              },
+              "platforms.macos-arm64": artifact,
+            },
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        file: "mise.lock",
+        message: "jq@1.8.2 (linux-x64) has missing or invalid checksum",
+      },
+      {
+        file: "mise.lock",
+        message: "jq@1.8.2 (linux-arm64) has missing or invalid checksum",
+      },
     ]);
   });
 
@@ -94,7 +147,7 @@ describe("lockViolations", () => {
     ).toEqual([
       {
         file: "mise.lock",
-        message: "aqua:o/gen@2.48.0 has no artifact for linux-x64",
+        message: "aqua:o/gen@2.48.0 has no artifact for linux-x64, linux-arm64",
       },
     ]);
   });

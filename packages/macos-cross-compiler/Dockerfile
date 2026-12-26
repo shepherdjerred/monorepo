@@ -13,6 +13,7 @@ ARG SWIFT_IMAGE=swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e
 # take a bump only when the pinned Rust needs a newer major.
 # renovate: datasource=github-releases depName=llvm/llvm-project extractVersion=^llvmorg-(?<version>\d+)\.\d+\.\d+$
 ARG LLVM_VERSION=23
+ARG LLVM_ARCHIVE_SIGNER_SHA256=8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d
 
 # ── Apple's open-source ld64 and cctools, with Apple's libtapi so ld64 reads
 # the SDK's .tbd stubs. Built from the same Swift image as the final stage: it
@@ -20,6 +21,7 @@ ARG LLVM_VERSION=23
 FROM ${SWIFT_IMAGE} AS cctools
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG LLVM_VERSION
+ARG LLVM_ARCHIVE_SIGNER_SHA256
 # apple-libtapi (Apple's .tbd stub library) and cctools-port, pinned by commit.
 # renovate: datasource=git-refs depName=apple-libtapi packageName=https://github.com/tpoechtrager/apple-libtapi ref=HEAD
 ARG TBD_LIBRARY_COMMIT=2a5705470a92691520fa2ff589482ea6c4039740
@@ -31,7 +33,10 @@ ARG CCTOOLS_COMMIT=ef969083aecf77dee1814d6961a06b88af23edef
 RUN --mount=type=bind,from=apt-snapshot,source=apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
     bash /tmp/apt-snapshot.sh && apt-get update \
  && apt-get install -y --no-install-recommends git cmake ninja-build python3 autoconf automake make uuid-dev libssl-dev curl gnupg ca-certificates \
- && curl -sSf https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
+ && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /tmp/llvm-snapshot.gpg.key \
+ && printf '%s  %s\n' "${LLVM_ARCHIVE_SIGNER_SHA256}" /tmp/llvm-snapshot.gpg.key | sha256sum -c - \
+ && gpg --dearmor -o /usr/share/keyrings/llvm.gpg /tmp/llvm-snapshot.gpg.key \
+ && rm /tmp/llvm-snapshot.gpg.key \
  && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" > /etc/apt/sources.list.d/llvm.list \
  && apt-get update && apt-get install -y --no-install-recommends "llvm-$LLVM_VERSION-dev"
 RUN git clone https://github.com/tpoechtrager/apple-libtapi.git /tmp/apple-libtapi \
@@ -49,14 +54,22 @@ RUN mkdir -p /tmp/include/block && ln -s /usr/lib/swift/Block/Block.h /tmp/inclu
 # ── The toolchain.
 FROM ${SWIFT_IMAGE} AS image
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG TARGETARCH
 ARG LLVM_VERSION
+ARG LLVM_ARCHIVE_SIGNER_SHA256
 ARG SDK=27
 # Must match the rust pin in the repo's .mise.toml.
 # renovate: datasource=rust-version depName=rust
 ARG RUST_VERSION=1.100.1
+# renovate: datasource=github-tags depName=rust-lang/rustup
+ARG RUSTUP_VERSION=1.29.3
+ARG RUSTUP_INIT_SHA256_AMD64=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+ARG RUSTUP_INIT_SHA256_ARM64=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282
 # Not RCODESIGN_*: rcodesign reads every RCODESIGN_ variable as configuration.
 # renovate: datasource=github-releases depName=indygreg/apple-platform-rs extractVersion=^apple-codesign/(?<version>.*)$
 ARG APPLE_CODESIGN_VERSION=0.29.0
+ARG APPLE_CODESIGN_SHA256_AMD64=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+ARG APPLE_CODESIGN_SHA256_ARM64=4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f
 
 # LLVM matching rustc's (1.99.0 → LLVM 23.1): the Rust static archive carries
 # bitcode that older LLVM tools (lipo, ar, LTO) cannot read.
@@ -66,7 +79,10 @@ ARG APPLE_CODESIGN_VERSION=0.29.0
 RUN --mount=type=bind,from=apt-snapshot,source=apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
     bash /tmp/apt-snapshot.sh && apt-get update \
  && apt-get install -y --no-install-recommends file jq curl ca-certificates xz-utils zip gnupg \
- && curl -sSf https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
+ && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /tmp/llvm-snapshot.gpg.key \
+ && printf '%s  %s\n' "${LLVM_ARCHIVE_SIGNER_SHA256}" /tmp/llvm-snapshot.gpg.key | sha256sum -c - \
+ && gpg --dearmor -o /usr/share/keyrings/llvm.gpg /tmp/llvm-snapshot.gpg.key \
+ && rm /tmp/llvm-snapshot.gpg.key \
  && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" > /etc/apt/sources.list.d/llvm.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends "llvm-$LLVM_VERSION" \
@@ -96,12 +112,27 @@ RUN ln -s /opt/cctools/bin/arm64-apple-darwin-ld /usr/local/bin/ld64 \
  && ln -s /opt/cctools/bin/arm64-apple-darwin-libtool /usr/local/bin/libtool
 
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
-RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \
- && rustup target add aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios aarch64-apple-ios-macabi x86_64-apple-ios-macabi
+RUN case "${TARGETARCH}" in \
+        amd64) host=x86_64; rustup_sha256="${RUSTUP_INIT_SHA256_AMD64}" ;; \
+        arm64) host=aarch64; rustup_sha256="${RUSTUP_INIT_SHA256_ARM64}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${host}-unknown-linux-gnu/rustup-init" -o /tmp/rustup-init \
+ && printf '%s  %s\n' "${rustup_sha256}" /tmp/rustup-init | sha256sum -c - \
+ && chmod +x /tmp/rustup-init \
+ && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}" \
+    --target aarch64-apple-darwin --target x86_64-apple-darwin --target aarch64-apple-ios --target aarch64-apple-ios-macabi --target x86_64-apple-ios-macabi \
+ && rm /tmp/rustup-init
 
-RUN arch=$(uname -m) \
- && curl -sSfL "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F${APPLE_CODESIGN_VERSION}/apple-codesign-${APPLE_CODESIGN_VERSION}-${arch}-unknown-linux-musl.tar.gz" \
-    | tar -xz -C /usr/local/bin --strip-components=1 --wildcards '*/rcodesign'
+RUN case "${TARGETARCH}" in \
+        amd64) host=x86_64; codesign_sha256="${APPLE_CODESIGN_SHA256_AMD64}" ;; \
+        arm64) host=aarch64; codesign_sha256="${APPLE_CODESIGN_SHA256_ARM64}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F${APPLE_CODESIGN_VERSION}/apple-codesign-${APPLE_CODESIGN_VERSION}-${host}-unknown-linux-musl.tar.gz" -o /tmp/apple-codesign.tar.gz \
+ && printf '%s  %s\n' "${codesign_sha256}" /tmp/apple-codesign.tar.gz | sha256sum -c - \
+ && tar -xzf /tmp/apple-codesign.tar.gz -C /usr/local/bin --strip-components=1 --wildcards '*/rcodesign' \
+ && rm /tmp/apple-codesign.tar.gz
 
 # Linux builds of the SwiftUI macros Xcode ships only as macOS binaries.
 COPY macros /opt/apple/macros

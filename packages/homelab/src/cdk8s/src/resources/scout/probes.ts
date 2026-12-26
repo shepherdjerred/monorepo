@@ -44,6 +44,10 @@ export function scoutAdminRoleContainerBase(memoryRequest: Size) {
       '{{ required `Delivery requires image:scout-for-lol` (get (get (.Values.delivery | default dict) "images" | default dict) "scout-for-lol") }}',
     ports: [{ name: "port-3000", number: 3000, protocol: Protocol.TCP }],
     securityContext: {
+      // Explicit uid 0 until the /data ZFS PVC ownership is migrated to
+      // 1000:1000 — the image itself defaults to USER 1000:1000, so omitting
+      // `user: 0` here would crash-loop prod/beta on root-owned /data.
+      user: 0,
       ensureNonRoot: false,
       readOnlyRootFilesystem: false,
       seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
