@@ -898,6 +898,8 @@ describe("signed RAM workspace routing", () => {
 const EXPECTED_EXTENDED_CONFIGS = [
   ".woodpecker/verify-extended.yaml",
   ".woodpecker/paper-smoke-nightly.yaml",
+  ".woodpecker/paper-e2e-nightly.yaml",
+  ".woodpecker/paper-full-nightly.yaml",
   ".woodpecker/verify-coverage-nightly.yaml",
   ".woodpecker/verify-browser-coverage-nightly.yaml",
   ".woodpecker/scout-design-audit-nightly.yaml",

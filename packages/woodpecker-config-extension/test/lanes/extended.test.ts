@@ -154,6 +154,8 @@ describe("extended verification request", () => {
 const NIGHTLY_KEYS = [
   EXTENDED_STEP_KEY,
   "paper-smoke-nightly",
+  "paper-e2e-nightly",
+  "paper-full-nightly",
   COVERAGE_STEP_KEY,
   BROWSER_COVERAGE_STEP_KEY,
   SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
@@ -364,8 +366,65 @@ describe("extended verification step", () => {
     expect(selected).not.toContain(EXTENDED_STEP_KEY);
     expect(selected).not.toContain(COVERAGE_STEP_KEY);
     expect(selected).not.toContain(BROWSER_COVERAGE_STEP_KEY);
-    expect(selected).not.toContain("paper-smoke-nightly");
+    expect(selected.filter((key) => key.startsWith("paper-"))).toEqual([]);
     expect(selected).not.toContain(SCOUT_DESIGN_AUDIT_NIGHTLY_KEY);
+  });
+});
+
+describe("nightly Paper trial", () => {
+  const steps = extendedSteps(TEST_IMAGES, parsed);
+  const suite = (key: string) => {
+    const found = steps.find((candidate) => candidate.key === key);
+    if (found === undefined) throw new Error(`Missing ${key}`);
+    return found;
+  };
+
+  test.each([
+    { key: "paper-e2e-nightly", script: "test:e2e", deadline: "60" },
+    { key: "paper-full-nightly", script: "test:full", deadline: "120" },
+  ])(
+    "$key reports its results without failing the night",
+    ({ key, script, deadline }) => {
+      const step = suite(key);
+      expect(step.allowFailure).toBe(true);
+      expect(step.concurrency).toEqual({ limit: 1, group: key });
+      expect(step.dependsOn).toEqual([]);
+      const command = step.commands.join("\n");
+      expect(command).toContain(`run-with-diagnostics.ts ${key} --`);
+      expect(command).toContain(
+        `bun --no-install run --cwd packages/the-storm ${script} ||`,
+      );
+      // The suite stops before the step does, so its results still upload.
+      expect(step.environment).toMatchObject({
+        STORM_E2E_DEADLINE_MINUTES: deadline,
+      });
+      expect(step.timeoutMinutes).toBeGreaterThan(Number(deadline) + 10);
+      expect(
+        parse(emitWorkflow(step, { ...TEST_IDENTITY, event: "manual" })),
+      ).toMatchObject({ steps: [{ name: key, failure: "ignore" }] });
+    },
+  );
+
+  test("the smoke still fails the night", () => {
+    expect(suite("paper-smoke-nightly").allowFailure).toBeUndefined();
+  });
+
+  test("the all-module suite gets the full profile's server", () => {
+    const step = suite("paper-full-nightly");
+    expect(step.environment).toMatchObject({
+      STORM_E2E_FULL: "1",
+      STORM_E2E_QUERY_PORT: "25565",
+    });
+    const paper = step.services?.find(({ name }) => name === "paper");
+    expect(paper?.environment).toMatchObject({
+      MEMORY: "8G",
+      ENABLE_QUERY: "true",
+      DISCORD_BOT_TOKEN: "invalid-storm-fixture-token",
+    });
+    expect(paper?.resources.memoryLimit).toBe("10Gi");
+    expect(suite("paper-e2e-nightly").environment).toMatchObject({
+      STORM_E2E_FULL: "0",
+    });
   });
 });
 
@@ -392,7 +451,7 @@ describe("nightly browser suites", () => {
 describe("nightly coverage steps", () => {
   test("adds the nightly coverage workflow without running on PRs or main pushes", () => {
     const steps = extendedSteps(TEST_IMAGES, parsed);
-    const coverage = steps[2];
+    const coverage = steps.find(({ key }) => key === COVERAGE_STEP_KEY);
     if (coverage === undefined) throw new Error("Missing coverage step");
     expect(coverage.key).toBe(COVERAGE_STEP_KEY);
     expect(coverage.dependsOn).toEqual([]);
@@ -413,7 +472,9 @@ describe("nightly coverage steps", () => {
       CI_EXTENDED_SOURCE: fixture.pipeline.commit,
     });
 
-    const browserCoverage = steps[3];
+    const browserCoverage = steps.find(
+      ({ key }) => key === BROWSER_COVERAGE_STEP_KEY,
+    );
     if (browserCoverage === undefined)
       throw new Error("Missing browser coverage step");
     expect(browserCoverage.key).toBe(BROWSER_COVERAGE_STEP_KEY);

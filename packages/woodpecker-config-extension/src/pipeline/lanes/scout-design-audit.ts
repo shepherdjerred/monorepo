@@ -1,8 +1,13 @@
 import type { CiImages } from "#src/images.ts";
-import { GITHUB_DOWNLOAD } from "#src/pipeline/lanes/tofu.ts";
+import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
+import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import { BUN_CACHE, BUN_CACHE_CONTROL } from "#src/pipeline/cache.ts";
 import { GLOBAL_SELECTOR_INPUTS } from "#src/pipeline/inputs.ts";
+import {
+  TEST_ENGINE_INGEST_ENVIRONMENT,
+  TEST_ENGINE_INGEST_TOKEN,
+} from "#src/pipeline/test-engine-ingest.ts";
 import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
 
 /**
@@ -22,9 +27,10 @@ import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
  *   updating them. A change to the shared design system or to the audit
  *   itself or their session backend selects every surface.
  *
- * The audit boots its own servers (`scripts/run-ci.ts`) and needs no secrets
- * beyond the install token, so the browser lane's Turbo cache and artifact
- * handoff are not involved.
+ * The audit boots its own servers (`scripts/run-ci.ts`) and uses neither the
+ * browser lane's Turbo cache nor its artifact handoff. A pull request's audit
+ * holds only the install token. The nightly also sends its results to Test
+ * Engine, so it holds that token and the diagnostics handoff keys.
  */
 
 export const SCOUT_DESIGN_AUDIT_NIGHTLY_KEY = "scout-design-audit-nightly";
@@ -191,13 +197,17 @@ export function scoutDesignAuditNightlyStep(images: CiImages): CiStep {
     key: SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
     label: "Scout design audit (nightly)",
     image: images.playwright,
-    commands: designAuditCommands({}),
+    commands: diagnosticCommands(
+      SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
+      designAuditCommands({}),
+    ),
+    environment: TEST_ENGINE_INGEST_ENVIRONMENT,
     timeoutMinutes: 120,
     // One nightly request runs at a time, like the other nightly workflows.
     concurrency: { limit: 1, group: SCOUT_DESIGN_AUDIT_NIGHTLY_KEY },
     resources: NIGHTLY_TIER,
     volumes: AUDIT_VOLUMES,
-    secrets: AUDIT_SECRETS,
+    secrets: [...AUDIT_SECRETS, TEST_ENGINE_INGEST_TOKEN, ...HANDOFF_KEYS],
     dependsOn: [],
   };
 }

@@ -145,8 +145,14 @@ basic protocol interactions. Keep these files small. The lane builds the
 plugin without building the native client and has a ten-minute timeout,
 including setup.
 
-Extended Paper and gameplay acceptance is the committer's responsibility
-outside CI. Run one only when it directly proves the change (root `AGENTS.md`),
+Two more nightly workflows run the gameplay suite (`test:e2e`,
+`paper-e2e-nightly`) and the all-module suite (`test:full`,
+`paper-full-nightly`). They are a trial that measures cost and failure rate:
+their failures appear in [Test Engine](https://tests.tailnet-1a49.ts.net/runs)
+and do not fail the night.
+
+Startup, restart, load and native-client acceptance, and proof for a change
+before it merges, stay the committer's responsibility outside CI. Run one only when it directly proves the change (root `AGENTS.md`),
 and record the command and result in the PR's verification evidence. These suites stay in
 the `excludedSuites` of `ci-tests.json`, outside both the `ci` and `extended`
 test tiers of the repository-wide rule (root `AGENTS.md`): they need a real

@@ -308,7 +308,8 @@ queued agents for hours on one machine, often for suites the change could not
 break, so a local run is the exception. Root
 [`AGENTS.md`](https://github.com/shepherdjerred/monorepo/blob/main/AGENTS.md#development-and-verification)
 states the rule. A nightly Temporal schedule dispatches a manual pipeline on
-main that emits `verify-extended`, `paper-smoke-nightly`,
+main that emits `verify-extended`, `paper-smoke-nightly`, the report-only
+`paper-e2e-nightly` and `paper-full-nightly`,
 `verify-coverage-nightly`, `scout-design-audit-nightly` and the three browser
 workflows at the lowest admission priority, so
 they wait behind every pull request and main push, and run uncached (see the

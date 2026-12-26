@@ -67,6 +67,8 @@ Every CI pod keeps the Kubernetes `batch-low` priority.
 | Workflow              | Group                 | Limit | Bounds                                        |
 | --------------------- | --------------------- | ----: | --------------------------------------------- |
 | `paper-smoke-nightly` | `paper-smoke-nightly` |     1 | Paper and the brain held while the step waits |
+| `paper-e2e-nightly`   | `paper-e2e-nightly`   |     1 | The same, for the gameplay suite              |
+| `paper-full-nightly`  | `paper-full-nightly`  |     1 | The same, with an 8 GiB Paper server          |
 
 A cap applies across every agent, PR and main push.
 [`check-ci-admission-budget.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/checks/ci/check-ci-admission-budget.ts)
