@@ -1,15 +1,8 @@
 import type { ResolvedServiceScaffoldSpec } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import type { ErrorsProjectSeedInfo } from "./new-service/k8s.ts";
 import { rustConsoleClientFiles } from "./new-service/rust-client.ts";
 
-/**
- * Rust runtime templates (`--runtime rust` for `web`, `worker`, `console`):
- * - Edition 2024, Axum 0.8, Tokio, `tracing-subscriber` JSON, `prometheus-client`,
- *   first-party Errors (`sentry` crate), `--smoke` CLI flag
- * - Strict Clippy deny lints (`unsafe_code`, `unwrap_used`, `expect_used`, `panic`)
- * - BuildKit sccache multi-stage Dockerfile + `debian:trixie-slim`
- * - `ci-tests.json` (`runner: "cargo"`) & `turbo.json` (`!target/**`)
- * - Optional Vite + React + TanStack Router + `console-ui` client for `--kind console`.
- */
+/** Rust runtime templates (`--runtime rust` for `web`, `worker`, `console`). */
 
 const CATALOG = "catalog:";
 
@@ -215,6 +208,9 @@ function rustPackageJson(options: ResolvedServiceScaffoldSpec): string {
           lint: "oxlint-run . --max-warnings=0 && mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
         },
         devDependencies: {
+          ...(options.errors
+            ? { "@shepherdjerred/bugsink-config": "workspace:*" }
+            : {}),
           "@shepherdjerred/console-client": "workspace:*",
           "@shepherdjerred/console-ui": "workspace:*",
           "@shepherdjerred/ops-model": "workspace:*",
@@ -279,6 +275,11 @@ function rustCiTestsJson({ name, kind }: ResolvedServiceScaffoldSpec): string {
   )}\n`;
 }
 
+const RUST_PASS_THROUGH = [
+  "MISE_DATA_DIR",
+  "CARGO_PROFILE_DEV_DEBUG",
+  "CARGO_PROFILE_TEST_DEBUG",
+];
 const RUST_TURBO_JSON = `${JSON.stringify(
   {
     $schema: "https://turborepo.dev/schema.json",
@@ -299,20 +300,12 @@ const RUST_TURBO_JSON = `${JSON.stringify(
       typecheck: {
         dependsOn: ["^build", "^generate", "generate"],
         inputs: ["$TURBO_DEFAULT$", "!target/**"],
-        passThroughEnv: [
-          "MISE_DATA_DIR",
-          "CARGO_PROFILE_DEV_DEBUG",
-          "CARGO_PROFILE_TEST_DEBUG",
-        ],
+        passThroughEnv: RUST_PASS_THROUGH,
       },
       lint: {
         dependsOn: ["^build", "^generate", "generate"],
         inputs: ["$TURBO_DEFAULT$", "!target/**"],
-        passThroughEnv: [
-          "MISE_DATA_DIR",
-          "CARGO_PROFILE_DEV_DEBUG",
-          "CARGO_PROFILE_TEST_DEBUG",
-        ],
+        passThroughEnv: RUST_PASS_THROUGH,
       },
       test: {
         dependsOn: ["^build", "^generate", "generate"],
@@ -322,18 +315,10 @@ const RUST_TURBO_JSON = `${JSON.stringify(
           "$TURBO_ROOT$/vitest.config.ts",
           "!target/**",
         ],
-        passThroughEnv: [
-          "MISE_DATA_DIR",
-          "CARGO_PROFILE_DEV_DEBUG",
-          "CARGO_PROFILE_TEST_DEBUG",
-        ],
+        passThroughEnv: RUST_PASS_THROUGH,
       },
       "test:ci": {
-        passThroughEnv: [
-          "$TURBO_EXTENDS$",
-          "CARGO_PROFILE_DEV_DEBUG",
-          "CARGO_PROFILE_TEST_DEBUG",
-        ],
+        passThroughEnv: ["$TURBO_EXTENDS$", ...RUST_PASS_THROUGH.slice(1)],
       },
     },
   },
@@ -384,7 +369,7 @@ COPY --parents \\
   packages/${name}/vite.config.ts \\
   packages/${name}/index.html \\
   packages/${name}/client \\
-  packages/console-client \\
+  ${options.errors ? "packages/bugsink-config \\\n  " : ""}packages/console-client \\
   packages/console-ui \\
   packages/ops-model \\
   ./
@@ -456,9 +441,10 @@ FROM runtime AS image
 `;
 }
 
-export function rustServiceFiles(
+function rustServiceFiles(
   options: ResolvedServiceScaffoldSpec,
   pins: RustDockerPins,
+  errorsProject?: ErrorsProjectSeedInfo,
 ): Readonly<Record<string, string>> {
   const base = `packages/${options.name}`;
   return {
@@ -468,6 +454,9 @@ export function rustServiceFiles(
     [`${base}/turbo.json`]: RUST_TURBO_JSON,
     [`${base}/Dockerfile`]: rustDockerfile(options, pins),
     [`${base}/src/main.rs`]: mainRs(options),
-    ...(options.kind === "console" ? rustConsoleClientFiles(options) : {}),
+    ...(options.kind === "console"
+      ? rustConsoleClientFiles(options, errorsProject)
+      : {}),
   };
 }
+export { rustServiceFiles };

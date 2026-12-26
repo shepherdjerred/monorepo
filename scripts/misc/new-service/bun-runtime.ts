@@ -7,7 +7,6 @@ export type BunDockerPins = {
   readonly base: string;
 };
 
-/** Shared optional platform dependencies (Flags, Errors, OTel) for Bun services & consoles. */
 export function observabilityDependencies({
   flags,
   errors,
@@ -16,23 +15,25 @@ export function observabilityDependencies({
   string,
   string
 > {
-  const deps: Record<string, string> = {};
-  if (flags) {
-    deps["@shepherdjerred/feature-flags"] = "workspace:*";
-  }
-  if (errors) {
-    deps["@sentry/bun"] = "^11.18.0";
-    deps["@shepherdjerred/bugsink-config"] = "workspace:*";
-  }
-  if (otel) {
-    deps["@opentelemetry/context-async-hooks"] = "^2.12.0";
-    deps["@opentelemetry/exporter-trace-otlp-http"] = "^0.223.2";
-    deps["@opentelemetry/resources"] = "^2.12.0";
-    deps["@opentelemetry/sdk-node"] = "^0.223.2";
-    deps["@opentelemetry/sdk-trace-base"] = "^2.12.0";
-    deps["@opentelemetry/semantic-conventions"] = "^1.40.0";
-  }
-  return deps;
+  return {
+    ...(flags ? { "@shepherdjerred/feature-flags": "workspace:*" } : {}),
+    ...(errors
+      ? {
+          "@sentry/bun": "^11.18.0",
+          "@shepherdjerred/bugsink-config": "workspace:*",
+        }
+      : {}),
+    ...(otel
+      ? {
+          "@opentelemetry/context-async-hooks": "^2.12.0",
+          "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
+          "@opentelemetry/resources": "^2.12.0",
+          "@opentelemetry/sdk-node": "^0.223.2",
+          "@opentelemetry/sdk-trace-base": "^2.12.0",
+          "@opentelemetry/semantic-conventions": "^1.40.0",
+        }
+      : {}),
+  };
 }
 
 export function configSource(options: ResolvedServiceScaffoldSpec): string {
@@ -176,10 +177,33 @@ export async function shutdownObservability(): Promise<void> {
 `;
 }
 
-export function bunServerSource({ name }: ResolvedServiceScaffoldSpec): string {
+export function bunServerSource({
+  name,
+  errors,
+}: ResolvedServiceScaffoldSpec): string {
   const metricPrefix = name.replaceAll("-", "_");
+  const dispatch = `const pathname = new URL(request.url).pathname;
+    if (pathname === "/healthz") {
+      requestsTotal.inc({ path: "/healthz", status: "200" });
+      return new Response("ok");
+    }
+    if (pathname === "/readyz") {
+      const ready = isReady();
+      requestsTotal.inc({ path: "/readyz", status: ready ? "200" : "503" });
+      return new Response(ready ? "ok" : "not ready", { status: ready ? 200 : 503 });
+    }
+    if (pathname === "/metrics") {
+      return new Response(await register.metrics(), {
+        headers: { "content-type": register.contentType },
+      });
+    }
+    requestsTotal.inc({ path: "other", status: "404" });
+    return new Response("not found", { status: 404 });`;
+  const handleBody = errors
+    ? `try {\n      ${dispatch}\n    } catch (error) {\n      reportError(error);\n      requestsTotal.inc({ path: "error", status: "500" });\n      return new Response("internal server error", { status: 500 });\n    }`
+    : dispatch;
   return `import { Counter, Registry } from "prom-client";
-
+${errors ? 'import { reportError } from "./observability.ts";\n' : ""}
 export type ServerHandle = {
   readonly handle: (request: Request) => Promise<Response>;
   readonly register: Registry;
@@ -199,25 +223,7 @@ export function createHandler(
   });
 
   const handle = async (request: Request): Promise<Response> => {
-    const pathname = new URL(request.url).pathname;
-    if (pathname === "/healthz") {
-      requestsTotal.inc({ path: "/healthz", status: "200" });
-      return new Response("ok");
-    }
-    if (pathname === "/readyz") {
-      const ready = isReady();
-      requestsTotal.inc({ path: "/readyz", status: ready ? "200" : "503" });
-      return new Response(ready ? "ok" : "not ready", {
-        status: ready ? 200 : 503,
-      });
-    }
-    if (pathname === "/metrics") {
-      return new Response(await register.metrics(), {
-        headers: { "content-type": register.contentType },
-      });
-    }
-    requestsTotal.inc({ path: "other", status: "404" });
-    return new Response("not found", { status: 404 });
+    ${handleBody}
   };
 
   return { handle, register };
@@ -239,31 +245,19 @@ export function startServer(
 export function workerBootstrapSource({
   name,
 }: ResolvedServiceScaffoldSpec): string {
-  return `/**
- * Temporal worker bootstrap placeholder for \`${name}\`.
- * Wire your task queue and activity handlers here; \`index.ts\` starts this
- * beside the health/readiness/metrics HTTP listener.
- */
-export type WorkerRuntime = {
-  readonly taskQueue: string;
-  readonly stop: () => Promise<void>;
-};
+  return `/** Temporal worker bootstrap placeholder for \`${name}\`. */
+export type WorkerRuntime = { readonly taskQueue: string; readonly stop: () => Promise<void> };
 
-export function startWorkerRuntime(
-  taskQueue = "${name}",
-): WorkerRuntime {
-  return {
-    taskQueue,
-    stop: () => Promise.resolve(),
-  };
+export function startWorkerRuntime(taskQueue = "${name}"): WorkerRuntime {
+  return { taskQueue, stop: () => Promise.resolve() };
 }
 `;
 }
 
-export function bunEntrypointSource(
-  options: ResolvedServiceScaffoldSpec,
-): string {
-  const { kind, errors } = options;
+export function bunEntrypointSource({
+  kind,
+  errors,
+}: ResolvedServiceScaffoldSpec): string {
   const workerImport =
     kind === "worker"
       ? 'import { startWorkerRuntime } from "./worker.ts";\n'
@@ -276,35 +270,14 @@ export function bunEntrypointSource(
     kind === "console"
       ? "startServer(config.PORT, config.HOST, shutdownObservability);"
       : "startServer(config.PORT, config.HOST);";
-
-  const body = `  const config = loadBootstrap();
-  initializeObservability(config);
-  ${startCall}${workerStart}`;
-
-  if (errors) {
-    return `import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
-import { loadBootstrap } from "./config.ts";
-import {
-  initializeObservability,
-  shutdownObservability,
-} from "./observability.ts";
+  const body = `  const config = loadBootstrap();\n  initializeObservability(config);\n  ${startCall}${workerStart}`;
+  const imports = `import { loadBootstrap } from "./config.ts";
+import { initializeObservability, shutdownObservability } from "./observability.ts";
 import { startServer } from "./server.ts";
-${workerImport}
-await runWithServerErrors(() => {
-${body}
-});
-`;
-  }
-  return `import { loadBootstrap } from "./config.ts";
-import {
-  initializeObservability,
-  shutdownObservability,
-} from "./observability.ts";
-import { startServer } from "./server.ts";
-${workerImport}
-${body}
-void shutdownObservability;
-`;
+${workerImport}`;
+  return errors
+    ? `import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";\n${imports}\nawait runWithServerErrors(() => {\n${body}\n});\n`
+    : `${imports}\n${body}\nvoid shutdownObservability;\n`;
 }
 
 export const BUN_SERVER_TEST = `import { expect, test } from "vitest";
@@ -334,32 +307,31 @@ function bunWorkspaceCopyDirs(options: ResolvedServiceScaffoldSpec): {
   buildDirs: string[];
   runtimeDirs: string[];
 } {
-  const buildDirs = [
-    `packages/${options.name}`,
+  const shared = [
     "packages/config",
-    "packages/oxlint-config",
+    ...(options.flags ? ["packages/feature-flags"] : []),
+    ...(options.errors ? ["packages/bugsink-config"] : []),
   ];
-  const runtimeDirs = ["packages/config"];
-  if (options.flags) {
-    buildDirs.push("packages/feature-flags");
-    runtimeDirs.push("packages/feature-flags");
-  }
-  if (options.errors) {
-    buildDirs.push("packages/bugsink-config");
-    runtimeDirs.push("packages/bugsink-config");
-  }
-  if (options.kind === "console") {
-    buildDirs.push(
-      "packages/console-ui",
-      "packages/console-client",
-      "packages/console-server",
-      "packages/ops-model",
-    );
-    runtimeDirs.push("packages/console-server");
-  }
+  const consoleBuild =
+    options.kind === "console"
+      ? [
+          "packages/console-ui",
+          "packages/console-client",
+          "packages/console-server",
+          "packages/ops-model",
+        ]
+      : [];
   return {
-    buildDirs: [...new Set(buildDirs)],
-    runtimeDirs: [...new Set(runtimeDirs)],
+    buildDirs: [
+      `packages/${options.name}`,
+      "packages/oxlint-config",
+      ...shared,
+      ...consoleBuild,
+    ],
+    runtimeDirs: [
+      ...shared,
+      ...(options.kind === "console" ? ["packages/console-server"] : []),
+    ],
   };
 }
 

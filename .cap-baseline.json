@@ -1716,10 +1716,10 @@
     "scripts/lib/ci/ci-artifact-archive.ts": 429,
     "scripts/lib/ci/test-engine-upload.ts": 410,
     "scripts/lib/npm-release-eligibility.ts": 431,
-    "scripts/misc/new-service-console.ts": 435,
-    "scripts/misc/new-service-rust.ts": 464,
+    "scripts/misc/new-service-console.ts": 431,
+    "scripts/misc/new-service-rust.ts": 461,
     "scripts/misc/new-service.ts": 412,
-    "scripts/misc/new-service/bun-runtime.ts": 450,
+    "scripts/misc/new-service/bun-runtime.ts": 423,
     "scripts/misc/new-service/k8s.ts": 426,
     "scripts/release/windows-cross-compiler.ts": 499,
     "vitest.config.ts": 455
@@ -1950,6 +1950,6 @@
     "packages/tracker/src/client/issues/issue-list.tsx#IssueList": 254,
     "packages/tracker/src/client/pages/settings.tsx#Settings": 336,
     "packages/voice-assistant/src/realtime/realtime-turn.ts#runRealtimeCommandTurn": 249,
-    "scripts/misc/new-service/rust-client.ts#rustConsoleClientFiles": 233
+    "scripts/misc/new-service/rust-client.ts#rustConsoleClientFiles": 216
   }
 }

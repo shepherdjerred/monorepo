@@ -1,0 +1,308 @@
+[
+  {
+    "id": "analytics/ingest-listener-and-site-seeding",
+    "reason": "Ingest listener and site seeding lack live end-to-end proof",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "arcade/game-engine-execution",
+    "reason": "Discord game engine failure paths pending PR #7349 / live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "artifacts/stream-and-maintenance",
+    "reason": "Streaming and maintenance error paths lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "better-skill-capped/published-site",
+    "reason": "Published browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "charts/server-runtime",
+    "reason": "Rust log and panic reporting lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "ci-cache/server-runtime",
+    "reason": "Rust log and panic reporting lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "cross-compilers/published-site",
+    "reason": "Published browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "delivery-control-plane/activity-failures",
+    "reason": "Terminal activity failure reporting lacks live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "delivery-control-plane/stage-job-failures",
+    "reason": "Stage Job failure reporting lacks live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "delivery/background-work",
+    "reason": "Delivery execution and change-feed errors lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "experiments/internal-listener",
+    "reason": "Experiments internal listener wiring pending PR #7348 / live verification",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "feeds/reader-listener",
+    "reason": "Reader listener failures lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "flags/evaluation-listener",
+    "reason": "Evaluation listener failures lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "glitter-boys-launcher/forwarding-live",
+    "reason": "Envelope forwarder lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "glitter-boys-launcher/service-failures",
+    "reason": "Launcher service failure reporting pending PR #7348 / live verification",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "golink/kubernetes-discovery",
+    "reason": "Background Kubernetes discovery failures lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "landing-pages/public-and-join-sites",
+    "reason": "Public and join hostnames lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "llm-gateway/server",
+    "reason": "Rust Errors SDK wiring in progress in PR #7348",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "media/browser",
+    "reason": "Media browser reporting awaits dedicated Errors project and Media budget resolution",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "media/server-and-workers",
+    "reason": "Media server and Temporal worker Errors wiring in progress in PR #7348",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "minecraft/paper-server-and-sandbox",
+    "reason": "Errors outside The Storm plugin lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "ops-dashboard/reconciliation-workers",
+    "reason": "Hub module and reconciliation worker reporting pending PR #7348 / live verification",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "outbound-mail/smtp-and-relay",
+    "reason": "SMTP and relay-loop reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "scout-for-lol/prod-and-beta-workers",
+    "reason": "Scout Temporal worker pool wiring pending PR #7349",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "sjer-red/published-site",
+    "reason": "Published browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "starlight-karma-bot/deployed-bot",
+    "reason": "Deployed bot reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "stocks-sjer-red/published-site",
+    "reason": "Published browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "storm-brain/provider-failures",
+    "reason": "Controlled provider failure reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "storm-forum/browser",
+    "reason": "Storm Forum browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "storm-forum/php-web",
+    "reason": "XenForo addon error log import lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "storm-forum/php-wrapped-addon-errors",
+    "reason": "In-process Throwable boundary attribution lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "storm-stats/public-staff-and-ingest-listeners",
+    "reason": "Three live listeners lack controlled error checks",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "streambot/voice-and-media-workers",
+    "reason": "Voice and media worker reporting pending PR #7349 / live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "tasknotes-server/deployed-api",
+    "reason": "Active TaskNotes API lacks live verification",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "temporal-workers/agent-promotion-renovate-sandbox-workers",
+    "reason": "Sandbox worker Errors egress lacks live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "temporal-workers/worker-pools",
+    "reason": "Active and retained worker pools lack live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "temporal-workers/workflow-task-failures-live",
+    "reason": "Workflow Task failure watcher lacks live verification",
+    "owner": "PR-7349",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "tracker/event-streams",
+    "reason": "Long-lived server event streams lack live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "ts-mc-docs/published-site",
+    "reason": "Published browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "wiki-sjer-red/published-site",
+    "reason": "Published wiki browser reporting lacks live verification",
+    "owner": "errors-phase4",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "woodpecker/pipeline-helper-images",
+    "reason": "Pipeline helper images pending audit or exclusion (CI tools stay out of Errors)",
+    "owner": "PR-7353",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/hkctl",
+    "reason": "Swift HomeKit CLI Errors wiring pending alongside native apps in PR #7357",
+    "owner": "PR-7357",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/llm-gateway",
+    "reason": "Rust Errors SDK wiring in progress in PR #7348",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/macos-machine-vitals",
+    "reason": "Swift app startup wiring in progress in PR #7357",
+    "owner": "PR-7357",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/media",
+    "reason": "Media server and worker Errors wiring in progress in PR #7348",
+    "owner": "PR-7348",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/pr-fleet-controller",
+    "reason": "CLI and daemon Errors wrapper in progress in PR #7358",
+    "owner": "PR-7358",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/pr-fleet-controller/packages/web",
+    "reason": "Browser Errors wiring in progress in PR #7356",
+    "owner": "PR-7356",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/tasknotes-macos",
+    "reason": "Swift app startup wiring in progress in PR #7357",
+    "owner": "PR-7357",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/tasknotes-windows",
+    "reason": "C# app startup wiring in progress in PR #7357",
+    "owner": "PR-7357",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/tasks-for-obsidian",
+    "reason": "Facet iOS/widgets/watch startup wiring in progress in PR #7357",
+    "owner": "PR-7357",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  },
+  {
+    "id": "packages/toolkit",
+    "reason": "Toolkit CLI and daemon Errors wrapper in progress in PR #7358",
+    "owner": "PR-7358",
+    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+  }
+]

@@ -1,9 +1,11 @@
 import type { ResolvedServiceScaffoldSpec } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
 import { consoleIndexHtml } from "../new-service-console.ts";
 import {
+  browserErrorsInitBlock,
   CONFORMANCE_TEST,
   EMPTY_CONFORMANCE_ALLOWLIST,
 } from "./console-client.ts";
+import type { ErrorsProjectSeedInfo } from "./k8s.ts";
 import { escapeReactSsrText } from "./registration-helpers.ts";
 
 const OXLINT_CONFIG = `import { recommended } from "@shepherdjerred/oxlint-config";
@@ -14,13 +16,47 @@ export default recommended({
 });
 `;
 
+/** Client entrypoint for `--kind console --runtime rust`. */
+function rustMainSource(
+  options: ResolvedServiceScaffoldSpec,
+  errorsProject?: ErrorsProjectSeedInfo,
+): string {
+  const { importLine, initBlock } = browserErrorsInitBlock(
+    options,
+    errorsProject,
+  );
+  return `import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+${importLine}import { createConsoleQueryClient } from "@shepherdjerred/console-client";
+import { createAppRouter } from "./routes.tsx";
+import "@shepherdjerred/console-ui/styles/index.css";
+
+${initBlock}const queryClient = createConsoleQueryClient();
+const router = createAppRouter();
+
+const root = document.querySelector("#root");
+if (root === null) throw new Error("${options.name} page is missing #root");
+
+createRoot(root).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);
+`;
+}
+
 /** Vite + React + TanStack Router + `console-ui` client for `--kind console --runtime rust`. */
 export function rustConsoleClientFiles(
   options: ResolvedServiceScaffoldSpec,
+  errorsProject?: ErrorsProjectSeedInfo,
 ): Readonly<Record<string, string>> {
   const { name, title, port } = options;
-  const base = `packages/${name}`;
   const mark = title.slice(0, 1).toUpperCase();
+  const base = `packages/${name}`;
   const serverPort = port ?? 7400;
   return {
     [`${base}/oxlint.config.ts`]: OXLINT_CONFIG,
@@ -68,28 +104,7 @@ import { browserTestConfig } from "@shepherdjerred/console-ui/testing/browser-co
 export default browserTestConfig(packageJson.name, playwright());
 `,
     [`${base}/index.html`]: consoleIndexHtml(title, "/client/main.tsx"),
-    [`${base}/client/main.tsx`]: `import { QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { createConsoleQueryClient } from "@shepherdjerred/console-client";
-import { createAppRouter } from "./routes.tsx";
-import "@shepherdjerred/console-ui/styles/index.css";
-
-const queryClient = createConsoleQueryClient();
-const router = createAppRouter();
-
-const root = document.querySelector("#root");
-if (root === null) throw new Error("${name} page is missing #root");
-
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
-);
-`,
+    [`${base}/client/main.tsx`]: rustMainSource(options, errorsProject),
     [`${base}/client/routes.tsx`]: `import {
   Outlet,
   createRootRoute,

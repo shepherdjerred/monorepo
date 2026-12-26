@@ -928,16 +928,16 @@
     "scripts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 53707,
-        "modules": 280,
-        "transitivePairs": 770,
-        "edgesPerModule": 1.55,
-        "exports": 1399,
+        "sourceLines": 57489,
+        "modules": 303,
+        "transitivePairs": 874,
+        "edgesPerModule": 1.63,
+        "exports": 1473,
         "entryPoints": 19,
         "versionedIds": 3,
         "workspaceDeps": 9
       },
-      "reason": null
+      "reason": "Phase 4 Errors coverage (AI-2400) enforces startup-call proof and a shrinking unverified allowlist across CAPABILITY_MATRIX and standalone packages; split into scripts/checks/error-reporting/workloads.ts to keep scripts/checks/error-reporting.ts under the 400-line file cap; removed the duplicate shallow ERRORS_SDK_PATTERNS gate from scripts/checks/platform-conventions/gates-core.ts in exchange."
     }
   }
 }

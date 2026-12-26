@@ -14,6 +14,7 @@ import {
   hostedFirstPartyServices,
   inventoryFindings,
 } from "../checks/error-reporting.ts";
+import { hasErrorReportingStartupCall } from "../checks/error-reporting/workloads.ts";
 import { checkTraceEntryPoints } from "../checks/platform-conventions/gate-otel.ts";
 import {
   findOccurrences,
@@ -1086,5 +1087,29 @@ describe("parseCliCommand and parseServiceOptions", () => {
     ["--name notes --kind web --port 7400 --host Notes.example", "host"],
   ])("rejects %s", (argv, message) => {
     expect(() => parseServiceOptions(argv.split(" "))).toThrow(message);
+  });
+
+  test("wires server and browser Errors reporting by default on scaffolded services", async () => {
+    const root = await fixtureTree();
+    await scaffoldService(root, CONSOLE);
+
+    const serverSource = await Bun.file(
+      path.join(root, `packages/${CONSOLE.name}/src/server.ts`),
+    ).text();
+    const browserSource = await Bun.file(
+      path.join(root, `packages/${CONSOLE.name}/src/client/main.tsx`),
+    ).text();
+    const obsSource = await Bun.file(
+      path.join(root, `packages/${CONSOLE.name}/src/observability.ts`),
+    ).text();
+
+    expect(serverSource).toContain(
+      "errorReporting: consoleErrorReportingFromEnv()",
+    );
+    expect(browserSource).toContain("initStaticBrowserErrors(");
+    expect(browserSource).toContain("@logging.sjer.red/");
+    expect(hasErrorReportingStartupCall(serverSource)).toBe(true);
+    expect(hasErrorReportingStartupCall(browserSource)).toBe(true);
+    expect(hasErrorReportingStartupCall(obsSource)).toBe(true);
   });
 });
