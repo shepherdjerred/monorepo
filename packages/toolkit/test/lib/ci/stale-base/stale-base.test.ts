@@ -274,9 +274,12 @@ export const HISTORICAL_REPLAY_CASES: readonly ReplayCase[] = [
   {
     id: "disjoint-09",
     kind: "disjoint",
-    prLabel: "dotfiles shell config",
+    // Original audit pair was dotfiles vs errors. That pair is no longer
+    // disjoint: toolkit depends on errors, agents depends on toolkit, and
+    // dotfiles-scripts depends on agents.
+    prLabel: "orange HN layout",
     mainLabel: "errors console UI",
-    prFiles: [modified("packages/dotfiles/dot_config/fish/config.fish")],
+    prFiles: [modified("packages/orange/src/client/styles/layout.css")],
     mainFiles: [modified("packages/errors/src/index.ts")],
   },
   {
