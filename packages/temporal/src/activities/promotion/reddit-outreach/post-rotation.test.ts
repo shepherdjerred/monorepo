@@ -114,17 +114,17 @@ afterEach(() => {
 it("stands the backup down while the first post is public", async () => {
   const store = memoryPromotionStore();
   await seed(store, "verified", "2026-12-26");
-  capture.mockResolvedValue({ text: "The Storm [SMP]", screenshotKey: "up" });
+  capture.mockResolvedValue({ removed: false, missingFromFeed: false });
   await expect(check(store)).resolves.toBe(first);
 });
 
-it("lets the backup post and records a removal after the first receipt", async () => {
+it.each([
+  ["removed", { removed: true, missingFromFeed: false }],
+  ["held out of the feed", { removed: false, missingFromFeed: true }],
+])("lets the backup post when the first post was %s", async (_name, page) => {
   const store = memoryPromotionStore();
   await seed(store, "verified", "2026-12-26");
-  capture.mockResolvedValue({
-    text: "Sorry, this post was removed by Reddit’s filters.",
-    screenshotKey: "removed.png",
-  });
+  capture.mockResolvedValue({ ...page, screenshotKey: "removed.png" });
   await expect(check(store)).resolves.toBeNull();
   const state = await readPromotionState(store, first);
   expect(state.attempts[0]).toMatchObject({
