@@ -109,7 +109,12 @@ pub trait SpendLedger: Send + Sync {
 
 #[async_trait]
 pub trait TelemetrySink: Send + Sync {
+    /// Record a turn, once there is room for its bodies or after a short wait.
     async fn record_turn(&self, turn: CapturedTurn);
+    /// Record a turn at once, without its bodies if there is no room for them.
+    async fn record_turn_now(&self, turn: CapturedTurn) {
+        self.record_turn(turn).await;
+    }
     async fn record_quota(&self, snapshot: QuotaSnapshot);
     fn record_agy_quota_response(&self, _response: AgyQuotaResponse) {}
     async fn record_budget_rejected(

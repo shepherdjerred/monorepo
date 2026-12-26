@@ -331,6 +331,12 @@ impl Gateway {
     }
 }
 
+/// A request whose JSON has more values than the gateway parses.
+pub(super) fn too_many_values(model: &str) -> Vec<u8> {
+    let objects = r#"{"":0},"#.repeat(100_000);
+    format!(r#"{{"model":"{model}","messages":[{objects}0]}}"#).into_bytes()
+}
+
 async fn serve(app: Router) -> Result<std::net::SocketAddr, BoxError> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;

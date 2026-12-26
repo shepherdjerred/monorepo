@@ -15,7 +15,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 const MAX_KIB: u32 = 64 * 1024;
 /// Short, since the turns that follow wait too.
-const TIMEOUT: Duration = Duration::from_secs(2);
+pub(super) const TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 struct BodyCutLabels {
@@ -60,12 +60,13 @@ impl Default for BodyMemory {
 }
 
 impl BodyMemory {
-    /// Wait for room for the turn's bodies. A turn that finds none is recorded without them, and
+    /// Wait up to `patience` for room for the turn's bodies. A turn that finds none is recorded without them, and
     /// one that needs more than all of it waits for all.
     pub(super) async fn hold(
         &self,
         turn: &mut CapturedTurn,
         cuts: &BodyCuts,
+        patience: Duration,
     ) -> Option<OwnedSemaphorePermit> {
         for body in [&turn.request_body, &turn.response_body] {
             if is_unparsed(body) {
@@ -75,7 +76,7 @@ impl BodyMemory {
         let bytes = value_bytes(&turn.request_body) + value_bytes(&turn.response_body);
         let kib = u32::try_from(bytes.div_ceil(1024)).unwrap_or(u32::MAX);
         let room = Arc::clone(&self.0).acquire_many_owned(kib.min(MAX_KIB));
-        if let Ok(Ok(held)) = tokio::time::timeout(TIMEOUT, room).await {
+        if let Ok(Ok(held)) = tokio::time::timeout(patience, room).await {
             return Some(held);
         }
         for body in [&turn.request_body, &turn.response_body] {

@@ -57,6 +57,8 @@ Memory for recording is bounded for the whole process, whatever clients send:
   recorded. A coding session of 8 MiB needs about 8 MiB.
 - Bodies waiting for the archive share 64 MiB. A turn that finds no room within
   two seconds is recorded with its usage and without its bodies.
+  Subscription turns are charged first, and only one of them waits. Those after
+  it are archived with their bodies only if there is room at once.
 
 `gateway_archive_body_cuts_total{reason}` counts every body that the archive has
 less than the whole of: `too_long`, `capture_full`, `unparsed` or
@@ -83,9 +85,12 @@ as running a model. Listing, retrieving, cancelling, file uploads and token
 counting stay available.
 
 Parsed requests share 64 MiB besides their strings, and those that need at most
-64 KiB share another 32 MiB, so that large ones cannot hold them up. A request whose JSON would
-need over 32 MiB is refused with `400`, and one that finds no room within ten
-seconds with `429`.
+64 KiB share another 32 MiB, so that large ones cannot hold them up. A request
+whose body is over 32 MiB, or whose JSON would need more than that, is refused
+with `413` in the error format of the caller's API. One that finds no room within
+ten seconds gets a `429`. Neither is sent to a provider or a fallback. A `413` is
+counted in `gateway_budget_rejected_total` as `request_too_large`, and the log has
+its caller and what was too large.
 
 ### What is recorded from a response
 
@@ -116,8 +121,22 @@ request goes on without its caller, for at most 5 minutes:
 - **Fallbacks** are not asked any more.
 
 Abandoned requests of one replica share 32 MiB, which counts their text and its
-parsed form. One that finds no room ends at once and is recorded as `unknown`, so
-abandoned requests cannot hold up new ones.
+parsed form. That is half of the memory for parsed requests, so the other half stays
+free for requests whose caller waits. One that finds no room ends at once and is
+recorded as `unknown`.
+
+### Whole answers from Claude
+
+A chat completion that is not a stream is held in memory to be translated, whether or not
+its caller still waits. It can have 4 MiB. A longer one is charged, and its caller gets a
+`502` that says so and tells clients not to repeat the request. Answers up to 64 KiB share
+8 MiB and longer ones another 16 MiB, so 64 short and two long ones can arrive at the same
+time. The others wait while their requests stay open, but none is refused. Only the answers
+are limited, not how many requests Claude works on.
+
+So that nobody waits for long, a caller has 60 seconds to read its answer, and Claude may
+pause for 60 seconds once one has begun. After that the answer breaks off and its room is free. It
+stays charged as far as its usage is known.
 
 ## Routing
 

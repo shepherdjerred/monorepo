@@ -1,7 +1,7 @@
 //! Budgets and rate limits as a caller meets them over HTTP and Realtime.
 
 use super::rejections::BUDGET_WARNING_HEADER;
-use super::test_support::Gateway;
+use super::test_support::{Gateway, too_many_values};
 use super::*;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocketUpgrade};
 use axum::routing::{get, post};
@@ -47,6 +47,38 @@ async fn a_soft_limit_warns_the_caller_and_a_hard_limit_refuses() -> TestResult 
         gw.rejection_reasons().await,
         ["budget_global", "budget_global"]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_that_is_too_large_is_refused_in_the_format_of_its_api() -> TestResult {
+    let gw = Gateway::start(Router::new().fallback(|| async { axum::Json(json!({})) })).await?;
+    let dense = too_many_values(MODEL);
+    let dense_size = format!("{} bytes", dense.len());
+    let long = vec![b' '; MAX_REQUEST_BODY_BYTES + 1];
+    let long_size = format!("{MAX_REQUEST_BODY_BYTES} bytes");
+    for (path, body, size, anthropic) in [
+        ("/openai/v1/responses", &dense, &dense_size, false),
+        ("/v1/chat/completions", &long, &long_size, false),
+        ("/anthropic/v1/messages", &dense, &dense_size, true),
+        ("/anthropic/v1/messages", &long, &long_size, true),
+    ] {
+        let refused = gw.post(path, "application/json", body.clone()).await?;
+        assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE, "{path}");
+        let answer: serde_json::Value = refused.json().await?;
+        let error = &answer["error"];
+        let message = error["message"].as_str().ok_or("no message")?;
+        assert!(message.contains(size.as_str()), "{message}");
+        if anthropic {
+            assert_eq!(answer["type"], "error");
+            assert_eq!(error["type"], "request_too_large");
+        } else {
+            assert_eq!(error["type"], "invalid_request_error");
+            assert_eq!(error["code"], "request_too_large");
+        }
+    }
+    assert_eq!(gw.rejection_reasons().await, ["request_too_large"; 4]);
+    assert_eq!(gw.spend_event_count().await, 0);
     Ok(())
 }
 

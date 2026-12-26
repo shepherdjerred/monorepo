@@ -2,6 +2,7 @@
 //!
 //! Turns are parsed one at a time. Those that wait hold only their captured text, which has a
 //! budget of its own, so the memory for recording does not grow with the number of clients.
+//! One parsed turn may wait for the archive, and the turns after it are charged meanwhile.
 
 use super::ConnectProxyState;
 use super::capture::{self, CaptureBudget, Captured};
@@ -18,6 +19,7 @@ use tokio::sync::Semaphore;
 pub(super) struct Recording {
     pub(super) captured: CaptureBudget,
     parses: Semaphore,
+    archive_waits: Semaphore,
 }
 
 impl Default for Recording {
@@ -25,6 +27,7 @@ impl Default for Recording {
         Self {
             captured: CaptureBudget::default(),
             parses: Semaphore::new(1),
+            archive_waits: Semaphore::new(1),
         }
     }
 }
@@ -58,19 +61,27 @@ where
             return;
         }
     };
-    let mut spend_event = None;
     if let Some(mut turn) = parsed.turn.take() {
         apply_proxy_caller_identity(&mut turn, caller);
         turn.price_subscription(state.catalog.as_deref());
-        spend_event = Some(turn.spend_event(&turn.model));
-        state.telemetry.record_turn(turn).await;
-    }
-    drop(parsing);
-
-    if let Some(event) = spend_event
-        && let Err(err) = state.store.record_spend(event).await
-    {
-        tracing::warn!(error = %err, "failed to record proxy spend event");
+        let charge = state.store.record_spend(turn.spend_event(&turn.model));
+        let archive = async {
+            if let Ok(_waiting) = state.recording.archive_waits.try_acquire() {
+                drop(parsing);
+                state.telemetry.record_turn(turn).await;
+            } else {
+                // Another turn waits already. If this one did too, those after it would be
+                // charged late, and lost if the process ends first.
+                state.telemetry.record_turn_now(turn).await;
+                drop(parsing);
+            }
+        };
+        let (charged, ()) = tokio::join!(charge, archive);
+        if let Err(err) = charged {
+            tracing::warn!(error = %err, "failed to record proxy spend event");
+        }
+    } else {
+        drop(parsing);
     }
     if let Some(response) = parsed.agy_quota_response {
         state.telemetry.record_agy_quota_response(response);
@@ -153,3 +164,6 @@ pub(super) fn record_ws_turn(
         record(&session.state, &session.caller, parse).await;
     });
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,9 @@
+use crate::types::CapturedTurn;
 use regex::Regex;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ops::Deref;
 use std::sync::LazyLock;
 
 const REDACTED: &str = "[REDACTED]";
@@ -82,9 +84,32 @@ fn replace_all(text: String, pattern: &Option<Regex>, replacement: &str) -> Stri
     }
 }
 
+/// Redact `value` in place of copying it, since bodies can be large.
 #[must_use]
-pub fn redact_json(value: &Value, extra_secrets: &[String]) -> Value {
-    walk_json(value, extra_secrets, 0)
+pub fn redact_json(mut value: Value, extra_secrets: &[String]) -> Value {
+    walk_json(&mut value, extra_secrets, 0);
+    value
+}
+
+/// A turn whose bodies are safe to store and send. Its other fields are not redacted yet.
+#[derive(Debug)]
+pub struct RedactedTurn(CapturedTurn);
+
+impl RedactedTurn {
+    #[must_use]
+    pub fn new(mut turn: CapturedTurn, extra_secrets: &[String]) -> Self {
+        turn.request_body = redact_json(turn.request_body, extra_secrets);
+        turn.response_body = redact_json(turn.response_body, extra_secrets);
+        Self(turn)
+    }
+}
+
+impl Deref for RedactedTurn {
+    type Target = CapturedTurn;
+
+    fn deref(&self) -> &CapturedTurn {
+        &self.0
+    }
 }
 
 #[must_use]
@@ -104,31 +129,28 @@ pub fn redact_headers<S: std::hash::BuildHasher>(
     out
 }
 
-fn walk_json(value: &Value, extra_secrets: &[String], depth: usize) -> Value {
+fn walk_json(value: &mut Value, extra_secrets: &[String], depth: usize) {
     if depth >= MAX_WALK_DEPTH {
-        return Value::String(REDACTED.to_owned());
+        *value = Value::String(REDACTED.to_owned());
+        return;
     }
 
     match value {
-        Value::Null | Value::Bool(_) | Value::Number(_) => value.clone(),
-        Value::String(s) => Value::String(redact_text(s, extra_secrets)),
-        Value::Array(items) => Value::Array(
-            items
-                .iter()
-                .map(|item| walk_json(item, extra_secrets, depth + 1))
-                .collect(),
-        ),
-        Value::Object(map) => {
-            let mut result = Map::with_capacity(map.len());
-            for (key, inner) in map {
-                let redacted = if is_secret_key(key) {
-                    Value::String(REDACTED.to_owned())
-                } else {
-                    walk_json(inner, extra_secrets, depth + 1)
-                };
-                result.insert(key.clone(), redacted);
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        Value::String(text) => *text = redact_text(text, extra_secrets),
+        Value::Array(items) => {
+            for item in items {
+                walk_json(item, extra_secrets, depth + 1);
             }
-            Value::Object(result)
+        }
+        Value::Object(map) => {
+            for (key, inner) in map.iter_mut() {
+                if is_secret_key(key) {
+                    *inner = Value::String(REDACTED.to_owned());
+                } else {
+                    walk_json(inner, extra_secrets, depth + 1);
+                }
+            }
         }
     }
 }
@@ -169,7 +191,7 @@ mod tests {
             }
         });
 
-        let redacted = redact_json(&input, &[]);
+        let redacted = redact_json(input.clone(), &[]);
         assert_eq!(redacted["Authorization"], "[REDACTED]");
         assert_eq!(redacted["x-api-key"], "[REDACTED]");
         assert_eq!(redacted["Set-Cookie"], "[REDACTED]");
@@ -236,7 +258,7 @@ mod tests {
             }
         });
 
-        let redacted = redact_json(&input, &[]);
+        let redacted = redact_json(input.clone(), &[]);
         assert_eq!(redacted, input);
     }
 
@@ -263,7 +285,7 @@ mod tests {
         for _ in 0..70 {
             val = json!({ "child": val });
         }
-        let redacted = redact_json(&val, &[]);
+        let redacted = redact_json(val, &[]);
         let mut cursor = &redacted;
         for _ in 0..64 {
             cursor = &cursor["child"];

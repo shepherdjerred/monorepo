@@ -1,15 +1,23 @@
 //! Requests that go on after their caller has left, so that what they cost is known.
 
+use crate::reverse_proxy::inbound::{
+    REQUEST_MEMORY_KIB, SMALL_REQUEST_MEMORY_KIB, SMALL_STRUCTURE_BYTES,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Semaphore, watch};
 
 /// How long a request may go on without its caller before it is given up as unpriced.
 const ABANDONED_LIFETIME: Duration = Duration::from_secs(5 * 60);
-/// Memory for all abandoned requests of this process, apart from what requests with a caller use.
-const ABANDONED_KIB: usize = 32 * 1024;
+/// Memory for all abandoned requests of this process. They keep their part of the memory for
+/// parsed requests, so this leaves half of it to requests whose caller waits.
+const ABANDONED_KIB: usize = REQUEST_MEMORY_KIB / 2;
 /// Room for the task, the headers and the part of the answer that is archived.
 const OVERHEAD_KIB: usize = 128;
+/// The most that abandoned requests hold of the memory for small ones, which is less than half.
+const ABANDONED_SMALL_KIB: usize = ABANDONED_KIB / (SMALL_KIB + OVERHEAD_KIB) * SMALL_KIB;
+const SMALL_KIB: usize = SMALL_STRUCTURE_BYTES / 1024;
+const _: () = assert!(ABANDONED_SMALL_KIB <= SMALL_REQUEST_MEMORY_KIB / 2);
 /// Largest part of an abandoned request's answer that is archived.
 pub(in crate::reverse_proxy) const ABANDONED_TEE_BYTES: usize = 64 * 1024;
 

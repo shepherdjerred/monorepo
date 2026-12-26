@@ -440,6 +440,8 @@ pub enum GatewayError {
     Config(String),
     #[error("bad request: {0}")]
     BadRequest(String),
+    #[error("request too large: {0}")]
+    TooLarge(String),
     #[error("unauthorized: {0}")]
     Unauthorized(String),
     #[error("forbidden: {0}")]

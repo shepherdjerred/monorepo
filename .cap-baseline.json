@@ -1171,7 +1171,7 @@
     "packages/llm-runtime/src/decision-schemas.ts": 419,
     "packages/llm-runtime/src/decisions.ts": 468,
     "packages/llm-runtime/src/metrics.ts": 428,
-    "packages/llm-runtime/src/validated-object.ts": 466,
+    "packages/llm-runtime/src/validated-object.ts": 458,
     "packages/macos-machine-vitals/scripts/release.ts": 539,
     "packages/mail/src/client/shell.tsx": 410,
     "packages/mail/src/server/relay.ts": 410,

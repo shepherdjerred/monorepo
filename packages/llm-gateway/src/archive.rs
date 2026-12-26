@@ -1,15 +1,13 @@
 use crate::config::GatewayConfig;
-use crate::redact::{redact_headers, redact_json, redact_text};
+use crate::redact::{RedactedTurn, redact_text};
 use crate::types::{CapturedTurn, CostBasis, GatewayError, GatewayStore, TraceArchiveRow};
 use chrono::{DateTime, Utc};
-use flate2::Compression;
-use flate2::write::GzEncoder;
-use serde::Serialize;
-use serde_json::Value;
+use envelope::ArchiveEnvelope;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::io::Write;
 use std::time::Duration;
+
+mod envelope;
 
 const S3_CONTENT_TYPE: &str = "application/gzip";
 const S3_TIMEOUT_SECS: u64 = 30;
@@ -46,40 +44,6 @@ pub struct ArchiveUploadResult {
     pub compressed_bytes: i64,
     pub uncompressed_bytes: i64,
     pub uploaded: bool,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ArchiveEnvelope<'a> {
-    trace_id: &'a str,
-    span_id: &'a str,
-    parent_span_id: Option<&'a str>,
-    billing_mode: crate::types::BillingMode,
-    provider: crate::types::Provider,
-    model: &'a str,
-    response_model: Option<&'a str>,
-    operation: &'a str,
-    endpoint: &'a str,
-    caller: String,
-    workload: String,
-    host: String,
-    session_id: Option<String>,
-    launch_id: Option<String>,
-    hc_terminal: Option<String>,
-    agent_key: Option<String>,
-    subject: Option<&'a crate::types::LlmSubject>,
-    status_code: u16,
-    duration_ms: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ttft_ms: Option<u64>,
-    catalog_cost_usd: Option<f64>,
-    usage: &'a crate::types::NormalizedUsage,
-    request_headers: HashMap<String, String>,
-    response_headers: HashMap<String, String>,
-    request_body: Value,
-    response_body: Value,
-    started_at: DateTime<Utc>,
-    ended_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone)]
@@ -129,73 +93,24 @@ impl ArchiveClient {
         self.s3_credentials().is_some()
     }
 
+    /// Make `turn` safe to archive and to export.
     #[must_use]
-    pub fn build_envelope(&self, turn: &CapturedTurn) -> Value {
-        let secrets = &self.config.extra_secrets;
-        let envelope = ArchiveEnvelope {
-            trace_id: &turn.trace_id,
-            span_id: &turn.span_id,
-            parent_span_id: turn.parent_span_id.as_deref(),
-            billing_mode: turn.billing_mode,
-            provider: turn.provider,
-            model: &turn.model,
-            response_model: turn.response_model.as_deref(),
-            operation: &turn.operation,
-            endpoint: &turn.endpoint,
-            caller: redact_text(&turn.caller.caller, secrets),
-            workload: redact_text(&turn.caller.workload, secrets),
-            host: redact_text(&turn.caller.host, secrets),
-            session_id: redact_opt(turn.caller.session_id.as_deref(), secrets),
-            launch_id: redact_opt(turn.caller.launch_id.as_deref(), secrets),
-            hc_terminal: redact_opt(turn.caller.hc_terminal.as_deref(), secrets),
-            agent_key: redact_opt(turn.caller.agent_key.as_deref(), secrets),
-            subject: turn.caller.subject.as_ref(),
-            status_code: turn.status_code,
-            duration_ms: turn.duration_ms,
-            ttft_ms: turn.ttft_ms,
-            catalog_cost_usd: turn.catalog_cost_usd,
-            usage: &turn.usage,
-            request_headers: redact_headers(&turn.request_headers, secrets),
-            response_headers: redact_headers(&turn.response_headers, secrets),
-            request_body: Value::Null,
-            response_body: Value::Null,
-            started_at: turn.started_at,
-            ended_at: turn.ended_at,
-        };
-
-        let mut envelope = match serde_json::to_value(&envelope) {
-            Ok(val) => redact_json(&val, secrets),
-            Err(_) => Value::Object(serde_json::Map::new()),
-        };
-        // Bodies can be large, so they are copied only once.
-        for (field, body) in [
-            ("requestBody", &turn.request_body),
-            ("responseBody", &turn.response_body),
-        ] {
-            envelope[field] = redact_json(body, secrets);
-        }
-        envelope
+    pub fn redact(&self, turn: CapturedTurn) -> RedactedTurn {
+        RedactedTurn::new(turn, &self.config.extra_secrets)
     }
 
     pub async fn archive_turn(
         &self,
-        turn: &CapturedTurn,
+        turn: &RedactedTurn,
     ) -> Result<ArchiveUploadResult, GatewayError> {
-        let envelope = self.build_envelope(turn);
-        let json_bytes = serde_json::to_vec(&envelope).map_err(|err| {
-            GatewayError::Internal(format!("failed to serialize archive envelope: {err}"))
-        })?;
-        drop(envelope);
-        let uncompressed_bytes = i64::try_from(json_bytes.len()).unwrap_or(i64::MAX);
-
-        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-        encoder.write_all(&json_bytes).map_err(|err| {
-            GatewayError::Internal(format!("failed to gzip archive envelope: {err}"))
-        })?;
-        drop(json_bytes);
-        let compressed = encoder.finish().map_err(|err| {
-            GatewayError::Internal(format!("failed to finish gzip archive envelope: {err}"))
-        })?;
+        let (uncompressed_bytes, compressed) =
+            ArchiveEnvelope::new(turn, &self.config.extra_secrets)
+                .map_err(std::io::Error::from)
+                .and_then(|envelope| envelope.compress())
+                .map_err(|err| {
+                    GatewayError::Internal(format!("failed to pack the archive: {err}"))
+                })?;
+        let uncompressed_bytes = i64::try_from(uncompressed_bytes).unwrap_or(i64::MAX);
         let compressed_bytes = i64::try_from(compressed.len()).unwrap_or(i64::MAX);
         let sha256 = sha256_hex(&compressed);
         let key = build_archive_key(turn.started_at, &turn.trace_id, &turn.span_id);
@@ -246,7 +161,7 @@ impl ArchiveClient {
 
     pub async fn archive_and_record(
         &self,
-        turn: &CapturedTurn,
+        turn: &RedactedTurn,
         store: &dyn GatewayStore,
     ) -> Result<ArchiveUploadResult, GatewayError> {
         let result = self.archive_turn(turn).await?;
