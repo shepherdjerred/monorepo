@@ -239,7 +239,7 @@ fi
 
 # install fisher
 if command -v fish >/dev/null 2>&1; then
-  FISHER_COMMIT="791da644d33d392216f6b1a9b5fc1e470db6d7f2"
+  FISHER_COMMIT="8531fd88e71c97d1019307d2cfe808f6410ca179"
   fish -c "curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/${FISHER_COMMIT}/functions/fisher.fish | source && fisher install jorgebucaran/fisher@${FISHER_COMMIT}"
   chezmoi apply --force --exclude templates && fish -c "fisher update"
 else

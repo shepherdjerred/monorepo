@@ -46,7 +46,7 @@ shfmt = "3.14.1"
 # release is one binary that carries fish_indent as a builtin.
 fish = { version = "4.9.3", os = ["linux", "macos"] }
 # Dotfiles tests render real templates and validate TOML through chezmoi.
-chezmoi = "2.74.1"
+chezmoi = "2.74.2"
 hadolint = "2.16.1"
 # Native-family shims
 go = "1.27.5"
