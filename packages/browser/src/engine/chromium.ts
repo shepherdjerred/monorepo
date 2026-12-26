@@ -16,6 +16,7 @@ import type {
   PoolLaunchOptions,
   ResolvedBrowserBinary,
 } from "./adapter.ts";
+import { probeChromiumVersion } from "./chromium-version.ts";
 
 async function isExecutable(filePath: string): Promise<boolean> {
   try {
@@ -23,24 +24,6 @@ async function isExecutable(filePath: string): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-async function probeChromiumVersion(
-  executablePath: string,
-): Promise<string | null> {
-  try {
-    const proc = Bun.spawn([executablePath, "--version"], {
-      stdout: "pipe",
-      stderr: "pipe",
-      windowsHide: true,
-    });
-    const out = await new Response(proc.stdout).text();
-    await proc.exited;
-    const match = /(\d+\.\d+\.\d+\.\d+)/u.exec(out);
-    return match?.[1] ?? (out.trim() || null);
-  } catch {
-    return null;
   }
 }
 
