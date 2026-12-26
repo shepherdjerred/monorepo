@@ -392,11 +392,17 @@ describe("Paper smoke lane", () => {
   });
 
   test("Paper smoke is a nightly-only step with no PR event or path guard", () => {
-    const [smoke, ...rest] = stormE2eSteps(IMAGES);
-    expect(rest).toEqual([]);
+    const [smoke, e2e, full] = stormE2eSteps(IMAGES);
     expect(smoke?.key).toBe("paper-smoke-nightly");
     expect(smoke?.events).toBeUndefined();
     expect(smoke?.changed).toBeUndefined();
+    expect(smoke?.allowFailure).toBeUndefined();
+    expect([e2e?.key, full?.key]).toEqual([
+      "paper-e2e-nightly",
+      "paper-full-nightly",
+    ]);
+    expect(e2e?.allowFailure).toBe(true);
+    expect(full?.allowFailure).toBe(true);
   });
 
   test("Paper smoke loads shared plugins and copies config", () => {
@@ -439,6 +445,8 @@ describe("Paper smoke lane", () => {
     const steps = stormE2eSteps(IMAGES);
     expect(steps.map((candidate) => candidate.key)).toEqual([
       "paper-smoke-nightly",
+      "paper-e2e-nightly",
+      "paper-full-nightly",
     ]);
     const paperStep = steps[0];
     expect(paperStep?.concurrency).toEqual({
