@@ -10,7 +10,7 @@ import {
   type DispatchDeps,
   type DispatchLease,
 } from "#lib/incidents/dispatch.ts";
-import type { RecommendProviderResponse } from "#lib/agent/dispatch/client.ts";
+import type { RecommendProviderResponse } from "#lib/incidents/recommend-provider-client.ts";
 import { worktreeSlug, type SpawnRequest } from "#lib/incidents/spawn.ts";
 import { memoryHandles, REPO } from "./harness.ts";
 

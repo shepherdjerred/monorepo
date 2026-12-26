@@ -1,8 +1,5 @@
-import {
-  createAgentDispatchClient,
-  DISPATCH_PROVIDERS,
-  type AgentDispatchClient,
-} from "#lib/agent/dispatch/client.ts";
+import { DISPATCH_PROVIDERS } from "@shepherdjerred/agent-identity/dispatch-contract";
+import type { RecommendProviderClient } from "./recommend-provider-client.ts";
 
 /** Used when usage cannot decide, so an incident still gets a commander. */
 export const AUTO_PROVIDER_FALLBACK = "antigravity";
@@ -13,14 +10,12 @@ export type AutoProviderChoice = {
   readonly note: string;
 };
 
-type RecommendClient = Pick<AgentDispatchClient, "recommendProvider">;
-
 /**
  * Pick the provider for `"auto"` incident dispatch from remaining usage. Never
  * throws: an incident must not wait on the usage service.
  */
 export async function resolveAutoProvider(
-  client: () => Promise<RecommendClient> = createAgentDispatchClient,
+  client: () => RecommendProviderClient | Promise<RecommendProviderClient>,
 ): Promise<AutoProviderChoice> {
   let reason: string;
   try {
