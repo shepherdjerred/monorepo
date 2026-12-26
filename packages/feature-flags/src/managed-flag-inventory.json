@@ -241,10 +241,10 @@
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Discord application provisioning and recipient-visible acceptance remain deferred by the owner; the deployed Media bootstrap omits Discord credentials.",
-          "issue": "AI-300",
-          "enableWhen": "The owner provisions the dedicated Discord application and credentials, verifies account linking and private recipient-visible delivery, and authorizes this environment's Discord rollout.",
-          "reviewBy": "2026-12-07"
+          "reason": "The Discord application allows only Streambot's sign-in address, so linking an account from Media fails.",
+          "issue": "AI-2419",
+          "enableWhen": "Media's /notifications/discord address is added in the Discord developer portal, and a linked account receives one message.",
+          "reviewBy": "2027-01-15"
         }
       ],
       "type": "boolean",
@@ -263,10 +263,10 @@
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "The optional shared Discord channel and dedicated bot are not provisioned or accepted; personal notification acceptance does not authorize shared publication.",
-          "issue": "AI-300",
-          "enableWhen": "The owner provisions the bot and explicit shared channel, accepts a non-personal availability announcement in that channel, and authorizes this environment's shared announcements.",
-          "reviewBy": "2026-12-07"
+          "reason": "Nothing uses it. The owner left the choice open on 25 December 2026, and it is being removed with its code.",
+          "issue": "AI-2419",
+          "enableWhen": "Not planned; delete the flag and its code instead.",
+          "reviewBy": "2027-01-09"
         }
       ],
       "type": "boolean",
@@ -285,10 +285,10 @@
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "Optional shared upgrade announcements require a separate owner decision and channel acceptance; neither availability announcements nor implementation completion supplies that decision.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts the configured shared channel and bot, explicitly opts into shared upgrade announcements, and verifies an upgrade announcement without personal information.",
-          "reviewBy": "2026-12-07"
+          "reason": "Nothing uses it. The owner left the choice open on 25 December 2026, and it is being removed with its code.",
+          "issue": "AI-2419",
+          "enableWhen": "Not planned; delete the flag and its code instead.",
+          "reviewBy": "2027-01-09"
         }
       ],
       "type": "boolean",
@@ -404,10 +404,10 @@
         {
           "environment": "prod",
           "status": "implementing",
-          "reason": "The deployed Plex event endpoint and authenticated server/library binding have not completed live watch-observation acceptance; implementation evidence does not establish that binding.",
-          "issue": "AI-300",
-          "enableWhen": "The owner verifies authenticated event ingress and exact current server/library and household identity mappings, confirms scoped watch observation, and authorizes event hints for this environment.",
-          "reviewBy": "2026-12-07"
+          "reason": "Nothing uses it. The owner left the choice open on 25 December 2026, and it is being removed with its code.",
+          "issue": "AI-2419",
+          "enableWhen": "Not planned; delete the flag and its code instead.",
+          "reviewBy": "2027-01-09"
         }
       ],
       "type": "boolean",
@@ -421,19 +421,9 @@
       "owner": "media",
       "namespace": "media",
       "source": "media",
-      "purpose": "Allow source cleanup after verified seeding obligations and ownership checks.",
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "implementing",
-          "reason": "Automatic source deletion awaits live acceptance of Media-created transfer ownership, tracker-specific seeding obligations and dependent publication coverage; existing torrents are explicitly excluded.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts a real compliant Media-created seed cycle and exact source/dependency checks before authorizing source cleanup; no existing torrent is adopted or cleaned up.",
-          "reviewBy": "2026-12-07"
-        }
-      ],
+      "purpose": "Delete a download Media made once its tracker's seeding rule is met and every title from it is in the library.",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -447,11 +437,10 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
-          "status": "implementing",
-          "reason": "Live ownership, Plex exclusion, current household watch evidence and recipient-visible warning delivery have not completed the separately authorized quarantine acceptance.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts deployed ownership and Plex exclusion, fresh scoped watch and playback checks, personal warning/grace behavior and a real quarantine/restore journey, then authorizes quarantine.",
-          "reviewBy": "2026-12-07"
+          "status": "parked",
+          "reason": "Maintainerr removes unwatched titles until Sonarr and Radarr retire; two systems must not both delete.",
+          "issue": "AI-605",
+          "enableWhen": "Maintainerr is retired and one title has been removed and restored on the live library."
         }
       ],
       "type": "boolean",
@@ -469,11 +458,11 @@
       "defaultOffExceptions": [
         {
           "environment": "prod",
-          "status": "implementing",
-          "reason": "Irreversible purge remains gated until the separately authorized live recoverable-quarantine and restore-or-purge acceptance; source implementation is not deletion authorization.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts a real recoverable quarantine and restoration, verifies expiry plus fresh ownership/hold/watch/notification protections, and explicitly authorizes final purge for this environment.",
-          "reviewBy": "2026-12-07"
+          "status": "rollout_gated",
+          "reason": "Playback tracking had gaps on 25 December 2026, and a replaced file may only be deleted after a full week without one.",
+          "issue": "AI-2419",
+          "enableWhen": "It is past 1 January 2027, 12:14 UTC, playback tracking has no gap in the week before, and someone watches the first deletion.",
+          "reviewBy": "2027-01-02"
         }
       ],
       "type": "boolean",

@@ -2560,7 +2560,9 @@ Cleanup policy time is independent of the original SDK, verification, storage,
 writer and SQL deadlines; advancing policy time cannot renew an effect's proof.
 
 Acquisition, source cleanup, quarantine, and permanent purge have separate
-configuration gates, all disabled by default. Each effect still requires current
+configuration gates. Each acts only on a fresh "on" from the live flag service,
+never on a default. Quarantine and permanent purge are off in production (AI-605,
+AI-2419). Each effect still requires current
 ownership, intent, and policy checks. Tests against injected service responses
 establish adapter behavior, not live tracker compatibility or production
 acceptance.
