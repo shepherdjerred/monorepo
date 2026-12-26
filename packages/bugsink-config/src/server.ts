@@ -1,13 +1,27 @@
 import {
   captureException,
+  contextLinesIntegration,
   flush,
   init,
   bunHttpServerIntegration,
   bunServerIntegration,
+  functionToStringIntegration,
   httpIntegration,
+  linkedErrorsIntegration,
+  nodeContextIntegration,
+  onUncaughtExceptionIntegration,
+  onUnhandledRejectionIntegration,
 } from "@sentry/bun";
-import type { DataCollection, ErrorEvent, Integration } from "@sentry/core";
+import { trace } from "@opentelemetry/api";
+import type {
+  DataCollection,
+  ErrorEvent,
+  EventHint,
+  Integration,
+} from "@sentry/core";
+import { errorDiagnostics } from "./diagnostics.ts";
 import { errorsDataCollection } from "./index.ts";
+import { scrubErrorEvent } from "./scrub.ts";
 
 let reportingDsn: string | undefined;
 
@@ -58,58 +72,100 @@ export function initServerErrorReporting(
       );
     return;
   }
-  init({
-    ...errorsServerOptions({
+  init(
+    reportingServerOptions({
       dsn,
       environment: env["ENVIRONMENT"] ?? "production",
       release: env["VERSION"],
     }),
-    defaultIntegrations: false,
-    enableOpenTelemetrySetup: false,
-    beforeSend: (event) => sanitizeServerError(event),
-  });
+  );
   reportingDsn = dsn;
 }
 
-export function sanitizeServerError(
+/** Facts about the work that failed. They become searchable tags. */
+export type ErrorContext = Readonly<
+  Record<string, string | number | boolean | undefined>
+>;
+
+/**
+ * Prepare an event for Errors: add the codes of the original error and the
+ * active trace, then remove credentials.
+ */
+export function prepareServerError(
   event: ErrorEvent,
-  replacement = "Error details redacted",
+  hint?: EventHint,
 ): ErrorEvent {
-  delete event.request;
-  delete event.user;
-  delete event.breadcrumbs;
-  delete event.extra;
-  delete event.tags;
-  delete event.contexts;
-  delete event.message;
-  delete event.transaction;
-  delete event.server_name;
-  delete event.logentry;
-  for (const exception of event.exception?.values ?? []) {
-    exception.value = replacement;
-    for (const frame of exception.stacktrace?.frames ?? []) delete frame.vars;
+  try {
+    // A thrown object can have throwing accessors. Still send the event.
+    event.tags = {
+      ...errorDiagnostics(hint?.originalException),
+      ...event.tags,
+    };
+  } catch {
+    event.tags = { ...event.tags };
   }
-  return event;
+  const span = trace.getActiveSpan()?.spanContext();
+  // Without a span the SDK invents a trace ID that leads nowhere.
+  const { trace: _invented, ...contexts } = event.contexts ?? {};
+  event.contexts =
+    span === undefined
+      ? contexts
+      : {
+          ...contexts,
+          trace: { trace_id: span.traceId, span_id: span.spanId },
+        };
+  return scrubErrorEvent(event);
 }
 
-/** Shared private error policy for services retaining their SDK integrations. */
-export function privateServerErrorOptions(
-  environment: string,
-  replacement: string,
-) {
+/**
+ * The integrations every server needs and no more: crashes, causes, source
+ * lines and runtime details. Request hooks stay off because each server
+ * reports its own failures, and would otherwise report them twice.
+ *
+ * `strict` keeps Bun's own behavior of exiting on an unhandled rejection.
+ */
+export function serverErrorIntegrations(): Integration[] {
+  return [
+    functionToStringIntegration(),
+    linkedErrorsIntegration(),
+    contextLinesIntegration(),
+    nodeContextIntegration(),
+    onUncaughtExceptionIntegration(),
+    onUnhandledRejectionIntegration({ mode: "strict" }),
+  ];
+}
+
+/** Complete SDK options for a server that reports its own request failures. */
+export function reportingServerOptions(config: {
+  readonly dsn: string | undefined;
+  readonly environment: string;
+  readonly release: string | undefined;
+}) {
   return {
-    ...errorsServerOptions({
-      dsn: resolveErrorsDsn(Bun.env),
-      environment,
-      release: Bun.env["VERSION"],
-    }),
+    ...errorsServerOptions(config),
+    defaultIntegrations: serverErrorIntegrations(),
     enableOpenTelemetrySetup: false as const,
-    beforeSend: (event: ErrorEvent) => sanitizeServerError(event, replacement),
+    beforeSend: prepareServerError,
   };
 }
 
-export function reportServerError(error: unknown): void {
-  if (reportingDsn !== undefined) captureException(error);
+/** The same options, read from a server's bootstrap environment. */
+export function reportingOptionsFromEnv(
+  env: Environment = Bun.env,
+  environment: string = env["ENVIRONMENT"] ?? "production",
+) {
+  return reportingServerOptions({
+    dsn: resolveErrorsDsn(env),
+    environment,
+    release: env["VERSION"],
+  });
+}
+
+export function reportServerError(
+  error: unknown,
+  context: ErrorContext = {},
+): void {
+  if (reportingDsn !== undefined) captureException(error, { tags: context });
 }
 
 export async function flushServerErrors(): Promise<void> {

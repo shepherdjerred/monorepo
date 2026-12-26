@@ -1,13 +1,8 @@
 import * as Sentry from "@sentry/bun";
-import { privateServerErrorOptions } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
 import { startServer } from "./server.ts";
 
-Sentry.init(
-  privateServerErrorOptions(
-    Bun.env["ENVIRONMENT"] ?? "production",
-    "Feeds error (details redacted)",
-  ),
-);
+Sentry.init(reportingOptionsFromEnv());
 
 const server = await startServer(
   Number(Bun.env["PORT"] ?? "7430"),
