@@ -25,7 +25,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "^1.4.5",
@@ -185,7 +185,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -299,7 +299,7 @@
       },
       "devDependencies": {
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -451,7 +451,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -503,7 +503,7 @@
         "@sentry/bun": "^11.18.0",
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -606,7 +606,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "^1.4.5",
@@ -623,7 +623,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -654,7 +654,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -691,7 +691,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -721,7 +721,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1256,7 +1256,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1279,7 +1279,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "^1.4.5",
@@ -1394,7 +1394,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1439,7 +1439,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1457,7 +1457,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1537,7 +1537,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node24": "^24.0.4",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1739,7 +1739,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1770,7 +1770,7 @@
         "@opentelemetry/resources": "^2.12.0",
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1797,7 +1797,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -1814,7 +1814,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@tanstack/react-query": "^5.101.2",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -2036,7 +2036,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -2058,7 +2058,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "^1.4.5",
@@ -2078,7 +2078,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "^1.4.5",
@@ -2200,7 +2200,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -2245,7 +2245,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -2265,7 +2265,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -2899,7 +2899,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -2928,7 +2928,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3013,7 +3013,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3096,7 +3096,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@shepherdjerred/swift-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3168,7 +3168,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3277,7 +3277,7 @@
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@shepherdjerred/toolkit": "workspace:*",
         "@temporalio/testing": "1.27.0",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3305,7 +3305,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3386,7 +3386,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3577,7 +3577,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3603,7 +3603,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3646,7 +3646,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -3673,7 +3673,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.4.5",
@@ -5717,7 +5717,7 @@
 
     "@ts-morph/common": ["@ts-morph/common@0.29.1", "", { "dependencies": { "minimatch": "^11.0.1", "path-browserify": "^1.0.1", "tinyglobby": "^0.2.14" } }, "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="],
 
-    "@tsconfig/node-lts": ["@tsconfig/node-lts@24.0.1", "", {}, "sha512-xo+1KtV5zVb90fyyeglG1n5cqg3cQXLlCkEpLptYlZUNk28xmwhuD5GmxoXwmrVtUTvaMyclun9kAd0TK7H+Pg=="],
+    "@tsconfig/node-lts": ["@tsconfig/node-lts@26.0.1", "", {}, "sha512-Z8DWX8MgVR006YMHZYf7d2lzWMBfYAhW4lMyhdeMG9+KGAgbJuGYuoWOAlYipfggCkiHCAZVm/Wiw6IuG5lcnw=="],
 
     "@tsconfig/node24": ["@tsconfig/node24@24.0.6", "", {}, "sha512-/SK4JuydRQLGSCq7+hbiQ8fdAVR4Suv5EcBvkIAG3zo3GbXQvGoSclz4olL12Ar4OpH8gwGYJ67P4wwQqBRxKw=="],
 

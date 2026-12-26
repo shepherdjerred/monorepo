@@ -539,7 +539,7 @@ test("keeps Storm tool versions managed at the authoritative Gradle catalog", as
   }
 });
 
-test("holds fabric-api to the client Minecraft line, Node 26 tsconfig bases, and groups Bun", async () => {
+test("holds fabric-api to the client Minecraft line, published packages to Node 24, and groups Bun", async () => {
   const config = await loadRenovateConfig();
   const byName = (name: string) =>
     config.packageRules.filter((rule) =>
@@ -552,7 +552,7 @@ test("holds fabric-api to the client Minecraft line, Node 26 tsconfig bases, and
   const replacement = byName("@tsconfig/node24")[0];
   expect(replacement?.matchUpdateTypes).toEqual(["replacement"]);
   expect(replacement?.enabled).toBe(false);
-  expect(byName("@tsconfig/node-lts")[0]?.allowedVersions).toBe("<26");
+  expect(byName("@tsconfig/node-lts")).toEqual([]);
   const bun = config.packageRules.find((rule) => rule.groupName === "Bun");
   expect(bun?.matchPackageNames).toEqual([
     "bun",
