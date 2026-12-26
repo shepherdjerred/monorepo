@@ -29,7 +29,7 @@
     "@lng2004/node-datachannel": "0.32.3-20260815.5",
     "@snazzah/davey": "^0.2.0",
     "debug-level": "^4.1.1",
-    "node-av": "^6.1.1",
+    "node-av": "^7.1.0",
     "p-debounce": "^6.0.0",
     "sharp": "^0.35.5",
     "zeromq": "^6.5.0"
