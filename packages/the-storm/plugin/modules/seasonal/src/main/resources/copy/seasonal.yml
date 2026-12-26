@@ -34,8 +34,8 @@ hunt:
   tier: "{finds} of the {hunt} found: a reward is yours!"
   every_one: "You found every last one of the {hunt}!"
 goal:
-  bar: "{title}: {goal} {total}/{target}"
-  milestone: "{goal} reached {at}! Everyone who helped with at least {minimum} earns a reward."
+  bar: "{goal} {total}/{target} · {how}"
+  milestone: "{goal} reached {at}! Everyone who helped with at least {minimum} earns a reward. {how}."
 contest:
   results: "{contest} results are in!"
   standing: "#{rank} {player} with {score}"
@@ -63,7 +63,7 @@ command:
   doors_daily: "{activity}: {visited}/{limit} doors today"
   doors_advent: "{activity}: {visited}/{open} open doors visited, {total} in all"
   hunt: "{activity}: {finds}/{total} found"
-  goal: "{activity}: {total}/{target} server-wide, {mine} from you"
+  goal: "{activity}: {total}/{target} server-wide, {mine} from you. {how}."
   contest_ranked: "{activity}: {score}, rank #{rank}"
   contest_unranked: "{activity}: no score yet"
   drops: "{activity}: mobs are carrying extra treats"

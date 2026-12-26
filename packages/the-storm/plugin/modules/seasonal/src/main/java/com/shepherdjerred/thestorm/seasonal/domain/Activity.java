@@ -145,11 +145,23 @@ public sealed interface Activity {
     }
   }
 
-  /** A server-wide counter; every contributor above the minimum earns each tier reached. */
-  record Goal(String id, String name, Metric metric, long minContribution, List<GoalTier> tiers)
+  /**
+   * A server-wide counter; every contributor above the minimum earns each tier reached. {@code
+   * howTo} tells players in one line what counts, because a goal's name rarely does.
+   */
+  record Goal(
+      String id,
+      String name,
+      String howTo,
+      Metric metric,
+      long minContribution,
+      List<GoalTier> tiers)
       implements Activity {
     public Goal {
       requireIdentity(id, name);
+      if (howTo.isBlank()) {
+        throw new IllegalArgumentException("a goal must say how to help");
+      }
       if (minContribution < 1) {
         throw new IllegalArgumentException("minContribution must be at least 1");
       }

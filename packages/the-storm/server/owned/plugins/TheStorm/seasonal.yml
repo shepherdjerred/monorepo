@@ -14,6 +14,8 @@
 #   hunt     collectibles floating at world block positions; tiers pay out at N finds.
 #   goal     a server-wide counter; every player who gave at least minContribution
 #            earns each tier reached. Shown as a boss bar while the event runs.
+#            howTo is one short line telling players what counts; it follows the name
+#            in the bar, /seasonal and milestones.
 #   contest  a ranked per-player score; prizes cover ranks from 1 and are paid after
 #            the event ends.
 #   xpBoost  skill XP factor, with an explicit weekendsOnly setting.
@@ -261,6 +263,7 @@ events:
       - type: goal
         id: plant_the_bloom
         name: Plant the Bloom
+        howTo: Plant saplings or common small flowers in Survival
         metric:
           source: BLOCKS_PLACED
           materials:
@@ -423,6 +426,7 @@ events:
       - type: goal
         id: skyfire_show
         name: Community Skyfire
+        howTo: Craft firework rockets in Survival
         metric: { source: ITEMS_CRAFTED, materials: [FIREWORK_ROCKET] }
         minContribution: 30
         tiers:
@@ -557,6 +561,7 @@ events:
       - type: goal
         id: harvest_together
         name: Harvest Together
+        howTo: Harvest grown crops in Survival
         metric: { source: CROPS_HARVESTED }
         minContribution: 128
         tiers:
@@ -606,6 +611,7 @@ events:
       - type: goal
         id: community_feast
         name: Community Feast
+        howTo: Complete the Hearthfeast Bakery Order quest
         metric: { source: QUESTS_COMPLETED, quests: [hearthfeast-bakery-order] }
         minContribution: 1
         tiers:
@@ -1086,6 +1092,7 @@ events:
       - type: goal
         id: light_the_vigil
         name: Light the Vigil
+        howTo: Place lanterns, candles or campfires in Survival
         metric:
           source: BLOCKS_PLACED
           materials:
@@ -1198,6 +1205,7 @@ events:
       - type: goal
         id: stock_the_icehouse
         name: Stock the Icehouse
+        howTo: Hold ice or packed ice and use /seasonal deliver
         metric: { source: DELIVERED, materials: [ICE, PACKED_ICE] }
         minContribution: 16
         tiers:

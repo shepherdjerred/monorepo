@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 final class SeasonalYamlTest {
@@ -55,6 +56,7 @@ final class SeasonalYamlTest {
             - type: goal
               id: harvest
               name: Harvest
+              howTo: Harvest grown crops
               metric: {source: CROPS_HARVESTED}
               minContribution: 1
               tiers:
@@ -169,6 +171,22 @@ final class SeasonalYamlTest {
     assertThat(SeasonalYaml.parse("seasonal.yml", content).isOk()).isTrue();
     assertRejected(content.replace("[gift-delivery]", "[gift-delivery, gift-delivery]"));
     assertRejected(content.replace("npc: vigil-keeper", "npc: Wrong ID"));
+  }
+
+  @Test
+  void everyShippedGoalSaysHowToHelp() {
+    var howTo =
+        SeasonalYaml.load(SHIPPED).events().stream()
+            .flatMap(event -> event.activities().stream())
+            .filter(Activity.Goal.class::isInstance)
+            .map(Activity.Goal.class::cast)
+            .collect(Collectors.toUnmodifiableMap(Activity.Goal::id, Activity.Goal::howTo));
+
+    assertThat(howTo)
+        .hasSize(6)
+        .containsEntry("light_the_vigil", "Place lanterns, candles or campfires in Survival");
+    assertRejected(VALID.replace("        howTo: Harvest grown crops\n", ""));
+    assertRejected(VALID.replace("howTo: Harvest grown crops", "howTo: ' '"));
   }
 
   @Test
