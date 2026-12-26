@@ -101,6 +101,22 @@ describe("summary backfill", () => {
     expect(await findDifferingDays(database(), DAYS)).toEqual([]);
   });
 
+  it("counts only the runs of one day when asked", async () => {
+    await forgetSummaries();
+    expect(await summariseMissingRuns(database(), 1, "2026-12-10")).toEqual({
+      counted: 1,
+      remaining: 1,
+    });
+    expect(await summariseMissingRuns(database(), 9, "2026-12-10")).toEqual({
+      counted: 1,
+      remaining: 0,
+    });
+    expect(await findDifferingDays(database(), DAYS)).toEqual([
+      "2026-12-08",
+      "2026-12-09",
+    ]);
+  });
+
   it("counts each run once while uploads replace the same runs", async () => {
     await forgetSummaries();
     await Promise.all([
@@ -228,14 +244,14 @@ describe("summary backfill", () => {
     });
     const day = DAYS[2];
     expect(await call("compare-day", { day })).toMatchObject({
-      body: '{"matches":false}',
+      body: '{"matches":false,"troubled":null}',
     });
     expect(await call("count-runs", { limit: 10 })).toMatchObject({
-      body: '{"counted":4,"remaining":0}',
+      body: '{"counted":4,"remaining":0,"troubled":null}',
     });
     expect(await call("recount-day", { day })).toMatchObject({ status: 200 });
     expect(await call("compare-day", { day })).toMatchObject({
-      body: '{"matches":true}',
+      body: '{"matches":true,"troubled":null}',
     });
   });
 });

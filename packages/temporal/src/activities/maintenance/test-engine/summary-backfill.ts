@@ -1,12 +1,19 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod";
 
+const TroubledSchema = z
+  .object({ at: z.iso.datetime(), reason: z.string() })
+  .nullable();
 const CountedSchema = z.object({
+  troubled: TroubledSchema,
   counted: z.number().int().nonnegative(),
   remaining: z.number().int().nonnegative(),
 });
 const DaysSchema = z.object({ days: z.array(z.iso.date()) });
-const ComparedSchema = z.object({ matches: z.boolean() });
+const ComparedSchema = z.object({
+  matches: z.boolean(),
+  troubled: TroubledSchema,
+});
 const RecountedSchema = z.object({ recounted: z.literal(true) });
 
 /** Longer than Test Engine's own 60-second limit on one database statement. */
@@ -63,8 +70,10 @@ async function step<T>(
 }
 
 export const testEngineSummaryActivities = {
-  countTestEngineRuns: (limit: number, options?: StepOptions) =>
-    step("count-runs", { limit }, CountedSchema, options),
+  countTestEngineRuns: (
+    request: { readonly limit: number; readonly day?: string | undefined },
+    options?: StepOptions,
+  ) => step("count-runs", request, CountedSchema, options),
   listTestEngineDays: (options?: StepOptions) =>
     step("list-days", {}, DaysSchema, options),
   compareTestEngineDay: (day: string, options?: StepOptions) =>

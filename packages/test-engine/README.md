@@ -134,12 +134,21 @@ was still running, start it again afterwards:
 ```bash
 toolkit temporal --namespace prod workflow start \
   --workflow-id test-engine-summary-backfill \
-  --type runTestEngineBackfill --task-queue monorepo-workflows --input '{}'
+  --type runTestEngineBackfill --task-queue monorepo-workflows \
+  --input '{"day": "2026-12-14"}'
 ```
 
-It counts 25 runs at a time with a 5-second pause (`runsPerStep` and
-`pauseSeconds` change that), then compares every day with its stored results. It
+Start with one old day, as above. Once that succeeds, start it with `{}` for all
+days.
+
+It counts 5 runs at a time with a 5-second pause (`runsPerStep` and
+`pauseSeconds` change that), then compares each day with its stored results. It
 only writes the summary tables. Cancel it to pause, and start it again to resume.
+
+It stops itself with `TestEngineUploadsTroubled` if an upload fails, or takes
+longer than 3 seconds plus 0.25 milliseconds per result. Find out why before you
+start it again. Test Engine forgets such an upload when it restarts, and can't
+see uploads that never reach it.
 
 It fails and lists the days if any still differ. To count those days again, start
 it with `{"recountDifferingDays": true}`. Uploads wait while a day is recounted.

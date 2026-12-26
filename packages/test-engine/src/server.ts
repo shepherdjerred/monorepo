@@ -19,6 +19,7 @@ import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import type { TestEngineRepository } from "./repository.ts";
 import { appRouter } from "./router.ts";
 import { addSummaryMaintenanceRoutes } from "./summaries/routes.ts";
+import { createUploadWatch } from "./summaries/upload-watch.ts";
 
 export type AppOptions = {
   /** A built client directory to serve; the API answers alone when unset. */
@@ -84,6 +85,7 @@ export function createTestEngineServer({
       createContext: () => ({ repository }),
     },
     routes: (app) => {
+      const uploads = createUploadWatch();
       app.use("/api/ingest/*", async (context, next) => {
         if (ingestEnabled !== undefined && !(await ingestEnabled())) {
           return context.text("Ingest temporarily disabled", 503);
@@ -96,12 +98,13 @@ export function createTestEngineServer({
         createIngestRunHandler({
           repository,
           maxConcurrentIngests,
+          onFinished: uploads.record,
         }),
       );
       app.post("/api/ingest/eval", createIngestEvalHandler({ repository }));
       if (maintenanceDatabase !== undefined) {
         app.use("/api/maintenance/*", ...createIngestGuards(ingestToken));
-        addSummaryMaintenanceRoutes(app, maintenanceDatabase);
+        addSummaryMaintenanceRoutes(app, maintenanceDatabase, uploads);
       }
     },
   });

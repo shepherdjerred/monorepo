@@ -24,16 +24,23 @@ function dayBounds(value: string): { readonly from: Date; readonly to: Date } {
 
 /**
  * Counts up to `limit` runs that were stored before the summaries existed,
- * newest first. Each run commits by itself, so uploads wait for one run at most
+ * newest first, from one UTC day if `value` is given. Each run commits by itself, so uploads wait for one run at most
  * and stopping halfway loses nothing.
  */
 export async function summariseMissingRuns(
   prisma: PrismaClient,
   limit: number,
+  value?: string,
 ): Promise<{ readonly counted: number; readonly remaining: number }> {
+  const bounds = value === undefined ? undefined : dayBounds(value);
+  const missing =
+    bounds === undefined
+      ? Prisma.sql`summarised_ingest_at IS NULL`
+      : Prisma.sql`summarised_ingest_at IS NULL
+          AND started_at >= ${bounds.from} AND started_at < ${bounds.to}`;
   const runs = IdRowsSchema.parse(
     await prisma.$queryRaw(Prisma.sql`
-      SELECT id FROM test_runs WHERE summarised_ingest_at IS NULL
+      SELECT id FROM test_runs WHERE ${missing}
       ORDER BY started_at DESC, id LIMIT ${limit}
     `),
   );
@@ -57,8 +64,7 @@ export async function summariseMissingRuns(
   }
   const [{ count }] = CountRowsSchema.parse(
     await prisma.$queryRaw(Prisma.sql`
-      SELECT COUNT(*) AS count FROM test_runs
-      WHERE summarised_ingest_at IS NULL
+      SELECT COUNT(*) AS count FROM test_runs WHERE ${missing}
     `),
   );
   return { counted, remaining: count };

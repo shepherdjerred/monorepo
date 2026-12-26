@@ -13,24 +13,28 @@ const answer = (response: Response) => ({
 
 describe("Test Engine summary activities", () => {
   it("sends each step with the upload token", async () => {
+    const progress = { counted: 5, remaining: 3, troubled: null };
     const requests: { url: string; auth: string | null; body: unknown }[] = [];
-    const result = await testEngineSummaryActivities.countTestEngineRuns(25, {
-      env,
-      fetchFn: (url, init) => {
-        requests.push({
-          url,
-          auth: new Headers(init.headers).get("authorization"),
-          body: init.body,
-        });
-        return Promise.resolve(Response.json({ counted: 25, remaining: 3 }));
+    const result = await testEngineSummaryActivities.countTestEngineRuns(
+      { limit: 5, day: "2026-12-14" },
+      {
+        env,
+        fetchFn: (url, init) => {
+          requests.push({
+            url,
+            auth: new Headers(init.headers).get("authorization"),
+            body: init.body,
+          });
+          return Promise.resolve(Response.json(progress));
+        },
       },
-    });
-    expect(result).toEqual({ counted: 25, remaining: 3 });
+    );
+    expect(result).toEqual(progress);
     expect(requests).toEqual([
       {
         url: "http://test-engine.internal:7420/api/maintenance/summaries/count-runs",
         auth: "Bearer test-token",
-        body: '{"limit":25}',
+        body: '{"limit":5,"day":"2026-12-14"}',
       },
     ]);
   });
