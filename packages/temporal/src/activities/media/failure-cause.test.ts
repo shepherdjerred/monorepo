@@ -52,7 +52,7 @@ test.each([
   ["mediaNetworkCall", mediaNetworkCall, "MediaNetworkActivityFailure"],
   ["mediaExecutionCall", mediaExecutionCall, "CompensationActivityFailure"],
 ] as const)(
-  "%s logs and reports the class, code and location of the error it replaces",
+  "%s logs the class and code of the error it replaces, and reports the error",
   async (_name, call, type) => {
     const error = Object.assign(new RangeError(SECRET), { code: "P2002" });
     const { failure, logs, reports } = await attempt(call, error);
@@ -70,20 +70,24 @@ test.each([
     });
     expect(reports).toEqual([
       [
-        "Temporal activity failed: refreshMediaCatalog",
+        error,
         {
-          attempt: "3",
-          reason: "unknown",
-          failureType: type,
-          errorClass: "RangeError",
-          errorCode: "P2002",
+          tags: expect.objectContaining({
+            attempt: 3,
+            reason: "unknown",
+            failureType: type,
+            errorCode: "P2002",
+          }),
+          fingerprint: [
+            "temporal-activity-failure",
+            "refreshMediaCatalog",
+            type,
+            "P2002",
+          ],
         },
-        expect.arrayContaining([
-          expect.stringContaining("activities/media/failure-cause.test.ts"),
-        ]),
       ],
     ]);
-    expect(JSON.stringify([logs, reports, failure])).not.toMatch(
+    expect(JSON.stringify([logs, failure])).not.toMatch(
       /private-key|provider\.example/u,
     );
   },
@@ -102,8 +106,6 @@ test("a provider failure keeps its kind and a nested wrapper logs once", async (
   );
   expect(logs).toHaveLength(1);
   expect(reports[0]?.[1]).toMatchObject({
-    reason: "rate-limited",
-    errorClass: "IntegrationError",
-    errorCode: "rate-limited",
+    tags: { reason: "rate-limited", errorCode: "rate-limited" },
   });
 });

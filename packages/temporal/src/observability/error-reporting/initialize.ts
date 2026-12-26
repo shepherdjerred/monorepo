@@ -1,11 +1,11 @@
 import * as Sentry from "@sentry/bun";
 import {
-  bugsinkServerOptions,
+  reportingOptionsFromEnv,
   resolveErrorsDsn,
 } from "@shepherdjerred/bugsink-config/server";
 import { sanitizeHttpCredentialBreadcrumb } from "#observability/http-credentials.ts";
 import { log as jsonLog } from "#observability/log.ts";
-import { sanitizeWorkerError } from "#observability/sanitize-error.ts";
+import { prepareWorkerError } from "#observability/worker-error-event.ts";
 
 /**
  * Connect the worker to Errors. Local and test workers may run without a DSN.
@@ -28,22 +28,12 @@ export function initializeErrorReporting(
     return;
   }
 
+  // The shared options leave tracing off: the SDK would otherwise register the
+  // global tracer before initializeTracing() and no span would reach Tempo.
   Sentry.init({
-    ...bugsinkServerOptions({
-      dsn,
-      environment: env["ENVIRONMENT"] ?? "production",
-      release: env["VERSION"],
-    }),
+    ...reportingOptionsFromEnv(env),
     beforeBreadcrumb: sanitizeHttpCredentialBreadcrumb,
-    // Worker code reports explicit failures; avoid automatic duplicate capture.
-    defaultIntegrations: false,
-    beforeSend: sanitizeWorkerError,
-    // The Sentry SDK would otherwise call setGlobalTracerProvider/Propagator/ContextManager
-    // before initializeTracing() runs, which makes our NodeSDK.start() collide
-    // with the duplicate-registration check and silently fall back to a no-op
-    // tracer — no spans reach Tempo. The Sentry SDK stays for errors via captureException;
-    // performance traces go to Tempo only.
-    enableOpenTelemetrySetup: false,
+    beforeSend: prepareWorkerError,
   });
-  jsonLog("info", "Bugsink initialized");
+  jsonLog("info", "Error reporting initialized");
 }
