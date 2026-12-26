@@ -1,5 +1,6 @@
 import type { MergeTrainWork } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test, vi } from "vitest";
+import { REPOSITORY } from "#lib/ci/github.ts";
 import { z } from "zod";
 import { runMergeWork } from "#lib/merge/adapter.ts";
 import { commitPath, comparisonPath } from "#lib/merge/preflight.ts";
@@ -129,6 +130,7 @@ function makeTrainIO(overrides: Partial<TrainLandIO> = {}): {
       return Response.json({}, { status: 200 });
     }),
     put: vi.fn(async () => Response.json({}, { status: 202 })),
+    record: vi.fn(async () => true),
     sleep: () => Promise.resolve(),
     ...overrides,
   };
@@ -674,6 +676,12 @@ describe("merge train red-main guards and recovery", () => {
   });
 });
 
+const stackedPull = (pr: number, headSha: string, ref: string) => ({
+  ...openPull(pr, headSha),
+  base: { ...openPull(pr, headSha).base, ref },
+  stack: { number: 80 },
+});
+
 describe("merge train atomic stack native merge-async landing (AI-2018)", () => {
   test("lands multi-PR stacks atomically via PUT /pulls/{top}/merge-async without bypass_rules and surfaces details.message on 400", async () => {
     const stackWork = trainWork({
@@ -694,10 +702,16 @@ describe("merge train atomic stack native merge-async landing (AI-2018)", () => 
         },
       ],
     });
-    const routes = new Map<string, unknown>([
-      [pullPath(101), openPull(101, HEAD1)],
-      [pullPath(102), openPull(102, HEAD2)],
-    ]);
+    const rows = [
+      stackedPull(101, HEAD1, "main"),
+      stackedPull(102, HEAD2, "feat-101"),
+    ];
+    const stackRoutes = () =>
+      new Map<string, unknown>([
+        ...rows.map((pull) => [pullPath(pull.number), pull] as const),
+        [`/repos/${REPOSITORY}/stacks/80`, { number: 80, pull_requests: rows }],
+      ]);
+    const routes = stackRoutes();
     const sentBodies: { path: string; body: unknown }[] = [];
     const put = vi.fn(async (path: string, body: string) => {
       sentBodies.push({ path, body: JSON.parse(body) });
@@ -756,7 +770,10 @@ describe("merge train atomic stack native merge-async landing (AI-2018)", () => 
         { status: 400 },
       ),
     );
-    const declined = makeTrainIO({ put: declinedPut });
+    const declined = makeTrainIO({
+      put: declinedPut,
+      read: async (path) => stackRoutes().get(path),
+    });
     expect(await runMergeTrainWork(stackWork, declined.io)).toMatchObject({
       kind: "landed",
       memberResults: [

@@ -204,6 +204,10 @@ function isTrainExecution(
     args[0] === "--json"
   );
 }
+function printLine(line: string) {
+  console.log(line);
+}
+
 function failureReceipt(
   error: unknown,
   timedOut: boolean,
@@ -268,7 +272,15 @@ export async function handleMergeCommand(
     if (isTrainExecution(command, args, land)) {
       const { executeMergeTrainWorker } =
         await import("#lib/merge/train-worker.ts");
-      console.log(JSON.stringify(await executeMergeTrainWorker()));
+      const lines = console[Symbol.asyncIterator]();
+      try {
+        printLine(
+          JSON.stringify(await executeMergeTrainWorker(lines, printLine)),
+        );
+      } finally {
+        // An open stdin reader would keep this finished process alive.
+        await lines.return?.();
+      }
       return;
     }
     const options = parseMergeOptions(command, args, land);

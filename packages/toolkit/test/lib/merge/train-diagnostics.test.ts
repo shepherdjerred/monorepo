@@ -87,6 +87,7 @@ function makeVerifyIO(
       return Response.json({}, { status: 200 });
     }),
     put: () => Promise.resolve(Response.json({}, { status: 202 })),
+    record: () => Promise.resolve(true),
     sleep: () => Promise.resolve(),
     ...overrides,
   };

@@ -88,6 +88,7 @@ function io({
         },
       }),
     cancelTrainPipeline,
+    record: () => Promise.resolve(true),
     failedStepLogs: ({ workflows }) =>
       Promise.resolve(
         workflows.map(({ name }) => ({

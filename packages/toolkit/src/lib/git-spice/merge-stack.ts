@@ -34,6 +34,102 @@ export const pullPath = (pr: number) =>
   `/repos/${REPOSITORY}/pulls/${String(pr)}`;
 export type GitHubRead = (path: string) => Promise<unknown>;
 
+/** Lowest PR first, including those already merged. */
+const nativeStack = z.object({
+  number: z.int().positive(),
+  pull_requests: z.array(
+    z.object({
+      number: z.int().positive(),
+      state: z.enum(["open", "closed"]),
+      head: z.object({ sha: z.string() }),
+      base: z.object({ ref: z.string() }),
+    }),
+  ),
+});
+type StackRow = z.infer<typeof nativeStack>["pull_requests"][number];
+
+type StackCheck =
+  | { kind: "ok"; stack: number | null }
+  | { kind: "changed"; reason: string }
+  | { kind: "unreadable" };
+
+function difference(
+  batch: readonly MergeMember[],
+  open: readonly StackRow[],
+): string | null {
+  const top = `#${String(batch.at(-1)?.pr)}`;
+  const unexpected = open.find(
+    (row) => !batch.some(({ pr }) => pr === row.number),
+  );
+  if (unexpected !== undefined) {
+    return `PR #${String(unexpected.number)} is now below ${top} in its GitHub stack, but this train never verified it`;
+  }
+  for (const [index, { pr, headSha }] of batch.entries()) {
+    const row = open[index];
+    if (row?.number !== pr) {
+      return `PR #${String(pr)} is no longer in its place below ${top} in the GitHub stack`;
+    }
+    if (row.head.sha !== headSha) {
+      return `PR #${String(pr)} has a new head since this train verified it`;
+    }
+  }
+  return null;
+}
+
+/** Merging a natively stacked PR also merges every open PR below it. Those must
+ * be exactly this batch, or GitHub would land PRs the train never verified. PRs
+ * above it stay open, so they may have joined and need not be in order.
+ *
+ * `landed` holds the PRs this train already merged: GitHub may still list them
+ * as open. Reads GitHub once, or twice for a stacked PR. */
+export async function checkNativeStack(
+  batch: readonly MergeMember[],
+  landed: readonly number[],
+  read: GitHubRead,
+): Promise<StackCheck> {
+  const top = batch.at(-1);
+  if (top === undefined) return { kind: "unreadable" };
+  try {
+    const pull = LandingPullSchema.parse(await read(pullPath(top.pr)));
+    if (pull.number !== top.pr) return { kind: "unreadable" };
+    if (pull.stack == null) {
+      // Hub only prepares several PRs together when they are a native stack.
+      return batch.length === 1
+        ? { kind: "ok", stack: null }
+        : {
+            kind: "changed",
+            reason: `the batch ending at PR #${String(top.pr)} is no longer a GitHub stack`,
+          };
+    }
+    const { number } = pull.stack;
+    const stack = nativeStack.parse(
+      await read(`/repos/${REPOSITORY}/stacks/${String(number)}`),
+    );
+    const index = stack.pull_requests.findIndex((row) => row.number === top.pr);
+    if (index === -1 || stack.number !== number) return { kind: "unreadable" };
+    const upToTop = stack.pull_requests.slice(0, index + 1);
+    const open = upToTop.filter(
+      (row) => row.state === "open" && !landed.includes(row.number),
+    );
+    const changed = difference(batch, open);
+    if (changed !== null) return { kind: "changed", reason: changed };
+    const lowest = open[0];
+    if (lowest !== undefined && lowest.base.ref !== "main") {
+      // GitHub retargets the next PR once the one below it has merged.
+      if (upToTop.some((row) => landed.includes(row.number))) {
+        return { kind: "unreadable" };
+      }
+      return {
+        kind: "changed",
+        reason: `PR #${String(lowest.number)} targets ${lowest.base.ref} instead of main`,
+      };
+    }
+    return { kind: "ok", stack: number };
+  } catch {
+    return { kind: "unreadable" };
+  }
+}
+
 /** Match git-spice's downstack exactly. Never widen a submission to include a sibling or upper PR. */
 export function validateSpiceStack(
   stack: MergeStack,

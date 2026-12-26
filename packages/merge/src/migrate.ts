@@ -11,6 +11,7 @@ export async function migrateMerge(database: SQL): Promise<void> {
     await sql.file(
       import.meta.dir + "/004-clear-truncated-ambiguous-needs-action.sql",
     );
+    await sql.file(import.meta.dir + "/005-train-landings.sql");
   });
 }
 

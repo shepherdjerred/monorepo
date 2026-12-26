@@ -12,6 +12,7 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
   MergeTrainIdSchema,
+  MergeTrainProgressSchema,
   MergeTrainResultSchema,
   type MergeTrainConfig,
 } from "@shepherdjerred/ops-model/merge-train.ts";
@@ -176,7 +177,17 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
     context.json(await store.result(await body(context, MergeResultSchema))),
   );
   app.post("/internal/v1/train/claim", async (context) =>
-    context.json(await store.trainClaim(await body(context, MergeClaimSchema))),
+    context.json(
+      await store.trainClaim(
+        await body(context, MergeClaimSchema),
+        context.req.query("recordsLanding") === "1",
+      ),
+    ),
+  );
+  app.post("/internal/v1/train/progress", async (context) =>
+    context.json(
+      await store.trainProgress(await body(context, MergeTrainProgressSchema)),
+    ),
   );
   app.post("/internal/v1/train/result", async (context) =>
     context.json(
