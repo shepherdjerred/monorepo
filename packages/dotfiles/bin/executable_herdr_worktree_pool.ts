@@ -2,6 +2,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import path from "node:path";
+import { runScriptWithErrorReporting } from "./herdr_worktree/errors-report.ts";
 import { fields } from "./herdr_worker_cli.ts";
 import {
   startDetachedToolkit,
@@ -153,7 +154,10 @@ async function main(): Promise<void> {
 }
 
 try {
-  await main();
+  await runScriptWithErrorReporting(
+    { service: "herdr-worktree-pool", operation: "pool" },
+    main,
+  );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

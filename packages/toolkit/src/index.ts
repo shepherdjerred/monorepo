@@ -1,6 +1,10 @@
 #!/usr/bin/env bun
 
 import path from "node:path";
+import {
+  runCliWithErrorReporting,
+  safeCliOperation,
+} from "@shepherdjerred/console-server";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
@@ -24,6 +28,12 @@ import { printUsage } from "./usage.ts";
 
 const TOOLKIT_VERSION = "0.1.0";
 
+const LAZY_CREDENTIAL_COMMANDS = new Set(
+  "check ci merge deploy pr gsc pinterest bing edge perf insights monarch".split(
+    " ",
+  ),
+);
+
 /**
  * Brokered credentials resolve into Bun.env just in time; passthrough
  * children inherit exactly the assembled env. Discord proceeds when either
@@ -36,22 +46,7 @@ async function resolveCommandCredentials(
 ): Promise<void> {
   const subcommand = args[1];
   // Commands that validate help and arguments before lazily resolving credentials.
-  if (
-    [
-      "check",
-      "ci",
-      "merge",
-      "deploy",
-      "pr",
-      "gsc",
-      "pinterest",
-      "bing",
-      "edge",
-      "perf",
-      "insights",
-      "monarch",
-    ].includes(command)
-  ) {
+  if (LAZY_CREDENTIAL_COMMANDS.has(command)) {
     return;
   }
   if (
@@ -86,51 +81,65 @@ async function resolveCommandCredentials(
   }
 }
 
-/** Commands that resolve their own credentials and never export them. */
+type BrokeredFn = (args: readonly string[]) => Promise<number>;
+const BROKERED: Readonly<Record<string, BrokeredFn>> = {
+  talosctl: (a) =>
+    import("./commands/brokered/talosctl.ts").then((m) => m.runTalosctl(a)),
+  turbo: (a) =>
+    import("./commands/brokered/turbo.ts").then((m) => m.runTurbo(a)),
+  run: (a) =>
+    import("./commands/brokered/run.ts").then((m) => m.runWithCredentials(a)),
+  credentials: (a) =>
+    import("./commands/brokered/credentials.ts").then((m) =>
+      m.runCredentialsCommand(a),
+    ),
+  kube: (a) => {
+    if (a[0] === "credential")
+      return import("./commands/brokered/kube-credential.ts").then((m) =>
+        m.runKubeCredential(a.slice(1)),
+      );
+    console.error("Usage: toolkit kube credential");
+    return Promise.resolve(2);
+  },
+  aws: (a) => {
+    if (a[0] === "credential")
+      return import("./commands/brokered/aws-credential.ts").then((m) =>
+        m.runAwsCredential(a.slice(1)),
+      );
+    console.error("Usage: toolkit aws credential <PROFILE>");
+    return Promise.resolve(2);
+  },
+};
+
 async function runBrokeredCommand(
   command: string,
   args: readonly string[],
 ): Promise<number | null> {
-  switch (command) {
-    case "talosctl": {
-      const { runTalosctl } = await import("./commands/brokered/talosctl.ts");
-      return runTalosctl(args);
-    }
-    case "turbo": {
-      const { runTurbo } = await import("./commands/brokered/turbo.ts");
-      return runTurbo(args);
-    }
-    case "kube": {
-      if (args[0] !== "credential") {
-        console.error("Usage: toolkit kube credential");
-        return 2;
-      }
-      const { runKubeCredential } =
-        await import("./commands/brokered/kube-credential.ts");
-      return runKubeCredential(args.slice(1));
-    }
-    case "aws": {
-      if (args[0] !== "credential") {
-        console.error("Usage: toolkit aws credential <PROFILE>");
-        return 2;
-      }
-      const { runAwsCredential } =
-        await import("./commands/brokered/aws-credential.ts");
-      return runAwsCredential(args.slice(1));
-    }
-    case "run": {
-      const { runWithCredentials } = await import("./commands/brokered/run.ts");
-      return runWithCredentials(args);
-    }
-    case "credentials": {
-      const { runCredentialsCommand } =
-        await import("./commands/brokered/credentials.ts");
-      return runCredentialsCommand(args);
-    }
-    default:
-      return null;
-  }
+  const fn = BROKERED[command];
+  return fn === undefined ? null : fn(args);
 }
+
+const BUILTINS: Readonly<
+  Record<
+    string,
+    (sub: string | undefined, args: readonly string[]) => Promise<void>
+  >
+> = {
+  pr: (s, a) =>
+    import("./handlers/pr.ts").then((m) => m.handlePrCommand(s, a.slice(2))),
+  deployed: (s, a) =>
+    import("./handlers/deployed.ts").then((m) =>
+      m.handleDeployedCommand(s, a.slice(1)),
+    ),
+  screenshot: (s, a) =>
+    import("./handlers/screenshot.ts").then((m) =>
+      m.handleScreenshotCommand(s, a.slice(1)),
+    ),
+  audit: (_s, a) =>
+    import("./handlers/web-insights/audit.ts").then((m) =>
+      m.handleAuditCommand(a.slice(1)),
+    ),
+};
 
 async function dispatchBuiltinCommand(
   command: string,
@@ -143,44 +152,19 @@ async function dispatchBuiltinCommand(
     await handler(subcommand, args.slice(2));
     return;
   }
-  switch (command) {
-    case "pr": {
-      const { handlePrCommand } = await import("./handlers/pr.ts");
-      await handlePrCommand(subcommand, args.slice(2));
-      return;
-    }
-    case "deployed": {
-      const { handleDeployedCommand } = await import("./handlers/deployed.ts");
-      await handleDeployedCommand(subcommand, args.slice(1));
-      return;
-    }
-    case "screenshot": {
-      const { handleScreenshotCommand } =
-        await import("./handlers/screenshot.ts");
-      await handleScreenshotCommand(subcommand, args.slice(1));
-      return;
-    }
-    case "screenshot-server": {
-      const { screenshotServerCommand } =
-        await import("./commands/screenshot/server.ts");
-      if (subcommand === undefined || args.length !== 2) {
-        console.error("Usage: toolkit screenshot-server <package>");
-        process.exit(1);
-      }
-      await screenshotServerCommand(subcommand);
-      return;
-    }
-    case "audit": {
-      const { handleAuditCommand } =
-        await import("./handlers/web-insights/audit.ts");
-      await handleAuditCommand(args.slice(1));
-      return;
-    }
-    default:
-      console.error(`Unknown command: ${command}`);
-      printUsage();
+  const builtin = BUILTINS[command];
+  if (builtin !== undefined) return builtin(subcommand, args);
+  if (command === "screenshot-server") {
+    if (subcommand === undefined || args.length !== 2) {
+      console.error("Usage: toolkit screenshot-server <package>");
       process.exit(1);
+    }
+    const mod = await import("./commands/screenshot/server.ts");
+    return mod.screenshotServerCommand(subcommand);
   }
+  console.error(`Unknown command: ${command}`);
+  printUsage();
+  process.exit(1);
 }
 
 async function main(): Promise<void> {
@@ -244,7 +228,15 @@ async function main(): Promise<void> {
 }
 
 try {
-  await main();
+  await runCliWithErrorReporting(
+    {
+      service: "toolkit",
+      component: "cli",
+      operation: safeCliOperation(process.argv[2]),
+      release: TOOLKIT_VERSION,
+    },
+    main,
+  );
 } catch (error: unknown) {
   console.error("Fatal error:", error);
   process.exit(1);

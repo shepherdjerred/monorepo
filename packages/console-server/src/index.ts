@@ -68,3 +68,16 @@ export {
   type ConsoleTracingOptions,
 } from "./otel.ts";
 export { traceRequest } from "./request-span.ts";
+export {
+  CliUsageError,
+  createDaemonErrorReporter,
+  flushCliErrors,
+  initCliErrorReporting,
+  isUsageError,
+  reportCliError,
+  runCliWithErrorReporting,
+  safeCliOperation,
+  type CliComponent,
+  type CliErrorReportingOptions,
+  type DaemonErrorReporter,
+} from "@shepherdjerred/bugsink-config/cli";

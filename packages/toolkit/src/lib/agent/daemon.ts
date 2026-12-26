@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
+import { createDaemonErrorReporter } from "@shepherdjerred/console-server";
 import {
   HOMEBREW_JOB_PATH,
   selfArgv,
@@ -42,6 +43,7 @@ import {
 
 export const AGENT_DAEMON_LABEL = "com.jerred.agent-reporter";
 export const DEFAULT_AGENT_DAEMON_INTERVAL_SEC = 20;
+const daemonErrors = createDaemonErrorReporter("toolkit-agent-reporter");
 
 export type AgentDaemonClient = Pick<AgentsClient, "heartbeatBatch"> &
   Partial<
@@ -246,6 +248,7 @@ export async function runAgentDaemonLoop(
   } = {},
 ): Promise<void> {
   const sec = options.intervalSec ?? DEFAULT_AGENT_DAEMON_INTERVAL_SEC;
+  daemonErrors.init("agent-reporter");
   const intervalMs = Math.max(1000, sec * 1000);
   const loopDeps: AgentDaemonDeps =
     deps.sampleVitals === undefined
@@ -265,6 +268,7 @@ export async function runAgentDaemonLoop(
         const report = await runAgentDaemonOnce(loopDeps);
         options.onTick?.(report);
       } catch (error: unknown) {
+        daemonErrors.report(error, "tick");
         options.onError?.(error);
       }
       await sleepAbortable(intervalMs, controller.signal);

@@ -1,5 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import {
+  flushCliErrors,
+  reportCliError,
+} from "@shepherdjerred/bugsink-config/cli";
+import {
   jsonlLogger,
   serveUnixDaemon,
 } from "@shepherdjerred/unix-socket-daemon";
@@ -89,6 +93,13 @@ export async function startDaemon(options: {
     repoRoot,
     lastActivity: Date.now(),
     log: logLine,
+    onRequestError: (error) => {
+      reportCliError(error, {
+        service: "toolkit-mc-daemon",
+        component: "daemon",
+        operation: "request",
+      });
+    },
   };
 
   const state: DaemonState = DaemonStateSchema.parse({
@@ -115,6 +126,11 @@ export async function startDaemon(options: {
       for (const record of await provider.list()) {
         if (!record.keep) {
           await provider.destroy(record.id).catch((error: unknown) => {
+            reportCliError(error, {
+              service: "toolkit-mc-daemon",
+              component: "daemon",
+              operation: "shutdown-destroy",
+            });
             logLine("sandbox destroy failed", {
               id: record.id,
               error: error instanceof Error ? error.message : String(error),
@@ -123,6 +139,14 @@ export async function startDaemon(options: {
         }
       }
     },
+    onError: (error, phase) => {
+      reportCliError(error, {
+        service: "toolkit-mc-daemon",
+        component: "daemon",
+        operation: phase,
+      });
+    },
+    flushErrors: () => flushCliErrors(),
     log: logLine,
   });
 

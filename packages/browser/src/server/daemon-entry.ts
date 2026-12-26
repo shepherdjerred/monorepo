@@ -1,6 +1,11 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
+  flushCliErrors,
+  reportCliError,
+  runCliWithErrorReporting,
+} from "@shepherdjerred/console-server";
+import {
   jsonlLogger,
   parseTtl,
   serveUnixDaemon,
@@ -94,6 +99,11 @@ export async function runLocalDaemon(): Promise<void> {
     recordingsDir: paths.recordingsDir,
     reportsDir: paths.reportsDir,
     onReportSaveError: (error) => {
+      reportCliError(error, {
+        service: "toolkit-browser-daemon",
+        component: "daemon",
+        operation: "report-save",
+      });
       log("failure report could not be saved", {
         error: error instanceof Error ? error.message : String(error),
       });
@@ -110,6 +120,13 @@ export async function runLocalDaemon(): Promise<void> {
   const app = createBrowserApp({
     manager,
     resolveScope: () => "local",
+    reportError: (error) => {
+      reportCliError(error, {
+        service: "toolkit-browser-daemon",
+        component: "daemon",
+        operation: "request",
+      });
+    },
   });
 
   const initialStatus = await manager.status("local");
@@ -150,10 +167,25 @@ export async function runLocalDaemon(): Promise<void> {
       log("browser daemon shutting down");
       await manager.shutdown();
     },
+    onError: (error, phase) => {
+      reportCliError(error, {
+        service: "toolkit-browser-daemon",
+        component: "daemon",
+        operation: phase,
+      });
+    },
+    flushErrors: () => flushCliErrors(),
     log,
   });
 }
 
 if (import.meta.main) {
-  await runLocalDaemon();
+  await runCliWithErrorReporting(
+    {
+      service: "toolkit-browser-daemon",
+      component: "daemon",
+      operation: "serve",
+    },
+    runLocalDaemon,
+  );
 }

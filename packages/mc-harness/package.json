@@ -42,6 +42,7 @@
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
   },
   "dependencies": {
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
