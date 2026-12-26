@@ -369,6 +369,7 @@ export const ALERT_DASHBOARD_BOOLEAN_FLAG_KEYS = [
   "alert-dashboard-agents-console-hidden",
   "merge-train-enabled",
   "merge-train-flake-retry-enabled",
+  "merge-train-eject-enabled",
   "agent-owner-wakeup-enabled",
 ] as const;
 
