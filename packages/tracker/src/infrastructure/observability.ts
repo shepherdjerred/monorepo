@@ -1,12 +1,9 @@
 import * as Sentry from "@sentry/bun";
 import {
-  errorsServerOptions,
+  reportingOptionsFromEnv,
   resolveErrorsDsn,
-  sanitizeServerError,
+  type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
-import { TRPCError } from "@trpc/server";
-import { getHTTPStatusCodeFromError } from "@trpc/server/http";
-import { HTTPException } from "hono/http-exception";
 import {
   context,
   propagation,
@@ -26,67 +23,6 @@ let sdk: NodeSDK | undefined;
 let enabled = false;
 let reportingDsn: string | undefined;
 
-const PRISMA_CODE_PATTERN = /^P\d{4}$/u;
-
-function readPrismaCode(error: Error): string | undefined {
-  if (error.name !== "PrismaClientKnownRequestError" || !("code" in error)) {
-    return undefined;
-  }
-  const code = error.code;
-  return typeof code === "string" && PRISMA_CODE_PATTERN.test(code)
-    ? code
-    : undefined;
-}
-
-function readHttpStatus(error: Error): string | undefined {
-  const raw =
-    error instanceof HTTPException
-      ? error.status
-      : error instanceof TRPCError
-        ? getHTTPStatusCodeFromError(error)
-        : undefined;
-  if (raw === undefined || !Number.isInteger(raw) || raw < 400 || raw > 599) {
-    return undefined;
-  }
-  return String(raw);
-}
-
-function extractDiagnosticTags(thrown: unknown): Record<string, string> {
-  let current: unknown = thrown;
-  let prismaCode: string | undefined;
-  let httpStatus: string | undefined;
-  for (let depth = 0; depth < 16 && current instanceof Error; depth += 1) {
-    prismaCode ??= readPrismaCode(current);
-    httpStatus ??= readHttpStatus(current);
-    if (prismaCode !== undefined && httpStatus !== undefined) break;
-    current = current.cause;
-  }
-  return {
-    ...(prismaCode === undefined ? {} : { prismaCode }),
-    ...(httpStatus === undefined ? {} : { httpStatus }),
-  };
-}
-
-/**
- * Redacts private request/exception payloads while preserving structured
- * `prismaCode` and `httpStatus` tags from the thrown error chain so Prisma
- * failures remain diagnosable in Errors.
- */
-export function sanitizeTrackerError(
-  event: Sentry.ErrorEvent,
-  originalException: unknown,
-  replacement?: string,
-): Sentry.ErrorEvent {
-  const sanitized = sanitizeServerError(event, replacement);
-  try {
-    const tags = extractDiagnosticTags(originalException);
-    if (Object.keys(tags).length > 0) sanitized.tags = tags;
-  } catch {
-    // A thrown object may define throwing getters; still emit the redacted event.
-  }
-  return sanitized;
-}
-
 export function initTrackerErrorReporting(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): void {
@@ -100,17 +36,7 @@ export function initTrackerErrorReporting(
     }
     return;
   }
-  Sentry.init({
-    ...errorsServerOptions({
-      dsn,
-      environment: env["ENVIRONMENT"] ?? "production",
-      release: env["VERSION"],
-    }),
-    defaultIntegrations: false,
-    enableOpenTelemetrySetup: false,
-    beforeSend: (event, hint) =>
-      sanitizeTrackerError(event, hint.originalException),
-  });
+  Sentry.init(reportingOptionsFromEnv(env));
   reportingDsn = dsn;
 }
 
@@ -155,8 +81,8 @@ export function initializeObservability(
   });
   sdk.start();
 }
-export function reportError(error: unknown) {
-  if (reportingDsn !== undefined) Sentry.captureException(error);
+export function reportError(error: unknown, tags: ErrorContext = {}) {
+  if (reportingDsn !== undefined) Sentry.captureException(error, { tags });
 }
 export async function traceRequest<T>(
   request: Request,

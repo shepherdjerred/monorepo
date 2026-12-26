@@ -10,9 +10,11 @@ import {
   type ConsoleEnv,
 } from "./context.ts";
 import { buildServerThemeCookie } from "./cors.ts";
+import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
 import {
   consoleErrorReporter,
   flushConsoleReporting,
+  type ReportError,
 } from "./error-reporting.ts";
 import {
   IdentityRejectedError,
@@ -95,7 +97,7 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
    */
   readonly maxRequestBodySize?: number;
   /** Reports an unhandled error (Sentry, the errors console). */
-  readonly onError?: (error: unknown) => void;
+  readonly onError?: ReportError;
   /** Opt in to SDK reporting; mutually exclusive with onError. */
   readonly errorReporting?: {
     readonly dsn: string | undefined;
@@ -147,6 +149,19 @@ function routeLabel(c: Context<ConsoleEnv>): string {
   return c.var.routeLabel ?? matchedRoute(c);
 }
 
+function requestContext(c: Context<ConsoleEnv>): ErrorContext {
+  return {
+    requestId: c.var.requestId,
+    method: c.req.method,
+    route: routeLabel(c),
+  };
+}
+
+/** The other hosts answer outside Hono, so only the raw request is known. */
+function rawRequestContext(request: Request): ErrorContext {
+  return { method: request.method, route: new URL(request.url).pathname };
+}
+
 function levelFor(status: number): RequestLogLine["level"] {
   if (status >= 500) return "error";
   return status >= 400 ? "warn" : "info";
@@ -175,8 +190,8 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     (options.errorReporting === undefined
       ? undefined
       : consoleErrorReporter(options.errorReporting));
-  const reportError = (error: unknown): void => {
-    errorReporter?.(error);
+  const reportError: ReportError = (error, context) => {
+    errorReporter?.(error, { service: options.name, ...context });
   };
   const tracing = initConsoleTracing({
     defaultServiceName: options.name,
@@ -235,13 +250,13 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
 
   app.get("/healthz", (c) => c.text("ok", 200));
   app.get("/readyz", async (c) => {
-    const checks = Object.values(options.health?.ready ?? {});
+    const checks = Object.entries(options.health?.ready ?? {});
     const results = await Promise.all(
-      checks.map(async (check) => {
+      checks.map(async ([name, check]) => {
         try {
           return await check();
         } catch (error) {
-          reportError(error);
+          reportError(error, { operation: `readiness:${name}` });
           return false;
         }
       }),
@@ -319,7 +334,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
         error: error.message,
       }),
     );
-    reportError(error);
+    reportError(error, requestContext(c));
     return c.json({ error: "Internal server error" }, 500);
   });
 
@@ -341,7 +356,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
       const other = options.otherHosts?.(request);
       if (other !== undefined) return await other(request);
     } catch (error) {
-      reportError(error);
+      reportError(error, rawRequestContext(request));
       return Response.json({ error: "Internal server error" }, { status: 500 });
     }
     return app.fetch(request, bindings);

@@ -1,5 +1,7 @@
-import * as Sentry from "@sentry/bun";
+import { context, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { describe, expect, test } from "vitest";
+import { z } from "zod";
 import {
   flushServerErrors,
   initServerErrorReporting,
@@ -50,7 +52,17 @@ test("a process's own DSN and the Temporal DSN never stand in for each other", (
   ).toBeUndefined();
 });
 
-test("startup and explicit failures are sent once with private context removed", async () => {
+const Report = z.object({
+  release: z.string(),
+  tags: z.record(z.string(), z.string()).default({}),
+  contexts: z.object({
+    trace: z.record(z.string(), z.string()).optional(),
+  }),
+  exception: z.object({ values: z.array(z.object({ value: z.string() })) }),
+});
+
+test("startup and explicit failures are sent once with their message, tags and trace", async () => {
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager());
   const envelopes: string[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -66,21 +78,86 @@ test("startup and explicit failures are sent once with private context removed",
       ENVIRONMENT: "test",
       VERSION: "release",
     });
-    Sentry.setTag("secret", "private-tag");
-    Sentry.setContext("private", { value: "private-context" });
-    const error = new Error("private-startup");
+    const error = new Error("startup failed");
     await expect(runWithServerErrors(() => Promise.reject(error))).rejects.toBe(
       error,
     );
-    reportServerError(new Error("private-request"));
+    const span = trace.wrapSpanContext({
+      traceId: "0af7651916cd43dd8448eb211c80319c",
+      spanId: "b7ad6b7169203331",
+      traceFlags: 1,
+    });
+    context.with(trace.setSpan(context.active(), span), () => {
+      reportServerError(
+        Object.assign(new Error("connect failed for token=abc123"), {
+          code: "ECONNREFUSED",
+        }),
+        { operation: "poll", route: undefined },
+      );
+    });
     await flushServerErrors();
     expect(envelopes).toHaveLength(2);
-    for (const envelope of envelopes) {
-      expect(envelope).toContain("Error details redacted");
-      expect(envelope).not.toContain("private-");
-      expect(envelope).toContain("release");
-    }
+    const [startup, request] = envelopes.map((envelope) =>
+      Report.parse(JSON.parse(envelope.trim().split("\n").at(-1) ?? "")),
+    );
+    expect(startup?.exception.values[0]?.value).toBe("startup failed");
+    expect(startup?.contexts.trace).toBeUndefined();
+    expect(request?.exception.values[0]?.value).toBe(
+      "connect failed for token=[REDACTED]",
+    );
+    expect(request?.release).toBe("release");
+    expect(request?.tags).toEqual({
+      operation: "poll",
+      errorCode: "ECONNREFUSED",
+    });
+    expect(request?.contexts.trace).toEqual({
+      trace_id: "0af7651916cd43dd8448eb211c80319c",
+      span_id: "b7ad6b7169203331",
+    });
   } finally {
     await server.stop();
   }
 });
+
+test.each([
+  ["exception", ["disk is full", "crashed in a timer"]],
+  ["rejection", ["rejected and nobody noticed"]],
+])(
+  "an uncaught %s is reported and still ends the process",
+  async (kind, messages) => {
+    const envelopes: string[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        envelopes.push(await request.text());
+        return new Response("{}");
+      },
+    });
+    try {
+      const crash = Bun.spawn(
+        ["bun", `${import.meta.dir}/fixtures/crash.ts`, kind],
+        {
+          env: {
+            PATH: Bun.env["PATH"],
+            ERRORS_DSN: `http://public@127.0.0.1:${String(server.port)}/1`,
+            VERSION: "release",
+          },
+          windowsHide: true,
+          stdout: "ignore",
+          stderr: "ignore",
+        },
+      );
+      expect(await crash.exited).toBe(1);
+      expect(envelopes).toHaveLength(1);
+      const report = Report.parse(
+        JSON.parse(envelopes[0]?.trim().split("\n").at(-1) ?? ""),
+      );
+      expect(report.exception.values.map(({ value }) => value)).toEqual(
+        messages,
+      );
+    } finally {
+      await server.stop();
+    }
+  },
+);

@@ -6,10 +6,11 @@
   ],
   "compilerOptions": {
     "types": ["@types/bun"],
-    "moduleResolution": "Node16",
-    "module": "Node16",
+    "moduleResolution": "Bundler",
+    "module": "ESNext",
     "target": "ES2022",
     "noEmit": true,
+    "resolveJsonModule": true,
     "allowImportingTsExtensions": true
   }
 }

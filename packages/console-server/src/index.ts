@@ -48,7 +48,7 @@ export {
   consoleErrorReportingFromEnv,
   reportConsoleError,
   runWithConsoleErrorReporting,
-  sanitizeConsoleError,
+  type ReportError,
 } from "./error-reporting.ts";
 export {
   buildServerThemeCookie,

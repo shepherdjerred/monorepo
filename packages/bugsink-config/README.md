@@ -21,12 +21,34 @@ Sentry.init({
 });
 ```
 
-Both option factories set `attachStacktrace: false` (preventing `captureMessage`
-from turning into synthetic stack-frame exceptions) and retain the strict
-privacy policy: no automatic user information, cookies, HTTP bodies, GenAI
-input/output, database query data, queue data, or GraphQL documents/variables.
-Header and query filters retain safe context while stripping forwarding, IP,
-remote, and user fields.
+Both option factories set `attachStacktrace: false`, which stops
+`captureMessage` from inventing stack frames.
+
+### What an event contains
+
+Reports keep the full message, cause chain, source lines, tags and context.
+`scrubErrorEvent` (`./scrub`) removes credentials: passwords, tokens, keys,
+cookies, authorization headers, and secrets inside URLs. Request bodies,
+headers, local variables, and every user field except the ID are never sent.
+`contracts/scrub-cases.json` lists the cases that the copy in each language must
+pass; add a case there when you change a rule.
+
+Report a handled failure with the context you have:
+
+```ts
+reportServerError(error, {
+  operation: "sync-feed",
+  route: "/api/feeds/:id",
+  requestId,
+});
+```
+
+`reportServerError` adds the active OpenTelemetry trace ID, and
+`errorDiagnostics` (`./diagnostics`) adds PostgreSQL, Prisma, SQLite, HTTP and
+exit codes found anywhere in the cause chain. `initServerErrorReporting` also
+reports uncaught exceptions and unhandled rejections, and the process still
+exits with status 1. `prepareBrowserError` (`./browser`) adds the route and
+drops noise from browser extensions.
 
 Applications pass `ERRORS_DSN` (with `resolveErrorsDsn` falling back to legacy
 `BUGSINK_DSN`), `release`, and `environment` explicitly from their own bootstrap
