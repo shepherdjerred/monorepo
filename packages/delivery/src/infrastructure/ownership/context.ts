@@ -1,4 +1,4 @@
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
 import {
   environment,
   pendingDeliveryObservations,
@@ -119,7 +119,7 @@ async function target(
 
 /** An uncapped, consistent PG read. External maintenance quiescence is still required; this is not a DB/native atomic transaction. */
 export async function ownershipHandoverContext(
-  delivery: Delivery,
+  delivery: DeliveryContext,
   sourceRevision: string,
 ) {
   if (!/^[a-f0-9]{40}$/u.test(sourceRevision))

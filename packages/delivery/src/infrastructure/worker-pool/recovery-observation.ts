@@ -13,7 +13,8 @@ import {
 } from "#shared/model/recipe-view.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
-import type { Delivery } from "#infrastructure/delivery.ts";
+import type { DeliveryContext } from "#infrastructure/delivery-context.ts";
+import type { detail as deploymentDetail } from "#infrastructure/delivery-read.ts";
 import { findIntent } from "#infrastructure/recovery-intents.ts";
 import type { ApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
 import {
@@ -51,7 +52,7 @@ const namespaces: readonly string[] =
  * recovery still owns the frozen target.
  */
 export async function observeWorkerRecovery(
-  delivery: Delivery,
+  delivery: DeliveryContext & { readonly detail: typeof deploymentDetail },
   intentId: string,
   actor: Principal,
   readers: WorkerRecoveryReaders | undefined,
