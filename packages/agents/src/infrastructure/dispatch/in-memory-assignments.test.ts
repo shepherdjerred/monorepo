@@ -66,6 +66,7 @@ function createHarness(hooks: {
         await hooks.onListQuotas?.(store);
         return createDefaultQuotaSnapshots();
       },
+      measureQuotas: () => Promise.resolve(null),
     },
     forumLeases: { listLeases: () => Promise.resolve([]) },
     workers: [

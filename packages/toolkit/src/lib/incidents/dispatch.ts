@@ -8,6 +8,7 @@ import type {
   ActorInput,
   TakeCommandResult,
 } from "@shepherdjerred/incidents/contract";
+import type { AutoProviderChoice } from "./auto-provider.ts";
 import { incidentRefusal, type IncidentsApi } from "./client.ts";
 import type { DispatchHandles } from "./dispatch-handles.ts";
 import { commanderLaunchArgs, launchSpecLabel } from "./launch-spec.ts";
@@ -18,22 +19,6 @@ import {
   type Spawner,
   type WorktreeCollisionCheck,
 } from "./spawn.ts";
-
-/** Deterministic fallback when `provider` is `"auto"`. */
-export const AUTO_PROVIDER_FALLBACK = "antigravity";
-
-export type AutoProviderDeps = {
-  readonly fallback?: string;
-};
-
-/**
- * Pick the provider for `"auto"` incident dispatch.
- */
-export function resolveAutoProvider(
-  deps: AutoProviderDeps = {},
-): Promise<string> {
-  return Promise.resolve(deps.fallback ?? AUTO_PROVIDER_FALLBACK);
-}
 
 export type DispatchDeps = {
   readonly api: Pick<IncidentsApi, "byRef" | "postUpdate" | "releaseDispatch">;
@@ -51,8 +36,8 @@ export type DispatchDeps = {
   /** Progress for stderr. Never receives the dispatch token. */
   readonly log: (line: string) => void;
   readonly now: () => number;
-  /** Optional resolver for `"auto"` provider selection. */
-  readonly resolveAutoProvider?: (() => Promise<string>) | undefined;
+  /** Picks the provider when the lease asks for `"auto"`. Must not throw. */
+  readonly resolveAutoProvider: () => Promise<AutoProviderChoice>;
   /** Optional collision checker for incident worktree paths and branch refs. */
   readonly worktreeCheck?: WorktreeCollisionCheck | undefined;
 };
@@ -76,41 +61,26 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function formatProvider(requested: string, resolved: string): string {
-  return requested === resolved ? resolved : `${requested} -> ${resolved}`;
-}
+/** The provider to launch, and how the timeline describes the choice. */
+type ResolvedProvider = { readonly provider: string; readonly label: string };
 
 async function resolveLeaseProvider(
   deps: DispatchDeps,
   requested: string,
-): Promise<string> {
-  if (requested !== "auto") return requested;
-  try {
-    const resolved = await (
-      deps.resolveAutoProvider ?? (() => resolveAutoProvider())
-    )();
-    return resolved.trim() === "" ? AUTO_PROVIDER_FALLBACK : resolved;
-  } catch (error) {
-    deps.log(
-      `Could not resolve provider for auto dispatch (${message(error)}); falling back to ${AUTO_PROVIDER_FALLBACK}.`,
-    );
-    return AUTO_PROVIDER_FALLBACK;
-  }
+): Promise<ResolvedProvider> {
+  if (requested !== "auto") return { provider: requested, label: requested };
+  const { provider, note } = await deps.resolveAutoProvider();
+  return { provider, label: `auto -> ${provider}, ${note}` };
 }
 
 async function recordSpawn(
   deps: DispatchDeps,
   id: string,
   lease: DispatchLease,
-  resolvedProvider: string,
+  { provider, label }: ResolvedProvider,
 ): Promise<void> {
-  const providerLabel = formatProvider(lease.provider, resolvedProvider);
-  const launchLabel = launchSpecLabel(
-    resolvedProvider,
-    lease.modelTier,
-    lease.effort,
-  );
-  const body = `Spawned a commander session with ${deps.spawnerName} (provider ${providerLabel}; launch ${launchLabel}) from ${hostname()}. It must claim command before ${lease.leaseExpiresAt}; otherwise the lease lapses and another waiter may dispatch.`;
+  const launchLabel = launchSpecLabel(provider, lease.modelTier, lease.effort);
+  const body = `Spawned a commander session with ${deps.spawnerName} (provider ${label}; launch ${launchLabel}) from ${hostname()}. It must claim command before ${lease.leaseExpiresAt}; otherwise the lease lapses and another waiter may dispatch.`;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       const current = await deps.api.byRef(id);
@@ -141,7 +111,8 @@ export async function dispatchCommander(
   const token = lease.dispatchToken;
   let error: string | null = null;
   let handle: string | null = null;
-  const resolvedProvider = await resolveLeaseProvider(deps, lease.provider);
+  const resolved = await resolveLeaseProvider(deps, lease.provider);
+  const resolvedProvider = resolved.provider;
   const agentArgs = commanderLaunchArgs(
     resolvedProvider,
     lease.modelTier,
@@ -183,13 +154,12 @@ export async function dispatchCommander(
     error,
   };
   if (attempt.error === null) {
-    const providerLabel = formatProvider(lease.provider, resolvedProvider);
     deps.log(
       lease.provider === resolvedProvider
         ? `Won the dispatch lease for ${id}; spawned a ${resolvedProvider} commander session. It must claim before ${lease.leaseExpiresAt}.`
-        : `Won the dispatch lease for ${id}; spawned a ${resolvedProvider} commander session (provider ${providerLabel}). It must claim before ${lease.leaseExpiresAt}.`,
+        : `Won the dispatch lease for ${id}; spawned a ${resolvedProvider} commander session (provider ${resolved.label}). It must claim before ${lease.leaseExpiresAt}.`,
     );
-    await recordSpawn(deps, id, lease, resolvedProvider);
+    await recordSpawn(deps, id, lease, resolved);
     return attempt;
   }
   if (handle !== null) await deps.handles.remove(handle);

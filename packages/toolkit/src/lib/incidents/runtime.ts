@@ -6,6 +6,11 @@ import {
 } from "#lib/toolkit-config.ts";
 import { sessionActor } from "#lib/tracker/context.ts";
 import {
+  resolveAutoProvider,
+  type AutoProviderChoice,
+} from "./auto-provider.ts";
+import { createRecommendProviderClient } from "./recommend-provider-client.ts";
+import {
   hubBaseUrl,
   incidentActor,
   incidentsApi,
@@ -45,6 +50,7 @@ export type IncidentRuntime = {
   readonly repo: () => RepoLocation;
   readonly handles: DispatchHandles;
   readonly hubUrl: string | null;
+  readonly resolveAutoProvider: () => Promise<AutoProviderChoice>;
   readonly log: (line: string) => void;
   readonly signal?: AbortSignal | undefined;
 };
@@ -88,6 +94,24 @@ export async function buildIncidentRuntime(
       ((line) => {
         console.error(line);
       }),
+    resolveAutoProvider: async () => {
+      const envUrl = Bun.env["AGENTS_API_URL"]?.trim();
+      const agentsToken = Bun.env["AGENTS_DEVICE_TOKEN"]?.trim();
+      const brimToken = Bun.env["BRIM_DEVICE_TOKEN"]?.trim();
+      const baseUrl =
+        envUrl === undefined || envUrl.length === 0
+          ? await config.value("agentsApiUrl")
+          : envUrl;
+      const token =
+        agentsToken !== undefined && agentsToken.length > 0
+          ? agentsToken
+          : brimToken !== undefined && brimToken.length > 0
+            ? brimToken
+            : undefined;
+      return resolveAutoProvider(() =>
+        createRecommendProviderClient({ baseUrl, token }),
+      );
+    },
     signal: options.signal,
   };
 }

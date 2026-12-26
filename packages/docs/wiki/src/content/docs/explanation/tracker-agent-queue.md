@@ -108,6 +108,12 @@ score = remainingPct × tierWeight × resetUrgencyMultiplier
   out while Gemini runs still work. A provider with no reading for its pool is
   unknown and stays eligible.
 
+An incident commander set to `auto` uses the same ranking through
+[`recommendProvider`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/recommend-provider.ts),
+with one difference: only providers with a usage reading count. When usage
+can't be read, or every provider is out of quota, the launcher uses its fixed
+default and says so on the incident timeline.
+
 ## Worker scheduling spreads load and respects shared locks
 
 [`selectWorker`](https://github.com/shepherdjerred/monorepo/blob/main/packages/agents/src/domain/dispatch/worker-scheduler.ts)
