@@ -317,3 +317,52 @@ describe("ejecting members", () => {
     expect(eject(2).infraRetries).toBeUndefined();
   });
 });
+
+test("a train that lands nothing fails, with each member's own outcome", () => {
+  const landing = train({
+    state: "landing",
+    members: [member(1), member(2)],
+  });
+  const memberResults = [
+    {
+      batchId: "MB-1",
+      status: "needs_action" as const,
+      commits: [],
+      reason: "GitHub rejected Merge Train landing (conflict)",
+    },
+    { batchId: "MB-2", status: "aborted" as const, commits: [] },
+  ];
+  const failed = applyTrainOutcome(landing, "land", {
+    kind: "landed",
+    reason: "No train batches could land on GitHub.",
+    memberResults,
+  });
+  expect(failed).toMatchObject({
+    state: "failed",
+    reason:
+      "No batch from this train landed on main. MB-1: GitHub rejected Merge Train landing (conflict)",
+  });
+  expect(failed.mainPipeline).toBeUndefined();
+  expect(failed.members.map((item) => item.status)).toEqual([
+    "needs_action",
+    "aborted",
+  ]);
+
+  // An older worker still reports a main proof for such a train.
+  const legacy = applyTrainOutcome(
+    { ...landing, state: "landed" },
+    "reconcile",
+    {
+      kind: "merged",
+      memberResults,
+      mainPipeline: {
+        status: "success",
+        urls: [],
+        reason: "No commits landed on main for this train.",
+        duplicateCount: 0,
+      },
+    },
+  );
+  expect(legacy.state).toBe("failed");
+  expect(legacy.mainPipeline).toBeUndefined();
+});

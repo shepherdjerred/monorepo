@@ -87,6 +87,7 @@ function io(
       ]),
     send: () => Promise.resolve(new Response(null, { status: 204 })),
     put: () => Promise.resolve(Response.json({}, { status: 202 })),
+    record: () => Promise.resolve(true),
     ...overrides,
   };
 }

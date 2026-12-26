@@ -14,6 +14,7 @@ import type {
 import {
   DEFAULT_MERGE_TRAIN_CONFIG,
   type MergeTrainConfig,
+  type MergeTrainProgress,
   type MergeTrainResult,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
@@ -39,6 +40,7 @@ import {
   readTrainList,
   removeFromWaitingTrain,
 } from "./train-store.ts";
+import { recordDispatch } from "./train-landing.ts";
 
 type ReadTrainConfig = () => Promise<MergeTrainConfig>;
 type ReadMainCiRed = () => Promise<boolean>;
@@ -318,21 +320,27 @@ export class MergeStore {
     return readMergeMetricsSnapshot(this.database, this.readMainCiRed);
   }
 
-  async trainClaim(input: MergeClaim) {
+  async trainClaim(input: MergeClaim, recordsLanding = false) {
     const trainConfig = await this.readTrainConfig();
     return this.database.begin(async (sql) => {
       await lock(sql);
       const payload = { operation: "train-claim" };
       if ((await replay(sql, input.requestId, payload)) !== undefined)
         return { work: null };
-      const work = await nextTrainWork(
-        sql,
-        trainConfig,
-        persistBatch,
-        this.active,
-      );
+      const work = await nextTrainWork(sql, trainConfig, persistBatch, {
+        active: this.active,
+        recordsLanding,
+      });
       if (work !== null) await record(sql, input.requestId, payload, null);
       return { work };
+    });
+  }
+
+  async trainProgress(input: MergeTrainProgress) {
+    return this.database.begin(async (sql) => {
+      await lock(sql);
+      await recordDispatch(sql, input, await loadTrain(sql, input.id));
+      return { recorded: true };
     });
   }
 

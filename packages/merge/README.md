@@ -85,6 +85,50 @@ check tracks publication for the exact landed tip. The status moves from
 or ambiguous publication remains actionable. These outcomes cannot trigger
 another GitHub merge.
 
+### Recover a Merge Train landing
+
+A Merge Train lands its batches one by one and holds main until it knows what
+GitHub did with each. Hub keeps a durable record in `merge_train_landings`. The
+worker posts to `/internal/v1/train/progress` before it asks GitHub to merge a
+batch, and again when GitHub returns the request ID. If Hub does not store the
+first post, the worker sends nothing to GitHub. A post is refused once its land
+claim has been replaced, so a late worker cannot merge anything.
+
+After a lost landing, each batch follows from that record:
+
+| Record                                             | Result                                           |
+| -------------------------------------------------- | ------------------------------------------------ |
+| Never dispatched                                   | Returns to the queue                             |
+| Request ID known, GitHub reports success           | Landed, after the exact commit and tree match    |
+| Request ID known, GitHub reports failure           | Needs action                                     |
+| Request ID known, GitHub is still working          | Main stays held; checked again                   |
+| No request ID, or a receipt that cannot be read    | Main stays held until the PR merges or is closed |
+| No landing record (older worker or Hub claimed it) | Same as no request ID                            |
+
+Held main shows as train state `unknown`. It clears by itself when the batch's
+PRs turn up merged as expected. If that does not happen, close the PR (the top
+one of a stack) to release main, then reopen and resubmit it.
+
+Merging a PR in a GitHub native stack also merges every open PR below it. So
+before each request the worker checks that those PRs are exactly the verified
+batch, at the same heads, on main. If they are not, nothing is sent and the
+batch needs action. The same applies to a batch of several PRs that is no longer
+a stack. If the stack cannot be read, or GitHub has not yet moved the next PR
+onto main, the worker looks up to three times, two seconds apart. After that it
+sends nothing. The train waits if none of it has landed, and otherwise the rest
+returns to the queue.
+
+GitHub sometimes refuses a green PR with "required status checks are expected".
+The worker retries that batch at most twice, and only while both required
+checks are green on the exact head, the PR is still open there and main has not
+moved. If the PR is in a GitHub native stack, the retry leaves out
+`bypass_rules`. The batch's reason lists every try with GitHub's message, the
+stack number and whether the bypass was sent.
+
+The worker starts no request later than 140 seconds into its 180-second budget.
+At about six seconds per batch, that is roughly 22 batches. The rest return to
+the queue. A train that lands nothing ends as `failed`.
+
 ## Interpreting elapsed time
 
 Queue time covers the initial wait and ready-to-dispatch time. Verification

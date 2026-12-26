@@ -1,10 +1,13 @@
 import {
   MergeTrainOutcomeSchema,
+  MergeTrainProgressReplySchema,
   MergeTrainWorkSchema,
+  type MergeTrainDispatch,
   type MergeTrainOutcome,
   type MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { MERGE_RELEASE } from "@shepherdjerred/ops-model/merge-release.ts";
+import { z } from "zod";
 import { GitHubClient } from "#lib/ci/github.ts";
 import { getMainStatus, readMainTip } from "#lib/ci/main.ts";
 import {
@@ -81,6 +84,7 @@ export async function runMergeTrainWork(
 export function trainWorkerAdapter(
   work: MergeTrainWork,
   environment: Readonly<Record<string, string | undefined>>,
+  record: TrainLandIO["record"],
 ): TrainLandIO {
   const token = environment["MERGE_GH_TOKEN"];
   if (token?.startsWith("ghs_") !== true) {
@@ -121,6 +125,7 @@ export function trainWorkerAdapter(
     main: () => readMainTip(github),
     mainStatus: () => getMainStatus(github, woodpeckerConfig),
     mergeCommit: (pr) => readMergeCommitSha(github, pr),
+    record,
     trainPipeline: (branch, sha) =>
       readTrainPipeline(woodpeckerConfig, branch, sha),
     cancelTrainPipeline: (branch, sha) =>
@@ -156,14 +161,45 @@ export function trainWorkerAdapter(
   };
 }
 
-export async function executeMergeTrainWorker(): Promise<MergeTrainOutcome> {
-  const work = MergeTrainWorkSchema.parse(await Bun.stdin.json());
+type ParentLines = Pick<AsyncIterator<string>, "next">;
+
+/** Report one landing step to the worker that started this process, and wait
+ * for its answer. It holds the Hub credential; this process never does. Any
+ * answer but a clear yes, including a closed pipe, means nothing was stored. */
+export async function recordThroughParent(
+  step: Omit<MergeTrainDispatch, "kind">,
+  lines: ParentLines,
+  write: (line: string) => void,
+): Promise<boolean> {
+  write(
+    JSON.stringify({ kind: "dispatch", ...step } satisfies MergeTrainDispatch),
+  );
+  const answer = await lines.next();
+  if (answer.done === true) return false;
+  try {
+    return MergeTrainProgressReplySchema.parse(JSON.parse(answer.value))
+      .recorded;
+  } catch {
+    return false;
+  }
+}
+
+export async function executeMergeTrainWorker(
+  lines: ParentLines,
+  write: (line: string) => void,
+): Promise<MergeTrainOutcome> {
+  const first = await lines.next();
+  const work = MergeTrainWorkSchema.parse(
+    JSON.parse(z.string().parse(first.value)),
+  );
   if (work.kind === "land" && MERGE_RELEASE.stage !== "active") {
     return {
       kind: "pending",
       reason: "Merge App dispatch is not active",
     };
   }
-  const io = trainWorkerAdapter(work, Bun.env);
+  const io = trainWorkerAdapter(work, Bun.env, (step) =>
+    recordThroughParent(step, lines, write),
+  );
   return MergeTrainOutcomeSchema.parse(await runMergeTrainWork(work, io));
 }

@@ -217,6 +217,8 @@ export const MergeTrainWorkSchema = z.strictObject({
   trainSha: sha.nullable(),
   members: z.array(MergeTrainMemberSchema).min(1).max(MAX_TRAIN_MEMBERS),
   landedAt: z.iso.datetime().optional(),
+  // Batches Hub can prove were never sent to GitHub. Absent means no proof.
+  undispatched: z.array(MergeIdSchema).max(MAX_TRAIN_MEMBERS).optional(),
 });
 export type MergeTrainWork = z.infer<typeof MergeTrainWorkSchema>;
 
@@ -350,3 +352,24 @@ export const MergeTrainResultSchema = z.strictObject({
   outcome: MergeTrainOutcomeSchema,
 });
 export type MergeTrainResult = z.infer<typeof MergeTrainResultSchema>;
+
+/** One landing step, reported before GitHub is asked to merge a batch (null)
+ * and again once GitHub has returned the request ID. */
+export const MergeTrainDispatchSchema = z.strictObject({
+  kind: z.literal("dispatch"),
+  batchId: MergeIdSchema,
+  githubRequestId: z.uuid().nullable(),
+});
+export type MergeTrainDispatch = z.infer<typeof MergeTrainDispatchSchema>;
+
+export const MergeTrainProgressSchema = z.strictObject({
+  id: MergeTrainIdSchema,
+  attempt: positive,
+  revision: positive,
+  dispatch: MergeTrainDispatchSchema,
+});
+export type MergeTrainProgress = z.infer<typeof MergeTrainProgressSchema>;
+
+export const MergeTrainProgressReplySchema = z.object({
+  recorded: z.boolean(),
+});
