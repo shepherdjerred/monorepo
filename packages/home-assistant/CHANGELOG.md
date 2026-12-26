@@ -2,6 +2,13 @@
 
 All notable changes to this package are documented in this file.
 
+## [0.1.2](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.1...home-assistant-v0.1.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **temporal:** keep image refresh histories replayable ([#6939](https://github.com/shepherdjerred/monorepo/issues/6939)) ([e6bfe03](https://github.com/shepherdjerred/monorepo/commit/e6bfe03f84a2dea0fdff615dcba987f19f4c8f9c))
+
 ## [0.1.1](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.0...home-assistant-v0.1.1) (2026-10-09)
 
 New typed REST coverage and clearer WebSocket connection health for consumers.
