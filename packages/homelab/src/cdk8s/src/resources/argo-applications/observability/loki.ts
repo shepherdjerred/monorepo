@@ -231,7 +231,9 @@ export function createLokiApp(chart: Chart) {
     singleBinary: {
       replicas: 1,
       // Memory request: measured p95 working set (2.08Gi over 14d to
-      // 2026-11-08); the limit covers the 2.4Gi peak.
+      // 2026-11-08). The limit does not cover every query: Loki was killed for
+      // memory on 2026-12-21 and 2026-12-25, the second time by one query.
+      // `max_query_bytes_read` below now refuses queries that large.
       resources: {
         requests: {
           cpu: "250m",

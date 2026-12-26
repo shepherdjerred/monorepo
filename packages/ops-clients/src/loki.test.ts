@@ -96,6 +96,10 @@ describe("LokiClient", () => {
     expect(new URL(ok.requests[0]?.url ?? "").searchParams.get("query")).toBe(
       WARNING_EVENTS_1H_QUERY,
     );
+    // The exporter sets no other label, so any other selector matches nothing.
+    expect(WARNING_EVENTS_1H_QUERY).toContain(
+      '({app="kubernetes-events"} | json ',
+    );
 
     const notFound = fakeFetch(
       () => new Response("not found", { status: 404 }),
