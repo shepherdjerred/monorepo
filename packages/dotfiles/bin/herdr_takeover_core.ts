@@ -1,15 +1,20 @@
 // Detached session-takeover core: prepare a handoff bundle from the stalled
 // terminal, optionally verify/sync git state and copy the handoff to another
 // machine, open the replacement agent, then close the stalled pane/tab/space.
+import type { SessionArtifacts } from "./takeover/artifacts.ts";
+import { applyCarryOverToRequest } from "./takeover/carry-over.ts";
+import { launchAgent, prepareHandoff as prepareTakeoverHandoff } from "./takeover/prompt.ts";
 
-export type Launcher = "wrapper" | "profile";
-export type PreparedSummary = { readonly title: string; readonly cwd: string; readonly handoffPath: string; readonly prompt: string };
+export type Launcher = "wrapper" | "profile" | "auto";
+export type PreparedSummary = { readonly title: string; readonly cwd: string; readonly handoffPath: string; readonly prompt: string; readonly artifacts?: SessionArtifacts | null };
 export type Request = {
   readonly terminal: string; readonly space: string; readonly tab: string; readonly tabIndex: number;
   readonly tabName: string | null; readonly pane: string; readonly splitTab: boolean; readonly cwd: string;
   readonly provider: string; readonly machine: string | null; readonly targetMachine: string | null;
   readonly spaceTabCount: number; readonly spaceName: string | null; readonly targetRepoCandidates: readonly string[];
   readonly agentArgs: readonly string[]; readonly agentEnv?: Readonly<Record<string, string>>; readonly safe: boolean; readonly launcher: Launcher;
+  readonly focus?: boolean; readonly sessionTitle?: string | null; readonly sourceProvider?: string | null;
+  readonly sourceStatus?: string | null; readonly waitForConfirmation?: boolean; readonly sourceArgv?: readonly string[];
   readonly note: string | null; readonly prepared: PreparedSummary | null;
 };
 export type ExecResult = { readonly code: number; readonly stdout: string; readonly stderr: string };
@@ -26,6 +31,7 @@ export type Runtime = {
   readonly readHandoff: (m: string | null, path: string, windows: boolean) => Promise<string>;
   readonly writeTargetHandoff: (m: string | null, env: MachineEnv, fileName: string, markdown: string) => Promise<string>;
   readonly writeFallbackHandoff?: (m: string | null, terminal: string, md: string) => Promise<string | null>;
+  readonly findSessionArtifacts?: (m: string | null, terminal: string, cwd: string, sourceArgv?: readonly string[]) => Promise<SessionArtifacts | null>;
   readonly listSpaces: () => Promise<readonly SpaceInfo[]>;
   readonly newSpace: (args: Record<string, unknown>) => Promise<NewSpaceResult>;
   readonly selectSpace: (args: Record<string, unknown>) => Promise<void>;
@@ -46,9 +52,6 @@ export type Outcome = {
   readonly migrated: boolean; readonly splitTab: boolean; readonly messageSent: "argument";
 };
 
-const PROVIDER_COMMAND: Readonly<Record<string, string>> = {
-  "claude-code": "claude", codex: "codex", antigravity: "agy", grok: "grok", muse: "muse",
-};
 const PORCELAIN_ARGS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"];
 const UNPUSHED_ARGS = ["--no-optional-locks", "rev-list", "-n1", "HEAD", "--not", "--remotes=origin"];
 const REPO_PARENTS = ["git", "Repos", "src", "code", "projects", ""];
@@ -90,36 +93,50 @@ function optionalEnvMap(v: unknown, f: string): Record<string, string> | undefin
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export function parseRequest(json: string): Request {
-  const r = fields(JSON.parse(json), "Request");
+function parseOptionalMeta(r: Map<string, unknown>) {
+  const rawFocus = r.get("focus"), rawWait = r.get("waitForConfirmation");
+  const focus = rawFocus === undefined ? undefined : boolField(rawFocus, "focus");
+  const waitForConfirmation = rawWait === undefined ? undefined : boolField(rawWait, "waitForConfirmation");
+  const sessionTitle = r.has("sessionTitle") ? nullableText(r.get("sessionTitle"), "sessionTitle") : undefined;
+  const sourceProvider = r.has("sourceProvider") ? nullableText(r.get("sourceProvider"), "sourceProvider") : undefined;
+  const sourceStatus = r.has("sourceStatus") ? nullableText(r.get("sourceStatus"), "sourceStatus") : undefined;
+  const sourceArgv = r.has("sourceArgv") && r.get("sourceArgv") !== undefined ? strings(r.get("sourceArgv"), "sourceArgv") : undefined;
+  return {
+    ...(focus === undefined ? {} : { focus }), ...(waitForConfirmation === undefined ? {} : { waitForConfirmation }),
+    ...(sessionTitle === undefined ? {} : { sessionTitle }), ...(sourceProvider === undefined ? {} : { sourceProvider }),
+    ...(sourceStatus === undefined ? {} : { sourceStatus }), ...(sourceArgv === undefined ? {} : { sourceArgv }),
+  };
+}
+
+export function parseRequestValue(value: unknown): Request {
+  const r = fields(value, "Request");
   const launcher = r.get("launcher");
-  if (launcher !== "wrapper" && launcher !== "profile") throw new TypeError(`Request launcher must be "wrapper" or "profile", got ${JSON.stringify(launcher)}.`);
+  if (launcher !== "wrapper" && launcher !== "profile" && launcher !== "auto")
+    throw new TypeError(`Request launcher must be "wrapper", "profile", or "auto", got ${JSON.stringify(launcher)}.`);
   const rawNote = nullableText(r.get("note"), "note");
   const machine = nullableText(r.get("machine"), "machine");
   const [rawCount, rawCands] = [r.get("spaceTabCount"), r.get("targetRepoCandidates")];
   const agentEnv = optionalEnvMap(r.get("agentEnv"), "agentEnv");
   return {
-    terminal: text(r.get("terminal"), "terminal"),
-    space: text(r.get("space"), "space"),
-    tab: text(r.get("tab"), "tab"),
-    tabIndex: positiveInt(r.get("tabIndex"), "tabIndex"),
-    tabName: nullableText(r.get("tabName"), "tabName"),
-    pane: text(r.get("pane"), "pane"),
-    splitTab: boolField(r.get("splitTab"), "splitTab"),
-    cwd: text(r.get("cwd"), "cwd"),
-    provider: text(r.get("provider"), "provider"),
-    machine,
+    terminal: text(r.get("terminal"), "terminal"), space: text(r.get("space"), "space"),
+    tab: text(r.get("tab"), "tab"), tabIndex: positiveInt(r.get("tabIndex"), "tabIndex"),
+    tabName: nullableText(r.get("tabName"), "tabName"), pane: text(r.get("pane"), "pane"),
+    splitTab: boolField(r.get("splitTab"), "splitTab"), cwd: text(r.get("cwd"), "cwd"),
+    provider: text(r.get("provider"), "provider"), machine,
     targetMachine: r.has("targetMachine") ? nullableText(r.get("targetMachine"), "targetMachine") : machine,
     spaceTabCount: rawCount === undefined ? 2 : positiveInt(rawCount, "spaceTabCount"),
     spaceName: r.has("spaceName") ? nullableText(r.get("spaceName"), "spaceName") : null,
     targetRepoCandidates: rawCands === undefined ? [] : strings(rawCands, "targetRepoCandidates"),
     agentArgs: strings(r.get("agentArgs"), "agentArgs"),
     ...(agentEnv === undefined ? {} : { agentEnv }),
-    safe: boolField(r.get("safe"), "safe"),
-    launcher,
-    note: rawNote === null ? null : rawNote.trim(),
-    prepared: parsePrepared(r.get("prepared")),
+    safe: boolField(r.get("safe"), "safe"), launcher,
+    ...parseOptionalMeta(r),
+    note: rawNote === null ? null : rawNote.trim(), prepared: parsePrepared(r.get("prepared")),
   };
+}
+
+export function parseRequest(json: string): Request {
+  return parseRequestValue(JSON.parse(json));
 }
 
 export const isCrossMachine = (request: Request): boolean => request.targetMachine !== request.machine;
@@ -194,32 +211,10 @@ export function parseWorktreeList(stdout: string): WorktreeEntry[] {
   return out.filter((e) => e.path.length > 0);
 }
 
-function agentCommand(req: Request, args: string[]): string[] {
-  const cmd = PROVIDER_COMMAND[req.provider];
-  if (cmd === undefined) throw new Error(`No wrapper command for provider ${req.provider}.`);
-  if (req.launcher === "wrapper") {
-    const envPairs = [
-      ...(req.safe ? ["AGENT_SAFE=1"] : []),
-      ...Object.entries(req.agentEnv ?? {}).map(([k, v]) => `${k}=${v}`),
-    ];
-    return [...(envPairs.length > 0 ? ["env", ...envPairs] : []), cmd, ...args];
-  }
-  return [...(req.safe ? ["agent-safe"] : []), cmd, ...args];
-}
-
-export function launch(
+export const launch = (
   req: Request,
   prepared: { readonly title: string; readonly prompt: string },
-): { argv: string[]; task: string | null; tabTitle: string } {
-  const tabTitle = req.tabName ?? shortTitle(prepared.title);
-  const extra = [...req.agentArgs];
-  if (req.provider === "claude-code") extra.push("--name", tabTitle);
-  if (req.provider === "antigravity") extra.push("-i", prepared.prompt);
-  const asTask = req.provider !== "antigravity";
-  const inline = req.splitTab && !isCrossMachine(req);
-  const tail = inline ? (asTask ? ["--", prepared.prompt] : []) : asTask ? ["--"] : [];
-  return { argv: agentCommand(req, [...extra, ...tail]), task: !inline && asTask ? prepared.prompt : null, tabTitle };
-}
+) => launchAgent(req, prepared, { shortTitle, isCrossMachine });
 
 const firstLine = (res: ExecResult, fallback: string): string =>
   ((res.stderr.trim() === "" ? res.stdout : res.stderr).trim().split("\n")[0] ?? "") || fallback;
@@ -233,33 +228,8 @@ export function parsePreparedTakeover(stdout: string, fallbackCwd: string): Prep
   return { title, cwd: typeof c === "string" && c.trim().length > 0 ? c : fallbackCwd, handoffPath: typeof h === "string" ? h : "", prompt };
 }
 
-async function prepareFallbackFromScreen(req: Request, rt: Runtime): Promise<PreparedSummary> {
-  const target = qualifiedTerminal(req.terminal, req.machine);
-  const read = await rt.hc(["read", "--lines", "200", target]);
-  if (read.code !== 0) throw new Error(`Could not read terminal ${target}: ${firstLine(read, "hc read failed")}`);
-  const screen = read.stdout.trim();
-  const noteMd = req.note === null ? "" : `\n## User Note\n\n${req.note}\n`;
-  const md = `# Session Handoff (${target})\n\n- Working directory: \`${req.cwd}\`\n${noteMd}\n## Recent Terminal Output\n\n\`\`\`text\n${screen || "(terminal screen was empty)"}\n\`\`\`\n`;
-  const hp = (await rt.writeFallbackHandoff?.(req.machine, bareTerminal(req.terminal, req.machine), md)) ?? "";
-  const excerpt = screen.split("\n").slice(-80).join("\n").trim() || "(empty)";
-  const prompt = [
-    "Continue this coding session seamlessly from another agent that stalled or hit a usage limit.",
-    `Working directory: ${req.cwd}`,
-    ...(hp === "" ? [] : [`Full captured terminal handoff file: ${hp}`]),
-    ...(req.note === null ? [] : ["", "User handoff note:", req.note]),
-    `\nRecent terminal output from the previous session:\n\`\`\`text\n${excerpt}\n\`\`\`\n\nInspect the current git status/diff in this directory (and the handoff file if needed) to verify state, then continue the work.`,
-  ].join("\n");
-  return { title: req.tabName ?? "Session takeover", cwd: req.cwd, handoffPath: hp, prompt };
-}
-
-async function prepareHandoff(req: Request, rt: Runtime): Promise<PreparedSummary> {
-  if (req.prepared !== null) {
-    return req.note === null || req.prepared.prompt.includes(req.note)
-      ? req.prepared
-      : { ...req.prepared, prompt: `${req.prepared.prompt}\n\nAdditional user handoff note:\n${req.note}` };
-  }
-  return prepareFallbackFromScreen(req, rt);
-}
+const prepareHandoff = (req: Request, rt: Runtime): Promise<PreparedSummary> =>
+  prepareTakeoverHandoff(req, rt, { qualifiedTerminal, bareTerminal });
 
 const makeCtx = (req: Request, rt: Runtime, srcEnv: MachineEnv, dstEnv: MachineEnv) => {
   const checked = async (m: string | null, cwd: string, args: string[], err?: string) => {
@@ -421,7 +391,11 @@ async function migrateAcrossMachines(req: Request, rt: Runtime, report: Reporter
   const finalPrompt = `${rewritten}\n(Session migrated from ${req.machine ?? "local machine"} to ${req.targetMachine ?? "local machine"}; any raw source transcript path above was on the source machine — read ${th}.)`;
   const target = pre.kind === "git" ? (await report("syncing", prepared.title, th), await syncTargetRepo(ctx, pre)) : { top: pre.mappedCwd, cwd: pre.mappedCwd };
   await report("opening", prepared.title, th);
-  const launched = launch(req, { title: prepared.title, prompt: finalPrompt });
+  const resolvedReq = applyCarryOverToRequest(
+    req.launcher === "auto" ? { ...req, launcher: ctx.dstEnv.windows ? ("profile" as const) : ("wrapper" as const) } : req,
+    prepared.artifacts,
+  );
+  const launched = launch(resolvedReq, { title: prepared.title, prompt: finalPrompt });
   const created = await openOnTarget(ctx, target, launched);
   await report("closing", prepared.title, th);
   if (req.splitTab) await rt.closePane({ pane: req.pane });
@@ -439,8 +413,13 @@ export async function takeOverSession(req: Request, rt: Runtime, progress?: (upd
   if (isCrossMachine(req)) return migrateAcrossMachines(req, rt, report);
   await report("preparing", null, null);
   const prepared = await prepareHandoff(req, rt);
+  let resolvedReq = applyCarryOverToRequest(req, prepared.artifacts);
+  if (resolvedReq.launcher === "auto") {
+    const env = await rt.machineEnv(resolvedReq.targetMachine);
+    resolvedReq = { ...resolvedReq, launcher: env.windows ? "profile" : "wrapper" };
+  }
   await report("opening", prepared.title, prepared.handoffPath);
-  const { argv, task, tabTitle } = launch(req, prepared);
+  const { argv, task, tabTitle } = launch(resolvedReq, prepared);
   let opened: NewTabResult;
   if (req.splitTab) {
     const terminal = await rt.splitPane({ direction: "right", pane: req.pane, argv });
@@ -448,7 +427,14 @@ export async function takeOverSession(req: Request, rt: Runtime, progress?: (upd
     await report("closing", prepared.title, prepared.handoffPath);
     await rt.closePane({ pane: req.pane });
   } else {
-    opened = await rt.newTab({ space: req.space, folder: prepared.cwd, name: tabTitle, argv, ...(task === null ? {} : { task }) });
+    opened = await rt.newTab({
+      space: req.space,
+      folder: prepared.cwd,
+      name: tabTitle,
+      argv,
+      ...(task === null ? {} : { task }),
+      ...(req.focus === undefined ? {} : { focus: req.focus }),
+    });
     await report("moving", prepared.title, prepared.handoffPath);
     await rt.moveTab({ ...(opened.tab === null ? {} : { id: opened.tab }), index: req.tabIndex });
     await report("closing", prepared.title, prepared.handoffPath);

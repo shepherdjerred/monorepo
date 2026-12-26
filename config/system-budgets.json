@@ -242,11 +242,11 @@
     "packages/dotfiles": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 22026,
-        "modules": 54,
-        "transitivePairs": 77,
-        "edgesPerModule": 1.09,
-        "exports": 390,
+        "sourceLines": 24324,
+        "modules": 61,
+        "transitivePairs": 99,
+        "edgesPerModule": 1.21,
+        "exports": 449,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 3
@@ -872,11 +872,11 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 105261,
-        "modules": 513,
-        "transitivePairs": 7857,
-        "edgesPerModule": 2.94,
-        "exports": 2768,
+        "sourceLines": 105794,
+        "modules": 515,
+        "transitivePairs": 7871,
+        "edgesPerModule": 2.93,
+        "exports": 2786,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 24

@@ -109,7 +109,7 @@ test("renaming a parked agent and confirming its closure still target that agent
   );
 });
 
-test("agent menu offers Open in Hub, Open Graph panel, and top linked ref from fleetGraph", () => {
+test("agent menu omits Hub, Graph, and worktree items while keeping top linked ref", () => {
   sharedStore.set("agents.fleetGraph", {
     byTerminal: {
       "mac/t1": {
@@ -128,31 +128,20 @@ test("agent menu offers Open in Hub, Open Graph panel, and top linked ref from f
   labels.length = 0;
   const menu = new Menu();
   menu.render();
-  expect(labels).toEqual(
-    expect.arrayContaining(["Open in Hub", "Open Graph panel", "Open #6590"]),
-  );
-
-  runFn.mockClear();
-  menu.choose([
-    "Open Graph panel",
-    "open.graph",
-    { pane: "p1", terminal: address },
-  ]);
-  expect(runFn).toHaveBeenCalledWith("pane.focus", { pane: "p1" });
-  expect(runFn).toHaveBeenCalledWith("layout.select", {
-    stack: "panel-body",
-    child: "graph",
-  });
-  expect(runFn).toHaveBeenCalledWith("layout.show", { id: "panel" });
+  expect(labels).toContain("Open #6590");
+  expect(labels).not.toContain("Open in Hub");
+  expect(labels).not.toContain("Open Graph panel");
+  expect(labels).not.toContain("New worktree");
+  expect(labels).not.toContain("Remove worktree");
 
   execFn.mockClear();
   menu.choose([
-    "Open in Hub",
+    "Open #6590",
     "open.url",
-    { url: "https://hub.tailnet-1a49.ts.net/agents/codex%3Aabc" },
+    { url: "https://github.com/shepherdjerred/monorepo/pull/6590" },
   ]);
   expect(execFn).toHaveBeenCalledWith("open", [
-    "https://hub.tailnet-1a49.ts.net/agents/codex%3Aabc",
+    "https://github.com/shepherdjerred/monorepo/pull/6590",
   ]);
   sharedStore.clear();
 });

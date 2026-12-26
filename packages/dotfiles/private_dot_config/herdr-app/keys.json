@@ -59,6 +59,7 @@
     "ctrl-9": "space.select:9",
     "cmd-shift-x": "my-agents.toggle-exhausted",
     "cmd-shift-o": "mod.open:my-takeover",
+    "cmd-alt-o": "my-agents.bulk-takeover",
     "cmd-ctrl-left": "my-tabs.back",
     "cmd-ctrl-right": "my-tabs.forward"
   },

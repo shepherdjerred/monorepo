@@ -14,6 +14,9 @@ export default recommended({
     "!private_dot_config/herdr-app/mods/my-menu/initiator.js",
     "!private_dot_config/herdr-app/mods/my-spaces/initiator.js",
     "!private_dot_config/herdr-app/mods/my-status/quota-card.js",
+    "!private_dot_config/herdr-app/mods/my-takeover/bulk.js",
+    "!private_dot_config/herdr-app/mods/my-takeover/bulk-ui.js",
+    "!private_dot_config/herdr-app/mods/my-takeover/bulk-sessions.js",
   ],
   overrides: [
     {
@@ -25,7 +28,7 @@ export default recommended({
     },
     {
       // Deployed to ~/bin, where no package.json can define import aliases.
-      files: ["bin/herdr_worktree/*.ts"],
+      files: ["bin/herdr_worktree/*.ts", "bin/takeover/*.ts"],
       rules: { "custom-rules/no-parent-imports": "off" },
     },
     {
@@ -69,6 +72,9 @@ export default recommended({
         "private_dot_config/herdr-app/mods/my-menu/initiator.js",
         "private_dot_config/herdr-app/mods/my-spaces/initiator.js",
         "private_dot_config/herdr-app/mods/my-status/quota-card.js",
+        "private_dot_config/herdr-app/mods/my-takeover/bulk.js",
+        "private_dot_config/herdr-app/mods/my-takeover/bulk-ui.js",
+        "private_dot_config/herdr-app/mods/my-takeover/bulk-sessions.js",
       ],
       rules: {
         "custom-rules/require-ts-extensions": "off",

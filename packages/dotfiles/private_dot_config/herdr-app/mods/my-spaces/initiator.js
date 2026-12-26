@@ -133,7 +133,8 @@ export function machineIconPath(name, info, platform) {
 const LOAD_MAX_AGE_MS = 2 * 60_000;
 
 /**
- * Machine title -> { cpu, memory, pressure, worker }, only for machines that
+ * Machine title -> { cpu, memory, pressure, loadAvg1m, iowaitPct, diskUsedPct,
+ * diskFreeGb, inodeUsedPct, processCount, worker }, only for machines that
  * are online with a reading from the last two minutes. The rest have no data.
  */
 export function machineLoads(workers, readAt, now) {
@@ -148,15 +149,124 @@ export function machineLoads(workers, readAt, now) {
       cpu: w.cpuUtilPct,
       memory: w.memoryUsedPct,
       pressure: w.memoryPressure ?? null,
+      loadAvg1m: w.loadAvg1m ?? null,
+      iowaitPct: w.iowaitPct ?? null,
+      diskUsedPct: w.diskUsedPct ?? null,
+      diskFreeGb: w.diskFreeGb ?? null,
+      inodeUsedPct: w.inodeUsedPct ?? null,
+      processCount: w.processCount ?? null,
       worker: w,
     };
   }
   return loads;
 }
 
+const percent = (n) => `${Math.round(n)}%`;
+
+function formatProcs(n) {
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n));
+}
+
+const HEALTH_CHECKS = [
+  {
+    get: (l) => l.diskUsedPct,
+    crit: 95,
+    warn: 85,
+    fmt: (v) => `Disk ${percent(v)}`,
+  },
+  {
+    get: (l) => (l.diskFreeGb == null ? null : -l.diskFreeGb),
+    crit: -15,
+    warn: -30,
+    fmt: (v) => `Disk ${Math.round(-v)}GB`,
+  },
+  {
+    get: (l) => l.inodeUsedPct,
+    crit: 90,
+    warn: 80,
+    fmt: (v) => `Inodes ${percent(v)}`,
+  },
+  {
+    get: (l) => l.memory,
+    crit: 90,
+    warn: 75,
+    fmt: (v) => `Mem ${percent(v)}`,
+    inline: true,
+  },
+  {
+    get: (l) => l.cpu,
+    crit: 90,
+    warn: 75,
+    fmt: (v) => `CPU ${percent(v)}`,
+    inline: true,
+  },
+  {
+    get: (l) => l.iowaitPct,
+    crit: 40,
+    warn: 20,
+    fmt: (v) => `IO ${percent(v)}`,
+  },
+  {
+    get: (l) => l.processCount,
+    crit: 3500,
+    warn: 2000,
+    fmt: (v) => `Procs ${formatProcs(v)}`,
+  },
+];
+
+const PRESSURE_FINDING = {
+  critical: { level: "critical", label: "Mem critical", badge: true },
+  warn: { level: "warn", label: "Mem tight", badge: true },
+};
+
+function collectHealthFindings(load) {
+  const items = [];
+  const pressure = PRESSURE_FINDING[load.pressure];
+  if (pressure) items.push(pressure);
+  for (const c of HEALTH_CHECKS) {
+    const v = c.get(load);
+    if (v == null) continue;
+    const level = v >= c.crit ? "critical" : v >= c.warn ? "warn" : null;
+    if (level) items.push({ level, label: c.fmt(v), badge: !c.inline });
+  }
+  const cores = load.worker?.cpuCores;
+  if (cores && load.loadAvg1m != null && load.loadAvg1m / cores >= 1.25) {
+    items.push({
+      level: "warn",
+      label: `Load ${(load.loadAvg1m / cores).toFixed(1)}x`,
+      badge: true,
+    });
+  }
+  if (load.worker?.saturated && items.length === 0) {
+    items.push({ level: "warn", label: "Busy", badge: true });
+  }
+  return items;
+}
+
 /**
- * The one of `titles` with the most room: not saturated, no memory pressure,
- * and the lowest of its fuller resource. Null unless two can be compared.
+ * Overall host health and schedulability verdict:
+ * `ok` (room for more tasks), `warn` (tight/busy), or `critical` (avoid scheduling).
+ * `badge` omits CPU/Memory percentages since those are already rendered as inline bars.
+ */
+export function machineHealth(load) {
+  if (!load) return { level: "unknown", badge: null, reasons: [] };
+  const items = collectHealthFindings(load);
+  const critical = items.filter((i) => i.level === "critical");
+  const warn = items.filter((i) => i.level === "warn");
+  const ordered = [...critical, ...warn];
+  if (ordered.length === 0) return { level: "ok", badge: null, reasons: [] };
+  const badge = ordered.find((i) => i.badge)?.label ?? null;
+  return {
+    level: critical.length > 0 ? "critical" : "warn",
+    badge,
+    reasons: ordered.map((i) => i.label),
+  };
+}
+
+/**
+ * The one of `titles` with the most room: healthy (`ok`), not saturated,
+ * no memory pressure, and the lowest of its fuller resource. Null unless two
+ * can be compared.
  */
 export function leastBusy(titles, loads) {
   const known = [...new Set(titles)].filter((title) => loads[title]);
@@ -165,19 +275,40 @@ export function leastBusy(titles, loads) {
   const open = known.filter(
     (title) =>
       !loads[title].worker.saturated &&
-      (loads[title].pressure ?? "normal") === "normal",
+      (loads[title].pressure ?? "normal") === "normal" &&
+      machineHealth(loads[title]).level !== "critical" &&
+      (loads[title].diskUsedPct == null || loads[title].diskUsedPct < 85) &&
+      (loads[title].diskFreeGb == null || loads[title].diskFreeGb > 30),
   );
   return open.sort((a, b) => full(a) - full(b))[0] ?? null;
 }
 
-const percent = (n) => `${Math.round(n)}%`;
-
-function loadDetails({ cpu, memory, pressure, worker }) {
+function loadDetails(load, health) {
+  const { cpu, memory, pressure, worker } = load;
   const free = worker.freeMemoryMb;
+  const verdict =
+    health.level === "critical"
+      ? "At limit — avoid scheduling more tasks here"
+      : health.level === "warn"
+        ? "Busy — consider another host"
+        : "Doing OK — room for more tasks";
+  const diskParts = [
+    load.diskUsedPct != null && `Disk ${percent(load.diskUsedPct)} used`,
+    load.diskFreeGb != null && `${Math.round(load.diskFreeGb)} GB free`,
+    load.inodeUsedPct != null && `Inodes ${percent(load.inodeUsedPct)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const loadStr =
+    load.loadAvg1m == null ? "" : ` · load 1m ${load.loadAvg1m.toFixed(1)}`;
   return [
-    `CPU ${percent(cpu)} busy${worker.cpuCores ? ` of ${worker.cpuCores} cores` : ""}`,
-    `Memory ${percent(memory)} used${free == null ? "" : `, ${Math.round(free / 1024)} GB free`}`,
-    pressure && `Memory pressure: ${pressure}`,
+    verdict,
+    `CPU ${percent(cpu)} busy${worker.cpuCores ? ` of ${worker.cpuCores} cores` : ""}${loadStr}`,
+    `Memory ${percent(memory)} used${free == null ? "" : ` · ${Math.round(free / 1024)} GB free`}${pressure ? ` (${pressure})` : ""}`,
+    diskParts || null,
+    load.iowaitPct != null && `I/O wait ${percent(load.iowaitPct)}`,
+    load.processCount != null &&
+      `Processes: ${load.processCount.toLocaleString()}`,
     worker.activeAgents != null && `${worker.activeAgents} active agents`,
     worker.onBattery === true && "On battery",
   ]
@@ -185,35 +316,85 @@ function loadDetails({ cpu, memory, pressure, worker }) {
     .join("\n");
 }
 
-/** The line under a machine's name. */
+function meterColor(pct, t) {
+  return pct >= 90 ? t.blocked : pct >= 75 ? t.working : t.done;
+}
+
+function miniMeter(ui, t, label, pct) {
+  const fillW = Math.max(
+    2,
+    Math.round((Math.min(100, Math.max(0, pct)) / 100) * 14),
+  );
+  return ui
+    .h_flex()
+    .flex_none()
+    .gap(2)
+    .items_center()
+    .child(ui.div().text_size(9.5).text_color(t.dim).child(label))
+    .child(
+      ui
+        .div()
+        .flex_none()
+        .w(14)
+        .h(3.5)
+        .rounded(2)
+        .bg(t.border)
+        .child(ui.div().h_full().rounded(2).w(fillW).bg(meterColor(pct, t))),
+    )
+    .child(
+      ui
+        .div()
+        .text_size(9.5)
+        .text_color(pct >= 75 ? meterColor(pct, t) : t.muted)
+        .child(percent(pct)),
+    );
+}
+
+export function machineDot(ui, connected, load, t) {
+  let color = t.dim;
+  if (connected) {
+    const level = load ? machineHealth(load).level : "ok";
+    color =
+      level === "critical" ? t.blocked : level === "warn" ? t.working : t.ansi2;
+  }
+  return ui.div().size(6).rounded(3).flex_none().bg(color);
+}
+
+/** Inline health & vitals strip rendered on the machine's header row. */
 export function loadLine(ui, t, { id, load, best }) {
-  const line = ui
+  if (!load) return ui.div();
+  const health = machineHealth(load);
+  const pillColor =
+    health.level === "critical"
+      ? t.blocked
+      : health.level === "warn"
+        ? t.working
+        : t.accent;
+  const pillLabel = health.badge ?? (best ? "Best" : null);
+  return ui
     .h_flex()
     .id(`machine-load-${id}`)
-    .h(18)
     .flex_none()
-    .pl(28)
-    .pr(8)
-    .gap(6)
+    .gap(5)
     .items_center()
-    .text_size(10.5)
-    .text_color(t.dim);
-  if (!load) return line.child("Load: no data");
-  const tight = load.pressure === "warn" || load.pressure === "critical";
-  return line
-    .tooltip(loadDetails(load))
-    .child(`CPU ${percent(load.cpu)} · Mem ${percent(load.memory)}`)
-    .when(tight, (el) =>
+    .text_size(9.5)
+    .text_color(t.dim)
+    .tooltip(loadDetails(load, health))
+    .child(miniMeter(ui, t, "C", load.cpu))
+    .child(miniMeter(ui, t, "M", load.memory))
+    .when(Boolean(pillLabel), (el) =>
       el.child(
         ui
           .div()
-          .text_color(load.pressure === "critical" ? t.blocked : t.working)
-          .child(
-            load.pressure === "critical" ? "Memory critical" : "Memory tight",
-          ),
+          .flex_none()
+          .px(4)
+          .rounded(4)
+          .border(1)
+          .border_color(pillColor)
+          .text_size(9)
+          .font_medium()
+          .text_color(pillColor)
+          .child(pillLabel),
       ),
-    )
-    .when(best, (el) =>
-      el.child(ui.div().text_color(t.accent).child("Least busy")),
     );
 }

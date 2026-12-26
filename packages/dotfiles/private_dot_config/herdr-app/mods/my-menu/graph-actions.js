@@ -1,7 +1,5 @@
 // Connected-graph menu actions and priority sync helpers for my-menu.
 
-const HUB_BASE_URL = "https://hub.tailnet-1a49.ts.net";
-
 const TOP_LINK_ORDER = {
   incident: 0,
   alert: 1,
@@ -75,25 +73,9 @@ export function graphMenuItems(target, fleetGraph, localHost) {
     target?.key,
     localHost,
   );
-  const key = nonEmpty(target?.key) ?? nonEmpty(entry?.key);
   const topRef = topLinkedRef(entry);
-  const actions = [];
-  if (key) {
-    actions.push([
-      "Open in Hub",
-      "open.url",
-      { url: `${HUB_BASE_URL}/agents/${encodeURIComponent(key)}` },
-    ]);
-  }
-  actions.push([
-    "Open Graph panel",
-    "open.graph",
-    { pane: target?.pane ?? null, terminal: target?.address ?? null },
-  ]);
-  if (topRef) {
-    actions.push([`Open ${topRef.label}`, "open.url", { url: topRef.url }]);
-  }
-  return actions;
+  if (!topRef) return [];
+  return [[`Open ${topRef.label}`, "open.url", { url: topRef.url }]];
 }
 
 async function runExecQuiet(execFn, cmd, args) {

@@ -36,16 +36,25 @@ think it counts and ask with the local result.
 
 ## Flow
 
-1. Make the PR by the repo's normal branch and PR rules.
-2. Install or apply the change on the current device first. Run the
-   changed thing's own smoke check, such as its version, help, or status
-   command. Then show Jerred the result and ask if it is OK.
-3. When Jerred says "merge", apply the change on every other device it
-   fits before you merge. Use the table below.
-4. Verify each device, and record one line per device: done, not a fit,
+1. **Keep the repo as source of truth.** Edit dotfiles, Herdr mods, and scripts
+   under `packages/dotfiles` (or `packages/dotfiles-windows`) in your worktree
+   — never edit live files in `~/.config/` or `~/bin/` directly as the source.
+2. **Preview on the current device from your worktree** so Jerred can see live
+   UI/behavior changes before merge:
+   - Dotfiles / Herdr mods: `chezmoi --source <worktree>/packages/dotfiles apply <exact-paths>`
+     (preview with `chezmoi --source <worktree>/packages/dotfiles diff <exact-paths>` first;
+     do not retarget `~/.config/chezmoi` permanently to a worktree, and note that a
+     later `chezmoi apply` from `main` will revert previewed files until merged).
+   - `toolkit` / Brim: `bun run --cwd <worktree>/packages/toolkit install:local`.
+   - Run the changed thing's own smoke check (e.g., `herdr-app check` + `herdr-app shot`,
+     or version/help/status), show Jerred the result, and ask if it is OK.
+3. Make the PR by the repo's normal branch and PR rules.
+4. When Jerred says "merge", apply the change on every other device it
+   fits (after merging, pull `main` on each device so `chezmoi` and `toolkit`
+   build from merged `main`). Use the table below.
+5. Verify each device, and record one line per device: done, not a fit,
    or failed with the exact error. A failed or offline device does not
    block the merge, but you must name it in the PR and in your report.
-5. Merge on Jerred's instruction, and report the per-device result.
 
 ## Apply on each device
 

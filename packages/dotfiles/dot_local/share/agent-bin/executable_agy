@@ -1,3 +1,10 @@
 #!/bin/sh
 # agy, through the agent environment (see agent-exec).
+case "$PWD" in
+  "$HOME/git/monorepo"|"$HOME/git/monorepo/"*|"$HOME/.herdr/worktrees/monorepo/"*)
+    if [ ! -f "$HOME/.gemini/antigravity-cli/settings.json" ] || ! grep -Fq "\"$PWD\"" "$HOME/.gemini/antigravity-cli/settings.json"; then
+      bun "$HOME/.local/share/agy-trust-workspace.ts" "$PWD"
+    fi
+    ;;
+esac
 exec "${0%/*}/agent-exec" agy --dangerously-skip-permissions -- "$@"

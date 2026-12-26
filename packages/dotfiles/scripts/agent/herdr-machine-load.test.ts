@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   allAtLimit,
   leastBusy,
+  machineHealth,
   machineLoads,
 } from "../../private_dot_config/herdr-app/mods/my-spaces/initiator.js";
 
@@ -104,4 +105,60 @@ test("a space hides with its antigravity chat's own pool", () => {
   expect(hidden({ t1: "antigravity-3p" })).toBe(true);
   expect(hidden({ t1: "antigravity-gemini" })).toBe(false);
   expect(hidden({})).toBe(false);
+});
+
+test("machineHealth flags disk, inode, iowait, load, and process concerns and excludes critical hosts from leastBusy", () => {
+  const loads = machineLoads(
+    [
+      {
+        ...worker("macbook", 20, 15),
+        cpuCores: 14,
+        diskUsedPct: 99,
+        diskFreeGb: 11.7,
+        inodeUsedPct: 23,
+        processCount: 1148,
+      },
+      {
+        ...worker("karpathy", 30, 25),
+        cpuCores: 16,
+        diskUsedPct: 55,
+        diskFreeGb: 200,
+        inodeUsedPct: 12,
+        iowaitPct: 24,
+        processCount: 450,
+      },
+      {
+        ...worker("desktop", 45, 40),
+        cpuCores: 16,
+        diskUsedPct: 40,
+        diskFreeGb: 500,
+        processCount: 300,
+      },
+    ],
+    NOW,
+    NOW,
+  );
+  expect(machineHealth(loads["MacBook"])).toMatchObject({
+    level: "critical",
+    badge: "Disk 99%",
+  });
+  expect(machineHealth(loads["Karpathy"])).toMatchObject({
+    level: "warn",
+    badge: "IO 24%",
+  });
+  expect(machineHealth(loads["Windows"])).toMatchObject({
+    level: "ok",
+    badge: null,
+  });
+  // MacBook has lower CPU/Mem than Windows, but 99% disk rules it out.
+  expect(leastBusy(["MacBook", "Windows"], loads)).toBe("Windows");
+});
+
+test("high CPU/Mem sets health level without repeating CPU/Mem in the badge pill", () => {
+  const loads = machineLoads([worker("karpathy", 92, 6)], NOW, NOW);
+  expect(machineHealth(loads["Karpathy"])).toMatchObject({
+    level: "critical",
+    badge: null,
+    reasons: ["CPU 92%"],
+  });
 });

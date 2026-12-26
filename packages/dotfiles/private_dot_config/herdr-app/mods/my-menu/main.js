@@ -368,18 +368,6 @@ function items(p, git) {
           "status",
           { address: tg.address },
         ],
-        ...(git && tg.space
-          ? [["New worktree", "worktree", { space: tg.space, action: "new" }]]
-          : []),
-        ...(git === "linked" && tg.space
-          ? [
-              [
-                "Remove worktree",
-                "worktree",
-                { space: tg.space, action: "remove" },
-              ],
-            ]
-          : []),
         ...(tabPanes > 1 && tg.pane
           ? [["Close pane", "pane.close", { pane: tg.pane }]]
           : []),
@@ -442,7 +430,7 @@ const separates = (list, i) =>
     (list[i][1] === "app.theme" && list[i - 1][1] !== "app.theme"));
 const menuHeight = (p) =>
   p?.viewport ??
-  { agent: 440, subagent: 300, space: 330, tab: 290 }[p?.tab] ??
+  { agent: 340, subagent: 300, space: 330, tab: 290 }[p?.tab] ??
   260;
 
 function confirmClose(command, args, address, label) {
@@ -521,12 +509,7 @@ export default class Menu extends View {
     }
     this.handle.focus();
     const p = props();
-    const spaceId =
-      p?.tab === "space"
-        ? p.target?.id
-        : p?.tab === "agent"
-          ? p.target?.space
-          : null;
+    const spaceId = p?.tab === "space" ? p.target?.id : null;
     // Keep the checkout actions stable until the next menu opens.
     this.git = spaceId ? spaceCheckout(spaceId) : null;
   }
@@ -589,11 +572,6 @@ export default class Menu extends View {
       markAgentHuman(it[2]?.address, hc, notify);
     } else if (it[1] === "open.url") {
       openMenuUrl(it[2]?.url, exec, window?.()?.platform);
-    } else if (it[1] === "open.graph") {
-      if (it[2]?.pane) run("pane.focus", { pane: it[2].pane });
-      else if (it[2]?.terminal) run("pane.focus", { terminal: it[2].terminal });
-      run("layout.select", { stack: "panel-body", child: "graph" });
-      run("layout.show", { id: "panel" });
     } else if (
       isCloseCmd(it[1]) &&
       (p?.tab === "agent" || p?.tab === "subagent")
