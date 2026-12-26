@@ -8,7 +8,7 @@ declare(strict_types=1);
 namespace {
     final class XF
     {
-        public static string $version = '2.3.13';
+        public static string $version = '';
 
         public static function start(string $root): void
         {
@@ -67,13 +67,16 @@ namespace {
                             if ($query !== "SELECT version_string FROM xf_addon WHERE addon_id = 'XF'") {
                                 throw new \RuntimeException('Observation attempted an unexpected query.');
                             }
-                            return '2.3.13';
+                            return \XF::$version;
                         }
                     };
                 }
             };
         }
     }
+
+    // The smoke test passes the version the release's own policy names.
+    XF::$version = (string) getenv('FIXTURE_XENFORO_VERSION');
 }
 
 namespace XF\Install {

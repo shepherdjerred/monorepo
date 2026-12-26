@@ -18,7 +18,11 @@ assert.equal(
 );
 const execute = async (args: string[], env: Record<string, string> = {}) => {
   const child = Bun.spawn(args, {
-    env: { ...Bun.env, ...env },
+    env: {
+      ...Bun.env,
+      FIXTURE_XENFORO_VERSION: forumManifest.xenforoVersion,
+      ...env,
+    },
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -95,7 +99,7 @@ try {
   const expected = {
     schemaVersion: 1,
     state: "installed",
-    xenforoVersion: "2.3.13",
+    xenforoVersion: forumManifest.xenforoVersion,
     bundleSha256: "a".repeat(64),
     maintenance: false,
     releaseLock: false,
@@ -117,7 +121,7 @@ try {
     JSON.parse(
       await execute(["php", "/opt/storm-forum/runtime/installed.php"]),
     ),
-    { state: "installed", xenforoVersion: "2.3.13" },
+    { state: "installed", xenforoVersion: forumManifest.xenforoVersion },
   );
   // The template count reaches the probe as an int or as text.
   const credentials = Object.fromEntries(
