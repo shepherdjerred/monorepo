@@ -19,7 +19,7 @@ import {
   resolveGitHubAppSlug,
 } from "#lib/github-app-token.ts";
 import { z } from "zod";
-import { createActivityObservability } from "#activities/activity-observability.ts";
+import { log } from "#observability/log.ts";
 import { observeMergeMain } from "./merge-main.ts";
 import { maybeAutoRebaseEvictedTrainMembers } from "./merge-bot-rebase.ts";
 import {
@@ -62,7 +62,14 @@ const RECORD_TIMEOUT_MS = 5000;
 /** A request to GitHub may take 30 seconds. Start none that the budget could
  * cut off: main would then wait for a person. */
 const DISPATCH_CUTOFF_MS = 140_000;
-const { jsonLog } = createActivityObservability("merge-train", "merge_train");
+
+function jsonLog(
+  level: "info" | "warning" | "error",
+  message: string,
+  fields: Record<string, unknown> = {},
+): void {
+  log(level, message, { component: "merge-train", ...fields });
+}
 
 function postHubTrain(
   action: "claim?recordsLanding=1" | "result" | "progress",
