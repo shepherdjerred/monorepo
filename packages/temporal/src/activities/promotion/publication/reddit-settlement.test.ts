@@ -5,7 +5,7 @@ import {
   readPromotionState,
   updatePromotionState,
 } from "#activities/promotion/store.ts";
-import { promotionExecutionOutcome } from "#activities/promotion/control/execution-health.ts";
+import { promotionExecutionOutcome } from "./task-contract.ts";
 import { redditFeedOmitsPost } from "./public-receipt.ts";
 import { PromotionTaskJournal } from "./task.ts";
 import type { PromotionTaskResult } from "./task-contract.ts";

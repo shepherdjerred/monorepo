@@ -23,6 +23,7 @@ import {
   PromotionTaskResultSchema,
   PromotionTaskDraftSchema,
   PromotionPreviewDraftSchema,
+  promotionExecutionOutcome,
 } from "./publication/task-contract.ts";
 import { promotionMaintenanceContext } from "./manifest.ts";
 import { promotionPrompt } from "./prompt.ts";
@@ -41,10 +42,7 @@ import {
 } from "./transport.ts";
 import { failPromotionAgent, promotionErrorDetail } from "./agent-failure.ts";
 import { PromotionControlError } from "./control-error.ts";
-import {
-  promotionExecutionOutcome,
-  recordPromotionExecutionHealth,
-} from "./control/execution-health.ts";
+import { recordPromotionExecutionHealth } from "./control/execution-health.ts";
 import { promotionWindow } from "#shared/promotion/cadence.ts";
 import { readPromotionState } from "./store.ts";
 import {

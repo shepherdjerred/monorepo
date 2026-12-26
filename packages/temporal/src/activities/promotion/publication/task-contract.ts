@@ -22,6 +22,13 @@ export const PromotionTaskResultSchema = PromotionAgentResultSchema.extend({
 });
 export type PromotionTaskResult = z.infer<typeof PromotionTaskResultSchema>;
 
+export function promotionExecutionOutcome(result: PromotionTaskResult) {
+  if (result.status === "verified") return "success";
+  // The post was made; its removal is not a fault in this run.
+  if (result.receipt?.status === "filtered") return "skip";
+  return result.status === "deferred" ? "skip" : "failure";
+}
+
 /** The model selects captured nodes; the parent supplies their exact URL/text. */
 export const PromotionTaskDraftSchema = PromotionTaskResultSchema.omit({
   nativeCooldownObserved: true,
