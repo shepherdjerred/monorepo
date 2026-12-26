@@ -267,6 +267,7 @@ public final class TownsPaper {
             new CampLife.Parts(
                 context, towns, state, config.camps(), sealed, config.claims().worlds(), borders));
     campLife.start();
+    var alerting = new LockListener.Alerting(server, context.time());
     var lockListener =
         new LockListener(
             locks,
@@ -277,7 +278,7 @@ public final class TownsPaper {
                 context.scheduler(),
                 services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
                 context.logger()),
-            new LockListener.Alerting(server, context.time()));
+            alerting);
     var drops = new Drops(new NamespacedKey(plugin, "death_drop"));
     var spawnComfort = new SpawnComfort(state, sealed, loaded.spawnSites());
     var areaModes = new AreaMessageModes(new NamespacedKey(plugin, "area_messages"));
@@ -321,6 +322,7 @@ public final class TownsPaper {
                     context.time(),
                     context.hud().actionBars())),
             lockListener,
+            new RedstoneLockListener(locks, alerting),
             new LockHeld(lockListener),
             new LockSettingsListener(
                 loaded.locks(), lockFriends, context.scheduler(), new LookedAtLock(locks)),

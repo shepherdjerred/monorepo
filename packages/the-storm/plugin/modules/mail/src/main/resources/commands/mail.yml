@@ -5,19 +5,19 @@ commands:
     category: social
     page: mail-and-discord
     audience: player
-    summary: "Send and read mail, and collect reward deliveries."
+    summary: "Read and send letters, and collect rewards."
     usage:
       - syntax: "/mail"
-        does: "Open your inbox and reward deliveries."
+        does: "List your letters and rewards. Click [Read] beside a letter to open it."
       - syntax: "/mail send <player> <text>"
         does: "Send a letter, even to an offline player."
       - syntax: "/mail friends <text>"
         does: "Send the same letter to all of your friends."
       - syntax: "/mail read <id>"
-        does: "Read a letter."
+        does: "Open a letter. Clicking [Read] in /mail does this for you."
       - syntax: "/mail reply <id> <text>"
         does: "Reply to a letter."
       - syntax: "/mail delete <id>"
-        does: "Delete a letter."
+        does: "Delete a letter you have finished with."
       - syntax: "/mail claim <id> <option>"
-        does: "Collect a reward delivery with the option shown."
+        does: "Collect a reward. /mail shows the exact command for each one."

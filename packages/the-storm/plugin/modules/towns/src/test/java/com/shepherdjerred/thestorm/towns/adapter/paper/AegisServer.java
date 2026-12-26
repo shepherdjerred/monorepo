@@ -117,6 +117,26 @@ abstract class AegisServer {
     return fail("%s never saw \"%s\"; saw %s", player.getName(), text, seen);
   }
 
+  /** Runs the scheduler until pending lock and town saves have settled. */
+  void tick() {
+    for (var i = 0; i < 5; i++) {
+      server.getScheduler().performOneTick();
+      plugin.awaitSaves();
+    }
+    server.getScheduler().performOneTick();
+  }
+
+  /** Everything {@code player} has been sent since the last look, as plain text. */
+  List<String> messages(PlayerMock player) {
+    var seen = new ArrayList<String>();
+    for (var message = player.nextComponentMessage();
+        message != null;
+        message = player.nextComponentMessage()) {
+      seen.add(plain(message));
+    }
+    return seen;
+  }
+
   <T extends Event> T call(T event) {
     server.getPluginManager().callEvent(event);
     return event;

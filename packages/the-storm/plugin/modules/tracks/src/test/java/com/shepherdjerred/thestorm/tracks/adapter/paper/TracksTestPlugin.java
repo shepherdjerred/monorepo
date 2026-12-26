@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.tracks.adapter.db.JooqTrackStore;
@@ -64,6 +65,7 @@ public class TracksTestPlugin extends JavaPlugin {
         CatalogCommands.class, CatalogCommands.load(TracksTestPlugin.class.getClassLoader()));
     services.provide(PlayerDirectory.class, players);
     services.provide(MoneyFormatter.class, new TestFormatter());
+    services.provide(EarningTips.class, new EarningTips(InstantSource.system()));
     var context =
         new ModuleContext(
             this,

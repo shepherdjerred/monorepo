@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.tracks.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.tracks.adapter.paper.ui.PerkItems;
@@ -47,14 +48,17 @@ public final class TracksPaper {
     permissions.register();
     var replies = new Replies(context.scheduler().mainThread(), context.logger());
     var presenter = new Presenter(config, explanations);
+    var refusals =
+        new Refusals(explanations, context.time(), context.services().require(EarningTips.class));
     var paper =
         new Paper(
             server,
             context.services().require(PlayerDirectory.class),
             replies,
             context.time(),
-            config.confirmWindow());
-    var menus = new PerkMenus(server, useCases, replies, items);
+            config.confirmWindow(),
+            refusals);
+    var menus = new PerkMenus(server, useCases, items, new PerkMenus.Chat(replies, refusals));
     var commands = new PerksCommands(useCases, presenter, paper, menus);
     var plugins = server.getPluginManager();
     plugins.registerEvents(new SessionListener(useCases.sessions(), commands), context.plugin());

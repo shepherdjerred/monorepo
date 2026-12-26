@@ -295,7 +295,7 @@ final class NpcTalkTest {
         .isEqualTo(
             """
             Shopkeeper: level 0 of 5.
-            That costs 1000 crystals, and you have 250 crystals.
+            That costs 1000 crystals, and you have 250 crystals. Quests and selling to shopkeepers earn crystals.
             You trained recently. Come back in 1 hour 30 minutes.\
             """);
     assertThat(screen.buttons()).extracting(button -> button.label()).containsExactly("Close");

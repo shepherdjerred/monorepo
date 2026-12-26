@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.economy.app.EconomyError;
 import com.shepherdjerred.thestorm.economy.app.LedgerWallets;
 import com.shepherdjerred.thestorm.economy.app.Money;
@@ -77,6 +78,7 @@ final class EconomyCommands {
    * @param replies messages and main-thread completion
    * @param names leaderboard names for accounts the ledger has no name for
    * @param ignores whose {@code /pay} notices a recipient does not want; the payment still lands
+   * @param tips how to earn crystals, shown with a player's own balance
    */
   record Paper(
       Server server,
@@ -84,7 +86,8 @@ final class EconomyCommands {
       PlayerDirectory players,
       PlayerNames names,
       ProductAnalytics analytics,
-      IgnoreLookup ignores) {}
+      IgnoreLookup ignores,
+      EarningTips tips) {}
 
   EconomyCommands(LedgerWallets wallets, MoneyFormat format, int baltopSize, Paper paper) {
     this.wallets = wallets;
@@ -227,6 +230,7 @@ final class EconomyCommands {
             sender,
             balances -> {
               sender.sendMessage(Replies.info(EconomyCopy.balanceSelf(listed(balances))));
+              paper.tips().offer(player, player.getUniqueId());
               paper
                   .analytics()
                   .interaction(player.getUniqueId(), ProductAnalytics.Action.BALANCE_VIEWED);

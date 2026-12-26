@@ -43,13 +43,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
-import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
@@ -495,7 +493,7 @@ final class LockListener implements Listener {
     if (service.modes().get(player.getUniqueId()).placementTipShown()) {
       return;
     }
-    player.sendMessage(PlacementTip.message(lock.options()));
+    player.sendMessage(PlacementTip.message(lock.options(), locks.inTown(player.getUniqueId())));
     service.markPlacementTipShown(player.getUniqueId());
   }
 
@@ -672,21 +670,6 @@ final class LockListener implements Listener {
       return "unknown";
     }
     return at.getBlock().getType().name();
-  }
-
-  /** Pre-existing wiring and piston-moved power sources cannot bypass a machine's lock option. */
-  @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-  void onDispense(BlockDispenseEvent event) {
-    if (!locks.mayAutomate(event.getBlock())) {
-      event.setCancelled(true);
-    }
-  }
-
-  @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-  void onCrafterCraft(CrafterCraftEvent event) {
-    if (!locks.mayAutomate(event.getBlock())) {
-      event.setCancelled(true);
-    }
   }
 
   /** Copper golems carry items for nobody's lock, so they never take from or fill a locked one. */

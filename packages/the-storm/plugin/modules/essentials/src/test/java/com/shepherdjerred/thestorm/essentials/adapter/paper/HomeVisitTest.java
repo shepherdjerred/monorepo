@@ -111,6 +111,8 @@ final class HomeVisitTest {
                 unused,
                 visits,
                 new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system()),
+                new com.shepherdjerred.thestorm.economy.app.EarningTips(
                     java.time.InstantSource.system())),
             Duration.ZERO,
             (player, destination) -> arrival.move(player, destination));

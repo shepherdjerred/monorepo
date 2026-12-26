@@ -98,6 +98,8 @@ final class SharedTravelTest {
                     "unused", 0, 64, 0, 0, 0),
                 new com.shepherdjerred.thestorm.core.players.VisitPasses(),
                 new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system()),
+                new com.shepherdjerred.thestorm.economy.app.EarningTips(
                     java.time.InstantSource.system())),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
@@ -122,6 +124,8 @@ final class SharedTravelTest {
                 "unused", 0, 64, 0, 0, 0),
             new com.shepherdjerred.thestorm.core.players.VisitPasses(),
             new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                java.time.InstantSource.system()),
+            new com.shepherdjerred.thestorm.economy.app.EarningTips(
                 java.time.InstantSource.system())),
         Duration.ofSeconds(3),
         (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
@@ -157,6 +161,20 @@ final class SharedTravelTest {
     rtp();
     assertThat(messages(alice)).anyMatch(line -> line.contains("You can teleport again"));
     assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(1940);
+  }
+
+  @Test
+  void aPlayerWhoCannotAffordATripLearnsHowToEarnCrystals() {
+    var bob = harness.server.addPlayer("Bob");
+    bob.setOp(false);
+    messages(bob);
+
+    flow.start(Ticket.self(bob, TeleportKind.HOME, Destination.fixed(landing(), "home")));
+    harness.until(() -> !flow.isBusy(bob.getUniqueId()));
+
+    assertThat(messages(bob))
+        .anyMatch(line -> line.contains("This teleport costs 25 crystals; you have 0."))
+        .anyMatch(line -> line.contains("Earn crystals from Anna's daily reward"));
   }
 
   @Test
@@ -302,6 +320,8 @@ final class SharedTravelTest {
                 newcomerPlaza,
                 new com.shepherdjerred.thestorm.core.players.VisitPasses(),
                 new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system()),
+                new com.shepherdjerred.thestorm.economy.app.EarningTips(
                     java.time.InstantSource.system())),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
@@ -346,6 +366,8 @@ final class SharedTravelTest {
                     "unused", 0, 64, 0, 0, 0),
                 new com.shepherdjerred.thestorm.core.players.VisitPasses(),
                 new com.shepherdjerred.thestorm.core.world.TravelIntents(
+                    java.time.InstantSource.system()),
+                new com.shepherdjerred.thestorm.economy.app.EarningTips(
                     java.time.InstantSource.system())),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));

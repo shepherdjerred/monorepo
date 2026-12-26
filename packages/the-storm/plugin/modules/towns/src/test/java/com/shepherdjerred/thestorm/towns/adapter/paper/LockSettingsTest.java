@@ -94,27 +94,9 @@ final class LockSettingsTest extends AegisServer {
         .useInteractedBlock();
   }
 
-  private void tick() {
-    for (var i = 0; i < 5; i++) {
-      server.getScheduler().performOneTick();
-      plugin.awaitSaves();
-    }
-    server.getScheduler().performOneTick();
-  }
-
   private void settings(String line) {
     assertThat(server.dispatchCommand(alice, "lock settings " + line)).isTrue();
     tick();
-  }
-
-  private List<String> messages(PlayerMock player) {
-    var seen = new ArrayList<String>();
-    for (var message = player.nextComponentMessage();
-        message != null;
-        message = player.nextComponentMessage()) {
-      seen.add(plain(message));
-    }
-    return seen;
   }
 
   private String label(PlayerMock player, int slot) {
@@ -288,9 +270,10 @@ final class LockSettingsTest extends AegisServer {
     assertThat(tip).hasSize(1);
     assertThat(plain(tip.getFirst()))
         .isEqualTo(
-            "[Locks]: Locked for you, your town and your friends. Click to change what auto-locks:"
-                + " /lock settings");
-    assertThat(clickCommands(tip.getFirst())).containsExactly("/lock settings");
+            "[Locks]: Locked for you, your town and your friends. Town and camp mates can open it."
+                + " To stop that, look at it and use /lock share off. Click to change what"
+                + " auto-locks: /lock settings");
+    assertThat(clickCommands(tip.getFirst())).containsExactly("/lock share off", "/lock settings");
 
     assertThat(place(alice, next(), Material.BARREL)).isTrue();
     assertThat(messages(alice)).noneMatch(line -> line.contains("Click to change"));

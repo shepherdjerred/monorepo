@@ -67,10 +67,6 @@ public final class PerkItems {
     return explanations;
   }
 
-  InstantSource time() {
-    return time;
-  }
-
   /** {@code track}'s name in its color. */
   Component name(Track track) {
     return plain(explanations.name(track), color(track));

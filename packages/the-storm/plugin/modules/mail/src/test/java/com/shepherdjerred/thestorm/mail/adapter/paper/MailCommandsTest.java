@@ -37,6 +37,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.random.RandomGenerator;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -169,7 +173,8 @@ final class MailCommandsTest {
     assertThat(delivered)
         .as("batch acceptance owns repeat state; completion must not overwrite newer text")
         .isEmpty();
-    assertThat(amy.nextMessage()).isEqualTo("A letter from Viewer arrived. /mail");
+    assertThat(amy.nextMessage())
+        .isEqualTo("§eA letter from Viewer arrived. Click here or use /mail to read it.");
   }
 
   @Test
@@ -185,7 +190,8 @@ final class MailCommandsTest {
     assertThat(lines)
         .containsExactly(
             "Letter sent to Amy (1).", "Not delivered to: Cy (cannot receive letters).");
-    assertThat(amy.nextMessage()).isEqualTo("A letter from Viewer arrived. /mail");
+    assertThat(amy.nextMessage())
+        .isEqualTo("§eA letter from Viewer arrived. Click here or use /mail to read it.");
   }
 
   @Test
@@ -274,6 +280,20 @@ final class MailCommandsTest {
 
     assertThat(parsed.getReader().canRead()).isFalse();
     assertThat(parsed.getContext().getArguments()).containsKey("text");
+  }
+
+  @Test
+  void theReadButtonLooksClickableAndOpensTheLetter() {
+    var id = UUID.randomUUID();
+    var letter =
+        new Letters.Letter(id, UUID.randomUUID(), "Amy", UUID.randomUUID(), "hi", NOW, false);
+
+    var button = LetterCommands.entry(letter).children().getLast();
+
+    assertThat(button.clickEvent()).isEqualTo(ClickEvent.runCommand("/mail read " + id));
+    assertThat(button.color()).isEqualTo(NamedTextColor.GREEN);
+    assertThat(button.hoverEvent())
+        .isEqualTo(HoverEvent.showText(Component.text("Open this letter from Amy")));
   }
 
   private FriendLetters friendLetters() {

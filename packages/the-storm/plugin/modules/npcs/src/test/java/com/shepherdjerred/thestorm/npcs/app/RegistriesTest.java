@@ -140,7 +140,8 @@ final class RegistriesTest {
             "Governor levels are learned in order; you are level 1.",
             "Governor can't pass your primary track, Mechanic (level 2). Train Mechanic first.",
             "You trained recently. Come back in 5 minutes.",
-            "That costs 500 CR, and you have 20 CR.",
+            "That costs 500 CR, and you have 20 CR."
+                + " Quests and selling to shopkeepers earn crystals.",
             "The price changed while you decided; here is the new offer.",
             "Your training records are still loading. Try again in a moment.",
             "Your training records could not be loaded. Try again shortly.",

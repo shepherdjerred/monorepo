@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.economy.adapter.db.JooqLedgerStore;
 import com.shepherdjerred.thestorm.economy.adapter.paper.EconomyPaper;
 import com.shepherdjerred.thestorm.economy.app.ConfiguredMoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.CrystalRebalance;
+import com.shepherdjerred.thestorm.economy.app.EarningTips;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.LedgerWallets;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
@@ -20,8 +21,8 @@ import java.time.Instant;
 
 /**
  * The economy: balances in every currency, the transfer ledger, the starting balance and the money
- * commands. Publishes {@link Wallets}, {@link PlayerLeaderboard} and {@link MoneyFormatter} for
- * other modules.
+ * commands. Publishes {@link Wallets}, {@link PlayerLeaderboard}, {@link MoneyFormatter} and {@link
+ * EarningTips} for other modules.
  */
 public final class EconomyModule implements StormModule {
 
@@ -54,6 +55,7 @@ public final class EconomyModule implements StormModule {
     context
         .services()
         .provide(EconomyStatsRead.class, new JooqEconomyStatsRead(context.database()));
+    context.services().provide(EarningTips.class, new EarningTips(context.time()));
     EconomyPaper.install(context, wallets, config);
   }
 }

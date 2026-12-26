@@ -6,6 +6,13 @@ balance:
   self: "Balance: {balances}"
   other: "{player} has {balances}."
 
+earn:
+  tip: "Earn crystals from Anna's daily reward, quests, and selling to Spawn shopkeepers: "
+  quests_hover: "Open your quest journal"
+  separator: " · "
+  guide: "How to earn"
+  guide_hover: "Open the crystals guide in your browser"
+
 pay:
   players_only: "Only players can pay; use /eco give instead."
   sent: "You paid {target} {amount}."

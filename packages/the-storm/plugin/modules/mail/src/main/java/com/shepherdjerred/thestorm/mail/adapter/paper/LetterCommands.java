@@ -17,7 +17,6 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -25,6 +24,9 @@ import java.util.function.Consumer;
 import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 
 /** Player-authored text letters, read as books without issuing inventory items. */
@@ -125,20 +127,33 @@ public final class LetterCommands {
                 player,
                 letters.inbox(player.getUniqueId()),
                 inbox -> {
-                  inbox.forEach(letter ->
-                      player.sendMessage(
-                          Component.text(
-                                  letter.read()
-                                      ? MailCopy.letterEntryRead(
-                                          letter.senderName(), letter.sentAt())
-                                      : MailCopy.letterEntryUnread(
-                                          letter.senderName(), letter.sentAt()))
-                              .append(
-                                  Component.text(MailCopy.letterReadButton())
-                                      .clickEvent(
-                                          ClickEvent.runCommand("/mail read " + letter.id())))));
+                  inbox.forEach(letter -> player.sendMessage(entry(letter)));
                   if (inbox.isEmpty()) player.sendMessage(Component.text(MailCopy.letterEmpty()));
                 }));
+  }
+
+  /** A letter's line in the inbox: unread ones stand out, and the button looks clickable. */
+  static Component entry(Letters.Letter letter) {
+    var line =
+        letter.read()
+            ? Component.text(
+                MailCopy.letterEntryRead(letter.senderName(), letter.sentAt()), NamedTextColor.GRAY)
+            : Component.text(
+                MailCopy.letterEntryUnread(letter.senderName(), letter.sentAt()),
+                NamedTextColor.YELLOW);
+    var button =
+        Component.text(MailCopy.letterReadButton(), NamedTextColor.GREEN, TextDecoration.BOLD)
+            .clickEvent(ClickEvent.runCommand("/mail read " + letter.id()))
+            .hoverEvent(
+                HoverEvent.showText(Component.text(MailCopy.letterReadHover(letter.senderName()))));
+    return Component.text().append(line).append(button).build();
+  }
+
+  /** {@code text} as a line that opens the inbox when clicked. */
+  static Component opensInbox(String text) {
+    return Component.text(text, NamedTextColor.YELLOW)
+        .clickEvent(ClickEvent.runCommand("/mail"))
+        .hoverEvent(HoverEvent.showText(Component.text(MailCopy.letterInboxHover())));
   }
 
   public void unread(Player player) {
@@ -151,8 +166,7 @@ public final class LetterCommands {
                 letters.inbox(player.getUniqueId()),
                 inbox -> {
                   var count = inbox.stream().filter(letter -> !letter.read()).count();
-                  if (count > 0)
-                    player.sendMessage(Component.text(MailCopy.letterUnreadNotice(count)));
+                  if (count > 0) player.sendMessage(opensInbox(MailCopy.letterUnreadNotice(count)));
                 }));
   }
 
@@ -232,7 +246,7 @@ public final class LetterCommands {
                   if (actor.isOnline()) actor.sendMessage(Component.text(MailCopy.letterSent()));
                   var online = context.plugin().getServer().getPlayer(recipient);
                   if (online != null)
-                    online.sendMessage(Component.text(MailCopy.letterArrived(letter.senderName())));
+                    online.sendMessage(opensInbox(MailCopy.letterArrived(letter.senderName())));
                 }
               }
             });
@@ -261,19 +275,11 @@ public final class LetterCommands {
             return;
           }
           var letter = found.orElseThrow();
-          var pages = new ArrayList<Component>();
-          var text = letter.text();
-          for (var start = 0; start < text.length(); ) {
-            var remaining = text.codePointCount(start, text.length());
-            var end = text.offsetByCodePoints(start, Math.min(200, remaining));
-            pages.add(Component.text(text.substring(start, end)));
-            start = end;
-          }
           actor.openBook(
               Book.book(
                   Component.text(MailCopy.letterBookTitle()),
                   Component.text(letter.senderName()),
-                  pages));
+                  LetterPages.of(letter.text()).stream().<Component>map(Component::text).toList()));
         });
   }
 
