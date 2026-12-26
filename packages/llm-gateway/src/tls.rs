@@ -1,7 +1,7 @@
 use crate::types::GatewayError;
 use rcgen::{
-    BasicConstraints, Certificate, CertificateParams, DnType, ExtendedKeyUsagePurpose,
-    GeneralSubtree, IsCa, KeyPair, KeyUsagePurpose, NameConstraints,
+    BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, GeneralSubtree, IsCa,
+    Issuer, KeyPair, KeyUsagePurpose, NameConstraints,
 };
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use std::collections::HashMap;
@@ -42,8 +42,7 @@ pub fn is_intercepted_host(host: &str) -> bool {
 
 /// Certificate authority that dynamically signs leaf TLS certificates for intercepted hosts.
 pub struct CertAuthority {
-    ca_cert: Certificate,
-    ca_key: KeyPair,
+    issuer: Issuer<'static, KeyPair>,
     ca_cert_der: CertificateDer<'static>,
     ca_cert_pem: String,
     cache: RwLock<HashMap<String, Arc<rustls::ServerConfig>>>,
@@ -87,16 +86,14 @@ impl CertAuthority {
 
         let ca_key = KeyPair::from_pem(key_pem)
             .map_err(|err| GatewayError::Tls(format!("failed to parse CA key PEM: {err}")))?;
-        let ca_params = CertificateParams::from_ca_cert_pem(cert_pem).map_err(|err| {
+        // Takes the subject and key identifier from the certificate as it is, so clients
+        // that trust this CA keep verifying the leaves.
+        let issuer = Issuer::from_ca_cert_der(&ca_cert_der, ca_key).map_err(|err| {
             GatewayError::Tls(format!("failed to parse CA cert parameters: {err}"))
         })?;
-        let ca_cert = ca_params
-            .self_signed(&ca_key)
-            .map_err(|err| GatewayError::Tls(format!("failed to reconstruct CA issuer: {err}")))?;
 
         Ok(Self {
-            ca_cert,
-            ca_key,
+            issuer,
             ca_cert_der,
             ca_cert_pem: cert_pem.to_owned(),
             cache: RwLock::new(HashMap::new()),
@@ -144,8 +141,7 @@ impl CertAuthority {
         let ca_cert_der = ca_cert.der().clone();
 
         let authority = Self {
-            ca_cert,
-            ca_key,
+            issuer: Issuer::new(params, ca_key),
             ca_cert_der,
             ca_cert_pem: cert_pem.clone(),
             cache: RwLock::new(HashMap::new()),
@@ -214,11 +210,9 @@ impl CertAuthority {
             .distinguished_name
             .push(DnType::CommonName, bare_host);
 
-        let leaf_cert = params
-            .signed_by(&leaf_key, &self.ca_cert, &self.ca_key)
-            .map_err(|err| {
-                GatewayError::Tls(format!("failed to sign leaf cert for {bare_host}: {err}"))
-            })?;
+        let leaf_cert = params.signed_by(&leaf_key, &self.issuer).map_err(|err| {
+            GatewayError::Tls(format!("failed to sign leaf cert for {bare_host}: {err}"))
+        })?;
 
         let leaf_der = leaf_cert.der().clone();
         let key_der = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
@@ -303,11 +297,6 @@ mod tests {
             .next()
             .ok_or("missing CA cert")?;
 
-        let (_, parsed) = rcgen::CertificateParams::from_ca_cert_pem(&cert_pem)
-            .map(|p| (p, true))
-            .map_err(|e| format!("parse ca params: {e}"))?;
-        assert!(parsed);
-
         // Verify raw X.509 extension OID for NameConstraints (2.5.29.30) is present in DER bytes
         // DER OID encoding for 2.5.29.30 is 0x55, 0x1d, 0x1e
         let nc_oid = [0x55_u8, 0x1d, 0x1e];
@@ -316,6 +305,52 @@ mod tests {
             "CA certificate should contain NameConstraints extension"
         );
         let _cfg = ca.server_config_for_host("api.anthropic.com").await?;
+        Ok(())
+    }
+
+    /// A CA this code did not generate, with a key identifier that cannot be derived from
+    /// its key and a subject that is not UTF-8. A client that trusts that exact certificate
+    /// must accept the leaves issued after loading it.
+    #[tokio::test]
+    async fn loaded_ca_issues_leaves_that_chain_to_the_original_certificate()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let key = KeyPair::generate()?;
+        let mut params = CertificateParams::default();
+        params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
+        params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
+        params.key_identifier_method = rcgen::KeyIdMethod::PreSpecified(vec![0x5a; 20]);
+        params.distinguished_name = rcgen::DistinguishedName::new();
+        params.distinguished_name.push(
+            DnType::CommonName,
+            rcgen::DnValue::PrintableString("Existing Proxy CA".try_into()?),
+        );
+        params.name_constraints = Some(NameConstraints {
+            permitted_subtrees: vec![GeneralSubtree::DnsName("api.anthropic.com".to_owned())],
+            excluded_subtrees: Vec::new(),
+        });
+        let original = params.self_signed(&key)?;
+
+        let ca = CertAuthority::from_pem_strs(&original.pem(), &key.serialize_pem())?;
+        assert_eq!(ca.ca_cert_pem(), original.pem());
+        assert_eq!(ca.ca_cert_der(), original.der());
+
+        let mut roots = RootCertStore::empty();
+        roots.add(original.der().clone())?;
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let client = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let server = ca.server_config_for_host("api.anthropic.com").await?;
+
+        let (server_io, client_io) = tokio::io::duplex(16 * 1024);
+        let name = rustls::pki_types::ServerName::try_from("api.anthropic.com")?;
+        let (accepted, connected) = tokio::join!(
+            tokio_rustls::TlsAcceptor::from(server).accept(server_io),
+            tokio_rustls::TlsConnector::from(Arc::new(client)).connect(name, client_io),
+        );
+        accepted?;
+        connected?;
         Ok(())
     }
 }

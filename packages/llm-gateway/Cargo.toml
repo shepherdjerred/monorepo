@@ -2,7 +2,7 @@
 name = "llm-gateway"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.89"
 publish = false
 
 [features]
@@ -17,14 +17,13 @@ chrono = { version = "0.4", features = ["serde"] }
 flate2 = "1.1"
 futures-util = "0.3"
 hex = "0.4"
-hmac = "0.12"
 http = "1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["full"] }
 hyper-util = { version = "0.1", features = ["full"] }
 memchr = "2.8"
 prometheus-client = "0.26"
-rcgen = { version = "0.13", features = ["pem", "x509-parser"] }
+rcgen = { version = "0.14", features = ["pem", "x509-parser"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = [
   "json",
@@ -41,7 +40,7 @@ rustls-pemfile = "2"
 serde = { version = "1.0", features = ["derive"] }
 # Models write structured output in the order of the schema, so objects keep their order.
 serde_json = { version = "1.0", features = ["preserve_order"] }
-sha2 = "0.11"
+sha2 = "0.11.1"
 sqlx = { version = "0.8", default-features = false, features = [
   "runtime-tokio",
   "tls-rustls-ring",
@@ -60,13 +59,12 @@ tokio-rustls = { version = "0.26", default-features = false, features = [
   "logging",
 ] }
 tokio-util = { version = "0.7", features = ["rt"] }
-tokio-tungstenite = { version = "0.26", default-features = false, features = [
+tokio-tungstenite = { version = "0.30", default-features = false, features = [
   "connect",
   "handshake",
   "rustls-tls-webpki-roots",
 ] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["limit", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = [
   "env-filter",
@@ -74,8 +72,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = [
   "json",
   "std",
 ] }
-uuid = { version = "1.11", features = ["v4", "serde"] }
-webpki-roots = "0.26"
+uuid = { version = "1.29", features = ["v4", "serde"] }
+webpki-roots = "1.0"
 
 [dev-dependencies]
 allocation-counter = "0.8.1"
