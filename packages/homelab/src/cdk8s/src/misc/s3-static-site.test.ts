@@ -940,6 +940,8 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
       "cook.sjer.red",
       "webring.sjer.red",
       "cross-compilers.sjer.red",
+      "sjer.red",
+      "better-skill-capped.com",
     ]) {
       const site = staticSites.find((entry) => entry.hostname === hostname);
       const connect = site?.responseHeaders?.["Content-Security-Policy"]
@@ -988,6 +990,7 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
     const expectedDirectives: Record<string, string[]> = {
       "sjer.red": [
         "https://t.sjer.red",
+        "https://logging.sjer.red",
         "https://bugsink.sjer.red",
         "media-src 'self'",
         "worker-src 'self' blob:",
@@ -1006,6 +1009,7 @@ describe("production static-site crawl controls, IndexNow, and CSPs", () => {
       ],
       "better-skill-capped.com": [
         "https://t.sjer.red",
+        "https://logging.sjer.red",
         "https://bugsink.sjer.red",
         "https://ddragon.leagueoflegends.com",
         "https://d20k8dfo6rtj2t.cloudfront.net",
