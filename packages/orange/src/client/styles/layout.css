@@ -184,6 +184,8 @@
 .hn-story-domain {
   margin-left: 4px;
   font-size: calc(var(--hn-text-base) * 0.8);
+  /* Smaller domain type must not grow the title line past --hn-line-base. */
+  line-height: 1;
   color: var(--hn-ink-meta);
 }
 

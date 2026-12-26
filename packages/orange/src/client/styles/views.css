@@ -89,6 +89,10 @@
   vertical-align: bottom;
 }
 
+.hn-note-add-btn svg {
+  display: block;
+}
+
 @media (hover: hover) {
   .hn-note-add-btn {
     opacity: 0;
