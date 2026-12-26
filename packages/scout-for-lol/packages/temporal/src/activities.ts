@@ -51,7 +51,6 @@ import type {
   ScoutFanOutResult,
   ScoutGuardedEffectResult,
   ScoutLakeStagingResult,
-  ScoutLegacyMatchCompletionV2Result,
   ScoutMatchCursorResult,
   ScoutMintedIntentsResult,
   ScoutMatchObservationInput,
@@ -181,9 +180,6 @@ export type ScoutPipelineActivities = {
   readMatchPipelineState: (
     input: ScoutMatchRef,
   ) => Promise<ScoutMatchPipelineStateResult>;
-  readLegacyMatchCompletionV2: (
-    input: ScoutMatchRef,
-  ) => Promise<ScoutLegacyMatchCompletionV2Result>;
   readNotificationIntent: (
     input: ScoutIntentRef,
   ) => Promise<ScoutNotificationIntentResult>;

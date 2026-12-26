@@ -48,18 +48,6 @@ export function createScoutMatchActivities(): ScoutMatchActivities {
           return await readMatchPipelineState(input);
         },
       ),
-    readLegacyMatchCompletionV2: async (input) =>
-      await heartbeatWhile(
-        {
-          riotMatchId: input.riotMatchId,
-          phase: "reading-legacy-match-completion-v2",
-        },
-        async () => {
-          const { readLegacyMatchCompletion } =
-            await import("#src/temporal/match/legacy-completion.ts");
-          return await readLegacyMatchCompletion(input);
-        },
-      ),
     archiveMatchArtifacts: async (input) =>
       await heartbeatWhile(
         { riotMatchId: input.riotMatchId, phase: "archiving-match-v2" },

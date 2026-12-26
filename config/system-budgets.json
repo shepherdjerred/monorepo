@@ -592,16 +592,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 207608,
-        "modules": 1229,
-        "transitivePairs": 126731,
-        "edgesPerModule": 3.79,
-        "exports": 5142,
+        "sourceLines": 208763,
+        "modules": 1236,
+        "transitivePairs": 127965,
+        "edgesPerModule": 3.81,
+        "exports": 5187,
         "entryPoints": 3,
-        "versionedIds": 18,
+        "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": null
+      "reason": "AI-1842: lowered versionedIds 18 -> 16 by deleting legacy-completion; check-system-budgets --write re-measured pre-existing main drift on other metrics"
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",
@@ -676,13 +676,13 @@
     "packages/scout-for-lol/packages/temporal": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9380,
+        "sourceLines": 9359,
         "modules": 40,
         "transitivePairs": 344,
         "edgesPerModule": 3.73,
-        "exports": 655,
+        "exports": 653,
         "entryPoints": 14,
-        "versionedIds": 5,
+        "versionedIds": 2,
         "workspaceDeps": 4
       },
       "reason": null
