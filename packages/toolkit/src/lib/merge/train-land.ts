@@ -15,7 +15,11 @@ import {
   enrichSingleBatchFailureReason,
   shouldDeferEarlyFailureForDisjointLane,
 } from "./train-diagnostics.ts";
-import { triageFailedTrain, type TrainTriageIO } from "./train-triage.ts";
+import {
+  ejectFromTrain,
+  triageFailedTrain,
+  type TrainTriageIO,
+} from "./train-triage.ts";
 import {
   pipelineCiWindow,
   resolveFailedTrainPipeline,
@@ -159,6 +163,11 @@ export async function verifyTrain(
       kind: "pending",
       reason: `Waiting for Woodpecker to start verification on ${work.branchName}`,
     };
+  }
+  const eject = await ejectFromTrain(work, found, io.failedStepLogs);
+  if (eject !== null) {
+    if (eject.kind === "eject") await cleanupStaleTrain(work, io);
+    return eject;
   }
   const { pipeline, url } = found;
   if (["created", "pending", "running"].includes(pipeline.status)) {

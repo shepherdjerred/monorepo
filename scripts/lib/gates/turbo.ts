@@ -47,11 +47,20 @@ export function failedTasks(
   return [...new Set([...broken.map(([task]) => task), ...unrun])].toSorted();
 }
 
-export async function runTasks(
+type TurboRun = {
+  readonly base: string;
+  readonly tasks: readonly string[];
+  /** Pipeline variables on top of the ones every gate gets. */
+  readonly env?: Readonly<Record<string, string>>;
+  /** Also return what the tasks printed. */
+  readonly capture?: boolean;
+};
+
+/** Runs Turbo tasks in `tree` and returns the ids of those that failed. */
+export async function runTurbo(
   tree: string,
-  base: string,
-  tasks: readonly string[],
-): Promise<string[]> {
+  { base, tasks, env: extra = {}, capture = false }: TurboRun,
+): Promise<{ failed: string[]; output: string }> {
   const runs = path.join(tree, ".turbo", "runs");
   await rm(runs, { recursive: true, force: true });
   const env = await rootCheckEnvironment(
@@ -60,10 +69,11 @@ export async function runTasks(
       // Judged like a Merge Train: a written budget row only has to stay within
       // its headroom once main is merged in.
       CI_PIPELINE_EVENT: "push",
+      ...extra,
     },
     tree,
   );
-  await runAllowExit(
+  const { stdout } = await runAllowExit(
     [
       process.execPath,
       "x",
@@ -76,11 +86,27 @@ export async function runTasks(
       "--output-logs=errors-only",
       "--summarize",
     ],
-    { cwd: tree, env: z.record(z.string(), z.string()).parse(env) },
+    {
+      cwd: tree,
+      env: z.record(z.string(), z.string()).parse(env),
+      capture,
+    },
   );
   const [summary] = await readdir(runs);
   if (summary === undefined) {
     throw new Error("turbo wrote no run summary; see its output above");
   }
-  return failedTasks(tasks, await Bun.file(path.join(runs, summary)).json());
+  return {
+    failed: failedTasks(tasks, await Bun.file(path.join(runs, summary)).json()),
+    output: stdout,
+  };
+}
+
+export async function runTasks(
+  tree: string,
+  base: string,
+  tasks: readonly string[],
+): Promise<string[]> {
+  const { failed } = await runTurbo(tree, { base, tasks });
+  return failed;
 }

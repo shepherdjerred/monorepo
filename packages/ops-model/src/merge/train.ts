@@ -59,6 +59,7 @@ export const MergeTrainConfigSchema = z.strictObject({
   speculativeOverlap: z.boolean(),
   trainFirst: z.boolean().default(false),
   flakeRetryEnabled: z.boolean().default(true),
+  ejectEnabled: z.boolean().default(false),
 });
 export type MergeTrainConfig = z.infer<typeof MergeTrainConfigSchema>;
 
@@ -70,6 +71,7 @@ export const DEFAULT_MERGE_TRAIN_CONFIG: MergeTrainConfig = {
   speculativeOverlap: true,
   trainFirst: false,
   flakeRetryEnabled: true,
+  ejectEnabled: false,
 };
 
 export const MergeTrainStateSchema = z.enum([
@@ -100,6 +102,48 @@ export type MergeTrainMemberStatus = z.infer<
   typeof MergeTrainMemberStatusSchema
 >;
 
+/** The CI workflow and step that names which member broke a cheap root gate. */
+export const TRAIN_GATES_STEP = "train-gates";
+const TRAIN_GATES_VERDICT_PREFIX = "TRAIN_GATES_VERDICT ";
+
+const TrainGatesVerdictSchema = z.strictObject({
+  version: z.literal(1),
+  trainSha: sha,
+  /** Members that make a gate fail although main and the members before them pass it. */
+  culprits: z
+    .array(
+      z.strictObject({
+        pr: positive,
+        gate: z.string().min(1).max(100),
+        error: z.string().max(500),
+        fix: z.string().min(1).max(300),
+      }),
+    )
+    .max(MAX_TRAIN_MEMBERS),
+});
+export type TrainGatesVerdict = z.infer<typeof TrainGatesVerdictSchema>;
+
+export function formatTrainGatesVerdict(verdict: TrainGatesVerdict): string {
+  return `${TRAIN_GATES_VERDICT_PREFIX}${JSON.stringify(TrainGatesVerdictSchema.parse(verdict))}`;
+}
+
+/** The verdict a `train-gates` log ends with, or null when it has no usable one. */
+export function parseTrainGatesVerdict(log: string): TrainGatesVerdict | null {
+  const line = log
+    .split("\n")
+    .findLast((candidate) => candidate.startsWith(TRAIN_GATES_VERDICT_PREFIX));
+  if (line === undefined) return null;
+  try {
+    const parsed = TrainGatesVerdictSchema.safeParse(
+      JSON.parse(line.slice(TRAIN_GATES_VERDICT_PREFIX.length)),
+    );
+    return parsed.success ? parsed.data : null;
+  } catch {
+    // Redaction can cut the JSON short. The train then splits as before.
+    return null;
+  }
+}
+
 export const MergeTrainMemberSchema = z.strictObject({
   batchId: MergeIdSchema,
   members: z.array(MergeMemberSchema).min(1).max(15),
@@ -116,6 +160,8 @@ export const MergeTrainStatusSchema = z.strictObject({
   attempt: positive,
   revision: positive,
   flakeRetries: z.int().nonnegative().default(0),
+  /** Automatic re-assemblies after CI ended before any workflow failed. */
+  infraRetries: positive.optional(),
   incidentId: MergeIncidentIdSchema.optional(),
   state: MergeTrainStateSchema,
   baseSha: sha,
@@ -158,6 +204,12 @@ export const MergeTrainWorkSchema = z.strictObject({
   revision: positive,
   flakeRetries: z.int().nonnegative().optional(),
   flakeRetryEnabled: z.boolean().optional(),
+  infraRetries: positive.optional(),
+  /**
+   * Sent only when on: this Hub accepts the `eject` outcome and counts
+   * infrastructure retries apart from `attempt`.
+   */
+  ejectEnabled: z.literal(true).optional(),
   incidentId: MergeIncidentIdSchema.optional(),
   kind: MergeTrainWorkKindSchema,
   baseSha: sha,
@@ -248,7 +300,16 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
     newBaseSha: sha,
     reason,
     flakeRetry: z.boolean().optional(),
+    infraRetry: z.boolean().optional(),
     configError: z.boolean().optional(),
+  }),
+  // Named members leave; the rest re-assemble as one train instead of splitting.
+  z.strictObject({
+    kind: z.literal("eject"),
+    newBaseSha: sha,
+    evicted: z.array(MergeTrainEvictionSchema).min(1).max(MAX_TRAIN_MEMBERS),
+    reason,
+    pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
   }),
   z.strictObject({
     kind: z.literal("landed"),

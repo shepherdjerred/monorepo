@@ -33,6 +33,7 @@ import { scoutSteps } from "#src/pipeline/lanes/scout.ts";
 import { scoutDesignAuditPullRequestSteps } from "#src/pipeline/lanes/scout-design-audit.ts";
 import { siteSteps } from "#src/pipeline/lanes/sites.ts";
 import { prGateSteps } from "#src/pipeline/lanes/pr-gates.ts";
+import { trainGatesStep } from "#src/pipeline/lanes/train-gates.ts";
 import {
   TURBO_CACHE_TOKEN,
   TURBO_REMOTE_CACHE_ENVIRONMENT,
@@ -256,6 +257,9 @@ export function buildPipelineSteps({
     // deliberately unclaimed, so the lane cannot pass here (AI-375). Operators
     // run it through reproduction/pms-runner.
     ...prGateSteps(images),
+    ...(mergeTrainBase === undefined
+      ? []
+      : [trainGatesStep(images, mergeTrainBase)]),
   ];
 
   // Each workflow has its own container and environment. The in-step
