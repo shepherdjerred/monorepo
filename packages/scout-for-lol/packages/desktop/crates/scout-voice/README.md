@@ -55,8 +55,8 @@ downloaded, which it copies instead of fetching. `bun run voice:sherpa-libs`
 (`desktop/scripts/fetch-sherpa-libs.ts`) downloads the archives pinned with
 SHA-256 in `desktop/sherpa-onnx-libs.json` and fails on any mismatch;
 `release:package:*` runs it and sets `SHERPA_ONNX_ARCHIVE_DIR` for the build.
-The pins were taken from the v2.0.1 release assets when first downloaded
-(upstream publishes no checksums). Bumping `sherpa-onnx` means updating the
+The pins come from the release's published `checksum.txt`, which matches the
+GitHub release asset digests. Bumping `sherpa-onnx` means updating the
 version, file names and hashes in that JSON together. A plain `cargo build`
 or `bun run package:*` still uses the unverified download; those are
 development builds.

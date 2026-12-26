@@ -1,10 +1,10 @@
 {
-  "version": "2.0.1",
-  "baseUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1",
+  "version": "2.0.3",
+  "baseUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3",
   "archives": {
-    "sherpa-onnx-v2.0.1-win-x64-static-MT-Release-lib.tar.bz2": "23e7b986b197eda0bbc47ff3d7d5c87afd6ef2b9077214ba26b0f1ec52ef0e66",
-    "sherpa-onnx-v2.0.1-win-arm64-static-MT-Release-lib.tar.bz2": "ef118817dcf0a585974159855ff8b2a0f4c8069a158766dfd92a5f702b0173be",
-    "sherpa-onnx-v2.0.1-osx-x64-static-lib.tar.bz2": "6a3cb3c14104d3a02e7b2a6cd5621f590b14892cce7d0bc0935f7655ef518938",
-    "sherpa-onnx-v2.0.1-osx-arm64-static-lib.tar.bz2": "d7a9b14f337958e7373c8c650f046df33d210bbaff2f33cb8322dda663ee5e1c"
+    "sherpa-onnx-v2.0.3-win-x64-static-MT-Release-lib.tar.bz2": "2dfaeacf899e8d21584caab54a55933b481b5dccbb3615e92daecc6f0618e781",
+    "sherpa-onnx-v2.0.3-win-arm64-static-MT-Release-lib.tar.bz2": "5496543fcb89da9cfadb7115669d55677adc35e5e823e0858de2af826e74768c",
+    "sherpa-onnx-v2.0.3-osx-x64-static-lib.tar.bz2": "aa2669f175bc3b496788308e211e1bbb792ca7ba654f79db69bf20bef1d597a0",
+    "sherpa-onnx-v2.0.3-osx-arm64-static-lib.tar.bz2": "c86468ad8f79b679550f0865cc1a67747f58b8cc8780623ed7d8367fd4b541a3"
   }
 }
