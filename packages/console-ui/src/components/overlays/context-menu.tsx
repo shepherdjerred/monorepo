@@ -78,10 +78,11 @@ const RELEASE_SLOP = 12;
 type Point = { readonly x: number; readonly y: number };
 
 /**
- * Lifting the finger after a long press clicks the menu that just opened
- * under it, at the point it was pressed. That click is not a choice: until
- * the next press or key, mouse input at that point is stopped before the
- * items see it.
+ * Lifting the finger after a long press moves the emulated mouse to, and
+ * clicks, the menu that just opened under it, at the point it was pressed.
+ * Neither is a choice: the click would run an item, and the move would open
+ * a submenu as if hovered. Until the next press or key, mouse input at that
+ * point is stopped before the items see it.
  */
 function useReleaseGuard(): {
   readonly arm: (point: Point | undefined) => void;
@@ -109,6 +110,7 @@ function useReleaseGuard(): {
     handlers: {
       onPointerDownCapture: disarm,
       onKeyDownCapture: disarm,
+      onMouseMoveCapture: stop,
       onMouseDownCapture: stop,
       onMouseUpCapture: stop,
       onClickCapture: stop,

@@ -74,6 +74,7 @@ export function MenuPopupFrame({
     HTMLAttributes<HTMLDivElement>,
     | "onPointerDownCapture"
     | "onKeyDownCapture"
+    | "onMouseMoveCapture"
     | "onMouseDownCapture"
     | "onMouseUpCapture"
     | "onClickCapture"
