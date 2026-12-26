@@ -3,6 +3,7 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import {
   authorizeRequester,
+  RECORDED_ACCESS_MAX_AGE_MS,
   REQUESTER_ACCESS_MAX_AGE_MS,
 } from "#infrastructure/requester-authorization.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
@@ -76,6 +77,7 @@ async function sponsorship(
   mediaIds: string[],
   sponsorId: string,
   commandUserId: string,
+  recordedAttemptId?: string,
 ) {
   const db = cluster.database;
   const [primary] = mediaIds;
@@ -101,6 +103,7 @@ async function sponsorship(
       sponsorRequestId: request.id,
       operationId: operation.id,
       mediaIds,
+      ...(recordedAttemptId === undefined ? {} : { recordedAttemptId }),
     });
 }
 
@@ -222,6 +225,30 @@ test.each(["sponsor", "owner"] as const)(
     });
   },
 );
+
+test("a download approved earlier outlasts a long import, but not a revoked account", async () => {
+  const db = cluster.database;
+  const sponsor = await account("member");
+  const owner = await account("owner");
+  const authorize = await sponsorship(
+    await season(1),
+    sponsor.id,
+    owner.id,
+    crypto.randomUUID(),
+  );
+  const verified = async (verifiedAt: Date | null) => {
+    await db.plexIdentityMapping.updateMany({
+      where: { userId: { in: [sponsor.id, owner.id] } },
+      data: { verifiedAt },
+    });
+  };
+  await verified(new Date(Date.now() - REQUESTER_ACCESS_MAX_AGE_MS - 1000));
+  await expect(db.$transaction(authorize)).resolves.toBeUndefined();
+  await verified(new Date(Date.now() - RECORDED_ACCESS_MAX_AGE_MS - 1000));
+  await expect(db.$transaction(authorize)).rejects.toMatchObject(denied);
+  await verified(null);
+  await expect(db.$transaction(authorize)).rejects.toMatchObject(denied);
+});
 
 test("an authorized member cannot stand in for the owner", async () => {
   const sponsor = await account("member");

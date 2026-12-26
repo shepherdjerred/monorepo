@@ -3,11 +3,14 @@ import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 
 export const REQUESTER_ACCESS_MAX_AGE_MS = 300_000;
+/** The file worker cannot ask Plex again, and a large import takes many minutes. */
+export const RECORDED_ACCESS_MAX_AGE_MS = 3_600_000;
 
 type RequesterScope = {
   kind: "movie" | "series" | "season" | "episode";
   serverMachineId?: string;
   sectionId?: string;
+  maximumAgeMs?: number;
 };
 
 /** One actor and target profile, share-locked and read in the caller's transaction. */
@@ -56,6 +59,15 @@ export async function lockRequester(
   return { currentActor, targetUserId, mapping };
 }
 
+function verifiedWithin(
+  verifiedAt: Date | null,
+  maximumAgeMs = REQUESTER_ACCESS_MAX_AGE_MS,
+): boolean {
+  if (verifiedAt === null) return false;
+  const age = Date.now() - verifiedAt.getTime();
+  return age >= 0 && age <= maximumAgeMs;
+}
+
 /** Call once per media item: the library and the age of the evidence are both checked here. */
 export function requireRequesterAccess(
   requester: LockedRequester,
@@ -71,10 +83,8 @@ export function requireRequesterAccess(
     );
   if (
     mapping?.serverMachineId !== settings.serverMachineId ||
-    mapping.verifiedAt === null ||
+    !verifiedWithin(mapping.verifiedAt, settings.maximumAgeMs) ||
     (personal && mapping.plexRestricted) ||
-    mapping.verifiedAt.getTime() > Date.now() ||
-    Date.now() - mapping.verifiedAt.getTime() > REQUESTER_ACCESS_MAX_AGE_MS ||
     !mapping.permittedMediaKinds.includes(
       settings.kind === "movie" ? "movie" : "series",
     ) ||
