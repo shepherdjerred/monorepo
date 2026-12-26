@@ -7,6 +7,7 @@ import {
 } from "./html-parser-forms.ts";
 import {
   detectHnPageError,
+  detectHnWriteRejection,
   extractFaveLink,
   extractHideLink,
   extractItemIdsFromList,
@@ -150,6 +151,11 @@ describe("list, user, error, and cookie extractors", () => {
       karma: 1248,
     });
     expect(
+      extractLoggedInUsername(
+        '<a id="me" href="user?id=bob">bob</a> (-5) | logout',
+      ),
+    ).toEqual({ username: "bob", karma: -5 });
+    expect(
       extractLoggedInUsername('<a id="me" href="user?id=bob">bob</a> | logout'),
     ).toEqual({ username: "bob", karma: null });
     expect(
@@ -176,6 +182,17 @@ describe("list, user, error, and cookie extractors", () => {
     expect(detectHnPageError("Too many requests", 429)).toBe("rate_limited");
     expect(detectHnPageError("Forbidden", 403)).toBe("rate_limited");
     expect(detectHnPageError(ITEM_PAGE_HTML, 200)).toBeNull();
+    expect(
+      detectHnWriteRejection(
+        "<html><body>That item can't be edited.</body></html>",
+      ),
+    ).toBe("can't be edited");
+    expect(
+      detectHnWriteRejection(
+        "<html><body>That item can't be deleted.</body></html>",
+      ),
+    ).toBe("can't be deleted");
+    expect(detectHnWriteRejection(ITEM_PAGE_HTML)).toBeNull();
   });
 
   test("ignores error phrases written by users on story and comment pages", () => {

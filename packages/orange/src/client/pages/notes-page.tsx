@@ -81,6 +81,14 @@ export default function NotesPage(props: {
     }),
   );
 
+  if (props.viewer === undefined) {
+    return (
+      <div className="hn-loading-box" role="status">
+        Loading…
+      </div>
+    );
+  }
+
   if (!authenticated) {
     return (
       <div className="hn-block">

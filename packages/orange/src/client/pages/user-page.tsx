@@ -149,6 +149,7 @@ export default function UserPage(props: {
                           <Link
                             to="/item/$id"
                             params={{ id: String(hit.storyId) }}
+                            hash={`c-${String(hit.id)}`}
                           >
                             {hit.storyTitle ?? `Story #${String(hit.storyId)}`}
                           </Link>

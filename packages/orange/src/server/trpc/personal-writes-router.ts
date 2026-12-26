@@ -80,9 +80,12 @@ async function executeHnWrite<T>(
     deps.analytics.trackProxyWrite(account.id, actionName, "ok");
     return result;
   } catch (error) {
+    const isRateLimited =
+      (error instanceof HnProxyError && error.code === "HN_RATE_LIMITED") ||
+      (error instanceof TRPCError && error.code === "TOO_MANY_REQUESTS");
     const outcome = deps.proxy.isCircuitOpen()
       ? "circuit_open"
-      : error instanceof HnProxyError && error.code === "HN_RATE_LIMITED"
+      : isRateLimited
         ? "rate_limited"
         : "error";
     deps.analytics.trackProxyWrite(account.id, actionName, outcome);
@@ -212,7 +215,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
     submit: authedProcedure
       .input(
         z.object({
-          title: z.string().trim().min(1).max(120),
+          title: z.string().trim().min(1).max(80),
           url: z.url().optional(),
           text: z.string().trim().max(16_000).optional(),
         }),

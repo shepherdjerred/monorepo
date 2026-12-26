@@ -70,11 +70,18 @@ export function FeedPage(props: {
               actions={actions}
             />
 
-            {feed.hasMore && (
+            {(feed.page > 1 || feed.hasMore) && (
               <div className="hn-pagination">
-                <Link to={path} search={{ page: feed.page + 1 }}>
-                  More
-                </Link>
+                {feed.page > 1 && (
+                  <Link to={path} rel="prev" search={{ page: feed.page - 1 }}>
+                    Previous
+                  </Link>
+                )}
+                {feed.hasMore && (
+                  <Link to={path} rel="next" search={{ page: feed.page + 1 }}>
+                    More
+                  </Link>
+                )}
               </div>
             )}
           </>

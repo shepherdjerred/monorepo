@@ -1,4 +1,8 @@
-import { detectHnPageError, extractLoggedInUsername } from "./html-parser.ts";
+import {
+  detectHnPageError,
+  detectHnWriteRejection,
+  extractLoggedInUsername,
+} from "./html-parser.ts";
 import type { HnProxyRateLimiter, LimitDecision } from "./rate-limit.ts";
 import { HnProxyError } from "./types.ts";
 
@@ -119,6 +123,17 @@ export function assertActionSucceeded(
       "Hacker News session expired",
       { fallbackUrl },
     );
+  }
+  if (outcome.status === 200) {
+    const rejection = detectHnWriteRejection(outcome.body);
+    if (rejection !== null) {
+      onMetric?.(action, "action_unavailable");
+      throw new HnProxyError(
+        "HN_ACTION_UNAVAILABLE",
+        `Hacker News rejected "${action}": ${rejection}`,
+        { fallbackUrl },
+      );
+    }
   }
 }
 

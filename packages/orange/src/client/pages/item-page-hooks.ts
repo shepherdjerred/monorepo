@@ -1,10 +1,29 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { hnItemUrl } from "@shepherdjerred/orange/shared/links.ts";
-import type { StoryDetail } from "@shepherdjerred/orange/shared/types.ts";
+import type {
+  CommentNode,
+  StoryDetail,
+} from "@shepherdjerred/orange/shared/types.ts";
 import type { CommentActions } from "@shepherdjerred/orange/client/components/comment-item.tsx";
 import { useKeyboardShortcuts } from "@shepherdjerred/orange/client/lib/keyboard.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
+
+function findAncestorIds(
+  comments: readonly CommentNode[],
+  targetId: number,
+  trail: readonly number[] = [],
+): readonly number[] | null {
+  for (const comment of comments) {
+    if (comment.id === targetId) return trail;
+    const nested = findAncestorIds(comment.children, targetId, [
+      ...trail,
+      comment.id,
+    ]);
+    if (nested !== null) return nested;
+  }
+  return null;
+}
 
 function jumpToComment(commentId: number): void {
   const el = document.querySelector(`#c-${String(commentId)}`);
@@ -25,6 +44,7 @@ export function useItemMutations(itemId: number) {
         queryKey: trpc.items.detail.queryKey({ id: itemId }),
       });
       void queryClient.invalidateQueries({ queryKey: trpc.feeds.pathKey() });
+      void queryClient.invalidateQueries({ queryKey: trpc.library.pathKey() });
     },
     onError: (err: { readonly message: string }) => {
       setActionError(err.message);
@@ -102,12 +122,28 @@ export function useThreadNavigation(detail: StoryDetail | null | undefined) {
     focusRootAt(Math.min(rootComments.length - 1, focusedRootIdx + 1));
   };
 
+  const revealAndJump = (targetId: number) => {
+    const ancestors = findAncestorIds(rootComments, targetId);
+    if (ancestors?.some((id) => collapsedIds.has(id)) === true) {
+      setCollapsedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ancestors) next.delete(id);
+        return next;
+      });
+      requestAnimationFrame(() => {
+        jumpToComment(targetId);
+      });
+      return;
+    }
+    jumpToComment(targetId);
+  };
+
   const jumpNextNew = () => {
     if (newCommentIds.length === 0) return;
     const nextIdx = (newCommentCursor + 1) % newCommentIds.length;
     setNewCommentCursor(nextIdx);
     const targetId = newCommentIds[nextIdx];
-    if (targetId !== undefined) jumpToComment(targetId);
+    if (targetId !== undefined) revealAndJump(targetId);
   };
 
   const shortcuts = useMemo(
@@ -121,6 +157,7 @@ export function useThreadNavigation(detail: StoryDetail | null | undefined) {
     }),
     [
       rootComments,
+      collapsedIds,
       focusedRootIdx,
       focusedCommentId,
       newCommentIds,
@@ -134,6 +171,7 @@ export function useThreadNavigation(detail: StoryDetail | null | undefined) {
     focusedCommentId,
     toggleCollapse,
     jumpNextNew,
+    revealAndJump,
   };
 }
 
@@ -198,6 +236,6 @@ export function createCommentActions(params: {
         storyId: detail.id,
       });
     },
-    onJumpTo: jumpToComment,
+    onJumpTo: nav.revealAndJump,
   };
 }

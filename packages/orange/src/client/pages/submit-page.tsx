@@ -33,7 +33,15 @@ export default function SubmitPage(props: {
     }),
   );
 
-  if (props.viewer?.authenticated !== true) {
+  if (props.viewer === undefined) {
+    return (
+      <div className="hn-loading-box" role="status">
+        Loading…
+      </div>
+    );
+  }
+
+  if (!props.viewer.authenticated) {
     return (
       <div className="hn-block">
         <PageTitle name="Submit" />
@@ -85,12 +93,14 @@ export default function SubmitPage(props: {
         }}
       >
         <div className="hn-field">
-          <label htmlFor="submit-title">Title</label>
+          <label htmlFor="submit-title">
+            Title <span className="hn-hint">({String(title.length)}/80)</span>
+          </label>
           <input
             id="submit-title"
             type="text"
             required
-            maxLength={120}
+            maxLength={80}
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);

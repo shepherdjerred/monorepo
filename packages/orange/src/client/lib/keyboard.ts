@@ -15,15 +15,17 @@ export function openStoryTarget(
   story: { readonly id: number; readonly url: string | null },
   xMirrorPreference: XMirrorPreference,
   openItem: (id: string) => void,
+  openExternalInNewTab = true,
 ): void {
   if (story.url === null) {
     openItem(String(story.id));
   } else {
-    globalThis.open(
-      rewriteXUrl(story.url, xMirrorPreference),
-      "_blank",
-      "noopener,noreferrer",
-    );
+    const href = rewriteXUrl(story.url, xMirrorPreference);
+    if (openExternalInNewTab) {
+      globalThis.open(href, "_blank", "noopener,noreferrer");
+    } else {
+      globalThis.location.assign(href);
+    }
   }
 }
 
@@ -36,6 +38,9 @@ export function useKeyboardShortcuts(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isEditableTarget(event.target)) return;
+      if (document.querySelector("dialog[open], [role='dialog']") !== null) {
+        return;
+      }
       // Enter on a focused link or button activates that control.
       if (
         event.key === "Enter" &&

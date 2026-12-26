@@ -23,23 +23,37 @@ function SearchFilterBar(props: {
   const searched = {
     q: props.search.q,
     author: props.search.author ?? "",
+    minPoints:
+      props.search.minPoints === undefined
+        ? ""
+        : String(props.search.minPoints),
   };
   const [draft, setDraft] = useState({ searched, ...searched });
   const isCurrent =
     draft.searched.q === searched.q &&
-    draft.searched.author === searched.author;
-  const { q, author } = isCurrent ? draft : searched;
+    draft.searched.author === searched.author &&
+    draft.searched.minPoints === searched.minPoints;
+  const { q, author, minPoints } = isCurrent ? draft : searched;
 
   return (
     <form
       className="hn-block"
       onSubmit={(event) => {
         event.preventDefault();
-        const next = { q: q.trim(), author: author.trim() };
+        const next = {
+          q: q.trim(),
+          author: author.trim(),
+          minPoints: minPoints.trim(),
+        };
+        const parsedMinPoints =
+          next.minPoints.length > 0 && /^\d+$/u.test(next.minPoints)
+            ? Number.parseInt(next.minPoints, 10)
+            : undefined;
         setDraft({ searched: next, ...next });
         props.onUpdateSearch({
           q: next.q,
           author: next.author.length > 0 ? next.author : undefined,
+          minPoints: parsedMinPoints,
           page: 0,
         });
       }}
@@ -52,7 +66,7 @@ function SearchFilterBar(props: {
           placeholder="Search stories, comments, domains…"
           value={q}
           onChange={(e) => {
-            setDraft({ searched, q: e.target.value, author });
+            setDraft({ searched, q: e.target.value, author, minPoints });
           }}
         />
         <button type="submit" className="hn-btn">
@@ -118,7 +132,22 @@ function SearchFilterBar(props: {
             placeholder="username"
             value={author}
             onChange={(e) => {
-              setDraft({ searched, q, author: e.target.value });
+              setDraft({ searched, q, author: e.target.value, minPoints });
+            }}
+          />
+        </label>
+
+        <label>
+          Min points:{" "}
+          <input
+            type="number"
+            min={0}
+            max={100_000}
+            size={6}
+            placeholder="any"
+            value={minPoints}
+            onChange={(e) => {
+              setDraft({ searched, q, author, minPoints: e.target.value });
             }}
           />
         </label>
@@ -183,7 +212,11 @@ function SearchCommentHit(props: {
         {hit.storyId !== null && (
           <>
             <span>on</span>
-            <Link to="/item/$id" params={{ id: String(hit.storyId) }}>
+            <Link
+              to="/item/$id"
+              params={{ id: String(hit.storyId) }}
+              hash={`c-${String(hit.id)}`}
+            >
               {hit.storyTitle ?? `Story #${String(hit.storyId)}`}
             </Link>
           </>
@@ -260,24 +293,22 @@ export default function SearchPage(props: {
 
             <div className="hn-pagination">
               {results.page > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSearch({ page: results.page - 1 });
-                  }}
+                <Link
+                  to="/search"
+                  rel="prev"
+                  search={{ ...props.search, page: results.page - 1 }}
                 >
                   Previous
-                </button>
+                </Link>
               )}
-              {results.page + 1 < results.nbPages && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSearch({ page: results.page + 1 });
-                  }}
+              {results.page + 1 < Math.min(results.nbPages, 51) && (
+                <Link
+                  to="/search"
+                  rel="next"
+                  search={{ ...props.search, page: results.page + 1 }}
                 >
                   More
-                </button>
+                </Link>
               )}
             </div>
           </>
