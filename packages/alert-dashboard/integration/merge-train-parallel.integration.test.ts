@@ -97,6 +97,51 @@ test("both halves of a split verify at once when two trains are allowed, and one
   expect(other.siblingLandedTip).toBe(commit1);
 });
 
+test("a root hint sends the other batches through CI together and verifies the named batch separately", async () => {
+  await using fx = await setup({ maxParallelTrains: 2 });
+  const batches = await queueForTrain(fx, [311, 312, 313, 314]);
+  await assembled(fx, await claim(fx, "MT-1", "assemble"));
+  await fx.expireLease("MT-1");
+  const work = await fx.claimTrain("?recordsLanding=1&splitHints=1");
+  if (!work) throw new Error("Expected root verification");
+  expect(work).toMatchObject({
+    id: "MT-1",
+    kind: "verify",
+    splitHintsEnabled: true,
+  });
+  const failed = await fx.reportTrain(work, {
+    kind: "ci-failed",
+    reason: "Combined verification failed",
+    isolateBatchId: "MB-2",
+  });
+  expect(failed.state).toBe("bisected");
+  for (const batch of batches) {
+    expect(await fx.readBatch(batch.id)).toMatchObject({
+      state: "queued",
+      trainId: batch.id === "MB-2" ? "MT-3" : "MT-2",
+    });
+  }
+  for (const id of ["MT-2", "MT-3"]) {
+    await assembled(fx, await claim(fx, id, "assemble"));
+  }
+  await fx.expireLease("MT-2");
+  const rest = await claim(fx, "MT-2", "verify");
+  expect(rest.members.map((m) => m.batchId)).toEqual(["MB-1", "MB-3", "MB-4"]);
+  await fx.expireLease("MT-3");
+  const alone = await claim(fx, "MT-3", "verify");
+  expect(alone).not.toHaveProperty("splitHintsEnabled");
+  expect(alone.members.map((m) => m.batchId)).toEqual(["MB-2"]);
+
+  // A second hint would leave two together. This child instead halves normally.
+  await fx.reportTrain(rest, {
+    kind: "ci-failed",
+    reason: "Failed again",
+    isolateBatchId: "MB-3",
+  });
+  const left = await claim(fx, "MT-4", "assemble");
+  expect(left.members.map((m) => m.batchId)).toEqual(["MB-1"]);
+});
+
 test.each(["assembling", "verifying"])(
   "the split takes the first slot and one fresh FIFO stack takes the second while the split is %s",
   async (phase) => {

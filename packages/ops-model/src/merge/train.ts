@@ -213,6 +213,8 @@ export const MergeTrainWorkSchema = z.strictObject({
    * infrastructure retries apart from `attempt`.
    */
   ejectEnabled: z.literal(true).optional(),
+  /** Both Hub and the claiming worker accept advisory split hints. */
+  splitHintsEnabled: z.literal(true).optional(),
   incidentId: MergeIncidentIdSchema.optional(),
   kind: MergeTrainWorkKindSchema,
   baseSha: sha,
@@ -292,6 +294,8 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("ci-failed"),
+    /** Verify this entire batch separately. A hint never rejects a PR. */
+    isolateBatchId: MergeIdSchema.optional(),
     reason,
     pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
     ci: z

@@ -122,6 +122,9 @@ async function handleRunningTrainPipeline(
   const baseReason = `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`;
   return {
     kind: "ci-failed",
+    ...(triage.isolateBatchId === undefined
+      ? {}
+      : { isolateBatchId: triage.isolateBatchId }),
     reason: await enrichSingleBatchFailureReason(
       work,
       `${baseReason}${triage.note}`,

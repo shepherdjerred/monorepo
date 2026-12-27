@@ -123,6 +123,27 @@ describe.each(["running", "failure"] as const)(
       expect(JSON.stringify(outcome)).not.toContain("culprit");
     });
 
+    test("only suggests isolation to a compatible Hub on a multi-batch failure", async () => {
+      const enabled = { splitHintsEnabled: true } as const;
+      const outcome = await runMergeTrainWork(
+        work([1, 2, 3], enabled),
+        io(status, LINT_LOG),
+      );
+      expect(outcome).toMatchObject({
+        kind: "ci-failed",
+        isolateBatchId: "MB-1",
+      });
+      for (const request of [
+        work([1, 2, 3]),
+        work([1, 2], enabled),
+        work([1, 2, 3], { ...enabled, incidentId: "INC-216" }),
+      ]) {
+        expect(
+          await runMergeTrainWork(request, io(status, LINT_LOG)),
+        ).not.toHaveProperty("isolateBatchId");
+      }
+    });
+
     test("names the likely culprit without evicting it", async () => {
       expect(
         await runMergeTrainWork(work([1, 2]), io(status, LINT_LOG)),

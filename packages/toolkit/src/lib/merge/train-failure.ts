@@ -20,6 +20,11 @@ export type TrainFailureBatch = {
 export type TrainFailureVerdict =
   | { readonly kind: "retry" }
   | {
+      readonly kind: "split";
+      readonly batchId: string;
+      readonly evidence: string;
+    }
+  | {
       readonly kind: "culprit";
       readonly batchId: string;
       readonly pr: number;
@@ -317,6 +322,44 @@ function ranOutOfTime(step: TrainFailedStep): boolean {
   );
 }
 
+// Aggregate coverage can change through imports. A single scripts author is
+// worth testing separately, never enough evidence to blame or evict them.
+function coverageSplit(
+  tasks: readonly FailedTask[],
+  batches: readonly TrainFailureBatch[],
+): TrainFailureVerdict | undefined {
+  const [task] = tasks;
+  if (
+    tasks.length !== 1 ||
+    task?.id !== "//#script-coverage" ||
+    batches.length < 3
+  )
+    return;
+  const runs = task.lines.filter((line) =>
+    line.startsWith("Checking migrated scripts in "),
+  );
+  if (
+    runs.length !== 1 ||
+    runs[0]?.trim() !== "Checking migrated scripts in scripts" ||
+    !task.lines.some((line) =>
+      /^ERROR: Coverage for (?:functions|lines|statements|branches) \([\d.]+%\) does not meet global threshold/u.test(
+        line,
+      ),
+    )
+  )
+    return;
+  const owners = batchesTouching(batches, (file) =>
+    /^(?:ci\/)?scripts\/.*\.[cm]?[jt]sx?$/u.test(file),
+  );
+  const [owner] = owners;
+  if (owner === undefined || owners.length !== 1) return;
+  return {
+    kind: "split",
+    batchId: owner.batchId,
+    evidence: `only ${owner.batchId} changed scripts source under the failing global threshold`,
+  };
+}
+
 /** Decide what a failed Merge Train pipeline should do before bisecting. */
 export function classifyTrainFailure(input: {
   readonly steps: readonly TrainFailedStep[];
@@ -344,6 +387,8 @@ export function classifyTrainFailure(input: {
   if (unreadable) {
     return { kind: "bisect", why: "a batch's changed files are unknown" };
   }
+  const split = coverageSplit(tasks, input.batches);
+  if (split !== undefined) return split;
   const blame = agree(tasks.map((task) => attribute(task, input.batches)));
   return "why" in blame
     ? { kind: "bisect", why: blame.why }
