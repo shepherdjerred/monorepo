@@ -269,7 +269,7 @@ describe("findComplianceErrors", () => {
         scripts: {
           build: "bun build.ts",
           test: "bun test",
-          lint: "oxlint-run .",
+          lint: "oxlint-run --max-warnings=0 .",
           typecheck: "astro check",
         },
       }),
