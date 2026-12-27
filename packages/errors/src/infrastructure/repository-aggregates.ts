@@ -17,6 +17,7 @@ import type {
   OverviewResponse,
   Viewer,
 } from "#shared/contract.ts";
+import { formatIssueIdentifier } from "#shared/issue-identifier.ts";
 
 type MutableProjectAggregates = {
   unresolvedCount: number;
@@ -220,9 +221,11 @@ export function buildOpsSummaryFromRows(input: {
       if (project === undefined) {
         return [];
       }
+      const identifier = formatIssueIdentifier(issue.number);
       return [
         {
           id: issue.id,
+          identifier,
           projectSlug: project.slug,
           type: issue.type,
           value: issue.value,
@@ -232,7 +235,7 @@ export function buildOpsSummaryFromRows(input: {
           lastSeen: issue.lastSeen.toISOString(),
           muted: issue.state === "MUTED",
           trackerIssueIdentifier: issue.trackerIssueIdentifier,
-          url: `${input.urls.consolePublicOrigin}/issues/${issue.id}`,
+          url: `${input.urls.consolePublicOrigin}/issues/${identifier}`,
         },
       ];
     });
@@ -266,6 +269,20 @@ function matchesTabFilter(
     : issue.state === "RESOLVED" || issue.state === "RESOLVED_NEXT_RELEASE";
 }
 
+function matchesIssueQueryText(
+  issue: StoredIssueRow,
+  queryText: string,
+): boolean {
+  const needle = queryText.toLowerCase();
+  return (
+    formatIssueIdentifier(issue.number).toLowerCase().includes(needle) ||
+    issue.type.toLowerCase().includes(needle) ||
+    issue.value.toLowerCase().includes(needle) ||
+    issue.transaction.toLowerCase().includes(needle) ||
+    (issue.trackerIssueIdentifier?.toLowerCase().includes(needle) ?? false)
+  );
+}
+
 export function matchesIssueFilter(
   issue: StoredIssueRow,
   query: IssueListQuery,
@@ -295,16 +312,9 @@ export function matchesIssueFilter(
   ) {
     return false;
   }
-  if (query.q !== undefined && query.q.length > 0) {
-    const needle = query.q.toLowerCase();
-    return (
-      issue.type.toLowerCase().includes(needle) ||
-      issue.value.toLowerCase().includes(needle) ||
-      issue.transaction.toLowerCase().includes(needle) ||
-      (issue.trackerIssueIdentifier?.toLowerCase().includes(needle) ?? false)
-    );
-  }
-  return true;
+  return query.q !== undefined && query.q.length > 0
+    ? matchesIssueQueryText(issue, query.q)
+    : true;
 }
 
 export function compareIssues(

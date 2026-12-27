@@ -61,6 +61,7 @@ export type InMemoryStore = {
   readonly releases: Map<string, StoredReleaseRow>;
   readonly outbox: Map<string, StoredOutboxRow>;
   nextProjectId: number;
+  nextIssueNumber: number;
 };
 
 export function findInMemoryProject(
@@ -107,21 +108,22 @@ function findDuplicateInMemoryEvent(
   store: InMemoryStore,
   dedupeKey: string,
 ): IngestEventResult | null {
-  const existingEventUuid = store.eventKeyIndex.get(dedupeKey);
-  if (existingEventUuid === undefined) {
-    return null;
-  }
-  const existingEvt = store.events.get(existingEventUuid);
-  return existingEvt === undefined
+  const id = store.eventKeyIndex.get(dedupeKey);
+  const evt = id === undefined ? undefined : store.events.get(id);
+  return evt === undefined
     ? null
-    : {
-        status: "duplicate",
-        eventId: existingEvt.eventId,
-        issueId: existingEvt.issueId,
-      };
+    : { status: "duplicate", eventId: evt.eventId, issueId: evt.issueId };
 }
 
-function upsertIngestedInMemoryIssue(options: {
+function upsertIngestedInMemoryIssue({
+  store,
+  project,
+  fp,
+  fpKey,
+  existingIssue,
+  normalizedEvent,
+  decision,
+}: {
   readonly store: InMemoryStore;
   readonly project: StoredProjectRow;
   readonly fp: string;
@@ -130,20 +132,12 @@ function upsertIngestedInMemoryIssue(options: {
   readonly normalizedEvent: NormalizedSentryEvent;
   readonly decision: ReturnType<typeof evaluateIssueIngestion>;
 }): string {
-  const {
-    store,
-    project,
-    fp,
-    fpKey,
-    existingIssue,
-    normalizedEvent,
-    decision,
-  } = options;
   const summary = extractIssueSummary(normalizedEvent);
   if (existingIssue === null) {
     const issueId = crypto.randomUUID();
     store.issues.set(issueId, {
       id: issueId,
+      number: store.nextIssueNumber++,
       ...buildNewIssueAttributes({
         projectId: project.id,
         primaryFingerprint: fp,

@@ -51,7 +51,8 @@ function buildTrackerDescription(
   issue: IssueDetail,
   consoleOrigin: string,
 ): string {
-  const issueUrl = `${consoleOrigin.replace(/\/+$/u, "")}/issues/${issue.id}`;
+  const issueRef = issue.identifier ?? issue.id;
+  const issueUrl = `${consoleOrigin.replace(/\/+$/u, "")}/issues/${issueRef}`;
   const headerLines = [
     `Error issue in **${issue.projectName}** (\`${issue.projectSlug}\`): [open in Errors console](${issueUrl})`,
     "",

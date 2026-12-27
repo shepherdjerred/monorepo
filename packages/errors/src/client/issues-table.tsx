@@ -255,7 +255,7 @@ export function IssuesInboxView(
       <FilterBar
         search={{
           label: "Search issues",
-          placeholder: "Type, message, fingerprint…",
+          placeholder: "ID, type, message, fingerprint…",
           value: query,
           onChange: props.onQueryChange,
         }}

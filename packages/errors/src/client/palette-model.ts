@@ -151,13 +151,17 @@ export function issueToPaletteCommand(
 ): ErrorsPaletteCommand {
   const headline =
     issue.value.length > 0 ? `${issue.type}: ${issue.value}` : issue.type;
+  const issueRef = issue.identifier ?? issue.id;
   return {
     id: `issue-${issue.id}`,
     label: headline,
-    detail: issue.projectSlug,
+    detail:
+      issue.identifier === undefined
+        ? issue.projectSlug
+        : `${issue.identifier} · ${issue.projectSlug}`,
     icon: AlertCircleIcon,
     run: ({ navigate }) => {
-      navigate(`/issues/${encodeURIComponent(issue.id)}`);
+      navigate(`/issues/${encodeURIComponent(issueRef)}`);
     },
   };
 }

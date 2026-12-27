@@ -88,6 +88,7 @@ const PROJECTS: readonly ProjectSummary[] = [
 
 const ATTENTION_ISSUE: IssueListItem = {
   id: "11111111-1111-4111-8111-111111111111",
+  identifier: "ERR-42",
   projectId: 1,
   projectSlug: "scout-web",
   projectName: "Scout Web",
@@ -110,6 +111,7 @@ const ATTENTION_ISSUE: IssueListItem = {
 
 const SECOND_ISSUE: IssueListItem = {
   id: "22222222-2222-4222-8222-222222222222",
+  identifier: "ERR-43",
   projectId: 1,
   projectSlug: "scout-web",
   projectName: "Scout Web",
@@ -328,6 +330,8 @@ describe("OverviewView", () => {
     expect(html).toContain('data-sev="warning"');
     expect(html).toContain('data-sev="error"');
     expect(html).toContain("Needs attention");
+    expect(html).toContain("ERR-42");
+    expect(html).toContain('href="/issues/ERR-42"');
     expect(html).toContain("TypeError");
     expect(html).toContain("Cannot read properties of null");
     expect(html).toContain("scout@2026.11.24");
@@ -413,6 +417,7 @@ describe("IssueDetailView & stacktrace grouping", () => {
     );
 
     expect(html).toContain("Scout Web</a>");
+    expect(html).toContain("ERR-42");
     expect(html).toContain("Open AI-412 ↗");
     expect(html).toContain("https://tracker.tailnet-1a49.ts.net/issues/AI-412");
     expect(html).toContain("Copy Markdown");
@@ -420,7 +425,7 @@ describe("IssueDetailView & stacktrace grouping", () => {
     expect(html).toContain("fp-match-loader-null");
     expect(html).toContain("Event 9f8e7d6c");
     expect(html).toContain(
-      `/issues/${SAMPLE_ISSUE_DETAIL.id}/events/44444444-4444-4444-8444-444444444444`,
+      "/issues/ERR-42/events/44444444-4444-4444-8444-444444444444",
     );
     expect(html).toContain(
       '<span class="ui-disclosure-title">2 vendor frames</span>',
@@ -667,7 +672,7 @@ describe("Typed API client & format helpers", () => {
       },
       theme: createTestTheme(),
     });
-    expect(navigated).toEqual([`/issues/${ATTENTION_ISSUE.id}`]);
+    expect(navigated).toEqual(["/issues/ERR-42"]);
   });
 
   test("styles.css contains zero hardcoded hex colors", async () => {

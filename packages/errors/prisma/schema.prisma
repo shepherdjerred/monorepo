@@ -42,6 +42,7 @@ model Project {
 
 model Issue {
   id                     String               @id @default(uuid()) @db.Uuid
+  number                 Int                  @unique @default(autoincrement())
   projectId              Int                  @map("project_id")
   primaryFingerprint     String               @map("primary_fingerprint")
   type                   String

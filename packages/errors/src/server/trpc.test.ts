@@ -110,6 +110,7 @@ describe("errors tRPC router", () => {
     const issue = issues.items[0];
     if (issue === undefined) throw new Error("Expected the ingested issue");
     expect(issue.type).toBe("RangeError");
+    expect(issue.identifier).toBe("ERR-1");
 
     const restResponse = await server.app.request(
       "http://errors.local/api/v1/issues?project=scout-for-lol",
@@ -118,9 +119,24 @@ describe("errors tRPC router", () => {
     expect(restIssues).toEqual(issues);
 
     const detail = await viewer.issues.get.query({ id: issue.id });
+    expect(detail.identifier).toBe("ERR-1");
+    await expect(viewer.issues.get.query({ id: "ERR-1" })).resolves.toEqual(
+      detail,
+    );
+    await expect(viewer.issues.get.query({ id: "err-1" })).resolves.toEqual(
+      detail,
+    );
+    await expect(
+      viewer.issues.list.query({ q: "err-1" }),
+    ).resolves.toMatchObject({
+      items: [{ id: issue.id, identifier: "ERR-1" }],
+    });
     const eventId = detail.latestEvent?.id ?? "";
     const events = await viewer.issues.events.query({ id: issue.id });
     expect(events.items).toHaveLength(1);
+    await expect(viewer.issues.events.query({ id: "err-1" })).resolves.toEqual(
+      events,
+    );
     await expect(
       viewer.events.get.query({ id: eventId }),
     ).resolves.toMatchObject({ eventId: "cccccccccccccccccccccccccccccccc" });
@@ -137,6 +153,9 @@ describe("errors tRPC router", () => {
     await expect(
       viewer.issues.get.query({ id: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toSatisfy((error) => codeOf(error) === "NOT_FOUND");
+    await expect(viewer.issues.get.query({ id: "ERR-999" })).rejects.toSatisfy(
+      (error) => codeOf(error) === "NOT_FOUND",
+    );
     await expect(viewer.issues.list.query({ limit: 5000 })).rejects.toSatisfy(
       (error) => codeOf(error) === "BAD_REQUEST",
     );
@@ -166,10 +185,12 @@ describe("errors tRPC router", () => {
     if (issue === undefined) throw new Error("Expected the ingested issue");
 
     const resolved = await viewer.issues.updateState.mutate({
-      id: issue.id,
+      id: "err-1",
       state: "RESOLVED_NEXT_RELEASE",
       expectedRevision: issue.revision,
     });
+    expect(resolved.id).toBe(issue.id);
+    expect(resolved.identifier).toBe("ERR-1");
     expect(resolved.resolvedInRelease).toBe("2.0.0");
     await expect(
       viewer.issues.updateState.mutate({
@@ -180,13 +201,13 @@ describe("errors tRPC router", () => {
     ).rejects.toSatisfy((error) => codeOf(error) === "CONFLICT");
 
     const bulk = await machine.issues.bulkUpdate.mutate({
-      ids: [issue.id],
+      ids: ["ERR-1"],
       state: "OPEN",
     });
     expect(bulk.updatedCount).toBe(1);
 
     const first = await viewer.issues.createTrackerIssue.mutate({
-      id: issue.id,
+      id: "err-1",
       urgency: "high",
     });
     expect(first.created).toBe(true);

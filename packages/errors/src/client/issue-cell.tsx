@@ -32,6 +32,7 @@ function IssueCell({
   readonly issue: IssueListItem;
   readonly showProject: boolean;
 }): React.JSX.Element {
+  const issueRef = issue.identifier ?? issue.id;
   return (
     <div className="er-issue-cell">
       <StatusGlyph
@@ -42,8 +43,13 @@ function IssueCell({
       <span className="er-issue-main">
         <RouterLink
           className="er-link"
-          href={`/issues/${encodeURIComponent(issue.id)}`}
+          href={`/issues/${encodeURIComponent(issueRef)}`}
         >
+          {issue.identifier === undefined ? null : (
+            <span className="er-issue-id ui-mono ui-muted">
+              {issue.identifier}
+            </span>
+          )}
           <strong>{issue.type}</strong>
           {issue.value.length > 0 ? (
             <span className="er-issue-value">{`: ${issue.value}`}</span>

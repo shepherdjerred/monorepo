@@ -100,8 +100,11 @@ export function ErrorsPalette({
                 issue.value.length > 0
                   ? `${issue.type}: ${issue.value}`
                   : issue.type,
-              detail: issue.projectSlug,
-              href: `/issues/${encodeURIComponent(issue.id)}`,
+              detail:
+                issue.identifier === undefined
+                  ? issue.projectSlug
+                  : `${issue.identifier} · ${issue.projectSlug}`,
+              href: `/issues/${encodeURIComponent(issue.identifier ?? issue.id)}`,
               icon: "alert-octagon",
             }))
           : [];
