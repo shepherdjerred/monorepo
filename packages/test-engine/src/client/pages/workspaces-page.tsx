@@ -1,28 +1,24 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  Button,
   Chip,
   DataTable,
   FigureStrip,
   HeaderBar,
   Meter,
-  RelativeTime,
   Section,
-  Sheet,
   State,
-  StatusGlyph,
   Tabs,
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
-  EVAL_CADENCE_LABELS,
+  LoadedRegion,
   TEST_CLASS_LABELS,
   TEST_CLASS_PIPS,
-  TRIGGER_SHORT_LABELS,
   WindowTabs,
   coverageSeverity,
   evalStatusSeverity,
@@ -30,13 +26,13 @@ import {
   formatMs,
   formatPct,
   statusSeverity,
-  triggerSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
 import type {
   ReadinessMatrixClass,
   WindowDays,
   WorkspaceHealthRow,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { WorkspaceInspectorSheet } from "./workspace-inspector-sheet.tsx";
 
 const CLASS_FILTER_OPTIONS: readonly {
   readonly value: string;
@@ -95,211 +91,10 @@ function WorkspaceClassPips({
   );
 }
 
-function WorkspaceInspectorSheet({
-  workspace,
-  windowDays,
-  onClose,
-}: {
-  readonly workspace: WorkspaceHealthRow | null;
-  readonly windowDays: WindowDays;
-  readonly onClose: () => void;
-}): React.JSX.Element {
-  return (
-    <Sheet
-      open={workspace !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      side="right"
-      size="lg"
-      title={workspace?.workspace ?? "Workspace inspector"}
-      description={
-        workspace === null
-          ? undefined
-          : `${String(workspace.classes.length)} test class${workspace.classes.length === 1 ? "" : "es"} · ${formatCount(workspace.totalExecutions)} executions · p95 ${formatMs(workspace.p95DurationMs)}`
-      }
-      actions={
-        workspace === null ? undefined : (
-          <div className="te-inline-wrap">
-            <Link
-              to="/flakes"
-              search={{ window: windowDays, workspace: workspace.workspace }}
-              className="te-link"
-            >
-              View flakes
-            </Link>
-            <Link
-              to="/slow"
-              search={{ window: windowDays, workspace: workspace.workspace }}
-              className="te-link"
-            >
-              View slowest
-            </Link>
-            <Button onClick={onClose}>Close</Button>
-          </div>
-        )
-      }
-    >
-      {workspace === null ? null : (
-        <div className="te-inspector-stack">
-          <div className="te-inspector-group">
-            <span className="te-inspector-heading">Latest runs by class</span>
-            {workspace.classes.length === 0 ? (
-              <span className="te-subtle">No test runs in this window.</span>
-            ) : (
-              workspace.classes.map((entry) => (
-                <div key={entry.testClass} className="te-kv-row">
-                  <div className="te-inline-wrap">
-                    <StatusGlyph
-                      severity={statusSeverity(entry.status)}
-                      label={
-                        <span className="te-case-name">
-                          {TEST_CLASS_LABELS[entry.testClass]}
-                        </span>
-                      }
-                    />
-                    <Chip severity={triggerSeverity(entry.trigger)}>
-                      {TRIGGER_SHORT_LABELS[entry.trigger]}
-                    </Chip>
-                    <span className="te-subtle te-mono">
-                      {formatCount(entry.caseCount)}{" "}
-                      {entry.caseCount === 1 ? "case" : "cases"}
-                    </span>
-                  </div>
-                  <div className="te-inline">
-                    <span className="te-subtle">
-                      <RelativeTime value={entry.startedAt} />
-                    </span>
-                    <Link
-                      to="/runs/$runId"
-                      params={{ runId: entry.runId }}
-                      className="te-link"
-                    >
-                      Run
-                    </Link>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="te-inspector-group">
-            <span className="te-inspector-heading">
-              Nightly 3-scope coverage
-            </span>
-            {(
-              [
-                ["Unit", workspace.unitCoveragePct, "unit"],
-                ["Browser", workspace.browserCoveragePct, "browser"],
-                ["Extended", workspace.extendedCoveragePct, "extended"],
-              ] as const
-            ).map(([label, pct, scope]) => (
-              <div key={scope} className="te-kv-row">
-                <Link
-                  to="/coverage"
-                  search={{ window: windowDays, scope }}
-                  className="te-link"
-                >
-                  {label}
-                </Link>
-                {pct === null ? (
-                  <span className="te-subtle">Not measured</span>
-                ) : (
-                  <Meter
-                    value={pct}
-                    max={100}
-                    severity={coverageSeverity(pct)}
-                    label={`${workspace.workspace} ${label} coverage`}
-                    text={formatPct(pct)}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="te-inspector-group">
-            <span className="te-inspector-heading">Eval scorecards</span>
-            {workspace.evals.length === 0 ? (
-              <span className="te-subtle">
-                No eval suites linked to this workspace.
-              </span>
-            ) : (
-              workspace.evals.map((entry) => (
-                <div key={entry.suite} className="te-kv-row">
-                  <div className="te-inline-wrap">
-                    <StatusGlyph
-                      severity={evalStatusSeverity(entry.status)}
-                      hideLabel
-                    />
-                    <Link
-                      to="/evals"
-                      search={{ window: windowDays }}
-                      className="te-link"
-                    >
-                      {entry.suite}
-                    </Link>
-                    <Chip
-                      severity={
-                        entry.cadence === "scheduled" ? "info" : "unknown"
-                      }
-                    >
-                      {EVAL_CADENCE_LABELS[entry.cadence]}
-                    </Chip>
-                    {entry.stale ? <Chip severity="warning">Stale</Chip> : null}
-                  </div>
-                  <span className="te-mono">
-                    {formatEvalMetric(
-                      entry.primaryMetricValue,
-                      entry.primaryMetricUnit,
-                    )}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
-export function WorkspacesPage(): React.JSX.Element {
-  const trpc = useTRPC();
-  const navigate = useNavigate();
-  const search = useSearch({ from: "/workspaces" });
-  const windowDays: WindowDays = search.window;
-  const [classFilter, setClassFilter] = useState("all");
-  const [selectedWorkspaceName, setSelectedWorkspaceName] = useState<
-    string | null
-  >(null);
-
-  const query = useQuery(trpc.overview.workspaces.queryOptions({ windowDays }));
-  const allRows = query.data ?? [];
-  const filteredRows = allRows.filter((row) =>
-    matchesClassFilter(row, classFilter),
-  );
-  const selectedWorkspace =
-    selectedWorkspaceName === null
-      ? null
-      : (allRows.find((row) => row.workspace === selectedWorkspaceName) ??
-        null);
-
-  const healthyCount = allRows.filter(
-    (row) =>
-      row.classes.every((entry) => entry.status === "passed") &&
-      row.evals.every((entry) => entry.status === "passed"),
-  ).length;
-  const flakyWorkspaceCount = allRows.filter(
-    (row) => row.flakyCount > 0,
-  ).length;
-  const coveredRows = allRows.filter((row) => row.unitCoveragePct !== null);
-  const avgUnitCov =
-    coveredRows.length === 0
-      ? null
-      : coveredRows.reduce((sum, row) => sum + (row.unitCoveragePct ?? 0), 0) /
-        coveredRows.length;
-
-  const columns: readonly DataTableColumn<WorkspaceHealthRow>[] = [
+function buildWorkspaceColumns(
+  onSelect: (workspace: string) => void,
+): readonly DataTableColumn<WorkspaceHealthRow>[] {
+  return [
     {
       key: "workspace",
       header: "Workspace",
@@ -310,7 +105,7 @@ export function WorkspacesPage(): React.JSX.Element {
           type="button"
           className="te-workspace-trigger"
           onClick={() => {
-            setSelectedWorkspaceName(row.workspace);
+            onSelect(row.workspace);
           }}
         >
           {row.workspace}
@@ -381,6 +176,47 @@ export function WorkspacesPage(): React.JSX.Element {
       ),
     },
   ];
+}
+
+export function WorkspacesPage(): React.JSX.Element {
+  const trpc = useTRPC();
+  const navigate = useNavigate();
+  const search = useSearch({ from: "/workspaces" });
+  const windowDays: WindowDays = search.window;
+  const [classFilter, setClassFilter] = useState("all");
+  const [selectedWorkspaceName, setSelectedWorkspaceName] = useState<
+    string | null
+  >(null);
+
+  const query = Loaded.fromQuery(
+    useQuery(trpc.overview.workspaces.queryOptions({ windowDays })),
+  );
+  const allRows: readonly WorkspaceHealthRow[] = Loaded.getOrElse(query, []);
+  const filteredRows = allRows.filter((row) =>
+    matchesClassFilter(row, classFilter),
+  );
+  const selectedWorkspace =
+    selectedWorkspaceName === null
+      ? null
+      : (allRows.find((row) => row.workspace === selectedWorkspaceName) ??
+        null);
+
+  const healthyCount = allRows.filter(
+    (row) =>
+      row.classes.every((entry) => entry.status === "passed") &&
+      row.evals.every((entry) => entry.status === "passed"),
+  ).length;
+  const flakyWorkspaceCount = allRows.filter(
+    (row) => row.flakyCount > 0,
+  ).length;
+  const coveredRows = allRows.filter((row) => row.unitCoveragePct !== null);
+  const avgUnitCov =
+    coveredRows.length === 0
+      ? null
+      : coveredRows.reduce((sum, row) => sum + (row.unitCoveragePct ?? 0), 0) /
+        coveredRows.length;
+
+  const columns = buildWorkspaceColumns(setSelectedWorkspaceName);
 
   return (
     <>
@@ -448,30 +284,34 @@ export function WorkspacesPage(): React.JSX.Element {
               U=Unit · I=Int · B=Browser · E=E2E · S=Smoke · D=Audit · V=Eval
             </span>
           </div>
-          {query.isPending ? (
-            <State kind="loading">Loading workspace health…</State>
-          ) : query.isError ? (
-            <State kind="error">
-              Failed to load workspace health: {query.error.message}
-            </State>
-          ) : filteredRows.length === 0 ? (
-            <State kind="empty">
-              No workspaces match the selected test class filter.
-            </State>
-          ) : (
-            <DataTable
-              caption="Workspace health by test class and nightly coverage"
-              hideCaption
-              rows={filteredRows}
-              rowKey={(row) => row.workspace}
-              columns={columns}
-              searchText={(row) =>
-                `${row.workspace} ${row.classes.map((entry) => entry.testClass).join(" ")} ${row.evals.map((entry) => entry.suite).join(" ")}`
-              }
-              searchPlaceholder="Filter workspaces…"
-              defaultSort={{ key: "flakyCount", direction: "descending" }}
-            />
-          )}
+          <LoadedRegion
+            value={query}
+            loading="Loading workspace health…"
+            errorLabel="workspace health"
+          >
+            {() =>
+              filteredRows.length === 0 ? (
+                <State kind="empty">
+                  No workspaces match the selected test class filter.
+                </State>
+              ) : (
+                <DataTable
+                  caption="Workspace health by test class and nightly coverage"
+                  hideCaption
+                  rows={filteredRows}
+                  rowKey={(row) => row.workspace}
+                  columns={columns}
+                  keyboardNavigation
+                  exportFilename="test-engine-workspaces"
+                  searchText={(row) =>
+                    `${row.workspace} ${row.classes.map((entry) => entry.testClass).join(" ")} ${row.evals.map((entry) => entry.suite).join(" ")}`
+                  }
+                  searchPlaceholder="Filter workspaces…"
+                  defaultSort={{ key: "flakyCount", direction: "descending" }}
+                />
+              )
+            }
+          </LoadedRegion>
         </Section>
       </main>
 

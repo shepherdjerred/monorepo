@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import {
   State,
   Tabs,
   formatDuration,
   type Severity,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import type {
   CoverageScope,
   EvalCadence,
@@ -15,16 +17,53 @@ import type {
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 
 /**
+ * Renders a `@shepherdjerred/loaded` boundary with consistent loading, error,
+ * and degraded refresh notices.
+ */
+export function LoadedRegion<T>({
+  value,
+  loading,
+  errorLabel,
+  children,
+}: {
+  readonly value: Loaded<T>;
+  readonly loading: string;
+  readonly errorLabel: string;
+  readonly children: (data: T) => ReactNode;
+}): React.JSX.Element {
+  return Loaded.match(value, {
+    loading: () => <State kind="loading">{loading}</State>,
+    error: (errors) => (
+      <State kind="error">
+        Failed to load {errorLabel}: {Loaded.messageOf(errors[0].error)}
+      </State>
+    ),
+    available: (data, meta) => (
+      <>
+        {meta.errors[0] === undefined ? null : (
+          <State kind="error">
+            Failed to load {errorLabel}:{" "}
+            {Loaded.messageOf(meta.errors[0].error)}. Showing the last loaded
+            results.
+          </State>
+        )}
+        {children(data)}
+      </>
+    ),
+  });
+}
+
+/**
  * What a table without rows says for its query's state. The table stays
  * mounted in every state, so its filters never disappear.
  */
 export function emptyTableMessage(
-  query: { readonly isPending: boolean; readonly isError: boolean },
+  value: Loaded<unknown>,
   noun: string,
   empty: string,
 ): string {
-  if (query.isPending) return `Loading ${noun}…`;
-  return query.isError ? `Could not load ${noun}.` : empty;
+  if (value.status === "loading") return `Loading ${noun}…`;
+  return value.status === "error" ? `Could not load ${noun}.` : empty;
 }
 
 /**
@@ -34,30 +73,31 @@ export function emptyTableMessage(
  * changes are read out; the table's toolbar announces the row count itself.
  */
 export function TableQueryNotices({
-  query,
+  value,
   noun,
   empty,
   rowCount,
 }: {
-  readonly query: {
-    readonly isPending: boolean;
-    readonly isError: boolean;
-    readonly error: { readonly message: string } | null;
-  };
+  readonly value: Loaded<unknown>;
   readonly noun: string;
   readonly empty: string;
   readonly rowCount: number;
 }): React.JSX.Element {
+  const firstError =
+    value.status === "error" || value.status === "degraded"
+      ? value.errors[0]
+      : undefined;
+
   return (
     <>
       <span className="ui-sr-only" role="status">
-        {query.isError || rowCount > 0
+        {value.status === "error" || rowCount > 0
           ? ""
-          : emptyTableMessage(query, noun, empty)}
+          : emptyTableMessage(value, noun, empty)}
       </span>
-      {query.error === null ? null : (
+      {firstError === undefined ? null : (
         <State kind="error">
-          Failed to load {noun}: {query.error.message}
+          Failed to load {noun}: {Loaded.messageOf(firstError.error)}
           {rowCount > 0 ? ". Showing the last loaded results." : ""}
         </State>
       )}

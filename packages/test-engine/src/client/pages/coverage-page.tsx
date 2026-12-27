@@ -1,28 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  Chip,
   DataTable,
   FigureStrip,
   HeaderBar,
-  Meter,
   Section,
   Sparkline,
   State,
   Tabs,
   formatCount,
-  type DataTableColumn,
 } from "@shepherdjerred/console-ui";
-import {
-  branchCommitColumn,
-  pipelineLinkColumn,
-  relativeTimeColumn,
-  workspaceCoverageColumns,
-  workspaceFormatColumns,
-} from "@shepherdjerred/test-engine/client/columns.tsx";
+import { Loaded } from "@shepherdjerred/loaded";
+import { workspaceCoverageColumns } from "@shepherdjerred/test-engine/client/columns.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   COVERAGE_SCOPE_LABELS,
+  LoadedRegion,
   WindowTabs,
   coverageSeverity,
   formatDeltaPct,
@@ -35,6 +28,7 @@ import type {
   WindowDays,
   WorkspaceCoverageComparisonRow,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { COVERAGE_COLUMNS } from "./coverage-columns.tsx";
 
 export type CoverageTab = CoverageScope | "compare";
 
@@ -49,101 +43,15 @@ const SCOPE_TAB_OPTIONS: readonly {
 ];
 
 function parseCoverageTab(raw: string): CoverageTab {
-  if (raw === "browser" || raw === "extended" || raw === "compare") {
-    return raw;
-  }
-  return "unit";
+  return raw === "browser" || raw === "extended" || raw === "compare"
+    ? raw
+    : "unit";
 }
 
 const WORKSPACE_COLUMNS = workspaceCoverageColumns({
   includeUpdated: true,
   showLineCounts: true,
 });
-
-const TREND_COLUMNS: readonly DataTableColumn<CoverageTrendPoint>[] = [
-  pipelineLinkColumn((row) => row.runId),
-  branchCommitColumn(),
-  {
-    key: "linePct",
-    header: "Lines",
-    align: "right",
-    sortValue: (row) => row.linePct,
-    render: (row) => (
-      <Chip severity={coverageSeverity(row.linePct)}>
-        {formatPct(row.linePct)}
-      </Chip>
-    ),
-  },
-  {
-    key: "functionPct",
-    header: "Functions",
-    align: "right",
-    sortValue: (row) => row.functionPct,
-    render: (row) => (
-      <span className="te-mono">{formatPct(row.functionPct)}</span>
-    ),
-  },
-  {
-    key: "branchPct",
-    header: "Branches",
-    align: "right",
-    sortValue: (row) => row.branchPct,
-    render: (row) => (
-      <span className="te-mono">{formatPct(row.branchPct)}</span>
-    ),
-  },
-  relativeTimeColumn("startedAt", "Started", (row) => row.startedAt),
-];
-
-function coverageCell(pct: number | null, label: string): React.JSX.Element {
-  if (pct === null) {
-    return <span className="te-subtle">—</span>;
-  }
-  return (
-    <Meter
-      value={pct}
-      max={100}
-      severity={coverageSeverity(pct)}
-      label={label}
-      text={formatPct(pct)}
-    />
-  );
-}
-
-const COMPARISON_COLUMNS: readonly DataTableColumn<WorkspaceCoverageComparisonRow>[] =
-  [
-    ...workspaceFormatColumns<WorkspaceCoverageComparisonRow>(),
-    {
-      key: "unitLinePct",
-      header: "Unit lines",
-      align: "right",
-      sortValue: (row) => row.unitLinePct ?? -1,
-      render: (row) =>
-        coverageCell(row.unitLinePct, `${row.workspace} unit line coverage`),
-    },
-    {
-      key: "browserLinePct",
-      header: "Browser lines",
-      align: "right",
-      sortValue: (row) => row.browserLinePct ?? -1,
-      render: (row) =>
-        coverageCell(
-          row.browserLinePct,
-          `${row.workspace} browser line coverage`,
-        ),
-    },
-    {
-      key: "extendedLinePct",
-      header: "Extended lines",
-      align: "right",
-      sortValue: (row) => row.extendedLinePct ?? -1,
-      render: (row) =>
-        coverageCell(
-          row.extendedLinePct,
-          `${row.workspace} extended line coverage`,
-        ),
-    },
-  ];
 
 function CoverageSummaryStrip({
   scopeLabel,
@@ -221,10 +129,13 @@ function CompareAllScopesView({
   readonly scopes: readonly CoverageScopeSummary[];
 }): React.JSX.Element {
   const trpc = useTRPC();
-  const comparison = useQuery(
-    trpc.coverage.comparison.queryOptions({ windowDays }),
+  const comparison = Loaded.fromQuery(
+    useQuery(trpc.coverage.comparison.queryOptions({ windowDays })),
   );
-  const rows = comparison.data ?? [];
+  const rows: readonly WorkspaceCoverageComparisonRow[] = Loaded.getOrElse(
+    comparison,
+    [],
+  );
   const unit = scopes.find((item) => item.scope === "unit");
   const browser = scopes.find((item) => item.scope === "browser");
   const extended = scopes.find((item) => item.scope === "extended");
@@ -254,29 +165,33 @@ function CompareAllScopesView({
           </span>
         }
       >
-        {comparison.isPending ? (
-          <State kind="loading">Loading 3-scope coverage comparison…</State>
-        ) : comparison.isError ? (
-          <State kind="error">
-            Failed to load comparison: {comparison.error.message}
-          </State>
-        ) : rows.length === 0 ? (
-          <State kind="empty">
-            No workspace coverage snapshots recorded in the last{" "}
-            {String(windowDays)} days.
-          </State>
-        ) : (
-          <DataTable
-            caption="Workspace coverage comparison across unit, browser, and extended scopes"
-            hideCaption
-            rows={rows}
-            rowKey={(row) => `${row.workspace}:${row.format}`}
-            columns={COMPARISON_COLUMNS}
-            searchText={(row) => `${row.workspace} ${row.format}`}
-            searchPlaceholder="Filter workspaces…"
-            defaultSort={{ key: "unitLinePct", direction: "descending" }}
-          />
-        )}
+        <LoadedRegion
+          value={comparison}
+          loading="Loading 3-scope coverage comparison…"
+          errorLabel="comparison"
+        >
+          {(data) =>
+            data.length === 0 ? (
+              <State kind="empty">
+                No workspace coverage snapshots recorded in the last{" "}
+                {String(windowDays)} days.
+              </State>
+            ) : (
+              <DataTable
+                caption="Workspace coverage comparison across unit, browser, and extended scopes"
+                hideCaption
+                rows={data}
+                rowKey={(row) => `${row.workspace}:${row.format}`}
+                columns={COVERAGE_COLUMNS.comparison}
+                keyboardNavigation
+                exportFilename="test-engine-coverage-comparison"
+                searchText={(row) => `${row.workspace} ${row.format}`}
+                searchPlaceholder="Filter workspaces…"
+                defaultSort={{ key: "unitLinePct", direction: "descending" }}
+              />
+            )
+          }
+        </LoadedRegion>
       </Section>
     </>
   );
@@ -290,16 +205,18 @@ function SingleScopeCoverageView({
   readonly scope: CoverageScope;
 }): React.JSX.Element {
   const trpc = useTRPC();
-  const trends = useQuery(
-    trpc.coverage.trends.queryOptions({ windowDays, scope }),
+  const trends = Loaded.fromQuery(
+    useQuery(trpc.coverage.trends.queryOptions({ windowDays, scope })),
   );
-  const workspaces = useQuery(
-    trpc.coverage.byWorkspace.queryOptions({ windowDays, scope }),
+  const workspaces = Loaded.fromQuery(
+    useQuery(trpc.coverage.byWorkspace.queryOptions({ windowDays, scope })),
   );
-
-  const trendPoints = trends.data ?? [];
+  const trendPoints: readonly CoverageTrendPoint[] = Loaded.getOrElse(
+    trends,
+    [],
+  );
   const latest = trendPoints.at(-1);
-  const wsRows = workspaces.data ?? [];
+  const wsRows = Loaded.getOrElse(workspaces, []);
   const scopeLabel = COVERAGE_SCOPE_LABELS[scope];
 
   return (
@@ -315,70 +232,78 @@ function SingleScopeCoverageView({
         title={`${scopeLabel} coverage by workspace`}
         count={wsRows.length}
       >
-        {workspaces.isPending ? (
-          <State kind="loading">Loading workspace coverage…</State>
-        ) : workspaces.isError ? (
-          <State kind="error">
-            Failed to load workspace coverage: {workspaces.error.message}
-          </State>
-        ) : wsRows.length === 0 ? (
-          <State kind="empty">
-            No {scopeLabel.toLowerCase()} workspace coverage recorded in the
-            last {String(windowDays)} days.
-          </State>
-        ) : (
-          <DataTable
-            caption={`${scopeLabel} coverage by workspace`}
-            hideCaption
-            rows={wsRows}
-            rowKey={(row) => `${row.workspace}:${row.format}`}
-            columns={WORKSPACE_COLUMNS}
-            searchText={(row) => `${row.workspace} ${row.format}`}
-            searchPlaceholder="Filter workspaces…"
-            defaultSort={{ key: "linePct", direction: "ascending" }}
-          />
-        )}
+        <LoadedRegion
+          value={workspaces}
+          loading="Loading workspace coverage…"
+          errorLabel="workspace coverage"
+        >
+          {(data) =>
+            data.length === 0 ? (
+              <State kind="empty">
+                No {scopeLabel.toLowerCase()} workspace coverage recorded in the
+                last {String(windowDays)} days.
+              </State>
+            ) : (
+              <DataTable
+                caption={`${scopeLabel} coverage by workspace`}
+                hideCaption
+                rows={data}
+                rowKey={(row) => `${row.workspace}:${row.format}`}
+                columns={WORKSPACE_COLUMNS}
+                keyboardNavigation
+                exportFilename={`test-engine-coverage-${scope}-workspaces`}
+                searchText={(row) => `${row.workspace} ${row.format}`}
+                searchPlaceholder="Filter workspaces…"
+                defaultSort={{ key: "linePct", direction: "ascending" }}
+              />
+            )
+          }
+        </LoadedRegion>
       </Section>
 
       <Section
         title={`${scopeLabel} coverage history`}
         count={trendPoints.length}
       >
-        {trends.isPending ? (
-          <State kind="loading">Loading coverage history…</State>
-        ) : trends.isError ? (
-          <State kind="error">
-            Failed to load coverage history: {trends.error.message}
-          </State>
-        ) : trendPoints.length === 0 ? (
-          <State kind="empty">
-            No {scopeLabel.toLowerCase()} coverage runs recorded in the last{" "}
-            {String(windowDays)} days.
-          </State>
-        ) : (
-          <>
-            <div className="te-trend-bar">
-              <Sparkline
-                values={trendPoints.map((point) => point.linePct)}
-                width={280}
-                height={40}
-                severity={coverageSeverity(latest?.linePct ?? null)}
-                label={`${scopeLabel} line coverage over recent runs`}
-              />
-              <span className="te-subtle">
-                Showing {String(trendPoints.length)} {scopeLabel.toLowerCase()}{" "}
-                runs in ascending time order
-              </span>
-            </div>
-            <DataTable
-              caption={`${scopeLabel} coverage trend history`}
-              hideCaption
-              rows={[...trendPoints].reverse()}
-              rowKey={(row) => row.runId}
-              columns={TREND_COLUMNS}
-            />
-          </>
-        )}
+        <LoadedRegion
+          value={trends}
+          loading="Loading coverage history…"
+          errorLabel="coverage history"
+        >
+          {(data) =>
+            data.length === 0 ? (
+              <State kind="empty">
+                No {scopeLabel.toLowerCase()} coverage runs recorded in the last{" "}
+                {String(windowDays)} days.
+              </State>
+            ) : (
+              <>
+                <div className="te-trend-bar">
+                  <Sparkline
+                    values={data.map((point) => point.linePct)}
+                    width={280}
+                    height={40}
+                    severity={coverageSeverity(latest?.linePct ?? null)}
+                    label={`${scopeLabel} line coverage over recent runs`}
+                  />
+                  <span className="te-subtle">
+                    Showing {String(data.length)} {scopeLabel.toLowerCase()}{" "}
+                    runs in ascending time order
+                  </span>
+                </div>
+                <DataTable
+                  caption={`${scopeLabel} coverage trend history`}
+                  hideCaption
+                  rows={[...data].reverse()}
+                  rowKey={(row) => row.runId}
+                  columns={COVERAGE_COLUMNS.trend}
+                  keyboardNavigation
+                  exportFilename={`test-engine-coverage-${scope}-history`}
+                />
+              </>
+            )
+          }
+        </LoadedRegion>
       </Section>
     </>
   );

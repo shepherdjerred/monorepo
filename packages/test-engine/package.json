@@ -34,6 +34,7 @@
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/prisma-migrator": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

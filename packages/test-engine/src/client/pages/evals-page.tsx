@@ -5,8 +5,6 @@ import {
   Banner,
   Chip,
   DataTable,
-  DescriptionList,
-  ExactTime,
   FigureStrip,
   HeaderBar,
   RelativeTime,
@@ -18,22 +16,20 @@ import {
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   EVAL_CADENCE_LABELS,
+  LoadedRegion,
   WindowTabs,
   evalStatusSeverity,
   formatEvalMetric,
-  formatMs,
-  shortSha,
-  statusSeverity,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
 import type {
-  EvalCaseRow,
-  EvalMetricRow,
   EvalSuiteSummary,
   WindowDays,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { EvalRunDetailExpanded } from "./eval-run-detail.tsx";
 
 const CADENCE_TABS: readonly {
   readonly value: string;
@@ -43,162 +39,6 @@ const CADENCE_TABS: readonly {
   { value: "scheduled", label: "Scheduled" },
   { value: "manual", label: "Manual" },
 ];
-
-const METRIC_COLUMNS: readonly DataTableColumn<EvalMetricRow>[] = [
-  {
-    key: "name",
-    header: "Metric",
-    fill: true,
-    sortValue: (row) => row.name,
-    render: (row) => <span className="te-mono">{row.name}</span>,
-  },
-  {
-    key: "value",
-    header: "Value",
-    align: "right",
-    sortValue: (row) => row.value,
-    render: (row) => (
-      <span className="te-mono">{formatEvalMetric(row.value, row.unit)}</span>
-    ),
-  },
-  {
-    key: "threshold",
-    header: "Threshold",
-    align: "right",
-    sortValue: (row) => row.threshold ?? -1,
-    render: (row) => {
-      if (row.threshold === null) return <span className="te-subtle">—</span>;
-      const op =
-        row.comparator === "lte" ? "≤" : row.comparator === "eq" ? "=" : "≥";
-      return (
-        <span className="te-mono">
-          {op} {formatEvalMetric(row.threshold, row.unit)}
-        </span>
-      );
-    },
-  },
-  {
-    key: "passed",
-    header: "Result",
-    align: "right",
-    sortValue: (row) => (row.passed ? 1 : 0),
-    render: (row) => (
-      <Chip severity={row.passed ? "ok" : "error"}>
-        {row.passed ? "pass" : "fail"}
-      </Chip>
-    ),
-  },
-];
-
-const CASE_COLUMNS: readonly DataTableColumn<EvalCaseRow>[] = [
-  {
-    key: "caseName",
-    header: "Case",
-    fill: true,
-    sortValue: (row) => row.caseName,
-    render: (row) => <span className="te-mono">{row.caseName}</span>,
-  },
-  {
-    key: "status",
-    header: "Status",
-    sortValue: (row) => row.status,
-    render: (row) => (
-      <StatusGlyph severity={statusSeverity(row.status)} label={row.status} />
-    ),
-  },
-  {
-    key: "score",
-    header: "Score",
-    align: "right",
-    sortValue: (row) => row.score ?? -1,
-    render: (row) => (
-      <span className="te-mono">
-        {row.score === null ? "—" : row.score.toFixed(3)}
-      </span>
-    ),
-  },
-  {
-    key: "durationMs",
-    header: "Duration",
-    align: "right",
-    sortValue: (row) => row.durationMs,
-    render: (row) => (
-      <span className="te-mono">{formatMs(row.durationMs)}</span>
-    ),
-  },
-  {
-    key: "detail",
-    header: "Detail",
-    fill: true,
-    render: (row) => <span className="te-subtle">{row.detail ?? "—"}</span>,
-  },
-];
-
-function EvalRunDetailExpanded({
-  evalRunId,
-}: {
-  readonly evalRunId: string;
-}): React.JSX.Element {
-  const trpc = useTRPC();
-  const detail = useQuery(trpc.evals.detail.queryOptions({ id: evalRunId }));
-
-  if (detail.isPending) {
-    return (
-      <div className="te-expanded-detail">
-        <State kind="loading">Loading eval run breakdown…</State>
-      </div>
-    );
-  }
-  if (detail.isError) {
-    return (
-      <div className="te-expanded-detail">
-        <State kind="error">
-          Failed to load eval detail: {detail.error.message}
-        </State>
-      </div>
-    );
-  }
-
-  const { run, metrics, cases } = detail.data;
-  return (
-    <div className="te-expanded-detail">
-      <DescriptionList
-        label={`Latest run metadata for ${run.suite}`}
-        items={[
-          { label: "Target", value: run.target ?? "—", mono: true },
-          { label: "Branch", value: run.branch, mono: true },
-          { label: "Commit", value: shortSha(run.commitSha), mono: true },
-          { label: "Duration", value: formatMs(run.durationMs), mono: true },
-          { label: "Started", value: <ExactTime value={run.startedAt} /> },
-          {
-            label: "S3 archive",
-            value: run.s3Prefix ?? "—",
-            mono: true,
-            wide: true,
-          },
-        ]}
-      />
-      {metrics.length > 0 ? (
-        <DataTable
-          caption={`Metrics for ${run.suite}`}
-          hideCaption
-          rows={metrics}
-          rowKey={(row) => row.id}
-          columns={METRIC_COLUMNS}
-        />
-      ) : null}
-      {cases.length > 0 ? (
-        <DataTable
-          caption={`Cases for ${run.suite}`}
-          hideCaption
-          rows={cases}
-          rowKey={(row) => row.id}
-          columns={CASE_COLUMNS}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 const SUITE_COLUMNS: readonly DataTableColumn<EvalSuiteSummary>[] = [
   {
@@ -297,8 +137,13 @@ export function EvalsPage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
   const [cadenceFilter, setCadenceFilter] = useState("all");
 
-  const suitesQuery = useQuery(trpc.evals.suites.queryOptions({ windowDays }));
-  const allSuites = suitesQuery.data ?? [];
+  const suitesQuery = Loaded.fromQuery(
+    useQuery(trpc.evals.suites.queryOptions({ windowDays })),
+  );
+  const allSuites: readonly EvalSuiteSummary[] = Loaded.getOrElse(
+    suitesQuery,
+    [],
+  );
   const filteredSuites =
     cadenceFilter === "all"
       ? allSuites
@@ -384,36 +229,40 @@ export function EvalsPage(): React.JSX.Element {
               Expand any row to inspect rubric metrics and per-case results
             </span>
           </div>
-          {suitesQuery.isPending ? (
-            <State kind="loading">Loading eval suites…</State>
-          ) : suitesQuery.isError ? (
-            <State kind="error">
-              Failed to load eval suites: {suitesQuery.error.message}
-            </State>
-          ) : filteredSuites.length === 0 ? (
-            <State kind="empty">
-              No eval runs recorded for this filter. Scheduled Temporal evals
-              and opt-in manual harnesses POST to{" "}
-              <span className="te-mono">/api/ingest/eval</span>.
-            </State>
-          ) : (
-            <DataTable
-              caption="Evaluation suites"
-              hideCaption
-              rows={filteredSuites}
-              rowKey={(row) => row.suite}
-              rowLabel={(row) => `${row.suite} (${row.workspace})`}
-              columns={SUITE_COLUMNS}
-              searchText={(row) =>
-                `${row.suite} ${row.workspace} ${row.target ?? ""} ${row.primaryMetricName}`
-              }
-              searchPlaceholder="Filter suites, workspaces, or targets…"
-              defaultSort={{ key: "lastRun", direction: "descending" }}
-              renderExpanded={(row) => (
-                <EvalRunDetailExpanded evalRunId={row.latestRunId} />
-              )}
-            />
-          )}
+          <LoadedRegion
+            value={suitesQuery}
+            loading="Loading eval suites…"
+            errorLabel="eval suites"
+          >
+            {() =>
+              filteredSuites.length === 0 ? (
+                <State kind="empty">
+                  No eval runs recorded for this filter. Scheduled Temporal
+                  evals and opt-in manual harnesses POST to{" "}
+                  <span className="te-mono">/api/ingest/eval</span>.
+                </State>
+              ) : (
+                <DataTable
+                  caption="Evaluation suites"
+                  hideCaption
+                  rows={filteredSuites}
+                  rowKey={(row) => row.suite}
+                  rowLabel={(row) => `${row.suite} (${row.workspace})`}
+                  columns={SUITE_COLUMNS}
+                  keyboardNavigation
+                  exportFilename="test-engine-eval-suites"
+                  searchText={(row) =>
+                    `${row.suite} ${row.workspace} ${row.target ?? ""} ${row.primaryMetricName}`
+                  }
+                  searchPlaceholder="Filter suites, workspaces, or targets…"
+                  defaultSort={{ key: "lastRun", direction: "descending" }}
+                  renderExpanded={(row) => (
+                    <EvalRunDetailExpanded evalRunId={row.latestRunId} />
+                  )}
+                />
+              )
+            }
+          </LoadedRegion>
         </Section>
       </main>
     </>

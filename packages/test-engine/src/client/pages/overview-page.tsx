@@ -15,6 +15,7 @@ import {
   type DataTableColumn,
   type Severity,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   branchCommitColumn,
   durationColumn,
@@ -25,10 +26,15 @@ import {
   testClassColumn,
   triggerColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
+import {
+  RunRowContextMenu,
+  TestCaseContextMenu,
+} from "@shepherdjerred/test-engine/client/row-context-menu.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   COVERAGE_SCOPE_LABELS,
   EVAL_CADENCE_LABELS,
+  LoadedRegion,
   WindowTabs,
   coverageSeverity,
   evalStatusSeverity,
@@ -253,136 +259,133 @@ function CoverageScopesPreview({
 
 function EvalsPreviewBody({
   suites,
-  isPending,
-  errorMessage,
 }: {
-  readonly suites: readonly EvalSuiteSummary[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly suites: Loaded<readonly EvalSuiteSummary[]>;
 }): React.JSX.Element {
-  if (isPending) {
-    return <State kind="loading">Loading eval suites…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return <State kind="error">Failed to load evals: {errorMessage}</State>;
-  }
-  if (suites === undefined || suites.length === 0) {
-    return (
-      <State kind="empty">
-        No eval runs ingested yet. Scheduled weekly and opt-in manual evals
-        report to <span className="te-mono">/api/ingest/eval</span>.
-      </State>
-    );
-  }
   return (
-    <div className="te-eval-list">
-      {suites.slice(0, 5).map((suite) => (
-        <div key={suite.suite} className="te-eval-row">
-          <div className="te-inline-wrap">
-            <StatusGlyph
-              severity={evalStatusSeverity(suite.latestStatus)}
-              label={<span className="te-case-name">{suite.suite}</span>}
-            />
-            <Chip severity={suite.cadence === "scheduled" ? "info" : "unknown"}>
-              {EVAL_CADENCE_LABELS[suite.cadence]}
-            </Chip>
-            {suite.stale ? <Chip severity="warning">Stale</Chip> : null}
+    <LoadedRegion
+      value={suites}
+      loading="Loading eval suites…"
+      errorLabel="evals"
+    >
+      {(rows) =>
+        rows.length === 0 ? (
+          <State kind="empty">
+            No eval runs ingested yet. Scheduled weekly and opt-in manual evals
+            report to <span className="te-mono">/api/ingest/eval</span>.
+          </State>
+        ) : (
+          <div className="te-eval-list">
+            {rows.slice(0, 5).map((suite) => (
+              <div key={suite.suite} className="te-eval-row">
+                <div className="te-inline-wrap">
+                  <StatusGlyph
+                    severity={evalStatusSeverity(suite.latestStatus)}
+                    label={<span className="te-case-name">{suite.suite}</span>}
+                  />
+                  <Chip
+                    severity={
+                      suite.cadence === "scheduled" ? "info" : "unknown"
+                    }
+                  >
+                    {EVAL_CADENCE_LABELS[suite.cadence]}
+                  </Chip>
+                  {suite.stale ? <Chip severity="warning">Stale</Chip> : null}
+                </div>
+                <div className="te-inline">
+                  {suite.trend.length >= 2 ? (
+                    <Sparkline
+                      values={suite.trend.map((point) => point.value)}
+                      width={64}
+                      height={20}
+                      severity={evalStatusSeverity(suite.latestStatus)}
+                      label={`${suite.suite} trend`}
+                    />
+                  ) : null}
+                  <span className="te-mono">
+                    {formatEvalMetric(
+                      suite.primaryMetricValue,
+                      suite.primaryMetricUnit,
+                    )}
+                  </span>
+                  <span className="te-subtle">
+                    <RelativeTime value={suite.latestStartedAt} />
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="te-inline">
-            {suite.trend.length >= 2 ? (
-              <Sparkline
-                values={suite.trend.map((point) => point.value)}
-                width={64}
-                height={20}
-                severity={evalStatusSeverity(suite.latestStatus)}
-                label={`${suite.suite} trend`}
-              />
-            ) : null}
-            <span className="te-mono">
-              {formatEvalMetric(
-                suite.primaryMetricValue,
-                suite.primaryMetricUnit,
-              )}
-            </span>
-            <span className="te-subtle">
-              <RelativeTime value={suite.latestStartedAt} />
-            </span>
-          </div>
-        </div>
-      ))}
-    </div>
+        )
+      }
+    </LoadedRegion>
   );
 }
 
 function FlakyPreviewBody({
-  isPending,
-  errorMessage,
-  rows,
+  flakes,
   windowDays,
 }: {
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
-  readonly rows: readonly FlakyTestRow[] | undefined;
+  readonly flakes: Loaded<readonly FlakyTestRow[]>;
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
-  if (isPending) {
-    return <State kind="loading">Loading flaky tests…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return (
-      <State kind="error">Failed to load flaky tests: {errorMessage}</State>
-    );
-  }
-  if (rows === undefined || rows.length === 0) {
-    return (
-      <State kind="empty">
-        No flaky tests detected in the last {String(windowDays)} days.
-      </State>
-    );
-  }
   return (
-    <DataTable
-      caption="Top flaky tests"
-      hideCaption
-      rows={rows}
-      rowKey={(row) => row.testCaseId}
-      columns={FLAKY_COLUMNS}
-      defaultSort={{ key: "flakeRate", direction: "descending" }}
-    />
+    <LoadedRegion
+      value={flakes}
+      loading="Loading flaky tests…"
+      errorLabel="flaky tests"
+    >
+      {(rows) =>
+        rows.length === 0 ? (
+          <State kind="empty">
+            No flaky tests detected in the last {String(windowDays)} days.
+          </State>
+        ) : (
+          <TestCaseContextMenu rows={rows} getKey={(row) => row.testCaseId}>
+            <DataTable
+              caption="Top flaky tests"
+              hideCaption
+              rows={rows}
+              rowKey={(row) => row.testCaseId}
+              columns={FLAKY_COLUMNS}
+              keyboardNavigation
+              exportFilename="test-engine-top-flaky"
+              defaultSort={{ key: "flakeRate", direction: "descending" }}
+            />
+          </TestCaseContextMenu>
+        )
+      }
+    </LoadedRegion>
   );
 }
 
 function RecentRunsPreviewBody({
-  isPending,
-  errorMessage,
-  rows,
+  runs,
 }: {
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
-  readonly rows: readonly RunSummaryRow[] | undefined;
+  readonly runs: Loaded<readonly RunSummaryRow[]>;
 }): React.JSX.Element {
-  if (isPending) {
-    return <State kind="loading">Loading recent runs…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return <State kind="error">Failed to load runs: {errorMessage}</State>;
-  }
-  if (rows === undefined || rows.length === 0) {
-    return (
-      <State kind="empty">
-        No test runs have been ingested yet. POST to{" "}
-        <span className="te-mono">/api/ingest/run</span> to begin.
-      </State>
-    );
-  }
   return (
-    <DataTable
-      caption="Recent test runs"
-      hideCaption
-      rows={rows}
-      rowKey={(row) => row.id}
-      columns={RECENT_RUN_COLUMNS}
-    />
+    <LoadedRegion value={runs} loading="Loading recent runs…" errorLabel="runs">
+      {(rows) =>
+        rows.length === 0 ? (
+          <State kind="empty">
+            No test runs have been ingested yet. POST to{" "}
+            <span className="te-mono">/api/ingest/run</span> to begin.
+          </State>
+        ) : (
+          <RunRowContextMenu rows={rows}>
+            <DataTable
+              caption="Recent test runs"
+              hideCaption
+              rows={rows}
+              rowKey={(row) => row.id}
+              columns={RECENT_RUN_COLUMNS}
+              keyboardNavigation
+              exportFilename="test-engine-recent-runs"
+            />
+          </RunRowContextMenu>
+        )
+      }
+    </LoadedRegion>
   );
 }
 
@@ -392,13 +395,26 @@ export function OverviewPage(): React.JSX.Element {
   const search = useSearch({ from: "/" });
   const windowDays: WindowDays = search.window;
 
-  const summary = useQuery(trpc.overview.summary.queryOptions({ windowDays }));
-  const matrix = useQuery(trpc.overview.matrix.queryOptions({ windowDays }));
-  const evalSuites = useQuery(trpc.evals.suites.queryOptions({ windowDays }));
-  const flakes = useQuery(
-    trpc.flakes.list.queryOptions({ windowDays, limit: 6 }),
+  const summary = Loaded.fromQuery(
+    useQuery(trpc.overview.summary.queryOptions({ windowDays })),
   );
-  const runs = useQuery(trpc.runs.list.queryOptions({ limit: 8 }));
+  const matrix = Loaded.fromQuery(
+    useQuery(trpc.overview.matrix.queryOptions({ windowDays })),
+  );
+  const evalSuites = Loaded.fromQuery(
+    useQuery(trpc.evals.suites.queryOptions({ windowDays })),
+  );
+  const flakes = Loaded.fromQuery(
+    useQuery(trpc.flakes.list.queryOptions({ windowDays, limit: 6 })),
+  );
+  const runs = Loaded.fromQuery(
+    useQuery(trpc.runs.list.queryOptions({ limit: 8 })),
+  );
+
+  const summaryData = Loaded.getOrElse(summary, undefined);
+  const evalSuitesData = Loaded.getOrElse(evalSuites, undefined);
+  const flakesData = Loaded.getOrElse(flakes, undefined);
+  const runsData = Loaded.getOrElse(runs, undefined);
 
   const setWindow = (next: WindowDays): void => {
     void navigate({ to: "/", search: { window: next } });
@@ -412,31 +428,26 @@ export function OverviewPage(): React.JSX.Element {
         tabs={<WindowTabs value={windowDays} onChange={setWindow} />}
       />
       <main id="main" className="te-stack">
-        {summary.isPending ? (
-          <State kind="loading">Loading test analytics overview…</State>
-        ) : summary.isError ? (
-          <State kind="error">
-            Failed to load overview: {summary.error.message}
-          </State>
-        ) : (
-          <OverviewSummaryStrip data={summary.data} windowDays={windowDays} />
-        )}
+        <LoadedRegion
+          value={summary}
+          loading="Loading test analytics overview…"
+          errorLabel="overview"
+        >
+          {(data) => (
+            <OverviewSummaryStrip data={data} windowDays={windowDays} />
+          )}
+        </LoadedRegion>
 
-        <ReadinessMatrixSection
-          rows={matrix.data}
-          isPending={matrix.isPending}
-          errorMessage={matrix.isError ? matrix.error.message : undefined}
-          windowDays={windowDays}
-        />
+        <ReadinessMatrixSection matrix={matrix} windowDays={windowDays} />
 
         <div className="te-two-col">
           <CoverageScopesPreview
-            scopes={summary.data?.coverageByScope ?? EMPTY_SCOPES}
+            scopes={summaryData?.coverageByScope ?? EMPTY_SCOPES}
             windowDays={windowDays}
           />
           <Section
             title="Eval scorecards"
-            count={evalSuites.data?.length}
+            count={evalSuitesData?.length}
             actions={
               <Link
                 to="/evals"
@@ -447,19 +458,13 @@ export function OverviewPage(): React.JSX.Element {
               </Link>
             }
           >
-            <EvalsPreviewBody
-              suites={evalSuites.data}
-              isPending={evalSuites.isPending}
-              errorMessage={
-                evalSuites.isError ? evalSuites.error.message : undefined
-              }
-            />
+            <EvalsPreviewBody suites={evalSuites} />
           </Section>
         </div>
 
         <Section
           title="Top flaky tests"
-          count={flakes.data?.length}
+          count={flakesData?.length}
           actions={
             <Link
               to="/flakes"
@@ -470,28 +475,19 @@ export function OverviewPage(): React.JSX.Element {
             </Link>
           }
         >
-          <FlakyPreviewBody
-            isPending={flakes.isPending}
-            errorMessage={flakes.isError ? flakes.error.message : undefined}
-            rows={flakes.data}
-            windowDays={windowDays}
-          />
+          <FlakyPreviewBody flakes={flakes} windowDays={windowDays} />
         </Section>
 
         <Section
           title="Recent runs"
-          count={runs.data?.length}
+          count={runsData?.length}
           actions={
             <Link to="/runs" search={{}} className="te-link">
               All runs
             </Link>
           }
         >
-          <RecentRunsPreviewBody
-            isPending={runs.isPending}
-            errorMessage={runs.isError ? runs.error.message : undefined}
-            rows={runs.data}
-          />
+          <RecentRunsPreviewBody runs={runs} />
         </Section>
       </main>
     </>
