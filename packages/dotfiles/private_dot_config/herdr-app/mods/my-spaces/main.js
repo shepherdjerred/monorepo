@@ -31,6 +31,7 @@ import {
   allAtLimit,
   leastBusy,
   loadLine,
+  machineDot,
   machineIconPath,
   machineLoads,
   machineTitle,
@@ -1198,9 +1199,20 @@ export default class Spaces extends View {
             .flex_none()
             .text_color(t.dim),
         )
-        .when(!collapsed, (el) =>
-          el
-            .child(div().flex_1().truncate().child(titleOf(m)))
+        .when(!collapsed, (el) => {
+          const title = titleOf(m);
+          const load = loads[title];
+          return el
+            .child(div().flex_1().min_w(0).truncate().child(title))
+            .when(connected && Boolean(load), (el) =>
+              el.child(
+                loadLine(UI, t, {
+                  id: m ?? "local",
+                  load,
+                  best: title === best,
+                }),
+              ),
+            )
             .when(!connected, (el) =>
               el.child(
                 div()
@@ -1262,21 +1274,15 @@ export default class Spaces extends View {
                   .child("+"),
               ),
             )
-            .child(
-              div()
-                .size(6)
-                .rounded(3)
-                .flex_none()
-                .bg(connected ? t.ansi2 : t.dim),
-            )
+            .child(machineDot(UI, connected, load, t))
             .child(
               svg(
                 `mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`,
               )
                 .size(11)
                 .flex_none(),
-            ),
-        );
+            );
+        });
       const empty = h_flex()
         .id(`machine-new-${m ?? "local"}`)
         .h(28)
@@ -1291,18 +1297,8 @@ export default class Spaces extends View {
         .on_click(() => run("space.new", m ? { machine: m } : {}))
         .child(svg("mods/workspace-chrome/plus.svg").size(12))
         .when(!collapsed, (el) => el.child("New space there"));
-      const title = titleOf(m);
       return [
         head,
-        ...(connected && !collapsed
-          ? [
-              loadLine(UI, t, {
-                id: m ?? "local",
-                load: loads[title],
-                best: title === best,
-              }),
-            ]
-          : []),
         ...(folded
           ? []
           : mine.length

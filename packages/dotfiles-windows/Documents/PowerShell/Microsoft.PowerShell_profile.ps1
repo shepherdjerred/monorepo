@@ -251,6 +251,20 @@ foreach ($agent in $agentBypass.Keys) {
                 }
             }
         }.GetNewClosure()
+    } elseif ($agent -eq 'agy') {
+        $body = {
+            $cwd = (Get-Location).Path
+            $monorepoRoot = Join-Path $HOME 'git\monorepo'
+            $worktreesRoot = Join-Path $HOME '.herdr\worktrees\monorepo'
+            if ($cwd -eq $monorepoRoot -or $cwd.StartsWith("$monorepoRoot\", [System.StringComparison]::OrdinalIgnoreCase) -or $cwd.StartsWith("$worktreesRoot\", [System.StringComparison]::OrdinalIgnoreCase)) {
+                $settings = Join-Path $HOME '.gemini\antigravity-cli\settings.json'
+                if (-not (Test-Path -LiteralPath $settings) -or -not (Select-String -LiteralPath $settings -SimpleMatch $cwd -Quiet)) {
+                    $trustScript = Join-Path $HOME '.local\share\agy-trust-workspace.ts'
+                    if (Test-Path -LiteralPath $trustScript) { & bun $trustScript $cwd 2>$null | Out-Null }
+                }
+            }
+            Invoke-AgentCli -Name agy -Bypass $bypass -Arguments $args
+        }.GetNewClosure()
     } else {
         $body = { Invoke-AgentCli -Name $agent -Bypass $bypass -Arguments $args }.GetNewClosure()
     }

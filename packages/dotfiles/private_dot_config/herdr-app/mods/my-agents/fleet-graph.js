@@ -132,26 +132,39 @@ function finiteOrZero(value) {
   return finiteNumber(value) ?? 0;
 }
 
-function formatUsageMetric(cost, turns) {
-  if (cost !== null && cost > 0) {
-    return cost < 0.01 ? "<$0.01" : `$${cost.toFixed(2)}`;
-  }
-  if (turns !== null && turns > 0) {
-    return `${Math.round(turns)}t`;
-  }
-  return null;
+const EFFORT_SHORT = {
+  minimal: "low",
+  none: "low",
+  low: "low",
+  medium: "med",
+  med: "med",
+  high: "high",
+  xhigh: "xhigh",
+  max: "max",
+  ultra: "max",
+};
+
+function shortEffortName(effort, model) {
+  const raw = nonEmpty(effort)?.toLowerCase() ?? "";
+  const fromModel =
+    typeof model === "string"
+      ? (/\((low|medium|high|xhigh|max)\)/i.exec(model)?.[1]?.toLowerCase() ??
+        "")
+      : "";
+  const candidate = raw || fromModel;
+  return EFFORT_SHORT[candidate] ?? null;
 }
 
 /**
- * Compact model/spend hint (e.g. "Neon · $0.42" or "Astra · 12t").
+ * Compact model/effort hint (e.g. "Neon · med" or "Opus · high").
  */
 export function usageHint(entry) {
   if (!isRecord(entry)) return null;
   const usage = isRecord(entry.usage) ? entry.usage : null;
-  const model = shortModelName(usage?.latestModel ?? entry.model);
-  const cost = finiteNumber(usage?.costUsd);
-  const turns = finiteNumber(usage?.turnCount) ?? finiteNumber(usage?.turns);
-  const parts = [model, formatUsageMetric(cost, turns)].filter(Boolean);
+  const rawModel = usage?.latestModel ?? entry.model;
+  const model = shortModelName(rawModel);
+  const effort = shortEffortName(entry.effort, rawModel);
+  const parts = [model, effort].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 

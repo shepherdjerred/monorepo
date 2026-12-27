@@ -4,8 +4,15 @@
 // `herdr-takeover --status` prints the last runs.
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { homedir, hostname } from "node:os";
+import { homedir } from "node:os";
 import path from "node:path";
+import { discoverLocalSessionArtifacts } from "./takeover/artifacts.ts";
+import {
+  isBulkPayload,
+  makeTakeoverEvent,
+  runBulkPayload,
+  type TakeoverEvent,
+} from "./takeover/bulk.ts";
 import {
   fields,
   isCrossMachine,
@@ -311,6 +318,15 @@ function runtime(): Runtime {
     dirExists: checkDirExists,
     readHandoff: readRemoteOrLocalHandoff,
     writeTargetHandoff: writeRemoteOrLocalTargetHandoff,
+    async findSessionArtifacts(machine, terminal, cwd, sourceArgv) {
+      if (machine !== null) return null;
+      return discoverLocalSessionArtifacts({
+        homeDir: home,
+        terminal,
+        cwd,
+        ...(sourceArgv === undefined ? {} : { sourceArgv }),
+      });
+    },
     async writeFallbackHandoff(machine, terminal, markdown) {
       const fileName = `${new Date().toISOString().replaceAll(/[:.]/g, "-")}-${terminal.replaceAll(/[^\w.-]+/g, "-")}-${randomUUID().slice(0, 8)}.md`;
       try {
@@ -367,49 +383,7 @@ function runtime(): Runtime {
   };
 }
 
-type Event = {
-  ts: string;
-  host: string;
-  sourceTerminal: string | null;
-  provider: string | null;
-  machine: string | null;
-  targetMachine: string | null;
-  migrated: boolean | null;
-  ok: boolean;
-  step: Step | "request";
-  ms: number;
-  error: string | null;
-  title: string | null;
-  handoffPath: string | null;
-  terminal: string | null;
-  space: string | null;
-  tab: string | null;
-  splitTab: boolean | null;
-  messageSent: string | null;
-};
-
-const makeEvent = (started: number): Event => ({
-  ts: new Date(started).toISOString(),
-  host: hostname(),
-  sourceTerminal: null,
-  provider: null,
-  machine: null,
-  targetMachine: null,
-  migrated: null,
-  ok: false,
-  step: "request",
-  ms: 0,
-  error: null,
-  title: null,
-  handoffPath: null,
-  terminal: null,
-  space: null,
-  tab: null,
-  splitTab: null,
-  messageSent: null,
-});
-
-function summary(e: Event): string {
+function summary(e: TakeoverEvent): string {
   const [src, dst] = [e.machine ?? e.host, e.targetMachine ?? e.host];
   const where =
     e.migrated === true
@@ -420,9 +394,21 @@ function summary(e: Event): string {
     : `${logTag}: FAILED at ${e.step}; ${where}; error: ${e.error ?? "unknown"}`;
 }
 
-async function run(json: string): Promise<number> {
+async function runBulk(json: string): Promise<number> {
+  return runBulkPayload(json, {
+    logTag,
+    createRuntime: runtime,
+    saveFailed: saveFailedTakeover,
+    clearFailed: (terminal) => rm(failedFileFor(terminal), { force: true }),
+    recordEvent: (event, started) =>
+      recordWorkerEvent(eventsPath, event, started),
+    reportOutcome: (opts) => reportWorkerOutcome({ ...opts, logTag }),
+  });
+}
+
+async function runSingle(json: string): Promise<number> {
   const started = Date.now();
-  const event = makeEvent(started);
+  const event = makeTakeoverEvent(started);
   let parsedReq: Request | null = null;
   try {
     const req = parseRequest(json);
@@ -474,6 +460,10 @@ async function run(json: string): Promise<number> {
     failureTitle: "Session takeover failed",
   });
   return event.ok ? 0 : 1;
+}
+
+async function run(json: string): Promise<number> {
+  return isBulkPayload(json) ? runBulk(json) : runSingle(json);
 }
 
 process.exitCode = await dispatchWorkerCli({

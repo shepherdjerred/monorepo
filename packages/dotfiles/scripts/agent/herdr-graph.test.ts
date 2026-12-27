@@ -174,14 +174,14 @@ test("fleet-graph builds shared graph, resolves byTerminal, work chips, usage hi
     kind: "incident",
     label: "INC-169",
   });
-  expect(callExport(mod, "usageHint", entry1)).toBe("Neon · $0.42");
+  expect(callExport(mod, "usageHint", entry1)).toBe("Neon · high");
 
   const entry2 = callExport(mod, "lookupFleetEntry", graph, "t9a");
   expect(callExport(mod, "primaryWorkChip", entry2)).toMatchObject({
     kind: "pr",
     label: "#6590",
   });
-  expect(callExport(mod, "usageHint", entry2)).toBe("Astra · 12t");
+  expect(callExport(mod, "usageHint", entry2)).toBe("Astra");
 
   const legacyGraph = z
     .object({
@@ -563,16 +563,6 @@ test("my-menu/graph-actions builds Hub, Graph panel, and top linked ref items", 
       "macbook",
     ),
   ).toEqual([
-    [
-      "Open in Hub",
-      "open.url",
-      { url: "https://hub.tailnet-1a49.ts.net/agents/antigravity%3Aroot-1" },
-    ],
-    [
-      "Open Graph panel",
-      "open.graph",
-      { pane: "p1", terminal: "karpathy/t5d" },
-    ],
     [
       "Open INC-169",
       "open.url",

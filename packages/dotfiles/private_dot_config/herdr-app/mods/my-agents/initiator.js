@@ -259,6 +259,77 @@ function agyPools(chats, argvOf, fleetGraph, localHost) {
   return out;
 }
 
+export const BULK_TAKEOVER_OVERLAY = {
+  mod: "my-takeover",
+  kind: "dialog",
+  width: 680,
+  height: 620,
+  props: { bulk: true },
+};
+
+export function renderBulkTakeoverButton({
+  div,
+  svg,
+  t,
+  platform,
+  openOverlay,
+}) {
+  return div()
+    .id("ag-bulk-takeover")
+    .text_size(11)
+    .text_color(t.dim)
+    .cursor_pointer()
+    .hover((s) => s.text_color(t.foreground))
+    .on_click(() => openOverlay(BULK_TAKEOVER_OVERLAY))
+    .tooltip(
+      `Bulk take over sessions (${platform === "windows" ? "Ctrl+Alt+Shift+O" : "\u{2318}\u{2325}O"})`,
+    )
+    .child(svg("mods/my-takeover/takeover.svg").size(14));
+}
+
+export function renderCheckSlot({ div, svg, t, on }) {
+  return div()
+    .w(14)
+    .flex_none()
+    .flex()
+    .items_center()
+    .justify_center()
+    .when(on, (el) =>
+      el.child(
+        svg("mods/workspace-chrome/check.svg")
+          .size(14)
+          .flex_none()
+          .text_color(t.foreground),
+      ),
+    );
+}
+
+export function filterTooltipText({
+  filterActive,
+  hiddenProv,
+  hiddenPri,
+  priorities,
+}) {
+  if (!filterActive) return "Filter by provider or priority";
+  return [
+    hiddenProv.length > 0
+      ? `Hidden providers: ${hiddenProv.map((p) => PROVIDER_LABELS[p] ?? p).join(", ")}`
+      : null,
+    hiddenPri.length > 0
+      ? `Showing priorities: ${
+          [
+            ...priorities
+              .filter((p) => !hiddenPri.includes(p.id))
+              .map((p) => p.label),
+            ...(hiddenPri.includes("none") ? [] : ["No priority"]),
+          ].join(", ") || "nothing"
+        }`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Shares the pools as "agents.agyPools", which my-spaces filters by too. */
 export function syncAgyPools(sharedFn, setSharedFn, chats, argvOf) {
   const graph = sharedFn("agents.fleetGraph");

@@ -242,16 +242,16 @@
     "packages/dotfiles": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 22026,
-        "modules": 54,
-        "transitivePairs": 77,
-        "edgesPerModule": 1.09,
-        "exports": 390,
+        "sourceLines": 24338,
+        "modules": 61,
+        "transitivePairs": 99,
+        "edgesPerModule": 1.21,
+        "exports": 449,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 3
       },
-      "reason": "Herdr sidebar and dialogs gained machine load, per-pool Antigravity filtering, agent usage with a suggestion, and background worktree removal; their logic sits in small tested modules instead of the main.js files, which are at their size limits."
+      "reason": "Requirement: add Bulk Takeover UI and serial worker, session/plan artifact handoff with cross-provider model/effort/plan carry-over, agy monorepo workspace auto-trust, and inline host health vitals. Reuse: existing my-takeover/main.js, herdr_takeover_core.ts, my-agents/main.js, and my-spaces/main.js are already at their file-length baselines, so new bulk/artifact/carry-over logic cannot be added inline and lives in small tested modules under bin/takeover/ and my-takeover/bulk*.js. Deleted in exchange: removed 4 redundant Agent context menu entries from my-menu/main.js (-22 lines), removed Backpressure pill and quota icon strip from my-status/main.js, removed linked work chips and spend cost from my-agents/main.js (-21 lines), and shrank my-takeover/main.js, my-agents/main.js, my-spaces/main.js, executable_herdr_takeover.ts, and herdr_takeover_core.ts below their prior baselines."
     },
     "packages/errors": {
       "mode": "growing",

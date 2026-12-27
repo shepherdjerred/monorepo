@@ -4,7 +4,19 @@ type MachineLoad = {
   cpu: number;
   memory: number;
   pressure: string | null;
+  loadAvg1m: number | null;
+  iowaitPct: number | null;
+  diskUsedPct: number | null;
+  diskFreeGb: number | null;
+  inodeUsedPct: number | null;
+  processCount: number | null;
   worker: object;
+};
+
+type MachineHealth = {
+  level: "ok" | "warn" | "critical" | "unknown";
+  badge: string | null;
+  reasons: string[];
 };
 
 export function machineLoads(
@@ -12,6 +24,7 @@ export function machineLoads(
   readAt: number,
   now: number,
 ): Record<string, MachineLoad>;
+export function machineHealth(load: MachineLoad | undefined): MachineHealth;
 export function leastBusy(
   titles: readonly string[],
   loads: Record<string, MachineLoad>,

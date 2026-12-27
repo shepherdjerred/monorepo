@@ -42,7 +42,6 @@ import {
 import {
   buildFleetGraph,
   lookupFleetEntry,
-  primaryWorkChip,
   pushServerPriority,
   readGatewayShared,
   shortModelName,
@@ -50,16 +49,20 @@ import {
   usageHint,
 } from "./fleet-graph.js";
 import {
+  BULK_TAKEOVER_OVERLAY,
   FILTER_LABELS,
   INITIATOR_TAB_KEY,
   PROVIDER,
   PROVIDER_ICONS,
   PROVIDER_LABELS,
   filterByInitiatorTab,
+  filterTooltipText,
   fromArgv,
   isMachineTerminal,
   readInitiatorTab,
   renderAutoPill,
+  renderBulkTakeoverButton,
+  renderCheckSlot,
   renderInitiatorTabs,
   summarizeInitiators,
   syncAgyPools,
@@ -482,6 +485,8 @@ export default class Agents extends View {
             setShared("agents.providerHidden", [...now]);
             setShared("gateway.autoHidden", [...auto]);
           }
+        } else if (cmd === "bulk-takeover") {
+          openOverlay(BULK_TAKEOVER_OVERLAY);
         } else if (cmd === "menu" || cmd === "migrate") {
           const f = focused();
           const a =
@@ -1028,7 +1033,7 @@ export default class Agents extends View {
                   .text_color(on ? t.muted : t.dim),
               ),
             )
-            .child(div().flex_1().child(p.label))
+            .child(div().flex_1().min_w(0).truncate().child(p.label))
             .when(p.limited, (el) =>
               el.child(
                 div()
@@ -1038,14 +1043,7 @@ export default class Agents extends View {
                   .child("at limit"),
               ),
             )
-            .when(on, (el) =>
-              el.child(
-                svg("mods/workspace-chrome/check.svg")
-                  .size(14)
-                  .flex_none()
-                  .text_color(t.foreground),
-              ),
-            );
+            .child(renderCheckSlot({ div, svg, t, on }));
         }),
       )
       .child(div().h(1).mx(8).my(4).bg(t.border))
@@ -1656,7 +1654,6 @@ export default class Agents extends View {
         a.address,
         this.hostName,
       );
-      const workChip = primaryWorkChip(fleetEntry);
       const spendHint = usageHint(fleetEntry);
       const machineInitiated = isMachineTerminal(termByAddr.get(a.address));
       return h_flex()
@@ -1738,30 +1735,11 @@ export default class Agents extends View {
             .when(initiatorTab === "all" && machineInitiated, (el) =>
               el.child(renderAutoPill(div, t)),
             )
-            .when(Boolean(workChip), (el) =>
-              el.child(
-                div()
-                  .flex_none()
-                  .px(4)
-                  .py(1)
-                  .rounded(4)
-                  .bg(t.raised)
-                  .text_size(9.5)
-                  .font_medium()
-                  .text_color(t.muted)
-                  .tooltip(
-                    [workChip.title ?? workChip.refId, spendHint]
-                      .filter(Boolean)
-                      .join(" · "),
-                  )
-                  .child(workChip.label),
-              ),
-            )
             .when(Boolean(spendHint), (el) =>
               el.child(
                 div()
                   .flex_none()
-                  .max_w(72)
+                  .max_w(90)
                   .truncate()
                   .text_size(9.5)
                   .text_color(t.dim)
@@ -2036,6 +2014,15 @@ export default class Agents extends View {
                 .gap(10)
                 .items_center()
                 .child(
+                  renderBulkTakeoverButton({
+                    div,
+                    svg,
+                    t,
+                    platform: window()?.platform,
+                    openOverlay,
+                  }),
+                )
+                .child(
                   div()
                     .id("ag-filter")
                     .text_size(11)
@@ -2046,10 +2033,10 @@ export default class Agents extends View {
                       openOverlay({
                         mod: "my-agents",
                         kind: "popup",
-                        width: 210,
+                        width: 264,
                         height:
-                          76 +
-                          (Object.keys(PROVIDER_LABELS).length +
+                          72 +
+                          (Object.keys(FILTER_LABELS).length +
                             PRIORITIES.length +
                             1) *
                             28,
@@ -2057,27 +2044,12 @@ export default class Agents extends View {
                       }),
                     )
                     .tooltip(
-                      filterActive
-                        ? [
-                            hiddenProv.length
-                              ? `Hidden providers: ${hiddenProv.map((p) => PROVIDER_LABELS[p] ?? p).join(", ")}`
-                              : null,
-                            hiddenPri.length
-                              ? `Showing priorities: ${
-                                  [
-                                    ...PRIORITIES.filter(
-                                      (p) => !hiddenPri.includes(p.id),
-                                    ).map((p) => p.label),
-                                    ...(hiddenPri.includes("none")
-                                      ? []
-                                      : ["No priority"]),
-                                  ].join(", ") || "nothing"
-                                }`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join("\n")
-                        : "Filter by provider or priority",
+                      filterTooltipText({
+                        filterActive,
+                        hiddenProv,
+                        hiddenPri,
+                        priorities: PRIORITIES,
+                      }),
                     )
                     .child(svg("mods/my-agents/funnel.svg").size(14)),
                 )

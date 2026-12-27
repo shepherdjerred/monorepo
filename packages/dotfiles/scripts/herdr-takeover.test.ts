@@ -490,12 +490,11 @@ test("single-pane tab replacement runs prepare -> tab.new -> tab.move -> tab.clo
     "tab.close",
   ]);
   expect(steps).toEqual(["preparing", "opening", "moving", "closing"]);
-  expect(fake.hcCalls).toEqual([["read", "--lines", "200", "t7"]]);
+  expect(fake.hcCalls).toEqual([["read", "--lines", "500", "t7"]]);
   expect(fake.newTabs).toEqual([
     {
       space: "sp1",
       folder: "/repo",
-      name: "Session takeover",
       argv: ["codex", "--"],
       task: expect.stringContaining("Run bun test first"),
     },
@@ -595,7 +594,7 @@ test("remote machine prefix handling qualifies hc read and the replacement tab",
     "tab.move",
     "tab.close",
   ]);
-  expect(fake.hcCalls).toEqual([["read", "--lines", "200", "karpathy/t7"]]);
+  expect(fake.hcCalls).toEqual([["read", "--lines", "500", "karpathy/t7"]]);
   expect(fake.newTabs[0]?.["argv"]).toEqual(["grok", "--"]);
   expect(fake.newTabs[0]?.["task"]).toEqual(
     expect.stringContaining("5-hour quota exhausted"),
@@ -604,7 +603,7 @@ test("remote machine prefix handling qualifies hc read and the replacement tab",
   expect(outcome.messageSent).toBe("argument");
 });
 
-test("Windows profile launcher degrades gracefully via hc read --lines 200", async () => {
+test("Windows profile launcher degrades gracefully via hc read --lines 500", async () => {
   const fake = baseRuntime();
   const outcome = await takeOverSession(
     {
@@ -618,7 +617,7 @@ test("Windows profile launcher degrades gracefully via hc read --lines 200", asy
     fake.runtime,
   );
 
-  expect(fake.hcCalls[0]).toEqual(["read", "--lines", "200", "desktop/t4"]);
+  expect(fake.hcCalls[0]).toEqual(["read", "--lines", "500", "desktop/t4"]);
   expect(outcome.handoffPath).toBe("/state/handoffs/t4.md");
   expect(fake.newTabs[0]?.["task"]).toContain("Check failing tests");
   expect(fake.newTabs[0]?.["task"]).toContain("5-hour quota exhausted");
@@ -762,7 +761,6 @@ test("cross-machine main checkout migration fast-forwards clean target main, pre
       machine: "mac-mini",
       name: "monorepo",
       folder: "/Users/jerred/git/monorepo/packages/dotfiles",
-      tab: "Session takeover",
       argv: ["codex", "--"],
       task: expect.stringContaining("/Users/jerred/.toolkit/takeovers/t7.md"),
       focus: true,
@@ -868,7 +866,6 @@ test("cross-machine linked worktree migration creates suffixed worktree, attache
       space: "sp-local-wt",
       folder:
         "/Users/jerred/.herdr/worktrees/monorepo/cross-provider-takeover-2",
-      name: "Session takeover",
       argv: ["codex", "--"],
       task: expect.stringContaining("/Users/jerred/.toolkit/takeovers/t7.md"),
       focus: true,
@@ -907,7 +904,7 @@ test("cross-OS migrations pair source preparation with source OS and target laun
   expect(winToMac.hcCalls[0]).toEqual([
     "read",
     "--lines",
-    "200",
+    "500",
     "jerred-desktop/t3",
   ]);
   expect(winToMac.newSpaces[0]?.["argv"]).toEqual(["codex", "--"]);
@@ -950,7 +947,7 @@ test("cross-OS migrations pair source preparation with source OS and target laun
     "space.new",
     "tab.close",
   ]);
-  expect(macToWin.hcCalls).toEqual([["read", "--lines", "200", "t7"]]);
+  expect(macToWin.hcCalls).toEqual([["read", "--lines", "500", "t7"]]);
   expect(outcome2.messageSent).toBe("argument");
 });
 
@@ -1011,11 +1008,18 @@ test("my-takeover init starts local knownAgents synchronously before microtask d
   );
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "takeover-mod-test-"));
   try {
-    const agentsSource = await Bun.file(
-      path.join(modsRoot, "agents.js"),
-    ).text();
+    for (const file of [
+      "agents.js",
+      "bulk.js",
+      "bulk-ui.js",
+      "bulk-sessions.js",
+    ]) {
+      await Bun.write(
+        path.join(tempDir, file),
+        await Bun.file(path.join(modsRoot, file)).text(),
+      );
+    }
     const rawMain = await Bun.file(path.join(modsRoot, "main.js")).text();
-    await Bun.write(path.join(tempDir, "agents.js"), agentsSource);
     await Bun.write(
       path.join(tempDir, "gpui-kit.js"),
       "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
@@ -1051,6 +1055,8 @@ test("my-takeover init starts local knownAgents synchronously before microtask d
         "export const readTextFile = () => Promise.resolve(null);",
         "export const home = () => '/Users/jerred';",
         "export const knownAgents = (options) => { knownAgentCalls.push(options); return new Promise(() => {}); };",
+        "export const notify = () => null;",
+        "export const shared = () => null;",
         "export const window = () => ({ platform: 'macos' });",
       ].join("\n"),
     );

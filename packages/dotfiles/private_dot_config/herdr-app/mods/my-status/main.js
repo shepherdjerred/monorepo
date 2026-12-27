@@ -340,8 +340,6 @@ export default class WorkspaceStatus extends View {
         .items_center()
         .child(svg(`mods/workspace-chrome/${icon}.svg`).size(13))
         .child(text);
-    const quotas = readGw("gateway.quotas", "brim.quotas", []) ?? [];
-    const limits = readGw("gateway.exhausted", "brim.exhausted", {}) ?? {};
     return h_flex()
       .id("status-root")
       .on_mouse_move((e) => {
@@ -386,26 +384,7 @@ export default class WorkspaceStatus extends View {
                   div().text_color(t.blocked).child(`· ${needs} waiting`),
                 ),
               ),
-          )
-          .when(Boolean(bp.level), (el) => {
-            const color = bp.level === "high" ? t.blocked : t.working;
-            return el.child(
-              h_flex()
-                .id("backpressure-warning")
-                .gap(5)
-                .px(7)
-                .py(1.5)
-                .rounded(999)
-                .border(1)
-                .border_color(color)
-                .text_size(11)
-                .font_semibold()
-                .text_color(color)
-                .tooltip(bp.detail)
-                .child(div().size(6).rounded(3).bg(color))
-                .child(bp.badge),
-            );
-          }),
+          ),
       )
       .child(
         div()
@@ -413,22 +392,6 @@ export default class WorkspaceStatus extends View {
           .flex_1()
           .h_full()
           .on_mouse_move(() => this.dismiss()),
-      )
-      .when(quotas.length > 0, (el) =>
-        el.child(
-          h_flex()
-            .id("quota-strip")
-            .gap(3)
-            .items_center()
-            .on_hover((h) => {
-              if (!h) this.dismiss();
-            })
-            .children(
-              quotas.map((q) =>
-                chip(q, t, limits[q.provider], this.onHover, this.onChipMove),
-              ),
-            ),
-        ),
       )
       .child(
         div()

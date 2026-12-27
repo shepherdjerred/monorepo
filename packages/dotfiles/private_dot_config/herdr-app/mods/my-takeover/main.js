@@ -21,9 +21,23 @@ import {
   readTextFile,
   home,
   knownAgents,
+  notify,
   shared,
   window,
 } from "herdr";
+import { DISPLAY_NAME, fromArgv, sessionLabel } from "./bulk.js";
+import { renderFailedBanner } from "./bulk-sessions.js";
+import {
+  initBulkState,
+  renderBulkChoiceChips,
+  renderBulkDialog,
+  renderEmptyState,
+  selectBulkAll,
+  selectBulkNone,
+  selectBulkProvider,
+  startBulkTakeover,
+  toggleBulkSession,
+} from "./bulk-ui.js";
 import {
   CLAUDE_MODELS,
   choiceChip,
@@ -96,14 +110,6 @@ const PROVIDER = {
   muse: "muse",
 };
 
-const DISPLAY_NAME = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  antigravity: "Antigravity",
-  grok: "Grok",
-  muse: "Muse",
-};
-
 const ICON = {
   "claude-code": "mods/my-status/icons/claude.svg",
   codex: "mods/my-status/icons/codex.svg",
@@ -170,29 +176,33 @@ function machineIconPath(name, info, localHost, platform) {
   return "mods/workspace-chrome/server.svg";
 }
 
-function fromArgv(argv) {
-  const list = argv ?? [];
-  const word = (a) => (a ?? "").replace(/^[&\s'"]+/, "").split(/['"\s]/)[0];
-  const leaf = (w) =>
-    w
-      .split(/[\\/]/)
-      .pop()
-      .replace(/\.exe$/i, "")
-      .toLowerCase();
-  const head = list.includes("--") ? list.slice(0, list.indexOf("--")) : list;
-  if (
-    /^-[a-z]*c$/i.test(head[1] ?? "") &&
-    head[4] &&
-    leaf(word(head[3])) === leaf(word(head[0]))
-  ) {
-    const wrapped = PROVIDER[leaf(word(head[4]))];
-    if (wrapped) return wrapped;
+function spawnTakeoverWorker(payload) {
+  const json = JSON.stringify(payload);
+  if (window()?.platform === "windows") {
+    const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
+    exec("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      [
+        `$env:HERDR_TAKEOVER_REQUEST = ${quoted(json)}`,
+        `$psi = New-Object System.Diagnostics.ProcessStartInfo`,
+        `$psi.FileName = 'bun'`,
+        `$psi.Arguments = ${quoted(`"${home()}/bin/herdr-takeover.ts" --request-env`)}`,
+        `$psi.WorkingDirectory = ${quoted(home())}`,
+        `$psi.UseShellExecute = $false`,
+        `$psi.CreateNoWindow = $true`,
+        `[System.Diagnostics.Process]::Start($psi) | Out-Null`,
+      ].join("; "),
+    ]);
+  } else {
+    exec("sh", [
+      "-c",
+      'nohup "$0" "$1" >/dev/null 2>&1 &',
+      `${home()}/bin/herdr-takeover`,
+      json,
+    ]);
   }
-  return list
-    .map(word)
-    .filter((w, i) => i === 0 || /[\\/]/.test(w))
-    .map((w) => PROVIDER[leaf(w)])
-    .find(Boolean);
 }
 
 function providerIcon(provider, displayName, t, faded, size = 16) {
@@ -216,22 +226,6 @@ function place(s, all) {
   if (!s) return null;
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return all.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder || null;
-}
-
-const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
-
-function sessionLabel(tab, pane, space) {
-  if (tab.named && tab.name) return tab.name;
-  const prog = pane?.program?.name;
-  const live = clean(pane?.title);
-  const telling =
-    live &&
-    live !== prog &&
-    !/^[~/]|^[A-Za-z]:\\/.test(live) &&
-    !live.includes("@") &&
-    live.toLowerCase() !== pane?.program?.key;
-  if (telling) return live;
-  return space?.name || tab.name || "Session";
 }
 
 function resolveTarget(rawProps) {
@@ -342,6 +336,7 @@ function resolveTarget(rawProps) {
     cwd: paneInfo.cwd || place(space, allPanes) || "",
     sourceProvider,
     sourceDisplayName,
+    sourceArgv: Array.isArray(term?.argv) ? term.argv : [],
     sessionTitle: sessionLabel(tab, paneInfo, space),
   };
 }
@@ -349,7 +344,9 @@ function resolveTarget(rawProps) {
 export default class Takeover extends View {
   init(_props, cx) {
     const rawProps = props();
-    this.target = resolveTarget(rawProps);
+    this.bulkMode = Boolean(rawProps?.bulk);
+    this.target = this.bulkMode ? null : resolveTarget(rawProps);
+    initBulkState(this, { shared, spaces, panes, terminals, agents, stored });
     this.sourceMachine = this.target?.machine ?? null;
     this.targetMachine = this.sourceMachine;
     this.on = this.targetMachine;
@@ -364,7 +361,9 @@ export default class Takeover extends View {
     this.userPickedProvider = false;
     this.manualProvider = null;
     this.userMovedOption = false;
-    this.pickMachineOnOpen = Boolean(this.target && rawProps?.pickMachine);
+    this.pickMachineOnOpen = Boolean(
+      !this.bulkMode && this.target && rawProps?.pickMachine,
+    );
     this.text = "";
     this.choice = {};
     this.catalogs = {};
@@ -380,10 +379,11 @@ export default class Takeover extends View {
     this.failedTakeover = null;
     this.handle = cx.focus_handle();
     this.input = TextareaState.new({
-      placeholder:
-        "Optional handoff note (Enter to take over, Shift+Enter for new line)…",
+      placeholder: this.bulkMode
+        ? "Optional handoff note for all selected sessions (Enter to transfer, Shift+Enter for new line)…"
+        : "Optional handoff note (Enter to take over, Shift+Enter for new line)…",
     });
-    this.input.set_auto_grow(2, 5);
+    this.input.set_auto_grow(this.bulkMode ? 1 : 2, this.bulkMode ? 3 : 5);
     this.input.on("change", (_e, cx) => {
       const next = this.input.value();
       if (next === this.text) return;
@@ -438,7 +438,9 @@ export default class Takeover extends View {
       if (this.choosing) this.chooseAt(this.optionAt, cx);
       else this.go(cx);
     });
-    this.inputFocused = Boolean(this.target);
+    this.inputFocused = Boolean(
+      this.bulkMode ? this.bulkSessions.length > 0 : this.target,
+    );
     this.input.on("focus", (_e, cx) => {
       this.inputFocused = true;
       cx.notify();
@@ -449,6 +451,19 @@ export default class Takeover extends View {
     });
 
     if (checking()) return;
+
+    if (this.bulkMode) {
+      if (this.bulkSessions.length === 0) {
+        this.handle.focus();
+        cx.timer.after(100, () => this.handle.focus());
+        return;
+      }
+      this.input.focus();
+      cx.timer.after(400, () => this.input.focus());
+      this.loadMachineMetadata(cx);
+      this.reloadTargetMachine(null, cx);
+      return;
+    }
 
     if (!this.target) {
       this.handle.focus();
@@ -843,8 +858,9 @@ export default class Takeover extends View {
   }
 
   async loadAgents(cx, seq = this.machineLoadSeq) {
-    const src = this.target?.sourceProvider ?? null;
-    const crossMachine = this.targetMachine !== this.sourceMachine;
+    const src = this.bulkMode ? null : (this.target?.sourceProvider ?? null);
+    const crossMachine =
+      !this.bulkMode && this.targetMachine !== this.sourceMachine;
     try {
       const seen = new Set();
       const others = [];
@@ -858,7 +874,7 @@ export default class Takeover extends View {
           displayName: a.name,
           unranked: true,
         };
-        if (!crossMachine && provider === src)
+        if (!this.bulkMode && !crossMachine && provider === src)
           current.push({
             ...entry,
             available: false,
@@ -883,6 +899,15 @@ export default class Takeover extends View {
           (e) => e.provider === this.manualProvider && e.available !== false,
         );
         if (manualIdx >= 0) nextPick = manualIdx;
+      } else if (this.bulkMode) {
+        const cards = shared("gateway.quotas") ?? shared("brim.quotas");
+        const suggested = suggestAgent(choices, cards, Date.now());
+        if (suggested) {
+          const sugIdx = choices.findIndex(
+            (e) => e.provider === suggested.provider && e.available !== false,
+          );
+          if (sugIdx >= 0) nextPick = sugIdx;
+        }
       } else if (crossMachine && src) {
         const srcIdx = choices.findIndex(
           (e) => e.provider === src && e.available !== false,
@@ -928,8 +953,22 @@ export default class Takeover extends View {
   }
 
   go(cx) {
+    if (this.bulkMode) return this.goBulk(cx);
     if (!this.target) return this.close();
     this.error = this.startInBackground();
+    if (!this.error) this.close();
+    cx.notify();
+  }
+
+  goBulk(cx) {
+    if (this.bulkSessions.length === 0) return this.close();
+    this.error = startBulkTakeover(this, {
+      agentArgs,
+      spawnTakeoverWorker,
+      notify,
+      isWin: window()?.platform === "windows",
+      fallbackHome: this.userHome || home(),
+    });
     if (!this.error) this.close();
     cx.notify();
   }
@@ -990,33 +1029,13 @@ export default class Takeover extends View {
       safe,
       ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
       launcher: this.windowsTarget ? "profile" : "wrapper",
+      sessionTitle: this.target.sessionTitle ?? null,
+      sourceProvider: this.target.sourceDisplayName ?? null,
+      sourceArgv: this.target.sourceArgv ?? [],
       note,
       prepared: !crossMachine && this.prepared ? this.prepared : null,
     };
-    if (window()?.platform === "windows") {
-      const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
-      exec("powershell.exe", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        [
-          `$env:HERDR_TAKEOVER_REQUEST = ${quoted(JSON.stringify(request))}`,
-          `$psi = New-Object System.Diagnostics.ProcessStartInfo`,
-          `$psi.FileName = 'bun'`,
-          `$psi.Arguments = ${quoted(`"${home()}/bin/herdr-takeover.ts" --request-env`)}`,
-          `$psi.WorkingDirectory = ${quoted(home())}`,
-          `$psi.UseShellExecute = $false`,
-          `$psi.CreateNoWindow = $true`,
-          `[System.Diagnostics.Process]::Start($psi) | Out-Null`,
-        ].join("; "),
-      ]);
-    } else
-      exec("sh", [
-        "-c",
-        'nohup "$0" "$1" >/dev/null 2>&1 &',
-        `${home()}/bin/herdr-takeover`,
-        JSON.stringify(request),
-      ]);
+    spawnTakeoverWorker(request);
     return "";
   }
 
@@ -1133,7 +1152,7 @@ export default class Takeover extends View {
       return cx.notify();
     }
     if (e.key === "escape") return this.close();
-    if (!this.target) {
+    if (this.bulkMode ? this.bulkSessions.length === 0 : !this.target) {
       if (e.key === "enter") return this.close();
       return;
     }
@@ -1142,11 +1161,6 @@ export default class Takeover extends View {
       else this.go(cx);
       return cx.stop_propagation();
     }
-    if (e.key === "enter" && !e.modifiers?.shift && !this.inputFocused) {
-      cx.stop_propagation();
-      if (this.choosing) return this.chooseAt(this.optionAt, cx);
-      return this.go(cx);
-    }
     const isAltD =
       e.keystroke === "alt-d" ||
       (Boolean(e.alt || e.modifiers?.alt) &&
@@ -1154,7 +1168,7 @@ export default class Takeover extends View {
         !e.modifiers?.platform &&
         !e.modifiers?.shift &&
         (e.key ?? "").toLowerCase() === "d");
-    if (isAltD && this.machineOptions().length > 1) {
+    if (!this.bulkMode && isAltD && this.machineOptions().length > 1) {
       this.toggleMachinePicker(cx, this.targetMachine === this.sourceMachine);
       return cx.stop_propagation();
     }
@@ -1219,7 +1233,7 @@ export default class Takeover extends View {
 
   renderChoices(t) {
     const provider = this.provider();
-    const machinesList = this.machineOptions();
+    const machinesList = this.bulkMode ? [] : this.machineOptions();
     const hasMultipleMachines = machinesList.length > 1;
     const kinds = provider
       ? ["mode", "model", "effort"].filter((k) => this.offers(k, provider))
@@ -1265,6 +1279,10 @@ export default class Takeover extends View {
     if (offersPlan(provider)) chips.push(planButton(UI, this, t, provider));
     for (const kind of kinds)
       chips.push(choiceChip(UI, this, t, kind, provider));
+
+    if (this.bulkMode) {
+      chips.push(...renderBulkChoiceChips(this, { ui: UI, t, store }));
+    }
 
     return h_flex().flex_none().gap(6).items_center().children(chips);
   }
@@ -1619,45 +1637,11 @@ export default class Takeover extends View {
   }
 
   renderEmpty(t) {
-    return v_flex()
-      .id("takeover")
-      .track_focus(this.handle)
-      .on_key_down((e, cx) => this.key(e, cx))
-      .size_full()
-      .p(16)
-      .gap(10)
-      .bg(t.popover)
-      .text_size(13)
-      .child(
-        h_flex()
-          .gap(8)
-          .items_center()
-          .child(
-            svg("mods/my-takeover/takeover.svg")
-              .size(16)
-              .flex_none()
-              .text_color(t.muted),
-          )
-          .child(
-            div()
-              .font_semibold()
-              .text_color(t.foreground)
-              .child("Take over session"),
-          ),
-      )
-      .child(
-        div()
-          .text_color(t.muted)
-          .child("Focus an agent pane or choose Take over from an agent row."),
-      )
-      .child(div().flex_1())
-      .child(
-        h_flex()
-          .justify_end()
-          .text_size(11)
-          .text_color(t.dim)
-          .child("esc close"),
-      );
+    return renderEmptyState(this, { div, h_flex, v_flex, svg }, t, {
+      id: "takeover",
+      title: "Take over session",
+      message: "Focus an agent pane or choose Take over from an agent row.",
+    });
   }
 
   renderSubtitle(
@@ -1754,8 +1738,42 @@ export default class Takeover extends View {
       );
   }
 
+  toggleBulkSession(terminal, cx) {
+    toggleBulkSession(this, terminal, cx);
+  }
+  selectBulkAll(cx) {
+    selectBulkAll(this, stored, cx);
+  }
+  selectBulkNone(cx) {
+    selectBulkNone(this, cx);
+  }
+  selectBulkProvider(provider, cx) {
+    selectBulkProvider(this, provider, stored, cx);
+  }
+
+  renderBulk(t) {
+    return renderBulkDialog(
+      this,
+      {
+        ui: { div, h_flex, v_flex, svg },
+        Textarea,
+        Scrollbar,
+        shared,
+        suggestAgent,
+        agentUsage,
+        providerIcon,
+        suggestedTag,
+        usageCells,
+        offersPlan,
+        isWin: window()?.platform === "windows",
+      },
+      t,
+    );
+  }
+
   render() {
     const t = theme();
+    if (this.bulkMode) return this.renderBulk(t);
     if (!this.target) return this.renderEmpty(t);
     const crossMachine = this.targetMachine !== this.sourceMachine;
     const sourceTitle = this.machineTitleOf(this.sourceMachine);
@@ -1827,46 +1845,7 @@ export default class Takeover extends View {
         ),
       )
       .when(Boolean(this.failedTakeover), (el) =>
-        el.child(
-          h_flex()
-            .px(10)
-            .py(6)
-            .gap(8)
-            .items_center()
-            .rounded(6)
-            .border(1)
-            .border_color(t.blocked)
-            .child(
-              div()
-                .flex_1()
-                .min_w(0)
-                .text_size(12)
-                .text_color(t.blocked)
-                .child(
-                  `Previous takeover failed${this.failedTakeover.step ? ` (${this.failedTakeover.step})` : ""}: ${this.failedTakeover.error}`,
-                ),
-            )
-            .child(
-              div()
-                .id("dismiss-failed-takeover")
-                .size(20)
-                .flex_none()
-                .rounded(4)
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover((s) => s.bg(t.hover))
-                .tooltip("Dismiss")
-                .on_click((_e, cx) => {
-                  cx.stop_propagation();
-                  this.dismissFailedTakeover(cx);
-                })
-                .child(
-                  svg("mods/workspace-chrome/x.svg").size(12).text_color(t.dim),
-                ),
-            ),
-        ),
+        el.child(renderFailedBanner(this, { div, h_flex, svg }, t)),
       )
       .child(
         Textarea.new(this.input)
