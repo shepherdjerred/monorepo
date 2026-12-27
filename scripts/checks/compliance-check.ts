@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadLocalVerification } from "../lib/local-verification.ts";
 import {
+  collectLintMaxWarningsErrors,
   collectLintTargetErrors,
   collectRequiredScriptErrors,
   staleExemptionErrors,
@@ -157,6 +158,12 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
   const usedExemptions = new Set<string>();
   for (const [directory, packageJson] of packages) {
     errors.push(...collectTypeScriptToolchainErrors(directory, packageJson));
+    errors.push(
+      ...collectLintMaxWarningsErrors({
+        directory,
+        scripts: packageJson.scripts,
+      }),
+    );
     if (directory === "scripts") continue;
     errors.push(
       ...(await collectLintTargetErrors({

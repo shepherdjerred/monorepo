@@ -6,7 +6,7 @@
   "scripts": {
     "build": "bun build ./src/index.ts ./src/styles/index.css --target browser --outdir dist --external react --external react-dom --external react/jsx-runtime",
     "generate": "bun scripts/generate-tokens.ts",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

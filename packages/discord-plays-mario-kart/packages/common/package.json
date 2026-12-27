@@ -10,7 +10,7 @@
     "build": "bun --no-install run build:runtime && bunx --no-install @typescript/native -p tsconfig.build.json",
     "build:runtime": "bun --no-install build src/index.ts --outdir dist --target browser --packages external",
     "watch": "bunx --no-install @typescript/native --watch",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "lint:fix": "oxlint-run . --fix"
   },
   "dependencies": {

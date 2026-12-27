@@ -26,7 +26,7 @@
     "prestart": "bun --no-install run --cwd ../home-assistant build",
     "typecheck": "bun run scripts/homelab/ensure-ha-schema.ts && bun --no-install run tsrs --noEmit",
     "pretypecheck": "bun --no-install run --cwd ../home-assistant build",
-    "lint": "oxlint-run . && check-architecture && bun run check:tracing-safety && bun run check:reliability-safety",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && bun run check:tracing-safety && bun run check:reliability-safety",
     "check:tracing-safety": "bun scripts/check-workflow-tracing-safety.ts",
     "check:reliability-safety": "bun scripts/check-temporal-reliability.ts",
     "test": "bun run scripts/homelab/ensure-ha-schema.ts && bun run test:bun && bun run test:workflows",

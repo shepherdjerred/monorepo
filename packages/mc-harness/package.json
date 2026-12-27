@@ -33,7 +33,7 @@
     "build": "bun build src/daemon/main.ts src/build/cli.ts --target=bun --outdir=dist --external=sharp",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test evals/test",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "daemon": "bun run src/daemon/main.ts",
     "gen-registry": "bun run scripts/gen-registry.ts",
     "evals": "bun evals/run.ts",

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "rm -rf dist/ && bun run src/app.ts && bun run scripts/patch.ts",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "pretypecheck": "bun --no-install run --cwd ../helm-types build",
     "test": "bun run scripts/run-test.ts",

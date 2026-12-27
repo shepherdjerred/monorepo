@@ -9,7 +9,10 @@ import {
   collectTypeScriptToolchainErrors,
   invokesAmbiguousTypeScriptCompiler,
 } from "./compliance/typescript-toolchain.ts";
-import { collectLintTargetErrors } from "./compliance-required-scripts.ts";
+import {
+  collectLintMaxWarningsErrors,
+  collectLintTargetErrors,
+} from "./compliance-required-scripts.ts";
 import { isNoopScript } from "../misc/migration-core.ts";
 import type { TestManifest } from "../ci/test-manifest-schema.ts";
 
@@ -362,7 +365,7 @@ test("checks representative nested workspaces declared by the root", async () =>
       }
       // Likewise for the lint path-list allowlist, which fails once stale.
       if (directory === "packages/scout-for-lol/packages/backend") {
-        scripts["lint"] = "oxlint-run src";
+        scripts["lint"] = "oxlint-run src --max-warnings=0";
       }
       await writeWorkspacePackage(root, directory, {
         scripts,
@@ -804,11 +807,82 @@ describe("oxlint-run lint targets", () => {
     try {
       await writeRootManifest(root, ["packages/svc"]);
       await writeWorkspacePackage(root, "packages/svc", {
-        scripts: { ...compliantScripts, lint: "oxlint-run src" },
+        scripts: {
+          ...compliantScripts,
+          lint: "oxlint-run src --max-warnings=0",
+        },
         devDependencies: { "@typescript/native": "npm:typescript@7.0.2" },
       });
       expect(await findComplianceErrors(root)).toEqual([
         expect.stringContaining("packages/svc lint script passes [src]"),
+      ]);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+});
+
+function maxWarningsErrors(scripts: Record<string, string>): string[] {
+  return collectLintMaxWarningsErrors({
+    directory: "packages/app",
+    scripts,
+  });
+}
+
+describe("oxlint-run --max-warnings=0 enforcement", () => {
+  test.each([
+    "oxlint-run . --max-warnings=0",
+    "oxlint-run . --max-warnings 0",
+    "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
+    "astro check && oxlint-run . --max-warnings=0 --no-error-on-unmatched-pattern",
+    "node ./dist/oxlint-run.js . --max-warnings=0",
+    "eslint .",
+  ])("accepts %s", (lint) => {
+    expect(maxWarningsErrors({ lint })).toEqual([]);
+  });
+
+  test.each([
+    "oxlint-run .",
+    "oxlint-run . && check-architecture",
+    "oxlint-run . --max-warnings=1",
+    "oxlint-run . --max-warnings 5",
+    "oxlint-run . --max-warnings=0 --max-warnings=5",
+    "oxlint-run . --max-warnings=0 && oxlint-run src",
+  ])("rejects %s", (lint) => {
+    expect(maxWarningsErrors({ lint })).toEqual([
+      "packages/app lint script invokes oxlint-run without --max-warnings=0",
+    ]);
+  });
+
+  test("covers prelint and lint:* scripts and ignores lint:fix and non-lint scripts", () => {
+    expect(
+      maxWarningsErrors({
+        lint: "oxlint-run . --max-warnings=0",
+        prelint: "oxlint-run .",
+        "lint:bootstrap": "oxlint-run scripts/ci/*.ts",
+        "lint:ts": "oxlint-run .",
+        "lint:fix": "oxlint-run . --fix",
+        format: "oxlint-run .",
+      }),
+    ).toEqual([
+      "packages/app prelint script invokes oxlint-run without --max-warnings=0",
+      "packages/app lint:bootstrap script invokes oxlint-run without --max-warnings=0",
+      "packages/app lint:ts script invokes oxlint-run without --max-warnings=0",
+    ]);
+  });
+
+  test("findComplianceErrors fails a workspace whose lint omits --max-warnings=0", async () => {
+    const root = await mkdtemp(
+      path.join(tmpdir(), "compliance-lint-max-warnings-"),
+    );
+    try {
+      await writeRootManifest(root, ["packages/svc"]);
+      await writeWorkspacePackage(root, "packages/svc", {
+        scripts: { ...compliantScripts, lint: "oxlint-run ." },
+        devDependencies: { "@typescript/native": "npm:typescript@7.0.2" },
+      });
+      expect(await findComplianceErrors(root)).toEqual([
+        "packages/svc lint script invokes oxlint-run without --max-warnings=0",
       ]);
     } finally {
       await rm(root, { force: true, recursive: true });

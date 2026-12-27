@@ -13,7 +13,7 @@
     "start": "vite serve --host",
     "build": "vite build",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
-    "lint": "oxlint-run . && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "deploy": "bun ../../scripts/release/deploy-site.ts better-skill-capped",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
