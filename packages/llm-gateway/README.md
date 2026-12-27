@@ -247,6 +247,41 @@ token, so the actor is only what the `X-LLM-Admin-Actor` header claims, or
 `limit` (100 by default, at most 1000) and `before`, the ID of the last entry on
 the previous page. It needs PostgreSQL.
 
+### Reports
+
+`since` is inclusive and `until` is exclusive. The window is the last day unless
+noted. Except for `/traces`, these routes need PostgreSQL.
+
+| Route                               | Returns                                                                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /traces`                       | Archived turns, newest first                                                                                           |
+| `GET /traces/{trace_id}`            | Every archived span of one trace, or 404                                                                               |
+| `GET /facets`                       | Counts per provider, host, billing mode, caller, model, status class and cost basis, for the same filters as `/traces` |
+| `GET /sessions`                     | Sessions with turns in the window. Totals cover those turns only                                                       |
+| `GET /sessions/{session_key}/turns` | A session's turns, oldest first, paged with `limit` and `offset`                                                       |
+| `GET /spend?group_by=`              | Usage per `caller`, `model`, `provider`, `virtual_key`, `host` or `billing_mode`                                       |
+| `GET /spend/daily?group_by=`        | The same per UTC day, over 30 days by default                                                                          |
+| `GET /catalog`                      | The loaded catalog, and what each model ID was used for in 30 days. `catalog_id` is `null` for an ID the catalog lacks |
+| `GET /fleet/parity`                 | Each workstation's last heartbeat, and when each of its harnesses last used a subscription                             |
+| `POST /fleet/heartbeat`             | Records a heartbeat from `toolkit`                                                                                     |
+
+- `/traces` and `/facets` accept `provider`, `billing_mode`, `caller`, `model`,
+  `host`, `session_id`, `launch_id`, `agent_key`, `cost_basis`, `unpriced_only`,
+  `status_min`, `status_max`, `since` and `until`. Each facet ignores its own
+  filter, so that its other values stay selectable. `/traces` has no default
+  window.
+- A full page of `/traces` has an `x-next-cursor` header. Send its value back as
+  `cursor` for the next page.
+- A turn belongs to its session ID, else its launch ID, else its trace ID.
+- `/sessions` and grouped spend accept `provider`, `billing_mode`, `caller`,
+  `host` and `model`.
+- Grouped spend answers `400` rather than leave rows out of a report of more than 5000. Use a shorter window or a filter.
+- `api_cost_usd` is money. `subscription_equivalent_usd` is only what the API
+  would have charged for subscription traffic, so grouped spend never adds the
+  two together.
+- `cache_savings_usd` compares cache reads with plain input at the catalog's
+  standard rates. It leaves out cache write fees and long-context surcharges.
+
 ### `GET /admin/v1/spend/daily?since=&until=`
 
 Rolls `spend_events` up by UTC day, provider and billing mode over

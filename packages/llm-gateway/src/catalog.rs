@@ -1,6 +1,6 @@
 use crate::types::{CostBasis, GatewayError, NormalizedUsage, Provider};
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -8,7 +8,7 @@ use std::path::Path;
 mod modality;
 pub use modality::{AudioDurationPricing, AudioGenerationPricing, ImagePricing};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LongContextSurcharge {
     pub threshold_input_tokens: u64,
@@ -16,7 +16,7 @@ pub struct LongContextSurcharge {
     pub output_multiplier: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CacheWriteByTtl {
     #[serde(rename = "5m")]
@@ -29,13 +29,13 @@ pub struct CacheWriteByTtl {
     pub twelve_h: Option<f64>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerToolPricing {
     pub web_search_per_request: Option<f64>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextPricing {
     pub input: f64,
@@ -55,7 +55,7 @@ pub struct TextPricing {
     pub server_tool_pricing: Option<ServerToolPricing>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "modality", rename_all = "snake_case")]
 pub enum ModelPricing {
     Text(Box<TextPricing>),
@@ -65,7 +65,7 @@ pub enum ModelPricing {
     Free,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PricingPeriod {
     pub effective_from: Option<String>,
@@ -73,7 +73,7 @@ pub struct PricingPeriod {
     pub pricing: ModelPricing,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelEntry {
     pub id: String,
@@ -217,6 +217,22 @@ impl ModelCatalog {
         &entry.pricing
     }
 
+    pub(crate) fn entries(&self) -> impl Iterator<Item = &ModelEntry> {
+        self.entries.values()
+    }
+
+    /// What one token costs less when read from a cache, as `(cached_input, cache_read)`, in USD
+    /// at the standard rate.
+    pub(crate) fn cache_discounts(&self, model_id: &str, at: DateTime<Utc>) -> Option<(f64, f64)> {
+        let entry = self.pricing_entry(model_id)?;
+        let ModelPricing::Text(text) = self.resolve_pricing(entry, at) else {
+            return None;
+        };
+        let (cached_input, cache_read) = text.cache_prices(entry.provider);
+        let discount = |price: f64| (text.input - price) / 1_000_000.0;
+        Some((discount(cached_input), discount(cache_read)))
+    }
+
     /// Whether the catalog price is an API equivalent rather than what this model is billed.
     fn is_equivalent_only(&self, model_id: &str) -> bool {
         self.pricing_entry(model_id)
@@ -312,18 +328,7 @@ impl ModelCatalog {
             (usage.web_search_requests as f64) * per_req
         };
 
-        let cache_read_price = pricing
-            .cache_read
-            .or(pricing.cached_input)
-            .unwrap_or(pricing.input);
-        let cached_input_price = pricing
-            .cached_input
-            .or_else(|| {
-                (entry.provider == Provider::Google)
-                    .then_some(pricing.cache_read)
-                    .flatten()
-            })
-            .unwrap_or(pricing.input);
+        let (cached_input_price, cache_read_price) = pricing.cache_prices(entry.provider);
         let flat_write = pricing.cache_write.unwrap_or(pricing.input);
 
         let (write_tokens, write_cost) =
@@ -397,6 +402,19 @@ impl ModelCatalog {
 }
 
 impl TextPricing {
+    /// USD per 1M tokens, as `(cached_input, cache_read)`.
+    fn cache_prices(&self, provider: Provider) -> (f64, f64) {
+        let cache_read = self.cache_read.or(self.cached_input).unwrap_or(self.input);
+        let google_cache_read = (provider == Provider::Google)
+            .then_some(self.cache_read)
+            .flatten();
+        let cached_input = self
+            .cached_input
+            .or(google_cache_read)
+            .unwrap_or(self.input);
+        (cached_input, cache_read)
+    }
+
     /// `None` when the catalog has no multiplier for `tier`.
     fn tier_multiplier(&self, tier: Option<&str>) -> Option<f64> {
         match tier {

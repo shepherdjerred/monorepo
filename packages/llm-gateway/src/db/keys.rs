@@ -1,11 +1,10 @@
 //! Virtual keys in the PostgreSQL and in-memory stores.
 
-use super::{PostgresStore, map_sqlx_err};
+use super::{PostgresStore, column, map_sqlx_err};
 use crate::auth::constant_time_eq;
 use crate::types::admin::VirtualKeyPatch;
 use crate::types::{CreateVirtualKeyInput, GatewayError, VirtualKeyRecord};
 use chrono::{DateTime, Utc};
-use sqlx::Row;
 use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use uuid::Uuid;
@@ -13,14 +12,6 @@ use uuid::Uuid;
 const KEY_COLUMNS: &str = "id, name, key_prefix, key_hash, workload, owner, allowed_providers, \
     allowed_models, rpm_limit, tpm_limit, enabled, created_at, revoked_at, expires_at, \
     description, tags, last_used_at, rotated_at, previous_key_hash, previous_key_expires_at";
-
-fn column<'r, T>(row: &'r PgRow, name: &str) -> Result<T, GatewayError>
-where
-    T: sqlx::Decode<'r, sqlx::Postgres> + sqlx::Type<sqlx::Postgres>,
-{
-    row.try_get(name)
-        .map_err(|err| GatewayError::Storage(format!("decode {name}: {err}")))
-}
 
 fn row_to_virtual_key(row: &PgRow) -> Result<VirtualKeyRecord, GatewayError> {
     Ok(VirtualKeyRecord {

@@ -19,6 +19,7 @@ pub mod parsers;
 pub mod policy;
 mod pricing;
 pub mod redact;
+mod reports;
 pub mod reverse_proxy;
 pub mod tls;
 pub mod trace_import;

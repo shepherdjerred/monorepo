@@ -14,12 +14,14 @@ mod recorded_provider;
 mod rejection;
 pub mod routing;
 mod store;
+mod trace_query;
 pub use alias::{
     FallbackTarget, KeepSaved, ModelAlias, RETRYABLE_STATUSES, RouteTarget, default_retry_statuses,
 };
 pub use recorded_provider::{RecordedProvider, RetiredProvider};
 pub use rejection::{PolicyRejection, RejectionReason};
 pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
+pub use trace_query::{TraceCursor, TraceQuery};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -456,19 +458,6 @@ pub enum GatewayError {
     Tls(String),
     #[error("internal error: {0}")]
     Internal(String),
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct TraceQuery {
-    pub limit: Option<i64>,
-    pub provider: Option<RecordedProvider>,
-    pub billing_mode: Option<BillingMode>,
-    pub caller: Option<String>,
-    pub session_id: Option<String>,
-    pub launch_id: Option<String>,
-    pub agent_key: Option<String>,
-    pub host: Option<String>,
-    pub since: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
