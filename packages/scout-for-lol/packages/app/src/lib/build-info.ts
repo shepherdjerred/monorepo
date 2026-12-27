@@ -2,21 +2,21 @@ import { z } from "zod";
 import {
   DEV_PLACEHOLDER,
   scoutReleaseVersion,
+  siteRelease,
 } from "@scout-for-lol/data/build-identity.ts";
 
 /**
- * Build identity stamped into this bundle at site-release build time
- * (scripts/release/scout-site-release.ts → VITE_BUGSINK_RELEASE is the
- * content-addressed archive identity `scout-site@sha256:…`, VITE_CONTRACT_HASH
- * the tRPC contract hash). No build number or commit is baked in: the bytes
- * depend only on content, so an unchanged rebuild on a later commit reproduces
- * the same archive and Delivery retains it instead of registering a duplicate.
+ * This build's identity. The release is the site's content identity
+ * (`scout-site@sha256:…`), read from the page's meta tag, which
+ * scripts/release/scout-site-release.ts writes after the build.
+ * VITE_CONTRACT_HASH is the tRPC contract hash. No release, build number or
+ * commit is baked into the bundle, so an unchanged rebuild on a later commit
+ * reproduces the same archive and Delivery retains it.
  * The human-facing release and commit come from the deployed backend
  * (GET /api/version). Both values are absent in local dev, where the "dev"
  * contract hash also disables the contract-mismatch chip.
  */
 const EnvSchema = z.object({
-  VITE_BUGSINK_RELEASE: z.string().min(1).optional(),
   VITE_CONTRACT_HASH: z.string().min(1).optional(),
 });
 
@@ -30,7 +30,7 @@ function readBuildInfo(): BuildInfo {
   const parsed = EnvSchema.safeParse(import.meta.env);
   const env = parsed.success ? parsed.data : {};
   return {
-    release: env.VITE_BUGSINK_RELEASE,
+    release: siteRelease(globalThis.document),
     contractHash: env.VITE_CONTRACT_HASH ?? DEV_PLACEHOLDER,
   };
 }
