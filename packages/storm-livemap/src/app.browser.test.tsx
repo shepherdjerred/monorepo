@@ -238,7 +238,7 @@ describe("Storm LiveMap Concept C UI", () => {
     });
     const inspector = document.querySelector(".c-inspector");
     expect(inspector?.textContent).toContain("Powered by BlueMap 5.29");
-    expect(inspector?.textContent).toContain("ts-mc.net");
+    expect(inspector?.textContent).not.toContain("Server IP: ts-mc.net");
 
     // Free flight banner
     act(() => {
