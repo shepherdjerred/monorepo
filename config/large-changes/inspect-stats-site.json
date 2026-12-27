@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "Storm needs one shareable investigation from an overview period through Explore to the underlying records, with private relationships visible only to their verified owner. We considered separate UI and data PRs. The old overview serves fixed windows, so its results cannot back the new Pacific date links. The shared route parser now maps period, leaderboard page, match and health sample links to their corresponding typed reads. Publishing those views first would send new parameters to endpoints that ignore them or lack the requested records. The same Paper insights snapshot carries both friendships and shop trades. Its capability check, journal protection, ingest validation and coverage must agree before either view can report a measured result. Public profile reads cannot authenticate the owner, so the owner route, forum identity check and network policy ship together. The acquisition panel consumes only daily aggregates from Analytics. We removed the five static overview cards, page-local board sort accessors and full-list ledger and balance loops, reusing MetricCards, CompareDays, Find me and usePagedRows.",
+  "addedSourceLines": 8780,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "result": "Reproduced the train failure with --filter=// on Windows. 81 of 86 tasks passed. The missing large-change declaration is addressed here. Four other local checks failed. swift-format is absent from PATH. check-prisma-schemas expects a bare prisma executable where Bun installed prisma.exe. Script tests assume POSIX paths and /bin/bash. The whole-tree formatter exited 5 after reporting every file formatted, while the focused Stats and budget formatting check exited 0. The merge train runs the full Linux graph."
+    },
+    "bun run verify:extended": {
+      "notRun": "The nightly extended targets for these packages exercise PostgreSQL dashboard and Discord archive integration and S&D bot simulations. They do not test the new landing-day totals, Stats ingest or UI. The landing totals, API and plugin cases were checked directly."
+    },
+    "bun run e2e:affected": {
+      "notRun": "The selector picked only Delivery, alert-dashboard, console-audit and Temporal through dependencies. None runs a Storm Stats browser test. Those suites run on main. Local desktop and phone walkthroughs exercised the changed Stats views."
+    }
+  }
+}
