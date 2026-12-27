@@ -16,7 +16,7 @@ impl Fixture {
     async fn create() -> TestResult<Self> {
         let schema = IsolatedSchema::create().await?;
         let pool = schema.replica().await?.pool().clone();
-        let finance = Finance::new(pool, test_catalog()?);
+        let finance = Finance::new(pool.clone(), pool, test_catalog()?);
         Ok(Self { schema, finance })
     }
 
@@ -179,6 +179,97 @@ async fn postgres_summary_applies_credit_to_bills_and_keeps_estimates_out_of_cas
 }
 
 #[tokio::test]
+async fn postgres_daily_positions_add_up_to_the_summary() -> TestResult {
+    let fixture = Fixture::create().await?;
+    let finance = &fixture.finance;
+    let turns = [
+        // Before the window, but it uses up part of the credit.
+        ("2026-12-02T12:00:00Z", "openai", "api", 150.0),
+        ("2026-12-10T12:00:00Z", "openai", "api", 30.0),
+        ("2026-12-11T00:00:00Z", "openai", "api", 40.0),
+        ("2026-12-11T12:00:00Z", "google", "api", 7.0),
+        ("2026-12-12T12:00:00Z", "openai", "api", 5.0),
+        ("2026-12-12T12:00:00Z", "anthropic", "subscription", 90.0),
+        ("2026-12-14T00:00:00Z", "openai", "api", 1000.0),
+    ];
+    for (at, provider, mode, usd) in turns {
+        let columns = json!({"provider": provider, "billing_mode": mode, "cost_usd": usd,
+                             "cost_basis": "catalog"});
+        fixture.turn(at, columns).await?;
+    }
+    let bill = |day: &str, usd: f64, is_complete: bool| {
+        json!({"day": day, "account_id": "p", "account_name": "p", "account_status": "active",
+               "billed_usd": usd, "is_complete": is_complete})
+    };
+    // A complete bill, a partial one, and a refund on a day without turns.
+    let rows = [
+        bill("2026-12-10", 60.0, true),
+        bill("2026-12-12", 2.0, false),
+        bill("2026-12-13", -3.0, true),
+    ];
+    let report = json!({"provider": "openai", "rows": rows});
+    finance
+        .record_billing(&serde_json::from_value(report)?)
+        .await?;
+    sqlx::query("DELETE FROM provider_credit_grants")
+        .execute(fixture.store().pool())
+        .await?;
+
+    let now: DateTime<Utc> = "2026-12-23T12:00:00Z".parse()?;
+    let span = DaySpan::new(day("2026-12-10")?, day("2026-12-13")?)?;
+    let days = finance.daily(span, now).await?;
+    let summary = finance.summary(span, now).await?;
+    let order: Vec<_> = days
+        .iter()
+        .map(|row| (row.day.to_string(), row.provider.as_str()))
+        .collect();
+    let expected = [
+        ("2026-12-10", "openai"),
+        ("2026-12-11", "google"),
+        ("2026-12-11", "openai"),
+        ("2026-12-12", "anthropic"),
+        ("2026-12-12", "openai"),
+        ("2026-12-13", "openai"),
+    ];
+    assert_eq!(order, expected.map(|(day, name)| (day.to_owned(), name)));
+    // $200 of credit less $150: the billed $60 leaves $10 to pay.
+    let first = &days[0];
+    assert_eq!(first.provider_billed_usd, Some(60.0));
+    assert!(first.is_complete);
+    close(first.gateway_api_usd, 30.0);
+    close(first.included_credit_applied_usd, 50.0);
+    close(first.net_cash_api_usd, 10.0);
+    let partial = &days[4];
+    assert_eq!(json!(partial)["provider_billed_usd"], Value::Null);
+    assert!(!partial.is_complete);
+    close(partial.net_cash_api_usd, 5.0);
+    close(days[5].net_cash_api_usd, -3.0);
+
+    let check = |position: &summary::Position, rows: Vec<&summary::DailyPosition>| {
+        let sum = |value: fn(&summary::DailyPosition) -> f64| rows.iter().map(|r| value(r)).sum();
+        close(position.gateway_api_usd, sum(|r| r.gateway_api_usd));
+        close(
+            position.included_credit_applied_usd,
+            sum(|r| r.included_credit_applied_usd),
+        );
+        close(position.net_cash_api_usd, sum(|r| r.net_cash_api_usd));
+        let billed: Vec<f64> = rows.iter().filter_map(|r| r.provider_billed_usd).collect();
+        assert_eq!(position.provider_billed_usd.is_some(), !billed.is_empty());
+        close(
+            position.provider_billed_usd.unwrap_or_default(),
+            billed.iter().sum(),
+        );
+    };
+    check(&summary.total, days.iter().collect());
+    for entry in &summary.providers {
+        let own = days.iter().filter(|row| row.provider == entry.provider);
+        check(&entry.position, own.collect());
+    }
+    fixture.schema.drop().await?;
+    Ok(())
+}
+
+#[tokio::test]
 async fn postgres_plans_and_grants_are_checked_and_logged() -> TestResult {
     let fixture = Fixture::create().await?;
     let finance = &fixture.finance;
@@ -254,7 +345,8 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
     // 100,000 input at $2 and 10,000 output at $10 per million: $0.30.
     let today = json!({"virtual_key_id": key.id, "trace_id": "t1"});
     let today = fixture.turn("2026-12-23T08:00:00Z", today).await?;
-    let earlier = json!({"virtual_key_id": key.id, "cost_basis": null});
+    let earlier =
+        json!({"virtual_key_id": key.id, "cost_basis": null, "trace_id": "t2", "span_id": "b"});
     let earlier = fixture.turn("2026-12-02T08:00:00Z", earlier).await?;
     let priced = json!({"cost_usd": 9.0, "cost_basis": "recorded"});
     let priced = fixture.turn("2026-12-02T09:00:00Z", priced).await?;
@@ -358,12 +450,17 @@ async fn postgres_backfill_reports_first_and_never_changes_a_priced_turn() -> Te
         (0.0, "not_applicable".to_owned())
     );
     let traces: Vec<(String, f64)> = sqlx::query_as(
-        "SELECT trace_id, cost_usd FROM trace_archive_index WHERE cost_basis <> 'unknown'",
+        "SELECT trace_id || span_id, cost_usd FROM trace_archive_index \
+         WHERE cost_basis <> 'unknown' ORDER BY 1",
     )
     .fetch_all(store.pool())
     .await?;
-    assert_eq!(traces.len(), 1);
-    close(traces[0].1, 0.3);
+    // A turn without a span is matched to a trace with one, and a turn with a span to that span.
+    let spans: Vec<_> = traces.iter().map(|(span, _)| span.as_str()).collect();
+    assert_eq!(spans, ["t1a", "t2b"]);
+    for (_, usd) in traces {
+        close(usd, 0.3);
+    }
     let again = run(json!({"dry_run": false})).await?;
     assert_eq!((again.scanned, again.priced), (2, 0));
     fixture.schema.drop().await?;

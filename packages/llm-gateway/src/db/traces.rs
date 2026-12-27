@@ -1,6 +1,8 @@
 //! The trace index: what was archived, for whom, and what it cost.
 
+use crate::db::report_pool::report;
 use crate::db_usage::decode_col;
+use crate::types::turn_filter::Turn;
 use crate::types::{
     BillingMode, CostBasis, GatewayError, RecordedProvider, TraceArchiveRow, TraceQuery,
 };
@@ -70,17 +72,15 @@ pub(crate) async fn trace_spans(
     pool: &PgPool,
     trace_id: &str,
 ) -> Result<Vec<TraceArchiveRow>, GatewayError> {
-    sqlx::query(&format!(
+    let sql = format!(
         "SELECT {TRACE_COLUMNS} FROM trace_archive_index WHERE trace_id = $1 \
          ORDER BY started_at, span_id"
-    ))
-    .bind(trace_id)
-    .fetch_all(pool)
-    .await
-    .map_err(|err| GatewayError::Storage(format!("trace_spans: {err}")))?
-    .iter()
-    .map(row_to_trace)
-    .collect()
+    );
+    let rows = report(pool, "trace_spans", async |conn| {
+        sqlx::query(&sql).bind(trace_id).fetch_all(conn).await
+    })
+    .await?;
+    rows.iter().map(row_to_trace).collect()
 }
 
 pub(crate) async fn query_traces_pg(
@@ -97,58 +97,24 @@ pub(crate) async fn query_traces_pg(
     builder.push(" ORDER BY started_at DESC, trace_id DESC, span_id DESC LIMIT ");
     builder.push_bind(limit);
 
-    let rows = builder
-        .build()
-        .fetch_all(pool)
-        .await
-        .map_err(|err| GatewayError::Storage(format!("query_traces: {err}")))?;
+    let rows = report(pool, "query_traces", async |conn| {
+        builder.build().fetch_all(conn).await
+    })
+    .await?;
 
     rows.iter().map(row_to_trace).collect()
 }
 
 pub(crate) fn push_trace_filters(builder: &mut QueryBuilder<'_, Postgres>, query: TraceQuery) {
-    if let Some(provider) = query.provider {
-        builder.push(" AND provider = ANY(");
-        builder.push_bind(provider.storage_labels()).push(")");
-    }
-    if let Some(mode) = query.billing_mode {
-        builder.push(" AND billing_mode = ");
-        builder.push_bind(mode.as_str().to_owned());
-    }
-    if let Some(caller) = query.caller {
-        builder.push(" AND caller = ");
-        builder.push_bind(caller);
-    }
-    if let Some(session_id) = query.session_id {
-        builder.push(" AND session_id = ");
-        builder.push_bind(session_id);
-    }
-    if let Some(launch_id) = query.launch_id {
-        builder.push(" AND launch_id = ");
-        builder.push_bind(launch_id);
-    }
-    if let Some(agent_key) = query.agent_key {
-        builder.push(" AND agent_key = ");
-        builder.push_bind(agent_key);
-    }
-    if let Some(host) = query.host {
-        builder.push(" AND host = ");
-        builder.push_bind(host);
-    }
-    if let Some(model) = query.model {
-        builder.push(" AND model = ").push_bind(model);
-    }
-    if let Some(basis) = query.cost_basis {
-        builder.push(" AND cost_basis = ").push_bind(basis.as_str());
-    }
-    if query.unpriced_only {
-        builder.push(" AND ").push(UNPRICED_TRACE);
-    }
-    if let Some(status) = query.status_min {
-        builder.push(" AND status_code >= ").push_bind(status);
-    }
-    if let Some(status) = query.status_max {
-        builder.push(" AND status_code <= ").push_bind(status);
+    query.filter.push(builder, UNPRICED_TRACE);
+    for (column, value) in [
+        ("session_id", query.session_id),
+        ("launch_id", query.launch_id),
+        ("agent_key", query.agent_key),
+    ] {
+        if let Some(value) = value {
+            builder.push(format!(" AND {column} = ")).push_bind(value);
+        }
     }
     if let Some(since) = query.since {
         builder.push(" AND started_at >= ").push_bind(since);
@@ -180,24 +146,22 @@ pub(crate) fn query_traces_mem(
 }
 
 fn trace_matches(t: &TraceArchiveRow, q: &TraceQuery) -> bool {
-    q.provider.is_none_or(|p| t.provider == p)
-        && q.billing_mode.is_none_or(|m| t.billing_mode == m)
-        && q.caller.as_ref().is_none_or(|c| &t.caller == c)
-        && q.session_id
-            .as_ref()
-            .is_none_or(|s| t.session_id.as_ref() == Some(s))
-        && q.launch_id
-            .as_ref()
-            .is_none_or(|l| t.launch_id.as_ref() == Some(l))
-        && q.agent_key
-            .as_ref()
-            .is_none_or(|a| t.agent_key.as_ref() == Some(a))
-        && q.host.as_ref().is_none_or(|h| &t.host == h)
-        && q.model.as_ref().is_none_or(|m| &t.model == m)
-        && q.cost_basis.is_none_or(|basis| t.cost_basis == Some(basis))
-        && (!q.unpriced_only || is_unpriced(t))
-        && q.status_min.is_none_or(|status| t.status_code >= status)
-        && q.status_max.is_none_or(|status| t.status_code <= status)
+    let turn = Turn {
+        provider: t.provider,
+        billing_mode: t.billing_mode,
+        host: &t.host,
+        caller: &t.caller,
+        model: &t.model,
+        cost_basis: t.cost_basis,
+        status_code: t.status_code,
+        is_unpriced: is_unpriced(t),
+    };
+    let same =
+        |wanted: &Option<String>, value: &Option<String>| wanted.is_none() || wanted == value;
+    q.filter.matches(&turn)
+        && same(&q.session_id, &t.session_id)
+        && same(&q.launch_id, &t.launch_id)
+        && same(&q.agent_key, &t.agent_key)
         && q.since.is_none_or(|since| t.started_at >= since)
         && q.until.is_none_or(|until| t.started_at < until)
         && q.after.as_ref().is_none_or(|after| {

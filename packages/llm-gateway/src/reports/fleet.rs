@@ -48,7 +48,7 @@ impl Reports {
         .bind(beat.proxy_enabled)
         .bind(beat.ca_not_after)
         .bind(Json(beat.installed_clis))
-        .execute(&self.pool)
+        .execute(&self.requests)
         .await
         .map_err(|err| GatewayError::Storage(format!("record_heartbeat: {err}")))?;
         Ok(())
