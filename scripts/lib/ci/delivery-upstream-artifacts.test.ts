@@ -653,7 +653,7 @@ test("the version catalog's components are exactly the charts, images and Git so
 const cloudflareSource = parseVersionCatalog(rawVersionCatalog).entries.find(
   (entry) => entry.name === "adyanth/cloudflare-operator",
 );
-const sourceCommit = "6".repeat(40);
+const sourceCommit = cloudflareSource?.value.split("@")[1] ?? "6".repeat(40);
 
 test("an independently qualified exact source can be reused before a complete version set exists", async () => {
   if (cloudflareSource === undefined) throw new Error("source entry missing");
@@ -922,6 +922,32 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
   expect(stored).toEqual(requests.map((request) => request.artifact.uri));
   // The contract binds a source artifact to the commit it stored.
   expect(() => acquiredSourceVersion("8".repeat(40))).toThrow("source commit");
+});
+
+test("rejects a pinned GitHub source when the upstream tag moves to another commit", async () => {
+  if (cloudflareSource === undefined) throw new Error("source entry missing");
+  await expect(
+    componentArtifactsForPublication(
+      {
+        latestQualifiedArtifact: async () => {
+          throw new DeliveryClientError(404, "NOT_FOUND", "No original");
+        },
+        acquireUpstreamArtifact: unexpected,
+      },
+      catalog(cloudflareSource),
+      producer,
+      {
+        credentials: unexpected,
+        sourceTransport: async (url) =>
+          new Response(
+            url.startsWith("https://api.github.com/")
+              ? "1".repeat(40)
+              : "tampered tarball",
+          ),
+        publishArchive: unexpected,
+      },
+    ),
+  ).rejects.toThrow("expected pinned");
 });
 
 test("acquisition ids name the catalog component, so a Talos installer fits Delivery's identifier", () => {

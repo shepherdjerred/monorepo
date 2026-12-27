@@ -50,21 +50,28 @@ type ContainerImageEntry = {
 };
 
 function extractPodSpec(
+  owner: string,
   object: SynthesizedObject,
-): z.infer<typeof PodSpecImagesSchema> | undefined {
-  if (object.spec === undefined) return undefined;
+): z.infer<typeof PodSpecImagesSchema> {
+  if (object.spec === undefined) {
+    throw new Error(`Workload ${owner} is missing spec`);
+  }
   if (object.kind === "Pod") {
-    const parsed = PodSpecImagesSchema.safeParse(object.spec);
-    return parsed.success ? parsed.data : undefined;
+    return PodSpecImagesSchema.parse(object.spec);
   }
   if (object.kind === "CronJob") {
-    const parsed = CronJobSpecSchema.safeParse(object.spec);
-    return parsed.success
-      ? parsed.data.jobTemplate?.spec?.template?.spec
-      : undefined;
+    const spec = CronJobSpecSchema.parse(object.spec).jobTemplate?.spec
+      ?.template?.spec;
+    if (spec === undefined) {
+      throw new Error(`CronJob ${owner} is missing jobTemplate pod spec`);
+    }
+    return spec;
   }
-  const parsed = PodTemplateSpecSchema.safeParse(object.spec);
-  return parsed.success ? parsed.data.template?.spec : undefined;
+  const spec = PodTemplateSpecSchema.parse(object.spec).template?.spec;
+  if (spec === undefined) {
+    throw new Error(`Workload ${owner} is missing template pod spec`);
+  }
+  return spec;
 }
 
 function collectObjectImages(
@@ -72,9 +79,11 @@ function collectObjectImages(
   object: SynthesizedObject,
 ): ContainerImageEntry[] {
   if (!WORKLOAD_KINDS.has(object.kind)) return [];
-  const podSpec = extractPodSpec(object);
-  if (podSpec === undefined) return [];
   const owner = `${chartId}:${object.kind}/${object.metadata.namespace ?? "-"}/${object.metadata.name}`;
+  const podSpec = extractPodSpec(owner, object);
+  if (podSpec.containers === undefined || podSpec.containers.length === 0) {
+    throw new Error(`Workload ${owner} has no containers in pod spec`);
+  }
   const groups: readonly [
     string,
     readonly z.infer<typeof ContainerImageSchema>[] | undefined,
@@ -84,16 +93,13 @@ function collectObjectImages(
     ["ephemeralContainers", podSpec.ephemeralContainers],
   ];
   return groups.flatMap(([group, containers]) =>
-    (containers ?? []).flatMap((container) =>
-      container.image === undefined
-        ? []
-        : [
-            {
-              location: `${owner}:${group}/${container.name ?? "<unnamed>"}`,
-              image: container.image,
-            },
-          ],
-    ),
+    (containers ?? []).map((container) => {
+      const location = `${owner}:${group}/${container.name ?? "<unnamed>"}`;
+      if (container.image === undefined || container.image === "") {
+        throw new Error(`Container ${location} is missing image`);
+      }
+      return { location, image: container.image };
+    }),
   );
 }
 

@@ -56,6 +56,8 @@ export type UpstreamProducer = {
 type ResolvedUpstreamIntent = UpstreamIntent & {
   /** Committed archive SHA-256 for HTTPS-only Helm charts, verified fail-closed. */
   expectedChartDigest?: string;
+  /** Committed 40-char Git commit SHA for pinned GitHub sources (`tag@<sha>`). */
+  expectedSourceCommit?: string;
 };
 
 /** One intent per active catalog service that acquires the entry's component (S4). */
@@ -134,20 +136,41 @@ function registryIdentity(
   };
 }
 
-/** A GitHub source entry is its repository at the tag the catalog pins. */
+/** A GitHub source entry is its repository at the tag (and optional 40-char commit SHA) the catalog pins. */
 function sourceIdentity(
   entry: VersionCatalogEntry,
-): Omit<UpstreamIntent, "serviceId"> {
+): Omit<ResolvedUpstreamIntent, "serviceId"> {
   if (!githubSource(entry))
     throw new Error(`Component ${entry.name} is not a GitHub source`);
-  const tag = entry.value.split("@")[0] ?? entry.value;
+  const pinned = /^([^@\s]+)@([a-f0-9]{40})$/u.exec(entry.value);
+  if (pinned === null && entry.value.includes("@"))
+    throw new Error(
+      `GitHub source ${entry.name} has invalid commit pin: ${entry.value}`,
+    );
+  const tag = pinned?.[1] ?? entry.value;
   return {
     component: catalogComponentName(entry),
     kind: "archive",
     name: entry.name,
     version: tag,
     repository: `https://github.com/${entry.name}`,
+    ...(pinned?.[2] === undefined ? {} : { expectedSourceCommit: pinned[2] }),
   };
+}
+
+async function prepareVerifiedSource(
+  intent: ResolvedUpstreamIntent,
+  options: ComponentArtifactOptions,
+): Promise<Awaited<ReturnType<typeof prepareSource>>> {
+  const source = await prepareSource(intent, options);
+  if (
+    intent.expectedSourceCommit !== undefined &&
+    source.artifact.version !== intent.expectedSourceCommit
+  )
+    throw new Error(
+      `GitHub source ${intent.name}@${intent.version} resolved to ${source.artifact.version}, expected pinned ${intent.expectedSourceCommit}`,
+    );
+  return source;
 }
 
 function imageIdentity(
@@ -160,10 +183,28 @@ function imageIdentity(
   };
 }
 
+function matchesPinnedIdentity(
+  original: ArtifactVersion,
+  intent: ResolvedUpstreamIntent,
+): boolean {
+  const pinned =
+    intent.kind === "archive" && original.origin.kind === "upstream"
+      ? original.origin.version
+      : original.version;
+  const expectedDigest = intent.digest ?? intent.expectedChartDigest;
+  if (pinned !== intent.version) return false;
+  if (expectedDigest !== undefined && original.digest !== expectedDigest)
+    return false;
+  return (
+    intent.expectedSourceCommit === undefined ||
+    original.version === intent.expectedSourceCommit
+  );
+}
+
 /** Reuse the original qualified pin; upstream availability is needed only for a new acquisition. */
 async function retained(
   client: UpstreamClient,
-  intent: UpstreamIntent,
+  intent: ResolvedUpstreamIntent,
 ): Promise<ArtifactVersion | undefined> {
   let original: ArtifactVersion;
   try {
@@ -177,18 +218,7 @@ async function retained(
       return undefined;
     throw error;
   }
-  // A source's artifact version is the commit its tag named; the catalog
-  // pins the tag, which its upstream origin records. The contract already
-  // binds that commit and the stored tarball's location to the artifact.
-  const pinned =
-    intent.kind === "archive" && original.origin.kind === "upstream"
-      ? original.origin.version
-      : original.version;
-  if (
-    pinned !== intent.version ||
-    (intent.digest !== undefined && original.digest !== intent.digest)
-  )
-    return undefined;
+  if (!matchesPinnedIdentity(original, intent)) return undefined;
   if (
     original.origin.kind !== "upstream" ||
     original.origin.repository !== intent.repository ||
@@ -207,7 +237,7 @@ async function acquiredArtifact(
   options: ComponentArtifactOptions,
 ): Promise<AcquireUpstreamArtifact["artifact"]> {
   if (intent.kind === "archive") {
-    const source = await prepareSource(intent, options);
+    const source = await prepareVerifiedSource(intent, options);
     await publishSource(source, options);
     return source.artifact;
   }
@@ -304,7 +334,7 @@ async function componentArtifacts(
       intent.kind === "archive" &&
       client.findQualifiedArtifact !== undefined
     ) {
-      source ??= await prepareSource(intent, options);
+      source ??= await prepareVerifiedSource(intent, options);
       const exact = await exactQualifiedSource(client, intent, source);
       if (exact !== undefined) {
         artifacts.push(exact);
