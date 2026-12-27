@@ -42,6 +42,12 @@ instructions: check each against what you see in the render.
   ground, the ground does not get flattened to the foundation.
 - A path to the door, worn where people walk, not a stripe.
 - Trees are not lollipops; three sizes, one species per area, leaves kept.
+- Event and seasonal terrain transforms (snow, autumn, blooms) follow the
+  true built footprint plus a ~50-block buffer with a ~40–50-block feathered
+  noise taper — never a boxy rectangle. Replace seasonal crops cleanly, ice
+  shorelines/ponds rather than flat slabs, avoid placing meltable cover near
+  light sources, and fix biomes over focal features so precipitation matches
+  the season while keeping gameplay-sensitive altars excluded.
 
 ## Process
 

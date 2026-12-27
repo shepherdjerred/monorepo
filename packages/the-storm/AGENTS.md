@@ -51,6 +51,18 @@ layout, layering table and commands.
   `toolkit mc playtest run playtests/` (Citizens actors on the `storm-dev`
   sandbox; see the repository `minecraft-harness` skill). Client-only flows stay in
   `tests/e2e`.
+- Seasonal and event Spawn transforms belong in reversible `SeasonalWorldOverlay`
+  specs (`server/owned/plugins/TheStorm/overlays/*.json.gz`), never untracked
+  live WorldEdit mutations. Cover the entire built Spawn + Colosseum footprint
+  plus a ~50-block buffer computed from true built-column distance (never a hard
+  rectangle) and feather the outer edge organically over ~40–50 blocks. Use
+  `blocksOnly: true` on block-protected exclusions (`winter-vigil-fountain`,
+  `parcel:shop-avenue-*`, `treasury`) so their blocks stay untouched while the
+  seasonal biome still covers them (no rain holes), and keep `blocksOnly: false`
+  on weather-sensitive gameplay altars (`windmill-altar`). Stay disjoint from
+  companion overlays, preserve existing column ordering when extending an active
+  overlay, and publish a Before/After render via `toolkit artifacts publish` for
+  visual sign-off before shipping.
 
 ```bash
 bunx turbo run typecheck lint --filter=@shepherdjerred/the-storm
