@@ -823,12 +823,12 @@ export function indexChampionBin(championKey: string, bin: unknown): BinSpells {
 
   const characterRecordKey = `characters/${championKey.toLowerCase()}/characterrecords/root`;
 
-  const binEntryProbeSchema = z.looseObject({ __type: z.string().optional() });
+  const BinEntryProbeSchema = z.looseObject({ __type: z.string().optional() });
   for (const [key, value] of Object.entries(parsedBin)) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       continue;
     }
-    const typed = binEntryProbeSchema.parse(value);
+    const typed = BinEntryProbeSchema.parse(value);
     if (typed.__type === "SpellObject") {
       const spellObject = CDragonSpellObjectSchema.parse(value);
       const loweredKey = key.toLowerCase();

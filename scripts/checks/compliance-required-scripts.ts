@@ -171,13 +171,7 @@ export function staleExemptionErrors(
  * `.`. Shrink-only: convert a workspace, then delete its line. A listed
  * workspace that already lints `.` fails as stale.
  */
-export const lintPathListAllowlist: ReadonlySet<string> = new Set(
-  `
-packages/scout-for-lol/packages/data
-`
-    .trim()
-    .split("\n"),
-);
+export const lintPathListAllowlist: ReadonlySet<string> = new Set();
 
 /** oxlint-run flags whose value is the next argument rather than a target. */
 const OXLINT_RUN_VALUE_FLAGS = new Set([
