@@ -13,10 +13,11 @@ import {
   loadWorkspaces,
   packagesForStagedPaths,
 } from "../../checks/staged-package-quality.ts";
+import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { runAllowExit } from "../run.ts";
 import { gitText, subjectOf } from "./git.ts";
 import { prepareScratch } from "./scratch.ts";
-import { install, runTasks } from "./turbo.ts";
+import { install, READER_CHECK, runTasks } from "./turbo.ts";
 
 export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
   [
@@ -59,8 +60,9 @@ export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
-/** The command that reproduces and explains one failed Turbo task. */
+/** The command that reproduces and explains one failed gate. */
 function fixFor(taskId: string): string {
+  if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
   const [workspace = "", task = ""] = taskId.split("#", 2);
   const root = workspace === "//" ? ROOT_GATES.get(task) : undefined;
   return root ?? `bunx turbo run ${task} --filter=${workspace}`;
@@ -82,7 +84,7 @@ type GatesOptions = {
   readonly log: (line: string) => void;
 };
 
-async function lintTasks(tree: string, base: string): Promise<string[]> {
+async function changedTasks(tree: string, base: string): Promise<string[]> {
   const changed = await gitText(tree, [
     "diff",
     "--name-only",
@@ -91,10 +93,24 @@ async function lintTasks(tree: string, base: string): Promise<string[]> {
     "HEAD",
   ]);
   const workspaces = await loadWorkspaces(tree);
-  return packagesForStagedPaths(
-    changed.split("\n").filter((file) => file !== ""),
+  const files = changed.split("\n").filter((file) => file !== "");
+  const tasks = packagesForStagedPaths(
+    files,
     workspaces.filter((workspace) => workspace.scripts.has("lint")),
   ).map((name) => `${name}#lint`);
+  const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
+  if (
+    files.some(
+      (file) =>
+        file === "scripts/ci/undeclared-readers.ts" ||
+        file === KNOWN_READS_FILE ||
+        (/^turbo\.jsonc?$/u.test(path.posix.basename(file)) &&
+          roots.has(path.posix.dirname(file))),
+    )
+  ) {
+    tasks.push(READER_CHECK);
+  }
+  return tasks;
 }
 
 /**
@@ -112,6 +128,7 @@ async function failingOnMain(
   const workspaces = await loadWorkspaces(tree);
   const onMain = new Set(workspaces.map((workspace) => workspace.name));
   const comparable = failed.filter((task) => {
+    if (task === READER_CHECK) return true;
     const [workspace = ""] = task.split("#");
     return workspace === "//" || onMain.has(workspace);
   });
@@ -137,7 +154,7 @@ async function judge(options: GatesOptions): Promise<number> {
   await options.install(tree);
   const tasks = [
     ...[...ROOT_GATES.keys()].map((task) => `//#${task}`),
-    ...(await lintTasks(tree, subject.base)),
+    ...(await changedTasks(tree, subject.base)),
   ];
   const failed = await options.runTasks(tree, subject.base, tasks);
   if (failed.length === 0) {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
-import { install, runTasks } from "./turbo.ts";
+import { install, READER_CHECK, runTasks } from "./turbo.ts";
 
 let repo: TempGitRepo;
 let restoreEnv: () => void;
@@ -58,6 +58,34 @@ exit 1`);
   );
   expect(await read("env.txt")).toBe(`push ${base} 64`);
 });
+
+test.each([false, true])(
+  "runs the reader check outside Turbo with the selected base (other gates: %s)",
+  async (otherGates) => {
+    const script = path.join(repo.directory, READER_CHECK);
+    await mkdir(path.dirname(script), { recursive: true });
+    await writeFile(
+      script,
+      'import { appendFile } from "node:fs/promises"; await appendFile("base.txt", Bun.env["CI_CHANGED_BASE"]); process.exit(1);',
+    );
+    if (otherGates) {
+      await standIn(`mkdir -p .turbo/runs
+printf '%s\\n' "$@" > args.txt
+echo '{"tasks":[{"taskId":"//#ruff","execution":{"exitCode":0}}]}' > .turbo/runs/run.json`);
+    }
+    const base = await head();
+    const tasks = otherGates ? ["//#ruff", READER_CHECK] : [READER_CHECK];
+    const failed = await runTasks(repo.directory, base, tasks);
+    expect(failed).toEqual([READER_CHECK]);
+    if (otherGates) {
+      const args = await Bun.file(path.join(repo.directory, "args.txt")).text();
+      expect(args).not.toContain(READER_CHECK);
+    }
+    expect(await Bun.file(path.join(repo.directory, "base.txt")).text()).toBe(
+      base,
+    );
+  },
+);
 
 test("does not take an earlier run's summary for this one", async () => {
   await standIn("exit 1");

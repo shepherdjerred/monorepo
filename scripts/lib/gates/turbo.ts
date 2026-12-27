@@ -102,11 +102,29 @@ export async function runTurbo(
   };
 }
 
+/** Submit-only. This check gets its own Turbo inventory outside the task graph. */
+export const READER_CHECK = "scripts/checks/turbo/check-undeclared-readers.ts";
+
 export async function runTasks(
   tree: string,
   base: string,
   tasks: readonly string[],
 ): Promise<string[]> {
-  const { failed } = await runTurbo(tree, { base, tasks });
+  const turboTasks = tasks.filter((task) => task !== READER_CHECK);
+  const failed: string[] = [];
+  if (turboTasks.length > 0) {
+    const result = await runTurbo(tree, { base, tasks: turboTasks });
+    failed.push(...result.failed);
+  }
+  if (tasks.includes(READER_CHECK)) {
+    const result = await runAllowExit(
+      [process.execPath, "--no-install", READER_CHECK],
+      {
+        cwd: tree,
+        env: { CI_CHANGED_BASE: base },
+      },
+    );
+    if (result.exitCode !== 0) failed.push(READER_CHECK);
+  }
   return failed;
 }
