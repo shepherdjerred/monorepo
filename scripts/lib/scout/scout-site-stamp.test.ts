@@ -2,7 +2,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { stampSiteRelease } from "./scout-archive.ts";
+import {
+  assertScoutArchiveSource,
+  hashSiteArchive,
+  stampSiteRelease,
+} from "./scout-archive.ts";
 
 const SITE_RELEASE_META = "scout-site-release";
 
@@ -94,4 +98,31 @@ test("a build whose app never reads the tag is refused", async () => {
   await expect(
     stampSiteRelease(await site({ ...SITE, "app/assets/app.js": "1" })),
   ).rejects.toThrow("never reads scout-site-release");
+});
+
+test("hashSiteArchive hashes files deterministically and detects content changes", async () => {
+  const first = await site(SITE);
+  const second = await site(Object.fromEntries(Object.entries(SITE).reverse()));
+  const changed = await site({ ...SITE, "index.html": "<title>Other</title>" });
+
+  const digest = await hashSiteArchive(first);
+  expect(digest).toMatch(/^sha256:[0-9a-f]{64}$/u);
+  expect(await hashSiteArchive(second)).toBe(digest);
+  expect(await hashSiteArchive(changed)).not.toBe(digest);
+});
+
+test("assertScoutArchiveSource requires all release entrypoints", async () => {
+  const complete = await site({
+    ...SITE,
+    "docs/index.html": "<html></html>",
+    "404.html": "<html></html>",
+  });
+  await expect(
+    assertScoutArchiveSource(complete, "prod"),
+  ).resolves.toBeUndefined();
+
+  const incomplete = await site(SITE);
+  await expect(assertScoutArchiveSource(incomplete, "beta")).rejects.toThrow(
+    "Scout beta archive is missing docs/index.html",
+  );
 });
