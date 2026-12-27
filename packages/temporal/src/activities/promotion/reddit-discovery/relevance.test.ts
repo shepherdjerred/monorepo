@@ -439,6 +439,14 @@ describe("Reddit draft evidence contract", () => {
       reply:
         "hi! our server has quests. we have towns. the world is permanent. come join. https://join.ts-mc.net/",
     },
+    {
+      reply:
+        "hey, java players share our worlds with bedrock too; we run a survival server, come check it out :)\nhttps://join.ts-mc.net/",
+    },
+    {
+      reply:
+        "hey, i run the storm and bedrock players can join too :)\nhttps://join.ts-mc.net/",
+    },
     { evidence: [] },
     {
       evidence: [
@@ -468,6 +476,15 @@ describe("Reddit draft evidence contract", () => {
       caveats: ["we do have optional quests"],
     };
     expect(guardRedditInviteDraft(partial, input)).toEqual(partial);
+  });
+
+  it("accepts a natural Bedrock/Realm distinction reply", () => {
+    const realmReply = {
+      ...invite,
+      reply:
+        "hi! we're a survival server rather than a realm, but bedrock players can join too if you want to check us out :)\nhttps://join.ts-mc.net/",
+    };
+    expect(guardRedditInviteDraft(realmReply, input)).toEqual(realmReply);
   });
 
   it("rejects provider output attempting to add a score override", () => {
