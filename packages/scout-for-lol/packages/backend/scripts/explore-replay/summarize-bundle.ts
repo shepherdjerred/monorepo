@@ -63,9 +63,8 @@ const CaseFileSchema = z
 
 async function readCases(runDir: string): Promise<readonly RollupCase[]> {
   const caseDir = path.join(runDir, "cases");
-  const files = (await readdir(caseDir)).filter((name) =>
-    name.endsWith(".json"),
-  );
+  const dirEntries = await readdir(caseDir);
+  const files = dirEntries.filter((name) => name.endsWith(".json"));
   const cases: RollupCase[] = [];
   for (const file of files) {
     const raw: unknown = await Bun.file(path.join(caseDir, file)).json();

@@ -15,16 +15,11 @@ const logger = createLogger("compact-report-lake");
 const fold = Bun.argv.includes("--fold");
 const summary = await runReportLakeJob(fold ? "fold" : "rebuild");
 
-if (summary === null) {
-  logger.error("Compaction did not run (another run in flight?)");
-  process.exitCode = 1;
-} else {
-  logger.info(
-    `${summary.tier} build ${summary.buildId}: ${summary.matchRows.toString()} match rows, ` +
-      `${summary.prematchRows.toString()} prematch rows, ${summary.accountRows.toString()} accounts, ` +
-      `${summary.skippedMatches.toString()}/${summary.skippedPrematches.toString()} skipped, ` +
-      `${summary.durationMs.toString()}ms`,
-  );
-}
+logger.info(
+  `${summary.tier} build ${summary.buildId}: ${summary.matchRows.toString()} match rows, ` +
+    `${summary.prematchRows.toString()} prematch rows, ${summary.accountRows.toString()} accounts, ` +
+    `${summary.skippedMatches.toString()}/${summary.skippedPrematches.toString()} skipped, ` +
+    `${summary.durationMs.toString()}ms`,
+);
 
 await prisma.$disconnect();

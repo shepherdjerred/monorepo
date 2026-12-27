@@ -9,10 +9,10 @@ import {
 
 const FIXTURE_DIRECTORY = new URL("../../../../testdata/lcu/", import.meta.url);
 const FAKE_UUID_PATTERN =
-  /^(5c0a7000-0000-4000-8000-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000)$/;
+  /^(?:5c0a7000-0000-4000-8000-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000)$/;
 const ANY_UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const PUUID_PATTERN = /[A-Za-z0-9_-]{78}/;
+const PUUID_PATTERN = /[\w-]{78}/;
 const NAME_KEYS = new Set(["gameName", "riotIdGameName", "summonerName"]);
 const TAG_KEYS = new Set(["tagLine", "riotIdTagLine"]);
 
@@ -29,10 +29,10 @@ function scan(value: unknown, path: string, findings: Finding[]): void {
     for (const [key, child] of Object.entries(value)) {
       const childPath = `${path}.${key}`;
       if (typeof child === "string") {
-        if (NAME_KEYS.has(key) && !/^(Player\d+)?$/.test(child)) {
+        if (NAME_KEYS.has(key) && !/^(?:Player\d+)?$/.test(child)) {
           findings.push({ path: childPath, problem: "real-looking name" });
         }
-        if (TAG_KEYS.has(key) && child !== "" && child !== "TEST") {
+        if (child !== "" && child !== "TEST" && TAG_KEYS.has(key)) {
           findings.push({ path: childPath, problem: "real-looking tag line" });
         }
       }
@@ -49,16 +49,15 @@ function scan(value: unknown, path: string, findings: Finding[]): void {
   if (ANY_UUID_PATTERN.test(value) && !FAKE_UUID_PATTERN.test(value)) {
     findings.push({ path, problem: "UUID that is not a stable fake" });
   }
-  if (/^\S+#[A-Za-z0-9]{3,5}$/.test(value) && !value.endsWith("#TEST")) {
+  if (/^\S+#[a-z0-9]{3,5}$/i.test(value) && !value.endsWith("#TEST")) {
     findings.push({ path, problem: "real-looking Riot ID" });
   }
 }
 
 describe("committed Scout Client fixtures", () => {
   test("hold no real PUUID, Riot ID, name or credential", async () => {
-    const files = (await readdir(FIXTURE_DIRECTORY)).filter((name) =>
-      name.endsWith(".json"),
-    );
+    const dirEntries = await readdir(FIXTURE_DIRECTORY);
+    const files = dirEntries.filter((name) => name.endsWith(".json"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const raw: unknown = await Bun.file(
@@ -89,7 +88,7 @@ function syntheticBundle() {
               gameName: "RealOther",
               summonerName: "RealOther",
               tagLine: "NA1",
-              summonerId: 124124645,
+              summonerId: 124_124_645,
             },
           },
           {
@@ -99,7 +98,7 @@ function syntheticBundle() {
               gameName: "RealLocal",
               summonerName: "",
               tagLine: "ABC",
-              summonerId: 20493912,
+              summonerId: 20_493_912,
             },
           },
         ],
@@ -110,7 +109,7 @@ function syntheticBundle() {
           puuid: realUuid,
           riotIdGameName: "RealLocal",
           riotIdTagLine: "ABC",
-          summonerId: 20493912,
+          summonerId: 20_493_912,
         },
         teams: [
           {
@@ -118,7 +117,7 @@ function syntheticBundle() {
               {
                 puuid: otherUuid,
                 riotIdGameName: "RealOther",
-                summonerId: 124124645,
+                summonerId: 124_124_645,
               },
             ],
           },

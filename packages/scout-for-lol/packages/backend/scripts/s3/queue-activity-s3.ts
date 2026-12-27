@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type CanonicalMatch } from "@scout-for-lol/data/index.ts";
+import type { CanonicalMatch } from "@scout-for-lol/data/index.ts";
 import {
   createRawMatchS3Source,
   RawMatchS3ConfigSchema,

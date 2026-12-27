@@ -23,8 +23,8 @@ import type { ReplayStage } from "#src/explore/replay/dataset.ts";
 export function useStageFlagSemantics(stage: ReplayStage): void {
   // Force the lazy configuration to compute and memoize while the environment
   // is still whatever the caller supplied.
-  void configuration.environment;
-  if (stage === "prod") {
+  const initialEnvironment = configuration.environment;
+  if (stage === "prod" && initialEnvironment !== "prod") {
     Bun.env["ENVIRONMENT"] = "prod";
   }
 }

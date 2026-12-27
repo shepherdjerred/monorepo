@@ -141,9 +141,9 @@ async function runOne(input: {
           surface: run.surface,
           // A coach turn has no Discord channel, spoken or not.
           originChannelId:
+            coachTurn !== null ||
             run.surface === "web" ||
-            run.surface === "desktop" ||
-            coachTurn !== null
+            run.surface === "desktop"
               ? null
               : (world.channels[0]?.id ?? null),
           images,

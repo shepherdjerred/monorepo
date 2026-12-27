@@ -363,10 +363,6 @@ test("checks representative nested workspaces declared by the root", async () =>
       if (directory === "packages/discord-plays-pokemon/packages/backend") {
         delete scripts["build"];
       }
-      // Likewise for the lint path-list allowlist, which fails once stale.
-      if (directory === "packages/scout-for-lol/packages/backend") {
-        scripts["lint"] = "oxlint-run src --max-warnings=0";
-      }
       await writeWorkspacePackage(root, directory, {
         scripts,
         devDependencies: {

@@ -357,11 +357,11 @@ async function gitOutput(args: readonly string[]): Promise<string> {
       `git ${args.join(" ")} failed with exit ${exitCode.toString()}.`,
     );
   }
-  return out;
+  return out.trim();
 }
 
 async function checkoutRevision(): Promise<string> {
-  const revision = (await gitOutput(["rev-parse", "HEAD"])).trim();
+  const revision = await gitOutput(["rev-parse", "HEAD"]);
   if (!/^[0-9a-f]{40}$/.test(revision)) {
     throw new Error(
       "Could not resolve the checkout revision with `git rev-parse HEAD`; a bundle must record which code produced it.",
@@ -371,9 +371,7 @@ async function checkoutRevision(): Promise<string> {
   // `--untracked-files=all`, because the default collapses an untracked
   // directory to a single `?? dir/` entry — editing a file inside it would
   // leave the fingerprint unchanged.
-  const status = (
-    await gitOutput(["status", "--porcelain", "--untracked-files=all"])
-  ).trim();
+  const status = await gitOutput(["status", "--porcelain", "-uall"]);
   if (status === "") return revision;
   const diff = await gitOutput(["diff", "HEAD"]);
   // `git status` names an untracked file and `git diff HEAD` never carries
@@ -522,7 +520,8 @@ async function loadBaseline(
   const entries = new Map<string, ReplayBaseline>();
   let files: string[];
   try {
-    files = (await readdir(caseDir)).filter((name) => name.endsWith(".json"));
+    const dirEntries = await readdir(caseDir);
+    files = dirEntries.filter((name) => name.endsWith(".json"));
   } catch {
     throw new Error(
       `No bundle at ${runDir} to use as a baseline. Pass a run id that exists under ${replayBundleRoot(Bun.env)}.`,
@@ -586,7 +585,7 @@ async function conversationCasesFor(stage: "beta" | "prod"): Promise<{
     );
   }
   const corpusText = await file.text();
-  const corpus = parseReplayCorpus(JSON.parse(corpusText) as unknown);
+  const corpus = parseReplayCorpus(JSON.parse(corpusText));
   if (corpus.stage !== stage) {
     throw new Error(
       `Corpus at ${corpusPath.pathname} is for ${corpus.stage}, not ${stage}.`,
@@ -633,7 +632,7 @@ async function conversationCasesFor(stage: "beta" | "prod"): Promise<{
         followUps: turn.baseline.followUps,
         rowsReturned: turn.baseline.preview?.rowsReturned ?? null,
         rowsScanned: turn.baseline.preview?.rowsScanned ?? null,
-        toolNames: turn.baseline.trace.map((entry) => recoveryToolName(entry)),
+        toolNames: turn.baseline.trace.map(recoveryToolName),
         matchCardIds: turn.baseline.matchCards.map(
           (card) => card.match.matchId,
         ),
@@ -797,7 +796,7 @@ async function runGuild(input: {
     const conversations = options.includeConversations
       ? await conversationCasesFor(pin.stage)
       : {
-          cases: [] as ReplayCaseInput[],
+          cases: [],
           baselines: new Map<string, ReplayBaseline>(),
           // Null is reserved for a run that read no corpus, which is what a
           // chip-only sweep is.

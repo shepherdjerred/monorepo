@@ -1,8 +1,8 @@
 import type { ZodType } from "zod";
 
-export function parseShowcaseCliValues(
+export function parseShowcaseCliValues<T extends string>(
   args: string[],
-  flagNameSchema: ZodType<string>,
+  flagNameSchema: ZodType<T>,
 ): Record<string, string> {
   const values: Record<string, string> = {};
 

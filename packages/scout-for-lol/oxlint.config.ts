@@ -147,15 +147,17 @@ export default recommended({
       files: ["packages/report/**/*.tsx", "packages/report/**/*.ts"],
       rules: { "custom-rules/satori-best-practices": "error" },
     },
-    // Structured logging in backend (excluding tests)
+    // Structured logging in backend runtime source (excluding tests).
+    // CLI scripts under packages/backend/scripts/ intentionally write human and
+    // JSON output to stdout (and already carry `no-console: "off"` below).
     {
-      files: ["packages/backend/**/*.ts"],
+      files: ["packages/backend/src/**/*.ts"],
       rules: { "custom-rules/prefer-structured-logging": "error" },
     },
     {
       files: [
-        "packages/backend/**/*.test.ts",
-        "packages/backend/**/*.integration.test.ts",
+        "packages/backend/src/**/*.test.ts",
+        "packages/backend/src/**/*.integration.test.ts",
       ],
       rules: { "custom-rules/prefer-structured-logging": "off" },
     },
@@ -251,6 +253,75 @@ export default recommended({
     {
       files: ["packages/app/src/lib/scoutql/monaco-setup.ts"],
       rules: { "import/default": "off" },
+    },
+    // A2-4 (AI-1833) shrink-only cap overrides for newly linted Scout backend
+    // scripts (18 cap diagnostics across 10 files at intake; tracked in AI-1712).
+    // 1 diagnostic at intake: max-lines (782)
+    {
+      files: ["packages/backend/scripts/discover-marketing-showcase.ts"],
+      rules: { "max-lines": "off" },
+    },
+    // 1 diagnostic at intake: sonarjs/cognitive-complexity (19)
+    {
+      files: [
+        "packages/backend/scripts/explore-replay/capture-guild-config.ts",
+      ],
+      rules: { "sonarjs/cognitive-complexity": "off" },
+    },
+    // 2 diagnostics at intake: complexity (31), sonarjs/cognitive-complexity (39)
+    {
+      files: ["packages/backend/scripts/explore-replay/curate-corpus.ts"],
+      rules: {
+        complexity: "off",
+        "sonarjs/cognitive-complexity": "off",
+      },
+    },
+    // 1 diagnostic at intake: sonarjs/cognitive-complexity (23)
+    {
+      files: [
+        "packages/backend/scripts/explore-replay/curate-replay-corpus.ts",
+      ],
+      rules: { "sonarjs/cognitive-complexity": "off" },
+    },
+    // 5 diagnostics at intake: max-lines (1004), complexity (22, 30), sonarjs/cognitive-complexity (20, 28)
+    {
+      files: ["packages/backend/scripts/explore-replay/run-replay.ts"],
+      rules: {
+        "max-lines": "off",
+        complexity: "off",
+        "sonarjs/cognitive-complexity": "off",
+      },
+    },
+    // 1 diagnostic at intake: sonarjs/cognitive-complexity (17)
+    {
+      files: ["packages/backend/scripts/explore-replay/summarize-bundle.ts"],
+      rules: { "sonarjs/cognitive-complexity": "off" },
+    },
+    // 2 diagnostics at intake: complexity (26), sonarjs/cognitive-complexity (29)
+    {
+      files: ["packages/backend/scripts/explore-scenarios/scenario-run.ts"],
+      rules: {
+        complexity: "off",
+        "sonarjs/cognitive-complexity": "off",
+      },
+    },
+    // 3 diagnostics at intake: complexity (27), sonarjs/cognitive-complexity (38, 18)
+    {
+      files: ["packages/backend/scripts/outreach.ts"],
+      rules: {
+        complexity: "off",
+        "sonarjs/cognitive-complexity": "off",
+      },
+    },
+    // 1 diagnostic at intake: sonarjs/cognitive-complexity (24)
+    {
+      files: ["packages/backend/scripts/s3/scout-client-fixtures.test.ts"],
+      rules: { "sonarjs/cognitive-complexity": "off" },
+    },
+    // 1 diagnostic at intake: sonarjs/cognitive-complexity (18)
+    {
+      files: ["packages/backend/scripts/s3/scout-client-fixtures.ts"],
+      rules: { "sonarjs/cognitive-complexity": "off" },
     },
   ],
 });

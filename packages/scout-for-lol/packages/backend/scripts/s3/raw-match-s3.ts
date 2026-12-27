@@ -52,7 +52,7 @@ function datePrefixes(startDate: string, endDate: string): string[] {
 
   const prefixes: string[] = [];
   for (
-    let cursor = new Date(start);
+    const cursor = new Date(start);
     cursor.getTime() <= end.getTime();
     cursor.setUTCDate(cursor.getUTCDate() + 1)
   ) {
