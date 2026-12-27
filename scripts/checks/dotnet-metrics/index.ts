@@ -7,9 +7,11 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { resolveChangeBase, textAt } from "../../tools/change-scope.ts";
 
 const BASELINE_REL_PATH = "config/dotnet-metrics-baseline.json";
 const TASKNOTES_PROJECTS_REL_PATH = "packages/tasknotes-windows/projects.json";
+const TASKNOTES_WORKSPACE_PREFIX = "/packages/tasknotes-windows/";
 const ALLOWLISTED_RULE = "VSTHRD200";
 const ALLOWLISTED_TOKEN = "DiagnosticSuppressor { Suppression Id: MSTEST0027,";
 
@@ -104,7 +106,9 @@ function normalizeSarifUri(uri: string, repoRoot: string): string {
   const rootPosix = repoRoot.replaceAll("\\", "/").replace(/\/+$/u, "");
   if (posix.startsWith(`${rootPosix}/`))
     return posix.slice(rootPosix.length + 1);
-  const idx = posix.indexOf("/packages/");
+  const wsIdx = posix.lastIndexOf(TASKNOTES_WORKSPACE_PREFIX);
+  if (wsIdx !== -1) return posix.slice(wsIdx + 1);
+  const idx = posix.lastIndexOf("/packages/");
   return idx === -1 ? posix : posix.slice(idx + 1);
 }
 
@@ -256,45 +260,17 @@ function evaluateSarifDocuments(
   return { ...state, allowlistedSuppressions: allowlisted };
 }
 
-function runGit(repoRoot: string, args: readonly string[]) {
-  const res = Bun.spawnSync(["git", ...args], {
-    cwd: repoRoot,
-    stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true,
-  });
-  return {
-    exitCode: res.exitCode,
-    stdout: new TextDecoder().decode(res.stdout),
-    stderr: new TextDecoder().decode(res.stderr),
-  };
-}
-
-const MISSING_BASE_RE =
-  /does not exist in|exists on disk, but not in|path .* does not exist/u;
-
-function loadMergeBaseBaseline(repoRoot: string): Baseline | undefined {
-  const rawBase = Bun.env["CI_CHANGED_BASE"]?.trim();
-  const baseRef =
-    rawBase !== undefined && rawBase.length > 0 ? rawBase : "origin/main";
-  const rev = runGit(repoRoot, [
-    "rev-parse",
-    "--verify",
-    `${baseRef}^{commit}`,
-  ]);
-  if (rev.exitCode !== 0) {
-    throw new Error(
-      `dotnet-metrics-ratchet: could not resolve base ref '${baseRef}': ${rev.stderr.trim()}`,
-    );
-  }
-  const show = runGit(repoRoot, ["show", `${baseRef}:${BASELINE_REL_PATH}`]);
-  if (show.exitCode !== 0) {
-    if (MISSING_BASE_RE.test(show.stderr)) return undefined;
-    throw new Error(
-      `dotnet-metrics-ratchet: could not read ${BASELINE_REL_PATH} at ${baseRef}: ${show.stderr.trim()}`,
-    );
-  }
-  return parseBaseline(JSON.parse(show.stdout));
+async function loadMergeBaseBaseline(
+  repoRoot: string,
+): Promise<Baseline | undefined> {
+  const base = await resolveChangeBase(
+    "dotnet-metrics-ratchet",
+    repoRoot,
+    Bun.env,
+  );
+  const content = await textAt(repoRoot, base, BASELINE_REL_PATH);
+  if (content === undefined) return undefined;
+  return parseBaseline(JSON.parse(content));
 }
 
 async function discoverPortableSarifPaths(repoRoot: string): Promise<string[]> {
@@ -377,7 +353,7 @@ async function main(): Promise<void> {
     await runUpdateMode(baselinePath, evaluation, allowIncrease);
     return;
   }
-  const mergeBase = loadMergeBaseBaseline(repoRoot);
+  const mergeBase = await loadMergeBaseBaseline(repoRoot);
   const failures = [
     ...(mergeBase === undefined
       ? []

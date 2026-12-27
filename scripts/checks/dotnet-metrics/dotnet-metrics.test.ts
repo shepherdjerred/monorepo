@@ -218,4 +218,23 @@ describe("dotnet-metrics ratchet", () => {
     );
     expect(text.indexOf("CA1502|a|A")).toBeLessThan(text.indexOf("CA1506|b|B"));
   });
+
+  it("normalizes cached SARIF URIs even when an ancestor directory is named packages", () => {
+    const baseline = parseBaseline({
+      schemaVersion: 1,
+      metrics: {
+        "CA1502|packages/tasknotes-windows/src/TaskNotes.Windows.Host/FacetSqliteCache.cs|ApplyCommandToEntities": 95,
+      },
+    });
+    const doc = sarifDoc([
+      metricResult({
+        ruleId: "CA1502",
+        uri: "file:///srv/packages/monorepo/packages/tasknotes-windows/src/TaskNotes.Windows.Host/FacetSqliteCache.cs",
+        text: "'ApplyCommandToEntities' has a cyclomatic complexity of '95'.",
+      }),
+    ]);
+
+    const result = evaluateSarifDocuments([doc], baseline, REPO_ROOT);
+    expect(result.failures).toEqual([]);
+  });
 });
