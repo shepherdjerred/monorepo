@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
-import { main, ROOT_GATES } from "./gates.ts";
+import { ROOT_GATES } from "./definitions.ts";
+import { main } from "./gates.ts";
 import { failedTasks, READER_CHECK } from "./turbo.ts";
 
 let repo: TempGitRepo;
@@ -61,10 +62,12 @@ type Seen = { files: string[]; tasks: readonly string[] };
 async function gates(
   fails: (tree: string) => string[],
   args: readonly string[] = [],
+  platform: NodeJS.Platform = "linux",
 ): Promise<{ code: number; seen: Seen[] }> {
   const seen: Seen[] = [];
   const code = await main(repo.directory, args, {
     cacheRoot,
+    platform,
     install: () => Promise.resolve(),
     runTasks: async (tree, _base, tasks) => {
       const present = await readdir(path.join(tree, "packages/a"));
@@ -77,6 +80,43 @@ async function gates(
 }
 
 describe("main", () => {
+  test("blocks a new formatting failure in an extensionless agent wrapper", async () => {
+    await put(
+      "packages/dotfiles/dot_local/share/agent-bin/executable_agy",
+      "#!/bin/sh\necho   hi\n",
+    );
+    let calls = 0;
+    const { code, seen } = await gates(() =>
+      ++calls === 1 ? ["//#shfmt"] : [],
+    );
+    expect(code).toBe(1);
+    expect(seen[1]?.tasks).toEqual(["//#shfmt"]);
+    const windows = await gates(() => [], [], "win32");
+    expect(windows.seen[0]?.tasks).not.toContain("//#shfmt");
+  });
+
+  test.each([
+    ["bin/déployer", "#!/usr/bin/env bash\n"],
+    ["bin/fish-tool", "#!/usr/bin/env fish\n"],
+    ["config.fish", "echo hi\n"],
+    ["dot_zshrc", "export A=1\n"],
+  ])("checks shell formatting for %s on macOS", async (file, source) => {
+    await put(file, source);
+    const { seen } = await gates(() => [], [], "darwin");
+    expect(seen[0]?.tasks).toContain("//#shfmt");
+  });
+
+  test("ignores deleted, vendored and unrelated scripts for shell formatting", async () => {
+    await put("tool", "#!/bin/sh\n");
+    await commit("add tool");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await rm(path.join(repo.directory, "tool"));
+    await put("bin/unrelated", "#!/usr/bin/env bun\n");
+    await put("packages/dotfiles/dot_agents/skills/a/run.sh", "echo hi\n");
+    const { seen } = await gates(() => []);
+    expect(seen[0]?.tasks).not.toContain("//#shfmt");
+  });
+
   test.each([
     "turbo.json",
     "turbo.jsonc",

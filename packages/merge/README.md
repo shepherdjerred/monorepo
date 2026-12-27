@@ -47,12 +47,18 @@ Waiting batches are grouped into a Merge Train: one commit on
 run. By default one train verifies at a time. Only one train can land at a time.
 
 With `maxParallelTrains: 2` in `merge-train-settings`, a split gets the first
-slot. Once a worker starts assembling or verifying one half, the oldest eligible
-batch ID with no train history can use the other slot. A stack stays together.
-That new train has only one batch, so it cannot split again. If no such batch
-is waiting, the other half can start immediately. Regular groups still take
-the oldest eligible batches, including repairs. While a split needs another
-attempt, the scheduler pauses fresh admissions to let it catch up.
+slot. Once a worker starts assembling or verifying one half of a regular train,
+the waiting half can yield its slot once to the oldest eligible batches with
+no train history. The group takes up to half the usual batch and PR limits,
+each rounded down and bounded between one and four. The first stack stays
+together even if it exceeds that PR limit. The scheduler takes what is ready
+immediately. If nothing qualifies, the other half starts.
+
+Further splits, including a split of that new group, cannot admit another
+group. When just one half remains active, a single first-time batch can
+still use the idle slot. While a split needs another attempt, the scheduler
+pauses fresh admissions. Regular groups still take the oldest eligible
+batches, including repairs.
 
 When one train lands, the other finishes its CI. A failure counts at once,
 and a pass assembles again on the new main. Incident recovery keeps priority.

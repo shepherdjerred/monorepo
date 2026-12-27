@@ -18,7 +18,7 @@ import {
   formatTrainGatesVerdict,
   MERGE_TRAIN_BRANCH_PREFIX,
 } from "@shepherdjerred/ops-model/merge-train.ts";
-import { TRAIN_GATES } from "../../lib/gates/gates.ts";
+import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import { prepareScratch } from "../../lib/gates/scratch.ts";
 import { install, runTurbo } from "../../lib/gates/turbo.ts";
 import {
@@ -42,6 +42,22 @@ const NOISE =
   /^(?:cache (?:hit|miss)|\$ |error: script "|jscpd \S+: \d+ clones)|: ok$/u;
 const TELLING = /\b(?:FAIL|ERROR|ceiling|floor|stale|violation)\b|PR #\d/u;
 
+/** Keep file names ahead of Bun's code frame and the contents of shell diffs. */
+function shellFormatFiles(lines: readonly string[]): string[] {
+  const files = lines
+    .filter((line) => line.startsWith("+++ "))
+    .map((line) => line.slice(4));
+  // fish_indent prints one path per line, including scripts without a suffix.
+  const fish = lines.findIndex((line) => /^fish exited \d+$/u.test(line));
+  if (fish !== -1) {
+    for (const line of lines.slice(fish + 1)) {
+      if (/^(?:at |Bun v)/u.test(line)) break;
+      files.push(line);
+    }
+  }
+  return files;
+}
+
 /** The few lines of a gate's own output that say what is wrong. */
 export function gateError(gate: string, output: string): string {
   const prefix = `//:${gate}: `;
@@ -50,7 +66,9 @@ export function gateError(gate: string, output: string): string {
     .filter((line) => line.startsWith(prefix))
     .map((line) => line.slice(prefix.length).trim())
     .filter((line) => line !== "" && !NOISE.test(line));
-  const telling = lines.filter((line) => TELLING.test(line));
+  const files = gate === "shfmt" ? shellFormatFiles(lines) : [];
+  const telling =
+    files.length > 0 ? files : lines.filter((line) => TELLING.test(line));
   return (telling.length > 0 ? telling : lines)
     .join(" | ")
     .slice(0, MAX_ERROR_CHARS);

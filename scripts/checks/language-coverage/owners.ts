@@ -16,8 +16,9 @@ import {
   isShellcheckNamed,
   isShellcheckShebang,
   isShellcheckShebangCandidate,
-} from "../../tools/shellcheck.ts";
-import { isFishIndentTarget, isShfmtTarget } from "../../tools/shfmt.ts";
+  isFishIndentTarget,
+  isShfmtTarget,
+} from "../../tools/shell-files.ts";
 import { isGoFormatCandidate } from "../../tools/golangci-fmt.ts";
 import { isSwiftFormatCandidate } from "../../lib/tracked-files.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";

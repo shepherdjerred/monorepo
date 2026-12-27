@@ -166,15 +166,6 @@ export function isMergeConflictCandidate(path: string): boolean {
   );
 }
 
-export function isShellcheckCandidate(path: string): boolean {
-  return !(
-    path.includes("/archive/") ||
-    path.includes("wasm-src/") ||
-    path.includes("/Pods/") ||
-    path.includes("/target/")
-  );
-}
-
 export type CoverageSummary = {
   readonly functions: number;
   readonly lines: number;

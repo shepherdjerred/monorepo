@@ -14,6 +14,8 @@ import type { PersistBatchFn } from "./train-propagate.ts";
 const worker = "merge-worker";
 const MAX_TRAIN_PRS = 30;
 
+type SpareSlot = { waitingId: string | null };
+
 export type CreateTrainFn = (
   sql: SQL,
   params: {
@@ -22,6 +24,7 @@ export type CreateTrainFn = (
     parentTrainId: string | null;
     reason: string;
     incidentId?: string | undefined;
+    spareSlot?: SpareSlot | undefined;
   },
   persistBatch: PersistBatchFn,
 ) => Promise<MergeTrainStatus>;
@@ -167,34 +170,71 @@ async function maybeCoalesceRecoveryTrain(
   return null;
 }
 
-/**
- * Let a split start first, then share the other slot with one new batch.
- * A single batch stays atomic and cannot start another bisection.
- */
-async function freshBatchLimit(
+const SlotSchema = z.object({
+  total: z.int(),
+  can_share: z.boolean(),
+  waiting_id: z.string().nullable(),
+});
+
+/** A lone split can share with a single batch. Only the untouched second
+ * half of a regular root may yield to a group, once, before it starts. */
+async function trainAdmission(
   sql: SQL,
   config: MergeTrainConfig,
-): Promise<number> {
+): Promise<"regular" | SpareSlot | null> {
   const [row] = await sql<unknown[]>`
-    SELECT CASE
-      WHEN count(*) = 0 THEN ${config.maxBatchSize}::int
-      WHEN ${config.maxParallelTrains}::int = 2
-        AND bool_and(
-          snapshot->>'parentTrainId' IS NOT NULL
-          AND snapshot->>'incidentId' IS NULL
-          -- Let retries catch up before another fresh landing can move main.
-          AND snapshot->>'attempt' = '1'
-          AND state IN ('coalescing', 'assembling', 'verifying')
-        )
+    WITH active AS (
+      SELECT id, state, claimed, snapshot, snapshot->>'parentTrainId' AS parent_id
+      FROM merge_trains
+      WHERE state IN ('coalescing', 'assembling', 'verifying', 'ready', 'landing', 'reconciling', 'unknown')
+         OR (state = 'landed' AND NOT ${config.speculativeOverlap}::boolean)
+      LIMIT 3 -- Three or more means a queue of splits, never a spare slot.
+    )
+    SELECT count(*)::int AS total,
+      bool_and(
+        parent_id IS NOT NULL AND snapshot->>'incidentId' IS NULL
+        AND snapshot->>'attempt' = '1'
+        AND state IN ('coalescing', 'assembling', 'verifying')
+      ) AND count(DISTINCT parent_id) = 1
         AND count(*) FILTER (
           WHERE state = 'verifying' OR (state = 'assembling' AND claimed = 'assemble')
-        ) = 1 THEN 1
-      ELSE 0
-    END AS batch_limit
-    FROM merge_trains
-    WHERE state IN ('coalescing', 'assembling', 'verifying', 'ready', 'landing', 'reconciling', 'unknown')
-       OR (state = 'landed' AND NOT ${config.speculativeOverlap}::boolean)`;
-  return z.object({ batch_limit: z.int() }).parse(row).batch_limit;
+        ) = 1 AS can_share,
+      min(id) FILTER (
+        WHERE state = 'assembling' AND claimed IS NULL AND snapshot->>'revision' = '1'
+          -- A bisect child or a spare group cannot sponsor another group.
+          AND (SELECT event FROM merge_train_events
+               WHERE train_id = active.parent_id AND revision = 1) = 'coalesce'
+      ) AS waiting_id
+    FROM active`;
+  const slot = SlotSchema.parse(row);
+  if (slot.total === 0) return "regular";
+  if (config.maxParallelTrains !== 2 || !slot.can_share) return null;
+  if (slot.total === 1) return { waitingId: null };
+  if (slot.total !== 2 || slot.waiting_id === null) return null;
+  return { waitingId: slot.waiting_id };
+}
+
+function spareLimit(limit: number): number {
+  return Math.max(1, Math.min(4, Math.floor(limit / 2)));
+}
+
+function trainLimits(
+  config: MergeTrainConfig,
+  admission: "regular" | SpareSlot,
+) {
+  if (admission === "regular") {
+    return {
+      batchLimit: config.maxBatchSize,
+      prLimit: config.maxPrsPerTrain,
+      spareSlot: undefined,
+    };
+  }
+  return {
+    batchLimit:
+      admission.waitingId === null ? 1 : spareLimit(config.maxBatchSize),
+    prLimit: spareLimit(config.maxPrsPerTrain),
+    spareSlot: admission,
+  };
 }
 
 export async function maybeCoalesceTrain(
@@ -216,12 +256,13 @@ export async function maybeCoalesceTrain(
     );
     if (recovery !== null) return recovery;
   }
-  const batchLimit = await freshBatchLimit(sql, config);
-  if (batchLimit === 0) return null;
+  const admission = await trainAdmission(sql, config);
+  if (admission === null) return null;
 
   // Regular groups take the oldest batches including repairs. Reserve the
-  // extra slot for a batch that would otherwise wait for its first train.
-  const splitSlot = batchLimit < config.maxBatchSize;
+  // extra slot for batches that would otherwise wait for their first train.
+  const { batchLimit, prLimit, spareSlot } = trainLimits(config, admission);
+  const splitSlot = spareSlot !== undefined;
   const eligibleRows = await sql<unknown[]>`
     SELECT * FROM merge_queue
     WHERE incident IS NULL
@@ -240,7 +281,7 @@ export async function maybeCoalesceTrain(
   const eligible = eligibleRows.map((row) => fromRow(row).status);
   const { selected, cappedByPrLimit } = selectBatchesForTrain(
     eligible,
-    config.maxPrsPerTrain,
+    prLimit,
   );
   const [waitingCountRow] = await sql<unknown[]>`
     SELECT count(*)::int AS cnt FROM merge_queue
@@ -248,7 +289,8 @@ export async function maybeCoalesceTrain(
       AND snapshot->>'trainId' IS NULL
       AND state IN ('queued', 'checking', 'ready')`;
   const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
-  const capped = cappedByPrLimit || selected.length >= batchLimit;
+  // Take what is ready now. Waiting to fill a group would delay the other half.
+  const capped = splitSlot || cappedByPrLimit || selected.length >= batchLimit;
   if (shouldHoldCoalesce(selected, totalWaiting, config, capped)) {
     return null;
   }
@@ -263,8 +305,9 @@ export async function maybeCoalesceTrain(
       baseSha,
       members,
       parentTrainId: null,
+      spareSlot,
       reason: splitSlot
-        ? `Admitted a first-time batch alongside a split onto ${baseSha.slice(0, 10)}`
+        ? `Admitted ${String(members.length)} first-time batch(es) alongside a split onto ${baseSha.slice(0, 10)}`
         : `Coalesced ${String(members.length)} batch(es) onto ${baseSha.slice(0, 10)}`,
     },
     deps.persistBatch,
@@ -340,7 +383,7 @@ export async function claimableTrain(
       (state = 'ready') DESC,
       (state = 'verifying') DESC,
       (state IN ('assembling', 'coalescing')) DESC,
-      -- Give the admitted batch its slot ahead of further split siblings.
+      -- Give the admitted group its slot ahead of further split siblings.
       (${maxParallelTrains}::int = 2 AND state IN ('assembling', 'coalescing')
         AND snapshot->>'parentTrainId' IS NULL) DESC,
       (state = 'landed') DESC,

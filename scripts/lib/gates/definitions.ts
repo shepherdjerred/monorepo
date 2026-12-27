@@ -1,0 +1,46 @@
+/** Shared gate names and fixes. Train CI does not need the submit runner. */
+export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
+  [
+    "cap-ratchet",
+    "bun run cap-ratchet, then shrink or split what grew, or record an improvement with --update",
+  ],
+  [
+    "lint-ratchet",
+    "bun run lint-ratchet, then remove the new findings it names",
+  ],
+  [
+    "check-system-budgets",
+    "reduce the package, or bun run check-system-budgets -- --write <package> and give the row a reason",
+  ],
+  ["check-flag-usage", "bun run generate-flag-usage, then commit the result"],
+  [
+    "check-test-standardization",
+    "bun run check-test-standardization, then fix each violation it names",
+  ],
+  ["ruff", "bun run ruff, then fix the Python findings"],
+  ["quality-ratchet", "bun run quality-ratchet"],
+  ["jscpd", "bun run jscpd, then share the duplicated code"],
+  ["check-suppressions", "bun run check-suppressions"],
+  ["check-config-suppressions", "bun run check-config-suppressions"],
+  ["check-language-coverage", "bun run check-language-coverage"],
+  ["check-single-owners", "bun run check-single-owners"],
+  ["check-platform-conventions", "bun run check-platform-conventions"],
+]);
+
+/**
+ * What a Merge Train also runs before naming a member. `check-large-change`
+ * judges one pull request at a time, so before a push it would count a whole
+ * stack as one change. The train always runs `shfmt`, even when a developer's
+ * platform lacks the pinned fish binary.
+ */
+export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([
+  ...ROOT_GATES,
+  [
+    "check-large-change",
+    "bun run check-large-change, then split the change or add config/large-changes/<branch-name>.json",
+  ],
+  [
+    "shfmt",
+    "bun run shfmt, then use shfmt -i 2 -ci -bn -w <file> or fish --no-config -c 'fish_indent -w -- $argv' <file>",
+  ],
+]);

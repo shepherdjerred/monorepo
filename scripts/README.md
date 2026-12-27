@@ -21,6 +21,9 @@ dry run and the Dockerfile check follows imports from source. Each runs once.
 Other runs keep both checks after Turbo. The unhashed reads check always
 follows a successful graph run so it can use that run’s summary.
 
+The `train-gates` step always runs `bun run shfmt` so it can identify which
+pull request broke shell or fish formatting.
+
 ## Gates before push
 
 `bun run gates` runs the cheap repository gates that would otherwise first fail
@@ -28,7 +31,11 @@ inside a Merge Train, plus lint for the changed packages. It judges the working
 tree (or `-- --ref <ref>`) merged with `origin/main`, in a checkout it keeps
 under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
 worktree is gone is removed on the next run. A gate that also fails on
-`origin/main` does not block. `lib/gates/gates.ts` lists the gates.
+`origin/main` does not block. `lib/gates/definitions.ts` lists the gates.
+
+On Linux and macOS, changes to shell or fish files also run `bun run shfmt`.
+This includes extensionless scripts identified by their shebang. Windows
+leaves this check to the train because Mise has no pinned fish for Windows.
 
 Changing the root or a workspace’s `turbo.json` or `turbo.jsonc`, the reader
 map or the known reads list also runs `bun run check-undeclared-readers`

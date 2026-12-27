@@ -3,7 +3,7 @@ import {
   parseTrainGatesVerdict,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { TRAIN_GATES } from "../../lib/gates/gates.ts";
+import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import {
   applyHermeticGitEnv,
   createGitFixture,
@@ -128,6 +128,17 @@ describe("judgeTrain", () => {
     }
   });
 
+  test("isolates a shell formatting failure to its pull request", async () => {
+    const { code, verdict } = await judge(
+      await train([1, 2, 3]),
+      (gate, files) => gate === "shfmt" && files.includes("pr-2.txt"),
+    );
+    expect(code).toBe(1);
+    expect(verdict?.culprits).toMatchObject([
+      { pr: 2, gate: "shfmt", fix: expect.stringContaining("bun run shfmt") },
+    ]);
+  });
+
   test("blames nobody for a gate main already fails", async () => {
     const { code, verdict, lines } = await judge(
       await train([1, 2]),
@@ -173,6 +184,23 @@ describe("gateError", () => {
       ["//:ruff: a.py:1:1 F401 unused import"],
       "a.py:1:1 F401 unused import",
     ],
+    [
+      "shfmt",
+      [
+        "//:shfmt: config.fish",
+        "//:shfmt: 136 |     throw new Error(",
+        "//:shfmt: shfmt exited 1",
+        "//:shfmt: --- executable_agy.orig",
+        "//:shfmt: +++ executable_agy",
+        "//:shfmt: +echo FAIL",
+        "//:shfmt: fish exited 1",
+        "//:shfmt: config.fish",
+        "//:shfmt: bin/tool",
+        "//:shfmt:     at checkShellFormat (shfmt.ts:136:15)",
+      ],
+      "executable_agy | config.fish | bin/tool",
+    ],
+    ["shfmt", ["//:shfmt: error: shfmt not found"], "error: shfmt not found"],
     ["ruff", ["//:jscpd: FAIL: other gate"], ""],
   ])(
     "keeps the lines of %s that say what is wrong",
