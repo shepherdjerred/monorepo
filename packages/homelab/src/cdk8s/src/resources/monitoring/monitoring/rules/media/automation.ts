@@ -89,6 +89,20 @@ export function getMediaRuleGroups(): PrometheusRuleSpecGroups[] {
               "At least five reads of this route took longer than three seconds in the last hour, so a section of the page hangs before it appears. Search the media-api logs in Loki for media_request_slow with this route, and check the route's database query against the size of the library.",
           },
         },
+        {
+          alert: "MediaPageRequestsRefused",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            'sum by (namespace, route) (increase(media_http_requests_total{method="GET",outcome="refused"}[30m])) > 1.5',
+          ),
+          labels: { severity: "warning", category: "media" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "Part of the Media site is refusing reads: {{ $labels.route }}",
+            ),
+            description:
+              "This read route answered 403 more than once in 30 minutes (for example, stale Plex library access), so a section of the page fails to load. Search the media-api logs in Loki for media_request_refused with this route.",
+          },
+        },
       ],
     },
   ];

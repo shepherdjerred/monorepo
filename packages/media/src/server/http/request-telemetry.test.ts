@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
+import { MediaError } from "#application/errors.ts";
 import { createMediaApp } from "#server/app.ts";
 import { fixture, headers } from "#server/http.test-support.ts";
 import { mediaRequestFailure } from "#server/validation.ts";
@@ -86,6 +87,36 @@ test("a slow read is counted and logged; an ordinary one is only counted", async
   expect(t.telemetry.render()).toContain(
     'media_http_request_seconds_total{method="GET",route="/api/v1/requests"} 8',
   );
+});
+
+test("a refused read is counted and logged instead of appearing ok", async () => {
+  const t = setup();
+  expect(t.telemetry.render()).toContain(`${requests("refused")} 0`);
+  t.dependencies.media.listRequests = () =>
+    Promise.reject(
+      new MediaError(
+        "plex_library_access_required",
+        "Plex library access is required",
+        403,
+      ),
+    );
+
+  const answer = await t.app.request("/api/v1/requests", { headers });
+
+  expect(answer.status).toBe(403);
+  const requestId = answer.headers.get("x-request-id");
+  expect(t.lines).toEqual([
+    {
+      event: "media_request_refused",
+      requestId,
+      method: "GET",
+      route: "/api/v1/requests",
+      status: 403,
+      milliseconds: 0,
+    },
+  ]);
+  expect(t.telemetry.render()).toContain(`${requests("refused")} 1`);
+  expect(t.telemetry.render()).toContain(`${requests("ok")} 0`);
 });
 
 test("an id in the address and an unknown address add no labels", async () => {
