@@ -341,9 +341,9 @@ stay in `%APPDATA%\Hermes\connection.json` and
 `~/.local/bin` ships Windows shims so coding agents and shells match the
 macOS/Linux toolchain documented in `AGENTS.md`:
 
-- `cf.cmd`: runs pinned `cf@0.15.0` via `bun x`, allowing `--version`/`--help`
-  unauthenticated and mapping `CF_API_TOKEN` to `CLOUDFLARE_API_TOKEN` only for
-  that process.
+- `cf.cmd`: runs pinned `cf@0.15.0` from the locked `~/.local/share/cli-tools`
+  Bun project, allowing `--version`/`--help` unauthenticated and mapping
+  `CF_API_TOKEN` to `CLOUDFLARE_API_TOKEN` only for that process.
 - `git-bash.cmd`: invokes `C:\Program Files\Git\bin\bash.exe` explicitly so
   POSIX one-liners never fall into WSL's `C:\Windows\system32\bash.exe`.
 - `python3.cmd`: resolves a real `python.exe` (preferring
@@ -351,8 +351,8 @@ macOS/Linux toolchain documented in `AGENTS.md`:
   excluding `WindowsApps\python.exe`) so Microsoft Store's exit-49 stub never
   intercepts `python3`.
 - `mmdc.cmd` and `~/.config/mermaid/puppeteer.json`: runs pinned
-  `@mermaid-js/mermaid-cli@12.2.0` via `bun x` using the system Chrome install
-  (`PUPPETEER_SKIP_DOWNLOAD=true`).
+  `@mermaid-js/mermaid-cli@12.2.0` from the locked `~/.local/share/cli-tools`
+  Bun project using the system Chrome install (`PUPPETEER_SKIP_DOWNLOAD=true`).
 
 Additional native CLI tools (`chmln.sd` via winget; pinned `ast-grep`,
 `temporal`, `mermaid-ascii`, and `jc` via `mise`) and the Temporal CLI profile

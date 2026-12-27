@@ -24,6 +24,11 @@ import {
   requirePin,
 } from "homelab/scripts/tofu/provider-versions.ts";
 import type { ProviderPin } from "homelab/scripts/tofu/provider-versions.ts";
+import { prepareRegistryInitDirectory } from "homelab/scripts/tofu/local-providers.ts";
+import {
+  parseTofuStack,
+  STACK_MANIFEST,
+} from "homelab/scripts/tofu/tofu-stack-manifest.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "..");
 const TOFU_ROOT = path.resolve(packageRoot, "../homelab/src/tofu");
@@ -130,6 +135,7 @@ const LOCK_PLATFORMS = [
   "linux_arm64",
   "darwin_amd64",
   "darwin_arm64",
+  "windows_amd64",
 ] as const;
 
 /**
@@ -176,10 +182,22 @@ async function refreshLock(
         previous,
       ),
     );
+    let verifyDir = stackDirectory;
+    let registryInitDir: string | undefined;
     try {
+      const localProvider = STACK_MANIFEST[parseTofuStack(stack)].localProvider;
+      if (localProvider !== undefined) {
+        const prepared = await prepareRegistryInitDirectory(
+          stackDirectory,
+          localProvider,
+          scratch,
+        );
+        registryInitDir = prepared.initDir;
+        verifyDir = prepared.initDir;
+      }
       await tofu(
         [
-          `-chdir=${stackDirectory}`,
+          `-chdir=${verifyDir}`,
           "init",
           "-backend=false",
           "-lockfile=readonly",
@@ -193,6 +211,10 @@ async function refreshLock(
         `${stack}: the stack's configuration rejects the refreshed lock; its previous lock is restored. When a pinned version is outside the stack's version constraint, widen the constraint in the stack's source (and re-synthesize), run \`tofu init -backend=false\` once to record it, then run providers:refresh again.`,
         { cause: error },
       );
+    } finally {
+      if (registryInitDir !== undefined) {
+        await rm(registryInitDir, { recursive: true, force: true });
+      }
     }
   } finally {
     await rm(scratch, { recursive: true, force: true });

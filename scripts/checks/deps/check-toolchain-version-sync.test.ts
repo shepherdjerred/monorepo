@@ -2,11 +2,13 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   extractArg,
+  extractRustImageVersion,
   formatToolchainReport,
   GLOBAL_JSON_PATH,
   loadAndValidateToolchainSync,
   MACOS_DOCKERFILE,
   MiseToolsSchema,
+  RUST_IMAGE_FILES,
   TEMPORAL_DOCKERFILE,
   validateToolchainVersionSync,
   WINDOWS_DOCKERFILE,
@@ -45,6 +47,12 @@ function validFixture(): ToolchainSyncInputs {
       "ARG LYCHEE_VERSION=lychee-v0.24.2",
       "ARG POSTGRESQL_BINARIES_VERSION=18.7.0",
     ].join("\n"),
+    rustImageFiles: Object.fromEntries(
+      RUST_IMAGE_FILES.map((file) => [
+        file,
+        `FROM rust:1.100.0-bookworm@sha256:${"a".repeat(64)} AS rust-toolchain\n`,
+      ]),
+    ),
   };
 }
 
@@ -126,6 +134,32 @@ describe("check-toolchain-version-sync", () => {
       file: GLOBAL_JSON_PATH,
       message:
         'sdk.version = "10.0.400" does not match .mise.toml\'s dotnet = "10.0.404"',
+    });
+  });
+
+  test("reports drifted or unpinned Rust service base images", () => {
+    const fixture = validFixture();
+    fixture.rustImageFiles = {
+      "packages/charts/Dockerfile": `FROM rust:1.99.0-bookworm@sha256:${"a".repeat(64)} AS rust-toolchain\n`,
+      "scripts/misc/new-service/env.ts":
+        'rustToolchain: "FROM rust:1.100.0-bookworm AS rust-toolchain"\n',
+    };
+
+    expect(
+      extractRustImageVersion(
+        `FROM rust:1.100.1-bookworm@sha256:${"b".repeat(64)} AS rust-toolchain`,
+      ),
+    ).toBe("1.100.1");
+
+    const violations = validateToolchainVersionSync(fixture);
+    expect(violations).toContainEqual({
+      file: "packages/charts/Dockerfile",
+      message:
+        'FROM rust:1.99.0-bookworm does not match .mise.toml\'s rust = "1.100.0"',
+    });
+    expect(violations).toContainEqual({
+      file: "scripts/misc/new-service/env.ts",
+      message: "no digest-pinned FROM rust:<version>-bookworm@sha256:... found",
     });
   });
 });

@@ -1,0 +1,7 @@
+{
+  "name": "workstation-cli-tools",
+  "private": true,
+  "dependencies": {
+    "cf": "0.15.0"
+  }
+}

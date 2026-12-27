@@ -7,10 +7,12 @@
  * from the archive, so every escaping reference must be declared, every
  * declaration must be referenced, and every declared file must exist.
  */
-import { lstat } from "node:fs/promises";
+import { lstat, rm } from "node:fs/promises";
 import path from "node:path";
+import { run } from "@shepherdjerred/root-scripts/lib/run.ts";
 import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
+import { prepareLocalProviderStackInit } from "./local-providers.ts";
 import { STACK_MANIFEST } from "./tofu-stack-manifest.ts";
 import type { StackDefinition } from "./tofu-stack-manifest.ts";
 
@@ -270,4 +272,71 @@ export async function verifyTofuExternalFiles(
       stackDirectory: path.join(repoRoot, TOFU_STACK_ROOT, stack),
       declared: manifest[stack].externalFiles,
     });
+}
+
+export function buildTofuInitArgs(options: {
+  chdir: string;
+  lockfileReadonly: boolean;
+  validationOnly: boolean;
+}): string[] {
+  return [
+    "tofu",
+    `-chdir=${options.chdir}`,
+    "init",
+    ...(options.validationOnly ? ["-backend=false", "-reconfigure"] : []),
+    ...(options.lockfileReadonly ? ["-lockfile=readonly"] : []),
+    "-input=false",
+  ];
+}
+
+export async function runStackInit(options: {
+  localProvider: string | undefined;
+  root: string;
+  stackDir: string;
+  env: Record<string, string>;
+  cleanup: string[];
+  buildArgs: (chdir?: string) => string[];
+}): Promise<void> {
+  if (options.localProvider === undefined) {
+    await run(options.buildArgs(), {
+      cwd: options.root,
+      env: options.env,
+      inheritEnv: false,
+    });
+    return;
+  }
+  const { initDir, initEnv } = await prepareLocalProviderStackInit({
+    stackDir: options.stackDir,
+    localProvider: options.localProvider,
+    env: options.env,
+    cleanup: options.cleanup,
+  });
+  await run(options.buildArgs(initDir), {
+    cwd: options.root,
+    env: initEnv,
+    inheritEnv: false,
+  });
+}
+
+export async function cleanupTempDirs(dirs: readonly string[]): Promise<void> {
+  for (const dir of dirs) await rm(dir, { recursive: true, force: true });
+}
+
+export function printTofuStackUsage(): never {
+  console.error(
+    [
+      "Usage: bun packages/homelab/scripts/tofu/tofu-stack.ts <stack> validate|plan|apply [--dry-run]",
+      "  plan flags: [--service-account] [--expect-no-changes]",
+      "    --service-account     Resolve homelab-vault op:// references from deliveryTofuGrants(stack)",
+      "                          via scripts/onepassword/with-service-account.sh (automatic and",
+      "                          reviewed-plan stacks; operator-only stacks argocd, asuswrt,",
+      "                          backblaze, dockerhub-tokens, google, and application-secrets",
+      "                          require desktop or operator credentials).",
+      "    --expect-no-changes   Fail with a non-zero exit when tofu plan detects changes (exit 2).",
+      "  backblaze and google plan with read-only credentials when OP_SERVICE_ACCOUNT_TOKEN is",
+      "  set and OP_ACCOUNT is not (ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader, <stack>-plan.env).",
+      "Application adoption: application-secrets adopt EXPECTED_HEAD",
+    ].join("\n"),
+  );
+  process.exit(1);
 }

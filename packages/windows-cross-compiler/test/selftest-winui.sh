@@ -7,13 +7,15 @@ set -euo pipefail
 samples=$1
 out=$(mktemp -d)
 
+dotnet restore "$samples/winui/HelloWinUI.csproj" --nologo --locked-mode
+
 for platform in x64 ARM64; do
   case $platform in
     x64) rid=win-x64 machine=x86-64 ;;
     ARM64) rid=win-arm64 machine=ARM64 ;;
   esac
 
-  dotnet build "$samples/winui/HelloWinUI.csproj" --nologo --configuration Release \
+  dotnet build "$samples/winui/HelloWinUI.csproj" --nologo --no-restore --configuration Release \
     --runtime "$rid" -p:Platform="$platform" \
     -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$out/$platform/"
 
@@ -56,7 +58,7 @@ done
 # SDK merges the app manifest with mt.exe, and the copy step expands the
 # Microsoft.UI.Xaml PRI, whose names differ in case from its files.
 standalone="$out/standalone"
-dotnet publish "$samples/winui/HelloWinUI.csproj" --nologo --configuration Release \
+dotnet publish "$samples/winui/HelloWinUI.csproj" --nologo --no-restore --configuration Release \
   --runtime win-x64 -p:Platform=x64 -p:SelfContained=true \
   -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true \
   -p:EnableMsixTooling=false -p:DisableMsixProjectCapabilityAddedByProject=true \

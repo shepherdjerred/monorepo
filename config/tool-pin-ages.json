@@ -60,12 +60,8 @@
     "aqua:yonaskolb/XcodeGen": {
       "version": "2.49.0",
       "released": "2026-11-25T22:53:59.000Z",
-      "adopted": "2026-11-28T13:45:21.000Z",
-      "source": "https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.0",
-      "exception": {
-        "kind": "starting-list",
-        "oldEnoughOn": "2026-12-25"
-      }
+      "adopted": "2026-12-27T02:18:24.272Z",
+      "source": "https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.0"
     },
     "github:rorkai/App-Store-Connect-CLI": {
       "version": "7.18.3",
@@ -113,6 +109,12 @@
       "released": "2026-03-21T02:17:58.000Z",
       "adopted": "2026-10-12T00:44:52.000Z",
       "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1"
+    },
+    "ruff": {
+      "version": "0.17.6",
+      "released": "2026-11-19T15:57:37.000Z",
+      "adopted": "2026-12-27T02:18:24.272Z",
+      "source": "https://github.com/astral-sh/ruff/releases/tag/0.17.6"
     },
     "shellcheck": {
       "version": "0.12.0",

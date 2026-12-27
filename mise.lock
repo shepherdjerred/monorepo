@@ -13,6 +13,12 @@ checksum_source = "mise-versions"
 url = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz"
 url_api = "https://api.github.com/repos/ip7z/7zip/releases/assets/720543482"
 
+[tools."aqua:ip7z/7zip"."platforms.linux-arm64-musl"]
+checksum = "sha256:edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627"
+checksum_source = "mise-versions"
+url = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz"
+url_api = "https://api.github.com/repos/ip7z/7zip/releases/assets/720543482"
+
 [tools."aqua:ip7z/7zip"."platforms.linux-x64"]
 checksum = "sha256:2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e"
 checksum_source = "mise-versions"
@@ -49,12 +55,24 @@ checksum_source = "mise-versions"
 url = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-extra.7z"
 url_api = "https://api.github.com/repos/ip7z/7zip/releases/assets/720543114"
 
+[tools."aqua:ip7z/7zip"."platforms.windows-x64-baseline"]
+checksum = "sha256:396c180f12d2247c24b0b1fcd482c6fc2a2700f61211ffede1061dd971f5e104"
+checksum_source = "mise-versions"
+url = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-extra.7z"
+url_api = "https://api.github.com/repos/ip7z/7zip/releases/assets/720543114"
+
 [[tools."aqua:prometheus/prometheus"]]
 version = "3.16.0"
 backend = "aqua:prometheus/prometheus"
 specifiers = ["3.16.0"]
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-arm64"]
+checksum = "sha256:fd8571b8162f4020232d886f17340bcf92e1722985ae3b4c1d096157826c0fbe"
+checksum_source = "mise-versions"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900769"
+
+[tools."aqua:prometheus/prometheus"."platforms.linux-arm64-musl"]
 checksum = "sha256:fd8571b8162f4020232d886f17340bcf92e1722985ae3b4c1d096157826c0fbe"
 checksum_source = "mise-versions"
 url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-arm64.tar.gz"
@@ -96,12 +114,24 @@ checksum_source = "mise-versions"
 url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.windows-amd64.tar.gz"
 url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713904688"
 
+[tools."aqua:prometheus/prometheus"."platforms.windows-x64-baseline"]
+checksum = "sha256:9e46350ae75dfa766e64d4abbc00f45a327bb4198915b3fe4d74baa809a83223"
+checksum_source = "mise-versions"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.windows-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713904688"
+
 [[tools."aqua:temporalio/cli"]]
 version = "1.10.2"
 backend = "aqua:temporalio/cli"
 specifiers = ["1.10.2"]
 
 [tools."aqua:temporalio/cli"."platforms.linux-arm64"]
+checksum = "sha256:f56b84b9df7c2cccd066e6e6bced63692b15783b7876b456410cc3d7974fbcc3"
+checksum_source = "mise-versions"
+url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207038"
+
+[tools."aqua:temporalio/cli"."platforms.linux-arm64-musl"]
 checksum = "sha256:f56b84b9df7c2cccd066e6e6bced63692b15783b7876b456410cc3d7974fbcc3"
 checksum_source = "mise-versions"
 url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_arm64.tar.gz"
@@ -143,6 +173,12 @@ checksum_source = "mise-versions"
 url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_windows_amd64.tar.gz"
 url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207191"
 
+[tools."aqua:temporalio/cli"."platforms.windows-x64-baseline"]
+checksum = "sha256:0fbdf9df7e1d5d024cd032d011c4b59215e90cc9123cec0caa03ec76b4bd23a2"
+checksum_source = "mise-versions"
+url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207191"
+
 [[tools."aqua:yonaskolb/XcodeGen"]]
 version = "2.49.0"
 backend = "aqua:yonaskolb/XcodeGen"
@@ -160,6 +196,12 @@ backend = "aqua:argoproj/argo-cd"
 specifiers = ["3.6.7"]
 
 [tools.argocd."platforms.linux-arm64"]
+checksum = "sha256:073bd0bb7efd6c3d095aeed40b251e59146cec8cb29b75131a343c9679864bc4"
+checksum_source = "mise-versions"
+url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-arm64"
+url_api = "https://api.github.com/repos/argoproj/argo-cd/releases/assets/886421482"
+
+[tools.argocd."platforms.linux-arm64-musl"]
 checksum = "sha256:073bd0bb7efd6c3d095aeed40b251e59146cec8cb29b75131a343c9679864bc4"
 checksum_source = "mise-versions"
 url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-arm64"
@@ -201,12 +243,22 @@ checksum_source = "mise-versions"
 url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-windows-amd64.exe"
 url_api = "https://api.github.com/repos/argoproj/argo-cd/releases/assets/886422923"
 
+[tools.argocd."platforms.windows-x64-baseline"]
+checksum = "sha256:8fad8112b13ffc671555ef11a4db9bfa753a2d9b131aed7d9c9258a450975d8a"
+checksum_source = "mise-versions"
+url = "https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-windows-amd64.exe"
+url_api = "https://api.github.com/repos/argoproj/argo-cd/releases/assets/886422923"
+
 [[tools.awscli]]
 version = "2.43.6"
 backend = "aqua:aws/aws-cli"
 specifiers = ["2.43.6"]
 
 [tools.awscli."platforms.linux-arm64"]
+checksum = "sha256:c42638d9089dccc1ff2cec9c3aa7cd8559a557b37b0c5f7e9c997b46788b29e3"
+url = "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.43.6.zip"
+
+[tools.awscli."platforms.linux-arm64-musl"]
 checksum = "sha256:c42638d9089dccc1ff2cec9c3aa7cd8559a557b37b0c5f7e9c997b46788b29e3"
 url = "https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.43.6.zip"
 
@@ -229,6 +281,14 @@ url = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.43.6.zip"
 [tools.awscli."platforms.macos-arm64"]
 checksum = "sha256:c26b8c6e26e2cf1347fb7d57c1c696a3d72e1b1224af99f939d69149c55f67bf"
 url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.6.pkg"
+
+[tools.awscli."platforms.windows-x64"]
+checksum = "sha256:8c7623c4c1057950c304a96e23f692ae61818e9ddec38ee26d9b3adad95681ce"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.6.msi"
+
+[tools.awscli."platforms.windows-x64-baseline"]
+checksum = "sha256:8c7623c4c1057950c304a96e23f692ae61818e9ddec38ee26d9b3adad95681ce"
+url = "https://awscli.amazonaws.com/AWSCLIV2-2.43.6.msi"
 
 [[tools.bun]]
 version = "1.4.5"
@@ -291,6 +351,12 @@ url = "https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74
 url_api = "https://api.github.com/repos/twpayne/chezmoi/releases/assets/780829528"
 provenance = "cosign"
 
+[tools.chezmoi."platforms.linux-arm64-musl"]
+checksum = "sha256:bb1521dd02aff3967d61937213110e79ddd6e181e0856cf51e80dba01fda245f"
+url = "https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/twpayne/chezmoi/releases/assets/780829528"
+provenance = "cosign"
+
 [tools.chezmoi."platforms.linux-x64"]
 checksum = "sha256:5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb"
 url = "https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_linux-glibc_amd64.tar.gz"
@@ -322,6 +388,12 @@ url_api = "https://api.github.com/repos/twpayne/chezmoi/releases/assets/78082997
 provenance = "cosign"
 
 [tools.chezmoi."platforms.windows-x64"]
+checksum = "sha256:6b3a0480d0d31cc72a9ef676ae44bb6a5de1222c7bca11db8799a59e9df0e78a"
+url = "https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_windows_amd64.zip"
+url_api = "https://api.github.com/repos/twpayne/chezmoi/releases/assets/780829947"
+provenance = "cosign"
+
+[tools.chezmoi."platforms.windows-x64-baseline"]
 checksum = "sha256:6b3a0480d0d31cc72a9ef676ae44bb6a5de1222c7bca11db8799a59e9df0e78a"
 url = "https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_windows_amd64.zip"
 url_api = "https://api.github.com/repos/twpayne/chezmoi/releases/assets/780829947"
@@ -390,6 +462,12 @@ url = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_ar
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606301"
 provenance = "github-attestations"
 
+[tools.gh."platforms.linux-arm64-musl"]
+checksum = "sha256:46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02"
+url = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606301"
+provenance = "github-attestations"
+
 [tools.gh."platforms.linux-x64"]
 checksum = "sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
 url = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz"
@@ -426,6 +504,12 @@ url = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_windows_
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606619"
 provenance = "github-attestations"
 
+[tools.gh."platforms.windows-x64-baseline"]
+checksum = "sha256:fbf16c540c4c167fd0b55da15e52cd62ee47a36bdb54e3092583699eff301ef7"
+url = "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_windows_amd64.zip"
+url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606619"
+provenance = "github-attestations"
+
 [[tools."github:composer/composer"]]
 version = "2.11.3"
 backend = "github:composer/composer"
@@ -434,7 +518,37 @@ specifiers = ["2.11.3"]
 [tools."github:composer/composer".options]
 asset_pattern = "composer.phar"
 
+[tools."github:composer/composer"."platforms.linux-arm64"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
+[tools."github:composer/composer"."platforms.linux-arm64-musl"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
 [tools."github:composer/composer"."platforms.linux-x64"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
+[tools."github:composer/composer"."platforms.linux-x64-baseline"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
+[tools."github:composer/composer"."platforms.linux-x64-musl"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
+[tools."github:composer/composer"."platforms.linux-x64-musl-baseline"]
 checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
 url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
 url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
@@ -446,15 +560,57 @@ url = "https://github.com/composer/composer/releases/download/2.11.3/composer.ph
 url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
 provenance = "github-attestations"
 
+[tools."github:composer/composer"."platforms.windows-x64"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
+[tools."github:composer/composer"."platforms.windows-x64-baseline"]
+checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
+url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+provenance = "github-attestations"
+
 [[tools."github:php/frankenphp"]]
 version = "1.13.6"
 backend = "github:php/frankenphp"
 specifiers = ["1.13.6"]
 
+[tools."github:php/frankenphp"."platforms.linux-arm64"]
+checksum = "sha256:b5e7ac2b78cf7ce806051c5c9d85fd757c126cd36e9a17767fcbd4b1c6119803"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-linux-aarch64-gnu"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773951754"
+provenance = "github-attestations"
+
+[tools."github:php/frankenphp"."platforms.linux-arm64-musl"]
+checksum = "sha256:6c73e46cd3475098f93d9f1565e1867fe8d034e688c463d0f6d869401521fd1c"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-linux-aarch64"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773969286"
+provenance = "github-attestations"
+
 [tools."github:php/frankenphp"."platforms.linux-x64"]
 checksum = "sha256:6fab090e78c2b2da0ba80877113f24d31b831a5ecbeb72ea069dd49f5e5c3174"
 url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-linux-x86_64-gnu"
 url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773942030"
+provenance = "github-attestations"
+
+[tools."github:php/frankenphp"."platforms.linux-x64-baseline"]
+checksum = "sha256:f0639ab1cdb0dd8c311c1d37b3278952b3c2b328106e09672b23f344f01d110a"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-linux-x86_64"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773943059"
+provenance = "github-attestations"
+
+[tools."github:php/frankenphp"."platforms.linux-x64-musl"]
+checksum = "sha256:f0639ab1cdb0dd8c311c1d37b3278952b3c2b328106e09672b23f344f01d110a"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-linux-x86_64"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773943059"
+provenance = "github-attestations"
+
+[tools."github:php/frankenphp"."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:f0639ab1cdb0dd8c311c1d37b3278952b3c2b328106e09672b23f344f01d110a"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-linux-x86_64"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773943059"
 provenance = "github-attestations"
 
 [tools."github:php/frankenphp"."platforms.macos-arm64"]
@@ -463,12 +619,30 @@ url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-ma
 url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/773975784"
 provenance = "github-attestations"
 
+[tools."github:php/frankenphp"."platforms.windows-x64"]
+checksum = "sha256:076c319a28b37a428b9c757ffa11b98dfc6ede42ec064c61629d279a2a9e5ad9"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/771009393"
+provenance = "github-attestations"
+
+[tools."github:php/frankenphp"."platforms.windows-x64-baseline"]
+checksum = "sha256:076c319a28b37a428b9c757ffa11b98dfc6ede42ec064c61629d279a2a9e5ad9"
+url = "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/php/frankenphp/releases/assets/771009393"
+provenance = "github-attestations"
+
 [[tools."github:rorkai/App-Store-Connect-CLI"]]
 version = "7.18.3"
 backend = "github:rorkai/App-Store-Connect-CLI"
 specifiers = ["7.18.3"]
 
 [tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-arm64"]
+checksum = "sha256:9d36a9472f529726b027a17d5bd9f287673c8f84c3a4ed4b1c30892a30a5f260"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.18.3/asc_7.18.3_linux_arm64"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/885033261"
+provenance = "github-attestations"
+
+[tools."github:rorkai/App-Store-Connect-CLI"."platforms.linux-arm64-musl"]
 checksum = "sha256:9d36a9472f529726b027a17d5bd9f287673c8f84c3a4ed4b1c30892a30a5f260"
 url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.18.3/asc_7.18.3_linux_arm64"
 url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/885033261"
@@ -510,6 +684,12 @@ url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.18.3/
 url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/885034093"
 provenance = "github-attestations"
 
+[tools."github:rorkai/App-Store-Connect-CLI"."platforms.windows-x64-baseline"]
+checksum = "sha256:8433a637b59b4761822d6cc8a9b6c9f2e5f6899f1206f60221f0463d2edf69bd"
+url = "https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.18.3/asc_7.18.3_windows_amd64.exe"
+url_api = "https://api.github.com/repos/rorkai/App-Store-Connect-CLI/releases/assets/885034093"
+provenance = "github-attestations"
+
 [[tools."github:theseus-rs/postgresql-binaries"]]
 version = "18.7.0"
 backend = "github:theseus-rs/postgresql-binaries"
@@ -519,6 +699,12 @@ specifiers = ["18.7.0"]
 checksum = "sha256:6fcf45163aa044fe58597885b0e27c4b1614c53ad088d4d0ebbbfdf5df510eaf"
 url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-aarch64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/theseus-rs/postgresql-binaries/releases/assets/740757683"
+provenance = "github-attestations"
+
+[tools."github:theseus-rs/postgresql-binaries"."platforms.linux-arm64-musl"]
+checksum = "sha256:5bb1730daec296f2162ab32f7f6ac418920a565ce9110675103c70d1f25d47a0"
+url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/theseus-rs/postgresql-binaries/releases/assets/740737960"
 provenance = "github-attestations"
 
 [tools."github:theseus-rs/postgresql-binaries"."platforms.linux-x64"]
@@ -557,12 +743,24 @@ url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.
 url_api = "https://api.github.com/repos/theseus-rs/postgresql-binaries/releases/assets/740514333"
 provenance = "github-attestations"
 
+[tools."github:theseus-rs/postgresql-binaries"."platforms.windows-x64-baseline"]
+checksum = "sha256:64948bd862b2f9c253067d3476e971b8b31291376fb004c5c7d5d016509401f7"
+url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/theseus-rs/postgresql-binaries/releases/assets/740514333"
+provenance = "github-attestations"
+
 [[tools.gitleaks]]
 version = "8.30.1"
 backend = "aqua:gitleaks/gitleaks"
 specifiers = ["8.30.1"]
 
 [tools.gitleaks."platforms.linux-arm64"]
+checksum = "sha256:e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+checksum_source = "mise-versions"
+url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332057"
+
+[tools.gitleaks."platforms.linux-arm64-musl"]
 checksum = "sha256:e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
 checksum_source = "mise-versions"
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz"
@@ -602,12 +800,22 @@ checksum_source = "mise-versions"
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip"
 url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378333178"
 
+[tools.gitleaks."platforms.windows-x64-baseline"]
+checksum = "sha256:d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+checksum_source = "mise-versions"
+url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip"
+url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378333178"
+
 [[tools.go]]
 version = "1.27.5"
 backend = "core:go"
 specifiers = ["1.27.5"]
 
 [tools.go."platforms.linux-arm64"]
+checksum = "sha256:6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
+url = "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz"
+
+[tools.go."platforms.linux-arm64-musl"]
 checksum = "sha256:6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
 url = "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz"
 
@@ -635,12 +843,22 @@ url = "https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz"
 checksum = "sha256:d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847"
 url = "https://dl.google.com/go/go1.27.5.windows-amd64.zip"
 
+[tools.go."platforms.windows-x64-baseline"]
+checksum = "sha256:d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847"
+url = "https://dl.google.com/go/go1.27.5.windows-amd64.zip"
+
 [[tools.golangci-lint]]
 version = "2.16.0"
 backend = "aqua:golangci/golangci-lint"
 specifiers = ["2.16.0"]
 
 [tools.golangci-lint."platforms.linux-arm64"]
+checksum = "sha256:528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066"
+url = "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/855358713"
+provenance = "github-attestations"
+
+[tools.golangci-lint."platforms.linux-arm64-musl"]
 checksum = "sha256:528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066"
 url = "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-arm64.tar.gz"
 url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/855358713"
@@ -682,12 +900,24 @@ url = "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golan
 url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/855358401"
 provenance = "github-attestations"
 
+[tools.golangci-lint."platforms.windows-x64-baseline"]
+checksum = "sha256:56481aba18cd0c47d93598c85e369090375e83c0ee1da0b4e08f381d6cec8219"
+url = "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-windows-amd64.zip"
+url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/855358401"
+provenance = "github-attestations"
+
 [[tools.gradle]]
 version = "9.9.3"
 backend = "aqua:gradle/gradle-distributions"
 specifiers = ["9.9.3"]
 
 [tools.gradle."platforms.linux-arm64"]
+checksum = "sha256:4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
+checksum_source = "mise-versions"
+url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.3/gradle-9.9.3-bin.zip"
+url_api = "https://api.github.com/repos/gradle/gradle-distributions/releases/assets/800784930"
+
+[tools.gradle."platforms.linux-arm64-musl"]
 checksum = "sha256:4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
 checksum_source = "mise-versions"
 url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.3/gradle-9.9.3-bin.zip"
@@ -729,12 +959,24 @@ checksum_source = "mise-versions"
 url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.3/gradle-9.9.3-bin.zip"
 url_api = "https://api.github.com/repos/gradle/gradle-distributions/releases/assets/800784930"
 
+[tools.gradle."platforms.windows-x64-baseline"]
+checksum = "sha256:4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
+checksum_source = "mise-versions"
+url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.3/gradle-9.9.3-bin.zip"
+url_api = "https://api.github.com/repos/gradle/gradle-distributions/releases/assets/800784930"
+
 [[tools.hadolint]]
 version = "2.16.1"
 backend = "aqua:hadolint/hadolint"
 specifiers = ["2.16.1"]
 
 [tools.hadolint."platforms.linux-arm64"]
+checksum = "sha256:1456de767eff1cdd566a4a2f73d600f98d9f7af7e010212de98b40a02e02802e"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-arm64"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/845529324"
+provenance = "github-attestations"
+
+[tools.hadolint."platforms.linux-arm64-musl"]
 checksum = "sha256:1456de767eff1cdd566a4a2f73d600f98d9f7af7e010212de98b40a02e02802e"
 url = "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-arm64"
 url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/845529324"
@@ -776,12 +1018,22 @@ url = "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-w
 url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/845529332"
 provenance = "github-attestations"
 
+[tools.hadolint."platforms.windows-x64-baseline"]
+checksum = "sha256:5a6143afe4def7cab2d0f7deb1038171ee16095c2a020df648fdb75d541301da"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-windows-x86_64.exe"
+url_api = "https://api.github.com/repos/hadolint/hadolint/releases/assets/845529332"
+provenance = "github-attestations"
+
 [[tools.helm]]
 version = "4.3.3"
 backend = "aqua:helm/helm"
 specifiers = ["4.3.3"]
 
 [tools.helm."platforms.linux-arm64"]
+checksum = "sha256:4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637"
+url = "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz"
+
+[tools.helm."platforms.linux-arm64-musl"]
 checksum = "sha256:4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637"
 url = "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz"
 
@@ -809,6 +1061,10 @@ url = "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz"
 checksum = "sha256:b2cba65f8ec3de4f35ce499a1ea09774568cf8bca1b61569ef52bc67c5b8f011"
 url = "https://get.helm.sh/helm-v4.3.3-windows-amd64.tar.gz"
 
+[tools.helm."platforms.windows-x64-baseline"]
+checksum = "sha256:b2cba65f8ec3de4f35ce499a1ea09774568cf8bca1b61569ef52bc67c5b8f011"
+url = "https://get.helm.sh/helm-v4.3.3-windows-amd64.tar.gz"
+
 [[tools.java]]
 version = "corretto-25.0.5.1.2"
 backend = "core:java"
@@ -817,6 +1073,10 @@ specifiers = ["corretto-25.0.5.1.2"]
 [tools.java."platforms.linux-arm64"]
 checksum = "sha256:9370d3e5bcf0d165e6be4a78c3f6b57160af16d3033319af583800251eb91df2"
 url = "https://corretto.aws/downloads/resources/25.0.5.1.2/amazon-corretto-25.0.5.1.2-linux-aarch64.tar.gz"
+
+[tools.java."platforms.linux-arm64-musl"]
+checksum = "sha256:b26e8ba8bba55e871902fb276e1ca4c1c5a8a94158796b8ac19af566e42b5a25"
+url = "https://corretto.aws/downloads/resources/25.0.5.1.2/amazon-corretto-25.0.5.1.2-alpine-linux-aarch64.tar.gz"
 
 [tools.java."platforms.linux-x64"]
 checksum = "sha256:8d2be3f035dbdb7f7475e2f7009b7dc20683bfc351ad41064218c8de596c9644"
@@ -842,12 +1102,22 @@ url = "https://corretto.aws/downloads/resources/25.0.5.1.2/amazon-corretto-25.0.
 checksum = "sha256:7536e55e8cd5f43ad2f91ece72255afb55cd1d467406c3019c49f518675ce24f"
 url = "https://corretto.aws/downloads/resources/25.0.5.1.2/amazon-corretto-25.0.5.1.2-windows-x64-jdk.zip"
 
+[tools.java."platforms.windows-x64-baseline"]
+checksum = "sha256:7536e55e8cd5f43ad2f91ece72255afb55cd1d467406c3019c49f518675ce24f"
+url = "https://corretto.aws/downloads/resources/25.0.5.1.2/amazon-corretto-25.0.5.1.2-windows-x64-jdk.zip"
+
 [[tools.jq]]
 version = "1.8.2"
 backend = "aqua:jqlang/jq"
 specifiers = ["1.8.2"]
 
 [tools.jq."platforms.linux-arm64"]
+checksum = "sha256:8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-arm64"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012756"
+provenance = "github-attestations"
+
+[tools.jq."platforms.linux-arm64-musl"]
 checksum = "sha256:8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309"
 url = "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-arm64"
 url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012756"
@@ -889,12 +1159,24 @@ url = "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.
 url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012788"
 provenance = "github-attestations"
 
+[tools.jq."platforms.windows-x64-baseline"]
+checksum = "sha256:a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.exe"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012788"
+provenance = "github-attestations"
+
 [[tools.kubeconform]]
 version = "0.8.0"
 backend = "aqua:yannh/kubeconform"
 specifiers = ["0.8.0"]
 
 [tools.kubeconform."platforms.linux-arm64"]
+checksum = "sha256:1f53fc8e81258197a35e8603054162a5af1de8c5af13746c71ab680d9534ed87"
+checksum_source = "mise-versions"
+url = "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612685"
+
+[tools.kubeconform."platforms.linux-arm64-musl"]
 checksum = "sha256:1f53fc8e81258197a35e8603054162a5af1de8c5af13746c71ab680d9534ed87"
 checksum_source = "mise-versions"
 url = "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-arm64.tar.gz"
@@ -934,6 +1216,12 @@ checksum_source = "mise-versions"
 url = "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-windows-amd64.zip"
 url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612665"
 
+[tools.kubeconform."platforms.windows-x64-baseline"]
+checksum = "sha256:e3f56102bcf4f50b034a567e2482a1c5330799983ddd655952310211aef73d93"
+checksum_source = "mise-versions"
+url = "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-windows-amd64.zip"
+url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612665"
+
 [[tools.lychee]]
 version = "0.24.2"
 backend = "aqua:lycheeverse/lychee"
@@ -944,6 +1232,12 @@ checksum = "sha256:91a7bd65685da41b90ccb9bc867a3d649a7818042dae04ff405e55a25bdde
 checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-aarch64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959442"
+
+[tools.lychee."platforms.linux-arm64-musl"]
+checksum = "sha256:5d0b0e3aeab240f41920c633a6eaf97599be6eedda034b36e858ede7dba5e535"
+checksum_source = "mise-versions"
+url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409958602"
 
 [tools.lychee."platforms.linux-x64"]
 checksum = "sha256:1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a"
@@ -979,6 +1273,12 @@ checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959491"
 
+[tools.lychee."platforms.windows-x64-baseline"]
+checksum = "sha256:32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad"
+checksum_source = "mise-versions"
+url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959491"
+
 [[tools.node]]
 version = "26.15.1"
 backend = "core:node"
@@ -987,6 +1287,10 @@ specifiers = ["26.15.1"]
 [tools.node."platforms.linux-arm64"]
 checksum = "sha256:445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5"
 url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz"
+
+[tools.node."platforms.linux-arm64-musl"]
+checksum = "sha256:27d40f7d5b93efedd7af56fc00ee1e4646ff0a33f6593d627c1c3b1ea6bfd28f"
+url = "https://unofficial-builds.nodejs.org/download/release/v26.15.1/node-v26.15.1-linux-arm64-musl.tar.gz"
 
 [tools.node."platforms.linux-x64"]
 checksum = "sha256:1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd"
@@ -1012,12 +1316,22 @@ url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
 checksum = "sha256:d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e"
 url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip"
 
+[tools.node."platforms.windows-x64-baseline"]
+checksum = "sha256:d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e"
+url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip"
+
 [[tools.opentofu]]
 version = "1.13.13"
 backend = "aqua:opentofu/opentofu"
 specifiers = ["1.13.13"]
 
 [tools.opentofu."platforms.linux-arm64"]
+checksum = "sha256:379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922255874"
+
+[tools.opentofu."platforms.linux-arm64-musl"]
 checksum = "sha256:379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e"
 checksum_source = "mise-versions"
 url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_arm64.tar.gz"
@@ -1059,6 +1373,12 @@ checksum_source = "mise-versions"
 url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_windows_amd64.tar.gz"
 url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922257110"
 
+[tools.opentofu."platforms.windows-x64-baseline"]
+checksum = "sha256:673b2b4ceb26ed53a72ff12f66deba083d0f67f6acedd37974111a44372173c4"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922257110"
+
 [[tools.python]]
 version = "3.15.2"
 backend = "core:python"
@@ -1067,6 +1387,11 @@ specifiers = ["3.15.2"]
 [tools.python."platforms.linux-arm64"]
 checksum = "sha256:ed8f7de4fd83959d83d58b520ef1eba66362215f391b57dc0f06e531053af66d"
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2+20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+provenance = "github-attestations"
+
+[tools.python."platforms.linux-arm64-musl"]
+checksum = "sha256:18f60eab06c1bee89a55d6fa150b9365701a92b743918d3ef1e0574abc50f4ec"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2+20261201-aarch64-unknown-linux-musl-install_only_stripped.tar.gz"
 provenance = "github-attestations"
 
 [tools.python."platforms.linux-x64"]
@@ -1099,6 +1424,70 @@ checksum = "sha256:7090d58def76409618387254c06a0201a2a6edc87c6cda1e3b743d2449293
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 provenance = "github-attestations"
 
+[tools.python."platforms.windows-x64-baseline"]
+checksum = "sha256:7090d58def76409618387254c06a0201a2a6edc87c6cda1e3b743d2449293b8b"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+provenance = "github-attestations"
+
+[[tools.ruff]]
+version = "0.17.6"
+backend = "aqua:astral-sh/ruff"
+specifiers = ["0.17.6"]
+
+[tools.ruff."platforms.linux-arm64"]
+checksum = "sha256:d4eea36ee6228f6c6bbcf0aea4ebf66fe0e595eedc6cffe628d7b8ba3623390f"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768306985"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.linux-arm64-musl"]
+checksum = "sha256:dc96feed20df78c9498106cd2483e710a4db8b00b13a75954b2a37bc9f61e65c"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768306997"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.linux-x64"]
+checksum = "sha256:94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307340"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.linux-x64-baseline"]
+checksum = "sha256:94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307340"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.linux-x64-musl"]
+checksum = "sha256:3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307355"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307355"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.macos-arm64"]
+checksum = "sha256:72a886253072cd1bb6a5978a33a5a7add848ee315a8b0f1589f164a11c26328d"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768306954"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.windows-x64"]
+checksum = "sha256:00c5d5793d308e8575b16b7303527110dd49bd02d46db0a8668b0eefdca14c2e"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307328"
+provenance = "github-attestations"
+
+[tools.ruff."platforms.windows-x64-baseline"]
+checksum = "sha256:00c5d5793d308e8575b16b7303527110dd49bd02d46db0a8668b0eefdca14c2e"
+url = "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/768307328"
+provenance = "github-attestations"
+
 [[tools.rust]]
 version = "1.100.1"
 backend = "core:rust"
@@ -1110,6 +1499,12 @@ backend = "aqua:mozilla/sccache"
 specifiers = ["0.21.0"]
 
 [tools.sccache."platforms.linux-arm64"]
+checksum = "sha256:3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918"
+checksum_source = "mise-versions"
+url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834439618"
+
+[tools.sccache."platforms.linux-arm64-musl"]
 checksum = "sha256:3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918"
 checksum_source = "mise-versions"
 url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-unknown-linux-musl.tar.gz"
@@ -1151,12 +1546,24 @@ checksum_source = "mise-versions"
 url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc.tar.gz"
 url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440185"
 
+[tools.sccache."platforms.windows-x64-baseline"]
+checksum = "sha256:70c0123db19dca4599c572908846b974c4e1a24525e34a311ce2c6476504ca22"
+checksum_source = "mise-versions"
+url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440185"
+
 [[tools.shellcheck]]
 version = "0.12.0"
 backend = "aqua:koalaman/shellcheck"
 specifiers = ["0.12.0"]
 
 [tools.shellcheck."platforms.linux-arm64"]
+checksum = "sha256:ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569078"
+
+[tools.shellcheck."platforms.linux-arm64-musl"]
 checksum = "sha256:ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491"
 checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz"
@@ -1193,6 +1600,12 @@ url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellche
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569010"
 
 [tools.shellcheck."platforms.windows-x64"]
+checksum = "sha256:42c9b96f4fe8a066c2895af28eb6ddfc95cc90ec17d0b7ddb8ced40237418507"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.zip"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569174"
+
+[tools.shellcheck."platforms.windows-x64-baseline"]
 checksum = "sha256:42c9b96f4fe8a066c2895af28eb6ddfc95cc90ec17d0b7ddb8ced40237418507"
 checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.zip"
@@ -1268,6 +1681,12 @@ url = "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_arm64"
 url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/726219924"
 provenance = "cosign"
 
+[tools.yq."platforms.linux-arm64-musl"]
+checksum = "sha256:89f69310b61b68d1245065a1241d1fc843f7a36cd6103ffd77ad987613bd1b67"
+url = "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_arm64"
+url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/726219924"
+provenance = "cosign"
+
 [tools.yq."platforms.linux-x64"]
 checksum = "sha256:129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973"
 url = "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64"
@@ -1299,6 +1718,12 @@ url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/726219940"
 provenance = "cosign"
 
 [tools.yq."platforms.windows-x64"]
+checksum = "sha256:066ea0a09a282e47588ec1e1867280ff5ede458f7183617a2d99012e4e34f18a"
+url = "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_windows_amd64.exe"
+url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/726219881"
+provenance = "cosign"
+
+[tools.yq."platforms.windows-x64-baseline"]
 checksum = "sha256:066ea0a09a282e47588ec1e1867280ff5ede458f7183617a2d99012e4e34f18a"
 url = "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_windows_amd64.exe"
 url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/726219881"

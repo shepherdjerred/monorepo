@@ -139,6 +139,8 @@ llm-proxy-setup.sh
 .config/argocd
 .config/bk.yaml
 .local/bin/cf
+.local/share/cli-tools
+install-cli-tools.sh
 .local/bin/toolkit-turbo
 .config/fish/conf.d/10-turbo-cache.fish
 configure-gcx.sh

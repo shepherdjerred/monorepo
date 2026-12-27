@@ -38,20 +38,68 @@ test("Windows AGENTS.md.tmpl includes shared AGENTS.md and Windows host guidance
   expect(source).toContain("uplot");
 });
 
-test("Windows cf.cmd matches macOS/Linux CF_VERSION and fails closed without CF_API_TOKEN", async () => {
-  const [unixCf, windowsCf] = await Promise.all([
+const CliToolsPackageSchema = z.object({
+  dependencies: z.record(z.string(), z.string()),
+});
+
+test("Windows and Unix cli-tools lock cf at matching exact versions and cf shims fail closed without CF_API_TOKEN", async () => {
+  const [
+    unixCf,
+    windowsCf,
+    unixPkgText,
+    windowsPkgText,
+    unixLock,
+    windowsLock,
+  ] = await Promise.all([
     Bun.file(path.join(dotfilesRoot, "dot_local/bin/executable_cf")).text(),
     Bun.file(path.join(windowsRoot, "dot_local/bin/cf.cmd")).text(),
+    Bun.file(
+      path.join(dotfilesRoot, "dot_local/share/cli-tools/package.json"),
+    ).text(),
+    Bun.file(
+      path.join(windowsRoot, "dot_local/share/cli-tools/package.json"),
+    ).text(),
+    Bun.file(
+      path.join(dotfilesRoot, "dot_local/share/cli-tools/bun.lock"),
+    ).text(),
+    Bun.file(
+      path.join(windowsRoot, "dot_local/share/cli-tools/bun.lock"),
+    ).text(),
   ]);
-  const version = /^CF_VERSION=(\S+)/mu.exec(unixCf)?.[1];
-  if (version === undefined) {
-    throw new Error("Missing CF_VERSION in executable_cf");
-  }
-  expect(windowsCf).toContain(`set "CF_VERSION=${version}"`);
+  const unixPkg = CliToolsPackageSchema.parse(JSON.parse(unixPkgText));
+  const windowsPkg = CliToolsPackageSchema.parse(JSON.parse(windowsPkgText));
+  expect(unixPkg.dependencies["cf"]).toMatch(/^\d+\.\d+\.\d+$/u);
+  expect(windowsPkg.dependencies["cf"]).toBe(unixPkg.dependencies["cf"]);
+  expect(unixLock).toContain('"cf"');
+  expect(windowsLock).toContain('"cf"');
+  expect(unixCf).not.toMatch(/^\s*(?:exec\s+)?bunx\b/mu);
+  expect(unixCf).toContain(".local/share/cli-tools/node_modules/.bin/cf");
+  expect(windowsCf).not.toMatch(/^\s*"?(?:%BUN_EXE%|bun)"?\s+x\b/imu);
+  expect(windowsCf).toContain(
+    String.raw`.local\share\cli-tools\node_modules\.bin\cf.exe`,
+  );
   expect(windowsCf).toContain('if "%~1"=="--version"');
   expect(windowsCf).toContain('if "%~1"=="--help"');
   expect(windowsCf).toContain('if "%~1"=="-h"');
   expect(windowsCf).toContain('set "CLOUDFLARE_API_TOKEN=%CF_API_TOKEN%"');
+});
+
+test("Bun global configs enforce 30-day minimumReleaseAge and Docling pin drops --upgrade", async () => {
+  const [unixBunfig, windowsBunfig, doclingScript] = await Promise.all([
+    Bun.file(path.join(dotfilesRoot, "dot_bunfig.toml.tmpl")).text(),
+    Bun.file(path.join(windowsRoot, "dot_bunfig.toml")).text(),
+    Bun.file(
+      path.join(dotfilesRoot, "run_once_after_install-docling.sh.tmpl"),
+    ).text(),
+  ]);
+  expect(unixBunfig).toContain("minimumReleaseAge = 2592000");
+  expect(windowsBunfig).toContain("minimumReleaseAge = 2592000");
+  expect(Bun.TOML.parse(windowsBunfig)).toEqual({
+    install: { minimumReleaseAge: 2_592_000 },
+  });
+  expect(doclingScript).not.toContain("--upgrade");
+  expect(doclingScript).toMatch(/DOCLING_VERSION="\d+\.\d+\.\d+"/u);
+  expect(doclingScript).toContain("--exclude-newer");
 });
 
 test("Windows Temporal CLI profile matches macOS profiles", async () => {
@@ -69,15 +117,33 @@ test("Windows Temporal CLI profile matches macOS profiles", async () => {
   expect(Bun.TOML.parse(winToml)).toEqual(Bun.TOML.parse(macToml));
 });
 
-test("Windows mmdc shim and puppeteer.json pin mermaid-cli and use system Chrome", async () => {
-  const [mmdcCmd, puppeteerJsonText] = await Promise.all([
-    Bun.file(path.join(windowsRoot, "dot_local/bin/mmdc.cmd")).text(),
-    Bun.file(
-      path.join(windowsRoot, "private_dot_config/mermaid/puppeteer.json"),
-    ).text(),
-  ]);
-  expect(mmdcCmd).toMatch(/^set "MMDC_VERSION=\d+\.\d+\.\d+"/mu);
+test("Windows mmdc shim and puppeteer.json pin mermaid-cli in locked cli-tools and use system Chrome", async () => {
+  const [mmdcCmd, puppeteerJsonText, windowsPkgText, installScript] =
+    await Promise.all([
+      Bun.file(path.join(windowsRoot, "dot_local/bin/mmdc.cmd")).text(),
+      Bun.file(
+        path.join(windowsRoot, "private_dot_config/mermaid/puppeteer.json"),
+      ).text(),
+      Bun.file(
+        path.join(windowsRoot, "dot_local/share/cli-tools/package.json"),
+      ).text(),
+      Bun.file(
+        path.join(windowsRoot, "run_onchange_after_install-cli-tools.ps1.tmpl"),
+      ).text(),
+    ]);
+  const windowsPkg = CliToolsPackageSchema.parse(JSON.parse(windowsPkgText));
+  expect(windowsPkg.dependencies["@mermaid-js/mermaid-cli"]).toMatch(
+    /^\d+\.\d+\.\d+$/u,
+  );
+  expect(mmdcCmd).not.toMatch(/\bbun["']?\s+x\b/iu);
+  expect(mmdcCmd).toContain(
+    String.raw`.local\share\cli-tools\node_modules\.bin\mmdc.exe`,
+  );
   expect(mmdcCmd).toContain('set "PUPPETEER_SKIP_DOWNLOAD=true"');
+  expect(installScript).toContain("install --frozen-lockfile --ignore-scripts");
+  expect(installScript).toContain(
+    '{{ include "dot_local/share/cli-tools/bun.lock" | sha256sum }}',
+  );
   const parsed: unknown = JSON.parse(puppeteerJsonText);
   expect(parsed).toEqual({
     executablePath: String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`,
@@ -135,6 +201,7 @@ describe.skipIf(process.platform !== "win32")(
         "AGENTS.md.tmpl",
         "run_onchange_after_herdr-worktree-pool.ps1.tmpl",
         "run_onchange_after_agent-reporter-task.ps1.tmpl",
+        "run_onchange_after_install-cli-tools.ps1.tmpl",
         "private_dot_config/private_fish/config.fish.tmpl",
       ]) {
         const template = await Bun.file(path.join(windowsRoot, rel)).text();

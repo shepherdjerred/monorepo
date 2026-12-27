@@ -11,7 +11,7 @@ fi
 cd "$facet_repo_root"
 facet_mise="$facet_repo_root/packages/tasks-for-obsidian/ios/ci_scripts/mise-native.sh"
 "$facet_mise" trust "$facet_repo_root/.mise.toml"
-"$facet_mise" install --yes bun aqua:yonaskolb/XcodeGen
+"$facet_mise" install --locked --yes bun aqua:yonaskolb/XcodeGen
 # Tools are installed explicitly above. Do not let exec provision the rest of
 # the monorepo tool inventory in Apple's temporary native build environment.
 export MISE_EXEC_AUTO_INSTALL=false

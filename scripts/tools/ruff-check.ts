@@ -13,8 +13,8 @@ export const RUFF_VERSION = "0.17.6";
  */
 export function ruffCommands(scripts: readonly string[]): string[][] {
   return [
-    ["uvx", `ruff@${RUFF_VERSION}`, "check", ".", ...scripts],
-    ["uvx", `ruff@${RUFF_VERSION}`, "format", "--check", ".", ...scripts],
+    ["ruff", "check", ".", ...scripts],
+    ["ruff", "format", "--check", ".", ...scripts],
   ];
 }
 

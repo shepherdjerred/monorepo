@@ -1,4 +1,5 @@
-"""Inspect actual saved native generation. Run with uv --with nbtlib --with numpy."""
+#!/usr/bin/env -S uv run --locked --script
+"""Inspect actual saved native generation. Run with uv run --locked --script."""
 
 # /// script
 # requires-python = ">=3.12"

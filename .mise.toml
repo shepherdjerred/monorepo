@@ -39,6 +39,7 @@ java = "corretto-25.0.5.1.2"
 gradle = "9.9.3"
 # Repo-wide checks + git hooks (verify/pre-commit call these directly)
 gitleaks = "8.30.1"
+ruff = "0.17.6"
 shellcheck = "0.12.0"
 # Shell formatter behind //#shfmt (scripts/tools/shfmt.ts).
 shfmt = "3.14.1"

@@ -1,3 +1,10 @@
+import groovy.json.JsonSlurper
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
 // Assembles TheStorm.jar: core, every gameplay module and the shared runtime
 // libraries in one shaded jar. Dependencies are not relocated: paper-plugin.yml
 // gives the plugin an isolated class loader, and relocation breaks
@@ -91,7 +98,131 @@ tasks.test {
       .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+abstract class DownloadVerifiedRunServerAssets : DefaultTask() {
+  @get:InputFile abstract val manifestFile: RegularFileProperty
+
+  @get:Input abstract val requiredPlugins: ListProperty<String>
+
+  @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+  private data class ArtifactSpec(
+      val name: String,
+      val url: String,
+      val sha256: String,
+      val file: String,
+  )
+
+  @TaskAction
+  fun downloadAndVerify() {
+    val parsed =
+        JsonSlurper().parse(manifestFile.get().asFile) as? Map<*, *>
+            ?: throw GradleException("plugins.json must be a JSON object")
+    val paperMap =
+        parsed["paper"] as? Map<*, *>
+            ?: throw GradleException("plugins.json is missing 'paper' entry")
+    val paperSpec = parseArtifact("paper", paperMap)
+
+    val pluginsList =
+        parsed["plugins"] as? List<*>
+            ?: throw GradleException("plugins.json is missing 'plugins' array")
+    val pluginsByName = pluginsList.associate { entry ->
+      val map =
+          entry as? Map<*, *>
+              ?: throw GradleException("plugins.json plugin entry must be an object")
+      val name =
+          map["name"] as? String
+              ?: throw GradleException("plugins.json plugin entry missing 'name'")
+      name to parseArtifact(name, map)
+    }
+
+    val selectedPlugins =
+        requiredPlugins.get().map { pluginName ->
+          pluginsByName[pluginName]
+              ?: throw GradleException("plugins.json is missing required plugin '$pluginName'")
+        }
+
+    val baseDir = outputDir.get().asFile
+    val pluginsDir = baseDir.resolve("plugins")
+    baseDir.mkdirs()
+    pluginsDir.mkdirs()
+
+    verifyOrDownload(paperSpec, baseDir.resolve("paper.jar"))
+
+    val expectedPluginFiles = selectedPlugins.map { it.file }.toSet()
+    pluginsDir
+        .listFiles()
+        ?.filter { it.isFile && it.name !in expectedPluginFiles }
+        ?.forEach { it.delete() }
+
+    for (plugin in selectedPlugins) {
+      verifyOrDownload(plugin, pluginsDir.resolve(plugin.file))
+    }
+  }
+
+  private fun parseArtifact(label: String, map: Map<*, *>): ArtifactSpec {
+    val url = map["url"] as? String ?: throw GradleException("plugins.json '$label' missing 'url'")
+    val sha256 =
+        (map["sha256"] as? String)?.lowercase()
+            ?: throw GradleException("plugins.json '$label' missing 'sha256'")
+    val file =
+        map["file"] as? String ?: throw GradleException("plugins.json '$label' missing 'file'")
+    if (!Regex("^[a-f0-9]{64}$").matches(sha256)) {
+      throw GradleException("plugins.json '$label' has invalid sha256 '$sha256'")
+    }
+    return ArtifactSpec(label, url, sha256, file)
+  }
+
+  private fun verifyOrDownload(spec: ArtifactSpec, target: File) {
+    if (target.isFile && sha256Hex(target) == spec.sha256) {
+      return
+    }
+    val tmp = File(target.parentFile, "${target.name}.tmp")
+    try {
+      URI.create(spec.url).toURL().openStream().use { input ->
+        Files.copy(input, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+      }
+      val actual = sha256Hex(tmp)
+      if (actual != spec.sha256) {
+        tmp.delete()
+        target.delete()
+        throw GradleException(
+            "SHA-256 mismatch for ${spec.name} (${spec.file}): expected ${spec.sha256}, got $actual",
+        )
+      }
+      Files.move(
+          tmp.toPath(),
+          target.toPath(),
+          StandardCopyOption.REPLACE_EXISTING,
+          StandardCopyOption.ATOMIC_MOVE,
+      )
+    } catch (e: Exception) {
+      tmp.delete()
+      throw e
+    }
+  }
+
+  private fun sha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+      val buffer = ByteArray(8192)
+      while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        digest.update(buffer, 0, read)
+      }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+  }
+}
+
 val runServerDirectory = rootProject.file("run")
+val downloadVerifiedRunServerAssets =
+    tasks.register<DownloadVerifiedRunServerAssets>("downloadVerifiedRunServerAssets") {
+      manifestFile.set(rootProject.layout.projectDirectory.file("../server/plugins.json"))
+      requiredPlugins.set(listOf("LuckPerms", "WorldEdit", "CoreProtect"))
+      outputDir.set(layout.buildDirectory.dir("verified-run-server"))
+    }
+
 val prepareRunServerContent =
     tasks.register<Copy>("prepareRunServerContent") {
       // rwfbots loads the nav artifacts, which exist in a checkout only once fetched.
@@ -101,14 +232,14 @@ val prepareRunServerContent =
     }
 
 tasks.runServer {
-  minecraftVersion("26.3")
   runDirectory = runServerDirectory
-  dependsOn(prepareRunServerContent)
-  downloadPlugins {
-    url("https://cdn.modrinth.com/data/Vebnzrzj/versions/b0mk8uS6/LuckPerms-Bukkit-5.5.71.jar")
-    url("https://cdn.modrinth.com/data/1u6JkXh5/versions/YFnqiUlL/worldedit-bukkit-7.4.6.jar")
-    url("https://public.sjer.red/the-storm/plugins/CoreProtect-25.1.jar")
-  }
+  dependsOn(prepareRunServerContent, downloadVerifiedRunServerAssets)
+  serverJar(downloadVerifiedRunServerAssets.flatMap { it.outputDir.file("paper.jar") })
+  pluginJars.from(
+      downloadVerifiedRunServerAssets.map { task ->
+        fileTree(task.outputDir.dir("plugins")) { include("*.jar") }
+      },
+  )
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")

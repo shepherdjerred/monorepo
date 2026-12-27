@@ -414,12 +414,12 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \\
 
 FROM rust-toolchain AS rust-build
 WORKDIR /src/packages/${name}
-COPY packages/${name}/Cargo.toml ./
+COPY packages/${name}/Cargo.toml packages/${name}/Cargo.lock ./
 COPY packages/${name}/src ./src
 RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \\
     --mount=type=cache,id=cargo-git,target=/usr/local/cargo/git,sharing=locked \\
     --mount=type=cache,id=sccache-rust,target=/var/cache/sccache,sharing=shared \\
-    cargo build --release --bin ${name} \\
+    cargo build --release --locked --bin ${name} \\
     && sccache --show-stats
 
 ${pins.runtimeBase}

@@ -1,6 +1,5 @@
 // Self-contained MLX embedding wrapper — no cross-package dependency
 
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -51,66 +50,10 @@ function getStdinWriter(proc: ReturnType<typeof Bun.spawn>): StdinWriter {
   return stdin;
 }
 
-const EMBED_SERVER_SCRIPT = `
-# /// script
-# dependencies = ["mlx-embedding-models", "transformers<5", "einops", "numpy"]
-# ///
-
-import sys, os, json, warnings
-
-os.environ["TQDM_DISABLE"] = "1"
-os.environ["TRANSFORMERS_NO_ADVISORY_WARNINGS"] = "1"
-warnings.filterwarnings("ignore")
-
-_stderr = sys.stderr
-with open(os.devnull, "w") as quiet_stderr:
-    sys.stderr = quiet_stderr
-    try:
-        from mlx_embedding_models.embedding import EmbeddingModel
-        model = EmbeddingModel.from_registry("bge-m3")
-    finally:
-        sys.stderr = _stderr
-print(json.dumps({"ready": True}), flush=True)
-
-for line in sys.stdin:
-    line = line.strip()
-    if not line:
-        continue
-    try:
-        req = json.loads(line)
-        texts = req["texts"]
-        max_chars = 800
-        expanded = []
-        index_map = []
-        for i, t in enumerate(texts):
-            if len(t) <= max_chars:
-                expanded.append(t)
-                index_map.append(i)
-            else:
-                for j in range(0, len(t), max_chars):
-                    expanded.append(t[j:j+max_chars])
-                    index_map.append(i)
-        with open(os.devnull, "w") as quiet_stderr:
-            sys.stderr = quiet_stderr
-            try:
-                raw_embeddings = model.encode(expanded)
-            finally:
-                sys.stderr = _stderr
-        import numpy as np
-        num_originals = len(texts)
-        result = []
-        for orig_idx in range(num_originals):
-            sub_indices = [j for j, mapped in enumerate(index_map) if mapped == orig_idx]
-            if len(sub_indices) == 1:
-                result.append(raw_embeddings[sub_indices[0]].tolist())
-            else:
-                avg = np.mean([raw_embeddings[j] for j in sub_indices], axis=0)
-                avg = avg / np.linalg.norm(avg)
-                result.append(avg.tolist())
-        print(json.dumps({"embeddings": result}), flush=True)
-    except Exception as e:
-        print(json.dumps({"error": str(e)}), flush=True)
-`;
+const EMBED_SERVER_SCRIPT_PATH = path.resolve(
+  import.meta.dir,
+  "../../scripts/embed_server.py",
+);
 
 export async function probeEmbeddingAvailability(
   start: () => Promise<void>,
@@ -187,14 +130,15 @@ export class EmbeddingClient {
   private async startServer(): Promise<void> {
     if (this.proc != null) await this.cleanupProcess();
 
-    const scriptPath = path.join(tmpdir(), "leetcode-embed-server.py");
-    await Bun.write(scriptPath, EMBED_SERVER_SCRIPT);
-    this.proc = Bun.spawn(["uv", "run", scriptPath], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "inherit",
-      windowsHide: true,
-    });
+    this.proc = Bun.spawn(
+      ["uv", "run", "--locked", "--script", EMBED_SERVER_SCRIPT_PATH],
+      {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "inherit",
+        windowsHide: true,
+      },
+    );
     const stdout = this.proc.stdout;
     if (typeof stdout === "number" || stdout == null) {
       throw new Error("Embedding server stdout not available");

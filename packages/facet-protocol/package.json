@@ -27,7 +27,7 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture && mise exec rust -- cargo fmt --all -- --check",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
+    "typecheck": "bunx --no-install @typescript/native --noEmit"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",

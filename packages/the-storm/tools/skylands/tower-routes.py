@@ -1,3 +1,4 @@
+#!/usr/bin/env -S uv run --locked --script
 """Trace level, guarded approaches against a saved Skylands copy, never against live blocks."""
 
 # /// script

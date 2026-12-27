@@ -57,6 +57,7 @@ export type ToolchainSyncInputs = {
   macosDockerfile: string;
   windowsDockerfile: string;
   temporalDockerfile: string;
+  rustImageFiles?: Readonly<Record<string, string>>;
 };
 
 export const MISE_TOML_PATH = ".mise.toml";
@@ -64,6 +65,13 @@ export const GLOBAL_JSON_PATH = "global.json";
 export const MACOS_DOCKERFILE = "packages/macos-cross-compiler/Dockerfile";
 export const WINDOWS_DOCKERFILE = "packages/windows-cross-compiler/Dockerfile";
 export const TEMPORAL_DOCKERFILE = "packages/temporal/Dockerfile";
+export const RUST_IMAGE_FILES = [
+  "packages/charts/Dockerfile",
+  "packages/ci-cache/Dockerfile",
+  "packages/llm-gateway/Dockerfile",
+  "packages/glitter-boys-launcher/Dockerfile",
+  "scripts/misc/new-service/env.ts",
+] as const;
 
 export function extractArg(
   source: string,
@@ -73,6 +81,13 @@ export function extractArg(
     String.raw`^\s*ARG\s+${argName}=([a-zA-Z0-9][a-zA-Z0-9._-]*)`,
     "m",
   ).exec(source);
+  return match?.[1];
+}
+
+export function extractRustImageVersion(source: string): string | undefined {
+  const match = /FROM rust:(\d+\.\d+\.\d+)-bookworm@sha256:[a-f0-9]{64}/u.exec(
+    source,
+  );
   return match?.[1];
 }
 
@@ -193,6 +208,24 @@ export function validateToolchainVersionSync(
     });
   }
 
+  if (inputs.rustImageFiles !== undefined) {
+    for (const [file, source] of Object.entries(inputs.rustImageFiles)) {
+      const actual = extractRustImageVersion(source);
+      if (actual === undefined) {
+        violations.push({
+          file,
+          message:
+            "no digest-pinned FROM rust:<version>-bookworm@sha256:... found",
+        });
+      } else if (actual !== tools.rust) {
+        violations.push({
+          file,
+          message: `FROM rust:${actual}-bookworm does not match ${MISE_TOML_PATH}'s rust = "${tools.rust}"`,
+        });
+      }
+    }
+  }
+
   if (globalJson.sdk.version !== tools.dotnet) {
     violations.push({
       file: GLOBAL_JSON_PATH,
@@ -215,13 +248,23 @@ export async function loadAndValidateToolchainSync(
     macosDockerfile,
     windowsDockerfile,
     temporalDockerfile,
+    ...rustImageSources
   ] = await Promise.all([
     Bun.file(path.join(repoRoot, MISE_TOML_PATH)).text(),
     Bun.file(path.join(repoRoot, GLOBAL_JSON_PATH)).text(),
     Bun.file(path.join(repoRoot, MACOS_DOCKERFILE)).text(),
     Bun.file(path.join(repoRoot, WINDOWS_DOCKERFILE)).text(),
     Bun.file(path.join(repoRoot, TEMPORAL_DOCKERFILE)).text(),
+    ...RUST_IMAGE_FILES.map((file) =>
+      Bun.file(path.join(repoRoot, file)).text(),
+    ),
   ]);
+  const rustImageFiles = Object.fromEntries(
+    RUST_IMAGE_FILES.map((file, index) => [
+      file,
+      rustImageSources[index] ?? "",
+    ]),
+  );
   const miseConfig = MiseToolsSchema.parse(Bun.TOML.parse(miseSource));
   const globalJson = GlobalJsonSchema.parse(JSON.parse(globalJsonRaw));
   const violations = validateToolchainVersionSync({
@@ -230,6 +273,7 @@ export async function loadAndValidateToolchainSync(
     macosDockerfile,
     windowsDockerfile,
     temporalDockerfile,
+    rustImageFiles,
   });
   return { tools: miseConfig.tools, violations };
 }

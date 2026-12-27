@@ -4,11 +4,14 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   localProviderBinaryName,
+  localProviderDevBinaryName,
   localProviderPin,
   localProviderPins,
+  localProvidersDevOverridesConfig,
   localProvidersInstallationConfig,
   pinnedGoVersion,
   prepareLocalProviders,
+  prepareRegistryInitDirectory,
 } from "./local-providers.ts";
 
 async function writeExecutable(
@@ -48,7 +51,88 @@ describe("local OpenTofu providers", () => {
       'exclude = ["registry.opentofu.org/shepherdjerred/apple", "registry.opentofu.org/shepherdjerred/asuswrt"]',
     );
   });
+});
 
+describe("local OpenTofu provider dev_overrides", () => {
+  test("renders sorted dev_overrides config alongside direct discovery", () => {
+    const config = localProvidersDevOverridesConfig({
+      "registry.opentofu.org/shepherdjerred/asuswrt": "/tmp/dev",
+      "registry.opentofu.org/shepherdjerred/apple": "/tmp/dev",
+    });
+    expect(config).toBe(
+      [
+        "provider_installation {",
+        "  dev_overrides {",
+        '    "registry.opentofu.org/shepherdjerred/apple" = "/tmp/dev"',
+        '    "registry.opentofu.org/shepherdjerred/asuswrt" = "/tmp/dev"',
+        "  }",
+        "  direct {}",
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("prepares a registry-only init directory without the local provider", async () => {
+    const fixture = await mkdtemp(path.join(tmpdir(), "registry-init-test-"));
+    let initDir: string | undefined;
+    try {
+      await Bun.write(
+        path.join(fixture, "main.tf.json"),
+        JSON.stringify({
+          terraform: {
+            required_version: ">= 1.11.0",
+            required_providers: {
+              apple: { source: "shepherdjerred/apple", version: "0.1.0" },
+              onepassword: {
+                source: "1password/onepassword",
+                version: "3.4.1",
+              },
+            },
+          },
+          variable: {
+            tofu_state_encryption_passphrase: { type: "string" },
+          },
+        }),
+      );
+      await Bun.write(
+        path.join(fixture, ".terraform.lock.hcl"),
+        'provider "registry.opentofu.org/1password/onepassword" {\n  version = "3.4.1"\n}\n',
+      );
+      const prepared = await prepareRegistryInitDirectory(
+        fixture,
+        "shepherdjerred/apple",
+      );
+      initDir = prepared.initDir;
+      expect(prepared.hasRegistryProviders).toBe(true);
+      expect(prepared.hasLockfile).toBe(true);
+      const rendered = await Bun.file(
+        path.join(initDir, "main.tf.json"),
+      ).json();
+      expect(rendered).toEqual({
+        terraform: {
+          required_version: ">= 1.11.0",
+          required_providers: {
+            onepassword: { source: "1password/onepassword", version: "3.4.1" },
+          },
+        },
+        variable: {
+          tofu_state_encryption_passphrase: { type: "string" },
+        },
+      });
+      expect(
+        await Bun.file(path.join(initDir, ".terraform.lock.hcl")).text(),
+      ).toContain("1password/onepassword");
+    } finally {
+      if (initDir !== undefined) {
+        await rm(initDir, { recursive: true, force: true });
+      }
+      await rm(fixture, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("prepareLocalProviders staging", () => {
   test("stages multiple local providers into one shared filesystem mirror", async () => {
     const fixture = await mkdtemp(path.join(tmpdir(), "local-providers-test-"));
     let temporaryRoot: string | undefined;
@@ -153,6 +237,38 @@ describe("local OpenTofu providers", () => {
           `${temporaryRoot}/mirror/registry.opentofu.org/shepherdjerred/beta/0.3.0/${platform}/terraform-provider-beta_v0.3.0${suffix}`,
         ).exists(),
       ).toBe(true);
+
+      const devEnv: Record<string, string> = {
+        PATH: `${binDir}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      };
+      const devRoot = await prepareLocalProviders(devEnv, {
+        pinsFile,
+        repoRoot: fixture,
+        mode: "dev_overrides",
+      });
+      try {
+        expect(devEnv["TF_CLI_CONFIG_FILE"]).toBe(`${devRoot}/tofu.tfrc`);
+        const devTfrc = await Bun.file(`${devRoot}/tofu.tfrc`).text();
+        expect(devTfrc).toContain("dev_overrides");
+        expect(devTfrc).toContain("direct {}");
+        expect(
+          await Bun.file(
+            path.join(
+              devRoot,
+              "dev",
+              `${localProviderDevBinaryName({
+                registryUrl: "https://registry.opentofu.org",
+                source: "shepherdjerred/alpha",
+                version: "0.2.0",
+                local: true,
+                localPackage: "packages/terraform-provider-alpha",
+              })}${suffix}`,
+            ),
+          ).exists(),
+        ).toBe(true);
+      } finally {
+        await rm(devRoot, { recursive: true, force: true });
+      }
     } finally {
       if (temporaryRoot !== undefined) {
         await rm(temporaryRoot, { recursive: true, force: true });

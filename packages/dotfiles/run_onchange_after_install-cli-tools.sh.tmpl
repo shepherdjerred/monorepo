@@ -1,0 +1,29 @@
+{{- if ne .profile "assistant-host" -}}
+#!/bin/sh
+set -eu
+
+# Installs locked CLI tools into ~/.local/share/cli-tools using the committed
+# bun.lock so shims in ~/.local/bin never run unpinned `bunx`.
+# package-json-sha256: {{ include "dot_local/share/cli-tools/package.json" | sha256sum }}
+# bun-lock-sha256: {{ include "dot_local/share/cli-tools/bun.lock" | sha256sum }}
+{{- if not (stat (joinPath .chezmoi.homeDir ".local/share/cli-tools/node_modules/.bin/cf")) }}
+# state: missing-bin
+{{- else }}
+# state: installed
+{{- end }}
+
+PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/.bun/bin:/opt/homebrew/bin:$PATH"
+cli_tools_dir="$HOME/.local/share/cli-tools"
+
+if [ ! -f "$cli_tools_dir/bun.lock" ]; then
+  exit 0
+fi
+
+if ! command -v bun >/dev/null 2>&1; then
+  printf 'install-cli-tools: bun is not installed yet; skipping\n' >&2
+  exit 0
+fi
+
+cd "$cli_tools_dir"
+bun install --frozen-lockfile --ignore-scripts
+{{- end }}

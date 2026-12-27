@@ -106,14 +106,14 @@ RUN arch=$(uname -m) \
 # Linux builds of the SwiftUI macros Xcode ships only as macOS binaries.
 COPY macros /opt/apple/macros
 RUN cd /opt/apple/macros \
- && swift build -c release --product AppleMacros \
+ && swift build --disable-automatic-resolution -c release --product AppleMacros \
  && install -D .build/release/AppleMacros /opt/apple/plugins/AppleMacros \
  && rm -rf .build
 
 # The xcodebuild stand-in: builds an XcodeGen application target.
 COPY applebuild /opt/apple/applebuild
 RUN cd /opt/apple/applebuild \
- && swift build -c release --product applebuild \
+ && swift build --disable-automatic-resolution -c release --product applebuild \
  && install -D .build/release/applebuild /usr/local/bin/applebuild \
  && rm -rf .build
 
@@ -157,6 +157,6 @@ LABEL org.opencontainers.image.version="$VERSION" org.opencontainers.image.revis
 # ── Every promise, exercised: applebuild's unit tests, then each sample built
 # for each platform with the resulting Mach-O files checked.
 FROM image AS smoke
-RUN cd /opt/apple/applebuild && swift test && rm -rf .build
+RUN cd /opt/apple/applebuild && swift test --disable-automatic-resolution && rm -rf .build
 COPY samples /samples
 RUN /samples/smoke.sh

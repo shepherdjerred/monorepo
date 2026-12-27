@@ -1,0 +1,5 @@
+[install]
+# Reject newly published npm releases under 30 days old by default so global
+# `bun install` / `bun add` / `bunx` invocations cannot pull fresh supply-chain
+# compromises.
+minimumReleaseAge = 2592000
