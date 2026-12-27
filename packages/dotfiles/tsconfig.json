@@ -5,6 +5,7 @@
     "types": ["bun"]
   },
   "include": [
+    "bin/herdr_worktree/errors-report.ts",
     "bin/executable_git_cleanup.ts",
     "bin/executable_update.ts",
     "bin/executable_update_windows.ts",

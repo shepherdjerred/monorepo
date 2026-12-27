@@ -6,6 +6,7 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import os from "node:os";
+import { runCliWithErrorReporting } from "@shepherdjerred/bugsink-config/cli";
 import { DEFAULT_DAEMON_TTL_SECONDS, MC_DIR } from "#protocol/paths.ts";
 import { DockerSandboxProvider } from "#providers/docker/provider.ts";
 import {
@@ -30,46 +31,55 @@ const ttlSeconds =
     : DEFAULT_DAEMON_TTL_SECONDS;
 
 try {
-  const config = await loadMcDaemonConfig();
-  const store = new SandboxStore();
-  const context = await config.value("mcKubeContext");
-  const live = new LiveService({
-    kubectl: new Kubectl(liveKubeTarget(context)),
-    // Supplied once at daemon start (`op read` through the service-account
-    // wrapper); never logged or returned.
-    token: () => Bun.env[LIVE_TOKEN_ENV],
-    config: () => liveGuardConfig(config),
-    log: logLine,
-  });
-  await startDaemon({
-    live,
-    provider: new SandboxProviders(
-      {
-        docker: new DockerSandboxProvider({
-          repoRoot,
-          store,
-          ...(Bun.env["TOOLKIT_MC_DIRECTORY"] === undefined
-            ? {}
-            : {
-                owner: `${os.userInfo().username}@${os.hostname()}:${createHash("sha256").update(MC_DIR).digest("hex").slice(0, 16)}`,
-              }),
-        }),
-        kubernetes: new KubernetesSandboxProvider({
-          repoRoot,
-          store,
-          target: {
-            context,
-            namespace: MC_SANDBOX_NAMESPACE,
-            as: MC_HARNESS_SERVICE_ACCOUNT,
+  await runCliWithErrorReporting(
+    {
+      service: "toolkit-mc-daemon",
+      component: "daemon",
+      operation: "serve",
+    },
+    async () => {
+      const config = await loadMcDaemonConfig();
+      const store = new SandboxStore();
+      const context = await config.value("mcKubeContext");
+      const live = new LiveService({
+        kubectl: new Kubectl(liveKubeTarget(context)),
+        // Supplied once at daemon start (`op read` through the service-account
+        // wrapper); never logged or returned.
+        token: () => Bun.env[LIVE_TOKEN_ENV],
+        config: () => liveGuardConfig(config),
+        log: logLine,
+      });
+      await startDaemon({
+        live,
+        provider: new SandboxProviders(
+          {
+            docker: new DockerSandboxProvider({
+              repoRoot,
+              store,
+              ...(Bun.env["TOOLKIT_MC_DIRECTORY"] === undefined
+                ? {}
+                : {
+                    owner: `${os.userInfo().username}@${os.hostname()}:${createHash("sha256").update(MC_DIR).digest("hex").slice(0, 16)}`,
+                  }),
+            }),
+            kubernetes: new KubernetesSandboxProvider({
+              repoRoot,
+              store,
+              target: {
+                context,
+                namespace: MC_SANDBOX_NAMESPACE,
+                as: MC_HARNESS_SERVICE_ACCOUNT,
+              },
+              log: logLine,
+            }),
           },
-          log: logLine,
-        }),
-      },
-      store,
-    ),
-    ttlSeconds,
-    repoRoot,
-  });
+          store,
+        ),
+        ttlSeconds,
+        repoRoot,
+      });
+    },
+  );
 } catch (error) {
   logLine("fatal startup error", {
     error: error instanceof Error ? error.message : String(error),

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { capturePost } from "./capture-routes.ts";
 import { EvidencePageSchema, EvidenceQuerySchema } from "#protocol/evidence.ts";
-import { BridgeRequestError } from "#bridge/client.ts";
 import {
   ACTOR_ACTIONS,
   type ActorAction,
@@ -54,7 +53,7 @@ import { dispatchClients } from "./client-routes.ts";
 import type { ClientManager } from "./clients.ts";
 import { dispatchFiles } from "./files.ts";
 import { dispatchPlaytests } from "./playtest-routes.ts";
-import { body, DaemonError, reply } from "./http.ts";
+import { body, bridgeErrorResponse, DaemonError, reply } from "./http.ts";
 import {
   dispatchLive,
   guarded,
@@ -77,6 +76,7 @@ export type DaemonContext = {
   repoRoot: string;
   lastActivity: number;
   log: (msg: string, extra?: Record<string, unknown>) => void;
+  onRequestError?: (error: unknown) => void;
 };
 
 const SnapshotRestoreBodySchema = z.strictObject({ id: z.string().min(1) });
@@ -456,22 +456,16 @@ export async function routeRequest(
   try {
     return await dispatch(ctx, url, request);
   } catch (error) {
-    if (error instanceof DaemonError) {
+    if (error instanceof DaemonError)
       return Response.json({ error: error.message }, { status: error.status });
+    const response =
+      liveErrorResponse(error, ctx.log, url.pathname) ??
+      bridgeErrorResponse(error);
+    if (response !== null) {
+      if (response.status >= 500) ctx.onRequestError?.(error);
+      return response;
     }
-    const live = liveErrorResponse(error, ctx.log, url.pathname);
-    if (live !== null) {
-      return live;
-    }
-    if (error instanceof BridgeRequestError) {
-      return Response.json(
-        { error: `bridge ${error.code}: ${error.message}` },
-        {
-          status:
-            error.status >= 400 && error.status < 600 ? error.status : 502,
-        },
-      );
-    }
+    ctx.onRequestError?.(error);
     const message = error instanceof Error ? error.message : String(error);
     ctx.log("request failed", { path: url.pathname, error: message });
     return Response.json({ error: message }, { status: 500 });

@@ -15,6 +15,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import {
+  type DaemonErrorHandler,
+  flushDaemonErrors,
+  reportDaemonError,
+} from "#src/errors.ts";
 import { acquireAndRunWithLock, terminateChildPid } from "#src/start-lock.ts";
 
 export type LogLine = (msg: string, extra?: Record<string, unknown>) => void;
@@ -340,6 +345,10 @@ export type UnixDaemonOptions = {
   onShutdown: () => Promise<void>;
   /** Periodic work (e.g. reaping), never run concurrently with itself. */
   onTick?: () => Promise<void>;
+  /** Called on unhandled request, tick, or shutdown errors (e.g. to report to Errors). */
+  onError?: DaemonErrorHandler;
+  /** Awaited during shutdown before exiting so queued error reports are flushed. */
+  flushErrors?: () => Promise<void>;
   log: LogLine;
   tickMs?: number;
   /** Overridable for tests. */
@@ -368,19 +377,19 @@ export async function serveUnixDaemon(
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let tickInFlight = false;
   const shutdown = async (reason: string): Promise<void> => {
-    if (shuttingDown) {
-      return;
-    }
+    if (shuttingDown) return;
     shuttingDown = true;
     log("shutting down", { reason });
-    if (tickTimer !== null) {
-      clearInterval(tickTimer);
-    }
-    await options.onShutdown().catch((error: unknown) => {
+    if (tickTimer !== null) clearInterval(tickTimer);
+    try {
+      await options.onShutdown();
+    } catch (error: unknown) {
+      await reportDaemonError(options.onError, error, "shutdown", log);
       log("shutdown hook failed", {
         error: error instanceof Error ? error.message : String(error),
       });
-    });
+    }
+    await flushDaemonErrors(options.flushErrors, log);
     await server.stop(true);
     await rm(socketPath, { force: true });
     await rm(statePath, { force: true });
@@ -389,7 +398,7 @@ export async function serveUnixDaemon(
 
   const server = Bun.serve({
     unix: socketPath,
-    fetch(request): Promise<Response> | Response {
+    async fetch(request): Promise<Response> {
       const url = new URL(request.url);
       if (url.pathname === "/shutdown") {
         setTimeout(() => {
@@ -397,7 +406,12 @@ export async function serveUnixDaemon(
         }, 50);
         return Response.json({ ok: true });
       }
-      return options.handle(url, request);
+      try {
+        return await options.handle(url, request);
+      } catch (error: unknown) {
+        await reportDaemonError(options.onError, error, "request", log);
+        throw error;
+      }
     },
   });
   await chmod(socketPath, 0o600);
@@ -416,6 +430,7 @@ export async function serveUnixDaemon(
       try {
         await onTick();
       } catch (error) {
+        await reportDaemonError(options.onError, error, "tick", log);
         log("tick failed", {
           error: error instanceof Error ? error.message : String(error),
         });

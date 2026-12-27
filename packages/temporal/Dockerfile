@@ -106,7 +106,7 @@ FROM deps AS toolkit-build
 COPY --parents \
   tsconfig.base.json \
   packages/toolkit \
-  packages/agent-identity \
+  packages/agent-identity packages/bugsink-config \
   packages/code-review \
   packages/config \
   packages/feature-flags \
@@ -115,7 +115,7 @@ COPY --parents \
   packages/ops-model \
   packages/analytics/src/shared \
   packages/artifacts/src/shared packages/browser/src \
-  packages/console-server/src/caller.ts \
+  packages/console-server/src \
   packages/delivery/src/shared \
   packages/errors/src/shared \
   packages/experiments/src/contract.ts \

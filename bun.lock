@@ -1915,6 +1915,7 @@
       "name": "@shepherdjerred/mc-harness",
       "version": "0.1.0",
       "dependencies": {
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/delivery": "workspace:*",
         "@shepherdjerred/llm-runtime": "workspace:*",
@@ -2195,6 +2196,7 @@
         "@opentelemetry/context-async-hooks": "^2.12.0",
         "@opentelemetry/resources": "^2.12.0",
         "@opentelemetry/sdk-trace-base": "^2.12.0",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/code-review": "workspace:*",
         "@shepherdjerred/llm-observability": "workspace:*",
         "@shepherdjerred/llm-runtime": "workspace:*",

@@ -3,6 +3,7 @@
 import { createInterface } from "node:readline/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { reportFleetFatal, runFleetCli } from "./error-reporting.ts";
 import {
   resolveProvider,
   resolveRequiredReviewProvider,
@@ -11,7 +12,6 @@ import {
 import { z } from "zod";
 import { FleetMaster, NativeWorkerRunner } from "#controller/agents.ts";
 import { combineFailures, normalizeFailure } from "#domain/failures.ts";
-import { describeFailure } from "#cli/describe-failure.ts";
 import { HELP } from "./help.ts";
 import { createTerminalLineHandler } from "./terminal.ts";
 import { settleCliResources } from "./shutdown.ts";
@@ -421,6 +421,10 @@ async function main(): Promise<void> {
     const workerRunner = new NativeWorkerRunner(model, store, environment, {
       telemetry: recorder,
     });
+    const stop = (): void => {
+      shutdownRequested = true;
+      void stopAfterRequest();
+    };
     controller = new FleetController({
       config,
       environment,
@@ -428,9 +432,9 @@ async function main(): Promise<void> {
       observer,
       store,
       telemetry: recorder,
-      onFatalError: () => {
-        shutdownRequested = true;
-        void stopAfterRequest();
+      onFatalError: (error) => {
+        reportFleetFatal(error, "controller-fatal");
+        stop();
       },
     });
     const activeController = controller;
@@ -438,13 +442,9 @@ async function main(): Promise<void> {
       telemetry: recorder,
       onFatalError: (error) => {
         runFailure = combineFailures(runFailure, error);
-        shutdownRequested = true;
-        void stopAfterRequest();
+        stop();
       },
-      requestShutdown: () => {
-        shutdownRequested = true;
-        void stopAfterRequest();
-      },
+      requestShutdown: stop,
     });
     operatorControl = await startOperatorControlServer({
       socketPath: recorder.paths.controlSocket,
@@ -500,9 +500,4 @@ async function main(): Promise<void> {
   }
 }
 
-try {
-  await main();
-} catch (error) {
-  process.stderr.write(`${describeFailure(error)}\n`);
-  process.exitCode = 1;
-}
+await runFleetCli(main);

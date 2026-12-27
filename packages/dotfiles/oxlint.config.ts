@@ -3,6 +3,7 @@ import { recommended } from "@shepherdjerred/oxlint-config";
 export default recommended({
   // Herdr mods are plain JS. Lint the quota reader and newly added graph/menu/status modules; older mods stay unlinted.
   extraIgnores: [
+    "!private_dot_config/herdr-app/lib/errors.js",
     "!private_dot_config/herdr-app/mods/my-agents/quota.js",
     "!private_dot_config/herdr-app/mods/my-agents/fleet-graph.js",
     "!private_dot_config/herdr-app/mods/my-agents/initiator.js",
@@ -61,6 +62,7 @@ export default recommended({
       // Untyped Herdr JS mods. Type-aware rules treat every value as any;
       // the JS rules still run.
       files: [
+        "private_dot_config/herdr-app/lib/errors.js",
         "private_dot_config/herdr-app/mods/my-agents/quota.js",
         "private_dot_config/herdr-app/mods/my-agents/fleet-graph.js",
         "private_dot_config/herdr-app/mods/my-agents/initiator.js",
@@ -95,6 +97,7 @@ export default recommended({
         "scripts/worktree-naming.test.ts",
         "scripts/worktree-agents.test.ts",
         "scripts/agent/herdr-machine-load.test.ts",
+        "scripts/agent/herdr-errors.test.ts",
         "scripts/herdr-registry-subagents.test.ts",
       ],
       rules: {

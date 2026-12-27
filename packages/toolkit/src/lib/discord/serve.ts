@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { createDaemonErrorReporter } from "@shepherdjerred/console-server";
 import {
   jsonlLogger,
   serveUnixDaemon,
@@ -33,7 +34,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 const logLine = jsonlLogger(LOGS_DIR);
-
+const errors = createDaemonErrorReporter("toolkit-discord-daemon");
 function waitForReady(
   client: { once: (event: string, fn: () => void) => unknown },
   label: string,
@@ -61,6 +62,7 @@ async function loginBot(token: string): Promise<BotClient> {
     ],
   });
   bot.on(Events.Error, (error) => {
+    errors.report(error, "bot-client");
     logLine("bot client error", { error: getErrorMessage(error) });
   });
   const ready = waitForReady(bot, "bot");
@@ -81,6 +83,7 @@ export function createDiscordUserClient(): UserClient {
 async function loginUser(token: string): Promise<UserClient> {
   const user = createDiscordUserClient();
   user.on("error", (error) => {
+    errors.report(error, "user-client");
     logLine("user client error", { error: getErrorMessage(error) });
   });
   try {
@@ -154,16 +157,17 @@ export async function runDiscordDaemon(
       : DEFAULT_TTL_SECONDS;
 
   await mkdir(LOGS_DIR, { recursive: true });
-
   try {
-    await startDaemon({
-      botToken,
-      userToken,
-      hasBot,
-      hasUser,
-      ttlSeconds,
-      passwordLogin: options.passwordLogin === true,
-    });
+    await errors.run("serve", () =>
+      startDaemon({
+        botToken,
+        userToken,
+        hasBot,
+        hasUser,
+        ttlSeconds,
+        passwordLogin: options.passwordLogin === true,
+      }),
+    );
   } catch (error) {
     logLine("fatal startup error", { error: getErrorMessage(error) });
     throw error;
@@ -226,10 +230,10 @@ async function startDaemon(opts: {
           logLine("user destroy failed", { error: getErrorMessage(error) });
         }
       }
-      if (ctx.bot !== null) {
-        await ctx.bot.destroy();
-      }
+      if (ctx.bot !== null) await ctx.bot.destroy();
     },
+    onError: errors.onError,
+    flushErrors: errors.flush,
     log: logLine,
   });
 
