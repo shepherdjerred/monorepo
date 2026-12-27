@@ -401,7 +401,7 @@ async function verifyGraphAndInputs(
     affectedFilters.length > 0
       ? environment["CI_CHANGED_BASE"]?.trim()
       : undefined;
-  return check(
+  return await check(
     unhashedReadsCommand({
       summaryFile:
         summaryName === undefined
