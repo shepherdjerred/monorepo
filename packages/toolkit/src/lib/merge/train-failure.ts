@@ -1,5 +1,6 @@
 import nodePath from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { rootCoverageFailed, unusedKnipPaths } from "./train-split.ts";
 
 /** One failed step of the pipeline, with its whole log. */
 export type TrainFailedStep = {
@@ -322,31 +323,27 @@ function ranOutOfTime(step: TrainFailedStep): boolean {
   );
 }
 
-// Aggregate coverage can change through imports. A single scripts author is
-// worth testing separately, never enough evidence to blame or evict them.
-function coverageSplit(
+// Import changes elsewhere can affect both Knip and aggregate coverage.
+// This is a test order suggestion, never a reason to evict a member.
+function advisorySplit(
   tasks: readonly FailedTask[],
   batches: readonly TrainFailureBatch[],
 ): TrainFailureVerdict | undefined {
   const [task] = tasks;
-  if (
-    tasks.length !== 1 ||
-    task?.id !== "//#script-coverage" ||
-    batches.length < 3
-  )
-    return;
-  const runs = task.lines.filter((line) =>
-    line.startsWith("Checking migrated scripts in "),
-  );
-  if (
-    runs.length !== 1 ||
-    runs[0]?.trim() !== "Checking migrated scripts in scripts" ||
-    !task.lines.some((line) =>
-      /^ERROR: Coverage for (?:functions|lines|statements|branches) \([\d.]+%\) does not meet global threshold/u.test(
-        line,
-      ),
-    )
-  )
+  if (task === undefined || tasks.length !== 1 || batches.length < 3) return;
+  if (task.id === "//#knip") {
+    const paths = unusedKnipPaths(task.lines);
+    const hit = agree(
+      paths.map((path) => changedFile(batches, [path], task.id)),
+    );
+    if ("why" in hit) return;
+    return {
+      kind: "split",
+      batchId: hit.batchId,
+      evidence: `Knip named files changed only by ${hit.batchId}`,
+    };
+  }
+  if (task.id !== "//#script-coverage" || !rootCoverageFailed(task.lines))
     return;
   const owners = batchesTouching(batches, (file) =>
     /^(?:ci\/)?scripts\/.*\.[cm]?[jt]sx?$/u.test(file),
@@ -387,7 +384,7 @@ export function classifyTrainFailure(input: {
   if (unreadable) {
     return { kind: "bisect", why: "a batch's changed files are unknown" };
   }
-  const split = coverageSplit(tasks, input.batches);
+  const split = advisorySplit(tasks, input.batches);
   if (split !== undefined) return split;
   const blame = agree(tasks.map((task) => attribute(task, input.batches)));
   return "why" in blame

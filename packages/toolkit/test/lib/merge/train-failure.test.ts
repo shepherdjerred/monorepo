@@ -46,6 +46,77 @@ const HOOK_TIMEOUT = stepLog("@homelab/cdktn#test:ci", "packages/cdktn", [
   "⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯",
 ]);
 
+const knipLog = (...lines: string[]) =>
+  stepLog("//#knip", "", [...lines, "65 |   opts: RunOptions = {},"]);
+
+describe("Knip split", () => {
+  const file = "packages/tracker/src/shared/mentions.ts";
+  const second = "packages/media/src/client/startup/report-errors.ts";
+  const docs = batch(1, "README.md");
+  const stack = {
+    batchId: "MB-2",
+    members: [
+      { pr: 2, files: [file] },
+      { pr: 3, files: [second] },
+    ],
+  };
+  const other = batch(4, "packages/media/src/index.ts");
+  const types = [
+    "Unused exported types (2)",
+    `BacklinkEntityKind   type  ${file}:55:13`,
+    `MentionSourceStatus  type  ${file}:56:13`,
+  ];
+
+  test("uses an entire stack for unused types or files, never a culprit", () => {
+    for (const input of [
+      knipLog(...types),
+      knipLog("Unused files (1)", second),
+      knipLog("Unused files (2)", file, second),
+    ]) {
+      expect(classify(input, docs, stack, other)).toMatchObject({
+        kind: "split",
+        batchId: "MB-2",
+      });
+    }
+  });
+
+  test("keeps ordinary bisection for incomplete, mixed or ambiguous reports", () => {
+    for (const result of [
+      classify(knipLog(...types), docs, stack),
+      classify(knipLog(...types), docs, stack, batch(4, file)),
+      classify(knipLog(...types), docs, stack, {
+        batchId: "MB-4",
+        members: [{ pr: 4, files: null }],
+      }),
+      classify(knipLog("Unused files (2)", file), docs, stack, other),
+      classify(
+        knipLog("Unused files (2)", file, "packages/other/src/missing.ts"),
+        docs,
+        stack,
+        other,
+      ),
+      classify(
+        knipLog("Unused files (2)", file, second),
+        docs,
+        batch(2, file),
+        batch(4, second),
+      ),
+      classify(
+        knipLog(...types, "Unlisted dependencies (1)", "foo  package.json"),
+        docs,
+        stack,
+        other,
+      ),
+      classify(knipLog("Unused exported types (1)", file), docs, stack, other),
+      classifyTrainFailure({
+        steps: [step(knipLog(...types)), step(MEDIA_LINT)],
+        batches: [docs, stack, other],
+      }),
+    ])
+      expect(result.kind).toBe("bisect");
+  });
+});
+
 describe("script coverage split", () => {
   const threshold =
     "ERROR: Coverage for functions (89.64%) does not meet global threshold (90%)";

@@ -66,9 +66,10 @@ and a pass assembles again on the new main. Incident recovery keeps priority.
 On the first split of a non-incident train with at least three batches, the
 worker can suggest one batch to verify separately. All other batches stay
 together in their original order. Both groups run full CI. The hint comes
-from agreement across diagnostics, or from a root script coverage threshold
-failure when just one batch changed script sources. Coverage can change
-through imports, so the hint alone never rejects a batch. The worker and Hub
+from agreement across diagnostics, a root coverage failure when only one
+batch changed script sources, or a Knip report of unused files or exported
+types when one batch alone changed all named files. Changes to imports can
+affect any of these checks, so the hint never rejects a batch. The worker and Hub
 negotiate support on the claim request. Older versions, missing or ambiguous
 evidence, and all further splits use ordinary bisection.
 
