@@ -3,10 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import {
-  resolveVerifiedNode,
-  spawnManagedProcessGroup,
-} from "@shepherdjerred/script-kit/run-temporal-node.ts";
 
 function sanitizeWorkspace(value: string): string {
   return value.replaceAll("@", "").replaceAll("/", "__");
@@ -213,9 +209,14 @@ export async function runMutation(
   const repoRoot = dependencies.repositoryRoot ?? repositoryRoot;
   const workspaceDirectory = dependencies.workspaceDirectory ?? process.cwd();
   const environment = dependencies.environment ?? Bun.env;
-  const resolveNode = dependencies.resolveNode ?? resolveVerifiedNode;
+  let { resolveNode, spawnProcess } = dependencies;
+  if (resolveNode === undefined || spawnProcess === undefined) {
+    const scriptKit =
+      await import("@shepherdjerred/script-kit/run-temporal-node.ts");
+    resolveNode ??= scriptKit.resolveVerifiedNode;
+    spawnProcess ??= scriptKit.spawnManagedProcessGroup;
+  }
   const resolvePaths = dependencies.resolvePaths ?? resolveStrykerPaths;
-  const spawnProcess = dependencies.spawnProcess ?? spawnManagedProcessGroup;
 
   const packageJsonPath = path.join(workspaceDirectory, "package.json");
   const packageJson = WorkspacePackageSchema.parse(
