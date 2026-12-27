@@ -1,5 +1,28 @@
+import type { GitHubReleaseNote } from "@shepherdjerred/ops-clients/github.ts";
 import type { LookupTarget } from "./ranking-report.ts";
 import { z } from "zod";
+
+const RELEASE_ADVISORY_PATTERN =
+  /\b(?:CVE-\d{4}-\d{4,}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})\b/giu;
+
+function normalizeAdvisoryId(raw: string): string {
+  if (raw.toUpperCase().startsWith("CVE-")) return raw.toUpperCase();
+  return `GHSA-${raw.slice(5).toLowerCase()}`;
+}
+
+export function extractReleaseAdvisories(
+  releases: readonly GitHubReleaseNote[],
+): string[] {
+  const ids = new Set<string>();
+  for (const release of releases) {
+    for (const text of [release.name, release.body]) {
+      for (const match of text.matchAll(RELEASE_ADVISORY_PATTERN)) {
+        ids.add(normalizeAdvisoryId(match[0]));
+      }
+    }
+  }
+  return [...ids].sort((left, right) => left.localeCompare(right));
+}
 
 const OSV_QUERY_BATCH = "https://api.osv.dev/v1/querybatch";
 const QUERY_BATCH_SIZE = 100;

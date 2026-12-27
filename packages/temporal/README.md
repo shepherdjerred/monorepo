@@ -2541,8 +2541,9 @@ source capabilities do not establish production deployment or live acceptance.
 
 `renovate-ranking-daily` ranks the repository's dependency updates at 03:15
 Pacific. The repo worker runs a read-only Renovate CLI lookup on an exact
-`main` revision using the package rules in `renovate.json`. It checks release age
-and advisories and records the ranked snapshot in `renovate-ranking/v1/latest.json`.
+`main` revision using the package rules in `renovate.json`. It checks release age,
+OSV package advisories, and CVE/GHSA identifiers in in-range GitHub release notes
+and records the ranked snapshot in `renovate-ranking/v1/latest.json`.
 Hub shows the scan revision, lookup coverage, the last attempt, and the last
 usable snapshot when a scan fails.
 A failed command is reported by a fixed reason: no space left on device, killed
