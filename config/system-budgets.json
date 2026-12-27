@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 105261,
-        "modules": 513,
-        "transitivePairs": 7857,
-        "edgesPerModule": 2.94,
-        "exports": 2768,
+        "sourceLines": 105799,
+        "modules": 515,
+        "transitivePairs": 7871,
+        "edgesPerModule": 2.93,
+        "exports": 2786,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 24
       },
-      "reason": "Added --prune-selected option and validation on deploy start for guarded child-app reviewed pruning (AI-1319), on top of earlier Merge Train triage, incident sweep, and push gates."
+      "reason": "Requirement: report disk, inode, iowait, load, and process vitals from every workstation and safely fast-forward clean ~/git/monorepo main checkouts every 30m. Reuse: host-vitals.ts is at the 400-line cap-ratchet ceiling so platform probes live in host-vitals-probes.ts, and no existing daemon module syncs workstation main checkouts (in-cluster Temporal cannot access local checkouts). Deleted in exchange: removed duplicated readDarwinMemorySafely/readCpusSafely/readBatterySafely wrappers in host-vitals.ts and replaced 24/7 background SSH polling of all 4 workstations in packages/macos-machine-vitals with single-HTTP reads from this unified toolkit pipeline."
     },
     "packages/tracker": {
       "mode": "growing",
