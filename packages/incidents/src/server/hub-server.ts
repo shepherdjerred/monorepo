@@ -100,7 +100,7 @@ function createTrackerBacklinkSource(baseUrl: string): BacklinkSourceRunner {
   return {
     source: "tracker",
     fetch: async (target, limit, signal) => {
-      const url = `${origin}/api/mentions?ref=${encodeURIComponent(target.id)}&limit=${String(limit)}`;
+      const url = `${origin}/api/mentions?ref=${encodeURIComponent(target.id)}&limit=${String(limit)}&localOnly=1`;
       const response = await fetch(url, {
         headers: { accept: "application/json" },
         signal,
@@ -109,19 +109,7 @@ function createTrackerBacklinkSource(baseUrl: string): BacklinkSourceRunner {
         throw new Error(`Tracker returned HTTP ${String(response.status)}`);
       }
       const parsed = BacklinksResultSchema.parse(await response.json());
-      const failed = parsed.sources.filter(
-        (source) => source.status === "unavailable",
-      );
-      if (failed.length > 0 && parsed.items.length === 0) {
-        throw new Error(
-          failed
-            .map(
-              (source) => `${source.source}: ${source.error ?? "unavailable"}`,
-            )
-            .join("; "),
-        );
-      }
-      return parsed.items;
+      return { items: parsed.items, sources: parsed.sources };
     },
   };
 }

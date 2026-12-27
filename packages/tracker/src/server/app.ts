@@ -48,6 +48,15 @@ function reportProcedureError({
     );
 }
 
+function parseBooleanQuery(
+  raw: string | undefined,
+): boolean | string | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === "1" || raw === "true") return true;
+  if (raw === "0" || raw === "false") return false;
+  return raw;
+}
+
 function registerMentionsRoute(app: Hono, options: AppOptions): Mentions {
   const mentions = options.mentions ?? new Mentions(options.issues.database);
   app.get("/api/mentions", async (c) => {
@@ -55,6 +64,7 @@ function registerMentionsRoute(app: Hono, options: AppOptions): Mentions {
     const parsed = MentionsInputSchema.safeParse({
       ref: c.req.query("ref") ?? "",
       ...(rawLimit === undefined ? {} : { limit: Number(rawLimit) }),
+      localOnly: parseBooleanQuery(c.req.query("localOnly")),
     });
     if (!parsed.success) {
       return c.json(

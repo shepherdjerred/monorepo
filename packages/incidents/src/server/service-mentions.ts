@@ -43,9 +43,13 @@ export function createMentionsQuery(options: ServiceOptions) {
           .slice(0, limit);
       },
     };
+    const runners =
+      input.localOnly === true
+        ? [localSource]
+        : [localSource, ...(options.backlinkSources ?? [])];
     return aggregateBacklinkSources(
       target,
-      [localSource, ...(options.backlinkSources ?? [])],
+      runners,
       input.limit,
       options.backlinkTimeoutMs,
     );

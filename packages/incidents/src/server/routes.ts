@@ -137,9 +137,20 @@ export function registerIncidentRoutes(
 
   app.get("/mentions", async (context) => {
     const rawLimit = context.req.query("limit");
+    const rawLocalOnly = context.req.query("localOnly");
     const parsed = MentionsInputSchema.safeParse({
       ref: context.req.query("ref") ?? "",
       ...(rawLimit === undefined ? {} : { limit: Number(rawLimit) }),
+      ...(rawLocalOnly === undefined
+        ? {}
+        : {
+            localOnly:
+              rawLocalOnly === "1" || rawLocalOnly === "true"
+                ? true
+                : rawLocalOnly === "0" || rawLocalOnly === "false"
+                  ? false
+                  : rawLocalOnly,
+          }),
     });
     if (!parsed.success) {
       return context.json(

@@ -252,3 +252,101 @@ describe("tracker read-time backlinks (D17)", () => {
     ]);
   });
 });
+
+describe("tracker cross-service backlinks (D17)", () => {
+  it("skips remote sources when localOnly is true to prevent recursive aggregation", async () => {
+    const remoteFetch = vi.fn().mockResolvedValue([]);
+    const mentions = new Mentions(mockStore(), {
+      extraSources: [{ source: "incidents", fetch: remoteFetch }],
+    });
+
+    const result = await mentions.byRef({
+      ref: "AI-2042",
+      limit: 50,
+      localOnly: true,
+    });
+
+    expect(remoteFetch).not.toHaveBeenCalled();
+    expect(result.sources.map((s) => s.source)).toEqual([
+      "tracker-issues",
+      "tracker-forum",
+    ]);
+  });
+
+  it("passes localOnly=1 to incidents HTTP source and preserves partial upstream unavailable statuses", async () => {
+    const seenUrls: string[] = [];
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (target) => {
+        seenUrls.push(target instanceof Request ? target.url : String(target));
+        const payload = {
+          ref: "AI-2042",
+          kind: "tracker-issue",
+          items: [
+            {
+              identifier: "INC-9",
+              kind: "incident",
+              title: "Partial outage",
+              status: "investigating",
+              url: "https://hub.tailnet-1a49.ts.net/incidents/INC-9",
+              reasons: ["mention"],
+              snippet: "Linked to AI-2042",
+              updatedAt: "2026-12-26T20:30:00.000Z",
+            },
+          ],
+          sources: [
+            {
+              source: "incidents",
+              status: "ok",
+              items: [
+                {
+                  identifier: "INC-9",
+                  kind: "incident",
+                  title: "Partial outage",
+                  status: "investigating",
+                  url: "https://hub.tailnet-1a49.ts.net/incidents/INC-9",
+                  reasons: ["mention"],
+                  snippet: "Linked to AI-2042",
+                  updatedAt: "2026-12-26T20:30:00.000Z",
+                },
+              ],
+            },
+            {
+              source: "incidents-archive",
+              status: "unavailable",
+              error: "archive read replica offline",
+              items: [],
+            },
+          ],
+        };
+        return Response.json(payload);
+      });
+
+    try {
+      const mentions = new Mentions(mockStore(), {
+        incidentsApiUrl: "https://hub.tailnet-1a49.ts.net/api/incidents",
+      });
+
+      const result = await mentions.byRef({ ref: "AI-2042", limit: 50 });
+
+      expect(seenUrls).toHaveLength(1);
+      const url = new URL(seenUrls[0] ?? "");
+      expect(url.pathname).toBe("/api/incidents/mentions");
+      expect(url.searchParams.get("localOnly")).toBe("1");
+
+      expect(result.items.map((item) => item.identifier)).toContain("INC-9");
+      expect(result.sources).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ source: "incidents", status: "ok" }),
+          expect.objectContaining({
+            source: "incidents-archive",
+            status: "unavailable",
+            error: "archive read replica offline",
+          }),
+        ]),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});

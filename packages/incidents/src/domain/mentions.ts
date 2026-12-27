@@ -168,13 +168,20 @@ export function evaluateIncidentCandidate(
   };
 }
 
+type BacklinkSourceFetchResult =
+  | readonly BacklinkItem[]
+  | {
+      readonly items: readonly BacklinkItem[];
+      readonly sources: readonly MentionSourceResult[];
+    };
+
 export type BacklinkSourceRunner = {
   readonly source: string;
   readonly fetch: (
     target: EntityRef,
     limit: number,
     signal: AbortSignal,
-  ) => Promise<readonly BacklinkItem[]>;
+  ) => Promise<BacklinkSourceFetchResult>;
 };
 
 const DEFAULT_BACKLINK_TIMEOUT_MS = 2500;
@@ -184,7 +191,10 @@ async function runSource(
   target: EntityRef,
   limit: number,
   timeoutMs: number,
-): Promise<MentionSourceResult> {
+): Promise<{
+  readonly items: readonly BacklinkItem[];
+  readonly sources: readonly MentionSourceResult[];
+}> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_resolve, reject) => {
@@ -194,25 +204,38 @@ async function runSource(
     }, timeoutMs);
   });
   try {
-    const items = await Promise.race([
+    const found = await Promise.race([
       runner.fetch(target, limit, controller.signal),
       timeoutPromise,
     ]);
-    return {
-      source: runner.source,
-      status: "ok",
-      items: [...items],
-    };
+    if (!("items" in found)) {
+      const items = [...found];
+      return {
+        items,
+        sources: [{ source: runner.source, status: "ok", items }],
+      };
+    }
+    const items = [...found.items];
+    const sources =
+      found.sources.length > 0
+        ? [...found.sources]
+        : [{ source: runner.source, status: "ok" as const, items }];
+    return { items, sources };
   } catch (error: unknown) {
     const message =
       error instanceof Error && error.message !== ""
         ? error.message
         : "Source query failed";
     return {
-      source: runner.source,
-      status: "unavailable",
-      error: message,
       items: [],
+      sources: [
+        {
+          source: runner.source,
+          status: "unavailable",
+          error: message,
+          items: [],
+        },
+      ],
     };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
@@ -230,13 +253,13 @@ export async function aggregateBacklinkSources(
   limit: number,
   timeoutMs = DEFAULT_BACKLINK_TIMEOUT_MS,
 ): Promise<BacklinksResult> {
-  const sources = await Promise.all(
+  const settled = await Promise.all(
     runners.map((runner) => runSource(runner, target, limit, timeoutMs)),
   );
+  const sources = settled.flatMap((entry) => entry.sources);
   const merged = new Map<string, BacklinkItem>();
-  for (const source of sources) {
-    if (source.status !== "ok") continue;
-    for (const item of source.items) {
+  for (const entry of settled) {
+    for (const item of entry.items) {
       const existing = merged.get(item.identifier);
       if (existing === undefined) {
         merged.set(item.identifier, item);

@@ -48,6 +48,7 @@ export const BacklinksResultSchema = z.strictObject({
 export const MentionsInputSchema = z.strictObject({
   ref: z.string().trim().min(1).max(200),
   limit: z.number().int().min(1).max(200).default(50),
+  localOnly: z.boolean().optional(),
 });
 
 export type BacklinkMatchReason = z.infer<typeof BacklinkMatchReasonSchema>;
@@ -93,13 +94,20 @@ export function extractMentionSnippet(
   return `${left > 0 ? "…" : ""}${collapsed}${right < body.length ? "…" : ""}`;
 }
 
+type BacklinkSourceFetchResult =
+  | readonly BacklinkItem[]
+  | {
+      readonly items: readonly BacklinkItem[];
+      readonly sources: readonly MentionSourceResult[];
+    };
+
 export type BacklinkSourceRunner = {
   readonly source: string;
   readonly fetch: (
     target: EntityRef,
     limit: number,
     signal: AbortSignal,
-  ) => Promise<readonly BacklinkItem[]>;
+  ) => Promise<BacklinkSourceFetchResult>;
 };
 
 export const DEFAULT_BACKLINK_TIMEOUT_MS = 2500;
@@ -109,7 +117,10 @@ async function settleSource(
   target: EntityRef,
   limit: number,
   timeoutMs: number,
-): Promise<MentionSourceResult> {
+): Promise<{
+  readonly items: readonly BacklinkItem[];
+  readonly sources: readonly MentionSourceResult[];
+}> {
   const signal = AbortSignal.timeout(timeoutMs);
   const onAbort = new Promise<never>((_resolve, reject) => {
     signal.addEventListener(
@@ -121,20 +132,37 @@ async function settleSource(
     );
   });
   try {
-    const found = await Promise.race([
+    const settled = await Promise.race([
       runner.fetch(target, limit, signal),
       onAbort,
     ]);
-    return { source: runner.source, status: "ok", items: [...found] };
+    if ("items" in settled) {
+      const items = [...settled.items];
+      const sources =
+        settled.sources.length === 0
+          ? [{ source: runner.source, status: "ok" as const, items }]
+          : [...settled.sources];
+      return { items, sources };
+    }
+    const items = [...settled];
+    return {
+      items,
+      sources: [{ source: runner.source, status: "ok", items }],
+    };
   } catch (error: unknown) {
     return {
-      source: runner.source,
-      status: "unavailable",
-      error:
-        error instanceof Error && error.message !== ""
-          ? error.message
-          : "Source unavailable",
       items: [],
+      sources: [
+        {
+          source: runner.source,
+          status: "unavailable",
+          error:
+            error instanceof Error && error.message !== ""
+              ? error.message
+              : "Source unavailable",
+          items: [],
+        },
+      ],
     };
   }
 }
@@ -149,12 +177,12 @@ export async function aggregateBacklinkSources(
   limit: number,
   timeoutMs = DEFAULT_BACKLINK_TIMEOUT_MS,
 ): Promise<BacklinksResult> {
-  const sources = await Promise.all(
+  const settled = await Promise.all(
     runners.map((runner) => settleSource(runner, target, limit, timeoutMs)),
   );
+  const sources = settled.flatMap((entry) => entry.sources);
   const byId = new Map<string, BacklinkItem>();
-  for (const entry of sources) {
-    if (entry.status !== "ok") continue;
+  for (const entry of settled) {
     for (const item of entry.items) {
       const prior = byId.get(item.identifier);
       if (prior === undefined) {

@@ -73,6 +73,7 @@ function buildIncidentsHttpSource(baseUrl: string): BacklinkSourceRunner {
       const params = new URLSearchParams({
         ref: target.id,
         limit: String(limit),
+        localOnly: "1",
       });
       const res = await fetch(`${base}/mentions?${params.toString()}`, {
         headers: { accept: "application/json" },
@@ -80,11 +81,7 @@ function buildIncidentsHttpSource(baseUrl: string): BacklinkSourceRunner {
       });
       if (!res.ok) throw new Error(`HTTP ${String(res.status)} from incidents`);
       const data = BacklinksResultSchema.parse(await res.json());
-      const down = data.sources.filter((s) => s.status === "unavailable");
-      if (down.length > 0 && data.items.length === 0) {
-        throw new Error(down.map((s) => s.error ?? s.source).join("; "));
-      }
-      return data.items;
+      return { items: data.items, sources: data.sources };
     },
   };
 }
@@ -251,6 +248,7 @@ export class Mentions {
   async byRef(input: {
     readonly ref: string;
     readonly limit: number;
+    readonly localOnly?: boolean | undefined;
   }): Promise<BacklinksResult> {
     const target = normalizeMentionRef(input.ref);
     if (target === null) {
@@ -270,7 +268,7 @@ export class Mentions {
         fetch: (ref, limit) =>
           queryForumBacklinks(this.store, ref, limit, this.origin),
       },
-      ...this.extraSources,
+      ...(input.localOnly === true ? [] : this.extraSources),
     ];
     return aggregateBacklinkSources(
       target,

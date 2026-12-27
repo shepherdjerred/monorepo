@@ -46,5 +46,6 @@ export const MentionsInputSchema = z
   .object({
     ref: z.string().trim().min(1).max(200),
     limit: z.number().int().min(1).max(200).default(50),
+    localOnly: z.boolean().optional(),
   })
   .strict();

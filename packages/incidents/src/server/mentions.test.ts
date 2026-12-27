@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   aggregateBacklinkSources,
   normalizeMentionRef,
@@ -8,6 +8,7 @@ import {
 import { staticIncidentsFlags } from "#infrastructure/flags.ts";
 import { createInMemoryIncidentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createIncidentEventBus } from "#server/event-bus.ts";
+import { createIncidentsHubServer } from "#server/hub-server.ts";
 import { registerIncidentRoutes } from "#server/routes.ts";
 import { createIncidentsService } from "#server/service.ts";
 import {
@@ -245,5 +246,116 @@ describe("incidents read-time backlinks service and routes (D17)", () => {
 
     const bad = await app.request(`/mentions?ref=${UTF8_TOKEN}`);
     expect(bad.status).toBe(400);
+  });
+});
+
+describe("incidents cross-service backlinks (D17)", () => {
+  it("skips remote backlink sources when localOnly=1 is passed over HTTP", async () => {
+    const remoteFetch = vi.fn().mockResolvedValue([]);
+    const { service, bus } = makeService([
+      { source: "tracker", fetch: remoteFetch },
+    ]);
+    const app = new Hono();
+    registerIncidentRoutes(app, {
+      service,
+      bus,
+      webhookToken: undefined,
+      opsIngestToken: undefined,
+      heartbeatMs: 8000,
+    });
+
+    const res = await app.request("/mentions?ref=AI-2042&localOnly=1");
+    expect(res.status).toBe(200);
+    const body = BacklinksResultSchema.parse(await res.json());
+    expect(remoteFetch).not.toHaveBeenCalled();
+    expect(body.sources.map((s) => s.source)).toEqual(["incidents"]);
+  });
+
+  it("passes localOnly=1 to Tracker HTTP source and preserves partial upstream unavailable statuses", async () => {
+    const requestedUrls: string[] = [];
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        requestedUrls.push(
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url,
+        );
+        return Response.json({
+          ref: "INC-42",
+          kind: "incident",
+          items: [
+            {
+              identifier: "AI-10",
+              kind: "tracker-issue",
+              title: "Fix outage",
+              status: "In Progress",
+              url: "https://tracker.tailnet-1a49.ts.net/issues/AI-10",
+              reasons: ["mention"],
+              snippet: "Tracking INC-42",
+              updatedAt: "2026-12-26T20:00:00.000Z",
+            },
+          ],
+          sources: [
+            {
+              source: "tracker-issues",
+              status: "ok",
+              items: [
+                {
+                  identifier: "AI-10",
+                  kind: "tracker-issue",
+                  title: "Fix outage",
+                  status: "In Progress",
+                  url: "https://tracker.tailnet-1a49.ts.net/issues/AI-10",
+                  reasons: ["mention"],
+                  snippet: "Tracking INC-42",
+                  updatedAt: "2026-12-26T20:00:00.000Z",
+                },
+              ],
+            },
+            {
+              source: "tracker-forum",
+              status: "unavailable",
+              error: "forum pool exhausted",
+              items: [],
+            },
+          ],
+        });
+      });
+
+    try {
+      const server = createIncidentsHubServer({
+        repository: createInMemoryIncidentsRepository(),
+        flags: staticIncidentsFlags(),
+        trackerUrl: "https://tracker.tailnet-1a49.ts.net",
+      });
+
+      const result = await server.service.mentions({
+        ref: "INC-42",
+        limit: 50,
+      });
+
+      expect(requestedUrls).toHaveLength(1);
+      const url = new URL(requestedUrls[0] ?? "");
+      expect(url.pathname).toBe("/api/mentions");
+      expect(url.searchParams.get("localOnly")).toBe("1");
+
+      expect(result.items.map((item) => item.identifier)).toContain("AI-10");
+      expect(result.sources).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ source: "incidents", status: "ok" }),
+          expect.objectContaining({ source: "tracker-issues", status: "ok" }),
+          expect.objectContaining({
+            source: "tracker-forum",
+            status: "unavailable",
+            error: "forum pool exhausted",
+          }),
+        ]),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
