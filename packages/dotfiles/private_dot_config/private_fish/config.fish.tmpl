@@ -71,7 +71,7 @@ set -gx ASTRO_DEV_BACKGROUND 0
 set -gx ASTRO_PREVIEW_BACKGROUND 0
 
 # CLI tool credentials (via 1Password) - only set if op CLI is available.
-# Brokered secrets (Grafana/ArgoCD/Discord/Bugsink/Cloudflare
+# Brokered secrets (Grafana/ArgoCD/Discord/Cloudflare
 # tokens) resolve via `toolkit` at call time and are scrubbed from agent
 # environments (see ~/.local/share/agent-bin/agent-exec); nothing is exported
 # for them here. Only the workstation renders secrets into files: agent hosts
@@ -81,7 +81,6 @@ set -gx ASTRO_PREVIEW_BACKGROUND 0
 {{ $renderSecrets := and (lookPath "op") (eq .profile "workstation") -}}
 {{ if $renderSecrets -}}
 set -gx GRAFANA_URL 'https://grafana.tailnet-1a49.ts.net'
-set -gx BUGSINK_URL 'https://bugsink.sjer.red'
 set -gx HASS_TOKEN '{{ onepasswordRead "op://yx6je6mgj2oiss6z5bm42h3cxy/y4c2gno3yrxcdcudaofbirmi4u/password" }}'
 set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
 # Dedicated local agent identities for toolkit discord. The user identity can
@@ -101,7 +100,6 @@ set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
 # Secrets not rendered: either 1Password CLI (op) is unavailable (install it
 # and run 'chezmoi apply') or this is an agent or assistant host
 set -gx GRAFANA_URL 'https://grafana.tailnet-1a49.ts.net'
-set -gx BUGSINK_URL 'https://bugsink.sjer.red'
 set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
 set -gx LOKI_ADDR 'https://loki.tailnet-1a49.ts.net'
 set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
