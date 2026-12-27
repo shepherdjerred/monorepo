@@ -27,6 +27,7 @@ import { dependencyClosure } from "./unhashed-reads.ts";
 /** Every Cargo.toml outside `sandbox/`, whose projects no task builds. */
 export async function readCargoManifests(
   files: readonly string[],
+  root = REPOSITORY,
 ): Promise<Manifests> {
   const manifests = files.filter(
     (file) =>
@@ -39,10 +40,7 @@ export async function readCargoManifests(
         async (file) =>
           [
             file,
-            parseManifest(
-              file,
-              await Bun.file(path.join(REPOSITORY, file)).text(),
-            ),
+            parseManifest(file, await Bun.file(path.join(root, file)).text()),
           ] as const,
       ),
     ),

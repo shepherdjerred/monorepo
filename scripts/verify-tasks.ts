@@ -35,6 +35,7 @@ export const VERIFY_TASKS = [
   "golangci-fmt",
   "swift-format",
   "check-rust-lints",
+  "check-cargo-path-locks",
   "knip",
   "gitleaks",
   "jscpd",

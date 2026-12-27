@@ -53,6 +53,13 @@ map or the known reads list also runs `bun run check-undeclared-readers`
 once in that checkout. This catches inputs a task hashes without being
 selected when those inputs change. Only a failing check runs again on main.
 
+`bun run check-cargo-path-locks` checks the lockfiles of workspaces that
+consume a local crate. For example, enabling a new dependency in a shared
+feature can require updates in several workspaces even when the crate's own
+lockfile is current. The check reads tracked manifests and lockfiles offline.
+It runs before push, in `train-gates` for attribution, and in verification.
+Cargo still validates the full resolution with `--locked` during the build.
+
 The local pre-commit guidance check inspects staged guidance files and adapters.
 It skips commits that stage no guidance changes, and compares `~/AGENTS.md` only
 when `packages/dotfiles/AGENTS.md` itself is staged. Run
