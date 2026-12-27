@@ -94,7 +94,7 @@ export async function triageFailedTrain(
       note:
         verdict.kind === "culprit"
           ? `. Likely culprit: #${String(verdict.pr)} (${evidence})`
-          : `. Coverage signal: ${evidence}`,
+          : `. Split suggestion: ${evidence}`,
       ...(canHint ? { isolateBatchId: verdict.batchId } : {}),
     };
   }
