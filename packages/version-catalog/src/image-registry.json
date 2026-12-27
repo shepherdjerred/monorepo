@@ -8,6 +8,7 @@
     { "name": "arcade", "visibility": "private" },
     { "name": "alert-dashboard", "visibility": "private" },
     { "name": "analytics", "visibility": "private" },
+    { "name": "antispam", "visibility": "private" },
     { "name": "artifacts", "visibility": "private" },
     { "name": "browser", "visibility": "private" },
     { "name": "buildkitd", "visibility": "private" },
