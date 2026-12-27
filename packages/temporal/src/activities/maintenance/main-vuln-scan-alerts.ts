@@ -140,6 +140,14 @@ async function upsertActiveFindings(params: {
       // Intentionally omit `status` so existing `accepted_risk` / `false_positive`
       // decisions in Hub Security are preserved across daily scans.
     });
+    if (saved.status === "fixed") {
+      await params.client.updateFinding({
+        actor: TRIVY_SYNC_ACTOR,
+        ref: saved.id,
+        status: "open",
+        commit: params.repoSha,
+      });
+    }
     syncedCount += 1;
     const isSuppressed = SUPPRESSED_STATUSES.has(saved.status);
     if (isSuppressed) {
@@ -167,20 +175,31 @@ async function markVanishedFindingsFixed(params: {
   readonly repoSha: string;
   readonly activeFingerprints: ReadonlySet<string>;
   readonly warnings: readonly string[] | undefined;
-}): Promise<void> {
+  readonly clusterInventoryUnavailable: boolean;
+}): Promise<number> {
   const existingOpen = await params.client.listFindings({
     projectSlug: MONOREPO_PROJECT_SLUG,
     statuses: ["open", "in_progress"],
     limit: 500,
   });
+  let retainedCriticalCount = 0;
   for (const existing of existingOpen) {
     const fp = existing.fingerprint;
     if (
       fp === null ||
       !isTrivyFingerprint(fp) ||
-      params.activeFingerprints.has(fp) ||
-      isImageRepoWarned(fp, params.warnings)
+      params.activeFingerprints.has(fp)
     ) {
+      continue;
+    }
+    const imageScopeSkipped =
+      fp.startsWith("trivy:img:") &&
+      (params.clusterInventoryUnavailable ||
+        isImageRepoWarned(fp, params.warnings));
+    if (imageScopeSkipped) {
+      if (existing.severity === "critical") {
+        retainedCriticalCount += 1;
+      }
       continue;
     }
     await params.client.updateFinding({
@@ -190,6 +209,7 @@ async function markVanishedFindingsFixed(params: {
       commit: params.repoSha,
     });
   }
+  return retainedCriticalCount;
 }
 
 export type SyncMainVulnFindingsDependencies = {
@@ -281,15 +301,17 @@ export async function syncMainVulnFindingsToHubSecurity(
     byFingerprint,
   });
 
-  await markVanishedFindingsFixed({
+  const retainedCriticalCount = await markVanishedFindingsFixed({
     client,
     repoSha: result.repoSha,
     activeFingerprints: new Set(byFingerprint.keys()),
     warnings: result.warnings,
+    clusterInventoryUnavailable: input.clusterInventoryUnavailable ?? false,
   });
 
   return {
     ...counts,
+    activeCriticalCount: counts.activeCriticalCount + retainedCriticalCount,
     hubSynced: true,
   };
 }

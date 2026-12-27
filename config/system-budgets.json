@@ -816,11 +816,11 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 201723,
-        "modules": 1274,
-        "transitivePairs": 19598,
+        "sourceLines": 201758,
+        "modules": 1276,
+        "transitivePairs": 19368,
         "edgesPerModule": 3.06,
-        "exports": 5720,
+        "exports": 5730,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 36

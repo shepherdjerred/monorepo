@@ -47,6 +47,7 @@ export type MainVulnScanResult = {
 export type SyncMainVulnFindingsInput = {
   result: MainVulnScanResult;
   remediation?: ReportRemediationV1;
+  clusterInventoryUnavailable?: boolean;
 };
 
 export type SyncMainVulnFindingsResult = {

@@ -34,6 +34,11 @@ function prCoversVulnerabilityGroup(
   const pkgSlug = pkgLower.replaceAll("/", "-").replace(/^@/u, "");
   const vulnLower = group.vulnerabilityId.toLowerCase();
 
+  const pkgWordPattern = new RegExp(
+    `(?:^|[^a-z0-9@/_-])${escapeRegExp(pkgLower)}(?:$|[^a-z0-9/_-])`,
+    "iu",
+  );
+
   const isTrivyRemediationPr =
     titleLower.includes("remediate trivy") ||
     headLower.includes("vuln-remediation");
@@ -41,11 +46,7 @@ function prCoversVulnerabilityGroup(
     if (bodyLower.trim() === "") {
       return true;
     }
-    return (
-      bodyLower.includes(pkgLower) ||
-      bodyLower.includes(vulnLower) ||
-      group.targets.some((target) => bodyLower.includes(target.toLowerCase()))
-    );
+    return bodyLower.includes(vulnLower) || pkgWordPattern.test(bodyLower);
   }
 
   const isRenovatePr =
@@ -54,10 +55,6 @@ function prCoversVulnerabilityGroup(
     titleLower.startsWith("chore(deps):") ||
     titleLower.startsWith("fix(deps):");
   if (isRenovatePr) {
-    const pkgWordPattern = new RegExp(
-      `(?:^|[^a-z0-9@/_-])${escapeRegExp(pkgLower)}(?:$|[^a-z0-9/_-])`,
-      "iu",
-    );
     return (
       pkgWordPattern.test(titleLower) ||
       headLower.includes(pkgSlug) ||

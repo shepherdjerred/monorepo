@@ -203,7 +203,8 @@ describe("syncMainVulnFindingsToHubSecurity", () => {
     );
 
     expect(summary).toEqual({
-      activeCriticalCount: 1,
+      // 1 active CRITICAL from this run + 1 retained warned CRITICAL image finding.
+      activeCriticalCount: 2,
       suppressedCriticalCount: 1,
       syncedCount: 3,
       suppressedFingerprints: ["trivy:fs:CVE-2026-2:accepted-pkg:bun.lock"],

@@ -91,11 +91,14 @@ function formatRemediationError(error: unknown): ReportRemediationV1 {
 
 async function runDailyMainVulnScan(startedAt: string): Promise<void> {
   let clusterImages: ClusterImageRef[];
+  let clusterInventoryUnavailable = false;
   try {
     clusterImages = await listRunningClusterImages();
   } catch {
-    // Degrade gracefully to FS-only scanning if cluster inventory is unavailable.
+    // Degrade gracefully to FS-only scanning if cluster inventory is unavailable,
+    // while signaling incomplete image coverage so open image findings are preserved.
     clusterImages = [];
+    clusterInventoryUnavailable = true;
   }
 
   let result: MainVulnScanResult;
@@ -114,6 +117,7 @@ async function runDailyMainVulnScan(startedAt: string): Promise<void> {
 
   const syncResult = await alertActivities.syncMainVulnFindingsToHubSecurity({
     result,
+    clusterInventoryUnavailable,
   });
 
   const suppressedSet = new Set(syncResult.suppressedFingerprints);
