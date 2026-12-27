@@ -8,6 +8,7 @@ import { TvFileIdentityEvidenceV2Schema } from "#shared/acquisition/tv-file-evid
 import { FilePlanEntrySchema } from "#shared/file-plan.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { fileIdentityEvidence, assertFileIdentity } from "./evidence.ts";
+import { isSampleOrExtraFile } from "./inspection.ts";
 
 const leaf = "28921559-38cb-4a54-85fb-63cc9f12c790";
 const series = "131ed072-93ce-44af-abcf-509ba57b928e";
@@ -207,4 +208,18 @@ test("the original movie schema remains an extendable v1 object with literal mov
     parsedCoordinates: { kind: "movie" },
     coverage: [leaf],
   });
+});
+
+test("sample and extra filtering keeps a main feature inside a combined Movie and Sample directory", () => {
+  expect(
+    isSampleOrExtraFile("Release/Movie and Sample/Example Movie (2002).mkv"),
+  ).toBe(false);
+  expect(
+    isSampleOrExtraFile(
+      "Release/Movie and Sample/Example Movie (2002) sample.mkv",
+    ),
+  ).toBe(true);
+  expect(isSampleOrExtraFile("Release/Sample/Example Movie.mkv")).toBe(true);
+  expect(isSampleOrExtraFile("Release/Extras/Deleted Scene.mkv")).toBe(true);
+  expect(isSampleOrExtraFile("Release/Featurettes/Making Of.mkv")).toBe(true);
 });

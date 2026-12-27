@@ -44,6 +44,23 @@ export function assertInspectionPlanPresent(
     throw new FileGuardError("staging_plan_required");
 }
 
+const EXTRA_DIRECTORY = /^(?:samples?|extras?|featurettes?|trailers?)$/iu;
+const EXTRA_FILENAME =
+  /(?:^|[._ -])(?:sample|extras|featurettes|trailer)(?:[._ -]|$)/iu;
+
+/**
+ * Excludes sample/extra videos without dropping a main feature whose parent
+ * folder happens to mention both (for example `Movie and Sample/Movie.mkv`).
+ */
+export function isSampleOrExtraFile(relativePath: string): boolean {
+  const segments = relativePath.split(/[\\/]+/u).filter(Boolean);
+  const fileName = segments.pop() ?? "";
+  return (
+    segments.some((segment) => EXTRA_DIRECTORY.test(segment)) ||
+    EXTRA_FILENAME.test(fileName)
+  );
+}
+
 /**
  * The videos of a download that belong to what was asked for. A season pack can
  * end with a special under an ordinary number: Amazon sells "The Abominable
@@ -60,9 +77,7 @@ export async function requestedFiles(
   const files = downloaded.filter(
     (file) =>
       /\.(?:mkv|mp4|m4v|avi)$/iu.test(file.name) &&
-      !/(?:^|[/._ -])(?:sample|extras|featurettes|trailer)(?:[/._ -]|$)/iu.test(
-        file.name,
-      ),
+      !isSampleOrExtraFile(file.name),
   );
   if (raw === null) return files;
   const { canonical } = DefaultAcquisitionIdentitySchema.parse(raw);

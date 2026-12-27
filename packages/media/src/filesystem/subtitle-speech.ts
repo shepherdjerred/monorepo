@@ -95,7 +95,7 @@ export async function measureSubtitleSpeech(
       const stat = await lstat(output);
       if (
         !stat.isFile() ||
-        stat.size > 8 * 1024 * 1024 ||
+        stat.size > 32 * 1024 * 1024 ||
         (await realpath(output)) !== output
       )
         throw new Error("Invalid synchronized subtitle output");

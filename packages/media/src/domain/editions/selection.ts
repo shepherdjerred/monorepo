@@ -15,9 +15,19 @@ export function evaluateDefaultCut(input: {
   const members = (input.members ?? []).map((item) => item.conclusion);
   const proposed = [input.candidate.conclusion, ...members];
   const reasons = new Set<CutReason>();
-  if (current.some((item) => item.kind !== "standard_unmarked"))
+  if (
+    current.some(
+      (item) =>
+        item.kind !== "standard_unmarked" &&
+        !(item.kind === "named" && item.cut === "theatrical_cut"),
+    )
+  )
     reasons.add("edition_current_requires_classification");
-  if (proposed.some((item) => item.kind === "named"))
+  if (
+    proposed.some(
+      (item) => item.kind === "named" && item.cut !== "theatrical_cut",
+    )
+  )
     reasons.add("edition_candidate_incompatible");
   if (proposed.some((item) => item.kind === "ambiguous"))
     reasons.add("edition_evidence_ambiguous");

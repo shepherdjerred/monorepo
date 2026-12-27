@@ -64,12 +64,19 @@ describe("media inspection", () => {
     expect(media.streams[0]?.height).toBe(1080);
   });
   it("extracts only an explicitly mapped text subtitle stream", async () => {
+    let seenMaxBytes = 0;
     await expect(
       extractEmbeddedSubtitle(
         { path: "/fixture/video.mkv", streamIndex: 3, codec: "ass" },
-        { run: runMockFfmpeg },
+        {
+          run: (tool, args, options) => {
+            seenMaxBytes = options.maxBytes;
+            return runMockFfmpeg(tool, args, options);
+          },
+        },
       ),
     ).resolves.toMatchObject({ format: "ass" });
+    expect(seenMaxBytes).toBe(32 * 1024 * 1024);
     await expect(
       extractEmbeddedSubtitle(
         {

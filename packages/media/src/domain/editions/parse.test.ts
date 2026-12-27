@@ -284,4 +284,14 @@ test("default selection protects current provenance and whole-pack conflicts ind
   expect(
     evaluateDefaultCut({ candidate: extended, current: [] }).accepted,
   ).toBe(false);
+  expect(
+    evaluateDefaultCut({ candidate: theatrical, current: [] }).accepted,
+  ).toBe(true);
+  expect(
+    evaluateDefaultCut({
+      candidate: unmarked,
+      current: [],
+      members: [theatrical],
+    }).accepted,
+  ).toBe(true);
 });
