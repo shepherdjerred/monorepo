@@ -8,6 +8,7 @@ import {
   findChromeForTesting,
   findOwnedChrome,
 } from "#engine/chromium.ts";
+import { probeChromiumVersion } from "#engine/chromium-version.ts";
 
 async function install(
   cache: string,
@@ -77,5 +78,22 @@ describe("browser discovery", () => {
     expect(report.ok).toBe(false);
     expect(report.checks).toHaveLength(1);
     expect(report.checks[0]?.detail).toContain("run `toolkit browser setup`");
+  });
+
+  it("reads the Windows version manifest instead of launching chrome.exe", async () => {
+    const installed = await install(
+      dir,
+      "chromium-1248",
+      "chrome-win64/chrome.exe",
+    );
+    await writeFile(
+      path.join(path.dirname(installed), "156.0.8078.4.manifest"),
+      "<assembly/>",
+    );
+    await writeFile(
+      path.join(path.dirname(installed), "155.0.7000.1.manifest"),
+      "<assembly/>",
+    );
+    expect(await probeChromiumVersion(installed, "win32")).toBe("156.0.8078.4");
   });
 });
