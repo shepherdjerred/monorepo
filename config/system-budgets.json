@@ -368,16 +368,16 @@
     "packages/homelab/src/cdk8s": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 70760,
-        "modules": 545,
-        "transitivePairs": 16082,
-        "edgesPerModule": 3.4,
-        "exports": 1614,
+        "sourceLines": 70597,
+        "modules": 551,
+        "transitivePairs": 16063,
+        "edgesPerModule": 3.38,
+        "exports": 1628,
         "entryPoints": 0,
         "versionedIds": 8,
-        "workspaceDeps": 11
+        "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "Per-workload gateway keys are sourced from @shepherdjerred/llm-policy so cdk8s mounts each workload secret by its canonical name."
     },
     "packages/incidents": {
       "mode": "growing",
@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 201758,
-        "modules": 1276,
-        "transitivePairs": 19368,
+        "sourceLines": 202239,
+        "modules": 1278,
+        "transitivePairs": 19424,
         "edgesPerModule": 3.06,
-        "exports": 5730,
+        "exports": 5744,
         "entryPoints": 0,
         "versionedIds": 89,
-        "workspaceDeps": 36
+        "workspaceDeps": 37
       },
-      "reason": "Unified daily Trivy FS + cluster image vuln scan, Hub Security sync, and OSV severity fast-track (Wave 1 security hardening)."
+      "reason": "A worker takes one gateway key per workload, and @shepherdjerred/llm-policy owns the workload names, so Temporal depends on that package."
     },
     "packages/test-engine": {
       "mode": "growing",

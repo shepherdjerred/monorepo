@@ -11,7 +11,7 @@ import {
 import {
   agentTaskProviderSecretTokens,
   agentTaskSecretTokens,
-  envForTrustedAgent,
+  envForProvider,
   llmChildEnvironment,
 } from "#activities/agent/agent-task-env.ts";
 import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
@@ -88,10 +88,12 @@ describe("a worker that holds two workload keys", () => {
     expect(codexApiAuth("deps-summary", env)).toMatchObject({
       apiKey: "shared-gateway-key",
     });
-    expect(JSON.stringify(envForTrustedAgent({}, env))).not.toMatch(/-key"/u);
+    expect(JSON.stringify(envForProvider("codex", tmpdir(), env))).not.toMatch(
+      /-key"/u,
+    );
     // Even a worker that never took its keys must not hand them to an agent.
     expect(
-      JSON.stringify(envForTrustedAgent({}, workerEnvironment())),
+      JSON.stringify(envForProvider("codex", tmpdir(), workerEnvironment())),
     ).not.toMatch(/-key"/u);
   });
 
