@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { parse } from "yaml";
 import { UpstreamLookupError } from "#src/errors.ts";
 import {
@@ -7,6 +7,10 @@ import {
   lastSuccessfulCommit,
 } from "#src/woodpecker-api.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
+import { BROWSER_WORKFLOWS } from "#src/pipeline/lanes/playwright.ts";
+import { pipelineComparison } from "#src/pipeline/merge/proposal.ts";
+import { PipelineSchema } from "#src/schemas.ts";
+import fixture from "./fixtures/woodpecker-v3.18.1-config-request.json" with { type: "json" };
 import { emitWorkflow } from "#src/pipeline/emit.ts";
 import { TEST_IDENTITY, TEST_IMAGES as IMAGES } from "./identity.ts";
 
@@ -87,6 +91,65 @@ describe("last successful commit", () => {
 });
 
 describe("changed base injection", () => {
+  test("only the default branch push may advance browser selection, independently of the graph diff", async () => {
+    const browserBase = vi.fn(async () => "b".repeat(40));
+    const compareChangedFiles = vi.fn(async () => ["bun.lock"]);
+    const base = "a".repeat(40);
+    const lookups = {
+      browserBase,
+      compareChangedFiles,
+      changedBase: async () => base,
+      verifyBase: async () => base,
+      imageReleaseBase: async () => ({ commit: base, pipelineNumber: 1 }),
+      publicKey: async () => {
+        throw new Error("unexpected signing lookup");
+      },
+      imageFetcher: async () => {
+        throw new Error("unexpected image lookup");
+      },
+    };
+    const pr = PipelineSchema.parse(fixture.pipeline);
+    await pipelineComparison(pr, fixture.repo, lookups, {});
+    expect(browserBase).not.toHaveBeenCalled();
+    const main = { ...pr, event: "push", ref: "refs/heads/main" };
+    const result = await pipelineComparison(main, fixture.repo, lookups, {});
+    expect(browserBase).toHaveBeenCalledWith(
+      fixture.repo.id,
+      "main",
+      main.number,
+    );
+    expect(compareChangedFiles).toHaveBeenCalledWith(
+      "shepherdjerred/monorepo",
+      base,
+      main.commit,
+    );
+    expect(result.bases).toMatchObject({
+      changedBase: base,
+      browserBase: "b".repeat(40),
+    });
+  });
+
+  test("the browser proof reaches exactly three partitions and leaves release selection alone", () => {
+    const steps = buildPipelineSteps({
+      images: IMAGES,
+      changedBase: "release",
+      browserBase: "browser",
+      verifyBase: "verified",
+    });
+    const browserSteps = steps.filter(
+      (step) => step.environment?.["CI_BROWSER_BASE"] !== undefined,
+    );
+    expect(browserSteps.map((step) => step.key)).toEqual(BROWSER_WORKFLOWS);
+    for (const step of browserSteps) {
+      expect(step.environment).toMatchObject({
+        CI_BROWSER_BASE: "browser",
+        CI_CHANGED_BASE: "release",
+      });
+    }
+    expect(
+      steps.find((step) => step.key === "sites")?.environment,
+    ).toMatchObject({ CI_CHANGED_BASE: "release" });
+  });
   test("writes the resolved base into the step environment", () => {
     const [step] = buildPipelineSteps({
       images: IMAGES,
@@ -132,12 +195,73 @@ function server(
   };
 }
 
-describe("last commit with successful workflows", () => {
-  const options = {
-    baseUrl: "https://woodpecker.example.com",
-    token: "t",
-  };
+const options = {
+  baseUrl: "https://woodpecker.example.com",
+  token: "t",
+};
 
+describe("browser verification on a prior push", () => {
+  const push = {
+    number: 18,
+    branch: "main",
+    event: "push",
+    ref: "refs/heads/main",
+    commit: "a".repeat(40),
+    status: "running",
+  };
+  const workflows = BROWSER_WORKFLOWS.map((name) => ({
+    name,
+    state: "success",
+    children: [{ name, type: "commands", state: "success" }],
+  }));
+  function proof(detail: Record<string, unknown>, before = 19) {
+    return lastCommitWithSuccessfulWorkflows(7, "main", BROWSER_WORKFLOWS, {
+      ...options,
+      verifiedPushBefore: before,
+      fetchImpl: async (input) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (url.pathname.endsWith("/18"))
+          return jsonResponse({ ...push, workflows, ...detail });
+        expect(url.searchParams.get("event")).toBe("push");
+        return jsonResponse([push]);
+      },
+    });
+  }
+  test("can use a browser-green push while publication is still running", async () => {
+    await expect(proof({})).resolves.toBe(push.commit);
+    await expect(proof({}, 18)).resolves.toBeUndefined();
+  });
+  test.each([
+    { event: "manual" },
+    { branch: "feature" },
+    { ref: "refs/heads/feature" },
+    { number: 17 },
+    { commit: "b".repeat(40) },
+    { from_fork: true },
+    { status: "killed" },
+    { workflows: workflows.slice(1) },
+    { workflows: [...workflows, workflows[0]] },
+    {
+      workflows: workflows.map((workflow) => ({
+        ...workflow,
+        state: "failure",
+      })),
+    },
+    {
+      workflows: workflows.map((workflow) => ({ ...workflow, children: [] })),
+    },
+    {
+      workflows: workflows.map((workflow) => ({
+        ...workflow,
+        children: [{ name: workflow.name, type: "commands", state: "skipped" }],
+      })),
+    },
+  ])("rejects incomplete or mismatched push evidence %#", async (detail) => {
+    await expect(proof(detail)).resolves.toBeUndefined();
+  });
+});
+
+describe("last commit with successful workflows", () => {
   test("artifact reuse requires the complete producing pipeline to succeed", async () => {
     const fetchImpl = server(
       [

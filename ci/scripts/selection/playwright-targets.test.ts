@@ -305,6 +305,9 @@ describe("Playwright target selection", () => {
     for (const changedPath of [
       "ci/ci-playwright/Dockerfile",
       "ci/scripts/selection/playwright-partition.ts",
+      "ci/scripts/selection/playwright-baseline.ts",
+      "ci/scripts/selection/playwright-install.ts",
+      "ci/scripts/selectors/site-lane-paths.ts",
       "packages/ops-model/src/images/image-selection-lockfile.ts",
       "scripts/ci-test-manifest.json",
       "scripts/lib/json.ts",
@@ -346,17 +349,14 @@ describe("Playwright target selection", () => {
     expect(packages(selection)).toEqual([]);
   });
 
-  test("selects only static artifact producers for deploy harness changes", async () => {
-    expect(
-      packages(
-        await selectPlaywrightTargets(
-          ["scripts/release/deploy-site.ts"],
-          ".",
-          workspaces,
-        ),
-      ),
-    ).toEqual(["sjer.red", "@shepherdjerred/docs-wiki"]);
-  });
+  test.each(["scripts/release/deploy-site.ts", "scripts/lib/sites/build.ts"])(
+    "selects only static artifact producers for %s",
+    async (changedPath) => {
+      expect(
+        packages(await selectPlaywrightTargets([changedPath], ".", workspaces)),
+      ).toEqual(["sjer.red", "@shepherdjerred/docs-wiki"]);
+    },
+  );
 
   test("selects sjer.red for its build checker changes", async () => {
     expect(

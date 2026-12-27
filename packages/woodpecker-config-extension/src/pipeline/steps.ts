@@ -157,6 +157,8 @@ export type PipelineInputs = {
   readonly changedBase: string | undefined;
   /** Last successful verify workflow, even if a later release lane failed. */
   readonly verifyBase?: string | undefined;
+  /** All browser partitions succeeded on this earlier main push. */
+  readonly browserBase?: string | undefined;
   /**
    * Newest commit with successful image publication and pin handoffs. Stricter than
    * `changedBase`, and undefined when no recent build qualifies.
@@ -185,6 +187,7 @@ export function buildPipelineSteps({
   images,
   changedBase = "",
   verifyBase = changedBase,
+  browserBase,
   imageReleaseBase = "",
   imageReleasePipeline,
   verifyResources = TURBO_VERIFY_TIER,
@@ -242,7 +245,11 @@ export function buildPipelineSteps({
     ...tofuValidationSteps(images),
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),
-    ...playwrightSteps(images, changedBase, true, { stack, mergeTrainBase }),
+    ...playwrightSteps(images, changedBase, true, {
+      stack,
+      mergeTrainBase,
+      browserBase,
+    }),
     ...catalogReconcileSteps(images),
     ...artifactPublicationSteps(images, sharedEnvironment),
     ...deliveryPublicationSteps(images, deliveryPublication, true),

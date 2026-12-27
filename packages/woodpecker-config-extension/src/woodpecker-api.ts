@@ -55,10 +55,59 @@ const PipelineDetailSchema = z.looseObject({
     .default([]),
 });
 
+const PushIdentity = z.object({
+  number: z.number().int().positive(),
+  branch: z.string(),
+  event: z.literal("push"),
+  ref: z.string(),
+  commit: z.string().regex(/^[a-f\d]{40}$/u),
+  status: z.enum(["running", "success"]),
+  from_fork: z.literal(false).optional(),
+});
+
+/** A successful workflow alone can contain a skipped or missing command. */
+function provedPush(
+  summary: unknown,
+  detail: z.infer<typeof PipelineDetailSchema>,
+  names: readonly string[],
+  branch: string,
+): boolean {
+  const listed = PushIdentity.safeParse(summary);
+  const actual = PushIdentity.safeParse(detail);
+  if (!listed.success || !actual.success) return false;
+  for (const proof of [listed.data, actual.data]) {
+    if (proof.branch !== branch || proof.ref !== `refs/heads/${branch}`)
+      return false;
+  }
+  if (
+    listed.data.number !== actual.data.number ||
+    listed.data.commit !== actual.data.commit
+  )
+    return false;
+  return names.every((name) => {
+    const matching = detail.workflows.filter(
+      (workflow) => workflow.name === name,
+    );
+    const commands = z
+      .array(
+        z.object({ name: z.string(), state: z.string(), type: z.string() }),
+      )
+      .safeParse(matching[0]?.["children"]);
+    if (matching.length !== 1 || !commands.success) return false;
+    const steps = commands.data.filter((step) => step.name === name);
+    return (
+      steps.length === 1 &&
+      steps[0]?.type === "commands" &&
+      steps[0].state === "success"
+    );
+  });
+}
+
 export type WoodpeckerApiOptions = {
   readonly baseUrl: string;
   readonly token: string;
   readonly fetchImpl?: FetchLike;
+  readonly signal?: AbortSignal;
 };
 
 export type SuccessfulWorkflowPipeline = {
@@ -84,7 +133,7 @@ async function getJson(
     "could not list Woodpecker pipelines",
     () =>
       fetchImpl(url, {
-        signal: AbortSignal.timeout(10_000),
+        signal: options.signal ?? AbortSignal.timeout(10_000),
         headers: { authorization: `Bearer ${options.token}` },
       }),
   );
@@ -151,6 +200,8 @@ export async function lastPipelineWithSuccessfulWorkflows(
   options: WoodpeckerApiOptions & {
     readonly scanLimit?: number;
     readonly requirePipelineSuccess?: boolean;
+    /** Only accept a matching earlier push and proof of executed commands. */
+    readonly verifiedPushBefore?: number;
   },
 ): Promise<SuccessfulWorkflowPipeline | undefined> {
   const defaultLimit = options.requirePipelineSuccess === true ? 5 : 50;
@@ -159,7 +210,10 @@ export async function lastPipelineWithSuccessfulWorkflows(
   listUrl.searchParams.set("branch", branch);
   // Verification may reuse successful workflows from a partially failed run.
   // Artifact inputs additionally require the complete producer to succeed.
-  listUrl.searchParams.set("event", "push,manual");
+  listUrl.searchParams.set(
+    "event",
+    options.verifiedPushBefore === undefined ? "push,manual" : "push",
+  );
   if (options.requirePipelineSuccess === true) {
     listUrl.searchParams.set("status", "success");
   }
@@ -172,7 +226,12 @@ export async function lastPipelineWithSuccessfulWorkflows(
     throw new Error("unexpected Woodpecker pipeline list shape");
   }
 
-  for (const summary of listed.data) {
+  for (const summary of listed.data.slice(0, scanLimit)) {
+    if (
+      options.verifiedPushBefore !== undefined &&
+      summary.number >= options.verifiedPushBefore
+    )
+      continue;
     if (!isCandidateSummary(summary.status, options.requirePipelineSuccess))
       continue;
     const detailUrl = new URL(
@@ -184,6 +243,8 @@ export async function lastPipelineWithSuccessfulWorkflows(
     );
     if (
       detail.success &&
+      (options.verifiedPushBefore === undefined ||
+        provedPush(summary, detail.data, workflowNames, branch)) &&
       detailMatchesWorkflows(
         detail.data,
         workflowNames,
@@ -200,7 +261,10 @@ export async function lastCommitWithSuccessfulWorkflows(
   repoId: number,
   branch: string,
   workflowNames: readonly string[],
-  options: WoodpeckerApiOptions & { readonly scanLimit?: number },
+  options: WoodpeckerApiOptions & {
+    readonly scanLimit?: number;
+    readonly verifiedPushBefore?: number;
+  },
 ): Promise<string | undefined> {
   const pipeline = await lastPipelineWithSuccessfulWorkflows(
     repoId,

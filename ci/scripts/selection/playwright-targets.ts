@@ -4,6 +4,7 @@ import {
   type WorkspacePackage,
 } from "../selectors/select-image-targets-workspaces.ts";
 import { globalPaths } from "../migration-core.ts";
+import { deployScripts, sitePaths } from "../selectors/site-lane-paths.ts";
 
 /**
  * `test:e2e` runs a Playwright project; `test:browser` runs Vitest browser-mode
@@ -161,6 +162,9 @@ const ALL_TARGET_INPUTS = [
   "ci/scripts/bun-install.sh",
   "packages/ops-model/src/images/image-selection-lockfile.ts",
   "ci/scripts/selection/playwright-partition.ts",
+  "ci/scripts/selection/playwright-install.ts",
+  "ci/scripts/selection/playwright-baseline.ts",
+  "ci/scripts/selectors/site-lane-paths.ts",
   "ci/scripts/selection/playwright-targets.ts",
   "ci/scripts/selection/run-playwright.ts",
   "ci/scripts/selectors/select-image-targets-workspaces.ts",
@@ -189,11 +193,10 @@ const SCOUT_TARGET_INPUTS = [
 
 const SITE_ARTIFACT_INPUTS = [
   "config/analytics-sites.json",
-  "scripts/release/deploy-site.ts",
-  "scripts/lib/run.ts",
-  "scripts/lib/s3-static-site.ts",
+  ...deployScripts,
 ] as const;
 const SJER_RED_INPUTS = [
+  ...sitePaths["site-sjer-red"],
   "scripts/checks/check-built-internal-links.ts",
 ] as const;
 
@@ -201,7 +204,7 @@ const SCOUT_TARGETS = new Set([
   "@scout-for-lol/app",
   "@scout-for-lol/design-system",
 ]);
-const SITE_ARTIFACT_TARGETS = new Set([
+export const SITE_ARTIFACT_TARGETS = new Set([
   "sjer.red",
   "@shepherdjerred/docs-wiki",
 ]);
