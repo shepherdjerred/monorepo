@@ -5,6 +5,7 @@
     "packages/merge"
   ],
   "analytics": ["packages/analytics"],
+  "antispam": ["packages/antispam"],
   "arcade": ["packages/arcade"],
   "artifacts": ["packages/artifacts"],
   "browser": ["packages/browser"],

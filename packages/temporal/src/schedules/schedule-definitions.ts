@@ -19,6 +19,7 @@ import { CI_SCHEDULES } from "./ci/definition.ts";
 import { OPS_CI_DASHBOARD_SCHEDULES } from "./ops-ci-dashboard.ts";
 import { ARTIFACTS_CLEANUP_SCHEDULE } from "./artifacts-cleanup.ts";
 import { ANALYTICS_SCHEDULES } from "./analytics.ts";
+import { ANTISPAM_SCHEDULES } from "./antispam/index.ts";
 import { MAINTENANCE_SCHEDULES } from "./maintenance/index.ts";
 import { TRACKER_ATTACHMENT_SCHEDULE } from "./tracker-attachments.ts";
 import { SEAWEEDFS_RETENTION_SCHEDULES } from "./maintenance/seaweedfs-retention.ts";
@@ -96,6 +97,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   WEB_INSIGHTS_MONITOR_SCHEDULE,
   ARTIFACTS_CLEANUP_SCHEDULE,
   ...ANALYTICS_SCHEDULES,
+  ...ANTISPAM_SCHEDULES,
   TEMPORAL_FAILURE_WATCH_SCHEDULE,
   ...DELIVERY_SCHEDULES,
   {

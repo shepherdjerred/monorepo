@@ -154,6 +154,11 @@ export const flagDeployments = [
     catalog: "woodpecker",
     stage: "prod",
   },
+  {
+    id: "antispam/prod",
+    catalog: "antispam",
+    stage: "prod",
+  },
 ] as const satisfies readonly FlagDeployment[];
 
 export function flagDeploymentForSelector(

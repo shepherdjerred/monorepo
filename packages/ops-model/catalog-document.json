@@ -314,6 +314,12 @@
       "kind": "product",
       "package": "orange",
       "aliases": []
+    },
+    {
+      "id": "antispam",
+      "title": "Antispam",
+      "kind": "product",
+      "package": "antispam"
     }
   ],
   "services": [
@@ -3604,6 +3610,35 @@
             "argoApp": "orange"
           }
         ]
+      }
+    },
+    {
+      "id": "antispam",
+      "title": "Antispam",
+      "package": "antispam",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "antispam",
+      "components": [
+        {
+          "name": "image:antispam",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:antispam",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["antispam"],
+        "bugsinkProjects": ["antispam"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "antispam": "inactive"
+        },
+        "charts": ["antispam"]
       }
     }
   ],

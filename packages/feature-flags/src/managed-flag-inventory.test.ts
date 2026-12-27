@@ -376,6 +376,7 @@ describe("ManagedFlagInventorySchema", () => {
       "test-engine",
       "orange",
       "charts",
+      "antispam",
     ]);
     expect(
       materializeManagedNamespaceEnvironment(

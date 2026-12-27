@@ -57,6 +57,20 @@
       },
       "reason": null
     },
+    "packages/antispam": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 8293,
+        "modules": 39,
+        "transitivePairs": 297,
+        "edgesPerModule": 2.62,
+        "exports": 280,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 12
+      },
+      "reason": "Full in-cluster anti-spam console (Stage 0-3 classifier engine, mailbox consumer, Prisma store, operator UI, and local MailMate eval CLI)"
+    },
     "packages/arcade/packages/backend": {
       "mode": "growing",
       "baseline": {
