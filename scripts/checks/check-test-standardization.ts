@@ -2,7 +2,11 @@
 
 import path from "node:path";
 import { z } from "zod";
-import { loadTestManifest, type TestStep } from "../ci/test-manifest-schema.ts";
+import {
+  loadTestManifest,
+  type TestManifest,
+  type TestStep,
+} from "../ci/test-manifest-schema.ts";
 import { unrunTestFiles } from "../ci/test-manifest-coverage.ts";
 import {
   typeTestViolations,
@@ -68,6 +72,41 @@ export function packageScriptViolations(
     ) {
       violations.push(
         `${file}#${name}: Playwright must run as ${canonicalPlaywright}`,
+      );
+    }
+  }
+  return violations;
+}
+
+// File selection cannot see a workspace omitted from every list, especially
+// a native package with no JavaScript tests. Check the inventory itself too.
+export function workspaceCoverageViolations(
+  directories: readonly string[],
+  manifest: TestManifest,
+): string[] {
+  const expected = new Set(directories);
+  const classified = new Set<string>();
+  const violations: string[] = [];
+  for (const { directory } of [
+    ...manifest.workspaces,
+    ...manifest.testlessWorkspaces,
+    ...manifest.separateTests,
+  ]) {
+    if (!expected.has(directory)) {
+      violations.push(
+        `scripts/ci-test-manifest.json: ${directory} is absent from package.json workspaces`,
+      );
+    } else if (classified.has(directory)) {
+      violations.push(
+        `${directory}: keep exactly one test classification across ci-tests.json and scripts/ci-test-manifest.json`,
+      );
+    }
+    classified.add(directory);
+  }
+  for (const directory of expected) {
+    if (!classified.has(directory)) {
+      violations.push(
+        `${directory}: add ci-tests.json or document separate tests or no tests in scripts/ci-test-manifest.json`,
       );
     }
   }
@@ -209,6 +248,7 @@ async function main(): Promise<void> {
   );
 
   const manifest = await loadTestManifest(repositoryRoot);
+  violations.push(...workspaceCoverageViolations(activeRoots, manifest));
   for (const workspace of manifest.workspaces) {
     violations.push(
       ...manifestStepViolations(workspace.package, workspace.steps),
