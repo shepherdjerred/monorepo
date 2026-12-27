@@ -9,38 +9,44 @@ use crate::catalog::ModelCatalog;
 use crate::config::GatewayConfig;
 use crate::parsers::grok::parse_grok_usage_body;
 use crate::reverse_proxy::{ReverseProxyState, error_response};
+use crate::types::admin::{ACTOR, AdminStore};
 use crate::types::{
-    BudgetPeriod, CreateVirtualKeyInput, FallbackTarget, GatewayError, GatewayStore,
-    KillSwitchScope, ModelAlias, Provider, QuotaSnapshot, SpendLedger, VirtualKeyRecord,
-    default_retry_statuses,
+    BudgetPeriod, FallbackTarget, GatewayError, GatewayStore, KeepSaved, KillSwitchScope,
+    ModelAlias, Provider, QuotaSnapshot, default_retry_statuses,
 };
 use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use chrono::Utc;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod audit;
 mod batch;
 mod budgets;
+mod keys;
 use batch::{
     list_unresolved_batches, reconcile_anthropic_batches, reconcile_anthropic_batches_scoped,
     recover_unresolved_batch,
 };
-use budgets::{list_budgets, list_shared_budgets, upsert_budget, upsert_shared_budget};
+use budgets::{
+    delete_budget, delete_shared_budget, list_budgets, list_shared_budgets, upsert_budget,
+    upsert_shared_budget,
+};
+pub use keys::{CreateVirtualKeyResponse, KeyWithUsage};
 
 /// Shared state for the gateway health and admin HTTP API.
 #[derive(Clone)]
 pub struct AdminState {
     pub config: Arc<GatewayConfig>,
     pub store: Arc<dyn GatewayStore>,
-    pub ledger: Arc<dyn SpendLedger>,
+    pub ledger: Arc<dyn AdminStore>,
     pub catalog: Arc<ModelCatalog>,
     pub ca_cert_pem: Option<String>,
     batches: Option<BatchProxy>,
@@ -52,7 +58,7 @@ impl AdminState {
     pub fn new(
         config: Arc<GatewayConfig>,
         store: Arc<dyn GatewayStore>,
-        ledger: Arc<dyn SpendLedger>,
+        ledger: Arc<dyn AdminStore>,
         catalog: Arc<ModelCatalog>,
     ) -> Self {
         Self {
@@ -78,18 +84,6 @@ impl AdminState {
         self.ca_cert_pem = Some(ca_cert_pem);
         self
     }
-}
-
-/// Response returned when creating a new virtual key (includes one-time plaintext secret).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CreateVirtualKeyResponse {
-    pub key: VirtualKeyRecord,
-    pub plaintext_key: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ToggleKeyRequest {
-    pub enabled: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -136,12 +130,19 @@ pub struct SetPriorityRequest {
 /// Build the Axum router containing `/healthz`, `/readyz`, and bearer-protected `/admin/v1/*` routes.
 pub fn router(state: Arc<AdminState>) -> Router {
     let admin_routes = Router::new()
-        .route("/keys", get(list_keys).post(create_key))
-        .route("/keys/{id}/toggle", post(toggle_key))
+        .route("/keys", get(keys::list_keys).post(keys::create_key))
+        .route(
+            "/keys/{id}",
+            patch(keys::update_key).delete(keys::delete_key),
+        )
+        .route("/keys/{id}/toggle", post(keys::toggle_key))
+        .route("/keys/{id}/rotate", post(keys::rotate_key))
         .route(
             "/budgets",
             get(list_budgets).post(upsert_budget).put(upsert_budget),
         )
+        .route("/budgets/{id}", delete(delete_budget))
+        .route("/shared-budgets/{id}", delete(delete_shared_budget))
         .route(
             "/shared-budgets",
             get(list_shared_budgets)
@@ -159,6 +160,8 @@ pub fn router(state: Arc<AdminState>) -> Router {
                 .post(upsert_kill_switch)
                 .put(upsert_kill_switch),
         )
+        .route("/kill-switches/{id}", delete(delete_kill_switch))
+        .route("/audit-log", get(audit::list_audit_log))
         .route(
             "/quotas",
             get(list_quotas).post(upsert_quota).put(upsert_quota),
@@ -212,7 +215,10 @@ async fn require_admin_auth(
     if let Err(err) = auth::verify_admin_token(req.headers(), state.config.admin_token.as_deref()) {
         return error_response(&err);
     }
-    next.run(req).await
+    match audit::actor(req.headers()) {
+        Ok(actor) => ACTOR.scope(actor, next.run(req)).await,
+        Err(err) => error_response(&err),
+    }
 }
 
 async fn healthz() -> Response {
@@ -244,84 +250,6 @@ async fn readyz(State(state): State<Arc<AdminState>>) -> Response {
     }
 }
 
-async fn list_keys(State(state): State<Arc<AdminState>>) -> Response {
-    match state.store.list_virtual_keys().await {
-        Ok(keys) => (StatusCode::OK, Json(keys)).into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
-async fn create_key(
-    State(state): State<Arc<AdminState>>,
-    Json(input): Json<CreateVirtualKeyInput>,
-) -> Response {
-    if input.name.trim().is_empty() {
-        return error_response(&GatewayError::BadRequest(
-            "virtual key name must not be empty".to_owned(),
-        ));
-    }
-    let (plaintext_key, key_prefix, key_hash) = auth::generate_virtual_key();
-    match state
-        .store
-        .create_virtual_key(input, key_prefix, key_hash)
-        .await
-    {
-        Ok(key) => (
-            StatusCode::CREATED,
-            Json(CreateVirtualKeyResponse { key, plaintext_key }),
-        )
-            .into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
-async fn toggle_key(
-    State(state): State<Arc<AdminState>>,
-    Path(id): Path<Uuid>,
-    body: axum::body::Bytes,
-) -> Response {
-    let explicit_enabled = if body.is_empty() {
-        None
-    } else {
-        match serde_json::from_slice::<ToggleKeyRequest>(&body) {
-            Ok(req) => req.enabled,
-            Err(err) => {
-                return error_response(&GatewayError::BadRequest(format!(
-                    "invalid toggle payload: {err}"
-                )));
-            }
-        }
-    };
-
-    let target_enabled = match explicit_enabled {
-        Some(v) => v,
-        None => match state.store.list_virtual_keys().await {
-            Ok(keys) => match keys.into_iter().find(|k| k.id == id) {
-                Some(existing) => !existing.enabled,
-                None => {
-                    return error_response(&GatewayError::NotFound(format!(
-                        "virtual key {id} not found"
-                    )));
-                }
-            },
-            Err(err) => return error_response(&err),
-        },
-    };
-
-    match state
-        .store
-        .set_virtual_key_enabled(id, target_enabled)
-        .await
-    {
-        Ok(()) => (
-            StatusCode::OK,
-            Json(json!({ "id": id, "enabled": target_enabled })),
-        )
-            .into_response(),
-        Err(err) => error_response(&err),
-    }
-}
-
 async fn list_aliases(State(state): State<Arc<AdminState>>) -> Response {
     match state.store.list_aliases().await {
         Ok(aliases) => (StatusCode::OK, Json(aliases)).into_response(),
@@ -338,29 +266,25 @@ async fn upsert_alias(
             "alias and target_model must not be empty".to_owned(),
         ));
     }
-    let saved = match state.store.list_aliases().await {
-        Ok(aliases) => aliases.into_iter().find(|alias| alias.alias == req.alias),
-        Err(err) => return error_response(&err),
+    let keep = KeepSaved {
+        fallback_chain: req.fallback_chain.is_none(),
+        retry_on_statuses: req.retry_on_statuses.is_none(),
     };
-    let (chain, statuses) = saved.map_or_else(
-        || (Vec::new(), default_retry_statuses()),
-        |alias| (alias.fallback_chain, alias.retry_on_statuses),
-    );
     let alias = ModelAlias {
         alias: req.alias,
         target_provider: req.target_provider.into(),
         target_model: req.target_model,
         fallback_provider: req.fallback_provider.map(Into::into),
         fallback_model: req.fallback_model,
-        fallback_chain: req.fallback_chain.unwrap_or(chain),
-        retry_on_statuses: req.retry_on_statuses.unwrap_or(statuses),
+        fallback_chain: req.fallback_chain.unwrap_or_default(),
+        retry_on_statuses: req.retry_on_statuses.unwrap_or_else(default_retry_statuses),
         enabled: req.enabled.unwrap_or(true),
         updated_at: Utc::now(),
     };
     if let Err(err) = alias.check_routing() {
         return error_response(&err);
     }
-    match state.store.upsert_alias(alias).await {
+    match state.store.update_alias(alias, keep).await {
         Ok(saved) => (StatusCode::OK, Json(saved)).into_response(),
         Err(err) => error_response(&err),
     }
@@ -395,6 +319,20 @@ async fn upsert_kill_switch(
         .await
     {
         Ok(ks) => (StatusCode::OK, Json(ks)).into_response(),
+        Err(err) => error_response(&err),
+    }
+}
+
+async fn delete_kill_switch(
+    State(state): State<Arc<AdminState>>,
+    Path(id): Path<Uuid>,
+) -> Response {
+    deleted(id, state.ledger.delete_kill_switch(id).await)
+}
+
+fn deleted(id: Uuid, outcome: Result<(), GatewayError>) -> Response {
+    match outcome {
+        Ok(()) => (StatusCode::OK, Json(json!({ "deleted": id }))).into_response(),
         Err(err) => error_response(&err),
     }
 }
@@ -453,3 +391,5 @@ async fn set_priority(
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod write_tests;

@@ -16,12 +16,15 @@ pub(in crate::reverse_proxy) fn translate_response(
     let mut calls = Vec::new();
     for block in blocks {
         match block["type"].as_str() {
-            Some("text") => text.push_str(block["text"].as_str().unwrap_or_default()),
-            Some("tool_use") => calls.push(json!({
-                "id": block["id"],
-                "type": "function",
-                "function": {"name": block["name"], "arguments": block["input"].to_string()},
-            })),
+            Some("text") => text.push_str(block["text"].as_str().ok_or_else(unreadable)?),
+            Some("tool_use") if is_callable(block) && block["input"].is_object() => {
+                calls.push(json!({
+                    "id": block["id"],
+                    "type": "function",
+                    "function": {"name": block["name"], "arguments": block["input"].to_string()},
+                }));
+            }
+            Some("tool_use") => return Err(unreadable()),
             // OpenAI's format has nowhere to put Claude's thinking.
             _ => {}
         }
@@ -56,6 +59,11 @@ pub(in crate::reverse_proxy) fn translate_response(
         }],
         "usage": usage(&message["usage"]),
     }))
+}
+
+/// A caller cannot answer a tool call without an id, or run one without a name.
+pub(super) fn is_callable(tool_use: &Value) -> bool {
+    tool_use["id"].is_string() && tool_use["name"].is_string()
 }
 
 /// OpenAI's closest reason. Anthropic publishes a mapping only for `schema_enforcement_failed`.

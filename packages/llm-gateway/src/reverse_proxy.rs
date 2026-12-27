@@ -23,7 +23,7 @@ use inbound::InboundBody;
 use operation::Operation;
 use realtime::{RealtimeSessionMeta, handle_realtime_ws};
 use recording::record_api_turn;
-use rejections::RejectionRecorder;
+use rejections::{RejectionRecorder, add_budget_warning};
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -258,7 +258,11 @@ async fn handle_proxy(
                     .handle(route, &caller, &key, &state.policy, &parts.headers, body)
                     .await;
                 return match result {
-                    Ok(response) => response,
+                    Ok((mut response, soft_limits)) => {
+                        rejections.note_soft_limits(&soft_limits);
+                        add_budget_warning(response.headers_mut(), &soft_limits);
+                        response
+                    }
                     Err(rejection) => rejections.refuse(rejection).await,
                 };
             }

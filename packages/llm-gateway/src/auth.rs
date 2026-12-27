@@ -155,10 +155,16 @@ pub async fn authenticate_virtual_key(
         .await?
         .ok_or_else(|| GatewayError::Unauthorized("invalid virtual API key".to_owned()))?;
 
-    if !verify_key_hash(raw_key, &record.key_hash) {
+    if !record.accepts_hash(&digest) {
         return Err(GatewayError::Unauthorized(
             "invalid virtual API key".to_owned(),
         ));
+    }
+    let minute_ago = chrono::Utc::now() - chrono::Duration::minutes(1);
+    if record.last_used_at.is_none_or(|used| used < minute_ago)
+        && let Err(err) = store.touch_virtual_key(record.id).await
+    {
+        tracing::warn!(error = %err, "failed to record virtual key use");
     }
 
     Ok((record, extracted))
@@ -329,6 +335,7 @@ mod tests {
                     rpm_limit: None,
                     tpm_limit: None,
                     expires_at: None,
+                    ..Default::default()
                 },
                 prefix,
                 digest,

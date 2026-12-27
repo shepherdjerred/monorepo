@@ -21,6 +21,20 @@ pub(super) async fn run(pool: &PgPool) -> Result<(), GatewayError> {
         .map_err(|err| GatewayError::Storage(format!("postgres migration failed: {err}")))
 }
 
+/// Leave the database as an earlier release had it.
+#[cfg(all(test, feature = "postgres-tests"))]
+pub(super) async fn run_through(
+    pool: &PgPool,
+    last_version: i64,
+) -> Result<(), sqlx::migrate::MigrateError> {
+    let mut migrator = Migrator::new(EmbeddedMigrations).await?;
+    migrator
+        .migrations
+        .to_mut()
+        .retain(|migration| migration.version <= last_version);
+    migrator.run(pool).await
+}
+
 #[derive(Debug)]
 struct EmbeddedMigrations;
 
@@ -80,6 +94,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     10,
                     "fallback_chains",
                     include_str!("../../migrations/0010_fallback_chains.sql"),
+                ),
+                (
+                    11,
+                    "admin_writes",
+                    include_str!("../../migrations/0011_admin_writes.sql"),
                 ),
             ]
             .into_iter()

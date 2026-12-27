@@ -9,14 +9,14 @@ use chrono::Duration;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Shared budgets apply to every key, so each test migrates a schema of its own.
-struct IsolatedSchema {
+pub(super) struct IsolatedSchema {
     name: String,
     url: String,
     admin: PostgresStore,
 }
 
 impl IsolatedSchema {
-    async fn create() -> Result<Self, Box<dyn std::error::Error>> {
+    pub(super) async fn create() -> Result<Self, Box<dyn std::error::Error>> {
         let admin = crate::anthropic_batch::test_store::postgres_batch_test_store().await?;
         let name = format!("limits_{}", Uuid::new_v4().simple());
         sqlx::raw_sql(&format!("CREATE SCHEMA {name}"))
@@ -32,11 +32,16 @@ impl IsolatedSchema {
         })
     }
 
-    async fn replica(&self) -> Result<PostgresStore, GatewayError> {
+    pub(super) async fn replica(&self) -> Result<PostgresStore, GatewayError> {
         PostgresStore::connect_and_migrate(&self.url).await
     }
 
-    async fn drop(self) -> Result<(), sqlx::Error> {
+    /// Connections to the schema without this release's migrations.
+    pub(super) async fn pool(&self) -> Result<PgPool, sqlx::Error> {
+        PgPool::connect(&self.url).await
+    }
+
+    pub(super) async fn drop(self) -> Result<(), sqlx::Error> {
         sqlx::raw_sql(&format!("DROP SCHEMA {} CASCADE", self.name))
             .execute(self.admin.pool())
             .await?;
@@ -59,6 +64,7 @@ async fn create_key(
         rpm_limit,
         tpm_limit,
         expires_at,
+        ..Default::default()
     };
     store
         .create_virtual_key(input, "gw_test".to_owned(), Uuid::new_v4().to_string())
@@ -184,6 +190,7 @@ async fn postgres_shared_budgets_cap_api_spend_and_batches_across_keys() -> Test
     assert!(matches!(
         expired,
         Err(refused) if matches!(refused.error, GatewayError::Forbidden(_))
+            && refused.reason == Some(RejectionReason::KeyExpired)
     ));
     // $1.50 is left, so only one of two simultaneous $1 batches fits.
     let (left, right) = tokio::join!(reserve(&callers[0]), reserve(&callers[1]));
