@@ -3240,6 +3240,7 @@
     "the-storm-rwf-match-flow-enabled",
     "the-storm-rwf-spectator-tools-enabled",
     "the-storm-rwf-stats-enabled",
-    "the-storm-rwf-team-chat-enabled"
+    "the-storm-rwf-team-chat-enabled",
+    "the-storm-voice-chat-enabled"
   ]
 }

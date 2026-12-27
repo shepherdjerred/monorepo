@@ -458,6 +458,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-host-presence-enabled",
   "the-storm-legacy-titles-enabled",
   "the-storm-returning-welcome-enabled",
+  "the-storm-voice-chat-enabled",
 ] as const;
 
 export type TheStormBooleanFlagKey =
