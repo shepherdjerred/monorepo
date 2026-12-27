@@ -39,6 +39,7 @@ import {
   APT_SNAPSHOT,
   APT_SNAPSHOT_PREFIXES,
   GLOBAL_IMAGE_INPUTS,
+  INFRA_IMAGE_INPUTS,
   SHARED_APPLICATION_IMAGE_INPUTS,
 } from "./select-image-targets-inputs.ts";
 
@@ -99,57 +100,7 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/errors-rust/",
     ],
     errors: [APT_SNAPSHOT, "ci/scripts/images/smoke/errors-postgres.ts"],
-    infra: [
-      APT_SNAPSHOT,
-      "packages/homelab/src/domain-registry.json",
-      "packages/homelab/src/domain-registry.ts",
-      "packages/homelab/images/",
-      "packages/homelab/scripts/smoke-images.ts",
-      "packages/homelab/src/cdk8s/scripts/generate-caddyfile.ts",
-      "packages/homelab/src/cdk8s/src/misc/common.ts",
-      "packages/homelab/src/cdk8s/src/misc/s3-static-site.ts",
-      "packages/homelab/src/cdk8s/src/misc/static-site-headers.ts",
-      "packages/homelab/src/cdk8s/src/resources/s3-static-sites/sites.ts",
-      // The site table's hostnames and buckets.
-      "packages/homelab/src/platform-model.json",
-      "packages/homelab/src/platform-model-fields.ts",
-      "packages/homelab/src/platform-model.ts",
-      // the-storm-server's Dockerfile copies the plugin sources, server
-      // bundle, and player settings contract from packages/the-storm.
-      "packages/the-storm/plugin/",
-      "packages/the-storm/server/",
-      "packages/the-storm/contracts/player-settings.json",
-      "packages/the-storm/public-status.json",
-      // The Dockerfile also reads these named contexts during plugin compilation
-      // and the storm-livemap UI build stage.
-      "packages/feature-flags/src/managed-flag-inventory.json",
-      "packages/mc-harness/src/protocol/evidence-contract.json",
-      "packages/storm-brain/contracts/content-moderation.json",
-      "packages/storm-livemap/",
-      "packages/storm-theme/",
-      "packages/loaded/",
-      // _storm-livemap-ui builds from the root Bun workspace context.
-      "ci/scripts/images/workspace-manifests.ts",
-      "ci/scripts/images/install-projection/install-projection.ts",
-      ".dockerignore",
-      "bunfig.toml",
-      "tsconfig.base.json",
-      // glitter-boys-launcher's context is its package; the image compiles the
-      // Cargo workspace there.
-      "packages/glitter-boys-launcher/.dockerignore",
-      "packages/glitter-boys-launcher/Cargo.lock",
-      "packages/glitter-boys-launcher/Cargo.toml",
-      "packages/glitter-boys-launcher/Dockerfile",
-      "packages/glitter-boys-launcher/crates/",
-      // launcher-core, which the service links, compiles these in with
-      // include_str!.
-      "packages/glitter-boys-launcher/catalog.json",
-      "packages/glitter-boys-launcher/prerequisites.json",
-      "packages/glitter-boys-launcher/release-profile.json",
-      // Shared non-TS first-party Errors SDKs read by glitter-boys-launcher and velero-plugin.
-      "packages/errors-rust/",
-      "packages/errors-go/",
-    ],
+    infra: INFRA_IMAGE_INPUTS,
   };
 
 /** Optional changed-file contents the selector attributes precisely. */

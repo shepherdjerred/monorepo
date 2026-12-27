@@ -143,6 +143,9 @@ describe("forum isolation and release resources", () => {
     expect(nginxConf).not.toContain("https://j.sjer.red");
     expect(nginxConf).toContain("https://t.sjer.red");
     expect(nginxConf).toContain("https://s.pinimg.com");
+    expect(nginxConf).toMatch(
+      /connect-src [^;]*https:\/\/logging\.sjer\.red[ ;]/u,
+    );
   });
   it("keeps staging private, password protected, and installs only through an explicit Job", () => {
     resetProbeRegistry();

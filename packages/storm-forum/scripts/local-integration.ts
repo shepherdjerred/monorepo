@@ -392,11 +392,12 @@ try {
       "php",
       "/opt/storm-forum/test/preview.php",
     ]);
-    await run(["exec", app, "mkdir", "-p", "/app/forum/styles/storm"]);
+    await run(["exec", app, "mkdir", "-p", "/app/forum/styles/storm/gameplay"]);
     for (const [source, target] of [
       ["../dist/minecraft.js", "styles/storm/minecraft.js"],
       ["../assets/analytics.js", "styles/storm/analytics.js"],
       ["../dist/keyboard.js", "styles/storm/keyboard.js"],
+      ["../dist/errors.js", "styles/storm/errors.js"],
       ["../assets/pinterest.js", "styles/storm/pinterest.js"],
       ["../../storm-theme/assets/.", "styles/storm/"],
       ["../../storm-theme/dist/browser.js", "styles/storm/browser.js"],
@@ -411,7 +412,6 @@ try {
         `${app}:/app/forum/${target}`,
       ]);
     }
-    await run(["exec", app, "mkdir", "-p", "/app/forum/styles/storm/gameplay"]);
     await run([
       "cp",
       `${path.resolve(import.meta.dirname, "../assets/gameplay")}/.`,

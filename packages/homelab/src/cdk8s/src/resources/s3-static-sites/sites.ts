@@ -195,13 +195,13 @@ const cookCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** CSP for `cross-compilers.sjer.red`: self-contained Astro documentation site with first-party analytics. */
+/** CSP for `cross-compilers.sjer.red`: self-contained Astro documentation site with first-party analytics and error reporting. */
 const crossCompilersCsp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self' https://t.sjer.red",
+  "connect-src 'self' https://t.sjer.red https://logging.sjer.red",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -1,4 +1,5 @@
 import type { SyncCommand } from "@shepherdjerred/facet-protocol";
+import { reportFailedRequest } from "./failed-requests.ts";
 import {
   discardOutboxDraftWithAttachments,
   retryOutboxDraft,
@@ -238,6 +239,7 @@ export async function runEngineStartup(input: {
     if (error instanceof SyncHttpError && error.status === 401) {
       clearSession(input.stores);
     }
+    reportFailedRequest(error, { kind: "sync", key: "startup" });
     input.onSetup(errorMessage(error));
   }
 }
@@ -336,6 +338,7 @@ export async function runEngineSyncCycle(input: {
       input.onUnauthorized(error);
       return;
     }
+    reportFailedRequest(error, { kind: "sync", key: "cycle" });
     input.setSnapshot(
       syncFailureSnapshot(
         error instanceof TypeError || isOfflineBrowser(),

@@ -57,6 +57,7 @@ const ERRORS_SDK_PATTERNS = [
   "initializeErrorReporting",
   "setupErrorReporting",
   "reportServerError",
+  "reportStaticErrors",
   "initSentry",
   "initBugsink",
   "captureException",

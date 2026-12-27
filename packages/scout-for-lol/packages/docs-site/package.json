@@ -27,6 +27,7 @@
     "@expressive-code/core": "^0.44.1",
     "@scout-for-lol/data": "workspace:*",
     "@scout-for-lol/design-system": "workspace:*",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "astro": "^7.3.3",
     "astro-opengraph-images": "workspace:*",
     "react": "19.3.1",

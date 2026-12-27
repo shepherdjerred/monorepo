@@ -130,6 +130,13 @@ export function initStaticBrowserErrors(options: {
   });
 }
 
+/** Report an error that a listener of our own caught before the SDK's did. */
+export function reportUncaughtBrowserError(error: unknown): void {
+  Sentry.captureException(error, {
+    mechanism: { type: "generic", handled: false },
+  });
+}
+
 /** React boundaries consume caught exceptions, so report them explicitly. */
 export function reportCaughtBrowserError(error: unknown): void {
   Sentry.captureException(error);

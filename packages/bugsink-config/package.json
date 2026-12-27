@@ -9,6 +9,8 @@
     "./server": "./src/server.ts",
     "./browser": "./src/browser.ts",
     "./browser-failures": "./src/browser-failures.ts",
+    "./browser-on-demand": "./src/browser-on-demand.ts",
+    "./browser-on-demand-loader": "./src/browser-on-demand-loader.ts",
     "./diagnostics": "./src/diagnostics.ts",
     "./scrub": "./src/scrub.ts",
     "./scrub-cases.json": "./contracts/scrub-cases.json",
