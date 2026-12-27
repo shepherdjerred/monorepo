@@ -4,6 +4,7 @@ import { targetWhere } from "#infrastructure/editions/targets.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import path from "node:path";
 import { queueOperation, serializable } from "#automation/store.ts";
+import { queueIntervention } from "#automation/notifications/interventions.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
@@ -14,6 +15,8 @@ import { recordedAcquisitionIdentity } from "#shared/acquisition/recorded-identi
 import { MediaError } from "#application/errors.ts";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { settleRedundantTransfer } from "#automation/transfer-recovery/settle.ts";
+
+const MAX_ATTEMPT_RECOVERIES = 3;
 
 const failedStatuses = new Set([
   "FAILED",
@@ -174,6 +177,20 @@ async function recoverTerminalCoordinator(
       terminal.coordinatorId
     )
       return;
+    const priorRecoveries = await tx.operation.count({
+      where: { idempotencyKey: { startsWith: `recover:${current.id}:` } },
+    });
+    if (priorRecoveries >= MAX_ATTEMPT_RECOVERIES) {
+      await tx.operation.updateMany({
+        where: { id: terminal.coordinatorId, status: { not: "reconciling" } },
+        data: {
+          status: "reconciling",
+          result: { reason: "recovery_exhausted" },
+        },
+      });
+      await queueIntervention(tx, terminal.coordinatorId);
+      return;
+    }
     const mediaId = current.mediaIds[0];
     if (mediaId === undefined)
       throw new Error("Acquisition has no media coverage");
