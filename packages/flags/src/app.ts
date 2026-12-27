@@ -2,6 +2,7 @@ import {
   consoleErrorReportingFromEnv,
   createConsoleServer,
   IdentityRejectedError,
+  reportableTRPCError,
   reportConsoleError,
   traceRequest,
   type ConsoleEnv,
@@ -12,6 +13,7 @@ import {
   flagsEvaluationRouter,
 } from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { Hono } from "hono";
 import {
   actorFor,
@@ -132,9 +134,13 @@ export function createFlagsEvaluationApp({
       endpoint: "/trpc",
       req: c.req.raw,
       router: flagsEvaluationRouter,
-      onError: ({ error }) => {
-        if (error.code === "INTERNAL_SERVER_ERROR") {
-          reportConsoleError(error.cause ?? error);
+      onError: ({ error, path, type }) => {
+        if (getHTTPStatusCodeFromError(error) >= 500) {
+          reportConsoleError(reportableTRPCError(error), {
+            service: "flags-evaluation",
+            route: `/trpc/${path ?? ""}`,
+            operation: type,
+          });
         }
       },
       createContext: () => ({

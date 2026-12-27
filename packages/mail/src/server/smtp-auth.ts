@@ -1,3 +1,4 @@
+import { reportRejectedMachine } from "@shepherdjerred/console-server";
 import type { Socket } from "bun";
 import { authenticateSmtpClient } from "./auth.ts";
 import {
@@ -9,6 +10,18 @@ import {
   type SmtpServerContext,
   type SmtpSession,
 } from "./smtp-session-state.ts";
+
+function rejectCredentials(
+  socket: Socket<SmtpSession>,
+  session: SmtpSession,
+): void {
+  reportRejectedMachine({ operation: "smtp-auth", service: "mail" });
+  sendSmtpReply(
+    socket,
+    session,
+    "535 5.7.8 Authentication credentials invalid\r\n",
+  );
+}
 
 export function completePlainAuth(
   ctx: SmtpServerContext,
@@ -27,11 +40,7 @@ export function completePlainAuth(
       ? null
       : authenticateSmtpClient(creds.username, creds.password, ctx.clients);
   if (matched === null) {
-    sendSmtpReply(
-      socket,
-      session,
-      "535 5.7.8 Authentication credentials invalid\r\n",
-    );
+    rejectCredentials(socket, session);
     return;
   }
   session.authenticatedClient = matched;
@@ -54,11 +63,7 @@ export function handleLoginStep(
     const username = decodeBase64Utf8(line);
     if (username === null) {
       session.mode = "command";
-      sendSmtpReply(
-        socket,
-        session,
-        "535 5.7.8 Authentication credentials invalid\r\n",
-      );
+      rejectCredentials(socket, session);
       return;
     }
     session.pendingLoginUsername = username;
@@ -76,11 +81,7 @@ export function handleLoginStep(
       ? null
       : authenticateSmtpClient(username, password, ctx.clients);
   if (matched === null) {
-    sendSmtpReply(
-      socket,
-      session,
-      "535 5.7.8 Authentication credentials invalid\r\n",
-    );
+    rejectCredentials(socket, session);
     return;
   }
   session.authenticatedClient = matched;
@@ -111,11 +112,7 @@ function dispatchAuthMechanism(
     }
     const username = decodeBase64Utf8(parsed.initialResponse);
     if (username === null) {
-      sendSmtpReply(
-        socket,
-        session,
-        "535 5.7.8 Authentication credentials invalid\r\n",
-      );
+      rejectCredentials(socket, session);
       return;
     }
     session.pendingLoginUsername = username;

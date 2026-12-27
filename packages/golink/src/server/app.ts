@@ -3,11 +3,13 @@ import {
   createConsoleServer,
   identityOf,
   LOOPBACK_PROXIES,
+  requestIdOf,
   tailscaleIdentity,
   type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
 import type { Context, Hono } from "hono";
+import { routePath } from "hono/route";
 import type { PlatformSiteEntry } from "#domain/platform-sites.ts";
 import { buildCatalog, resolveRedirect } from "#domain/resolver.ts";
 import type { ManualLinkRepository } from "#infrastructure/db.ts";
@@ -106,15 +108,21 @@ async function recordClickSafely(
   try {
     await repo.recordClick(short);
   } catch (error) {
-    reportError(error);
+    reportError(error, { service: "golink", operation: "record-click" });
   }
 }
 
 function linksErrorResponse(c: GolinkContext, error: unknown): Response {
   if (error instanceof LinksError) {
-    return error.kind === "writes-disabled"
-      ? c.json({ error: error.message }, 403)
-      : c.json({ error: error.message }, 500);
+    if (error.kind === "writes-disabled")
+      return c.json({ error: error.message }, 403);
+    reportError(error, {
+      service: "golink",
+      method: c.req.method,
+      route: routePath(c),
+      requestId: requestIdOf(c),
+    });
+    return c.json({ error: error.message }, 500);
   }
   throw error;
 }

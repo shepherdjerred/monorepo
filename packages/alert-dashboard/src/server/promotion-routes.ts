@@ -18,6 +18,10 @@ import type {
   PromotionNewsReviewInput,
   PromotionRedditPostsInput,
 } from "#shared/promotion-schema";
+import {
+  operatorRefusal,
+  reportRequestFailure,
+} from "#server/platform/error-reports";
 
 export type VerifyPromotionOperator = (
   request: Request,
@@ -39,8 +43,9 @@ export class PromotionProxyError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "PromotionProxyError";
   }
 }
@@ -81,7 +86,9 @@ async function resolvePromotionOperator(
     throw new PromotionProxyError(503, "Operator verification unavailable");
   }
   if ("error" in actor) {
-    throw new PromotionProxyError(actor.status, actor.error);
+    throw new PromotionProxyError(actor.status, actor.error, {
+      cause: operatorRefusal(actor),
+    });
   }
   return actor.login;
 }
@@ -129,8 +136,10 @@ export function createPromotionHandlers(
         signal,
         redirect: "error",
       });
-    } catch {
-      throw new PromotionProxyError(503, "Promotion status is unavailable");
+    } catch (error) {
+      throw new PromotionProxyError(503, "Promotion status is unavailable", {
+        cause: error,
+      });
     }
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -295,6 +304,13 @@ export function registerPromotionRoutes(
           signal: AbortSignal.timeout(15_000),
           redirect: "error",
         });
+        if (response.status >= 500) {
+          reportRequestFailure(
+            context,
+            new Error(`Promotion answered HTTP ${String(response.status)}`),
+            { upstream: "promotion" },
+          );
+        }
         return new Response(response.body, {
           status: response.status,
           headers: {
@@ -305,7 +321,8 @@ export function registerPromotionRoutes(
             ...(operator === undefined ? {} : { "Cache-Control": "no-store" }),
           },
         });
-      } catch {
+      } catch (error) {
+        reportRequestFailure(context, error, { upstream: "promotion" });
         return context.json({ error: "Promotion status is unavailable" }, 503);
       }
     }

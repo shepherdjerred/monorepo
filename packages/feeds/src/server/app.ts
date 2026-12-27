@@ -3,11 +3,14 @@ import {
   createConsoleServer,
   IdentityRejectedError,
   peerAddressOf,
+  reportRejectedMachine,
   type ConsoleServer,
   type IdentityScheme,
+  type ReportError,
 } from "@shepherdjerred/console-server";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { routePath } from "hono/route";
 import { ZodError } from "zod";
 import {
   authenticateConsole,
@@ -43,7 +46,7 @@ export type FeedsReaderAppDependencies = {
   readonly reader: ReaderCredentialsConfig;
   readonly metrics?: FeedsMetrics | undefined;
   readonly nowSeconds?: (() => number) | undefined;
-  readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly reportError?: ReportError | undefined;
 };
 
 export type FeedsConsoleServerDependencies = {
@@ -57,14 +60,14 @@ export type FeedsConsoleServerDependencies = {
   readonly clientRoot?: string | undefined;
   readonly metrics?: FeedsMetrics | undefined;
   readonly nowSeconds?: (() => number) | undefined;
-  readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly reportError?: ReportError | undefined;
   readonly onShutdown?: (() => Promise<void>) | undefined;
 };
 
 function registerFeedsErrorBoundary(
   app: Hono,
   surface: FeedsSurface,
-  reportError?: (error: unknown) => void,
+  reportError?: ReportError,
 ): void {
   app.onError((caught, c) => {
     if (caught instanceof HTTPException) {
@@ -73,7 +76,12 @@ function registerFeedsErrorBoundary(
     if (caught instanceof ZodError) {
       return c.json({ error: "invalid request" }, 400);
     }
-    reportError?.(caught);
+    reportError?.(caught, {
+      service: "feeds",
+      surface,
+      method: c.req.method,
+      route: routePath(c),
+    });
     console.error(
       JSON.stringify({
         level: "error",
@@ -173,7 +181,9 @@ function feedsTailscaleIdentity(auth: FeedsAuthConfig): IdentityScheme {
   return async ({ request, peerAddress }) => {
     const result = await authenticateConsole(request, peerAddress, auth);
     if ("status" in result) {
-      throw new IdentityRejectedError(result.status, result.error);
+      throw new IdentityRejectedError(result.status, result.error, {
+        reported: result.status === 503,
+      });
     }
     const rawName = request.headers.get("tailscale-user-name")?.trim();
     return {
@@ -249,7 +259,7 @@ export function createFeedsConsoleServer(
         try {
           kitMetricsText = await registry.metrics();
         } catch (error) {
-          dependencies.reportError?.(error);
+          dependencies.reportError?.(error, { operation: "collect-metrics" });
         }
         const body =
           kitMetricsText.length > 0
@@ -284,6 +294,10 @@ export function createFeedsConsoleServer(
       app.post("/internal/refresh", async (c) => {
         const principal = authenticateMachine(c.req.raw, auth);
         if ("status" in principal) {
+          reportRejectedMachine({
+            operation: "refresh-auth",
+            route: "/internal/refresh",
+          });
           return c.json({ error: principal.error }, principal.status);
         }
         return c.json(await service.refreshInternal());

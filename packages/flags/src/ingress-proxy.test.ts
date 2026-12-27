@@ -175,6 +175,25 @@ test("fences a second service to its own ingress host and backend", async () => 
   );
 });
 
+test("reports why the ingress could not be verified", async () => {
+  const reports: unknown[] = [];
+  const failure = new Error("KUBE_HTTP_403");
+  const trusted = createFlagsTrustedProxyAddresses(
+    () => Promise.reject(failure),
+    (message, error, context) => reports.push([message, error, context]),
+  );
+  await expect(trusted()).rejects.toThrow(
+    "private ingress identity verification unavailable",
+  );
+  expect(reports).toEqual([
+    [
+      "ingress_identity_verification_failed",
+      failure,
+      { operation: "ingress-identity", service: "flags" },
+    ],
+  ]);
+});
+
 test("accepts the verified Tailscale proxy pod IP and rejects prometheus or sibling proxy pod IPs", async () => {
   const fixture = clusterFixture();
   const store = FlagStore.open(":memory:");

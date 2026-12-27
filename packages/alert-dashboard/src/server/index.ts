@@ -1,5 +1,8 @@
 import * as Sentry from "@sentry/bun";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import {
+  reportingOptionsFromEnv,
+  reportRepeatingFailure,
+} from "@shepherdjerred/bugsink-config/server";
 import {
   SERVICE_CATALOG,
   ServiceIndex,
@@ -206,14 +209,9 @@ const runHomeAssistantWorker = serializedWorker(async () => {
       );
     }
   } catch (error) {
-    Sentry.captureException(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "homeassistant_worker_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("homeassistant_worker_failed", error, {
+      operation: "homeassistant-outbox",
+    });
   }
 });
 
@@ -230,9 +228,6 @@ const tempo =
     ? null
     : new TempoClient({ baseUrl: config.TEMPO_URL });
 const app = createApp({
-  reportError: (error) => {
-    Sentry.captureException(error);
-  },
   service,
   changes,
   metrics,
@@ -300,14 +295,9 @@ async function reconcile(): Promise<void> {
     await reconcileAndPublish(service, changes, metrics);
     await runHomeAssistantWorker();
   } catch (error) {
-    Sentry.captureException(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "reconciliation_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("reconciliation_failed", error, {
+      operation: "reconcile",
+    });
   }
 }
 
@@ -323,14 +313,9 @@ const runReconciliationWorker = serializedWorker(async () => {
   try {
     await reconcile();
   } catch (error) {
-    Sentry.captureException(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "reconciliation_worker_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("reconciliation_worker_failed", error, {
+      operation: "reconcile",
+    });
   }
 });
 
@@ -338,14 +323,9 @@ const runEmailWorker = serializedWorker(async () => {
   try {
     await drainEmail();
   } catch (error) {
-    Sentry.captureException(error);
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "email_worker_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("email_worker_failed", error, {
+      operation: "email-outbox",
+    });
   }
 });
 

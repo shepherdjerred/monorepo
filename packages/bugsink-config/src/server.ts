@@ -3,6 +3,7 @@ import {
   contextLinesIntegration,
   flush,
   init,
+  isInitialized,
   bunHttpServerIntegration,
   bunServerIntegration,
   functionToStringIntegration,
@@ -21,7 +22,7 @@ import type {
 } from "@sentry/core";
 import { errorDiagnostics } from "./diagnostics.ts";
 import { errorsDataCollection } from "./index.ts";
-import { scrubErrorEvent } from "./scrub.ts";
+import { removeCredentials, scrubErrorEvent } from "./scrub.ts";
 
 let reportingDsn: string | undefined;
 
@@ -161,15 +162,90 @@ export function reportingOptionsFromEnv(
   });
 }
 
+/**
+ * Report a handled failure. It works in every process that has started the
+ * SDK, whichever way it did so, and does nothing in one that has not.
+ */
 export function reportServerError(
   error: unknown,
   context: ErrorContext = {},
 ): void {
-  if (reportingDsn !== undefined) captureException(error, { tags: context });
+  if (isInitialized()) captureException(error, { tags: context });
 }
 
 export async function flushServerErrors(): Promise<void> {
-  if (reportingDsn !== undefined) await flush(2000);
+  if (isInitialized()) await flush(2000);
+}
+
+/**
+ * Facts about a failure that can repeat. `operation` is a fixed name, never
+ * one built from a request: it is what the limit counts by.
+ */
+export type RepeatingFailureContext = ErrorContext & {
+  readonly operation: string;
+};
+
+/** Logs a failure as `message`, and reports it unless it did so recently. */
+export type ReportRepeatingFailure = (
+  message: string,
+  error: unknown,
+  context: RepeatingFailureContext,
+) => void;
+
+const REPEATING_FAILURE_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * For work that runs again and again, such as a poll or a retried webhook. It
+ * logs every failure but reports each operation at most once per interval, so
+ * a dependency that stays down is one event an hour and not one per attempt.
+ */
+export function createRepeatingFailureReporter({
+  now = Date.now,
+  intervalMs = REPEATING_FAILURE_INTERVAL_MS,
+  report = reportServerError,
+}: {
+  readonly now?: () => number;
+  readonly intervalMs?: number;
+  readonly report?: (error: unknown, context: ErrorContext) => void;
+} = {}): ReportRepeatingFailure {
+  const reportedAt = new Map<string, number>();
+  return (message, error, context) => {
+    console.error(
+      JSON.stringify({
+        ...context,
+        level: "error",
+        message,
+        error: removeCredentials(
+          error instanceof Error ? error.message : String(error),
+        ),
+      }),
+    );
+    const last = reportedAt.get(context.operation);
+    const time = now();
+    if (last !== undefined && time - last < intervalMs) return;
+    reportedAt.set(context.operation, time);
+    report(error, context);
+  };
+}
+
+/** The process's own limiter. */
+export const reportRepeatingFailure: ReportRepeatingFailure =
+  createRepeatingFailureReporter();
+
+/**
+ * Report a first-party caller whose credential was refused. A refused machine
+ * is our own misconfiguration, but it retries, so it is limited like any other
+ * repeating failure. Never pass the credential.
+ */
+export function reportRejectedMachine(
+  context: RepeatingFailureContext,
+  report: ReportRepeatingFailure = reportRepeatingFailure,
+): void {
+  report(
+    "machine_credential_rejected",
+    new Error(`Machine credential rejected: ${context.operation}`),
+    context,
+  );
 }
 
 export async function runWithServerErrors(

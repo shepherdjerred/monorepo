@@ -1,3 +1,7 @@
+import {
+  reportRepeatingFailure,
+  type ReportRepeatingFailure,
+} from "@shepherdjerred/console-server";
 import type {
   ExecutionRuntime,
   IncidentSweepReport,
@@ -28,6 +32,7 @@ export class IncidentSweepDriver {
     private readonly runtime: ExecutionRuntime,
     private readonly workers: readonly RuntimeWorkerConfig[],
     private readonly now: () => Date,
+    private readonly reportFailure: ReportRepeatingFailure = reportRepeatingFailure,
   ) {
     this.lastSuccessAt = now();
   }
@@ -63,7 +68,10 @@ export class IncidentSweepDriver {
       this.oldestUnownedSeconds = report.oldestUnownedSeconds;
       this.lastSuccessAt = this.now();
     } catch (error) {
-      console.warn("[agents] incident sweep failed", error);
+      this.reportFailure("incident_sweep_failed", error, {
+        operation: "incident-sweep",
+        service: "agents",
+      });
     } finally {
       this.running = null;
     }
@@ -93,11 +101,24 @@ export class IncidentSweepDriver {
         }
         return outcome.report;
       }
-      console.warn(
-        `[agents] incident sweep on ${worker.id} failed: ${outcome.error}`,
+      this.reportFailure(
+        "incident_sweep_worker_failed",
+        new Error(outcome.error),
+        {
+          operation: "incident-sweep-worker",
+          service: "agents",
+          worker: worker.id,
+        },
       );
     }
-    console.warn("[agents] incident sweep reached no worker that could run it");
+    // Each worker that was tried has already reported its own failure.
+    if (ordered.length === 0) {
+      this.reportFailure(
+        "incident_sweep_unavailable",
+        new Error("No worker is reachable for the incident sweep"),
+        { operation: "incident-sweep-unreachable", service: "agents" },
+      );
+    }
     return null;
   }
 }

@@ -29,8 +29,9 @@ export class InvestigateError extends Error {
   constructor(
     readonly status: InvestigateErrorStatus,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "InvestigateError";
   }
 }
@@ -70,10 +71,14 @@ async function runTempoQuery<T>(
       throw new InvestigateError(499, "Trace request cancelled");
     }
     if (name === "TimeoutError") {
-      throw new InvestigateError(502, "Tempo request timed out");
+      throw new InvestigateError(502, "Tempo request timed out", {
+        cause: error,
+      });
     }
     if (error instanceof UpstreamError) {
-      throw new InvestigateError(502, "Tempo is currently unavailable");
+      throw new InvestigateError(502, "Tempo is currently unavailable", {
+        cause: error,
+      });
     }
     throw error;
   }

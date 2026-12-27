@@ -232,12 +232,11 @@ function unwrapModeration(
   settled: Settled<{ model: string; scores: Record<string, number> }>,
 ): { model: string; scores: Record<string, number> } {
   if (settled.ok) return settled.value;
-  throw new BrainUpstreamError(
+  const message =
     settled.error instanceof TextModerationError
       ? settled.error.message
-      : "Moderation failed",
-    undefined,
-  );
+      : "Moderation failed";
+  throw new BrainUpstreamError(message, undefined, { cause: settled.error });
 }
 
 function upstreamUsage(error: unknown): AggregateLlmUsage | undefined {
@@ -252,6 +251,7 @@ function finalizeContextual(
     throw new BrainUpstreamError(
       "Contextual content review failed",
       upstreamUsage(settled.error),
+      { cause: settled.error },
     );
   }
   if (settled.value.kind === "override") {

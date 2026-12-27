@@ -1,6 +1,10 @@
 import type { AnyRouter } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
+import { reportableTRPCError } from "@shepherdjerred/console-server";
 import { Hono, type Context } from "hono";
+
+import { reportRequestFailure } from "#server/platform/error-reports";
 
 /**
  * The server half of a module. Everything a module serves lives under
@@ -56,7 +60,14 @@ function trpcHandler(
       req: context.req.raw,
       router: trpc.router,
       createContext: ({ req }) => trpc.createContext(req),
-      onError: ({ error }) => {
+      onError: ({ error, path, type }) => {
+        if (getHTTPStatusCodeFromError(error) >= 500) {
+          reportRequestFailure(context, reportableTRPCError(error), {
+            module: module.id,
+            route: `/api/${module.id}/trpc/${path ?? ""}`,
+            operation: type,
+          });
+        }
         console.error(
           JSON.stringify({
             level: "error",

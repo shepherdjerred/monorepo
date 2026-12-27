@@ -1,5 +1,6 @@
 import type { KeyObject } from "node:crypto";
 import type { Pipeline } from "#src/schemas.ts";
+import type { ReportError } from "#src/errors.ts";
 import type { ImageFetcher } from "#src/images.ts";
 import type { CompareChangedFiles } from "#src/github-compare.ts";
 import type { StackSelection } from "#src/github-stack.ts";
@@ -8,7 +9,7 @@ import type { SuccessfulWorkflowPipeline } from "#src/woodpecker-api.ts";
 import type { PerformanceOptions } from "#src/performance-config.ts";
 
 export type AppOptions = {
-  readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly reportError?: ReportError | undefined;
   readonly deliveryPublicationEnabled?: (branch: string) => Promise<boolean>;
   readonly maintenanceEnabled?: (manual: boolean) => Promise<boolean>;
   /** Admits the owner's manual `CI_EXTENDED_REQUEST` pipeline; off by default. */

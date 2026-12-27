@@ -289,6 +289,23 @@ describe("FEEDS_TAILSCALE_INGRESS verification", () => {
     });
   });
 
+  test("reports why the ingress could not be verified", async () => {
+    const reports: unknown[] = [];
+    const failure = new Error("KUBE_HTTP_403");
+    const trusted = createFeedsTrustedProxyAddresses(
+      () => Promise.reject(failure),
+      (message, error, context) => reports.push([message, error, context]),
+    );
+    await expect(trusted()).rejects.toThrow(FeedsIngressIdentityError);
+    expect(reports).toEqual([
+      [
+        "ingress_identity_verification_failed",
+        failure,
+        { operation: "ingress-identity", service: "feeds" },
+      ],
+    ]);
+  });
+
   test("rejects mid-rollout Pod IP drift between the two fence snapshots", async () => {
     const world = buildFeedsK8sWorld();
     let podListCalls = 0;

@@ -38,6 +38,7 @@ export {
 } from "./metrics.ts";
 export {
   createConsoleTRPC,
+  reportableTRPCError,
   type ConsoleContextInput,
   type ConsoleTRPCContext,
   type ConsoleTRPCOptions,
@@ -50,6 +51,12 @@ export {
   runWithConsoleErrorReporting,
   type ReportError,
 } from "./error-reporting.ts";
+export {
+  reportRejectedMachine,
+  reportRepeatingFailure,
+  type ErrorContext,
+  type ReportRepeatingFailure,
+} from "@shepherdjerred/bugsink-config/server";
 export {
   buildServerThemeCookie,
   tailnetReadOnlyCors,

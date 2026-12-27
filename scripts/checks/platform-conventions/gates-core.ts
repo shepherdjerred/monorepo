@@ -44,6 +44,8 @@ const ERRORS_SDK_PATTERNS = [
   "errorsBrowserOptions",
   "bugsinkServerOptions",
   "bugsinkBrowserOptions",
+  "reportingServerOptions",
+  "reportingBrowserOptions",
   "StormErrors",
   "errors_rust",
   "errorsgo",

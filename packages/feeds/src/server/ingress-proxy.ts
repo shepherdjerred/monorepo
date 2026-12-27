@@ -1,4 +1,8 @@
 import { isIP } from "node:net";
+import {
+  reportRepeatingFailure,
+  type ReportRepeatingFailure,
+} from "@shepherdjerred/console-server";
 import { z } from "zod";
 import { readResponseStreamBounded } from "./ssrf.ts";
 
@@ -205,7 +209,9 @@ export function createProjectedFeedsKubernetesReader(
           ...(maybeCoded.success ? { code: maybeCoded.data.code } : {}),
         }),
       );
-      throw new FeedsIngressIdentityError(VERIFICATION_UNAVAILABLE_MESSAGE);
+      throw new FeedsIngressIdentityError(VERIFICATION_UNAVAILABLE_MESSAGE, {
+        cause: error,
+      });
     }
   };
 }
@@ -360,6 +366,7 @@ async function readFencedClusterSnapshot(readK8s: FeedsKubernetesReader) {
 /** Fence the current Ingress UID, owner chain, and ready proxy Pod IP twice for each human request. */
 export function createFeedsTrustedProxyAddresses(
   read: FeedsKubernetesReader = createProjectedFeedsKubernetesReader(),
+  reportFailure: ReportRepeatingFailure = reportRepeatingFailure,
 ): () => Promise<readonly string[]> {
   return async () => {
     try {
@@ -368,6 +375,11 @@ export function createFeedsTrustedProxyAddresses(
       requireInvariant(Bun.deepEquals(before, after));
       return after.proxies.map((entry) => entry.address);
     } catch (error) {
+      // Callers answer 503 for this and leave the reporting to us.
+      reportFailure("ingress_identity_verification_failed", error, {
+        operation: "ingress-identity",
+        service: "feeds",
+      });
       if (error instanceof FeedsIngressIdentityError) {
         throw error;
       }

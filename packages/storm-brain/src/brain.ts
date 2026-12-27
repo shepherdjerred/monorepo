@@ -299,6 +299,7 @@ export function createBrain(options: CreateBrainOptions): BrainDependencies {
       throw new BrainUpstreamError(
         error instanceof Error ? error.message : String(error),
         undefined,
+        { cause: error },
       );
     }
     return mapClassifyDecision(decisionResult);
@@ -376,11 +377,14 @@ async function validated<SCHEMA extends z.ZodType>(
     });
   } catch (error) {
     if (error instanceof StructuredOutputUsageError) {
-      throw new BrainUpstreamError(error.message, error.usage);
+      throw new BrainUpstreamError(error.message, error.usage, {
+        cause: error,
+      });
     }
     throw new BrainUpstreamError(
       error instanceof Error ? error.message : String(error),
       undefined,
+      { cause: error },
     );
   }
 }

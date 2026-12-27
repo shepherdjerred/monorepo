@@ -16,8 +16,14 @@ import {
   MergeTrainResultSchema,
   type MergeTrainConfig,
 } from "@shepherdjerred/ops-model/merge-train.ts";
+import {
+  reportRejectedMachine,
+  reportRepeatingFailure,
+  reportServerError,
+} from "@shepherdjerred/bugsink-config/server";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
 import { z } from "zod";
 import { MergeError } from "./scheduler.ts";
 import { renderMergeMetrics } from "./metrics.ts";
@@ -76,8 +82,10 @@ function producerRoute(
     const auth = credentials.find(({ expected }) =>
       timingSafeEqual(expected, presented),
     );
-    if (auth === undefined)
+    if (auth === undefined) {
+      reportRefusedCaller("merge-producer-auth");
       return context.json({ error: "Merge producer credential required" }, 401);
+    }
     const input = await body(context, MergeSubmissionSchema);
     if (input.mode !== "single" || input.incidentId !== undefined)
       return context.json(
@@ -104,6 +112,7 @@ function internalReadRoute(
     const presented = digest(context.req.header("authorization") ?? "");
     const ok = allowed.some((expected) => timingSafeEqual(expected, presented));
     if (!ok) {
+      reportRefusedCaller("merge-read-auth");
       return context.json({ error: "Merge internal credential required" }, 401);
     }
     const filter = parse(
@@ -112,6 +121,10 @@ function internalReadRoute(
     );
     return context.json(await store.list(filter === "true"));
   });
+}
+
+function reportRefusedCaller(operation: string): void {
+  reportRejectedMachine({ operation, service: "hub", module: "merge" });
 }
 
 function authorizeWorker(app: Hono, workerToken: string) {
@@ -123,6 +136,7 @@ function authorizeWorker(app: Hono, workerToken: string) {
         digest(context.req.header("authorization") ?? ""),
       )
     ) {
+      reportRefusedCaller("merge-worker-auth");
       return context.json({ error: "Merge worker credential required" }, 401);
     }
     return next();
@@ -133,6 +147,12 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
   app.onError((error, context) => {
     if (error instanceof MergeError)
       return context.json({ error: error.message }, error.status);
+    reportServerError(error, {
+      service: "hub",
+      module: "merge",
+      method: context.req.method,
+      route: routePath(context),
+    });
     // Never echo database diagnostics or provider input to an API client.
     console.error(
       JSON.stringify({ message: "merge_unavailable", error: error.name }),
@@ -294,7 +314,12 @@ export function createMergeHubServer(options: MergeServerOptions) {
       try {
         await store.database`SELECT 1 FROM merge_queue LIMIT 1`;
         return true;
-      } catch {
+      } catch (error) {
+        reportRepeatingFailure("merge_not_ready", error, {
+          operation: "merge-ready",
+          service: "hub",
+          module: "merge",
+        });
         return false;
       }
     },

@@ -1,5 +1,7 @@
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import { reportableTRPCError } from "@shepherdjerred/console-server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { matchedRoutes } from "hono/route";
@@ -29,6 +31,7 @@ import type { InvestigateTempoPort } from "./investigate/tempo.ts";
 import type { Metrics } from "#server/metrics";
 import { withSpan } from "#infrastructure/observability";
 import { opsErrorResponse, registerOpsRoutes } from "#server/ops-routes";
+import { reportRequestFailure } from "#server/platform/error-reports";
 import { mountModules, type ServerModule } from "#server/platform/module";
 import { registerReportRoutes } from "#server/report-routes";
 import {
@@ -69,7 +72,6 @@ type AppOptions = {
     readonly verifyOperator?: InvestigateOperatorVerifier | undefined;
   };
   onWebhookIngested?: () => void;
-  reportError?: (error: unknown) => void;
   /** Modules mounted under `/api/<id>` beside the built-in core routes. */
   modules?: readonly ServerModule[];
 };
@@ -192,9 +194,12 @@ export function createApp(options: AppOptions): Hono {
         search: searchHandlers,
         request: context.req.raw,
       }),
-      onError: ({ error }) => {
-        if (error.code === "INTERNAL_SERVER_ERROR") {
-          options.reportError?.(error.cause ?? error);
+      onError: ({ error, path, type }) => {
+        if (getHTTPStatusCodeFromError(error) >= 500) {
+          reportRequestFailure(context, reportableTRPCError(error), {
+            route: `/trpc/${path ?? ""}`,
+            operation: type,
+          });
         }
         console.error(
           JSON.stringify({
@@ -263,13 +268,16 @@ export function createApp(options: AppOptions): Hono {
   app.notFound((context) => context.json({ error: "Not found" }, 404));
   app.onError((error, context) => {
     const opsResponse = opsErrorResponse(error, context);
-    if (opsResponse !== undefined) return opsResponse;
+    if (opsResponse !== undefined) {
+      if (opsResponse.status >= 500) reportRequestFailure(context, error);
+      return opsResponse;
+    }
     if (error instanceof z.ZodError)
       return context.json(
         { error: "Invalid request", issues: z.treeifyError(error) },
         400,
       );
-    options.reportError?.(error);
+    reportRequestFailure(context, error);
     console.error(
       JSON.stringify({
         level: "error",

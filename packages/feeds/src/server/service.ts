@@ -12,6 +12,7 @@ import type {
   UpdatedCountResponse,
   UpdateUserFeedBody,
 } from "@shepherdjerred/feeds/shared/contract.ts";
+import { reportRepeatingFailure } from "@shepherdjerred/console-server";
 import type { FeedsMetrics } from "./metrics.ts";
 import { redactUrlForDisplay } from "./ssrf.ts";
 import type {
@@ -54,8 +55,12 @@ async function backgroundRefreshFeed(
 ): Promise<void> {
   try {
     await poller.refreshFeed(feedId);
-  } catch {
-    // Poll failures are persisted onto the feed row by the poller.
+  } catch (error) {
+    // The poller records an unreachable feed on its row; this is our failure.
+    reportRepeatingFailure("feeds_background_refresh_failed", error, {
+      operation: "background-refresh",
+      feedId,
+    });
   }
 }
 

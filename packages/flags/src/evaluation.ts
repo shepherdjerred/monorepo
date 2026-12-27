@@ -10,6 +10,7 @@ import {
 } from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
 import type { Env, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { routePath } from "hono/route";
 import { ZodError } from "zod";
 import {
   classifyFlagsRoute,
@@ -52,7 +53,11 @@ export function attachErrorHandler<E extends Env>(app: Hono<E>): void {
     if (error instanceof ZodError) {
       return c.json({ error: "invalid request" }, 400);
     }
-    reportConsoleError(error);
+    reportConsoleError(error, {
+      service: "flags",
+      method: c.req.method,
+      route: routePath(c),
+    });
     console.error(
       JSON.stringify({
         level: "error",

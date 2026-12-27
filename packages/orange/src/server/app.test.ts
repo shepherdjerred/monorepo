@@ -1,6 +1,16 @@
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { reportServerError } from "@shepherdjerred/bugsink-config/server";
+import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import { z } from "zod";
 import type {
   Bootstrap,
@@ -148,6 +158,7 @@ function createTestHarness(options?: {
   behavior?: HnBehaviorConfig;
   proxy?: HnProxy;
   clientDistDir?: string;
+  reportError?: typeof reportServerError;
 }) {
   const store = new MemoryHnStore();
   const upstream = createFixtureHnUpstream();
@@ -170,9 +181,73 @@ function createTestHarness(options?: {
     publicOrigin: TEST_ORIGIN,
     environment: options?.environment ?? "production",
     clientDistDir: options?.clientDistDir ?? "/nonexistent-hn-dist",
+    reportError: options?.reportError,
   });
   return { store, upstream, proxy, apps };
 }
+
+test("both tRPC surfaces report failures and upstream outages, not refusals", async () => {
+  const errors = listenForServerErrors();
+  onTestFinished(errors.stop);
+  const fixtureProxy = createFixtureHnProxy(createFixtureHnUpstream());
+  const { apps } = createTestHarness({
+    reportError: reportServerError,
+    behavior: {
+      ...makeBehavior(),
+      rankSnapshotEnabled: () => Promise.reject(new Error("flags unreadable")),
+    },
+    proxy: {
+      ...fixtureProxy,
+      loginWithPassword: () =>
+        Promise.reject(new HnProxyError("HN_UPSTREAM_ERROR", "HN is down")),
+    },
+  });
+  const snapshot = {
+    endpoint: "/internal/trpc",
+    origin: null,
+    authorization: `Bearer ${MACHINE_TOKEN}`,
+  };
+  const failed = await trpcMutate(apps.internalApp, "snapshot.run", snapshot);
+  const refused = await trpcMutate(apps.internalApp, "snapshot.run", {
+    ...snapshot,
+    authorization: "Bearer wrong",
+  });
+  const login = await trpcMutate(apps.publicApp, "auth.loginWithPassword", {
+    input: { username: "someone", password: "fixture" },
+  });
+  const signedOut = await trpcMutate(apps.publicApp, "hnActions.vote", {
+    input: { itemId: 1, direction: "up" },
+  });
+  expect([
+    failed.status,
+    refused.status,
+    login.status,
+    signedOut.status,
+  ]).toEqual([500, 401, 502, 401]);
+  const sent = await errors.sent();
+  expect(sent).toHaveLength(3);
+  expect(sent).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        message: "flags unreadable",
+        tags: expect.objectContaining({
+          surface: "internal",
+          route: "trpc/snapshot.run",
+        }),
+      }),
+      expect.objectContaining({
+        tags: expect.objectContaining({ operation: "internal-auth" }),
+      }),
+      expect.objectContaining({
+        message: "HN is down",
+        tags: expect.objectContaining({
+          surface: "public",
+          route: "trpc/auth.loginWithPassword",
+        }),
+      }),
+    ]),
+  );
+});
 
 describe("surface isolation, static caching, and CSRF protection", () => {
   const staticDir = path.join(

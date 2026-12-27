@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { expect, it } from "vitest";
+import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { expect, it, onTestFinished } from "vitest";
 import {
   createInternalExperimentServer,
   createPublicExperimentServer,
@@ -76,6 +77,39 @@ function fixture() {
     },
   };
 }
+
+it("reports a failed store with its route, but not a caller's mistake", async () => {
+  const errors = listenForServerErrors();
+  onTestFinished(errors.stop);
+  const store = createMemoryExperimentStore();
+  const { app } = createPublicExperimentServer({
+    store: {
+      ...store,
+      list: () => Promise.reject(new Error("connection refused")),
+    },
+    verifyOperator: () =>
+      Promise.resolve({ status: 503, error: "ingress unavailable" }),
+    machineToken: "toolkit-test",
+  });
+  expect(
+    await status(
+      app.request(EXPERIMENTS_API_PATH, { headers: machineHeaders }),
+    ),
+  ).toBe(500);
+  expect(
+    await status(
+      app.request(`${EXPERIMENTS_API_PATH}/nope`, { headers: machineHeaders }),
+    ),
+  ).toBe(400);
+  // The operator check reports its own outage.
+  expect(await status(app.request(EXPERIMENTS_API_PATH))).toBe(503);
+  expect(await errors.sent()).toMatchObject([
+    {
+      message: "connection refused",
+      tags: { service: "experiments", route: EXPERIMENTS_API_PATH },
+    },
+  ]);
+});
 
 it("preserves the original plan and maintains a Pacific review queue through extensions", async () => {
   const { publicApp, internalApp, mutate, setNow } = fixture();

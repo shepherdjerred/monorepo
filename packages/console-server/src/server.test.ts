@@ -1,5 +1,7 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { TRPCError } from "@trpc/server";
+import { HTTPException } from "hono/http-exception";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createConsoleClient } from "./caller.ts";
@@ -8,7 +10,9 @@ import {
   LOOPBACK_PROXIES,
   machineToken,
   tailscaleIdentity,
+  type TrustedProxies,
 } from "./identity.ts";
+import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
 import { buildServerThemeCookie, tailnetReadOnlyCors } from "./cors.ts";
 import { createConsoleServer, type RequestLogLine } from "./server.ts";
 import { createConsoleTRPC, type ConsoleTRPCContext } from "./trpc.ts";
@@ -26,6 +30,12 @@ const appRouter = router({
   deploy: machineProcedure("deploy").mutation(({ ctx }) => ctx.machine.id),
   boom: publicProcedure.query(() => {
     throw new Error("kaboom");
+  }),
+  upstream: publicProcedure.query(() => {
+    throw new TRPCError({ code: "BAD_GATEWAY", message: "upstream is down" });
+  }),
+  missing: publicProcedure.query(() => {
+    throw new TRPCError({ code: "NOT_FOUND" });
   }),
   ticks: publicProcedure.subscription(async function* ticks() {
     yield 1;
@@ -75,9 +85,11 @@ const UNTRUSTED = { peerAddress: "10.0.0.9" };
 function harness(options?: {
   spaFallback?: boolean;
   ready?: () => Promise<boolean>;
+  trustedProxies?: TrustedProxies;
 }) {
   const lines: RequestLogLine[] = [];
   const reported: unknown[] = [];
+  const contexts: (ErrorContext | undefined)[] = [];
   const server = createConsoleServer({
     name: "demo-app",
     port: 0,
@@ -92,7 +104,9 @@ function harness(options?: {
           { id: "reader", token: "reader-secret", scopes: ["read"] },
         ],
       }),
-      tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES }),
+      tailscaleIdentity({
+        trustedProxies: options?.trustedProxies ?? LOOPBACK_PROXIES,
+      }),
     ],
     trpc: {
       router: appRouter,
@@ -106,12 +120,20 @@ function harness(options?: {
       app.get("/api/explode", () => {
         throw new Error("route failed");
       });
+      app.get("/api/http/:status", (c) => {
+        throw c.req.param("status") === "502"
+          ? new HTTPException(502, { message: "upstream is down" })
+          : new HTTPException(409, { message: "conflict" });
+      });
     },
     health: { ready: { database: options?.ready ?? (async () => true) } },
     logging: { log: (line) => lines.push(line) },
-    onError: (error) => reported.push(error),
+    onError: (error, context) => {
+      reported.push(error);
+      contexts.push(context);
+    },
   });
-  return { ...server, lines, reported };
+  return { ...server, lines, reported, contexts };
 }
 
 beforeAll(async () => {
@@ -198,6 +220,56 @@ describe("metrics and logs", () => {
     expect(await response.json()).toEqual({ error: "Internal server error" });
     expect(reported).toHaveLength(1);
     expect(lines[0]?.level).toBe("error");
+  });
+});
+
+describe("what is reported", () => {
+  it("reports every 5xx once with its request, and no 4xx", async () => {
+    const { app, reported, contexts } = harness();
+    expect(await statusOf(app.request("/api/http/502"))).toBe(502);
+    expect(await statusOf(app.request("/trpc/upstream"))).toBe(502);
+    expect(await statusOf(app.request("/api/http/409"))).toBe(409);
+    expect(await statusOf(app.request("/trpc/missing"))).toBe(404);
+    expect(reported.map(String)).toEqual([
+      "Error: upstream is down",
+      "TRPCError: upstream is down",
+    ]);
+    expect(contexts).toMatchObject([
+      { service: "demo-app", route: "/api/http/:status", method: "GET" },
+      { service: "demo-app", route: "/trpc/upstream", operation: "query" },
+    ]);
+  });
+
+  it("reports an unavailable identity check once, with its cause", async () => {
+    const cause = new Error("cluster unreachable");
+    const { app, reported } = harness({
+      trustedProxies: () => Promise.reject(cause),
+    });
+    for (const [index, requestPath] of [
+      "/api/items/1",
+      "/trpc/whoami",
+    ].entries()) {
+      expect(await statusOf(app.request(requestPath, {}, TRUSTED))).toBe(503);
+      expect(reported).toHaveLength(index + 1);
+      expect(reported[index]).toMatchObject({ cause });
+    }
+  });
+
+  it("reports refused machines once an hour without their credential", async () => {
+    const { app, reported, contexts } = harness();
+    const headers = { authorization: "Bearer wrong-wrong" };
+    expect(await statusOf(app.request("/api/items/1", { headers }))).toBe(401);
+    expect(await statusOf(app.request("/trpc/whoami", { headers }))).toBe(401);
+    // A person without a machine credential is not our misconfiguration.
+    expect(await statusOf(app.request("/trpc/viewer"))).toBe(401);
+    expect(reported.map(String)).toEqual([
+      "Error: Machine credential rejected: machine-auth",
+    ]);
+    expect(contexts[0]).toMatchObject({
+      operation: "machine-auth",
+      route: "/api/items/:id",
+    });
+    expect(JSON.stringify(contexts)).not.toContain("wrong-wrong");
   });
 });
 

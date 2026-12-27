@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
   httpMetrics,
+  reportRepeatingFailure,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
 import type { InitFeatureFlagsOptions } from "@shepherdjerred/feature-flags";
@@ -79,14 +80,10 @@ async function readTlsExpiry(
       epochSeconds: material.expiresAtEpochSeconds,
     };
   } catch (error) {
-    console.warn(
-      JSON.stringify({
-        level: "warn",
-        service: "mail",
-        message: "mail_tls_cert_inspect_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("mail_tls_cert_inspect_failed", error, {
+      operation: "tls-cert-inspect",
+      service: "mail",
+    });
     return null;
   }
 }

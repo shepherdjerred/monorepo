@@ -1,5 +1,6 @@
 import type { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/bun";
 import { bodyLimit } from "hono/body-limit";
@@ -34,11 +35,14 @@ function reportProcedureError({
   readonly path: string | undefined;
   readonly type: string;
 }): void {
-  if (error.code === "INTERNAL_SERVER_ERROR")
-    reportError(error.cause ?? error, {
-      route: `/trpc/${path ?? ""}`,
-      operation: type,
-    });
+  if (getHTTPStatusCodeFromError(error) >= 500)
+    reportError(
+      error.code === "INTERNAL_SERVER_ERROR" ? (error.cause ?? error) : error,
+      {
+        route: `/trpc/${path ?? ""}`,
+        operation: type,
+      },
+    );
 }
 
 export function createApp(options: AppOptions) {
@@ -240,7 +244,7 @@ export function createApp(options: AppOptions) {
     console.error(
       JSON.stringify({ message: "request_failed", error: error.message }),
     );
-    reportError(error, { method: c.req.method, route: routePath(c, -1) });
+    reportError(error, { method: c.req.method, route: routePath(c) });
     return c.json({ error: "Internal server error" }, 500);
   });
   return app;

@@ -86,7 +86,11 @@ export function registerOpsRoutes(app: Hono, options: OpsRouteOptions): void {
     }),
     async (context) => {
       if (
-        !hasBearer(context.req.header("authorization"), options.opsIngestToken)
+        !hasBearer(
+          context.req.header("authorization"),
+          options.opsIngestToken,
+          "ops-ingest-auth",
+        )
       ) {
         options.metrics.increment("alert_dashboard_ops_ingest_total", {
           result: "unauthorized",
@@ -111,7 +115,11 @@ export function registerOpsRoutes(app: Hono, options: OpsRouteOptions): void {
 
   app.post("/internal/v1/digests/:kind", async (context) => {
     if (
-      !hasBearer(context.req.header("authorization"), options.opsIngestToken)
+      !hasBearer(
+        context.req.header("authorization"),
+        options.opsIngestToken,
+        "digest-auth",
+      )
     ) {
       return unauthorized(context);
     }

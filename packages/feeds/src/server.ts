@@ -4,6 +4,7 @@ import {
   isEnabled,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
+import type { ReportError } from "@shepherdjerred/console-server";
 import {
   createFeedsConsoleServer,
   createFeedsReaderApp,
@@ -89,7 +90,7 @@ export type StartServerOptions = {
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly shouldRefresh?: (() => Promise<boolean>) | undefined;
   readonly fetchFeed?: CreateFeedsPollerDeps["fetchFeed"] | undefined;
-  readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly reportError?: ReportError | undefined;
   /** A store to serve instead of connecting to `DATABASE_URL` (tests). */
   readonly store?: FeedsRepository | undefined;
 };
@@ -132,7 +133,7 @@ async function startOptionalReaderServer(options: {
   readonly poller: FeedsPoller;
   readonly metrics: FeedsMetrics;
   readonly consoleServer: ReturnType<typeof Bun.serve>;
-  readonly reportError?: ((error: unknown) => void) | undefined;
+  readonly reportError?: ReportError | undefined;
 }): Promise<ReturnType<typeof Bun.serve> | undefined> {
   const {
     readerPort,

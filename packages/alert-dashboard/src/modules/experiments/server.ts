@@ -8,6 +8,7 @@ import {
 import type { Context, Env } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
+import { reportRequestFailure } from "#server/platform/error-reports";
 import type { ServerModule } from "#server/platform/module";
 
 type VerifyOperator = (
@@ -109,7 +110,9 @@ export function createExperimentsServerModule(
           (response.status >= 300 && response.status < 400)
         ) {
           await response.body?.cancel();
-          return errorResponse(context, "Experiments is unavailable.", 503);
+          throw new Error(
+            `Experiments answered HTTP ${String(response.status)}`,
+          );
         }
         return new Response(response.body, {
           status: response.status,
@@ -118,7 +121,12 @@ export function createExperimentsServerModule(
             "cache-control": "no-store",
           },
         });
-      } catch {
+      } catch (error) {
+        reportRequestFailure(context, error, {
+          module: "experiments",
+          upstream: "experiments",
+          upstreamPath: suffix,
+        });
         return errorResponse(context, "Experiments is unavailable.", 503);
       }
     }

@@ -1,5 +1,8 @@
 import * as Sentry from "@sentry/bun";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import {
+  reportingOptionsFromEnv,
+  reportServerError,
+} from "@shepherdjerred/bugsink-config/server";
 import { startServer } from "./server.ts";
 
 Sentry.init(reportingOptionsFromEnv());
@@ -7,11 +10,7 @@ Sentry.init(reportingOptionsFromEnv());
 const server = await startServer(
   Number(Bun.env["PORT"] ?? "7430"),
   Bun.env["HOST"] ?? "0.0.0.0",
-  {
-    reportError: (error) => {
-      Sentry.captureException(error);
-    },
-  },
+  { reportError: reportServerError },
 );
 
 let stopping = false;

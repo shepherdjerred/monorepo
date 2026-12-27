@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import type { Context } from "hono";
 import type { AppOptions } from "#src/app-options.ts";
 import type { Pipeline } from "#src/schemas.ts";
@@ -38,7 +39,11 @@ async function needsCredentiallessPrVerification(
   try {
     return (await approvalCheck?.(pipeline)) !== true;
   } catch (error) {
-    console.warn("automation head approval lookup failed", error);
+    reportRepeatingFailure("head_approval_lookup_failed", error, {
+      operation: "head-approval-lookup",
+      upstream: "github",
+      pipeline: pipeline.number,
+    });
     return true;
   }
 }

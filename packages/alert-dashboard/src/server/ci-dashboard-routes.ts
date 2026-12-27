@@ -105,7 +105,7 @@ export function registerCiDashboardRoutes(
   handlers: CiDashboardHandlers = createCiDashboardHandlers(options),
 ): void {
   const authenticate: MiddlewareHandler = async (context, next) =>
-    hasBearer(context.req.header("authorization"), token)
+    hasBearer(context.req.header("authorization"), token, "ci-dashboard-auth")
       ? next()
       : context.json({ error: "Unauthorized" }, 401);
   const limit = bodyLimit({

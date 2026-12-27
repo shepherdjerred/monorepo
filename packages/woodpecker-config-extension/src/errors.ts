@@ -1,4 +1,8 @@
+import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
 import type { Hono } from "hono";
+import { routePath } from "hono/route";
+
+export type ReportError = (error: unknown, context?: ErrorContext) => void;
 
 type UpstreamService = "github" | "woodpecker";
 
@@ -70,8 +74,8 @@ function errorSummary(error: unknown): string {
 
 /**
  * Execute an upstream HTTP fetch, translating network and timeout failures into
- * `UpstreamLookupError` so the error boundary returns HTTP 503 without flooding
- * Sentry.
+ * `UpstreamLookupError` so the error boundary returns HTTP 503 and reports which
+ * upstream failed.
  */
 export async function fetchUpstream(
   service: UpstreamService,
@@ -134,7 +138,7 @@ export function parseSignedPayload(body: string): unknown {
 /** Report unexpected failures without exposing request data to callers. */
 export function registerErrorBoundary(
   app: Hono,
-  reportError?: (error: unknown) => void,
+  reportError?: ReportError,
 ): void {
   app.onError((error, context) => {
     if (error instanceof StackSelectionSupersededError) {
@@ -161,7 +165,14 @@ export function registerErrorBoundary(
       );
       return context.json({ error: error.message }, 403);
     }
+    const request = { method: context.req.method, route: routePath(context) };
     if (error instanceof UpstreamLookupError) {
+      reportError?.(error, {
+        ...request,
+        operation: "upstream-lookup",
+        upstream: error.service,
+        upstreamStatus: error.status,
+      });
       console.warn(
         JSON.stringify({
           component: "ci-config-extension",
@@ -173,7 +184,7 @@ export function registerErrorBoundary(
       );
       return context.json({ error: "upstream service unavailable" }, 503);
     }
-    reportError?.(error);
+    reportError?.(error, request);
     console.error("CI config extension request failed");
     return context.json({ error: "internal server error" }, 500);
   });

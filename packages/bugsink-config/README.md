@@ -43,6 +43,23 @@ reportServerError(error, {
 });
 ```
 
+Work that runs again and again, such as a poll, a queue tick or a readiness
+check, uses `reportRepeatingFailure`. It logs every failure and reports each
+`operation` at most once an hour. `reportRejectedMachine` does the same for a
+first-party caller whose credential was refused:
+
+```ts
+reportRepeatingFailure("feed_poll_failed", error, { operation: "feed-poll" });
+reportRejectedMachine({
+  operation: "refresh-auth",
+  route: "/internal/refresh",
+});
+```
+
+Keep operation names fixed. `createRepeatingFailureReporter` takes the clock,
+interval and reporter for tests. Report each 5xx once, at the outermost place
+that still has the cause; do not report a caller's mistake (4xx).
+
 `reportServerError` adds the active OpenTelemetry trace ID, and
 `errorDiagnostics` (`./diagnostics`) adds PostgreSQL, Prisma, SQLite, HTTP and
 exit codes found anywhere in the cause chain. `initServerErrorReporting` also

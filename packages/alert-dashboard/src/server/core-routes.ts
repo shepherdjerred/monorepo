@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { buildServerThemeCookie } from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -120,14 +121,10 @@ export function registerCoreRoutes(
         try {
           return await module.metrics();
         } catch (error) {
-          console.warn(
-            JSON.stringify({
-              level: "warn",
-              message: "module_metrics_failed",
-              module: module.id,
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
+          reportRepeatingFailure("module_metrics_failed", error, {
+            operation: `module-metrics:${module.id}`,
+            module: module.id,
+          });
           return "";
         }
       }),
@@ -149,7 +146,11 @@ export function registerCoreRoutes(
     }),
     async (context) => {
       if (
-        !hasBearer(context.req.header("authorization"), options.webhookToken)
+        !hasBearer(
+          context.req.header("authorization"),
+          options.webhookToken,
+          "alertmanager-webhook-auth",
+        )
       ) {
         options.metrics.increment("alert_dashboard_webhook_total", {
           result: "unauthorized",
@@ -176,7 +177,11 @@ export function registerCoreRoutes(
 
   app.post("/internal/v1/retention/purge", async (context) => {
     if (
-      !hasBearer(context.req.header("authorization"), options.opsIngestToken)
+      !hasBearer(
+        context.req.header("authorization"),
+        options.opsIngestToken,
+        "retention-purge-auth",
+      )
     ) {
       return context.json({ error: "Unauthorized" }, 401);
     }

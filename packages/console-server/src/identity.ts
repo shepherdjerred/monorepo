@@ -30,10 +30,17 @@ export const ANONYMOUS: ConsoleIdentity = { kind: "anonymous" };
 export class IdentityRejectedError extends Error {
   override readonly name = "IdentityRejectedError";
   readonly status: 401 | 403 | 503;
+  /** Whether Errors already has this failure, so it is not sent twice. */
+  reported: boolean;
 
-  constructor(status: 401 | 403 | 503, message: string) {
-    super(message);
+  constructor(
+    status: 401 | 403 | 503,
+    message: string,
+    options: ErrorOptions & { readonly reported?: boolean } = {},
+  ) {
+    super(message, options);
     this.status = status;
+    this.reported = options.reported ?? false;
   }
 }
 
@@ -133,10 +140,11 @@ async function trustedBlockList(
   if (typeof trusted !== "function") return parseTrustedProxies(trusted);
   try {
     return parseTrustedProxies(await trusted());
-  } catch {
+  } catch (error) {
     throw new IdentityRejectedError(
       503,
       "private ingress identity verification unavailable",
+      { cause: error },
     );
   }
 }

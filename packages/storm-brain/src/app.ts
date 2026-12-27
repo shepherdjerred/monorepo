@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
 import { Hono, type Context } from "hono";
 import { z, ZodError } from "zod";
 import type { BrainDependencies } from "./brain.ts";
@@ -249,6 +250,11 @@ async function checkGate<Request>(
       config.bearerToken,
     )
   ) {
+    reportRejectedMachine({
+      operation: "brain-auth",
+      service: "storm-brain",
+      route: context.req.path,
+    });
     return {
       ok: false,
       response: context.text("unauthorized\n", 401),
@@ -341,6 +347,7 @@ async function decide<Request, Body>(
         charge(flow, error.usage, dependencies.metrics);
       }
       outcome("upstream_error");
+      dependencies.reportError?.(error, flow);
       dependencies.logger.error("Brain upstream call failed", {
         error: error.message,
         flow,

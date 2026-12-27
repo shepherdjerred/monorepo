@@ -1,5 +1,16 @@
 import { isIP } from "node:net";
+import {
+  reportRepeatingFailure,
+  type ReportRepeatingFailure,
+} from "@shepherdjerred/console-server";
 import { z } from "zod";
+import {
+  CodedFailure,
+  ingressDocument,
+  PodListPage,
+  ProxyPodDocument,
+  ProxyStatefulSetDocument,
+} from "./ingress/schemas.ts";
 
 /** Fixed operator-owned human ingress; verified independently on each human request. */
 export const FLAGS_TAILSCALE_INGRESS = {
@@ -38,89 +49,9 @@ export class FlagsIngressIdentityError extends Error {
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_POD_ITEMS = 1000;
 const POD_LIST_LIMIT = 50;
-const KUBE_DNS_NAME = /^[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?$/u;
-const StringMap = z.record(z.string(), z.string());
-const CodedFailure = z.object({ code: z.string() });
 
-function kubeObjectHeader() {
-  return z.looseObject({
-    name: z.string().regex(KUBE_DNS_NAME),
-    namespace: z.string().regex(KUBE_DNS_NAME),
-    uid: z.string().min(1),
-    resourceVersion: z.string().min(1),
-    deletionTimestamp: z.string().nullable().optional(),
-    labels: StringMap.default({}),
-  });
-}
-
-function ingressDocument(identity: TailscaleIngressIdentity) {
-  return z.looseObject({
-    metadata: kubeObjectHeader().extend({ annotations: StringMap.default({}) }),
-    spec: z.looseObject({
-      ingressClassName: z.literal("tailscale"),
-      defaultBackend: z.looseObject({
-        service: z.looseObject({
-          name: z.literal(identity.serviceName),
-          port: z.object({ number: z.literal(identity.port) }),
-        }),
-      }),
-      tls: z.tuple([
-        z.looseObject({ hosts: z.tuple([z.literal(identity.host)]) }),
-      ]),
-      rules: z.array(z.unknown()).max(0).optional(),
-    }),
-  });
-}
-
-const ProxyControllerOwner = z.looseObject({
-  apiVersion: z.string(),
-  kind: z.string(),
-  name: z.string().regex(KUBE_DNS_NAME),
-  uid: z.string().min(1),
-  controller: z.boolean().optional(),
-});
-
-const PodConditionEntry = z.looseObject({
-  type: z.string(),
-  status: z.string(),
-});
-
-const PodIpEntry = z.object({ ip: z.string() });
-
-const PodRuntimeStatus = z.looseObject({
-  conditions: z.array(PodConditionEntry).default([]),
-  podIPs: z.array(PodIpEntry).optional(),
-  podIP: z.string().optional(),
-  phase: z.string().optional(),
-});
-
-const ProxyPodDocument = z.looseObject({
-  metadata: kubeObjectHeader().extend({
-    ownerReferences: z.array(ProxyControllerOwner).default([]),
-  }),
-  status: PodRuntimeStatus.optional(),
-});
-
-const ProxyStatefulSetDocument = z.looseObject({
-  metadata: kubeObjectHeader(),
-  spec: z.looseObject({
-    selector: z.object({
-      matchLabels: StringMap,
-      matchExpressions: z.array(z.unknown()).max(0).optional(),
-    }),
-    template: z.looseObject({
-      metadata: z.looseObject({ labels: StringMap }),
-    }),
-  }),
-});
-
-const PodListPage = z.looseObject({
-  metadata: z.looseObject({ continue: z.string().optional() }).optional(),
-  items: z.array(z.record(z.string(), z.unknown())),
-});
-
-function failVerification(reason: string): never {
-  throw new FlagsIngressIdentityError(reason);
+function failVerification(reason: string, options?: ErrorOptions): never {
+  throw new FlagsIngressIdentityError(reason, options);
 }
 
 function assertVerified(condition: boolean): void {
@@ -217,6 +148,7 @@ export function createProjectedFlagsKubernetesReader(
       );
       return failVerification(
         "private ingress identity verification unavailable",
+        { cause: error },
       );
     }
   };
@@ -380,6 +312,7 @@ export function createTrustedTailscaleProxyAddresses(
     MAX_RESPONSE_BYTES,
     identity.serviceName,
   ),
+  reportFailure: ReportRepeatingFailure = reportRepeatingFailure,
 ): () => Promise<readonly string[]> {
   const schema = ingressDocument(identity);
   return async () => {
@@ -389,6 +322,11 @@ export function createTrustedTailscaleProxyAddresses(
       assertVerified(Bun.deepEquals(first, second));
       return second.proxies.map((proxy) => proxy.address);
     } catch (error) {
+      // Callers answer 503 for this and leave the reporting to us.
+      reportFailure("ingress_identity_verification_failed", error, {
+        operation: "ingress-identity",
+        service: identity.serviceName,
+      });
       if (error instanceof FlagsIngressIdentityError) throw error;
       return failVerification(
         "private ingress identity verification unavailable",
@@ -399,6 +337,11 @@ export function createTrustedTailscaleProxyAddresses(
 
 export function createFlagsTrustedProxyAddresses(
   read?: FlagsKubernetesReader,
+  reportFailure?: ReportRepeatingFailure,
 ): () => Promise<readonly string[]> {
-  return createTrustedTailscaleProxyAddresses(FLAGS_TAILSCALE_INGRESS, read);
+  return createTrustedTailscaleProxyAddresses(
+    FLAGS_TAILSCALE_INGRESS,
+    read,
+    reportFailure,
+  );
 }

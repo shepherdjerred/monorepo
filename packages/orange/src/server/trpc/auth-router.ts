@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -60,14 +61,10 @@ async function syncAccountListsBestEffort(
     ]);
     await deps.store.markHnSynced(account.id, account.hnKarma);
   } catch (error) {
-    console.warn(
-      JSON.stringify({
-        level: "warn",
-        service: "orange",
-        message: "best_effort_hn_sync_failed",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    reportRepeatingFailure("best_effort_hn_sync_failed", error, {
+      operation: "sync-account-lists",
+      service: "orange",
+    });
   }
 }
 

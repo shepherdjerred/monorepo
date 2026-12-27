@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { z } from "zod";
 import type { Pipeline } from "#src/schemas.ts";
 import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";
@@ -183,8 +184,10 @@ export async function cleanupSupersededTrain(
   try {
     await cancel?.(repoId, pipeline);
   } catch (error) {
-    console.warn(
-      `Merge train supersession cleanup failed; preserving current pipeline: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    reportRepeatingFailure("train_supersession_cleanup_failed", error, {
+      operation: "supersede-train",
+      repoId,
+      pipeline: pipeline.number,
+    });
   }
 }

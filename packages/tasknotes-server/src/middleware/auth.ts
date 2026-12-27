@@ -1,3 +1,4 @@
+import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
 import type { Context, Next } from "hono";
 import { config } from "../config.ts";
 import {
@@ -115,6 +116,9 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions) {
       options.store,
     );
     if (!resolved.ok) {
+      // Every caller with a token is one of our own apps or agents.
+      if (rawToken !== null)
+        reportRejectedMachine({ operation: "api-auth", route: c.req.path });
       return c.json({ success: false, error: resolved.error }, resolved.status);
     }
 

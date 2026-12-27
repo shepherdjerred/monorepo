@@ -1,3 +1,4 @@
+import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { Hono } from "hono";
 import { config } from "../config.ts";
 import { registry } from "../metrics.ts";
@@ -78,10 +79,9 @@ export function createHealthRoutes(options: HealthRouteOptions): Hono {
             await check();
             return [name, true];
           } catch (error: unknown) {
-            console.error(
-              `[readyz] ${name} check failed:`,
-              error instanceof Error ? error.name : "unknown error",
-            );
+            reportRepeatingFailure("readiness_check_failed", error, {
+              operation: `readiness:${name}`,
+            });
             return [name, false];
           }
         },

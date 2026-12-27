@@ -10,8 +10,12 @@ import type {
 export class BrainUpstreamError extends Error {
   readonly usage: AggregateLlmUsage | undefined;
 
-  constructor(message: string, usage: AggregateLlmUsage | undefined) {
-    super(message);
+  constructor(
+    message: string,
+    usage: AggregateLlmUsage | undefined,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
     this.name = "BrainUpstreamError";
     this.usage = usage;
   }

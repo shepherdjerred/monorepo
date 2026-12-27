@@ -1,6 +1,6 @@
 import * as SentryLib from "@sentry/bun";
 import {
-  errorsServerOptions,
+  reportingServerOptions,
   resolveErrorsDsn,
 } from "@shepherdjerred/bugsink-config/server";
 
@@ -16,7 +16,7 @@ async function gracefulShutdown(): Promise<void> {
 
 if (enabled && dsn !== undefined) {
   SentryLib.init(
-    errorsServerOptions({
+    reportingServerOptions({
       dsn,
       environment:
         Bun.env["ENVIRONMENT"] ??

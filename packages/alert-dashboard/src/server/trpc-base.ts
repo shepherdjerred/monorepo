@@ -163,6 +163,7 @@ function hasIngestBearer(ctx: TRPCContext): boolean {
   return hasBearer(
     ctx.request.headers.get("authorization") ?? undefined,
     ctx.opsIngestToken,
+    "trpc-ingest-auth",
   );
 }
 

@@ -5,12 +5,14 @@ import {
   createConsoleServer,
   IdentityRejectedError,
   machineToken,
+  reportConsoleError,
   type ConsoleEnv,
   type ConsoleServer,
   type IdentityScheme,
 } from "@shepherdjerred/console-server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
 import { Gauge } from "prom-client";
 import type { z } from "zod";
 import {
@@ -121,7 +123,9 @@ function operatorIdentity(verifyOperator: OperatorVerifier): IdentityScheme {
   return async ({ request, peerAddress }) => {
     const operator = await verifyOperator(request, peerAddress);
     if ("status" in operator) {
-      throw new IdentityRejectedError(operator.status, operator.error);
+      throw new IdentityRejectedError(operator.status, operator.error, {
+        reported: operator.status === 503,
+      });
     }
     return { kind: "viewer", login: operator.login, displayName: null };
   };
@@ -136,24 +140,16 @@ function hubIdentity(options: {
   operatorLogins: readonly string[];
 }): IdentityScheme {
   return ({ request }) => {
-    if (
-      !bearerMatches(request.headers.get("authorization"), options.hubToken)
-    ) {
+    if (!bearerMatches(request.headers.get("authorization"), options.hubToken))
       return Promise.reject(
         new IdentityRejectedError(401, "Invalid Hub service credential"),
       );
-    }
     const login = request.headers.get(EXPERIMENTS_OPERATOR_HEADER);
-    if (login === null || !options.operatorLogins.includes(login)) {
+    if (login === null || !options.operatorLogins.includes(login))
       return Promise.reject(
         new IdentityRejectedError(403, "Verified operator required"),
       );
-    }
-    return Promise.resolve({
-      kind: "viewer",
-      login,
-      displayName: null,
-    });
+    return Promise.resolve({ kind: "viewer", login, displayName: null });
   };
 }
 
@@ -169,6 +165,12 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       return errorResponse(c, error.status, "invalid_input", error.message);
     if (error instanceof ExperimentFailure)
       return c.json({ error: error.message, code: error.code }, error.status);
+    reportConsoleError(error, {
+      service: "experiments",
+      method: c.req.method,
+      route: routePath(c),
+      requestId: c.var.requestId,
+    });
     console.error(
       JSON.stringify({
         message: "experiments_request_failed",
@@ -399,10 +401,7 @@ export function createPublicExperimentServer(
   });
 }
 
-/**
- * The private listener Hub calls with its service credential and the operator
- * it verified, plus the read-only due count for Ops Snapshot.
- */
+/** Private Hub listener (service token + verified operator + due count). */
 export function createInternalExperimentServer(
   options: AppOptions & { hubToken: string; operatorLogins: readonly string[] },
 ): ConsoleServer {
@@ -412,9 +411,7 @@ export function createInternalExperimentServer(
     routes: (app) => {
       app.get(EXPERIMENTS_REVIEW_SUMMARY_PATH, async (c) => {
         c.header("Cache-Control", "no-store");
-        return c.json({
-          dueCount: await store.countDue(pacificDate(now())),
-        });
+        return c.json({ dueCount: await store.countDue(pacificDate(now())) });
       });
     },
   });

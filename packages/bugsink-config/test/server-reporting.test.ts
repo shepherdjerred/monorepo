@@ -1,10 +1,12 @@
 import { context, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
+  createRepeatingFailureReporter,
   flushServerErrors,
   initServerErrorReporting,
+  reportRejectedMachine,
   reportServerError,
   resolveErrorsDsn,
   resolveTemporalErrorsDsn,
@@ -114,6 +116,85 @@ test("startup and explicit failures are sent once with their message, tags and t
       trace_id: "0af7651916cd43dd8448eb211c80319c",
       span_id: "b7ad6b7169203331",
     });
+  } finally {
+    await server.stop();
+  }
+});
+
+test("a repeating failure is always logged and reported once per interval and operation", () => {
+  const logged = vi.spyOn(console, "error").mockReturnValue();
+  try {
+    let time = 0;
+    const reports: unknown[] = [];
+    const report = createRepeatingFailureReporter({
+      now: () => time,
+      intervalMs: 1000,
+      report: (error, errorContext) =>
+        reports.push([String(error), errorContext]),
+    });
+    const poll = { operation: "poll", upstream: "tracker" };
+    report("poll_failed", new Error("down, token=abc123"), poll);
+    time = 999;
+    report("poll_failed", new Error("still down"), poll);
+    report("sync_failed", "no answer", { operation: "sync" });
+    reportRejectedMachine({ operation: "webhook-auth" }, report);
+    time = 1000;
+    report("poll_failed", new Error("down again"), poll);
+
+    expect(reports).toEqual([
+      ["Error: down, token=abc123", poll],
+      ["no answer", { operation: "sync" }],
+      [
+        "Error: Machine credential rejected: webhook-auth",
+        { operation: "webhook-auth" },
+      ],
+      ["Error: down again", poll],
+    ]);
+    const lines = logged.mock.calls.map(([line]): unknown =>
+      JSON.parse(String(line)),
+    );
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toEqual({
+      level: "error",
+      message: "poll_failed",
+      error: "down, token=[REDACTED]",
+      operation: "poll",
+      upstream: "tracker",
+    });
+  } finally {
+    logged.mockRestore();
+  }
+});
+
+test("a process that started the SDK itself still reports", async () => {
+  const envelopes: string[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      envelopes.push(await request.text());
+      return new Response("{}");
+    },
+  });
+  try {
+    const own = Bun.spawn(["bun", `${import.meta.dir}/fixtures/own-init.ts`], {
+      env: {
+        PATH: Bun.env["PATH"],
+        ERRORS_DSN: `http://public@127.0.0.1:${String(server.port)}/1`,
+        VERSION: "release",
+      },
+      windowsHide: true,
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    expect(await own.exited).toBe(0);
+    // The fixture fails twice, and only the first is reported.
+    expect(envelopes).toHaveLength(1);
+    const report = Report.parse(
+      JSON.parse(envelopes[0]?.trim().split("\n").at(-1) ?? ""),
+    );
+    expect(report.exception.values[0]?.value).toBe("cluster unreachable");
+    expect(report.tags).toEqual({ operation: "discovery-poll" });
   } finally {
     await server.stop();
   }
