@@ -489,7 +489,7 @@ export default class Spaces extends View {
       mod: "my-worktree",
       kind: "dialog",
       width: 640,
-      height: 540,
+      height: 620,
       props: {
         action: "new",
         folder: job.request.repoTop || job.request.repoMain,
