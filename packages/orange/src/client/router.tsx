@@ -8,6 +8,7 @@ import {
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
+import type { SavedKind } from "@shepherdjerred/orange/shared/types.ts";
 import { PageTitle } from "./lib/page-title.tsx";
 import {
   parseChronoSearch,
@@ -274,9 +275,18 @@ const folderRoute = createRoute({
 const savedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/saved",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { readonly kind: SavedKind | undefined } => {
+    const raw = search["kind"];
+    const kind: SavedKind | undefined =
+      raw === "BOOKMARK" || raw === "HN_FAVORITE" ? raw : undefined;
+    return { kind };
+  },
   component: function SavedRouteView() {
+    const { kind } = savedRoute.useSearch();
     const viewer = useViewerState();
-    return <SavedPage viewer={viewer} />;
+    return <SavedPage kind={kind ?? "ALL"} viewer={viewer} />;
   },
 });
 

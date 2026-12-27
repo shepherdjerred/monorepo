@@ -9,11 +9,23 @@ import {
 import { RichText } from "./rich-text.tsx";
 import { UserBadge } from "./user-badge.tsx";
 
+let lastScrolledHash = "";
+
 /** The browser looks for the linked comment before comments have loaded. */
-export function scrollToLinkedComment(element: HTMLElement | null): void {
-  if (element !== null && location.hash === `#${element.id}`) {
-    element.scrollIntoView();
+export function scrollToLinkedComment(
+  element: HTMLElement | null,
+): (() => void) | undefined {
+  if (element === null || typeof location === "undefined") return undefined;
+  const targetHash = `#${element.id}`;
+  if (lastScrolledHash !== targetHash && location.hash === targetHash) {
+    lastScrolledHash = targetHash;
+    element.scrollIntoView({ block: "start" });
   }
+  return () => {
+    if (lastScrolledHash === targetHash) {
+      lastScrolledHash = "";
+    }
+  };
 }
 
 export function MutedCommentCard(props: {
@@ -34,6 +46,7 @@ export function MutedCommentCard(props: {
       className="hn-comment"
       id={`c-${String(comment.id)}`}
       data-comment-id={comment.id}
+      data-depth={comment.depth}
       data-deep={comment.depth >= 4 ? "true" : undefined}
     >
       <div className="hn-comment-head hn-comment-muted">
@@ -42,7 +55,7 @@ export function MutedCommentCard(props: {
           {noteSuffix}
         </span>
         <button type="button" onClick={props.onReveal}>
-          [show {repliesSuffix}]
+          {repliesSuffix.length > 0 ? `[show ${repliesSuffix}]` : "[show]"}
         </button>
       </div>
     </article>
@@ -116,15 +129,19 @@ export function CommentHead(props: {
 
       {comment.depth > 0 && (
         <>
-          <span aria-hidden="true">|</span>
-          <button
-            type="button"
-            onClick={() => {
-              props.onJumpTo(props.rootId);
-            }}
-          >
-            root
-          </button>
+          {comment.depth > 1 && (
+            <>
+              <span aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onJumpTo(props.rootId);
+                }}
+              >
+                root
+              </button>
+            </>
+          )}
           <span aria-hidden="true">|</span>
           <button
             type="button"

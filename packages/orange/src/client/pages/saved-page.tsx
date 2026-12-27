@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -21,12 +21,16 @@ const KIND_OPTIONS: readonly {
 ];
 
 export default function SavedPage(props: {
+  readonly kind?: SavedKind | "ALL";
   readonly viewer: ViewerState | undefined;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [kind, setKind] = useState<SavedKind | "ALL">("ALL");
+  const navigate = useNavigate();
+  const kind = props.kind ?? "ALL";
+  const [actionError, setActionError] = useState<string | null>(null);
   const authenticated = props.viewer?.authenticated === true;
+  const writesEnabled = props.viewer?.flags.writesEnabled === true;
 
   const savedQuery = useQuery(
     trpc.library.listSaved.queryOptions(kind === "ALL" ? {} : { kind }, {
@@ -34,15 +38,32 @@ export default function SavedPage(props: {
     }),
   );
 
+  const mutationCallbacks = {
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({
+        queryKey: trpc.library.pathKey(),
+      });
+    },
+    onError: (err: { readonly message: string }) => {
+      setActionError(err.message);
+    },
+  };
+
   const removeBookmark = useMutation(
-    trpc.library.toggleBookmark.mutationOptions({
-      onSuccess: () => {
-        void queryClient.invalidateQueries({
-          queryKey: trpc.library.pathKey(),
-        });
-      },
-    }),
+    trpc.library.toggleBookmark.mutationOptions(mutationCallbacks),
   );
+  const unfavoriteMutation = useMutation(
+    trpc.hnActions.favorite.mutationOptions(mutationCallbacks),
+  );
+
+  if (props.viewer === undefined) {
+    return (
+      <div className="hn-loading-box" role="status">
+        Loading…
+      </div>
+    );
+  }
 
   if (!authenticated) {
     return (
@@ -65,8 +86,19 @@ export default function SavedPage(props: {
         label="Saved items to show"
         value={kind}
         options={KIND_OPTIONS}
-        onSelect={setKind}
+        onSelect={(next) => {
+          void navigate({
+            to: "/saved",
+            search: { kind: next === "ALL" ? undefined : next },
+          });
+        }}
       />
+
+      {actionError !== null && (
+        <div className="hn-banner hn-banner-error" role="alert">
+          {actionError}
+        </div>
+      )}
 
       <LoadingBlock
         values={{ items: Loaded.strict(Loaded.fromQuery(savedQuery)) }}
@@ -126,6 +158,22 @@ export default function SavedPage(props: {
                           }}
                         >
                           remove
+                        </button>
+                      </>
+                    )}
+                    {item.kind === "HN_FAVORITE" && writesEnabled && (
+                      <>
+                        <span aria-hidden="true">|</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unfavoriteMutation.mutate({
+                              itemId: item.itemId,
+                              favorited: false,
+                            });
+                          }}
+                        >
+                          unfavorite
                         </button>
                       </>
                     )}

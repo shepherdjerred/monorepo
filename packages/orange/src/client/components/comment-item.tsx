@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { hnItemUrl, hnReplyUrl } from "@shepherdjerred/orange/shared/links.ts";
+import { richTextToPlain } from "@shepherdjerred/orange/shared/rich-text-plain.ts";
 import type { CommentNode } from "@shepherdjerred/orange/shared/types.ts";
 import { InlineComposer } from "./comment-composer.tsx";
+import { ConfirmDialog } from "./confirm-dialog.tsx";
 import {
   CommentBody,
   CommentHead,
@@ -41,8 +43,10 @@ function CommentFooter(props: {
   readonly comment: CommentNode;
   readonly actions: CommentActions;
   readonly isOwnComment: boolean;
+  readonly deleting: boolean;
   readonly onToggleReply: () => void;
   readonly onToggleEdit: () => void;
+  readonly onRequestDelete: () => void;
 }) {
   const { comment, actions } = props;
   if (comment.deleted || comment.dead) {
@@ -85,11 +89,10 @@ function CommentFooter(props: {
           </button>
           <button
             type="button"
-            onClick={() => {
-              void actions.onDelete(comment.id);
-            }}
+            disabled={props.deleting}
+            onClick={props.onRequestDelete}
           >
-            delete
+            {props.deleting ? "deleting…" : "delete"}
           </button>
         </>
       )}
@@ -125,6 +128,8 @@ function CommentComposers(props: {
         <InlineComposer
           label="Edit comment"
           submitLabel="Save edit"
+          pendingLabel="Saving…"
+          initialText={richTextToPlain(comment.blocks)}
           onSubmit={(text) => actions.onEdit(comment.id, text)}
           onCancel={props.onCloseEdit}
         />
@@ -171,6 +176,18 @@ export function CommentItem(props: {
   const [revealedMuted, setRevealedMuted] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    setDeleteConfirmOpen(false);
+    setDeleting(true);
+    try {
+      await actions.onDelete(comment.id);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   if (!revealedMuted && comment.authorNote?.muted === true) {
     return (
@@ -224,6 +241,7 @@ export function CommentItem(props: {
                 comment={comment}
                 actions={actions}
                 isOwnComment={isOwnComment}
+                deleting={deleting}
                 onToggleReply={() => {
                   setReplyOpen((prev) => !prev);
                   setEditOpen(false);
@@ -231,6 +249,22 @@ export function CommentItem(props: {
                 onToggleEdit={() => {
                   setEditOpen((prev) => !prev);
                   setReplyOpen(false);
+                }}
+                onRequestDelete={() => {
+                  setDeleteConfirmOpen(true);
+                }}
+              />
+              <ConfirmDialog
+                open={deleteConfirmOpen}
+                title="Delete comment?"
+                body="This deletes your comment on Hacker News. HN only allows deletion within 2 hours if it has no replies."
+                confirmLabel="Delete"
+                pending={deleting}
+                onCancel={() => {
+                  setDeleteConfirmOpen(false);
+                }}
+                onConfirm={() => {
+                  void handleConfirmDelete();
                 }}
               />
               <CommentComposers

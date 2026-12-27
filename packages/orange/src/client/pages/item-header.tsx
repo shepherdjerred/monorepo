@@ -37,26 +37,36 @@ function ItemMetaRow(props: {
   readonly onToggleFavorite: () => void;
 }) {
   const { detail } = props;
+  const isJob = detail.itemType === "job";
 
   return (
     <div className="hn-story-meta">
-      <span>
-        {detail.score} {detail.score === 1 ? "point" : "points"}
-      </span>
-      <span>by</span>
-      <UserBadge
-        username={detail.by}
-        note={detail.authorNote}
-        isOp
-        authenticated={props.authenticated}
-      />
+      {!isJob && (
+        <>
+          <span>
+            {detail.score} {detail.score === 1 ? "point" : "points"}
+          </span>
+          <span>by</span>
+          <UserBadge
+            username={detail.by}
+            note={detail.authorNote}
+            isOp
+            authenticated={props.authenticated}
+          />
+        </>
+      )}
       <span title={formatExactUnix(detail.time)}>
         {formatRelativeUnix(detail.time)}
       </span>
-      <span aria-hidden="true">|</span>
-      <span>
-        {detail.descendants} {detail.descendants === 1 ? "comment" : "comments"}
-      </span>
+      {!isJob && (
+        <>
+          <span aria-hidden="true">|</span>
+          <span>
+            {detail.descendants}{" "}
+            {detail.descendants === 1 ? "comment" : "comments"}
+          </span>
+        </>
+      )}
 
       {props.authenticated && (
         <>
@@ -166,18 +176,25 @@ export function ItemHeader(props: {
   readonly onSubmitReply: (text: string, onPosted: () => void) => void;
 }) {
   const { detail } = props;
+  const isJob = detail.itemType === "job";
   return (
     <header className="hn-item-header">
       <div className="hn-item-title-row">
-        <button
-          type="button"
-          className={detail.upvoted ? "hn-vote-btn is-upvoted" : "hn-vote-btn"}
-          aria-label={detail.upvoted ? "Unvote story" : "Upvote story"}
-          aria-pressed={detail.upvoted}
-          onClick={props.onVoteStory}
-        >
-          <span className="hn-vote-triangle" aria-hidden="true" />
-        </button>
+        {isJob ? (
+          <span />
+        ) : (
+          <button
+            type="button"
+            className={
+              detail.upvoted ? "hn-vote-btn is-upvoted" : "hn-vote-btn"
+            }
+            aria-label={detail.upvoted ? "Unvote story" : "Upvote story"}
+            aria-pressed={detail.upvoted}
+            onClick={props.onVoteStory}
+          >
+            <span className="hn-vote-triangle" aria-hidden="true" />
+          </button>
+        )}
 
         <div>
           <h1 className="hn-item-title">
@@ -219,13 +236,15 @@ export function ItemHeader(props: {
         </div>
       )}
 
-      <TopReplyBox
-        itemId={detail.id}
-        authenticated={props.authenticated}
-        writesEnabled={props.writesEnabled}
-        replyPending={props.replyPending}
-        onSubmitReply={props.onSubmitReply}
-      />
+      {!isJob && (
+        <TopReplyBox
+          itemId={detail.id}
+          authenticated={props.authenticated}
+          writesEnabled={props.writesEnabled}
+          replyPending={props.replyPending}
+          onSubmitReply={props.onSubmitReply}
+        />
+      )}
     </header>
   );
 }

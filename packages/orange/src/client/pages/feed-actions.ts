@@ -96,9 +96,10 @@ export function useStoryShortcuts(
 ): number | null {
   const navigate = useNavigate();
   const [focusIdx, setFocusIdx] = useState(-1);
-  const focused = stories[focusIdx];
+  const clampedIdx = focusIdx >= stories.length ? stories.length - 1 : focusIdx;
+  const focused = stories[clampedIdx];
   const focusedId = focused?.id ?? null;
-  const { xMirrorPreference } =
+  const { xMirrorPreference, openExternalInNewTab } =
     viewer?.account?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
 
   const shortcuts = useMemo(() => {
@@ -109,7 +110,7 @@ export function useStoryShortcuts(
       void navigate({ to: "/item/$id", params: { id } });
     };
     const openStory = withFocused((story) => {
-      openStoryTarget(story, xMirrorPreference, openItem);
+      openStoryTarget(story, xMirrorPreference, openItem, openExternalInNewTab);
     });
     const moveTo = (index: number) => {
       const story = stories[index];
@@ -121,10 +122,10 @@ export function useStoryShortcuts(
     };
     return {
       j: () => {
-        moveTo(Math.min(stories.length - 1, focusIdx + 1));
+        moveTo(Math.min(stories.length - 1, clampedIdx + 1));
       },
       k: () => {
-        moveTo(Math.max(0, focusIdx - 1));
+        moveTo(Math.max(0, clampedIdx - 1));
       },
       o: openStory,
       Enter: openStory,
@@ -135,7 +136,15 @@ export function useStoryShortcuts(
       s: withFocused(actions.onToggleBookmark),
       h: withFocused(actions.onToggleHide),
     };
-  }, [stories, focusIdx, focused, navigate, actions, xMirrorPreference]);
+  }, [
+    stories,
+    clampedIdx,
+    focused,
+    navigate,
+    actions,
+    xMirrorPreference,
+    openExternalInNewTab,
+  ]);
   useKeyboardShortcuts(shortcuts);
 
   return focusedId;

@@ -37,12 +37,20 @@
 
 .hn-richtext code {
   background: var(--hn-bg-code);
+  overflow-wrap: anywhere;
+}
+
+.hn-richtext pre,
+.hn-richtext pre code {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .hn-richtext pre {
   margin: 0;
   padding: 2px 4px;
   overflow-x: auto;
+  white-space: pre;
   background: var(--hn-bg-code);
 }
 
@@ -66,6 +74,14 @@
 .hn-comment-root-deferred {
   content-visibility: auto;
   contain-intrinsic-size: auto none auto 120px;
+}
+
+.hn-comment {
+  scroll-margin-top: 40px;
+}
+
+.hn-comment:target > .hn-comment-inner {
+  background: var(--hn-bg-focus-row);
 }
 
 .hn-comment-inner {
@@ -128,6 +144,33 @@
   resize: vertical;
 }
 
+dialog.hn-confirm-dialog:modal {
+  margin: auto;
+  padding: 14px 16px;
+  max-width: 420px;
+  border: 1px solid var(--hn-border);
+  background: var(--hn-bg-main);
+  color: var(--hn-ink);
+  overscroll-behavior: contain;
+}
+
+dialog.hn-confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.hn-confirm-title {
+  margin: 0 0 6px;
+  font-size: var(--hn-text-title);
+}
+
+.hn-confirm-body {
+  margin: 0 0 12px;
+  font-size: var(--hn-text-meta);
+  color: var(--hn-ink-muted);
+}
+
 @media (max-width: 750px) {
   .hn-item-title-row {
     grid-template-columns: 22px minmax(0, 1fr);
@@ -144,6 +187,14 @@
 
   .hn-comment-tree {
     margin: 0 8px 0 2px;
+  }
+
+  .hn-comment {
+    scroll-margin-top: 40px;
+  }
+
+  .hn-comment:target > .hn-comment-inner {
+    background: var(--hn-bg-focus-row);
   }
 
   .hn-comment-inner {

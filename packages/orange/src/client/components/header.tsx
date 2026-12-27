@@ -20,6 +20,16 @@ export function Header(props: {
       </Link>
 
       <nav className="hn-nav" aria-label="Primary feeds">
+        {account?.preferences.defaultHome === "chrono" && (
+          <>
+            <Link to="/top" search={{ page: 1 }}>
+              top
+            </Link>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
+          </>
+        )}
         <Link to="/chrono" search={{ filter: undefined }}>
           chrono
         </Link>
@@ -119,7 +129,9 @@ export function Header(props: {
             <span className="hn-nav-sep" aria-hidden="true">
               |
             </span>
-            <Link to="/saved">saved</Link>
+            <Link to="/saved" search={{ kind: undefined }}>
+              saved
+            </Link>
             <span className="hn-nav-sep" aria-hidden="true">
               |
             </span>

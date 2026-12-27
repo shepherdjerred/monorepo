@@ -177,7 +177,7 @@ export function extractLoggedInUsername(
   if (state.username === null) {
     return null;
   }
-  const karmaMatch = /\((\d+)\)/u.exec(state.trailingText);
+  const karmaMatch = /\((-?\d+)\)/u.exec(state.trailingText);
   const karma =
     karmaMatch?.[1] === undefined ? null : Number.parseInt(karmaMatch[1], 10);
   return { username: state.username, karma };
@@ -218,11 +218,38 @@ const SESSION_EXPIRED_PATTERNS = [
   "unknown or expired link",
 ];
 
+const ACTION_REJECTED_PATTERNS = [
+  "can't be edited",
+  "cannot be edited",
+  "can't edit",
+  "can't be deleted",
+  "cannot be deleted",
+  "can't delete",
+  "can't make that vote",
+  "already submitted",
+  "please try again",
+  "must be logged in",
+  "you need more karma",
+  "no such item",
+];
+
+export function detectHnWriteRejection(html: string): string | null {
+  if (CONTENT_ROW_PATTERN.test(html)) return null;
+  const lower = html.toLowerCase();
+  for (const pattern of ACTION_REJECTED_PATTERNS) {
+    if (lower.includes(pattern)) {
+      return pattern;
+    }
+  }
+  return null;
+}
+
 export function detectHnPageError(
   html: string,
   status: number,
 ): HnPageErrorKind | null {
   if (CAPTCHA_WIDGET_PATTERN.test(html)) return "captcha";
+  if (status === 429 || status === 403) return "rate_limited";
   // Pages listing stories or comments carry user-authored text, where phrases
   // like "slow down" are ordinary discussion rather than an HN notice.
   const isContentPage = CONTENT_ROW_PATTERN.test(html);
@@ -230,11 +257,7 @@ export function detectHnPageError(
   if (CAPTCHA_PATTERNS.some((pattern) => lower.includes(pattern))) {
     return "captcha";
   }
-  if (
-    status === 429 ||
-    status === 403 ||
-    RATE_LIMIT_PATTERNS.some((pattern) => lower.includes(pattern))
-  ) {
+  if (RATE_LIMIT_PATTERNS.some((pattern) => lower.includes(pattern))) {
     return "rate_limited";
   }
   if (lower.includes("bad login")) {

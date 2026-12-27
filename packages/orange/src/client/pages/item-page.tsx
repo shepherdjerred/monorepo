@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
+import { hnItemUrl } from "@shepherdjerred/orange/shared/links.ts";
 import type {
   StoryDetail,
   ViewerState,
@@ -65,6 +66,10 @@ function ItemDetailView(props: {
         onVoteStory={() => {
           if (!authenticated) {
             props.onRequireLogin();
+            return;
+          }
+          if (!writesEnabled) {
+            window.open(hnItemUrl(detail.id), "_blank", "noopener,noreferrer");
             return;
           }
           mutations.voteMutation.mutate({

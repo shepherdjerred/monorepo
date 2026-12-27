@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 export function InlineComposer(props: {
   readonly label: string;
   readonly submitLabel: string;
+  readonly pendingLabel?: string;
   readonly initialText?: string;
   readonly onSubmit: (text: string) => Promise<void>;
   readonly onCancel: () => void;
@@ -10,6 +11,13 @@ export function InlineComposer(props: {
   const [text, setText] = useState(props.initialText ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const focusTextarea = useCallback((el: HTMLTextAreaElement | null) => {
+    if (el !== null) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }, []);
 
   const submitComment = async (trimmed: string): Promise<void> => {
     setSubmitting(true);
@@ -36,10 +44,20 @@ export function InlineComposer(props: {
       }}
     >
       <textarea
+        ref={focusTextarea}
         aria-label={props.label}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            e.preventDefault();
+            const trimmed = text.trim();
+            if (!submitting && trimmed.length > 0) {
+              void submitComment(trimmed);
+            }
+          }
         }}
         rows={4}
         disabled={submitting}
@@ -55,7 +73,7 @@ export function InlineComposer(props: {
           className="hn-btn"
           disabled={submitting || text.trim().length === 0}
         >
-          {submitting ? "Posting…" : props.submitLabel}
+          {submitting ? (props.pendingLabel ?? "Posting…") : props.submitLabel}
         </button>
         <button
           type="button"
