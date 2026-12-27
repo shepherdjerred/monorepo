@@ -23,7 +23,7 @@ import {
   PromotionTaskResultSchema,
   PromotionTaskDraftSchema,
   PromotionPreviewDraftSchema,
-  type PromotionTaskResult,
+  promotionExecutionOutcome,
 } from "./publication/task-contract.ts";
 import { promotionMaintenanceContext } from "./manifest.ts";
 import { promotionPrompt } from "./prompt.ts";
@@ -150,10 +150,6 @@ function assertAgentInput(input: PromotionAgentInput) {
   )
     throw new Error("A browser profile override is allowed only in preview");
   assertAssignment(input.target, input.mode);
-}
-function executionOutcome(result: PromotionTaskResult) {
-  if (result.status === "verified") return "success";
-  return result.status === "deferred" ? "skip" : "failure";
 }
 async function agentConfiguration(input: PromotionAgentInput) {
   return input.local?.config ?? (await promotionConfig());
@@ -399,7 +395,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     await recordPromotionExecutionHealth({
       ...input,
       targetId: input.target.id,
-      outcome: executionOutcome(result),
+      outcome: promotionExecutionOutcome(result),
     });
     return {
       result,
