@@ -17,15 +17,15 @@ import {
   initMonarch,
   fetchAllTransactions,
   deleteTransaction,
-} from "../src/lib/monarch/client.ts";
-import { FINANCE_VAULT_DIR } from "../src/lib/finance-vault.ts";
-import type { MonarchTransaction } from "../src/lib/monarch/types.ts";
-import { log } from "../src/lib/logger.ts";
+} from "#lib/monarch/client.ts";
+import { FINANCE_VAULT_DIR } from "#lib/finance-vault.ts";
+import type { MonarchTransaction } from "#lib/monarch/types.ts";
+import { log } from "#lib/logger.ts";
 
 const APPLY = process.argv.includes("--apply");
 const prefixArgIndex = process.argv.indexOf("--batch-prefix");
 const BATCH_PREFIX =
-  prefixArgIndex >= 0 ? (process.argv[prefixArgIndex + 1] ?? "2295") : "2295";
+  prefixArgIndex === -1 ? "2295" : (process.argv[prefixArgIndex + 1] ?? "2295");
 // The Dec 2025 re-link backfilled history dated up to Dec 8; live sync
 // resumed Dec 9. Anything dated before that boundary is unambiguous backfill,
 // so the cutoff is the day sync resumed — a narrower one leaves the tail of

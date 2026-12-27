@@ -1,6 +1,6 @@
 import { chromium, type Browser } from "playwright";
-import { saveMonarchSession } from "../src/lib/monarch/session.ts";
-import { syncSessionToOnePassword } from "../src/lib/monarch/onepassword-sync.ts";
+import { saveMonarchSession } from "#lib/monarch/session.ts";
+import { syncSessionToOnePassword } from "#lib/monarch/onepassword-sync.ts";
 
 const APP_URL = "https://app.monarch.com/login";
 const GRAPHQL_HOSTNAME = "api.monarch.com";
@@ -8,12 +8,12 @@ const SESSION_WAIT_TIMEOUT_MS = 10 * 60 * 1000;
 const SHOULD_SYNC_ONEPASSWORD = process.argv.includes("--sync-1password");
 
 type CapturedHeaders = {
-  origin?: string;
-  referer?: string;
-  "user-agent"?: string;
-  "x-csrftoken"?: string;
-  "monarch-client"?: string;
-  "monarch-client-version"?: string;
+  origin?: string | undefined;
+  referer?: string | undefined;
+  "user-agent"?: string | undefined;
+  "x-csrftoken"?: string | undefined;
+  "monarch-client"?: string | undefined;
+  "monarch-client-version"?: string | undefined;
 };
 
 const browser = await launchBrowser();
@@ -104,33 +104,31 @@ function isGraphQlRequestUrl(rawUrl: string): boolean {
   }
 }
 
-function withTimeout<T>(
+async function withTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
   timeoutMessage: string,
 ): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timeout = setTimeout(() => {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timeout = setTimeout(() => {
       reject(new Error(timeoutMessage));
     }, timeoutMs);
-
-    void promise.then(
-      (value) => {
-        clearTimeout(timeout);
-        resolve(value);
-      },
-      (error: unknown) => {
-        clearTimeout(timeout);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      },
-    );
   });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeout !== undefined) {
+      clearTimeout(timeout);
+    }
+  }
 }
 
 function pickHeaders(headers: Record<string, string>): CapturedHeaders {
   return {
-    origin: headers.origin,
-    referer: headers.referer,
+    origin: headers["origin"],
+    referer: headers["referer"],
     "user-agent": headers["user-agent"],
     "x-csrftoken": headers["x-csrftoken"],
     "monarch-client": headers["monarch-client"],

@@ -1,4 +1,7 @@
-import { recommended } from "@shepherdjerred/oxlint-config";
+import {
+  defaultIgnorePatterns,
+  recommended,
+} from "@shepherdjerred/oxlint-config";
 import { scoutDataLintOverrides } from "./oxlint-data-overrides.ts";
 
 /**
@@ -71,7 +74,15 @@ const scoutRestrictedSyntax = [
 ];
 
 export default recommended({
-  extraIgnores: ["**/src-tauri/target/**/*", "oxlint.config.ts"],
+  // The shared config ignores **/build/** (build output); design-system's
+  // src/build is hand-written Vite asset middleware and must be linted.
+  ignores: [
+    ...defaultIgnorePatterns.filter(
+      (pattern: string) => pattern !== "**/build/**/*",
+    ),
+    "**/src-tauri/target/**/*",
+    "oxlint.config.ts",
+  ],
   react: true,
   accessibility: true,
   customRules: {

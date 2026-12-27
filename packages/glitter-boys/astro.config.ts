@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
@@ -11,14 +12,14 @@ const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
   .parse(
     JSON.parse(
-      readFileSync(
+      await readFile(
         new URL("../../config/analytics-sites.json", import.meta.url),
         "utf8",
       ),
     ),
   );
 
-const luckiestGuyFont = readFileSync(
+const luckiestGuyFont = await readFile(
   fileURLToPath(
     new URL(
       "../glitter-boys-launcher/assets/LuckiestGuy-Regular.ttf",
@@ -26,7 +27,7 @@ const luckiestGuyFont = readFileSync(
     ),
   ),
 );
-const atkinsonFont = readFileSync(
+const atkinsonFont = await readFile(
   fileURLToPath(
     new URL(
       "../glitter-boys-launcher/assets/AtkinsonHyperlegible-Regular.ttf",
@@ -35,16 +36,18 @@ const atkinsonFont = readFileSync(
   ),
 );
 
+const turboHash = env["TURBO_HASH"] ?? "";
+
 export default defineConfig({
   vite: {
     define:
-      (process.env["TURBO_HASH"] ?? "") !== ""
-        ? {
+      turboHash === ""
+        ? {}
+        : {
             "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-              `glitter-boys@turbo:${process.env["TURBO_HASH"]}`,
+              `glitter-boys@turbo:${turboHash}`,
             ),
-          }
-        : {},
+          },
   },
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
   // these overrides and custom styles were written against.

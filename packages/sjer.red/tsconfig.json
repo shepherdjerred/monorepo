@@ -11,11 +11,5 @@
       "zod": ["./node_modules/.bun/zod@3.25.76/node_modules/zod"]
     }
   },
-  "exclude": [
-    "dist",
-    "playwright-report",
-    "test-results",
-    "oxlint.config.ts",
-    "astro.config.ts"
-  ]
+  "exclude": ["dist", "playwright-report", "test-results", "oxlint.config.ts"]
 }

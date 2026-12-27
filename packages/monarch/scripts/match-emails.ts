@@ -8,40 +8,38 @@
 //
 // Dry run by default: prints the match report and writes nothing.
 import { parseArgs } from "node:util";
-import path from "node:path";
-import { homedir } from "node:os";
 import {
   initMonarch,
   fetchAllTransactions,
   fetchCategories,
   setTransactionNotes,
-} from "../src/lib/monarch/client.ts";
+} from "#lib/monarch/client.ts";
 import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import { requireCredentialsFor } from "@shepherdjerred/llm-runtime";
-import { initLlm } from "../src/lib/classifier/llm.ts";
-import { loadEmailIndex } from "../src/lib/mail/index.ts";
+import { initLlm } from "#lib/classifier/llm.ts";
+import { loadEmailIndex } from "#lib/mail/index.ts";
 import {
   findCandidates,
   candidateFingerprint,
   formatScoreHistogram,
-} from "../src/lib/mail/candidates.ts";
+} from "#lib/mail/candidates.ts";
 import {
   judgeEmailMatch,
   transactionFingerprint,
   EmailMatchSchema,
   EMAIL_NOTE_PREFIX,
   type EmailMatchResult,
-} from "../src/lib/mail/match.ts";
-import { guardCrossGroupChanges } from "../src/lib/verification/transfer-guard.ts";
-import { applyChanges } from "../src/lib/apply.ts";
-import type { ProposedChange } from "../src/lib/classifier/types.ts";
-import type { TransactionCandidates } from "../src/lib/mail/candidates.ts";
+} from "#lib/mail/match.ts";
+import { guardCrossGroupChanges } from "#lib/verification/transfer-guard.ts";
+import { applyChanges } from "#lib/apply.ts";
+import type { ProposedChange } from "#lib/classifier/types.ts";
+import type { TransactionCandidates } from "#lib/mail/candidates.ts";
 import {
   EMAIL_MATCH_CHECKPOINT_PATH,
   LEGACY_EMAIL_MATCH_CHECKPOINT_PATH,
   resolveCachePath,
-} from "../src/lib/finance-vault.ts";
-import { log } from "../src/lib/logger.ts";
+} from "#lib/finance-vault.ts";
+import { log } from "#lib/logger.ts";
 import { z } from "zod";
 
 const { values } = parseArgs({

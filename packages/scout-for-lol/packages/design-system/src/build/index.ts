@@ -1,6 +1,12 @@
-import { createReadStream } from "node:fs";
-import { cp, mkdir, stat, writeFile } from "node:fs/promises";
-import { extname, isAbsolute, relative, resolve, sep } from "node:path";
+import {
+  cp,
+  mkdir,
+  open,
+  stat,
+  writeFile,
+  type FileHandle,
+} from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gameAssetManifest } from "@scout-for-lol/data/browser-assets";
 import {
@@ -16,40 +22,50 @@ import { TIPS_CONTENT_ROOT } from "@scout-for-lol/data/tips/output/client.ts";
 import type { Connect, Plugin } from "vite";
 import { SCOUT_THEME_BOOTSTRAP_SCRIPT } from "#src/runtime/bootstrap.ts";
 
-const packageRoot = resolve(
+const packageRoot = path.resolve(
   fileURLToPath(new URL(".", import.meta.url)),
   "../..",
 );
-const dataAssetsRoot = resolve(packageRoot, "../data/src/data-dragon/assets");
-const ownedAssetsRoot = resolve(packageRoot, "assets");
-const generatedTipsRoot = resolve(packageRoot, "../data/src/tips/generated");
+const dataAssetsRoot = path.resolve(
+  packageRoot,
+  "../data/src/data-dragon/assets",
+);
+const ownedAssetsRoot = path.resolve(packageRoot, "assets");
+const generatedTipsRoot = path.resolve(
+  packageRoot,
+  "../data/src/tips/generated",
+);
 
-function mimeType(path: string): string {
-  const extension = extname(path);
-  if (extension === ".png") return "image/png";
-  if (extension === ".jpg") return "image/jpeg";
-  if (extension === ".svg") return "image/svg+xml";
-  if (extension === ".js") return "text/javascript; charset=utf-8";
-  if (extension === ".json") return "application/json; charset=utf-8";
-  if (extension === ".ttf") return "font/ttf";
-  if (extension === ".otf") return "font/otf";
-  if (extension === ".woff2") return "font/woff2";
-  if (extension === ".woff") return "font/woff";
-  return "application/octet-stream";
+const MIME_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+};
+
+function mimeType(filePath: string): string {
+  return MIME_TYPES[path.extname(filePath)] ?? "application/octet-stream";
 }
 
 export function resolveScoutAssetSource(
   root: string,
   relativePath: string,
 ): string | undefined {
-  if (relativePath.length === 0 || isAbsolute(relativePath)) return undefined;
-  const source = resolve(root, relativePath);
-  const pathFromRoot = relative(root, source);
+  if (relativePath.length === 0 || path.isAbsolute(relativePath)) {
+    return undefined;
+  }
+  const source = path.resolve(root, relativePath);
+  const pathFromRoot = path.relative(root, source);
   if (
     pathFromRoot === "" ||
     pathFromRoot === ".." ||
-    pathFromRoot.startsWith(`..${sep}`) ||
-    isAbsolute(pathFromRoot)
+    pathFromRoot.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(pathFromRoot)
   ) {
     return undefined;
   }
@@ -84,25 +100,25 @@ function sourceForUrl(url: string): string | undefined {
   const fontPrefix = "/assets/scout/fonts/";
   if (url.startsWith(fontPrefix))
     return resolveScoutAssetSource(
-      resolve(ownedAssetsRoot, "fonts"),
+      path.resolve(ownedAssetsRoot, "fonts"),
       url.slice(fontPrefix.length),
     );
   const ranksPrefix = "/assets/scout/shared/ranks/";
   const mapsPrefix = "/assets/scout/maps/";
   if (url.startsWith(mapsPrefix))
     return resolveScoutAssetSource(
-      resolve(ownedAssetsRoot, "maps"),
+      path.resolve(ownedAssetsRoot, "maps"),
       url.slice(mapsPrefix.length),
     );
   if (url.startsWith(ranksPrefix))
     return resolveScoutAssetSource(
-      resolve(ownedAssetsRoot, "ranks"),
+      path.resolve(ownedAssetsRoot, "ranks"),
       url.slice(ranksPrefix.length),
     );
   const brandPrefix = "/assets/scout/brand/";
   if (url.startsWith(brandPrefix) && !url.endsWith("theme-bootstrap.js"))
     return resolveScoutAssetSource(
-      resolve(ownedAssetsRoot, "brand"),
+      path.resolve(ownedAssetsRoot, "brand"),
       url.slice(brandPrefix.length),
     );
   return undefined;
@@ -123,6 +139,21 @@ export function scoutAssetStreamFailureAction(
   return headersSent ? "destroy" : "not-found";
 }
 
+type ScoutAssetReadStream = ReturnType<FileHandle["createReadStream"]>;
+
+export type DefaultOpenReadStream = (
+  source: string,
+  options?: { highWaterMark?: number },
+) => Promise<ScoutAssetReadStream>;
+
+async function openFileReadStream(
+  source: string,
+  options?: { highWaterMark?: number },
+): Promise<ScoutAssetReadStream> {
+  const handle = await open(source, "r");
+  return handle.createReadStream(options);
+}
+
 export type ScoutAssetServerHooks = {
   readonly statFile?: (
     source: string,
@@ -130,8 +161,8 @@ export type ScoutAssetServerHooks = {
   ) => Promise<unknown>;
   readonly openReadStream?: (
     source: string,
-    defaultOpenReadStream: typeof createReadStream,
-  ) => ReturnType<typeof createReadStream>;
+    defaultOpenReadStream: DefaultOpenReadStream,
+  ) => Promise<ScoutAssetReadStream>;
 };
 
 function serveScoutAssetFile(
@@ -145,22 +176,26 @@ function serveScoutAssetFile(
   });
   const isResponseClosed = (): boolean =>
     closed || response.destroyed || response.writableEnded;
-  const runStat = hooks.statFile ? hooks.statFile(source, stat) : stat(source);
 
-  void runStat
-    .then(() => {
+  async function serve(): Promise<void> {
+    try {
+      await (hooks.statFile ? hooks.statFile(source, stat) : stat(source));
       if (isResponseClosed()) {
         return;
       }
-      response.setHeader("content-type", mimeType(source));
       const stream = hooks.openReadStream
-        ? hooks.openReadStream(source, createReadStream)
-        : createReadStream(source);
+        ? await hooks.openReadStream(source, openFileReadStream)
+        : await openFileReadStream(source);
       const destroyStream = (): void => {
         if (!stream.destroyed) {
           stream.destroy();
         }
       };
+      if (isResponseClosed()) {
+        destroyStream();
+        return;
+      }
+      response.setHeader("content-type", mimeType(source));
       stream.on("error", () => {
         if (isResponseClosed()) {
           destroyStream();
@@ -174,19 +209,17 @@ function serveScoutAssetFile(
         response.end("Not found");
       });
       response.once("close", destroyStream);
-      if (isResponseClosed()) {
-        destroyStream();
-        return;
-      }
       stream.pipe(response);
-    })
-    .catch(() => {
+    } catch {
       if (isResponseClosed()) {
         return;
       }
       response.statusCode = 404;
       response.end("Not found");
-    });
+    }
+  }
+
+  void serve();
 }
 
 function configureAssetServer(
@@ -233,7 +266,7 @@ export function scoutAssetsPlugin(
   return {
     name: "scout-shared-assets",
     configResolved(config) {
-      outputRoot = resolve(config.root, config.build.outDir);
+      outputRoot = path.resolve(config.root, config.build.outDir);
     },
     configureServer(server) {
       configureAssetServer(
@@ -258,35 +291,26 @@ export function scoutAssetsPlugin(
 }
 
 export async function copyScoutAssets(outputRoot: string): Promise<void> {
-  const root = resolve(outputRoot, "assets/scout");
-  await Promise.all([
-    cp(resolve(ownedAssetsRoot, "maps"), resolve(root, "maps"), {
-      recursive: true,
-    }),
-    cp(
-      resolve(dataAssetsRoot, "img"),
-      resolve(root, "game", gameAssetManifest.sourceVersion, "img"),
-      { recursive: true },
-    ),
+  const root = path.resolve(outputRoot, "assets/scout");
+  const gameRoot = path.resolve(root, "game", gameAssetManifest.sourceVersion);
+  const dirs: readonly [string, string][] = [
+    [path.resolve(ownedAssetsRoot, "maps"), path.resolve(root, "maps")],
+    [path.resolve(dataAssetsRoot, "img"), path.resolve(gameRoot, "img")],
     // Per-entity tooltip facts, served at game/<patch>/facts/<kind>/<key>.json.
-    cp(
-      resolve(dataAssetsRoot, "facts"),
-      resolve(root, "game", gameAssetManifest.sourceVersion, "facts"),
-      { recursive: true },
-    ),
-    cp(resolve(ownedAssetsRoot, "fonts"), resolve(root, "fonts"), {
-      recursive: true,
-    }),
-    cp(resolve(ownedAssetsRoot, "ranks"), resolve(root, "shared/ranks"), {
-      recursive: true,
-    }),
-    cp(resolve(ownedAssetsRoot, "brand"), resolve(root, "brand"), {
-      recursive: true,
-    }),
-  ]);
-  await mkdir(resolve(root, "brand"), { recursive: true });
+    [path.resolve(dataAssetsRoot, "facts"), path.resolve(gameRoot, "facts")],
+    [path.resolve(ownedAssetsRoot, "fonts"), path.resolve(root, "fonts")],
+    [
+      path.resolve(ownedAssetsRoot, "ranks"),
+      path.resolve(root, "shared/ranks"),
+    ],
+    [path.resolve(ownedAssetsRoot, "brand"), path.resolve(root, "brand")],
+  ];
+  await Promise.all(
+    dirs.map(([src, dst]) => cp(src, dst, { recursive: true })),
+  );
+  await mkdir(path.resolve(root, "brand"), { recursive: true });
   await writeFile(
-    resolve(root, "brand/theme-bootstrap.js"),
+    path.resolve(root, "brand/theme-bootstrap.js"),
     SCOUT_THEME_BOOTSTRAP_SCRIPT,
   );
   await copyScoutContent(outputRoot);
@@ -298,13 +322,18 @@ export async function copyScoutAssets(outputRoot: string): Promise<void> {
  * into its JavaScript.
  */
 async function copyScoutContent(outputRoot: string): Promise<void> {
-  const root = resolve(outputRoot, TIPS_CONTENT_ROOT.slice(1));
+  const root = path.resolve(outputRoot, TIPS_CONTENT_ROOT.slice(1));
   await mkdir(root, { recursive: true });
   await Promise.all([
-    cp(resolve(generatedTipsRoot, "index.json"), resolve(root, "index.json")),
-    cp(resolve(generatedTipsRoot, "champions"), resolve(root, "champions"), {
-      recursive: true,
-    }),
+    cp(
+      path.resolve(generatedTipsRoot, "index.json"),
+      path.resolve(root, "index.json"),
+    ),
+    cp(
+      path.resolve(generatedTipsRoot, "champions"),
+      path.resolve(root, "champions"),
+      { recursive: true },
+    ),
   ]);
 }
 
@@ -312,14 +341,14 @@ export async function verifyScoutAssetBucket(
   outputRoot: string,
 ): Promise<void> {
   for (const asset of gameAssetManifest.assets) {
-    const path = resolve(
+    const assetPath = path.resolve(
       outputRoot,
       "assets/scout/game",
       gameAssetManifest.sourceVersion,
       asset.relativePath,
     );
-    await stat(path);
-    const bytes = new Uint8Array(await Bun.file(path).arrayBuffer());
+    await stat(assetPath);
+    const bytes = new Uint8Array(await Bun.file(assetPath).arrayBuffer());
     const hasher = new Bun.CryptoHasher("sha256");
     hasher.update(bytes);
     const actualHash = hasher.digest("hex");
@@ -331,13 +360,13 @@ export async function verifyScoutAssetBucket(
   }
   await verifyGameFactFiles(outputRoot);
   await verifyTipsFiles(outputRoot);
-  for (const path of [
+  for (const relPath of [
     "assets/scout/brand/emblem.svg",
     "assets/scout/brand/theme-bootstrap.js",
     "assets/scout/fonts/Spiegel-TTF/Spiegel_TT_Regular.ttf",
     "assets/scout/shared/ranks/Rank=Challenger.png",
   ]) {
-    await stat(resolve(outputRoot, path));
+    await stat(path.resolve(outputRoot, relPath));
   }
 }
 
@@ -352,15 +381,17 @@ const FACT_SAMPLES = [
 
 async function verifyGameFactFiles(outputRoot: string): Promise<void> {
   for (const [kind, key] of FACT_SAMPLES) {
-    const path = resolve(
+    const factPath = path.resolve(
       outputRoot,
       "assets/scout/game",
       gameAssetManifest.sourceVersion,
       gameFactPath(kind, key),
     );
-    const fact = GameFactSchema.parse(await Bun.file(path).json());
+    const fact = GameFactSchema.parse(await Bun.file(factPath).json());
     if (fact.kind !== kind || fact.key !== key) {
-      throw new Error(`Built game fact ${path} holds ${fact.kind}/${fact.key}`);
+      throw new Error(
+        `Built game fact ${factPath} holds ${fact.kind}/${fact.key}`,
+      );
     }
   }
 }
@@ -370,15 +401,15 @@ async function verifyGameFactFiles(outputRoot: string): Promise<void> {
  * champion it lists exists and parses as that champion.
  */
 async function verifyTipsFiles(outputRoot: string): Promise<void> {
-  const root = resolve(outputRoot, TIPS_CONTENT_ROOT.slice(1));
+  const root = path.resolve(outputRoot, TIPS_CONTENT_ROOT.slice(1));
   const index = ChampionTipsIndexSchema.parse(
-    await Bun.file(resolve(root, "index.json")).json(),
+    await Bun.file(path.resolve(root, "index.json")).json(),
   );
   for (const entry of index.champions) {
-    const path = resolve(root, championTipsPath(entry.key));
-    const file = ChampionTipsFileSchema.parse(await Bun.file(path).json());
+    const tipPath = path.resolve(root, championTipsPath(entry.key));
+    const file = ChampionTipsFileSchema.parse(await Bun.file(tipPath).json());
     if (file.champion !== entry.key) {
-      throw new Error(`Built tips file ${path} holds ${file.champion}`);
+      throw new Error(`Built tips file ${tipPath} holds ${file.champion}`);
     }
   }
 }

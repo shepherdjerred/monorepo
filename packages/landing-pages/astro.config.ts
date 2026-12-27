@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { env } from "node:process";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig, fontProviders } from "astro/config";
 import { z } from "astro/zod";
@@ -8,7 +9,7 @@ const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
   .parse(
     JSON.parse(
-      readFileSync(
+      await readFile(
         new URL("../../config/analytics-sites.json", import.meta.url),
         "utf8",
       ),
@@ -29,7 +30,7 @@ const forum = z
   })
   .parse(
     JSON.parse(
-      readFileSync(
+      await readFile(
         new URL("../storm-forum/config/forum.json", import.meta.url),
         "utf8",
       ),
@@ -46,7 +47,7 @@ const discordInvites = z
   })
   .parse(
     JSON.parse(
-      readFileSync(
+      await readFile(
         new URL("../the-storm/promotion/discord-invites.json", import.meta.url),
         "utf8",
       ),
@@ -55,12 +56,12 @@ const discordInvites = z
 
 // The Storm page repeats facts that live in other packages without a shared
 // data file. Fail the build when a source moves on without the page.
-function requireInSource(path: string, needle: string, what: string) {
-  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+async function requireInSource(path: string, needle: string, what: string) {
+  const source = await readFile(new URL(path, import.meta.url), "utf8");
   if (!source.includes(needle))
     throw new Error(`${what} (${needle}) no longer matches ${path}`);
 }
-requireInSource(
+await requireInSource(
   "../the-storm/server/Dockerfile",
   `VERSION=${serverFacts.java.serverVersion} `,
   "The Storm Java version",
@@ -76,12 +77,12 @@ for (const url of surfaceInvites) {
 }
 if (new Set(surfaceInvites).size !== surfaceInvites.length)
   throw new Error("The Storm web surfaces must use distinct Discord invites");
-requireInSource(
+await requireInSource(
   "../ts-mc-docs/astro.config.ts",
   "discordInvites.surfaces.docs.url",
   "The Storm docs Discord invite wiring",
 );
-requireInSource(
+await requireInSource(
   "../ts-mc-docs/src/content/docs/discord.md",
   discordInvites.surfaces.docs.url,
   "The Storm docs Discord invite link",
@@ -91,12 +92,14 @@ for (const dns of [
   serverFacts.bedrockConnect.switchXboxDns,
   serverFacts.bedrockConnect.playStationDns,
 ]) {
-  requireInSource(
+  await requireInSource(
     "../ts-mc-docs/src/content/docs/join.md",
     dns,
     "BedrockConnect DNS",
   );
 }
+
+const turboHash = env["TURBO_HASH"] ?? "";
 
 const EXCLUDED_SITEMAP_PATHS = new Set([
   "/",
@@ -120,13 +123,13 @@ export default defineConfig({
   build: { format: "directory", inlineStylesheets: "always" },
   vite: {
     define: {
-      ...((process.env["TURBO_HASH"] ?? "") !== ""
-        ? {
+      ...(turboHash === ""
+        ? {}
+        : {
             "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-              `landing-pages@turbo:${process.env["TURBO_HASH"]}`,
+              `landing-pages@turbo:${turboHash}`,
             ),
-          }
-        : {}),
+          }),
       "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN": JSON.stringify(
         analyticsRegistry.projectToken,
       ),

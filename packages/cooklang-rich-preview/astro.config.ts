@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { env } from "node:process";
 import { defineConfig } from "astro/config";
 import { z } from "astro/zod";
 import sitemap from "@astrojs/sitemap";
@@ -9,12 +10,14 @@ const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
   .parse(
     JSON.parse(
-      readFileSync(
+      await readFile(
         new URL("../../config/analytics-sites.json", import.meta.url),
         "utf8",
       ),
     ),
   );
+
+const turboHash = env["TURBO_HASH"] ?? "";
 
 export default defineConfig({
   site: "https://cook.sjer.red",
@@ -25,12 +28,11 @@ export default defineConfig({
       "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN": JSON.stringify(
         analyticsRegistry.projectToken,
       ),
-      ...(process.env["TURBO_HASH"] === undefined ||
-      process.env["TURBO_HASH"] === ""
+      ...(turboHash === ""
         ? {}
         : {
             "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-              `cook@turbo:${process.env["TURBO_HASH"]}`,
+              `cook@turbo:${turboHash}`,
             ),
           }),
     },
