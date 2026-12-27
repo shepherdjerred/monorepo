@@ -104,6 +104,11 @@ export const UNDECLARED_READERS: readonly {
     readers: [EVERY_WORKSPACE],
   },
   {
+    // Root tsconfig shim used by tsgolint when linting root vitest.config.ts.
+    input: "tsconfig.json",
+    readers: ["@shepherdjerred/root-scripts"],
+  },
+  {
     input: ".golangci.yml",
     readers: [
       "@shepherdjerred/errors-go",
