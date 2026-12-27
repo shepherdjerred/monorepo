@@ -65,7 +65,7 @@ export const GLOBAL_JSON_PATH = "global.json";
 export const MACOS_DOCKERFILE = "packages/macos-cross-compiler/Dockerfile";
 export const WINDOWS_DOCKERFILE = "packages/windows-cross-compiler/Dockerfile";
 export const TEMPORAL_DOCKERFILE = "packages/temporal/Dockerfile";
-export const RUST_IMAGE_FILES = [
+const RUST_IMAGE_FILES = [
   "packages/charts/Dockerfile",
   "packages/ci-cache/Dockerfile",
   "packages/llm-gateway/Dockerfile",

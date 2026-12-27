@@ -8,7 +8,6 @@ import {
   loadAndValidateToolchainSync,
   MACOS_DOCKERFILE,
   MiseToolsSchema,
-  RUST_IMAGE_FILES,
   TEMPORAL_DOCKERFILE,
   validateToolchainVersionSync,
   WINDOWS_DOCKERFILE,
@@ -16,6 +15,14 @@ import {
 } from "./check-toolchain-version-sync.ts";
 
 const repoRoot = path.resolve(import.meta.dir, "../../..");
+
+const TEST_RUST_IMAGE_FILES = [
+  "packages/charts/Dockerfile",
+  "packages/ci-cache/Dockerfile",
+  "packages/llm-gateway/Dockerfile",
+  "packages/glitter-boys-launcher/Dockerfile",
+  "scripts/misc/new-service/env.ts",
+] as const;
 
 function validFixture(): ToolchainSyncInputs {
   return {
@@ -48,7 +55,7 @@ function validFixture(): ToolchainSyncInputs {
       "ARG POSTGRESQL_BINARIES_VERSION=18.7.0",
     ].join("\n"),
     rustImageFiles: Object.fromEntries(
-      RUST_IMAGE_FILES.map((file) => [
+      TEST_RUST_IMAGE_FILES.map((file) => [
         file,
         `FROM rust:1.100.0-bookworm@sha256:${"a".repeat(64)} AS rust-toolchain\n`,
       ]),
