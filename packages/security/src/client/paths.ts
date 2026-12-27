@@ -8,6 +8,10 @@ export function allFindingsPath(): string {
   return `${SECURITY_BASE_PATH}/findings`;
 }
 
+export function findingRefPath(ref: string): string {
+  return `${SECURITY_BASE_PATH}/findings/${encodeURIComponent(ref)}`;
+}
+
 export function projectSurfacePath(
   projectSlug: string,
   pointId?: string,

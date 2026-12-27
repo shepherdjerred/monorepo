@@ -1,15 +1,19 @@
 /**
- * REST routes mounted under `/api/security`: the live SSE event stream.
- * Commands and queries go through tRPC.
+ * REST routes mounted under `/api/security`: the live SSE event stream and
+ * project-agnostic finding ref resolution (`/api/security/findings/:ref`).
+ * Other commands and queries go through tRPC.
  */
 import type { Hono } from "hono";
 import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import {
+  FindingRefSchema,
   ProjectSlugSchema,
   SECURITY_STREAM_EVENT,
   type SecurityStreamFrame,
 } from "#shared/contract.ts";
+import { NotFoundError } from "#infrastructure/repository.ts";
 import type { SecurityEventBus } from "#server/event-bus.ts";
+import type { SecurityService } from "#server/service.ts";
 
 /** Below Bun's default 10 s idle timeout, so idle streams stay open. */
 export const DEFAULT_HEARTBEAT_MS = 8000;
@@ -18,6 +22,7 @@ const MAX_PENDING_FRAMES = 1000;
 
 export type SecurityRoutesOptions = {
   readonly bus: SecurityEventBus;
+  readonly service: Pick<SecurityService, "resolveFindingRef">;
   readonly heartbeatMs: number;
 };
 
@@ -139,5 +144,29 @@ export function registerSecurityRoutes(
     return streamSSE(context, (sse) =>
       streamSecurityEvents(sse, options, projectSlug),
     );
+  });
+
+  app.get("/findings/:ref", async (context) => {
+    const rawRef = context.req.param("ref");
+    const parsed = FindingRefSchema.safeParse(rawRef);
+    if (!parsed.success) {
+      return context.json(
+        { error: `"${rawRef}" is not a valid finding reference` },
+        400,
+      );
+    }
+    try {
+      const resolved = await options.service.resolveFindingRef(parsed.data);
+      const redirect = context.req.query("redirect");
+      if (redirect === "1" || redirect === "true") {
+        return context.redirect(resolved.path, 302);
+      }
+      return context.json(resolved, 200);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        return context.json({ error: error.message }, 404);
+      }
+      throw error;
+    }
   });
 }

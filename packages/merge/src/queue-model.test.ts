@@ -14,6 +14,7 @@ import {
   trainMemberStats,
   trainStateTone,
 } from "./queue-model.ts";
+import { mergeSelection } from "./client/selection.ts";
 
 const batch: MergeStatus = {
   id: "MB-123",
@@ -247,4 +248,37 @@ test("merge train grouping, stats, bisection lineage, and throughput summaries",
     prsPerHour: 2,
     windowLabel: "1h",
   });
+});
+
+test("deep-link selection parses MB-N and MT-N query params and preserves unrelated params", () => {
+  expect(mergeSelection.parse("?selected=MB-42")).toEqual({
+    kind: "batch",
+    id: "MB-42",
+  });
+  expect(mergeSelection.parse("?selected=mb-7")).toEqual({
+    kind: "batch",
+    id: "MB-7",
+  });
+  expect(mergeSelection.parse("?selected=MT-19")).toEqual({
+    kind: "train",
+    id: "MT-19",
+  });
+  expect(mergeSelection.parse("?foo=bar&selected=mt-3")).toEqual({
+    kind: "train",
+    id: "MT-3",
+  });
+  expect(mergeSelection.parse("")).toBeNull();
+  expect(mergeSelection.parse("?selected=")).toBeNull();
+  expect(mergeSelection.parse("?selected=MB-0")).toBeNull();
+  expect(mergeSelection.parse("?selected=MT-0")).toBeNull();
+  expect(mergeSelection.parse("?selected=SEC-12")).toBeNull();
+
+  expect(mergeSelection.formatSearch("", "MB-42")).toBe("?selected=MB-42");
+  expect(mergeSelection.formatSearch("?foo=1&selected=MB-42", "MT-9")).toBe(
+    "?foo=1&selected=MT-9",
+  );
+  expect(mergeSelection.formatSearch("?foo=1&selected=MT-9", null)).toBe(
+    "?foo=1",
+  );
+  expect(mergeSelection.formatSearch("?selected=MT-9", null)).toBe("");
 });

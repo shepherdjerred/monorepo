@@ -78,6 +78,7 @@ export function createSecurityHubServer(
     register: (app) => {
       registerSecurityRoutes(app, {
         bus,
+        service,
         heartbeatMs: options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS,
       });
     },
