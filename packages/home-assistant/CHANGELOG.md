@@ -4,10 +4,10 @@ All notable changes to this package are documented in this file.
 
 ## [0.1.2](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.1...home-assistant-v0.1.2) (2026-12-27)
 
+More controllable REST requests and clearer package documentation.
 
-### Bug Fixes
-
-* **temporal:** keep image refresh histories replayable ([#6939](https://github.com/shepherdjerred/monorepo/issues/6939)) ([e6bfe03](https://github.com/shepherdjerred/monorepo/commit/e6bfe03f84a2dea0fdff615dcba987f19f4c8f9c))
+- REST client methods now accept and forward an optional `AbortSignal`, allowing consumers to cancel in-flight Home Assistant requests ([d68489b](https://github.com/shepherdjerred/monorepo/commit/d68489b84c8999a423e9d6364f322c88dde2d719))
+- Exported `RequestOptions` documents the shared cancellation option, and the README now describes the additional REST reads and cancellation support ([d68489b](https://github.com/shepherdjerred/monorepo/commit/d68489b84c8999a423e9d6364f322c88dde2d719))
 
 ## [0.1.1](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.0...home-assistant-v0.1.1) (2026-10-09)
 
