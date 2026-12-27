@@ -79,6 +79,57 @@ async function gates(
   return { code, seen };
 }
 
+describe("schema and split lint selection", () => {
+  test("blocks a new schema failure independently of one inherited from main", async () => {
+    await put("packages/a/old.prisma", "base\n");
+    await commit("base schema");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put("packages/a/old.prisma", "changed\n");
+    await put(" new.prisma", "added\n");
+    const old = 'prisma:"packages/a/old.prisma"';
+    const added = 'prisma:" new.prisma"';
+    let calls = 0;
+    const { code, seen } = await gates(() =>
+      ++calls === 1 ? [added, old] : [old],
+    );
+    expect(code).toBe(1);
+    expect(seen[1]?.tasks).toEqual([added, old]);
+    expect(seen[0]?.tasks).not.toContain("a#lint");
+  });
+
+  test("selects the split TypeScript lint script without starting the JVM", async () => {
+    await put(
+      "packages/a/package.json",
+      JSON.stringify({
+        name: "a",
+        scripts: { "lint:ts": "true", "lint:jvm": "true" },
+      }),
+    );
+    await commit("split lint");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put("packages/a/source.ts", "export {};\n");
+    const { code, seen } = await gates(() => ["a#lint:ts"]);
+    expect(code).toBe(0);
+    expect(seen[0]?.tasks.filter((task) => task.startsWith("a#"))).toEqual([
+      "a#lint:ts",
+    ]);
+    expect(seen[1]?.tasks).toEqual(["a#lint:ts"]);
+  });
+
+  test("does not ask main for a newly introduced split lint script", async () => {
+    await put(
+      "packages/a/package.json",
+      JSON.stringify({
+        name: "a",
+        scripts: { "lint:ts": "false" },
+      }),
+    );
+    const { code, seen } = await gates(() => ["a#lint:ts"]);
+    expect(code).toBe(1);
+    expect(seen).toHaveLength(1);
+  });
+});
+
 describe("main", () => {
   test("blocks a new formatting failure in an extensionless agent wrapper", async () => {
     await put(
@@ -171,6 +222,7 @@ describe("main", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.files).toEqual(["branch.ts", "main.ts", "new.ts"]);
     expect(seen[0]?.tasks).toContain("//#cap-ratchet");
+    expect(seen[0]?.tasks).toContain("//#compliance-check");
     expect(seen[0]?.tasks).toContain("a#lint");
     // The author's index is left as it was.
     expect(await repo.git(["diff", "--cached", "--name-only"])).toBe("");

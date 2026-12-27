@@ -26,6 +26,7 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
   ["check-single-owners", "bun run check-single-owners"],
   ["check-platform-conventions", "bun run check-platform-conventions"],
   ["check-flyway-migrations", "bun run check-flyway-migrations"],
+  ["compliance-check", "bun run compliance-check"],
 ]);
 
 /**

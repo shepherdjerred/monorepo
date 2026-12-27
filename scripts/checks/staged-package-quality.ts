@@ -76,21 +76,17 @@ function isInsideWorkspace(filePath: string, directory: string): boolean {
   return filePath === directory || filePath.startsWith(`${directory}/`);
 }
 
-function hasQualityTask(workspace: WorkspacePackage): boolean {
-  return QUALITY_TASKS.some((task) => workspace.scripts.has(task));
-}
-
-export function packagesForStagedPaths(
+export function ownersForStagedPaths(
   paths: readonly string[],
   workspaces: readonly WorkspacePackage[],
-): string[] {
+): WorkspacePackage[] {
   const byDirectory = new Map(
     workspaces.map((workspace) => [workspace.directory, workspace]),
   );
   const longestFirst = [...workspaces].sort(
     (left, right) => right.directory.length - left.directory.length,
   );
-  const names = new Set<string>();
+  const owners = new Map<string, WorkspacePackage>();
   for (const filePath of paths) {
     if (!isQualityPath(filePath)) {
       continue;
@@ -106,12 +102,19 @@ export function packagesForStagedPaths(
       (extra === undefined
         ? undefined
         : byDirectory.get(extra.workspaceDirectory));
-    if (workspace === undefined || !hasQualityTask(workspace)) {
-      continue;
-    }
-    names.add(workspace.name);
+    if (workspace !== undefined) owners.set(workspace.name, workspace);
   }
-  return [...names].sort();
+  return [...owners.values()];
+}
+
+export function packagesForStagedPaths(
+  paths: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+): string[] {
+  return ownersForStagedPaths(paths, workspaces)
+    .filter(({ scripts }) => QUALITY_TASKS.some((task) => scripts.has(task)))
+    .map(({ name }) => name)
+    .sort();
 }
 
 export function turboQualityCommand(packages: readonly string[]): string[] {

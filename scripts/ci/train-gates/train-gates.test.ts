@@ -128,16 +128,19 @@ describe("judgeTrain", () => {
     }
   });
 
-  test("isolates a shell formatting failure to its pull request", async () => {
-    const { code, verdict } = await judge(
-      await train([1, 2, 3]),
-      (gate, files) => gate === "shfmt" && files.includes("pr-2.txt"),
-    );
-    expect(code).toBe(1);
-    expect(verdict?.culprits).toMatchObject([
-      { pr: 2, gate: "shfmt", fix: expect.stringContaining("bun run shfmt") },
-    ]);
-  });
+  test.each(["shfmt", "compliance-check"])(
+    "isolates a %s failure to its pull request",
+    async (name) => {
+      const { code, verdict } = await judge(
+        await train([1, 2, 3]),
+        (gate, files) => gate === name && files.includes("pr-2.txt"),
+      );
+      expect(code).toBe(1);
+      expect(verdict?.culprits).toMatchObject([
+        { pr: 2, gate: name, fix: expect.stringContaining(`bun run ${name}`) },
+      ]);
+    },
+  );
 
   test("blames nobody for a gate main already fails", async () => {
     const { code, verdict, lines } = await judge(

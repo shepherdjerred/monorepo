@@ -1,8 +1,13 @@
 /** Installs and runs Turbo tasks in the scratch checkout. */
 
-import { readdir, rm } from "node:fs/promises";
+import { lstat, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import {
+  findPrismaSchemaFailures,
+  selectSchemas,
+  trackedPrismaSchemas,
+} from "../../checks/prisma/check-prisma-schemas.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
 
@@ -105,12 +110,63 @@ export async function runTurbo(
 /** Submit-only. This check gets its own Turbo inventory outside the task graph. */
 export const READER_CHECK = "scripts/checks/turbo/check-undeclared-readers.ts";
 
+// One task per schema so a failure on main cannot excuse a different schema.
+const PRISMA_PREFIX = "prisma:";
+
+function prismaTask(schema: string): string {
+  return PRISMA_PREFIX + JSON.stringify(schema);
+}
+
+export function isPrismaTask(task: string): boolean {
+  return task.startsWith(PRISMA_PREFIX);
+}
+
+export async function prismaTasks(
+  tree: string,
+  files: readonly string[],
+): Promise<string[]> {
+  const changed = new Set(selectSchemas(files));
+  if (changed.size === 0) return [];
+  const tracked = await trackedPrismaSchemas(tree);
+  return tracked
+    .filter((schema) => changed.has(schema))
+    .map((schema) => prismaTask(schema));
+}
+
+async function failedPrismaTasks(
+  tree: string,
+  tasks: readonly string[],
+): Promise<string[]> {
+  const requested = new Set(tasks.filter((task) => isPrismaTask(task)));
+  if (requested.size === 0) return [];
+  // On the second pass a newly added schema will not exist on main. Only
+  // use paths from this checkout's index, never paths decoded from task ids.
+  const tracked = await trackedPrismaSchemas(tree);
+  const schemas = tracked.filter((schema) => requested.has(prismaTask(schema)));
+  for (const schema of schemas) {
+    const info = await lstat(path.join(tree, schema));
+    if (!info.isFile()) {
+      throw new Error(`Expected a regular file for ${prismaTask(schema)}`);
+    }
+  }
+  const failures = await findPrismaSchemaFailures(tree, schemas);
+  const failed = new Set<string>();
+  for (const failure of failures) {
+    const task = prismaTask(failure.schema);
+    console.error(`FAIL ${task}: ${failure.command}\n${failure.output}`);
+    failed.add(task);
+  }
+  return [...failed];
+}
+
 export async function runTasks(
   tree: string,
   base: string,
   tasks: readonly string[],
 ): Promise<string[]> {
-  const turboTasks = tasks.filter((task) => task !== READER_CHECK);
+  const turboTasks = tasks.filter(
+    (task) => task !== READER_CHECK && !isPrismaTask(task),
+  );
   const failed: string[] = [];
   if (turboTasks.length > 0) {
     const result = await runTurbo(tree, { base, tasks: turboTasks });
@@ -126,5 +182,6 @@ export async function runTasks(
     );
     if (result.exitCode !== 0) failed.push(READER_CHECK);
   }
+  failed.push(...(await failedPrismaTasks(tree, tasks)));
   return failed;
 }

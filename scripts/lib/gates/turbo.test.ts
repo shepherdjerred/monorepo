@@ -1,9 +1,9 @@
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
-import { install, READER_CHECK, runTasks } from "./turbo.ts";
+import { install, prismaTasks, READER_CHECK, runTasks } from "./turbo.ts";
 
 let repo: TempGitRepo;
 let restoreEnv: () => void;
@@ -25,11 +25,11 @@ afterEach(async () => {
   await repo.cleanup();
 });
 
-/** Puts a stand-in `turbo` where `bun x --no-install` looks for it. */
-async function standIn(script: string): Promise<void> {
+/** Puts a stand-in executable in the scratch package's bin directory. */
+async function standIn(script: string, tool = "turbo"): Promise<void> {
   const bin = path.join(repo.directory, "node_modules", ".bin");
   await mkdir(bin, { recursive: true });
-  const file = path.join(bin, "turbo");
+  const file = path.join(bin, tool);
   await writeFile(file, `#!/bin/sh\n${script}\n`);
   await chmod(file, 0o755);
 }
@@ -95,6 +95,59 @@ test("does not take an earlier run's summary for this one", async () => {
   await expect(
     runTasks(repo.directory, await head(), ["//#ruff"]),
   ).rejects.toThrow();
+});
+
+test("checks only changed tracked schemas and compares each failure independently", async () => {
+  const added = "-new #1.prisma";
+  const existing = "old.prisma";
+  const sandbox = "sandbox/skip.prisma";
+  await mkdir(path.join(repo.directory, "sandbox"));
+  for (const file of [added, existing, sandbox, "unchanged.prisma"]) {
+    await writeFile(path.join(repo.directory, file), "");
+  }
+  await repo.git(["add", "--all"]);
+  await standIn(
+    `printf '%s\\n' "$@" >> checked
+exit 1`,
+    "prisma",
+  );
+  const tasks = await prismaTasks(repo.directory, [
+    existing,
+    added,
+    sandbox,
+    "deleted.prisma",
+    "../outside.prisma",
+  ]);
+  expect(tasks).toEqual(['prisma:"-new #1.prisma"', 'prisma:"old.prisma"']);
+  const base = await head();
+  expect(await runTasks(repo.directory, base, tasks)).toEqual(tasks);
+  const checked = await Bun.file(path.join(repo.directory, "checked")).text();
+  const args = checked.trimEnd().split("\n");
+  expect(args.filter((arg) => arg.endsWith(".prisma")).toSorted()).toEqual([
+    "./-new #1.prisma",
+    "./-new #1.prisma",
+    "./old.prisma",
+    "./old.prisma",
+  ]);
+  expect(args.filter((arg) => arg === "format")).toHaveLength(2);
+  expect(args.filter((arg) => arg === "--check")).toHaveLength(2);
+  expect(args.filter((arg) => arg === "validate")).toHaveLength(2);
+
+  // Simulate the second pass on main, where the new schema is absent.
+  await repo.git(["rm", "--cached", "--", added]);
+  expect(await runTasks(repo.directory, base, tasks)).toEqual([
+    'prisma:"old.prisma"',
+  ]);
+});
+
+test("refuses a tracked symlink before spawning Prisma", async () => {
+  const file = "link.prisma";
+  await symlink("package.json", path.join(repo.directory, file));
+  await repo.git(["add", "--", file]);
+  const tasks = await prismaTasks(repo.directory, [file]);
+  await expect(runTasks(repo.directory, await head(), tasks)).rejects.toThrow(
+    "Expected a regular file",
+  );
 });
 
 test("installs from the lockfile and refuses one that is out of date", async () => {

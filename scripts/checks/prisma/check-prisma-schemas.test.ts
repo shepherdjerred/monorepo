@@ -60,6 +60,24 @@ describe("selectSchemas", () => {
   });
 });
 
+test("uses Bun's native Windows Prisma shim only on Windows", async () => {
+  const owner = await mkdtemp(path.join(tmpdir(), "prisma-bin-"));
+  try {
+    const bin = path.join(owner, "node_modules", ".bin");
+    await mkdir(bin, { recursive: true });
+    const unix = path.join(bin, "prisma");
+    await writeFile(unix, "unix");
+    await writeFile(`${unix}.bunx`, "shim metadata");
+    await expect(prismaBinary(owner, "win32")).rejects.toThrow("prisma.exe");
+    await writeFile(`${unix}.exe`, "windows");
+    expect(await prismaBinary(owner, "win32")).toBe(`${unix}.exe`);
+    expect(await prismaBinary(owner, "darwin")).toBe(unix);
+    expect(await prismaBinary(owner, "linux")).toBe(unix);
+  } finally {
+    await rm(owner, { recursive: true, force: true });
+  }
+});
+
 describe("repository schemas", () => {
   test("are tracked, owned by a package that installs prisma, and clean", async () => {
     const schemas = await trackedPrismaSchemas(REPO_ROOT);
@@ -78,16 +96,15 @@ describe("findPrismaSchemaFailures", () => {
     const schemas = await trackedPrismaSchemas(REPO_ROOT);
     const first = schemas[0];
     if (first === undefined) throw new Error("no tracked Prisma schema");
-    const realBinary = await prismaBinary(
-      await owningPackage(REPO_ROOT, first),
-    );
+    const owner = await owningPackage(REPO_ROOT, first);
 
     root = await mkdtemp(path.join(tmpdir(), "prisma-check-"));
     await writeFile(path.join(root, "package.json"), '{"name":"fixture"}\n');
-    await mkdir(path.join(root, "node_modules", ".bin"), { recursive: true });
+    // Keep Bun's native Windows executable and its companion .bunx together.
     await symlink(
-      realBinary,
-      path.join(root, "node_modules", ".bin", "prisma"),
+      path.join(owner, "node_modules"),
+      path.join(root, "node_modules"),
+      "junction",
     );
     for (const [name, text] of [
       ["formatted", FORMATTED],
