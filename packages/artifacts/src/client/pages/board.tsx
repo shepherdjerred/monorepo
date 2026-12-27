@@ -1,5 +1,12 @@
 import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
-import { ButtonLink, HeaderBar, State } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  ButtonLink,
+  HeaderBar,
+  State,
+} from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ListIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RouterLink, useRouteSearch } from "@shepherdjerred/console-client";
@@ -32,6 +39,7 @@ export function BoardPage(): React.JSX.Element {
   const navigate = useNavigate();
   useLiveUpdates(slug);
   const board = useBoard(slug);
+  const loadedBoard = Loaded.fromQuery(board);
   const threads = useBoardThreads(slug);
   const create = useCreateThread();
   const [filter, setFilter] = useThreadFilter();
@@ -100,23 +108,7 @@ export function BoardPage(): React.JSX.Element {
     });
   }, [navigate, redirectTarget]);
 
-  if (board.isError)
-    return (
-      <main id="content" tabIndex={-1}>
-        <HeaderBar title="Board not found" />
-        <State
-          kind="error"
-          action={
-            <ButtonLink render={<RouterLink href="/" />}>
-              Back to the inbox
-            </ButtonLink>
-          }
-        >
-          {board.error.message}
-        </State>
-      </main>
-    );
-  if (redirectTarget !== null || board.data === undefined)
+  if (redirectTarget !== null)
     return (
       <main id="content" tabIndex={-1}>
         <HeaderBar title="Board" />
@@ -124,78 +116,116 @@ export function BoardPage(): React.JSX.Element {
       </main>
     );
 
-  const boardHeading = displayBoardTitle(
-    board.data.board.title,
-    board.data.board.slug,
-  );
   return (
-    <main
-      className="ar-board"
-      id="content"
-      tabIndex={-1}
-      {...pageType("workspace")}
-    >
-      <title>{`${boardHeading} · Artifacts`}</title>
-      <Canvas
-        key={slug}
-        slug={slug}
-        data={board.data}
-        pins={pins}
-        selectedThreadId={selectedThreadId}
-        onSelectThread={selectThread}
-        rightInset={inset}
-      />
-      <FloatingNav
-        lead={<h1 className="ar-fnav-title">{boardHeading}</h1>}
-        actions={
-          <RouterLink
-            className="ui-icon-btn"
-            href={`/b/${slug}/outline`}
-            aria-label="List view"
-            title="List view"
+    <LoadingBlock
+      values={{ board: loadedBoard }}
+      delayMs={0}
+      fallback={
+        <main id="content" tabIndex={-1}>
+          <HeaderBar title="Board" />
+          <State kind="loading">Loading…</State>
+        </main>
+      }
+      renderError={(errors) => (
+        <main id="content" tabIndex={-1}>
+          <HeaderBar title="Board not found" />
+          <State
+            kind="error"
+            action={
+              <ButtonLink render={<RouterLink href="/" />}>
+                Back to the inbox
+              </ButtonLink>
+            }
           >
-            <ListIcon aria-hidden="true" />
-          </RouterLink>
-        }
-        menu={[{ key: "list", label: "List view", to: `/b/${slug}/outline` }]}
-      />
-      <CommentsPanel
-        state={panel}
-        variant="floating"
-        scope={{ board: slug }}
-        openCount={openCount}
-        footer={
-          <Composer
-            label="Comment on the board"
-            placeholder="Add a board comment…"
-            hideLabel
-            pending={create.isPending}
-            onSubmit={(body) => {
-              create.mutate({
-                board: slug,
-                anchor: { type: "board", page: 0, x: 0, y: 0 },
-                body,
-              });
-            }}
-          />
-        }
-      >
-        <ThreadList
-          threads={all}
-          filter={filter}
-          onFilter={setFilter}
-          selectedId={selectedThreadId}
-          onSelect={selectThread}
-          currentVersion={null}
-          indexOf={(thread) => pinNumber.get(thread.id) ?? null}
-          contextOf={(thread) =>
-            thread.artifactId === null
-              ? null
-              : (titles.get(thread.artifactId) ?? null)
-          }
-          empty="No comments yet. Press C and click the canvas to pin one."
-        />
-      </CommentsPanel>
-    </main>
+            {Loaded.messageOf(errors[0].error)}
+          </State>
+        </main>
+      )}
+    >
+      {({ board: currentBoard }, meta) => {
+        const boardHeading = displayBoardTitle(
+          currentBoard.board.title,
+          currentBoard.board.slug,
+        );
+        return (
+          <main
+            className="ar-board"
+            id="content"
+            tabIndex={-1}
+            {...pageType("workspace")}
+          >
+            <title>{`${boardHeading} · Artifacts`}</title>
+            {meta.errors.length > 0 ? (
+              <Banner severity="warning" role="status">
+                Showing the last loaded board. Refresh failed:{" "}
+                {Loaded.messageOf(meta.errors[0]?.error)}
+              </Banner>
+            ) : null}
+            <Canvas
+              key={slug}
+              slug={slug}
+              data={currentBoard}
+              pins={pins}
+              selectedThreadId={selectedThreadId}
+              onSelectThread={selectThread}
+              rightInset={inset}
+            />
+            <FloatingNav
+              lead={<h1 className="ar-fnav-title">{boardHeading}</h1>}
+              actions={
+                <RouterLink
+                  className="ui-icon-btn"
+                  href={`/b/${slug}/outline`}
+                  aria-label="List view"
+                  title="List view"
+                >
+                  <ListIcon aria-hidden="true" />
+                </RouterLink>
+              }
+              menu={[
+                { key: "list", label: "List view", to: `/b/${slug}/outline` },
+              ]}
+            />
+            <CommentsPanel
+              state={panel}
+              variant="floating"
+              scope={{ board: slug }}
+              openCount={openCount}
+              footer={
+                <Composer
+                  label="Comment on the board"
+                  placeholder="Add a board comment…"
+                  hideLabel
+                  pending={create.isPending}
+                  onSubmit={(body) => {
+                    create.mutate({
+                      board: slug,
+                      anchor: { type: "board", page: 0, x: 0, y: 0 },
+                      body,
+                    });
+                  }}
+                />
+              }
+            >
+              <ThreadList
+                threads={all}
+                filter={filter}
+                onFilter={setFilter}
+                selectedId={selectedThreadId}
+                onSelect={selectThread}
+                currentVersion={null}
+                indexOf={(thread) => pinNumber.get(thread.id) ?? null}
+                contextOf={(thread) =>
+                  thread.artifactId === null
+                    ? null
+                    : (titles.get(thread.artifactId) ?? null)
+                }
+                empty="No comments yet. Press C and click the canvas to pin one."
+              />
+            </CommentsPanel>
+          </main>
+        );
+      }}
+    </LoadingBlock>
   );
 }

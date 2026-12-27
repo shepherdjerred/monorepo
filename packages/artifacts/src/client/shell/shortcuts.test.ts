@@ -1,6 +1,11 @@
+import { formatShortcut } from "@shepherdjerred/console-ui";
 import { describe, expect, test } from "vitest";
 import { noop } from "#client/lib/noop.ts";
-import { matches, SHORTCUT_SHEET, type KeyInput } from "./shortcuts.ts";
+import {
+  artifactsShortcutRegistry,
+  matches,
+  type KeyInput,
+} from "./shortcuts.ts";
 
 function key(init: Partial<KeyInput> & { key: string }): KeyInput {
   return { metaKey: false, ctrlKey: false, altKey: false, ...init };
@@ -50,19 +55,31 @@ describe("matches", () => {
 });
 
 describe("the shortcut sheet", () => {
-  test("documents every review key", () => {
-    const keys = SHORTCUT_SHEET.map((row) => row.keys).join(" ");
+  test("documents every review key and formats every entry cleanly", () => {
+    const groups = artifactsShortcutRegistry.sheet();
+    expect(groups.map((group) => group.group)).toEqual([
+      "Canvas",
+      "Review",
+      "Focused view",
+      "Global",
+    ]);
+
+    const rows = groups.flatMap((group) => group.shortcuts);
+    const keycaps = rows
+      .flatMap((row) => formatShortcut(row.keys, false))
+      .join(" ");
     for (const expected of [
       "C",
       "Enter",
       "Esc",
       "F",
-      "J / K",
+      "J K",
       "R",
       "E",
-      "[ / ]",
+      "[ ]",
       "?",
-    ])
-      expect(keys).toContain(expected);
+    ]) {
+      expect(keycaps).toContain(expected);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import {
+  Banner,
   Button,
   Dialog,
   DialogClose,
@@ -8,6 +9,8 @@ import {
   Tabs,
   useSearchShortcut,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useMemo, useRef, useState } from "react";
 import {
   useRouteSearch,
@@ -114,6 +117,7 @@ function InboxBody({
 export function InboxPage(): React.JSX.Element {
   useLiveUpdates();
   const inbox = useInbox();
+  const loadedInbox = Loaded.fromQuery(inbox);
   const archive = useArchive();
   const tab = useRouteSearch(inboxSearch).tab ?? "review";
   const updateSearch = useSearchUpdate();
@@ -180,26 +184,38 @@ export function InboxPage(): React.JSX.Element {
           />
         }
       />
-      {inbox.isPending ? (
-        <State kind="loading">Loading…</State>
-      ) : inbox.isError ? (
-        <State kind="error">
-          Could not load the inbox: {inbox.error.message}
-        </State>
-      ) : (
-        <InboxBody
-          tab={tab}
-          inCurrentTab={inCurrentTab}
-          shown={shown}
-          query={query}
-          searchRef={searchRef}
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onQueryChange={setQuery}
-          onSort={toggleSort}
-          onArchive={setConfirm}
-        />
-      )}
+      <LoadingBlock
+        values={{ inbox: loadedInbox }}
+        fallback={<State kind="loading">Loading…</State>}
+        renderError={(errors) => (
+          <State kind="error">
+            Could not load the inbox: {Loaded.messageOf(errors[0].error)}
+          </State>
+        )}
+      >
+        {(_data, meta) => (
+          <>
+            {meta.errors.length > 0 ? (
+              <Banner severity="warning" role="status">
+                Showing cached boards. Refresh failed:{" "}
+                {Loaded.messageOf(meta.errors[0]?.error)}
+              </Banner>
+            ) : null}
+            <InboxBody
+              tab={tab}
+              inCurrentTab={inCurrentTab}
+              shown={shown}
+              query={query}
+              searchRef={searchRef}
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onQueryChange={setQuery}
+              onSort={toggleSort}
+              onArchive={setConfirm}
+            />
+          </>
+        )}
+      </LoadingBlock>
       <Dialog
         open={confirm !== null}
         onOpenChange={(next) => {
