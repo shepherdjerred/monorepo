@@ -18,6 +18,7 @@ import type { z } from "zod";
 import {
   AmendExperimentSchema,
   CreateExperimentSchema,
+  DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
   EXPERIMENTS_API_PATH,
@@ -267,52 +268,43 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       }),
     ),
   );
-  api.post("/:id/start", async (c) =>
-    c.json(
-      await write(c, {
-        id: idOf(c),
-        command: { kind: "start", input: await json(c, StartExperimentSchema) },
-      }),
-    ),
-  );
-  api.post("/:id/amend", async (c) =>
-    c.json(
-      await write(c, {
-        id: idOf(c),
-        command: { kind: "amend", input: await json(c, AmendExperimentSchema) },
-      }),
-    ),
-  );
-  api.post("/:id/link", async (c) =>
-    c.json(
-      await write(c, {
-        id: idOf(c),
-        command: { kind: "link", input: await json(c, LinkExperimentSchema) },
-      }),
-    ),
-  );
-  api.post("/:id/evidence", async (c) =>
-    c.json(
-      await write(c, {
-        id: idOf(c),
-        command: {
-          kind: "evidence",
-          input: await json(c, EvidenceExperimentSchema),
-        },
-      }),
-    ),
-  );
-  api.post("/:id/review", async (c) =>
-    c.json(
-      await write(c, {
-        id: idOf(c),
-        command: {
-          kind: "review",
-          input: await json(c, ReviewExperimentSchema),
-        },
-      }),
-    ),
-  );
+  function postCommand<Schema extends z.ZodType>(
+    kind: string,
+    schema: Schema,
+    make: (
+      input: z.output<Schema>,
+    ) => Extract<ExperimentWrite, { id: string }>["command"],
+  ) {
+    api.post(`/:id/${kind}`, async (c) =>
+      c.json(
+        await write(c, { id: idOf(c), command: make(await json(c, schema)) }),
+      ),
+    );
+  }
+  postCommand("start", StartExperimentSchema, (input) => ({
+    kind: "start",
+    input,
+  }));
+  postCommand("discard", DiscardExperimentSchema, (input) => ({
+    kind: "discard",
+    input,
+  }));
+  postCommand("amend", AmendExperimentSchema, (input) => ({
+    kind: "amend",
+    input,
+  }));
+  postCommand("link", LinkExperimentSchema, (input) => ({
+    kind: "link",
+    input,
+  }));
+  postCommand("evidence", EvidenceExperimentSchema, (input) => ({
+    kind: "evidence",
+    input,
+  }));
+  postCommand("review", ReviewExperimentSchema, (input) => ({
+    kind: "review",
+    input,
+  }));
   api.all("*", (c) => errorResponse(c, 404, "not_found", "Route not found"));
   return api;
 }

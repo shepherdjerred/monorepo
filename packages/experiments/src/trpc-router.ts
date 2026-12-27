@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   AmendExperimentSchema,
   CreateExperimentSchema,
+  DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
   ExperimentIdSchema,
@@ -123,6 +124,11 @@ export const experimentsRouter = router({
       .input(commandInput(StartExperimentSchema))
       .mutation(({ ctx, input: { id, input } }) =>
         commit(ctx, { id, command: { kind: "start", input } }),
+      ),
+    discard: operatorProcedure
+      .input(commandInput(DiscardExperimentSchema))
+      .mutation(({ ctx, input: { id, input } }) =>
+        commit(ctx, { id, command: { kind: "discard", input } }),
       ),
     amend: operatorProcedure
       .input(commandInput(AmendExperimentSchema))

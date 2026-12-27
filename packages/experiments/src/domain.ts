@@ -2,6 +2,7 @@ import type { z } from "zod";
 import {
   type AmendExperimentSchema,
   type CreateExperimentSchema,
+  type DiscardExperimentSchema,
   type EditExperimentSchema,
   type EvidenceExperimentSchema,
   type Experiment,
@@ -18,6 +19,7 @@ type CreateInput = z.infer<typeof CreateExperimentSchema>;
 export type ExperimentCommand =
   | { kind: "edit"; input: z.infer<typeof EditExperimentSchema> }
   | { kind: "start"; input: z.infer<typeof StartExperimentSchema> }
+  | { kind: "discard"; input: z.infer<typeof DiscardExperimentSchema> }
   | { kind: "amend"; input: z.infer<typeof AmendExperimentSchema> }
   | { kind: "link"; input: z.infer<typeof LinkExperimentSchema> }
   | { kind: "evidence"; input: z.infer<typeof EvidenceExperimentSchema> }
@@ -201,6 +203,8 @@ export function applyExperimentCommand(
         },
         event: { ...entry, kind: "started" },
       };
+    case "discard":
+      return discardExperiment(state, command.input, entry);
     case "amend": {
       requireStatus(state.status, "running");
       const plan = applyPlan(state.plan, command.input.plan);
@@ -216,7 +220,7 @@ export function applyExperimentCommand(
       };
     }
     case "link":
-      if (state.status === "decided") {
+      if (state.status !== "draft" && state.status !== "running") {
         throw new ExperimentFailure(
           409,
           "invalid_state",
@@ -227,23 +231,45 @@ export function applyExperimentCommand(
         state,
         event: { ...entry, kind: "link", link: command.input.link },
       };
-    case "evidence": {
-      requireStatus(state.status, "running");
-      const { note, link, flagChange } = command.input;
-      return {
-        state,
-        event: {
-          ...entry,
-          kind: "evidence",
-          note,
-          ...(link === undefined ? {} : { link }),
-          ...(flagChange === undefined ? {} : { flagChange }),
-        },
-      };
-    }
+    case "evidence":
+      return recordEvidence(state, command.input, entry);
     case "review":
       return reviewExperiment(state, command.input, entry, today);
   }
+}
+
+function discardExperiment(
+  state: ExperimentState,
+  { reason }: z.infer<typeof DiscardExperimentSchema>,
+  entry: Pick<ExperimentEvent, "actor" | "at" | "revision">,
+): ExperimentMutation {
+  requireStatus(state.status, "draft");
+  return {
+    state: { ...state, status: "discarded" },
+    event: {
+      ...entry,
+      kind: "discarded",
+      ...(reason === undefined ? {} : { reason }),
+    },
+  };
+}
+
+function recordEvidence(
+  state: ExperimentState,
+  { note, link, flagChange }: z.infer<typeof EvidenceExperimentSchema>,
+  entry: Pick<ExperimentEvent, "actor" | "at" | "revision">,
+): ExperimentMutation {
+  requireStatus(state.status, "running");
+  return {
+    state,
+    event: {
+      ...entry,
+      kind: "evidence",
+      note,
+      ...(link === undefined ? {} : { link }),
+      ...(flagChange === undefined ? {} : { flagChange }),
+    },
+  };
 }
 
 function reviewExperiment(

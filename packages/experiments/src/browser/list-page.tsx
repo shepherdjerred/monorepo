@@ -39,6 +39,7 @@ const VIEWS: readonly { value: ExperimentView; label: string }[] = [
   { value: "running", label: "Running" },
   { value: "drafts", label: "Drafts" },
   { value: "decided", label: "Decided" },
+  { value: "discarded", label: "Discarded" },
 ];
 
 function ExperimentTable({

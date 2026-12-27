@@ -2,6 +2,7 @@ import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import {
   AmendExperimentSchema,
   CreateExperimentSchema,
+  DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
   ExperimentIdSchema,
@@ -26,11 +27,12 @@ import {
 
 const HELP = `toolkit experiments - Plan, run, and review experiments in Hub
 
-  list [--view all|due|running|drafts|decided] [--q <query>]
+  list [--view all|due|running|drafts|decided|discarded] [--q <query>]
   show <id>
   create --file <path|-> [--owner <name>] [--start]
   edit <id> --expected-revision <n> --file <path|->
   start <id> --expected-revision <n>
+  discard <id> --expected-revision <n> [--reason <text> | --file <path|->]
   amend <id> --expected-revision <n> --file <path|->
   link <id> --expected-revision <n> (--file <path|-> | --tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>)
   evidence <id> --expected-revision <n> (--file <path|-> | --note <text> [--tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>])
@@ -59,15 +61,17 @@ const MUTATION_OPTIONS = {
   note: { type: "string" },
   outcome: { type: "string" },
   rationale: { type: "string" },
+  reason: { type: "string" },
   "review-date": { type: "string" },
 } as const;
 
-const INLINE_SUBCOMMANDS = new Set(["link", "evidence", "review"]);
+const INLINE_SUBCOMMANDS = new Set(["discard", "link", "evidence", "review"]);
 
 const MUTATION_SUBCOMMANDS = new Set([
   "create",
   "edit",
   "start",
+  "discard",
   "amend",
   "link",
   "evidence",
@@ -84,10 +88,6 @@ function mutation(
   raw: unknown,
 ): ((client: ExperimentsClient) => Promise<Experiment>) | undefined {
   switch (subcommand) {
-    case "create": {
-      const input = CreateExperimentSchema.parse(raw);
-      return (client) => client.experiments.create.mutate(input);
-    }
     case "edit": {
       const input = EditExperimentSchema.parse(raw);
       return (client) => client.experiments.edit.mutate({ id, input });
@@ -95,6 +95,10 @@ function mutation(
     case "start": {
       const input = StartExperimentSchema.parse(raw);
       return (client) => client.experiments.start.mutate({ id, input });
+    }
+    case "discard": {
+      const input = DiscardExperimentSchema.parse(raw);
+      return (client) => client.experiments.discard.mutate({ id, input });
     }
     case "amend": {
       const input = AmendExperimentSchema.parse(raw);
@@ -112,22 +116,19 @@ function mutation(
       const input = ReviewExperimentSchema.parse(raw);
       return (client) => client.experiments.review.mutate({ id, input });
     }
-    default: {
+    default:
       return undefined;
-    }
   }
 }
 
 function withHubUrl<T extends { id: string }>(
   experiment: T,
 ): T & { url: string } {
-  return {
-    ...experiment,
-    url: new URL(
-      `/experiments/${encodeURIComponent(experiment.id)}`,
-      APP_HOSTS.hub,
-    ).href,
-  };
+  const url = new URL(
+    `/experiments/${encodeURIComponent(experiment.id)}`,
+    APP_HOSTS.hub,
+  ).href;
+  return { ...experiment, url };
 }
 
 function printResult(result: unknown, json: boolean): void {
@@ -236,15 +237,13 @@ async function resolveMutationInput(
   return readPayload(values.file);
 }
 
-type CreateOptions = {
+async function createAndMaybeStart(options: {
   readonly urlOverride: string | undefined;
   readonly body: z.output<typeof CreateExperimentSchema>;
   readonly requestId: string;
   readonly startImmediately: boolean;
   readonly json: boolean;
-};
-
-async function createAndMaybeStart(options: CreateOptions): Promise<void> {
+}): Promise<void> {
   if (options.startImmediately) assertStartablePlan(options.body);
   const created = await callExperiments(
     options.urlOverride,
@@ -340,5 +339,9 @@ export async function handleExperimentsCommand(
   }
   if (subcommand === "list") await listExperiments(args);
   else if (subcommand === "show") await showExperiment(args);
-  else await mutateExperiment(subcommand, args);
+  else
+    await mutateExperiment(
+      subcommand === "cancel" ? "discard" : subcommand,
+      args,
+    );
 }

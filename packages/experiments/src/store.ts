@@ -82,7 +82,12 @@ export function createMemoryExperimentStore(): ExperimentStore {
   return {
     list(query, today) {
       const text = query.q?.toLowerCase() ?? "";
-      const views = { drafts: "draft", running: "running", decided: "decided" };
+      const views = {
+        drafts: "draft",
+        running: "running",
+        decided: "decided",
+        discarded: "discarded",
+      };
       const items = [...records.values()].filter((experiment) => {
         const matchesText =
           experiment.id === text ||

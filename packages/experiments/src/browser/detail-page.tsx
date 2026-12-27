@@ -58,6 +58,13 @@ function eventSummary(event: ExperimentEvent): EventSummary {
       return { title: "Draft edited" };
     case "started":
       return { title: "Experiment started" };
+    case "discarded":
+      return {
+        title: "Draft discarded",
+        ...(event.reason === undefined
+          ? {}
+          : { detail: <p className="experiments-prose">{event.reason}</p> }),
+      };
     case "amendment":
       return {
         title: "Plan amended",
@@ -167,9 +174,10 @@ function ActivityTimeline({
 }
 
 const DETAIL_ACTIONS = {
-  draft: ["start", "edit", "link"],
+  draft: ["start", "edit", "link", "discard"],
   running: ["review", "evidence", "link", "amend"],
   decided: [],
+  discarded: [],
 } as const satisfies Readonly<
   Record<Experiment["status"], readonly DetailAction[]>
 >;
@@ -220,7 +228,13 @@ function ExperimentDetail({
                 <Button
                   key={action}
                   type="button"
-                  variant={index === 0 ? "primary" : "default"}
+                  variant={
+                    action === "discard"
+                      ? "danger"
+                      : index === 0
+                        ? "primary"
+                        : "default"
+                  }
                   onClick={() => {
                     setNotice("");
                     setOpen({ action, snapshot: experiment });

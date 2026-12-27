@@ -557,3 +557,167 @@ it("refuses an oversized tRPC body even when it is chunked without a content-len
   );
   expect(response.status).toBe(413);
 });
+
+it("discards abandoned drafts cleanly without polluting decided experiments", async () => {
+  const { publicApp, publicServer, mutate } = fixture();
+
+  const draft = await result(
+    mutate("", {
+      requestId: crypto.randomUUID(),
+      title: "Abandoned draft",
+      owner: operator,
+      reviewDate: "2026-11-27",
+    }),
+  );
+  const path = `/${draft.id}`;
+  const discardRequestId = crypto.randomUUID();
+  const discarded = await result(
+    mutate(`${path}/discard`, {
+      requestId: discardRequestId,
+      expectedRevision: draft.revision,
+      reason: "Referenced deleted flag mvp_votes_enabled",
+    }),
+  );
+  expect(discarded).toMatchObject({
+    id: draft.id,
+    revision: 2,
+    status: "discarded",
+    decision: null,
+    decidedAt: null,
+    startedAt: null,
+    isDue: false,
+  });
+  expect(discarded.timeline).toMatchObject([
+    { kind: "created", revision: 1 },
+    {
+      kind: "discarded",
+      revision: 2,
+      actor: "toolkit",
+      reason: "Referenced deleted flag mvp_votes_enabled",
+    },
+  ]);
+
+  // Idempotent retry returns the recorded discard result.
+  expect(
+    await result(
+      mutate(`${path}/discard`, {
+        requestId: discardRequestId,
+        expectedRevision: draft.revision,
+        reason: "Referenced deleted flag mvp_votes_enabled",
+      }),
+    ),
+  ).toEqual(discarded);
+
+  // Discarded drafts appear in discarded and all views, not drafts, due, or decided.
+  const listView = async (view: string) =>
+    ExperimentListSchema.parse(
+      await body(
+        publicApp.request(`${EXPERIMENTS_API_PATH}?view=${view}`, {
+          headers: machineHeaders,
+        }),
+      ),
+    ).items.map((item) => item.id);
+  expect(await listView("drafts")).toEqual([]);
+  expect(await listView("decided")).toEqual([]);
+  expect(await listView("due")).toEqual([]);
+  expect(await listView("discarded")).toEqual([draft.id]);
+  expect(await listView("all")).toEqual([draft.id]);
+
+  // Discarded experiments reject further edits, starts, links, and discards.
+  expect(
+    await body(
+      mutate(
+        path,
+        {
+          requestId: crypto.randomUUID(),
+          expectedRevision: discarded.revision,
+          title: "Too late",
+        },
+        "PATCH",
+      ),
+    ),
+  ).toMatchObject({ code: "invalid_state" });
+  expect(
+    await status(
+      mutate(`${path}/start`, {
+        requestId: crypto.randomUUID(),
+        expectedRevision: discarded.revision,
+      }),
+    ),
+  ).toBe(409);
+  expect(
+    await status(
+      mutate(`${path}/link`, {
+        requestId: crypto.randomUUID(),
+        expectedRevision: discarded.revision,
+        link: { kind: "tracker", issue: "AI-2046" },
+      }),
+    ),
+  ).toBe(409);
+  expect(
+    await status(
+      mutate(`${path}/discard`, {
+        requestId: crypto.randomUUID(),
+        expectedRevision: discarded.revision,
+      }),
+    ),
+  ).toBe(409);
+
+  // Running and decided experiments cannot be discarded; tRPC discard works without reason.
+  const second = await result(
+    mutate("", {
+      requestId: crypto.randomUUID(),
+      title: "Running experiment",
+      owner: operator,
+      plan: completePlan,
+      reviewDate: "2026-12-01",
+    }),
+  );
+  const running = await result(
+    mutate(`/${second.id}/start`, {
+      requestId: crypto.randomUUID(),
+      expectedRevision: second.revision,
+    }),
+  );
+  expect(
+    await status(
+      mutate(`/${second.id}/discard`, {
+        requestId: crypto.randomUUID(),
+        expectedRevision: running.revision,
+      }),
+    ),
+  ).toBe(409);
+
+  const third = await result(
+    mutate("", {
+      requestId: crypto.randomUUID(),
+      title: "Discard via tRPC",
+      owner: operator,
+    }),
+  );
+  const trpcDiscard = await trpcResult(
+    await publicServer.app.request(
+      `${EXPERIMENTS_TRPC_PATH}/experiments.discard?batch=1`,
+      {
+        method: "POST",
+        headers: machineHeaders,
+        body: JSON.stringify({
+          0: {
+            id: third.id,
+            input: {
+              requestId: crypto.randomUUID(),
+              expectedRevision: third.revision,
+            },
+          },
+        }),
+      },
+    ),
+  );
+  const discardedViaTrpc = ExperimentSchema.parse(trpcDiscard?.result?.data);
+  expect(discardedViaTrpc.status).toBe("discarded");
+  expect(discardedViaTrpc.timeline.at(-1)).toMatchObject({
+    kind: "discarded",
+    revision: 2,
+  });
+  expect(discardedViaTrpc.timeline.at(-1)).not.toHaveProperty("reason");
+});

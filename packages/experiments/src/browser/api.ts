@@ -13,6 +13,7 @@ import { z } from "zod";
 import {
   AmendExperimentSchema,
   CreateExperimentSchema,
+  DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
   LinkExperimentSchema,
@@ -22,10 +23,17 @@ import {
 } from "@shepherdjerred/experiments/contract";
 import { experimentsApi, type ExperimentsApi } from "./client.ts";
 
-export type ExperimentView = "all" | "due" | "running" | "drafts" | "decided";
+export type ExperimentView =
+  | "all"
+  | "due"
+  | "running"
+  | "drafts"
+  | "decided"
+  | "discarded";
 
 export type ExperimentAction =
   | "start"
+  | "discard"
   | "amend"
   | "link"
   | "evidence"
@@ -288,6 +296,12 @@ function send(
       return client.experiments.start.mutate({
         id,
         input: parseInput(StartExperimentSchema, input),
+      });
+    }
+    case "discard": {
+      return client.experiments.discard.mutate({
+        id,
+        input: parseInput(DiscardExperimentSchema, input),
       });
     }
     case "amend": {

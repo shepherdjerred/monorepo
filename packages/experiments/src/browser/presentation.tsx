@@ -41,6 +41,7 @@ export function ExperimentStatus({
 }) {
   if (item.isDue) return <Chip severity="warning">Review due</Chip>;
   if (item.decision !== null) return <Chip>{DECISIONS[item.decision]}</Chip>;
+  if (item.status === "discarded") return <Chip>Discarded</Chip>;
   return <Chip>{item.status === "draft" ? "Draft" : "Running"}</Chip>;
 }
 

@@ -470,3 +470,68 @@ describe("toolkit experiments inline flags", () => {
     }
   });
 });
+
+function expectedDiscard(extra: object) {
+  return {
+    procedure: "experiments.discard",
+    body: {
+      id: ID,
+      input: { ...extra, expectedRevision: 1, requestId: REQUEST_ID },
+    },
+  };
+}
+
+describe("toolkit experiments discard", () => {
+  test("discards a draft with or without --reason, via cancel alias, or via --file", async () => {
+    const discarded = { ...DRAFT, revision: 2, status: "discarded" };
+    const { server, calls } = recordingServer(() => answer(discarded));
+    const call = (sub: string, extra: string[], stdin?: string) =>
+      run(
+        [
+          sub,
+          ID,
+          "--expected-revision",
+          "1",
+          ...extra,
+          "--request-id",
+          REQUEST_ID,
+          "--json",
+        ],
+        server.url,
+        stdin,
+      );
+    try {
+      const bare = await call("discard", []);
+      expect(bare).toMatchObject({ code: 0, stderr: "" });
+      expect(JSON.parse(bare.stdout)).toMatchObject({
+        id: ID,
+        status: "discarded",
+        url: HUB_URL,
+      });
+      for (const result of [
+        await call("discard", ["--reason", "Invalid premise"]),
+        await call("cancel", ["--reason", "Superseded draft"]),
+        await call("discard", ["--file", "-"], '{"reason":"From stdin"}'),
+      ]) {
+        expect(result).toMatchObject({ code: 0, stderr: "" });
+      }
+      const mixed = await call(
+        "discard",
+        ["--file", "-", "--reason", "Both"],
+        '{"reason":"Both"}',
+      );
+      expect(mixed.code).toBe(1);
+      expect(mixed.stderr).toContain(
+        "Pass either --file or inline flags, not both.",
+      );
+      expect(calls).toEqual([
+        expectedDiscard({}),
+        expectedDiscard({ reason: "Invalid premise" }),
+        expectedDiscard({ reason: "Superseded draft" }),
+        expectedDiscard({ reason: "From stdin" }),
+      ]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});

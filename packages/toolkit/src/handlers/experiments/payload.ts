@@ -19,20 +19,11 @@ export type InlineFlagValues = {
   readonly note?: string | undefined;
   readonly outcome?: string | undefined;
   readonly rationale?: string | undefined;
+  readonly reason?: string | undefined;
   readonly "review-date"?: string | undefined;
 };
 
-type InlineFlagKey =
-  | "tracker"
-  | "flag"
-  | "link-url"
-  | "label"
-  | "note"
-  | "outcome"
-  | "rationale"
-  | "review-date";
-
-const ALL_INLINE_KEYS: readonly InlineFlagKey[] = [
+const ALL_INLINE_KEYS = [
   "tracker",
   "flag",
   "link-url",
@@ -40,12 +31,16 @@ const ALL_INLINE_KEYS: readonly InlineFlagKey[] = [
   "note",
   "outcome",
   "rationale",
+  "reason",
   "review-date",
-];
+] as const;
+
+type InlineFlagKey = (typeof ALL_INLINE_KEYS)[number];
 
 const ALLOWED_INLINE_KEYS: Readonly<
   Record<string, ReadonlySet<InlineFlagKey>>
 > = {
+  discard: new Set<InlineFlagKey>(["reason"]),
   link: new Set<InlineFlagKey>(["tracker", "flag", "link-url", "label"]),
   evidence: new Set<InlineFlagKey>([
     "note",
@@ -100,7 +95,7 @@ export function assertSubcommandFlags(
   const allowed = ALLOWED_INLINE_KEYS[subcommand];
   if (allowed === undefined) {
     throw new Error(
-      "Inline payload flags are only supported for link, evidence, and review.",
+      "Inline payload flags are only supported for discard, link, evidence, and review.",
     );
   }
   const disallowed = presentInline.filter((key) => !allowed.has(key));
@@ -142,11 +137,10 @@ function parseInlineLink(
 
 function parseFlagLink(raw: string): Record<string, unknown> {
   const sep = raw.indexOf(":");
-  if (sep <= 0 || sep === raw.length - 1) {
+  if (sep <= 0 || sep === raw.length - 1)
     throw new Error(
       "Pass --flag as <deployment>:<key>, e.g. scout/prod:dares_enabled.",
     );
-  }
   return {
     kind: "flag",
     deployment: raw.slice(0, sep),
@@ -158,6 +152,9 @@ export function buildInlinePayload(
   subcommand: string,
   values: InlineFlagValues,
 ): Record<string, unknown> {
+  if (subcommand === "discard") {
+    return values.reason === undefined ? {} : { reason: values.reason };
+  }
   if (subcommand === "link") {
     return { link: parseInlineLink(values, true) };
   }
