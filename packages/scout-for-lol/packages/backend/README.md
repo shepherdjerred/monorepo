@@ -689,8 +689,7 @@ stages as complete, without asking the closed v1 execution. Nothing will
 process those matches again, so a v1 run that FAILED or was TERMINATED
 mid-stage is accepted data loss; waiting on it would wedge the serialized
 client-match dispatcher, and the binding projectors late binding runs instead
-are idempotent. `readLegacyMatchCompletionV2` stays registered only for
-histories that recorded it.
+are idempotent.
 
 The core refuses a match whose discovering account is no longer tracked:
 discovery carries the source account into the per-match input, and
@@ -799,8 +798,7 @@ Two things outlive the rename:
   re-requesting a Workflow id first requested before the rename follows that
   request rather than conflicting.
 - Workflow IDs, signal names, codec kinds and Schedule IDs that contain `v2`
-  are identities and stay as they are, and so does
-  `readLegacyMatchCompletionV2`, which open histories recorded.
+  are identities and stay as they are.
 
 Closed histories recorded under a pre-rename type, or before the rename, no
 longer replay against this bundle. Choose `TEMPORAL_REPLAY_WORKFLOW_IDS` for a

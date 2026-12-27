@@ -574,7 +574,6 @@ export const SCOUT_PIPELINE_ACTIVITY_QUEUE_CLASSES = {
   discoverPostMatchIds: "realtime",
   discoverPrematchGames: "realtime",
   readMatchPipelineState: "realtime",
-  readLegacyMatchCompletionV2: "realtime",
   readNotificationIntent: "realtime",
   readRecoveryBatch: "background",
   archiveMatchArtifacts: "realtime",

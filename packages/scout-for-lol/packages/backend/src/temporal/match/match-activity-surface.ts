@@ -4,7 +4,6 @@ export type ScoutMatchActivities = Pick<
   ScoutPipelineActivities,
   | "discoverPostMatchIds"
   | "readMatchPipelineState"
-  | "readLegacyMatchCompletionV2"
   | "archiveMatchArtifacts"
   | "prepareMatchEvidence"
   | "queueHistoryMatch"

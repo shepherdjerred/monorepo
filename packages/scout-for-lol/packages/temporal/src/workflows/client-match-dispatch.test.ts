@@ -558,8 +558,8 @@ test("Riot readiness wakes a matching client item immediately", async () => {
 
 test("the shared dispatcher advances past a legacy-v1 match without asking the backend", async () => {
   // The retired v1 pipeline will never finish a legacy-v1 match, so the
-  // serialized dispatcher skips it outright rather than scheduling the
-  // legacy-completion Activity, whatever the v1 execution's status was.
+  // serialized dispatcher skips it outright, whatever the v1 execution's
+  // status was.
   const legacyStore = createScoutMatchStore();
   legacyStore.observed = true;
   legacyStore.owner = { kind: "legacy-v1" };
@@ -582,7 +582,6 @@ test("the shared dispatcher advances past a legacy-v1 match without asking the b
     dispatchItem(SECOND_MATCH_ID, 2),
   ]);
   await secondFanOut.promise;
-  const history = await dispatcher.fetchHistory();
   await terminateDispatcher(
     workflowId,
     "test observed the legacy match skipped",
@@ -590,13 +589,6 @@ test("the shared dispatcher advances past a legacy-v1 match without asking the b
 
   expect(log).toEqual([`${SECOND_MATCH_ID}:fan-out`]);
   expect(legacyStore.calls).not.toContain("commitMatchObservation");
-  expect(
-    (history.events ?? []).flatMap((event) => {
-      const name =
-        event.activityTaskScheduledEventAttributes?.activityType?.name;
-      return name === undefined || name === null ? [] : [name];
-    }),
-  ).not.toContain("readLegacyMatchCompletionV2");
 }, 90_000);
 
 test("keeps the active frontier monotonic when mixed evidence has an earlier timestamp", async () => {
