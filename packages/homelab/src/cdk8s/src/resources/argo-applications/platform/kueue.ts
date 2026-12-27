@@ -14,6 +14,7 @@ import {
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { catalogPin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // The Kueue Helm chart uses a single YAML string for the entire controller config.
 // Individual top-level values don't work — must override the full controllerManagerConfigYaml.
@@ -157,6 +158,9 @@ export function createKueueApp(chart: Chart) {
     enablePrometheus: false,
     controllerManager: {
       manager: {
+        image: {
+          tag: catalogPin("kueue/kueue"),
+        },
         priorityClassName: "infrastructure-critical",
         // Back to the chart-default requests: the 100m/256Mi downsizing was
         // measured against pre-replatform load, and a 100m CPU weight gets

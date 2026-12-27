@@ -7,6 +7,11 @@ import { setupCharts } from "./setup-charts.ts";
 import { transitionRendering } from "./release-configuration.ts";
 import { APPLICATION_SOURCE_POLICY } from "./resources/argocd-application-admission.ts";
 import {
+  REQUIRE_IMAGE_DIGESTS_POLICY,
+  createRequireImageDigestsPolicy,
+} from "./resources/cluster-baseline/admission.ts";
+import { renderAdmissionPolicies } from "./resources/woodpecker/admission-policy-test-support.ts";
+import {
   HOMELAB_ROOT_CA_GENERATIONS,
   homelabRootCaName,
 } from "./resources/argo-applications/platform/cluster-pki.ts";
@@ -68,6 +73,7 @@ const admissionPolicies: readonly [
   ["woodpecker-workspace-route.sjer.red", "Mutating"],
   ["woodpecker-workspace-route-guard.sjer.red", "Validating"],
   ["torvalds-request-overcommit.sjer.red", "Mutating"],
+  [REQUIRE_IMAGE_DIGESTS_POLICY, "Validating"],
   ...sourceWriterPolicy,
 ];
 
@@ -383,5 +389,44 @@ describe("cluster baseline charts", () => {
       chartObjects(ROOT_CHART).map((manifest) => objectKey(manifest)),
     );
     expect(claimed.filter((key) => !root.has(key))).toEqual([]);
+  });
+});
+
+describe("require-image-digests.sjer.red admission policy", () => {
+  test("renders Policy (-30) and Phase 1 Audit+Warn Binding (-29) with kube-system exclusion and CEL rules", () => {
+    const manifests = renderAdmissionPolicies(createRequireImageDigestsPolicy);
+    expect(manifests.map((manifest) => manifest.kind)).toEqual([
+      "ValidatingAdmissionPolicy",
+      "ValidatingAdmissionPolicyBinding",
+    ]);
+    for (const manifest of manifests) {
+      expect(manifest.metadata.name).toBe(REQUIRE_IMAGE_DIGESTS_POLICY);
+      expect(manifest.metadata.namespace).toBeUndefined();
+      expect(
+        manifest.metadata.annotations["argocd.argoproj.io/sync-wave"],
+      ).toBe(manifest.kind.endsWith("Binding") ? "-29" : "-30");
+    }
+
+    const [policy, binding] = manifests;
+    expect(binding?.spec).toEqual({
+      policyName: REQUIRE_IMAGE_DIGESTS_POLICY,
+      validationActions: ["Audit", "Warn"],
+    });
+
+    const spec = JSON.stringify(policy?.spec);
+    expect(spec).toContain('"failurePolicy":"Fail"');
+    expect(spec).toContain('"values":["kube-system"]');
+    expect(spec).toContain('"resources":["pods","pods/ephemeralcontainers"]');
+    expect(spec).toContain('"name":"not-mirror-pod"');
+    expect(spec).toContain('"name":"not-terminating"');
+    for (const field of [
+      "containers",
+      "initContainers",
+      "ephemeralContainers",
+    ]) {
+      expect(spec).toContain(`object.spec.${field}.all(`);
+    }
+    expect(spec).toContain("c.image.matches('^.+@sha256:[a-f0-9]{64}$')");
+    expect(spec).toContain("!c.image.contains(':latest@')");
   });
 });

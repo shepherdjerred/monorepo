@@ -128,8 +128,15 @@ function verified(input: AcquireUpstreamArtifact) {
   };
 }
 
-test("only the Minecraft chart is still mirrored", () => {
-  expect([...MIRRORED_CHARTS]).toEqual(["minecraft"]);
+test("non-bootstrap HTTPS charts are mirrored while bootstrap charts stay direct", () => {
+  expect([...MIRRORED_CHARTS]).toEqual([
+    "minecraft",
+    "postgres-operator",
+    "seaweedfs",
+    "velero",
+    "intel-device-plugins-operator",
+    "intel-device-plugins-gpu",
+  ]);
 });
 
 test("unchanged pins reuse original identities without credentials, upstream availability or the Delivery pipeline key", async () => {
@@ -733,10 +740,12 @@ test("acquires a GitHub source as the tarball of its tag's commit, stored by dig
       },
     },
   );
+  const cloudflareTag =
+    cloudflareSource.value.split("@")[0] ?? cloudflareSource.value;
   // Only GitHub's API is read with the token; the tarball is public.
   expect(reads).toEqual([
     {
-      url: `https://api.github.com/repos/adyanth/cloudflare-operator/commits/${cloudflareSource.value}`,
+      url: `https://api.github.com/repos/adyanth/cloudflare-operator/commits/${cloudflareTag}`,
       authorization: "Bearer fixture-token",
     },
     {
@@ -764,7 +773,7 @@ test("acquires a GitHub source as the tarball of its tag's commit, stored by dig
         kind: "upstream",
         repository: "https://github.com/adyanth/cloudflare-operator",
         name: "adyanth/cloudflare-operator",
-        version: cloudflareSource.value,
+        version: cloudflareTag,
         commit: sourceCommit,
         checksum: digest,
       },
@@ -843,7 +852,7 @@ function acquiredSourceVersion(originCommit: string) {
       kind: "upstream",
       repository: "https://github.com/adyanth/cloudflare-operator",
       name: "adyanth/cloudflare-operator",
-      version: cloudflareSource?.value,
+      version: cloudflareSource?.value.split("@")[0] ?? cloudflareSource?.value,
       commit: originCommit,
       checksum: digest,
     },

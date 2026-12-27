@@ -32,13 +32,20 @@ import type {
 } from "../delivery/upstream-types.ts";
 
 /**
- * Charts still copied into Charts (`charts.tailnet-1a49.ts.net`). Nothing new
- * is mirrored (X11); the registered minecraft-tsmc pipeline pulls
- * chart:minecraft from https://charts.tailnet-1a49.ts.net until WP3
- * re-registers it against the upstream archive URL, so the Minecraft chart
- * keeps its mirror until then.
+ * Non-bootstrap HTTPS Helm charts mirrored into Charts
+ * (`charts.tailnet-1a49.ts.net`) during Delivery acquisition. Bootstrap charts
+ * (`connect`, `tailscale-operator`, `openebs`) stay off the mirror to avoid
+ * circular bootstrap dependencies; OCI charts (`argo-cd`, `kueue`, etc.) are
+ * verified directly by their OCI manifest digest.
  */
-export const MIRRORED_CHARTS: ReadonlySet<string> = new Set(["minecraft"]);
+export const MIRRORED_CHARTS: ReadonlySet<string> = new Set([
+  "minecraft",
+  "postgres-operator",
+  "seaweedfs",
+  "velero",
+  "intel-device-plugins-operator",
+  "intel-device-plugins-gpu",
+]);
 
 export type UpstreamProducer = {
   repositoryId: number;
@@ -46,11 +53,16 @@ export type UpstreamProducer = {
   sourceRevision: string;
 };
 
+type ResolvedUpstreamIntent = UpstreamIntent & {
+  /** Committed archive SHA-256 for HTTPS-only Helm charts, verified fail-closed. */
+  expectedChartDigest?: string;
+};
+
 /** One intent per active catalog service that acquires the entry's component (S4). */
 function catalogIntents(
   entry: VersionCatalogEntry,
   core: CatalogCore,
-): UpstreamIntent[] {
+): ResolvedUpstreamIntent[] {
   const component = catalogComponentName(entry);
   const declaring = core.services.filter((service) =>
     service.components.some(
@@ -77,7 +89,7 @@ function catalogIntents(
 
 function chartIdentity(
   entry: VersionCatalogEntry,
-): Omit<UpstreamIntent, "serviceId"> {
+): Omit<ResolvedUpstreamIntent, "serviceId"> {
   if (!entry.management.managed || entry.management.registryUrl === undefined)
     throw new Error(`Component chart ${entry.name} has no registryUrl`);
   // An OCI chart is pinned and verified by its manifest digest, like an
@@ -94,6 +106,9 @@ function chartIdentity(
     name: entry.name,
     version: entry.value,
     repository: helmRepositoryUrl(entry.management.registryUrl),
+    ...(entry.digest === undefined
+      ? {}
+      : { expectedChartDigest: entry.digest }),
   };
 }
 
@@ -125,11 +140,12 @@ function sourceIdentity(
 ): Omit<UpstreamIntent, "serviceId"> {
   if (!githubSource(entry))
     throw new Error(`Component ${entry.name} is not a GitHub source`);
+  const tag = entry.value.split("@")[0] ?? entry.value;
   return {
     component: catalogComponentName(entry),
     kind: "archive",
     name: entry.name,
-    version: entry.value,
+    version: tag,
     repository: `https://github.com/${entry.name}`,
   };
 }
@@ -187,7 +203,7 @@ async function retained(
 }
 
 async function acquiredArtifact(
-  intent: UpstreamIntent,
+  intent: ResolvedUpstreamIntent,
   options: ComponentArtifactOptions,
 ): Promise<AcquireUpstreamArtifact["artifact"]> {
   if (intent.kind === "archive") {
@@ -203,6 +219,9 @@ async function acquiredArtifact(
         name: intent.name,
         version: intent.version,
         repository: intent.repository,
+        ...(intent.expectedChartDigest === undefined
+          ? {}
+          : { expectedDigest: intent.expectedChartDigest }),
       },
       {
         mirror: MIRRORED_CHARTS.has(intent.name),
@@ -270,7 +289,7 @@ async function componentArtifacts(
   client: UpstreamClient,
   producer: UpstreamProducer,
   options: ComponentArtifactOptions,
-  intents: readonly UpstreamIntent[],
+  intents: readonly ResolvedUpstreamIntent[],
 ): Promise<ArtifactVersion[]> {
   const artifacts: ArtifactVersion[] = [];
   let acquired: AcquireUpstreamArtifact["artifact"] | undefined;

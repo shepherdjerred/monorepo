@@ -1668,7 +1668,6 @@
     },
     "packages/homelab/.kube-linter.yaml": {
       "builtin-checks default-only": "legacy: unreviewed",
-      "exclude latest-tag": "image versions are pinned by versions.ts",
       "exclude unset-cpu-requirements": "most containers set no explicit CPU request",
       "exclude unset-memory-requirements": "most containers set no explicit memory limit"
     },
