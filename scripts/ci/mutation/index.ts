@@ -7,7 +7,10 @@ import {
   resolveVerifiedNode,
   spawnManagedProcessGroup,
 } from "@shepherdjerred/script-kit/run-temporal-node.ts";
-import { sanitizeWorkspace } from "../test-manifest-schema.ts";
+
+function sanitizeWorkspace(value: string): string {
+  return value.replaceAll("@", "").replaceAll("/", "__");
+}
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..", "..", "..");
 const DEFAULT_CONFIG_FILE = "stryker.config.json";
