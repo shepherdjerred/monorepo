@@ -6,6 +6,7 @@ import * as routes from "./route-contract.ts";
 import * as approvals from "./approval-contract.ts";
 import * as catalog from "./catalog-contract.ts";
 import * as deploymentRequests from "#shared/deployment-request-contract.ts";
+import * as reviewedPrune from "#shared/reviewed-prune-contract.ts";
 import * as monitors from "./monitor-contract.ts";
 import * as adapter from "./recipe-adapter.ts";
 import * as recipes from "./recipe-contract.ts";
@@ -232,8 +233,12 @@ export type RecoveryIntentV2 = recovery.RecoveryIntentV2;
 export const DeploymentKindV2Schema = deploymentRequests.DeploymentKindV2Schema;
 export const CreateDeploymentV2Schema =
   deploymentRequests.CreateDeploymentV2Schema;
+export const ReviewedPruneTargetSchema =
+  reviewedPrune.ReviewedPruneTargetSchema;
+export const ReviewedPruneListSchema = reviewedPrune.ReviewedPruneListSchema;
 export type DeploymentKindV2 = deploymentRequests.DeploymentKindV2;
 export type CreateDeploymentV2 = deploymentRequests.CreateDeploymentV2;
+export type ReviewedPruneTarget = reviewedPrune.ReviewedPruneTarget;
 
 export const ApprovalStatusSchema = approvals.ApprovalStatusSchema;
 export const ApprovalV2InputSchema = approvals.ApprovalV2InputSchema;

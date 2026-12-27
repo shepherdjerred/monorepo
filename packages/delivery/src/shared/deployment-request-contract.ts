@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdentifierSchema } from "./artifact-contract.ts";
+import { ReviewedPruneListSchema } from "./reviewed-prune-contract.ts";
 import type { StoredRecipeDefinition } from "./model/record-contract.ts";
 
 export const CreateDeploymentSchema = z
@@ -101,6 +102,20 @@ const RevisionIdSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*\/[1-9]\d*$/u);
 
+function validateDeployModifiers(
+  input: { kind: DeploymentKindV2; override: boolean; pruneSelected?: unknown },
+  refuse: (message: string) => void,
+) {
+  if (input.override && input.kind !== "deploy") {
+    refuse(
+      "Only a deploy of a non-eligible set revision asks for an override approval (H4)",
+    );
+  }
+  if (input.pruneSelected !== undefined && input.kind !== "deploy") {
+    refuse("Only a deploy accepts a reviewed prune list");
+  }
+}
+
 /**
  * A deployment request under the model (4.12). `deploy`, `channel-publish`
  * and `operator-run` name a set revision; `promote` takes the source's
@@ -122,6 +137,7 @@ export const CreateDeploymentV2Schema = z
     sourceEnvironmentId: IdentifierSchema.optional(),
     hostId: IdentifierSchema.optional(),
     override: z.boolean().default(false),
+    pruneSelected: ReviewedPruneListSchema.optional(),
     message: z.string().max(4000).optional(),
   })
   .superRefine((input, context) => {
@@ -177,10 +193,6 @@ export const CreateDeploymentV2Schema = z
         "promote names the source environment whose accepted selection it takes; no other kind does",
       );
     }
-    if (input.override && input.kind !== "deploy") {
-      refuse(
-        "Only a deploy of a non-eligible set revision asks for an override approval (H4)",
-      );
-    }
+    validateDeployModifiers(input, refuse);
   });
 export type CreateDeploymentV2 = z.infer<typeof CreateDeploymentV2Schema>;

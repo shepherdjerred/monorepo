@@ -237,6 +237,7 @@ test("quarantine and ownership counts come from all PG rows, independently of th
     controlPlaneSnapshot: _control,
     forumBaselineSnapshot: _forum,
     admissionSnapshot: _admission,
+    pruneSelected: _pruneSelected,
     ...columns
   } = raw;
   await context.cluster.database.deployment.createMany({

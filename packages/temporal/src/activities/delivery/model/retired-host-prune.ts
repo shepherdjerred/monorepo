@@ -3,7 +3,12 @@ import type {
   DeploymentDetail,
   EvidenceInput,
 } from "@shepherdjerred/delivery/contract";
-import { SELECTED_PRUNE_FLAG } from "homelab/scripts/argocd/argocd-selected-prunes.ts";
+import { ManagedResourcesSchema } from "homelab/scripts/argocd/argocd-apply-safety.ts";
+import {
+  SELECTED_PRUNE_FLAG,
+  SELECTED_PRUNE_LIMIT,
+  type SelectedPrune,
+} from "homelab/scripts/argocd/argocd-selected-prunes.ts";
 import { getArgoApplication } from "#lib/delivery/argo-client.ts";
 import { effectSignal } from "#lib/delivery/model/effect-signal.ts";
 import {
@@ -143,4 +148,106 @@ export async function pruneRetiredHosts(input: {
     operationId: requestId,
     summary: `Pruned ${selected.length.toString()} objects of proven retired worker hosts from ${rendered.name} at ${rendered.revision} after full sync ${operationId}: ${[...kinds].map(([kind, objects]) => `${objects.length.toString()} ${kind}`).join(", ")}`,
   };
+}
+
+function resourceIdentity(resource: {
+  group?: string | undefined;
+  kind: string;
+  namespace?: string | undefined;
+  name: string;
+}): string {
+  return `${resource.group ?? ""}/${resource.kind} ${resource.namespace ?? ""}/${resource.name}`;
+}
+
+async function remainingReviewedTargets(
+  rendered: Pick<RenderedApplication, "name" | "revision">,
+  selected: readonly SelectedPrune[],
+  resumed: boolean,
+): Promise<SelectedPrune[]> {
+  if (!resumed) return [...selected];
+  const raw: unknown = await argoRequest(
+    `/api/v1/applications/${encodeURIComponent(rendered.name)}/managed-resources`,
+  );
+  const present = new Set(
+    ManagedResourcesSchema.parse(raw).items.map((item) =>
+      resourceIdentity(item),
+    ),
+  );
+  return selected.filter((target) => present.has(resourceIdentity(target)));
+}
+
+function chunksOf<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+/**
+ * After a deployment's owned full sync settled, prunes an operator-reviewed
+ * list of obsolete objects in bounded `--prune-selected` operations.
+ */
+export async function pruneReviewedObjects(input: {
+  current: {
+    deployment: Pick<DeploymentDetail["deployment"], "id" | "pruneSelected">;
+  };
+  rendered: Pick<RenderedApplication, "name" | "revision">;
+  requestId: string;
+  operationId: string;
+  resumed: boolean;
+  timeoutSeconds: number;
+}): Promise<EvidenceInput | null> {
+  const { current, rendered, requestId, operationId, resumed, timeoutSeconds } =
+    input;
+  const selected = current.deployment.pruneSelected;
+  if (selected === null || selected.length === 0) return null;
+  const toPrune = await remainingReviewedTargets(rendered, selected, resumed);
+  if (toPrune.length === 0)
+    return {
+      kind: "reconciliation",
+      operationId: requestId,
+      summary: `Reviewed prune list (${selected.length.toString()} objects) already absent from ${rendered.name} at ${rendered.revision} after full sync ${operationId}`,
+    };
+  const chunks = chunksOf(toPrune, SELECTED_PRUNE_LIMIT);
+  for (const chunk of chunks) {
+    await requireOwned(current.deployment.id);
+    await runGuardedArgoCommand(
+      [
+        "sync-managed",
+        rendered.name,
+        "--revision",
+        rendered.revision,
+        "--request-id",
+        requestId,
+        SELECTED_PRUNE_FLAG,
+        JSON.stringify(chunk),
+        "--timeout",
+        timeoutSeconds.toString(),
+      ],
+      { operationId: requestId, application: rendered.name },
+    );
+  }
+  const kinds = Map.groupBy(toPrune, ({ kind }) => kind);
+  return {
+    kind: "reconciliation",
+    operationId: requestId,
+    summary: `Pruned ${toPrune.length.toString()} reviewed obsolete objects from ${rendered.name} at ${rendered.revision} in ${chunks.length.toString()} batch(es) after full sync ${operationId}: ${[...kinds].map(([kind, objects]) => `${objects.length.toString()} ${kind}`).join(", ")}`,
+  };
+}
+
+/** Runs both retired-host and operator-reviewed selective prunes after a full sync. */
+export async function pruneAfterSync(input: {
+  current: DeploymentDetail;
+  rendered: RenderedApplication;
+  requestId: string;
+  operationId: string;
+  resumed: boolean;
+  timeoutSeconds: number;
+}): Promise<EvidenceInput[]> {
+  const retired = await pruneRetiredHosts(input);
+  const reviewed = await pruneReviewedObjects(input);
+  return [
+    ...(retired === null ? [] : [retired]),
+    ...(reviewed === null ? [] : [reviewed]),
+  ];
 }

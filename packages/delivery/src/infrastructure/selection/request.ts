@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
+import { approvesAtPlan } from "#infrastructure/platform/plan-decision.ts";
 import {
   CreateDeploymentSchema,
   PipelineRevisionSchema,
@@ -169,6 +170,41 @@ export async function requireIdleEnvironment(
       "CONFLICT",
       "Environment already has a pending deployment; cancel it before selecting another revision",
     );
+}
+
+/**
+ * Whether the request waits for an approval of its selection. A recipe that
+ * approves its tofu plan meets the policy at the plan instead (D6); only an
+ * override is approved with its selection (H4).
+ */
+export function selectionApprovalRequired(
+  policy: string,
+  definition: Parameters<typeof approvesAtPlan>[0],
+  override: boolean,
+) {
+  return override || (policy === "required" && !approvesAtPlan(definition));
+}
+
+/** Validates an explicit reviewed prune list and returns it for persistence. */
+export function reviewedPrunesForRequest(
+  input: ParsedRequest,
+  definition: { kind: string },
+  automatic: boolean,
+) {
+  const pruneSelected =
+    "pruneSelected" in input ? input.pruneSelected : undefined;
+  if (pruneSelected === undefined) return;
+  if (automatic)
+    throw new DeliveryError(
+      "INVALID",
+      "Automatic deployments cannot prune reviewed selections",
+    );
+  if (definition.kind !== "kubernetes-application")
+    throw new DeliveryError(
+      "INVALID",
+      "Reviewed pruning applies only to kubernetes-application recipes",
+    );
+  return { pruneSelected };
 }
 
 /** The worker pool a rollback restores comes from the restored selection's snapshot. */

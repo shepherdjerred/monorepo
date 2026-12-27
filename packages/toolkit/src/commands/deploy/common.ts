@@ -22,6 +22,7 @@ export function parseDeployArgs(args: string[]) {
       timeout: { type: "string" },
       interval: { type: "string" },
       file: { type: "string" },
+      "prune-selected": { type: "string" },
       override: { type: "boolean", default: false },
       "force-while-on-main": { type: "boolean", default: false },
       abandon: { type: "boolean", default: false },

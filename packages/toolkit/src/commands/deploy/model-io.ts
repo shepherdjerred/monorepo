@@ -1,4 +1,7 @@
-import { CatalogDocumentSchema } from "@shepherdjerred/delivery/model-contract";
+import {
+  CatalogDocumentSchema,
+  ReviewedPruneListSchema,
+} from "@shepherdjerred/delivery/model-contract";
 import { pathToFileURL } from "node:url";
 import { parseCatalog } from "@shepherdjerred/ops-model/catalog.ts";
 import { CatalogCoreSchema } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
@@ -263,4 +266,36 @@ export async function reconcileDocument(options: DeployOptions) {
   return options.file === undefined
     ? committedCatalogDocument()
     : catalogDocument(options);
+}
+
+/** Flags that belong to one verb are refused on every other. */
+export function validateVerbFlags(command: string, options: DeployOptions) {
+  if (options.override && !["start", "approve", "reject"].includes(command))
+    throw new Error("--override applies to deploy start, approve and reject");
+  if (command !== "start" && options["prune-selected"] !== undefined)
+    throw new Error("--prune-selected applies only to deploy start");
+  if (command !== "retire" && options["force-while-on-main"])
+    throw new Error("--force-while-on-main applies to deploy retire");
+  if (command !== "recovery" && (options.abandon || options.pending))
+    throw new Error("--abandon and --pending apply to deploy recovery");
+  if (options.pending && options.abandon)
+    throw new Error("--pending lists intents; --abandon closes one");
+}
+
+/** Reads and validates `--prune-selected` when passed to `deploy start`. */
+export async function reviewedPruneOption(
+  options: DeployOptions,
+  kind: string,
+  environmentId: string,
+) {
+  if (options["prune-selected"] === undefined) return;
+  if (kind !== "deploy")
+    throw new Error(
+      `Only a deploy accepts --prune-selected; ${environmentId} runs ${kind}`,
+    );
+  return {
+    pruneSelected: ReviewedPruneListSchema.parse(
+      await readJson(options["prune-selected"]),
+    ),
+  };
 }

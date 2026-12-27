@@ -38,6 +38,8 @@ import {
   requireEligibleOrOverride,
   requireIdleEnvironment,
   restoredWorkerSnapshot,
+  reviewedPrunesForRequest,
+  selectionApprovalRequired,
 } from "./selection/request.ts";
 import {
   freezeWorkerDeployment,
@@ -56,19 +58,6 @@ import {
   supersedeAutomaticRetirement,
   type RetirementReplacement,
 } from "./selection/retirement-precedence.ts";
-
-/**
- * Whether the request waits for an approval of its selection. A recipe that
- * approves its tofu plan meets the policy at the plan instead (D6); only an
- * override is approved with its selection (H4).
- */
-function selectionApprovalRequired(
-  policy: string,
-  definition: Parameters<typeof approvesAtPlan>[0],
-  override: boolean,
-) {
-  return override || (policy === "required" && !approvesAtPlan(definition));
-}
 
 async function beginSelectionRequest(
   tx: Transaction,
@@ -173,6 +162,11 @@ export async function createDeployment(
         "Version set belongs to another service",
       );
     validateScoutSiteSelection(pipeline.definition, selected);
+    const reviewedPrunes = reviewedPrunesForRequest(
+      input,
+      pipeline.definition,
+      automatic,
+    );
     await requireWorkerAdmission(tx, env, pipeline.definition, input.kind);
     await supersedeAutomaticRetirement(tx, {
       replacement,
@@ -237,6 +231,7 @@ export async function createDeployment(
         catalogRevision: service.catalogRevision,
         ...(workerSnapshot === null ? {} : { workerSnapshot }),
         ...(forumBaselineSnapshot === null ? {} : { forumBaselineSnapshot }),
+        ...reviewedPrunes,
         sourceEnvironmentId: selection.sourceEnvironmentId,
         expectedGeneration: env.generation,
         kind: input.kind,
