@@ -35,7 +35,12 @@ import {
   countPhpstanFindings,
   isPhpstanBaseline,
 } from "./quality-ratchet-phpstan.ts";
-import { READ_LANGUAGES, RULES, type Rule } from "./quality-ratchet-rules.ts";
+import {
+  READ_LANGUAGES,
+  RULES,
+  type Matcher,
+  type Rule,
+} from "./quality-ratchet-rules.ts";
 
 export const BASELINE_FILE = ".quality-baseline.json";
 /** The baseline entry for the file-length rule; it is not a pattern rule. */
@@ -83,7 +88,7 @@ export function languageOf(path: string, text: string): Language | undefined {
   return languageOfShebang(newline === -1 ? text : text.slice(0, newline));
 }
 
-/** Count each rule's matching lines in one file. */
+/** Count each rule's matching lines (or whole-file matches) in one file. */
 export function countFile(
   path: string,
   text: string,
@@ -93,7 +98,7 @@ export function countFile(
   const language = languageOf(path, text);
   if (language === undefined) return counts;
   const test = isTestPath(path);
-  const lines = text.split("\n");
+  let lines: string[] | undefined;
   for (const rule of rules) {
     const matchers = rule.matchers.filter(
       (m) =>
@@ -102,10 +107,21 @@ export function countFile(
         m.excludePath?.test(path) !== true,
     );
     if (matchers.length === 0) continue;
-    if (!matchers.some((m) => m.pattern.test(text))) continue;
-    const count = lines.filter((line) =>
-      matchers.some((m) => m.pattern.test(line)),
-    ).length;
+    let count = 0;
+    const lineMatchers: Matcher[] = [];
+    for (const matcher of matchers) {
+      if (matcher.count === undefined) {
+        lineMatchers.push(matcher);
+      } else if (matcher.pattern.test(text)) {
+        count += matcher.count(text);
+      }
+    }
+    if (lineMatchers.some((m) => m.pattern.test(text))) {
+      lines ??= text.split("\n");
+      count += lines.filter((line) =>
+        lineMatchers.some((m) => m.pattern.test(line)),
+      ).length;
+    }
     if (count > 0) counts.set(rule.key, count);
   }
   return counts;

@@ -148,6 +148,65 @@ const SEEDED: readonly (readonly [key: string, path: string, line: string])[] =
       "packages/a/x.test.ts",
       "expect(x).toBe" + "Truthy();",
     ],
+    [
+      "test-first-party-mocks",
+      "packages/a/x.test.ts",
+      "vi.mo" + 'ck("#src/foo", () => ({}));',
+    ],
+    [
+      "test-first-party-mocks",
+      "packages/a/x.test.ts",
+      "vi.doMo" + 'ck("./helper.ts", () => ({}));',
+    ],
+    [
+      "test-first-party-mocks",
+      "packages/a/x.test.ts",
+      "mock.mod" + 'ule("@shepherdjerred/toolkit", () => ({}));',
+    ],
+    [
+      "test-first-party-mocks",
+      "packages/a/x.test.ts",
+      "vi.mo" + 'ck(import("@scout-for-lol/data"), async () => ({}));',
+    ],
+    ["test-sleeps", "packages/a/x.test.ts", "await Bun.sl" + "eep(10);"],
+    [
+      "test-sleeps",
+      "packages/a/x.test.ts",
+      "await new Promise((r) => setTime" + "out(r, 10));",
+    ],
+    [
+      "test-sleeps",
+      "packages/a/src/test/java/XTest.java",
+      "Thread.sl" + "eep(10);",
+    ],
+    [
+      "test-sleeps",
+      "packages/a/tests/x_test.rs",
+      "tokio::time::sl" + "eep(d).await;",
+    ],
+    [
+      "test-sleeps",
+      "packages/a/x_test.go",
+      "time.Sl" + "eep(time.Millisecond)",
+    ],
+    [
+      "test-sleeps",
+      "packages/a/Tests/XTests.swift",
+      "try await Task.sl" + "eep(for: .milliseconds(10))",
+    ],
+    ["test-sleeps", "packages/a/tests/XTests.cs", "await Task.De" + "lay(10);"],
+    ["test-sleeps", "packages/a/test_x.py", "time.sl" + "eep(0.1)"],
+    ["test-sleeps", "packages/a/test/XTest.php", "usl" + "eep(1000);"],
+    [
+      "test-snapshot-only",
+      "packages/a/x.test.ts",
+      "expect(out).toMatch" + "Snapshot();",
+    ],
+    [
+      "test-snapshot-only",
+      "packages/a/x.test.ts",
+      "expect(out).toMatchInline" + "Snapshot(`ok`);",
+    ],
   ];
 
 describe("every rule catches its seeded violation", () => {
@@ -173,6 +232,36 @@ describe("every rule catches its seeded violation", () => {
     ).toEqual([
       "go-suppressions found in unallowed file: packages/a/x.go (1 occurrences)",
     ]);
+  });
+
+  test("seeded test-quality violations fail at a zero baseline and pass when baselined", () => {
+    const cases: readonly (readonly [
+      key: string,
+      path: string,
+      content: string,
+    ])[] = [
+      [
+        "test-first-party-mocks",
+        "packages/a/x.test.ts",
+        "vi.mo" + 'ck(\n  "#src/x",\n  () => ({}),\n);\n',
+      ],
+      ["test-sleeps", "packages/a/x.test.ts", "await Bun.sl" + "eep(25);\n"],
+      [
+        "test-snapshot-only",
+        "packages/a/x.test.ts",
+        "expect(result).toMatch" + "Snapshot();\n",
+      ],
+    ];
+    for (const [key, path, content] of cases) {
+      const count = countFile(path, content).get(key) ?? 0;
+      expect(count).toBe(1);
+      expect(judgeRule(key, new Map([[path, count]]), {})).toEqual([
+        `${key} found in unallowed file: ${path} (1 occurrences)`,
+      ]);
+      expect(judgeRule(key, new Map([[path, count]]), { [path]: 1 })).toEqual(
+        [],
+      );
+    }
   });
 });
 
@@ -213,6 +302,21 @@ describe("matching stays specific", () => {
       "prose about a pattern",
       "packages/a/README.md",
       "never use `|" + "| true`",
+    ],
+    [
+      "a third-party module mock",
+      "packages/a/x.test.ts",
+      "vi.mo" + 'ck("node:fs/promises", () => ({}));',
+    ],
+    [
+      "a sleep outside tests",
+      "packages/a/src/wait.ts",
+      "await Bun.sl" + "eep(10);",
+    ],
+    [
+      "a test file mixing snapshot and non-snapshot assertions",
+      "packages/a/x.test.ts",
+      "expect(a).toBe(1);\nexpect(b).toMatch" + "Snapshot();",
     ],
   ])("ignores %s", (_name, path, line) => {
     expect([...countFile(path, `${line}\n`).keys()]).toEqual([]);

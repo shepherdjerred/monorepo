@@ -17,6 +17,11 @@ export type Matcher = {
   testsOnly?: boolean;
   /** Paths the matcher deliberately does not apply to. */
   excludePath?: RegExp;
+  /**
+   * Custom whole-file counter for patterns that span lines or depend on
+   * file-level structure; when omitted, matching lines are counted.
+   */
+  count?: (text: string) => number;
 };
 
 export type Rule = {
@@ -49,6 +54,28 @@ const TEXT: readonly Language[] = [
   "toml",
   "yaml",
 ];
+
+const FIRST_PARTY_MOCK_PATTERN =
+  /\b(?:vi\.(?:mock|doMock)|mock\.module)\(\s*(?:import\(\s*)?["'`](?:#|\.\.?\/|@shepherdjerred\/|@scout-for-lol\/)/u;
+const FIRST_PARTY_MOCK_GLOBAL = new RegExp(
+  FIRST_PARTY_MOCK_PATTERN.source,
+  "gu",
+);
+
+const SNAPSHOT_MATCHER_PATTERN = /\.toMatch(?:Inline|File)?Snapshot\s*\(/u;
+const SNAPSHOT_MATCHER_GLOBAL = new RegExp(
+  SNAPSHOT_MATCHER_PATTERN.source,
+  "gu",
+);
+const EXPECT_CALL_GLOBAL = /\bexpect\s*\(/gu;
+const OTHER_ASSERTION_PATTERN = /\b(?:expectTypeOf|assert)\s*[.(]/u;
+
+function countSnapshotOnlyFile(text: string): number {
+  const snapshots = [...text.matchAll(SNAPSHOT_MATCHER_GLOBAL)].length;
+  if (snapshots === 0) return 0;
+  const expects = [...text.matchAll(EXPECT_CALL_GLOBAL)].length;
+  return expects === snapshots && !OTHER_ASSERTION_PATTERN.test(text) ? 1 : 0;
+}
 
 export const RULES: readonly Rule[] = [
   {
@@ -315,6 +342,80 @@ export const RULES: readonly Rule[] = [
       {
         languages: ["typescript"],
         pattern: /expect\(true\)\.toBe\(true\)|toBeTruthy\(\)|toBeFalsy\(\)/u,
+      },
+    ],
+  },
+  {
+    // Module mocks of first-party code hide real contracts; prefer injected
+    // ports or fakes. Counts calls, including multi-line formatted calls.
+    key: "test-first-party-mocks",
+    matchers: [
+      {
+        languages: ["typescript"],
+        pattern: FIRST_PARTY_MOCK_PATTERN,
+        testsOnly: true,
+        count: (text) => [...text.matchAll(FIRST_PARTY_MOCK_GLOBAL)].length,
+      },
+    ],
+  },
+  {
+    // Real sleeps make tests slow and timing-sensitive; prefer fake timers,
+    // explicit synchronization or injected clocks.
+    key: "test-sleeps",
+    matchers: [
+      {
+        languages: ["typescript"],
+        pattern:
+          /\bBun\.sleep\s*\(|\bnew\s+Promise\b[^\n]+\bsetTimeout\b|\bsetTimeout\s*\(\s*resolve\b/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["java"],
+        pattern: /\bThread\.sleep\s*\(|\bTimeUnit\.\w+\.sleep\s*\(/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["rust"],
+        pattern: /\b(?:std::)?thread::sleep\s*\(|\btokio::time::sleep\s*\(/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["go"],
+        pattern: /\btime\.Sleep\s*\(/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["swift"],
+        pattern: /\bTask\.sleep\s*\(|\bThread\.sleep\s*\(/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["csharp"],
+        pattern: /\bTask\.Delay\s*\(|\bThread\.Sleep\s*\(/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["python"],
+        pattern: /\btime\.sleep\s*\(|\basyncio\.sleep\s*\(/u,
+        testsOnly: true,
+      },
+      {
+        languages: ["php"],
+        pattern: /\b(?:u?sleep|time_nanosleep)\s*\(/u,
+        testsOnly: true,
+      },
+    ],
+  },
+  {
+    // Test files whose only assertions are snapshot matchers; pair snapshots
+    // with targeted assertions on the behavior that matters.
+    key: "test-snapshot-only",
+    matchers: [
+      {
+        languages: ["typescript"],
+        pattern: SNAPSHOT_MATCHER_PATTERN,
+        testsOnly: true,
+        count: countSnapshotOnlyFile,
       },
     ],
   },
