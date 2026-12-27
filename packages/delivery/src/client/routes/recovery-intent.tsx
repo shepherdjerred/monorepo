@@ -14,6 +14,10 @@ import {
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
 import { Route as rootRoute } from "./root.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
+import {
+  CliRecoveryCommand,
+  deliveryCli,
+} from "#client/components/copyable.tsx";
 import { RecordedText } from "#client/components/receipt.tsx";
 
 /** One operator-authorised inspection of a `recovery-required` deployment (4.15). */
@@ -66,6 +70,11 @@ function RecoveryIntentContent({ intent }: { intent: RecoveryIntentV2 }) {
             hold, rechecks this fingerprint and generation, and keeps the
             deployment&apos;s result and the accepted selection.
           </p>
+          <CliRecoveryCommand
+            heading="Inspect via CLI"
+            label="Copy recovery inspection command"
+            command={deliveryCli.recoveryIntent(intent.id)}
+          />
         </div>
         <Disclosure title="Snapshot fingerprint">
           <p className="mono">{intent.fingerprint}</p>

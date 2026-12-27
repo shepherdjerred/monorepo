@@ -7,7 +7,11 @@ import {
   temporalWorkflowLink,
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { deliveryWorkflowId } from "#shared/contract.ts";
-import type { Deployment, DeploymentDetail } from "#shared/contract.ts";
+import type {
+  Deployment,
+  DeploymentDetail,
+  Principal,
+} from "#shared/contract.ts";
 import type { DeploymentDetailV2 } from "#shared/model/contract.ts";
 import { release } from "#client/release-api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
@@ -16,6 +20,10 @@ import { Status } from "#client/components/status.tsx";
 import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ToolLinks } from "#client/components/links.tsx";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
+import {
+  CliRecoveryCommand,
+  deliveryCli,
+} from "#client/components/copyable.tsx";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { ApprovalForm } from "#client/forms/approval-form.tsx";
 import { DecisionOutcome } from "#client/forms/decision.tsx";
@@ -94,6 +102,48 @@ function DeploymentPage() {
   );
 }
 
+function DeploymentApproval({
+  detail,
+  principal,
+  onDecided,
+}: {
+  detail: DeploymentDetailV2;
+  principal: Principal;
+  onDecided: (text: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const { deployment } = detail;
+  const override = detail.approval?.override === true;
+  if (deployment.status !== "awaiting_approval") return null;
+  if (!canApprove(principal)) {
+    return (
+      <Notice>
+        <p>A human with approval access must review this deployment.</p>
+        <CliRecoveryCommand
+          heading="CLI command"
+          label="Copy approval command"
+          command={deliveryCli.approve(deployment.id, override)}
+        />
+      </Notice>
+    );
+  }
+  return (
+    <ApprovalForm
+      key={deployment.id}
+      deploymentId={deployment.id}
+      override={override}
+      onDecision={async (decision) => {
+        await release.approve({
+          id: deployment.id,
+          body: { ...decision, override },
+        });
+        onDecided(DECISION_OUTCOMES[decision.decision]);
+        await queryClient.invalidateQueries();
+      }}
+    />
+  );
+}
+
 function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
   const { deploymentId } = Route.useParams();
   const identity = useQuery(queries.identity());
@@ -166,29 +216,13 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
       <WhyItFailed detail={detail} />
       <SupersededNote detail={detail} />
       {action.error !== null && <ErrorNotice error={action.error} />}
-      {deployment.status === "awaiting_approval" &&
-        principal !== undefined &&
-        (canApprove(principal) ? (
-          <ApprovalForm
-            key={deployment.id}
-            override={detail.approval?.override === true}
-            onDecision={async (decision) => {
-              await release.approve({
-                id: deployment.id,
-                body: {
-                  ...decision,
-                  override: detail.approval?.override === true,
-                },
-              });
-              decided(DECISION_OUTCOMES[decision.decision]);
-              await queryClient.invalidateQueries();
-            }}
-          />
-        ) : (
-          <Notice>
-            A human with approval access must review this deployment.
-          </Notice>
-        ))}
+      {principal !== undefined && (
+        <DeploymentApproval
+          detail={detail}
+          principal={principal}
+          onDecided={decided}
+        />
+      )}
       {principal !== undefined &&
         canDeploy(principal) &&
         (!isTerminal(deployment) || retryable) && (

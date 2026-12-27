@@ -4,7 +4,6 @@ import type {
   BuildListQuery,
   DeploymentListQuery,
 } from "#shared/hub/hub-contract.ts";
-import { PROBLEM_CHOICES, WITHIN_CHOICES } from "./activity/activity-list.tsx";
 import {
   boundedText,
   plainChoices,
@@ -17,6 +16,17 @@ import {
   type ChoiceOption,
   type FilterName,
 } from "./catalog-filter.ts";
+
+/** What the Activity Show filter accepts besides everything. */
+export const PROBLEM_CHOICES: readonly ChoiceOption<"only">[] = [
+  { value: "only", label: "Problems only" },
+];
+
+/** What the Activity Time range filter accepts besides any time. */
+export const WITHIN_CHOICES: readonly ChoiceOption<"hour" | "day">[] = [
+  { value: "hour", label: "Last hour" },
+  { value: "day", label: "Last 24 hours" },
+];
 
 export const STATUSES = plainChoices(DeploymentStatusSchema.options);
 export const QUALIFICATIONS: readonly ChoiceOption<

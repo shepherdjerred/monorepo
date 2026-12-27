@@ -137,6 +137,30 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .cli-command-strip {
+    display: grid;
+    gap: var(--ui-space-1);
+    margin-top: var(--ui-space-2);
+  }
+  .cli-command-heading {
+    margin: 0;
+    font-size: var(--ui-text-sm);
+  }
+  .cli-command-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-head);
+  }
+  .cli-command-row .command {
+    margin: 0;
+    min-width: 0;
+    flex: 1;
+  }
 
   /* A form inside a section: the fields at the gutter, then console-ui's action row. */
   .request-form,

@@ -1,4 +1,8 @@
 import { Fact, Facts } from "#client/components/facts.tsx";
+import {
+  CliRecoveryCommand,
+  deliveryCli,
+} from "#client/components/copyable.tsx";
 import { useState } from "react";
 import {
   TofuStackSchema,
@@ -154,9 +158,18 @@ export function PlatformRecovery({
     <Section title="Independent infrastructure recovery">
       {detail.deployment.recoveryRequired && (
         <Notice>
-          The failed result is preserved. Native operations and exact target
-          settlement must be independently verified before ownership is
-          released.
+          <p>
+            The failed result is preserved. Native operations and exact target
+            settlement must be independently verified before ownership is
+            released.
+          </p>
+          <CliRecoveryCommand
+            label="Copy platform recovery command"
+            command={deliveryCli.platformRecover(
+              detail.deployment.id,
+              detail.environment.generation,
+            )}
+          />
         </Notice>
       )}
       {detail.platformRecoveries.length === 0 ? (

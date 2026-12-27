@@ -111,7 +111,10 @@ test.each([
     }
     expect(html).toContain(intent.message);
     expect(html).toContain("preserves the failed release and accepted version");
-    expect(html).not.toContain("<button");
+    // Only the read-only copy button is rendered — no mutation or acceptance buttons.
+    const buttons = [...html.matchAll(/<button\b[^>]*>/gu)].map((m) => m[0]);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toContain('aria-label="Copy recovery command"');
     expect(html).toContain("Pending producer restoration");
     expect(
       renderRecovery(definition, { ...intent, status: "succeeded" }),

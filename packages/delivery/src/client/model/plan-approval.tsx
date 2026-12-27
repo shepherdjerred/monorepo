@@ -7,6 +7,10 @@ import type {
 import { release } from "#client/release-api.ts";
 import { canApprove } from "#client/presentation.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
+import {
+  CliRecoveryCommand,
+  deliveryCli,
+} from "#client/components/copyable.tsx";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { Deadline } from "#client/components/moment.tsx";
 import {
@@ -153,8 +157,22 @@ export function PlanApproval({
         </form>
       ) : (
         <Notice>
-          A human with approval access must approve or reject this plan.
+          <p>A human with approval access must approve or reject this plan.</p>
+          <CliRecoveryCommand
+            heading="CLI command"
+            label="Copy plan approval command"
+            command={deliveryCli.approvePlan(detail.deployment.id)}
+          />
         </Notice>
+      )}
+      {canApprove(principal) && (
+        <div className="ui-section-body">
+          <CliRecoveryCommand
+            heading="CLI command"
+            label="Copy plan approval command"
+            command={deliveryCli.approvePlan(detail.deployment.id)}
+          />
+        </div>
       )}
     </Section>
   );

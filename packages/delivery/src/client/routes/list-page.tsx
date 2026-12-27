@@ -1,8 +1,19 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Banner, Button, Field, Section } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Combobox,
+  Field,
+  FilterBar,
+  Section,
+  filtersActive,
+  type CountNoun,
+  type PickerOption,
+} from "@shepherdjerred/console-ui";
 import type { CatalogService } from "./catalog-filter.ts";
-import { formSearch } from "./search-schemas.ts";
+
+/** DOM id placed on the active page's primary filter input or picker so `/` focuses it. */
+export const FILTER_SEARCH_ID = "delivery-filter-search";
 
 /** Pages whose filters can be cleared with a link back to the whole list. */
 type FilterPath =
@@ -12,79 +23,216 @@ type FilterPath =
   | "/artifacts"
   | "/activity";
 
-/** The ids of the shared suggestion lists the filter inputs point at. */
-export const SERVICE_OPTIONS = "service-options";
-export const ENVIRONMENT_OPTIONS = "environment-options";
-
-/**
- * Suggestions for the service and environment filters, from the catalog the
- * overview shows: each id with the name people know it by.
- */
-export function CatalogOptions({
-  services,
-  environments = false,
-}: {
-  services: readonly CatalogService[];
-  environments?: boolean;
-}) {
-  return (
-    <>
-      <datalist id={SERVICE_OPTIONS}>
-        {services.map((service) => (
-          <option key={service.id} value={service.id}>
-            {service.title}
-          </option>
-        ))}
-      </datalist>
-      {environments && (
-        <datalist id={ENVIRONMENT_OPTIONS}>
-          {services.flatMap((service) =>
-            service.environments.map((environment) => (
-              <option key={environment.id} value={environment.id}>
-                {`${service.title} · ${environment.name}`}
-              </option>
-            )),
-          )}
-        </datalist>
-      )}
-    </>
-  );
+/** Searchable `Combobox` options for the service filter, leading with an "Any" reset choice. */
+export function servicePickerOptions(
+  services: readonly CatalogService[],
+): PickerOption[] {
+  return [
+    { value: "", label: "Any service" },
+    ...services.map((service) => ({
+      value: service.id,
+      label: service.title,
+      detail: service.id,
+    })),
+  ];
 }
 
-/** A filter form whose values become the page's search parameters. */
-export function FilterForm({
+/** Searchable `Combobox` options for the environment filter, optionally scoped to one service. */
+export function environmentPickerOptions(
+  services: readonly CatalogService[],
+  serviceId?: string,
+): PickerOption[] {
+  const scoped =
+    serviceId === undefined
+      ? services
+      : services.filter((service) => service.id === serviceId);
+  return [
+    { value: "", label: "Any environment" },
+    ...scoped.flatMap((service) =>
+      service.environments.map((environment) => ({
+        value: environment.id,
+        label: `${service.title} · ${environment.name}`,
+        detail: environment.id,
+      })),
+    ),
+  ];
+}
+
+/** An inline searchable `Combobox` picker inside a `FilterBar`. */
+export function FilterCombobox({
   label,
-  onSearch,
-  children,
-  end,
+  placeholder,
+  options,
+  value,
+  onChange,
+  id,
 }: {
   label: string;
-  onSearch: (form: HTMLFormElement) => void;
-  children: ReactNode;
-  /** Muted text at the toolbar's end, such as how many rows the filters leave. */
-  end?: ReactNode;
+  placeholder: string;
+  options: readonly PickerOption[];
+  value: string;
+  onChange: (value: string) => void;
+  id?: string;
 }) {
   return (
-    <form
-      className="ui-toolbar"
-      role="search"
-      aria-label={label}
-      data-search-form
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSearch(event.currentTarget);
-      }}
-    >
-      {children}
-      <Button type="submit">Filter</Button>
-      {end === undefined ? null : (
-        <p className="ui-toolbar-end filter-count">{end}</p>
+    <Field label={label} layout="inline">
+      {() => (
+        <Combobox
+          {...(id === undefined ? {} : { id })}
+          label={label}
+          placeholder={placeholder}
+          options={options}
+          value={value}
+          onValueChange={(next: string | null) => {
+            onChange(next ?? "");
+          }}
+        />
       )}
-    </form>
+    </Field>
   );
 }
 
-/** A text filter in the toolbar: console-ui's inline `Field` around a plain input the form reads by `name`. */
+/** Shared instant `FilterBar` with `/` search + status select + count + clear. */
+export function SearchStatusFilterBar({
+  searchValue,
+  statusValue,
+  searchLabel,
+  searchPlaceholder,
+  statusLabelText,
+  statusOptions,
+  shown,
+  total,
+  noun,
+  showCount,
+  onUpdate,
+  onClear,
+}: {
+  searchValue: string;
+  statusValue: string;
+  searchLabel: string;
+  searchPlaceholder: string;
+  statusLabelText: string;
+  statusOptions: readonly { value: string; label: string }[];
+  shown: number;
+  total: number;
+  noun: CountNoun;
+  showCount: boolean;
+  onUpdate: (patch: { q?: string; status?: string }) => void;
+  onClear: () => void;
+}) {
+  return (
+    <FilterBar
+      search={{
+        id: FILTER_SEARCH_ID,
+        value: searchValue,
+        onChange: (q) => {
+          onUpdate({ q });
+        },
+        label: searchLabel,
+        placeholder: searchPlaceholder,
+      }}
+      filters={
+        <FilterSelect
+          label={statusLabelText}
+          name="status"
+          value={statusValue}
+          onChange={(event) => {
+            onUpdate({ status: event.currentTarget.value });
+          }}
+        >
+          <option value="">Any status</option>
+          {statusOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </FilterSelect>
+      }
+      count={showCount ? { shown, total, noun } : undefined}
+      active={filtersActive({
+        search: searchValue,
+        filters: [{ value: statusValue, defaultValue: "" }],
+      })}
+      onClear={onClear}
+    />
+  );
+}
+
+/** Shared instant `FilterBar` with searchable service/environment `Combobox` pickers and status select. */
+export function CatalogFilterBar({
+  services,
+  serviceValue,
+  serviceFilterId,
+  environmentValue,
+  statusLabel,
+  anyStatusLabel,
+  statusValue,
+  statusOptions,
+  active,
+  onServiceChange,
+  onEnvironmentChange,
+  onStatusChange,
+  onClear,
+}: {
+  services: readonly CatalogService[];
+  serviceValue: string;
+  serviceFilterId?: string;
+  environmentValue?: string;
+  statusLabel: string;
+  anyStatusLabel: string;
+  statusValue: string;
+  statusOptions: readonly { value: string; label: string }[];
+  active: boolean;
+  onServiceChange: (service: string) => void;
+  onEnvironmentChange?: (environment: string) => void;
+  onStatusChange: (status: string) => void;
+  onClear: () => void;
+}) {
+  return (
+    <FilterBar
+      filters={
+        <>
+          <FilterCombobox
+            id={FILTER_SEARCH_ID}
+            label="Service"
+            placeholder="Any service"
+            options={servicePickerOptions(services)}
+            value={serviceValue}
+            onChange={onServiceChange}
+          />
+          {onEnvironmentChange !== undefined && (
+            <FilterCombobox
+              label="Environment"
+              placeholder="Any environment"
+              options={environmentPickerOptions(services, serviceFilterId)}
+              value={environmentValue ?? ""}
+              onChange={onEnvironmentChange}
+            />
+          )}
+          <FilterSelect
+            label={statusLabel}
+            name="status"
+            value={statusValue}
+            onChange={(event) => {
+              onStatusChange(event.currentTarget.value);
+            }}
+          >
+            <option value="">{anyStatusLabel}</option>
+            {statusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </FilterSelect>
+        </>
+      }
+      active={active}
+      onClear={onClear}
+    />
+  );
+}
+
+/** A text filter in the toolbar: console-ui's inline `Field` around a plain input. */
 export function FilterInput({
   label,
   ...input
@@ -96,7 +244,7 @@ export function FilterInput({
   );
 }
 
-/** A choice filter in the toolbar: an inline `Field` around a select the form reads by `name`. */
+/** A choice filter in the toolbar: an inline `Field` around a select. */
 export function FilterSelect({
   label,
   ...select
@@ -264,36 +412,9 @@ export function ListSection({
   );
 }
 
-/**
- * Show what a submit will search for in the form itself, such as an id the
- * catalog resolved from a name, so moving through history later compares the
- * URL with what the form shows.
- */
-export function showSearch(form: HTMLFormElement, values: object) {
-  for (const [name, value] of Object.entries(values)) {
-    const control = form.elements.namedItem(name);
-    if (typeof value === "string" && control instanceof HTMLInputElement)
-      control.value = value;
-  }
-}
-
 /** Whether any filter other than the cursor is set. */
 export function isFiltered(search: Record<string, string | undefined>) {
   return Object.entries(search).some(
     ([key, value]) => key !== "cursor" && value !== undefined,
   );
-}
-
-type Search = Record<string, string | undefined>;
-
-/** What a filter submit searches for: the ids its names resolve to. */
-export function submitted(
-  form: HTMLFormElement,
-  resolve: (values: Search) => { canonical: Search },
-) {
-  const values: Search = formSearch(form);
-  for (const [name, id] of Object.entries(resolve(values).canonical))
-    if (id !== undefined) values[name] = id;
-  showSearch(form, values);
-  return values;
 }

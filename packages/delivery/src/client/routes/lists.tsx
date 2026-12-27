@@ -14,13 +14,11 @@ import { catalogNames } from "#client/components/catalog-name.tsx";
 import { OlderLink } from "#client/components/pager.tsx";
 import { BuildTable } from "#client/artifacts.tsx";
 import { ApprovalQueue } from "#client/model/approval-queue.tsx";
-import { ActivityList, ActivityScope } from "./activity/activity-list.tsx";
+import { ActivityFilterBar } from "./activity/activity-filter-bar.tsx";
+import { ActivityList } from "./activity/activity-list.tsx";
 import { foldActivity } from "./activity/activity-fold.ts";
 import { catalogServices } from "./catalog-filter.ts";
 import {
-  ACTION_MAX,
-  ACTOR_MAX,
-  ENTITY_MAX,
   QUALIFICATIONS,
   STATUSES,
   activityFilters,
@@ -29,23 +27,16 @@ import {
   type Search,
 } from "./list-filters.ts";
 import {
-  CatalogOptions,
-  ENVIRONMENT_OPTIONS,
-  FilterForm,
-  FilterInput,
-  FilterSelect,
+  CatalogFilterBar,
   FilterProblems,
   ListSection,
   ResultSummary,
-  submitted,
-  SERVICE_OPTIONS,
   isFiltered,
 } from "./list-page.tsx";
 import {
   ActivitySearchSchema,
   ArtifactSearchSchema,
   DeploymentSearchSchema,
-  formSearch,
 } from "./search-schemas.ts";
 import { Route as rootRoute, RouteError } from "./root.tsx";
 import { RouteData } from "./route-data.tsx";
@@ -78,8 +69,6 @@ function prefetchCatalog(client: QueryClient, search: Search) {
   return catalogServices(catalog);
 }
 
-type ListPath = "/deployments" | "/artifacts" | "/activity";
-
 function CatalogResults<Item>({
   to,
   search,
@@ -97,13 +86,12 @@ function CatalogResults<Item>({
   noun: [string, string];
   children: (items: Item[]) => ReactNode;
 }) {
-  if (loading) {
+  if (loading)
     return (
       <LoadingBlock values={{ catalog: Loaded.loading() }}>
         {() => null}
       </LoadingBlock>
     );
-  }
   if (problems.length > 0)
     return <FilterProblems problems={problems} clearTo={to} />;
   return (
@@ -128,7 +116,13 @@ function CatalogResults<Item>({
 }
 
 /** A refused list read offers to start again without its cursor or filters. */
-function ListError({ to, query }: { to: ListPath; query: UseQueryResult }) {
+function ListError({
+  to,
+  query,
+}: {
+  to: "/deployments" | "/artifacts" | "/activity";
+  query: UseQueryResult;
+}) {
   return (
     <RouteError
       error={query.error}
@@ -155,6 +149,20 @@ function DeploymentsPage() {
   });
   if (!loading && filters.problems.length === 0 && query.isLoadingError)
     return <ListError to="/deployments" query={query} />;
+  const update = (patch: {
+    service?: string | undefined;
+    environment?: string | undefined;
+    status?: string | undefined;
+  }) => {
+    void navigate({
+      search: DeploymentSearchSchema.parse({
+        service: patch.service ?? search.service,
+        environment: patch.environment ?? search.environment,
+        status: patch.status ?? search.status,
+      }),
+      replace: true,
+    });
+  };
   return (
     <>
       <PageHeader
@@ -162,46 +170,34 @@ function DeploymentsPage() {
         description="Every deployment request, newest first."
       />
       <ListSection heading="Deployment history">
-        <FilterForm
-          label="Filter deployments"
-          onSearch={(form) => {
-            void navigate({
-              search: DeploymentSearchSchema.parse(
-                submitted(form, (values) =>
-                  deploymentFilters(values, services),
-                ),
-              ),
+        <CatalogFilterBar
+          services={services}
+          serviceValue={filters.canonical.service ?? search.service ?? ""}
+          {...(filters.canonical.service === undefined
+            ? {}
+            : { serviceFilterId: filters.canonical.service })}
+          environmentValue={
+            filters.canonical.environment ?? search.environment ?? ""
+          }
+          statusLabel="Status"
+          anyStatusLabel="Any status"
+          statusValue={search.status ?? ""}
+          statusOptions={STATUSES}
+          active={isFiltered(search)}
+          onServiceChange={(service) => {
+            update({
+              service,
+              environment: service === "" ? search.environment : "",
             });
           }}
-        >
-          <CatalogOptions services={services} environments />
-          <FilterInput
-            label="Service"
-            name="service"
-            list={SERVICE_OPTIONS}
-            autoComplete="off"
-            defaultValue={search.service ?? ""}
-          />
-          <FilterInput
-            label="Environment"
-            name="environment"
-            list={ENVIRONMENT_OPTIONS}
-            autoComplete="off"
-            defaultValue={search.environment ?? ""}
-          />
-          <FilterSelect
-            label="Status"
-            name="status"
-            defaultValue={search.status ?? ""}
-          >
-            <option value="">Any status</option>
-            {STATUSES.map((status) => (
-              <option key={status.value} value={status.value}>
-                {status.label}
-              </option>
-            ))}
-          </FilterSelect>
-        </FilterForm>
+          onEnvironmentChange={(environment) => {
+            update({ environment });
+          }}
+          onStatusChange={(status) => {
+            update({ status });
+          }}
+          onClear={() => void navigate({ search: {}, replace: true })}
+        />
         <CatalogResults
           to="/deployments"
           search={search}
@@ -288,6 +284,15 @@ function ArtifactsPage() {
   });
   if (!loading && filters.problems.length === 0 && query.isLoadingError)
     return <ListError to="/artifacts" query={query} />;
+  const update = (patch: { service?: string; status?: string }) => {
+    void navigate({
+      search: ArtifactSearchSchema.parse({
+        service: patch.service ?? search.service,
+        status: patch.status ?? search.status,
+      }),
+      replace: true,
+    });
+  };
   return (
     <>
       <PageHeader
@@ -302,37 +307,22 @@ function ArtifactsPage() {
           </span>
         }
       >
-        <FilterForm
-          label="Filter builds"
-          onSearch={(form) => {
-            void navigate({
-              search: ArtifactSearchSchema.parse(
-                submitted(form, (values) => artifactFilters(values, services)),
-              ),
-            });
+        <CatalogFilterBar
+          services={services}
+          serviceValue={filters.canonical.service ?? search.service ?? ""}
+          statusLabel="Qualification"
+          anyStatusLabel="Any"
+          statusValue={search.status ?? ""}
+          statusOptions={QUALIFICATIONS}
+          active={isFiltered(search)}
+          onServiceChange={(service) => {
+            update({ service });
           }}
-        >
-          <CatalogOptions services={services} />
-          <FilterInput
-            label="Service"
-            name="service"
-            list={SERVICE_OPTIONS}
-            autoComplete="off"
-            defaultValue={search.service ?? ""}
-          />
-          <FilterSelect
-            label="Qualification"
-            name="status"
-            defaultValue={search.status ?? ""}
-          >
-            <option value="">Any</option>
-            {QUALIFICATIONS.map((qualification) => (
-              <option key={qualification.value} value={qualification.value}>
-                {qualification.label}
-              </option>
-            ))}
-          </FilterSelect>
-        </FilterForm>
+          onStatusChange={(status) => {
+            update({ status });
+          }}
+          onClear={() => void navigate({ search: {}, replace: true })}
+        />
         <CatalogResults
           to="/artifacts"
           search={search}
@@ -386,35 +376,16 @@ function ActivityPage() {
         description="The audit trail of every Delivery decision and result. Times are Pacific time."
       />
       <ListSection heading="Audit trail">
-        <FilterForm
-          label="Filter activity"
-          onSearch={(form) => {
+        <ActivityFilterBar
+          search={search}
+          onCommit={(next) => {
             void navigate({
-              search: ActivitySearchSchema.parse(formSearch(form)),
+              search: ActivitySearchSchema.parse(next),
+              replace: true,
             });
           }}
-        >
-          <ActivityScope search={search} />
-          <FilterInput
-            label="Action prefix"
-            name="action"
-            maxLength={ACTION_MAX}
-            defaultValue={search.action ?? ""}
-            placeholder="deployment."
-          />
-          <FilterInput
-            label="Actor"
-            name="actor"
-            maxLength={ACTOR_MAX}
-            defaultValue={search.actor ?? ""}
-          />
-          <FilterInput
-            label="Entity"
-            name="entity"
-            maxLength={ENTITY_MAX}
-            defaultValue={search.entity ?? ""}
-          />
-        </FilterForm>
+          onClear={() => void navigate({ search: {}, replace: true })}
+        />
         {filters.problems.length > 0 ? (
           <FilterProblems problems={filters.problems} clearTo="/activity" />
         ) : (

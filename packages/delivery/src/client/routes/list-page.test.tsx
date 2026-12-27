@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { renderWithRouter } from "#client/test-router.tsx";
-import { FilterProblems, pageSummary } from "./list-page.tsx";
+import {
+  FilterProblems,
+  environmentPickerOptions,
+  pageSummary,
+  servicePickerOptions,
+} from "./list-page.tsx";
 
 const DEPLOYMENTS: [string, string] = ["deployment", "deployments"];
 
@@ -169,5 +174,44 @@ describe("FilterProblems", () => {
     expect(html).toContain("Choose one of queued, running.");
     expect(html).toContain('href="/deployments"');
     expect(html).toContain("Clear filters");
+  });
+});
+
+describe("picker options", () => {
+  const services = [
+    {
+      id: "scout",
+      title: "Scout",
+      environments: [
+        { id: "scout/beta", name: "beta" },
+        { id: "scout/prod", name: "prod" },
+      ],
+    },
+    {
+      id: "arcade",
+      title: "Arcade",
+      environments: [{ id: "arcade/prod", name: "prod" }],
+    },
+  ];
+
+  it("builds service options leading with Any service", () => {
+    expect(servicePickerOptions(services)).toEqual([
+      { value: "", label: "Any service" },
+      { value: "scout", label: "Scout", detail: "scout" },
+      { value: "arcade", label: "Arcade", detail: "arcade" },
+    ]);
+  });
+
+  it("builds environment options across all services or scoped to one service", () => {
+    expect(environmentPickerOptions(services)).toEqual([
+      { value: "", label: "Any environment" },
+      { value: "scout/beta", label: "Scout · beta", detail: "scout/beta" },
+      { value: "scout/prod", label: "Scout · prod", detail: "scout/prod" },
+      { value: "arcade/prod", label: "Arcade · prod", detail: "arcade/prod" },
+    ]);
+    expect(environmentPickerOptions(services, "arcade")).toEqual([
+      { value: "", label: "Any environment" },
+      { value: "arcade/prod", label: "Arcade · prod", detail: "arcade/prod" },
+    ]);
   });
 });
