@@ -236,8 +236,7 @@ export function IssuesInboxView(
     nextState: IssueState,
   ): void => {
     if (targets.length === 0) return;
-    if (props.onTriageIssues === undefined) props.onBulkState(nextState);
-    else props.onTriageIssues(targets, nextState);
+    props.onTriageIssues?.(targets, nextState);
   };
 
   const shortcutsRef = errorsShortcuts.useIssuesTriage({
@@ -341,6 +340,7 @@ export function IssuesInboxView(
           caption="Issues"
           hideCaption
           rows={items}
+          initialCap={Number.POSITIVE_INFINITY}
           rowKey={(issue) => issue.id}
           rowLabel={(issue) => `${issue.type}: ${issue.value}`}
           columns={columns}

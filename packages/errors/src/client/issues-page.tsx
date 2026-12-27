@@ -130,17 +130,20 @@ function useOptimisticTriage(
     setSelectedIds(new Set());
 
     const runUndo = async (): Promise<void> => {
-      try {
-        await Promise.all(
-          [...previousByState.entries()].map(([previousState, ids]) =>
-            undoMutation.mutateAsync({ ids, state: previousState }),
-          ),
+      const results = await Promise.allSettled(
+        [...previousByState.entries()].map(([previousState, ids]) =>
+          undoMutation.mutateAsync({ ids, state: previousState }),
+        ),
+      );
+      const firstRejected = results.find(
+        (result) => result.status === "rejected",
+      );
+      if (firstRejected?.status === "rejected") {
+        toast.error(
+          trpcErrorMessage(firstRejected.reason, "Unable to undo issue update"),
         );
-        await invalidateTriage();
-      } catch (error: unknown) {
-        toast.error(trpcErrorMessage(error, "Unable to undo issue update"));
-        void invalidateTriage();
       }
+      await invalidateTriage();
     };
 
     const toastId = toast.undo(issueTriage.toastTitle(nextState, targets), {

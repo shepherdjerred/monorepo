@@ -22,7 +22,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import {
   DEFAULT_RETENTION_MAX_EVENTS,
   TrackerTriageEffortSchema,
@@ -204,6 +204,7 @@ export function IssueDetailPage({
   const invalidateTriage = useInvalidateTriage();
 
   const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
+  const stateMutationSeqRef = useRef(0);
 
   const issueQuery = useQuery(
     trpc.issues.get.queryOptions(
@@ -257,6 +258,7 @@ export function IssueDetailPage({
   ): void => {
     const issueQueryKey = trpc.issues.get.queryKey({ id: issueId });
     const previousIssue = issue;
+    const forwardSeq = ++stateMutationSeqRef.current;
 
     queryClient.setQueryData<IssueDetail>(issueQueryKey, {
       ...issue,
@@ -265,6 +267,7 @@ export function IssueDetailPage({
 
     const toastId = toast.undo(issueTriage.toastTitle(nextState, [issue]), {
       undo: () => {
+        const undoSeq = ++stateMutationSeqRef.current;
         queryClient.setQueryData<IssueDetail>(issueQueryKey, previousIssue);
         undoStateMutation.mutate(
           {
@@ -274,13 +277,16 @@ export function IssueDetailPage({
           },
           {
             onSuccess: (restored) => {
-              queryClient.setQueryData(issueQueryKey, restored);
-              void invalidateTriage();
+              if (stateMutationSeqRef.current === undoSeq) {
+                queryClient.setQueryData(issueQueryKey, restored);
+              }
             },
             onError: (error) => {
               toast.error(
                 trpcErrorMessage(error, "Unable to undo issue state change"),
               );
+            },
+            onSettled: () => {
               void queryClient.invalidateQueries({ queryKey: issueQueryKey });
               void invalidateTriage();
             },
@@ -297,11 +303,15 @@ export function IssueDetailPage({
       },
       {
         onSuccess: (updated) => {
-          queryClient.setQueryData(issueQueryKey, updated);
+          if (stateMutationSeqRef.current === forwardSeq) {
+            queryClient.setQueryData(issueQueryKey, updated);
+          }
           void invalidateTriage();
         },
         onError: (error) => {
-          queryClient.setQueryData<IssueDetail>(issueQueryKey, previousIssue);
+          if (stateMutationSeqRef.current === forwardSeq) {
+            queryClient.setQueryData<IssueDetail>(issueQueryKey, previousIssue);
+          }
           toast.dismiss(toastId);
           toast.error(trpcErrorMessage(error, "Unable to update issue state"));
         },

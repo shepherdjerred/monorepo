@@ -161,6 +161,7 @@ export function issueToPaletteCommand(
     issue.projectSlug,
     issue.projectName,
     issue.transaction,
+    issue.trackerIssueIdentifier ?? undefined,
   ]
     .flatMap((part) => (part !== undefined && part.length > 0 ? [part] : []))
     .join(" ");

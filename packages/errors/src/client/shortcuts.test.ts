@@ -282,6 +282,7 @@ describe("Local ⌘K palette loaded issues search", () => {
       throw new Error("Expected two loaded issue commands");
     }
     expect(matchesCommand(first, "ERR-42")).toBe(true);
+    expect(matchesCommand(first, "AI-412")).toBe(true);
     expect(matchesCommand(first, "puuid")).toBe(true);
     expect(matchesCommand(first, "scout-web")).toBe(true);
     expect(matchesCommand(first, "Scout Web")).toBe(true);
