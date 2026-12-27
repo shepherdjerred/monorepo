@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EXTENDED_VITALS_FIELDS } from "./schema.ts";
+import { MemoryPressureSchema } from "./schema.ts";
 
 export const WorkerVitalsRecordSchema = z.object({
   machineId: z.string().min(1),
@@ -9,7 +9,7 @@ export const WorkerVitalsRecordSchema = z.object({
   cpuCores: z.number().int().positive(),
   memoryUsedPct: z.number().min(0).max(100),
   freeMemoryMb: z.number().int().nonnegative(),
-  ...EXTENDED_VITALS_FIELDS,
+  memoryPressure: MemoryPressureSchema.nullable().optional(),
   onBattery: z.boolean().nullable(),
   observedAt: z.iso.datetime(),
   lastDispatchedAt: z.iso.datetime().nullable(),

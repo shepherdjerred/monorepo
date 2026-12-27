@@ -4,20 +4,6 @@ import {
   type WorkerVitalsRecord,
 } from "#shared/contract.ts";
 
-function extendedVitalsFields(input: HostVitals) {
-  return {
-    // Unlike onBattery, an omitted reading is unknown, not unchanged:
-    // carrying the last one over would report old pressure as current.
-    memoryPressure: input.memoryPressure ?? null,
-    loadAvg1m: input.loadAvg1m ?? null,
-    iowaitPct: input.iowaitPct ?? null,
-    diskUsedPct: input.diskUsedPct ?? null,
-    diskFreeGb: input.diskFreeGb ?? null,
-    inodeUsedPct: input.inodeUsedPct ?? null,
-    processCount: input.processCount ?? null,
-  };
-}
-
 export function buildWorkerVitalsRecord(
   input: HostVitals,
   existing: WorkerVitalsRecord | undefined,
@@ -31,7 +17,9 @@ export function buildWorkerVitalsRecord(
     cpuCores: input.cpuCores,
     memoryUsedPct: input.memoryUsedPct,
     freeMemoryMb: input.freeMemoryMb,
-    ...extendedVitalsFields(input),
+    // Unlike onBattery, an omitted reading is unknown, not unchanged:
+    // carrying the last one over would report old pressure as current.
+    memoryPressure: input.memoryPressure ?? null,
     onBattery:
       input.onBattery === undefined
         ? (existing?.onBattery ?? null)

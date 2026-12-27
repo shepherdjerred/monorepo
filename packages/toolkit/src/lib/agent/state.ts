@@ -124,7 +124,6 @@ export const DaemonStateSchema = z.object({
   updatedAt: z.string(),
   liveTerminals: z.array(DaemonTerminalSnapshotSchema),
   uploadedPlans: z.array(UploadedPlanRecordSchema).optional(),
-  lastMainRepoSyncAt: z.string().optional(),
 });
 export type DaemonState = z.infer<typeof DaemonStateSchema>;
 
@@ -287,7 +286,6 @@ export async function persistDaemonState(params: {
   readonly observedAt: string;
   readonly liveTerminals: DaemonTerminalSnapshot[];
   readonly uploadedPlans: readonly UploadedPlanRecord[];
-  readonly lastMainRepoSyncAt?: string | undefined;
   readonly warnings: string[];
 }): Promise<void> {
   try {
@@ -297,9 +295,6 @@ export async function persistDaemonState(params: {
       ...(params.uploadedPlans.length === 0
         ? {}
         : { uploadedPlans: [...params.uploadedPlans] }),
-      ...(params.lastMainRepoSyncAt === undefined
-        ? {}
-        : { lastMainRepoSyncAt: params.lastMainRepoSyncAt }),
     });
   } catch (error: unknown) {
     params.warnings.push(

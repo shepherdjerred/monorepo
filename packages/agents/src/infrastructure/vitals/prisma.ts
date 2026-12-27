@@ -20,12 +20,6 @@ function toWorkerVitalsRecord(row: PrismaWorkerVitalsRow): WorkerVitalsRecord {
     memoryUsedPct: row.memoryUsedPct,
     freeMemoryMb: row.freeMemoryMb,
     memoryPressure: row.memoryPressure,
-    loadAvg1m: row.loadAvg1m,
-    iowaitPct: row.iowaitPct,
-    diskUsedPct: row.diskUsedPct,
-    diskFreeGb: row.diskFreeGb,
-    inodeUsedPct: row.inodeUsedPct,
-    processCount: row.processCount,
     onBattery: row.onBattery,
     observedAt: row.observedAt.toISOString(),
     lastDispatchedAt: row.lastDispatchedAt?.toISOString() ?? null,
@@ -47,12 +41,6 @@ export async function upsertWorkerVitalsInTx(
     // Unlike the host facts below, an omitted reading is unknown, not unchanged:
     // carrying the last one over would report old pressure as current.
     memoryPressure: hostVitals.memoryPressure ?? null,
-    loadAvg1m: hostVitals.loadAvg1m ?? null,
-    iowaitPct: hostVitals.iowaitPct ?? null,
-    diskUsedPct: hostVitals.diskUsedPct ?? null,
-    diskFreeGb: hostVitals.diskFreeGb ?? null,
-    inodeUsedPct: hostVitals.inodeUsedPct ?? null,
-    processCount: hostVitals.processCount ?? null,
     observedAt,
     updatedAt: now,
   };

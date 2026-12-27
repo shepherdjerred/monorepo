@@ -4,14 +4,6 @@ import type {
   MemoryPressure,
 } from "@shepherdjerred/agent-identity/schema";
 import { nonEmpty } from "#lib/agent/identity-subagent.ts";
-import {
-  computeIowaitPct,
-  defaultProbeDisk,
-  defaultProbeLinuxIowait,
-  defaultProbeProcessCount,
-  type DiskStats,
-  type LinuxIowaitSnapshot,
-} from "./host-vitals-probes.ts";
 
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_CPU_CORES = 1024;
@@ -43,13 +35,6 @@ export type HostVitalsProbeDeps = {
   readonly freemem?: (() => number) | undefined;
   readonly probeOnBattery?: ((platform: string) => boolean | null) | undefined;
   readonly probeDarwinMemory?: (() => DarwinMemoryStatus | null) | undefined;
-  readonly probeDisk?: ((platform: string) => DiskStats | null) | undefined;
-  readonly probeProcessCount?:
-    | ((platform: string) => number | null)
-    | undefined;
-  readonly probeLinuxIowait?:
-    | ((platform: string) => LinuxIowaitSnapshot | null)
-    | undefined;
 };
 
 export type SampleHostVitalsInput = {
@@ -58,14 +43,12 @@ export type SampleHostVitalsInput = {
   readonly platform?: string | undefined;
   readonly now?: Date | undefined;
   readonly prevCpuTimes?: CpuTimesSnapshot | undefined;
-  readonly prevIowait?: LinuxIowaitSnapshot | undefined;
   readonly probes?: HostVitalsProbeDeps | undefined;
 };
 
 export type HostVitalsSample = {
   readonly vitals: HostVitals;
   readonly cpuTimes: CpuTimesSnapshot;
-  readonly iowaitSnapshot: LinuxIowaitSnapshot | null;
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -224,7 +207,9 @@ function resolveMemoryStats(
   readonly memoryPressure: MemoryPressure | null;
 } {
   const status =
-    platform === "darwin" ? readSafely(probes.probeDarwinMemory, null) : null;
+    platform === "darwin"
+      ? readDarwinMemorySafely(probes.probeDarwinMemory)
+      : null;
   const freemem =
     status === null
       ? probes.freemem
@@ -235,11 +220,34 @@ function resolveMemoryStats(
   };
 }
 
-function readSafely<T>(fn: () => T, fallback: T): T {
+function readDarwinMemorySafely(
+  probe: () => DarwinMemoryStatus | null,
+): DarwinMemoryStatus | null {
   try {
-    return fn();
+    return probe();
   } catch {
-    return fallback;
+    return null;
+  }
+}
+
+function readCpusSafely(
+  cpusFn: () => readonly os.CpuInfo[],
+): readonly os.CpuInfo[] {
+  try {
+    return cpusFn();
+  } catch {
+    return [];
+  }
+}
+
+function readBatterySafely(
+  probeOnBattery: (platform: string) => boolean | null,
+  platform: string,
+): boolean | null {
+  try {
+    return probeOnBattery(platform);
+  } catch {
+    return null;
   }
 }
 
@@ -250,80 +258,17 @@ const DEFAULT_PROBES = {
   freemem: () => os.freemem(),
   probeOnBattery: defaultProbeOnBattery,
   probeDarwinMemory: defaultProbeDarwinMemory,
-  probeDisk: defaultProbeDisk,
-  probeProcessCount: defaultProbeProcessCount,
-  probeLinuxIowait: defaultProbeLinuxIowait,
 };
 
-function resolveCoreProbes(probes: HostVitalsProbeDeps) {
-  return {
-    cpus: probes.cpus ?? DEFAULT_PROBES.cpus,
-    loadavg: probes.loadavg ?? DEFAULT_PROBES.loadavg,
-    totalmem: probes.totalmem ?? DEFAULT_PROBES.totalmem,
-    freemem: probes.freemem ?? DEFAULT_PROBES.freemem,
-  };
-}
-
-function resolveExtendedProbes(probes: HostVitalsProbeDeps) {
-  return {
-    probeOnBattery: probes.probeOnBattery ?? DEFAULT_PROBES.probeOnBattery,
-    probeDarwinMemory:
-      probes.probeDarwinMemory ?? DEFAULT_PROBES.probeDarwinMemory,
-    probeDisk: probes.probeDisk ?? DEFAULT_PROBES.probeDisk,
-    probeProcessCount:
-      probes.probeProcessCount ?? DEFAULT_PROBES.probeProcessCount,
-    probeLinuxIowait:
-      probes.probeLinuxIowait ?? DEFAULT_PROBES.probeLinuxIowait,
-  };
-}
-
 function resolveProbes(probes: HostVitalsProbeDeps | undefined) {
-  if (probes === undefined) return DEFAULT_PROBES;
   return {
-    ...resolveCoreProbes(probes),
-    ...resolveExtendedProbes(probes),
-  };
-}
-
-function readLoadAvg1m(
-  platform: string,
-  loadavgFn: () => readonly number[],
-): number | null {
-  if (platform === "win32") return null;
-  return readSafely(() => {
-    const val = loadavgFn()[0];
-    return typeof val === "number" && Number.isFinite(val) && val >= 0
-      ? roundTenth(val)
-      : null;
-  }, null);
-}
-
-function sampleExtendedVitals(
-  platform: string,
-  probes: ReturnType<typeof resolveProbes>,
-  prevIowait: LinuxIowaitSnapshot | undefined,
-) {
-  const loadAvg1m = readLoadAvg1m(platform, probes.loadavg);
-  const disk = readSafely(() => probes.probeDisk(platform), null);
-  const processCount = readSafely(
-    () => probes.probeProcessCount(platform),
-    null,
-  );
-  const iowaitSnapshot = readSafely(
-    () => probes.probeLinuxIowait(platform),
-    null,
-  );
-  const iowaitPct = computeIowaitPct(prevIowait, iowaitSnapshot);
-  return {
-    fields: {
-      loadAvg1m,
-      iowaitPct,
-      diskUsedPct: disk?.diskUsedPct ?? null,
-      diskFreeGb: disk?.diskFreeGb ?? null,
-      inodeUsedPct: disk?.inodeUsedPct ?? null,
-      processCount,
-    },
-    iowaitSnapshot,
+    cpus: probes?.cpus ?? DEFAULT_PROBES.cpus,
+    loadavg: probes?.loadavg ?? DEFAULT_PROBES.loadavg,
+    totalmem: probes?.totalmem ?? DEFAULT_PROBES.totalmem,
+    freemem: probes?.freemem ?? DEFAULT_PROBES.freemem,
+    probeOnBattery: probes?.probeOnBattery ?? DEFAULT_PROBES.probeOnBattery,
+    probeDarwinMemory:
+      probes?.probeDarwinMemory ?? DEFAULT_PROBES.probeDarwinMemory,
   };
 }
 
@@ -337,7 +282,7 @@ export function sampleHostVitals(
   const observedAt = (input.now ?? new Date()).toISOString();
   const probes = resolveProbes(input.probes);
 
-  const cpus = readSafely(() => probes.cpus(), []);
+  const cpus = readCpusSafely(probes.cpus);
   const cpuCores = Math.min(
     MAX_CPU_CORES,
     Math.max(1, Math.trunc(cpus.length || 1)),
@@ -351,15 +296,7 @@ export function sampleHostVitals(
     loadavgFn: probes.loadavg,
   });
   const memory = resolveMemoryStats(effectivePlatform, probes);
-  const onBattery = readSafely(
-    () => probes.probeOnBattery(effectivePlatform),
-    null,
-  );
-  const extended = sampleExtendedVitals(
-    effectivePlatform,
-    probes,
-    input.prevIowait,
-  );
+  const onBattery = readBatterySafely(probes.probeOnBattery, effectivePlatform);
 
   return {
     vitals: {
@@ -369,12 +306,10 @@ export function sampleHostVitals(
       cpuUtilPct,
       cpuCores,
       ...memory,
-      ...extended.fields,
       onBattery,
       observedAt,
     },
     cpuTimes,
-    iowaitSnapshot: extended.iowaitSnapshot,
   };
 }
 
@@ -387,16 +322,13 @@ export function createHostVitalsSampler(
   readonly now?: Date | undefined;
 }) => HostVitals {
   let prevCpuTimes: CpuTimesSnapshot | undefined;
-  let prevIowait: LinuxIowaitSnapshot | undefined;
   return (input) => {
     const sample = sampleHostVitals({
       ...input,
       prevCpuTimes,
-      prevIowait,
       probes,
     });
     prevCpuTimes = sample.cpuTimes;
-    prevIowait = sample.iowaitSnapshot ?? undefined;
     return sample.vitals;
   };
 }

@@ -2,14 +2,6 @@ import type os from "node:os";
 import { describe, expect, test } from "vitest";
 import { HostVitalsSchema } from "@shepherdjerred/agent-identity/schema";
 import {
-  computeIowaitPct,
-  parseDarwinDfOutput,
-  parseLinuxProcStatIowait,
-  parsePosixDfOutput,
-  parseProcessCountOutput,
-  parseWindowsDiskOutput,
-} from "#lib/agent/daemon/host-vitals-probes.ts";
-import {
   createHostVitalsSampler,
   parseDarwinMemoryStatus,
   parsePmsetBatteryOutput,
@@ -76,9 +68,6 @@ describe("host-vitals", () => {
         totalmem: () => 16 * 1024 * 1024 * 1024,
         freemem: () => 4 * 1024 * 1024 * 1024,
         probeOnBattery: () => null,
-        probeDisk: () => null,
-        probeProcessCount: () => null,
-        probeLinuxIowait: () => null,
       },
     });
     expect(HostVitalsSchema.parse(unixSample.vitals)).toEqual({
@@ -90,12 +79,6 @@ describe("host-vitals", () => {
       memoryUsedPct: 75,
       freeMemoryMb: 4096,
       memoryPressure: null,
-      loadAvg1m: 2,
-      iowaitPct: null,
-      diskUsedPct: null,
-      diskFreeGb: null,
-      inodeUsedPct: null,
-      processCount: null,
       onBattery: null,
       observedAt: "2026-12-22T12:00:00.000Z",
     });
@@ -206,60 +189,45 @@ describe("host-vitals", () => {
     // Delta: total +1000, idle +800 -> 20% busy
     expect(second.cpuUtilPct).toBe(20);
   });
-});
 
-test("never throws when system probes fail and produces schema-valid vitals", () => {
-  const sample = sampleHostVitals({
-    machineId: "broken-host",
-    platform: "darwin",
-    now: new Date("2026-12-22T12:00:00.000Z"),
-    probes: {
-      cpus: () => {
-        throw new Error("cpus failed");
+  test("never throws when system probes fail and produces schema-valid vitals", () => {
+    const sample = sampleHostVitals({
+      machineId: "broken-host",
+      platform: "darwin",
+      now: new Date("2026-12-22T12:00:00.000Z"),
+      probes: {
+        cpus: () => {
+          throw new Error("cpus failed");
+        },
+        loadavg: () => {
+          throw new Error("loadavg failed");
+        },
+        totalmem: () => {
+          throw new Error("totalmem failed");
+        },
+        freemem: () => {
+          throw new Error("freemem failed");
+        },
+        probeOnBattery: () => {
+          throw new Error("pmset failed");
+        },
+        probeDarwinMemory: () => {
+          throw new Error("sysctl failed");
+        },
       },
-      loadavg: () => {
-        throw new Error("loadavg failed");
-      },
-      totalmem: () => {
-        throw new Error("totalmem failed");
-      },
-      freemem: () => {
-        throw new Error("freemem failed");
-      },
-      probeOnBattery: () => {
-        throw new Error("pmset failed");
-      },
-      probeDarwinMemory: () => {
-        throw new Error("sysctl failed");
-      },
-      probeDisk: () => {
-        throw new Error("df failed");
-      },
-      probeProcessCount: () => {
-        throw new Error("ps failed");
-      },
-      probeLinuxIowait: () => {
-        throw new Error("proc failed");
-      },
-    },
-  });
+    });
 
-  expect(HostVitalsSchema.parse(sample.vitals)).toEqual({
-    machineId: "broken-host",
-    platform: "darwin",
-    cpuUtilPct: 0,
-    cpuCores: 1,
-    memoryUsedPct: 0,
-    freeMemoryMb: 0,
-    memoryPressure: null,
-    loadAvg1m: null,
-    iowaitPct: null,
-    diskUsedPct: null,
-    diskFreeGb: null,
-    inodeUsedPct: null,
-    processCount: null,
-    onBattery: null,
-    observedAt: "2026-12-22T12:00:00.000Z",
+    expect(HostVitalsSchema.parse(sample.vitals)).toEqual({
+      machineId: "broken-host",
+      platform: "darwin",
+      cpuUtilPct: 0,
+      cpuCores: 1,
+      memoryUsedPct: 0,
+      freeMemoryMb: 0,
+      memoryPressure: null,
+      onBattery: null,
+      observedAt: "2026-12-22T12:00:00.000Z",
+    });
   });
 });
 
@@ -339,60 +307,4 @@ describe("macOS memory", () => {
       expect(vitals.memoryUsedPct).toBeGreaterThan(0);
     },
   );
-});
-
-describe("extended host vitals probes", () => {
-  test("parses macOS df -k output for disk %, free GB, and inode %", () => {
-    const out = [
-      "Filesystem   1024-blocks      Used Available Capacity  iused     ifree %iused  Mounted on",
-      "/dev/disk3s1   971298980 930988572  12262112    99% 35946207 122621120   23%   /System/Volumes/Data",
-    ].join("\n");
-    expect(parseDarwinDfOutput(out)).toEqual({
-      diskUsedPct: 99,
-      diskFreeGb: 11.7,
-      inodeUsedPct: 23,
-    });
-  });
-
-  test("parses Linux df -kP and df -iP output", () => {
-    const bytes = [
-      "Filesystem     1024-blocks      Used Available Capacity Mounted on",
-      "/dev/nvme0n1p2   500000000 200000000 300000000      40% /",
-    ].join("\n");
-    const inodes = [
-      "Filesystem       Inodes   IUsed    IFree IUse% Mounted on",
-      "/dev/nvme0n1p2 32000000 3200000 28800000   10% /",
-    ].join("\n");
-    expect(parsePosixDfOutput(bytes, inodes)).toEqual({
-      diskUsedPct: 40,
-      diskFreeGb: 286.1,
-      inodeUsedPct: 10,
-    });
-  });
-
-  test("parses Windows Get-PSDrive JSON output", () => {
-    const gib = 1024 ** 3;
-    expect(
-      parseWindowsDiskOutput(
-        JSON.stringify({ Used: 300 * gib, Free: 700 * gib }),
-      ),
-    ).toEqual({
-      diskUsedPct: 30,
-      diskFreeGb: 700,
-      inodeUsedPct: null,
-    });
-  });
-
-  test("parses Linux /proc/stat iowait and computes delta percentage", () => {
-    const a = parseLinuxProcStatIowait("cpu  100 0 100 700 100 0 0 0 0 0\n");
-    const b = parseLinuxProcStatIowait("cpu  120 0 120 735 125 0 0 0 0 0\n");
-    expect(a).toEqual({ iowait: 100, total: 1000 });
-    expect(b).toEqual({ iowait: 125, total: 1100 });
-    expect(computeIowaitPct(a ?? undefined, b)).toBe(25);
-  });
-
-  test("counts process lines from ps output", () => {
-    expect(parseProcessCountOutput("  1\n 42\n1099\n")).toBe(3);
-    expect(parseProcessCountOutput("")).toBeNull();
-  });
 });

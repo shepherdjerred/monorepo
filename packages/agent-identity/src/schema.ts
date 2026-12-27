@@ -25,23 +25,6 @@ export const MEMORY_PRESSURES = ["normal", "warn", "critical"] as const;
 export const MemoryPressureSchema = z.enum(MEMORY_PRESSURES);
 export type MemoryPressure = z.infer<typeof MemoryPressureSchema>;
 
-export const EXTENDED_VITALS_FIELDS = {
-  /** Null when the platform has no such reading or the probe failed. */
-  memoryPressure: MemoryPressureSchema.nullable().optional(),
-  loadAvg1m: z.number().min(0).max(10_000).nullable().optional(),
-  iowaitPct: z.number().min(0).max(100).nullable().optional(),
-  diskUsedPct: z.number().min(0).max(100).nullable().optional(),
-  diskFreeGb: z.number().min(0).max(1_000_000).nullable().optional(),
-  inodeUsedPct: z.number().min(0).max(100).nullable().optional(),
-  processCount: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(1_000_000)
-    .nullable()
-    .optional(),
-};
-
 export const HostVitalsSchema = z.strictObject({
   machineId: z.string().trim().min(1).max(200),
   hostname: z.string().trim().min(1).max(200).optional(),
@@ -50,7 +33,8 @@ export const HostVitalsSchema = z.strictObject({
   cpuCores: z.number().int().positive().max(1024),
   memoryUsedPct: z.number().min(0).max(100),
   freeMemoryMb: z.number().int().nonnegative(),
-  ...EXTENDED_VITALS_FIELDS,
+  /** Null when the platform has no such reading or the probe failed. */
+  memoryPressure: MemoryPressureSchema.nullable().optional(),
   onBattery: z.boolean().nullable().optional(),
   observedAt: z.iso.datetime({ offset: true }),
 });

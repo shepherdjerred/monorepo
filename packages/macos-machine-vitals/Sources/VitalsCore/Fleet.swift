@@ -132,11 +132,9 @@ package final class Fleet {
                 Task { await refresh() }
             }
         }
-        let toolkitOverview = (try? await ToolkitVitalsCollector().sampleAll()) ?? [:]
         await withTaskGroup(of: Void.self) { group in
             for host in Host.allCases {
-                let preloaded = inspected == host ? nil : toolkitOverview[host]
-                group.addTask { await self.refreshHost(host, preloaded: preloaded) }
+                group.addTask { await self.refreshHost(host) }
                 if activityHost == host
                     || tracked.contains(where: { $0.host == host && !ended.contains($0) })
                 {
@@ -173,16 +171,11 @@ package final class Fleet {
         try await MacCollector().fileDescriptors(host, process: process)
     }
 
-    private func refreshHost(_ host: Host, preloaded: HostSample? = nil) async {
+    private func refreshHost(_ host: Host) async {
         guard refreshingHosts.insert(host).inserted else { return }
         defer { refreshingHosts.remove(host) }
         do {
-            let sample: HostSample
-            if let preloaded {
-                sample = preloaded
-            } else {
-                sample = try await FleetSources.sample(host)
-            }
+            let sample = try await FleetSources.sample(host)
             var status = statuses[host, default: HostStatus()]
             let receivedAt = Date.now
             let previous = status.error == nil ? status.sample : nil
