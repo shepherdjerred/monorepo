@@ -20,5 +20,12 @@ export default recommended({
       // Keep environment access portable; Bun APIs remain required elsewhere.
       rules: { "custom-rules/prefer-bun-apis": "off" },
     },
+    {
+      files: ["src/client/ui/motion/title-transition.ts"],
+      // Tracker AI-2391: react-router 8.5+ fixes GHSA-2rq8-3rm6-2w8f and
+      // GHSA-qhgm-jj2j-75wj while deprecating useViewTransitionState, whose
+      // React <ViewTransition> replacement does not yet animate browser Back.
+      rules: { "typescript/no-deprecated": "off" },
+    },
   ],
 });

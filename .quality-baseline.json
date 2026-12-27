@@ -1733,7 +1733,8 @@
       "ignore playwright-report/**": "legacy: unreviewed",
       "ignore test-results/**": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ src/automation/resolved-evidence/regex-process.ts": "Uses node:child_process for the long-lived .NET RegexOracle stdio bridge"
+      "off custom-rules/prefer-bun-apis @ src/automation/resolved-evidence/regex-process.ts": "Uses node:child_process for the long-lived .NET RegexOracle stdio bridge",
+      "off typescript/no-deprecated @ src/client/ui/motion/title-transition.ts": "Tracker AI-2391: keeps useViewTransitionState on react-router 8.5+ (CVE fix) until React ViewTransition animates browser Back"
     },
     "packages/monarch/oxlint.config.ts": {
       "ignore scripts/**": "legacy: unreviewed",
