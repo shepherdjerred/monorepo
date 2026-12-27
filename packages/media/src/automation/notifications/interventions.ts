@@ -53,12 +53,10 @@ async function queueOrdinaryIntervention(
     return;
   const birth = z
     .object({
-      recoveryEpoch: z.number().int().optional(),
       mediaId: z.string().optional(),
       generation: z.int().nonnegative().optional(),
     })
     .parse(operation.payload);
-  const epoch = attempt?.recoveryEpoch ?? birth.recoveryEpoch ?? -1;
   const ids =
     attempt?.mediaIds ?? (birth.mediaId === undefined ? [] : [birth.mediaId]);
   const intents = await tx.mediaIntent.findMany({
@@ -69,10 +67,9 @@ async function queueOrdinaryIntervention(
     automatic &&
     intents.some(
       (intent) =>
-        intent.automationEpoch !== epoch ||
-        (intent.mediaId === birth.mediaId &&
-          birth.generation !== undefined &&
-          intent.generation !== birth.generation),
+        intent.mediaId === birth.mediaId &&
+        birth.generation !== undefined &&
+        intent.generation !== birth.generation,
     )
   )
     return;
@@ -84,21 +81,18 @@ async function queueOrdinaryIntervention(
     await queueLifecycleNotifications(tx, {
       key: `intervention:${operationId}`,
       kind: "acquisition_failed",
-      epoch,
       items,
       operationId,
     });
   const key = automatic
     ? ownerInterventionKey(operation, {
         attemptId: attempt?.id ?? null,
-        epoch,
         items,
       })
     : `owner-intervention:${operationId}`;
   await queueLifecycleNotifications(tx, {
     key,
     kind: "system_intervention",
-    epoch,
     items,
     ownerOnly: true,
     operationId,

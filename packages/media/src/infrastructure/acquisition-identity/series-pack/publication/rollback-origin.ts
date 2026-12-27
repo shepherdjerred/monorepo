@@ -9,7 +9,6 @@ export type SeriesPackOriginGroup = {
   checksum: string;
   canonicalPath: string;
   sizeBytes: string;
-  ownershipEpoch: number;
   canonicalRootId: string;
   coverage: readonly { mediaId: string; edition: string }[];
 };
@@ -17,7 +16,7 @@ export type SeriesPackOriginGroup = {
 /** Library handoff receipts have been removed; no handoff rollback origins exist. */
 export function loadSeriesPackLibraryRollbackOriginsV1(
   _tx: Prisma.TransactionClient,
-  _input: { identity: unknown; epoch: number },
+  _input: { identity: unknown },
 ): Promise<Map<string, PublicationAssetSnapshot> | null> {
   return Promise.resolve(null);
 }
@@ -32,7 +31,6 @@ export function assertSeriesPackLibraryPredecessorV1(
     predecessor.checksum !== original.checksum ||
     predecessor.path !== original.path ||
     predecessor.sizeBytes !== original.sizeBytes ||
-    predecessor.ownershipEpoch !== original.ownershipEpoch ||
     predecessor.editionRootId !== original.editionRootId ||
     identityHash(predecessor.coverage) !== identityHash(original.coverage)
   )
@@ -41,7 +39,7 @@ export function assertSeriesPackLibraryPredecessorV1(
 
 export async function seriesPackLibraryRollbackOriginsV1(
   tx: Prisma.TransactionClient,
-  input: { identity: unknown; epoch: number },
+  input: { identity: unknown },
 ): Promise<
   | ((
       group: SeriesPackOriginGroup,

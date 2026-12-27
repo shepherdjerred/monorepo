@@ -9,10 +9,7 @@ export function fileOperations(
   beforeEffect?: () => void,
 ): FileOperations {
   return new FileOperations(roots, {
-    authorize: async () => {
-      await authorize();
-      await context.verifyStorageAuthority(roots);
-    },
+    authorize,
     checkpoint: context.checkpoint,
     ...(beforeEffect === undefined ? {} : { beforeEffect }),
     ...(context.contentProof === undefined

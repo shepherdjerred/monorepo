@@ -58,7 +58,6 @@ export function subtitleUpgradeCurrentV1(
     !subtitleAccepted({
       subtitle: old,
       asset: work.asset,
-      epoch: work.asset.ownershipEpoch,
       target,
     })
   )
@@ -98,7 +97,6 @@ export function subtitleScoreEvidenceV1(source: { matchScoreV1?: unknown }) {
 
 export function rejectedSubtitleChecksumsV1(
   work: SubtitleWork,
-  epoch: number,
   reference?: SubtitleScoreReferenceV1 | null,
 ) {
   const referenceHash =
@@ -107,7 +105,6 @@ export function rejectedSubtitleChecksumsV1(
     .filter(
       (subtitle) =>
         subtitle.qualityStatus === "rejected" &&
-        subtitle.ownershipEpoch === epoch &&
         subtitle.videoChecksum === work.asset.checksum &&
         subtitle.videoVersion === work.asset.version &&
         (referenceHash === null ||
@@ -128,14 +125,13 @@ export function rejectedSubtitleChecksumsV1(
 
 export function findReusableSubtitleV1(
   work: CandidateSubtitleWork,
-  epoch: number,
   target: SubtitleTarget,
   upgrade?: SubtitleUpgradeV1,
 ) {
   return work.asset.subtitles.find((subtitle) => {
     if (
-      !reusableSubtitle(subtitle, work, epoch, target) &&
-      !awaitingMeasurement(subtitle, work, epoch, target)
+      !reusableSubtitle(subtitle, work, target) &&
+      !awaitingMeasurement(subtitle, work, target)
     )
       return false;
     if (upgrade === undefined) return true;
@@ -157,7 +153,6 @@ export function findReusableSubtitleV1(
 function awaitingMeasurement(
   subtitle: SubtitleWork["asset"]["subtitles"][number],
   work: SubtitleWork,
-  epoch: number,
   target: SubtitleTarget,
 ) {
   const evidence = z
@@ -175,7 +170,6 @@ function awaitingMeasurement(
     subtitleAccepted({
       subtitle,
       asset: work.asset,
-      epoch,
       target: {
         language: target.language,
         ...(target.hearingImpaired === undefined

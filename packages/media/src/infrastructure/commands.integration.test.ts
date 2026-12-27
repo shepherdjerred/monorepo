@@ -345,7 +345,6 @@ test("Keep on orphan metadata protects without inventing lineage or acquisition 
     }),
   ).toMatchObject({
     editionRootId: null,
-    automationEpoch: -1,
     generation: 1,
     version: 0,
   });

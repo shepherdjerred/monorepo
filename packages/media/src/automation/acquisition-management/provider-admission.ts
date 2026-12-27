@@ -27,7 +27,6 @@ export async function reserveProviderUpgradeAllowed(
   context: MediaAutomationContext,
   input: Parameters<typeof candidateUpgradeAllowed>[1] & {
     mediaId: string;
-    epoch: number;
   },
   tx: Prisma.TransactionClient,
 ) {
@@ -51,7 +50,6 @@ export async function reserveProviderUpgradeAllowed(
       releaseId: input.release.id,
       mediaId: input.mediaId,
       mediaIds: input.mediaIds,
-      epoch: input.epoch,
       profile: input.profile,
       rank: chooseUpgrade(listing).evaluation.qualityRank,
     },

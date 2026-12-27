@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 import { rm } from "node:fs/promises";
 import { automationTestHarness } from "#testing/automation.ts";
 import { verifiedPublicationFixture } from "#automation/publication-proof/verified.test-fixture.ts";
@@ -22,13 +22,6 @@ import { SUBTITLE_BATCH_WINDOW_MS } from "./subtitle-batch.ts";
 
 const { database, context, cipher } = automationTestHarness();
 const directories: string[] = [];
-
-beforeEach(async () => {
-  await database().mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active", recoveryEpoch: 0 },
-  });
-});
 
 afterAll(async () => {
   for (const directory of directories) {
@@ -103,7 +96,7 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
         seasonNumber: 1,
         episodeNumber: episodeNum,
         availability: "available",
-        intents: { create: { generation: 1, automationEpoch: 0 } },
+        intents: { create: { generation: 1 } },
         requests: {
           create: { userId: user.id, subtitleLanguages: ["en"] },
         },
@@ -115,7 +108,6 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
         sizeBytes: 100,
         checksum: "a".repeat(64),
         owned: true,
-        ownershipEpoch: 0,
         state: "published",
         plexPublishedAt: start,
         properties: {},
@@ -130,7 +122,6 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
         state: "installed",
         qualityStatus: "accepted",
         storageKind: "sidecar",
-        ownershipEpoch: 0,
         videoChecksum: asset.checksum,
         videoVersion: asset.version,
         checksum: "b".repeat(64),
@@ -142,7 +133,6 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
       queueLifecycleNotifications(tx, {
         key: `subtitle-installed:${subtitle.id}:0`,
         kind: "subtitles_ready",
-        epoch: 0,
         now: new Date(start.getTime() + (episodeNum - 1) * 5000),
         items: [
           {
@@ -203,7 +193,7 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
       seasonNumber: 1,
       episodeNumber: 9,
       availability: "available",
-      intents: { create: { generation: 1, automationEpoch: 0 } },
+      intents: { create: { generation: 1 } },
       requests: { create: { userId: user.id, subtitleLanguages: ["en"] } },
     },
   });
@@ -213,7 +203,6 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
       sizeBytes: 100,
       checksum: "c".repeat(64),
       owned: true,
-      ownershipEpoch: 0,
       state: "published",
       plexPublishedAt: start,
       properties: {},
@@ -228,7 +217,6 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
       state: "installed",
       qualityStatus: "accepted",
       storageKind: "sidecar",
-      ownershipEpoch: 0,
       videoChecksum: asset9.checksum,
       videoVersion: asset9.version,
       checksum: "d".repeat(64),
@@ -240,7 +228,6 @@ test("8 episodes of a season completing subtitles_ready within 60s coalesce into
     queueLifecycleNotifications(tx, {
       key: `subtitle-installed:${sub9.id}:0`,
       kind: "subtitles_ready",
-      epoch: 0,
       now: new Date(start.getTime() + SUBTITLE_BATCH_WINDOW_MS + 5000),
       items: [
         {
@@ -282,7 +269,7 @@ test("in_app bell populates without email/Discord and supports mark-read and mar
       kind: "movie",
       title: "Arrival",
       availability: "available",
-      intents: { create: { generation: 1, automationEpoch: 0 } },
+      intents: { create: { generation: 1 } },
       requests: {
         create: [{ userId: member.id }, { userId: mutedMember.id }],
       },
@@ -292,14 +279,12 @@ test("in_app bell populates without email/Discord and supports mark-read and mar
     await queueLifecycleNotifications(tx, {
       key: `inapp-ready:${movie.id}`,
       kind: "media_available",
-      epoch: 0,
       items: [{ mediaId: movie.id, generation: 1 }],
     });
     await emitRequestStalledNotification(tx, {
       mediaId: movie.id,
       reason: "stalled",
       attemptId: crypto.randomUUID(),
-      epoch: 0,
     });
   });
 
@@ -359,7 +344,7 @@ test("issue_reported notifies owners and issue_updated/issue_resolved notify rep
       kind: "movie",
       title: "Dune: Part Two",
       availability: "available",
-      intents: { create: { generation: 1, automationEpoch: 0 } },
+      intents: { create: { generation: 1 } },
     },
   });
 
@@ -521,12 +506,6 @@ test("movie publication emits discord_shared for media_available and media_upgra
   const db = database();
   const produced = await verifiedPublicationFixture(db, context());
   directories.push(produced.files.directory);
-  await db.mediaIntent.update({
-    where: {
-      mediaId_edition: { mediaId: produced.files.media.id, edition: "default" },
-    },
-    data: { automationEpoch: 0 },
-  });
   await db.mediaUser.update({
     where: { id: produced.files.user.id },
     data: { role: "owner" },
@@ -569,7 +548,6 @@ test("movie publication emits discord_shared for media_available and media_upgra
       generations: { [produced.files.media.id]: intent.generation },
       state: "publishing",
       operationId: op.id,
-      recoveryEpoch: 0,
       filePlan: [
         {
           assetId: produced.asset.id,
@@ -657,7 +635,7 @@ test("request_stalled notifies owner and affected requester once and respects re
       kind: "movie",
       title: "Anora",
       availability: "downloading",
-      intents: { create: { generation: 1, automationEpoch: 0 } },
+      intents: { create: { generation: 1 } },
       requests: {
         create: [{ userId: requester.id }, { userId: optedOut.id }],
       },
@@ -670,7 +648,6 @@ test("request_stalled notifies owner and affected requester once and respects re
         mediaId: movie.id,
         reason: "stalled",
         attemptId,
-        epoch: 0,
       }),
     );
   }

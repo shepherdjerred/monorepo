@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { CapacityViewSchema } from "#shared/capacity/view.ts";
-import { RuntimeStateSchema } from "#shared/runtime/contract.ts";
 
 /**
  * Default Maintainerr-style stale-library age thresholds:
@@ -68,7 +67,6 @@ export type PlaybackCollectorStatus = z.infer<
 >;
 
 export const SystemOverviewSchema = z.strictObject({
-  runtime: RuntimeStateSchema,
   capacity: CapacityViewSchema,
   activeDownloadCount: z.int().nonnegative(),
   openIssueCount: z.int().nonnegative(),

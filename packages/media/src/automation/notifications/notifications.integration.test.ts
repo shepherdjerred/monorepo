@@ -61,10 +61,6 @@ async function setup(kind: "movie" | "episode" = "movie") {
     }),
   };
   directories.push(data.directory);
-  await db.mediaIntent.update({
-    where: { mediaId_edition: { mediaId: data.media.id, edition: "default" } },
-    data: { automationEpoch: 0 },
-  });
   const user = await db.mediaUser.update({
     where: { id: data.user.id },
     data: {
@@ -102,7 +98,6 @@ async function createPublishingAttempt(
       generations: { [data.media.id]: data.item.generation },
       state: "publishing",
       operationId: data.input.operationId,
-      recoveryEpoch: 0,
       filePlan: [
         {
           assetId: data.asset.id,
@@ -124,7 +119,6 @@ async function queue(
     queueLifecycleNotifications(tx, {
       key: `fixture:${data.media.id}:${kind}`,
       kind,
-      epoch: 0,
       items: [data.item],
     }),
   );
@@ -147,7 +141,7 @@ test("a TV acquisition groups new episodes, preserves upgrade opt-in, and never 
         parentId: data.series.id,
         title: `Episode ${String(index)}`,
         availability: "available",
-        intents: { create: { generation: 1, automationEpoch: 0 } },
+        intents: { create: { generation: 1 } },
         requests: { create: { userId: data.user.id } },
       },
     });
@@ -157,7 +151,6 @@ test("a TV acquisition groups new episodes, preserves upgrade opt-in, and never 
         sizeBytes: 10,
         checksum: "a".repeat(64),
         owned: true,
-        ownershipEpoch: 0,
         state: "published",
         plexPublishedAt: new Date(),
         properties: {},
@@ -200,7 +193,6 @@ test("a TV acquisition groups new episodes, preserves upgrade opt-in, and never 
       ),
       state: "publishing",
       operationId: data.input.operationId,
-      recoveryEpoch: 0,
       filePlan: items.slice(0, 3).map((item) => ({
         assetId: item.assetId,
         mediaIds: [item.mediaId],
@@ -354,12 +346,9 @@ test.each(["movie", "episode"] as const)(
       await database().notificationDeliveryAttempt.findMany({
         where: { deliveryId: delivery.id },
         orderBy: { attemptNumber: "asc" },
-        select: { state: true, recoveryEpoch: true },
+        select: { state: true },
       }),
-    ).toEqual([
-      { state: "rejected", recoveryEpoch: 0 },
-      { state: "accepted", recoveryEpoch: 0 },
-    ]);
+    ).toEqual([{ state: "rejected" }, { state: "accepted" }]);
   },
 );
 
@@ -390,7 +379,6 @@ test("independent movie and TV acquisitions can deliver a mixed readiness batch 
     queueLifecycleNotifications(tx, {
       key,
       kind: "media_available",
-      epoch: 0,
       items: [movie.item, tv.item],
     }),
   );
@@ -481,7 +469,7 @@ test("a rejected readiness delivery cannot be retried after request cancellation
   ).toEqual(failed);
 }, 30_000);
 
-test("unknown sends never retry; exact receipt reconciliation cannot cross a restore epoch", async () => {
+test("unknown sends never retry", async () => {
   const data = await setup();
   const delivery = await queue(data);
   let sends = 0;
@@ -519,28 +507,6 @@ test("unknown sends never retry; exact receipt reconciliation cannot cross a res
     status: "unknown",
   });
   expect(sends).toBe(1);
-  const attempt = await database().notificationDeliveryAttempt.findFirstOrThrow(
-    {
-      where: { deliveryId: delivery.id },
-    },
-  );
-  await database().notificationDeliveryAttempt.update({
-    where: { id: attempt.id },
-    data: { providerReceipt: "42" },
-  });
-  await database().mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 1 },
-  });
-  expect(await activity.deliverMediaNotification(input)).toMatchObject({
-    reason: "notification_runtime_protected",
-  });
-  expect(sends).toBe(1);
-  const preserved =
-    await database().notificationDeliveryAttempt.findUniqueOrThrow({
-      where: { id: attempt.id },
-    });
-  expect(preserved.recoveryEpoch).toBe(0);
 });
 
 test.each(["obsolete_version", "unverified_quality"])(
@@ -603,7 +569,6 @@ test.each(["obsolete_version", "unverified_quality"])(
         state: "installed",
         qualityStatus: "accepted",
         storageKind: "sidecar",
-        ownershipEpoch: 0,
         videoChecksum: data.asset.checksum,
         videoVersion: data.asset.version,
         checksum: "c".repeat(64),
@@ -615,7 +580,6 @@ test.each(["obsolete_version", "unverified_quality"])(
       queueLifecycleNotifications(tx, {
         key: `subtitle:${installed.id}`,
         kind: "subtitles_ready",
-        epoch: 0,
         items: [{ ...data.item, subtitleId: installed.id, language: "en" }],
       }),
     );
@@ -816,7 +780,6 @@ test.each(["pending", "sending"] as const)(
           data: {
             deliveryId: delivery.id,
             attemptNumber: 2,
-            recoveryEpoch: 0,
             state: "sending",
             recipientFingerprint: "fixture-new-attempt",
             startedAt: new Date(),

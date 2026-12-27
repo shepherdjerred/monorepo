@@ -6,18 +6,14 @@ import {
   nativeSubtitleKey,
   scopedMovieJobPending,
 } from "./authority.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 /** Transactional enqueue only; network/files remain behind their final authority gates. */
 export async function queueCurrentSubtitleTargets(
   tx: Prisma.TransactionClient,
-  input: { assetId: string; epoch: number },
+  input: { assetId: string },
 ): Promise<number> {
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
-  if (runtime.recoveryEpoch !== input.epoch || runtime.mode !== "active")
-    return 0;
-  const work = await currentSubtitleWork(tx, input.assetId, input.epoch);
+  const work = await currentSubtitleWork(tx, input.assetId);
   if (work.protectedReasons.length > 0) {
     await tx.applicationEvent.upsert({
       where: { dedupeKey: `subtitle-protected:${work.authority}` },
@@ -27,7 +23,7 @@ export async function queueCurrentSubtitleTargets(
         kind: "subtitle_target_protected",
         payload: {
           assetId: input.assetId,
-          recoveryEpoch: input.epoch,
+          ...legacyRecoveryEpoch,
           reasons: work.protectedReasons,
         },
       },
@@ -42,7 +38,6 @@ export async function queueCurrentSubtitleTargets(
         subtitleAccepted({
           subtitle,
           asset: work.asset,
-          epoch: input.epoch,
           target,
         }),
       )
@@ -57,7 +52,7 @@ export async function queueCurrentSubtitleTargets(
     if (
       (await tx.operation.findUnique({ where: { idempotencyKey: key } })) !==
         null ||
-      (await scopedMovieJobPending(tx, work.asset, target, input.epoch))
+      (await scopedMovieJobPending(tx, work.asset, target))
     )
       continue;
     await queueOperation(tx, {
@@ -79,15 +74,9 @@ export async function queueMediaSubtitleTargets(
   tx: Prisma.TransactionClient,
   mediaId: string,
 ): Promise<void> {
-  const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const coverage = await tx.assetCoverage.findMany({
     where: { mediaId, current: true, edition: "default" },
   });
   for (const item of coverage)
-    await queueCurrentSubtitleTargets(tx, {
-      assetId: item.assetId,
-      epoch: runtime.recoveryEpoch,
-    });
+    await queueCurrentSubtitleTargets(tx, { assetId: item.assetId });
 }

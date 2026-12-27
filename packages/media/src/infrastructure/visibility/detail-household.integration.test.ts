@@ -9,7 +9,6 @@ import { automationTestHarness } from "#testing/automation.ts";
 import {
   followersOf,
   namedMember,
-  runningHousehold,
   titleApplications,
   titleHousehold,
 } from "./household.test-support.ts";
@@ -244,7 +243,6 @@ test("a film and an episode report their own runtime; a series and a season repo
 
 test("each request carries its own keeping policy, and Stop following is refused exactly while it is keep", async () => {
   const db = harness.database();
-  await runningHousehold(db);
   const { owner, member, housemate } = await titleHousehold(db);
   const { media, interests } = titleApplications(db);
   const series = await libraryTitle(db, "Kept by one request", {

@@ -135,7 +135,7 @@ export class NotificationDeliveryCommands extends MediaCommandBase {
         if ((await deliveryAuthority(tx, delivery)) !== null)
           throw new MediaError(
             "delivery_protected",
-            "This delivery belongs to an inactive recovery epoch",
+            "This delivery can no longer be sent",
             409,
           );
         const attempt = await tx.notificationDeliveryAttempt.findFirst({
@@ -143,7 +143,7 @@ export class NotificationDeliveryCommands extends MediaCommandBase {
           orderBy: { attemptNumber: "desc" },
         });
         if (
-          attempt?.recoveryEpoch !== delivery.recoveryEpoch ||
+          attempt === null ||
           (!bounced &&
             (attempt.state !== "rejected" ||
               attempt.providerReceipt !== null)) ||
@@ -229,14 +229,14 @@ export class NotificationDeliveryCommands extends MediaCommandBase {
         if ((await deliveryAuthority(tx, delivery)) !== null)
           throw new MediaError(
             "delivery_protected",
-            "Restored delivery attempts cannot be authorized again",
+            "This delivery can no longer be confirmed",
             409,
           );
         const attempt = await tx.notificationDeliveryAttempt.findFirst({
           where: { deliveryId: id },
           orderBy: { attemptNumber: "desc" },
         });
-        if (attempt?.recoveryEpoch !== delivery.recoveryEpoch)
+        if (attempt === null)
           throw new MediaError(
             "delivery_receipt_missing",
             "This historical delivery has no verifiable attempt journal",

@@ -12,6 +12,7 @@ import {
   PublicationHashSchema,
   PublicationJournalSchema,
 } from "#shared/publication-proof/effects.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const SERIES_PACK_PUBLICATION_BATCH_SIZE_V1 = 4;
 const BatchIndex = z.int().nonnegative().max(24);
@@ -32,7 +33,7 @@ export const SeriesPackPublicationScopeV1Schema = z.strictObject({
   attemptId: z.uuid(),
   operationId: z.uuid(),
   attemptOperationId: z.uuid(),
-  birthEpoch: z.int().nonnegative(),
+  birthEpoch: LegacyEpochSchema,
   stagingSeal: StagingSeal,
   identityHash: PublicationHashSchema,
   observationHash: PublicationHashSchema,

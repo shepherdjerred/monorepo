@@ -58,3 +58,11 @@ export function requirePublicationExecution(
 export function assertPublicationActive(context: PublicationContext): void {
   context.execution.signal.throwIfAborted();
 }
+
+/** The abort check an effect keeps after its transaction captured the locks. */
+export function publicationActiveGuard(context: PublicationContext) {
+  assertPublicationActive(context);
+  return () => {
+    assertPublicationActive(context);
+  };
+}

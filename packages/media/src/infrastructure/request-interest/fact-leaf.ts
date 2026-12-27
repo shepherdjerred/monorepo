@@ -31,15 +31,14 @@ export async function observeInterestLeaf(
     leaf: Leaf;
     request: MediaRequest;
     mapping: PlexIdentityMapping;
-    epoch: number;
     now: Date;
     originalLanguage: string | null;
   },
 ): Promise<LeafObservation> {
-  const { leaf, epoch, now } = input;
+  const { leaf, now } = input;
   const asset = leaf.assets.length === 1 ? leaf.assets[0]?.asset : undefined;
   if (
-    !assetUsable(asset, epoch) ||
+    !assetUsable(asset) ||
     (leaf.kind === "episode" && (leaf.airDate === null || leaf.airDate > now))
   )
     return {
@@ -79,7 +78,6 @@ export async function observeInterestLeaf(
   return leafPlayback(tx, {
     asset,
     originalLanguage,
-    epoch,
     leaf,
     request: input.request,
     current,
@@ -92,22 +90,19 @@ async function leafPlayback(
   input: {
     asset: Leaf["assets"][number]["asset"];
     originalLanguage: string;
-    epoch: number;
     leaf: Leaf;
     request: MediaRequest;
     current: NonNullable<Awaited<ReturnType<typeof leafWatch>>>;
     completionCurrent: boolean;
   },
 ): Promise<LeafObservation> {
-  const { asset, originalLanguage, epoch, leaf, current, completionCurrent } =
-    input;
+  const { asset, originalLanguage, leaf, current, completionCurrent } = input;
   const playback = await managedRequestPlayback(
     tx,
     leaf.assets[0]?.target.profile ?? null,
     {
       originalLanguage,
       asset,
-      epoch,
       subtitleLanguages: input.request.subtitleLanguages,
     },
   );
@@ -136,7 +131,6 @@ async function leafPlayback(
           subtitleAccepted({
             subtitle,
             asset,
-            epoch,
             target: { language: "en", forced: false },
           }),
         )
@@ -203,13 +197,6 @@ async function leafWatch(
   };
 }
 
-function assetUsable(
-  asset: Leaf["assets"][number]["asset"] | undefined,
-  epoch: number,
-) {
-  return (
-    asset?.state === "published" &&
-    asset.owned &&
-    asset.ownershipEpoch === epoch
-  );
+function assetUsable(asset: Leaf["assets"][number]["asset"] | undefined) {
+  return asset?.state === "published" && asset.owned;
 }

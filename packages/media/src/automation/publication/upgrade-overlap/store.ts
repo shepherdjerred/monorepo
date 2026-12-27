@@ -12,6 +12,7 @@ import {
   type UpgradeOverlapProofV1,
   type UpgradeOverlapScopeV1,
 } from "./contract.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 const exposureKind = "expose_media_upgrade_files_v1";
 const proofKind = "verify_media_upgrade_overlap_v1";
@@ -33,9 +34,8 @@ function overlapIdentity({
   operationId,
   attemptId,
   filePlanHash,
-  recoveryEpoch,
 }: UpgradeOverlapScopeV1): UpgradeOverlapScopeV1 {
-  return { operationId, attemptId, filePlanHash, recoveryEpoch };
+  return { operationId, attemptId, filePlanHash, ...legacyRecoveryEpoch };
 }
 
 function assertScope(
@@ -53,8 +53,7 @@ export function sameUpgradeOverlapScopeV1(
   return (
     actual.operationId === expected.operationId &&
     actual.attemptId === expected.attemptId &&
-    actual.filePlanHash === expected.filePlanHash &&
-    actual.recoveryEpoch === expected.recoveryEpoch
+    actual.filePlanHash === expected.filePlanHash
   );
 }
 

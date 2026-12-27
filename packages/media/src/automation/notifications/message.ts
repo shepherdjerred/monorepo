@@ -7,10 +7,6 @@ import { eligibleRequester, isReadiness } from "./readiness.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { CredentialCipher } from "#application/security.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
-import {
-  OwnerHealthSchema,
-  ownerHealthDescriptions,
-} from "#shared/notification-authority.ts";
 import { messageBindingCurrent } from "./binding-current.ts";
 import { assertBoundMediaCohort } from "#automation/retention/binding.ts";
 import { retentionWarningCurrent } from "./retention-warning.ts";
@@ -101,14 +97,6 @@ async function composePersonalMessage(
     context.onUnavailable?.("recipient_disabled_or_unverified");
     return null;
   }
-  if (delivery.event.kind === "owner_health") {
-    const proof = OwnerHealthSchema.parse(delivery.event.payload);
-    return {
-      ...target,
-      subject: "Media automation needs owner attention",
-      text: `${ownerHealthDescriptions[proof.reason]}\nReview system status in Manage before resuming automation.\n${new URL("/manage", context.publicOrigin).toString()}`,
-    };
-  }
   if (SENSIBLE_EVENT_KINDS.has(delivery.event.kind)) {
     return composeSensibleMessage(tx, context.publicOrigin, delivery, target);
   }
@@ -141,11 +129,7 @@ async function batchMessage(
   target: { channel: "email" | "discord"; recipient: string },
 ): Promise<Message | null> {
   const batch = BatchSchema.parse(delivery.event.payload);
-  if (
-    batch.recoveryEpoch !== delivery.recoveryEpoch ||
-    (batch.ownerOnly && delivery.user.role !== "owner")
-  )
-    return null;
+  if (batch.ownerOnly && delivery.user.role !== "owner") return null;
   const eligible = await eligibleTitles(tx, delivery, { batch });
   const titles = eligible.map((entry) => entry.title);
   if (!(await interventionCurrent(tx, delivery, batch, titles.length)))
@@ -189,11 +173,7 @@ async function eligibleTitles(
   const { batch } = input;
   const titles: { mediaId: string; title: string }[] = [];
   for (const item of batch.items) {
-    const media = await loadCurrentDeliveryMedia(
-      tx,
-      item,
-      delivery.recoveryEpoch,
-    );
+    const media = await loadCurrentDeliveryMedia(tx, item);
     if (media === null) continue;
     const subtitleLanguages = await eligibleRequester(tx, {
       ownerOnly: batch.ownerOnly,
@@ -204,12 +184,10 @@ async function eligibleTitles(
     });
     if (subtitleLanguages === null) continue;
     if (
-      !(await itemCurrent(
-        tx,
-        delivery.event.kind,
-        { ...item, subtitleLanguages },
-        delivery.recoveryEpoch,
-      ))
+      !(await itemCurrent(tx, delivery.event.kind, {
+        ...item,
+        subtitleLanguages,
+      }))
     )
       continue;
     titles.push({ mediaId: item.mediaId, title: media.title });
@@ -252,7 +230,6 @@ async function warning(
     !retentionWarningCurrent(decision, {
       mediaId: delivery.event.mediaId,
       generation,
-      epoch: delivery.recoveryEpoch,
     })
   )
     return null;

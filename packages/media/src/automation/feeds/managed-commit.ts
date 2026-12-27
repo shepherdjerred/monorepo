@@ -1,4 +1,3 @@
-import { assertActiveRuntime } from "#infrastructure/runtime/authority.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
@@ -24,7 +23,7 @@ function changed(): never {
   );
 }
 
-/** Exact target/runtime locks are held; a feed observation never creates requester consent. */
+/** Exact target locks are held; a feed observation never creates requester consent. */
 export async function queueManagedFeedMatchV1(
   tx: Prisma.TransactionClient,
   context: MediaAutomationContext,
@@ -33,12 +32,7 @@ export async function queueManagedFeedMatchV1(
     sourceId: string;
     current: Pick<
       FeedMatchTarget,
-      | "mediaId"
-      | "edition"
-      | "editionRootId"
-      | "generation"
-      | "automationEpoch"
-      | "profileId"
+      "mediaId" | "edition" | "editionRootId" | "generation" | "profileId"
     >;
     selected: ManagedSelection;
   },
@@ -54,7 +48,6 @@ export async function queueManagedFeedMatchV1(
     tx,
     {
       mediaIds: [current.mediaId],
-      epoch: current.automationEpoch,
       access: selected.access,
     },
     invocation,
@@ -69,7 +62,6 @@ export async function queueManagedFeedMatchV1(
     profile.version !== selected.selected.profileVersion
   )
     changed();
-  await assertActiveRuntime(tx);
   await queueOperation(tx, {
     key: input.key,
     kind: "reconcile_media",

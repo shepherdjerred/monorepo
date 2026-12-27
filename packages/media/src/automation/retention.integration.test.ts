@@ -35,10 +35,6 @@ const directories: string[] = [];
 const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
-  await cluster.database.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active" },
-  });
 }, 60_000);
 afterAll(async () => {
   for (const directory of directories)
@@ -55,54 +51,6 @@ async function privateWarningDelivery(userId: string) {
   await pendingInAppWarningHistory(cluster.database, [delivery.eventId]);
   return delivery;
 }
-
-test("observe mode and a changed recovery epoch cannot send restored pending notifications", async () => {
-  const item = await fixture();
-  await createRetentionActivities(item.context).evaluateMediaRetention(
-    item.input,
-  );
-  const delivery = await privateWarningDelivery(item.user.id);
-  const input = {
-    operationId: item.input.operationId,
-    notificationId: delivery.id,
-  };
-  const notifications = createNotificationActivities(item.context);
-  try {
-    await cluster.database.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "paused" },
-    });
-    await expect(
-      notifications.deliverMediaNotification(input),
-    ).resolves.toMatchObject({
-      status: "failed",
-      // The exact Plex preflight now rejects the inactive writer before claim.
-      reason: "ownership_changed",
-    });
-    await cluster.database.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active", recoveryEpoch: delivery.recoveryEpoch + 1 },
-    });
-    await expect(
-      notifications.deliverMediaNotification(input),
-    ).resolves.toMatchObject({
-      status: "failed",
-      // A changed recovery epoch protects pending notifications from the old epoch.
-      reason: "notification_runtime_protected",
-    });
-    expect(item.observation.sends).toBe(0);
-    expect(
-      await cluster.database.notificationDelivery.findUnique({
-        where: { id: delivery.id },
-      }),
-    ).toMatchObject({ state: "pending" });
-  } finally {
-    await cluster.database.mediaRuntimeState.update({
-      where: { id: "singleton" },
-      data: { mode: "active", recoveryEpoch: delivery.recoveryEpoch },
-    });
-  }
-});
 
 async function fixture(
   episode = false,

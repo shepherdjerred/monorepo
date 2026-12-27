@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const CleanupReasonSchema = z.enum([
   "source_cleanup_disabled",
@@ -28,8 +29,8 @@ export const CleanupEvaluationSchema = z
     observationDigest: z.string().regex(/^[a-f0-9]{64}$/u),
     policyDigest: z.string().regex(/^[a-f0-9]{64}$/u),
     databaseDigest: z.string().regex(/^[a-f0-9]{32}$/u),
-    ownershipEpoch: z.int(),
-    recoveryEpoch: z.int().nonnegative(),
+    ownershipEpoch: LegacyEpochSchema,
+    recoveryEpoch: LegacyEpochSchema,
     phase: z.enum(["evaluation", "removal"]),
     status: z.enum(["removed", "protected", "seeding", "removable"]),
     reason: CleanupReasonSchema.nullable(),

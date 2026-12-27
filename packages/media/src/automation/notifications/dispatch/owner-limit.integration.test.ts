@@ -32,7 +32,6 @@ async function report(mediaId: string, now: Date) {
     queueLifecycleNotifications(tx, {
       key: `owner-intervention:${crypto.randomUUID()}`,
       kind: "system_intervention",
-      epoch: 0,
       items: [{ mediaId, generation: 1 }],
       ownerOnly: true,
       now,
@@ -54,7 +53,6 @@ test("one cause across many titles sends a few emails and lists every title in M
     emitRequestStalledNotification(tx, {
       mediaId: films[0]?.id ?? "",
       reason: "stalled",
-      epoch: 0,
     }),
   );
   expect(await sent(owner.id, "email")).toBe(OWNER_PROBLEMS_PER_HOUR);
@@ -80,7 +78,6 @@ test("good news is never held back by problems", async () => {
     queueLifecycleNotifications(tx, {
       key: `ready:${crypto.randomUUID()}`,
       kind: "media_available",
-      epoch: 0,
       items: [{ mediaId: film.id, generation: 1 }],
       ownerOnly: true,
     }),

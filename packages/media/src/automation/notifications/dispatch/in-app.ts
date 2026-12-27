@@ -50,7 +50,6 @@ export async function upsertInAppDelivery(
   input: {
     eventId: string;
     userId: string;
-    epoch: number;
     rendered: InAppRender;
     now?: Date;
     refreshOnUpdate?: boolean;
@@ -87,7 +86,6 @@ export async function upsertInAppDelivery(
       title: input.rendered.title,
       body: input.rendered.body,
       href: input.rendered.href,
-      recoveryEpoch: input.epoch,
     },
     update: updateData,
   });
@@ -138,7 +136,6 @@ export async function enqueueExternalChannelDeliveries(
     eventId: string;
     kind: string;
     userId: string;
-    epoch: number;
     preference: EffectiveNotificationPreference;
     availableAt?: Date;
     now?: Date;
@@ -164,7 +161,6 @@ export async function enqueueExternalChannelDeliveries(
         userId: input.userId,
         channel,
         state: "pending",
-        recoveryEpoch: input.epoch,
       },
       update: {},
     });
@@ -211,7 +207,6 @@ export async function enqueueChunkDeliveries(
     kind: string;
     mediaIds: readonly string[];
     userId: string;
-    epoch: number;
     preference: EffectiveNotificationPreference;
     now?: Date;
   },
@@ -220,7 +215,6 @@ export async function enqueueChunkDeliveries(
     await upsertInAppDelivery(tx, {
       eventId: input.eventId,
       userId: input.userId,
-      epoch: input.epoch,
       rendered: await renderLifecycleInApp(tx, {
         kind: input.kind,
         mediaIds: input.mediaIds,
@@ -232,7 +226,6 @@ export async function enqueueChunkDeliveries(
     eventId: input.eventId,
     kind: input.kind,
     userId: input.userId,
-    epoch: input.epoch,
     preference: input.preference,
     ...(input.now === undefined ? {} : { now: input.now }),
   });

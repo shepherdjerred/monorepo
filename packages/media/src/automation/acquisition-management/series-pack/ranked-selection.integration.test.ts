@@ -69,7 +69,6 @@ test.each([true, false])(
         where: targetWhere(defaultScope(sibling.id)),
         data: {
           profileId: sameProfile ? progressive.id : f.profile.id,
-          automationEpoch: 0,
           desiredPresence: true,
           monitoring: true,
         },

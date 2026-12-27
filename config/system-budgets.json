@@ -466,11 +466,11 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 152722,
-        "modules": 1120,
-        "transitivePairs": 65875,
-        "edgesPerModule": 5.02,
-        "exports": 3584,
+        "sourceLines": 149984,
+        "modules": 1114,
+        "transitivePairs": 64887,
+        "edgesPerModule": 5,
+        "exports": 3558,
         "entryPoints": 18,
         "versionedIds": 310,
         "workspaceDeps": 9

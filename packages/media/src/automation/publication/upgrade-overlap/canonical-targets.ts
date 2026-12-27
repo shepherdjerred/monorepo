@@ -134,7 +134,6 @@ export function currentPredecessor(input: {
   entry: PlanEntry;
   path: string | null;
   scopes: readonly PlexBindingScope[];
-  epoch: number;
   access: PlexAccess;
   bindings: ReadonlyMap<string, PlexBinding>;
   onInvalidScope: () => Error;
@@ -142,7 +141,7 @@ export function currentPredecessor(input: {
     | {
         id: string;
         version: number;
-        ownershipEpoch: number;
+        owned: boolean;
         checksum: string | null;
         path: string;
         sizeBytes: bigint;
@@ -154,7 +153,6 @@ export function currentPredecessor(input: {
     entry,
     path: predecessorPath,
     scopes,
-    epoch,
     access,
     bindings,
     onInvalidScope,
@@ -165,7 +163,7 @@ export function currentPredecessor(input: {
     previousAsset === undefined ||
     previousAsset.id !== entry.previousAssetId ||
     previousAsset.version !== entry.previousVersion ||
-    previousAsset.ownershipEpoch !== epoch ||
+    !previousAsset.owned ||
     previousAsset.checksum !== entry.previousChecksum ||
     previousAsset.path !== predecessorPath ||
     identityHash(

@@ -9,7 +9,6 @@ import { SkeletonRows } from "#client/ui/panel.tsx";
 import { CollectorCard } from "./collector-card.tsx";
 import { LibraryScanCard } from "./library-scan-card.tsx";
 import { RetentionRulesCard } from "./retention-card.tsx";
-import { RuntimeCard } from "./runtime-card.tsx";
 import { StorageCard } from "./storage-card.tsx";
 import styles from "./system.module.css";
 
@@ -27,8 +26,8 @@ export function SystemPage() {
     <div className={cx("root")}>
       <PageTitle title="System">
         <p>
-          Automation runtime, disk usage, filesystem adoption, watch history
-          collection, and stale-library age rules.
+          Disk usage, filesystem adoption, watch history collection, and
+          stale-library age rules.
         </p>
       </PageTitle>
 
@@ -58,10 +57,6 @@ export function SystemPage() {
             </Button>
           </div>
           <div className={cx("grid")}>
-            <RuntimeCard
-              key={system.data.runtime.version}
-              runtime={system.data.runtime}
-            />
             <StorageCard capacity={system.data.capacity} />
             <LibraryScanCard />
             <CollectorCard

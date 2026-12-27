@@ -6,7 +6,6 @@ export type SubtitleQuality = {
   state: string;
   qualityStatus: string;
   storageKind: string;
-  ownershipEpoch: number;
   videoChecksum: string | null;
   videoVersion: number | null;
   checksum: string | null;
@@ -21,7 +20,6 @@ export type SubtitleVideo = {
   checksum: string | null;
   version: number;
   owned: boolean;
-  ownershipEpoch: number;
   state: string;
 };
 export type SubtitleTarget = {
@@ -34,16 +32,13 @@ export type SubtitleTarget = {
 export function subtitleAccepted(input: {
   subtitle: SubtitleQuality;
   asset: SubtitleVideo;
-  epoch: number;
   target?: SubtitleTarget;
   allowStaged?: boolean;
 }): boolean {
-  const { subtitle, asset, epoch, target } = input;
+  const { subtitle, asset, target } = input;
   const invalid =
     subtitle.qualityStatus !== "accepted" ||
-    subtitle.ownershipEpoch !== epoch ||
     !asset.owned ||
-    asset.ownershipEpoch !== epoch ||
     asset.state !== "published" ||
     subtitle.assetId !== asset.id ||
     asset.checksum === null ||

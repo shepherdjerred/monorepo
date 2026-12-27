@@ -22,14 +22,13 @@ import {
 } from "#automation/publication/upgrade-overlap/store.ts";
 import { UPGRADE_OVERLAP_BATCH_SIZE } from "#automation/publication/upgrade-overlap/contract.ts";
 import {
+  publicationActiveGuard,
   publicationInvocation,
   requirePublicationExecution,
   type PublicationContext,
 } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
 import {
@@ -108,8 +107,6 @@ export async function changeMediaUpgradeExposureV1<
         const current = await readMediaUpgradePlanV1(tx, input);
         if (identityHash(plan.scope) !== identityHash(current.scope))
           throw new UpgradeOverlapObsolete("upgrade_plan_changed");
-        if (!(await lockRuntimeAuthority(tx, current.scope.recoveryEpoch)))
-          throw new UpgradeOverlapObsolete("upgrade_runtime_changed");
         await authorizeExposure(tx, {
           action,
           context,
@@ -126,10 +123,7 @@ export async function changeMediaUpgradeExposureV1<
             await assertPlanEdition(tx, attempt, current.entries);
           },
         });
-        const assertActive = await publicationAuthorityGuard(tx, context, {
-          libraryKind,
-          recoveryEpoch: current.scope.recoveryEpoch,
-        });
+        const assertActive = publicationActiveGuard(context);
         const files = new FileOperations(context.roots[libraryKind], {
           contentProof,
           authorize: () => {
@@ -402,6 +396,4 @@ async function lockUpgradeRuntime(
     tx,
     plan.scopes.map((scope) => scope.mediaId),
   );
-  if (!(await lockRuntimeAuthority(tx, plan.scope.recoveryEpoch)))
-    throw new UpgradeOverlapObsolete("upgrade_runtime_changed");
 }

@@ -111,7 +111,6 @@ function ownedSource(
   return (
     parent.attempt.torrentId === torrent.id &&
     torrent.owned &&
-    torrent.ownershipEpoch === parent.attempt.recoveryEpoch &&
     torrent.infoHash === observed.hash &&
     torrent.qbittorrentId === observed.hash &&
     ownedTorrent(context, observed, parent.attempt) &&
@@ -231,7 +230,6 @@ async function verifySettledServingAssets(
           checksum: currentAsset.checksum ?? "",
           canonicalPath: currentAsset.path,
           sizeBytes: currentAsset.sizeBytes.toString(),
-          ownershipEpoch: currentAsset.ownershipEpoch,
           canonicalRootId: currentAsset.editionRootId ?? "",
           coverage: currentAsset.coverage
             .map(({ mediaId, edition }) => ({ mediaId, edition }))
@@ -321,7 +319,6 @@ export async function seriesPackSettledSourceCohortV1(
           (asset.plexPublishedAt === null ||
             asset.plexPublishedAt.getTime() > Date.now())) ||
         !asset.owned ||
-        asset.ownershipEpoch !== owner.recoveryEpoch ||
         asset.edition !== "default" ||
         asset.editionRootId !== identity.management.seriesId ||
         asset.checksum !== after.checksum ||
@@ -350,7 +347,6 @@ export async function seriesPackSettledSourceCohortV1(
       ? completedSeriesPackSourceGroupV1(parent)
       : await seriesPackSourceLibraryOriginsV1(tx, {
           identity,
-          epoch: owner.recoveryEpoch,
           mode: settlement.mode,
         });
   if (origins === null || !completeServingPlan(settlement)) return null;

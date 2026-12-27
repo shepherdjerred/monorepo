@@ -4,6 +4,7 @@ import {
   PublicationHashSchema,
   PublicationJournalSchema,
 } from "#shared/publication-proof/effects.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const SERIES_PACK_STAGING_BATCH_SIZE_V1 = 4;
 
@@ -25,7 +26,7 @@ export const SeriesPackStagingScopeV1Schema = z.strictObject({
   attemptId: z.uuid(),
   operationId: z.uuid(),
   attemptOperationId: z.uuid(),
-  recoveryEpoch: z.int().nonnegative(),
+  recoveryEpoch: LegacyEpochSchema,
   identityHash: PublicationHashSchema,
   identityRaw: z.string().min(1).max(262_144),
   observationHash: PublicationHashSchema,

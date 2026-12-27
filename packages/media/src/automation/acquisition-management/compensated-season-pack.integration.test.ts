@@ -235,7 +235,6 @@ async function duplicateFixture(
       qbittorrentId: hash,
       providerId: release.providerId,
       owned: true,
-      ownershipEpoch: 0,
       state: "seeding",
       seedingPolicy: { kind: "public" },
     },
@@ -255,7 +254,6 @@ async function duplicateFixture(
     acquisitionIdentity(tx, release, {
       operationId: duplicateOperation.id,
       sponsorRequestId: file.request.id,
-      epoch: 0,
       mediaIds,
       serverMachineId: "fixture-server",
     }),
@@ -271,7 +269,6 @@ async function duplicateFixture(
     ),
     sponsorRequestId: file.request.id,
     identityEvidence: z.record(z.string(), z.json()).parse(identityEvidence),
-    recoveryEpoch: 0,
   };
   const original = await db.acquisitionAttempt.create({
     data: {

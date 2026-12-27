@@ -46,7 +46,7 @@ export async function capturePublicationIntent(
     transitionId: input.transitionId,
     attemptId: input.attempt.id,
     operationId: input.attempt.operationId,
-    birthEpoch: input.attempt.recoveryEpoch,
+    birthEpoch: 0,
     filePlanHash: input.rawFilePlanHash,
     attemptSnapshotHash: snapshotHash(nativeAttempt(input.attempt)),
     mediaIds: input.attempt.mediaIds,

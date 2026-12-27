@@ -105,11 +105,6 @@ test("Wave 2B & 2C-2 migrations drop migration-wizard and recovery/legacy tables
 
 test("scanMediaLibrary adopts movies and TV episodes idempotently against PostgreSQL with zero file mutations", async () => {
   const db = cluster.database;
-  await db.mediaRuntimeState.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", mode: "active", recoveryEpoch: 4 },
-    update: { mode: "active", recoveryEpoch: 4 },
-  });
 
   const moviesRoot = path.join(tempRoot, "movies");
   const tvRoot = path.join(tempRoot, "tv");
@@ -177,7 +172,6 @@ test("scanMediaLibrary adopts movies and TV episodes idempotently against Postgr
   });
   expect(movieAsset.owned).toBe(true);
   expect(movieAsset.state).toBe("published");
-  expect(movieAsset.ownershipEpoch).toBe(4);
   expect(movieAsset.properties).toMatchObject({
     videoCodec: "hevc",
     videoHeight: 2160,
@@ -199,11 +193,6 @@ test("scanMediaLibrary adopts movies and TV episodes idempotently against Postgr
 
 test("re-scanning preserves managed asset properties and catalog refresh reuses scanned season/episode rows", async () => {
   const db = cluster.database;
-  await db.mediaRuntimeState.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", mode: "active", recoveryEpoch: 4 },
-    update: { mode: "active", recoveryEpoch: 4 },
-  });
 
   const subRoot = path.join(tempRoot, "preserve-and-dedupe");
   const moviesRoot = path.join(subRoot, "movies");

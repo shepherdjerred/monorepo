@@ -30,7 +30,7 @@ function execution(): CapacityExecution {
   };
 }
 
-test("file producer samples disk capacity directly and exposes metrics without mutating runtime state", async () => {
+test("file producer samples disk capacity directly and exposes metrics", async () => {
   const db = cluster.database;
   const producer = createCapacityFileProducer({
     db,
@@ -74,10 +74,6 @@ test("file producer samples disk capacity directly and exposes metrics without m
   expect(metrics).toContain(
     'media_storage_capacity_available_bytes{role="tv"} 600000000',
   );
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
-  expect(runtime).toMatchObject({ mode: "paused", recoveryEpoch: 0 });
 });
 
 test("disabled flag skips capacity sampling", async () => {

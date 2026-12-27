@@ -38,24 +38,14 @@ function blockedReason(
 export async function readMovieImportProgress(
   tx: Prisma.TransactionClient,
   scopes: Scope[],
-  epoch?: number,
 ) {
   const progress = new Map<string, MovieImportProgress>();
   if (scopes.length === 0) return progress;
-  const runtime =
-    epoch === undefined
-      ? await tx.mediaRuntimeState.findUniqueOrThrow({
-          where: { id: "singleton" },
-          select: { recoveryEpoch: true },
-        })
-      : { recoveryEpoch: epoch };
-  const { recoveryEpoch } = runtime;
   const now = Date.now();
   const reservations = await tx.acquisitionReservation.findMany({
     where: {
       OR: scopes,
       attempt: {
-        recoveryEpoch,
         state: { in: ["downloading", "ready", "validating", "imported"] },
       },
     },
@@ -67,7 +57,6 @@ export async function readMovieImportProgress(
         select: {
           generation: true,
           editionRootId: true,
-          automationEpoch: true,
         },
       },
       attempt: {
@@ -82,7 +71,6 @@ export async function readMovieImportProgress(
           torrent: {
             select: {
               owned: true,
-              ownershipEpoch: true,
               state: true,
               observedAt: true,
               observation: true,
@@ -104,7 +92,6 @@ export async function readMovieImportProgress(
     const { torrent } = attempt;
     const complete = () =>
       torrent?.owned === true &&
-      torrent.ownershipEpoch === recoveryEpoch &&
       torrent.state === "seeding" &&
       torrent.observedAt !== null &&
       torrent.observedAt.getTime() <= now &&

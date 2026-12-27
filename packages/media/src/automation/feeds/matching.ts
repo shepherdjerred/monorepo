@@ -15,10 +15,6 @@ import {
   effectiveRequestWhere,
 } from "#infrastructure/request-claims.ts";
 import {
-  lockRuntimeAuthority,
-  runtimeAuthority,
-} from "#infrastructure/runtime/authority.ts";
-import {
   FeedMatchProgressV1Schema,
   MatchFeedSourceV1Schema,
   type MatchFeedSourceV1,
@@ -31,7 +27,6 @@ import type { ProviderCandidate } from "#integrations/providers.ts";
 export async function findMonitoredFeedTargets(
   db: MediaAutomationContext["db"],
   input: {
-    runtimeEpoch: number;
     cursor: { mediaId: string; edition: string } | null;
     mediaWhere: Prisma.MediaItemWhereInput;
     edition?: string;
@@ -44,7 +39,6 @@ export async function findMonitoredFeedTargets(
       desiredPresence: true,
       monitoring: true,
       intentionallyRemovedAt: null,
-      automationEpoch: input.runtimeEpoch,
       media: {
         ...input.mediaWhere,
         OR: [{ airDate: null }, { airDate: { lte: new Date() } }],
@@ -132,18 +126,12 @@ export async function matchProviderFeedSourceV1(
     (cursor === null || position(input.cursor) > position(cursor))
   )
     throw new Error("Feed matching caller skipped uncommitted target scopes");
-  const runtime = await runtimeAuthority(context.db);
   const provider = await context.db.mediaProvider.findUniqueOrThrow({
     where: { id: source.providerId },
   });
-  if (
-    !runtime.active ||
-    !provider.enabled ||
-    !(await context.gates.acquisition())
-  )
+  if (!provider.enabled || !(await context.gates.acquisition()))
     return { status: "paused" as const, processed: 0, nextCursor: cursor };
   const targets = await findMonitoredFeedTargets(context.db, {
-    runtimeEpoch: runtime.epoch,
     cursor,
     mediaWhere: { kind: { in: ["movie", "episode"] } },
     take: 25,
@@ -185,7 +173,7 @@ export async function matchProviderFeedSourceV1(
   };
 }
 
-/** Rejected metadata advances in one batch; it acquires no request, runtime or physical authority. */
+/** Rejected metadata advances in one batch; it acquires no request or physical authority. */
 async function advanceCursor(
   context: Pick<MediaAutomationContext, "db" | "plexBindingExecution">,
   input: MatchFeedSourceV1,
@@ -236,7 +224,6 @@ async function commitMatchedTarget(
     const { target, selected } = input;
     await lockFeedTarget(tx, target, selected);
     await lockEffectiveRequests(tx, [target.mediaId]);
-    if (!(await lockRuntimeAuthority(tx, target.automationEpoch))) return false;
     await tx.$queryRaw`SELECT id FROM "MediaProvider" WHERE id=${input.providerId} FOR SHARE`;
     const provider = await tx.mediaProvider.findUniqueOrThrow({
       where: { id: input.providerId },
@@ -262,7 +249,6 @@ async function commitMatchedTarget(
       current.generation === target.generation &&
       current.profileId === target.profileId &&
       current.version === target.version &&
-      current.automationEpoch === target.automationEpoch &&
       current.editionRootId === target.editionRootId
     ) {
       try {
@@ -311,12 +297,7 @@ async function queueSelectedMatch(
     };
     current: Pick<
       FeedMatchTarget,
-      | "mediaId"
-      | "edition"
-      | "editionRootId"
-      | "generation"
-      | "profileId"
-      | "automationEpoch"
+      "mediaId" | "edition" | "editionRootId" | "generation" | "profileId"
     >;
     selected: NonNullable<Selected>;
   },

@@ -388,20 +388,3 @@ test("last requester cancellation settles an unsubmitted reservation without cal
     }),
   ).toMatchObject({ state: "cancelled" });
 });
-
-test("restore epoch invalidates a previously active attempt before external submission", async () => {
-  const data = await fixture();
-  const activities = createAcquisitionActivities(context());
-  const first = await activities.reconcileMediaIntent(data.input);
-  if (first.attemptId === null) throw new Error("Attempt missing");
-  await database().mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 1 },
-  });
-  expect(
-    await activities.submitMediaTorrent({
-      operationId: data.input.operationId,
-      attemptId: first.attemptId,
-    }),
-  ).toMatchObject({ status: "obsolete" });
-});

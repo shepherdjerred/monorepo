@@ -88,8 +88,8 @@ export const NOTIFICATION_COPY = {
     unnamed: "A title is leaving soon",
   },
   owner_health: {
-    about: () => "Media paused its automation",
-    unnamed: "Media paused its automation",
+    about: () => "An earlier Media system alert",
+    unnamed: "An earlier Media system alert",
   },
   email_verification: {
     about: () => "Confirm your email address",

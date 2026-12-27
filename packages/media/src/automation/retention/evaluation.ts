@@ -8,13 +8,13 @@ import { boundRequesterWatch, type assertBoundMediaCohort } from "./binding.ts";
 import { lineageResolved, type Media } from "./scope.ts";
 import { householdRetentionState } from "#infrastructure/request-interest/protection.ts";
 import { removalNoticeAcceptance } from "#infrastructure/request-interest/notice-proof.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export type RetentionResult = Awaited<
   ReturnType<MediaNetworkActivities["evaluateMediaRetention"]>
 >;
 type Result = RetentionResult;
 type RetentionEvaluationAuthority = {
-  epoch: number;
   timestamp: Date;
   policyTime?: Date;
   binding: Awaited<ReturnType<typeof assertBoundMediaCohort>>;
@@ -29,16 +29,6 @@ const protect = (reason: string): Result => ({
   decisionId: null,
   wakeAt: null,
 });
-
-function warningAuthority(
-  authority: RetentionEvaluationAuthority,
-  generation: number,
-) {
-  return {
-    generation,
-    epoch: authority.epoch,
-  };
-}
 
 function quarantineDeadline(decision: RetentionDecision): number | null {
   return decision.quarantinedAt === null ||
@@ -69,7 +59,7 @@ export async function evaluateRetentionItem(
   item: Media,
   authority: RetentionEvaluationAuthority,
 ): Promise<Result> {
-  const { epoch, timestamp } = authority;
+  const { timestamp } = authority;
   const generation = defaultIntent(item.intents)?.generation;
   if (generation === undefined) return protect("intent_missing");
   if (!lineageResolved(item)) return protect("lineage_unresolved");
@@ -145,7 +135,7 @@ export async function evaluateRetentionItem(
   decision ??= await createWarning(
     tx,
     { ...item, recipients: household.recipients },
-    warningAuthority(authority, generation),
+    generation,
   );
   if (evaluation.state === "warning_pending")
     return {
@@ -159,7 +149,7 @@ export async function evaluateRetentionItem(
     ...proof,
     authorizedAt: timestamp.toISOString(),
     activePlayback: false,
-    recoveryEpoch: epoch,
+    ...legacyRecoveryEpoch,
     removalReason: "temporary_interest_released",
   };
   const graceUntil = new Date(evaluation.graceUntil);

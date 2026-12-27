@@ -171,13 +171,10 @@ test("an unrelated monitored title cannot poison the retained candidate before i
   ).toBe(0);
 });
 
-test("ownership loss pauses matching without advancing its checkpoint or granting acquisition", async () => {
+test("switched-off downloads pause matching without advancing its checkpoint or granting acquisition", async () => {
   await h.fixture();
   const feed = await captured("Example.2020.WEB-DL.1080p");
-  await h.database().mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "paused" },
-  });
+  feed.context.gates.acquisition = async () => false;
   expect(await matchProviderFeedSourceV1(feed.context, feed.input)).toEqual({
     status: "paused",
     processed: 0,

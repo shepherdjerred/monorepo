@@ -125,7 +125,6 @@ test("persisted progress precedes assets; legacy playback labels and cancelled s
     phase: "evaluation",
     status: "protected",
     reason: "source_cleanup_disabled",
-    recoveryEpoch: f.runtime.recoveryEpoch,
     evaluatedAt: new Date(),
   });
   const detail = await f.app.getMedia(f.owner, f.media.id);
@@ -225,7 +224,6 @@ test("a member's detail withholds acquisition history, seeding figures, the assi
       mediaId: f.media.id,
       version: 0,
       actorId: f.owner.id,
-      recoveryEpoch: f.runtime.recoveryEpoch,
       source: { fixture: "member projection" },
       rules: { schemaVersion: 1, targets: [], protectedReasons: [] },
     },
@@ -352,17 +350,16 @@ test("shared torrent deduplicates visible collection work and never reveals hidd
   });
 });
 
-test("stale, future, missing and old epoch observations stay explicit; policy arithmetic does not grant cleanup", async () => {
+test("stale, future and missing observations stay explicit; policy arithmetic does not grant cleanup", async () => {
   const f = await visibilityFixture(h.database());
-  for (const [freshness, observedAt, epoch] of [
-    ["missing", null, f.runtime.recoveryEpoch],
-    ["stale", new Date(Date.now() - 600_000), f.runtime.recoveryEpoch],
-    ["future", new Date(Date.now() + 600_000), f.runtime.recoveryEpoch],
-    ["old_epoch", new Date(), -1],
+  for (const [freshness, observedAt] of [
+    ["missing", null],
+    ["stale", new Date(Date.now() - 600_000)],
+    ["future", new Date(Date.now() + 600_000)],
   ] as const) {
     await f.db.torrent.update({
       where: { id: f.torrent.id },
-      data: { observedAt, ownershipEpoch: epoch },
+      data: { observedAt },
     });
     const current = await f.app.getMedia(f.owner, f.media.id);
     expect(current.visibility.torrents[0]?.freshness).toBe(freshness);
@@ -370,7 +367,6 @@ test("stale, future, missing and old epoch observations stay explicit; policy ar
   await f.db.torrent.update({
     where: { id: f.torrent.id },
     data: {
-      ownershipEpoch: f.runtime.recoveryEpoch,
       observedAt: new Date(),
       seedingPolicy: {
         kind: "private",
@@ -437,7 +433,6 @@ test("reads are read-only; evaluation CAS refuses stale observation, policy and 
     phase: "evaluation",
     status: "seeding",
     reason: "seeding_required",
-    recoveryEpoch: f.runtime.recoveryEpoch,
     evaluatedAt: new Date(),
   } as const;
   expect(await recordCleanupEvaluation(f.db, before, input)).toBe(true);

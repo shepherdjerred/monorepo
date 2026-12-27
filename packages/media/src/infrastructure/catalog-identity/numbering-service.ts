@@ -106,7 +106,6 @@ export class CatalogNumberingAdministration extends MediaCommandBase {
           tx,
           catalog.episodes.map((item) => item.id),
         );
-        await tx.$queryRaw`SELECT id FROM "MediaRuntimeState" WHERE id = 'singleton' FOR SHARE`;
         await assertNumberingOwner(tx, actor.id);
         const preview = buildNumberingPreview(
           catalog,

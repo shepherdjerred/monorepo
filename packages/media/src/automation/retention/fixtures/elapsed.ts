@@ -211,7 +211,6 @@ function requireCurrentPrivateReceipt(
     delivery.providerReceipt === null ||
     delivery.providerReceipt !== attempt.providerReceipt ||
     delivery.recipientFingerprint !== attempt.recipientFingerprint ||
-    delivery.recoveryEpoch !== attempt.recoveryEpoch ||
     delivery.providerStatus !== "delivered" ||
     delivery.reconciledAt === null ||
     delivery.reconciledAt.getTime() > Date.now() ||
@@ -287,7 +286,6 @@ export async function warningHistory(db: Database, decisionId: string) {
       id: row.id,
       deliveryId: row.deliveryId,
       attemptNumber: row.attemptNumber,
-      recoveryEpoch: row.recoveryEpoch,
       recipientFingerprint: row.recipientFingerprint,
       startedAt: row.startedAt,
       providerReceipt: row.providerReceipt,

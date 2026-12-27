@@ -133,7 +133,6 @@ test("same identity Retry advances live generations without rebirthing immutable
       where: { id: acquired.attempt.id },
     });
     expect(resumed.identityEvidence).toEqual(acquired.attempt.identityEvidence);
-    expect(resumed.recoveryEpoch).toBe(acquired.attempt.recoveryEpoch);
     expect(resumed.generations).toMatchObject({
       [current.id]: input.generation,
     });

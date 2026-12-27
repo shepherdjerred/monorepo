@@ -12,7 +12,6 @@ const STUCK_REASONS: Readonly<Record<string, string>> = {
   provider_deferred: "The trackers asked Media to wait.",
   quality_profile_required: "It has no quality profile.",
   acquisition_disabled: "Downloads are switched off.",
-  runtime_observe: "Media is paused.",
   legacy_app_arriving: "Sonarr or Radarr has not delivered it.",
   retention_in_progress: "It is being removed.",
   coordinate_unmapped:

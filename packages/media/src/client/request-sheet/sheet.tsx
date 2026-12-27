@@ -11,6 +11,7 @@ import {
   closeSheet,
 } from "#client/ui/sheet.tsx";
 import { classNames } from "#client/ui/class-names.ts";
+import { DownloadsNote } from "./downloads-note.tsx";
 import { LanguagePicker, Note, Problem, Report } from "./controls.tsx";
 import styles from "./controls.module.css";
 import { Episodes, ForWhom, Keeping, Seasons } from "./fields.tsx";
@@ -117,6 +118,7 @@ function RequestForm({
       }}
     >
       <SheetBody>
+        <DownloadsNote />
         {children}
         {user.restricted && (
           <Problem>

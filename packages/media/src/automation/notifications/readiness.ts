@@ -42,7 +42,6 @@ export async function publishedItemCurrent(
   tx: Prisma.TransactionClient,
   kind: string,
   item: z.infer<typeof ItemSchema> & { subtitleLanguages?: readonly string[] },
-  epoch: number,
 ): Promise<boolean> {
   if (
     await hasPendingSeriesPackPublicationV1(tx, {
@@ -72,7 +71,6 @@ export async function publishedItemCurrent(
     coverage.asset.edition !== "default" ||
     coverage.media.availability !== "available" ||
     coverage.asset.state !== "published" ||
-    coverage.asset.ownershipEpoch !== epoch ||
     coverage.asset.plexPublishedAt === null ||
     coverage.asset.version !== item.assetVersion ||
     coverage.asset.checksum !== item.assetChecksum
@@ -80,25 +78,22 @@ export async function publishedItemCurrent(
     return false;
   const playback = await managedRequestPlayback(tx, coverage.target.profile, {
     asset: coverage.asset,
-    epoch,
     subtitleLanguages: item.subtitleLanguages ?? [],
     originalLanguage: originalLanguageForMedia(coverage.media),
   });
   if (!playbackReadyForNotification(kind, playback)) return false;
   return (
-    kind !== "subtitles_ready" ||
-    subtitleCurrent(tx, item, epoch, coverage.asset)
+    kind !== "subtitles_ready" || subtitleCurrent(tx, item, coverage.asset)
   );
 }
 
 async function subtitleCurrent(
   tx: Prisma.TransactionClient,
   item: z.infer<typeof ItemSchema>,
-  epoch: number,
   asset: SubtitleVideo,
 ) {
-  const work = await currentSubtitleWork(tx, asset.id, epoch);
-  if (!subtitleTargetsReady(work, epoch)) return false;
+  const work = await currentSubtitleWork(tx, asset.id);
+  if (!subtitleTargetsReady(work)) return false;
   const subtitle = await tx.subtitleAsset.findUnique({
     where: { id: item.subtitleId ?? "" },
   });
@@ -108,7 +103,6 @@ async function subtitleCurrent(
     subtitleAccepted({
       subtitle,
       asset,
-      epoch,
       target: { language: item.language },
     })
   );

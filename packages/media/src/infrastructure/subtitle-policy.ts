@@ -9,7 +9,7 @@ import { SubtitlePolicySchema } from "#shared/subtitle-policy.ts";
 import { subtitleAccepted } from "#domain/subtitle-quality.ts";
 import type { householdCaptionRequirements } from "#infrastructure/quality-guide/captions.ts";
 
-/** Acquire after media and runtime locks, before policy reads or writes. */
+/** Acquire after media locks, before policy reads or writes. */
 export async function lockSubtitlePolicies(
   tx: Prisma.TransactionClient,
 ): Promise<void> {
@@ -24,7 +24,6 @@ export function policyStatus(input: {
     properties: Prisma.JsonValue;
     subtitles: SubtitleQuality[];
   };
-  epoch: number;
   household?: Awaited<ReturnType<typeof householdCaptionRequirements>>;
 }) {
   if (input.policy === undefined && input.household?.binding == null)
@@ -39,7 +38,6 @@ export function policyStatus(input: {
         : input.policy.rules,
     subtitles: input.asset.subtitles,
     asset: input.asset,
-    epoch: input.epoch,
     audioLanguages:
       properties.audioLanguages === undefined ||
       properties.audioLanguages.length === 0
@@ -53,7 +51,6 @@ export function policyStatus(input: {
           subtitleAccepted({
             subtitle,
             asset: input.asset,
-            epoch: input.epoch,
             target,
           }),
         ),
@@ -62,8 +59,6 @@ export function policyStatus(input: {
     ...result.protectedReasons,
     ...(input.household?.reasons ?? []),
   ];
-  if (input.policy !== undefined && input.policy.recoveryEpoch !== input.epoch)
-    reasons.push("subtitle_policy_epoch_unconfirmed");
   return {
     ...result,
     householdMissing,
@@ -106,7 +101,6 @@ export async function currentSubtitlePolicies(
             mediaId: item.id,
             id: policy.id,
             version: policy.version,
-            recoveryEpoch: policy.recoveryEpoch,
             rules: SubtitlePolicySchema.parse(policy.rules),
           },
         ];

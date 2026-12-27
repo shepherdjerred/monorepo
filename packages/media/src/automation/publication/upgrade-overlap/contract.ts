@@ -8,12 +8,13 @@ import {
   PlexBindingScopeSchema,
   PlexPartIdentitySchema,
 } from "#automation/publication/association/types.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const UpgradeOverlapScopeV1Schema = z.strictObject({
   operationId: z.uuid(),
   attemptId: z.uuid(),
   filePlanHash: PublicationHashSchema,
-  recoveryEpoch: z.int().nonnegative(),
+  recoveryEpoch: LegacyEpochSchema,
 });
 export type UpgradeOverlapScopeV1 = z.infer<typeof UpgradeOverlapScopeV1Schema>;
 export const UPGRADE_OVERLAP_BATCH_SIZE = 4;

@@ -17,7 +17,6 @@ export async function findPublicationOriginalGrant(
 ): Promise<PublicationAuthorityReference | null> {
   const transitions = await tx.mediaPublicationTransition.findMany({
     where: {
-      birthEpoch: input.asset.ownershipEpoch,
       OR: outcomeAssetParticipantWhere(input.asset),
     },
     orderBy: { id: "asc" },

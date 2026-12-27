@@ -224,10 +224,6 @@ test("literal v1 request, Keep and cancellation hashes and saved responses survi
   const intent = await db.mediaIntent.findUniqueOrThrow({
     where: { mediaId_edition: { mediaId, edition: "default" } },
   });
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { recoveryEpoch: 7 },
-  });
   await db.mediaUser.update({
     where: { id: actor.id },
     data: { restricted: true },

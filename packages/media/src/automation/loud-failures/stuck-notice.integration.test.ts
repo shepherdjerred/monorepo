@@ -98,10 +98,6 @@ test("the owner also gets it by email, though it is about a whole series", async
     create: { userId: owner.id, emailEnabled: true },
     update: { emailEnabled: true },
   });
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active" },
-  });
   await notify();
   const email = await db.notificationDelivery.findFirstOrThrow({
     where: { event: { mediaId: root.id }, channel: "email" },

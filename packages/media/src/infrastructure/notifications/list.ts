@@ -58,9 +58,6 @@ export async function readNotificationList(
   db: Database,
   actor: MediaActor,
 ): Promise<NotificationList> {
-  const runtime = await db.mediaRuntimeState.findUniqueOrThrow({
-    where: { id: "singleton" },
-  });
   const deliveries = await db.notificationDelivery.findMany({
     where: { userId: actor.id },
     select: {
@@ -114,12 +111,7 @@ export async function readNotificationList(
             : proof.success
               ? {
                   healthReason: proof.data.reason,
-                  healthState:
-                    runtime.recoveryEpoch === proof.data.recoveryEpoch &&
-                    runtime.version === proof.data.runtimeVersion &&
-                    runtime.mode === "paused"
-                      ? "current"
-                      : "superseded",
+                  healthState: "superseded",
                 }
               : { healthState: "invalid" }),
         },

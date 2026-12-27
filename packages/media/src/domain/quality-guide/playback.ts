@@ -61,17 +61,12 @@ function atGuideTarget(
   return current?.allowed === true && cutoff >= 0 && current.rank >= cutoff;
 }
 
-function hasFullSubtitle(
-  asset: PublishedAsset,
-  epoch: number,
-  language: string,
-): boolean {
+function hasFullSubtitle(asset: PublishedAsset, language: string): boolean {
   if (
     asset.subtitles.some((subtitle) =>
       subtitleAccepted({
         subtitle,
         asset,
-        epoch,
         target: { language, forced: false },
       }),
     )
@@ -91,14 +86,12 @@ export function requestPlayback(input: {
   originalLanguage: string | null;
   profile?: ResolvedProfile | undefined;
   asset: PublishedAsset | null;
-  epoch: number;
   subtitleLanguages: readonly string[];
 }): RequestPlayback {
-  const { asset, epoch } = input;
+  const { asset } = input;
   if (
     asset?.state !== "published" ||
     !asset.owned ||
-    asset.ownershipEpoch !== epoch ||
     asset.checksum === null ||
     asset.plexPublishedAt === null
   )
@@ -112,7 +105,7 @@ export function requestPlayback(input: {
           : "unverified",
       ready: false,
     };
-  const full = (language: string) => hasFullSubtitle(asset, epoch, language);
+  const full = (language: string) => hasFullSubtitle(asset, language);
   const audio = householdPlayback({
     originalLanguage: input.originalLanguage,
     audioLanguages: measured.audioLanguages ?? null,

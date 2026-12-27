@@ -1,7 +1,9 @@
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
-import { assertPublicationActive } from "#automation/publication-proof/invocation.ts";
-import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
+import {
+  publicationActiveGuard,
+  assertPublicationActive,
+} from "#automation/publication-proof/invocation.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
@@ -50,10 +52,7 @@ export async function authorizeSeriesPackStagingV1(
     attempt,
     scope,
   );
-  const assertActive = await publicationAuthorityGuard(tx, context, {
-    libraryKind: "tv",
-    recoveryEpoch: attempt.recoveryEpoch,
-  });
+  const assertActive = publicationActiveGuard(context);
   assertPublicationActive(context);
   return { attempt, torrent, assertActive };
 }

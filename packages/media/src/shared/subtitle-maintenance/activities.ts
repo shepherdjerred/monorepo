@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SubtitleUpgradeV1Schema } from "./score.ts";
+import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const SubtitleMaintenanceModeV1Schema = z.enum(["wanted", "upgrade"]);
 export const SubtitleMaintenanceJobV1Schema = z.strictObject({
@@ -8,7 +9,7 @@ export const SubtitleMaintenanceJobV1Schema = z.strictObject({
   language: z.string(),
   forced: z.boolean().optional(),
   hearingImpaired: z.enum(["required", "excluded", "any"]).optional(),
-  recoveryEpoch: z.int().nonnegative(),
+  recoveryEpoch: LegacyEpochSchema,
   targetAuthority: z.string().regex(/^[a-f0-9]{64}$/u),
   upgradeV1: SubtitleUpgradeV1Schema.optional(),
 });

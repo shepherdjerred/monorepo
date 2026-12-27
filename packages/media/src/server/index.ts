@@ -191,12 +191,14 @@ const requestInterestCommands = new RequestInterestCommands(database, {
 });
 const admin = new PrismaAdminApplication(database, cipher);
 const providerRegistry = new DatabaseProviderRegistry(database, cipher);
+const gates = createGates(bootstrap.ENVIRONMENT);
 const requestGates = {
   afterWrite: () => {
     dispatching ??= dispatchCommittedCommands();
     return dispatching;
   },
-  requestsEnabled: createGates(bootstrap.ENVIRONMENT).requests,
+  requestsEnabled: gates.requests,
+  downloadsEnabled: gates.acquisition,
   onError: (error: Error, requestId: string) => {
     console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
   },
@@ -294,7 +296,6 @@ const app = createMediaApp({
   capacityAdmin,
   systemAdmin: createSystemAdministration({
     db: database,
-    admin,
     capacityAdmin,
     serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
   }),
@@ -382,7 +383,6 @@ const operatorServer =
             ownerAccountId: bootstrap.PLEX_OWNER_ACCOUNT_ID,
             cipher,
             plex: plexAuthentication,
-            admin,
             media,
             scanLibrary,
           }),

@@ -24,10 +24,6 @@ import {
   type Media,
 } from "./retention/scope.ts";
 import { serializable } from "./store.ts";
-import {
-  lockRuntimeAuthority,
-  runtimeAuthority,
-} from "#infrastructure/runtime/authority.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import { evaluateOwnerOverride, readOwnerOverride } from "./retention-owner.ts";
 import { refreshRetentionReceipts } from "./notifications/retention-receipts.ts";
@@ -72,29 +68,12 @@ async function evaluateGroup(
       },
     );
     await lockEffectiveRequests(tx, ids);
-    const runtime = await tx.mediaRuntimeState.findUniqueOrThrow({
-      where: { id: "singleton" },
-    });
-    if (!(await lockRuntimeAuthority(tx, runtime.recoveryEpoch)))
-      return protect("runtime_protected");
     await lockBoundCohortRows(tx, observation.cohort);
     const binding = await assertBoundMediaCohort(tx, observation.cohort);
     const items = await tx.mediaItem.findMany({
       where: { id: { in: ids } },
       include: mediaInclude,
     });
-    if (
-      items.some(
-        (item) =>
-          defaultIntent(item.intents)?.automationEpoch !==
-            runtime.recoveryEpoch ||
-          item.assets.some(
-            (coverage) =>
-              coverage.asset.ownershipEpoch !== runtime.recoveryEpoch,
-          ),
-      )
-    )
-      return protect("ownership_epoch_unconfirmed");
     if (
       items.some(
         (item) =>
@@ -121,7 +100,6 @@ async function evaluateGroup(
       results.set(
         item.id,
         await evaluateRetentionItem(tx, item, {
-          epoch: runtime.recoveryEpoch,
           timestamp: observedAt,
           binding,
         }),
@@ -201,8 +179,6 @@ export function createRetentionActivities(
         plexBindingExecution: () => execution,
         watchExecution: () => execution,
       };
-      const authority = await runtimeAuthority(context.db);
-      if (!authority.active) return protect("runtime_protected");
       const ownerOverride = await readOwnerOverride(context, input);
       const ids =
         ownerOverride === null
@@ -287,8 +263,6 @@ async function prepareRetentionCohort(
 > {
   try {
     const cohort = await prepareBoundMediaCohort(context, ids);
-    const runtime = await runtimeAuthority(context.db);
-    if (!runtime.active) throw new PlexBindingProtection("ownership_changed");
     return { status: "ready", cohort };
   } catch (error) {
     if (error instanceof PlexBindingProtection)

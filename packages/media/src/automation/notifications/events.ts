@@ -11,6 +11,7 @@ import {
   queueDeliveryWithDelay,
 } from "./dispatch/in-app.ts";
 import { queueSeasonBatchedSubtitles } from "./dispatch/subtitle-batch.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 export type LifecycleKind =
   | "media_available"
@@ -33,7 +34,6 @@ export type NotificationItem = {
 type LifecycleInput = {
   key: string;
   kind: LifecycleKind;
-  epoch: number;
   items: NotificationItem[];
   ownerOnly?: boolean;
   operationId?: string;
@@ -57,7 +57,7 @@ export async function queueLifecycleNotifications(
         kind: input.kind,
         payload: {
           ...item,
-          recoveryEpoch: input.epoch,
+          ...legacyRecoveryEpoch,
           ...(input.operationId === undefined
             ? {}
             : { operationId: input.operationId }),
@@ -128,7 +128,6 @@ async function queueForUser(
     input.kind === "subtitles_ready" && input.ownerOnly !== true
       ? await queueSeasonBatchedSubtitles(tx, {
           key: input.key,
-          epoch: input.epoch,
           userId: user.id,
           preference,
           items: sorted,
@@ -151,7 +150,7 @@ async function queueForUser(
         payload: {
           items: chunk,
           ownerOnly: input.ownerOnly === true,
-          recoveryEpoch: input.epoch,
+          ...legacyRecoveryEpoch,
           ...(input.operationId === undefined
             ? {}
             : { operationId: input.operationId }),
@@ -164,7 +163,6 @@ async function queueForUser(
       kind: input.kind,
       mediaIds: chunk.map((item) => item.mediaId),
       userId: user.id,
-      epoch: input.epoch,
       preference,
       ...(input.now === undefined ? {} : { now: input.now }),
     });
@@ -267,7 +265,6 @@ export async function queuePublicationNotifications(
       await queueLifecycleNotifications(tx, {
         key: `publication:${attemptId}:${kind}`,
         kind,
-        epoch: attempt.recoveryEpoch,
         items: groups[kind],
       });
   }

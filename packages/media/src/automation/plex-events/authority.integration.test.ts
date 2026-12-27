@@ -188,7 +188,7 @@ describe("watch authority across external reads", () => {
 });
 
 function authorityDriftCases(h: ReturnType<typeof watchHarness>) {
-  test.each(["epoch", "mapping", "credential", "claim", "cohort", "binding"])(
+  test.each(["mapping", "credential", "claim", "cohort", "binding"])(
     "%s drift cannot commit a value from an old authority",
     async (change) => {
       const f = await h.fixture();
@@ -203,11 +203,6 @@ function authorityDriftCases(h: ReturnType<typeof watchHarness>) {
       let winner = f.baseline;
       await paused.entered;
       try {
-        if (change === "epoch")
-          await db.mediaRuntimeState.update({
-            where: { id: "singleton" },
-            data: { recoveryEpoch: 1 },
-          });
         if (change === "mapping")
           await db.plexIdentityMapping.update({
             where: { userId: f.user.id },
@@ -260,8 +255,7 @@ function authorityDriftCases(h: ReturnType<typeof watchHarness>) {
       const current = await db.watchState.findUnique({
         where: { userId_mediaId_edition: f.key },
       });
-      if (change === "epoch" || change === "cohort")
-        expect(current).toEqual(winner);
+      if (change === "cohort") expect(current).toEqual(winner);
       else expect(current).toBeNull();
     },
   );

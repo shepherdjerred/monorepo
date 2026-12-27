@@ -9,7 +9,6 @@ import {
   lockEffectiveRequests,
   effectiveRequestWhere,
 } from "#infrastructure/request-claims.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { reservationAuthority } from "#automation/acquisition-management/reservation.ts";
 import { captureSponsorAuthority } from "#infrastructure/acquisition-identity/sponsor.ts";
 import { recordSeriesPackSelectionV1 } from "#infrastructure/acquisition-identity/series-pack/selection.ts";
@@ -43,8 +42,6 @@ export async function commitSeriesPackFeedV1(
     const mediaIds = input.captured.attributes.mediaIds;
     await lockAcquisitionMedia(tx, mediaIds);
     await lockEffectiveRequests(tx, mediaIds);
-    if (!(await lockRuntimeAuthority(tx, input.target.automationEpoch)))
-      return null;
     await tx.$queryRaw`SELECT id FROM "MediaProvider" WHERE id=${input.providerId} FOR SHARE`;
     const provider = await tx.mediaProvider.findUniqueOrThrow({
       where: { id: input.providerId },
@@ -89,7 +86,6 @@ export async function commitSeriesPackFeedV1(
     const authority = await reservationAuthority(tx, context, {
       mediaId: primary.mediaId,
       mediaIds,
-      epoch: primary.automationEpoch,
     });
     if (authority === null) return null;
     if (authority.kind === "request") {
@@ -105,7 +101,7 @@ export async function commitSeriesPackFeedV1(
       generation: target.generation,
     }));
     const operationId = await queueOperation(tx, {
-      key: `feed-series-pack-v1:${input.command.sourceId}:${parent.value.seriesId}:${input.captured.operationId}:${String(primary.automationEpoch)}:${identityHash(generations)}`,
+      key: `feed-series-pack-v1:${input.command.sourceId}:${parent.value.seriesId}:${input.captured.operationId}:0:${identityHash(generations)}`,
       kind: "reconcile_media",
       targetId: primary.mediaId,
       payload: {
@@ -187,7 +183,6 @@ function currentPackTargetV1<Target extends MediaIntent>(
     targets.some(
       (target) =>
         target.editionRootId !== expected.editionRootId ||
-        target.automationEpoch !== expected.automationEpoch ||
         !target.desiredPresence ||
         !target.monitoring ||
         target.intentionallyRemovedAt !== null,

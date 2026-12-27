@@ -9,8 +9,6 @@ import * as watchAuthority from "./plex-events/authority.ts";
 import { observeWatchBatch } from "./plex-events/observe.ts";
 import { queueCurrentRetention } from "./plex-events/finalize.ts";
 import { watchCheckpoint } from "./plex-events/execution.ts";
-import { runtimeAuthority } from "#infrastructure/runtime/authority.ts";
-import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 
 /** Current requester-scoped reads; atomic ordering applies equally to polling and hints. */
 export async function observeRequesterWatch(
@@ -34,9 +32,6 @@ export async function queueRetentionCheck(
   await serializable(context.db, async (tx) => {
     const authority = await lockWatchAuthority(tx, scope, execution);
     if (authority?.binding == null) return;
-    const runtime = await runtimeAuthority(tx);
-    if (!runtime.active || runtime.epoch !== authority.runtime.recoveryEpoch)
-      throw new PlexBindingProtection("ownership_changed");
     await queueCurrentRetention(tx, authority, bucket, execution);
   });
 }

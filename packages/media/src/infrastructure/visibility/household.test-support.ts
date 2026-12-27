@@ -46,14 +46,6 @@ export async function titleHousehold(db: Database) {
   };
 }
 
-/** Commands, unlike reads, need a household that is running. */
-export async function runningHousehold(db: Database) {
-  await db.mediaRuntimeState.update({
-    where: { id: "singleton" },
-    data: { mode: "active", recoveryEpoch: 0 },
-  });
-}
-
 /** Who a reader is told follows a title; null when the names are withheld. */
 export async function followersOf(
   media: ReturnType<typeof titleApplications>["media"],

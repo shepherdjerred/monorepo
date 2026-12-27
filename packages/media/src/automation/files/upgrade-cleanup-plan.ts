@@ -21,7 +21,7 @@ export type UpgradeCleanupPlan = cleanupContract.UpgradeCleanupPlan;
 
 type CleanupAsset = Pick<
   LibraryAsset,
-  "owned" | "state" | "checksum" | "version" | "path" | "ownershipEpoch"
+  "owned" | "state" | "checksum" | "version" | "path"
 > & {
   coverage: { mediaId: string; media: { kind: MediaKind } }[];
   subtitles: SubtitleAsset[];

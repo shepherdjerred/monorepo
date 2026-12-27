@@ -5,7 +5,6 @@ import { MediaError } from "#application/errors.ts";
 import { IdempotencyKeySchema } from "#infrastructure/commands.ts";
 import type { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { CreateRequestSchema } from "#shared/contract.ts";
-import { SetRuntimeSchema } from "#shared/runtime/contract.ts";
 import {
   mediaErrorResponse,
   parseInput,
@@ -70,19 +69,6 @@ export function createOperatorApp(dependencies: OperatorRouteDependencies) {
     return subject;
   }
 
-  app.get(`${path}/runtime`, async (c) => {
-    await authenticate(c.req.header("Authorization"));
-    return c.json(await service.runtime());
-  });
-  app.put(`${path}/runtime`, async (c) => {
-    const subject = await authenticate(c.req.header("Authorization"));
-    const key = parseInput(
-      IdempotencyKeySchema,
-      c.req.header("Idempotency-Key"),
-    );
-    const input = parseInput(SetRuntimeSchema, await readJson(c.req.raw));
-    return c.json(await service.setRuntime(subject, key, input));
-  });
   app.post(`${path}/library/scan`, async (c) => {
     const subject = await authenticate(c.req.header("Authorization"));
     return c.json(await service.scanLibrary(subject));

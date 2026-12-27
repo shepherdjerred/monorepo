@@ -99,11 +99,6 @@ export async function reconcileDelivery(
           status: "unknown" as const,
           reason: "delivery_receipt_required",
         };
-      if (attempt.recoveryEpoch !== current.recoveryEpoch)
-        return {
-          status: "unknown" as const,
-          reason: "notification_attempt_epoch_changed",
-        };
       if (
         !(await recipientMatches(
           tx,

@@ -3,7 +3,6 @@ import type { MediaAutomationContext } from "#automation/context.ts";
 import { MediaError } from "#application/errors.ts";
 import { serializable } from "#automation/store.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
-import { lockRuntimeAuthority } from "#infrastructure/runtime/authority.ts";
 import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
 import { GenerationsSchema } from "#shared/file-plan.ts";
@@ -25,8 +24,6 @@ export async function validManagedAttempt(
       await assertNoPendingSeriesPackPublicationV1(tx, {
         mediaIds: attempt.mediaIds,
       });
-      if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch)))
-        return false;
       const current = await tx.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attempt.id },
       });
@@ -40,7 +37,6 @@ export async function validManagedAttempt(
       throw error;
     await serializable(context.db, async (tx) => {
       await lockAcquisitionMedia(tx, attempt.mediaIds);
-      if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return;
       const current = await tx.acquisitionAttempt.findUniqueOrThrow({
         where: { id: attempt.id },
       });
@@ -50,7 +46,7 @@ export async function validManagedAttempt(
   }
 }
 
-/** Caller owns complete canonical/target/runtime locks. Recovery and new effects retain the same captured policy. */
+/** Caller owns complete canonical/target locks. Recovery and new effects retain the same captured policy. */
 export async function managedAttemptAuthority(
   tx: Prisma.TransactionClient,
   context: Context,
@@ -122,7 +118,6 @@ export async function projectManagedSubmission(
     await assertNoPendingSeriesPackPublicationV1(tx, {
       mediaIds: attempt.mediaIds,
     });
-    if (!(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))) return;
     const current = await tx.acquisitionAttempt.findUniqueOrThrow({
       where: { id: attempt.id },
     });

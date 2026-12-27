@@ -16,10 +16,14 @@ import {
   type FilePlanEntry,
   type Transaction,
 } from "./types.ts";
-import { assertRuntime, lockMedia } from "./guards.ts";
+import { lockMedia } from "./guards.ts";
 import { fileOperations } from "./file-operations.ts";
-import { quarantineInitialPublication } from "./rollback-initial.ts";
+import {
+  assertRollbackWanted,
+  quarantineInitialPublication,
+} from "./rollback-initial.ts";
 import { preparePublicationProof } from "./content-proof.ts";
+import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
 /** Failed Plex verification restores the last playable version, preserving both files. */
 export async function rollbackPromotion(
@@ -68,7 +72,6 @@ export async function rollbackPromotion(
             tx,
             entry,
             operationId,
-            recoveryEpoch: current.recoveryEpoch,
           });
           continue;
         }
@@ -86,25 +89,7 @@ export async function rollbackPromotion(
             entry.assetId,
             previousAssetId,
           ]);
-          if (!(await context.enabled.acquisition()))
-            throw new FileGuardError("acquisition_disabled");
-          const epoch = z
-            .object({ recoveryEpoch: z.number().int() })
-            .parse(current).recoveryEpoch;
-          await assertRuntime(tx, epoch);
-          const intents = await tx.mediaIntent.findMany({
-            where: { mediaId: { in: entry.mediaIds }, edition: "default" },
-          });
-          if (
-            intents.length !== entry.mediaIds.length ||
-            intents.some(
-              (intent) =>
-                !intent.desiredPresence ||
-                intent.automationEpoch !== epoch ||
-                intent.generation !== entry.generations[intent.mediaId],
-            )
-          )
-            throw new FileGuardError("intent_obsolete");
+          await assertRollbackWanted(context, tx, entry);
           const asset = await tx.libraryAsset.findUniqueOrThrow({
             where: { id: entry.assetId },
             include: { coverage: { where: { current: true } } },
@@ -138,12 +123,10 @@ export async function rollbackPromotion(
             throw new FileGuardError("subtitle_manifest_changed");
           if (
             !asset.owned ||
-            asset.ownershipEpoch !== epoch ||
             asset.checksum !== entry.checksum ||
             asset.state !== "published" ||
             asset.coverage.length !== entry.mediaIds.length ||
             !previous.owned ||
-            previous.ownershipEpoch !== epoch ||
             previous.checksum !== previousChecksum ||
             previous.state !== "superseded" ||
             previous.path !==
@@ -236,7 +219,6 @@ export async function rollbackPromotion(
         await advanceSubtitleBindings(tx, {
           assetId: previousAssetId,
           checksum: previousChecksum,
-          epoch: current.recoveryEpoch,
           fromVersion: entry.previousVersion + 1,
           toVersion: entry.previousVersion + 2,
           fromState: "superseded",
@@ -253,10 +235,7 @@ export async function rollbackPromotion(
         });
         await mirrorDefaultAvailability(tx, entry.mediaIds, "importing");
       }
-      await recordRollbackReceipt(tx, plan, {
-        attemptId,
-        recoveryEpoch: current.recoveryEpoch,
-      });
+      await recordRollbackReceipt(tx, plan, attemptId);
     },
     { timeout: 30_000, maxWait: 30_000 },
   );
@@ -267,7 +246,7 @@ export async function rollbackPromotion(
 async function recordRollbackReceipt(
   tx: Transaction,
   plan: FilePlanEntry[],
-  input: { attemptId: string; recoveryEpoch: number },
+  attemptId: string,
 ): Promise<void> {
   const restored = plan.filter((entry) => entry.previousAssetId !== null);
   const assets = await tx.libraryAsset.findMany({
@@ -281,7 +260,7 @@ async function recordRollbackReceipt(
     select: { id: true, version: true, checksum: true },
   });
   const receipt = {
-    recoveryEpoch: input.recoveryEpoch,
+    ...legacyRecoveryEpoch,
     mediaIds: [...new Set(restored.flatMap((entry) => entry.mediaIds))],
     assets: assets.map((asset) => ({
       assetId: asset.id,
@@ -289,11 +268,11 @@ async function recordRollbackReceipt(
       checksum: z.string().parse(asset.checksum),
     })),
   };
-  await tx.$executeRaw`UPDATE "AcquisitionAttempt" SET state = 'rolled_back', failure = COALESCE(failure, '{}'::jsonb) || ${JSON.stringify({ rollbackReceipt: receipt })}::jsonb, "updatedAt" = NOW() WHERE id = ${input.attemptId}`;
+  await tx.$executeRaw`UPDATE "AcquisitionAttempt" SET state = 'rolled_back', failure = COALESCE(failure, '{}'::jsonb) || ${JSON.stringify({ rollbackReceipt: receipt })}::jsonb, "updatedAt" = NOW() WHERE id = ${attemptId}`;
   // Every first-publication effect is compensated in this same transaction.
   // Mixed batches retain all reservations until Plex verifies their predecessors.
   if (restored.length === 0)
     await tx.acquisitionReservation.deleteMany({
-      where: { attemptId: input.attemptId },
+      where: { attemptId: attemptId },
     });
 }

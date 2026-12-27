@@ -45,7 +45,6 @@ test("legacy playback measurement is checksum bound, resumable and leaves the ex
   const input = {
     originalLanguage: "en",
     asset,
-    epoch: asset.ownershipEpoch,
     subtitleLanguages: [],
   };
   expect(await managedRequestPlayback(db, profile, input)).toMatchObject({

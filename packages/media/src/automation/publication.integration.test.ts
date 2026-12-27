@@ -120,7 +120,6 @@ test.each(["acquisition", "restore", "parallel acquisition"])(
         availability: "available",
         generation: prior.generation,
         version: prior.version,
-        automationEpoch: prior.automationEpoch,
       });
     expect(
       await db.plexBinding.count({

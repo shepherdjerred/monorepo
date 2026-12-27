@@ -4,10 +4,7 @@ import { refreshPlexAccountAccess } from "#application/plex-account-access.ts";
 import { type CredentialCipher, tokenHash } from "#application/security.ts";
 import type { CreateRequest } from "#shared/contract.ts";
 import type { LibraryScanSummary } from "#shared/system/contract.ts";
-import type { SetRuntimeSchema } from "#shared/runtime/contract.ts";
-import type { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
-import type { PrismaRuntimeAdministration } from "#infrastructure/runtime/runtime-admin.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import type { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 
@@ -17,7 +14,6 @@ export function createMediaOperator(
     ownerAccountId: string;
     cipher: CredentialCipher;
     plex: Pick<PlexAuthentication, "resolveServerAccess" | "refresh">;
-    admin: Pick<PrismaRuntimeAdministration, "runtime" | "setRuntime">;
     media: Pick<MediaRequestCommands, "createOperatorRequest">;
     scanLibrary: () => Promise<LibraryScanSummary>;
   },
@@ -71,18 +67,6 @@ export function createMediaOperator(
   }
 
   return {
-    runtime: async () => ports.admin.runtime(await owner()),
-    setRuntime: async (
-      subject: string,
-      key: string,
-      input: z.input<typeof SetRuntimeSchema>,
-    ) =>
-      ports.admin.setRuntime(
-        await owner(),
-        operatorKey(subject, key),
-        input,
-        subject,
-      ),
     scanLibrary: async (subject: string) => {
       const actor = await owner();
       const summary = await ports.scanLibrary();

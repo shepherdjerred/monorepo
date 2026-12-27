@@ -211,7 +211,7 @@ test("a sentence names the title an event is about, and says nothing it does not
     "A title was removed for good",
   );
   expect(titled({ kind: "owner_health", media: null, mediaId: null })).toBe(
-    "Media paused its automation",
+    "An earlier Media system alert",
   );
   expect(
     titled({ kind: "email_verification", media: null, mediaId: null }),

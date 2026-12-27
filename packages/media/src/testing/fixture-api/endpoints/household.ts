@@ -15,6 +15,7 @@ import {
   CalendarPageSchema,
   RemovalHistoryPageSchema,
 } from "#shared/household/calendar.ts";
+import { DownloadsStatusSchema } from "#shared/household/downloads.ts";
 import { RequestInterestListSchema } from "#shared/household/interests.ts";
 import { LibraryPageSchema } from "#shared/household/library.ts";
 import {
@@ -98,6 +99,12 @@ const session: readonly FixtureEndpoint[] = [
     schema: UserSchema,
     respond: (request) => request.user,
     samples: ["/me"],
+  }),
+  endpoint({
+    path: "/downloads/status",
+    schema: DownloadsStatusSchema,
+    respond: (request) => ({ enabled: request.scenario !== "downloads-off" }),
+    samples: ["/downloads/status"],
   }),
 ];
 

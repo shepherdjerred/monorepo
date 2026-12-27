@@ -177,7 +177,6 @@ test("failed Plex upgrade verification restores the previous file and coverage",
       language: "en",
       providerId: "fixture",
       state: "validated",
-      ownershipEpoch: 0,
       qualityStatus: "accepted",
       storageKind: "sidecar",
       videoChecksum: original.entry.checksum,
@@ -253,7 +252,6 @@ test("failed Plex upgrade verification restores the previous file and coverage",
       asset: await cluster.database.libraryAsset.findUniqueOrThrow({
         where: { id: original.entry.assetId },
       }),
-      epoch: 0,
     }),
   ).toBe(true);
   expect(

@@ -10,7 +10,6 @@ import {
   ProviderTestResponseSchema,
 } from "#shared/interactive-search/contract.ts";
 import { CapacityViewSchema } from "#shared/capacity/view.ts";
-import { RuntimeStateSchema } from "#shared/runtime/contract.ts";
 import {
   NumberingEpisodeListSchema,
   NumberingSeriesListSchema,
@@ -157,44 +156,10 @@ const administration: readonly FixtureEndpoint[] = [
     samples: [`/admin/profiles/${PROFILE_IDS.moviesHd}/retire`],
   }),
   endpoint({
-    path: "/admin/runtime",
-    access: "owner",
-    schema: RuntimeStateSchema,
-    respond: () => ({
-      mode: "active" as const,
-      reason: null,
-      recoveryEpoch: 1,
-      version: 12,
-      updatedAt: "2026-10-17T15:00:00.000Z",
-    }),
-    samples: ["/admin/runtime"],
-  }),
-  endpoint({
-    method: "POST",
-    path: "/admin/runtime",
-    access: "owner",
-    schema: RuntimeStateSchema,
-    respond: () => ({
-      mode: "paused" as const,
-      reason: "Maintenance",
-      recoveryEpoch: 1,
-      version: 13,
-      updatedAt: "2026-10-17T15:05:00.000Z",
-    }),
-    samples: ["/admin/runtime"],
-  }),
-  endpoint({
     path: "/manage/system",
     access: "owner",
     schema: SystemOverviewSchema,
     respond: () => ({
-      runtime: {
-        mode: "active" as const,
-        reason: null,
-        recoveryEpoch: 1,
-        version: 12,
-        updatedAt: "2026-10-17T15:00:00.000Z",
-      },
       capacity: capacityView(),
       activeDownloadCount: activeDownloadsFixture().items.length,
       openIssueCount: 2,

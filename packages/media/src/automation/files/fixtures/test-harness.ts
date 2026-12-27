@@ -110,7 +110,6 @@ export async function createSecondEpisodeWithIntent(
       where: targetWhere(defaultScope(second.id)),
       data: {
         profileId: f.profile.id,
-        automationEpoch: 0,
         desiredPresence: true,
         monitoring: true,
       },
