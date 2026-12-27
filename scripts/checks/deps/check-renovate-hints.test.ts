@@ -100,16 +100,22 @@ describe("hintViolations", () => {
 
   test("reads Windows batch rem hints", async () => {
     const managers = await repositoryManagers();
+    const hinted = managers.find((manager) =>
+      manager.description.startsWith("Hinted version pins."),
+    );
+    expect(hinted).toBeDefined();
+    if (hinted === undefined) {
+      throw new Error("Hinted version pins manager not found");
+    }
+    const cmdManagers: RegexManager[] = [
+      { ...hinted, managerFilePatterns: ["packages/example/pinned.cmd"] },
+    ];
     const lines = [
       "rem renovate: datasource=npm depName=example",
       'set "TOOL_VERSION=1.2.3"',
     ];
     expect(
-      violationsFor(
-        managers,
-        "packages/dotfiles-windows/dot_local/bin/cf.cmd",
-        lines,
-      ),
+      violationsFor(cmdManagers, "packages/example/pinned.cmd", lines),
     ).toEqual([]);
     const violations = violationsFor(
       managers,
