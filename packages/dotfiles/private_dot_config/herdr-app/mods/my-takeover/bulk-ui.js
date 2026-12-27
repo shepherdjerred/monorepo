@@ -13,17 +13,19 @@ export function initBulkState(
   view,
   { shared, spaces, panes, terminals, agents, stored },
 ) {
-  const exhausted =
-    shared("gateway.exhausted") ?? shared("brim.exhausted") ?? {};
-  view.bulkSessions = view.bulkMode
-    ? collectBulkSessions({
-        spaces: spaces(),
-        panes: panes(),
-        terminals: terminals(),
-        agents: agents(),
-        exhausted,
-      })
-    : [];
+  if (view.bulkMode) {
+    const exhausted =
+      shared?.("gateway.exhausted") ?? shared?.("brim.exhausted") ?? {};
+    view.bulkSessions = collectBulkSessions({
+      spaces: spaces(),
+      panes: panes(),
+      terminals: terminals(),
+      agents: agents(),
+      exhausted,
+    });
+  } else {
+    view.bulkSessions = [];
+  }
   view.selected = new Set(view.bulkSessions.map((s) => s.terminal));
   const saved = stored(STAGGER_KEY);
   view.bulkStaggerMs = STAGGER_OPTIONS.includes(saved) ? saved : 3000;

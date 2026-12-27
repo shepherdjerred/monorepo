@@ -751,13 +751,20 @@ test("closing a Windows draft cleans abandoned snips and protects only local wor
 test("my-takeover lists all installed providers and marks the current provider", async () => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "takeover-win-test-"));
   try {
-    const agentsSource = await Bun.file(
-      path.join(modsDir, "my-takeover/agents.js"),
-    ).text();
+    for (const file of [
+      "agents.js",
+      "bulk.js",
+      "bulk-ui.js",
+      "bulk-sessions.js",
+    ]) {
+      await Bun.write(
+        path.join(tempDir, file),
+        await Bun.file(path.join(modsDir, "my-takeover", file)).text(),
+      );
+    }
     const rawMain = await Bun.file(
       path.join(modsDir, "my-takeover/main.js"),
     ).text();
-    await Bun.write(path.join(tempDir, "agents.js"), agentsSource);
     await Bun.write(
       path.join(tempDir, "gpui-kit.js"),
       "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
