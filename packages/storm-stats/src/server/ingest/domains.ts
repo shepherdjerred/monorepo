@@ -184,9 +184,12 @@ export function applyServerEconomySummary(
   shouldReplaceState: boolean,
 ): void {
   const upsertFlow = db.query(
-    `INSERT OR REPLACE INTO economy_daily_flows (
+    `INSERT INTO economy_daily_flows (
       day, reason, inflows, outflows, net
-    ) VALUES (?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(day, reason) DO UPDATE SET
+      inflows = excluded.inflows, outflows = excluded.outflows, net = excluded.net
+    WHERE ?`,
   );
   for (const flow of economy.dailyFlows) {
     upsertFlow.run(
@@ -195,6 +198,7 @@ export function applyServerEconomySummary(
       flow.inflows,
       flow.outflows,
       flow.net,
+      shouldReplaceState ? 1 : 0,
     );
   }
 

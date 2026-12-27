@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { RotateCcw, Search } from "lucide-react";
 import {
@@ -213,20 +213,19 @@ export function PlayersView({
   );
 }
 
+function focusSearchAnchor(input: HTMLInputElement | null): void {
+  if (input !== null && globalThis.location.hash === "#players-search-q") {
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: "center" });
+  }
+}
+
 function PlayersFilterBar({
   initial,
 }: {
   readonly initial: PlayersRouteQuery;
 }) {
   const [q, setQ] = useState(initial.q);
-  useEffect(() => {
-    if (globalThis.location.hash === "#players-search-q") {
-      const field =
-        document.querySelector<HTMLInputElement>("#players-search-q");
-      field?.focus({ preventScroll: true });
-      field?.scrollIntoView({ block: "center" });
-    }
-  }, []);
   const [group, setGroup] = useState<PlayersRouteQuery["group"]>(initial.group);
   const [platform, setPlatform] = useState<PlayersRouteQuery["platform"]>(
     initial.platform,
@@ -275,6 +274,7 @@ function PlayersFilterBar({
           <label htmlFor="players-search-q">Player Name or UUID</label>
           <input
             id="players-search-q"
+            ref={focusSearchAnchor}
             name="q"
             type="search"
             value={q}

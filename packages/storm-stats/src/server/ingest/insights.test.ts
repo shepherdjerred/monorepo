@@ -50,6 +50,10 @@ function snapshot(): Extract<IngestEvent, { type: "insights_snapshot" }> {
   };
 }
 
+function flow(day: string, inflows: number) {
+  return { day, reason: "grant", inflows, outflows: 0, net: inflows };
+}
+
 describe("gameplay analytics ingest", () => {
   let db: Database;
   beforeEach(() => {
@@ -170,6 +174,36 @@ describe("gameplay analytics ingest", () => {
         price: 31,
       },
     ]);
+  });
+
+  test("a delayed economy report can fill history but cannot shrink a newer UTC total", () => {
+    const day = "2026-12-12";
+    for (const [capturedAt, dailyFlows] of [
+      [LATER, [flow(day, 300)]],
+      [FIRST, [flow(day, 100), flow("2026-12-11", 200)]],
+    ] as const) {
+      ingestBatchInTransaction(db, {
+        ...batch(),
+        serverSnapshot: {
+          capturedAt,
+          onlinePlayers: [],
+          maxPlayers: 100,
+          townsCount: 0,
+          towns: [],
+          health: null,
+          economy: {
+            totalPlayerCrystals: 500,
+            totalTownCrystals: 0,
+            totalRwfCredits: 0,
+            activeChestShops: 0,
+            dailyFlows: [...dailyFlows],
+          },
+        },
+      });
+    }
+    expect(
+      db.query("SELECT * FROM economy_daily_flows ORDER BY day").all(),
+    ).toEqual([flow("2026-12-11", 200), flow(day, 300)]);
   });
 
   test("keeps the latest actual balance per Pacific day even on an out-of-order delivery", () => {

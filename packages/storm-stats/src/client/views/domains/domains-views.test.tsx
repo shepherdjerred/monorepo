@@ -243,7 +243,7 @@ const ECONOMY_FIXTURE: EconomyOverviewResponse = {
         trades: 64,
         quantity: 256,
         volume: 38_400,
-        avgPrice: 150,
+        avgPrice: 600,
         buyCount: 44,
         sellCount: 20,
       },
@@ -553,7 +553,10 @@ describe("domain views", () => {
       <EconomyView tab="towns" onTabChange={vi.fn()} />,
     );
     expect(html).toContain("Economy, Towns &amp; Creative");
-    expect(html).toContain("Chest Shop Market Pulse (30d)");
+    expect(html).toContain("All shops (30d)");
+    expect(html).toContain(
+      'data-label="Unit price" class="num-col">150.00</td>',
+    );
     expect(html).toContain("Diamond Block");
     expect(html).toContain("Stormhold");
     expect(html).toContain("https://livemap.ts-mc.net/#world:120:64:-45");

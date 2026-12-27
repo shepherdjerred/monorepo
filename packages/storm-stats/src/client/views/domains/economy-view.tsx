@@ -61,8 +61,8 @@ export function EconomyView({
             Economy, Towns &amp; Creative
           </h1>
           <p className="page-subtitle">
-            Crystal circulation, daily faucets &amp; sinks, Chest Shop market
-            pulse, Towns &amp; Camps, Stargate networks, and Creative plots.
+            Crystal circulation, daily faucets &amp; sinks, shop trading, Towns
+            &amp; Camps, Stargate networks, and Creative plots.
           </p>
         </div>
       </PageHeader>

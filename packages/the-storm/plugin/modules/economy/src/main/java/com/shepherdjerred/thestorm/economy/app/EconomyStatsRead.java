@@ -19,8 +19,8 @@ public interface EconomyStatsRead {
   /** Sums all stored account balances by account kind and currency. */
   CompletableFuture<SupplySummary> supplySummary();
 
-  /** Aggregates server crystal inflows and outflows since {@code since}, by UTC day. */
-  CompletableFuture<List<DailyLedgerFlow>> dailyLedgerFlows(Instant since);
+  /** Aggregates server crystal flows over UTC calendar days through the current capture. */
+  CompletableFuture<List<DailyLedgerFlow>> dailyLedgerFlows(Instant capturedAt, int days);
 
   /** Crystal balances of every town account. */
   CompletableFuture<Map<UUID, Long>> allTownTreasuries();

@@ -732,16 +732,16 @@
     "packages/storm-stats": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 34960,
-        "modules": 144,
-        "transitivePairs": 2178,
-        "edgesPerModule": 4.52,
-        "exports": 897,
+        "sourceLines": 41540,
+        "modules": 193,
+        "transitivePairs": 3868,
+        "edgesPerModule": 4.69,
+        "exports": 1037,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 7
       },
-      "reason": "AI-1305 (leaderboard ranks, find-me jump box, Mob Arena grouped by arena) and AI-1496 (24px link targets). Ranking reuses src/client/sort.ts; no existing find-me component exists so components/find-me.tsx is new; arena/RWF leaderboard tables moved out of minigames-arena-panels.tsx and minigames-rwf-panels.tsx to stay under max-lines. Deleted 398 lines of old inline arena/RWF table markup (-211 in minigames-arena-panels.tsx, -186 in minigames-rwf-panels.tsx); no other domain panels could be deleted because each serves a distinct game mode."
+      "reason": "Direction C adds public period comparisons, cohorts, session investigations and aggregate acquisition (AI-2451 and AI-2453), private owner social reads, paginated economy history (AI-2452), and synchronized server-health samples (AI-2454). The measured growth includes the new Zod contracts, read and ingest paths, and views. Overview and Explore share activity aggregations, selected-day charts and metric cards. The paginated minigame boards reuse Find me and tie-aware ranking. Owner data is isolated on the forum-only listener."
     },
     "packages/storm-theme": {
       "mode": "growing",

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/client/format.ts";
 import {
   EXPLORE_METRICS,
@@ -99,6 +98,16 @@ export function MetricCards({
   );
 }
 
+function revealChartDay(button: HTMLButtonElement | null): void {
+  if (button === null) return;
+  const area = button.closest<HTMLDivElement>(".explore-chart");
+  if (area === null) return;
+  const edge = area.getBoundingClientRect();
+  const day = button.getBoundingClientRect();
+  if (day.left < edge.left) area.scrollLeft += day.left - edge.left;
+  if (day.right > edge.right) area.scrollLeft += day.right - edge.right;
+}
+
 export function CompareDays({
   data,
   metric,
@@ -111,17 +120,6 @@ export function CompareDays({
   readonly onDay: (day: string | undefined) => void;
 }) {
   const { current, previous, days } = data;
-  const scrollArea = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (selectedDay === undefined) return;
-    const area = scrollArea.current;
-    const selection = area?.querySelector("[aria-pressed=true]");
-    if (area === null || selection === null || selection === undefined) return;
-    const edge = area.getBoundingClientRect();
-    const item = selection.getBoundingClientRect();
-    if (item.left < edge.left) area.scrollLeft += item.left - edge.left;
-    if (item.right > edge.right) area.scrollLeft += item.right - edge.right;
-  }, [selectedDay]);
   const max = Math.max(
     1,
     ...days.flatMap((pair) => [
@@ -143,7 +141,6 @@ export function CompareDays({
       </div>
       <div
         className="explore-chart"
-        ref={scrollArea}
         role="group"
         aria-label={"Daily " + metrics[metric] + ", select a day for details"}
       >
@@ -170,6 +167,7 @@ export function CompareDays({
               key={day}
               title={label}
               aria-label={label}
+              ref={selectedDay === day ? revealChartDay : undefined}
               aria-pressed={selectedDay === day}
               disabled={amount === null}
               onClick={() => {

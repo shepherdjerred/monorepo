@@ -77,8 +77,9 @@ export function EconomyLedgerTabPanel({
       <div className="panel-header">
         <h2>Daily faucets &amp; sinks</h2>
         <span className="panel-subtitle">
-          UTC days · Server payouts and spending exclude player transfers. Older
-          reports may include other currencies.
+          UTC days · Server payouts and spending exclude player transfers. Today
+          is still in progress. Older reports may cover only part of a day or
+          include other currencies.
         </span>
       </div>
       <div className="economy-filters">

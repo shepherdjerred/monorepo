@@ -11,7 +11,6 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import {
   formatCompact,
-  formatCount,
   formatDecimal,
   formatInt,
   formatTitleIdentifier,
@@ -35,9 +34,18 @@ const BALTOP_ACCESSORS: Readonly<
   rwfCredits: { kind: "number", getValue: (row) => row.rwfCredits },
 };
 
+function unitPrice(row: ShopMarketItemSnapshot): number | null {
+  return row.quantity === 0 ? null : row.volume / row.quantity;
+}
+
+function formatUnitPrice(row: ShopMarketItemSnapshot): string {
+  const price = unitPrice(row);
+  return price === null ? "—" : formatDecimal(price, 2);
+}
+
 const SHOP_ITEM_ACCESSORS: Readonly<
   Record<
-    "material" | "trades" | "quantity" | "volume" | "avgPrice",
+    "material" | "trades" | "quantity" | "volume" | "unitPrice",
     ColumnAccessor<ShopMarketItemSnapshot>
   >
 > = {
@@ -45,7 +53,7 @@ const SHOP_ITEM_ACCESSORS: Readonly<
   trades: { kind: "number", getValue: (row) => row.trades },
   quantity: { kind: "number", getValue: (row) => row.quantity },
   volume: { kind: "number", getValue: (row) => row.volume },
-  avgPrice: { kind: "number", getValue: (row) => row.avgPrice },
+  unitPrice: { kind: "number", getValue: unitPrice },
 };
 
 const MERCHANT_ACCESSORS: Readonly<
@@ -74,7 +82,7 @@ export function EconomyMarketTabPanel({
       trades: "Trades",
       quantity: "Qty",
       volume: "Volume",
-      avgPrice: "Avg Price",
+      unitPrice: "Unit price",
     },
   });
 
@@ -104,17 +112,16 @@ export function EconomyMarketTabPanel({
       ) : (
         <div className="panel">
           <div className="panel-header">
-            <h2>Chest Shop Market Pulse ({windowLabel})</h2>
+            <h2>All shops ({windowLabel})</h2>
             <span className="panel-subtitle">
-              Rolling {formatCount(shopMarket.windowDays, "day")} chest shop
-              trading activity
+              Crystal trades across chest, admin and catalog shops
             </span>
           </div>
 
           <div className="stack-lg">
             <div className="kpi-grid">
               <KpiCard
-                label={`Chest Shop Trades (${windowLabel})`}
+                label={`Shop trades (${windowLabel})`}
                 value={formatInt(shopMarket.totalTrades)}
                 detail="Completed player buy & sell transactions"
                 icon={<ShoppingBag size={16} aria-hidden="true" />}
@@ -142,12 +149,10 @@ export function EconomyMarketTabPanel({
                   </span>
                 </div>
                 {itemSort.sortedRows.length === 0 ? (
-                  <p className="panel-subtitle">
-                    No chest shop item sales yet.
-                  </p>
+                  <p className="panel-subtitle">No item trades recorded.</p>
                 ) : (
                   <ResponsiveTable
-                    caption="Top traded chest shop items"
+                    caption="Top traded items across all shops"
                     compact
                   >
                     <thead>
@@ -167,9 +172,9 @@ export function EconomyMarketTabPanel({
                           {...itemSort.headerProps("volume")}
                         />
                         <SortableTh
-                          label="Avg Price"
+                          label="Unit price"
                           numeric
-                          {...itemSort.headerProps("avgPrice")}
+                          {...itemSort.headerProps("unitPrice")}
                         />
                         <th scope="col" className="num-col">
                           Buy / Sell
@@ -188,8 +193,8 @@ export function EconomyMarketTabPanel({
                           <td data-label="Volume" className="num-col">
                             <strong>{formatInt(row.volume)}</strong>
                           </td>
-                          <td data-label="Avg Price" className="num-col">
-                            {formatDecimal(row.avgPrice, 1)}
+                          <td data-label="Unit price" className="num-col">
+                            {formatUnitPrice(row)}
                           </td>
                           <td data-label="Buy / Sell" className="num-col mono">
                             {formatInt(row.buyCount)} /{" "}
@@ -204,7 +209,7 @@ export function EconomyMarketTabPanel({
 
               <div className="panel">
                 <div className="panel-header">
-                  <h3>Top Merchants</h3>
+                  <h3>Top Chest Shop Merchants</h3>
                   <span className="panel-subtitle">
                     Shops, completed trades &amp; crystal revenue
                   </span>

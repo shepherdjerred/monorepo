@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { staticPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import {
   setPageDocumentTitle,
@@ -27,14 +26,14 @@ export function StaffRoute({
   }
 }
 
+function titleRestrictedPage(heading: HTMLHeadingElement | null): void {
+  if (heading !== null) setPageDocumentTitle(staticPageTitle("not-found"));
+}
+
 export function StaffRestrictedNotice() {
-  // The public listener answers staff paths as 404s; keep the staff page's
-  // name out of the tab after a client-side navigation here too.
-  useEffect(() => {
-    setPageDocumentTitle(staticPageTitle("not-found"));
-  }, []);
   return (
     <NoticePage
+      headingRef={titleRestrictedPage}
       title="Staff Tailnet View Restricted"
       linkLabel="Return to Public Overview"
     >
