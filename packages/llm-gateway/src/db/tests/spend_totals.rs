@@ -15,7 +15,7 @@ use chrono::Duration;
 use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, PgPool};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -431,6 +431,8 @@ async fn postgres_totals_migration_counts_spend_recorded_while_it_runs() -> Test
     .await?;
     let keys = [create_key(&store).await?];
     let done = AtomicBool::new(false);
+    let started = AtomicUsize::new(0);
+    let ready = tokio::sync::Notify::new();
     let recorder = async |seed: u64| -> TestResult<i64> {
         let mut dice = Dice(seed);
         let mut conn = pool.acquire().await?;
@@ -440,15 +442,32 @@ async fn postgres_totals_migration_counts_spend_recorded_while_it_runs() -> Test
             after += i32::from(done.load(Ordering::SeqCst));
             insert(&mut conn, &dice.turn(&keys)?).await?;
             recorded += 1;
+            if recorded == 1 && started.fetch_add(1, Ordering::SeqCst) + 1 == 6 {
+                ready.notify_one();
+            }
         }
         Ok(recorded)
     };
     let migrate = async || -> TestResult {
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        ready.notified().await;
         let mut tx = pool.begin().await?;
         sqlx::raw_sql(MIGRATION).execute(&mut *tx).await?;
-        // Others wait here, and must not lose a turn.
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        // Wait until at least one concurrent recorder blocks on the migration lock,
+        // verifying that blocked writers neither fail nor lose a turn on commit.
+        for _ in 0..200 {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM pg_stat_activity \
+                 WHERE datname = current_database() \
+                   AND wait_event_type = 'Lock' \
+                   AND state = 'active'",
+            )
+            .fetch_one(pool)
+            .await?;
+            if waiting > 0 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
         tx.commit().await?;
         done.store(true, Ordering::SeqCst);
         Ok(())
