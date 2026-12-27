@@ -31,7 +31,8 @@
         "name": "monorepo",
         "squash_merge_commit_message": "COMMIT_MESSAGES",
         "squash_merge_commit_title": "PR_TITLE",
-        "visibility": "public"
+        "visibility": "public",
+        "vulnerability_alerts": false
       },
       "shepherdjerred": {
         "allow_auto_merge": true,

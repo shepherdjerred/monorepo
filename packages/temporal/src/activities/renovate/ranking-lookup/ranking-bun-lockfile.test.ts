@@ -1,4 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { isRenovateUpdateEligible } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import { readRenovateAdvisories } from "#activities/renovate/ranking-advisories.ts";
+import { rankLookupTargets } from "#activities/renovate/ranking-assess.ts";
 import { installedVersionEvidence } from "#activities/renovate/ranking-evidence/ranking-lock-evidence.ts";
 import { parseRenovateLookupInventory } from "#activities/renovate/ranking-report.ts";
 import { addBunLockfileUpdates } from "./ranking-bun-lockfile.ts";
@@ -125,12 +128,17 @@ describe("Bun lockfile updates", () => {
     });
   });
 
-  test("chooses an older release when the newest is too young", async () => {
+  test("preserves a waiting newest release for advisory assessment alongside an older aged release", async () => {
     const found = await targets(
       bunReport(dependency("pkg")),
       packument({ "1.0.1": aged, "1.1.0": young }),
     );
-    expect(found.map(({ target }) => target.targetVersion)).toEqual(["1.0.1"]);
+    expect(
+      found.map(({ target, bake }) => [target.targetVersion, bake.state]),
+    ).toEqual([
+      ["1.1.0", "waiting"],
+      ["1.0.1", "ready"],
+    ]);
   });
 
   test("ignores prereleases, deprecations, and releases above latest", async () => {
@@ -265,5 +273,56 @@ describe("Bun lockfile updates", () => {
       },
     );
     expect(JSON.stringify(result.report)).toContain('"newVersion":"1.9.1"');
+  });
+});
+
+describe("Bun lockfile security fast-track", () => {
+  test("preserves a young-only in-range lockfile update for OSV fast-track and gates non-security waiting updates", async () => {
+    const found = await targets(
+      bunReport(dependency("pkg")),
+      packument({ "1.0.0": aged, "1.1.0": young }),
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.bake.state).toBe("waiting");
+
+    const [routine] = rankLookupTargets(found, {
+      advisories: new Map(),
+      releases: new Map(),
+      now,
+    });
+    expect(routine?.bake.state).toBe("waiting");
+    expect(
+      routine !== undefined && isRenovateUpdateEligible(routine, now.getTime()),
+    ).toBe(false);
+
+    const fetchImpl: typeof fetch = Object.assign(
+      async (url: string | Request | URL) => {
+        const href =
+          typeof url === "string"
+            ? url
+            : url instanceof URL
+              ? url.href
+              : url.url;
+        if (href.includes("/v1/vulns/")) {
+          return Response.json({ database_specific: { severity: "CRITICAL" } });
+        }
+        return Response.json({
+          results: [{ vulns: [{ id: "GHSA-lock-crit" }] }, {}],
+        });
+      },
+      { preconnect: fetch.preconnect },
+    );
+    const advisories = await readRenovateAdvisories(found, fetchImpl);
+    const [fastTrack] = rankLookupTargets(found, {
+      advisories,
+      releases: new Map(),
+      now,
+    });
+    expect(fastTrack?.securityAdvisory).toEqual({
+      ids: ["GHSA-lock-crit"],
+      maxSeverity: "CRITICAL",
+      source: "osv",
+    });
+    expect(fastTrack?.bake.state).toBe("ready");
   });
 });

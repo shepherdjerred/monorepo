@@ -3,11 +3,13 @@ import { createRemediationTestGitRepo } from "#activities/remediation/remediatio
 import { RemediationRefusedError } from "#activities/remediation/checkout-changes.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import {
+  buildMainVulnRemediationPrompt,
   countAddressedVulnerabilities,
   isAllowedMainVulnPath,
   remediateMainVulnerabilities,
   verifyMainVulnRemediation,
 } from "./main-vuln-remediation.ts";
+import { filterOutAlreadyOpenPrGroups } from "./vuln/open-pr-dedupe.ts";
 import type { GroupedVulnerability } from "#shared/reports/main-vuln-scan-report.ts";
 
 const FIXABLE_ADVISORY: GroupedVulnerability = {
@@ -483,4 +485,74 @@ test("reports advisories in other files without an agent turn", async () => {
     unresolvedCount: 1,
   });
   expect(remediation.summary).toContain("in a file this job updates");
+});
+
+test("prompt passes --minimum-release-age=0 so fresh CVE fixes bypass the 30-day cooldown", () => {
+  const prompt = buildMainVulnRemediationPrompt([FIXABLE_ADVISORY], 0);
+  expect(prompt).toContain(
+    "bun install --ignore-scripts --minimum-release-age=0",
+  );
+});
+
+test("skips advisories already covered by an open Trivy remediation or Renovate PR", async () => {
+  const filtered = filterOutAlreadyOpenPrGroups(
+    [
+      FIXABLE_ADVISORY,
+      {
+        ...FIXABLE_ADVISORY,
+        vulnerabilityId: "CVE-2026-7777",
+        pkgName: "zod",
+      },
+    ],
+    [
+      {
+        number: 42,
+        title: "chore(deps): update dependency left-pad to v1.3.1",
+        headRef: "renovate/left-pad-1.x",
+        htmlUrl: "https://github.com/shepherdjerred/monorepo/pull/42",
+      },
+    ],
+  );
+  expect(filtered.remaining.map((g) => g.pkgName)).toEqual(["zod"]);
+  expect(filtered.skippedPrUrls).toEqual([
+    "https://github.com/shepherdjerred/monorepo/pull/42",
+  ]);
+
+  const agentTurn = vi.fn();
+  const remediation = await remediateMainVulnerabilities(
+    {
+      repoSha: "a".repeat(40),
+      observedAt: "2026-12-26T00:00:00.000Z",
+      command: "trivy",
+      exitCode: 0,
+      excerpt: "",
+      vulnerabilities: [
+        {
+          vulnerabilityId: "CVE-2026-1234",
+          pkgName: "left-pad",
+          installedVersion: "1.3.0",
+          fixedVersion: "1.3.1",
+          severity: "CRITICAL",
+          target: "bun.lock",
+          source: "fs",
+        },
+      ],
+    },
+    {
+      runAgentTurn: agentTurn,
+      isRemediationEnabled: () => Promise.resolve(true),
+      listOpenPrs: async () => [
+        {
+          number: 99,
+          title: "fix(deps): remediate Trivy HIGH/CRITICAL advisories",
+          headRef: "automation/vuln-remediation-12345678",
+          htmlUrl: "https://github.com/shepherdjerred/monorepo/pull/99",
+          body: "Upgrades left-pad to 1.3.1 for CVE-2026-1234.",
+        },
+      ],
+    },
+  );
+  expect(agentTurn).not.toHaveBeenCalled();
+  expect(remediation.outcome).toBe("no-changes");
+  expect(remediation.summary).toContain("pull/99");
 });

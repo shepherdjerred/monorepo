@@ -52,6 +52,7 @@ export const INCIDENT_SYSTEMS = [
   "storage",
   "databases",
   "mail",
+  "security",
   "other",
 ] as const;
 export const IncidentSystemSchema = z.enum(INCIDENT_SYSTEMS);
@@ -73,6 +74,7 @@ export const INCIDENT_SYSTEM_LABELS: Readonly<Record<IncidentSystem, string>> =
     storage: "Storage",
     databases: "Databases",
     mail: "Mail",
+    security: "Security",
     other: "Other",
   };
 
@@ -404,26 +406,22 @@ const Revisioned = { ...Mutation, expectedRevision: z.number().int().min(0) };
 export const PostUpdateInputSchema = z
   .object({ ...Revisioned, body: Note })
   .strict();
-export const ChangeStatusInputSchema = z
-  .object({
-    ...Revisioned,
-    status: IncidentStatusSchema,
-    note: Note.optional(),
-  })
-  .strict();
-export const EditIncidentInputSchema = z
-  .object({
-    ...Revisioned,
-    title: z.string().min(3).max(200).optional(),
-    summary: z.string().max(20_000).optional(),
-    impact: z.string().max(5000).nullable().optional(),
-    severity: IncidentSeveritySchema.optional(),
-    systems: z.array(IncidentSystemSchema).min(1).optional(),
-    components: z.array(z.string().min(1).max(100)).optional(),
-    exitCondition: z.string().min(3).max(5000).optional(),
-    suspect: IncidentSuspectSchema.nullable().optional(),
-  })
-  .strict();
+export const ChangeStatusInputSchema = z.strictObject({
+  ...Revisioned,
+  status: IncidentStatusSchema,
+  note: Note.optional(),
+});
+export const EditIncidentInputSchema = z.strictObject({
+  ...Revisioned,
+  title: z.string().min(3).max(200).optional(),
+  summary: z.string().max(20_000).optional(),
+  impact: z.string().max(5000).nullable().optional(),
+  severity: IncidentSeveritySchema.optional(),
+  systems: z.array(IncidentSystemSchema).min(1).optional(),
+  components: z.array(z.string().min(1).max(100)).optional(),
+  exitCondition: z.string().min(3).max(5000).optional(),
+  suspect: IncidentSuspectSchema.nullable().optional(),
+});
 export const AddLinkInputSchema = z
   .object({ ...Mutation, link: IncidentLinkInputSchema })
   .strict();
@@ -438,15 +436,13 @@ export const JoinInputSchema = z
  * `dispatch: true` takes a short lease instead of command, returning a one-time
  * token for the agent session the caller is about to spawn.
  */
-export const TakeCommandInputSchema = z
-  .object({
-    ...Mutation,
-    expectedRevision: z.number().int().nonnegative().optional(),
-    dispatch: z.boolean().default(false),
-    force: z.boolean().default(false),
-    note: Note.optional(),
-  })
-  .strict();
+export const TakeCommandInputSchema = z.strictObject({
+  ...Mutation,
+  expectedRevision: z.number().int().nonnegative().optional(),
+  dispatch: z.boolean().default(false),
+  force: z.boolean().default(false),
+  note: Note.optional(),
+});
 export const TakeCommandResultSchema = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("owned"), incident: IncidentSummarySchema }),
   z.object({
@@ -481,14 +477,12 @@ export const ClaimDispatchInputSchema = z
 export const ReleaseDispatchInputSchema = z
   .object({ ...Mutation, dispatchToken: z.string().min(16), reason: Note })
   .strict();
-export const HandoffInputSchema = z
-  .object({
-    ...Revisioned,
-    /** Actor key, or null to release command. */
-    to: z.string().min(3).max(200).nullable(),
-    note: Note.optional(),
-  })
-  .strict();
+export const HandoffInputSchema = z.strictObject({
+  ...Revisioned,
+  /** Actor key, or null to release command. */
+  to: z.string().min(3).max(200).nullable(),
+  note: Note.optional(),
+});
 export const ResolveInputSchema = z
   .object({ ...Revisioned, note: Note, force: z.boolean().default(false) })
   .strict();

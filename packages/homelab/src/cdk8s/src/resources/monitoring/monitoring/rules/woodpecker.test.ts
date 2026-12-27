@@ -21,6 +21,10 @@ import {
   CI_WORKSPACE_REAPER_GRACE_SECONDS,
   getWoodpeckerRuleGroups,
 } from "./woodpecker.ts";
+import {
+  CI_TRIVY_DB_REFRESH_ACTIVITY,
+  TRIVY_DB_REFRESH_STALE_SECONDS,
+} from "./woodpecker/trivy-db.ts";
 
 const groups = getWoodpeckerRuleGroups();
 
@@ -359,6 +363,26 @@ describe("Woodpecker CI I/O informational alerts", () => {
     );
     expect(CI_WORKSPACE_REAP_ACTIVITY).toBe("ci-workspace-reap");
     expect(rule.labels?.["severity"]).toBe("warning");
+  });
+
+  it("flags a Trivy DB refresh that has not succeeded in 18 hours", () => {
+    const rule = alertRule("TrivyDbRefreshStale");
+    const expression = ruleExpression(rule);
+    expect(CI_TRIVY_DB_REFRESH_ACTIVITY).toBe("ci-trivy-db-refresh");
+    expect(TRIVY_DB_REFRESH_STALE_SECONDS).toBe(18 * 60 * 60);
+    expect(expression).toContain(
+      `maintenance_job="${CI_TRIVY_DB_REFRESH_ACTIVITY}"`,
+    );
+    expect(expression).toContain(`> ${String(TRIVY_DB_REFRESH_STALE_SECONDS)}`);
+    expect(expression).toContain(
+      "kubernetes_maintenance_last_success_timestamp_seconds",
+    );
+    expect(rule.for).toBe("1m");
+    expect(rule.labels).toEqual({
+      severity: "warning",
+      category: "ci",
+      namespace: "woodpecker-ci",
+    });
   });
 
   it("keeps the CI I/O alerts as non-paging informational telemetry", () => {

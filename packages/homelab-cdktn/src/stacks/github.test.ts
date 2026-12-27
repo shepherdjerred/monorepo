@@ -49,6 +49,7 @@ test("the active App has only an update exception on PRs and cannot skip any che
   };
   expect(active["github_repository"]?.["monorepo"]).toMatchObject({
     allow_auto_merge: false,
+    vulnerability_alerts: false,
   });
   expect(active["github_repository"]?.["shepherdjerred"]).toMatchObject({
     allow_auto_merge: true,

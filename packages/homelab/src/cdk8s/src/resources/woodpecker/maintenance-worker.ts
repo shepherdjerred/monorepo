@@ -15,6 +15,7 @@ import {
 } from "cdk8s-plus-31";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { createMaintenanceSecretMounts } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/maintenance/docker-config.ts";
 import {
   CI_NODE_HOSTNAME,
   ciNodeTaintedNode,
@@ -166,11 +167,7 @@ function kometaSecretFileEnvironment() {
 export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
   const config = createKometaConfig(chart);
   const secrets = createKometaSecrets(chart);
-  const turboCacheSecret = Secret.fromSecretName(
-    chart,
-    "temporal-maintenance-turbo-cache-secret",
-    "ci-turbo-cache-credentials",
-  );
+  const secretMounts = createMaintenanceSecretMounts(chart, NAMESPACE);
   const bunCache = Volume.fromPersistentVolumeClaim(
     chart,
     "temporal-maintenance-bun-cache-volume",
@@ -260,12 +257,6 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
     "temporal-maintenance-kometa-tmdb-volume",
     secrets.credentials,
     { items: { TMDB_API_KEY: { path: "tmdb-api-key" } } },
-  );
-  const turboCacheTokenVolume = Volume.fromSecret(
-    chart,
-    "temporal-maintenance-turbo-cache-token-volume",
-    turboCacheSecret,
-    { items: { TURBO_TOKEN: { path: "token" } } },
   );
 
   const worker = new FirstPartyWorker(chart, "temporal-maintenance-workload", {
@@ -379,9 +370,7 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
           ...temporalErrorReportingEnvironment(),
           HOME: EnvValue.fromValue("/tmp"),
           ...kometaSecretFileEnvironment(),
-          TURBO_CACHE_TOKEN_FILE: EnvValue.fromValue(
-            "/run/secrets/turbo-cache/token",
-          ),
+          ...secretMounts.envVariables,
         },
         volumeMounts: [
           { path: WOODPECKER_BUN_CACHE_PATH, volume: bunCache },
@@ -404,11 +393,7 @@ export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
             volume: tmdbSecretVolume,
             readOnly: true,
           },
-          {
-            path: "/run/secrets/turbo-cache",
-            volume: turboCacheTokenVolume,
-            readOnly: true,
-          },
+          ...secretMounts.volumeMounts,
           {
             path: "/tmp",
             volume: Volume.fromEmptyDir(

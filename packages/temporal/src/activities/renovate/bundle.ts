@@ -169,6 +169,7 @@ async function collectOfferedCandidates(input: {
   reservedPaths: ReadonlySet<string>;
   repo: BundleRepository;
   which: (command: string) => string | null;
+  now: number;
   dispositions: RenovateBundleDisposition[];
 }): Promise<RankedRenovateUpdate[]> {
   const offered: RankedRenovateUpdate[] = [];
@@ -179,7 +180,7 @@ async function collectOfferedCandidates(input: {
     );
     if (
       !changesRootManifest &&
-      offered.some((other) => !canBundleTogether(other, candidate))
+      offered.some((other) => !canBundleTogether(other, candidate, input.now))
     )
       continue;
     const reserved = candidateReservedPaths(candidate, input.repo.trackedPaths);
@@ -284,26 +285,24 @@ async function tryBundle<E extends ProposedBundleEvidence>(
   let bundle: E & BundleSelection;
   try {
     signal.throwIfAborted();
+    const gitCloneArgs = [
+      "git",
+      "clone",
+      "--depth",
+      "1",
+      "--branch",
+      "main",
+      "--no-tags",
+      "--",
+      REPO_URL,
+      workspace.repoDir,
+    ];
     await (deps.cloneRepo === undefined
-      ? commandRunner(
-          [
-            "git",
-            "clone",
-            "--depth",
-            "1",
-            "--branch",
-            "main",
-            "--no-tags",
-            "--",
-            REPO_URL,
-            workspace.repoDir,
-          ],
-          {
-            cwd: workspace.tempDir,
-            redactOutput: true,
-            operation: "renovate-bundle-clone",
-          },
-        )
+      ? commandRunner(gitCloneArgs, {
+          cwd: workspace.tempDir,
+          redactOutput: true,
+          operation: "renovate-bundle-clone",
+        })
       : deps.cloneRepo(workspace.repoDir, {
           signal,
           tempDir: workspace.tempDir,
@@ -345,6 +344,7 @@ async function tryBundle<E extends ProposedBundleEvidence>(
       reservedPaths,
       repo,
       which: deps.which ?? Bun.which,
+      now,
       dispositions,
     });
     const anchor = offered[0];
@@ -352,7 +352,7 @@ async function tryBundle<E extends ProposedBundleEvidence>(
 
     const rawChoice = await runTurn({
       repoDir: workspace.repoDir,
-      prompt: choicePrompt(offered, input.enrichmentByCandidate),
+      prompt: choicePrompt(offered, input.enrichmentByCandidate, now),
       signal,
     });
     try {

@@ -2,6 +2,12 @@ import {
   botCloneCacheDir,
   rootInstallWithoutHooks,
 } from "#activities/bot-clone.ts";
+import { createPullRequestToken } from "#lib/github-app-token.ts";
+import {
+  fetchOpenMonorepoPrs,
+  filterOutAlreadyOpenPrGroups,
+  type OpenRemediationPr,
+} from "./vuln/open-pr-dedupe.ts";
 import {
   runCodexPrRemediation,
   type CodexPrRemediationDependencies,
@@ -46,13 +52,18 @@ export function isAllowedMainVulnPath(path: string): boolean {
   );
 }
 
-/** Advisories in Cargo, Go and Python files are reported without a proposal. */
+/** Advisories in Cargo, Go, Python, or container images are reported without a proposal. */
 function isProposable(group: GroupedVulnerability): boolean {
   return (
+    group.source !== "image" &&
     group.fixedVersion !== undefined &&
     group.targets.every((target) => isAllowedMainVulnPath(target))
   );
 }
+
+export type MainVulnRemediationDependencies = CodexPrRemediationDependencies & {
+  listOpenPrs?: () => Promise<readonly OpenRemediationPr[]>;
+};
 
 export function buildMainVulnRemediationPrompt(
   fixableGroups: readonly GroupedVulnerability[],
@@ -75,7 +86,7 @@ export function buildMainVulnRemediationPrompt(
     "",
     "Instructions:",
     "1. Upgrade affected dependencies and pins to `>= fixedVersion` across the reported target manifests/lockfiles.",
-    "2. This is a single Bun workspace with one root `bun.lock`: edit `package.json`, then run `bun install --ignore-scripts` at the repository root. NEVER use npm, yarn, pnpm, or per-package lockfiles.",
+    "2. This is a single Bun workspace with one root `bun.lock`: edit `package.json`, then run `bun install --ignore-scripts --minimum-release-age=0` at the repository root. NEVER use npm, yarn, pnpm, or per-package lockfiles.",
     "3. One edit of any other kind refuses the whole proposal. The accepted edits are:",
     "   - a higher version of an existing dependency in a `package.json`, for the same package (keep an `npm:` alias);",
     "   - a new or higher plain version in `overrides` of the root `package.json`. Use this for transitive packages and for packages whose version is `catalog:`, and leave the root `catalog` as it is;",
@@ -276,11 +287,11 @@ export async function verifyMainVulnRemediation(input: {
 
 export async function remediateMainVulnerabilities(
   scanResult: MainVulnScanResult,
-  deps: CodexPrRemediationDependencies = {},
+  deps: MainVulnRemediationDependencies = {},
 ): Promise<ReportRemediationV1> {
   const allGroups = groupVulnerabilities(scanResult.vulnerabilities);
-  const fixableGroups = allGroups.filter((group) => isProposable(group));
-  if (fixableGroups.length === 0) {
+  const proposableGroups = allGroups.filter((group) => isProposable(group));
+  if (proposableGroups.length === 0) {
     return {
       outcome: "no-changes",
       changedFiles: [],
@@ -291,6 +302,33 @@ export async function remediateMainVulnerabilities(
     };
   }
 
+  let openPrs: readonly OpenRemediationPr[] = [];
+  try {
+    openPrs = await (deps.listOpenPrs?.() ??
+      fetchOpenMonorepoPrs(deps.mintGitHubToken ?? createPullRequestToken));
+  } catch (error: unknown) {
+    console.warn(
+      JSON.stringify({
+        level: "warning",
+        component: "main-vuln-remediation",
+        msg: "Failed to list open PRs for deduplication; proceeding with remediation",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
+
+  const { remaining: fixableGroups, skippedPrUrls } =
+    filterOutAlreadyOpenPrGroups(proposableGroups, openPrs);
+  if (fixableGroups.length === 0) {
+    return {
+      outcome: "no-changes",
+      changedFiles: [],
+      resolvedCount: 0,
+      unresolvedCount: allGroups.length,
+      summary: `Skipped duplicate remediation PR; open PR(s) already cover active advisories: ${skippedPrUrls.join(", ")}`,
+    };
+  }
+
   const omittedCount = allGroups.length - fixableGroups.length;
   return runCodexPrRemediation(
     {
@@ -298,7 +336,7 @@ export async function remediateMainVulnerabilities(
       callSite: "main-vuln-remediation",
       failureTypePrefix: "MainVulnRemediation",
       prTitle: "fix(deps): remediate Trivy HIGH/CRITICAL advisories",
-      prWhy: `Weekly \`main-vuln-scan-weekly\` reported ${String(fixableGroups.length)} fixable HIGH/CRITICAL advisory groups on \`main@${scanResult.repoSha.slice(0, 12)}\`.`,
+      prWhy: `Daily \`main-vuln-scan-weekly\` reported ${String(fixableGroups.length)} fixable HIGH/CRITICAL advisory groups on \`main@${scanResult.repoSha.slice(0, 12)}\`.`,
       prWhat:
         "Upgraded affected dependency pins and lockfiles to patched versions (`autoMerge: false` for human review). Builds and type checks of this proposal run only in the merge CI. Advisories in Cargo, Go and Python files are reported without a proposal.",
       prompt: buildMainVulnRemediationPrompt(fixableGroups, omittedCount),

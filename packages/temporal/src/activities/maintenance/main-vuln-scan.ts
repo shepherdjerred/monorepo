@@ -4,14 +4,17 @@ import {
   spawnMaintenanceCommandCapturingStdout,
   type MaintenanceCommandHooks,
 } from "./maintenance.ts";
+import { maintenanceCommandEnvironment } from "./commands/maintenance-commands.ts";
 import {
   mainRepositoryScanCommand,
   withMainRepositoryScan,
 } from "./main-repository-scan.ts";
 import type {
+  ClusterImageRef,
   MainVulnScanResult,
   MainVulnScanVulnerability,
 } from "#shared/reports/main-vuln-scan-report.ts";
+
 /**
  * The warm Trivy database PVC mounted into the maintenance worker — kept fresh
  * every six hours by `ci-trivy-db-refresh`, which is why the scan runs
@@ -19,7 +22,9 @@ import type {
  * database per run on an unscoped worker.
  */
 const TRIVY_CACHE_DIR = "/woodpecker/trivy-db";
+const TRIVY_DB_METADATA_PATH = `${TRIVY_CACHE_DIR}/db/metadata.json`;
 const EXCERPT_LIMIT = 2000;
+const IMAGE_SCAN_CACHE_MAX_ENTRIES = 500;
 
 /**
  * Minimal schema for the slice of Trivy's JSON report this scan consumes.
@@ -61,8 +66,21 @@ const TrivyReportSchema = z.object({
   Results: z.array(TrivyResultSchema).optional(),
 });
 
+const TrivyDbMetadataSchema = z.object({
+  UpdatedAt: z.string().min(1),
+});
+
+export type ParseTrivyReportMetadata = {
+  readonly source?: "fs" | "image";
+  readonly imageDigest?: string;
+  readonly imageRepo?: string;
+};
+
 /** Pure: Trivy JSON text → typed HIGH/CRITICAL vulnerability list. */
-export function parseTrivyReport(json: string): MainVulnScanVulnerability[] {
+export function parseTrivyReport(
+  json: string,
+  metadata?: ParseTrivyReportMetadata,
+): MainVulnScanVulnerability[] {
   const report = TrivyReportSchema.parse(JSON.parse(json));
   return (report.Results ?? []).flatMap((result) =>
     (result.Vulnerabilities ?? []).map((vulnerability) => ({
@@ -80,6 +98,13 @@ export function parseTrivyReport(json: string): MainVulnScanVulnerability[] {
       ...(vulnerability.PrimaryURL === undefined
         ? {}
         : { primaryUrl: vulnerability.PrimaryURL }),
+      ...(metadata?.source === undefined ? {} : { source: metadata.source }),
+      ...(metadata?.imageDigest === undefined
+        ? {}
+        : { imageDigest: metadata.imageDigest }),
+      ...(metadata?.imageRepo === undefined
+        ? {}
+        : { imageRepo: metadata.imageRepo }),
     })),
   );
 }
@@ -91,10 +116,13 @@ export function buildScanExcerpt(
   if (vulnerabilities.length === 0) {
     return "0 HIGH/CRITICAL vulnerabilities";
   }
-  const lines = vulnerabilities.map(
-    (vulnerability) =>
-      `${vulnerability.severity} ${vulnerability.vulnerabilityId} ${vulnerability.pkgName}@${vulnerability.installedVersion} (${vulnerability.target})`,
-  );
+  const lines = vulnerabilities.map((vulnerability) => {
+    const location =
+      vulnerability.source === "image" && vulnerability.imageRepo !== undefined
+        ? `${vulnerability.imageRepo}:${vulnerability.target}`
+        : vulnerability.target;
+    return `${vulnerability.severity} ${vulnerability.vulnerabilityId} ${vulnerability.pkgName}@${vulnerability.installedVersion} (${location})`;
+  });
   return [`${String(vulnerabilities.length)} HIGH/CRITICAL:`, ...lines]
     .join("\n")
     .slice(0, EXCERPT_LIMIT);
@@ -119,16 +147,210 @@ const TRIVY_SCAN_COMMAND = [
   ".",
 ] as const;
 
+/** Pure: constructs the `trivy image` command for a single running cluster image. */
+export function buildTrivyImageScanCommand(
+  image: ClusterImageRef,
+  cacheDir = TRIVY_CACHE_DIR,
+): readonly string[] {
+  return [
+    "trivy",
+    "image",
+    "--image-src",
+    "remote",
+    "--format",
+    "json",
+    "--skip-db-update",
+    "--cache-dir",
+    cacheDir,
+    "--scanners",
+    "vuln",
+    "--severity",
+    "HIGH,CRITICAL",
+    "--pkg-types",
+    image.isFirstParty ? "os" : "os,library",
+    image.imageRef,
+  ];
+}
+
+export function imageScanCacheKey(
+  image: ClusterImageRef,
+  trivyDbUpdatedAt: string,
+): string {
+  const pkgTypes = image.isFirstParty ? "os" : "os,library";
+  return `${image.digest}::${trivyDbUpdatedAt}::${pkgTypes}`;
+}
+
+export async function readTrivyDbUpdatedAt(
+  metadataPath = TRIVY_DB_METADATA_PATH,
+): Promise<string> {
+  try {
+    const file = Bun.file(metadataPath);
+    if (!(await file.exists())) {
+      return "unknown";
+    }
+    const parsed = TrivyDbMetadataSchema.safeParse(
+      JSON.parse(await file.text()),
+    );
+    return parsed.success ? parsed.data.UpdatedAt : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+const inMemoryImageScanCache = new Map<string, MainVulnScanVulnerability[]>();
+
+function rememberImageScan(
+  cache: Map<string, MainVulnScanVulnerability[]>,
+  key: string,
+  vulnerabilities: MainVulnScanVulnerability[],
+): void {
+  if (cache.size >= IMAGE_SCAN_CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) {
+      cache.delete(oldest);
+    }
+  }
+  cache.set(key, vulnerabilities);
+}
+
+export type ScanClusterImagesDependencies = {
+  readonly runImageScan?: (
+    commandArgs: readonly string[],
+    env: Record<string, string>,
+  ) => Promise<{ stdout: string; exitCode: number }>;
+  readonly cache?: Map<string, MainVulnScanVulnerability[]>;
+  readonly trivyDbUpdatedAt?: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+};
+
+function deduplicateClusterImages(
+  clusterImages: readonly ClusterImageRef[],
+): ClusterImageRef[] {
+  const deduped = new Map<string, ClusterImageRef>();
+  for (const image of clusterImages) {
+    if (!deduped.has(image.digest)) {
+      deduped.set(image.digest, image);
+    }
+  }
+  return [...deduped.values()];
+}
+
+function buildImageCommandEnv(
+  sourceEnv: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  const dockerConfig = sourceEnv["DOCKER_CONFIG"]?.trim();
+  return maintenanceCommandEnvironment(
+    dockerConfig === undefined || dockerConfig === ""
+      ? {}
+      : { DOCKER_CONFIG: dockerConfig },
+  );
+}
+
+async function scanSingleClusterImage(params: {
+  readonly image: ClusterImageRef;
+  readonly trivyDbUpdatedAt: string;
+  readonly cache: Map<string, MainVulnScanVulnerability[]>;
+  readonly commandEnv: Record<string, string>;
+  readonly runImageScan: (
+    commandArgs: readonly string[],
+    env: Record<string, string>,
+  ) => Promise<{ stdout: string; exitCode: number }>;
+}): Promise<{
+  vulnerabilities: MainVulnScanVulnerability[];
+  scanned: boolean;
+  warning?: string;
+}> {
+  const key = imageScanCacheKey(params.image, params.trivyDbUpdatedAt);
+  const cached = params.cache.get(key);
+  if (cached !== undefined) {
+    return { vulnerabilities: cached, scanned: true };
+  }
+  try {
+    const commandArgs = buildTrivyImageScanCommand(params.image);
+    const scan = await params.runImageScan(commandArgs, params.commandEnv);
+    const parsed = parseTrivyReport(scan.stdout, {
+      source: "image",
+      imageDigest: params.image.digest,
+      imageRepo: params.image.repository,
+    });
+    rememberImageScan(params.cache, key, parsed);
+    return { vulnerabilities: parsed, scanned: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      vulnerabilities: [],
+      scanned: false,
+      warning: `Image scan skipped for ${params.image.repository}@${params.image.digest.slice(0, 19)}: ${message.slice(0, 200)}`,
+    };
+  }
+}
+
+export async function scanClusterImages(
+  clusterImages: readonly ClusterImageRef[],
+  hooks?: MaintenanceCommandHooks,
+  deps: ScanClusterImagesDependencies = {},
+): Promise<{
+  vulnerabilities: MainVulnScanVulnerability[];
+  scannedImageCount: number;
+  warnings: string[];
+}> {
+  if (clusterImages.length === 0) {
+    return { vulnerabilities: [], scannedImageCount: 0, warnings: [] };
+  }
+
+  const trivyDbUpdatedAt =
+    deps.trivyDbUpdatedAt ?? (await readTrivyDbUpdatedAt());
+  const cache = deps.cache ?? inMemoryImageScanCache;
+  const commandEnv = buildImageCommandEnv(deps.env ?? Bun.env);
+  const runImageScan =
+    deps.runImageScan ??
+    ((commandArgs: readonly string[], env: Record<string, string>) =>
+      spawnMaintenanceCommandCapturingStdout(
+        {
+          kind: "main-vuln-scan",
+          command: commandArgs,
+          cwd: "/tmp",
+          env,
+          secretValues: [],
+        },
+        hooks ?? maintenanceActivityHooks(),
+      ));
+
+  const vulnerabilities: MainVulnScanVulnerability[] = [];
+  const warnings: string[] = [];
+  let scannedImageCount = 0;
+
+  for (const image of deduplicateClusterImages(clusterImages)) {
+    const outcome = await scanSingleClusterImage({
+      image,
+      trivyDbUpdatedAt,
+      cache,
+      commandEnv,
+      runImageScan,
+    });
+    vulnerabilities.push(...outcome.vulnerabilities);
+    if (outcome.scanned) scannedImageCount += 1;
+    if (outcome.warning !== undefined) warnings.push(outcome.warning);
+  }
+
+  return { vulnerabilities, scannedImageCount, warnings };
+}
+
+export type ScanMainForVulnerabilitiesInput = {
+  readonly clusterImages?: readonly ClusterImageRef[];
+};
+
 /**
  * Shallow-clones current `main` (the repo is public — no credentials) and runs
  * a Trivy filesystem scan for HIGH/CRITICAL vulnerabilities against the warm
- * Woodpecker Trivy database. The clone's own `.trivyignore` applies
- * automatically because the scan runs from the clone root.
+ * Woodpecker Trivy database. When `clusterImages` are supplied, also scans each
+ * unique running cluster image with `trivy image --image-src remote`.
  *
  * Runs on the maintenance queue: that worker mounts the warm DB PVC, and its
  * single activity slot cannot race the six-hourly DB refresh writer.
  */
 async function scanMainForVulnerabilities(
+  input?: ScanMainForVulnerabilitiesInput,
   hooks: MaintenanceCommandHooks = maintenanceActivityHooks(),
 ): Promise<MainVulnScanResult> {
   return withMainRepositoryScan(
@@ -143,7 +365,15 @@ async function scanMainForVulnerabilities(
         ),
         hooks,
       );
-      const vulnerabilities = parseTrivyReport(scan.stdout);
+      const fsVulnerabilities = parseTrivyReport(scan.stdout, { source: "fs" });
+      const imageScan = await scanClusterImages(
+        input?.clusterImages ?? [],
+        hooks,
+      );
+      const vulnerabilities = [
+        ...fsVulnerabilities,
+        ...imageScan.vulnerabilities,
+      ];
       return {
         observedAt: new Date().toISOString(),
         repoSha,
@@ -151,14 +381,22 @@ async function scanMainForVulnerabilities(
         exitCode: scan.exitCode,
         vulnerabilities,
         excerpt: buildScanExcerpt(vulnerabilities),
+        ...(imageScan.scannedImageCount === 0
+          ? {}
+          : { scannedImageCount: imageScan.scannedImageCount }),
+        ...(imageScan.warnings.length === 0
+          ? {}
+          : { warnings: imageScan.warnings }),
       };
     },
   );
 }
 
 export const mainVulnScanActivities = {
-  async scanMainForVulnerabilities(): Promise<MainVulnScanResult> {
-    return scanMainForVulnerabilities();
+  async scanMainForVulnerabilities(
+    input?: ScanMainForVulnerabilitiesInput,
+  ): Promise<MainVulnScanResult> {
+    return scanMainForVulnerabilities(input);
   },
 };
 
