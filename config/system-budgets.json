@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 106287,
-        "modules": 517,
-        "transitivePairs": 7903,
+        "sourceLines": 105884,
+        "modules": 514,
+        "transitivePairs": 7862,
         "edgesPerModule": 2.93,
-        "exports": 2795,
+        "exports": 2788,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 25
       },
-      "reason": "Requirement: add `toolkit llm keys` plan/reconcile commands to manage gateway virtual keys and budgets declaratively. Reuse: imports @shepherdjerred/llm-policy so CLI and Hub share one desired-state planner rather than duplicating diff logic. Deleted in exchange: replaces manual ad-hoc gateway admin curl/SQL key provisioning; no existing toolkit command performed key reconciliation."
+      "reason": "Requirement: add `toolkit llm keys` plan/reconcile commands to manage gateway virtual keys and budgets declaratively. Reuse: imports @shepherdjerred/llm-policy so CLI and Hub share one desired-state planner, gateway admin client, and 1Password secret-vault writer, and reuses quotaPaths/adminToken in llm-quotas.ts. Deleted in exchange: deleted packages/toolkit/src/lib/llm/quotas.ts (moving gateway quota admin HTTP calls into @shepherdjerred/llm-policy/quotas) and kept the keys runner and secret-vault writer out of toolkit, reducing toolkit modules (515 -> 514) and transitivePairs."
     },
     "packages/tracker": {
       "mode": "growing",

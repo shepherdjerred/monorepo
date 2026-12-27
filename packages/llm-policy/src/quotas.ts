@@ -1,13 +1,11 @@
-import { assertTrustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
-import { DEFAULT_GATEWAY_ADMIN_URL } from "#lib/llm/proxy-env.ts";
-
 export type QuotaFetch = (
   input: string,
   init: RequestInit,
 ) => Promise<Response>;
 
-type QuotaRequest = {
+export type QuotaRequest = {
   readonly adminUrl?: string | undefined;
+  readonly trustedOrigin: (adminUrl: string) => string;
   readonly token: string;
   readonly fetchImpl?: QuotaFetch | undefined;
 };
@@ -17,20 +15,15 @@ function fetchQuotas(
   options: QuotaRequest,
   init: { readonly method: "GET" } | { readonly method: "POST"; body: string },
 ): Promise<Response> {
-  assertTrustedGatewayOrigin(options.adminUrl ?? DEFAULT_GATEWAY_ADMIN_URL);
-  return (options.fetchImpl ?? fetch)(
-    `${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1/quotas`,
-    {
-      ...init,
-      redirect: "error",
-      headers: {
-        authorization: `Bearer ${options.token}`,
-        ...(init.method === "POST"
-          ? { "content-type": "application/json" }
-          : {}),
-      },
+  const origin = options.trustedOrigin(options.adminUrl ?? "");
+  return (options.fetchImpl ?? fetch)(`${origin}/admin/v1/quotas`, {
+    ...init,
+    redirect: "error",
+    headers: {
+      authorization: `Bearer ${options.token}`,
+      ...(init.method === "POST" ? { "content-type": "application/json" } : {}),
     },
-  );
+  });
 }
 
 async function readError(response: Response): Promise<string> {

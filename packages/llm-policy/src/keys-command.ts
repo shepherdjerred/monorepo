@@ -1,29 +1,18 @@
 import { parseArgs } from "node:util";
-import { VIRTUAL_KEYS_DESIRED_STATE } from "@shepherdjerred/llm-policy";
-import type { LiveVirtualKeysState } from "@shepherdjerred/llm-policy/live";
+import { VIRTUAL_KEYS_DESIRED_STATE } from "./index.ts";
+import type { LiveVirtualKeysState } from "./live.ts";
 import {
   hasPendingChanges,
   planVirtualKeys,
   type VirtualKeysPlan,
-} from "@shepherdjerred/llm-policy/plan";
-import type { VirtualKeysDesiredState } from "@shepherdjerred/llm-policy/schema";
-import { openSecretVault } from "#lib/llm/credential-writes.ts";
-import { resolveCredentialValues } from "#lib/credentials.ts";
-import { trustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
+} from "./plan.ts";
+import type { VirtualKeysDesiredState } from "./schema.ts";
 import {
   openGatewayAdmin,
   type GatewayAdmin,
   type GatewayFetch,
-} from "@shepherdjerred/llm-policy/gateway-admin";
-import {
-  gatewayProxyStatus,
-  resolveGatewayProxyPaths,
-  type GatewayProxyPaths,
-} from "#lib/llm/proxy-env.ts";
-import {
-  formatVirtualKeysPlan,
-  legacyLine,
-} from "@shepherdjerred/llm-policy/virtual-keys-format";
+} from "./gateway-admin.ts";
+import { formatVirtualKeysPlan, legacyLine } from "./virtual-keys-format.ts";
 import {
   applyVirtualKeysPlan,
   prune,
@@ -31,7 +20,7 @@ import {
   pruneTargets,
   readLiveVirtualKeys,
   type OpenVault,
-} from "@shepherdjerred/llm-policy/virtual-keys";
+} from "./virtual-keys.ts";
 
 const KEYS_HELP = `
 toolkit llm keys — compare the declared gateway virtual keys with the live ones
@@ -57,43 +46,16 @@ key's secret goes straight to its 1Password item and is never printed. reconcile
 also names each live declared key that has no 1Password item.
 `.trim();
 
-export type KeysCommandDeps = {
-  readonly paths?: GatewayProxyPaths | undefined;
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-  readonly platform?: NodeJS.Platform | undefined;
+export type RunKeysCommandOptions = {
+  readonly resolveAdminUrl: () => Promise<string>;
+  readonly trustedOrigin: (adminUrl: string) => string;
+  readonly resolveAdminToken: () => Promise<string>;
+  readonly openVault: OpenVault;
   readonly fetchImpl?: GatewayFetch | undefined;
-  readonly stdout?: ((line: string) => void) | undefined;
-  readonly adminToken?: string | undefined;
+  readonly stdout: (line: string) => void;
   readonly desired?: VirtualKeysDesiredState | undefined;
-  readonly openVault?: OpenVault | undefined;
   readonly sleep?: ((ms: number) => Promise<void>) | undefined;
 };
-
-async function adminToken(): Promise<string> {
-  const values = await resolveCredentialValues(["LLM_GATEWAY_ADMIN_TOKEN"]);
-  const token = values["LLM_GATEWAY_ADMIN_TOKEN"];
-  if (token === undefined || token.length === 0) {
-    throw new Error("LLM gateway admin token is empty.");
-  }
-  return token;
-}
-
-async function connect(deps: KeysCommandDeps): Promise<GatewayAdmin> {
-  const status = await gatewayProxyStatus({
-    paths:
-      deps.paths ??
-      resolveGatewayProxyPaths({ platform: deps.platform, env: deps.env }),
-    env: deps.env,
-  });
-  const given = deps.adminToken;
-  return openGatewayAdmin({
-    adminUrl: status.adminUrl,
-    trustedOrigin: trustedGatewayOrigin,
-    token: given === undefined ? adminToken : () => Promise.resolve(given),
-    fetchImpl: deps.fetchImpl,
-    sleep: deps.sleep,
-  });
-}
 
 /** A list that could not be read is an error, never an empty list. */
 async function readLive(admin: GatewayAdmin): Promise<LiveVirtualKeysState> {
@@ -210,33 +172,35 @@ const NOTHING_UNDECLARED = {
   undeclaredSharedBudgets: [],
 };
 
-export async function handleKeys(
+export async function runKeysCommand(
   args: readonly string[],
-  deps: KeysCommandDeps,
+  options: RunKeysCommandOptions,
 ): Promise<void> {
-  const report =
-    deps.stdout ??
-    ((line: string) => {
-      console.log(line);
-    });
-  const options = parseKeysArgs(args);
-  if (options.help) {
+  const report = options.stdout;
+  const parsed = parseKeysArgs(args);
+  if (parsed.help) {
     report(KEYS_HELP);
     return;
   }
-  const declared = deps.desired ?? VIRTUAL_KEYS_DESIRED_STATE;
-  const limited = options.only.length > 0;
-  const desired = limited ? limitTo(declared, options.only) : declared;
-  if (limited && options.action === "reconcile") refuseBlocked(desired);
-  const admin = await connect(deps);
+  const declared = options.desired ?? VIRTUAL_KEYS_DESIRED_STATE;
+  const limited = parsed.only.length > 0;
+  const desired = limited ? limitTo(declared, parsed.only) : declared;
+  if (limited && parsed.action === "reconcile") refuseBlocked(desired);
+  const admin = await openGatewayAdmin({
+    adminUrl: await options.resolveAdminUrl(),
+    trustedOrigin: options.trustedOrigin,
+    token: options.resolveAdminToken,
+    fetchImpl: options.fetchImpl,
+    sleep: options.sleep,
+  });
   const full = planVirtualKeys(desired, await readLive(admin));
   const plan = limited ? { ...full, ...NOTHING_UNDECLARED } : full;
 
-  if (options.prune) {
-    await pruneUndeclared(admin, plan, options.confirm, report);
+  if (parsed.prune) {
+    await pruneUndeclared(admin, plan, parsed.confirm, report);
     return;
   }
-  if (options.json) {
+  if (parsed.json) {
     report(JSON.stringify(plan, null, 2));
     return;
   }
@@ -249,10 +213,10 @@ export async function handleKeys(
         : "The declared keys and budgets match the gateway.",
     );
   }
-  if (options.action === "plan") return;
+  if (parsed.action === "plan") return;
   await applyVirtualKeysPlan(desired, plan, {
     admin,
-    openVault: deps.openVault ?? openSecretVault,
+    openVault: options.openVault,
     report,
   });
 }

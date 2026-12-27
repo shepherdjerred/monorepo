@@ -3,12 +3,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import {
-  openSecretVault,
+  openOnePasswordVault,
   runOp,
   type OpRequest,
   type OpRun,
-} from "#lib/llm/credential-writes.ts";
+} from "@shepherdjerred/llm-policy/secret-vault";
 
+const VAULT_ID = "v64ocnykdqju4ui6j6pua56xw4";
 const SECRET = "gw_fixture-secret";
 const item = {
   title: "worker-llm-gateway",
@@ -27,24 +28,13 @@ async function failureOf(work: Promise<unknown>): Promise<unknown> {
   throw new Error("The work did not fail");
 }
 
-/** Stands in for the enrolled token, so the test never reads a real one. */
-const credentials = {
-  run: () => ok(`ops_${"x".repeat(200)}`),
-  cache: null,
-  lock: null,
-  readLog: null,
-  herdrCore: null,
-  installedToolkit: null,
-  platform: "darwin" as const,
-  configPath: "/nonexistent/toolkit-config.toml",
-};
-
 function vaultWith(run: OpRun) {
   const requests: OpRequest[] = [];
   return {
     requests,
-    vault: openSecretVault({
-      credentials,
+    vault: openOnePasswordVault({
+      vaultId: VAULT_ID,
+      resolveToken: () => Promise.resolve(`ops_${"x".repeat(200)}`),
       run: (request) => {
         requests.push(request);
         return run(request);
@@ -65,7 +55,7 @@ test("the secret reaches op on standard input only, and is read back", async () 
   expect(await vault.createItem(item)).toBe("item1");
   expect(requests.map((request) => request.argv.slice(0, 3))).toEqual([
     ["item", "create", "-"],
-    ["read", "op://v64ocnykdqju4ui6j6pua56xw4/item1/LLM_GATEWAY_API_KEY"],
+    ["read", `op://${VAULT_ID}/item1/LLM_GATEWAY_API_KEY`],
   ]);
   expect(JSON.stringify(requests.map((request) => request.argv))).not.toContain(
     SECRET,

@@ -1,6 +1,5 @@
 import { parseArgs } from "node:util";
-import { handleKeys } from "#commands/llm-keys.ts";
-import { handleQuotas } from "#commands/llm-quotas.ts";
+import { handleKeys, handleQuotas } from "#commands/llm-quotas.ts";
 import {
   reportFleetHeartbeat,
   type FleetHeartbeatDeps,

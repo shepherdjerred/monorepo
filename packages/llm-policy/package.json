@@ -9,6 +9,9 @@
     "./live": "./src/live.ts",
     "./plan": "./src/plan.ts",
     "./gateway-admin": "./src/gateway-admin.ts",
+    "./keys-command": "./src/keys-command.ts",
+    "./quotas": "./src/quotas.ts",
+    "./secret-vault": "./src/secret-vault.ts",
     "./virtual-keys": "./src/virtual-keys.ts",
     "./virtual-keys-format": "./src/virtual-keys-format.ts",
     "./virtual-keys-desired-state.json": "./src/virtual-keys-desired-state.json"

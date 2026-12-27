@@ -182,3 +182,23 @@ test.each([
   ]);
   expect(hasPendingChanges(plan)).toBe(false);
 });
+
+test("a blocked key's existing budgets are never marked undeclared for pruning", () => {
+  const blocked = {
+    ...desired,
+    sharedBudgets: [],
+    keys: [{ ...declared, cutoverBlocker: "needs a budget" }],
+  };
+  const plan = planVirtualKeys(blocked, {
+    ...matching,
+    budgets: [
+      ...matching.budgets,
+      { ...budget("b-weekly", "weekly"), virtual_key_id: "k1" },
+    ],
+  });
+  expect(plan.blocked).toEqual([
+    { name: "worker", reason: "needs a budget", id: "k1" },
+  ]);
+  expect(plan.undeclaredKeyBudgets).toEqual([]);
+  expect(hasPendingChanges(plan)).toBe(false);
+});

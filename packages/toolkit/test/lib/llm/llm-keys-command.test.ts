@@ -7,7 +7,7 @@ import type {
   SecretItem,
   SecretVault,
 } from "@shepherdjerred/llm-policy/virtual-keys";
-import { handleKeys, type KeysCommandDeps } from "#commands/llm-keys.ts";
+import { handleKeys, type KeysCommandDeps } from "#commands/llm-quotas.ts";
 import { DEFAULT_GATEWAY_ADMIN_URL } from "#lib/llm/proxy-env.ts";
 
 const PATHS = {

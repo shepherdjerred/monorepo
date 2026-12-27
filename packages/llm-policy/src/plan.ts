@@ -264,7 +264,7 @@ export function planVirtualKeys(
     undeclaredKeys: live.keys
       .filter((key) => !declaredNames.has(key.name) && !legacy.has(key.name))
       .map((key) => unmanagedKey(key)),
-    undeclaredKeyBudgets: pairs.flatMap((pair) =>
+    undeclaredKeyBudgets: open.flatMap((pair) =>
       undeclaredBudgets(pair.key.name, pair.key.budgets, pair.budgets),
     ),
     ...planSharedBudgets(desired, live),

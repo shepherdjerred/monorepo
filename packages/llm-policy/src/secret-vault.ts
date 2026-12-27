@@ -1,14 +1,8 @@
-import type { SecretVault } from "@shepherdjerred/llm-policy/virtual-keys";
 import { z } from "zod";
-import {
-  resolutionContext,
-  opServiceToken,
-  type CredentialDeps,
-} from "#lib/credentials.ts";
-import { HOMELAB_VAULT_ID } from "./credential-specs.ts";
+import type { SecretVault } from "./virtual-keys.ts";
 
 /**
- * Puts a generated secret into a new item in the homelab 1Password vault.
+ * Puts a generated secret into a new item in a 1Password vault.
  *
  * The secret goes to `op` on standard input. It is never an argument, a file or
  * part of an error, and nothing `op` prints is repeated if it could contain it.
@@ -64,23 +58,26 @@ function parseOutput<Schema extends z.ZodType>(
   }
 }
 
+export type OpenOnePasswordVaultOptions = {
+  readonly vaultId: string;
+  readonly resolveToken: () => Promise<string>;
+  /** Whether `createItem` will be called. Refused at once where it cannot work. */
+  readonly creates?: boolean | undefined;
+  readonly run?: OpRun | undefined;
+};
+
 /** Takes the account's token first, so that a missing one fails before any other work. */
-export async function openSecretVault(
-  deps: {
-    /** Whether `createItem` will be called. Refused at once where it cannot work. */
-    readonly creates?: boolean | undefined;
-    readonly run?: OpRun | undefined;
-    readonly credentials?: CredentialDeps | undefined;
-  } = {},
+export async function openOnePasswordVault(
+  options: OpenOnePasswordVaultOptions,
 ): Promise<SecretVault> {
-  if (deps.creates === true && process.platform === "win32") {
+  if (options.creates === true && process.platform === "win32") {
     throw new Error(
       "Writing a secret to 1Password needs a real pipe, which toolkit has only on macOS and Linux. Run this command there.",
     );
   }
-  const run = deps.run ?? runOp;
-  const token = await opServiceToken(await resolutionContext(deps.credentials));
-  const vault = ["--vault", HOMELAB_VAULT_ID];
+  const run = options.run ?? runOp;
+  const token = await options.resolveToken();
+  const vault = ["--vault", options.vaultId];
 
   return {
     itemNames: async () => {
@@ -132,7 +129,7 @@ export async function openSecretVault(
         );
       }
       const readBack = await run({
-        argv: ["read", `op://${HOMELAB_VAULT_ID}/${id}/${item.field}`],
+        argv: ["read", `op://${options.vaultId}/${id}/${item.field}`],
         token,
       });
       if (readBack.exit !== 0 || readBack.stdout.trim() !== item.secret) {
