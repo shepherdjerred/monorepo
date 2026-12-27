@@ -3,8 +3,71 @@ import {
   manifestStepViolations,
   packageScriptViolations,
   sourceViolation,
+  workspaceCoverageViolations,
 } from "./check-test-standardization.ts";
-import type { TestStep } from "../ci/test-manifest-schema.ts";
+import type { TestManifest, TestStep } from "../ci/test-manifest-schema.ts";
+
+describe("CI workspace inventory", () => {
+  const separate = {
+    directory: "packages/native",
+    package: "native",
+    reason: "Runs in the native lane.",
+  };
+  const manifest: TestManifest = {
+    $schema: "./ci-test-manifest.schema.json",
+    version: 2,
+    workspaces: [
+      {
+        directory: "packages/app",
+        package: "app",
+        steps: [{ runner: "vitest" }],
+      },
+    ],
+    testlessWorkspaces: [
+      {
+        directory: "packages/data",
+        package: "data",
+        reason: "Only data.",
+      },
+    ],
+    separateTests: [separate],
+  };
+  const directories = ["packages/app", "packages/data", "packages/native"];
+
+  test("allows exactly one classification per workspace in any order", () => {
+    expect(
+      workspaceCoverageViolations(directories.toReversed(), manifest),
+    ).toEqual([]);
+  });
+
+  test("names an unclassified workspace even if it has no Vitest files", () => {
+    expect(
+      workspaceCoverageViolations(
+        [...directories, "packages/errors-rust"],
+        manifest,
+      ),
+    ).toEqual([
+      "packages/errors-rust: add ci-tests.json or document separate tests or no tests in scripts/ci-test-manifest.json",
+    ]);
+  });
+
+  test("reports stale, repeated and overlapping classifications together", () => {
+    expect(
+      workspaceCoverageViolations(["packages/app", "packages/native"], {
+        ...manifest,
+        separateTests: [
+          separate,
+          separate,
+          { ...separate, directory: "packages/app", package: "app" },
+        ],
+      }),
+    ).toEqual([
+      expect.stringContaining("packages/data is absent"),
+      expect.stringContaining("packages/native: keep exactly one"),
+      expect.stringContaining("packages/app: keep exactly one"),
+    ]);
+  });
+});
 
 describe("test standardization guard", () => {
   test("rejects Bun and Node test imports", () => {
