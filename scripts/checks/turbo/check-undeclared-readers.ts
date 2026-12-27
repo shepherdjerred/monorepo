@@ -3,8 +3,8 @@
  * or one outside every workspace, and CI's affected selection would not run it
  * for a change to that file. See `undeclared-readers.ts` for the rule.
  *
- * `bun run verify` runs this after every successful Turbo run. It always
- * inspects every task, from its own `turbo run --dry=json`: a change to the
+ * This check always inspects every task from its own `turbo run --dry=json`,
+ * even when verify runs it before the task graph. A change to the
  * workspace that owns a file is what adds or removes a read, and by definition
  * that change does not select the reader.
  */
