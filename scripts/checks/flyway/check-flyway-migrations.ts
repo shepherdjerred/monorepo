@@ -1,6 +1,6 @@
 import { runAllowExit } from "../../lib/run.ts";
 
-export type ParsedMigration = {
+type ParsedMigration = {
   readonly path: string;
   readonly group: string;
   readonly version: readonly number[];
@@ -10,7 +10,7 @@ export type ParsedMigration = {
 const MIGRATION_PATH_RE =
   /^(packages\/the-storm\/plugin\/modules\/[^/]+\/src\/main\/resources\/db\/migration\/[^/]+)\/V(\d+(?:[._]\d+)*)__.+\.sql$/u;
 
-export function parseMigrationPath(filePath: string): ParsedMigration | null {
+function parseMigrationPath(filePath: string): ParsedMigration | null {
   const normalized = filePath.replaceAll("\\", "/");
   const match = MIGRATION_PATH_RE.exec(normalized);
   if (match === null) return null;
@@ -24,7 +24,7 @@ export function parseMigrationPath(filePath: string): ParsedMigration | null {
   return { path: normalized, group, version: segments, versionText };
 }
 
-export function compareVersions(
+function compareVersions(
   left: readonly number[],
   right: readonly number[],
 ): number {

@@ -1,41 +1,25 @@
 import { describe, expect, test } from "vitest";
-import {
-  compareVersions,
-  findFlywayViolations,
-  parseMigrationPath,
-} from "./check-flyway-migrations.ts";
+import { findFlywayViolations } from "./check-flyway-migrations.ts";
 
 const TOWNS =
   "packages/the-storm/plugin/modules/towns/src/main/resources/db/migration/towns";
 const RWF =
   "packages/the-storm/plugin/modules/snd/src/main/resources/db/migration/rwf";
 
-describe("parseMigrationPath", () => {
-  test("parses integer and multi-segment Flyway versions and normalizes trailing zeros", () => {
-    expect(parseMigrationPath(`${TOWNS}/V14__locks.sql`)?.version).toEqual([
-      14,
-    ]);
-    expect(
-      parseMigrationPath(`${RWF}/V2_1__legacy_crystal_earnings.sql`)?.version,
-    ).toEqual([2, 1]);
-    expect(parseMigrationPath(`${RWF}/V2_0__dup.sql`)?.version).toEqual([2]);
-    expect(parseMigrationPath("packages/other/V1__ignored.sql")).toBeNull();
-  });
-});
-
-describe("compareVersions", () => {
-  test("compares Flyway numeric segments in order", () => {
-    expect(compareVersions([2], [10])).toBeLessThan(0);
-    expect(compareVersions([2, 1], [2])).toBeGreaterThan(0);
-    expect(compareVersions([2, 1], [3])).toBeLessThan(0);
-    expect(compareVersions([14], [14])).toBe(0);
-  });
-});
-
 describe("findFlywayViolations", () => {
-  test("allows pre-existing gaps and strictly newer migrations", () => {
-    const base = [`${TOWNS}/V11__old.sql`, `${TOWNS}/V14__newer.sql`];
-    const current = [...base, `${TOWNS}/V15__added.sql`];
+  test("allows pre-existing gaps, multi-segment versions, and strictly newer migrations", () => {
+    const base = [
+      `${TOWNS}/V2__old.sql`,
+      `${TOWNS}/V11__old.sql`,
+      `${TOWNS}/V14__newer.sql`,
+      `${RWF}/V2__base.sql`,
+    ];
+    const current = [
+      ...base,
+      `${TOWNS}/V15__added.sql`,
+      `${RWF}/V2_1__legacy_crystal_earnings.sql`,
+      "packages/other/V1__ignored.sql",
+    ];
     expect(
       findFlywayViolations({
         currentPaths: current,
@@ -60,7 +44,19 @@ describe("findFlywayViolations", () => {
     expect(violations[0]).toContain("V14");
   });
 
-  test("rejects duplicate versions in the same module group", () => {
+  test("rejects multi-segment version sorting before integer base max", () => {
+    const base = [`${RWF}/V3__newer.sql`];
+    const current = [`${RWF}/V2_1__older.sql`, `${RWF}/V3__newer.sql`];
+    const violations = findFlywayViolations({
+      currentPaths: current,
+      basePaths: base,
+      mergeBasePaths: base,
+    });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("V2_1");
+  });
+
+  test("rejects duplicate versions including trailing-zero equivalents", () => {
     const current = [
       `${TOWNS}/V22__first.sql`,
       `${TOWNS}/V22_0__duplicate.sql`,
