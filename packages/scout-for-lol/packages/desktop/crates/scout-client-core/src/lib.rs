@@ -11,5 +11,6 @@ pub mod outbox;
 pub mod profile;
 pub mod protocol;
 pub mod reporting;
+pub mod reporting_release;
 pub mod settings;
 pub mod telemetry;

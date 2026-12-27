@@ -31,6 +31,9 @@ use sentry::{ClientInitGuard, ClientOptions, Level};
 use crate::diagnostics::{
     DiagnosticCategory, DiagnosticEvent, DiagnosticLevel, DiagnosticOutcome, DiagnosticSink,
 };
+use crate::reporting_release::{
+    RELEASE_VERSION, sanitize_frame_location, sanitize_source_location,
+};
 use crate::settings::SendGate;
 
 /// Holds error reporting open, and flushes what is queued when dropped.
@@ -156,6 +159,9 @@ pub fn redact_detail(text: &str) -> String {
 
 fn redact_token(token: &str) -> String {
     let core = token.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '/' | '\\' | '#'));
+    if let Some(location) = sanitize_source_location(core) {
+        return location;
+    }
     if core.contains('/') || core.contains('\\') || is_drive_path(core) {
         return "<path>".to_owned();
     }
@@ -175,12 +181,8 @@ fn is_drive_path(token: &str) -> bool {
     let bytes = token.as_bytes();
     bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
 }
-
 fn scrub_frame(frame: &mut Frame) {
-    // Function and module names identify the fault; file locations name the
-    // user's account and install location.
-    frame.filename = None;
-    frame.abs_path = None;
+    sanitize_frame_location(frame);
     frame.package = None;
     frame.pre_context.clear();
     frame.context_line = None;
@@ -232,9 +234,7 @@ pub fn scrub_event(
         entry.params.clear();
     }
     for exception in &mut event.exception.values {
-        // A panic payload is arbitrary text, and what actually identifies the
-        // fault is its type and where it happened.
-        exception.value = None;
+        exception.value = exception.value.take().map(|value| redact_detail(&value));
         exception.stacktrace.as_mut().map(scrub_stacktrace);
         exception.raw_stacktrace.as_mut().map(scrub_stacktrace);
     }
@@ -284,7 +284,7 @@ pub fn client_options(
 ) -> ClientOptions {
     let mut options = ClientOptions::new()
         // Tracing stays disabled by default: Bugsink only receives errors.
-        .release(env!("CARGO_PKG_VERSION"))
+        .release(RELEASE_VERSION)
         .environment(environment.to_owned())
         .shutdown_timeout(FLUSH_TIMEOUT);
     options.send_default_pii = false;
