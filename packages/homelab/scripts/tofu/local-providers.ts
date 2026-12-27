@@ -7,7 +7,7 @@
  * from a registry; both modes wire them through `TF_CLI_CONFIG_FILE`.
  */
 import path from "node:path";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import { run, runAllowExit } from "@shepherdjerred/root-scripts/lib/run.ts";
@@ -275,37 +275,69 @@ async function buildLocalProviderBinary(params: {
   pin: LocalProviderPin;
   repoRoot: string;
   mode: LocalProviderMode;
+  alsoStageMirror: boolean;
   temporaryRoot: string;
   devDir: string;
   goEnv: Record<string, string>;
 }): Promise<{ address: string; devOverrideDir?: string }> {
-  const { pin, repoRoot, mode, temporaryRoot, devDir, goEnv } = params;
+  const { pin, repoRoot, mode, alsoStageMirror, temporaryRoot, devDir, goEnv } =
+    params;
   const providerSource = path.resolve(repoRoot, pin.localPackage);
   const address = providerAddress(pin);
   const goos = await output(["go", "env", "GOOS"], goEnv, providerSource);
   const goarch = await output(["go", "env", "GOARCH"], goEnv, providerSource);
   const binarySuffix = goos === "windows" ? ".exe" : "";
   const isDev = mode === "dev_overrides";
-  const outputDirectory = isDev
-    ? devDir
-    : `${temporaryRoot}/mirror/${address}/${pin.version}/${goos}_${goarch}`;
+  const mirrorDirectory = `${temporaryRoot}/mirror/${address}/${pin.version}/${goos}_${goarch}`;
+  const outputDirectory = isDev ? devDir : mirrorDirectory;
   const binaryName = isDev
     ? localProviderDevBinaryName(pin)
     : localProviderBinaryName(pin);
+  const builtBinary = path.join(
+    outputDirectory,
+    `${binaryName}${binarySuffix}`,
+  );
   await mkdir(outputDirectory, { recursive: true });
   await run(
-    [
-      "go",
-      "build",
-      "-trimpath",
-      "-buildvcs=false",
-      "-o",
-      path.join(outputDirectory, `${binaryName}${binarySuffix}`),
-      ".",
-    ],
+    ["go", "build", "-trimpath", "-buildvcs=false", "-o", builtBinary, "."],
     { env: goEnv, inheritEnv: false, cwd: providerSource },
   );
+  if (isDev && alsoStageMirror) {
+    await mkdir(mirrorDirectory, { recursive: true });
+    await copyFile(
+      builtBinary,
+      path.join(
+        mirrorDirectory,
+        `${localProviderBinaryName(pin)}${binarySuffix}`,
+      ),
+    );
+  }
   return isDev ? { address, devOverrideDir: devDir } : { address };
+}
+
+async function writeLocalProviderCliConfigs(params: {
+  temporaryRoot: string;
+  mode: LocalProviderMode;
+  alsoStageMirror: boolean;
+  addresses: readonly string[];
+  devOverrides: Readonly<Record<string, string>>;
+}): Promise<string> {
+  const { temporaryRoot, mode, alsoStageMirror, addresses, devOverrides } =
+    params;
+  const cliConfig = `${temporaryRoot}/tofu.tfrc`;
+  await Bun.write(
+    cliConfig,
+    mode === "dev_overrides"
+      ? localProvidersDevOverridesConfig(devOverrides)
+      : localProvidersInstallationConfig(`${temporaryRoot}/mirror`, addresses),
+  );
+  if (mode === "dev_overrides" && alsoStageMirror) {
+    await Bun.write(
+      `${temporaryRoot}/tofu-mirror.tfrc`,
+      localProvidersInstallationConfig(`${temporaryRoot}/mirror`, addresses),
+    );
+  }
+  return cliConfig;
 }
 
 /**
@@ -321,10 +353,12 @@ export async function prepareLocalProviders(
     pinsFile?: string;
     repoRoot?: string;
     mode?: LocalProviderMode;
+    alsoStageMirror?: boolean;
   },
 ): Promise<string> {
   const repoRoot = options?.repoRoot ?? REPOSITORY_ROOT;
   const mode = options?.mode ?? "filesystem_mirror";
+  const alsoStageMirror = options?.alsoStageMirror ?? false;
   const pins =
     options?.sources === undefined
       ? await localProviderPins(options?.pinsFile)
@@ -348,6 +382,7 @@ export async function prepareLocalProviders(
       pin,
       repoRoot,
       mode,
+      alsoStageMirror,
       temporaryRoot,
       devDir,
       goEnv,
@@ -358,43 +393,12 @@ export async function prepareLocalProviders(
     }
   }
 
-  const cliConfig = `${temporaryRoot}/tofu.tfrc`;
-  await Bun.write(
-    cliConfig,
-    mode === "dev_overrides"
-      ? localProvidersDevOverridesConfig(devOverrides)
-      : localProvidersInstallationConfig(`${temporaryRoot}/mirror`, addresses),
-  );
-  env["TF_CLI_CONFIG_FILE"] = cliConfig;
-  return temporaryRoot;
-}
-
-/**
- * Prepares `dev_overrides` for a stack's local provider and a matching
- * registry-only init directory + environment so `tofu init -lockfile=readonly`
- * verifies and installs registry providers into `TF_DATA_DIR` while subsequent
- * `validate`/`plan`/`apply` runs load the local provider via `dev_overrides`.
- */
-export async function prepareLocalProviderStackInit(options: {
-  stackDir: string;
-  localProvider: string;
-  env: Record<string, string>;
-  cleanup: string[];
-}): Promise<{ initDir: string; initEnv: Record<string, string> }> {
-  const { stackDir, localProvider, env, cleanup } = options;
-  const localProviderRoot = await prepareLocalProviders(env, {
-    sources: [localProvider],
-    mode: "dev_overrides",
+  env["TF_CLI_CONFIG_FILE"] = await writeLocalProviderCliConfigs({
+    temporaryRoot,
+    mode,
+    alsoStageMirror,
+    addresses,
+    devOverrides,
   });
-  cleanup.push(localProviderRoot);
-  const { initDir } = await prepareRegistryInitDirectory(
-    stackDir,
-    localProvider,
-    env["TMPDIR"],
-  );
-  cleanup.push(initDir);
-  const initEnv: Record<string, string> = { ...env };
-  delete initEnv["TF_CLI_CONFIG_FILE"];
-  initEnv["TF_DATA_DIR"] ??= path.join(stackDir, ".terraform");
-  return { initDir, initEnv };
+  return temporaryRoot;
 }

@@ -245,12 +245,23 @@ describe("prepareLocalProviders staging", () => {
         pinsFile,
         repoRoot: fixture,
         mode: "dev_overrides",
+        alsoStageMirror: true,
       });
       try {
         expect(devEnv["TF_CLI_CONFIG_FILE"]).toBe(`${devRoot}/tofu.tfrc`);
         const devTfrc = await Bun.file(`${devRoot}/tofu.tfrc`).text();
         expect(devTfrc).toContain("dev_overrides");
         expect(devTfrc).toContain("direct {}");
+        const mirrorTfrc = await Bun.file(`${devRoot}/tofu-mirror.tfrc`).text();
+        expect(mirrorTfrc).toContain("filesystem_mirror");
+        expect(mirrorTfrc).toContain(
+          "registry.opentofu.org/shepherdjerred/alpha",
+        );
+        expect(
+          await Bun.file(
+            `${devRoot}/mirror/registry.opentofu.org/shepherdjerred/alpha/0.2.0/${platform}/terraform-provider-alpha_v0.2.0${suffix}`,
+          ).exists(),
+        ).toBe(true);
         expect(
           await Bun.file(
             path.join(

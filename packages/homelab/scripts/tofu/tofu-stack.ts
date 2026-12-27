@@ -261,15 +261,15 @@ async function validateStack(
   }
   const cleanup = [dataRoot];
   try {
-    const localProvider = definition.localProvider;
-    const buildArgs = (c?: string) => validationInitArguments(stack, c);
     await runStackInit({
-      localProvider,
+      localProvider: definition.localProvider,
       root,
       stackDir,
       env,
       cleanup,
-      buildArgs,
+      lockfileReadonly: stackUsesLockfile(stack),
+      validationOnly: true,
+      buildArgs: (c?: string) => validationInitArguments(stack, c),
     });
     await run(
       ["tofu", `-chdir=${STACKS_REL}/${stack}`, "validate"],
@@ -371,15 +371,15 @@ async function runStackAction(options: {
   try {
     const chdir = `-chdir=${STACKS_REL}/${stack}`;
     const stackDir = path.join(root, STACKS_REL, stack);
-    const localProvider = definition.localProvider;
-    const buildArgs = (c?: string) => stackInitArguments(stack, c);
     await runStackInit({
-      localProvider,
+      localProvider: definition.localProvider,
       root,
       stackDir,
       env,
       cleanup,
-      buildArgs,
+      lockfileReadonly: stackUsesLockfile(stack),
+      validationOnly: false,
+      buildArgs: (c?: string) => stackInitArguments(stack, c),
     });
     const runOpts = isolatedOptions(env, root);
     if (action === "plan") {

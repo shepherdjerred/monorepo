@@ -12,7 +12,10 @@ import path from "node:path";
 import { run } from "@shepherdjerred/root-scripts/lib/run.ts";
 import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
-import { prepareLocalProviderStackInit } from "./local-providers.ts";
+import {
+  prepareLocalProviders,
+  prepareRegistryInitDirectory,
+} from "./local-providers.ts";
 import { STACK_MANIFEST } from "./tofu-stack-manifest.ts";
 import type { StackDefinition } from "./tofu-stack-manifest.ts";
 
@@ -289,12 +292,47 @@ export function buildTofuInitArgs(options: {
   ];
 }
 
+async function prepareLocalProviderStackInit(options: {
+  stackDir: string;
+  localProvider: string;
+  env: Record<string, string>;
+  cleanup: string[];
+}): Promise<{
+  initDir: string;
+  initEnv: Record<string, string>;
+  backendInitEnv: Record<string, string>;
+}> {
+  const { stackDir, localProvider, env, cleanup } = options;
+  const localProviderRoot = await prepareLocalProviders(env, {
+    sources: [localProvider],
+    mode: "dev_overrides",
+    alsoStageMirror: true,
+  });
+  cleanup.push(localProviderRoot);
+  const { initDir } = await prepareRegistryInitDirectory(
+    stackDir,
+    localProvider,
+    env["TMPDIR"],
+  );
+  cleanup.push(initDir);
+  const initEnv: Record<string, string> = { ...env };
+  delete initEnv["TF_CLI_CONFIG_FILE"];
+  initEnv["TF_DATA_DIR"] ??= path.join(stackDir, ".terraform");
+  const backendInitEnv: Record<string, string> = {
+    ...initEnv,
+    TF_CLI_CONFIG_FILE: path.join(localProviderRoot, "tofu-mirror.tfrc"),
+  };
+  return { initDir, initEnv, backendInitEnv };
+}
+
 export async function runStackInit(options: {
   localProvider: string | undefined;
   root: string;
   stackDir: string;
   env: Record<string, string>;
   cleanup: string[];
+  lockfileReadonly: boolean;
+  validationOnly: boolean;
   buildArgs: (chdir?: string) => string[];
 }): Promise<void> {
   if (options.localProvider === undefined) {
@@ -305,17 +343,44 @@ export async function runStackInit(options: {
     });
     return;
   }
-  const { initDir, initEnv } = await prepareLocalProviderStackInit({
-    stackDir: options.stackDir,
-    localProvider: options.localProvider,
-    env: options.env,
-    cleanup: options.cleanup,
-  });
-  await run(options.buildArgs(initDir), {
-    cwd: options.root,
-    env: initEnv,
-    inheritEnv: false,
-  });
+  const { initDir, initEnv, backendInitEnv } =
+    await prepareLocalProviderStackInit({
+      stackDir: options.stackDir,
+      localProvider: options.localProvider,
+      env: options.env,
+      cleanup: options.cleanup,
+    });
+  // Phase 1: verify and install registry providers with -backend=false so
+  // remote state referencing the unpublished local provider cannot cause a
+  // registry lookup during -lockfile=readonly verification.
+  await run(
+    buildTofuInitArgs({
+      chdir: initDir,
+      lockfileReadonly: options.lockfileReadonly,
+      validationOnly: true,
+    }),
+    {
+      cwd: options.root,
+      env: initEnv,
+      inheritEnv: false,
+    },
+  );
+  if (options.validationOnly) return;
+  // Phase 2: initialize the remote backend using a local filesystem_mirror for
+  // the unpublished provider so existing state resources resolve offline while
+  // keeping stackDir/.terraform.lock.hcl untouched.
+  await run(
+    buildTofuInitArgs({
+      chdir: initDir,
+      lockfileReadonly: false,
+      validationOnly: false,
+    }),
+    {
+      cwd: options.root,
+      env: backendInitEnv,
+      inheritEnv: false,
+    },
+  );
 }
 
 export async function cleanupTempDirs(dirs: readonly string[]): Promise<void> {
