@@ -13,7 +13,7 @@ import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import { main, ROOT_GATES } from "./gates.ts";
-import { failedTasks } from "./turbo.ts";
+import { failedTasks, READER_CHECK } from "./turbo.ts";
 
 let repo: TempGitRepo;
 let origin: string;
@@ -77,6 +77,44 @@ async function gates(
 }
 
 describe("main", () => {
+  test.each([
+    "turbo.json",
+    "turbo.jsonc",
+    "packages/a/turbo.json",
+    "packages/a/turbo.jsonc",
+    "scripts/ci/undeclared-readers.ts",
+    "scripts/checks/turbo/known-undeclared-reads.json",
+  ])("checks readers for changes to %s", async (file) => {
+    await put(file, "{}");
+    const { seen } = await gates(() => []);
+    expect(seen[0]?.tasks).toContain(READER_CHECK);
+  });
+
+  test("ordinary changes and Turbo fixtures do not run the reader check", async () => {
+    await put("packages/a/source.ts", "export {};");
+    await put("packages/a/fixtures/turbo.json", "{}");
+    const { seen } = await gates(() => []);
+    expect(seen[0]?.tasks).not.toContain(READER_CHECK);
+    expect(seen[0]?.tasks).toContain("a#lint");
+  });
+
+  test("checks readers once per checkout and only blocks a new failure", async () => {
+    await put("turbo.json", "{}");
+    await put("packages/a/turbo.json", "{}");
+    let calls = 0;
+    const { code, seen } = await gates(() =>
+      ++calls === 1 ? [READER_CHECK] : [],
+    );
+    expect(code).toBe(1);
+    expect(seen[0]?.tasks.filter((task) => task === READER_CHECK)).toEqual([
+      READER_CHECK,
+    ]);
+    expect(seen[1]?.tasks).toEqual([READER_CHECK]);
+    const inherited = await gates(() => [READER_CHECK]);
+    expect(inherited.code).toBe(0);
+    expect(inherited.seen[1]?.tasks).toEqual([READER_CHECK]);
+  });
+
   test("judges uncommitted and untracked work merged with origin/main", async () => {
     await put("packages/a/branch.ts", "export {};\n");
     await commit("branch");

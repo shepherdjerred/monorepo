@@ -30,6 +30,11 @@ under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
 worktree is gone is removed on the next run. A gate that also fails on
 `origin/main` does not block. `lib/gates/gates.ts` lists the gates.
 
+Changing the root or a workspace’s `turbo.json` or `turbo.jsonc`, the reader
+map or the known reads list also runs `bun run check-undeclared-readers`
+once in that checkout. This catches inputs a task hashes without being
+selected when those inputs change. Only a failing check runs again on main.
+
 The local pre-commit guidance check inspects staged guidance files and adapters.
 It skips commits that stage no guidance changes, and compares `~/AGENTS.md` only
 when `packages/dotfiles/AGENTS.md` itself is staged. Run
