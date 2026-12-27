@@ -5,7 +5,10 @@ import {
   runCliWithErrorReporting,
   safeCliOperation,
 } from "@shepherdjerred/console-server";
-import { requiredCredentialsFor } from "#lib/credential-commands.ts";
+import {
+  optionalCredentialsFor,
+  requiredCredentialsFor,
+} from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
 import {
@@ -34,6 +37,18 @@ const LAZY_CREDENTIAL_COMMANDS = new Set(
   ),
 );
 
+async function resolveOptionalCredentials(
+  names: readonly string[],
+): Promise<void> {
+  if (names.length === 0) return;
+  try {
+    await resolveCredentials(names);
+  } catch {
+    // Optional credentials (e.g. workstation browser heartbeats) degrade
+    // cleanly when a host has no 1Password service-account enrollment.
+  }
+}
+
 /**
  * Brokered credentials resolve into Bun.env just in time; passthrough
  * children inherit exactly the assembled env. Discord proceeds when either
@@ -57,8 +72,12 @@ async function resolveCommandCredentials(
     return;
   }
   if (command !== "discord") {
+    const commandArgs = args.slice(1);
     await resolveCredentials(
-      requiredCredentialsFor(command, subcommand, Bun.env, args.slice(1)),
+      requiredCredentialsFor(command, subcommand, Bun.env, commandArgs),
+    );
+    await resolveOptionalCredentials(
+      optionalCredentialsFor(command, subcommand, commandArgs),
     );
     return;
   }

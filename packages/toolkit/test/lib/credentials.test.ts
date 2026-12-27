@@ -2,7 +2,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { requiredCredentialsFor } from "#lib/credential-commands.ts";
+import {
+  optionalCredentialsFor,
+  requiredCredentialsFor,
+} from "#lib/credential-commands.ts";
 import { createCredentialCache } from "#lib/credential-cache.ts";
 import { GUI_DELEGATED_ENVIRONMENT } from "#lib/credential-gui-bridge.ts";
 import {
@@ -852,5 +855,34 @@ describe("command credential mapping", () => {
         ["workflow", "execute", "--", "--tls=false"],
       ),
     ).toEqual(["TEMPORAL_API_KEY"]);
+  });
+
+  test("maps browser fleet heartbeat token as optional, never required", () => {
+    for (const subcommand of ["doctor", "open", "daemon", "reports"]) {
+      expect(requiredCredentialsFor("browser", subcommand)).toEqual([]);
+    }
+    expect(optionalCredentialsFor("browser", "doctor", ["doctor"])).toEqual([
+      "BROWSER_DEVICE_TOKEN",
+    ]);
+    expect(optionalCredentialsFor("browser", "open", ["open"])).toEqual([
+      "BROWSER_DEVICE_TOKEN",
+    ]);
+    expect(
+      optionalCredentialsFor("browser", "daemon", ["daemon", "start"]),
+    ).toEqual(["BROWSER_DEVICE_TOKEN"]);
+    expect(
+      optionalCredentialsFor("browser", "reports", ["reports", "--local"]),
+    ).toEqual(["BROWSER_DEVICE_TOKEN"]);
+    for (const [subcommand, args] of [
+      ["--help", ["--help"]],
+      ["diff", ["diff"]],
+      ["setup", ["setup"]],
+      ["upgrade", ["upgrade"]],
+      ["daemon", ["daemon", "stop"]],
+      ["reports", ["reports", "list"]],
+    ] as const) {
+      expect(optionalCredentialsFor("browser", subcommand, args)).toEqual([]);
+    }
+    expect(optionalCredentialsFor("ci", "wait", ["wait"])).toEqual([]);
   });
 });
