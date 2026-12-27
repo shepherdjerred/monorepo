@@ -18,6 +18,7 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -33,7 +34,11 @@ import org.bukkit.persistence.PersistentDataType;
  */
 final class DoorDisplays implements Listener {
 
-  private static final double FLOAT_HEIGHT = 2.45;
+  private static final double HIGH_FLOAT_HEIGHT = 2.15;
+  private static final double EYE_FLOAT_HEIGHT = 1.65;
+  private static final double FRONT_OFFSET = 0.85;
+  private static final List<BlockFace> CARDINALS =
+      List.of(BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST);
   private static final int DISPLAY_VIEW_RANGE_SCALE = 1;
 
   private final SeasonalRuntime runtime;
@@ -209,11 +214,11 @@ final class DoorDisplays implements Listener {
     }
     var spawn = world.getSpawnLocation();
     var at =
-        new Location(
+        displayLocation(
             world,
-            spawn.getBlockX() + spot.door().east() + 0.5,
-            spawn.getBlockY() + spot.door().up() + FLOAT_HEIGHT,
-            spawn.getBlockZ() + spot.door().south() + 0.5);
+            spawn.getBlockX() + spot.door().east(),
+            spawn.getBlockY() + spot.door().up(),
+            spawn.getBlockZ() + spot.door().south());
     var label = spot.door().displayLabel(spot.index() + 1);
     var text =
         Component.text(
@@ -244,6 +249,46 @@ final class DoorDisplays implements Listener {
         }
       }
     });
+  }
+
+  private static Location displayLocation(World world, int doorX, int doorY, int doorZ) {
+    var candidates =
+        world.getBlockAt(doorX, doorY, doorZ).getBlockData()
+                instanceof org.bukkit.block.data.type.Door doorData
+            ? List.of(doorData.getFacing(), doorData.getFacing().getOppositeFace())
+            : CARDINALS;
+    BlockFace best = null;
+    int bestScore = Integer.MIN_VALUE;
+    for (var face : candidates) {
+      int nx = doorX + face.getModX();
+      int nz = doorZ + face.getModZ();
+      var head = world.getBlockAt(nx, doorY + 1, nz);
+      if (!head.isPassable()) {
+        continue;
+      }
+      var above = world.getBlockAt(nx, doorY + 2, nz);
+      int score = head.getLightFromSky() * 4 + (above.isPassable() ? 2 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = face;
+      }
+    }
+    if (best != null) {
+      int nx = doorX + best.getModX();
+      int nz = doorZ + best.getModZ();
+      double height =
+          world.getBlockAt(nx, doorY + 2, nz).isPassable() ? HIGH_FLOAT_HEIGHT : EYE_FLOAT_HEIGHT;
+      return new Location(
+          world,
+          doorX + 0.5 + best.getModX() * FRONT_OFFSET,
+          doorY + height,
+          doorZ + 0.5 + best.getModZ() * FRONT_OFFSET);
+    }
+    double fallbackHeight =
+        world.getBlockAt(doorX, doorY + 2, doorZ).isPassable()
+            ? HIGH_FLOAT_HEIGHT
+            : EYE_FLOAT_HEIGHT;
+    return new Location(world, doorX + 0.5, doorY + fallbackHeight, doorZ + 0.5);
   }
 
   private void hide(Player player, String tag) {
