@@ -1,5 +1,5 @@
 {
-  "id": "loki/prod/3",
+  "id": "loki/prod/4",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -90,7 +90,7 @@
               "namespace": "loki"
             },
             "source": {
-              "repoURL": "https://grafana.github.io/helm-charts",
+              "repoURL": "ghcr.io/grafana/helm-charts",
               "chart": "loki"
             },
             "syncOptions": [
@@ -111,7 +111,32 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:loki",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "gateway.image.tag": {
+              "component": "image:nginx-unprivileged",
+              "format": "tag-digest"
+            },
+            "loki.image.tag": {
+              "component": "image:loki",
+              "format": "tag-digest"
+            },
+            "lokiCanary.image.tag": {
+              "component": "image:loki-canary",
+              "format": "tag-digest"
+            },
+            "memcached.image.tag": {
+              "component": "image:memcached",
+              "format": "tag-digest"
+            },
+            "memcachedExporter.image.tag": {
+              "component": "image:memcached-exporter",
+              "format": "tag-digest"
+            },
+            "sidecar.image.tag": {
+              "component": "image:k8s-sidecar",
+              "format": "tag-digest"
+            }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {

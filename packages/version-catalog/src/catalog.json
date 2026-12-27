@@ -448,7 +448,8 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "v1.106.3@sha256:c5566a976f36ba480daa74c8cb059eba6004e902c9998c08ab876a643ce050b4"
+      "value": "v1.106.3@sha256:c5566a976f36ba480daa74c8cb059eba6004e902c9998c08ab876a643ce050b4",
+      "component": true
     },
     {
       "name": "home-assistant/home-assistant",
@@ -808,7 +809,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044"
+      "value": "3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
+      "component": true
     },
     {
       "name": "minio/mc",
@@ -1180,7 +1182,8 @@
       "notes": [
         "Runs weed filer.backup beside the seaweedfs chart, whose servers use the chart's own image.",
         "renovate.json groups both so filer.backup tracks the server version."
-      ]
+      ],
+      "component": true
     },
     {
       "name": "rclone/rclone",
@@ -1358,7 +1361,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.12.1@sha256:99329ca86f28c3e79ac88766910433bb732bb50be506863c532c16bb29ff93c9"
+      "value": "1.12.1@sha256:99329ca86f28c3e79ac88766910433bb732bb50be506863c532c16bb29ff93c9",
+      "component": true
     },
     {
       "name": "argoproj/argocd",
@@ -1370,7 +1374,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910"
+      "value": "v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910",
+      "component": true
     },
     {
       "name": "dexidp/dex",
@@ -1382,7 +1387,8 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab"
+      "value": "v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab",
+      "component": true
     },
     {
       "name": "library/redis",
@@ -1394,7 +1400,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763"
+      "value": "8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763",
+      "component": true
     },
     {
       "name": "oliver006/redis_exporter",
@@ -1406,7 +1413,8 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9"
+      "value": "v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9",
+      "component": true
     },
     {
       "name": "jetstack/cert-manager-controller",
@@ -1418,7 +1426,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v1.21.4@sha256:797e6681925f16de9db1661c1aa59404ee47588e0a0a2ab2223a5747bc81a287"
+      "value": "v1.21.4@sha256:797e6681925f16de9db1661c1aa59404ee47588e0a0a2ab2223a5747bc81a287",
+      "component": true
     },
     {
       "name": "jetstack/cert-manager-webhook",
@@ -1430,7 +1439,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v1.21.4@sha256:28d1af89de94754473c10924624a9089cf6eaaf5881e119ec2ea89a53ce71924"
+      "value": "v1.21.4@sha256:28d1af89de94754473c10924624a9089cf6eaaf5881e119ec2ea89a53ce71924",
+      "component": true
     },
     {
       "name": "jetstack/cert-manager-cainjector",
@@ -1442,7 +1452,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v1.21.4@sha256:453ca3e493397081a3331ae22109eda02c37cda0f6798d6117c2645f3127f520"
+      "value": "v1.21.4@sha256:453ca3e493397081a3331ae22109eda02c37cda0f6798d6117c2645f3127f520",
+      "component": true
     },
     {
       "name": "jetstack/cert-manager-startupapicheck",
@@ -1454,7 +1465,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v1.21.4@sha256:a8da9ba6a5c154c29c63d3724958ca59a08f450b04fbc6d6dbe770b451644e4b"
+      "value": "v1.21.4@sha256:a8da9ba6a5c154c29c63d3724958ca59a08f450b04fbc6d6dbe770b451644e4b",
+      "component": true
     },
     {
       "name": "jetstack/cert-manager-acmesolver",
@@ -1466,7 +1478,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v1.21.4@sha256:f057492e8473fdb09018bd534fa293dfe554356a90a0e753b3bdd3b680a7c3fa"
+      "value": "v1.21.4@sha256:f057492e8473fdb09018bd534fa293dfe554356a90a0e753b3bdd3b680a7c3fa",
+      "component": true
     },
     {
       "name": "jetstack/trust-manager",
@@ -1478,7 +1491,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v0.26.0@sha256:783afe31d39f122a811b96ac3aedab9f358488088df21622ae5b057b4a38b5c2"
+      "value": "v0.26.0@sha256:783afe31d39f122a811b96ac3aedab9f358488088df21622ae5b057b4a38b5c2",
+      "component": true
     },
     {
       "name": "intel/intel-deviceplugin-operator",
@@ -1490,7 +1504,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "0.37.3@sha256:101d61aa9573a451c4fb1274a4032f20eae95022f7a880ebaf947d7204d98f53"
+      "value": "0.37.3@sha256:101d61aa9573a451c4fb1274a4032f20eae95022f7a880ebaf947d7204d98f53",
+      "component": true
     },
     {
       "name": "intel/intel-gpu-plugin",
@@ -1502,7 +1517,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "0.37.3@sha256:020e26fc01a9f22431af8e51b97506767a32f7e50599057546611d8399a0b28b"
+      "value": "0.37.3@sha256:020e26fc01a9f22431af8e51b97506767a32f7e50599057546611d8399a0b28b",
+      "component": true
     },
     {
       "name": "nfd/node-feature-discovery",
@@ -1514,7 +1530,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v0.20.1@sha256:6fc5c9af9176e1acb5ce57a4a1d0c0d3eb25cd34f5bdd0efefebf0efe45a8379"
+      "value": "v0.20.1@sha256:6fc5c9af9176e1acb5ce57a4a1d0c0d3eb25cd34f5bdd0efefebf0efe45a8379",
+      "component": true
     },
     {
       "name": "prometheus-operator/prometheus-operator",
@@ -1586,7 +1603,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "docker"
       },
-      "value": "v1.13.1-distroless@sha256:dbc46b5381ae47c5634a6ad16d7b4862191979b0ba4f4cfbdee85e5aa2fcd1e3"
+      "value": "v1.13.1-distroless@sha256:dbc46b5381ae47c5634a6ad16d7b4862191979b0ba4f4cfbdee85e5aa2fcd1e3",
+      "component": true
     },
     {
       "name": "kube-state-metrics/kube-state-metrics",
@@ -1598,7 +1616,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b"
+      "value": "v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b",
+      "component": true
     },
     {
       "name": "quay.io/kiwigrid/k8s-sidecar",
@@ -1636,7 +1655,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v0.12.0@sha256:932eae60e2bcf9c4660d6442da066ef1a79b4ea7cc232c61c7303069216ca006"
+      "value": "v0.12.0@sha256:932eae60e2bcf9c4660d6442da066ef1a79b4ea7cc232c61c7303069216ca006",
+      "component": true
     },
     {
       "name": "prometheus/blackbox-exporter",
@@ -1648,7 +1668,8 @@
         "registryUrl": "https://quay.io",
         "versioning": "semver"
       },
-      "value": "v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13"
+      "value": "v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13",
+      "component": true
     },
     {
       "name": "tailscale/k8s-operator",
@@ -1660,7 +1681,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v1.106.3@sha256:b51174bd3fd1bb5076e6d9134257bde440e991de114a4b7022475374b44404b8"
+      "value": "v1.106.3@sha256:b51174bd3fd1bb5076e6d9134257bde440e991de114a4b7022475374b44404b8",
+      "component": true
     },
     {
       "name": "grafana/loki",
@@ -1672,7 +1694,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "3.6.11@sha256:44148ad243c07957113baea950ee5ba9b0c8eff8d7e38ff3cc1c0af705790945"
+      "value": "3.6.11@sha256:44148ad243c07957113baea950ee5ba9b0c8eff8d7e38ff3cc1c0af705790945",
+      "component": true
     },
     {
       "name": "grafana/loki-canary",
@@ -1684,7 +1707,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "3.6.20@sha256:4f38ce9f80d0fcc2cbc2d823b14b434e46f58a4780e9500da5c5d37b7cb31621"
+      "value": "3.6.20@sha256:4f38ce9f80d0fcc2cbc2d823b14b434e46f58a4780e9500da5c5d37b7cb31621",
+      "component": true
     },
     {
       "name": "kiwigrid/k8s-sidecar",
@@ -1696,7 +1720,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "2.5.0@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df"
+      "value": "2.5.0@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df",
+      "component": true
     },
     {
       "name": "nginxinc/nginx-unprivileged",
@@ -1708,7 +1733,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6"
+      "value": "1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6",
+      "component": true
     },
     {
       "name": "library/memcached",
@@ -1720,7 +1746,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "1.6.39-alpine@sha256:c8503d4491edd3110cc07d0465089d3a41cf1daf8645e71149e39a51835e92cd"
+      "value": "1.6.39-alpine@sha256:c8503d4491edd3110cc07d0465089d3a41cf1daf8645e71149e39a51835e92cd",
+      "component": true
     },
     {
       "name": "prom/memcached-exporter",
@@ -1732,7 +1759,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v0.15.4@sha256:b6763ecb3c47f2408e0398518851b7f8c5fc46232b2649f8c78a321130c54266"
+      "value": "v0.15.4@sha256:b6763ecb3c47f2408e0398518851b7f8c5fc46232b2649f8c78a321130c54266",
+      "component": true
     },
     {
       "name": "grafana/promtail",
@@ -1744,7 +1772,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "3.5.1@sha256:65bfae480b572854180c78f7dc567a4ad2ba548b0c410e696baa1e0fa6381299"
+      "value": "3.5.1@sha256:65bfae480b572854180c78f7dc567a4ad2ba548b0c410e696baa1e0fa6381299",
+      "component": true
     },
     {
       "name": "grafana/pyroscope",
@@ -1756,7 +1785,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "2.4.4@sha256:288da0b9b73193b5aee0843b6f1f5d033ee697d4afa280efb95de338d1409870"
+      "value": "2.4.4@sha256:288da0b9b73193b5aee0843b6f1f5d033ee697d4afa280efb95de338d1409870",
+      "component": true
     },
     {
       "name": "grafana/alloy",
@@ -1768,7 +1798,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189"
+      "value": "v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
+      "component": true
     },
     {
       "name": "openebs/provisioner-localpv",
@@ -1780,7 +1811,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "4.6.0@sha256:99f5116f5cb83fb9d046ef5ff5b8ea98da90e7da5250d7b101bd650662238a0a"
+      "value": "4.6.0@sha256:99f5116f5cb83fb9d046ef5ff5b8ea98da90e7da5250d7b101bd650662238a0a",
+      "component": true
     },
     {
       "name": "openebs/linux-utils",
@@ -1792,7 +1824,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "4.6.0@sha256:a3043d266b1c06fb42377ced0c3fc190c66e1e83ae1efda7670ed73feb4ede14"
+      "value": "4.6.0@sha256:a3043d266b1c06fb42377ced0c3fc190c66e1e83ae1efda7670ed73feb4ede14",
+      "component": true
     },
     {
       "name": "sig-storage/csi-node-driver-registrar",
@@ -1804,7 +1837,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v2.13.0@sha256:d7138bcc3aa5f267403d45ad4292c95397e421ea17a0035888850f424c7de25d"
+      "value": "v2.13.0@sha256:d7138bcc3aa5f267403d45ad4292c95397e421ea17a0035888850f424c7de25d",
+      "component": true
     },
     {
       "name": "sig-storage/csi-provisioner",
@@ -1816,7 +1850,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v5.2.0@sha256:d5e46da8aff7d73d6f00c761dae94472bcda6e78f4f17b3802dc89d44de0111b"
+      "value": "v5.2.0@sha256:d5e46da8aff7d73d6f00c761dae94472bcda6e78f4f17b3802dc89d44de0111b",
+      "component": true
     },
     {
       "name": "sig-storage/csi-resizer",
@@ -1828,7 +1863,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v1.13.2@sha256:8ddd178ba5d08973f1607f9b84619b58320948de494b31c9d7cd5375b316d6d4"
+      "value": "v1.13.2@sha256:8ddd178ba5d08973f1607f9b84619b58320948de494b31c9d7cd5375b316d6d4",
+      "component": true
     },
     {
       "name": "sig-storage/csi-snapshotter",
@@ -1840,7 +1876,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v8.2.0@sha256:dd788d79cf4c1b8edee6d9b80b8a1ebfc51a38a365c5be656986b129be9ac784"
+      "value": "v8.2.0@sha256:dd788d79cf4c1b8edee6d9b80b8a1ebfc51a38a365c5be656986b129be9ac784",
+      "component": true
     },
     {
       "name": "sig-storage/snapshot-controller",
@@ -1852,7 +1889,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v8.2.0@sha256:9dade8f2f3ab29e3919c41b343f8d77b12178ac51f25574d7ed2d45a3e3ef69d"
+      "value": "v8.2.0@sha256:9dade8f2f3ab29e3919c41b343f8d77b12178ac51f25574d7ed2d45a3e3ef69d",
+      "component": true
     },
     {
       "name": "kueue/kueue",
@@ -1864,7 +1902,8 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v0.20.8@sha256:6500cbc1e7f1c1f7f5e66f09e782b6b13c3066bc1dc8be97929530998ab2d9bc"
+      "value": "v0.20.8@sha256:6500cbc1e7f1c1f7f5e66f09e782b6b13c3066bc1dc8be97929530998ab2d9bc",
+      "component": true
     },
     {
       "name": "velero/velero",
@@ -1876,7 +1915,8 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b"
+      "value": "v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b",
+      "component": true
     },
     {
       "name": "zalando/postgres-operator",
@@ -1888,7 +1928,8 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "v2.0.3@sha256:2d3a7ca3950f8583fc16addaee94037dd6cd9e5b3f13836c486c958b2f228443"
+      "value": "v2.0.3@sha256:2d3a7ca3950f8583fc16addaee94037dd6cd9e5b3f13836c486c958b2f228443",
+      "component": true
     },
     {
       "name": "zalando/spilo-18",
@@ -1900,7 +1941,8 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "4.1-p2@sha256:258a87d34699387f3b6b45d30874c21c6b838ed51c9371ae2a70151d57137990"
+      "value": "4.1-p2@sha256:258a87d34699387f3b6b45d30874c21c6b838ed51c9371ae2a70151d57137990",
+      "component": true
     }
   ]
 }

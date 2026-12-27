@@ -38,6 +38,7 @@ export function reviewedAccountSource(application: BootstrapApplication) {
       repoURL: z.enum([
         "https://argoproj.github.io/argo-helm",
         "https://argoproj.github.io/argo-helm/",
+        "ghcr.io/argoproj/argo-helm",
       ]),
       chart: z.literal("argo-cd"),
       targetRevision: z.string(),

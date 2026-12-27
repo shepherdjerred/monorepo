@@ -75,7 +75,11 @@ describe("version catalog static validation", () => {
         entry.management.versioning === "semver-coerced"
           ? COERCED_SEMVER_PATTERN
           : SEMVER_PATTERN;
-      expect(pattern.test(entry.value)).toBe(true);
+      const [versionPart, commitPart] = entry.value.split("@");
+      expect(pattern.test(versionPart ?? "")).toBe(true);
+      if (commitPart !== undefined) {
+        expect(commitPart).toMatch(/^[a-f0-9]{40}$/u);
+      }
     }
   });
 

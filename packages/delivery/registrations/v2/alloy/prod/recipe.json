@@ -1,5 +1,5 @@
 {
-  "id": "alloy/prod/1",
+  "id": "alloy/prod/2",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -17,17 +17,16 @@
         "server": "https://kubernetes.default.svc",
         "namespace": "alloy"
       },
-      "source": {
-        "repoURL": "https://grafana.github.io/helm-charts",
-        "chart": "alloy"
-      },
+      "source": { "repoURL": "ghcr.io/grafana/helm-charts", "chart": "alloy" },
       "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"],
       "ignoreDifferences": [],
       "revisionHistoryLimit": 5,
       "lifecycle": "retain"
     },
     "chartComponent": "chart:alloy",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "image.tag": { "component": "image:alloy", "format": "tag-digest" }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

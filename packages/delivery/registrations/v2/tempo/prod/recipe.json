@@ -1,5 +1,5 @@
 {
-  "id": "tempo/prod/6",
+  "id": "tempo/prod/7",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -90,7 +90,7 @@
               "namespace": "tempo"
             },
             "source": {
-              "repoURL": "https://grafana-community.github.io/helm-charts",
+              "repoURL": "ghcr.io/grafana-community/helm-charts",
               "chart": "tempo"
             },
             "syncOptions": [
@@ -111,7 +111,9 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:tempo",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "tempo.tag": { "component": "image:tempo", "format": "tag-digest" }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {

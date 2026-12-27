@@ -8,6 +8,7 @@ import {
   kubernetesApiEgressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { catalogPin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createIntelDevicePluginOperatorNamespace(chart: Chart): void {
@@ -60,6 +61,14 @@ export function createIntelDevicePluginOperatorApp(chart: Chart) {
   createIntelDevicePluginOperatorNamespace(chart);
   createIntelDevicePluginNetworkPolicies(chart);
 
+  const values: HelmValuesForChart<"intel-device-plugins-operator"> = {
+    manager: {
+      image: {
+        tag: catalogPin("intel/intel-deviceplugin-operator"),
+      },
+    },
+  };
+
   helmApplication(chart, {
     name: "intel-device-plugin-operator",
     id: "intel-plugins-app",
@@ -68,13 +77,7 @@ export function createIntelDevicePluginOperatorApp(chart: Chart) {
     // https://github.com/intel/helm-charts/tree/main/charts/device-plugin-operator
     repoUrl: "https://intel.github.io/helm-charts/",
     targetRevision: versions["intel-device-plugins-operator"],
-    valuesObject: {
-      manager: {
-        image: {
-          tag: catalogPin("intel/intel-deviceplugin-operator"),
-        },
-      },
-    },
+    valuesObject: values,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],

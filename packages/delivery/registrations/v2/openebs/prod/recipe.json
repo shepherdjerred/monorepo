@@ -1,5 +1,5 @@
 {
-  "id": "openebs/prod/1",
+  "id": "openebs/prod/2",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -28,6 +28,34 @@
     },
     "chartComponent": "chart:openebs",
     "artifactParameters": {
+      "localpv-provisioner.helperPod.image.tag": {
+        "component": "image:linux-utils",
+        "format": "tag-digest"
+      },
+      "localpv-provisioner.localpv.image.tag": {
+        "component": "image:provisioner-localpv",
+        "format": "tag-digest"
+      },
+      "zfs-localpv.zfsController.provisioner.image.tag": {
+        "component": "image:csi-provisioner",
+        "format": "tag-digest"
+      },
+      "zfs-localpv.zfsController.resizer.image.tag": {
+        "component": "image:csi-resizer",
+        "format": "tag-digest"
+      },
+      "zfs-localpv.zfsController.snapshotController.image.tag": {
+        "component": "image:snapshot-controller",
+        "format": "tag-digest"
+      },
+      "zfs-localpv.zfsController.snapshotter.image.tag": {
+        "component": "image:csi-snapshotter",
+        "format": "tag-digest"
+      },
+      "zfs-localpv.zfsNode.driverRegistrar.image.tag": {
+        "component": "image:csi-node-driver-registrar",
+        "format": "tag-digest"
+      },
       "zfs-localpv.zfsPlugin.image.tag": {
         "component": "image:zfs-driver",
         "format": "selected-digest"

@@ -134,6 +134,7 @@ export function createOnePasswordConnectWorkload(chart: Chart): void {
             runAsGroup: 999,
             fsGroup: 999,
             runAsNonRoot: true,
+            seccompProfile: { type: "RuntimeDefault" },
           },
           volumes: [
             { name: "shared-data", emptyDir: {} },

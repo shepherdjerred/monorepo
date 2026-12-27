@@ -1,5 +1,5 @@
 {
-  "id": "pyroscope/prod/3",
+  "id": "pyroscope/prod/4",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -90,7 +90,7 @@
               "namespace": "pyroscope"
             },
             "source": {
-              "repoURL": "https://grafana.github.io/helm-charts",
+              "repoURL": "ghcr.io/grafana/helm-charts",
               "chart": "pyroscope"
             },
             "syncOptions": [
@@ -111,7 +111,12 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:pyroscope",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "pyroscope.image.tag": {
+              "component": "image:pyroscope",
+              "format": "tag-digest"
+            }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {
