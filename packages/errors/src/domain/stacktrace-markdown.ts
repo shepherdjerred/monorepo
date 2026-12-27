@@ -5,26 +5,34 @@ import type {
   NormalizedStackFrame,
 } from "#domain/envelope-normalize.ts";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
+import {
+  eventLinks,
+  eventOperation,
+  eventRequestLine,
+} from "#domain/event-context.ts";
 import { extractIssueSummary } from "#domain/fingerprint.ts";
 import type {
+  EventDetail,
   BreadcrumbView,
   ExceptionView,
   StackFrameView,
-} from "#shared/contract.ts";
+} from "#shared/event-contract.ts";
 
 const MAX_MARKDOWN_BREADCRUMBS = 15;
 
-export type ExtractedEventDetailViews = {
-  readonly exceptions: ExceptionView[];
-  readonly breadcrumbs: BreadcrumbView[];
-  readonly tags: Record<string, string>;
-  readonly contexts: Record<string, unknown>;
-  readonly request: Record<string, unknown> | null;
-  readonly sdk: {
-    readonly name: string | null;
-    readonly version: string | null;
-  } | null;
-};
+/** The parts of an event's detail that are read from its stored payload. */
+export type ExtractedEventDetailViews = Pick<
+  EventDetail,
+  | "exceptions"
+  | "breadcrumbs"
+  | "tags"
+  | "contexts"
+  | "request"
+  | "sdk"
+  | "requestLine"
+  | "operation"
+  | "links"
+>;
 
 function renderFrameSourceBlock(frame: NormalizedStackFrame): string {
   const hasContext =
@@ -74,12 +82,13 @@ function renderFrameSection(frame: NormalizedStackFrame): string {
 
 function renderExceptionSection(
   exc: NormalizedException,
-  includeSubheading: boolean,
+  heading: "none" | "thrown" | "cause",
 ): string {
   const sections: string[] = [];
-  if (includeSubheading) {
+  if (heading !== "none") {
+    const lead = heading === "cause" ? "Caused by: " : "";
     const subValue = exc.value.length > 0 ? `: ${exc.value}` : "";
-    sections.push(`## ${exc.type}${subValue}`);
+    sections.push(`## ${lead}${exc.type}${subValue}`);
   }
   if (exc.frames.length === 0) {
     sections.push("_no stack frames recorded_");
@@ -104,6 +113,14 @@ function renderMetadataLine(event: NormalizedSentryEvent): string | null {
   }
   if (event.transaction.length > 0) {
     fields.push(`transaction: \`${event.transaction}\``);
+  }
+  const requestLine = eventRequestLine(event);
+  if (requestLine !== null) {
+    fields.push(`request: \`${requestLine}\``);
+  }
+  const operation = eventOperation(event);
+  if (operation !== null) {
+    fields.push(`operation: \`${operation}\``);
   }
   return fields.length > 0 ? fields.join(" | ") : null;
 }
@@ -135,8 +152,12 @@ export function renderStacktraceMarkdown(event: NormalizedSentryEvent): string {
   }
 
   const multipleExceptions = event.exceptions.length > 1;
-  for (const exc of event.exceptions) {
-    blocks.push(renderExceptionSection(exc, multipleExceptions));
+  // The payload lists the root cause first. Read from the thrown error down.
+  for (const [depth, exc] of event.exceptions.toReversed().entries()) {
+    const heading = depth === 0 ? "thrown" : "cause";
+    blocks.push(
+      renderExceptionSection(exc, multipleExceptions ? heading : "none"),
+    );
   }
 
   const tagEntries = Object.entries(event.tags).sort(([a], [b]) =>
@@ -179,6 +200,7 @@ function toStackFrameView(frame: NormalizedStackFrame): StackFrameView {
 
 export function extractEventDetailViews(
   rawData: Record<string, unknown>,
+  stored: { readonly projectSlug: string; readonly timestamp: Date },
 ): ExtractedEventDetailViews {
   const normalized = normalizeSentryEventPayload(rawData);
   const exceptions: ExceptionView[] = normalized.exceptions.map((exc) => ({
@@ -202,6 +224,13 @@ export function extractEventDetailViews(
     tags: normalized.tags,
     contexts: normalized.contexts,
     request: normalized.request,
+    requestLine: eventRequestLine(normalized),
+    operation: eventOperation(normalized),
+    links: eventLinks(
+      // A payload without a time would otherwise get the time of this read.
+      { ...normalized, timestamp: stored.timestamp },
+      stored.projectSlug,
+    ),
     sdk:
       normalized.sdk === null
         ? null

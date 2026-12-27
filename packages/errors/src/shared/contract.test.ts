@@ -40,7 +40,7 @@ describe("errors shared wire contracts", () => {
       name: "New App",
       alertOnNewIssue: true,
       alertOnRegression: true,
-      retentionMaxEvents: 50,
+      retentionMaxEvents: 200,
     });
     expect(CreateTrackerIssueInputSchema.parse({})).toEqual({
       urgency: "medium",

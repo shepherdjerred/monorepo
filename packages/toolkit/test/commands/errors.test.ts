@@ -156,11 +156,20 @@ describe("toolkit errors CLI read subcommands", () => {
         "events.get": () => ({
           ...event,
           stacktraceMd: "Error: Release gate refused",
+          requestLine: "POST /api/deploy",
+          operation: "deploy",
+          links: [
+            {
+              kind: "trace",
+              label: "Trace",
+              url: "https://grafana.example.test/explore",
+            },
+          ],
           exceptions: [],
           breadcrumbs: [],
           tags: {},
-          contexts: {},
-          request: null,
+          contexts: { runtime: { name: "bun" } },
+          request: { method: "POST" },
           sdk: null,
           rawData: {},
         }),
@@ -220,6 +229,14 @@ describe("toolkit errors CLI read subcommands", () => {
 
     await dispatchErrorsSubcommand("event", [EVENT_A]);
     expect(out.at(-1)).toContain("## Event: evt_001");
+    for (const line of [
+      "- **Request:** POST /api/deploy",
+      "- **Operation:** deploy",
+      "- **Trace:** https://grafana.example.test/explore",
+      '- **request:** `{"method":"POST"}`',
+      '- **runtime:** `{"name":"bun"}`',
+    ])
+      expect(out.at(-1)).toContain(line);
 
     await dispatchErrorsSubcommand("stacktrace", [EVENT_A]);
     expect(out.at(-1)).toBe("## Raw Stacktrace\n`deploy.ts:42`");

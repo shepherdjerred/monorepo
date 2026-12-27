@@ -19,7 +19,7 @@ import type { ProjectSummary, UpdateProjectInput } from "#shared/contract.ts";
 import { NewProjectDialog } from "./project-dialogs.tsx";
 import { useTRPC } from "./trpc.ts";
 
-const RETENTION_CHOICES: readonly number[] = [10, 25, 50, 100, 250, 500, 1000];
+const RETENTION_CHOICES: readonly number[] = [10, 25, 50, 100, 200, 500, 1000];
 
 export type ProjectsViewProps = {
   readonly projects: readonly ProjectSummary[];

@@ -16,7 +16,6 @@ import {
   type StoredProjectRow,
 } from "#infrastructure/repository-helpers.ts";
 import type {
-  ClaimedOutboxNotification,
   ImportedIssueInput,
   ImportedProjectInput,
   UpdateIssueStateResult,
@@ -25,6 +24,7 @@ import {
   findCanonicalProjectConflicts,
   type CanonicalProjectSeed,
 } from "#infrastructure/seed-projects.ts";
+import { DEFAULT_RETENTION_MAX_EVENTS } from "#shared/contract.ts";
 import type {
   BulkUpdateIssuesInput,
   BulkUpdateIssuesResponse,
@@ -72,7 +72,7 @@ export function seedInMemoryCanonicalProjects(
         storedEventCount: 0,
         alertOnNewIssue: true,
         alertOnRegression: true,
-        retentionMaxEvents: 50,
+        retentionMaxEvents: DEFAULT_RETENTION_MAX_EVENTS,
         createdAt: now,
       });
       inserted += 1;
@@ -267,7 +267,8 @@ export function upsertInMemoryImportedProject(
     storedEventCount: existing?.storedEventCount ?? input.storedEventCount,
     alertOnNewIssue: input.alertOnNewIssue,
     alertOnRegression: input.alertOnRegression,
-    retentionMaxEvents: existing?.retentionMaxEvents ?? 50,
+    retentionMaxEvents:
+      existing?.retentionMaxEvents ?? DEFAULT_RETENTION_MAX_EVENTS,
     createdAt: existing?.createdAt ?? store.urls.now(),
   });
   if (input.id >= store.nextProjectId) {
@@ -306,39 +307,6 @@ export function upsertInMemoryImportedIssue(
     issueId: input.id,
     createdAt: store.urls.now(),
   });
-}
-
-export function completeInMemoryOutbox(
-  store: InMemoryStore,
-  id: string,
-  sentAt?: Date,
-): void {
-  const existing = store.outbox.get(id);
-  if (existing !== undefined) {
-    store.outbox.set(id, {
-      ...existing,
-      sentAt: sentAt ?? store.urls.now(),
-      lastError: null,
-      attempts: existing.attempts + 1,
-    });
-  }
-}
-
-export function failInMemoryOutbox(
-  store: InMemoryStore,
-  id: string,
-  errorMessage: string,
-  nextAttemptAt: Date,
-): void {
-  const existing = store.outbox.get(id);
-  if (existing !== undefined) {
-    store.outbox.set(id, {
-      ...existing,
-      attempts: existing.attempts + 1,
-      lastError: errorMessage,
-      nextAttemptAt,
-    });
-  }
 }
 
 export function reconcileInMemoryImportedCounts(
@@ -382,52 +350,4 @@ export function reconcileInMemoryImportedCounts(
           : projectDigestedSum,
     });
   }
-}
-
-export function claimInMemoryOutbox(
-  store: InMemoryStore,
-  limit: number,
-  currentNow: Date,
-): ClaimedOutboxNotification[] {
-  const due = [...store.outbox.values()]
-    .filter(
-      (row) =>
-        row.sentAt === null &&
-        row.nextAttemptAt.getTime() <= currentNow.getTime(),
-    )
-    .sort((a, b) => a.nextAttemptAt.getTime() - b.nextAttemptAt.getTime())
-    .slice(0, limit);
-
-  const claimed: ClaimedOutboxNotification[] = [];
-  for (const row of due) {
-    store.outbox.set(row.id, {
-      ...row,
-      nextAttemptAt: new Date(currentNow.getTime() + 60_000),
-    });
-    const issue = store.issues.get(row.issueId);
-    const project =
-      issue === undefined ? undefined : store.projects.get(issue.projectId);
-    if (issue !== undefined && project !== undefined) {
-      const evt = [...store.events.values()].find(
-        (e) => e.projectId === project.id && e.eventId === row.eventId,
-      );
-      claimed.push({
-        id: row.id,
-        issueId: row.issueId,
-        eventId: row.eventId,
-        kind: row.kind,
-        messageId: row.messageId,
-        attempts: row.attempts,
-        projectSlug: project.slug,
-        projectName: project.name,
-        issueType: issue.type,
-        issueValue: issue.value,
-        transaction: issue.transaction,
-        release: evt?.release ?? issue.lastRelease,
-        environment: evt?.environment ?? null,
-        stacktraceMd: evt?.stacktraceMd ?? "",
-      });
-    }
-  }
-  return claimed;
 }

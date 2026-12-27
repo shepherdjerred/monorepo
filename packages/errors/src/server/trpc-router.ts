@@ -19,8 +19,6 @@ import {
   CreateReleaseInputSchema,
   CreateTrackerIssueRequestSchema,
   CreateTrackerIssueResponseSchema,
-  EventDetailSchema,
-  EventListResponseSchema,
   IdInputSchema,
   IssueDetailSchema,
   IssueEventsInputSchema,
@@ -39,6 +37,10 @@ import {
   UpdateProjectRequestSchema,
   type Viewer,
 } from "#shared/contract.ts";
+import {
+  EventDetailSchema,
+  EventListResponseSchema,
+} from "#shared/event-contract.ts";
 
 /** The scope the machine token carries; every mutation needs it. */
 export const ERRORS_WRITE_SCOPE = "errors:write";

@@ -9,11 +9,15 @@ import {
 } from "#lib/errors/client.ts";
 import type { ErrorsRequestOptions } from "#lib/errors/http.ts";
 import type {
-  EventDetail,
-  EventListItem,
   IssueDetail,
   IssueListItem,
 } from "@shepherdjerred/errors/contract";
+import {
+  formatEventContextLines,
+  formatEventDetailMarkdown,
+  formatEventFactLines,
+  type EventListItem,
+} from "@shepherdjerred/errors/event-contract";
 import { formatJson } from "#lib/output/formatter.ts";
 
 export type IssuesCommandOptions = ErrorsIssuesQuery &
@@ -64,83 +68,63 @@ function formatIssuesMarkdown(issues: readonly IssueListItem[]): string {
 }
 
 function formatIssueDetailMarkdown(issue: IssueDetail): string {
-  const lines: string[] = [];
-  lines.push(`## Issue: ${issue.type}`);
-  lines.push("");
-  lines.push(`- **ID:** ${issue.id}`);
-  lines.push(`- **Project:** ${issue.projectName} (\`${issue.projectSlug}\`)`);
-  lines.push(`- **State:** ${issue.state}`);
-  lines.push(`- **Level:** ${issue.level}`);
-  if (issue.resolvedInRelease !== null) {
-    lines.push(`- **Resolved in release:** ${issue.resolvedInRelease}`);
-  }
-  if (issue.trackerIssueIdentifier !== null) {
-    lines.push(`- **Tracker issue:** ${issue.trackerIssueIdentifier}`);
-  }
-  lines.push(
+  const lines: string[] = [
+    `## Issue: ${issue.type}`,
+    "",
+    `- **ID:** ${issue.id}`,
+    `- **Project:** ${issue.projectName} (\`${issue.projectSlug}\`)`,
+    `- **State:** ${issue.state}`,
+    `- **Level:** ${issue.level}`,
+    ...(issue.resolvedInRelease === null
+      ? []
+      : [`- **Resolved in release:** ${issue.resolvedInRelease}`]),
+    ...(issue.trackerIssueIdentifier === null
+      ? []
+      : [`- **Tracker issue:** ${issue.trackerIssueIdentifier}`]),
     `- **Events:** ${String(issue.digestedEventCount)} digested, ${String(issue.storedEventCount)} stored (regressed: ${String(issue.regressedCount)})`,
-  );
-  lines.push(`- **First seen:** ${issue.firstSeen}`);
-  lines.push(`- **Last seen:** ${issue.lastSeen}`);
-  if (issue.transaction.length > 0) {
-    lines.push(`- **Transaction:** ${issue.transaction}`);
-  }
-  lines.push("");
-  lines.push("### Value");
-  lines.push("");
-  lines.push("```");
-  lines.push(issue.value);
-  lines.push("```");
-
-  if (issue.latestEvent !== null && issue.latestEvent.stacktraceMd.length > 0) {
-    lines.push("");
-    lines.push("### Latest Event Stacktrace");
-    lines.push("");
-    lines.push(issue.latestEvent.stacktraceMd);
-  }
-  return lines.join("\n");
-}
-
-function formatEventsMarkdown(events: readonly EventListItem[]): string {
-  const lines: string[] = [];
-  lines.push("## Issue Events");
-  lines.push("");
-  if (events.length === 0) {
-    lines.push("No events found.");
-    return lines.join("\n");
-  }
-  for (const event of events) {
+    `- **First seen:** ${issue.firstSeen}`,
+    `- **Last seen:** ${issue.lastSeen}`,
+    ...(issue.transaction.length > 0
+      ? [`- **Transaction:** ${issue.transaction}`]
+      : []),
+    "",
+    "### Value",
+    "",
+    "```",
+    issue.value,
+    "```",
+  ];
+  const { latestEvent } = issue;
+  if (latestEvent !== null) {
     lines.push(
-      `- **${event.eventId}** (id: \`${event.id}\`, level: ${event.level}, timestamp: ${event.timestamp})`,
+      "",
+      `### Latest Event: ${latestEvent.eventId}`,
+      "",
+      ...formatEventFactLines(latestEvent),
+      ...(latestEvent.stacktraceMd.length > 0
+        ? [
+            "",
+            "### Latest Event Stacktrace",
+            "",
+            latestEvent.stacktraceMd.trimEnd(),
+          ]
+        : []),
+      ...formatEventContextLines(latestEvent),
     );
   }
   return lines.join("\n");
 }
 
-function formatEventDetailMarkdown(event: EventDetail): string {
-  const lines: string[] = [];
-  lines.push(`## Event: ${event.eventId}`);
-  lines.push("");
-  lines.push(`- **ID:** ${event.id}`);
-  lines.push(`- **Event ID:** ${event.eventId}`);
-  lines.push(`- **Issue ID:** ${event.issueId}`);
-  lines.push(`- **Project ID:** ${String(event.projectId)}`);
-  lines.push(`- **Level:** ${event.level}`);
-  lines.push(`- **Timestamp:** ${event.timestamp}`);
-  lines.push(`- **Ingested:** ${event.ingestedAt}`);
-  if (event.release !== null) {
-    lines.push(`- **Release:** ${event.release}`);
-  }
-  if (event.environment !== null) {
-    lines.push(`- **Environment:** ${event.environment}`);
-  }
-  if (event.stacktraceMd.length > 0) {
-    lines.push("");
-    lines.push("### Stacktrace");
-    lines.push("");
-    lines.push(event.stacktraceMd);
-  }
-  return lines.join("\n");
+function formatEventsMarkdown(events: readonly EventListItem[]): string {
+  if (events.length === 0) return "## Issue Events\n\nNo events found.";
+  return [
+    "## Issue Events",
+    "",
+    ...events.map(
+      (event) =>
+        `- **${event.eventId}** (id: \`${event.id}\`, level: ${event.level}, timestamp: ${event.timestamp})`,
+    ),
+  ].join("\n");
 }
 
 export async function issuesCommand(

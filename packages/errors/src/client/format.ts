@@ -3,8 +3,8 @@ import {
   DEFAULT_TRACKER_BASE_URL,
   type IssueListItem,
   type IssueState,
-  type StackFrameView,
 } from "#shared/contract.ts";
+import type { StackFrameView } from "#shared/event-contract.ts";
 
 export function issueSeverity(
   issue: Pick<IssueListItem, "state" | "regressedCount" | "level">,

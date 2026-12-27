@@ -1,10 +1,11 @@
 import {
+  getInMemoryEvent,
+  listInMemoryEvents,
+} from "#infrastructure/in-memory-events.ts";
+import {
   bulkUpdateInMemoryIssues,
-  claimInMemoryOutbox,
-  completeInMemoryOutbox,
   createInMemoryProject,
   createInMemoryRelease,
-  failInMemoryOutbox,
   reconcileInMemoryImportedCounts,
   seedInMemoryCanonicalProjects,
   setInMemoryTrackerIssue,
@@ -13,6 +14,11 @@ import {
   upsertInMemoryImportedIssue,
   upsertInMemoryImportedProject,
 } from "#infrastructure/in-memory-mutations.ts";
+import {
+  claimInMemoryOutbox,
+  completeInMemoryOutbox,
+  failInMemoryOutbox,
+} from "#infrastructure/in-memory-outbox.ts";
 import {
   findInMemoryProject,
   ingestInMemoryEvent,
@@ -31,10 +37,8 @@ import {
 import {
   EMPTY_PROJECT_AGGREGATES,
   findIssueInMap,
-  isUuidString,
   resolveUrlConfig,
   toEventDetail,
-  toEventListItem,
   toIssueListItem,
   toProjectSummary,
   TWENTY_FOUR_HOURS_MS,
@@ -49,30 +53,6 @@ import type { IssueListItem } from "#shared/contract.ts";
 export type InMemoryRepositoryOptions = RepositoryUrlOptions & {
   readonly healthy?: (() => boolean) | undefined;
 };
-
-function listInMemoryIssueEvents(
-  store: InMemoryStore,
-  issueId: string,
-  listOptions?: {
-    readonly cursor?: string | undefined;
-    readonly limit?: number | undefined;
-  },
-) {
-  const issue = findIssueInMap(store.issues, issueId);
-  if (issue === null) {
-    return null;
-  }
-  const limit = Math.min(200, Math.max(1, listOptions?.limit ?? 50));
-  const rows = [...store.events.values()]
-    .filter((e) => e.issueId === issue.id)
-    .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-  const { page, nextCursor } = paginateWithIdCursor(
-    rows,
-    listOptions?.cursor,
-    limit,
-  );
-  return { items: page.map((row) => toEventListItem(row)), nextCursor };
-}
 
 export function createInMemoryErrorsRepository(
   options?: InMemoryRepositoryOptions,
@@ -267,7 +247,9 @@ export function createInMemoryErrorsRepository(
         ...toIssueListItem(issue, project),
         fingerprints: fps,
         latestEvent:
-          latestEvent === undefined ? null : toEventDetail(latestEvent),
+          latestEvent === undefined
+            ? null
+            : toEventDetail(latestEvent, project),
       });
     },
 
@@ -283,22 +265,10 @@ export function createInMemoryErrorsRepository(
       ),
 
     listEvents: (issueId, listOptions) =>
-      Promise.resolve(listInMemoryIssueEvents(store, issueId, listOptions)),
+      Promise.resolve(listInMemoryEvents(store, issueId, listOptions)),
 
-    getEvent: (idOrEventId) => {
-      const direct = isUuidString(idOrEventId)
-        ? store.events.get(idOrEventId)
-        : undefined;
-      if (direct !== undefined) {
-        return Promise.resolve(toEventDetail(direct));
-      }
-      const byEventId = [...store.events.values()]
-        .filter((e) => e.eventId === idOrEventId)
-        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())[0];
-      return Promise.resolve(
-        byEventId === undefined ? null : toEventDetail(byEventId),
-      );
-    },
+    getEvent: (idOrEventId) =>
+      Promise.resolve(getInMemoryEvent(store, idOrEventId)),
 
     listReleases: (projectFilter) => {
       let projectIdFilter: number | undefined;

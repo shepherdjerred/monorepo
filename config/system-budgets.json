@@ -256,16 +256,16 @@
     "packages/errors": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 11490,
-        "modules": 53,
-        "transitivePairs": 427,
-        "edgesPerModule": 2.98,
-        "exports": 310,
-        "entryPoints": 2,
+        "sourceLines": 11866,
+        "modules": 58,
+        "transitivePairs": 533,
+        "edgesPerModule": 3.12,
+        "exports": 324,
+        "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "Requirement: render event context/cause chains and Tempo/Loki/Temporal evidence links without loading full payloads on 200-event lists (AI-2400). Existing modules contract.ts, db.ts, and in-memory-mutations.ts already handled schemas and storage, and were split into event-contract.ts, event-context.ts, prisma-events.ts, in-memory-events.ts, and in-memory-outbox.ts because each existing file was at its file-size cap. Deleted in exchange: inline event schemas in contract.ts and inline event/outbox logic in db.ts and in-memory-mutations.ts (~180 lines removed); net modules and pairs rise because five focused modules replace the monolithic files."
     },
     "packages/experiments": {
       "mode": "growing",

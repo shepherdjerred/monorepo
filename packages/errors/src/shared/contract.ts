@@ -1,9 +1,13 @@
 import { z } from "zod";
+import { EventDetailSchema } from "#shared/event-contract.ts";
 import { IssueIdentifierSchema, IssueRefSchema } from "./issue-identifier.ts";
 
 export const DEFAULT_PUBLIC_INGEST_HOST = "https://logging.sjer.red";
 export const DEFAULT_TAILNET_CONSOLE_URL = "https://errors.tailnet-1a49.ts.net";
 export const DEFAULT_TRACKER_BASE_URL = "https://tracker.tailnet-1a49.ts.net";
+
+/** Newest events kept per issue unless a project chooses otherwise. */
+export const DEFAULT_RETENTION_MAX_EVENTS = 200;
 
 export const ProjectSlugSchema = z
   .string()
@@ -69,7 +73,12 @@ export const CreateProjectInputSchema = z.object({
   slug: ProjectSlugSchema.optional(),
   alertOnNewIssue: z.boolean().default(true),
   alertOnRegression: z.boolean().default(true),
-  retentionMaxEvents: z.number().int().min(1).max(1000).default(50),
+  retentionMaxEvents: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .default(DEFAULT_RETENTION_MAX_EVENTS),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 
@@ -181,77 +190,6 @@ export const CreateTrackerIssueResponseSchema = z.object({
 export type CreateTrackerIssueResponse = z.infer<
   typeof CreateTrackerIssueResponseSchema
 >;
-
-export const EventListItemSchema = z.object({
-  id: z.uuid(),
-  eventId: z.string(),
-  issueId: z.uuid(),
-  projectId: z.number().int().positive(),
-  timestamp: z.string(),
-  ingestedAt: z.string(),
-  release: z.string().nullable(),
-  environment: z.string().nullable(),
-  platform: z.string().nullable(),
-  level: z.string(),
-  transaction: z.string(),
-});
-export type EventListItem = z.infer<typeof EventListItemSchema>;
-
-export const EventListResponseSchema = z.object({
-  items: z.array(EventListItemSchema),
-  nextCursor: z.string().nullable(),
-});
-export type EventListResponse = z.infer<typeof EventListResponseSchema>;
-
-export const StackFrameViewSchema = z.object({
-  filename: z.string().nullable(),
-  module: z.string().nullable(),
-  function: z.string().nullable(),
-  lineno: z.number().int().nullable(),
-  colno: z.number().int().nullable(),
-  inApp: z.boolean(),
-  preContext: z.array(z.string()),
-  contextLine: z.string().nullable(),
-  postContext: z.array(z.string()),
-  vars: z.record(z.string(), z.unknown()).nullable(),
-});
-export type StackFrameView = z.infer<typeof StackFrameViewSchema>;
-
-export const ExceptionViewSchema = z.object({
-  type: z.string(),
-  value: z.string(),
-  mechanismType: z.string().nullable(),
-  handled: z.boolean().nullable(),
-  frames: z.array(StackFrameViewSchema),
-});
-export type ExceptionView = z.infer<typeof ExceptionViewSchema>;
-
-export const BreadcrumbViewSchema = z.object({
-  timestamp: z.string().nullable(),
-  type: z.string().nullable(),
-  category: z.string().nullable(),
-  level: z.string().nullable(),
-  message: z.string().nullable(),
-  data: z.record(z.string(), z.unknown()).nullable(),
-});
-export type BreadcrumbView = z.infer<typeof BreadcrumbViewSchema>;
-
-export const EventDetailSchema = EventListItemSchema.extend({
-  stacktraceMd: z.string(),
-  exceptions: z.array(ExceptionViewSchema),
-  breadcrumbs: z.array(BreadcrumbViewSchema),
-  tags: z.record(z.string(), z.string()),
-  contexts: z.record(z.string(), z.unknown()),
-  request: z.record(z.string(), z.unknown()).nullable(),
-  sdk: z
-    .object({
-      name: z.string().nullable(),
-      version: z.string().nullable(),
-    })
-    .nullable(),
-  rawData: z.record(z.string(), z.unknown()),
-});
-export type EventDetail = z.infer<typeof EventDetailSchema>;
 
 export const IssueDetailSchema = IssueListItemSchema.extend({
   fingerprints: z.array(z.string()),
