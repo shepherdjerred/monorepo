@@ -109,12 +109,17 @@ test("opted-in console listeners send useful errors without credentials and flus
     expect(read(envelopes[2]).exception.values[0]?.value).toBe(
       "startup failed",
     );
-    expect(read(envelopes[3]).exception.values[0]?.value).toBe(
-      "background failed",
+    // The final two reports share a flush and can arrive in either order.
+    const concurrent = envelopes.slice(3).map((raw) => read(raw));
+    const background = concurrent.find(
+      ({ exception }) => exception.values.length === 1,
     );
-    const chained = read(envelopes[4]);
-    expect(chained.tags).toEqual({ prismaCode: "P2028", httpStatus: "503" });
-    expect(chained.exception.values.map(({ value }) => value)).toEqual([
+    expect(background?.exception.values[0]?.value).toBe("background failed");
+    const chained = concurrent.find(
+      ({ exception }) => exception.values.length === 2,
+    );
+    expect(chained?.tags).toEqual({ prismaCode: "P2028", httpStatus: "503" });
+    expect(chained?.exception.values.map(({ value }) => value)).toEqual([
       "deadlock detected",
       "upstream said no",
     ]);
