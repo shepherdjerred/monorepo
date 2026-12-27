@@ -75,6 +75,14 @@ public final class PrometheusText {
       gauge("thestorm_bots_online", "Online bot players.", gauges.botsOnline());
       gauge("thestorm_players_max", "Configured maximum players.", gauges.playersMax());
       gauge(
+          "thestorm_voice_connected_players",
+          "Online humans currently connected to Simple Voice Chat.",
+          gauges.voiceConnectedPlayers());
+      gauge(
+          "thestorm_voice_active_groups",
+          "Active Simple Voice Chat groups.",
+          gauges.voiceActiveGroups());
+      gauge(
           "thestorm_player_ping_max_milliseconds",
           "Highest current ping among online humans, in ms.",
           gauges.pingMaxMs());

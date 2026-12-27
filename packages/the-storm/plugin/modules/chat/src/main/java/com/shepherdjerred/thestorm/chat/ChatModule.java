@@ -138,6 +138,8 @@ public final class ChatModule implements StormModule {
         .ifPresent(safety ->
             com.shepherdjerred.thestorm.chat.adapter.paper.SafetyChatRoutes.install(
                 safety, service, context));
+    var ignores = new com.shepherdjerred.thestorm.chat.adapter.paper.ChatIgnores(service, server);
+    server.getPluginManager().registerEvents(ignores, context.plugin());
     server.getPluginManager().registerEvents(identityCommands, context.plugin());
     identityRefresh =
         context
@@ -146,14 +148,18 @@ public final class ChatModule implements StormModule {
                 java.time.Duration.ofSeconds(5),
                 java.time.Duration.ofSeconds(5),
                 () -> {
+                  ignores.refresh();
                   if (identities.ready())
                     server.getOnlinePlayers().forEach(identityCommands::apply);
                 });
     context
         .services()
+        .provide(com.shepherdjerred.thestorm.core.players.IgnoreLookup.class, ignores);
+    context
+        .services()
         .provide(
-            com.shepherdjerred.thestorm.core.players.IgnoreLookup.class,
-            new com.shepherdjerred.thestorm.chat.adapter.paper.ChatIgnores(service, server));
+            com.shepherdjerred.thestorm.core.players.MuteLookup.class,
+            player -> service.activeMute(player).isPresent());
     var chatCommands =
         new ChatCommands(
             service,

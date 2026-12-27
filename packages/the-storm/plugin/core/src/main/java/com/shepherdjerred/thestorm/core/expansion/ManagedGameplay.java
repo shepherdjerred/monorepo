@@ -44,6 +44,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String CLIENT_SURFACES = "the-storm-client-surfaces-enabled";
   public static final String SEASONAL_PRESENCE = "the-storm-seasonal-presence-enabled";
   public static final String WEB_SETTINGS = "the-storm-web-settings-enabled";
+  public static final String VOICE_CHAT = "the-storm-voice-chat-enabled";
 
   /**
    * The legacy OG title. Not given an outage default: while the flag cannot be read, the title
@@ -129,8 +130,9 @@ public final class ManagedGameplay implements AutoCloseable {
                     SEASONAL_EVENTS,
                     CLIENT_SURFACES,
                     SEASONAL_PRESENCE,
-                    WEB_SETTINGS)
-                : Set.of(ASYNC_CHAT_MODERATION, CLIENT_SURFACES, WEB_SETTINGS)));
+                    WEB_SETTINGS,
+                    VOICE_CHAT)
+                : Set.of(ASYNC_CHAT_MODERATION, CLIENT_SURFACES, WEB_SETTINGS, VOICE_CHAT)));
   }
 
   public CompletableFuture<Boolean> enabled(String key, UUID actor) {
@@ -203,7 +205,8 @@ public final class ManagedGameplay implements AutoCloseable {
     return IP.equals(key)
         || ASYNC_CHAT_MODERATION.equals(key)
         || CONTENT_SAFETY.equals(key)
-        || CLIENT_SURFACES.equals(key);
+        || CLIENT_SURFACES.equals(key)
+        || VOICE_CHAT.equals(key);
   }
 
   /** Last completed result, including an expired IP-enforcement decision while it refreshes. */

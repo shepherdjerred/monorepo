@@ -37,6 +37,8 @@ Java finds the port automatically. If your game can't reach `ts-mc.net`, enter *
 
 On a Mac, Java is the only edition. Mojang doesn't make Bedrock Edition for Mac, and the iPhone and iPad version doesn't run on Macs. Java players and Bedrock players share the same worlds, so you can still play with friends on other devices.
 
+Java Edition players can also install optional proximity [voice chat](/community/voice-chat/); it is not required to join or play.
+
 ## Bedrock Edition on Windows
 
 1. Open Minecraft (Bedrock Edition) from the Minecraft Launcher, and sign in to your Microsoft account.

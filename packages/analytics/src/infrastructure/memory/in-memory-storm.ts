@@ -3,6 +3,7 @@ import {
   type InMemoryStore,
   type StoredEvent,
 } from "./in-memory-store.ts";
+import { collectStormVoiceStats } from "./in-memory-storm-voice.ts";
 import type { StormProductStats } from "#infrastructure/repository.ts";
 import { isExcludedStormDistinctId } from "#infrastructure/storm-exclusions.ts";
 import { DAY_MS, formatDateInTimezone } from "#infrastructure/time-helpers.ts";
@@ -22,6 +23,7 @@ function parseFirstSeenDay(ev: StoredEvent, tz: string): string | null {
 }
 
 type StormAccum = {
+  readonly windowSet: Set<string>;
   readonly dailySet: Set<string>;
   readonly weeklySet: Set<string>;
   readonly monthlySet: Set<string>;
@@ -106,6 +108,7 @@ function recordStormEvent(
   now: Date,
   tz: string,
 ): void {
+  acc.windowSet.add(ev.distinctId);
   const ageMs = now.getTime() - ev.occurredAt.getTime();
   if (ageMs <= DAY_MS) acc.dailySet.add(ev.distinctId);
   if (ageMs <= 7 * DAY_MS) acc.weeklySet.add(ev.distinctId);
@@ -280,6 +283,7 @@ export function inMemoryStormStats(
   );
 
   const acc: StormAccum = {
+    windowSet: new Set(),
     dailySet: new Set(),
     weeklySet: new Set(),
     monthlySet: new Set(),
@@ -367,6 +371,13 @@ export function inMemoryStormStats(
         (a, b) =>
           b.uniquePlayers - a.uniquePlayers || b.interactions - a.interactions,
       ),
+    voiceChat: collectStormVoiceStats({
+      store,
+      start,
+      now,
+      stage,
+      windowActivePlayers: acc.windowSet.size,
+    }),
     discordInvites: collectStormDiscordInvites(store, start, now, stage),
   };
 }

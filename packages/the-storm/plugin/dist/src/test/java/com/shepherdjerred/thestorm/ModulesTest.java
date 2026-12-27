@@ -59,6 +59,7 @@ final class ModulesTest {
           "titles",
           "towns",
           "tracks",
+          "voice",
           "world");
 
   @Test
@@ -86,7 +87,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(36);
+    assertThat(registered).hasSize(37);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()
@@ -126,6 +127,7 @@ final class ModulesTest {
             "skills",
             "titles",
             "seasonal",
+            "voice",
             "settings",
             "stats");
   }

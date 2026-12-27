@@ -1,6 +1,7 @@
 import * as common from "@grafana/grafana-foundation-sdk/common";
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
 import { exportDashboardWithHelmEscaping } from "./dashboard-export.ts";
+import { addVoiceChatRow } from "./minecraft-tsmc-voice-panels.ts";
 import {
   createStatPanel,
   createTimeseriesPanel,
@@ -208,7 +209,7 @@ function addDisconnectsRow(builder: dashboard.DashboardBuilder): void {
           legend: "{{cause}}",
         },
       ],
-      gridPos: { x: 0, y: 24, w: 12, h: 8 },
+      gridPos: { x: 0, y: 33, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -220,7 +221,7 @@ function addDisconnectsRow(builder: dashboard.DashboardBuilder): void {
           legend: "timeouts",
         },
       ],
-      gridPos: { x: 12, y: 24, w: 12, h: 8 },
+      gridPos: { x: 12, y: 33, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -232,7 +233,7 @@ function addDisconnectsRow(builder: dashboard.DashboardBuilder): void {
           legend: "{{cause}} / {{route}}",
         },
       ],
-      gridPos: { x: 0, y: 32, w: 12, h: 8 },
+      gridPos: { x: 0, y: 41, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -244,7 +245,7 @@ function addDisconnectsRow(builder: dashboard.DashboardBuilder): void {
           legend: "{{from}} to {{to}} ({{cause}})",
         },
       ],
-      gridPos: { x: 12, y: 32, w: 12, h: 8 },
+      gridPos: { x: 12, y: 41, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -256,7 +257,7 @@ function addDisconnectsRow(builder: dashboard.DashboardBuilder): void {
           legend: "{{action}} / {{reason}}",
         },
       ],
-      gridPos: { x: 0, y: 40, w: 24, h: 8 },
+      gridPos: { x: 0, y: 49, w: 24, h: 8 },
     }),
   );
 }
@@ -272,7 +273,7 @@ function addWorldLoadRow(builder: dashboard.DashboardBuilder): void {
           legend: "{{world}}",
         },
       ],
-      gridPos: { x: 0, y: 49, w: 12, h: 8 },
+      gridPos: { x: 0, y: 58, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -284,7 +285,7 @@ function addWorldLoadRow(builder: dashboard.DashboardBuilder): void {
           legend: "{{world}}",
         },
       ],
-      gridPos: { x: 12, y: 49, w: 12, h: 8 },
+      gridPos: { x: 12, y: 58, w: 12, h: 8 },
     }),
   );
 }
@@ -299,7 +300,7 @@ function addRuntimeRow(builder: dashboard.DashboardBuilder): void {
         { query: `thestorm_jvm_heap_max_bytes{${SCOPE}}`, legend: "max" },
       ],
       unit: "bytes",
-      gridPos: { x: 0, y: 58, w: 12, h: 8 },
+      gridPos: { x: 0, y: 67, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -313,7 +314,7 @@ function addRuntimeRow(builder: dashboard.DashboardBuilder): void {
         },
       ],
       unit: "percentunit",
-      gridPos: { x: 12, y: 58, w: 12, h: 8 },
+      gridPos: { x: 12, y: 67, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -331,7 +332,7 @@ function addRuntimeRow(builder: dashboard.DashboardBuilder): void {
           legend: "request",
         },
       ],
-      gridPos: { x: 0, y: 66, w: 12, h: 8 },
+      gridPos: { x: 0, y: 75, w: 12, h: 8 },
     }),
   );
   builder.withPanel(
@@ -352,7 +353,7 @@ function addRuntimeRow(builder: dashboard.DashboardBuilder): void {
         },
       ],
       unit: "bytes",
-      gridPos: { x: 12, y: 66, w: 12, h: 8 },
+      gridPos: { x: 12, y: 75, w: 12, h: 8 },
     }),
   );
 }
@@ -368,6 +369,7 @@ export function createMinecraftTsmcDashboard() {
   addHeadlineRow(builder);
   addTickRow(builder);
   addPlayersRow(builder);
+  addVoiceChatRow(builder, SCOPE);
   addDisconnectsRow(builder);
   addWorldLoadRow(builder);
   addRuntimeRow(builder);

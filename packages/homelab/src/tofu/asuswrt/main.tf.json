@@ -322,6 +322,14 @@
         "protocol": "TCP",
         "provider": "asuswrt.router"
       },
+      "minecraft_tsmc_voicechat": {
+        "external_port": "24454",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30006",
+        "name": "The Storm Voice Chat",
+        "protocol": "UDP",
+        "provider": "asuswrt.router"
+      },
       "plex": {
         "external_port": "32400",
         "internal_ip": "192.168.1.81",

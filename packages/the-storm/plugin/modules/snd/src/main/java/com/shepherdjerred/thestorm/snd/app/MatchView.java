@@ -40,6 +40,19 @@ public interface MatchView {
       KitBook.MILESTONE_ONE.stream().map(KitSpec::id).collect(Collectors.toUnmodifiableSet());
 
   /**
+   * UUIDs of everyone currently in the running match (lobby, countdown, live or ended), or empty
+   * when no match is active. Main thread only.
+   */
+  default Set<UUID> participantUuids() {
+    return current()
+        .map(snapshot ->
+            snapshot.combatants().stream()
+                .map(fighter -> fighter.id().uuid())
+                .collect(Collectors.toUnmodifiableSet()))
+        .orElseGet(Set::of);
+  }
+
+  /**
    * Whether a body is still fighting now. Query immediately before driving it: another body's
    * command may have killed or removed it since the tick's world snapshot was captured.
    */

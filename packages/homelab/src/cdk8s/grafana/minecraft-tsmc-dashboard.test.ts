@@ -12,6 +12,12 @@ const Panel = z
   .object({
     type: z.string(),
     title: z.string(),
+    gridPos: z.object({
+      x: z.number(),
+      y: z.number(),
+      w: z.number(),
+      h: z.number(),
+    }),
     targets: z.array(z.object({ expr: z.string() })).optional(),
     fieldConfig: z
       .object({
@@ -49,6 +55,11 @@ const CONTRACT_METRICS = new Set([
   "thestorm_world_entities",
   "thestorm_player_ping_milliseconds_bucket",
   "thestorm_player_ping_max_milliseconds",
+  "thestorm_voice_connected_players",
+  "thestorm_voice_active_groups",
+  "thestorm_voice_connections_total",
+  "thestorm_voice_groups_created_total",
+  "thestorm_voice_packets_blocked_total",
   "thestorm_player_kicks_total",
   "thestorm_keepalive_timeouts_total",
   "thestorm_world_changes_total",
@@ -100,6 +111,26 @@ describe("TSMC game health dashboard", () => {
     const json = exportMinecraftTsmcDashboardJson();
     expect(json).toContain(`{{ print "{{" }}world{{ print "}}" }}`);
     expect(json).not.toMatch(/\{\{world\}\}/u);
+  });
+
+  test("lays out rows and panels without grid overlap", () => {
+    for (let i = 0; i < panels.length; i += 1) {
+      const a = panels[i];
+      if (a === undefined) continue;
+      for (let j = i + 1; j < panels.length; j += 1) {
+        const b = panels[j];
+        if (b === undefined) continue;
+        const xOverlap =
+          a.gridPos.x < b.gridPos.x + b.gridPos.w &&
+          b.gridPos.x < a.gridPos.x + a.gridPos.w;
+        const yOverlap =
+          a.gridPos.y < b.gridPos.y + b.gridPos.h &&
+          b.gridPos.y < a.gridPos.y + a.gridPos.h;
+        expect(xOverlap && yOverlap, `${a.title} overlaps ${b.title}`).toBe(
+          false,
+        );
+      }
+    }
   });
 
   test("ping p95 and unexpected world changes evaluate against contract series", async () => {

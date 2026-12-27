@@ -9,16 +9,12 @@ import { renderCard } from "@shepherdjerred/storm-theme/render";
 import discordInvites from "../the-storm/promotion/discord-invites.json" with { type: "json" };
 import { createAstroCacheDir } from "./src/astro-cache.mjs";
 
+const readJson = (relativePath: string): unknown =>
+  JSON.parse(readFileSync(new URL(relativePath, import.meta.url), "utf8"));
+
 const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
-  .parse(
-    JSON.parse(
-      readFileSync(
-        new URL("../../config/analytics-sites.json", import.meta.url),
-        "utf8",
-      ),
-    ),
-  );
+  .parse(readJson("../../config/analytics-sites.json"));
 
 const forumReleases = z
   .object({
@@ -27,15 +23,7 @@ const forumReleases = z
   })
   .strict()
   .parse(
-    JSON.parse(
-      readFileSync(
-        new URL(
-          "../homelab/src/cdk8s/src/resources/storm-forum/releases.json",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    ),
+    readJson("../homelab/src/cdk8s/src/resources/storm-forum/releases.json"),
   ).releases;
 const productionForumActive = forumReleases.some(
   (release) => release.stage === "prod",
@@ -438,6 +426,7 @@ export default defineConfig({
               link: "/community/help-with-common-problems/",
             },
             { label: "Chat and mail", link: "/community/chat-and-mail/" },
+            { label: "Voice chat", link: "/community/voice-chat/" },
             { label: "Discord", link: "/discord/" },
           ],
         },

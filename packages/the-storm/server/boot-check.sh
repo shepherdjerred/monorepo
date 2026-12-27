@@ -39,8 +39,8 @@ fixtures_jar=$repo/packages/the-storm/plugin/dist/build/libs/TheStormFixtures.ja
 manifest=$(docker run --rm --entrypoint cat "$image" /opt/the-storm/plugins.json)
 mapfile -t plugins < <(jq -r '.plugins[].name' <<<"$manifest")
 plugins+=(TheStorm MCBridge)
-# The modules owned/plugins/TheStorm/config.yml enables: all 36 registered.
-enabled_modules=(advancements agent arena chat creative discord economy essentials friends mail mechanics messages mobs npcs qol quests reset returning snd sndbots safety seasonal settings shards shops skills skylands skytravel spells stargates stats tickets titles towns tracks world)
+# The modules owned/plugins/TheStorm/config.yml enables: all 37 registered.
+enabled_modules=(advancements agent arena chat creative discord economy essentials friends mail mechanics messages mobs npcs qol quests reset returning snd sndbots safety seasonal settings shards shops skills skylands skytravel spells stargates stats tickets titles towns tracks voice world)
 # Non-secret fixture: MCBridge disables itself without a token of >= 32 chars.
 bridge_token=storm-boot-check-bridge-fixture-token
 
@@ -193,11 +193,26 @@ expect_via() { # label: repository-owned ViaVersion and ViaBackwards configs are
     || fail "$1: ViaBackwards emulation warnings are suppressed"
 }
 
+expect_voicechat() { # label: repository-owned Simple Voice Chat config is active
+  local props=/data/plugins/voicechat/voicechat-server.properties
+  on_volume grep -qx 'port=24454' "$props" \
+    || fail "$1: Simple Voice Chat did not bind UDP 24454"
+  on_volume grep -qx 'voice_host=mc.ts-mc.net' "$props" \
+    || fail "$1: Simple Voice Chat is not advertising mc.ts-mc.net"
+  on_volume grep -qx 'enable_groups=true' "$props" \
+    || fail "$1: Simple Voice Chat groups are not enabled"
+  on_volume grep -qx 'force_voice_chat=false' "$props" \
+    || fail "$1: Simple Voice Chat must remain optional"
+  on_volume grep -qx 'allow_recording=false' "$props" \
+    || fail "$1: Simple Voice Chat recording must stay disabled"
+}
+
 # ── fresh ────────────────────────────────────────────────────────────────────
 new_volume
 boot fresh-first
 expect_bedrock fresh-first
 expect_via fresh-first
+expect_voicechat fresh-first
 
 on_volume python3 -c '
 import sqlite3
@@ -228,6 +243,7 @@ actual=$(on_volume find /data/plugins -maxdepth 1 -name '*.jar' -printf '%f\n' |
 expect_patched fresh
 expect_bedrock fresh
 expect_via fresh
+expect_voicechat fresh
 
 # ── legacy ───────────────────────────────────────────────────────────────────
 old=packages/homelab/src/cdk8s/config/minecraft-tsmc
@@ -261,6 +277,7 @@ on_volume grep -q '^_version: 31$' /data/config/paper-global.yml \
 expect_patched legacy
 expect_bedrock legacy
 expect_via legacy
+expect_voicechat legacy
 
 # A later release appends to remove.list: only the new entry may run. The
 # spawn an admin set after the first release must survive.

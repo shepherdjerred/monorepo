@@ -9,7 +9,6 @@ import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/mis
 import {
   createMinecraftTsmcMetrics,
   TSMC_METRICS_PORT,
-  TSMC_METRICS_PORT_NAME,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-metrics.ts";
 import { Size } from "cdk8s";
 import {
@@ -20,10 +19,11 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { firstPartyImageRepository } from "@shepherdjerred/version-catalog/image-registry";
 import { BURST_SERVICE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
+import { MINECRAFT_LIVEMAP_PORT } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/minecraft-ports.ts";
 import {
-  getMinecraftLiveMapPort,
-  MINECRAFT_LIVEMAP_PORT,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/minecraft-ports.ts";
+  bedrockNodePortService,
+  minecraftTsmcExtraPorts,
+} from "./minecraft-tsmc-ports.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
@@ -72,10 +72,6 @@ const FORUM_LINK_SECRET_NAME = "minecraft-tsmc-forum-link";
 const ACCOUNT_SECRET_NAME = "minecraft-tsmc-storm-account";
 const RWF_RECORDING_SECRET_NAME = "minecraft-tsmc-rwf-recording";
 const COREPROTECT_SECRET_NAME = "minecraft-tsmc-coreprotect";
-// MCBridge agent API (packages/the-storm/plugin/bridge); port-forward only.
-const MC_BRIDGE_PORT = 25_580;
-const BEDROCK_PORT = 19_132;
-const BEDROCK_NODE_PORT = 30_004;
 
 /**
  * The Paper version baked into docker.io/shepherdjerred/the-storm-server. The
@@ -207,74 +203,6 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   });
 }
 
-/**
- * Keep the RakNet and NetherNet container ports without a chart Service.
- * `service.enabled` is what adds the container port. `embedded` puts that port
- * on the ClusterIP Service and skips `minecraft-tsmc-<name>`. This cluster
- * allocates a NodePort number once, so a second Service cannot also take
- * 30004 for TCP.
- */
-function bedrockContainerPort(protocol: "TCP" | "UDP", name: string) {
-  return {
-    service: {
-      enabled: true,
-      embedded: true,
-      port: BEDROCK_PORT,
-    },
-    protocol,
-    containerPort: BEDROCK_PORT,
-    name,
-    ingress: { enabled: false },
-  };
-}
-
-/**
- * Public Bedrock on node 30004. UDP is RakNet. TCP is NetherNet signaling.
- * The router publishes both as 19132 and, for saved servers, as 30004.
- * Gameplay stays on the separate UDP 30005 Service.
- */
-function bedrockNodePortService(): object {
-  const chartVersion = versions.minecraft;
-  return {
-    apiVersion: "v1",
-    kind: "Service",
-    metadata: {
-      name: "minecraft-tsmc-bedrock",
-      namespace: NAMESPACE,
-      labels: {
-        app: "minecraft-tsmc-bedrock",
-        chart: `minecraft-${chartVersion}`,
-        release: "minecraft-tsmc",
-        heritage: "Helm",
-        "app.kubernetes.io/name": "minecraft",
-        "app.kubernetes.io/instance": "minecraft-tsmc",
-        "app.kubernetes.io/version": chartVersion,
-      },
-    },
-    spec: {
-      type: "NodePort",
-      externalTrafficPolicy: "Local",
-      selector: { app: "minecraft-tsmc" },
-      ports: [
-        {
-          name: "bedrock",
-          port: BEDROCK_PORT,
-          targetPort: "bedrock",
-          nodePort: BEDROCK_NODE_PORT,
-          protocol: "UDP",
-        },
-        {
-          name: "nether-signal",
-          port: BEDROCK_PORT,
-          targetPort: "nether-signal",
-          nodePort: BEDROCK_NODE_PORT,
-          protocol: "TCP",
-        },
-      ],
-    },
-  };
-}
-
 export function createMinecraftTsmcApp(chart: Chart) {
   createMinecraftTsmcResources(chart);
 
@@ -288,7 +216,10 @@ export function createMinecraftTsmcApp(chart: Chart) {
       automountServiceAccountToken: "false",
     },
     extraVolumes: liveMapStorageVolumes(),
-    extraDeploy: [...liveMapStorageResources(), bedrockNodePortService()],
+    extraDeploy: [
+      ...liveMapStorageResources(),
+      bedrockNodePortService(NAMESPACE),
+    ],
     strategyType: "RollingUpdate",
     // mc-router annotation for hostname-based routing (must be top-level)
     serviceAnnotations: {
@@ -349,45 +280,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
       // The Storm owns gameplay and locks; the image retires every stale jar.
       removeOldMods: true,
 
-      extraPorts: [
-        getMinecraftLiveMapPort(),
-        bedrockContainerPort("UDP", "bedrock"),
-        bedrockContainerPort("TCP", "nether-signal"),
-        {
-          // NetherNet gameplay. Geyser tells clients to use the IPv4-only
-          // address ipv4.ddns.sjer.red:19133 after the signaling handshake.
-          // This port is not what players type.
-          service: {
-            enabled: true,
-            type: "NodePort",
-            port: 19_133,
-            nodePort: 30_005,
-            externalTrafficPolicy: "Local",
-          },
-          protocol: "UDP",
-          containerPort: 19_133,
-          name: "bedrock-webrtc",
-          ingress: { enabled: false },
-        },
-        {
-          // The Storm's Prometheus exporter. Embedded in the ClusterIP Service
-          // so the ServiceMonitor in createMinecraftTsmcResources selects it.
-          service: { enabled: true, embedded: true, port: TSMC_METRICS_PORT },
-          protocol: "TCP",
-          containerPort: TSMC_METRICS_PORT,
-          name: TSMC_METRICS_PORT_NAME,
-          ingress: { enabled: false },
-        },
-        {
-          // MCBridge (mc-harness agent API). No Service or ingress: agents
-          // reach it only through `kubectl port-forward` with the bearer token.
-          service: { enabled: false, port: MC_BRIDGE_PORT },
-          protocol: "TCP",
-          containerPort: MC_BRIDGE_PORT,
-          name: "bridge",
-          ingress: { enabled: false },
-        },
-      ],
+      extraPorts: minecraftTsmcExtraPorts(),
 
       rcon: {
         enabled: true,

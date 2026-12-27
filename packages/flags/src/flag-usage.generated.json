@@ -3009,6 +3009,14 @@
         "count": 1
       }
     ],
+    "the-storm-voice-chat-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-web-settings-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -3240,7 +3248,6 @@
     "the-storm-rwf-match-flow-enabled",
     "the-storm-rwf-spectator-tools-enabled",
     "the-storm-rwf-stats-enabled",
-    "the-storm-rwf-team-chat-enabled",
-    "the-storm-voice-chat-enabled"
+    "the-storm-rwf-team-chat-enabled"
   ]
 }

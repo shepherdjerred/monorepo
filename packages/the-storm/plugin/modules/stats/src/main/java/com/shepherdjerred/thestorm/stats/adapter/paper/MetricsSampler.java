@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.metrics.VoiceTelemetry;
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.stats.app.LiveGauges;
 import com.shepherdjerred.thestorm.stats.app.PingHistogram;
@@ -17,18 +19,37 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MetricsSampler {
 
+  /** Secondary metric collectors sampled alongside server health. */
+  public record Collectors(PingHistogram pings, VoiceTelemetry voice) {}
+
   private final Server server;
   private final ServerHealthSampler health;
   private final InstantSource time;
   private final PingHistogram pings;
+  private final VoiceTelemetry voice;
   private final AtomicReference<@Nullable LiveGauges> latest = new AtomicReference<>();
 
   public MetricsSampler(
       Server server, ServerHealthSampler health, InstantSource time, PingHistogram pings) {
+    this(server, health, time, new Collectors(pings, () -> VoiceTelemetry.Snapshot.EMPTY));
+  }
+
+  public MetricsSampler(
+      Server server, ServerHealthSampler health, InstantSource time, Collectors collectors) {
     this.server = server;
     this.health = health;
     this.time = time;
-    this.pings = pings;
+    this.pings = collectors.pings();
+    this.voice = collectors.voice();
+  }
+
+  public static MetricsSampler create(
+      ModuleContext context, ServerHealthSampler health, PingHistogram pings) {
+    return new MetricsSampler(
+        context.plugin().getServer(),
+        health,
+        context.time(),
+        new Collectors(pings, VoiceTelemetry.from(context.services())));
   }
 
   /** Samples now. Main thread only. */
@@ -53,6 +74,7 @@ public final class MetricsSampler {
       pings.observe(ping);
       pingMax = Math.max(pingMax, ping);
     }
+    var voiceSnapshot = voice.snapshot();
     latest.set(
         new LiveGauges(
             time.instant(),
@@ -71,7 +93,9 @@ public final class MetricsSampler {
             snapshot.simulationLevel(),
             snapshot.simulationDistance(),
             snapshot.monsterCap(),
-            snapshot.animalCap()));
+            snapshot.animalCap(),
+            voiceSnapshot.connectedPlayers(),
+            voiceSnapshot.activeGroups()));
   }
 
   /** The latest sample, or null before the first. Any thread. */

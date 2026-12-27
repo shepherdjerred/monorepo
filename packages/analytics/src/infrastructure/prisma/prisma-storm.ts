@@ -1,12 +1,77 @@
 import type { Pool } from "pg";
 import { toNumber } from "./prisma-sql-helpers.ts";
+import { queryStormVoiceChat, toVoiceChatStats } from "./prisma-storm-voice.ts";
 import type {
-  StormProductStats,
   StormLandingDay,
+  StormProductStats,
 } from "#infrastructure/repository.ts";
 import { STORM_OWNER_DISTINCT_ID_SQL } from "#infrastructure/storm-exclusions.ts";
 import { STORM_LANDING_ROUTES } from "#infrastructure/storm-landing.ts";
 import { DAY_MS } from "#infrastructure/time-helpers.ts";
+
+type DiscordInviteRow = {
+  surface: string;
+  category: string;
+  code: string;
+  total_uses: string;
+  period_joins: string;
+};
+
+type DiscordClickRow = {
+  surface: string;
+  code: string | null;
+  web_clicks: string;
+};
+
+function mergeDiscordInvites(
+  inviteRows: readonly DiscordInviteRow[],
+  clickRows: readonly DiscordClickRow[],
+): StormProductStats["discordInvites"] {
+  const inviteMap = new Map<
+    string,
+    {
+      surface: string;
+      category: string;
+      code: string;
+      totalUses: number;
+      periodJoins: number;
+      webClicks: number;
+    }
+  >();
+  for (const row of inviteRows) {
+    inviteMap.set(row.surface, {
+      surface: row.surface,
+      category: row.category,
+      code: row.code,
+      totalUses: toNumber(row.total_uses),
+      periodJoins: toNumber(row.period_joins),
+      webClicks: 0,
+    });
+  }
+  for (const row of clickRows) {
+    const existing = inviteMap.get(row.surface);
+    const clicks = toNumber(row.web_clicks);
+    if (existing === undefined) {
+      inviteMap.set(row.surface, {
+        surface: row.surface,
+        category: "web",
+        code: row.code ?? "",
+        totalUses: 0,
+        periodJoins: 0,
+        webClicks: clicks,
+      });
+    } else {
+      existing.webClicks += clicks;
+    }
+  }
+  return [...inviteMap.values()].sort(
+    (a, b) =>
+      b.periodJoins - a.periodJoins ||
+      b.totalUses - a.totalUses ||
+      b.webClicks - a.webClicks ||
+      a.surface.localeCompare(b.surface),
+  );
+}
 
 export async function prismaGetStormProductStats(
   pool: Pool,
@@ -35,15 +100,18 @@ export async function prismaGetStormProductStats(
     sessionsRes,
     firstSessionsRes,
     featuresRes,
+    voiceRow,
     discordInvitesRes,
     discordClicksRes,
   ] = await Promise.all([
     pool.query<{
+      window_players: string;
       daily_players: string;
       weekly_players: string;
       monthly_players: string;
     }>(
       `SELECT
+         COUNT(DISTINCT "distinct_id") AS window_players,
          COUNT(DISTINCT CASE WHEN "occurred_at" >= $2::timestamptz - INTERVAL '1 day' THEN "distinct_id" END) AS daily_players,
          COUNT(DISTINCT CASE WHEN "occurred_at" >= $2::timestamptz - INTERVAL '7 days' THEN "distinct_id" END) AS weekly_players,
          COUNT(DISTINCT CASE WHEN "occurred_at" >= $2::timestamptz - INTERVAL '30 days' THEN "distinct_id" END) AS monthly_players
@@ -168,6 +236,7 @@ export async function prismaGetStormProductStats(
        ORDER BY unique_players DESC, interactions DESC`,
       [start, now, stage],
     ),
+    queryStormVoiceChat(pool, start, now, stage),
     pool.query<{
       surface: string;
       category: string;
@@ -217,54 +286,15 @@ export async function prismaGetStormProductStats(
     ),
   ]);
 
-  const inviteMap = new Map<
-    string,
-    {
-      surface: string;
-      category: string;
-      code: string;
-      totalUses: number;
-      periodJoins: number;
-      webClicks: number;
-    }
-  >();
-  for (const row of discordInvitesRes.rows) {
-    inviteMap.set(row.surface, {
-      surface: row.surface,
-      category: row.category,
-      code: row.code,
-      totalUses: toNumber(row.total_uses),
-      periodJoins: toNumber(row.period_joins),
-      webClicks: 0,
-    });
-  }
-  for (const row of discordClicksRes.rows) {
-    const existing = inviteMap.get(row.surface);
-    const clicks = toNumber(row.web_clicks);
-    if (existing === undefined) {
-      inviteMap.set(row.surface, {
-        surface: row.surface,
-        category: "web",
-        code: row.code ?? "",
-        totalUses: 0,
-        periodJoins: 0,
-        webClicks: clicks,
-      });
-    } else {
-      existing.webClicks += clicks;
-    }
-  }
-  const discordInvites = [...inviteMap.values()].sort(
-    (a, b) =>
-      b.periodJoins - a.periodJoins ||
-      b.totalUses - a.totalUses ||
-      b.webClicks - a.webClicks ||
-      a.surface.localeCompare(b.surface),
+  const discordInvites = mergeDiscordInvites(
+    discordInvitesRes.rows,
+    discordClicksRes.rows,
   );
 
   const activeRow = activeRes.rows[0];
   const sessRow = sessionsRes.rows[0];
   const firstRow = firstSessionsRes.rows[0];
+  const windowActivePlayers = toNumber(activeRow?.window_players);
   return {
     activePlayers: {
       dailyPlayers: toNumber(activeRow?.daily_players),
@@ -303,6 +333,7 @@ export async function prismaGetStormProductStats(
       interactions: toNumber(r.interactions),
       uniquePlayers: toNumber(r.unique_players),
     })),
+    voiceChat: toVoiceChatStats(voiceRow, windowActivePlayers),
     discordInvites,
   };
 }

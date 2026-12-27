@@ -54,6 +54,10 @@ export function formatRatePercent(ratio: number): string {
   return `${COMPACT_NUMBER.format(pct)}%`;
 }
 
+export function formatPercent(percent: number): string {
+  return `${COMPACT_NUMBER.format(percent)}%`;
+}
+
 export function formatMs(ms: number | null): string {
   if (ms === null || !Number.isFinite(ms)) return "—";
   if (ms >= 1000) {

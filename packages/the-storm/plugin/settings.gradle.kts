@@ -43,6 +43,10 @@ dependencyResolutionManagement {
       content { includeModule("net.citizensnpcs", "citizens-main") }
     }
     maven("https://maven.playpro.com") { content { includeGroup("net.coreprotect") } }
+    // Simple Voice Chat Java API (voice module).
+    maven("https://maven.maxhenkel.de/repository/public") {
+      content { includeGroup("de.maxhenkel.voicechat") }
+    }
     // Compile against the exact API shipped by the immutable runtime artifact.
     ivy("https://cdn.modrinth.com/data/LJNGWSvH/versions/iWtmfqjp") {
       patternLayout { artifact("[artifact]-[revision].[ext]") }
@@ -125,6 +129,7 @@ val modules =
         "stats",
         "settings",
         "returning",
+        "voice",
     )
 
 include("core", "architecture", "dist")

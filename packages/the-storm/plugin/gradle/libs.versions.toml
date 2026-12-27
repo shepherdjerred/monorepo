@@ -35,6 +35,7 @@ citizens = "2.0.44-b4269"
 # Maven still publishes 24.1. The server runs 25.1 from public.sjer.red; the methods we call exist in both.
 coreprotect = "24.1"
 grim = "2.3.75-9185ebb"
+voicechat-api = "2.6.27"
 log4j = "2.26.1"
 sentry = "8.68.0"
 security-jackson2 = "2.23.0"
@@ -49,6 +50,7 @@ onnxruntime = "1.32.0"
 
 [libraries]
 grim = { module = "ac.grim.artifact:grimac-bukkit", version.ref = "grim" }
+voicechat-api = { module = "de.maxhenkel.voicechat:voicechat-api", version.ref = "voicechat-api" }
 errorprone-annotations = { module = "com.google.errorprone:error_prone_annotations", version.ref = "errorprone" }
 client-minecraft = { module = "com.mojang:minecraft", version.ref = "client-minecraft" }
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }

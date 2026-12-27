@@ -44,4 +44,6 @@ modules:
   titles: true
   # /settings over every module's player preferences; holds no state of its own.
   settings: true
+  # Optional Simple Voice Chat hooks (mutes, ignores, audience, telemetry).
+  voice: true
   stats: true

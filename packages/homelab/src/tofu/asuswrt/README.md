@@ -38,8 +38,9 @@ uses that same public port. Bedrock is 19132/TCP, 19132/UDP, 30004/TCP, and
 30004 stays for saved servers until 14 days pass with no connections to it.
 TCP on those ports is NetherNet signaling and UDP 19132 or 30004 is RakNet.
 Gameplay is advertised as UDP 19133 on the IPv4-only name `ipv4.ddns.sjer.red`
-and forwarded to NodePort 30005. There is no public UDP 30005 forward. These
-forwards are IPv4. This router
+and forwarded to NodePort 30005. There is no public UDP 30005 forward. Simple
+Voice Chat is UDP 24454 forwarded to NodePort 30006, reached by clients at
+`mc.ts-mc.net:24454`. These forwards are IPv4. This router
 stack is local-run only, so a source release alone does not change a live port.
 
 ## Provider install (filesystem mirror)

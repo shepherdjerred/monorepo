@@ -51,6 +51,12 @@ export function createMinecraftProxyTrust(
           // is NetherNet gameplay.
           ports: [udp(19_132), tcp(19_132), udp(19_133)],
         },
+        {
+          // Simple Voice Chat from the internet. NodePort externalTrafficPolicy
+          // Local keeps the client address, so this rule has no peer restriction.
+          // UDP 24454 is proximity and group voice.
+          ports: [udp(24_454)],
+        },
       ],
     },
   });

@@ -8,6 +8,7 @@ import {
   makeFixtureEvent,
   type SiteSpec,
 } from "./fixture-web-events.ts";
+import { buildStormRecentFixtureEvents } from "./fixture-seed-voice.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import { DAY_MS, HOUR_MS } from "#infrastructure/time-helpers.ts";
 
@@ -202,21 +203,7 @@ function buildStormEvents(now: Date): NormalizedEvent[] {
 
     if (p <= 2) {
       events.push(
-        makeFixtureEvent({
-          occurredAt: new Date(now.getTime() - 2 * HOUR_MS),
-          insertId: `fix_storm_recent_${String(p)}`,
-          siteKey: "ts-mc",
-          source: "minecraft",
-          event: "storm_playtime_recorded",
-          distinctId: playerUuid,
-          sessionId: `storm_s3_${String(p)}`,
-          properties: {
-            ...baseProps,
-            mode: "survival",
-            connected_ms: 3_600_000,
-            active_ms: 3_000_000,
-          },
-        }),
+        ...buildStormRecentFixtureEvents(p, playerUuid, baseProps, now),
       );
     }
   }

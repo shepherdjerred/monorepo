@@ -118,6 +118,13 @@
       "url": "https://cdn.modrinth.com/data/1u6JkXh5/versions/YFnqiUlL/worldedit-bukkit-7.4.6.jar",
       "sha256": "e0ce67d870ad1fef8a40dd9d7926360caf3bb44722438545d6b20b55f82a0c91",
       "file": "WorldEdit-7.4.6.jar"
+    },
+    {
+      "name": "voicechat",
+      "version": "2.6.28",
+      "url": "https://cdn.modrinth.com/data/9eGKb6K1/versions/D1HSyonS/voicechat-bukkit-2.6.28.jar",
+      "sha256": "0765ea4edcd45e244fd2aa2f96d5ccaebb29494903e7186f39ea300d575718bc",
+      "file": "voicechat-bukkit-2.6.28.jar"
     }
   ]
 }

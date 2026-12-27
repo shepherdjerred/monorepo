@@ -1,0 +1,9 @@
+# Player-facing copy for the voice module.
+notice:
+  welcome: "<brand>Voice chat connected.</brand> Audio is live and never recorded; server norms apply. Press <white>V</white>, <white>M</white>, or <white>N</white>, use <white>/settings</white> to choose who you hear, <white>/ignore</white> to mute someone, or <white>/ticket</white> to report abuse."
+  muted: "You are muted and cannot speak in voice chat."
+  disabled: "Voice chat is currently disabled on the server."
+
+settings:
+  loading: "Voice preferences are still loading."
+  save_failed: "Could not save your voice preference. Try again in a moment."

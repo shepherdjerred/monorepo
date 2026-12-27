@@ -9,11 +9,13 @@ In game, `/rules` opens the server rules. Staff review reports and apply moderat
 ## General
 
 These items apply everywhere The Storm has a presence, such as our
-Minecraft server and Discord server.
+Minecraft server, optional [voice chat](/community/voice-chat/), and Discord server.
 
 - Avoid excessive profanity
 - Don't discriminate or bully
 - Keep topics safe-for-work
+
+Voice chat is live and never recorded. You can mute or `/ignore` any player at any time, or use `/ticket <what happened>` to report an issue to staff.
 
 ## Survival
 
