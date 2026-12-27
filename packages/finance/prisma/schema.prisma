@@ -1,0 +1,594 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CategoryType {
+  income
+  expense
+  transfer
+}
+
+enum FlexBucket {
+  fixed
+  non_monthly
+  flexible
+}
+
+enum AccountType {
+  checking
+  savings
+  credit_card
+  loan
+  investment
+  retirement
+  real_estate
+  vehicle
+  cash
+  other
+}
+
+enum SyncConnectionStatus {
+  active
+  degraded
+  disconnected
+  archived
+}
+
+enum DriftSeverity {
+  info
+  warning
+  error
+  critical
+}
+
+enum RecurringCadence {
+  weekly
+  biweekly
+  monthly
+  quarterly
+  annual
+}
+
+enum LoanType {
+  auto
+  student
+  mortgage
+  personal
+}
+
+enum EquityGrantType {
+  rsu
+  iso
+  nso
+  espp
+}
+
+enum EquityVestStatus {
+  scheduled
+  vested
+  cancelled
+}
+
+model SyncConnection {
+  id              String               @id @default(uuid())
+  provider        String
+  displayName     String               @map("display_name")
+  institutionName String?              @map("institution_name")
+  externalId      String?              @map("external_id")
+  status          SyncConnectionStatus @default(active)
+  credentialsRef  String?              @map("credentials_ref")
+  lastSyncedAt    DateTime?            @map("last_synced_at") @db.Timestamptz(6)
+  lastError       String?              @map("last_error")
+  metadata        Json                 @default("{}")
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  accounts    Account[]
+  driftEvents ConnectorDriftEvent[]
+
+  @@index([provider, status])
+  @@map("sync_connections")
+}
+
+model ConnectorDriftEvent {
+  id           String        @id @default(uuid())
+  connectionId String        @map("connection_id")
+  provider     String
+  severity     DriftSeverity @default(warning)
+  kind         String
+  message      String
+  details      Json          @default("{}")
+  resolvedAt   DateTime?     @map("resolved_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  connection SyncConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, createdAt])
+  @@index([resolvedAt])
+  @@map("connector_drift_events")
+}
+
+model Account {
+  id               String      @id @default(uuid())
+  connectionId     String?     @map("connection_id")
+  name             String
+  officialName     String?     @map("official_name")
+  institutionName  String?     @map("institution_name")
+  mask             String?
+  type             AccountType @default(other)
+  subtype          String?
+  currency         String      @default("USD")
+  balanceCents     BigInt      @default(0) @map("balance_cents")
+  availableCents   BigInt?     @map("available_cents")
+  creditLimitCents BigInt?     @map("credit_limit_cents")
+  isAsset          Boolean     @default(true) @map("is_asset")
+  isHidden         Boolean     @default(false) @map("is_hidden")
+  isArchived       Boolean     @default(false) @map("is_archived")
+  externalId       String?     @map("external_id")
+  externalRefs     Json        @default("{}") @map("external_refs")
+  lastActivityAt   DateTime?   @map("last_activity_at") @db.Timestamptz(6)
+  lastSyncedAt     DateTime?   @map("last_synced_at") @db.Timestamptz(6)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  connection       SyncConnection?   @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  balanceSnapshots BalanceSnapshot[]
+  transactions     Transaction[]
+  holdings         Holding[]
+  loanProfile      LoanProfile?
+  recurringSeries  RecurringSeries[]
+
+  @@index([connectionId])
+  @@index([name])
+  @@index([type, isArchived])
+  @@index([externalId])
+  @@map("accounts")
+}
+
+model BalanceSnapshot {
+  id             String   @id @default(uuid())
+  accountId      String   @map("account_id")
+  asOfDate       DateTime @map("as_of_date") @db.Date
+  balanceCents   BigInt   @map("balance_cents")
+  availableCents BigInt?  @map("available_cents")
+  source         String   @default("manual")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, asOfDate])
+  @@index([asOfDate])
+  @@map("balance_snapshots")
+}
+
+model CategoryGroup {
+  id        String       @id @default(uuid())
+  name      String       @unique
+  type      CategoryType
+  sortOrder Int          @default(0) @map("sort_order")
+  isHidden  Boolean      @default(false) @map("is_hidden")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  categories Category[]
+
+  @@map("category_groups")
+}
+
+model Category {
+  id                 String       @id @default(uuid())
+  groupId            String       @map("group_id")
+  name               String       @unique
+  icon               String?
+  type               CategoryType
+  flexBucket         FlexBucket   @default(flexible) @map("flex_bucket")
+  isRollover         Boolean      @default(false) @map("is_rollover")
+  rolloverStartMonth String?      @map("rollover_start_month")
+  isHidden           Boolean      @default(false) @map("is_hidden")
+  sortOrder          Int          @default(0) @map("sort_order")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  group             CategoryGroup        @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  transactions      Transaction[]
+  budgetAllocations BudgetAllocation[]
+  rules             CategorizationRule[]
+  recurringSeries   RecurringSeries[]
+
+  @@index([groupId])
+  @@index([type])
+  @@index([flexBucket])
+  @@map("categories")
+}
+
+model Merchant {
+  id                String   @id @default(uuid())
+  name              String   @unique
+  normalizedName    String   @unique @map("normalized_name")
+  defaultCategoryId String?  @map("default_category_id")
+  logoUrl           String?  @map("logo_url")
+  isSubscription    Boolean  @default(false) @map("is_subscription")
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions    Transaction[]
+  recurringSeries RecurringSeries[]
+
+  @@map("merchants")
+}
+
+model CategorizationRule {
+  id                 String   @id @default(uuid())
+  name               String
+  priority           Int      @default(100)
+  isEnabled          Boolean  @default(true) @map("is_enabled")
+  matchField         String   @map("match_field")
+  matchOperator      String   @map("match_operator")
+  matchPattern       String   @map("match_pattern")
+  minAmountCents     BigInt?  @map("min_amount_cents")
+  maxAmountCents     BigInt?  @map("max_amount_cents")
+  targetCategoryId   String?  @map("target_category_id")
+  targetMerchantName String?  @map("target_merchant_name")
+  addTags            String[] @default([]) @map("add_tags")
+  setNeedsReview     Boolean? @map("set_needs_review")
+  source             String   @default("user")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  targetCategory Category? @relation(fields: [targetCategoryId], references: [id], onDelete: SetNull)
+
+  @@index([isEnabled, priority])
+  @@index([targetCategoryId])
+  @@map("categorization_rules")
+}
+
+model Transaction {
+  id                  String    @id @default(uuid())
+  accountId           String    @map("account_id")
+  categoryId          String?   @map("category_id")
+  merchantId          String?   @map("merchant_id")
+  parentTransactionId String?   @map("parent_transaction_id")
+  recurringSeriesId   String?   @map("recurring_series_id")
+  date                DateTime  @db.Date
+  amountCents         BigInt    @map("amount_cents")
+  merchantName        String    @map("merchant_name")
+  originalStatement   String?   @map("original_statement")
+  notes               String?
+  owner               String?
+  pending             Boolean   @default(false)
+  isTransfer          Boolean   @default(false) @map("is_transfer")
+  isHidden            Boolean   @default(false) @map("is_hidden")
+  isSplitParent       Boolean   @default(false) @map("is_split_parent")
+  needsReview         Boolean   @default(false) @map("needs_review")
+  reviewedAt          DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewedBy          String?   @map("reviewed_by")
+  dedupHash           String    @unique @map("dedup_hash")
+  externalRefs        Json      @default("{}") @map("external_refs")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account           Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category          Category?               @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  merchant          Merchant?               @relation(fields: [merchantId], references: [id], onDelete: SetNull)
+  parentTransaction Transaction?            @relation("TransactionSplits", fields: [parentTransactionId], references: [id], onDelete: Cascade)
+  splitChildren     Transaction[]           @relation("TransactionSplits")
+  recurringSeries   RecurringSeries?        @relation(fields: [recurringSeriesId], references: [id], onDelete: SetNull)
+  tags              TransactionTag[]
+  enrichments       TransactionEnrichment[]
+  emailRefs         FinanceEmailRef[]
+  documents         ArchivedDocument[]
+
+  @@index([accountId, date])
+  @@index([date])
+  @@index([categoryId, date])
+  @@index([merchantId])
+  @@index([parentTransactionId])
+  @@index([recurringSeriesId])
+  @@index([needsReview])
+  @@index([isTransfer])
+  @@index([pending])
+  @@index([dedupHash])
+  @@map("transactions")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transactions TransactionTag[]
+
+  @@map("tags")
+}
+
+model TransactionTag {
+  transactionId String   @map("transaction_id")
+  tagId         String   @map("tag_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+  @@index([tagId])
+  @@map("transaction_tags")
+}
+
+model TransactionEnrichment {
+  id            String    @id @default(uuid())
+  transactionId String    @map("transaction_id")
+  source        String
+  externalRef   String?   @map("external_ref")
+  lineItems     Json      @default("[]") @map("line_items")
+  rawPayload    Json      @default("{}") @map("raw_payload")
+  confidenceBps Int?      @map("confidence_bps")
+  appliedAt     DateTime? @map("applied_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId])
+  @@index([source, externalRef])
+  @@map("transaction_enrichments")
+}
+
+model BudgetAllocation {
+  id                      String   @id @default(uuid())
+  categoryId              String   @map("category_id")
+  month                   String
+  plannedCents            BigInt   @map("planned_cents")
+  rolloverAdjustmentCents BigInt   @default(0) @map("rollover_adjustment_cents")
+  notes                   String?
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, month])
+  @@index([month])
+  @@map("budget_allocations")
+}
+
+model RecurringSeries {
+  id                  String           @id @default(uuid())
+  accountId           String?          @map("account_id")
+  categoryId          String?          @map("category_id")
+  merchantId          String?          @map("merchant_id")
+  name                String
+  cadence             RecurringCadence
+  expectedAmountCents BigInt           @map("expected_amount_cents")
+  lastAmountCents     BigInt?          @map("last_amount_cents")
+  nextDueDate         DateTime?        @map("next_due_date") @db.Date
+  lastSeenDate        DateTime?        @map("last_seen_date") @db.Date
+  isActive            Boolean          @default(true) @map("is_active")
+  isAutoDetected      Boolean          @default(true) @map("is_auto_detected")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  merchant     Merchant?     @relation(fields: [merchantId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([isActive, nextDueDate])
+  @@index([merchantId])
+  @@map("recurring_series")
+}
+
+model Security {
+  id         String   @id @default(uuid())
+  ticker     String   @unique
+  name       String
+  assetClass String   @default("equity") @map("asset_class")
+  currency   String   @default("USD")
+  cusip      String?
+  isin       String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  prices       SecurityPrice[]
+  holdings     Holding[]
+  equityGrants EquityGrant[]
+
+  @@map("securities")
+}
+
+model SecurityPrice {
+  id         String   @id @default(uuid())
+  securityId String   @map("security_id")
+  asOfDate   DateTime @map("as_of_date") @db.Date
+  priceCents BigInt   @map("price_cents")
+  source     String   @default("manual")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  security Security @relation(fields: [securityId], references: [id], onDelete: Cascade)
+
+  @@unique([securityId, asOfDate])
+  @@index([asOfDate])
+  @@map("security_prices")
+}
+
+model Holding {
+  id               String   @id @default(uuid())
+  accountId        String   @map("account_id")
+  securityId       String   @map("security_id")
+  asOfDate         DateTime @map("as_of_date") @db.Date
+  quantity         Decimal  @db.Decimal(20, 8)
+  costBasisCents   BigInt?  @map("cost_basis_cents")
+  marketValueCents BigInt   @map("market_value_cents")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account  Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  security Security @relation(fields: [securityId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, securityId, asOfDate])
+  @@index([accountId, asOfDate])
+  @@map("holdings")
+}
+
+model LoanProfile {
+  id                     String    @id @default(uuid())
+  accountId              String    @unique @map("account_id")
+  lender                 String
+  loanType               LoanType  @map("loan_type")
+  originalPrincipalCents BigInt    @map("original_principal_cents")
+  currentPrincipalCents  BigInt    @map("current_principal_cents")
+  aprBps                 Int       @map("apr_bps")
+  termMonths             Int       @map("term_months")
+  monthlyPaymentCents    BigInt    @map("monthly_payment_cents")
+  escrowCents            BigInt    @default(0) @map("escrow_cents")
+  extraMonthlyCents      BigInt    @default(0) @map("extra_monthly_cents")
+  originationDate        DateTime  @map("origination_date") @db.Date
+  maturityDate           DateTime? @map("maturity_date") @db.Date
+  nextPaymentDate        DateTime? @map("next_payment_date") @db.Date
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("loan_profiles")
+}
+
+model Payslip {
+  id                   String   @id @default(uuid())
+  employer             String
+  payDate              DateTime @map("pay_date") @db.Date
+  periodStart          DateTime @map("period_start") @db.Date
+  periodEnd            DateTime @map("period_end") @db.Date
+  grossPayCents        BigInt   @map("gross_pay_cents")
+  netPayCents          BigInt   @map("net_pay_cents")
+  federalTaxCents      BigInt   @default(0) @map("federal_tax_cents")
+  stateTaxCents        BigInt   @default(0) @map("state_tax_cents")
+  ficaTaxCents         BigInt   @default(0) @map("fica_tax_cents")
+  retirement401kCents  BigInt   @default(0) @map("retirement_401k_cents")
+  employerMatchCents   BigInt   @default(0) @map("employer_match_cents")
+  hsaCents             BigInt   @default(0) @map("hsa_cents")
+  healthInsuranceCents BigInt   @default(0) @map("health_insurance_cents")
+  otherDeductionsCents BigInt   @default(0) @map("other_deductions_cents")
+  lineItems            Json     @default("[]") @map("line_items")
+  documentId           String?  @map("document_id")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  document ArchivedDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@unique([employer, payDate, periodStart, periodEnd])
+  @@index([payDate])
+  @@map("payslips")
+}
+
+model EquityGrant {
+  id              String          @id @default(uuid())
+  employer        String
+  grantNumber     String          @unique @map("grant_number")
+  grantType       EquityGrantType @map("grant_type")
+  securityId      String?         @map("security_id")
+  grantDate       DateTime        @map("grant_date") @db.Date
+  totalShares     Decimal         @map("total_shares") @db.Decimal(20, 6)
+  grantPriceCents BigInt?         @map("grant_price_cents")
+  vestingSchedule Json            @default("{}") @map("vesting_schedule")
+  notes           String?
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  security Security?    @relation(fields: [securityId], references: [id], onDelete: SetNull)
+  vests    EquityVest[]
+
+  @@map("equity_grants")
+}
+
+model EquityVest {
+  id               String           @id @default(uuid())
+  grantId          String           @map("grant_id")
+  vestDate         DateTime         @map("vest_date") @db.Date
+  shares           Decimal          @db.Decimal(20, 6)
+  fmvPriceCents    BigInt?          @map("fmv_price_cents")
+  grossValueCents  BigInt?          @map("gross_value_cents")
+  withheldTaxCents BigInt?          @map("withheld_tax_cents")
+  netShares        Decimal?         @map("net_shares") @db.Decimal(20, 6)
+  status           EquityVestStatus @default(scheduled)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  grant EquityGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId, vestDate])
+  @@index([status, vestDate])
+  @@map("equity_vests")
+}
+
+model ArchivedDocument {
+  id            String    @id @default(uuid())
+  kind          String
+  title         String
+  storageKey    String    @unique @map("storage_key")
+  sha256        String
+  mimeType      String    @map("mime_type")
+  sizeBytes     BigInt    @map("size_bytes")
+  documentDate  DateTime? @map("document_date") @db.Date
+  supersedesId  String?   @map("supersedes_id")
+  transactionId String?   @map("transaction_id")
+  metadata      Json      @default("{}")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  supersedes   ArchivedDocument?  @relation("DocumentSupersession", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy ArchivedDocument[] @relation("DocumentSupersession")
+  transaction  Transaction?       @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  payslips     Payslip[]
+
+  @@index([kind, documentDate])
+  @@index([sha256])
+  @@index([supersedesId])
+  @@index([transactionId])
+  @@map("archived_documents")
+}
+
+model FinanceEmailRef {
+  id            String    @id @default(uuid())
+  messageId     String    @unique @map("message_id")
+  threadId      String?   @map("thread_id")
+  fromAddress   String    @map("from_address")
+  subject       String
+  receivedAt    DateTime  @map("received_at") @db.Timestamptz(6)
+  kind          String
+  transactionId String?   @map("transaction_id")
+  extractedData Json      @default("{}") @map("extracted_data")
+  processedAt   DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([receivedAt])
+  @@index([transactionId])
+  @@index([kind])
+  @@map("finance_email_refs")
+}
+
+model AuditEvent {
+  id         String   @id @default(uuid())
+  actor      String
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  before     Json?
+  after      Json?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+  @@map("audit_events")
+}

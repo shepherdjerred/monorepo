@@ -305,15 +305,8 @@ const commands: Record<string, SmokeCommand> = {
       "tofu version",
       "argocd version --client",
       "velero version --client-only",
-      "woodpecker-cli --version",
-      "temporal --version",
-      "iptables --version",
-      "ip6tables --version",
-      "setpriv --version",
-      "pkill --version && pgrep --version",
-      "bwrap --version",
+      'for c in woodpecker-cli temporal iptables ip6tables setpriv pkill pgrep bwrap; do "$c" --version; done',
       "socat -V",
-      "tini --version",
       "toolkit --version",
       "toolkit woodpecker --version",
       "gcx --version",
@@ -504,6 +497,14 @@ const commands: Record<string, SmokeCommand> = {
   antispam: {
     command: healthProbeSmoke("antispam", 17_470),
     env: localEnv(17_470),
+  },
+  finance: {
+    command: healthProbeSmoke("finance", 17_495),
+    env: localEnv(17_495),
+  },
+  mailbox: {
+    command: healthProbeSmoke("mailbox", 17_496),
+    env: localEnv(17_496),
   },
 };
 

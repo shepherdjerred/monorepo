@@ -1,0 +1,286 @@
+import { STANDARD_TRANSACTIONS } from "./demo-transactions-standard.ts";
+import type { Transaction } from "./types.ts";
+
+const ENRICHED_TRANSACTIONS: readonly Transaction[] = [
+  {
+    id: "TX-8841",
+    date: "Dec 26",
+    fullDate: "Dec 26, 2026",
+    merchant: "Costco Warehouse #104",
+    accountId: "citi-costco",
+    source: "Costco GraphQL",
+    sourceTruth: true,
+    category: "Split (4 items)",
+    amount: -184.2,
+    status: "review",
+    confidence: 0.98,
+    kind: "split",
+    provenance: {
+      badge: "Costco GraphQL · Portal Truth",
+      tone: "forest",
+      desc: "Supersedes IMAP Email Receipt (Dec 26, 14:12 · conf 0.84) with exact SKU + WA sales tax allocation.",
+      ref: "Receipt #1148-2904 · Kirkland / Seattle #104",
+    },
+    splits: [
+      {
+        id: "s1",
+        item: "KS Organic Chicken & Produce (WA tax-exempt)",
+        sku: "SKU 44810",
+        category: "Groceries",
+        amount: 71.74,
+      },
+      {
+        id: "s2",
+        item: "KS Paper Towels & Dishwasher Pods",
+        sku: "SKU 88214",
+        category: "Household Supplies",
+        amount: 54,
+      },
+      {
+        id: "s3",
+        item: "Mobil 1 0W-20 Synthetic Oil & Wipers",
+        sku: "SKU 99102",
+        category: "Auto Maintenance",
+        amount: 48,
+      },
+      {
+        id: "s4",
+        item: "WA Sales Tax (10.25% on $102 non-grocery)",
+        sku: "WA-KING-TAX",
+        category: "Taxes & Fees",
+        amount: 10.46,
+      },
+    ],
+    audit: [
+      {
+        ts: "Dec 26 · 14:09:12",
+        text: "SimpleFIN ingested posted charge -$184.20 on Citi Costco Card",
+        latest: false,
+      },
+      {
+        ts: "Dec 26 · 14:12:04",
+        text: "Fastmail IMAP IDLE parsed receipt PDF (4 lines · conf 0.84)",
+        latest: false,
+      },
+      {
+        ts: "Dec 26 · 14:18:33",
+        text: "Costco GraphQL fetched portal truth — superseded IMAP with WA tax split (conf 0.98)",
+        latest: true,
+      },
+    ],
+  },
+  {
+    id: "TX-8839",
+    date: "Dec 24",
+    fullDate: "Dec 24, 2026",
+    merchant: "Pinterest Payroll (Workday)",
+    accountId: "sofi-chk",
+    source: "Workday Payslip",
+    sourceTruth: true,
+    category: "Salary · Net Pay",
+    amount: 5920,
+    status: "auto",
+    confidence: 1,
+    kind: "payslip",
+    provenance: {
+      badge: "Workday Payslip · PII Redacted",
+      tone: "forest",
+      desc: "Matched SoFi ACH deposit #WD-2026-24 · WA resident (0% WA state income tax) · SSN stripped pre-parse.",
+      ref: "Pay Period Dec 11–Dec 24, 2026 (Semi-Monthly)",
+    },
+    payslip: {
+      gross: 8650,
+      pretax: [
+        {
+          label: "Pre-Tax 401(k) Contribution (10%)",
+          linked: "→ Pinterest 401(k)",
+          amount: -865,
+        },
+        {
+          label: "Pre-Tax Fidelity HSA Deferral",
+          linked: "→ Fidelity HSA",
+          amount: -172.5,
+        },
+        {
+          label: "Medical / Dental / Vision",
+          linked: "Employer plan",
+          amount: -112.5,
+        },
+      ],
+      taxes: [
+        {
+          label: "Federal Income Tax Withheld",
+          linked: "W-4 Single",
+          amount: -1059,
+        },
+        { label: "FICA (OASDI + Medicare)", linked: "Statutory", amount: -419 },
+        {
+          label: "WA PFML & WA Cares Fund (1.18%)",
+          linked: "WA statutory",
+          amount: -102,
+        },
+        { label: "WA State Income Tax", linked: "0% WA resident", amount: 0 },
+      ],
+      net: 5920,
+      employerMatch: 175,
+    },
+    audit: [
+      {
+        ts: "Dec 24 · 06:02:11",
+        text: "packages/mailbox stripped SSN/DOB/Address from Workday PDF",
+        latest: false,
+      },
+      {
+        ts: "Dec 24 · 06:02:14",
+        text: "Verified Gross $8,650.00 → Net $5,920.00 (0% WA state income tax)",
+        latest: false,
+      },
+      {
+        ts: "Dec 24 · 08:15:02",
+        text: "Auto-linked 401(k) ($865) + HSA ($172.50) inflows to Fidelity NetBenefits",
+        latest: true,
+      },
+    ],
+  },
+  {
+    id: "TX-8836",
+    date: "Dec 23",
+    fullDate: "Dec 23, 2026",
+    merchant: "Audi Financial Services",
+    accountId: "audi-s4",
+    source: "LoanProfile Split",
+    sourceTruth: true,
+    category: "Auto Loan · P+I",
+    amount: -742.18,
+    status: "review",
+    confidence: 0.99,
+    kind: "loan",
+    provenance: {
+      badge: "LoanProfile · Deterministic P+I",
+      tone: "slate",
+      desc: "Separated unsplit Chase ACH payment into exact Principal equity transfer vs. 5.49% APR Interest.",
+      ref: "Payment #21 of 60 · Remaining $22,180.00",
+    },
+    loan: {
+      apr: 5.49,
+      payment: 742.18,
+      principal: 625.86,
+      interest: 116.32,
+      newBalance: 22_180,
+      remainingMonths: 39,
+      payoffDate: "Mar 2030",
+    },
+    audit: [
+      {
+        ts: "Dec 23 · 09:04:40",
+        text: "SimpleFIN detected ACH debit -$742.18 (AUDI FIN SVCS) from Chase Checking",
+        latest: false,
+      },
+      {
+        ts: "Dec 23 · 09:05:03",
+        text: "LoanProfile computed split: $625.86 Principal + $116.32 Interest (conf 0.99)",
+        latest: true,
+      },
+    ],
+  },
+  {
+    id: "TX-8833",
+    date: "Dec 22",
+    fullDate: "Dec 22, 2026",
+    merchant: "Amazon.com Marketplace",
+    accountId: "chase-amzn",
+    source: "Amazon JSON",
+    sourceTruth: true,
+    category: "Split (2 items)",
+    amount: -92.4,
+    status: "review",
+    confidence: 0.96,
+    kind: "split",
+    provenance: {
+      badge: "Amazon Order JSON · Itemized",
+      tone: "forest",
+      desc: "Enriched generic AMZN Mktp charge via Fastmail IMAP + Order JSON with WA 10.25% tax pro-rated.",
+      ref: "Order #113-8829410-4421008 · 2 items",
+    },
+    splits: [
+      {
+        id: "a1",
+        item: "Anker 100W GaN USB-C Charger (incl. WA tax)",
+        sku: "B09Q52VXDK",
+        category: "Electronics",
+        amount: 54.9,
+      },
+      {
+        id: "a2",
+        item: "Fellow Atmos Coffee Canister (incl. WA tax)",
+        sku: "B08594G24P",
+        category: "Kitchen & Home",
+        amount: 37.5,
+      },
+    ],
+    audit: [
+      {
+        ts: "Dec 22 · 17:41:09",
+        text: "SimpleFIN posted -$92.40 on Chase Amazon Prime",
+        latest: false,
+      },
+      {
+        ts: "Dec 22 · 17:42:18",
+        text: "Amazon Order JSON matched shipment invoice total ($92.40 across 2 SKUs)",
+        latest: true,
+      },
+    ],
+  },
+  {
+    id: "TX-8831",
+    date: "Dec 21",
+    fullDate: "Dec 21, 2026",
+    merchant: "Crate & Barrel Bellevue",
+    accountId: "crate-barrel",
+    source: "LLM-Browser",
+    sourceTruth: true,
+    category: "Split (2 items)",
+    amount: -248,
+    status: "review",
+    confidence: 0.93,
+    kind: "split",
+    provenance: {
+      badge: "LLM-Browser Retail · Synchrony",
+      tone: "ochre",
+      desc: "Rescued from Synchrony retail portal (blind spot in Monarch) + Fastmail order confirmation.",
+      ref: "Order #CB-774019 · Bellevue Square WA",
+    },
+    splits: [
+      {
+        id: "cb1",
+        item: "Marin Stoneware Dinner Set 4pc (incl. WA tax)",
+        sku: "CB-21904",
+        category: "Kitchen & Home",
+        amount: 168,
+      },
+      {
+        id: "cb2",
+        item: "Walnut Serving Board (incl. WA tax)",
+        sku: "CB-60188",
+        category: "Home Furnishings",
+        amount: 80,
+      },
+    ],
+    audit: [
+      {
+        ts: "Dec 21 · 19:22:05",
+        text: "LLM-Browser swept Synchrony Crate & Barrel card (-$680.00) & posted -$248.00",
+        latest: false,
+      },
+      {
+        ts: "Dec 21 · 19:22:19",
+        text: "Joined Fastmail order confirmation to 2 line items (conf 0.93)",
+        latest: true,
+      },
+    ],
+  },
+];
+
+export function createInitialTransactions(): Transaction[] {
+  return [...ENRICHED_TRANSACTIONS, ...STANDARD_TRANSACTIONS];
+}

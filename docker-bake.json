@@ -38,7 +38,9 @@
         "llm-gateway",
         "browser",
         "orange",
-        "antispam"
+        "antispam",
+        "finance",
+        "mailbox"
       ]
     },
     "infra": {
@@ -492,6 +494,32 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/antispam:buildcache"
+      ],
+      "cache-to": []
+    },
+    "finance": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/finance/Dockerfile",
+      "tags": [
+        "finance:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/finance:buildcache"
+      ],
+      "cache-to": []
+    },
+    "mailbox": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/mailbox/Dockerfile",
+      "tags": [
+        "mailbox:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/mailbox:buildcache"
       ],
       "cache-to": []
     },

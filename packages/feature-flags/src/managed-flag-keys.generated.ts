@@ -28,6 +28,8 @@ export const MANAGED_NAMESPACES = [
   "orange",
   "charts",
   "antispam",
+  "finance",
+  "mailbox",
 ] as const;
 
 export type ManagedNamespaceKey = (typeof MANAGED_NAMESPACES)[number];
@@ -763,6 +765,36 @@ export const ANTISPAM_FLAG_KEYS = [
 
 export type AntispamFlagKey = (typeof ANTISPAM_FLAG_KEYS)[number];
 
+export const FINANCE_BOOLEAN_FLAG_KEYS = ["finance-sync-enabled"] as const;
+
+export type FinanceBooleanFlagKey = (typeof FINANCE_BOOLEAN_FLAG_KEYS)[number];
+
+export const FINANCE_VARIANT_FLAG_KEYS = [] as const;
+
+export type FinanceVariantFlagKey = (typeof FINANCE_VARIANT_FLAG_KEYS)[number];
+
+export const FINANCE_FLAG_KEYS = [
+  ...FINANCE_BOOLEAN_FLAG_KEYS,
+  ...FINANCE_VARIANT_FLAG_KEYS,
+] as const;
+
+export type FinanceFlagKey = (typeof FINANCE_FLAG_KEYS)[number];
+
+export const MAILBOX_BOOLEAN_FLAG_KEYS = ["mailbox-sync-enabled"] as const;
+
+export type MailboxBooleanFlagKey = (typeof MAILBOX_BOOLEAN_FLAG_KEYS)[number];
+
+export const MAILBOX_VARIANT_FLAG_KEYS = [] as const;
+
+export type MailboxVariantFlagKey = (typeof MAILBOX_VARIANT_FLAG_KEYS)[number];
+
+export const MAILBOX_FLAG_KEYS = [
+  ...MAILBOX_BOOLEAN_FLAG_KEYS,
+  ...MAILBOX_VARIANT_FLAG_KEYS,
+] as const;
+
+export type MailboxFlagKey = (typeof MAILBOX_FLAG_KEYS)[number];
+
 export const MANAGED_FLAG_KEYS = [
   ...DELIVERY_FLAG_KEYS,
   ...MEDIA_FLAG_KEYS,
@@ -789,6 +821,8 @@ export const MANAGED_FLAG_KEYS = [
   ...ORANGE_FLAG_KEYS,
   ...CHARTS_FLAG_KEYS,
   ...ANTISPAM_FLAG_KEYS,
+  ...FINANCE_FLAG_KEYS,
+  ...MAILBOX_FLAG_KEYS,
 ] as const;
 
 export type ManagedFlagKey = (typeof MANAGED_FLAG_KEYS)[number];
@@ -819,6 +853,8 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...ORANGE_BOOLEAN_FLAG_KEYS,
   ...CHARTS_BOOLEAN_FLAG_KEYS,
   ...ANTISPAM_BOOLEAN_FLAG_KEYS,
+  ...FINANCE_BOOLEAN_FLAG_KEYS,
+  ...MAILBOX_BOOLEAN_FLAG_KEYS,
 ] as const;
 
 export type ManagedBooleanFlagKey = (typeof MANAGED_BOOLEAN_FLAG_KEYS)[number];
@@ -849,6 +885,8 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...ORANGE_VARIANT_FLAG_KEYS,
   ...CHARTS_VARIANT_FLAG_KEYS,
   ...ANTISPAM_VARIANT_FLAG_KEYS,
+  ...FINANCE_VARIANT_FLAG_KEYS,
+  ...MAILBOX_VARIANT_FLAG_KEYS,
 ] as const;
 
 export type ManagedVariantFlagKey = (typeof MANAGED_VARIANT_FLAG_KEYS)[number];

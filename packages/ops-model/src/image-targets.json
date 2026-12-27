@@ -31,7 +31,9 @@
     "llm-gateway": "@shepherdjerred/llm-gateway",
     "browser": "@shepherdjerred/browser",
     "orange": "@shepherdjerred/orange",
-    "antispam": "@shepherdjerred/antispam"
+    "antispam": "@shepherdjerred/antispam",
+    "finance": "@shepherdjerred/finance",
+    "mailbox": "@shepherdjerred/mailbox"
   },
   "infrastructure": [
     "buildkitd",

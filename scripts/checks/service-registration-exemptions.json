@@ -7,15 +7,15 @@
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
   "pendingPrivateImages": {
-    "finance": "pre-provisioning private Docker Hub repository before packages/finance image target lands",
     "ha-custom-components": "Pre-provisioning private Docker Hub repo via tofu-dockerhub before baking ha-custom-components in follow-up Wave 4b",
-    "host-collectors": "Pre-provisioning private Docker Hub repo via tofu-dockerhub before baking host-collectors (AI-1725) in follow-up Wave 4b",
-    "mailbox": "pre-provisioning private Docker Hub repository before packages/mailbox image target lands"
+    "host-collectors": "Pre-provisioning private Docker Hub repo via tofu-dockerhub before baking host-collectors (AI-1725) in follow-up Wave 4b"
   },
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
     "charts": "self-bootstrap: charts/prod deploys charts-bootstrap from Docker Hub OCI so recovering charts never depends on charts",
-    "antispam": "prepared service: ANTISPAM_ACTIVE is false, so no Application renders and no recipe exists until activation"
+    "antispam": "prepared service: ANTISPAM_ACTIVE is false, so no Application renders and no recipe exists until activation",
+    "finance": "prepared service: FINANCE_ACTIVE is false, so no Application renders and no recipe exists until activation",
+    "mailbox": "prepared service: MAILBOX_ACTIVE is false, so no Application renders and no recipe exists until activation"
   },
   "policyOnlyDelegations": {
     "storm-forum-beta": "inactive chart: policy declares storm-forum/beta ahead of the catalog environment and delegation"

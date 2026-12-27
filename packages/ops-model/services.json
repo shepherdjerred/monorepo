@@ -1125,6 +1125,40 @@
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": []
+    },
+    {
+      "id": "finance",
+      "title": "Finance",
+      "kind": "product",
+      "package": "finance",
+      "aliases": [],
+      "namespaces": ["finance"],
+      "argoApps": [],
+      "charts": ["finance"],
+      "rootReleaseExclusions": { "finance": "inactive" },
+      "images": ["finance"],
+      "bootstrapImages": [],
+      "bugsinkProjects": ["finance"],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
+    },
+    {
+      "id": "mailbox",
+      "title": "Mailbox",
+      "kind": "product",
+      "package": "mailbox",
+      "aliases": [],
+      "namespaces": ["mailbox"],
+      "argoApps": [],
+      "charts": ["mailbox"],
+      "rootReleaseExclusions": { "mailbox": "inactive" },
+      "images": ["mailbox"],
+      "bootstrapImages": [],
+      "bugsinkProjects": ["mailbox"],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
     }
   ]
 }

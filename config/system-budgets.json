@@ -298,16 +298,16 @@
     "packages/feature-flags": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6355,
-        "modules": 30,
-        "transitivePairs": 147,
-        "edgesPerModule": 1.93,
-        "exports": 378,
+        "sourceLines": 6461,
+        "modules": 31,
+        "transitivePairs": 151,
+        "edgesPerModule": 2,
+        "exports": 397,
         "entryPoints": 2,
         "versionedIds": 0,
-        "workspaceDeps": 1
+        "workspaceDeps": 2
       },
-      "reason": null
+      "reason": "Registered finance-sync-enabled and mailbox-sync-enabled feature flags and typed flag schemas for the personal finance planner and mailbox service."
     },
     "packages/feeds": {
       "mode": "growing",
@@ -322,6 +322,20 @@
         "workspaceDeps": 10
       },
       "reason": null
+    },
+    "packages/finance": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 22481,
+        "modules": 104,
+        "transitivePairs": 836,
+        "edgesPerModule": 2.99,
+        "exports": 545,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 8
+      },
+      "reason": "Initial baseline for the new personal finance planner service, covering the financial engine, connector adapters, enrichment pipeline, tRPC server, and workbench SPA."
     },
     "packages/flags": {
       "mode": "growing",
@@ -462,6 +476,20 @@
         "workspaceDeps": 9
       },
       "reason": null
+    },
+    "packages/mailbox": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3690,
+        "modules": 20,
+        "transitivePairs": 48,
+        "edgesPerModule": 1.75,
+        "exports": 109,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 6
+      },
+      "reason": "Initial baseline for the new mailbox IMAP ingestion service that archives and indexes vendor receipts for downstream enrichment."
     },
     "packages/mc-build": {
       "mode": "growing",

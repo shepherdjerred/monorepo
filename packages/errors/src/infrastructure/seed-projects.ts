@@ -270,4 +270,16 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     name: "Antispam",
     publicKey: joinPublicKey("419f5a52618ac2c0", "94993ec589d6d101"),
   },
+  {
+    id: 52,
+    slug: "finance",
+    name: "Finance",
+    publicKey: joinPublicKey("2f6bd6d26711f151", "24ab37287f741184"),
+  },
+  {
+    id: 53,
+    slug: "mailbox",
+    name: "Mailbox",
+    publicKey: joinPublicKey("b20183a8e58abf7a", "14cb0e3076140af5"),
+  },
 ];

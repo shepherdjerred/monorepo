@@ -1,0 +1,205 @@
+import path from "node:path";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { Counter, Registry } from "prom-client";
+import { z } from "zod";
+import { registerInternalRoutes } from "./server/internal-routes.ts";
+import { appRouter } from "./server/router.ts";
+import { createDemoFinanceStore, type FinanceStore } from "./server/store.ts";
+
+export type ServerHandle = {
+  readonly handle: (request: Request) => Promise<Response>;
+  readonly register: Registry;
+  readonly app: Hono;
+  readonly store: FinanceStore;
+};
+
+export type CreateHandlerOptions = {
+  readonly isReady?: () => boolean;
+  readonly store?: FinanceStore;
+  readonly clientRoot?: string;
+  readonly walletFeedSecret?: string;
+  readonly internalToken?: string;
+};
+
+const WalletFeedPayloadSchema = z.object({
+  id: z.string().min(1),
+  merchant: z.string().min(1),
+  amount: z.number(),
+  accountId: z.string().min(1).optional(),
+  category: z.string().min(1).optional(),
+  occurredAt: z.string().min(1),
+});
+
+const SPA_ROUTES = new Set([
+  "/",
+  "/transactions",
+  "/cashflow",
+  "/budgets",
+  "/recurring",
+  "/sync",
+]);
+
+function verifyHmacSha256(
+  secret: string,
+  rawBody: string,
+  signatureHeader: string | undefined,
+): boolean {
+  if (signatureHeader === undefined || signatureHeader.length === 0) {
+    return false;
+  }
+  const normalized = signatureHeader.startsWith("sha256=")
+    ? signatureHeader.slice("sha256=".length)
+    : signatureHeader;
+  const expected = new Bun.CryptoHasher("sha256", secret)
+    .update(rawBody)
+    .digest("hex");
+  return constantTimeEqual(expected, normalized);
+}
+
+/**
+ * Answers kubelet liveness/readiness probes, Prometheus scrapes, tRPC API,
+ * WalletFeed HMAC webhook ingestion, and the built Concept A v3 SPA.
+ */
+export function createHandler(
+  isReadyOrOptions: (() => boolean) | CreateHandlerOptions = () => true,
+): ServerHandle {
+  const options: CreateHandlerOptions =
+    typeof isReadyOrOptions === "function"
+      ? { isReady: isReadyOrOptions }
+      : isReadyOrOptions;
+
+  const isReady = options.isReady ?? (() => true);
+  const store = options.store ?? createDemoFinanceStore();
+  const clientRoot = options.clientRoot ?? path.resolve("dist/client");
+  const walletFeedSecret =
+    options.walletFeedSecret ?? Bun.env["WALLETFEED_HMAC_SECRET"];
+  const internalToken =
+    options.internalToken ?? Bun.env["FINANCE_INTERNAL_TOKEN"];
+
+  const register = new Registry();
+  register.setDefaultLabels({ service: "finance" });
+  const requestsTotal = new Counter({
+    name: "finance_http_requests_total",
+    help: "Total HTTP requests served by finance",
+    labelNames: ["path", "status"] as const,
+    registers: [register],
+  });
+
+  const app = new Hono();
+
+  app.get("/healthz", (c) => {
+    requestsTotal.inc({ path: "/healthz", status: "200" });
+    return c.text("ok");
+  });
+
+  app.get("/readyz", (c) => {
+    const ready = isReady();
+    requestsTotal.inc({ path: "/readyz", status: ready ? "200" : "503" });
+    return c.text(ready ? "ok" : "not ready", ready ? 200 : 503);
+  });
+
+  app.get("/metrics", async () => {
+    const metrics = await register.metrics();
+    return new Response(metrics, {
+      headers: { "content-type": register.contentType },
+    });
+  });
+
+  app.use("/trpc/*", bodyLimit({ maxSize: 256 * 1024 }));
+  app.all("/trpc/*", async (c) => {
+    const response = await fetchRequestHandler({
+      endpoint: "/trpc",
+      req: c.req.raw,
+      router: appRouter,
+      createContext: () => ({ store }),
+    });
+    requestsTotal.inc({ path: "/trpc", status: String(response.status) });
+    return response;
+  });
+
+  app.post(
+    "/api/ingest/walletfeed",
+    bodyLimit({ maxSize: 64 * 1024 }),
+    async (c) => {
+      if (walletFeedSecret === undefined || walletFeedSecret.length === 0) {
+        requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "503" });
+        return c.json({ error: "WalletFeed HMAC secret not configured" }, 503);
+      }
+      const rawBody = await c.req.text();
+      const sig = c.req.header("x-walletfeed-signature");
+      if (!verifyHmacSha256(walletFeedSecret, rawBody, sig)) {
+        requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "401" });
+        return c.json({ error: "Invalid HMAC signature" }, 401);
+      }
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawBody);
+      } catch {
+        requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "400" });
+        return c.json({ error: "Invalid JSON payload" }, 400);
+      }
+      const result = WalletFeedPayloadSchema.safeParse(parsedJson);
+      if (!result.success) {
+        requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "400" });
+        return c.json(
+          { error: "Validation failed", issues: result.error.issues },
+          400,
+        );
+      }
+      const ingested = await store.ingestWalletFeed(result.data);
+      requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "202" });
+      return c.json(ingested, 202);
+    },
+  );
+
+  registerInternalRoutes(app, {
+    store,
+    internalToken,
+    requestsTotal,
+  });
+
+  app.get("/assets/:name", async (c) => {
+    const name = c.req.param("name");
+    if (name === "." || name === ".." || !/^[\w.-]+$/u.test(name)) {
+      return c.notFound();
+    }
+    const file = Bun.file(path.resolve(clientRoot, "assets", name));
+    if (!(await file.exists())) {
+      return c.notFound();
+    }
+    c.header("Cache-Control", "public, max-age=31536000, immutable");
+    return c.body(file);
+  });
+
+  app.get("*", async (c) => {
+    const pathname = new URL(c.req.url).pathname;
+    if (SPA_ROUTES.has(pathname)) {
+      const indexFile = Bun.file(path.resolve(clientRoot, "index.html"));
+      if (await indexFile.exists()) {
+        requestsTotal.inc({ path: "spa", status: "200" });
+        return c.html(await indexFile.text());
+      }
+    }
+    requestsTotal.inc({ path: "other", status: "404" });
+    return c.text("not found", 404);
+  });
+
+  const handle = async (request: Request): Promise<Response> =>
+    app.fetch(request);
+
+  return { handle, register, app, store };
+}
+
+export function startServer(
+  port: number,
+  hostname: string,
+  isReadyOrOptions?: (() => boolean) | CreateHandlerOptions,
+) {
+  const { handle } = createHandler(isReadyOrOptions);
+  const server = Bun.serve({ port, hostname, fetch: handle });
+  console.warn(`finance listening on :${String(server.port)}`);
+  return server;
+}

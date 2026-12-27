@@ -1,4 +1,6 @@
 import { runExternalAccountMonitoring } from "./external-account-monitoring.ts";
+import { financeDailyPipelineWorkflow } from "#workflows/finance/daily-pipeline.ts";
+import { mailboxSafetySweepWorkflow } from "#workflows/finance/mailbox-safety-sweep.ts";
 import {
   llmLedgerWorkflows,
   runLlmBilledCostReconciliation,
@@ -10,4 +12,6 @@ export const billingAndFinanceWorkflows = {
   ...llmLedgerWorkflows,
   runExternalAccountMonitoring,
   runMonarchExportWorkflow,
+  financeDailyPipelineWorkflow,
+  mailboxSafetySweepWorkflow,
 };

@@ -1,0 +1,798 @@
+import type {
+  Account as PrismaAccount,
+  AuditEvent as PrismaAuditEvent,
+  BalanceSnapshot as PrismaBalanceSnapshot,
+  BudgetAllocation as PrismaBudgetAllocation,
+  CategorizationRule as PrismaCategorizationRule,
+  Category as PrismaCategory,
+  CategoryGroup as PrismaCategoryGroup,
+  Prisma,
+  RecurringSeries as PrismaRecurringSeries,
+  SyncConnection as PrismaSyncConnection,
+  Transaction as PrismaTransaction,
+} from "#generated/prisma/client.ts";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { PrismaFinanceStore } from "./prisma-store.ts";
+import { centsToDollars, dollarsToCents } from "./prisma-store-mappers.ts";
+import type {
+  FinancePrismaClient,
+  FinancePrismaTx,
+  PrismaTransactionWithRelations,
+} from "./prisma-store-types.ts";
+
+const JsonValueSchema: z.ZodType<Prisma.JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(JsonValueSchema),
+    z.record(z.string(), JsonValueSchema),
+  ]),
+);
+
+function toJsonValue(
+  value: Prisma.InputJsonValue | undefined,
+): Prisma.JsonValue {
+  if (value === undefined) return {};
+  return JsonValueSchema.parse(structuredClone(value));
+}
+
+function toNullableJsonValue(
+  value: Prisma.InputJsonValue | undefined,
+): Prisma.JsonValue {
+  if (value === undefined) return null;
+  return JsonValueSchema.parse(structuredClone(value));
+}
+
+type FakeFinanceState = {
+  readonly accounts: Map<string, PrismaAccount>;
+  readonly snapshots: Map<string, PrismaBalanceSnapshot>;
+  readonly categoryGroups: Map<string, PrismaCategoryGroup>;
+  readonly categories: Map<string, PrismaCategory>;
+  readonly transactions: Map<string, PrismaTransaction>;
+  readonly budgets: Map<string, PrismaBudgetAllocation>;
+  readonly recurring: Map<string, PrismaRecurringSeries>;
+  readonly rules: Map<string, PrismaCategorizationRule>;
+  readonly connections: Map<string, PrismaSyncConnection>;
+  readonly audits: PrismaAuditEvent[];
+  disconnected: boolean;
+};
+
+function hydrateTx(
+  state: FakeFinanceState,
+  tx: PrismaTransaction,
+): PrismaTransactionWithRelations {
+  const splitChildren = [...state.transactions.values()]
+    .filter((child) => child.parentTransactionId === tx.id)
+    .map((child) => ({
+      ...child,
+      category:
+        child.categoryId === null
+          ? null
+          : (state.categories.get(child.categoryId) ?? null),
+    }));
+  return {
+    ...tx,
+    account: state.accounts.get(tx.accountId) ?? null,
+    category:
+      tx.categoryId === null
+        ? null
+        : (state.categories.get(tx.categoryId) ?? null),
+    splitChildren,
+    enrichments: [],
+  };
+}
+
+function createTransactionDelegate(
+  state: FakeFinanceState,
+): FinancePrismaTx["transaction"] {
+  return {
+    findMany: (args) => {
+      let list = [...state.transactions.values()];
+      const w = args?.where;
+      if (w?.isHidden !== undefined) {
+        list = list.filter((t) => t.isHidden === w.isHidden);
+      }
+      if (w?.parentTransactionId !== undefined) {
+        list = list.filter(
+          (t) => t.parentTransactionId === w.parentTransactionId,
+        );
+      }
+      if (w?.needsReview !== undefined) {
+        list = list.filter((t) => t.needsReview === w.needsReview);
+      }
+      if (w?.isTransfer !== undefined) {
+        list = list.filter((t) => t.isTransfer === w.isTransfer);
+      }
+      if (w?.date?.gte !== undefined) {
+        const gte = w.date.gte;
+        list = list.filter((t) => t.date.getTime() >= gte.getTime());
+      }
+      if (w?.date?.lte !== undefined) {
+        const lte = w.date.lte;
+        list = list.filter((t) => t.date.getTime() <= lte.getTime());
+      }
+      list.sort((a, b) => b.date.getTime() - a.date.getTime());
+      return Promise.resolve(list.map((t) => hydrateTx(state, t)));
+    },
+    findUnique: ({ where }) => {
+      if ("id" in where) {
+        const found = state.transactions.get(where.id);
+        return Promise.resolve(
+          found === undefined ? null : hydrateTx(state, found),
+        );
+      }
+      for (const item of state.transactions.values()) {
+        if (item.dedupHash === where.dedupHash) {
+          return Promise.resolve(hydrateTx(state, item));
+        }
+      }
+      return Promise.resolve(null);
+    },
+    findFirst: ({ where }) => {
+      const list = [...state.transactions.values()]
+        .filter(
+          (t) =>
+            (where.needsReview === undefined ||
+              t.needsReview === where.needsReview) &&
+            (where.isHidden === undefined || t.isHidden === where.isHidden) &&
+            (where.parentTransactionId === undefined ||
+              t.parentTransactionId === where.parentTransactionId),
+        )
+        .toSorted((a, b) => b.date.getTime() - a.date.getTime());
+      return Promise.resolve(list[0] ?? null);
+    },
+    create: ({ data }) => {
+      const now = new Date();
+      const created: PrismaTransaction = {
+        id: crypto.randomUUID(),
+        accountId: data.accountId,
+        categoryId: data.categoryId ?? null,
+        merchantId: null,
+        parentTransactionId: data.parentTransactionId ?? null,
+        recurringSeriesId: null,
+        date: data.date,
+        amountCents: data.amountCents,
+        merchantName: data.merchantName,
+        originalStatement: data.originalStatement ?? null,
+        notes: data.notes ?? null,
+        owner: data.owner ?? null,
+        pending: data.pending ?? false,
+        isTransfer: data.isTransfer ?? false,
+        isHidden: false,
+        isSplitParent: data.isSplitParent ?? false,
+        needsReview: data.needsReview ?? false,
+        reviewedAt: data.reviewedAt ?? null,
+        reviewedBy: data.reviewedBy ?? null,
+        dedupHash: data.dedupHash,
+        externalRefs: toJsonValue(data.externalRefs),
+        createdAt: now,
+        updatedAt: now,
+      };
+      state.transactions.set(created.id, created);
+      return Promise.resolve(hydrateTx(state, created));
+    },
+    update: ({ where, data }) => {
+      const existing = state.transactions.get(where.id);
+      if (existing === undefined) {
+        return Promise.reject(new Error(`Transaction ${where.id} not found`));
+      }
+      const updated: PrismaTransaction = {
+        ...existing,
+        needsReview: data.needsReview ?? existing.needsReview,
+        reviewedAt:
+          data.reviewedAt === undefined ? existing.reviewedAt : data.reviewedAt,
+        reviewedBy:
+          data.reviewedBy === undefined ? existing.reviewedBy : data.reviewedBy,
+        isSplitParent: data.isSplitParent ?? existing.isSplitParent,
+        updatedAt: new Date(),
+      };
+      state.transactions.set(updated.id, updated);
+      return Promise.resolve(hydrateTx(state, updated));
+    },
+    deleteMany: ({ where }) => {
+      let count = 0;
+      for (const [key, item] of state.transactions.entries()) {
+        if (item.parentTransactionId === where.parentTransactionId) {
+          state.transactions.delete(key);
+          count += 1;
+        }
+      }
+      return Promise.resolve({ count });
+    },
+  };
+}
+
+function createAccountDelegates(
+  state: FakeFinanceState,
+): Pick<FinancePrismaTx, "account" | "balanceSnapshot"> {
+  return {
+    account: {
+      findMany: (args) => {
+        let list = [...state.accounts.values()];
+        if (args?.where?.isArchived !== undefined) {
+          list = list.filter((a) => a.isArchived === args.where?.isArchived);
+        }
+        return Promise.resolve(
+          list
+            .toSorted((a, b) => a.name.localeCompare(b.name))
+            .map((a) => ({
+              ...a,
+              connection:
+                a.connectionId === null
+                  ? null
+                  : (state.connections.get(a.connectionId) ?? null),
+            })),
+        );
+      },
+      findFirst: ({ where }) => {
+        for (const acc of state.accounts.values()) {
+          if (where.id !== undefined && acc.id === where.id) {
+            return Promise.resolve(acc);
+          }
+          if (where.name !== undefined && acc.name === where.name) {
+            return Promise.resolve(acc);
+          }
+        }
+        return Promise.resolve(null);
+      },
+      create: ({ data }) => {
+        const now = new Date();
+        const created: PrismaAccount = {
+          id: crypto.randomUUID(),
+          connectionId: null,
+          name: data.name,
+          officialName: null,
+          institutionName: null,
+          mask: null,
+          type: data.type,
+          subtype: null,
+          currency: "USD",
+          balanceCents: data.balanceCents ?? 0n,
+          availableCents: null,
+          creditLimitCents: null,
+          isAsset: data.isAsset,
+          isHidden: false,
+          isArchived: data.isArchived ?? false,
+          externalId: null,
+          externalRefs: toJsonValue(data.externalRefs),
+          lastActivityAt: data.lastActivityAt ?? null,
+          lastSyncedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.accounts.set(created.id, created);
+        return Promise.resolve(created);
+      },
+      update: ({ where, data }) => {
+        const existing = state.accounts.get(where.id);
+        if (existing === undefined) {
+          return Promise.reject(new Error(`Account ${where.id} not found`));
+        }
+        const updated: PrismaAccount = {
+          ...existing,
+          type: data.type ?? existing.type,
+          isAsset: data.isAsset ?? existing.isAsset,
+          isArchived: data.isArchived ?? existing.isArchived,
+          balanceCents: data.balanceCents ?? existing.balanceCents,
+          lastActivityAt:
+            data.lastActivityAt === undefined
+              ? existing.lastActivityAt
+              : data.lastActivityAt,
+          updatedAt: new Date(),
+        };
+        state.accounts.set(updated.id, updated);
+        return Promise.resolve(updated);
+      },
+    },
+    balanceSnapshot: {
+      findMany: () =>
+        Promise.resolve(
+          [...state.snapshots.values()].toSorted(
+            (a, b) => a.asOfDate.getTime() - b.asOfDate.getTime(),
+          ),
+        ),
+      upsert: ({ where, update, create }) => {
+        const key = `${where.accountId_asOfDate.accountId}:${where.accountId_asOfDate.asOfDate.toISOString()}`;
+        const existing = state.snapshots.get(key);
+        if (existing !== undefined) {
+          const updated: PrismaBalanceSnapshot = {
+            ...existing,
+            balanceCents: update.balanceCents,
+            source: update.source,
+          };
+          state.snapshots.set(key, updated);
+          return Promise.resolve(updated);
+        }
+        const created: PrismaBalanceSnapshot = {
+          id: crypto.randomUUID(),
+          accountId: create.accountId,
+          asOfDate: create.asOfDate,
+          balanceCents: create.balanceCents,
+          availableCents: null,
+          source: create.source,
+          createdAt: new Date(),
+        };
+        state.snapshots.set(key, created);
+        return Promise.resolve(created);
+      },
+    },
+  };
+}
+
+function createCategoryDelegates(
+  state: FakeFinanceState,
+): Pick<FinancePrismaTx, "categoryGroup" | "category" | "budgetAllocation"> {
+  return {
+    categoryGroup: {
+      upsert: ({ where, create }) => {
+        for (const group of state.categoryGroups.values()) {
+          if (group.name === where.name) return Promise.resolve(group);
+        }
+        const now = new Date();
+        const created: PrismaCategoryGroup = {
+          id: crypto.randomUUID(),
+          name: create.name,
+          type: create.type,
+          sortOrder: 0,
+          isHidden: false,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.categoryGroups.set(created.id, created);
+        return Promise.resolve(created);
+      },
+    },
+    category: {
+      findMany: (args) => {
+        let list = [...state.categories.values()];
+        if (args?.where?.type !== undefined) {
+          list = list.filter((c) => c.type === args.where?.type);
+        }
+        if (args?.where?.isHidden !== undefined) {
+          list = list.filter((c) => c.isHidden === args.where?.isHidden);
+        }
+        const monthFilter =
+          typeof args?.include?.budgetAllocations === "object"
+            ? args.include.budgetAllocations.where?.month
+            : undefined;
+        return Promise.resolve(
+          list.map((cat) => ({
+            ...cat,
+            budgetAllocations: [...state.budgets.values()].filter(
+              (b) =>
+                b.categoryId === cat.id &&
+                (monthFilter === undefined || b.month === monthFilter),
+            ),
+          })),
+        );
+      },
+      findUnique: ({ where }) => {
+        if ("id" in where) {
+          return Promise.resolve(state.categories.get(where.id) ?? null);
+        }
+        for (const cat of state.categories.values()) {
+          if (cat.name === where.name) return Promise.resolve(cat);
+        }
+        return Promise.resolve(null);
+      },
+      upsert: ({ where, create }) => {
+        for (const cat of state.categories.values()) {
+          if (cat.name === where.name) return Promise.resolve(cat);
+        }
+        const now = new Date();
+        const created: PrismaCategory = {
+          id: crypto.randomUUID(),
+          groupId: create.groupId,
+          name: create.name,
+          icon: null,
+          type: create.type,
+          flexBucket: create.flexBucket ?? "flexible",
+          isRollover: false,
+          rolloverStartMonth: null,
+          isHidden: false,
+          sortOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.categories.set(created.id, created);
+        return Promise.resolve(created);
+      },
+    },
+    budgetAllocation: {
+      upsert: ({ where, update, create }) => {
+        const key = `${where.categoryId_month.categoryId}:${where.categoryId_month.month}`;
+        const existing = state.budgets.get(key);
+        const now = new Date();
+        if (existing !== undefined) {
+          const updated: PrismaBudgetAllocation = {
+            ...existing,
+            plannedCents: update.plannedCents,
+            updatedAt: now,
+          };
+          state.budgets.set(key, updated);
+          return Promise.resolve(updated);
+        }
+        const created: PrismaBudgetAllocation = {
+          id: crypto.randomUUID(),
+          categoryId: create.categoryId,
+          month: create.month,
+          plannedCents: create.plannedCents,
+          rolloverAdjustmentCents: 0n,
+          notes: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.budgets.set(key, created);
+        return Promise.resolve(created);
+      },
+    },
+  };
+}
+
+function createFakeFinancePrisma(): {
+  readonly prisma: FinancePrismaClient;
+  readonly seedRule: (rule: PrismaCategorizationRule) => void;
+  readonly seedRecurring: (series: PrismaRecurringSeries) => void;
+  readonly seedConnection: (conn: PrismaSyncConnection) => void;
+  readonly state: FakeFinanceState;
+} {
+  const state: FakeFinanceState = {
+    accounts: new Map(),
+    snapshots: new Map(),
+    categoryGroups: new Map(),
+    categories: new Map(),
+    transactions: new Map(),
+    budgets: new Map(),
+    recurring: new Map(),
+    rules: new Map(),
+    connections: new Map(),
+    audits: [],
+    disconnected: false,
+  };
+
+  const tx: FinancePrismaTx = {
+    ...createAccountDelegates(state),
+    ...createCategoryDelegates(state),
+    transaction: createTransactionDelegate(state),
+    recurringSeries: {
+      findMany: () =>
+        Promise.resolve(
+          [...state.recurring.values()].map((r) => ({
+            ...r,
+            account:
+              r.accountId === null
+                ? null
+                : (state.accounts.get(r.accountId) ?? null),
+            category:
+              r.categoryId === null
+                ? null
+                : (state.categories.get(r.categoryId) ?? null),
+            merchant: null,
+          })),
+        ),
+    },
+    categorizationRule: {
+      findMany: () =>
+        Promise.resolve(
+          [...state.rules.values()]
+            .toSorted((a, b) => a.priority - b.priority)
+            .map((r) => ({
+              ...r,
+              targetCategory:
+                r.targetCategoryId === null
+                  ? null
+                  : (state.categories.get(r.targetCategoryId) ?? null),
+            })),
+        ),
+      findUnique: ({ where }) => {
+        const found = state.rules.get(where.id);
+        return Promise.resolve(
+          found === undefined ? null : { ...found, targetCategory: null },
+        );
+      },
+      update: ({ where, data }) => {
+        const existing = state.rules.get(where.id);
+        if (existing === undefined) {
+          return Promise.reject(new Error(`Rule ${where.id} not found`));
+        }
+        const updated: PrismaCategorizationRule = {
+          ...existing,
+          isEnabled: data.isEnabled,
+          updatedAt: new Date(),
+        };
+        state.rules.set(updated.id, updated);
+        return Promise.resolve({ ...updated, targetCategory: null });
+      },
+    },
+    syncConnection: {
+      findMany: () =>
+        Promise.resolve(
+          [...state.connections.values()].map((c) => ({
+            ...c,
+            accounts: [...state.accounts.values()].filter(
+              (a) => a.connectionId === c.id,
+            ),
+            driftEvents: [],
+          })),
+        ),
+      updateMany: ({ data }) => {
+        let count = 0;
+        for (const [key, conn] of state.connections.entries()) {
+          if (conn.status !== "archived") {
+            state.connections.set(key, {
+              ...conn,
+              lastSyncedAt: data.lastSyncedAt,
+            });
+            count += 1;
+          }
+        }
+        return Promise.resolve({ count });
+      },
+    },
+    auditEvent: {
+      create: ({ data }) => {
+        const created: PrismaAuditEvent = {
+          id: crypto.randomUUID(),
+          actor: data.actor,
+          action: data.action,
+          entityType: data.entityType,
+          entityId: data.entityId,
+          before: toNullableJsonValue(data.before),
+          after: toNullableJsonValue(data.after),
+          metadata: toJsonValue(data.metadata),
+          createdAt: new Date(),
+        };
+        state.audits.push(created);
+        return Promise.resolve(created);
+      },
+      findFirst: ({ where }) => {
+        const matching = state.audits.filter(
+          (a) =>
+            a.entityType === where.entityType && a.entityId === where.entityId,
+        );
+        return Promise.resolve(matching.at(-1) ?? null);
+      },
+    },
+  };
+
+  const prisma: FinancePrismaClient = {
+    ...tx,
+    $transaction: async <T>(fn: (inner: FinancePrismaTx) => Promise<T>) =>
+      fn(tx),
+    $disconnect: () => {
+      state.disconnected = true;
+      return Promise.resolve();
+    },
+  };
+
+  return {
+    prisma,
+    seedRule: (rule) => {
+      state.rules.set(rule.id, rule);
+    },
+    seedRecurring: (series) => {
+      state.recurring.set(series.id, series);
+    },
+    seedConnection: (conn) => {
+      state.connections.set(conn.id, conn);
+    },
+    state,
+  };
+}
+
+const SAMPLE_TX_CSV = [
+  "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id",
+  "2026-12-20,Costco Wholesale,Groceries,Citi Costco Card,COSTCO WHSE #001,Weekly run,-184.50,bulk,Jerred,false,,,false,m-1",
+  "2026-12-15,Pinterest Payroll,Salary,SoFi Checking,PINTEREST PAYROLL,,6500.00,,Jerred,true,2026-12-15T12:00:00Z,Jerred,false,m-2",
+].join("\n");
+
+const SAMPLE_BAL_CSV = [
+  "Date,Balance,Account",
+  "2026-12-20,-184.50,Citi Costco Card",
+  "2026-12-20,12400.00,SoFi Checking",
+].join("\n");
+
+describe("PrismaFinanceStore", () => {
+  it("converts between signed bigint cents and dollar numbers cleanly", () => {
+    expect(dollarsToCents(-184.5)).toBe(-18_450n);
+    expect(centsToDollars(-18_450n)).toBe(-184.5);
+    expect(dollarsToCents(6500)).toBe(650_000n);
+    expect(centsToDollars(650_000n)).toBe(6500);
+  });
+
+  it("idempotently imports Monarch CSV data and computes overview, accounts, cash flow, and budgets", async () => {
+    const fake = createFakeFinancePrisma();
+    const store = new PrismaFinanceStore(fake.prisma, {
+      clock: () => new Date("2026-12-26T12:00:00.000Z"),
+    });
+
+    const first = await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
+    expect(first.accountsUpserted).toBe(2);
+    expect(first.transactionsInserted).toBe(2);
+    expect(first.transactionsSkipped).toBe(0);
+    expect(first.balanceSnapshotsUpserted).toBe(2);
+    expect(first.errors).toHaveLength(0);
+
+    const second = await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
+    expect(second.transactionsInserted).toBe(0);
+    expect(second.transactionsSkipped).toBe(2);
+
+    const accounts = await store.listAccounts();
+    expect(accounts.totalAccounts).toBe(2);
+    expect(accounts.totalAssets).toBe(12_400);
+    expect(accounts.totalDebt).toBe(184.5);
+    expect(accounts.totalNetWorth).toBe(12_215.5);
+
+    const cashFlow = await store.getCashFlow("dec");
+    expect(cashFlow.incomeTotal).toBe(6500);
+    expect(cashFlow.expenseTotal).toBe(184.5);
+    expect(cashFlow.netSaved).toBe(6315.5);
+
+    const budgets = await store.getBudgets();
+    const groceries = budgets.categories.find((c) => c.name === "Groceries");
+    expect(groceries?.spent).toBe(184.5);
+    if (groceries === undefined) throw new Error("Expected Groceries category");
+
+    const updatedBudget = await store.updateBudgetTarget(groceries.id, 600);
+    expect(updatedBudget.category.budget).toBe(600);
+    expect(updatedBudget.totalBudget).toBe(600);
+
+    const overview = await store.getOverview();
+    expect(overview.netWorth).toBe(12_215.5);
+    expect(overview.pendingReviewCount).toBe(1);
+    expect(overview.totalBudgetTarget).toBe(600);
+  });
+
+  it("supports transaction review, undo, splits validation, and WalletFeed idempotency", async () => {
+    const fake = createFakeFinancePrisma();
+    const store = new PrismaFinanceStore(fake.prisma, {
+      clock: () => new Date("2026-12-26T12:00:00.000Z"),
+    });
+
+    await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
+    const listed = await store.listTransactions({ status: "review" });
+    expect(listed.transactions).toHaveLength(1);
+    const costcoTx = listed.transactions[0];
+    if (costcoTx === undefined) throw new Error("Expected pending transaction");
+
+    const approved = await store.approveTransaction(costcoTx.id);
+    expect(approved.transaction.status).toBe("approved");
+    expect(approved.nextPendingId).toBeNull();
+
+    const undone = await store.undoLastAction();
+    expect(undone.revertedIds).toEqual([costcoTx.id]);
+
+    const flagged = await store.flagTransactionForReview(costcoTx.id);
+    expect(flagged.transaction.status).toBe("review");
+
+    await expect(
+      store.saveTransactionSplits(costcoTx.id, [
+        {
+          id: "s1",
+          item: "Apples",
+          sku: "101",
+          category: "Groceries",
+          amount: 100,
+        },
+      ]),
+    ).rejects.toThrow("must equal transaction total");
+
+    const splitResult = await store.saveTransactionSplits(costcoTx.id, [
+      {
+        id: "s1",
+        item: "Organic Produce",
+        sku: "101",
+        category: "Groceries",
+        amount: 120,
+      },
+      {
+        id: "s2",
+        item: "Paper Towels",
+        sku: "202",
+        category: "Household",
+        amount: 64.5,
+      },
+    ]);
+    expect(splitResult.transaction.kind).toBe("split");
+    expect(splitResult.transaction.splits).toHaveLength(2);
+
+    const wf1 = await store.ingestWalletFeed({
+      id: "evt-99",
+      merchant: "Blue Bottle Coffee",
+      amount: -6.75,
+      category: "Dining & Coffee",
+      occurredAt: "2026-12-26T10:15:00.000Z",
+    });
+    const wf2 = await store.ingestWalletFeed({
+      id: "evt-99",
+      merchant: "Blue Bottle Coffee",
+      amount: -6.75,
+      category: "Dining & Coffee",
+      occurredAt: "2026-12-26T10:15:00.000Z",
+    });
+    expect(wf1.accepted).toBe(true);
+    expect(wf2.transactionId).toBe(wf1.transactionId);
+
+    const bulk = await store.approveHighConfidence(0.95);
+    expect(bulk.approvedIds).toContain(wf1.transactionId);
+  });
+
+  it("handles rules, hints, recurring series, sync connections, and disconnect", async () => {
+    const fake = createFakeFinancePrisma();
+    const now = new Date("2026-12-26T12:00:00.000Z");
+    fake.seedRule({
+      id: "rule-1",
+      name: "Coffee rule",
+      priority: 10,
+      isEnabled: true,
+      matchField: "merchant",
+      matchOperator: "contains",
+      matchPattern: "Blue Bottle",
+      minAmountCents: null,
+      maxAmountCents: null,
+      targetCategoryId: null,
+      targetMerchantName: "Blue Bottle Coffee",
+      addTags: [],
+      setNeedsReview: false,
+      source: "user",
+      createdAt: now,
+      updatedAt: now,
+    });
+    fake.seedRecurring({
+      id: "rec-1",
+      accountId: null,
+      categoryId: null,
+      merchantId: null,
+      name: "Apple One",
+      cadence: "monthly",
+      expectedAmountCents: -3300n,
+      lastAmountCents: -3000n,
+      nextDueDate: new Date("2026-12-30T00:00:00.000Z"),
+      lastSeenDate: new Date("2026-11-30T00:00:00.000Z"),
+      isActive: true,
+      isAutoDetected: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    fake.seedConnection({
+      id: "conn-1",
+      provider: "simplefin",
+      displayName: "SimpleFIN Bridge",
+      institutionName: "SoFi",
+      externalId: null,
+      status: "active",
+      credentialsRef: null,
+      lastSyncedAt: now,
+      lastError: null,
+      metadata: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
+    await store.saveHints("Blue Bottle => Dining & Coffee");
+    const rulesBefore = await store.listRules();
+    expect(rulesBefore.rules).toHaveLength(1);
+    expect(rulesBefore.hintsText).toBe("Blue Bottle => Dining & Coffee");
+
+    const toggled = await store.toggleRule("rule-1");
+    expect(toggled.rule.enabled).toBe(false);
+
+    const rec = await store.listRecurring();
+    expect(rec.subscriptions).toHaveLength(1);
+    expect(rec.priceHikeAlerts).toBe(1);
+    expect(rec.upcomingNext14d).toBe(33);
+
+    const syncStatus = await store.getSyncStatus();
+    expect(syncStatus.tiers).toHaveLength(1);
+
+    const verified = await store.verifyAllAdapters();
+    expect(verified.verifiedAt).toBe(now.toISOString());
+
+    await store.disconnect();
+    expect(fake.state.disconnected).toBe(true);
+  });
+});

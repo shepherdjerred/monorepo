@@ -125,6 +125,16 @@
       "key": "antispam",
       "name": "Antispam",
       "description": "Antispam feature flags."
+    },
+    {
+      "key": "finance",
+      "name": "Finance",
+      "description": "Finance feature flags."
+    },
+    {
+      "key": "mailbox",
+      "name": "Mailbox",
+      "description": "Mailbox feature flags."
     }
   ],
   "flags": [
@@ -4333,6 +4343,30 @@
       "purpose": "Minimum classifier confidence (0.5–0.99) required before moving a message out of the inbox in active mode.",
       "type": "variant",
       "default": "0.88",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "finance-sync-enabled",
+      "owner": "finance",
+      "namespace": "finance",
+      "source": "code",
+      "purpose": "Enable scheduled institution and mailbox enrichment syncs in Finance.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "mailbox-sync-enabled",
+      "owner": "mailbox",
+      "namespace": "mailbox",
+      "source": "code",
+      "purpose": "Enable scheduled IMAP/JMAP inbound mail sync in Mailbox.",
+      "type": "boolean",
+      "default": true,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

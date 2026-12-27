@@ -140,6 +140,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     flagCatalog: "browser",
   },
   {
+    workspace: "packages/finance",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/finance",
+    flagCatalog: "finance",
+  },
+  {
     workspace: "packages/glitter-boys-launcher",
     workloadClass: "hosted-web",
     cdk8sSource: "cdk8s-charts/glitter-boys-launcher.ts",
@@ -148,6 +154,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     workspace: "packages/llm-gateway",
     workloadClass: "hosted-web",
     cdk8sSource: "resources/llm-gateway",
+  },
+  {
+    workspace: "packages/mailbox",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/mailbox",
+    flagCatalog: "mailbox",
   },
   {
     workspace: "packages/media",

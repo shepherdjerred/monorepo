@@ -47,6 +47,8 @@ hold only scoped invariants that agents must keep in context.
 | [orange](orange/) | Orange (web, bun) |
 
 | [antispam](antispam/) | Antispam (console, bun) |
+| [finance](finance/) | Finance (web, bun) |
+| [mailbox](mailbox/) | Mailbox (web, bun) |
 
 ## Discord streaming
 

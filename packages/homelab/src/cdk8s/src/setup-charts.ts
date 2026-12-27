@@ -79,6 +79,10 @@ import { createOrangeChart } from "./cdk8s-charts/orange/orange.ts";
 
 import { createAntispamChart } from "./cdk8s-charts/antispam.ts";
 
+import { createFinanceChart } from "./cdk8s-charts/finance/index.ts";
+
+import { createMailboxChart } from "./cdk8s-charts/mailbox/index.ts";
+
 /**
  * Sets up all charts for the application
  */
@@ -166,6 +170,10 @@ export async function setupCharts(app: App): Promise<void> {
   createOrangeChart(app);
 
   createAntispamChart(app);
+
+  createFinanceChart(app);
+
+  createMailboxChart(app);
 
   // Must run last: reads the probe registry populated by every
   // TailscaleIngress/createIngress/createCloudflareTunnelBinding call above.
