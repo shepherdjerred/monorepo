@@ -123,6 +123,7 @@ tasks.withType<Pmd>().configureEach {
 // a (rule, file) count rises above ratchet-baseline.json. These are the only PMD
 // tasks that ignore failures; the ratchet script is their gate.
 val ratchetRuleset = rootProject.file("config/pmd/ratchet.xml")
+
 if (ratchetRuleset.isFile) {
   sourceSets.configureEach {
     val sourceSet = this
