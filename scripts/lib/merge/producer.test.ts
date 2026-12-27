@@ -148,7 +148,7 @@ test("only pre-cutover returns control to the direct path", async () => {
   await expect(
     submitProducer(
       { ...input, headSha: "f".repeat(40) },
-      { release, env, request },
+      { release, env, request, sleep: () => Promise.resolve() },
     ),
   ).rejects.toThrow("Unexpected bot");
   request
@@ -163,4 +163,20 @@ test("only pre-cutover returns control to the direct path", async () => {
   await expect(
     submitProducer(input, { release, env, request }),
   ).rejects.toThrow("Unverified");
+});
+
+test("retries reading producer PR when GitHub head.sha lags behind a fresh push", async () => {
+  const stalePull = { ...pull, head: { ...pull.head, sha: "0".repeat(40) } };
+  const sleep = vi.fn(() => Promise.resolve());
+  const request = vi
+    .fn<(url: string, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json(stalePull))
+    .mockResolvedValueOnce(Response.json(stalePull))
+    .mockResolvedValueOnce(Response.json(pull))
+    .mockResolvedValueOnce(Response.json(receipt));
+  expect(await submitProducer(input, { release, env, request, sleep })).toBe(
+    true,
+  );
+  expect(sleep).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledTimes(4);
 });

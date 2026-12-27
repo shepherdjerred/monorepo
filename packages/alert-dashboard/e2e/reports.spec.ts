@@ -43,7 +43,7 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
 
   // Filter feed to one stream via matrix button
   await matrix
-    .getByRole("button", { name: "Filter feed by Weekly vulnerability scan" })
+    .getByRole("button", { name: "Filter feed by Daily vulnerability scan" })
     .click();
   await expect(page).toHaveURL(/scheduleId=main-vuln-scan-weekly/u);
   const feedTable = page.getByRole("table", {
@@ -120,7 +120,7 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
   ).toBeVisible();
   await page.getByRole("radio", { name: "Plain text" }).click();
   await expect(page.locator(".rep-plain-email")).toContainText(
-    "Weekly vulnerability scan",
+    "Daily vulnerability scan",
   );
 
   // Navigate back to /reports, switch to Digests tab, open DigestRunPage

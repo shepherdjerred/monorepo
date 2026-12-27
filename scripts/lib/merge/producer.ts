@@ -17,7 +17,16 @@ type Runtime = {
   release: MergeRelease;
   env: Readonly<Record<string, string | undefined>>;
   request: (url: string, init: RequestInit) => Promise<Response>;
+  sleep?: (ms: number) => Promise<void>;
 };
+
+const HEAD_SYNC_RETRY_DELAYS_MS = [1000, 2000, 3000, 5000] as const;
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 /** Deterministic version 8 UUID. A workflow retry can recover the same receipt
  * even when Hub committed the request just before the connection dropped. */
@@ -48,36 +57,48 @@ async function readMember(
   input: Publisher,
   login: string,
   request: Runtime["request"],
+  sleep: (ms: number) => Promise<void> = defaultSleep,
 ) {
   const pr = numberOf(input.pr);
   if (input.githubToken?.startsWith("ghs_") !== true)
     throw new Error("A producer installation token is required");
-  const response = await request(
-    `https://api.github.com/repos/${REPO}/pulls/${String(pr)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${input.githubToken}`,
-        "X-GitHub-Api-Version": "2026-03-10",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(20_000),
-    },
-  );
-  if (!response.ok)
-    throw new Error(
-      `Could not verify producer PR (${String(response.status)})`,
-    );
   const { producerMember } =
     await import("@shepherdjerred/ops-model/merge-producer.ts");
-  const member = producerMember(input.producer, login, await response.json());
-  if (
-    member?.pr !== pr ||
-    (input.headSha !== undefined && member.headSha !== input.headSha)
-  )
+  for (let attempt = 0; ; attempt++) {
+    const response = await request(
+      `https://api.github.com/repos/${REPO}/pulls/${String(pr)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${input.githubToken}`,
+          "X-GitHub-Api-Version": "2026-03-10",
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(20_000),
+      },
+    );
+    if (!response.ok)
+      throw new Error(
+        `Could not verify producer PR (${String(response.status)})`,
+      );
+    const member = producerMember(input.producer, login, await response.json());
+    if (
+      member?.pr === pr &&
+      (input.headSha === undefined || member.headSha === input.headSha)
+    )
+      return member;
+    const retryDelay = HEAD_SYNC_RETRY_DELAYS_MS[attempt];
+    if (
+      retryDelay !== undefined &&
+      member?.pr === pr &&
+      input.headSha !== undefined
+    ) {
+      await sleep(retryDelay);
+      continue;
+    }
     throw new Error(
       "Unexpected bot, branch, head, repository or armed GitHub auto-merge. Check producer authorization.",
     );
-  return member;
+  }
 }
 
 /** Only a release before exclusive cutover can return false. Once active,
@@ -91,7 +112,7 @@ export async function submitProducer(
   const { MERGE_RELEASE, MERGE_SUBMIT_ORIGIN } =
     await import("@shepherdjerred/ops-model/merge-release.ts");
   const { producer } = input;
-  const { release, env, request } = runtime ?? {
+  const { release, env, request, sleep } = runtime ?? {
     release: MERGE_RELEASE,
     env: systemEnvironment,
     request: fetch,
@@ -106,6 +127,7 @@ export async function submitProducer(
     input,
     release.producerLogins[producer],
     request,
+    sleep,
   );
   const key = requestId(producer, member);
   const response = await request(
