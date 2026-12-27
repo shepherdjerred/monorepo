@@ -12,6 +12,7 @@ import type {
 } from "@shepherdjerred/feeds/shared/contract.ts";
 import { EntriesSearchToolbar, EntryTable } from "./entry-table.tsx";
 import { FeedsTable } from "./feeds-table.tsx";
+import { buildFeedsPaletteSections } from "./palette.ts";
 import { FeedsShell } from "./sidebar.tsx";
 import { UserFeedForm } from "./user-feed-dialog.tsx";
 
@@ -249,7 +250,7 @@ test("the entry table renders external links, feed filter chips, star/read state
   expect(html).toContain("Showing 2 of 412");
 });
 
-test("the feeds & health table renders status glyphs, redacted URLs, auto-read badges, and user-only actions", () => {
+test("the feeds & health table renders DataTable sorting, search, status glyphs, redacted URLs, auto-read badges, and user-only actions", () => {
   const html = renderWithRouter(
     <FeedsTable
       feeds={feeds}
@@ -259,6 +260,8 @@ test("the feeds & health table renders status glyphs, redacted URLs, auto-read b
     />,
     { url: "/feeds" },
   );
+  expect(html).toContain('aria-sort="none"');
+  expect(html).toContain('placeholder="Filter feeds…"');
   expect(html).toContain('data-sev="ok"');
   expect(html).toContain('data-sev="error"');
   expect(html).toContain("Critical");
@@ -270,6 +273,32 @@ test("the feeds & health table renders status glyphs, redacted URLs, auto-read b
   expect(html).toContain(">User<");
   expect(html.match(/>Edit<\/button>/g)).toHaveLength(1);
   expect(html.match(/>Delete<\/button>/g)).toHaveLength(1);
+});
+
+test("builds local ⌘K palette sections for views, categories, and loaded feeds", () => {
+  const navigated: string[] = [];
+  const sections = buildFeedsPaletteSections({
+    categories: summary.categories,
+    feeds,
+    onNavigate: (href) => {
+      navigated.push(href);
+    },
+  });
+  expect(sections.map((section) => section.heading)).toEqual([
+    "Views",
+    "Categories",
+    "Feeds",
+  ]);
+  const feedsSection = sections[2];
+  expect(feedsSection?.items.map((item) => item.label)).toEqual([
+    "Bun Blog",
+    "LWN Subscriber Feed",
+  ]);
+  expect(feedsSection?.items[0]?.detail).toBe("Repo Stack · 3 unread");
+  expect(feedsSection?.items[1]?.detail).toBe("Uncategorized");
+  expect(feedsSection?.items[0]?.keywords).toContain("https://bun.sh/rss.xml");
+  feedsSection?.items[0]?.run?.(undefined);
+  expect(navigated).toEqual(["/feed/10"]);
 });
 
 test("the user feed form never exposes stored secret URLs and hints identifier inputs", () => {

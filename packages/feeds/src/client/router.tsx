@@ -15,9 +15,10 @@ import {
 } from "@shepherdjerred/console-client";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
 import { z } from "zod";
-import { EntriesPage, FeedsLayout, FeedsPage, NotFoundPage } from "./app.tsx";
+import { EntriesPage, FeedsPage, NotFoundPage } from "./app.tsx";
 import { parseFeedIdParam, type Route } from "./model.ts";
 import { categorySearch, entriesSearch } from "./search.ts";
+import { FeedsLayout } from "./sidebar.tsx";
 
 const CategoryParamsSchema = z.object({
   category: z.string().min(1),

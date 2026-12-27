@@ -13,6 +13,7 @@ import {
   toUpdateUserFeedBody,
   userFeedSchema,
 } from "./model.ts";
+import { pageDocumentTitle } from "./palette.ts";
 
 test("validates positive integer feed ID route params", () => {
   expect(parseFeedIdParam("1")).toBe(1);
@@ -43,6 +44,38 @@ test("builds route paths and preserves ?q= and ?view=all query parameters", () =
       "release",
     ),
   ).toBe("/category/Repo%20Stack?view=all&q=release");
+});
+
+test("formats dynamic document titles across all routes", () => {
+  expect(pageDocumentTitle({ kind: "entries", view: "unread" })).toBe(
+    "Unread · Feeds",
+  );
+  expect(pageDocumentTitle({ kind: "entries", view: "all" })).toBe(
+    "All · Feeds",
+  );
+  expect(pageDocumentTitle({ kind: "entries", view: "starred" })).toBe(
+    "Starred · Feeds",
+  );
+  expect(pageDocumentTitle({ kind: "entries", view: "auto-read" })).toBe(
+    "Auto-read · Feeds",
+  );
+  expect(pageDocumentTitle({ kind: "feeds" })).toBe("Feeds & Health · Feeds");
+  expect(
+    pageDocumentTitle({
+      kind: "entries",
+      view: "unread",
+      category: "Engineering & Infra",
+    }),
+  ).toBe("Engineering & Infra · Feeds");
+  expect(
+    pageDocumentTitle({ kind: "entries", view: "all", feedId: 10 }, [
+      { id: 10, title: "Bun Blog" },
+    ]),
+  ).toBe("Bun Blog · Feeds");
+  expect(pageDocumentTitle({ kind: "entries", view: "all", feedId: 99 })).toBe(
+    "Feed #99 · Feeds",
+  );
+  expect(pageDocumentTitle(undefined)).toBe("Not found · Feeds");
 });
 
 test("computes feed health status severity and hostnames", () => {

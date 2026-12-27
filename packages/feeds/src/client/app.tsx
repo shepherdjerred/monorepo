@@ -1,19 +1,12 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import {
   RouterLink,
   trpcErrorMessage,
-  useHubHiddenConsoles,
   useRouteSearch,
   useSearchUpdate,
 } from "@shepherdjerred/console-client";
-import {
-  Banner,
-  Button,
-  FigureStrip,
-  State,
-  type ThemeStore,
-} from "@shepherdjerred/console-ui";
+import { Banner, Button, FigureStrip, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   EntryListItem,
@@ -42,7 +35,7 @@ import {
 } from "./model.ts";
 import { categorySearch, entriesSearch } from "./search.ts";
 import { useWorkspaceShortcuts } from "./shortcuts.ts";
-import { FeedsHeader, FeedsShell } from "./sidebar.tsx";
+import { FeedsHeader } from "./sidebar.tsx";
 import {
   UserFeedDialog,
   type UserFeedDialogState,
@@ -82,25 +75,6 @@ function SummaryStatusAndFigures({
         </Banner>
       )}
     </>
-  );
-}
-
-export function FeedsLayout({
-  theme,
-  route,
-  children,
-}: {
-  readonly theme: ThemeStore;
-  readonly route: Route | undefined;
-  readonly children: ReactNode;
-}): React.JSX.Element {
-  useHubHiddenConsoles();
-  const summary = Loaded.fromQuery(useSummary());
-  const summaryData = Loaded.getOrElse(summary, undefined);
-  return (
-    <FeedsShell summary={summaryData} route={route} theme={theme}>
-      {children}
-    </FeedsShell>
   );
 }
 
