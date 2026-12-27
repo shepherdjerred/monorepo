@@ -1,7 +1,7 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, type ISecret, ServiceAccount } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { llmBatchReconciliationEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/batch-reconciliation-env.ts";
+import { llmBatchReconciliationEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";
 

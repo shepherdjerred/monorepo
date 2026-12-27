@@ -40,7 +40,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { tailnetTags } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import { LLM_GATEWAY_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
+import { llmGatewayToken } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { AGENTS_TAILSCALE_STATE_SECRET, createAgentsRbac } from "./rbac.ts";
 import { HERDR_RUNTIME_WORKERS, mountWorkerSsh } from "./workers.ts";
@@ -144,16 +144,6 @@ export function createAgentsDeployment(
     containers: () => {
       const item = onePasswordSecret(chart, "agents-1p", "agents");
       const secret = Secret.fromSecretName(chart, "agents-secret", item.name);
-      const gatewayItem = onePasswordSecret(
-        chart,
-        "agents-llm-gateway-1p",
-        LLM_GATEWAY_VAULT_ITEM_ID,
-      );
-      const gatewaySecret = Secret.fromSecretName(
-        chart,
-        "agents-llm-gateway-secret",
-        gatewayItem.name,
-      );
       const s3Item = seaweedfsS3.item(chart, "agents-s3-1p");
       const s3Secret = Secret.fromSecretName(
         chart,
@@ -207,10 +197,11 @@ export function createAgentsDeployment(
             HERDR_RUNTIME_WORKERS: EnvValue.fromValue(HERDR_RUNTIME_WORKERS),
             TAILSCALE_SOCKS5_PROXY: EnvValue.fromValue(TAILSCALE_SOCKS5_ADDR),
             LLM_GATEWAY_ADMIN_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
-            LLM_GATEWAY_ADMIN_TOKEN: EnvValue.fromSecretValue({
-              secret: gatewaySecret,
-              key: "ADMIN_TOKEN",
-            }),
+            LLM_GATEWAY_ADMIN_TOKEN: llmGatewayToken(
+              chart,
+              "agents-llm-gateway-admin",
+              "ADMIN_TOKEN",
+            ),
             S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
             ...seaweedfsS3.bucketEnv("LLM_ARCHIVE_S3_BUCKET", "agents"),
             ...seaweedfsS3.credentialsEnv(s3Secret),

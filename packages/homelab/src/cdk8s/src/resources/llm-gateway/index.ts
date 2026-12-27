@@ -32,15 +32,18 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { llmGatewayOperatorEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/batch-reconciliation-env.ts";
+import { llmGatewayServerTokens } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /** Activation gate for llm-gateway chart and Argo Application. */
 export const LLM_GATEWAY_ACTIVE = true;
 
-/** 1Password item in Homelab (Kubernetes) holding ADMIN_TOKEN, ca.pem, and ca-key.pem. */
-export const LLM_GATEWAY_VAULT_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
+/**
+ * 1Password item in Homelab (Kubernetes) holding ca.pem and ca-key.pem. The key signs certificates
+ * that workstations trust, so only this Deployment may mount the item.
+ */
+const CA_VAULT_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
 
 const ANTHROPIC_VAULT_ITEM_ID = "m2xw5xzzb7ftfg3pgudagdfvje";
 const OPENAI_VAULT_ITEM_ID = "3fb4jqdzw2mhnqx63xs6wc5pga";
@@ -97,29 +100,24 @@ export function createLlmGatewayDeployment(
         },
       },
       containers: () => {
-        const gatewayItem = onePasswordSecret(
+        const caItem = onePasswordSecret(
           chart,
           "llm-gateway-1p",
-          LLM_GATEWAY_VAULT_ITEM_ID,
+          CA_VAULT_ITEM_ID,
         );
-        const gatewaySecret = Secret.fromSecretName(
+        const caSecret = Secret.fromSecretName(
           chart,
           "llm-gateway-secret",
-          gatewayItem.name,
+          caItem.name,
         );
-        caVolume = Volume.fromSecret(
-          chart,
-          "llm-gateway-ca-volume",
-          gatewaySecret,
-          {
-            name: "llm-gateway-ca",
-            items: {
-              "ca.pem": { path: "ca.pem" },
-              "ca-key.pem": { path: "ca-key.pem" },
-            },
-            defaultMode: 0o440,
+        caVolume = Volume.fromSecret(chart, "llm-gateway-ca-volume", caSecret, {
+          name: "llm-gateway-ca",
+          items: {
+            "ca.pem": { path: "ca.pem" },
+            "ca-key.pem": { path: "ca-key.pem" },
           },
-        );
+          defaultMode: 0o440,
+        });
 
         const s3Secret = Secret.fromSecretName(
           chart,
@@ -164,7 +162,7 @@ export function createLlmGatewayDeployment(
             resources: LLM_GATEWAY_RESOURCES,
             envVariables: {
               ...database.env,
-              ...llmGatewayOperatorEnv(chart, gatewaySecret),
+              ...llmGatewayServerTokens(chart),
               HOME: EnvValue.fromValue("/tmp"),
               HOST: EnvValue.fromValue("0.0.0.0"),
               PORT: EnvValue.fromValue(String(LLM_GATEWAY_ENDPOINT.port)),
