@@ -3,7 +3,7 @@
 //! It runs in a task of its own. A provider charges for what it was asked, whether or not the
 //! caller waited for the answer.
 
-use super::capture::{MAX_TEE_BYTES, TeeCapture, TeeStream};
+use super::capture::{ArchiveLimit, TeeCapture, TeeStream};
 use super::claude_chat::translate_body;
 use super::inbound::InboundBody;
 use super::observer::ResponseObserver;
@@ -87,9 +87,16 @@ impl Exchange {
     async fn serve(mut self, caller: Caller, hand_over: oneshot::Sender<Response>) {
         let abandoned = self.state.abandoned.clone();
         let abandoned = abandoned.out_of_time(caller.clone(), self.memory_bytes());
+        let archived = ArchiveLimit::default();
+        let left = async {
+            caller.left().await;
+            archived.lower_to(ABANDONED_TEE_BYTES);
+            std::future::pending::<()>().await;
+        };
         let expired = self.state.lifecycle.clone().expired();
         let mut out_of_time = pin!(async {
             tokio::select! {
+                () = left => {}
                 () = abandoned => {}
                 () = expired => {}
             }
@@ -126,9 +133,12 @@ impl Exchange {
             }
         };
 
+        if caller.has_left() {
+            archived.lower_to(ABANDONED_TEE_BYTES);
+        }
         let answer = tokio::select! {
             biased;
-            answer = self.answer(served, &caller) => answer,
+            answer = self.answer(served, &archived) => answer,
             () = &mut out_of_time => return,
         };
         if let Err(response) = hand_over.send(answer.response)
@@ -147,12 +157,16 @@ impl Exchange {
 
     /// About what the request takes until it is answered.
     fn memory_bytes(&self) -> usize {
-        let bytes = self.inbound.bytes().len() + self.inbound.json().map_or(0, value_bytes);
+        let parsed = self.inbound.json().map_or(0, value_bytes);
+        let bytes = self.inbound.bytes().len() + parsed.max(self.inbound.held_bytes());
         let mut targets = self.decision.fallbacks.iter().map(|target| target.provider);
         let to_claude = self.decision.provider == Provider::Anthropic
             || targets.any(|provider| provider == Provider::Anthropic);
-        // A request translated for Claude exists twice.
-        if to_claude && self.entry.format() != Provider::Anthropic {
+        // A request translated for Claude exists twice if a fallback may need the first one.
+        if to_claude
+            && !self.decision.fallbacks.is_empty()
+            && self.entry.format() != Provider::Anthropic
+        {
             bytes * 2
         } else {
             bytes
@@ -205,7 +219,7 @@ impl Exchange {
     }
 
     /// Start to record the provider's answer, and turn it into the response for the caller.
-    async fn answer(self, served: Served, caller: &Caller) -> Answer {
+    async fn answer(self, mut served: Served, archived: &ArchiveLimit) -> Answer {
         let upstream = served.response;
         let model = served.model.or_else(|| self.turn.requested_model.clone());
         let status =
@@ -239,36 +253,40 @@ impl Exchange {
             self.turn.timer,
         );
         let lifecycle = self.state.lifecycle.clone();
+        let answers = self.state.answers.clone();
         let mut recorded = self.into_record(served.provider, model, status.as_u16());
         recorded.status_code = Some(status.as_u16());
         recorded.fallback_count = served.fallback_count;
         recorded.response_headers = sanitize_headers_for_capture(&headers);
         recorded.content_type.clone_from(&content_type);
         recorded.content_encoding = content_encoding;
-        if let Some(request) = &served.translated {
-            recorded.request.0 = request.body.clone();
+        if let Some(request) = &mut served.translated
+            && !request.body.is_null()
+        {
+            recorded.request.0 = std::mem::take(&mut request.body);
         }
         let (tx, rx) = oneshot::channel::<TeeCapture>();
         let client_status = record_when_done(&lifecycle, recorded, rx);
 
-        let archived = if caller.has_left() {
-            ABANDONED_TEE_BYTES
-        } else {
-            MAX_TEE_BYTES
-        };
         let stream = TeeStream::new(
             upstream.bytes_stream(),
             observer,
             tx,
-            archived,
+            archived.clone(),
             lifecycle.expired(),
         );
         let body = if let Some(request) = &served.translated {
             let translated =
-                match translate_body(request, status, content_type.as_deref(), stream).await {
+                match translate_body(request, status, content_type.as_deref(), stream, &answers)
+                    .await
+                {
                     Ok(translated) => translated,
                     Err(err) => {
-                        let response = error_response(&err);
+                        let mut response = error_response(&err);
+                        // OpenAI's clients repeat a `502` unless told not to. Claude did answer,
+                        // so that would be charged again.
+                        let no = HeaderValue::from_static("false");
+                        response.headers_mut().insert("x-should-retry", no);
                         let _ = client_status.send(response.status().as_u16());
                         return Answer {
                             response,
@@ -297,3 +315,5 @@ impl Exchange {
 
 #[cfg(test)]
 mod cut_off_tests;
+#[cfg(test)]
+mod memory_tests;

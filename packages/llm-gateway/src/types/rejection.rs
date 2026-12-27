@@ -16,6 +16,7 @@ pub enum RejectionReason {
     ModelDenied,
     KeyDisabled,
     KeyExpired,
+    RequestTooLarge,
 }
 
 impl RejectionReason {
@@ -34,6 +35,7 @@ impl RejectionReason {
             Self::ModelDenied => "model_denied",
             Self::KeyDisabled => "key_disabled",
             Self::KeyExpired => "key_expired",
+            Self::RequestTooLarge => "request_too_large",
         }
     }
 }

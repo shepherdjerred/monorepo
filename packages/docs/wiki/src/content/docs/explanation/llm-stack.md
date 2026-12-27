@@ -288,7 +288,7 @@ become labels.
   `budget_weekly` or `budget_monthly` for a virtual key's own budget,
   `budget_provider` or `budget_global` for one shared by all keys, or
   `rpm_limit`, `tpm_limit`, `kill_switch`, `provider_denied`, `model_denied`,
-  `key_disabled` or `key_expired`
+  `key_disabled`, `key_expired` or `request_too_large`
 - `gateway_budget_soft_limit_exceeded_total` — `scope` is `virtual_key`,
   `provider` or `global`
 - `gateway_llm_ttft_seconds` — streamed responses only
