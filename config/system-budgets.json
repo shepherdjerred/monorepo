@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 105799,
-        "modules": 515,
-        "transitivePairs": 7871,
+        "sourceLines": 106224,
+        "modules": 517,
+        "transitivePairs": 7903,
         "edgesPerModule": 2.93,
-        "exports": 2786,
+        "exports": 2795,
         "entryPoints": 1,
         "versionedIds": 2,
-        "workspaceDeps": 24
+        "workspaceDeps": 25
       },
-      "reason": "Requirement: report disk, inode, iowait, load, and process vitals from every workstation and safely fast-forward clean ~/git/monorepo main checkouts every 30m. Reuse: host-vitals.ts is at the 400-line cap-ratchet ceiling so platform probes live in host-vitals-probes.ts, and no existing daemon module syncs workstation main checkouts (in-cluster Temporal cannot access local checkouts). Deleted in exchange: removed duplicated readDarwinMemorySafely/readCpusSafely/readBatterySafely wrappers in host-vitals.ts and replaced 24/7 background SSH polling of all 4 workstations in packages/macos-machine-vitals with single-HTTP reads from this unified toolkit pipeline."
+      "reason": "The llm keys command declares and reconciles gateway keys through llm-policy, so toolkit depends on that package."
     },
     "packages/tracker": {
       "mode": "growing",
