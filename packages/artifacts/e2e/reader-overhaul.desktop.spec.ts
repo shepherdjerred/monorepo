@@ -82,9 +82,15 @@ test.describe("artifacts reader overhaul @desktop", () => {
     await expect(page).toHaveURL(
       new RegExp(`/a/${published.artifactId}$`, "u"),
     );
+    await expect(
+      page.getByTestId("floating-nav").getByRole("heading", { level: 1 }),
+    ).toBeVisible();
 
     await page.goto("/b/rich-plan-single?view=canvas");
+    await expect(page).toHaveURL(/\/b\/rich-plan-single\?view=canvas$/u);
     await expect(page.getByTestId("canvas-viewport")).toBeVisible();
+    await expect(page.getByTestId("canvas-frame").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
 
     await openFocused(page, published.artifactId);
 
