@@ -12,6 +12,7 @@ test.each([
   "panic: send on closed channel",
   "429 Too Many Requests",
   "toomanyrequests: retry your request later",
+  "unknown: blob upload unknown to registry - blob upload unknown",
 ])("classifies %s as transient", (message) => {
   expect(bakeFailureIsTransient(message)).toBe(true);
 });
