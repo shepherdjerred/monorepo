@@ -192,7 +192,10 @@ async function takeTurn(
   return prepare();
 }
 
-async function main(root: string, args: readonly string[]): Promise<number> {
+export async function runTrainGates(
+  root: string,
+  args: readonly string[],
+): Promise<number> {
   const [flag, value, ...rest] = args;
   if (
     rest.length > 0 ||
@@ -259,7 +262,7 @@ async function main(root: string, args: readonly string[]): Promise<number> {
 }
 
 if (import.meta.main) {
-  process.exitCode = await main(
+  process.exitCode = await runTrainGates(
     path.resolve(import.meta.dir, "../../.."),
     process.argv.slice(2),
   );
