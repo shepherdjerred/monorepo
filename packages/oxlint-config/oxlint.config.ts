@@ -24,7 +24,6 @@ export default recommended({
     {
       files: [
         "src/rules/*.ts",
-        "src/plugins/*.ts",
         "src/zod-types.ts",
         "src/oxlint-run.ts",
         "src/astro-lint.ts",
@@ -33,14 +32,11 @@ export default recommended({
       ],
       rules: {
         "custom-rules/no-type-assertions": "off",
-        "custom-rules/prefer-zod-validation": "off",
         "sonarjs/cognitive-complexity": "off",
         complexity: "off",
         "max-depth": "off",
         "max-params": "off",
-        "max-lines-per-function": "off",
         "unicorn/consistent-function-scoping": "off",
-        "unicorn/import-style": "off",
         "typescript/no-unsafe-enum-comparison": "off",
         "typescript/no-deprecated": "off",
         "typescript/switch-exhaustiveness-check": "off",
