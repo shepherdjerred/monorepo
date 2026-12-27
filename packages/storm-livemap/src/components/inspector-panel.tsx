@@ -47,7 +47,6 @@ export function InspectorPanel({
   onSetPauseTileLoading,
   onSetControlsSettings,
   onResetAllSettings,
-  onCopyServerIp,
 }: InspectorPanelProps): React.JSX.Element | null {
   if (openTab === null) {
     return null;
@@ -104,7 +103,6 @@ export function InspectorPanel({
             onSetPauseTileLoading={onSetPauseTileLoading}
             onSetControlsSettings={onSetControlsSettings}
             onResetAllSettings={onResetAllSettings}
-            onCopyServerIp={onCopyServerIp}
           />
         ) : null}
       </div>

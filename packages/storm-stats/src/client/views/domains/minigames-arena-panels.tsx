@@ -8,44 +8,12 @@ import {
   formatRelativeTime,
   formatTitleIdentifier,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
-import { PlayerRowHeader } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
-import {
-  ResponsiveTable,
-  SortableTh,
-  useClientTableSort,
-} from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
+import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import { KpiCard } from "./domain-shared.tsx";
-
-type ArenaLeaderRow = MinigamesOverviewResponse["arenaLeaders"][number];
-type SurvivalArenaLeaderRow =
-  MinigamesOverviewResponse["survivalArenaLeaders"][number];
-
-const ARENA_LEADER_ACCESSORS: Readonly<
-  Record<
-    "name" | "arena" | "bestWave" | "runs" | "victories" | "vaultsClaimed",
-    ColumnAccessor<ArenaLeaderRow>
-  >
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  arena: { kind: "text", getValue: (row) => row.arena },
-  bestWave: { kind: "number", getValue: (row) => row.bestWave },
-  runs: { kind: "number", getValue: (row) => row.runs },
-  victories: { kind: "number", getValue: (row) => row.victories },
-  vaultsClaimed: { kind: "number", getValue: (row) => row.vaultsClaimed },
-};
-
-const SURVIVAL_ARENA_ACCESSORS: Readonly<
-  Record<
-    "name" | "arenaId" | "runs" | "xp",
-    ColumnAccessor<SurvivalArenaLeaderRow>
-  >
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  arenaId: { kind: "text", getValue: (row) => row.arenaId },
-  runs: { kind: "number", getValue: (row) => row.runs },
-  xp: { kind: "number", getValue: (row) => row.xp },
-};
+import {
+  ColosseumLeaderboard,
+  SurvivalArenaLeaderboard,
+} from "./minigames-arena-leaderboards.tsx";
 
 function computeDurationMs(startedAt: string, endedAt: string): number {
   const startMs = Date.parse(startedAt);
@@ -60,32 +28,6 @@ export function ArenaTabPanel({
 }: {
   readonly data: MinigamesOverviewResponse;
 }) {
-  const colosseumSort = useClientTableSort({
-    rows: data.arenaLeaders,
-    initial: { column: "bestWave", direction: "descending" },
-    accessors: ARENA_LEADER_ACCESSORS,
-    labels: {
-      name: "Player",
-      arena: "Arena",
-      bestWave: "Best Wave",
-      runs: "Runs",
-      victories: "Full Clears",
-      vaultsClaimed: "Vaults",
-    },
-  });
-
-  const survivalSort = useClientTableSort({
-    rows: data.survivalArenaLeaders,
-    initial: { column: "xp", direction: "descending" },
-    accessors: SURVIVAL_ARENA_ACCESSORS,
-    labels: {
-      name: "Player",
-      arenaId: "Arena",
-      runs: "Runs",
-      xp: "Survival XP",
-    },
-  });
-
   const { arenaKpis } = data;
 
   return (
@@ -123,82 +65,7 @@ export function ArenaTabPanel({
         />
       </section>
 
-      <div className="panel">
-        <div className="panel-header">
-          <h2>Colosseum 72-Wave Leaderboard</h2>
-          <span className="panel-subtitle">
-            Best wave, runs, full clears, daily vaults &amp; favorite class
-          </span>
-        </div>
-        {colosseumSort.sortedRows.length === 0 ? (
-          <p className="panel-subtitle">No Colosseum records yet.</p>
-        ) : (
-          <ResponsiveTable caption="Colosseum 72-wave leaderboard">
-            <thead>
-              <tr>
-                <SortableTh
-                  label="Player"
-                  {...colosseumSort.headerProps("name")}
-                />
-                <SortableTh
-                  label="Arena"
-                  {...colosseumSort.headerProps("arena")}
-                />
-                <SortableTh
-                  label="Best Wave"
-                  numeric
-                  {...colosseumSort.headerProps("bestWave")}
-                />
-                <SortableTh
-                  label="Runs"
-                  numeric
-                  {...colosseumSort.headerProps("runs")}
-                />
-                <SortableTh
-                  label="Victories"
-                  numeric
-                  {...colosseumSort.headerProps("victories")}
-                />
-                <SortableTh
-                  label="Vaults"
-                  numeric
-                  {...colosseumSort.headerProps("vaultsClaimed")}
-                />
-                <th scope="col">Favorite Class</th>
-              </tr>
-            </thead>
-            <tbody>
-              {colosseumSort.sortedRows.map((row) => (
-                <tr key={`${row.arena}-${row.uuid}`}>
-                  <PlayerRowHeader
-                    uuid={row.uuid}
-                    name={row.name}
-                    skinHash={row.skinHash}
-                  />
-                  <td data-label="Arena">{formatArenaLabel(row.arena)}</td>
-                  <td data-label="Best Wave" className="num-col">
-                    <strong>Wave {formatInt(row.bestWave)}</strong>
-                  </td>
-                  <td data-label="Runs" className="num-col">
-                    {formatInt(row.runs)}
-                  </td>
-                  <td data-label="Victories" className="num-col">
-                    {formatInt(row.victories)}
-                  </td>
-                  <td data-label="Vaults" className="num-col">
-                    {formatInt(row.vaultsClaimed)}
-                  </td>
-                  <td data-label="Favorite Class">
-                    {row.favoriteClass === null
-                      ? "—"
-                      : formatTitleIdentifier(row.favoriteClass)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </ResponsiveTable>
-        )}
-      </div>
+      <ColosseumLeaderboard data={data} />
 
       <div className="grid-2">
         <div className="panel">
@@ -271,71 +138,7 @@ export function ArenaTabPanel({
           )}
         </div>
 
-        <div className="panel">
-          <div className="panel-header">
-            <h2>Settlement / Rustworks Survival Arena</h2>
-            <span className="panel-subtitle">
-              Survival runs, XP &amp; highest event reached
-            </span>
-          </div>
-          {survivalSort.sortedRows.length === 0 ? (
-            <p className="panel-subtitle">
-              No Survival Arena progress recorded yet.
-            </p>
-          ) : (
-            <ResponsiveTable
-              caption="Settlement and Rustworks Survival Arena leaderboard"
-              compact
-            >
-              <thead>
-                <tr>
-                  <SortableTh
-                    label="Player"
-                    {...survivalSort.headerProps("name")}
-                  />
-                  <SortableTh
-                    label="Arena"
-                    {...survivalSort.headerProps("arenaId")}
-                  />
-                  <SortableTh
-                    label="Runs"
-                    numeric
-                    {...survivalSort.headerProps("runs")}
-                  />
-                  <SortableTh
-                    label="XP"
-                    numeric
-                    {...survivalSort.headerProps("xp")}
-                  />
-                  <th scope="col">Best Event</th>
-                </tr>
-              </thead>
-              <tbody>
-                {survivalSort.sortedRows.map((row) => (
-                  <tr key={`${row.arenaId}-${row.uuid}`}>
-                    <PlayerRowHeader
-                      uuid={row.uuid}
-                      name={row.name}
-                      skinHash={row.skinHash}
-                    />
-                    <td data-label="Arena">{formatArenaLabel(row.arenaId)}</td>
-                    <td data-label="Runs" className="num-col">
-                      {formatInt(row.runs)}
-                    </td>
-                    <td data-label="XP" className="num-col">
-                      <strong>{formatInt(row.xp)}</strong>
-                    </td>
-                    <td data-label="Best Event">
-                      {row.bestEvent === null
-                        ? "—"
-                        : formatTitleIdentifier(row.bestEvent)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </ResponsiveTable>
-          )}
-        </div>
+        <SurvivalArenaLeaderboard data={data} />
       </div>
     </div>
   );

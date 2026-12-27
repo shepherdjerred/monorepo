@@ -264,6 +264,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
   padding: 5px 8px;
   border: 1px solid var(--border);
   border-block-start-color: var(--border-light);

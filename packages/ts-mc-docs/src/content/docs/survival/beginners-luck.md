@@ -12,7 +12,7 @@ While beginner's luck lasts:
 - Monsters near you are weaker. At first their level drops to 1.
 - Monsters hit you much more softly. At first you take only a tenth of their usual damage.
 - Only a few monsters can gang up on you. Extra ones do not spawn near you or join the fight.
-- Survival NPCs cannot hurt you, and you cannot hurt them. This covers the people at Spawn, the South Mines characters, and roaming companions. You can still talk, trade, train, and take quests.
+- Survival NPCs cannot hurt you, and you cannot hurt them. This covers the people at Spawn and the South Mines characters. You can still talk, trade, train, and take quests.
 - Your skills below level 50 earn extra XP.
 
 Monsters are still dangerous, so bring food and a bed. Falling, lava, drowning, and other players hurt you as usual.
