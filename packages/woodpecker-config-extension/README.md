@@ -296,8 +296,9 @@ within a pool. `maintenance-workspace-golden-ram` mounts the NVMe golden claim
 at `/woodpecker/golden`, read-only, and the RAM golden claim at
 `/woodpecker/golden-ram`. `ci/scripts/publish-workspace-golden-ram.ts` syncs
 the published NVMe tree into the live RAM tree in place (`syncTree`, `rsync
--aH --delete`), so a reseed rewrites only files that changed and the retained
-RAM snapshot holds only those blocks. The tree is unmarked while it changes,
+-aH --delete-before`), so obsolete packfiles are removed before replacements
+are written and a reseed rewrites only files that changed (the retained RAM
+snapshot holds only those blocks). The tree is unmarked while it changes,
 keeps UID 1000's ownership, and gets the marker last. It installs nothing, and
 it fails when the NVMe golden has no marker. Only these two maintenance steps
 may mount the golden claims, and the RAM seed only with the NVMe golden

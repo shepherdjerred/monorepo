@@ -61,12 +61,14 @@ export type SyncTreeOptions = {
 };
 
 /**
- * Makes `target` an exact copy of `source` in place with `rsync`: a file whose
- * size or modification time differs is rewritten, one only `target` has is
- * deleted, modes, times, symlinks and hard links are kept, and a file that
- * already matches is not touched. On a ZFS dataset with a snapshot, only the
- * rewritten files' blocks become new. The golden marker is never copied or
- * deleted; the caller writes it once the tree is complete.
+ * Makes `target` an exact copy of `source` in place with `rsync`: obsolete
+ * files (such as repacked git packfiles) are deleted before transferring new
+ * ones (`--delete-before`) so a quota-bounded ZFS dataset does not hold both
+ * the old and replacement packfiles at once. A file whose size or modification
+ * time differs is rewritten, modes, times, symlinks and hard links are kept,
+ * and a file that already matches is not touched. On a ZFS dataset with a
+ * snapshot, only the rewritten files' blocks become new. The golden marker is
+ * never copied or deleted; the caller writes it once the tree is complete.
  */
 export async function syncTree(
   source: string,
@@ -78,7 +80,7 @@ export async function syncTree(
       "rsync",
       "-aH",
       "--numeric-ids",
-      "--delete",
+      "--delete-before",
       `--exclude=/${GOLDEN_MARKER}`,
       ...(options.owner === undefined ? [] : [`--chown=${options.owner}`]),
       `${source}/`,
