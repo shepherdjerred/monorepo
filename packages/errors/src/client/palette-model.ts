@@ -152,6 +152,18 @@ export function issueToPaletteCommand(
   const headline =
     issue.value.length > 0 ? `${issue.type}: ${issue.value}` : issue.type;
   const issueRef = issue.identifier ?? issue.id;
+  const href = `/issues/${encodeURIComponent(issueRef)}`;
+  const keywords = [
+    issue.identifier,
+    issue.id,
+    issue.type,
+    issue.value,
+    issue.projectSlug,
+    issue.projectName,
+    issue.transaction,
+  ]
+    .flatMap((part) => (part !== undefined && part.length > 0 ? [part] : []))
+    .join(" ");
   return {
     id: `issue-${issue.id}`,
     label: headline,
@@ -159,11 +171,27 @@ export function issueToPaletteCommand(
       issue.identifier === undefined
         ? issue.projectSlug
         : `${issue.identifier} · ${issue.projectSlug}`,
+    keywords,
+    href,
     icon: AlertCircleIcon,
     run: ({ navigate }) => {
-      navigate(`/issues/${encodeURIComponent(issueRef)}`);
+      navigate(href);
     },
   };
+}
+
+/** Local palette section for issues already loaded in the current session. */
+export function buildLoadedIssuesSection(
+  issues: readonly IssueListItem[],
+): PaletteSections<PaletteContext> {
+  return issues.length === 0
+    ? []
+    : [
+        {
+          heading: "Loaded issues",
+          items: issues.map((issue) => issueToPaletteCommand(issue)),
+        },
+      ];
 }
 
 /** Lists issues for the palette (the `issues.list` procedure). */

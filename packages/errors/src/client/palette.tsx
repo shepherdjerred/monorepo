@@ -8,8 +8,12 @@ import { hubFederatedSearch } from "@shepherdjerred/console-client";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
-import type { ProjectSummary } from "#shared/contract.ts";
-import { buildStaticSections, type PaletteContext } from "./palette-model.ts";
+import type { IssueListItem, ProjectSummary } from "#shared/contract.ts";
+import {
+  buildLoadedIssuesSection,
+  buildStaticSections,
+  type PaletteContext,
+} from "./palette-model.ts";
 import {
   themeStore as defaultThemeStore,
   useThemePreference,
@@ -26,10 +30,14 @@ const MIN_ISSUE_QUERY = 2;
 
 export function ErrorsPalette({
   projects,
+  issues = [],
   store = defaultThemeStore,
+  onOpenShortcuts,
 }: {
   readonly projects: readonly ProjectSummary[];
+  readonly issues?: readonly IssueListItem[] | undefined;
   readonly store?: ThemeStore | undefined;
+  readonly onOpenShortcuts?: (() => void) | undefined;
 }): React.JSX.Element {
   const router = useRouter();
   const client = useTRPCClient();
@@ -51,31 +59,39 @@ export function ErrorsPalette({
     [onNavigate, store],
   );
 
+  const loadedIssueIds = useMemo(
+    () => new Set(issues.map((issue) => issue.id)),
+    [issues],
+  );
+
   const localSections = useMemo(
     () =>
-      buildStaticSections(projects, preference, store)
-        .filter((section) => section.heading !== "Consoles")
-        .map((section) => ({
-          heading: section.heading,
-          items: section.items.map((item) => ({
-            id: item.id,
-            label: item.label,
-            icon: item.icon,
-            ...(item.detail === undefined ? {} : { detail: item.detail }),
-            ...(item.description === undefined
-              ? {}
-              : { description: item.description }),
-            ...(item.keywords === undefined ? {} : { keywords: item.keywords }),
-            ...(item.hint === undefined ? {} : { hint: item.hint }),
-            ...(item.href === undefined ? {} : { href: item.href }),
-            ...(item.stay === undefined ? {} : { stay: item.stay }),
-            ...(item.checked === undefined ? {} : { checked: item.checked }),
-            run: (ctx: PaletteContext | undefined) => {
-              item.run?.(ctx ?? context);
-            },
-          })),
+      [
+        ...buildStaticSections(projects, preference, store).filter(
+          (section) => section.heading !== "Consoles",
+        ),
+        ...buildLoadedIssuesSection(issues),
+      ].map((section) => ({
+        heading: section.heading,
+        items: section.items.map((item) => ({
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+          ...(item.detail === undefined ? {} : { detail: item.detail }),
+          ...(item.description === undefined
+            ? {}
+            : { description: item.description }),
+          ...(item.keywords === undefined ? {} : { keywords: item.keywords }),
+          ...(item.hint === undefined ? {} : { hint: item.hint }),
+          ...(item.href === undefined ? {} : { href: item.href }),
+          ...(item.stay === undefined ? {} : { stay: item.stay }),
+          ...(item.checked === undefined ? {} : { checked: item.checked }),
+          run: (ctx: PaletteContext | undefined) => {
+            item.run?.(ctx ?? context);
+          },
         })),
-    [context, projects, preference, store],
+      })),
+    [context, issues, projects, preference, store],
   );
 
   const fetchSearch = useCallback(
@@ -93,20 +109,22 @@ export function ErrorsPalette({
       ]);
       const localItems: FederatedSearchResult[] =
         issuesResult.status === "fulfilled"
-          ? issuesResult.value.items.map((issue) => ({
-              id: `error-issue:${issue.id}`,
-              category: "Matching issues",
-              label:
-                issue.value.length > 0
-                  ? `${issue.type}: ${issue.value}`
-                  : issue.type,
-              detail:
-                issue.identifier === undefined
-                  ? issue.projectSlug
-                  : `${issue.identifier} · ${issue.projectSlug}`,
-              href: `/issues/${encodeURIComponent(issue.identifier ?? issue.id)}`,
-              icon: "alert-octagon",
-            }))
+          ? issuesResult.value.items
+              .filter((issue) => !loadedIssueIds.has(issue.id))
+              .map((issue) => ({
+                id: `error-issue:${issue.id}`,
+                category: "Matching issues",
+                label:
+                  issue.value.length > 0
+                    ? `${issue.type}: ${issue.value}`
+                    : issue.type,
+                detail:
+                  issue.identifier === undefined
+                    ? issue.projectSlug
+                    : `${issue.identifier} · ${issue.projectSlug}`,
+                href: `/issues/${encodeURIComponent(issue.identifier ?? issue.id)}`,
+                icon: "alert-octagon",
+              }))
           : [];
       const hubItems: readonly FederatedSearchResult[] =
         hubResult.status === "fulfilled"
@@ -120,7 +138,7 @@ export function ErrorsPalette({
       }
       return [...localItems, ...hubItems];
     },
-    [client],
+    [client, loadedIssueIds],
   );
 
   return (
@@ -132,6 +150,7 @@ export function ErrorsPalette({
       context={context}
       localSections={localSections}
       fetchSearch={fetchSearch}
+      {...(onOpenShortcuts === undefined ? {} : { onOpenShortcuts })}
       onNavigate={onNavigate}
       label={PALETTE_LABEL}
       placeholder="Jump to project, search issues, or switch consoles…"

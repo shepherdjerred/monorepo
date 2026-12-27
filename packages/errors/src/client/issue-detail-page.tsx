@@ -6,6 +6,7 @@ import {
   DialogClose,
   Field,
   State,
+  toast,
 } from "@shepherdjerred/console-ui";
 import {
   RouterLink,
@@ -20,6 +21,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useState, type SyntheticEvent } from "react";
 import {
   DEFAULT_RETENTION_MAX_EVENTS,
@@ -27,7 +29,10 @@ import {
   TrackerTriageImpactSchema,
   TrackerTriageUrgencySchema,
   type CreateTrackerIssueInput,
+  type IssueDetail,
+  type IssueState,
 } from "#shared/contract.ts";
+import { issueTriage } from "./format.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
 import { useInvalidateTriage, useTRPC } from "./trpc.ts";
 
@@ -194,6 +199,7 @@ export function IssueDetailPage({
   readonly selectedEventId?: string | undefined;
 }): React.JSX.Element {
   const trpc = useTRPC();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const invalidateTriage = useInvalidateTriage();
 
@@ -223,16 +229,9 @@ export function IssueDetailPage({
     ),
   );
 
-  const stateMutation = useMutation(
-    trpc.issues.updateState.mutationOptions({
-      onSuccess: async (updated) => {
-        queryClient.setQueryData(
-          trpc.issues.get.queryKey({ id: issueId }),
-          updated,
-        );
-        await invalidateTriage();
-      },
-    }),
+  const stateMutation = useMutation(trpc.issues.updateState.mutationOptions());
+  const undoStateMutation = useMutation(
+    trpc.issues.updateState.mutationOptions(),
   );
 
   const trackerMutation = useMutation(
@@ -251,6 +250,64 @@ export function IssueDetailPage({
       },
     }),
   );
+
+  const updateIssueState = (
+    issue: IssueDetail,
+    nextState: IssueState,
+  ): void => {
+    const issueQueryKey = trpc.issues.get.queryKey({ id: issueId });
+    const previousIssue = issue;
+
+    queryClient.setQueryData<IssueDetail>(issueQueryKey, {
+      ...issue,
+      state: nextState,
+    });
+
+    const toastId = toast.undo(issueTriage.toastTitle(nextState, [issue]), {
+      undo: () => {
+        queryClient.setQueryData<IssueDetail>(issueQueryKey, previousIssue);
+        undoStateMutation.mutate(
+          {
+            id: issueId,
+            state: previousIssue.state,
+            resolvedInRelease: previousIssue.resolvedInRelease,
+          },
+          {
+            onSuccess: (restored) => {
+              queryClient.setQueryData(issueQueryKey, restored);
+              void invalidateTriage();
+            },
+            onError: (error) => {
+              toast.error(
+                trpcErrorMessage(error, "Unable to undo issue state change"),
+              );
+              void queryClient.invalidateQueries({ queryKey: issueQueryKey });
+              void invalidateTriage();
+            },
+          },
+        );
+      },
+    });
+
+    stateMutation.mutate(
+      {
+        id: issueId,
+        state: nextState,
+        expectedRevision: issue.revision,
+      },
+      {
+        onSuccess: (updated) => {
+          queryClient.setQueryData(issueQueryKey, updated);
+          void invalidateTriage();
+        },
+        onError: (error) => {
+          queryClient.setQueryData<IssueDetail>(issueQueryKey, previousIssue);
+          toast.dismiss(toastId);
+          toast.error(trpcErrorMessage(error, "Unable to update issue state"));
+        },
+      },
+    );
+  };
 
   const selectedEvent = Loaded.fromQuery(specificEventQuery);
   const events = Loaded.fromQuery(eventsQuery);
@@ -288,7 +345,11 @@ export function IssueDetailPage({
               issue={issue}
               activeEvent={activeEvent}
               events={Loaded.getOrElse(events, null)?.items ?? []}
-              isMutating={stateMutation.isPending || trackerMutation.isPending}
+              isMutating={
+                stateMutation.isPending ||
+                undoStateMutation.isPending ||
+                trackerMutation.isPending
+              }
               actionError={
                 stateMutation.isError
                   ? trpcErrorMessage(
@@ -298,11 +359,10 @@ export function IssueDetailPage({
                   : null
               }
               onUpdateState={(nextState) => {
-                stateMutation.mutate({
-                  id: issueId,
-                  state: nextState,
-                  expectedRevision: issue.revision,
-                });
+                updateIssueState(issue, nextState);
+              }}
+              onNavigateEvent={(href) => {
+                void router.navigate({ href });
               }}
               onOpenCreateTrackerDialog={() => {
                 setTrackerDialogOpen(true);
