@@ -139,6 +139,14 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/experiments-auth/EXPERIMENTS_MACHINE_TOKEN`,
     },
   },
+  BROWSER_DEVICE_TOKEN: {
+    description:
+      "First-party browser service device heartbeat token for workstation reporting in Hub /browsers",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/browser/BROWSER_TOKEN_DEVICE`,
+    },
+  },
   ...LLM_GATEWAY_CREDENTIALS,
   ...PINTEREST_CREDENTIALS,
   GRAFANA_API_KEY: {

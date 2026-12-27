@@ -119,6 +119,7 @@ export async function runLocalDaemon(): Promise<void> {
     host: manager.host,
     chromiumVersion: initialStatus.chromiumVersion,
   });
+  void pushHeartbeatIfConfigured(manager, log);
 
   await serveUnixDaemon({
     socketPath: paths.socketPath,
