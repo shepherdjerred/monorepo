@@ -40,6 +40,7 @@ import { StaleNotice } from "#client/stale-notice.tsx";
 import { formatInstant } from "#client/time.ts";
 
 import { agentPlanContentQuery, agentTranscriptQuery } from "./api.ts";
+import { HubAgentBrowserSessions } from "./detail-browser-sessions.tsx";
 
 function HubUsageSection({
   usage,
@@ -169,6 +170,8 @@ export function HubOverviewTab({
       </Section>
 
       <HubUsageSection usage={profile.usage} />
+
+      <HubAgentBrowserSessions agent={agent} />
 
       <HubHerdrSection profile={profile} />
 

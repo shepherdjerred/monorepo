@@ -31,6 +31,20 @@ import {
 } from "#lib/unix-daemon-client.ts";
 
 const STARTUP_TIMEOUT_MS = 20_000;
+const DEFAULT_BROWSER_HUB_URL = "https://browser.tailnet-1a49.ts.net";
+
+function resolveBrowserHeartbeatEnv(): Record<string, string | undefined> {
+  const deviceToken = Bun.env["BROWSER_DEVICE_TOKEN"]?.trim();
+  if (deviceToken === undefined || deviceToken.length === 0) return {};
+  const hubUrl = Bun.env["BROWSER_HUB_URL"]?.trim();
+  return {
+    BROWSER_HUB_URL:
+      hubUrl !== undefined && hubUrl.length > 0
+        ? hubUrl
+        : DEFAULT_BROWSER_HUB_URL,
+    BROWSER_DEVICE_TOKEN: deviceToken,
+  };
+}
 
 export function browserPaths() {
   return resolveBrowserPaths();
@@ -142,6 +156,7 @@ export function ensureBrowserDaemon(
       await rm(paths.socketPath, { force: true });
       await rm(paths.statePath, { force: true });
 
+      const heartbeatEnv = resolveBrowserHeartbeatEnv();
       const child = spawn(bun, ["run", entry], {
         cwd: root,
         detached: true,
@@ -149,6 +164,7 @@ export function ensureBrowserDaemon(
         windowsHide: true,
         env: {
           ...Bun.env,
+          ...heartbeatEnv,
           OP_SERVICE_ACCOUNT_TOKEN: undefined,
           TOOLKIT_BROWSER_DAEMON_TTL: `${String(ttlSeconds)}s`,
         },

@@ -116,6 +116,29 @@ function mcCredentialsFor(
   return callsModel ? LLM_GATEWAY_CREDENTIALS : [];
 }
 
+function browserCredentialsFor(
+  subcommand: string | undefined,
+  args: readonly string[],
+): readonly string[] {
+  if (
+    subcommand === undefined ||
+    subcommand === "--help" ||
+    subcommand === "-h" ||
+    subcommand === "help" ||
+    subcommand === "diff" ||
+    subcommand === "setup" ||
+    subcommand === "upgrade"
+  ) {
+    return [];
+  }
+  if (subcommand === "reports" && !args.includes("--local")) return [];
+  if (subcommand === "daemon") {
+    const action = args[0] === "daemon" ? args[1] : args[0];
+    if (action !== "start") return [];
+  }
+  return ["BROWSER_DEVICE_TOKEN"];
+}
+
 export function requiredCredentialsFor(
   command: string,
   subcommand: string | undefined,
@@ -133,6 +156,8 @@ export function requiredCredentialsFor(
       return subcommand === "local" ? [] : ["GOOGLE_WEB_INSIGHTS_API_KEY"];
     case "discord":
       return discordCredentialsFor(subcommand, args);
+    case "browser":
+      return browserCredentialsFor(subcommand, args);
     case "mc":
       return mcCredentialsFor(subcommand, args);
     case "pr":
