@@ -46,6 +46,16 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@homelab/cdk8s"],
   },
   {
+    // Body-memory metrics checked by the same gateway dashboard and alert tests.
+    input: "packages/llm-gateway/src/metrics/body_memory.rs",
+    readers: ["@homelab/cdk8s"],
+  },
+  {
+    // Body-cut label values checked by the same gateway dashboard and alert tests.
+    input: "packages/llm-gateway/src/types/body_cut.rs",
+    readers: ["@homelab/cdk8s"],
+  },
+  {
     // The rest of those names.
     input: "packages/llm-gateway/src/types/rejection.rs",
     readers: ["@homelab/cdk8s"],
