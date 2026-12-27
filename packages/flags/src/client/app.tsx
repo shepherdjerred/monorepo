@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { Outlet, type RouterHistory } from "@tanstack/react-router";
 import {
   BackLink,
@@ -5,9 +6,10 @@ import {
   FilterBar,
   Section,
   Select,
+  ShortcutSheet,
   State,
+  ToastProvider,
   type Figure,
-  type PickerOptions,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
@@ -26,6 +28,7 @@ import {
 import {
   deploymentPath,
   filterFlags,
+  flagPath,
   flagState,
   pageTitle,
   splitDeploymentId,
@@ -37,11 +40,14 @@ import {
   createFlagsRouter,
   useDeploymentRoute,
   useDeploymentSearch,
+  useNavigateHref,
   usePathname,
   useSearchText,
   useUpdateSearch,
 } from "./router.tsx";
 import { FlagsShell, renderRouterLink } from "./shell.tsx";
+import { FlagsPolish } from "./polish.tsx";
+import { flagsShortcuts } from "./shortcuts.ts";
 import { ThemeContext } from "./theme-context.ts";
 import { ArchivePage, archivedCount } from "./views/archive-page.tsx";
 import { ComparePage } from "./views/compare-page.tsx";
@@ -50,21 +56,24 @@ import { DriftPage } from "./views/drift-page.tsx";
 import { descriptionsOf, exceptionsOf } from "./views/flag-meta.tsx";
 import { HomePage } from "./views/home-page.tsx";
 import {
-  EXCEPTION_STATUS_LABEL,
-  EXCEPTION_STATUS_ORDER,
   actionableCount,
   deploymentSearchSuffix,
   exceptionSearchText,
-  isActionableException,
   matchesDeploymentStatusFilter,
   parseDeploymentStatusFilter,
-  type DeploymentStatusFilter,
 } from "./views/review-model.ts";
 import { ReviewPage } from "./views/review-page.tsx";
 import { useDrift } from "./views/views-api.ts";
 
+const CLOSED_SNAPSHOT = (): boolean => false;
+
 /** The navigation, the palette and the tab title around every page. */
 function Shell({ theme }: { theme: ThemeStore }) {
+  const shortcutsOpen = useSyncExternalStore(
+    flagsShortcuts.subscribeSheet,
+    flagsShortcuts.isSheetOpen,
+    CLOSED_SNAPSHOT,
+  );
   const route = useDeploymentRoute();
   const view = viewOf(usePathname());
   const deployments = Loaded.fromQuery(useDeployments());
@@ -109,13 +118,18 @@ function Shell({ theme }: { theme: ThemeStore }) {
   };
 
   return (
-    <>
+    <ToastProvider>
       <title>{title}</title>
       <FlagsShell {...navigation} theme={theme}>
         <Outlet />
       </FlagsShell>
       <FlagsPalette theme={theme} />
-    </>
+      <ShortcutSheet
+        registry={flagsShortcuts.registry}
+        open={shortcutsOpen}
+        onOpenChange={flagsShortcuts.setSheetOpen}
+      />
+    </ToastProvider>
   );
 }
 
@@ -156,46 +170,6 @@ function flagSearchHaystack(
   return parts.length === 0 ? undefined : parts.join(" ");
 }
 
-function deploymentStatusOptions(
-  flags: readonly FlagValue[],
-  exceptions: ReadonlyMap<string, FlagsExceptionMetadata>,
-  selected: DeploymentStatusFilter,
-): PickerOptions {
-  const matched = flags.flatMap((flag) => {
-    const exception = exceptions.get(flag.key);
-    return exception === undefined ? [] : [exception];
-  });
-  const actionable = matched.filter((exception) =>
-    isActionableException(exception),
-  ).length;
-  const byStatus = EXCEPTION_STATUS_ORDER.flatMap((status) => {
-    const count = matched.filter(
-      (exception) => exception.status === status,
-    ).length;
-    return selected === status || count > 0
-      ? [
-          {
-            value: status,
-            label: EXCEPTION_STATUS_LABEL[status],
-            detail: String(count),
-          },
-        ]
-      : [];
-  });
-  return [
-    { value: "all", label: "All flags", detail: String(flags.length) },
-    {
-      value: "with_exception",
-      label: "With exception",
-      detail: String(matched.length),
-    },
-    { value: "actionable", label: "Actionable", detail: String(actionable) },
-    ...(byStatus.length === 0
-      ? []
-      : [{ label: "Lifecycle status", options: byStatus }]),
-  ];
-}
-
 function Deployment({
   catalog,
   stage,
@@ -214,6 +188,7 @@ function Deployment({
   const exceptions = exceptionsOf(metadataFlags);
   const searchState = useDeploymentSearch();
   const updateSearch = useUpdateSearch();
+  const navigateHref = useNavigateHref();
   const [query, search] = useSearchText("q", searchState.q ?? "");
   const statusFilter = parseDeploymentStatusFilter(searchState.status);
   const backTo = `${deploymentPath(catalog, stage)}${deploymentSearchSuffix(query, statusFilter)}`;
@@ -273,8 +248,33 @@ function Deployment({
         );
         const showStatusSelect = exceptions.size > 0 || statusFilter !== "all";
 
+        const stepRef = flagsShortcuts.bindStepRef(
+          loading
+            ? undefined
+            : (delta, node) => {
+                const nextKey = flagsShortcuts.stepFlagKey(
+                  shown,
+                  flagKey,
+                  delta,
+                );
+                if (nextKey === undefined) return false;
+                const suffix = deploymentSearchSuffix(query, statusFilter);
+                navigateHref(
+                  `${flagPath(listed.catalog, listed.stage, nextKey)}${suffix}`,
+                );
+                node
+                  .querySelector(`tr[data-flag-key="${CSS.escape(nextKey)}"]`)
+                  ?.scrollIntoView({ block: "nearest" });
+                return true;
+              },
+        );
+
         return (
-          <main id="main" className="fl-deployment">
+          <main
+            id="main"
+            className="fl-deployment"
+            ref={flagsShortcuts.bindDeploymentScope}
+          >
             <DeploymentHeading
               catalog={catalog}
               stage={stage}
@@ -288,7 +288,7 @@ function Deployment({
               data-flag={flagKey === undefined ? undefined : ""}
               aria-busy={loading ? true : undefined}
             >
-              <div className="fl-list" inert={loading}>
+              <div className="fl-list" inert={loading} ref={stepRef}>
                 <Section title="Flags">
                   <FilterBar
                     search={{
@@ -303,7 +303,7 @@ function Deployment({
                           label="Lifecycle status"
                           value={statusFilter}
                           onValueChange={setStatusFilter}
-                          options={deploymentStatusOptions(
+                          options={FlagsPolish.deploymentStatusOptions(
                             flags,
                             exceptions,
                             statusFilter,

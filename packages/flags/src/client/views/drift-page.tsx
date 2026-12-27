@@ -37,6 +37,7 @@ import {
   type DeploymentDrift,
   type DriftCategory,
 } from "./drift-model.ts";
+import { FlagsPolish } from "@shepherdjerred/flags/client/polish.tsx";
 import { FlagDiff } from "./flag-diff.tsx";
 import { useDrift } from "./views-api.ts";
 
@@ -315,12 +316,17 @@ function DriftSections({
           severity: totals[category] === 0 ? "ok" : DRIFT_SEVERITY[category],
         }))}
       />
-      <p className="ui-muted fl-cli fl-pad">
-        The same report from a terminal:{" "}
-        <code className="ui-mono">toolkit flags diff</code> (exits 1 while
-        anything drifts). The flag-inventory-sync schedule reconciles missing
-        and retired keys every two minutes.
-      </p>
+      <FlagsPolish.CliCommandStrip
+        label="Drift CLI commands"
+        commands={[
+          { label: "Drift check", command: "toolkit flags diff" },
+          {
+            label: "Apply reviewed batch",
+            command: "toolkit flags apply --file reviewed.json",
+          },
+        ]}
+        note="toolkit flags diff exits 1 while anything drifts. The flag-inventory-sync schedule reconciles missing and retired keys every two minutes."
+      />
       <div ref={scrollToHash}>
         {dirty.map((entry) => (
           <DeploymentSection key={entry.id} entry={entry} />

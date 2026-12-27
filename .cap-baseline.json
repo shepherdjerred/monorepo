@@ -1713,7 +1713,7 @@
     "packages/errors/src/server/fixture-seed.ts#seedRichDemoFixture": 280,
     "packages/feeds/src/client/user-feed-dialog.tsx#UserFeedForm": 243,
     "packages/feeds/src/server/greader.ts#buildInnerReaderApp": 210,
-    "packages/flags/src/client/editor.tsx#Editor": 271,
+    "packages/flags/src/client/editor.tsx#Editor": 265,
     "packages/glitter-context/src/friend-context.ts#createFriendContextResolver": 244,
     "packages/homelab-cdktn/src/stacks/google.ts#constructor": 266,
     "packages/homelab-cdktn/src/stacks/openai.ts#constructor": 365,

@@ -1,10 +1,21 @@
-import { Chip, StatusGlyph } from "@shepherdjerred/console-ui";
+import { useState } from "react";
 import {
+  Chip,
+  ContextMenu,
+  MenuItem,
+  MenuLinkItem,
+  MenuSeparator,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
+import {
+  ArrowUpRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleMinusIcon,
+  CopyIcon,
   CrosshairIcon,
   OctagonAlertIcon,
+  TerminalIcon,
   type LucideIcon,
 } from "lucide-react";
 import type { FlagExceptionItem } from "@shepherdjerred/flags/client/management-api.ts";
@@ -13,6 +24,7 @@ import {
   flagPath,
   splitDeploymentId,
 } from "@shepherdjerred/flags/client/model.ts";
+import { FlagsPolish } from "@shepherdjerred/flags/client/polish.tsx";
 import { RouterLink } from "@shepherdjerred/flags/client/router.tsx";
 import {
   EXCEPTION_STATUS_LABEL,
@@ -79,6 +91,8 @@ function ReviewRow({
     exception.issue !== undefined || exception.experimentId !== undefined;
   return (
     <tr
+      data-flag-key={item.key}
+      data-deployment={item.deployment}
       data-exception-status={exception.status}
       data-overdue={overdue ? "" : undefined}
     >
@@ -124,11 +138,13 @@ function ReviewRow({
               <WhereToTestValue whereToTest={exception.whereToTest} />
             </p>
           )}
-          <p className="fl-review-line">{exception.reason}</p>
+          <p className="fl-review-line">
+            <FlagsPolish.IssueLinkedText text={exception.reason} />
+          </p>
           {exception.enableWhen === undefined ? null : (
             <p className="fl-review-line ui-muted">
               <span className="ui-strong">Enable when: </span>
-              {exception.enableWhen}
+              <FlagsPolish.IssueLinkedText text={exception.enableWhen} />
             </p>
           )}
           {hasLinks ? (
@@ -175,37 +191,124 @@ export function ReviewTable({
   readonly items: readonly FlagExceptionItem[];
   readonly today: string;
 }): React.JSX.Element {
+  const [menuTarget, setMenuTarget] = useState<
+    { readonly deployment: string; readonly key: string } | undefined
+  >(undefined);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const route =
+    menuTarget === undefined
+      ? undefined
+      : splitDeploymentId(menuTarget.deployment);
   return (
-    <div
-      className="ui-table-scroll"
-      tabIndex={0}
-      role="region"
-      aria-label="Flag exceptions"
+    <ContextMenu
+      label={
+        menuTarget === undefined
+          ? "Flag actions"
+          : `Actions for ${menuTarget.key}`
+      }
+      targets="tbody tr[data-flag-key]"
+      open={menuOpen}
+      onOpenChange={(next, { target }) => {
+        if (!next) {
+          setMenuOpen(false);
+          return;
+        }
+        const key =
+          target instanceof HTMLElement ? target.dataset["flagKey"] : undefined;
+        const deployment =
+          target instanceof HTMLElement
+            ? target.dataset["deployment"]
+            : undefined;
+        if (key === undefined || deployment === undefined) return;
+        setMenuTarget({ deployment, key });
+        setMenuOpen(true);
+      }}
+      menu={
+        menuTarget === undefined || route === undefined ? null : (
+          <>
+            <MenuItem
+              icon={CopyIcon}
+              onSelect={() => {
+                void FlagsPolish.copyToClipboard("flag key", menuTarget.key);
+              }}
+            >
+              Copy flag key
+            </MenuItem>
+            <MenuItem
+              icon={TerminalIcon}
+              description={FlagsPolish.flagGetCommand(
+                menuTarget.deployment,
+                menuTarget.key,
+              )}
+              onSelect={() => {
+                void FlagsPolish.copyToClipboard(
+                  "CLI command",
+                  FlagsPolish.flagGetCommand(
+                    menuTarget.deployment,
+                    menuTarget.key,
+                  ),
+                );
+              }}
+            >
+              Copy toolkit flags get
+            </MenuItem>
+            <MenuSeparator />
+            <MenuLinkItem
+              icon={ArrowUpRightIcon}
+              href={flagPath(route.catalog, route.stage, menuTarget.key)}
+              render={
+                <RouterLink
+                  href={flagPath(route.catalog, route.stage, menuTarget.key)}
+                />
+              }
+            >
+              Open flag
+            </MenuLinkItem>
+            <MenuLinkItem
+              icon={ArrowUpRightIcon}
+              href={deploymentPath(route.catalog, route.stage)}
+              description={menuTarget.deployment}
+              render={
+                <RouterLink href={deploymentPath(route.catalog, route.stage)} />
+              }
+            >
+              Jump to deployment
+            </MenuLinkItem>
+          </>
+        )
+      }
     >
-      <table className="ui-table" data-stack="">
-        <caption className="ui-sr-only">
-          Default-off and targeted boolean flag exceptions
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Flag</th>
-            <th scope="col">Deployment</th>
-            <th scope="col">State</th>
-            <th scope="col">Status</th>
-            <th scope="col">Details</th>
-            <th scope="col">Review by</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <ReviewRow
-              key={`${item.deployment}:${item.key}`}
-              item={item}
-              today={today}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+      <div
+        className="ui-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Flag exceptions"
+      >
+        <table className="ui-table" data-stack="">
+          <caption className="ui-sr-only">
+            Default-off and targeted boolean flag exceptions
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Flag</th>
+              <th scope="col">Deployment</th>
+              <th scope="col">State</th>
+              <th scope="col">Status</th>
+              <th scope="col">Details</th>
+              <th scope="col">Review by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <ReviewRow
+                key={`${item.deployment}:${item.key}`}
+                item={item}
+                today={today}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </ContextMenu>
   );
 }
