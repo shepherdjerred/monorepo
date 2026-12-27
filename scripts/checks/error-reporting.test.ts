@@ -4,6 +4,10 @@ import {
   hostedFirstPartyServices,
   inventoryFindings,
 } from "./error-reporting.ts";
+import {
+  hasErrorReportingStartupCall,
+  workloadFindings,
+} from "./error-reporting/workloads.ts";
 
 describe("error reporting inventory", () => {
   test("selects active hosted artifacts, excluding infrastructure plans", () => {
@@ -107,27 +111,164 @@ describe("error reporting inventory", () => {
     });
   });
 
-  test("rejects references outside the source glob hashed by CI", () => {
+  test("rejects path traversal and non-source manifests as reporting sources", () => {
     const result = inventoryFindings(
-      ["example"],
+      ["traversal", "manifest"],
       {
-        example: {
+        traversal: {
           kind: "project",
           project: "example",
-          source: "packages/other/../secret",
+          source: "packages/other/../secret.ts",
+        },
+        manifest: {
+          kind: "project",
+          project: "example",
+          source: "packages/example/package.json",
         },
       },
       new Set(["example"]),
       () => true,
     );
     expect(result.errors).toEqual([
-      "example: reporting source must be within packages/**/src",
+      "traversal: reporting source must be a source file within packages/",
+      "manifest: reporting source must be a source file within packages/",
+    ]);
+  });
+});
+
+describe("error reporting Phase 4 coverage enforcement", () => {
+  test("requires a real startup/init call rather than an import, comment, or unused class", () => {
+    expect(
+      hasErrorReportingStartupCall(
+        'import { reportingServerOptions } from "@shepherdjerred/bugsink-config/server";\n// Sentry.init({ dsn });\n',
+      ),
+    ).toBe(false);
+    expect(
+      hasErrorReportingStartupCall(
+        "public sealed class FirstPartyErrorsClient { }",
+      ),
+    ).toBe(false);
+
+    for (const validCall of [
+      "Sentry.init(reportingServerOptions({ dsn, environment, release }));",
+      "initStaticBrowserErrors({ dsn, service, hostname, allowedHosts, production, release });",
+      "initConsoleBrowserErrors({ service, hostname, production, release });",
+      "createConsoleServer({ name, errorReporting });",
+      "reportStaticErrors(config);",
+      "reportingBrowserOptions({ dsn, environment, release });",
+      "StormErrors.start(dsn, release);",
+      "errors_rust::sdk::start_server_reporting(service);",
+      "errorsgo.SendMessage(ctx, client, dsn, msg, env)",
+      "var client = new FirstPartyErrorsClient(dsn);",
+      "ErrorsEnvelopeClient.start(dsn: dsn)",
+    ]) {
+      expect(hasErrorReportingStartupCall(validCall)).toBe(true);
+    }
+
+    const result = inventoryFindings(
+      ["import-only"],
+      {
+        "import-only": {
+          kind: "components",
+          components: {
+            server: {
+              kind: "project",
+              project: "import-only",
+              source: "packages/import-only/src/index.ts",
+            },
+          },
+        },
+      },
+      new Set(["import-only"]),
+      {
+        sourceExists: () => true,
+        readSource: () =>
+          'import "@shepherdjerred/bugsink-config/server";\nexport const ok = true;\n',
+      },
+    );
+    expect(result.errors).toEqual([
+      "import-only/server: missing error-reporting startup/init call in packages/import-only/src/index.ts",
     ]);
   });
 
-  test("classifies every currently registered hosted service", async () => {
+  test("blocks any new unverified entry and fails on stale shrinking-allowlist entries", () => {
+    const result = inventoryFindings(
+      ["example"],
+      {
+        example: {
+          kind: "components",
+          components: {
+            "new-unverified": {
+              kind: "unverified",
+              reason: "Not wired yet",
+            },
+          },
+        },
+      },
+      new Set(["example"]),
+      {
+        sourceExists: () => true,
+        unverifiedAllowlist: [
+          {
+            id: "example/already-fixed",
+            reason: "Previously unverified",
+            owner: "errors-phase4",
+            removalCondition: "Delete once verified",
+          },
+        ],
+      },
+    );
+    expect(result.errors).toEqual([
+      "example/new-unverified: unverified entry is not in UNVERIFIED_ERROR_REPORTING_ALLOWLIST (new unverified entries are forbidden)",
+      "example/already-fixed: stale entry in UNVERIFIED_ERROR_REPORTING_ALLOWLIST (remove it now that it is verified or excluded)",
+    ]);
+  });
+
+  test("fails when a CAPABILITY_MATRIX process or non-workspace package directory is unclassified", () => {
+    const result = workloadFindings({
+      matrix: [
+        { workspace: "packages/covered-web", workloadClass: "hosted-web" },
+        {
+          workspace: "packages/child-worker",
+          workloadClass: "hosted-worker",
+          runsIn: "packages/covered-web",
+        },
+        { workspace: "packages/shared-lib", workloadClass: "library" },
+        { workspace: "packages/new-cli", workloadClass: "native-app" },
+      ],
+      nonWorkspaceDirs: ["packages/new-rust-daemon"],
+      hostedInventory: {
+        "covered-web": {
+          kind: "components",
+          components: {
+            server: {
+              kind: "project",
+              project: "covered-web",
+              source: "packages/covered-web/src/index.ts",
+            },
+          },
+        },
+      },
+      workloads: {
+        "packages/stale-pkg": { kind: "excluded", reason: "No longer exists" },
+      },
+      projects: new Set(["covered-web"]),
+      sourceExists: () => true,
+      readSource: () => "initServerErrorReporting();",
+    });
+
+    expect(result.findings.errors).toEqual([
+      "packages/new-cli: unclassified native-app workspace; report to Errors or classify in error-reporting-workloads.json",
+      "packages/new-rust-daemon: unclassified non-workspace package directory; report to Errors or classify in error-reporting-workloads.json",
+      "packages/stale-pkg: stale workload declaration in error-reporting-workloads.json",
+    ]);
+  });
+
+  test("classifies every currently registered hosted service and non-library/standalone package", async () => {
     const result = await checkErrorReporting();
     expect(result.count).toBeGreaterThan(30);
+    expect(result.workloadCount).toBeGreaterThan(60);
+    expect(result.verifiedSourcesCount).toBeGreaterThan(60);
     expect(result.errors).toEqual([]);
     // A declaration is not evidence of successful delivery. The standalone
     // check with --strict also exits nonzero for every known gap.

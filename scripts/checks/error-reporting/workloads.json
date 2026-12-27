@@ -1,0 +1,96 @@
+{
+  "packages/anki": {
+    "kind": "excluded",
+    "reason": "Anki flashcard markdown deck source; no runtime process."
+  },
+  "packages/cooklang-for-obsidian": {
+    "kind": "excluded",
+    "reason": "Third-party Obsidian plugin running in external users' vaults; excluded from first-party telemetry by design."
+  },
+  "packages/discord-plays-web": {
+    "kind": "excluded",
+    "reason": "Shared browser UI library bundled by packages/arcade/packages/frontend, which reports to the arcade Errors project."
+  },
+  "packages/dotfiles": {
+    "kind": "excluded",
+    "reason": "Chezmoi dotfiles templates and shell configuration; no standalone long-lived service process."
+  },
+  "packages/dotfiles-windows": {
+    "kind": "excluded",
+    "reason": "Windows chezmoi dotfiles templates and setup scripts; no standalone runtime service."
+  },
+  "packages/errors": {
+    "kind": "excluded",
+    "reason": "Errors cannot report to itself; independent Prometheus alerts cover availability, storage, PostgreSQL, and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/errors.ts)."
+  },
+  "packages/errors-rust": {
+    "kind": "excluded",
+    "reason": "Shared Rust Errors reporting library; host services initialize and report."
+  },
+  "packages/errors-swift": {
+    "kind": "excluded",
+    "reason": "Shared Swift Errors reporting library; host native apps initialize and report."
+  },
+  "packages/fonts": {
+    "kind": "excluded",
+    "reason": "Build-time font patching script; no runtime process."
+  },
+  "packages/hkctl": {
+    "kind": "unverified",
+    "reason": "Swift HomeKit CLI Errors wiring is pending alongside native apps in PR #7357."
+  },
+  "packages/llm-gateway": {
+    "kind": "unverified",
+    "reason": "Rust Errors SDK wiring is in progress in PR #7348."
+  },
+  "packages/macos-machine-vitals": {
+    "kind": "unverified",
+    "reason": "MachineVitalsErrorReporting exists in VitalsCore; startup wiring in the app entrypoint is in progress in PR #7357."
+  },
+  "packages/media": {
+    "kind": "unverified",
+    "reason": "Media server and worker Errors wiring is in progress in PR #7348."
+  },
+  "packages/pr-fleet-controller": {
+    "kind": "unverified",
+    "reason": "CLI and daemon Errors wrapper is in progress in PR #7358."
+  },
+  "packages/pr-fleet-controller/packages/web": {
+    "kind": "unverified",
+    "reason": "Browser Errors wiring is in progress in PR #7356."
+  },
+  "packages/resume": {
+    "kind": "excluded",
+    "reason": "Generated static PDF with no application runtime (packages/resume/README.md)."
+  },
+  "packages/scout-for-lol/packages/desktop": {
+    "kind": "project",
+    "project": "scout-desktop-client",
+    "source": "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/main.rs"
+  },
+  "packages/scout-for-lol/packages/frontend": {
+    "kind": "project",
+    "project": "scout-for-lol",
+    "source": "packages/scout-for-lol/packages/frontend/src/lib/bugsink.ts"
+  },
+  "packages/statically-typed": {
+    "kind": "excluded",
+    "reason": "Generated static HTML page with no browser scripts (packages/statically-typed/test/site.test.ts)."
+  },
+  "packages/tasknotes-macos": {
+    "kind": "unverified",
+    "reason": "TaskNotesErrorReporting exists in TaskNotesKit; startup wiring in the app entrypoint is in progress in PR #7357."
+  },
+  "packages/tasknotes-windows": {
+    "kind": "unverified",
+    "reason": "FirstPartyErrorsClient exists in TaskNotes.Windows.Host; startup wiring in the app entrypoint is in progress in PR #7357."
+  },
+  "packages/tasks-for-obsidian": {
+    "kind": "unverified",
+    "reason": "Facet iOS, widgets, and watch startup Errors wiring is in progress in PR #7357."
+  },
+  "packages/toolkit": {
+    "kind": "unverified",
+    "reason": "Toolkit CLI and daemon Errors wrapper is in progress in PR #7358."
+  }
+}

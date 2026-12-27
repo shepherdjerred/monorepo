@@ -198,6 +198,7 @@ function bunTsconfig(hasPrisma: boolean): string {
 function bunHostedPackageFiles(
   options: ResolvedServiceScaffoldSpec,
   pins: DockerPins,
+  errorsProject?: ErrorsProjectSeedInfo,
 ): Readonly<Record<string, string>> {
   const { name, kind, database } = options;
   const base = `packages/${name}`;
@@ -211,7 +212,7 @@ function bunHostedPackageFiles(
   if (kind === "console") {
     return {
       ...common,
-      ...consoleFiles(options),
+      ...consoleFiles(options, errorsProject),
     };
   }
 
@@ -248,8 +249,8 @@ export function serviceFiles(
   const source = `${CDK8S_ROOT}/src`;
   const packageSpecific =
     runtime === "rust"
-      ? rustServiceFiles(options, pins.rust)
-      : bunHostedPackageFiles(options, pins);
+      ? rustServiceFiles(options, pins.rust, errorsProject)
+      : bunHostedPackageFiles(options, pins, errorsProject);
 
   return {
     [`packages/${name}/README.md`]: readmeSource(options),

@@ -29,40 +29,6 @@ const POSTHOG_MARKERS = [
   "window.posthog",
 ] as const;
 
-const ERRORS_SDK_PATTERNS = [
-  "Sentry.init",
-  "Sentry.captureEvent",
-  "Sentry.withScope",
-  "initStaticBrowserErrors",
-  "initConsoleBrowserErrors",
-  "initConsoleErrorReporting",
-  "initServerErrorReporting",
-  "initializeGameObservability",
-  "consoleErrorReporter",
-  "runWithConsoleErrorReporting",
-  "errorsServerOptions",
-  "errorsBrowserOptions",
-  "bugsinkServerOptions",
-  "bugsinkBrowserOptions",
-  "reportingServerOptions",
-  "reportingBrowserOptions",
-  "StormErrors",
-  "errors_rust",
-  "errorsgo",
-  "FirstPartyErrorsClient",
-  "createErrorReporter",
-  "errorReporting",
-  "createConsoleServer",
-  "initErrorReporting",
-  "initializeErrorReporting",
-  "setupErrorReporting",
-  "reportServerError",
-  "reportStaticErrors",
-  "initSentry",
-  "initBugsink",
-  "captureException",
-] as const;
-
 const PlatformModelSubsetSchema = z.object({
   publicHostnames: z.array(z.object({ hostname: z.string() })),
   staticSites: z.array(z.object({ hostname: z.string() })),
@@ -73,76 +39,20 @@ const AnalyticsSitesSubsetSchema = z.object({
   excludedHosts: z.array(z.object({ hostname: z.string() })).optional(),
 });
 
-const ErrorComponentSchema = z.object({
-  kind: z.string(),
-  source: z.string().optional(),
-});
-
-const ErrorInventorySubsetSchema = z.record(
-  z.string(),
-  z.union([
-    z.object({
-      kind: z.literal("components"),
-      components: z.record(z.string(), ErrorComponentSchema),
-    }),
-    ErrorComponentSchema,
-  ]),
-);
-
 const ManagedFlagInventorySchema = z.object({
   deployments: z.record(z.string(), z.unknown()).optional(),
   flags: z.array(z.object({ namespace: z.string() })).optional(),
 });
 
-async function verifyErrorComponent(
-  root: string,
-  label: string,
-  component: z.infer<typeof ErrorComponentSchema>,
-  violations: string[],
-): Promise<number> {
-  if (component.kind === "gap") {
-    violations.push(`error-reporting gap: ${label} has kind="gap"`);
-    return 0;
-  }
-  if (component.kind !== "project" || component.source === undefined) {
-    return 0;
-  }
-  const file = Bun.file(path.join(root, component.source));
-  if (!(await file.exists())) return 1;
-  const text = await file.text();
-  if (!ERRORS_SDK_PATTERNS.some((pattern) => text.includes(pattern))) {
-    violations.push(
-      `error-reporting SDK init missing in ${component.source} (${label})`,
-    );
-  }
-  return 1;
-}
-
 export async function runErrorsGate(root: string): Promise<GateReport> {
   const violations: string[] = [];
   const staleAllowlist: string[] = [];
 
-  const reporting = await checkErrorReporting();
+  const reporting = await checkErrorReporting(root);
   violations.push(...reporting.errors);
-
-  const inventory = ErrorInventorySubsetSchema.parse(
-    await Bun.file(
-      path.join(root, "scripts/checks/error-reporting-inventory.json"),
-    ).json(),
-  );
-  let checkedSources = 0;
-  for (const [serviceId, entry] of Object.entries(inventory)) {
-    const components =
-      entry.kind === "components" && "components" in entry
-        ? Object.entries(entry.components)
-        : [[serviceId, entry] as const];
-    for (const [name, component] of components) {
-      checkedSources += await verifyErrorComponent(
-        root,
-        `${serviceId}/${name}`,
-        component,
-        violations,
-      );
+  for (const gap of reporting.gaps) {
+    if (gap.endsWith(": reporting path not established")) {
+      violations.push(`error-reporting gap: ${gap}`);
     }
   }
 
@@ -168,8 +78,8 @@ export async function runErrorsGate(root: string): Promise<GateReport> {
     ok: violations.length === 0 && staleAllowlist.length === 0,
     violations,
     staleAllowlist,
-    allowlistedCount,
-    summary: `${String(reporting.count)} services, ${String(checkedSources)} SDK sources verified, ${String(allowlistedCount)} cutover aliases allowlisted`,
+    allowlistedCount: allowlistedCount + reporting.unverifiedCount,
+    summary: `${String(reporting.count)} services + ${String(reporting.workloadCount)} workloads, ${String(reporting.verifiedSourcesCount)} startup sources verified, ${String(reporting.unverifiedCount)} unverified + ${String(allowlistedCount)} cutover aliases allowlisted`,
   };
 }
 

@@ -1,4 +1,8 @@
-import type { ResolvedServiceScaffoldSpec } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import {
+  TAILNET_DOMAIN,
+  type ResolvedServiceScaffoldSpec,
+} from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
+import type { ErrorsProjectSeedInfo } from "./k8s.ts";
 import { escapeReactSsrText } from "./registration-helpers.ts";
 
 /** Client templates for a Bun console (`--kind console --runtime bun`). */
@@ -23,14 +27,46 @@ export const { TRPCProvider, useTRPC } = createConsoleTRPCReact<AppRouter>();
 `;
 }
 
-export function consoleMainSource({
-  name,
-}: ResolvedServiceScaffoldSpec): string {
+export function browserErrorsInitBlock(
+  options: ResolvedServiceScaffoldSpec,
+  errorsProject?: ErrorsProjectSeedInfo,
+): { readonly importLine: string; readonly initBlock: string } {
+  if (!options.errors) return { importLine: "", initBlock: "" };
+  const host = options.host ?? options.name;
+  const dsnExpr =
+    errorsProject === undefined
+      ? 'String(import.meta.env["VITE_ERRORS_DSN"] ?? "")'
+      : JSON.stringify(
+          `https://${errorsProject.publicKey}@logging.sjer.red/${String(errorsProject.id)}`,
+        );
+  return {
+    importLine:
+      'import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";\n',
+    initBlock: `initStaticBrowserErrors({
+  dsn: ${dsnExpr},
+  service: ${JSON.stringify(options.name)},
+  hostname: location.hostname,
+  allowedHosts: [${JSON.stringify(`${host}.${TAILNET_DOMAIN}`)}],
+  production: String(import.meta.env["PROD"]) === "true",
+  release: import.meta.env["VITE_RELEASE"],
+});\n\n`,
+  };
+}
+
+export function consoleMainSource(
+  options: ResolvedServiceScaffoldSpec,
+  errorsProject?: ErrorsProjectSeedInfo,
+): string {
+  const { name } = options;
+  const { importLine, initBlock } = browserErrorsInitBlock(
+    options,
+    errorsProject,
+  );
   return `import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import {
+${importLine}import {
   createConsoleQueryClient,
   createConsoleTRPCClient,
 } from "@shepherdjerred/console-client";
@@ -39,7 +75,7 @@ import { createAppRouter } from "./routes.tsx";
 import { TRPCProvider } from "./trpc.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 
-const queryClient = createConsoleQueryClient();
+${initBlock}const queryClient = createConsoleQueryClient();
 const trpcClient = createConsoleTRPCClient<AppRouter>({ url: "/trpc" });
 const router = createAppRouter();
 

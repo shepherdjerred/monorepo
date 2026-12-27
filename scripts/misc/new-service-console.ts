@@ -3,6 +3,7 @@ import {
   type ResolvedServiceScaffoldSpec,
 } from "@shepherdjerred/ops-model/service-scaffold/schema.ts";
 import { observabilityDependencies } from "./new-service/bun-runtime.ts";
+import type { ErrorsProjectSeedInfo } from "./new-service/k8s.ts";
 import { escapeHtmlText } from "./new-service/registration-helpers.ts";
 import {
   CONFORMANCE_TEST,
@@ -308,10 +309,11 @@ export type AppRouter = typeof appRouter;
 function consoleServerSource({
   name,
   port,
+  errors,
 }: ResolvedServiceScaffoldSpec): string {
   return `import path from "node:path";
 import {
-  createConsoleServer,
+${errors ? "  consoleErrorReportingFromEnv,\n" : ""}  createConsoleServer,
   LOOPBACK_PROXIES,
   tailscaleIdentity,
   type ConsoleServer,
@@ -329,27 +331,20 @@ export type AppOptions = {
 
 const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../dist/client");
 
-/**
- * First-party console server built on \`@shepherdjerred/console-server\`:
- * \`/healthz\`, \`/readyz\`, \`/metrics\`, Tailscale identity, \`/trpc\`, and SPA.
- */
+/** First-party console server built on \`@shepherdjerred/console-server\`. */
 export function createApp(options: AppOptions = {}): ConsoleServer {
   return createConsoleServer({
     name: ${JSON.stringify(name)},
     port: options.port ?? ${String(port ?? 7400)},
     hostname: options.hostname ?? "0.0.0.0",
-    identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],
+    identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],${errors ? "\n    errorReporting: consoleErrorReportingFromEnv()," : ""}
     trpc: {
       router: appRouter,
       createContext: ({ identity, requestId }) => ({ identity, requestId }),
     },
     ...(options.ready === undefined ? {} : { health: { ready: options.ready } }),
-    ...(options.onShutdown === undefined
-      ? {}
-      : { onShutdown: options.onShutdown }),
-    ...(options.clientRoot === undefined
-      ? {}
-      : { staticDir: options.clientRoot }),
+    ...(options.onShutdown === undefined ? {} : { onShutdown: options.onShutdown }),
+    ...(options.clientRoot === undefined ? {} : { staticDir: options.clientRoot }),
   });
 }
 
@@ -411,6 +406,7 @@ test("answers 404 for unknown API routes", async () => {
 /** Every file the Bun console template creates or replaces under `packages/<name>`. */
 export function consoleFiles(
   options: ResolvedServiceScaffoldSpec,
+  errorsProject?: ErrorsProjectSeedInfo,
 ): Readonly<Record<string, string>> {
   const base = `packages/${options.name}`;
   return {
@@ -433,7 +429,7 @@ export function consoleFiles(
     [`${base}/src/router.ts`]: consoleRouterSource(options),
     [`${base}/src/db.ts`]: DB_SOURCE,
     [`${base}/src/db.test.ts`]: DB_TEST,
-    [`${base}/src/client/main.tsx`]: consoleMainSource(options),
+    [`${base}/src/client/main.tsx`]: consoleMainSource(options, errorsProject),
     [`${base}/src/client/routes.tsx`]: consoleRoutesSource(options),
     [`${base}/src/client/routes.test.tsx`]: consoleRoutesTest(options),
     [`${base}/src/client/routes.browser.test.tsx`]: consoleBrowserTest(options),

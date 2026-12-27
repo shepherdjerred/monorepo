@@ -152,8 +152,9 @@
     "kind": "components",
     "components": {
       "typedoc-browser": {
-        "kind": "unverified",
-        "reason": "Source reporting is bundled by packages/webring/scripts/build-docs.ts from packages/webring/scripts/docs-browser.ts; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "sjerred",
+        "source": "packages/webring/scripts/docs-browser.ts"
       }
     }
   },
@@ -175,8 +176,9 @@
     "kind": "components",
     "components": {
       "d3-browser": {
-        "kind": "unverified",
-        "reason": "Source reporting is bundled by packages/glitter/scripts/build.ts from packages/glitter/scripts/browser-errors.ts; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "glitter-boys-launcher",
+        "source": "packages/glitter/scripts/browser-errors.ts"
       }
     }
   },
@@ -184,8 +186,9 @@
     "kind": "components",
     "components": {
       "browser-scripts": {
-        "kind": "unverified",
-        "reason": "Source reporting is initialized in packages/cooklang-rich-preview/src/layouts/Layout.astro; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "sjerred",
+        "source": "packages/cooklang-rich-preview/src/layouts/Layout.astro"
       }
     }
   },
@@ -243,8 +246,9 @@
     "kind": "components",
     "components": {
       "storybook-browser": {
-        "kind": "unverified",
-        "reason": "Storybook preview and manager source reporting is configured in packages/scout-for-lol/packages/design-system/.storybook; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "scout-for-lol",
+        "source": "packages/scout-for-lol/packages/design-system/.storybook/preview.tsx"
       }
     }
   },
@@ -266,8 +270,9 @@
     "kind": "components",
     "components": {
       "starlight-browser": {
-        "kind": "unverified",
-        "reason": "Source reporting is configured in packages/glitter-boys/src/components/BrowserErrors.astro; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "glitter-boys-launcher",
+        "source": "packages/glitter-boys/src/components/BrowserErrors.astro"
       }
     }
   },
@@ -293,8 +298,9 @@
     "kind": "components",
     "components": {
       "worker-process-fatal-errors": {
-        "kind": "unverified",
-        "reason": "The three Delivery pollers configure the Temporal reporter for fatal process errors; delivery and transport have not been verified."
+        "kind": "project",
+        "project": "temporal",
+        "source": "packages/temporal/src/worker.ts"
       },
       "activity-failures": {
         "kind": "unverified",
@@ -322,8 +328,9 @@
     "kind": "components",
     "components": {
       "velero-plugin": {
-        "kind": "unverified",
-        "reason": "Snapshot and object-store RPC wrappers plus stream panic reporting are source-configured; live network delivery and restore behavior remain unverified."
+        "kind": "project",
+        "project": "velero-plugin",
+        "source": "packages/homelab/images/velero-plugin/error_reporting.go"
       }
     }
   },
@@ -409,8 +416,9 @@
     "kind": "components",
     "components": {
       "ordinary-workers": {
-        "kind": "unverified",
-        "reason": "Ordinary worker processes and Activity failures are source-configured; delivery has not been verified live."
+        "kind": "project",
+        "project": "temporal",
+        "source": "packages/temporal/src/worker.ts"
       },
       "agent-promotion-renovate-sandbox-workers": {
         "kind": "unverified",
@@ -606,8 +614,9 @@
         "source": "packages/charts/src/reporting.rs"
       },
       "browser": {
-        "kind": "unverified",
-        "reason": "Source reporting is configured in packages/charts/client/report-errors.ts; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "charts",
+        "source": "packages/charts/client/report-errors.ts"
       },
       "server-runtime": {
         "kind": "unverified",
@@ -624,8 +633,9 @@
         "source": "packages/ci-cache/src/reporting.rs"
       },
       "browser": {
-        "kind": "unverified",
-        "reason": "Source reporting is configured in packages/ci-cache/client/report-errors.ts; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "ci-cache",
+        "source": "packages/ci-cache/client/report-errors.ts"
       },
       "server-runtime": {
         "kind": "unverified",
