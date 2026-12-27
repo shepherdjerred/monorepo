@@ -48,6 +48,7 @@ export const RedditInviteDraftSchema = z.strictObject({
 const DetailSchema = z.enum([
   "small community",
   "Java and Bedrock",
+  "voice chat",
   "permanent worlds",
   "survival",
   "optional quests",
@@ -60,6 +61,8 @@ const DETAIL_FACTS = {
   "small community": "The Storm is a small Minecraft community",
   "Java and Bedrock":
     "Java and Bedrock players share the same survival worlds through Geyser.",
+  "voice chat":
+    "Simple Voice Chat is supported as optional proximity voice chat for Java players; vanilla Java and Bedrock players do not need it to join.",
   "permanent worlds": "The survival worlds are permanent and do not reset.",
   survival:
     "The main experience is familiar Minecraft survival with quality-of-life improvements.",
