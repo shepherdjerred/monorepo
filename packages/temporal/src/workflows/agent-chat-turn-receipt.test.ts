@@ -1,13 +1,15 @@
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { ApplicationFailure } from "@temporalio/common";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
+  AGENT_CHAT_CATALOG_WORKFLOW_ID,
   AGENT_CHAT_DISPATCH_MAX_ATTEMPTS,
   AGENT_CHAT_RECEIPT_ADMISSION_TIMEOUT_MS,
   MAX_AGENT_CHAT_CATALOG_BINDINGS,
   agentChatWorkflowId,
+  type AgentChatCatalogState,
   type AgentChatConfig,
   type AgentChatTurnRequest,
   type AgentChatTurnResult,
@@ -15,6 +17,7 @@ import {
   type AgentChatWorkflowState,
 } from "#shared/agent/agent-chat.ts";
 import {
+  getAgentChatCatalogStateQuery,
   getAgentChatStateQuery,
   runAgentChatTurnUpdate,
 } from "#shared/agent/agent-chat-workflow.ts";
@@ -166,26 +169,105 @@ async function runOriginalTurn(env: TestWorkflowEnvironment) {
   });
 }
 
+async function expectTurnAndReceiptAfterRollover(
+  env: TestWorkflowEnvironment,
+  rolledOver: Promise<undefined>,
+) {
+  const turn = runOriginalTurn(env);
+  // The client awaits an Update. Only awaiting the receipt result lets
+  // the test server skip retry backoffs and the Workflow's retry timer.
+  // Keep the initial dispatch, compaction and rollover on normal time.
+  expect(await Promise.race([rolledOver, turn])).toBeUndefined();
+  const receipt = env.client.workflow.getHandle(
+    agentChatReceiptWorkflowId(CONFIG.chatId, "original"),
+  );
+  const [outcome, completion] = await Promise.allSettled([
+    turn,
+    receipt.result(),
+  ]);
+  expect(outcome).toMatchObject({
+    status: "fulfilled",
+    value: { turnNumber: 1 },
+  });
+  expect(completion).toEqual(outcome);
+}
+
+function compactionBinding(
+  index: number,
+): AgentChatCatalogState["bindings"][number] {
+  return {
+    binding: { kind: "discord", channelId: `compaction-${String(index)}` },
+    chatId: CONFIG.chatId,
+    updatedAt: new Date(
+      Date.parse(CONFIG.createdAt) + 120_000 + index,
+    ).toISOString(),
+  };
+}
+
+async function seedCatalog(env: TestWorkflowEnvironment) {
+  // The incoming turn fills the last slot. All filler bindings are newer,
+  // so one more real bind during dispatch must evict the ingress binding.
+  const state: AgentChatCatalogState = {
+    schemaVersion: 1,
+    entries: [
+      {
+        schemaVersion: 1,
+        config: CONFIG,
+        updatedAt: CONFIG.createdAt,
+        turnCount: 0,
+      },
+    ],
+    bindings: Array.from(
+      { length: MAX_AGENT_CHAT_CATALOG_BINDINGS - 1 },
+      (_, index) => compactionBinding(index),
+    ),
+    bindingOperations: [],
+    retiredChatIds: [],
+  };
+  const catalog = await env.client.workflow.start("agentChatCatalogWorkflow", {
+    workflowId: AGENT_CHAT_CATALOG_WORKFLOW_ID,
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    args: [state],
+  });
+  const seeded = await catalog.query(getAgentChatCatalogStateQuery);
+  expect(seeded.bindings).toHaveLength(MAX_AGENT_CHAT_CATALOG_BINDINGS - 1);
+}
+
 async function evictIngressBinding(
   env: TestWorkflowEnvironment,
   binding: { kind: "discord"; channelId: string },
-): Promise<void> {
-  for (let index = 0; index < MAX_AGENT_CHAT_CATALOG_BINDINGS; index += 1) {
-    await bindAgentChat(
-      env.client.workflow,
-      { kind: "discord", channelId: `compaction-${String(index)}` },
-      CONFIG.chatId,
-      {
-        updatedAt: new Date(
-          Date.parse(CONFIG.createdAt) + 120_000 + index,
-        ).toISOString(),
-      },
-    );
-  }
-  expect(await resolveAgentChatBinding(env.client.workflow, binding)).toBe(
-    undefined,
+) {
+  const client = env.client.workflow;
+  const catalog = client.getHandle(AGENT_CHAT_CATALOG_WORKFLOW_ID);
+  const last = compactionBinding(MAX_AGENT_CHAT_CATALOG_BINDINGS - 1);
+  // The client starts the receipt before it binds the source.
+  const owner = await vi.waitUntil(
+    () => resolveAgentChatBinding(client, binding),
+    { timeout: 10_000 },
   );
+  const before = await catalog.query(getAgentChatCatalogStateQuery);
+  await bindAgentChat(client, last.binding, last.chatId, {
+    updatedAt: last.updatedAt,
+  });
+  const after = await catalog.query(getAgentChatCatalogStateQuery);
+  const replacement = await resolveAgentChatBinding(client, last.binding);
+  return {
+    beforeCount: before.bindings.length,
+    beforeOwner: owner.config.chatId,
+    afterCount: after.bindings.length,
+    afterOwner: await resolveAgentChatBinding(client, binding),
+    replacementOwner: replacement?.config.chatId,
+  };
 }
+
+// Assert outside the Activity so retries cannot hide a failed expectation.
+const expectedEviction = {
+  beforeCount: MAX_AGENT_CHAT_CATALOG_BINDINGS,
+  beforeOwner: CONFIG.chatId,
+  afterCount: MAX_AGENT_CHAT_CATALOG_BINDINGS,
+  afterOwner: undefined,
+  replacementOwner: CONFIG.chatId,
+};
 
 describe("durable chat turn receipt lifecycle", () => {
   test.each([false, true])(
@@ -235,14 +317,17 @@ describe("durable chat turn receipt lifecycle", () => {
 describe("durable chat catalog recovery", () => {
   test("restores an ingress binding evicted while its turn was running", async () => {
     const binding = { kind: "discord", channelId: "channel-1" } as const;
+    let eviction: Awaited<ReturnType<typeof evictIngressBinding>> | undefined;
     await withWorkers(
       async (env) => {
+        await seedCatalog(env);
         await runAgentChatTurn({
           client: env.client.workflow,
           config: CONFIG,
           request: { ...request("binding-recovery"), source: binding },
           bindSource: true,
         });
+        expect(eviction).toStrictEqual(expectedEviction);
         expect(
           await resolveAgentChatBinding(env.client.workflow, binding),
         ).toMatchObject({ config: { chatId: CONFIG.chatId }, turnCount: 1 });
@@ -253,7 +338,7 @@ describe("durable chat catalog recovery", () => {
             env.client.workflow,
             input,
           );
-          await evictIngressBinding(env, binding);
+          eviction ??= await evictIngressBinding(env, binding);
           return outcome;
         },
       },
@@ -262,9 +347,10 @@ describe("durable chat catalog recovery", () => {
 
   test("restores an ingress binding after a failed turn", async () => {
     const binding = { kind: "discord", channelId: "channel-failed" } as const;
-    let evicted = false;
+    let eviction: Awaited<ReturnType<typeof evictIngressBinding>> | undefined;
     await withWorkers(
       async (env) => {
+        await seedCatalog(env);
         await expect(
           runAgentChatTurn({
             client: env.client.workflow,
@@ -273,6 +359,7 @@ describe("durable chat catalog recovery", () => {
             bindSource: true,
           }),
         ).rejects.toThrow("Workflow Update failed");
+        expect(eviction).toStrictEqual(expectedEviction);
         expect(
           await resolveAgentChatBinding(env.client.workflow, binding),
         ).toMatchObject({ config: { chatId: CONFIG.chatId } });
@@ -288,10 +375,7 @@ describe("durable chat catalog recovery", () => {
               input,
             );
           } catch (error: unknown) {
-            if (!evicted) {
-              evicted = true;
-              await evictIngressBinding(env, binding);
-            }
+            eviction ??= await evictIngressBinding(env, binding);
             throw error;
           }
         },
@@ -412,9 +496,10 @@ describe("durable chat turn receipts", () => {
     let dispatchAttempts = 0;
     let calls = 0;
     const pins: string[] = [];
+    const rolledOver = Promise.withResolvers<undefined>();
     await withWorkers(
       async (env) => {
-        expect(await runOriginalTurn(env)).toMatchObject({ turnNumber: 1 });
+        await expectTurnAndReceiptAfterRollover(env, rolledOver.promise);
         expect(dispatchAttempts).toBe(AGENT_CHAT_DISPATCH_MAX_ATTEMPTS + 1);
         expect(new Set(pins).size).toBe(1);
         expect(calls).toBe(101);
@@ -430,6 +515,7 @@ describe("durable chat turn receipts", () => {
           if (dispatchAttempts === 1) {
             await dispatchPinnedAgentChatTurn(env.client.workflow, input);
             await rollover(env, await compactLedger(env));
+            rolledOver.resolve(undefined);
           }
           if (dispatchAttempts <= AGENT_CHAT_DISPATCH_MAX_ATTEMPTS) {
             throw new Error("Transient receipt transport failure");
