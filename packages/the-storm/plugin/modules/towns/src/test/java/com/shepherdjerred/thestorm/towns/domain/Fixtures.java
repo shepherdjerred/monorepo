@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.towns.domain.region.RegionAllowance;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionAreas;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionSpawns;
 import com.shepherdjerred.thestorm.towns.domain.town.ClaimTrust;
+import com.shepherdjerred.thestorm.towns.domain.town.StaffGrants;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownKind;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
@@ -65,7 +66,8 @@ public final class Fixtures {
         0,
         false,
         false,
-        true);
+        true,
+        StaffGrants.NONE);
   }
 
   public static Town townB() {

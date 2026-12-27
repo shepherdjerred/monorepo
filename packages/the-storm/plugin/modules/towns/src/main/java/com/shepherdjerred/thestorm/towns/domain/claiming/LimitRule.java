@@ -23,12 +23,12 @@ final class LimitRule implements ClaimRule {
     }
     if (town.isCamp()) {
       var level = town.governorLevel();
-      var townLimit = allowance.forLevel(Math.max(1, level));
+      var townLimit = allowance.forLevel(Math.max(1, level)) + town.grants().bonusChunks();
       return Optional.of(new ClaimProblem.CampLimitReached(limit, level >= 1, townLimit));
     }
     var nextLimit = 0;
     if (town.governorLevel() < Town.MAX_GOVERNOR_LEVEL && limit == allowance.maxClaims(town)) {
-      var upgraded = allowance.forLevel(town.governorLevel() + 1);
+      var upgraded = allowance.maxClaims(town.withGovernorLevel(town.governorLevel() + 1));
       if (upgraded > limit) {
         nextLimit = upgraded;
       }

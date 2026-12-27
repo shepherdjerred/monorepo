@@ -24,6 +24,7 @@ import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlags;
+import com.shepherdjerred.thestorm.towns.domain.town.StaffGrants;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownKind;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
@@ -142,7 +143,6 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
         .orderBy(TOWNS_TOWN.CREATED_AT, TOWNS_TOWN.ID)
         .fetch(row -> {
           var id = UUID.fromString(row.getId());
-          var active = row.getLastActiveAt();
           return new Town(
               id,
               row.getName(),
@@ -150,11 +150,14 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
               members.getOrDefault(id, Map.of()),
               row.getGovernorLevel(),
               TownKind.valueOf(row.getKind()),
-              active == null ? Optional.empty() : Optional.of(Instant.ofEpochMilli(active)),
+              Optional.ofNullable(row.getLastActiveAt()).map(Instant::ofEpochMilli),
               row.getActiveDays(),
               row.getExpiryWarned() != 0,
               row.getHistoricalCustody() != 0,
-              row.getAutoClaim() != 0);
+              row.getAutoClaim() != 0,
+              new StaffGrants(
+                  row.getBonusChunks(),
+                  Optional.ofNullable(row.getKeptUntilAt()).map(Instant::ofEpochMilli)));
         });
   }
 
@@ -198,17 +201,8 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
           var id = town.id().toString();
           dsl.insertInto(TOWNS_TOWN)
               .set(TOWNS_TOWN.ID, id)
-              .set(TOWNS_TOWN.NAME, town.name())
               .set(TOWNS_TOWN.CREATED_AT, town.createdAt().toEpochMilli())
-              .set(TOWNS_TOWN.GOVERNOR_LEVEL, town.governorLevel())
-              .set(TOWNS_TOWN.KIND, town.kind().name())
-              .set(TOWNS_TOWN.HISTORICAL_CUSTODY, town.historicalCustody() ? 1 : 0)
-              .set(
-                  TOWNS_TOWN.LAST_ACTIVE_AT,
-                  town.lastActive().map(Instant::toEpochMilli).orElse(null))
-              .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
-              .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
-              .set(TOWNS_TOWN.AUTO_CLAIM, town.autoClaim() ? 1 : 0)
+              .set(TownColumns.of(town))
               .execute();
           insertMembers(dsl, town);
         }));
@@ -300,19 +294,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
   private static void saveTown(DSLContext dsl, Town town) {
     var id = town.id().toString();
     var updated =
-        dsl.update(TOWNS_TOWN)
-            .set(TOWNS_TOWN.NAME, town.name())
-            .set(TOWNS_TOWN.GOVERNOR_LEVEL, town.governorLevel())
-            .set(TOWNS_TOWN.KIND, town.kind().name())
-            .set(TOWNS_TOWN.HISTORICAL_CUSTODY, town.historicalCustody() ? 1 : 0)
-            .set(
-                TOWNS_TOWN.LAST_ACTIVE_AT,
-                town.lastActive().map(Instant::toEpochMilli).orElse(null))
-            .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
-            .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
-            .set(TOWNS_TOWN.AUTO_CLAIM, town.autoClaim() ? 1 : 0)
-            .where(TOWNS_TOWN.ID.eq(id))
-            .execute();
+        dsl.update(TOWNS_TOWN).set(TownColumns.of(town)).where(TOWNS_TOWN.ID.eq(id)).execute();
     if (updated != 1) {
       throw new IllegalStateException("town " + town.id() + " is not stored");
     }

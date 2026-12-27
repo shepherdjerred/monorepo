@@ -43,6 +43,6 @@ public record ClaimAllowance(int base, List<Integer> governorBonus) implements C
 
   @Override
   public int maxClaims(Town town) {
-    return forLevel(town.governorLevel());
+    return forLevel(town.governorLevel()) + town.grants().bonusChunks();
   }
 }
