@@ -11,6 +11,7 @@ import {
 import { completionStep, noWorkStep } from "#src/pipeline/completion.ts";
 import { draftPreflightStep } from "#src/pipeline/draft.ts";
 import { prGateSteps } from "#src/pipeline/lanes/pr-gates.ts";
+import { trainGatesStep } from "#src/pipeline/lanes/train-gates.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
 import { emitWorkflow, RAM_WORKSPACE_ENOSPC_TRAP } from "#src/pipeline/emit.ts";
@@ -444,6 +445,33 @@ describe("merge-train routing", () => {
     defaultBranch: "main",
     draft: false,
   };
+
+  test.each([true, false])(
+    "only changes the agent pool for failure attribution (RAM enabled %s)",
+    (ramWorkspace) => {
+      const gates = trainGatesStep(TEST_IMAGES, "a".repeat(40));
+      const [routed] = routeSteps(
+        [gates],
+        { ...trainContext, mergeTrain: true, ramWorkspace },
+        image,
+      );
+      expect(routed).toEqual({
+        ...gates,
+        agentLabels: {
+          ...gates.agentLabels,
+          "ci-pool": "pr",
+          "kueue.x-k8s.io/priority-class": "ci-main",
+        },
+      });
+      expect(isPrLightWorkflow(gates)).toBe(false);
+      const [onMain] = routeSteps(
+        [gates],
+        { ...context, event: "push", ramWorkspace },
+        image,
+      );
+      expect(onMain?.agentLabels?.["ci-pool"]).toBe("main");
+    },
+  );
 
   test("routes trusted merge-train steps to main at ci-main and completion at ci-main", () => {
     const routed = routeSteps(

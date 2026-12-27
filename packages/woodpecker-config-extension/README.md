@@ -628,6 +628,11 @@ validation stays in `main-ram`. Both agents use the same workspace class
 and share the compute quota. With RAM workspaces disabled, train verification
 uses `main`.
 
+Trusted Merge Trains run `train-gates` on the general `pr` pool at `ci-main`
+priority so failure attribution can start while main publishes. This medium
+workflow keeps its NVMe workspace, trusted main source cache and resource
+requests in both RAM flag modes. The completion reserve stays separate.
+
 Every container of a RAM-routed workflow starts with an EXIT trap. When the
 container fails and its `/woodpecker` workspace is a `zfspv-pool-ram` dataset
 with under 1 GiB available (at its 12Gi quota or on a full pool),
