@@ -4,7 +4,7 @@ import {
   describeSafeCause,
   recordCause,
   recordedCause,
-} from "#observability/activity-reports/safe-cause.ts";
+} from "@shepherdjerred/temporal-observability/activity-safe-cause";
 
 const { jsonLog } = createActivityObservability("media-activity", "media");
 

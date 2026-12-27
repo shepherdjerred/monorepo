@@ -2,6 +2,7 @@ import { Events, type Client } from "discord.js";
 import { AloneInVoiceWatcher } from "@shepherdjerred/discord-stream-lifecycle/session/auto-leave";
 import type { createApplication } from "#src/web/application.ts";
 import type { BotAccess } from "./access.ts";
+import { reportGameError } from "@shepherdjerred/discord-plays-core/entry.ts";
 import type { Logger } from "@shepherdjerred/discord-plays-core/logger.ts";
 
 export function wireVoiceLifecycle(
@@ -56,6 +57,13 @@ export function wireVoiceLifecycle(
               );
             } catch (error) {
               logger.error("auto-leave failed", error);
+              reportGameError(error, {
+                component: "arcade-voice",
+                operation: "voice.auto_leave",
+                sessionId: session.id,
+                gameId: session.gameId,
+                guildId: session.guildId,
+              });
             }
           })();
         },

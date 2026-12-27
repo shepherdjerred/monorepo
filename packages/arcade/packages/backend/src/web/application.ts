@@ -1,12 +1,7 @@
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import express, {
-  type Express,
-  type NextFunction,
-  type Request,
-  type Response,
-} from "express";
+import express, { type Express, type Request } from "express";
 import { z } from "zod";
 import {
   DiscordIdSchema,
@@ -29,6 +24,12 @@ import type { DiscordAuth } from "@shepherdjerred/discord-plays-core/auth/discor
 import type { DiscordUser } from "@shepherdjerred/discord-plays-core/auth/protocol.ts";
 import type { Logger } from "@shepherdjerred/discord-plays-core/logger.ts";
 import { IMAGE_FILE_OPTIONS } from "@shepherdjerred/discord-plays-core/webserver/image-file-options.ts";
+import {
+  createArcadeErrorMiddleware,
+  reportArcadeSessionError,
+  reportArcadeSocketError,
+  reportGameStartFailure,
+} from "./error-reporting.ts";
 import type { SelfbotPooledUserbot } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client";
 import type { UserbotProvider } from "@shepherdjerred/discord-stream-lifecycle/pool/userbot-pool";
 import { SessionManager } from "#src/session/manager.ts";
@@ -145,7 +146,7 @@ export function createApplication(options: {
     maxHeavySessions: options.maxHeavySessions,
     changed: publish,
     error: (error) => {
-      options.logger.error("arcade session failed", error);
+      reportArcadeSessionError(options.logger, error);
     },
   });
 
@@ -208,8 +209,7 @@ export function createApplication(options: {
         ? subscribe(socket, request)
         : control(socket, request));
     } catch (error) {
-      if (!(error instanceof UserError))
-        options.logger.error("arcade control failed", error);
+      reportArcadeSocketError(options.logger, request.kind, error);
       socket.emit(
         "denied",
         error instanceof UserError
@@ -352,7 +352,12 @@ export function createApplication(options: {
       startedByUserId: user.discordId,
     });
     if (result.kind === "failed") {
-      options.logger.error("game start failed", result.error);
+      reportGameStartFailure(options.logger, {
+        error: result.error,
+        gameId: input.gameId,
+        guildId: input.guildId,
+        trigger: "http",
+      });
       throw new UserError(
         500,
         "The game could not start. Your previous save is safe.",
@@ -438,26 +443,7 @@ export function createApplication(options: {
           .send(await readFile(path.resolve(options.webAssets, "index.html")));
       },
     );
-    app.use(
-      (
-        error: unknown,
-        _request: Request,
-        response: Response,
-        _next: NextFunction,
-      ) => {
-        if (error instanceof UserError)
-          response.status(error.status).type("text").send(error.message);
-        else if (error instanceof z.ZodError)
-          response.status(400).type("text").send("That request is not valid.");
-        else {
-          options.logger.error("arcade request failed", error);
-          response
-            .status(500)
-            .type("text")
-            .send("Arcade could not complete that request.");
-        }
-      },
-    );
+    app.use(createArcadeErrorMiddleware(options.logger));
   }
 
   return { app, server, channel, manager, publish, statsChanged, mountPages };

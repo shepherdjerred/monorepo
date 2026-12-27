@@ -7,6 +7,10 @@ import {
 } from "@temporalio/worker";
 import { scoutTaskQueues } from "@scout-for-lol/temporal";
 import { createLogger } from "#src/logger.ts";
+import {
+  initScoutWorkflowWorkerErrors,
+  reportScoutWorkflowWorkerFailure,
+} from "./error-reporting.ts";
 import { parseScoutWorkflowWorkerConfiguration } from "./workflow-worker-config.ts";
 
 const logger = createLogger("scout-workflow-worker");
@@ -22,6 +26,7 @@ function structuredSdkLogger(): DefaultLogger {
 
 async function main(): Promise<void> {
   const config = parseScoutWorkflowWorkerConfiguration(Bun.env);
+  initScoutWorkflowWorkerErrors(Bun.env, config.stage);
   Runtime.install({
     logger: structuredSdkLogger(),
     telemetryOptions: {
@@ -101,6 +106,8 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (error: unknown) {
+  initScoutWorkflowWorkerErrors(Bun.env);
   logger.error("Scout Workflow Worker failed", error);
+  await reportScoutWorkflowWorkerFailure(error);
   process.exitCode = 1;
 }

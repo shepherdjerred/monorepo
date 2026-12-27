@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { ApplicationFailure } from "@temporalio/activity";
 import { z } from "zod";
-import { describeSafeCause } from "./safe-cause.ts";
+import { describeSafeCause } from "@shepherdjerred/temporal-observability/activity-safe-cause";
 
 function thrownBy(error: Error): Error {
   return error;

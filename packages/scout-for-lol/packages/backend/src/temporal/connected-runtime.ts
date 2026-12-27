@@ -1,6 +1,8 @@
+import * as Sentry from "@sentry/bun";
 import type { ScoutTemporalQueueClass } from "#src/configuration/runtime-role.ts";
 import { createLogger } from "#src/logger.ts";
 import { scoutActivityWorkerPlans } from "#src/temporal/activity-worker-plan.ts";
+import { createActivityErrorInterceptor } from "@shepherdjerred/temporal-observability/activity-errors";
 import { getTracingRuntime } from "#src/observability/tracing.ts";
 import type {
   ScoutBackgroundActivities,
@@ -27,6 +29,16 @@ import {
 } from "@temporalio/worker";
 
 const logger = createLogger("temporal-supervisor");
+
+const scoutActivityErrorInterceptor = createActivityErrorInterceptor(
+  (error, { tags, fingerprint }) => {
+    Sentry.captureException(error, {
+      level: "error",
+      tags: { component: "scout-temporal-activity", ...tags },
+      fingerprint,
+    });
+  },
+);
 
 const RECONNECT_DELAY_MS = 5000;
 const RECONNECT_DELAY_MAX_MS = 60_000;
@@ -326,7 +338,7 @@ export async function createConnectedRuntime(
           workflowUiInterceptorPath(),
           ...(tracing?.workflowModules ?? []),
         ],
-        ...(tracing === undefined ? {} : { activity: tracing.activity }),
+        activity: [scoutActivityErrorInterceptor, ...(tracing?.activity ?? [])],
       },
       ...(tracing === undefined ? {} : { sinks: tracing.sinks }),
     };

@@ -33,7 +33,17 @@ import {
   getErrorMessage,
   isStaleInteractionError,
 } from "@shepherdjerred/streambot/util/errors.ts";
-import * as Sentry from "@sentry/bun";
+import { MusicError } from "@shepherdjerred/streambot/music/errors.ts";
+import { reportStreambotError } from "@shepherdjerred/streambot/observability/bugsink.ts";
+
+function reportUnexpectedCommandError(command: string, error: unknown): void {
+  if (error instanceof MusicError && error.status < 500) return;
+  reportStreambotError(error, {
+    component: "command-bot",
+    operation: "discord.command",
+    command,
+  });
+}
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 import {
   registerGatewayHealthListeners,
@@ -329,6 +339,7 @@ export class CommandBot {
         command: interaction.commandName,
         error: getErrorMessage(error),
       });
+      reportUnexpectedCommandError(interaction.commandName, error);
       const message = musicErrorMessage(error);
       // This ack is best-effort: `replied`/`deferred` only flip after a
       // *successful* ack, so when the original reply was delivered but its
@@ -356,7 +367,11 @@ export class CommandBot {
             command: interaction.commandName,
             error: getErrorMessage(ackError),
           });
-          Sentry.captureException(ackError);
+          reportStreambotError(ackError, {
+            component: "command-bot",
+            operation: "discord.command_ack",
+            command: interaction.commandName,
+          });
         }
       }
     }

@@ -5,8 +5,10 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import {
+  flushGameErrors,
   initializeGameObservability,
   readPeerUserbotIds,
+  reportGameError,
 } from "@shepherdjerred/discord-plays-core/entry.ts";
 import { createGameLogger } from "@shepherdjerred/discord-plays-core/logger.ts";
 import { authBootstrapFromEnv } from "@shepherdjerred/discord-plays-core/auth/bootstrap.ts";
@@ -136,6 +138,13 @@ const bot = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
   ],
+});
+bot.on("error", (error) => {
+  logger.error("Arcade Discord client error", error);
+  reportGameError(error, {
+    component: "arcade-bot",
+    operation: "discord.client_error",
+  });
 });
 const pool = new UserbotPool({
   tokens: credentials.streamingTokens,
@@ -289,6 +298,11 @@ try {
     accounts: pool.size(),
   });
 } catch (error) {
+  reportGameError(error, {
+    component: "arcade",
+    operation: "startup",
+  });
+  await flushGameErrors();
   try {
     await shutdown();
   } catch (teardownError) {
@@ -308,6 +322,11 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
         process.exit(0);
       } catch (error) {
         logger.error("Arcade shutdown failed", error);
+        reportGameError(error, {
+          component: "arcade",
+          operation: "shutdown",
+        });
+        await flushGameErrors();
         process.exit(1);
       }
     })();

@@ -1,5 +1,5 @@
-import { filterScoutBugsinkEvent } from "#src/bugsink-filters.ts";
 import { temporalCallGraphTracing } from "#src/config/dynamic.ts";
+import { prepareScoutServerError } from "#src/bugsink-filters.ts";
 import configuration from "#src/configuration.ts";
 import { evidenceRecoveryEnabled } from "#src/evidence/recovery-gate.ts";
 import { createLogger } from "#src/logger.ts";
@@ -50,10 +50,10 @@ if (
     // Scout's NodeSDK owns the global OpenTelemetry providers. The Sentry SDK remains
     // responsible for error tracking without attempting a second registration.
     enableOpenTelemetrySetup: false,
-    // Drop expected noise (Riot upstream 5xx, boundary Riot-ID validation)
-    // before it leaves the SDK. See packages/backend/src/bugsink-filters.ts
-    // for the rationale.
-    beforeSend: filterScoutBugsinkEvent,
+    // Drop expected noise (Riot upstream 5xx, boundary Riot-ID validation),
+    // attach active Temporal Activity tags, and apply the shared scrubber and
+    // OTel trace linkage before events leave the SDK.
+    beforeSend: prepareScoutServerError,
   });
   logger.info("✅ Bugsink initialized successfully");
 } else {

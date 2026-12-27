@@ -27,7 +27,11 @@ import {
 } from "@shepherdjerred/streambot/observability/metrics.ts";
 import { setActiveRoomSource } from "@shepherdjerred/streambot/observability/metrics-http.ts";
 import { startGpuCollector } from "@shepherdjerred/streambot/observability/gpu-collector.ts";
-import { initializeBugsink } from "@shepherdjerred/streambot/observability/bugsink.ts";
+import {
+  initializeBugsink,
+  reportStreambotError,
+  runWithStreambotErrors,
+} from "@shepherdjerred/streambot/observability/bugsink.ts";
 import { assertIncomingAudioSupported } from "@shepherdjerred/discord-video-stream";
 import { initializeLocalVoiceModels } from "@shepherdjerred/streambot/voice/local-voice.ts";
 import { loadSpokenFeedbackClips } from "@shepherdjerred/voice-assistant/spoken-feedback.ts";
@@ -98,6 +102,14 @@ function createWebCatalog(
       : { fetchPoster: createPosterFetcher(tmdbApiKey) }),
     sports,
     ...(plexArtwork === undefined ? {} : { plexArtwork }),
+  });
+}
+
+function reportLibraryRefreshError(error: unknown): void {
+  logger.error("library refresh failed", { error: getErrorMessage(error) });
+  reportStreambotError(error, {
+    component: "library",
+    operation: "library.refresh",
   });
 }
 
@@ -172,7 +184,7 @@ async function main(): Promise<void> {
       library = await scanLibrary(roots, config.library.extensions);
       logger.info("library scanned", { count: library.length });
     } catch (error) {
-      logger.error("library refresh failed", { error: getErrorMessage(error) });
+      reportLibraryRefreshError(error);
     }
   }
   await refreshLibrary();
@@ -402,4 +414,4 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => void shutdown());
 }
 
-await main();
+await runWithStreambotErrors(main);

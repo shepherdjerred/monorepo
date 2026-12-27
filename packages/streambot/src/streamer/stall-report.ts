@@ -1,3 +1,4 @@
+import { reportStreambotError } from "@shepherdjerred/streambot/observability/bugsink.ts";
 import { streamCrashesTotal } from "@shepherdjerred/streambot/observability/metrics.ts";
 import type { PipelineMode } from "@shepherdjerred/streambot/machine/types.ts";
 import { STALL_AFTER_SECONDS } from "@shepherdjerred/streambot/observability/stream-observer.ts";
@@ -63,6 +64,23 @@ export function reportStall(
     pipeline: report.pipelineMode,
     kind: "stall",
   });
+  reportStreambotError(
+    new Error(report.reason),
+    {
+      component: "streamer",
+      operation: "stream.stall",
+      kind: "stall",
+      transport: report.transport,
+      pipeline: report.pipelineMode,
+      sendDropReason: report.sendDropReason,
+    },
+    [
+      "streambot-stream-stall",
+      report.transport,
+      report.pipelineMode,
+      report.sendDropReason ?? "ffmpeg",
+    ],
+  );
 }
 
 /**
