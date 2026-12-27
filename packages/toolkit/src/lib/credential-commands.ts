@@ -156,8 +156,6 @@ export function requiredCredentialsFor(
       return subcommand === "local" ? [] : ["GOOGLE_WEB_INSIGHTS_API_KEY"];
     case "discord":
       return discordCredentialsFor(subcommand, args);
-    case "browser":
-      return browserCredentialsFor(subcommand, args);
     case "mc":
       return mcCredentialsFor(subcommand, args);
     case "pr":
@@ -167,4 +165,17 @@ export function requiredCredentialsFor(
     default:
       return [];
   }
+}
+
+/**
+ * Credentials that enhance a command when available (such as workstation fleet
+ * heartbeats to Hub) without blocking local operation on hosts without
+ * 1Password service-account enrollment.
+ */
+export function optionalCredentialsFor(
+  command: string,
+  subcommand: string | undefined,
+  args: readonly string[] = [],
+): readonly string[] {
+  return command === "browser" ? browserCredentialsFor(subcommand, args) : [];
 }
