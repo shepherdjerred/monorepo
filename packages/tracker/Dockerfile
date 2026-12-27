@@ -32,9 +32,8 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/tracker'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-# console-ui, console-client and ops-model (the app switcher's links) are
-# TypeScript source the client build bundles; they are devDependencies, so the
-# runtime never needs them.
+# console-ui and console-client are TypeScript source the client build bundles;
+# they are devDependencies, so the runtime never needs them.
 COPY --parents tsconfig.base.json packages/tracker packages/agent-identity packages/console-ui packages/console-client packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/oxlint-config packages/loaded ./
 RUN cd packages/tracker && bun run generate && bun run build
 
@@ -50,7 +49,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/tracker /app/packages/tracker
-COPY --parents packages/agent-identity packages/config packages/feature-flags packages/bugsink-config ./
+COPY --parents packages/agent-identity packages/ops-model packages/config packages/feature-flags packages/bugsink-config ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/tracker && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

@@ -52,12 +52,9 @@ export const MentionsInputSchema = z.strictObject({
 });
 
 export type BacklinkMatchReason = z.infer<typeof BacklinkMatchReasonSchema>;
-export type BacklinkEntityKind = z.infer<typeof BacklinkEntityKindSchema>;
-export type MentionSourceStatus = z.infer<typeof MentionSourceStatusSchema>;
 export type BacklinkItem = z.infer<typeof BacklinkItemSchema>;
 export type MentionSourceResult = z.infer<typeof MentionSourceResultSchema>;
 export type BacklinksResult = z.infer<typeof BacklinksResultSchema>;
-export type MentionsInput = z.input<typeof MentionsInputSchema>;
 
 const SHORT_PR_PATTERN = /^#[1-9]\d{0,14}$/u;
 
