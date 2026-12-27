@@ -30,6 +30,12 @@ export const DECISIONS = {
   extend: "Extend",
 } as const;
 
+export function experimentRef(
+  item: Pick<ExperimentSummary, "id" | "identifier">,
+): string {
+  return item.identifier ?? item.id;
+}
+
 export function experimentPath(id: string): string {
   return `${EXPERIMENTS_PATH}/${encodeURIComponent(id)}`;
 }

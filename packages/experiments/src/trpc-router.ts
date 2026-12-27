@@ -10,8 +10,8 @@ import {
   DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
-  ExperimentIdSchema,
   ExperimentListQuerySchema,
+  ExperimentRefSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -69,14 +69,14 @@ const operatorProcedure = t.procedure.use(async ({ ctx, next }) => {
   return result;
 });
 
-const IdInput = z.strictObject({ id: ExperimentIdSchema });
+const IdInput = z.strictObject({ id: ExperimentRefSchema });
 
 function idOf({ id }: z.output<typeof IdInput>): string {
   return id;
 }
 
 function commandInput<Input extends z.ZodType>(input: Input) {
-  return z.strictObject({ id: ExperimentIdSchema, input });
+  return z.strictObject({ id: ExperimentRefSchema, input });
 }
 
 function commit(

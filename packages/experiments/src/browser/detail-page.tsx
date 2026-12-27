@@ -213,6 +213,9 @@ function ExperimentDetail({
         focusOnMount
         meta={
           <span className="experiments-summary">
+            {experiment.identifier !== undefined && (
+              <span className="ui-mono ui-muted">{experiment.identifier}</span>
+            )}
             <ExperimentStatus item={experiment} />
             <span>{experiment.owner}</span>
             {experiment.reviewDate !== null && (
@@ -351,7 +354,7 @@ export function ExperimentDetailPage({
       >
         {({ detail: experiment }, meta) => (
           <ExperimentDetail
-            key={id}
+            key={experiment.id}
             api={api}
             experiment={experiment}
             refreshWarning={

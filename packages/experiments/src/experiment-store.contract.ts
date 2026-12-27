@@ -272,12 +272,36 @@ export const experimentStoreContractCases: readonly ExperimentStoreContractCase[
           harness,
           createWrite({ title: "Woodpecker agent pool", owner: "Platform" }),
         );
+        expect(cache.identifier).toBe("EXP-1");
+        expect(pool.identifier).toBe("EXP-2");
         expect(await listedIds(harness, { q: "ci CACHE" })).toEqual([cache.id]);
         expect(await listedIds(harness, { q: "platform" })).toEqual([pool.id]);
         expect(await listedIds(harness, { q: "JERRED" })).toEqual([cache.id]);
         expect(await listedIds(harness, { q: cache.id.toUpperCase() })).toEqual(
           [cache.id],
         );
+        expect(await listedIds(harness, { q: "exp-1" })).toEqual([cache.id]);
+        expect(await listedIds(harness, { q: "EXP-2" })).toEqual([pool.id]);
+
+        // Lookup and mutation work by EXP-N, exp-N, or UUID.
+        expect(await findOne(harness, "EXP-1")).toEqual(cache);
+        expect(await findOne(harness, "exp-1")).toEqual(cache);
+        const edited = await write(harness, {
+          id: "exp-1",
+          command: {
+            kind: "edit",
+            input: {
+              requestId: crypto.randomUUID(),
+              expectedRevision: cache.revision,
+              title: "CI cache warmup v2",
+            },
+          },
+        });
+        expect(edited.id).toBe(cache.id);
+        expect(edited.identifier).toBe("EXP-1");
+        expect(edited.revision).toBe(2);
+        expect(await findOne(harness, cache.id)).toEqual(edited);
+        expect(await findOne(harness, "EXP-1")).toEqual(edited);
       },
     },
     {

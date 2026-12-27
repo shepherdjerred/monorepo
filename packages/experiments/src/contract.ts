@@ -1,5 +1,43 @@
 import { z } from "zod";
 
+export const EXPERIMENT_IDENTIFIER_PREFIX = "EXP-";
+const MAX_PG_INT = 2_147_483_647;
+
+export function formatExperimentIdentifier(number: number): string {
+  return `${EXPERIMENT_IDENTIFIER_PREFIX}${String(number)}`;
+}
+
+export function parseExperimentIdentifier(raw: string): number | null {
+  const match = /^exp-([1-9]\d*)$/iu.exec(raw.trim());
+  if (match?.[1] === undefined) {
+    return null;
+  }
+  const parsed = Number.parseInt(match[1], 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= MAX_PG_INT
+    ? parsed
+    : null;
+}
+
+export const ExperimentIdentifierSchema = z
+  .string()
+  .regex(/^EXP-[1-9]\d*$/u, "Expected experiment identifier like EXP-14");
+
+export const ExperimentRefSchema = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      z.uuid().safeParse(value).success ||
+      parseExperimentIdentifier(value) !== null,
+    "Expected experiment UUID or identifier like EXP-14",
+  )
+  .transform((value) => {
+    const parsed = parseExperimentIdentifier(value);
+    return parsed === null
+      ? value.toLowerCase()
+      : formatExperimentIdentifier(parsed);
+  });
+
 export const EXPERIMENTS_API_PATH = "/api/v1/experiments";
 export const EXPERIMENTS_REVIEW_SUMMARY_PATH = "/internal/v1/review-summary";
 export const EXPERIMENTS_OPERATOR_HEADER = "X-Experiments-Operator";
@@ -125,6 +163,7 @@ export const ExperimentEventSchema = z.discriminatedUnion("kind", [
 
 export const ExperimentSummarySchema = z.strictObject({
   id: ExperimentIdSchema,
+  identifier: ExperimentIdentifierSchema.optional(),
   revision,
   title: headline,
   owner: headline,

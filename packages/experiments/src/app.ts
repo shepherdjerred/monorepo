@@ -25,8 +25,8 @@ import {
   EXPERIMENTS_MAX_BODY_BYTES,
   EXPERIMENTS_OPERATOR_HEADER,
   EXPERIMENTS_REVIEW_SUMMARY_PATH,
-  ExperimentIdSchema,
   ExperimentListQuerySchema,
+  ExperimentRefSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -84,7 +84,7 @@ function parse<T extends z.ZodType>(schema: T, raw: unknown): z.output<T> {
 }
 
 function idOf(c: ApiContext) {
-  return parse(ExperimentIdSchema, c.req.param("id"));
+  return parse(ExperimentRefSchema, c.req.param("id"));
 }
 
 async function json<T extends z.ZodType>(
