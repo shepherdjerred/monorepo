@@ -4,8 +4,8 @@ use crate::db::map_sqlx_err;
 use crate::db_ledger::insert_spend_event;
 use crate::types::limits::BudgetScope;
 use crate::types::{
-    BillingMode, BudgetPeriod, CallerContext, CostBasis, GatewayError, PolicyRejection, Provider,
-    RejectionReason, SpendEventDetails, SpendEventRecord,
+    BillingMode, BudgetPeriod, CallerContext, CostBasis, GatewayError, NormalizedUsage,
+    PolicyRejection, Provider, RejectionReason, SpendEventDetails, SpendEventRecord,
 };
 use chrono::{DateTime, Utc};
 use sqlx::{Executor, PgPool, Postgres};
@@ -288,7 +288,10 @@ impl BatchLedger {
                 billing_mode: BillingMode::Api,
                 provider: Provider::Anthropic.into(),
                 model: billed.model,
-                usage: billed.usage,
+                usage: NormalizedUsage {
+                    service_tier: Some("batch".to_owned()),
+                    ..billed.usage
+                },
                 cost_usd: amount,
                 cost_basis: Some(CostBasis::Catalog),
                 status_code: 200,

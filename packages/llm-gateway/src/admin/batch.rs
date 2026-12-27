@@ -10,21 +10,32 @@ use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
 use uuid::Uuid;
 
+/// Check a token that grants one internal route rather than the admin API.
+pub(super) fn verify_service_token(
+    headers: &HeaderMap,
+    expected: Option<&str>,
+    purpose: &str,
+) -> Result<(), GatewayError> {
+    let authorized = expected
+        .filter(|token| !token.trim().is_empty())
+        .zip(auth::extract_bearer_token(headers))
+        .is_some_and(|(token, provided)| auth::constant_time_eq(token.trim(), &provided));
+    if authorized {
+        Ok(())
+    } else {
+        Err(GatewayError::Unauthorized(format!(
+            "invalid {purpose} bearer token"
+        )))
+    }
+}
+
 pub(super) async fn reconcile_anthropic_batches_scoped(
     State(state): State<Arc<AdminState>>,
     headers: HeaderMap,
 ) -> Response {
-    let authorized = state
-        .config
-        .batch_reconcile_token
-        .as_deref()
-        .filter(|token| !token.trim().is_empty())
-        .zip(auth::extract_bearer_token(&headers))
-        .is_some_and(|(token, provided)| auth::constant_time_eq(token.trim(), &provided));
-    if !authorized {
-        return error_response(&GatewayError::Unauthorized(
-            "invalid Anthropic batch reconciliation bearer token".to_owned(),
-        ));
+    let token = state.config.batch_reconcile_token.as_deref();
+    if let Err(err) = verify_service_token(&headers, token, "Anthropic batch reconciliation") {
+        return error_response(&err);
     }
     reconcile_anthropic_batches(State(state)).await
 }

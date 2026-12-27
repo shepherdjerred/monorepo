@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 impl PostgresStore {
     /// A transaction whose changes the audit log attributes to the caller of the admin API.
-    pub(super) async fn policy_change(&self) -> Result<Transaction<'_, Postgres>, GatewayError> {
+    pub(crate) async fn policy_change(&self) -> Result<Transaction<'_, Postgres>, GatewayError> {
         let db_error = |err| map_sqlx_err("begin policy change", err);
         let actor = ACTOR
             .try_with(Clone::clone)
@@ -30,7 +30,7 @@ impl PostgresStore {
         Ok(tx)
     }
 
-    async fn delete_policy(
+    pub(crate) async fn delete_policy(
         &self,
         statement: &str,
         what: &str,

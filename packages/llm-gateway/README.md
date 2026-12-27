@@ -282,6 +282,67 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 - `cache_savings_usd` compares cache reads with plain input at the catalog's
   standard rates. It leaves out cache write fees and long-context surcharges.
 
+### Finance
+
+These routes need PostgreSQL.
+
+| Route                                                        | Purpose                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `GET /finance/summary?since=&until=`                         | Cash position per provider and in total, over whole UTC days (both included, month to date by default) |
+| `GET /finance/plans`, `PATCH /finance/plans/{provider}`      | Subscription fee, included API credit, cycle day and free daily tokens                                 |
+| `GET`, `POST /finance/grants`, `DELETE /finance/grants/{id}` | Credit grants                                                                                          |
+| `POST /finance/backfill`                                     | Prices turns recorded without a price                                                                  |
+| `POST /internal/v1/billing/reconcile`                        | Stores provider bills. Accepts only `LLM_GATEWAY_BILLING_INGEST_TOKEN`                                 |
+
+- A day's API cost is what the provider billed once the bill for that day is
+  complete, and what the gateway recorded until then. `reconciliation_delta_usd`
+  is billed minus recorded over days with a complete bill, so a positive value is
+  use that bypassed the gateway.
+- Each cost draws on the unexpired grant that expires first. `net_cash_api_usd`
+  is what no credit covered.
+- The gateway creates a plan's monthly credit grant when it next reads a summary
+  or receives a bill. Changing a plan leaves earlier grants alone.
+- Migration 14 seeds the plans, with billing cycle day 1 for all. Correct the
+  day with `PATCH` where a plan renews on another one.
+
+`POST /internal/v1/billing/reconcile` takes one row per account and UTC day, and
+replaces the stored one:
+
+- **`billed_usd`** is the cost of use after the provider's discounts and free daily
+  tokens, and before any included or prepaid credit. The gateway applies the credit
+  itself, so an amount net of credit would count it twice.
+- **`is_complete`** says that the provider has counted the whole day. It is refused
+  for a day that is not over in UTC. A day counts as billed only when all its rows
+  are complete, so send every account, with a cost of zero if need be. Free tokens
+  used today are shown from incomplete rows.
+
+| Provider  | Source of `billed_usd`                                                                                                                             | Does it fit?                                                                                                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anthropic | `cost.amount`, in cents, from [`GET /v1/organizations/analytics/cost`](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) | Yes: "after discounts and before any credits are applied". Complete once `data_refreshed_at` is past the end of the day; corrections can follow. Priority Tier costs are not in it. The older `cost_report` does not say whether credit is deducted |
+| OpenAI    | `results[].amount.value` from `GET /v1/organization/costs`                                                                                         | In part: [free tokens do not appear as a cost](https://help.openai.com/en/articles/10306912). Whether credit is deducted, and when a day is complete, is not documented. Compare a day with the invoice before relying on it                        |
+
+`POST /finance/backfill` prices each turn from its stored usage, at the catalog
+price in force when it ran. It never changes a turn that has a price. The default
+is a dry run, which reports rows and dollars per model and, for each budget, its
+change in the current day, week and month. `newly_exceeded` marks a budget that
+would start refusing requests. A dry run reads at most 500,000 turns. If `next` is not
+`null`, there are more, and the report covers only those before it. `{"dry_run": false}` prices one page of at most
+1000 turns; send `next` back as `after` until it is `null`. Temporal's
+`llm-price-backfill` Schedule does this daily through
+`POST /internal/v1/spend/backfill`, which accepts
+`LLM_GATEWAY_BATCH_RECONCILE_TOKEN`.
+
+A turn stays unpriced when the catalog does not list its model, or when the ledger
+lacks what its price depends on. That is image counts, characters for speech models
+priced by character, or any usage at all, as for the request that creates an OpenAI
+batch. `models` in the report lists those turns by model, with the reason in
+`outcome`.
+
+Two kinds of turn can get a wrong price, so look for them in the dry run first. The
+ledger does not record the endpoint, so an unpriced Decisions turn would be charged
+for its output tokens. Turns from before migration 6 have no service tier, so flex or
+priority use from then is priced at the standard rate.
+
 ### `GET /admin/v1/spend/daily?since=&until=`
 
 Rolls `spend_events` up by UTC day, provider and billing mode over
@@ -497,18 +558,23 @@ The Pod gets 900 seconds for this, or about 20 seconds when its node shuts down.
 
 Configured via environment variables (`src/config.rs`):
 
-| Variable                      | Default                         | Purpose                                              |
-| ----------------------------- | ------------------------------- | ---------------------------------------------------- |
-| `HOST`                        | `0.0.0.0`                       | Reverse proxy / API bind address                     |
-| `PORT`                        | `7480`                          | Reverse proxy / API listen port                      |
-| `PROXY_HOST`                  | `0.0.0.0`                       | CONNECT proxy bind address                           |
-| `PROXY_PORT`                  | `8080`                          | CONNECT proxy listen port                            |
-| `CATALOG_PATH`                | `/etc/llm-gateway/catalog.json` | Path to `llm-models` catalog JSON                    |
-| `DATABASE_URL`                | —                               | PostgreSQL connection string for gateway persistence |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | —                               | OTLP/HTTP collector endpoint (`alloy-gateway:4318`)  |
-| `OTEL_SERVICE_NAME`           | `llm-gateway`                   | OpenTelemetry service name                           |
-| `SEAWEEDFS_ENDPOINT`          | —                               | SeaweedFS S3 endpoint (`seaweedfs-s3:8333`)          |
-| `SEAWEEDFS_BUCKET`            | `llm-archive`                   | Bucket name for archived request/response payloads   |
+| Variable                            | Default                         | Purpose                                                  |
+| ----------------------------------- | ------------------------------- | -------------------------------------------------------- |
+| `HOST`                              | `0.0.0.0`                       | Reverse proxy / API bind address                         |
+| `PORT`                              | `7480`                          | Reverse proxy / API listen port                          |
+| `PROXY_HOST`                        | `0.0.0.0`                       | CONNECT proxy bind address                               |
+| `PROXY_PORT`                        | `8080`                          | CONNECT proxy listen port                                |
+| `CATALOG_PATH`                      | `/etc/llm-gateway/catalog.json` | Path to `llm-models` catalog JSON                        |
+| `DATABASE_URL`                      | —                               | PostgreSQL connection string for gateway persistence     |
+| `ADMIN_TOKEN`                       | —                               | Bearer token for `/admin/v1/*`                           |
+| `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` | —                               | Bearer token for batch reconciliation and price backfill |
+| `LLM_GATEWAY_BILLING_INGEST_TOKEN`  | —                               | Bearer token for provider bills                          |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`       | —                               | OTLP/HTTP collector endpoint (`alloy-gateway:4318`)      |
+| `OTEL_SERVICE_NAME`                 | `llm-gateway`                   | OpenTelemetry service name                               |
+| `SEAWEEDFS_ENDPOINT`                | —                               | SeaweedFS S3 endpoint (`seaweedfs-s3:8333`)              |
+| `SEAWEEDFS_BUCKET`                  | `llm-archive`                   | Bucket name for archived request/response payloads       |
+
+The gateway refuses to start if two of the three tokens are equal.
 
 ## Development
 
