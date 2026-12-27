@@ -377,7 +377,7 @@
         "versionedIds": 8,
         "workspaceDeps": 13
       },
-      "reason": "Per-workload gateway keys are sourced from @shepherdjerred/llm-policy so cdk8s mounts each workload secret by its canonical name."
+      "reason": "Requirement: mount one 1Password-backed LLM gateway key per workload via llmWorkloadKeyEnvVars. Reuse: imports @shepherdjerred/llm-policy directly rather than duplicating workload names or blocked-key rules in cdk8s. Deleted in exchange: net sourceLines (-163), transitivePairs (-19), and edgesPerModule (-0.02) dropped by simplifying llm-provider-credentials; existing shared LLM_GATEWAY_API_KEY mounts cannot be deleted yet because workloads migrate one manifest at a time after live key reconciliation."
     },
     "packages/incidents": {
       "mode": "growing",
@@ -825,7 +825,7 @@
         "versionedIds": 89,
         "workspaceDeps": 37
       },
-      "reason": "A worker takes one gateway key per workload, and @shepherdjerred/llm-policy owns the workload names, so Temporal depends on that package."
+      "reason": "Requirement: isolate per-workload LLM gateway keys across Temporal workers and child processes with non-retryable model-denial handling. Reuse: imports @shepherdjerred/llm-policy for canonical workload names and @shepherdjerred/llm-runtime for key extraction/denial errors instead of duplicating them in Temporal. Deleted in exchange: deleted direct OPENAI_API_KEY-only Renovate web-research gating, implicit full-env Bun.spawn inheritance across Temporal activities, and inline Data Dragon script spawning (extracted into data-dragon-updater.ts); the shared LLM_GATEWAY_API_KEY fallback cannot be deleted yet because workers migrate workloads one at a time after live key reconciliation."
     },
     "packages/test-engine": {
       "mode": "growing",
