@@ -48,9 +48,9 @@ export function selectBatchesForTrain(
 function isTrainFull(
   selected: readonly MergeStatus[],
   config: MergeTrainConfig,
-  cappedByPrLimit: boolean,
+  capped: boolean,
 ): boolean {
-  if (cappedByPrLimit || selected.length >= config.maxBatchSize) return true;
+  if (capped || selected.length >= config.maxBatchSize) return true;
   const totalPrs = selected.reduce(
     (sum, batch) => sum + batch.members.length,
     0,
@@ -62,7 +62,7 @@ export function shouldHoldCoalesce(
   selected: readonly MergeStatus[],
   totalWaiting: number,
   config: MergeTrainConfig,
-  cappedByPrLimit = false,
+  capped = false,
 ): boolean {
   const first = selected[0];
   if (first === undefined) return true;
@@ -74,7 +74,7 @@ export function shouldHoldCoalesce(
     if (first.state === "ready") return true;
     if (first.trainEligibleBaseSha !== undefined) return false;
   }
-  if (isTrainFull(selected, config, cappedByPrLimit)) return false;
+  if (isTrainFull(selected, config, capped)) return false;
   const oldestMs = Temporal.Instant.from(first.updatedAt).epochMilliseconds;
   const waitedSeconds =
     (Temporal.Now.instant().epochMilliseconds - oldestMs) / 1000;
@@ -167,6 +167,36 @@ async function maybeCoalesceRecoveryTrain(
   return null;
 }
 
+/**
+ * Let a split start first, then share the other slot with one new batch.
+ * A single batch stays atomic and cannot start another bisection.
+ */
+async function freshBatchLimit(
+  sql: SQL,
+  config: MergeTrainConfig,
+): Promise<number> {
+  const [row] = await sql<unknown[]>`
+    SELECT CASE
+      WHEN count(*) = 0 THEN ${config.maxBatchSize}::int
+      WHEN ${config.maxParallelTrains}::int = 2
+        AND bool_and(
+          snapshot->>'parentTrainId' IS NOT NULL
+          AND snapshot->>'incidentId' IS NULL
+          -- Let retries catch up before another fresh landing can move main.
+          AND snapshot->>'attempt' = '1'
+          AND state IN ('coalescing', 'assembling', 'verifying')
+        )
+        AND count(*) FILTER (
+          WHERE state = 'verifying' OR (state = 'assembling' AND claimed = 'assemble')
+        ) = 1 THEN 1
+      ELSE 0
+    END AS batch_limit
+    FROM merge_trains
+    WHERE state IN ('coalescing', 'assembling', 'verifying', 'ready', 'landing', 'reconciling', 'unknown')
+       OR (state = 'landed' AND NOT ${config.speculativeOverlap}::boolean)`;
+  return z.object({ batch_limit: z.int() }).parse(row).batch_limit;
+}
+
 export async function maybeCoalesceTrain(
   sql: SQL,
   config: MergeTrainConfig,
@@ -186,40 +216,25 @@ export async function maybeCoalesceTrain(
     );
     if (recovery !== null) return recovery;
   }
-  const blockingStates = config.speculativeOverlap
-    ? [
-        "coalescing",
-        "assembling",
-        "verifying",
-        "ready",
-        "landing",
-        "reconciling",
-        "unknown",
-      ]
-    : [
-        "coalescing",
-        "assembling",
-        "verifying",
-        "ready",
-        "landing",
-        "reconciling",
-        "unknown",
-        "landed",
-      ];
-  const activeTrains = await sql<unknown[]>`
-    SELECT id FROM merge_trains WHERE state IN ${sql(blockingStates)} LIMIT 1`;
-  if (activeTrains.length > 0) return null;
+  const batchLimit = await freshBatchLimit(sql, config);
+  if (batchLimit === 0) return null;
 
+  // Regular groups take the oldest batches including repairs. Reserve the
+  // extra slot for a batch that would otherwise wait for its first train.
+  const splitSlot = batchLimit < config.maxBatchSize;
   const eligibleRows = await sql<unknown[]>`
     SELECT * FROM merge_queue
     WHERE incident IS NULL
       AND snapshot->>'trainId' IS NULL
+      AND (NOT ${splitSlot}::boolean OR NOT EXISTS (
+        SELECT 1 FROM merge_train_members WHERE batch_id = merge_queue.id
+      ))
       AND (
         state = 'ready'
         OR (state = 'queued' AND snapshot->>'trainEligibleBaseSha' IS NOT NULL)
       )
     ORDER BY position
-    LIMIT ${config.maxBatchSize}`;
+    LIMIT ${batchLimit}`;
   if (eligibleRows.length === 0) return null;
 
   const eligible = eligibleRows.map((row) => fromRow(row).status);
@@ -233,7 +248,8 @@ export async function maybeCoalesceTrain(
       AND snapshot->>'trainId' IS NULL
       AND state IN ('queued', 'checking', 'ready')`;
   const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
-  if (shouldHoldCoalesce(selected, totalWaiting, config, cappedByPrLimit)) {
+  const capped = cappedByPrLimit || selected.length >= batchLimit;
+  if (shouldHoldCoalesce(selected, totalWaiting, config, capped)) {
     return null;
   }
   const baseSha =
@@ -247,7 +263,9 @@ export async function maybeCoalesceTrain(
       baseSha,
       members,
       parentTrainId: null,
-      reason: `Coalesced ${String(members.length)} batch(es) onto ${baseSha.slice(0, 10)}`,
+      reason: splitSlot
+        ? `Admitted a first-time batch alongside a split onto ${baseSha.slice(0, 10)}`
+        : `Coalesced ${String(members.length)} batch(es) onto ${baseSha.slice(0, 10)}`,
     },
     deps.persistBatch,
   );
@@ -322,6 +340,9 @@ export async function claimableTrain(
       (state = 'ready') DESC,
       (state = 'verifying') DESC,
       (state IN ('assembling', 'coalescing')) DESC,
+      -- Give the admitted batch its slot ahead of further split siblings.
+      (${maxParallelTrains}::int = 2 AND state IN ('assembling', 'coalescing')
+        AND snapshot->>'parentTrainId' IS NULL) DESC,
       (state = 'landed') DESC,
       available_at,
       id

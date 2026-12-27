@@ -51,6 +51,17 @@ async function split(fx: Fixture) {
   await fx.sql`UPDATE merge_trains SET branch_cleaned = true WHERE id = 'MT-1'`;
 }
 
+async function queueWaitingBatch(fx: Fixture, pr: number) {
+  const [batch] = await queueForTrain(fx, [pr]);
+  if (!batch) throw new Error("Expected a waiting batch");
+  return batch.id;
+}
+
+async function expectUnassigned(fx: Fixture, id: string) {
+  const batch = await fx.readBatch(id);
+  expect(batch.trainId).toBeUndefined();
+}
+
 test("both halves of a split verify at once when two trains are allowed, and one lands at a time", async () => {
   await using fx = await setup({ maxParallelTrains: 2 });
   await split(fx);
@@ -77,15 +88,122 @@ test("both halves of a split verify at once when two trains are allowed, and one
   expect(other.siblingLandedTip).toBe(commit1);
 });
 
+test.each(["assembling", "verifying"])(
+  "the split takes the first slot and one fresh FIFO stack takes the second while the split is %s",
+  async (phase) => {
+    await using fx = await setup({
+      trainFirst: true,
+      maxParallelTrains: 2,
+      maxBatchSize: 2,
+      coalesceWindowSeconds: 30,
+    });
+    await split(fx);
+    const stack = await fx.submitStack([313, 314]);
+    const prep = await fx.claimBatch();
+    if (!prep) throw new Error("Expected stack preparation");
+    await fx.reportBatch(prep, {
+      kind: "needs-train",
+      baseSha,
+      reason: "Eligible",
+    });
+    const next = await queueWaitingBatch(fx, 315);
+
+    const first = await claim(fx, "MT-2", "assemble");
+    await expectUnassigned(fx, stack.id);
+    if (phase === "verifying") await assembled(fx, first);
+
+    const fresh = await claim(fx, "MT-4", "assemble");
+    expect(fresh.members).toMatchObject([
+      { batchId: stack.id, members: stack.members },
+    ]);
+    expect(await fx.claimTrain()).toBeNull();
+    await expectUnassigned(fx, next);
+  },
+);
+
+test("the spare slot skips returning batches and regular groups still take them", async () => {
+  await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+  await split(fx);
+  const returning = await queueWaitingBatch(fx, 313);
+  // A batch that left a previous train keeps its membership record.
+  await fx.sql`INSERT INTO merge_train_members(train_id, batch_id, position, status)
+    VALUES ('MT-1', ${returning}, 3, 'evicted_conflict')`;
+  const firstTime = await queueWaitingBatch(fx, 314);
+  await claim(fx, "MT-2", "assemble");
+  const admitted = await claim(fx, "MT-4", "assemble");
+  expect(admitted.members.map((m) => m.batchId)).toEqual([firstTime]);
+  await expectUnassigned(fx, returning);
+  await fx.sql`UPDATE merge_trains SET snapshot = snapshot || '{"state":"cancelled"}'::jsonb
+    WHERE state = 'assembling'`;
+  const regular = await claim(fx, "MT-5", "assemble");
+  expect(regular.members.map((m) => m.batchId)).toEqual([returning]);
+});
+
+test("a routine root still waits for the previous root to finish", async () => {
+  await using fx = await setup({ maxParallelTrains: 2 });
+  await queueForTrain(fx, [311, 312]);
+  const root = await claim(fx, "MT-1", "assemble");
+  expect(root.members).toHaveLength(2);
+  await assembled(fx, root);
+  const waiting = await queueWaitingBatch(fx, 313);
+  expect(await fx.claimTrain()).toBeNull();
+  await expectUnassigned(fx, waiting);
+});
+
+test("a split that needs a new base gets to retry before more fresh work", async () => {
+  await using fx = await setup({ maxParallelTrains: 2 });
+  await split(fx);
+  await fx.reportTrain(await claim(fx, "MT-2", "assemble"), {
+    kind: "stale-base",
+    newBaseSha: commit1,
+    reason: "Main advanced",
+  });
+  const waiting = await queueWaitingBatch(fx, 313);
+  await claim(fx, "MT-3", "assemble");
+  const retry = await claim(fx, "MT-2", "assemble");
+  expect(retry.attempt).toBe(2);
+  await expectUnassigned(fx, waiting);
+});
+
+test("a split cannot admit a fresh batch around a blocked train", async () => {
+  await using fx = await setup({
+    maxParallelTrains: 2,
+    speculativeOverlap: false,
+  });
+  await split(fx);
+  await assembled(fx, await claim(fx, "MT-2", "assemble"));
+  const waiting = await queueWaitingBatch(fx, 313);
+
+  // Hold the other train out of the claim pool to inspect admission separately.
+  for (const blocker of [
+    { state: "ready" },
+    { state: "landing" },
+    { state: "reconciling" },
+    { state: "unknown" },
+    { state: "landed" },
+    { state: "assembling", incidentId: "INC-9" },
+  ]) {
+    await fx.sql`UPDATE merge_trains
+      SET snapshot = snapshot || ${fx.sql.json(blocker)}::jsonb,
+          available_at = now() + interval '1 hour'
+      WHERE id = 'MT-3'`;
+    expect(await fx.claimTrain(), blocker.state).toBeNull();
+    const batch = await fx.readBatch(waiting);
+    expect(batch.trainId, blocker.state).toBeUndefined();
+  }
+});
+
 test("a third train waits while two verify", async () => {
   await using fx = await setup({ maxParallelTrains: 2 });
   await split(fx);
   await assembled(fx, await claim(fx, "MT-2", "assemble"));
   await assembled(fx, await claim(fx, "MT-3", "assemble"));
+  const waiting = await queueWaitingBatch(fx, 313);
   await fx.sql`INSERT INTO merge_trains(id, snapshot)
     SELECT 'MT-9', snapshot || '{"id":"MT-9","state":"assembling"}'::jsonb
     FROM merge_trains WHERE id = 'MT-3'`;
   expect(await fx.claimTrain()).toBeNull();
+  await expectUnassigned(fx, waiting);
 });
 
 test("a verified train that waits to land blocks new branches", async () => {
@@ -102,7 +220,9 @@ test("with one train allowed, the other half waits and gets no sibling tip", asy
   await using fx = await setup();
   await split(fx);
   await assembled(fx, await claim(fx, "MT-2", "assemble"));
+  const waiting = await queueWaitingBatch(fx, 313);
   expect(await fx.claimTrain()).toBeNull();
+  await expectUnassigned(fx, waiting);
   await fx.expireLease("MT-2");
   const verify = await claim(fx, "MT-2", "verify");
   expect(verify).not.toHaveProperty("siblingLandedTip");

@@ -44,10 +44,18 @@ submission, preparation and dispatch. Priority leaves the other checks intact.
 
 Waiting batches are grouped into a Merge Train: one commit on
 `merge-train/MT-N-aM` that combines them on current main and gets one full CI
-run. One train verifies at a time, and one owner lands at a time.
-`maxParallelTrains: 2` in `merge-train-settings` lets a second one, such as the
-other half of a split, verify beside it. When one lands, the other finishes its
-CI: a failure counts at once, and a pass assembles again on the new main.
+run. By default one train verifies at a time. Only one train can land at a time.
+
+With `maxParallelTrains: 2` in `merge-train-settings`, a split gets the first
+slot. Once a worker starts assembling or verifying one half, the oldest eligible
+batch ID with no train history can use the other slot. A stack stays together.
+That new train has only one batch, so it cannot split again. If no such batch
+is waiting, the other half can start immediately. Regular groups still take
+the oldest eligible batches, including repairs. While a split needs another
+attempt, the scheduler pauses fresh admissions to let it catch up.
+
+When one train lands, the other finishes its CI. A failure counts at once,
+and a pass assembles again on the new main. Incident recovery keeps priority.
 
 | CI result                                          | What happens                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |
