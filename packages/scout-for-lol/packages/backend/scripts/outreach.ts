@@ -32,15 +32,17 @@ const DM_FOOTER =
 
 type OutreachGroup = {
   name: string;
-  users: Array<{
+  users: {
     discordId: string;
     message: string;
     context: string;
-  }>;
+  }[];
 };
 
 function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 /**
@@ -133,9 +135,7 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
 
   for (const comp of competitions) {
     const existing = profiles.get(comp.creatorDiscordId);
-    if (existing !== undefined) {
-      existing.compCount += comp._count.id;
-    } else {
+    if (existing === undefined) {
       profiles.set(comp.creatorDiscordId, {
         discordId: comp.creatorDiscordId,
         subCount: 0,
@@ -143,14 +143,14 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
         compCount: comp._count.id,
         isCompOwner: false,
       });
+    } else {
+      existing.compCount += comp._count.id;
     }
   }
 
   for (const owner of competitionOwners) {
     const existing = profiles.get(owner.ownerId);
-    if (existing !== undefined) {
-      existing.isCompOwner = true;
-    } else {
+    if (existing === undefined) {
       profiles.set(owner.ownerId, {
         discordId: owner.ownerId,
         subCount: 0,
@@ -158,6 +158,8 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
         compCount: 0,
         isCompOwner: true,
       });
+    } else {
+      existing.isCompOwner = true;
     }
   }
 
@@ -189,7 +191,7 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
       profile.lastSubDate !== null &&
       now - profile.lastSubDate.getTime() <= sixtyDaysMs;
 
-    if (hasSetUp(profile) && totalActions >= 10 && recentEnough) {
+    if (recentEnough && totalActions >= 10 && hasSetUp(profile)) {
       groupA.users.push({
         discordId: id,
         message:
@@ -205,7 +207,7 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
   // Group B: Competition users who also have subs (not in A)
   for (const [id, profile] of profiles) {
     if (usersInGroup.has(id)) continue;
-    if ((profile.compCount > 0 || profile.isCompOwner) && hasSetUp(profile)) {
+    if (hasSetUp(profile) && (profile.isCompOwner || profile.compCount > 0)) {
       groupB.users.push({
         discordId: id,
         message:
@@ -227,7 +229,7 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
         message:
           `👋 Hey there! Thanks for trying out Scout for LoL! Need any help getting set up? ` +
           `Open the Scout dashboard to track more players, or check out the documentation: ` +
-          `${GETTING_STARTED}` +
+          GETTING_STARTED +
           DM_FOOTER,
         context: `${profile.subCount.toString()} sub(s), last ${daysSince(profile.lastSubDate).toString()}d ago`,
       });
@@ -255,13 +257,10 @@ async function buildOutreachGroups(): Promise<OutreachGroup[]> {
   // This includes users who only created comps with zero subs
   const groupE: OutreachGroup = { name: "E: Ghost Guild Owners", users: [] };
 
-  const dbGuildIds = new Set(
-    (
-      await prisma.subscription.groupBy({
-        by: ["serverId"],
-      })
-    ).map((g) => g.serverId),
-  );
+  const subscriptionGuilds = await prisma.subscription.groupBy({
+    by: ["serverId"],
+  });
+  const dbGuildIds = new Set(subscriptionGuilds.map((g) => g.serverId));
 
   for (const [, guild] of client.guilds.cache) {
     if (dbGuildIds.has(DiscordGuildIdSchema.parse(guild.id))) continue;
@@ -304,7 +303,9 @@ async function main(): Promise<void> {
   if (!client.isReady()) {
     logger.info("[Outreach] Waiting for Discord client to be ready...");
     await new Promise<void>((resolve) => {
-      client.once("ready", () => resolve());
+      client.once("ready", () => {
+        resolve();
+      });
     });
   }
 
@@ -329,7 +330,7 @@ async function main(): Promise<void> {
       const isTargeted =
         ONLY_USER === undefined || user.discordId === ONLY_USER;
       logger.info(`  ${user.discordId} — ${user.context}`);
-      logger.info(`  Message: ${user.message.substring(0, 100)}...`);
+      logger.info(`  Message: ${user.message.slice(0, 100)}...`);
 
       if (!isTargeted) {
         logger.info(`  ⏭️  Skipped (not targeted)`);

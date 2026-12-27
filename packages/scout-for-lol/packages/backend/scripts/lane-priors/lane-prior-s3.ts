@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { type RawMatch } from "@scout-for-lol/data/index.ts";
+import type { RawMatch } from "@scout-for-lol/data/index.ts";
 import {
   createRawMatchS3Source,
   RawMatchS3ConfigSchema,
   type RawMatchS3Config,
-} from "../s3/raw-match-s3.ts";
+} from "#scripts/s3/raw-match-s3.ts";
 
 export const LanePriorS3ConfigSchema = RawMatchS3ConfigSchema.extend({
   queueIds: z.array(z.number().int().positive()).min(1),

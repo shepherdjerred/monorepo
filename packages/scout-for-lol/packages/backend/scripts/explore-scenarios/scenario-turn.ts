@@ -101,7 +101,7 @@ async function judgeTurn(input: {
     try {
       const result = await generateText({
         model: input.runtime.languageModel(EXPLORE_JUDGE_MODEL),
-        system: scenarioJudgeSystemPrompt(),
+        instructions: scenarioJudgeSystemPrompt(),
         prompt: input.prompt,
         output: Output.object({ schema: ScenarioJudgementSchema }),
         ...input.runtime.callOptions({

@@ -75,7 +75,9 @@ function loadSkillToolFor(entry: ExploreCapabilityCase) {
     skills: enabledExploreSkills(skillOptionsFor(entry)),
     context: { surface: "web" },
     track: async (_toolName, work) => await work(),
-    onLoaded: () => undefined,
+    onLoaded: () => {
+      /* Capability eval does not record loaded skills. */
+    },
   });
 }
 
@@ -103,7 +105,7 @@ async function answerOnce(
 ): Promise<string> {
   const result = await generateText({
     model: runtime.languageModel(EXPLORE_CAPABILITY_EVAL_MODEL),
-    system: instructionsFor(entry),
+    instructions: instructionsFor(entry),
     prompt: entry.question,
     tools: { load_skill: loadSkillToolFor(entry) },
     // One step to load a skill, one to answer with it, and slack for a model

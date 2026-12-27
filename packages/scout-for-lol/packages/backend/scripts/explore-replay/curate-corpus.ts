@@ -75,7 +75,7 @@ function turnSurface(
   const surfaces = new Set<ExploreSurface>();
   for (const run of own) {
     const parsed = ExploreDurablePayloadSchema.safeParse(
-      JSON.parse(run.payload) as unknown,
+      JSON.parse(run.payload),
     );
     if (!parsed.success) {
       return { ok: false, reason: "its durable run payload is unreadable" };
@@ -185,9 +185,9 @@ export async function curateCorpus(input: {
       continue;
     }
     if (
-      turns.length < input.minTurns ||
       guildSource === null ||
-      conversationSurface === null
+      conversationSurface === null ||
+      turns.length < input.minTurns
     ) {
       continue;
     }

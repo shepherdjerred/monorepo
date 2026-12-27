@@ -52,8 +52,6 @@ const values = CliValuesSchema.parse(
   parseShowcaseCliValues(Bun.argv.slice(2), CliFlagNameSchema),
 );
 
-const MetadataSchema = z.record(z.string(), z.string());
-
 type ImageCandidate = {
   key: string;
   dataKey: string;
@@ -123,7 +121,7 @@ async function objectMetadata(params: {
       Key: params.key,
     }),
   );
-  const metadata = MetadataSchema.parse(response.Metadata ?? {});
+  const metadata = response.Metadata ?? {};
   await response.Body?.transformToWebStream().cancel();
   return new Map(
     Object.entries(metadata).map(([key, value]) => [key.toLowerCase(), value]),
@@ -161,7 +159,8 @@ async function discoverImageCandidates(params: {
   wantedCombos: Set<string>;
   maxHead: number;
 }): Promise<{ candidates: ImageCandidate[]; headCount: number }> {
-  const keys = (await listKeys(params))
+  const allKeys = await listKeys(params);
+  const keys = allKeys
     .filter((candidate) => candidate.endsWith(params.imageSuffix))
     .toSorted((left, right) => right.localeCompare(left));
 
@@ -803,12 +802,12 @@ const client = createS3Client();
 const postPrefix = values["post-prefix"] ?? "games/";
 const prematchPrefix = values["prematch-prefix"] ?? "prematch/";
 const leaderboardPrefix = values["leaderboard-prefix"] ?? "leaderboards/";
-const maxHead = z.coerce
+const parsedMaxHead = z.coerce
   .number()
   .int()
   .positive()
-  .catch(DEFAULT_MAX_HEAD)
-  .parse(values["max-head"] ?? DEFAULT_MAX_HEAD);
+  .safeParse(values["max-head"] ?? DEFAULT_MAX_HEAD);
+const maxHead = parsedMaxHead.success ? parsedMaxHead.data : DEFAULT_MAX_HEAD;
 
 /**
  * Combos verified not to exist in the bucket, excluded so the scan can still

@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { optionalFlagValue, requiredFlagValue } from "../cli-flags.ts";
-
-const RawArgsSchema = z.array(z.string());
+import { optionalFlagValue, requiredFlagValue } from "#scripts/cli-flags.ts";
 
 function parseQueueIds(raw: string): number[] {
   const ids = raw.split(",").map((value) => Number(value.trim()));
@@ -20,7 +18,7 @@ export const LanePriorCliConfigSchema = z.strictObject({
   queueIds: z.array(z.number().int().positive()).min(1),
   output: z.string().min(1),
   awsProfile: z.string().min(1).optional(),
-  endpointUrl: z.string().url().optional(),
+  endpointUrl: z.url().optional(),
 });
 
 export type LanePriorCliConfig = z.infer<typeof LanePriorCliConfigSchema>;
@@ -49,12 +47,12 @@ function readBaseLanePriorArgs(args: readonly string[]) {
 }
 
 export function parseLanePriorCliConfig(): LanePriorCliConfig {
-  const args = RawArgsSchema.parse(Bun.argv.slice(2));
+  const args = Bun.argv.slice(2);
   return LanePriorCliConfigSchema.parse(readBaseLanePriorArgs(args));
 }
 
 export function parseLanePriorEvalCliConfig(): LanePriorEvalCliConfig {
-  const args = RawArgsSchema.parse(Bun.argv.slice(2));
+  const args = Bun.argv.slice(2);
   return LanePriorEvalCliConfigSchema.parse({
     ...readBaseLanePriorArgs(args),
     sampleSize: Number(requiredFlagValue(args, "--sample-size")),

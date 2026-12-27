@@ -132,7 +132,7 @@ async function exploreRunFacts(): Promise<
   });
   return runs.flatMap((run) => {
     const parsed = ExploreDurablePayloadSchema.safeParse(
-      JSON.parse(run.payload) as unknown,
+      JSON.parse(run.payload),
     );
     if (!parsed.success) return [];
     return parsed.data.guildIds.map((guildId) => ({

@@ -119,7 +119,7 @@ async function observeOnce(
 ): Promise<JudgeObservation> {
   const result = await generateText({
     model: runtime.languageModel(EXPLORE_JUDGE_MODEL),
-    system: judgeSystemPrompt(),
+    instructions: judgeSystemPrompt(),
     prompt: judgeUserPrompt({
       question: questionFrom(record),
       answer: record.candidate.answer,
@@ -258,8 +258,7 @@ function parseArgs(args: readonly string[]): {
   readonly bundleDir: string;
   readonly concurrency: number;
 } {
-  const positional = args.filter((entry) => !entry.startsWith("--"));
-  const bundleDir = positional[0];
+  const bundleDir = args.find((entry) => !entry.startsWith("--"));
   if (bundleDir === undefined) {
     throw new Error("A bundle directory is required.");
   }
@@ -292,9 +291,8 @@ async function main(): Promise<void> {
     await Bun.file(path.join(bundleDir, "manifest.json")).json(),
   );
   const caseDir = path.join(bundleDir, "cases");
-  const files = (await readdir(caseDir))
-    .filter((name) => name.endsWith(".json"))
-    .toSorted();
+  const caseEntries = await readdir(caseDir);
+  const files = caseEntries.filter((name) => name.endsWith(".json")).toSorted();
   const records: CaseFile[] = [];
   for (const file of files) {
     records.push(

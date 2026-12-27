@@ -120,8 +120,8 @@ function realIdentities(bundle: ClientBundle): Identity[] {
               entry.player.gameName,
               entry.player.riotIdGameName,
               entry.player.summonerName,
-            ].filter(
-              (name): name is string => name !== undefined && name !== "",
+            ].flatMap((name) =>
+              name !== undefined && name !== "" ? [name] : [],
             ),
           ),
         ],
@@ -219,7 +219,7 @@ export function assertRedacted(
       throw new Error("a real summoner id survived redaction");
     }
   }
-  if (/\b[A-Za-z0-9_-]{78}\b/.test(text)) {
+  if (/\b[\w-]{78}\b/.test(text)) {
     throw new Error("a 78-character PUUID-shaped value survived redaction");
   }
 }
@@ -252,14 +252,12 @@ export function redactClientBundle(rawBundle: unknown): PostgameFixture {
   return fixture;
 }
 
-const RawArgsSchema = z.array(z.string());
-
 function optionalFlagValue(
   args: readonly string[],
   flag: string,
 ): string | undefined {
-  const position = args.findIndex((arg) => arg === flag);
-  if (position < 0) {
+  const position = args.indexOf(flag);
+  if (position === -1) {
     return undefined;
   }
   const next = args.at(position + 1);
@@ -325,7 +323,7 @@ async function readBundle(
 }
 
 async function main(): Promise<void> {
-  const args = RawArgsSchema.parse(Bun.argv.slice(2));
+  const args = Bun.argv.slice(2);
   const config = FixtureCliConfigSchema.parse({
     bucket: requiredFlagValue(args, "--bucket"),
     matchId: requiredFlagValue(args, "--match-id"),

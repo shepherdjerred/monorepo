@@ -8,12 +8,7 @@ import {
 } from "@scout-for-lol/data/index.ts";
 import { optionalFlagValue, requiredFlagValue } from "./cli-flags.ts";
 import { collectQueueActivity } from "./s3/queue-activity-s3.ts";
-// riot-patch.ts is a data-package script (not part of the package's src export
-// surface), so it is referenced by path. This CLI is not in the ESLint `src`
-// scope; keep it byte-clean for prettier/typecheck.
-import { fetchPatches } from "../../data/scripts/riot-patch.ts";
-
-const RawArgsSchema = z.array(z.string());
+import { fetchPatches } from "@scout-for-lol/data/riot-patch";
 
 /**
  * Four weeks, one day above `MIN_DRIFT_LOOKBACK_DAYS`. Keep this in step with
@@ -37,13 +32,13 @@ const CliConfigSchema = z.strictObject({
   dryRun: z.boolean(),
   reportPath: z.string().min(1).optional(),
   awsProfile: z.string().min(1).optional(),
-  endpointUrl: z.string().url().optional(),
+  endpointUrl: z.url().optional(),
 });
 
 type CliConfig = z.infer<typeof CliConfigSchema>;
 
 function parseCliConfig(): CliConfig {
-  const args = RawArgsSchema.parse(Bun.argv.slice(2));
+  const args = Bun.argv.slice(2);
   const lookbackRaw = optionalFlagValue(args, "--lookback-days");
   return CliConfigSchema.parse({
     bucket: requiredFlagValue(args, "--bucket"),

@@ -173,7 +173,6 @@ export function staleExemptionErrors(
  */
 export const lintPathListAllowlist: ReadonlySet<string> = new Set(
   `
-packages/scout-for-lol/packages/backend
 packages/scout-for-lol/packages/data
 `
     .trim()

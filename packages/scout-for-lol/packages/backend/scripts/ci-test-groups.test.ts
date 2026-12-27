@@ -103,7 +103,7 @@ async function readGroups(): Promise<Groups> {
 }
 
 const IMPORT_SPECIFIER =
-  /(?:from\s+|import\s*\(\s*|import\s+|mock\s*\(\s*|importActual\s*(?:<[^>]*>)?\s*\(\s*)["']([^"']+)["']/gu;
+  /(?:from\s+|import\s*\(\s*|import\s+|mock\s*\(\s*|importActual(?:\s*<[^>]*>)?\s*\(\s*)["']([^"']+)["']/gu;
 
 type ImportGraph = ReadonlyMap<string, readonly string[]>;
 
@@ -348,9 +348,8 @@ describe("backend CI test groups", () => {
       ...(await scan("scripts/**/*.ts")),
     ].filter((file) => file !== "scripts/ci-test-groups.test.ts");
     for (const file of files) {
-      const lines = (
-        await Bun.file(path.join(backendDirectory, file)).text()
-      ).split("\n");
+      const content = await Bun.file(path.join(backendDirectory, file)).text();
+      const lines = content.split("\n");
       lines.forEach((line, index) => {
         const code = line.trimStart();
         if (code.startsWith("*") || code.startsWith("//")) return;
