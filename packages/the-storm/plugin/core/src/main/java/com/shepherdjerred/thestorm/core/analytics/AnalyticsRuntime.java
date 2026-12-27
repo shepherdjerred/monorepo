@@ -7,7 +7,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +25,8 @@ public final class AnalyticsRuntime implements ProductAnalytics, AutoCloseable {
   private volatile boolean stopped;
   private final Map<UUID, Mode> modes = new ConcurrentHashMap<>();
   private final Set<UUID> away = ConcurrentHashMap.newKeySet();
+  private final CopyOnWriteArrayList<BiConsumer<UUID, Action>> observers =
+      new CopyOnWriteArrayList<>();
 
   public AnalyticsRuntime(StormDatabase database, InstantSource time, ComponentLogger logger) {
     this.database = database;
@@ -75,6 +79,15 @@ public final class AnalyticsRuntime implements ProductAnalytics, AutoCloseable {
   public void interaction(UUID player, Action action) {
     var current = book;
     if (current != null) current.interaction(player, action);
+    for (var observer : observers) {
+      observer.accept(player, action);
+    }
+  }
+
+  @Override
+  public Runnable observeInteractions(BiConsumer<UUID, Action> observer) {
+    observers.add(observer);
+    return () -> observers.remove(observer);
   }
 
   @Override
@@ -103,6 +116,7 @@ public final class AnalyticsRuntime implements ProductAnalytics, AutoCloseable {
   @Override
   public void close() {
     stopped = true;
+    observers.clear();
     var current = book;
     book = null;
     if (current != null) current.stop();

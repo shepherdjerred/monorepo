@@ -21,10 +21,6 @@ import {
   WorldBucketSchema,
 } from "./contract.ts";
 import {
-  AdvancementNamespaceSchema,
-  AdvancementTabSchema,
-  ArenaRunModeSchema,
-  ArenaRunPlayerSchema,
   DomainSnapshotsSchema,
   EconomySummarySnapshotSchema,
   PlayerArenaDetailSnapshotSchema,
@@ -34,11 +30,17 @@ import {
   PlayerRwfDetailSnapshotSchema,
   PlayerVanillaStatsSchema,
   PlayerWorldExtrasSchema,
-  RwfMatchPlayerSchema,
   ServerHealthSnapshotSchema,
-  ShardOutcomeSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
+import {
+  AdvancementUnlockedEventSchema,
+  ArenaRunCompletedEventSchema,
+  RwfMatchCompletedEventSchema,
+  ShardUpgradeEventSchema,
+  FeatureActionEventSchema,
+  InsightsSnapshotEventSchema,
+} from "./ingest-gameplay.ts";
 import {
   ProtectionDenialsEventSchema,
   WorldChangeEventSchema,
@@ -133,63 +135,6 @@ export const ConnectionBounceEventSchema = z.strictObject({
   // Optional so storm-stats can deploy before plugins that send them.
   kickCause: z.string().min(1).max(64).nullable().optional(),
   context: ConnectionBounceContextSchema.nullable().optional(),
-});
-
-export const RwfMatchCompletedEventSchema = z.strictObject({
-  type: z.literal("rwf_match_completed"),
-  eventId: UuidSchema,
-  occurredAt: IsoTimestampSchema,
-  matchId: z.string().min(1).max(128),
-  mapId: z.string().min(1).max(80),
-  startedAt: IsoTimestampSchema,
-  endedAt: IsoTimestampSchema,
-  durationMs: NonNegativeMsSchema,
-  winnerTeam: z.string().min(1).max(32).nullable(),
-  endReason: z.string().min(1).max(64),
-  humansCount: NonNegIntSchema,
-  botsCount: NonNegIntSchema,
-  players: z.array(RwfMatchPlayerSchema).max(64),
-});
-
-export const ArenaRunCompletedEventSchema = z.strictObject({
-  type: z.literal("arena_run_completed"),
-  eventId: UuidSchema,
-  occurredAt: IsoTimestampSchema,
-  runId: z.string().min(1).max(128),
-  arenaId: z.string().min(1).max(80),
-  mode: ArenaRunModeSchema,
-  startedAt: IsoTimestampSchema,
-  endedAt: IsoTimestampSchema,
-  wavesCleared: NonNegIntSchema,
-  victory: z.boolean(),
-  ominousTier: NonNegIntSchema,
-  players: z.array(ArenaRunPlayerSchema).max(64),
-});
-
-export const ShardUpgradeEventSchema = z.strictObject({
-  type: z.literal("shard_upgrade"),
-  eventId: UuidSchema,
-  occurredAt: IsoTimestampSchema,
-  playerUuid: PlayerUuidSchema,
-  playerName: BoundedNameSchema,
-  itemMaterial: z.string().min(1).max(80),
-  fromTier: NonNegIntSchema,
-  toTier: NonNegIntSchema,
-  outcome: ShardOutcomeSchema,
-  shardsSpent: NonNegIntSchema,
-  world: WorldBucketSchema,
-});
-
-export const AdvancementUnlockedEventSchema = z.strictObject({
-  type: z.literal("advancement_unlocked"),
-  eventId: UuidSchema,
-  occurredAt: IsoTimestampSchema,
-  playerUuid: PlayerUuidSchema,
-  playerName: BoundedNameSchema,
-  advancementKey: z.string().min(1).max(160),
-  namespace: AdvancementNamespaceSchema,
-  tab: AdvancementTabSchema,
-  title: z.string().min(1).max(120),
 });
 
 export const StaffEvidenceEventSchema = z.strictObject({
@@ -341,6 +286,8 @@ export const IngestEventSchema = z.discriminatedUnion("type", [
   StaffModerationChunkEventSchema,
   WorldChangeEventSchema,
   ProtectionDenialsEventSchema,
+  FeatureActionEventSchema,
+  InsightsSnapshotEventSchema,
 ]);
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
 

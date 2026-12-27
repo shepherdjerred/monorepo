@@ -129,7 +129,7 @@ export function RwfTabPanel({
 
       <RwfCareerLeaderboard data={data} />
 
-      <RwfRecentMatchesPanel matches={data.rwfRecentMatches} />
+      <RwfRecentMatchesPanel data={data} />
 
       <div className="grid-2">
         <div className="panel">

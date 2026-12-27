@@ -1,3 +1,8 @@
+import { NoticePage } from "./notice-page.tsx";
+import {
+  StaffRoute,
+  StaffRestrictedNotice,
+} from "./views/staff/staff-route.tsx";
 import { ShieldAlert } from "lucide-react";
 import {
   ServerOverviewResponseSchema,
@@ -5,7 +10,6 @@ import {
   type ServerOverviewResponse,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { staticPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { useApiQuery, ViewerRoleContext } from "./api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -16,7 +20,6 @@ import {
   buildRouteHref,
   navigate,
   playerProfilePath,
-  setPageDocumentTitle,
   useRoute,
   type AppRoute,
 } from "./router.ts";
@@ -32,6 +35,7 @@ import {
   type SectionLink,
 } from "./sections.ts";
 import { ActivityView } from "./views/activity-view.tsx";
+import { ExploreView } from "./views/explore/explore-view.tsx";
 import { EconomyView } from "./views/domains/economy-view.tsx";
 import { MinigamesView } from "./views/domains/minigames-view.tsx";
 import { ProgressionView } from "./views/domains/progression-view.tsx";
@@ -40,9 +44,6 @@ import { OverviewView } from "./views/overview-view.tsx";
 import { PlayerProfileView } from "./views/player-profile-view.tsx";
 import { PlayersView } from "./views/players-view.tsx";
 import { PvpView } from "./views/pvp-view.tsx";
-import { StaffBouncesView } from "./views/staff-bounces-view.tsx";
-import { StaffNetworkView } from "./views/staff-network-view.tsx";
-import { StaffQueryView } from "./views/staff-query-view.tsx";
 import { ModerationView, useForumViewer } from "./views/moderation-view.tsx";
 import {
   PageHeader,
@@ -276,9 +277,11 @@ function ActiveRouteView({
 }) {
   switch (route.kind) {
     case "overview":
-      return <OverviewView />;
+      return <OverviewView search={route.search} />;
     case "activity":
       return <ActivityView />;
+    case "explore":
+      return <ExploreView search={route.search} />;
     case "players":
       return <PlayersView queryParams={route.query} viewerRole={viewerRole} />;
     case "player":
@@ -339,29 +342,27 @@ function ActiveRouteView({
       return (
         <ServerHealthView
           window={route.window}
+          at={route.at}
           onWindowChange={(nextWindow) => {
-            navigate(buildRouteHref({ kind: "server", window: nextWindow }), {
-              replace: true,
-              preserveScroll: true,
-            });
+            navigate(
+              buildRouteHref({
+                kind: "server",
+                window: nextWindow,
+                at: route.at,
+              }),
+              {
+                replace: true,
+                preserveScroll: true,
+              },
+            );
           }}
         />
       );
     case "staff-network":
-      return viewerRole === "staff" ? (
-        <StaffNetworkView />
-      ) : (
-        <StaffRestrictedNotice />
-      );
     case "staff-bounces":
-      return viewerRole === "staff" ? (
-        <StaffBouncesView />
-      ) : (
-        <StaffRestrictedNotice />
-      );
     case "staff-query":
       return viewerRole === "staff" ? (
-        <StaffQueryView filters={route.filters} />
+        <StaffRoute route={route} />
       ) : (
         <StaffRestrictedNotice />
       );
@@ -376,48 +377,4 @@ function ActiveRouteView({
         </NoticePage>
       );
   }
-}
-
-function StaffRestrictedNotice() {
-  // The public listener answers staff paths as 404s; keep the staff page's
-  // name out of the tab after a client-side navigation here too.
-  useEffect(() => {
-    setPageDocumentTitle(staticPageTitle("not-found"));
-  }, []);
-  return (
-    <NoticePage
-      title="Staff Tailnet View Restricted"
-      linkLabel="Return to Public Overview"
-    >
-      This page is available exclusively on the Tailscale staff listener.
-    </NoticePage>
-  );
-}
-
-function NoticePage({
-  title,
-  linkLabel,
-  primary = false,
-  children,
-}: {
-  readonly title: string;
-  readonly linkLabel: string;
-  readonly primary?: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="stack-lg">
-      <PageHeader>
-        <h1 id="page-heading" tabIndex={-1}>
-          {title}
-        </h1>
-      </PageHeader>
-      <p className="block-message">{children}</p>
-      <p className="form-actions">
-        <SpaLink href="/" className={primary ? "btn btn-primary" : "btn"}>
-          {linkLabel}
-        </SpaLink>
-      </p>
-    </div>
-  );
 }

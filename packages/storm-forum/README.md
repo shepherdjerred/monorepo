@@ -394,6 +394,15 @@ injected into native mail/CAPTCHA options in memory, never stored in `xf_option`
 Players can open **Link Minecraft** from their forum account menu and redeem the
 one-time code with `/forum link <code>`. The code expires after ten minutes.
 The forum stores the verified UUID for Stats and the verified name for LiveMap.
+Stats uses the signed-in viewer’s link to offer **My stats** and **My friends**.
+Each GET to `/storm-stats/social` resolves the current verified link again,
+including for moderators. The forum selects the UUID for the internal
+Stats owner listener on port 7423. The browser sends no player identifier.
+The response is private and uncached. It contains the player's current mutual
+friends and their shared time in known worlds over the last 30 days.
+If the friendship snapshot is missing or over ten minutes old, the forum
+reports that the list is unavailable.
+
 The `storm-forum-minecraft` 1Password item supplies
 `STORM_FORUM_MINECRAFT_LINK_TOKEN` to the Paper server and forum web container.
 Only the Minecraft workload can reach the account-linking listener on port 8083. The separate public announcement feed returns the latest guest-visible

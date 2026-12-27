@@ -167,16 +167,34 @@ export function findNearestXIndex(
   if (xCoords.length <= 1) {
     return 0;
   }
-  let bestIdx = 0;
-  let bestDist = Math.abs((xCoords[0] ?? targetX) - targetX);
-  for (let i = 1; i < xCoords.length; i += 1) {
-    const dist = Math.abs((xCoords[i] ?? targetX) - targetX);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestIdx = i;
-    }
+  let low = 0;
+  let high = xCoords.length - 1;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if ((xCoords[middle] ?? targetX) < targetX) low = middle + 1;
+    else high = middle;
   }
-  return bestIdx;
+  const previous = xCoords[low - 1];
+  const current = xCoords[low];
+  return previous !== undefined &&
+    current !== undefined &&
+    targetX - previous <= current - targetX
+    ? low - 1
+    : low;
+}
+
+export function sampleHighlights(points: readonly ServerHealthSamplePoint[]) {
+  const first = points[0];
+  if (first === undefined) return null;
+  let lowTps = first;
+  let peakPlayers = first;
+  let peakEntities = first;
+  for (const point of points) {
+    if (point.tps1m <= lowTps.tps1m) lowTps = point;
+    if (point.onlinePlayers >= peakPlayers.onlinePlayers) peakPlayers = point;
+    if (point.entities >= peakEntities.entities) peakEntities = point;
+  }
+  return { lowTps, peakPlayers, peakEntities };
 }
 
 export function buildSeriesCoords(

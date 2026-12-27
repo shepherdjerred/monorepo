@@ -10,7 +10,12 @@ function columnNamesFor(db: Database, table: string): Set<string> {
   return new Set(cols.map((col) => col.name));
 }
 
-export function migratePlayerGameplayColumns(db: Database): void {
+export function migrateLegacyColumns(db: Database): void {
+  migratePlayerGameplayColumns(db);
+  migrateV3Columns(db);
+}
+
+function migratePlayerGameplayColumns(db: Database): void {
   const names = columnNamesFor(db, "player_gameplay");
 
   if (names.has("coins") && !names.has("crystals")) {
@@ -34,7 +39,7 @@ export function migratePlayerGameplayColumns(db: Database): void {
   );
 }
 
-export function migrateV3Columns(db: Database): void {
+function migrateV3Columns(db: Database): void {
   if (!columnNamesFor(db, "players").has("skin_texture_hash")) {
     db.run("ALTER TABLE players ADD COLUMN skin_texture_hash TEXT;");
   }

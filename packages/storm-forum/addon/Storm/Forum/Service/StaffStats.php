@@ -8,6 +8,16 @@ namespace Storm\Forum\Service;
 final class StaffStats
 {
     private const BASE = 'http://storm-stats-admin.storm-stats.svc.cluster.local:7421';
+    private const OWNER_BASE = 'http://storm-stats-owner.storm-stats.svc.cluster.local:7423';
+
+    /** @return array{status: 200, data: array<array-key, mixed>}|array{status: 404|503} */
+    public static function fetchSocial(string $linkedUuid): array
+    {
+        if (preg_match('/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/D', $linkedUuid) !== 1) {
+            throw new \InvalidArgumentException('Invalid linked player UUID');
+        }
+        return self::getJson(self::OWNER_BASE . '/api/owner/social/' . strtolower($linkedUuid));
+    }
 
     public static function playerPath(string $player): ?string
     {
@@ -37,11 +47,17 @@ final class StaffStats
             && !$isEvidence) {
             throw new \InvalidArgumentException('Unsupported staff stats route');
         }
+        return self::getJson(self::BASE . $path);
+    }
+
+    /** @return array{status: 200, data: array<array-key, mixed>}|array{status: 404|503} */
+    private static function getJson(string $url): array
+    {
         $context = stream_context_create(['http' => [
             'method' => 'GET', 'timeout' => 5, 'follow_location' => 0,
             'ignore_errors' => true, 'header' => "Accept: application/json\r\n",
         ]]);
-        $body = @file_get_contents(self::BASE . $path, false, $context, 0, 2097153);
+        $body = @file_get_contents($url, false, $context, 0, 2097153);
         $status = $http_response_header[0] ?? '';
         if (preg_match('#\AHTTP/\S+ 404(?: |$)#', $status)) {
             return ['status' => 404];

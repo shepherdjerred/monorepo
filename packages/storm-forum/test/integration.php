@@ -88,6 +88,16 @@ foreach ([$guest, $author] as $visitor) {
     $denied = XF::asVisitor($visitor, fn() => $statsController->actionOverview());
     $check($denied->getResponseCode() === 403, 'Non-staff request was not forbidden');
 }
+foreach ([$guest, $author, $staff] as $visitor) {
+    if ($visitor === null) {
+        throw new RuntimeException('Missing visitor fixture');
+    }
+    $viewer = XF::asVisitor($visitor, fn() => $statsController->actionViewer());
+    $payload = $viewer->getParam('data');
+    $check(is_array($payload) && array_key_exists('linkedPlayer', $payload) && $payload['linkedPlayer'] === null, 'Unexpected linked player');
+    $denied = XF::asVisitor($visitor, fn() => $statsController->actionSocial());
+    $check($denied->getResponseCode() === 403, 'Unlinked viewer could read private social data');
+}
 $viewer = XF::asVisitor($staff, fn() => $statsController->actionViewer());
 $check($viewer->getParam('data')['canView'] && $viewer->getParam('data')['viewer']['id'] === $staff->user_id, 'Staff viewer lost native identity or permission');
 $deniedPath = false;

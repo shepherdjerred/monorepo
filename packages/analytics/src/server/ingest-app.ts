@@ -271,6 +271,32 @@ export function createIngestApp(deps: IngestAppDeps): Hono {
   app.use(secureHeaders({ crossOriginResourcePolicy: false }));
   app.get("/healthz", (c) => c.text("ok", 200));
 
+  // One query per cache interval, independent of callers, dates or query strings.
+  let landing:
+    | {
+        until: number;
+        data: ReturnType<AnalyticsRepository["getStormLandingDays"]>;
+      }
+    | undefined;
+  app.get("/storm/landing-days", async (c) => {
+    const now = runtime.now();
+    if (landing === undefined || landing.until <= now.getTime()) {
+      landing = {
+        until: now.getTime() + 300_000,
+        data: runtime.repo.getStormLandingDays(now),
+      };
+    }
+    const pending = landing;
+    try {
+      const days = await pending.data;
+      c.header("Cache-Control", "public, max-age=60");
+      return c.json({ days }, 200);
+    } catch (error) {
+      if (landing === pending) landing = undefined;
+      throw error;
+    }
+  });
+
   app.get("/t.js", async (c) => {
     const { body, etag } = await resolveTrackerBundle(deps);
     const headers = {

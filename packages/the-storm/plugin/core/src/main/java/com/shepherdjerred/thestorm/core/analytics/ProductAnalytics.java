@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.core.analytics;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /** Typed, non-blocking product instrumentation. Calls may arrive from asynchronous chat. */
 public interface ProductAnalytics {
@@ -61,6 +62,14 @@ public interface ProductAnalytics {
 
   /** One authoritative accepted interaction, never a command attempt or automatic reward. */
   void interaction(UUID player, Action action);
+
+  /**
+   * Observe accepted actions without forwarding any product analytics identifiers or properties.
+   * The callback must be thread-safe and non-blocking. Run the returned handle to unsubscribe.
+   */
+  default Runnable observeInteractions(BiConsumer<UUID, Action> observer) {
+    return () -> {};
+  }
 
   /**
    * A named game event a player caused, sent under its own analytics event name. Properties are

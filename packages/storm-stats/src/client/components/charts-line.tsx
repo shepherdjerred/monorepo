@@ -1,4 +1,7 @@
-import { useCallback, useState } from "react";
+import { SpaLink } from "./spa-link.tsx";
+import { useState } from "react";
+import { tickAnchor, useChartWidth } from "./chart-layout.ts";
+import { dayPath, type DayMetric } from "./calendar-heatmap-point.ts";
 import type { DailyActivityPoint } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   formatCalendarDayLabel,
@@ -8,10 +11,6 @@ import {
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { ResponsiveTable } from "./sortable-table.tsx";
 
-/* The SVG is drawn at its rendered width (one viewBox unit = one CSS pixel),
-   so axis labels keep their font size instead of shrinking with the chart. */
-const DEFAULT_SVG_WIDTH = 760;
-const MIN_SVG_WIDTH = 240;
 const SVG_HEIGHT = 220;
 const PAD_LEFT = 46;
 const PAD_RIGHT = 14;
@@ -27,37 +26,6 @@ const SERIES_PRIMARY = "var(--accent)";
 const SERIES_SECONDARY = "var(--text-emphasized)";
 
 const Y_GRID_RATIOS = [0, 0.5, 1] as const;
-
-export function useChartWidth(): readonly [
-  (node: HTMLDivElement | null) => (() => void) | undefined,
-  number,
-] {
-  const [width, setWidth] = useState(DEFAULT_SVG_WIDTH);
-  const ref = useCallback((node: HTMLDivElement | null) => {
-    if (node === null) {
-      return;
-    }
-    const observer = new ResizeObserver((entries) => {
-      const measured = entries[0]?.contentRect.width ?? DEFAULT_SVG_WIDTH;
-      setWidth(Math.max(MIN_SVG_WIDTH, Math.round(measured)));
-    });
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-  return [ref, width] as const;
-}
-
-export function tickAnchor(
-  index: number,
-  count: number,
-): "start" | "middle" | "end" {
-  if (index === 0) {
-    return "start";
-  }
-  return index === count - 1 ? "end" : "middle";
-}
 
 function ChartCaption({
   caption,
@@ -165,7 +133,9 @@ export function DailyPlayersChart({
 
       {selected === undefined ? null : (
         <div className="chart-readout">
-          <strong>{formatCalendarDayLabel(selected.day)}</strong>
+          <SpaLink href={dayPath(selected.day, "players")}>
+            {formatCalendarDayLabel(selected.day)} · Explore day ›
+          </SpaLink>
           <span>
             <strong>{formatInt(selected.uniquePlayers)}</strong> unique (
             {formatInt(selected.returningPlayers)} returning ·{" "}
@@ -201,7 +171,7 @@ export function DailyPlayersChart({
             return (
               <g
                 key={point.day}
-                onMouseEnter={() => {
+                onPointerEnter={() => {
                   setActiveIndex(index);
                 }}
               >
@@ -257,7 +227,11 @@ export function DailyPlayersChart({
         </svg>
       </div>
 
-      <DailyTabularSummary points={points} caption={`${caption} (table)`} />
+      <DailyTabularSummary
+        metric="players"
+        points={points}
+        caption={`${caption} (table)`}
+      />
     </figure>
   );
 }
@@ -315,7 +289,9 @@ export function DailyPlaytimeChart({
 
       {selected === undefined ? null : (
         <div className="chart-readout">
-          <strong>{formatCalendarDayLabel(selected.day)}</strong>
+          <SpaLink href={dayPath(selected.day, "activeHours")}>
+            {formatCalendarDayLabel(selected.day)} · Explore day ›
+          </SpaLink>
           <span>
             <strong>{formatHours(selected.activeHours)}</strong> active /{" "}
             <strong>{formatHours(selected.connectedHours)}</strong> connected
@@ -363,7 +339,7 @@ export function DailyPlaytimeChart({
                 width={slotW}
                 height={PLOT_HEIGHT}
                 fill="transparent"
-                onMouseEnter={() => {
+                onPointerEnter={() => {
                   setActiveIndex(index);
                 }}
               />
@@ -372,7 +348,11 @@ export function DailyPlaytimeChart({
         </svg>
       </div>
 
-      <DailyTabularSummary points={points} caption={`${caption} (table)`} />
+      <DailyTabularSummary
+        metric="activeHours"
+        points={points}
+        caption={`${caption} (table)`}
+      />
     </figure>
   );
 }
@@ -380,7 +360,9 @@ export function DailyPlaytimeChart({
 function DailyTabularSummary({
   points,
   caption,
+  metric,
 }: {
+  readonly metric: DayMetric;
   readonly points: readonly DailyActivityPoint[];
   readonly caption: string;
 }) {
@@ -418,7 +400,9 @@ function DailyTabularSummary({
           <tbody>
             {recentSlice.map((row) => (
               <tr key={row.day}>
-                <th scope="row">{row.day}</th>
+                <th scope="row">
+                  <SpaLink href={dayPath(row.day, metric)}>{row.day}</SpaLink>
+                </th>
                 <td data-label="Unique" className="num-col">
                   {formatInt(row.uniquePlayers)}
                 </td>

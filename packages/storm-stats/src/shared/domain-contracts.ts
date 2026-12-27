@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { LeaderboardPageSchema } from "./minigames.ts";
 import {
+  DayStringSchema,
   IsoTimestampSchema,
   NonNegFloatSchema,
   NonNegIntSchema,
@@ -14,12 +16,12 @@ import {
   RwfBotSnapshotSchema,
   RwfMapSnapshotSchema,
   RwfMatchPlayerSchema,
-  ServerHealthSnapshotSchema,
   ShopMarketSnapshotSchema,
   ShopMerchantSnapshotSchema,
   StargateNetworkSnapshotSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
+import { ServerHealthDetailSchema } from "./health-sample.ts";
 import { simulationSampleFields } from "./simulation-sample-fields.ts";
 import {
   AdvancementFeedItemSchema,
@@ -159,6 +161,34 @@ export type ShopMarketView = z.infer<typeof ShopMarketViewSchema>;
 
 export const EconomyOverviewResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
+  marketCapturedAt: IsoTimestampSchema.nullable(),
+  history: z.strictObject({
+    tradeStart: IsoTimestampSchema.nullable(),
+    tradeThrough: IsoTimestampSchema.nullable(),
+    currentStart: IsoTimestampSchema,
+    previousStart: IsoTimestampSchema,
+    matchedItems: NonNegIntSchema,
+    previousItems: NonNegIntSchema,
+    currentItems: NonNegIntSchema,
+    priceIndex: NonNegFloatSchema.nullable(),
+    sources: z.array(
+      z.strictObject({
+        source: z.enum(["admin", "catalog", "chest"]),
+        trades: NonNegIntSchema,
+        units: NonNegIntSchema,
+        volume: NonNegIntSchema,
+      }),
+    ),
+    wealth: z.array(
+      z.strictObject({
+        day: DayStringSchema,
+        players: NonNegIntSchema,
+        median: NonNegFloatSchema,
+        p90: NonNegIntSchema,
+        topShare: PercentSchema.nullable(),
+      }),
+    ),
+  }),
   supply: z.strictObject({
     totalPlayerCrystals: NonNegIntSchema,
     totalTownCrystals: NonNegIntSchema,
@@ -192,6 +222,14 @@ export type EconomyOverviewResponse = z.infer<
 
 export const MinigamesOverviewResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
+  boards: z
+    .strictObject({
+      rwf: LeaderboardPageSchema,
+      arena: LeaderboardPageSchema,
+      survival: LeaderboardPageSchema,
+      matches: NonNegIntSchema,
+    })
+    .optional(),
   rwfKpis: z.strictObject({
     totalMatches: NonNegIntSchema,
     totalKills: NonNegIntSchema,
@@ -330,12 +368,6 @@ export type RwfMatchDetailResponse = z.infer<
 export const SERVER_HEALTH_WINDOWS = ["24h", "7d", "30d"] as const;
 export type ServerHealthWindow = (typeof SERVER_HEALTH_WINDOWS)[number];
 export const ServerHealthWindowSchema = z.enum(SERVER_HEALTH_WINDOWS);
-
-export const ServerHealthDetailSchema = z.strictObject({
-  ...ServerHealthSnapshotSchema.shape,
-  capturedAt: IsoTimestampSchema,
-});
-export type ServerHealthDetail = z.infer<typeof ServerHealthDetailSchema>;
 
 export const ServerHealthSamplePointSchema = z.strictObject({
   capturedAt: IsoTimestampSchema,

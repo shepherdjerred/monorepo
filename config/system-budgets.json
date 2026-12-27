@@ -732,16 +732,16 @@
     "packages/storm-stats": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 34960,
-        "modules": 144,
-        "transitivePairs": 2178,
-        "edgesPerModule": 4.52,
-        "exports": 897,
+        "sourceLines": 41598,
+        "modules": 194,
+        "transitivePairs": 3873,
+        "edgesPerModule": 4.67,
+        "exports": 1040,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 7
       },
-      "reason": "AI-1305 (leaderboard ranks, find-me jump box, Mob Arena grouped by arena) and AI-1496 (24px link targets). Ranking reuses src/client/sort.ts; no existing find-me component exists so components/find-me.tsx is new; arena/RWF leaderboard tables moved out of minigames-arena-panels.tsx and minigames-rwf-panels.tsx to stay under max-lines. Deleted 398 lines of old inline arena/RWF table markup (-211 in minigames-arena-panels.tsx, -186 in minigames-rwf-panels.tsx); no other domain panels could be deleted because each serves a distinct game mode."
+      "reason": "Direction C requires period comparisons, cohorts, public session and acquisition reports (AI-2451 and AI-2453), owner-only social reads, economy history (AI-2452) and synchronized health samples (AI-2454). The previous overview only supplied fixed windows and the public player API cannot authorize private relationships. The measured baseline covers the added ingest, query, validation and view modules alongside the existing invalid-events quarantine response. We deleted the five static overview cards in favor of shared MetricCards and CompareDays, removed page-local sort accessors for the three minigame boards in favor of server-wide ranking with Find me, and replaced the full ledger and balance row loops with usePagedRows. The remaining growth pays for historical data and the separate authenticated reads."
     },
     "packages/storm-theme": {
       "mode": "growing",

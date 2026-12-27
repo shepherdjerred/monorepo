@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { PlayerUuidSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   StaffModerationResponseSchema,
   type StaffModerationResponse,
@@ -24,6 +25,10 @@ const ForumViewerSchema = z.object({
     .object({ id: z.number().int().positive(), username: z.string() })
     .nullable(),
   canView: z.boolean(),
+  linkedPlayer: z
+    .object({ uuid: PlayerUuidSchema, name: z.string() })
+    .nullable()
+    .optional(),
 });
 
 export function useForumViewer() {

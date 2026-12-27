@@ -14,6 +14,7 @@ export const STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH =
 export type SpaPathMatch =
   | { readonly kind: "overview" }
   | { readonly kind: "activity" }
+  | { readonly kind: "explore" }
   | { readonly kind: "players" }
   | { readonly kind: "player"; readonly id: string }
   | { readonly kind: "pvp" }
@@ -38,6 +39,7 @@ function decodeSegment(segment: string): string {
 
 const SINGLE_SEGMENT_ROUTES: ReadonlyMap<string, SpaPathMatch> = new Map([
   ["activity", { kind: "activity" }],
+  ["explore", { kind: "explore" }],
   ["players", { kind: "players" }],
   ["pvp", { kind: "pvp" }],
   ["progression", { kind: "progression" }],
@@ -96,6 +98,7 @@ const STATIC_PAGE_TITLES: Readonly<
 > = {
   overview: "Server Stats",
   activity: "Online Activity & Retention",
+  explore: "Explore server activity",
   players: "Player Directory",
   pvp: "PvP & PvE Combat",
   progression: "Progression & Skills",

@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import type {
   IngestBatchAck,
   PlayersDirectoryResponse,
@@ -40,6 +41,19 @@ import {
 import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { loadServerState } from "./player-activity.ts";
 import { queryOnlineActivity } from "./queries/activity.ts";
+import type {
+  ExploreQuery,
+  ExploreResponse,
+} from "@shepherdjerred/storm-stats/shared/explore.ts";
+import type {
+  PlayerHistoryFilters,
+  PlayerHistoryResponse,
+  OwnerSocialResponse,
+} from "@shepherdjerred/storm-stats/shared/player-history.ts";
+import { overviewActivity } from "./explore/activity-summary.ts";
+import { queryExplore } from "./explore/explore.ts";
+import { queryOwnerSocial } from "./queries/player-history-social.ts";
+import { queryPlayerHistory } from "./queries/player-history.ts";
 import {
   queryGameplayOverview,
   queryPvpOverview,
@@ -50,7 +64,10 @@ import { queryServerOverview } from "./queries/overview.ts";
 import { queryProgressionOverview } from "./queries/progression.ts";
 import { queryRwfMatchDetail } from "./queries/rwf-match.ts";
 import { querySeasonalOverview } from "./queries/seasonal.ts";
-import { queryServerHealth } from "./queries/server-health.ts";
+import {
+  queryServerHealth,
+  queryServerHealthSample,
+} from "./queries/server-health.ts";
 import {
   queryPlayerProfile,
   queryPlayersDirectory,
@@ -187,6 +204,26 @@ export class StormStatsStore {
     return queryServerOverview(this.#db, resolveNowIso(now));
   }
 
+  getOverviewActivity(query: ExploreQuery, now: Date) {
+    return overviewActivity(this.#db, query, now.toISOString());
+  }
+
+  getExplore(query: ExploreQuery, now: Date): ExploreResponse {
+    return queryExplore(this.#db, query, now.toISOString());
+  }
+
+  getPlayerHistory(
+    id: string,
+    filters: PlayerHistoryFilters,
+    now: Date,
+  ): PlayerHistoryResponse | null {
+    return queryPlayerHistory(this.#db, id, filters, now.toISOString());
+  }
+
+  getOwnerSocial(uuid: string, now: Date): OwnerSocialResponse | null {
+    return queryOwnerSocial(this.#db, uuid, now.toISOString());
+  }
+
   getActivity(now?: Date | string): OnlineActivityResponse {
     return queryOnlineActivity(this.#db, resolveNowIso(now));
   }
@@ -226,8 +263,11 @@ export class StormStatsStore {
     return queryEconomyOverview(this.#db, resolveNowIso(now));
   }
 
-  getMinigamesOverview(now?: Date | string): MinigamesOverviewResponse {
-    return queryMinigamesOverview(this.#db, resolveNowIso(now));
+  getMinigamesOverview(
+    now?: Date | string,
+    query?: MinigamesQuery,
+  ): MinigamesOverviewResponse {
+    return queryMinigamesOverview(this.#db, resolveNowIso(now), query);
   }
 
   getRwfMatchDetail(
@@ -242,6 +282,10 @@ export class StormStatsStore {
     now?: Date | string,
   ): ServerHealthResponse {
     return queryServerHealth(this.#db, window, resolveNowIso(now));
+  }
+
+  getServerHealthSample(at: string) {
+    return queryServerHealthSample(this.#db, at);
   }
 
   getWorldChanges(

@@ -39,6 +39,23 @@ describe("leaderboard ranks", () => {
   });
 });
 
+test("missing observations are unranked while measured zero still earns a place", () => {
+  const ranks = rankRows(
+    [alice, bob, dan],
+    { column: "kills", direction: "descending" },
+    {
+      kills: {
+        kind: "number",
+        getValue: (row) => (row === bob ? null : row.kills - 1),
+      },
+    },
+    () => 0,
+  );
+  expect(ranks.get(alice)).toBe(1);
+  expect(ranks.has(bob)).toBe(false);
+  expect(ranks.get(dan)).toBe(2);
+});
+
 test("a sorted number column decides the ranks, in either direction", () => {
   const ranks = rankRows(
     [alice, dan],

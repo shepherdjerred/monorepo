@@ -14,12 +14,11 @@ import {
   loadAllPlayerActivityScores,
   loadServerState,
   summarizePlayerbaseGroups,
-  toSessionSummaries,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { recentSessionSummaries } from "./players/session-summaries.ts";
 import { loadLatestServerHealthSummary } from "./server-health.ts";
 import { buildModeShares, buildWorldShares } from "./shares.ts";
 import { loadSkinHashLookup } from "./skin-hashes.ts";
-import type { SessionRow } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { parseStoredEconomyJson } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import {
   DAY_MS,
@@ -372,7 +371,11 @@ export function queryServerOverview(
   db: Database,
   nowIso: string,
 ): ServerOverviewResponse {
-  const { row: state, onlinePlayers: rawOnline } = loadServerState(db, nowIso);
+  const {
+    row: state,
+    onlinePlayers: rawOnline,
+    onlineByUuid,
+  } = loadServerState(db, nowIso);
   const onlinePlayers = excludeAnalyticsUuids(rawOnline);
   const skinHashOf = loadSkinHashLookup(db);
   const todayPacific = toPacificDay(nowIso);
@@ -380,15 +383,6 @@ export function queryServerOverview(
   const playerbaseGroups = summarizePlayerbaseGroups(
     filterHumanEntries(activityScores),
   );
-
-  const recentSessionRows = db
-    .query<SessionRow, []>(
-      `SELECT * FROM sessions
-       WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
-       ORDER BY ongoing DESC, COALESCE(ended_at, started_at) DESC, started_at DESC
-       LIMIT 20`,
-    )
-    .all();
 
   return {
     serverName: state.server_name,
@@ -410,6 +404,6 @@ export function queryServerOverview(
     playerbaseGroups,
     worldBreakdown: buildWorldShares(db),
     modeBreakdown: buildModeShares(db),
-    recentSessions: toSessionSummaries(db, recentSessionRows),
+    recentSessions: recentSessionSummaries(db, onlineByUuid),
   };
 }

@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from "react";
 import {
+  boardSearch,
+  minigamesSearch,
+} from "@shepherdjerred/storm-stats/shared/minigames.ts";
+import {
   ActivityGroupSchema,
   PlatformSchema,
   PlayerSortFieldSchema,
@@ -7,10 +11,13 @@ import {
   type Platform,
   type PlayerSortField,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { ServerHealthWindow } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { healthHref, parseHealthRoute } from "./router-health.ts";
 import {
-  ServerHealthWindowSchema,
-  type ServerHealthWindow,
-} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+  buildStaffQuerySearch,
+  parseStaffQueryFilters,
+  type StaffQueryFilters,
+} from "./router-staff-query.ts";
 import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
   formatDocumentTitle,
@@ -31,22 +38,6 @@ export type PlayersRouteQuery = {
   readonly pageSize: number;
 };
 
-export type StaffQueryFilters = {
-  readonly registeredAfter: string;
-  readonly registeredBefore: string;
-  readonly lastSeenAfter: string;
-  readonly lastSeenBefore: string;
-  readonly minPlaytimeHours: string;
-  readonly maxPlaytimeHours: string;
-  readonly activityGroups: readonly ActivityGroup[];
-  readonly platform: Platform | "all";
-  readonly primaryGroup: string;
-  readonly town: string;
-  readonly joinAddress: string;
-  readonly countryCode: string;
-  readonly hasBounce: boolean;
-};
-
 export const DEFAULT_PLAYERS_QUERY: PlayersRouteQuery = {
   q: "",
   group: "all",
@@ -57,32 +48,25 @@ export const DEFAULT_PLAYERS_QUERY: PlayersRouteQuery = {
   pageSize: 25,
 };
 
-export const DEFAULT_STAFF_QUERY_FILTERS: StaffQueryFilters = {
-  registeredAfter: "",
-  registeredBefore: "",
-  lastSeenAfter: "",
-  lastSeenBefore: "",
-  minPlaytimeHours: "",
-  maxPlaytimeHours: "",
-  activityGroups: [],
-  platform: "all",
-  primaryGroup: "",
-  town: "",
-  joinAddress: "",
-  countryCode: "",
-  hasBounce: false,
-};
-
 export type AppRoute =
-  | { readonly kind: "overview" }
+  | { readonly kind: "overview"; readonly search?: string }
   | { readonly kind: "activity" }
+  | { readonly kind: "explore"; readonly search: string }
   | { readonly kind: "players"; readonly query: PlayersRouteQuery }
   | { readonly kind: "player"; readonly id: string; readonly tab: string }
   | { readonly kind: "pvp" }
   | { readonly kind: "progression"; readonly tab: string }
   | { readonly kind: "economy"; readonly tab: string }
-  | { readonly kind: "minigames"; readonly tab: string }
-  | { readonly kind: "server"; readonly window: ServerHealthWindow }
+  | {
+      readonly kind: "minigames";
+      readonly tab: string;
+      readonly search?: string;
+    }
+  | {
+      readonly kind: "server";
+      readonly window: ServerHealthWindow;
+      readonly at?: string | undefined;
+    }
   | { readonly kind: "moderation" }
   | { readonly kind: "staff-network" }
   | { readonly kind: "staff-bounces" }
@@ -95,10 +79,17 @@ const TAB_ROUTES = {
     "advancements",
     new Set(["advancements", "skills", "shards", "quests", "seasonal"]),
   ],
-  economy: ["/economy", "market", new Set(["market", "towns", "creative"])],
+  economy: [
+    "/economy",
+    "market",
+    new Set(["market", "balances", "ledger", "towns", "creative"]),
+  ],
   minigames: ["/minigames", "rwf", new Set(["rwf", "bots", "arena"])],
 } as const;
 const PLAYER_TABS = new Set([
+  "history",
+  "compare",
+  "friends",
   "overview",
   "progression",
   "survival",
@@ -141,38 +132,24 @@ export function parsePlayersQuery(search: string): PlayersRouteQuery {
   };
 }
 
-function parseActivityGroupsParam(params: URLSearchParams): ActivityGroup[] {
-  const seen = new Set<ActivityGroup>();
-  for (const raw of params.getAll("activityGroups")) {
-    for (const token of raw.split(",")) {
-      const parsed = ActivityGroupSchema.safeParse(token.trim());
-      if (parsed.success) {
-        seen.add(parsed.data);
-      }
-    }
-  }
-  return [...seen];
+function parseOverviewRoute(search: string): AppRoute {
+  return search.length === 0
+    ? { kind: "overview" }
+    : { kind: "overview", search };
 }
 
-export function parseStaffQueryFilters(search: string): StaffQueryFilters {
-  const params = new URLSearchParams(search);
-  const get = (key: string): string => (params.get(key) ?? "").trim();
-  const platformParsed = PlatformSchema.safeParse(params.get("platform"));
-  const hasBounceRaw = params.get("hasBounce");
+function overviewHref(search = "") {
+  return "/" + search;
+}
+
+function parseMinigamesRoute(search: string): AppRoute {
+  const [, fallback, allowed] = TAB_ROUTES.minigames;
+  const { query, match } = minigamesSearch(search);
+  const params = boardSearch(query, match);
   return {
-    registeredAfter: get("registeredAfter"),
-    registeredBefore: get("registeredBefore"),
-    lastSeenAfter: get("lastSeenAfter"),
-    lastSeenBefore: get("lastSeenBefore"),
-    minPlaytimeHours: get("minPlaytimeHours"),
-    maxPlaytimeHours: get("maxPlaytimeHours"),
-    activityGroups: parseActivityGroupsParam(params),
-    platform: platformParsed.success ? platformParsed.data : "all",
-    primaryGroup: get("primaryGroup"),
-    town: get("town"),
-    joinAddress: get("joinAddress"),
-    countryCode: get("countryCode").toUpperCase(),
-    hasBounce: hasBounceRaw === "true" || hasBounceRaw === "1",
+    kind: "minigames",
+    tab: parseTabParam(search, allowed, fallback),
+    ...(params.length === 0 ? {} : { search: params }),
   };
 }
 
@@ -188,30 +165,24 @@ export function parseRoute(pathname: string, search = ""): AppRoute {
         tab: parseTabParam(search, PLAYER_TABS, "overview"),
       };
     case "progression":
-    case "economy":
-    case "minigames": {
+    case "economy": {
       const [, fallback, allowed] = TAB_ROUTES[matched.kind];
       return {
         kind: matched.kind,
         tab: parseTabParam(search, allowed, fallback),
       };
     }
-    case "gameplay": {
-      const [, fallback, allowed] = TAB_ROUTES.minigames;
-      return {
-        kind: "minigames",
-        tab: parseTabParam(search, allowed, fallback),
-      };
-    }
-    case "server": {
-      const parsed = ServerHealthWindowSchema.safeParse(
-        new URLSearchParams(search).get("window"),
-      );
-      return { kind: "server", window: parsed.success ? parsed.data : "24h" };
-    }
+    case "minigames":
+    case "gameplay":
+      return parseMinigamesRoute(search);
+    case "server":
+      return parseHealthRoute(search);
     case "staff-query":
       return { kind: "staff-query", filters: parseStaffQueryFilters(search) };
+    case "explore":
+      return { kind: "explore", search };
     case "overview":
+      return parseOverviewRoute(search);
     case "activity":
     case "pvp":
     case "staff-network":
@@ -253,49 +224,6 @@ export function buildPlayersSearch(query: PlayersRouteQuery): string {
   return s.length === 0 ? "" : `?${s}`;
 }
 
-const STAFF_STRING_FILTER_KEYS = [
-  "registeredAfter",
-  "registeredBefore",
-  "lastSeenAfter",
-  "lastSeenBefore",
-  "minPlaytimeHours",
-  "maxPlaytimeHours",
-  "primaryGroup",
-  "town",
-  "joinAddress",
-] as const;
-
-export function buildStaffQuerySearch(filters: StaffQueryFilters): string {
-  const params = new URLSearchParams();
-  for (const key of STAFF_STRING_FILTER_KEYS) {
-    const val = filters[key].trim();
-    if (val.length > 0) {
-      params.set(key, val);
-    }
-  }
-  const extra: readonly (readonly [boolean, string, string])[] = [
-    [
-      filters.countryCode.trim().length > 0,
-      "countryCode",
-      filters.countryCode.trim().toUpperCase(),
-    ],
-    [
-      filters.activityGroups.length > 0,
-      "activityGroups",
-      filters.activityGroups.join(","),
-    ],
-    [filters.platform !== "all", "platform", filters.platform],
-    [filters.hasBounce, "hasBounce", "true"],
-  ];
-  for (const [include, key, value] of extra) {
-    if (include) {
-      params.set(key, value);
-    }
-  }
-  const s = params.toString();
-  return s.length === 0 ? "" : `?${s}`;
-}
-
 function buildTabHref(
   basePath: string,
   tab: string | undefined,
@@ -328,12 +256,28 @@ export function playerProfilePathFor(
   return playerProfilePath(knownPlayerName(name, uuid) ?? uuid, tab);
 }
 
+function sectionHref(
+  route: Extract<AppRoute, { kind: keyof typeof TAB_ROUTES }>,
+) {
+  const [path, fallback, allowed] = TAB_ROUTES[route.kind];
+  const href = buildTabHref(path, route.tab, fallback, allowed);
+  if (
+    route.kind !== "minigames" ||
+    route.search === undefined ||
+    route.search.length === 0
+  )
+    return href;
+  return href + (href.includes("?") ? "&" : "?") + route.search;
+}
+
 export function buildRouteHref(route: AppRoute): string {
   switch (route.kind) {
     case "overview":
-      return "/";
+      return overviewHref(route.search);
     case "activity":
       return "/activity";
+    case "explore":
+      return "/explore" + route.search;
     case "pvp":
       return "/pvp";
     case "moderation":
@@ -348,14 +292,10 @@ export function buildRouteHref(route: AppRoute): string {
       return playerProfilePath(route.id, route.tab);
     case "progression":
     case "economy":
-    case "minigames": {
-      const [path, fallback, allowed] = TAB_ROUTES[route.kind];
-      return buildTabHref(path, route.tab, fallback, allowed);
-    }
+    case "minigames":
+      return sectionHref(route);
     case "server":
-      return route.window === "24h"
-        ? "/server"
-        : `/server?window=${encodeURIComponent(route.window)}`;
+      return healthHref(route.window, route.at);
     case "staff-query":
       return `/staff/query${buildStaffQuerySearch(route.filters)}`;
     case "not-found":

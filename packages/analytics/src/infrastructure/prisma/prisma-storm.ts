@@ -1,7 +1,11 @@
 import type { Pool } from "pg";
 import { toNumber } from "./prisma-sql-helpers.ts";
-import type { StormProductStats } from "#infrastructure/repository.ts";
+import type {
+  StormProductStats,
+  StormLandingDay,
+} from "#infrastructure/repository.ts";
 import { STORM_OWNER_DISTINCT_ID_SQL } from "#infrastructure/storm-exclusions.ts";
+import { STORM_LANDING_ROUTES } from "#infrastructure/storm-landing.ts";
 import { DAY_MS } from "#infrastructure/time-helpers.ts";
 
 export async function prismaGetStormProductStats(
@@ -301,4 +305,33 @@ export async function prismaGetStormProductStats(
     })),
     discordInvites,
   };
+}
+
+/** Public, fixed totals. Never select event payloads or join identities. */
+export async function prismaStormLandingDays(
+  pool: Pool,
+  now: Date,
+): Promise<readonly StormLandingDay[]> {
+  const result = await pool.query<StormLandingDay>(
+    `SELECT to_char(occurred_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS day,
+       COUNT(*) FILTER (WHERE event = '$pageview')::integer AS visits,
+       COUNT(*) FILTER (WHERE event = 'storm_server_address_copied')::integer AS copies
+     FROM events
+     WHERE occurred_at >= (date_trunc('day', $1::timestamptz AT TIME ZONE 'America/Los_Angeles') - interval '89 days') AT TIME ZONE 'America/Los_Angeles'
+       AND occurred_at <= $1 AND stage = 'prod' AND source = 'web'
+       AND site_key IN ('ts-mc', 'landing-pages')
+       AND (event = '$pageview' OR
+         (event = 'storm_server_address_copied' AND properties->>'field' = 'address'))
+       AND (
+         (site_key, host, pathname) IN (
+           SELECT site, hostname, path FROM jsonb_to_recordset($2::jsonb)
+             AS routes(site text, hostname text, path text)
+         )
+         OR (event = 'storm_server_address_copied' AND host IS NULL AND pathname IS NULL
+           AND (site_key = 'ts-mc' OR properties->>'page_key' = 'the-storm'))
+       )
+     GROUP BY 1 ORDER BY 1`,
+    [now, JSON.stringify(STORM_LANDING_ROUTES)],
+  );
+  return result.rows;
 }

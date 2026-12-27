@@ -2,8 +2,10 @@ package com.shepherdjerred.thestorm.stats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.core.world.TravelRoute;
+import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementTab;
@@ -19,9 +21,7 @@ import com.shepherdjerred.thestorm.stats.domain.WorldBucket;
 import com.shepherdjerred.thestorm.stats.domain.WorldChangeAnomaly;
 import com.shepherdjerred.thestorm.stats.domain.WorldChangeCause;
 import java.io.IOException;
-import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -41,7 +41,7 @@ final class IngestContractTest {
 
   @Test
   void wireEnumsLimitsAndRecordsMatchCanonicalContract() throws IOException {
-    var contract = JSON.readTree(Files.readString(resolveContractPath()));
+    var contract = IngestFixtures.readContract(JSON);
 
     assertThat(StatsWire.SCHEMA_VERSION).isEqualTo(contract.required("schemaVersion").asInt());
     assertThat(StatsWire.MAX_EVENTS_PER_BATCH)
@@ -145,6 +145,21 @@ final class IngestContractTest {
     assertRecordMatches(contract.required("arenaRunPlayerFields"), StatsWire.ArenaRunPlayer.class);
 
     var eventFields = contract.required("eventFields");
+    assertThat(InsightsWire.MAX_FRIEND_PAIRS)
+        .isEqualTo(contract.required("maxFriendPairs").asInt());
+    assertThat(InsightsWire.MAX_SHOP_TRADES).isEqualTo(contract.required("maxShopTrades").asInt());
+    var actions =
+        Arrays.stream(ProductAnalytics.Action.values())
+            .map(action -> Map.of("feature", action.feature(), "action", action.action()))
+            .toList();
+    assertThat(JSON.readTree(JSON.writeValueAsString(actions)))
+        .isEqualTo(contract.required("featureActions"));
+    assertRecordMatches(contract.required("friendPairFields"), InsightsWire.FriendPair.class);
+    assertRecordMatches(contract.required("shopTradeFields"), InsightsWire.ShopTrade.class);
+    assertRecordMatches(
+        eventFields.required("feature_action"), InsightsWire.FeatureActionEvent.class);
+    assertRecordMatches(
+        eventFields.required("insights_snapshot"), InsightsWire.InsightsSnapshotEvent.class);
     assertRecordMatches(
         eventFields.required("session_started"), StatsWire.SessionStartedEvent.class);
     assertRecordMatches(
@@ -189,7 +204,7 @@ final class IngestContractTest {
    */
   @Test
   void snapshotSamplesMatchSharedFixture() throws IOException {
-    var fixturePath = resolveContractPath().resolveSibling("ingest-samples.json");
+    var fixturePath = IngestFixtures.resolveContractPath().resolveSibling("ingest-samples.json");
     var rendered =
         JSON.writerWithDefaultPrettyPrinter()
                 .writeValueAsString(new TreeMap<>(IngestSampleBatches.all()))
@@ -203,8 +218,8 @@ final class IngestContractTest {
   }
 
   @Test
-  void serializedJsonPayloadsPreserveExactKeysIncludingNulls() {
-    var contract = readContract();
+  void serializedJsonPayloadsPreserveExactKeysIncludingNulls() throws IOException {
+    var contract = IngestFixtures.readContract(JSON);
     var id = UUID.fromString("11111111-2222-4333-8444-555555555555").toString();
     var ts = "2026-11-22T19:00:00Z";
 
@@ -396,6 +411,12 @@ final class IngestContractTest {
             ts,
             List.of(new StatsWire.ProtectionDenialRow("break", "claim", "town", 1L)));
 
+    var feature =
+        new InsightsWire.FeatureActionEvent(
+            "feature_action", id, ts, new InsightsWire.Interaction(id, "shops", "bought"));
+    var insights =
+        new InsightsWire.InsightsSnapshotEvent(
+            "insights_snapshot", id, ts, new InsightsWire.Snapshot(null, null, false));
     var eventTypes =
         List.of(
             started.type(),
@@ -418,7 +439,9 @@ final class IngestContractTest {
             standing.type(),
             standingReset.type(),
             worldChange.type(),
-            denials.type());
+            denials.type(),
+            feature.type(),
+            insights.type());
     assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
 
     var eventFields = contract.required("eventFields");
@@ -446,6 +469,8 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("staff_standing_reset"), standingReset);
     assertJsonKeysMatch(eventFields.required("world_change"), worldChange);
     assertJsonKeysMatch(eventFields.required("protection_denials"), denials);
+    assertJsonKeysMatch(eventFields.required("feature_action"), feature);
+    assertJsonKeysMatch(eventFields.required("insights_snapshot"), insights);
     assertJsonKeysMatch(contract.required("protectionDenialFields"), denials.denials().getFirst());
     assertJsonKeysMatch(contract.required("rwfMatchPlayerFields"), rwfPlayer);
     assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaPlayer);
@@ -651,42 +676,8 @@ final class IngestContractTest {
     assertJsonKeysMatch(contract.required("batchFields"), batch);
   }
 
-  private static JsonNode readContract() {
-    try {
-      return JSON.readTree(Files.readString(resolveContractPath()));
-    } catch (IOException e) {
-      throw new AssertionError("Failed to read ingest-v1.json", e);
-    }
-  }
-
-  private static Path resolveContractPath() {
-    var candidates =
-        List.of(
-            Path.of("../../../../storm-stats/contracts/ingest-v1.json"),
-            Path.of("../../../../../storm-stats/contracts/ingest-v1.json"),
-            Path.of("packages/storm-stats/contracts/ingest-v1.json"));
-    for (var candidate : candidates) {
-      if (Files.isRegularFile(candidate)) {
-        return candidate.normalize();
-      }
-    }
-    var current = Path.of("").toAbsolutePath();
-    while (current != null) {
-      var fromPackages = current.resolve("packages/storm-stats/contracts/ingest-v1.json");
-      if (Files.isRegularFile(fromPackages)) {
-        return fromPackages;
-      }
-      var sibling = current.resolve("storm-stats/contracts/ingest-v1.json");
-      if (Files.isRegularFile(sibling)) {
-        return sibling;
-      }
-      current = current.getParent();
-    }
-    throw new AssertionError("Could not locate packages/storm-stats/contracts/ingest-v1.json");
-  }
-
   private static void assertRecordMatches(JsonNode expectedNode, Class<? extends Record> type) {
-    var actual = Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList();
+    var actual = IngestFixtures.wireFields(type);
     assertThat(actual).containsExactlyElementsOf(stringArray(expectedNode));
   }
 

@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,7 +34,13 @@ public final class HttpStatsTransport implements StatsTransport {
     this.endpoint = endpoint;
   }
 
-  private record Capabilities(boolean staffEvidence, boolean staffStanding) {}
+  private record Capabilities(
+      boolean staffEvidence, boolean staffStanding, @Nullable Boolean insights) {}
+
+  @Override
+  public CompletableFuture<Boolean> supportsInsights() {
+    return capabilities().thenApply(value -> Boolean.TRUE.equals(value.insights()));
+  }
 
   @Override
   public CompletableFuture<Boolean> supportsStaffEvidence() {
@@ -58,8 +65,8 @@ public final class HttpStatsTransport implements StatsTransport {
         .thenApply(response ->
             response.statusCode() == 200
                 ? json.readValue(response.body(), Capabilities.class)
-                : new Capabilities(false, false))
-        .exceptionally(ignored -> new Capabilities(false, false));
+                : new Capabilities(false, false, false))
+        .exceptionally(ignored -> new Capabilities(false, false, false));
   }
 
   @Override

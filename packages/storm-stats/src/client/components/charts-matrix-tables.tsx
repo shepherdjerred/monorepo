@@ -1,3 +1,4 @@
+import { SpaLink } from "./spa-link.tsx";
 import { useRef, type ReactNode } from "react";
 import type { PunchcardCell } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
@@ -6,7 +7,10 @@ import {
   formatHours,
   formatInt,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import type { CalendarHeatmapPoint } from "./calendar-heatmap-point.ts";
+import {
+  dayPath,
+  type CalendarHeatmapPoint,
+} from "./calendar-heatmap-point.ts";
 import { ResponsiveTable, useHorizontalOverflow } from "./sortable-table.tsx";
 
 /*
@@ -80,10 +84,12 @@ export function PunchcardTable({
 
 /** Keyboard and screen reader equivalent of the calendar: each played day. */
 export function CalendarTable({
+  exploreDays = false,
   days,
   caption,
 }: {
   readonly days: readonly CalendarHeatmapPoint[];
+  readonly exploreDays?: boolean;
   readonly caption: string;
 }) {
   const playedDays = days.filter((day) => day.connectedHours > 0).toReversed();
@@ -118,7 +124,12 @@ export function CalendarTable({
               {playedDays.map((day) => (
                 <tr key={day.day}>
                   <th scope="row">
-                    {day.day} ({formatCalendarDayLabel(day.day)})
+                    {exploreDays ? (
+                      <SpaLink href={dayPath(day.day)}>{day.day}</SpaLink>
+                    ) : (
+                      day.day
+                    )}{" "}
+                    ({formatCalendarDayLabel(day.day)})
                   </th>
                   <td data-label="Active" className="num-col">
                     {formatHours(day.activeHours)}

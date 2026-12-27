@@ -7249,12 +7249,6 @@ parameters:
 			path: test/recovery-step.php
 
 		-
-			rawMessage: 'Path in require() "/opt/storm-forum/addon/Storm/Forum/Service/StaffStats.php" is not a file or it does not exist.'
-			identifier: require.fileNotFound
-			count: 1
-			path: test/staff-stats.php
-
-		-
 			rawMessage: Binary operation "." between '/app/forum/' and mixed results in an error.
 			identifier: binaryOp.invalid
 			count: 2

@@ -207,7 +207,7 @@ function forumEgress(component: "web" | "release", stage: "beta" | "prod") {
                 podSelector: { matchLabels: { app: "storm-stats" } },
               },
             ],
-            ports: [tcp(7421)],
+            ports: [tcp(7421), tcp(7423)],
           },
         ]
       : []),

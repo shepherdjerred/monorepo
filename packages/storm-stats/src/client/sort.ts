@@ -1,3 +1,5 @@
+import { competitionRanks } from "@shepherdjerred/storm-stats/shared/leaderboard.ts";
+
 export type SortDirection = "ascending" | "descending";
 
 export type ClientSortState<K extends string> = {
@@ -6,7 +8,7 @@ export type ClientSortState<K extends string> = {
 };
 
 export type ColumnAccessor<T> =
-  | { readonly kind: "number"; readonly getValue: (row: T) => number }
+  | { readonly kind: "number"; readonly getValue: (row: T) => number | null }
   | { readonly kind: "text"; readonly getValue: (row: T) => string };
 
 const TEXT_COLLATOR = new Intl.Collator(undefined, {
@@ -47,7 +49,12 @@ export function sortItems<T, K extends string>(
       item,
       value: accessor.getValue(item),
     }));
-    decorated.sort((left, right) => factor * (left.value - right.value));
+    decorated.sort((left, right) => {
+      // Unavailable observations always follow measured values, including zero.
+      if (left.value === null) return right.value === null ? 0 : 1;
+      if (right.value === null) return -1;
+      return factor * (left.value - right.value);
+    });
     return decorated.map((entry) => entry.item);
   }
 
@@ -83,20 +90,7 @@ export function rankRows<Row, K extends string>(
 ): ReadonlyMap<Row, number> {
   const accessor = sorted === null ? undefined : accessors[sorted.column];
   const valueOf = accessor?.kind === "number" ? accessor.getValue : measure;
-  const ordered = rows
-    .map((row) => ({ row, value: valueOf(row) }))
-    .toSorted((left, right) => right.value - left.value);
-  const ranks = new Map<Row, number>();
-  let place = 0;
-  let previous: number | undefined;
-  for (const [index, { row, value }] of ordered.entries()) {
-    if (value !== previous) {
-      place = index + 1;
-      previous = value;
-    }
-    ranks.set(row, place);
-  }
-  return ranks;
+  return competitionRanks(rows, valueOf);
 }
 
 /** Rows split by group, in label order, keeping each group's row order. */

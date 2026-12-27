@@ -57,9 +57,11 @@ export function SessionsAccordion({
                 )}
                 {session.ongoing ? (
                   <span className="pill pill-regular">Live Session</span>
+                ) : session.endedAt === null ? (
+                  <span className="panel-subtitle">End unavailable</span>
                 ) : (
                   <span className="panel-subtitle">
-                    {formatRelativeTime(session.endedAt ?? session.startedAt)}
+                    {formatRelativeTime(session.endedAt)}
                   </span>
                 )}
                 <PlatformBadge platform={session.platform} />
@@ -93,7 +95,9 @@ export function SessionsAccordion({
                   {formatDateTime(session.startedAt)} →{" "}
                   {session.ongoing
                     ? "In progress"
-                    : formatDateTime(session.endedAt)}
+                    : session.endedAt === null
+                      ? "No end recorded"
+                      : formatDateTime(session.endedAt)}
                 </div>
               </div>
               <div>

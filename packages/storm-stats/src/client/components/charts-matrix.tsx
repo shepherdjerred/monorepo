@@ -1,3 +1,4 @@
+import { SpaLink } from "./spa-link.tsx";
 import { useState } from "react";
 import type {
   PlayerbaseBreakdown,
@@ -10,7 +11,11 @@ import {
   formatInt,
   formatPercent,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import type { CalendarHeatmapPoint } from "./calendar-heatmap-point.ts";
+import {
+  dayPath,
+  heatFillForRatio,
+  type CalendarHeatmapPoint,
+} from "./calendar-heatmap-point.ts";
 import {
   CalendarTable,
   ChartScroller,
@@ -129,7 +134,7 @@ export function PacificPunchcard({
                   return (
                     <g
                       key={hour}
-                      onMouseEnter={() => {
+                      onPointerEnter={() => {
                         setHovered(cell);
                       }}
                     >
@@ -167,30 +172,14 @@ export function PacificPunchcard({
   );
 }
 
-function heatFillForRatio(ratio: number): {
-  readonly fill: string;
-  readonly opacity: number;
-} {
-  if (ratio <= 0) {
-    return { fill: "var(--bg-subtle)", opacity: 1 };
-  }
-  if (ratio < 0.25) {
-    return { fill: "var(--accent)", opacity: 0.3 };
-  }
-  if (ratio < 0.5) {
-    return { fill: "var(--accent)", opacity: 0.52 };
-  }
-  return ratio < 0.8
-    ? { fill: "var(--accent)", opacity: 0.76 }
-    : { fill: "var(--accent)", opacity: 1 };
-}
-
 export function ActivityCalendarHeatmap({
+  exploreDays = false,
   days,
   caption,
   maxDays = 365,
 }: {
   readonly days: readonly CalendarHeatmapPoint[];
+  readonly exploreDays?: boolean;
   readonly caption: string;
   readonly maxDays?: number;
 }) {
@@ -223,6 +212,9 @@ export function ActivityCalendarHeatmap({
 
       {readout === undefined ? null : (
         <div className="chart-readout">
+          {exploreDays && (
+            <SpaLink href={dayPath(readout.day)}>Explore day ›</SpaLink>
+          )}
           <strong>
             {readout.day} ({formatCalendarDayLabel(readout.day)})
           </strong>
@@ -259,7 +251,7 @@ export function ActivityCalendarHeatmap({
                 opacity={style.opacity}
                 stroke="var(--border)"
                 strokeWidth="0.6"
-                onMouseEnter={() => {
+                onPointerEnter={() => {
                   setSelected(point);
                 }}
               />
@@ -268,7 +260,11 @@ export function ActivityCalendarHeatmap({
         </svg>
       </ChartScroller>
 
-      <CalendarTable days={sliced} caption={`${caption} (table)`} />
+      <CalendarTable
+        exploreDays={exploreDays}
+        days={sliced}
+        caption={`${caption} (table)`}
+      />
     </figure>
   );
 }

@@ -21,10 +21,12 @@ import {
 import { useAnnounce } from "@shepherdjerred/storm-stats/client/live-announcer.tsx";
 import {
   buildRouteHref,
-  DEFAULT_STAFF_QUERY_FILTERS,
   navigate,
-  type StaffQueryFilters,
 } from "@shepherdjerred/storm-stats/client/router.ts";
+import {
+  DEFAULT_STAFF_QUERY_FILTERS,
+  type StaffQueryFilters,
+} from "@shepherdjerred/storm-stats/client/router-staff-query.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { useClientTableSort } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import {
@@ -99,13 +101,9 @@ function QueryBuilderForm({
   }
 
   function handleReset(): void {
-    setDraft(DEFAULT_STAFF_QUERY_FILTERS);
-    navigate(
-      buildRouteHref({
-        kind: "staff-query",
-        filters: DEFAULT_STAFF_QUERY_FILTERS,
-      }),
-    );
+    const filters = DEFAULT_STAFF_QUERY_FILTERS;
+    setDraft(filters);
+    navigate(buildRouteHref({ kind: "staff-query", filters }));
     announce("Reset staff query builder filters.");
   }
 

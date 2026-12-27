@@ -13,6 +13,7 @@ function labels(path: string, search = "") {
 
 const ROUTED_PATHS = [
   "/activity",
+  "/explore",
   "/players",
   "/pvp",
   "/progression",

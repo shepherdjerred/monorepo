@@ -23,6 +23,12 @@ export const PUBLIC_SECTIONS: readonly SectionLink[] = [
     current: (r) => r.kind === "activity",
   },
   {
+    id: "explore",
+    href: "/explore",
+    label: "Explore",
+    current: (r) => r.kind === "explore",
+  },
+  {
     id: "players",
     href: "/players",
     label: "Players",

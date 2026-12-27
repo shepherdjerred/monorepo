@@ -308,7 +308,7 @@ public final class StatsSampler {
             econ.supplySummary(), new EconomyStatsRead.SupplySummary(0L, 0L, 0L), "economy supply");
     var flowsFuture =
         safe(
-            econ.dailyLedgerFlows(since),
+            econ.dailyLedgerFlows(capturedAt, ECONOMY_FLOW_WINDOW_DAYS),
             List.<EconomyStatsRead.DailyLedgerFlow>of(),
             "economy flows");
     var shopsFuture =

@@ -58,7 +58,7 @@ final class JooqEconomyStatsReadTest {
   @Test
   void emptyDatabaseReturnsZeroesAndEmptyCollections() throws Exception {
     assertThat(await(stats.supplySummary())).isEqualTo(new SupplySummary(0L, 0L, 0L));
-    assertThat(await(stats.dailyLedgerFlows(DAY_1))).isEmpty();
+    assertThat(await(stats.dailyLedgerFlows(DAY_1, 1))).isEmpty();
     assertThat(await(stats.allTownTreasuries())).isEmpty();
     assertThat(await(stats.knownPlayers())).isEmpty();
   }
@@ -80,6 +80,16 @@ final class JooqEconomyStatsReadTest {
   }
 
   @Test
+  void dailyLedgerFlowsKeepsTheEntireOldestUtcDayThroughCapture() throws Exception {
+    var midnight = Instant.parse("2026-10-01T00:00:00Z");
+    for (var when : new Instant[] {midnight.minusMillis(1), midnight, DAY_1, DAY_2.plusMillis(1)}) {
+      await(storeAt(when).transfer(SERVER, ALICE, Money.crystals(100), "grant"));
+    }
+    assertThat(await(stats.dailyLedgerFlows(DAY_2, 2)))
+        .containsExactly(new DailyLedgerFlow("2026-10-01", "grant", 200L, 0L, 200L));
+  }
+
+  @Test
   void dailyLedgerFlowsAggregatesServerInflowsAndOutflowsAndIgnoresP2pAndOlderRows()
       throws Exception {
     var oldStore = storeAt(DAY_1.minusSeconds(3600 * 24));
@@ -88,6 +98,7 @@ final class JooqEconomyStatsReadTest {
     var day1 = storeAt(DAY_1);
     await(day1.transfer(SERVER, BOB, Money.crystals(300), "starting-balance"));
     await(day1.transfer(SERVER, ALICE, Money.crystals(100), "starting-balance"));
+    await(day1.transfer(SERVER, ALICE, Money.sndCredits(100), "starting-balance"));
     await(day1.transfer(ALICE, BOB, Money.crystals(50), "pay"));
     await(day1.transfer(ALICE, SERVER, Money.crystals(80), "town-upkeep"));
 
@@ -95,7 +106,7 @@ final class JooqEconomyStatsReadTest {
     await(day2.transfer(SERVER, TOWN_A, Money.crystals(200), "eco-set"));
     await(day2.transfer(TOWN_A, SERVER, Money.crystals(75), "eco-set"));
 
-    assertThat(await(stats.dailyLedgerFlows(DAY_1)))
+    assertThat(await(stats.dailyLedgerFlows(DAY_2, 2)))
         .containsExactly(
             new DailyLedgerFlow("2026-10-01", "starting-balance", 400L, 0L, 400L),
             new DailyLedgerFlow("2026-10-01", "town-upkeep", 0L, 80L, -80L),

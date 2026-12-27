@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -37,9 +38,13 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
   }
 
   @Override
-  public CompletableFuture<List<DailyLedgerFlow>> dailyLedgerFlows(Instant since) {
-    var sinceMillis = since.toEpochMilli();
-    return database.read(dsl -> readDailyLedgerFlows(dsl, sinceMillis));
+  public CompletableFuture<List<DailyLedgerFlow>> dailyLedgerFlows(Instant capturedAt, int days) {
+    if (days < 1) {
+      throw new IllegalArgumentException("days must be positive");
+    }
+    var firstDay = capturedAt.truncatedTo(ChronoUnit.DAYS).minus(days - 1L, ChronoUnit.DAYS);
+    return database.read(
+        dsl -> readDailyLedgerFlows(dsl, firstDay.toEpochMilli(), capturedAt.toEpochMilli()));
   }
 
   @Override
@@ -79,7 +84,8 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
     return new SupplySummary(playerCrystals, townCrystals, rwfCredits);
   }
 
-  private static List<DailyLedgerFlow> readDailyLedgerFlows(DSLContext dsl, long sinceMillis) {
+  private static List<DailyLedgerFlow> readDailyLedgerFlows(
+      DSLContext dsl, long sinceMillis, long throughMillis) {
     var rows =
         dsl.select(
                 ECONOMY_LEDGER.AT,
@@ -88,7 +94,8 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
                 ECONOMY_LEDGER.AMOUNT,
                 ECONOMY_LEDGER.REASON)
             .from(ECONOMY_LEDGER)
-            .where(ECONOMY_LEDGER.AT.ge(sinceMillis))
+            .where(ECONOMY_LEDGER.AT.between(sinceMillis, throughMillis))
+            .and(ECONOMY_LEDGER.CURRENCY.eq(CurrencyId.CRYSTALS.key()))
             .and(
                 ECONOMY_LEDGER
                     .FROM_KIND

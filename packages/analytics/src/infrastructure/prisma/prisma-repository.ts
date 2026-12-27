@@ -36,7 +36,10 @@ import {
   prismaReplaceDiscordArchiveDailyStats,
   prismaUpsertDiscordArchiveMembers,
 } from "./prisma-discord-archive.ts";
-import { prismaGetStormProductStats } from "./prisma-storm.ts";
+import {
+  prismaGetStormProductStats,
+  prismaStormLandingDays,
+} from "./prisma-storm.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 
 export type PrismaDatabaseHandle = {
@@ -81,6 +84,7 @@ export function createPrismaAnalyticsRepository(
     getTrends: (input, now) => prismaGetTrends(pool, input, now),
     getFunnel: (input, now) => prismaGetFunnel(pool, input, now),
     getRetention: (input, now) => prismaGetRetention(pool, input, now),
+    getStormLandingDays: (now) => prismaStormLandingDays(pool, now),
     getStormProductStats: (days, stage, now) =>
       prismaGetStormProductStats(pool, days, stage, now),
     getWebsiteBreakdowns: (days, siteKey, stage, now = new Date()) =>

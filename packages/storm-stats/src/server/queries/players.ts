@@ -24,8 +24,8 @@ import {
   loadPrimaryWorldAndModeByPlayer,
   loadServerState,
   parsePlayerHomeKind,
-  toSessionSummaries,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { recentSessionSummaries } from "./players/session-summaries.ts";
 import { excludeAnalyticsUuids } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { buildPlayerCalendar365d } from "./activity.ts";
 import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
@@ -41,7 +41,6 @@ import {
   parseNumberRecordJson,
   type PlayerGameplayRow,
   type PlayerRow,
-  type SessionRow,
 } from "@shepherdjerred/storm-stats/server/schema.ts";
 import {
   computeKdr,
@@ -373,15 +372,6 @@ export function queryPlayerProfile(
     activityGroup: "inactive" as const,
   };
 
-  const sessionRows = db
-    .query<SessionRow, [string]>(
-      `SELECT * FROM sessions
-       WHERE player_uuid = ?
-       ORDER BY ongoing DESC, COALESCE(ended_at, started_at) DESC, started_at DESC
-       LIMIT 25`,
-    )
-    .all(player.uuid);
-
   const gameplayRow = db
     .query<PlayerGameplayRow, [string]>(
       "SELECT * FROM player_gameplay WHERE player_uuid = ?",
@@ -434,7 +424,7 @@ export function queryPlayerProfile(
       player.uuid,
       toPacificDay(nowIso),
     ),
-    recentSessions: toSessionSummaries(db, sessionRows),
+    recentSessions: recentSessionSummaries(db, onlineByUuid, player.uuid),
     combat: buildPlayerCombatSummary(
       db,
       player,
