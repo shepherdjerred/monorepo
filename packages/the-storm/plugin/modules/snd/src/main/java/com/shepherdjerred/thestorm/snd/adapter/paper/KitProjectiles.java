@@ -79,6 +79,7 @@ final class KitProjectiles {
   private final Map<UUID, Rpg> rpgs = new HashMap<>();
   private final Map<Item, Grenade> grenades = new HashMap<>();
   private final Map<AbstractArrow, Trail> trails = new HashMap<>();
+  private final LandedArrows landed = new LandedArrows();
   private long smokeTicks;
 
   KitProjectiles(MatchRunner runner, PaperContext context, Keys keys, KitExplosions explosions) {
@@ -226,6 +227,11 @@ final class KitProjectiles {
     trails.put(arrow, new Trail(arrow.getLocation(), color));
   }
 
+  /** {@code arrow} stuck in a block of the map. */
+  void landed(AbstractArrow arrow) {
+    landed.inGround(arrow);
+  }
+
   void tick(Instant now) {
     smokeTicks++;
     flyGrenades(now);
@@ -314,6 +320,7 @@ final class KitProjectiles {
     }
     rpgs.clear();
     trails.clear();
+    landed.clear();
   }
 
   /** The RPGs in flight, for tests. */

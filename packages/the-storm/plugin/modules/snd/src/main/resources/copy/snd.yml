@@ -1198,6 +1198,11 @@ ability:
   warden_north: "north"
 
 rich:
+  tab_title: "<gold><bold>Search and Destroy</bold></gold>"
+  tab_team: "<team><gray>  <alive>/<size> alive  <kills> kills</gray>"
+  tab_alive: "<white><player></white><gray>  <kit>  <kills></gray>"
+  tab_out: "<dark_gray><strikethrough><player></strikethrough>  <kit>  <kills></dark_gray>"
+  tab_more: "<gray>and <count> more</gray>"
   notice_you_are_in_team: "<gold>You are in </gold><team>"
   notice_team_size: "<gold>There are <count> <players> in </gold><team>"
   notice_bomb_defused: "<team><gold> has just defused their bomb!</gold>"

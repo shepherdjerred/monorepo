@@ -204,8 +204,8 @@ public final class SndHarness implements AutoCloseable {
               .replaceAll("(?m)^  maps:\\n(?:    - [a-z0-9-]+\\n)+", "  maps: []\n")
               .replaceAll("(?m)^  kits:\\n(?:    - [a-z0-9-]+\\n)+", "  kits: []\n")
               .replace("automaticSizing: true", "automaticSizing: false")
-              // Keep original flow scenarios explicit and short; native acceptance uses 30s.
-              .replace("previewLength: PT30S", "previewLength: PT10S")
+              // Keep original flow scenarios explicit and short; native acceptance uses 15s.
+              .replace("previewLength: PT15S", "previewLength: PT10S")
               // The gameplay cases count down as soon as Alice is in, as before the relaxing
               // requirement; RwfLobbyFillTest plays the shipped 4-to-2 rule.
               .replace("minPlayers: 4", "minPlayers: 1")

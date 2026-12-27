@@ -174,7 +174,7 @@ final class KitFactory {
   void giveLobbyItems(Player player, boolean settings) {
     var inventory = player.getInventory();
     inventory.setItem(SELECTOR_SLOT, selector());
-    inventory.setItem(LEAVE_SLOT, leaveItem());
+    inventory.setItem(LEAVE_SLOT, leaveItem(keys));
     if (settings) {
       inventory.setItem(SETTINGS_SLOT, settingsItem());
     }
@@ -200,7 +200,7 @@ final class KitFactory {
     return stack;
   }
 
-  ItemStack leaveItem() {
+  static ItemStack leaveItem(Keys keys) {
     var stack =
         named(
             Material.RED_DYE,

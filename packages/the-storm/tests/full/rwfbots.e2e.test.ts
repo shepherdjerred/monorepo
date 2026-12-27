@@ -111,21 +111,26 @@ async function teamOf(log: Transcript): Promise<Team> {
   return z.enum(["Red", "Blue"]).parse(seen.groups?.["team"]);
 }
 
-const joinedPattern = /^\[RWF\]: (?<name>\w+) joined the match\.$/u;
+async function botNames(rcon: RconClient): Promise<string[]> {
+  return [
+    ...plain(await rcon.command("snd who")).matchAll(/(?<name>\w+) ✦/gu),
+  ].map((match) => match.groups?.["name"] ?? "");
+}
 
-/** The bots that joined this countdown, from the human's transcript. */
+/** The bots that joined this countdown; chat announces only people. */
 async function joinedBots(
   rcon: RconClient,
   log: Transcript,
   human: string,
   count: number,
 ): Promise<string[]> {
-  // Bots now walk in over the countdown. Observe that lifecycle rather than
-  // racing its last arrival against an unrelated fifteen-second deadline.
   try {
     await eventually(
       `${count.toString()} bots to join`,
-      async () => log.all(joinedPattern).length >= count + 1,
+      async () => {
+        const names = await botNames(rcon);
+        return names.length >= count;
+      },
       CountdownMillisSchema.parse(fullRwfTestSettings.countdown),
     );
   } catch (error) {
@@ -142,10 +147,7 @@ async function joinedBots(
     current.phase,
     "every drafted bot joins before the match goes live",
   ).toBe("Countdown");
-  return log
-    .all(joinedPattern)
-    .map((match) => match.groups?.["name"] ?? "")
-    .filter((name) => name !== human);
+  return botNames(rcon);
 }
 
 async function liveStatus(rcon: RconClient) {
