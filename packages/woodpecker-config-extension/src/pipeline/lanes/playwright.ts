@@ -29,8 +29,8 @@ const PARTITION_MODULE = "ci/scripts/selection/playwright-partition.ts";
 const IS_IMAGE_PROMOTION_PR =
   '[ "$CI_PIPELINE_EVENT" = "pull_request" ] || [ "$CI_PIPELINE_EVENT" = "pull_request_metadata" ]';
 
-export const APPS_BROWSER_WORKFLOW = "playwright-apps-e2e";
-export const MEDIA_BROWSER_WORKFLOW = "playwright-media-e2e";
+const APPS_BROWSER_WORKFLOW = "playwright-apps-e2e";
+const MEDIA_BROWSER_WORKFLOW = "playwright-media-e2e";
 export const BROWSER_WORKFLOWS = [
   "playwright-e2e",
   APPS_BROWSER_WORKFLOW,

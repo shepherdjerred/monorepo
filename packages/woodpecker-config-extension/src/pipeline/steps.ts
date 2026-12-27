@@ -22,7 +22,10 @@ import {
   tofuArchiveSteps,
   tofuValidationSteps,
 } from "#src/pipeline/lanes/tofu.ts";
-import { playwrightSteps } from "#src/pipeline/lanes/playwright.ts";
+import {
+  BROWSER_WORKFLOWS,
+  playwrightSteps,
+} from "#src/pipeline/lanes/playwright.ts";
 import { artifactPublicationSteps } from "#src/pipeline/lanes/artifacts.ts";
 import { ciImageSteps } from "#src/pipeline/lanes/ci-images.ts";
 import {
@@ -256,7 +259,7 @@ export function buildPipelineSteps({
     ...ciImageSteps(images),
     ...scoutSteps(images),
     ...scoutDesignAuditPullRequestSteps(images),
-    ...siteSteps(images),
+    ...siteSteps(images, BROWSER_WORKFLOWS),
     // Native lanes are paused until the Mac agent runs in the GUI audit
     // session. The lane definitions stay in macos.ts for restoration.
     // The native PMS lane (lanes/media-pms.ts) is not part of CI. Filename
