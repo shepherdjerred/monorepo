@@ -41,7 +41,6 @@ spotlight:
     - .gradle
     - .cocoapods
     - .swiftpm
-    - .android
     - .aspnet
     - .templateengine
 

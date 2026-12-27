@@ -248,16 +248,6 @@
       "reason": "Step-exit boundary: runs from the EXIT trap of Woodpecker's own sh step script after the step's toolchain shell has gone, so it needs only POSIX sh, df and timeout; it explains a RAM workspace out of space without ever changing the step's status."
     },
     {
-      "source": "ci/scripts/android-sdk.sh",
-      "disposition": "retain",
-      "reason": "Native SDK bootstrap boundary: provisions the pinned Android command-line tools, accepted SDK licenses and Linux x86_64 NDK inventory before Gradle and Rust native builds."
-    },
-    {
-      "source": "ci/scripts/android-sdk.test.sh",
-      "disposition": "retain",
-      "reason": "Isolated shell contract test for the native SDK bootstrap, including license input, exact package inventory and unsupported host rejection without network provisioning."
-    },
-    {
       "source": "ci/scripts/swiftlint/bootstrap.sh",
       "disposition": "retain",
       "reason": "Repairs stale Linux CI images through the existing remote BuildKit producer before the root Bun install; preserves full SourceKit-capable SwiftLint validation."

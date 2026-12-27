@@ -29,7 +29,6 @@ export type NativeNoticeOptions = {
 const platformTargets: Record<string, string[]> = {
   macos: ["aarch64-apple-darwin", "x86_64-apple-darwin"],
   ios: ["aarch64-apple-ios", "aarch64-apple-ios-sim", "x86_64-apple-ios"],
-  android: ["aarch64-linux-android", "x86_64-linux-android"],
   windows: ["x86_64-pc-windows-msvc"],
 };
 
@@ -64,10 +63,7 @@ export function parseNoticeArguments(
   }
   if (platformTargets[platform] === undefined)
     throw new Error(`Unsupported native notice platform: ${platform}.`);
-  if (
-    outputDirectory === undefined &&
-    (platform === "windows" || platform === "android")
-  )
+  if (outputDirectory === undefined && platform === "windows")
     throw new Error(
       "Portable native notices require an explicit output directory.",
     );
@@ -164,10 +160,7 @@ export async function generateNativeNotices(
   const targets = platformTargets[platform];
   if (targets === undefined)
     throw new Error(`Unsupported native notice platform: ${platform}.`);
-  if (
-    (platform === "windows" || platform === "android") &&
-    options.outputDirectory === undefined
-  ) {
+  if (platform === "windows" && options.outputDirectory === undefined) {
     throw new Error(
       "Portable native notices require an explicit output directory.",
     );

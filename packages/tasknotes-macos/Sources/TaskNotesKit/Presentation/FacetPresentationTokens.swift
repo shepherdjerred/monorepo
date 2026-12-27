@@ -49,7 +49,6 @@ public struct FacetPresentationTokens: Decodable, Sendable {
     public struct HitTargets: Decodable, Sendable {
         public let desktop: Double
         public let mobile: Double
-        public let android: Double
     }
 
     public struct Motion: Decodable, Sendable {

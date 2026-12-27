@@ -15,7 +15,7 @@ describe("PR security scanner triggers and advisory exit handling", () => {
     "packages/app/Directory.Packages.props",
     "packages/app/packages.lock.json",
     "gradle/libs.versions.toml",
-    "packages/android/gradle.lockfile",
+    "packages/the-storm/client/gradle.lockfile",
     "composer.json",
     "packages/forum/composer.lock",
     "packages/python-tool/pyproject.toml",

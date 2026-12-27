@@ -271,7 +271,7 @@
         "hitTargets": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["desktop", "mobile", "android"],
+          "required": ["desktop", "mobile"],
           "properties": {
             "desktop": {
               "type": "integer",
@@ -280,10 +280,6 @@
             "mobile": {
               "type": "integer",
               "const": 44
-            },
-            "android": {
-              "type": "integer",
-              "const": 48
             }
           }
         },

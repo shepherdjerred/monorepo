@@ -687,7 +687,7 @@
     "packages/toolkit/test/commands/browser/reports.test.ts": 1
   },
   "file-length": {
-    "ci/scripts/toolchain.test.sh": 575,
+    "ci/scripts/toolchain.test.sh": 558,
     "packages/alert-dashboard/src/styles/engineering.css": 765,
     "packages/alert-dashboard/src/styles/globals.css": 723,
     "packages/alert-dashboard/src/styles/reports.css": 620,
@@ -1166,7 +1166,6 @@
       "ignore .next/": "build or tool output, never hand-edited",
       "ignore .venv/": "build or tool output, never hand-edited",
       "ignore Pods/": "build or tool output, never hand-edited",
-      "ignore android/": "legacy: unreviewed",
       "ignore build/": "build or tool output, never hand-edited",
       "ignore coverage/": "build or tool output, never hand-edited",
       "ignore dist/": "build or tool output, never hand-edited",
