@@ -51,7 +51,7 @@ async function checkoutBumpBranch(
   cloneDir: string,
   git: Git,
   env: Env,
-): Promise<void> {
+): Promise<boolean> {
   const branchLookup = await runAllowExit(
     [
       "git",
@@ -79,22 +79,26 @@ async function checkoutBumpBranch(
       `${COOKLANG_VERSION_BUMP_BRANCH}:${COOKLANG_VERSION_BUMP_BRANCH}`,
     ]);
     await git(["checkout", COOKLANG_VERSION_BUMP_BRANCH]);
-    await git(["rebase", "origin/main"]);
-  } else {
-    await git(["checkout", "-b", COOKLANG_VERSION_BUMP_BRANCH, "origin/main"]);
+    return true;
   }
+  await git(["checkout", "-b", COOKLANG_VERSION_BUMP_BRANCH, "origin/main"]);
+  return false;
 }
+
+type BumpStatus = "changed" | "unchanged" | "empty";
 
 /**
  * Write the released version into the monorepo manifest and versions.json, and
- * commit it. Returns whether the branch has anything to push.
+ * commit it. Avoids rebasing or force-pushing an already-queued bump branch
+ * when the target version is unchanged, which would invalidate its frozen head
+ * in the Merge Queue and trigger a 409 on re-submission.
  */
 async function commitVersionBump(
   cloneDir: string,
   git: Git,
-  release: { version: string; minAppVersion: string },
+  release: { version: string; minAppVersion: string; existedOnOrigin: boolean },
   env: Env,
-): Promise<boolean> {
+): Promise<BumpStatus> {
   const manifestAbs = `${cloneDir}/${MANIFEST_REL}`;
   const manifest = asRecord(await Bun.file(manifestAbs).json());
   if (manifest === null) {
@@ -122,7 +126,10 @@ async function commitVersionBump(
       "-m",
       "Auto-Generated: ci-bot",
     ]);
-    return true;
+    if (release.existedOnOrigin) {
+      await git(["rebase", "origin/main"]);
+    }
+    return "changed";
   }
   log("No cooklang version changes to commit");
   const pendingBranchClean = await diffIsClean(
@@ -133,8 +140,9 @@ async function commitVersionBump(
   );
   if (pendingBranchClean) {
     log("No cooklang changes and pending branch has no diff");
+    return "empty";
   }
-  return !pendingBranchClean;
+  return "unchanged";
 }
 
 /** The open bump PR's number, creating the PR when none is open. */
@@ -266,20 +274,26 @@ export async function cooklangCommitBack(
   try {
     await git(["config", "user.email", "ci@sjer.red"]);
     await git(["config", "user.name", "CI Bot"]);
-    await checkoutBumpBranch(cloneDir, git, env);
-    if (
-      !(await commitVersionBump(cloneDir, git, { version, minAppVersion }, env))
-    ) {
+    const existedOnOrigin = await checkoutBumpBranch(cloneDir, git, env);
+    const bumpStatus = await commitVersionBump(
+      cloneDir,
+      git,
+      { version, minAppVersion, existedOnOrigin },
+      env,
+    );
+    if (bumpStatus === "empty") {
       return;
     }
 
-    await git([
-      "push",
-      "--force-with-lease",
-      "-u",
-      "origin",
-      COOKLANG_VERSION_BUMP_BRANCH,
-    ]);
+    if (bumpStatus === "changed") {
+      await git([
+        "push",
+        "--force-with-lease",
+        "-u",
+        "origin",
+        COOKLANG_VERSION_BUMP_BRANCH,
+      ]);
+    }
     const prNumber = await ensureBumpPullRequest(env);
     const head = await run(["git", "-C", cloneDir, "rev-parse", "HEAD"], {
       env,
