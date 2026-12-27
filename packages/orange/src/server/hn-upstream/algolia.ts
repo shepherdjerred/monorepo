@@ -65,6 +65,11 @@ export type AlgoliaClient = {
   readonly fetchUserActivity: (
     username: string,
   ) => Promise<AlgoliaUserActivity>;
+  readonly fetchUserActivityPage: (
+    username: string,
+    kind: "story" | "comment",
+    page: number,
+  ) => Promise<UpstreamSearchResult>;
   readonly refreshItem: (itemId: number) => Promise<void>;
   readonly invalidateItem: (itemId: number) => void;
 };
@@ -291,6 +296,27 @@ export function createAlgoliaClient(
     };
   }
 
+  async function getUserActivityPage(
+    username: string,
+    kind: "story" | "comment",
+    page: number,
+  ): Promise<UpstreamSearchResult> {
+    const safePage = Math.max(0, Math.min(50, page));
+    const params = new URLSearchParams({
+      tags: `${kind},author_${username}`,
+      hitsPerPage: "30",
+      page: String(safePage),
+    });
+    const raw = await requestJson(`search_by_date?${params.toString()}`);
+    const parsed = AlgoliaSearchResponseSchema.parse(raw);
+    return {
+      hits: mapSearchHits(parsed.hits),
+      nbHits: parsed.nbHits,
+      page: parsed.page,
+      nbPages: parsed.nbPages,
+    };
+  }
+
   return {
     fetchAlgoliaItem: getItem,
     searchAlgolia: search,
@@ -298,6 +324,7 @@ export function createAlgoliaClient(
     fetchTopStoriesByDay: getTopStoriesByDay,
     fetchItemsByIds: getItemsByIds,
     fetchUserActivity: getUserActivity,
+    fetchUserActivityPage: getUserActivityPage,
     refreshItem,
     invalidateItem: (itemId: number) => {
       itemRequests.delete(itemId);

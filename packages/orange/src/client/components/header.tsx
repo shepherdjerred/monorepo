@@ -103,6 +103,16 @@ export function Header(props: {
             <span className="hn-nav-sep" aria-hidden="true">
               |
             </span>
+            <Link
+              to="/user/$username"
+              params={{ username: account.hnUsername }}
+              search={{ tab: "threads", page: 1 }}
+            >
+              threads
+            </Link>
+            <span className="hn-nav-sep" aria-hidden="true">
+              |
+            </span>
             <Link to="/submit">submit</Link>
           </>
         )}
@@ -122,6 +132,7 @@ export function Header(props: {
             <Link
               to="/user/$username"
               params={{ username: account.hnUsername }}
+              search={{ tab: undefined, page: 1 }}
             >
               {account.hnUsername}
               {account.hnKarma === null ? "" : ` (${String(account.hnKarma)})`}

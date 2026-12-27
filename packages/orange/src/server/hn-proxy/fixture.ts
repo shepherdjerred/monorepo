@@ -218,6 +218,8 @@ export function createFixtureHnProxy(upstream: FixtureHnUpstream): HnProxy {
     return Promise.resolve({
       upvotedIds: [...state.upvoted],
       favoritedIds: [...state.favorited],
+      hiddenIds: [...state.hidden],
+      karma: FIXTURE_KARMA,
     });
   }
 

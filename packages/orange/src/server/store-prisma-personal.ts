@@ -117,6 +117,7 @@ export async function describePrismaSavedItems(
           urlSnapshot: summary.url,
           authorSnapshot: summary.by,
           excerptSnapshot: summary.excerpt,
+          storyId: summary.storyId,
         },
       }),
     ),
@@ -168,6 +169,49 @@ export async function mergePrismaSyncedUpvotes(
   if (unique.length === 0) return;
   await prisma.upvotedItem.createMany({
     data: unique.map((itemId) => ({ accountId, itemId })),
+    skipDuplicates: true,
+  });
+}
+
+export async function listPrismaUpvotedItemIds(
+  prisma: PrismaClient,
+  accountId: string,
+): Promise<readonly number[]> {
+  const rows = await prisma.upvotedItem.findMany({
+    where: { accountId },
+    orderBy: [{ createdAt: "desc" }, { itemId: "desc" }],
+    select: { itemId: true },
+    take: 60,
+  });
+  return rows.map((row) => row.itemId);
+}
+
+export async function listPrismaHiddenItemIds(
+  prisma: PrismaClient,
+  accountId: string,
+): Promise<readonly number[]> {
+  const rows = await prisma.hiddenItem.findMany({
+    where: { accountId },
+    orderBy: [{ createdAt: "desc" }, { itemId: "desc" }],
+    select: { itemId: true },
+    take: 60,
+  });
+  return rows.map((row) => row.itemId);
+}
+
+export async function mergePrismaSyncedHidden(
+  prisma: PrismaClient,
+  accountId: string,
+  itemIds: readonly number[],
+): Promise<void> {
+  const unique = [...new Set(itemIds)];
+  if (unique.length === 0) return;
+  await prisma.hiddenItem.createMany({
+    data: unique.map((itemId) => ({
+      accountId,
+      itemId,
+      syncedToHn: true,
+    })),
     skipDuplicates: true,
   });
 }

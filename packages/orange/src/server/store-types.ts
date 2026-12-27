@@ -187,6 +187,7 @@ export type HnStore = HnCategoryStore & {
       readonly titleSnapshot?: string | null;
       readonly urlSnapshot?: string | null;
       readonly authorSnapshot?: string | null;
+      readonly storyId?: number | null;
     },
   ) => Promise<void>;
   /** Fills in saved items that were stored with only an ID. */
@@ -195,6 +196,14 @@ export type HnStore = HnCategoryStore & {
     summaries: readonly UpstreamItemSummary[],
   ) => Promise<void>;
   readonly mergeSyncedFavorites: (
+    accountId: string,
+    itemIds: readonly number[],
+  ) => Promise<void>;
+  readonly listUpvotedItemIds: (
+    accountId: string,
+  ) => Promise<readonly number[]>;
+  readonly listHiddenItemIds: (accountId: string) => Promise<readonly number[]>;
+  readonly mergeSyncedHidden: (
     accountId: string,
     itemIds: readonly number[],
   ) => Promise<void>;

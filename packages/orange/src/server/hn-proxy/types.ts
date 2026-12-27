@@ -36,6 +36,8 @@ export type HnLoginResult = {
 export type HnSyncedLists = {
   readonly upvotedIds: readonly number[];
   readonly favoritedIds: readonly number[];
+  readonly hiddenIds: readonly number[];
+  readonly karma: number | null;
 };
 
 export type HnSubmitInput = {

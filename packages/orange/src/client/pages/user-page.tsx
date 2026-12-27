@@ -1,32 +1,77 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { hnUserUrl } from "@shepherdjerred/orange/shared/links.ts";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
+import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
+import { useKnownUser } from "@shepherdjerred/orange/client/lib/known-users.ts";
+import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import {
   formatExactUnix,
   formatRelativeUnix,
 } from "@shepherdjerred/orange/client/lib/time.ts";
-import { TextTabs } from "@shepherdjerred/orange/client/components/text-tabs.tsx";
-import { useKnownUser } from "@shepherdjerred/orange/client/lib/known-users.ts";
-import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
+import {
+  UserActivityTab,
+  UserPersonalListTab,
+} from "./user/user-list-tabs.tsx";
+import {
+  UserRepliesTab,
+  UserThreadsTab,
+  type UserProfileTab,
+} from "./user/user-threads-tabs.tsx";
+
+function isoDayFromUnix(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toISOString().slice(0, 10);
+}
 
 export default function UserPage(props: {
   readonly username: string;
+  readonly tab?: UserProfileTab | undefined;
+  readonly page?: number | undefined;
   readonly viewer: ViewerState | undefined;
 }) {
   const trpc = useTRPC();
-  const [tab, setTab] = useState<"stories" | "comments">("stories");
+  const navigate = useNavigate();
   const query = useQuery(
     trpc.users.profile.queryOptions({ username: props.username }),
   );
   const loaded = Loaded.fromQuery(query);
   const known = useKnownUser(props.username);
+  const isOwnProfile =
+    props.viewer?.authenticated === true &&
+    props.viewer.account?.hnUsername.toLowerCase() ===
+      props.username.toLowerCase();
+
+  const defaultTab: UserProfileTab = isOwnProfile ? "replies" : "submissions";
+  const requestedTab = props.tab ?? defaultTab;
+  const activeTab: UserProfileTab =
+    !isOwnProfile && (requestedTab === "upvoted" || requestedTab === "hidden")
+      ? defaultTab
+      : requestedTab;
+  const activePage = props.page ?? 1;
+
+  const tabOptions: readonly {
+    readonly value: UserProfileTab;
+    readonly label: string;
+  }[] = isOwnProfile
+    ? [
+        { value: "replies", label: "replies" },
+        { value: "threads", label: "threads" },
+        { value: "comments", label: "comments" },
+        { value: "submissions", label: "submissions" },
+        { value: "upvoted", label: "upvoted" },
+        { value: "hidden", label: "hidden" },
+      ]
+    : [
+        { value: "submissions", label: "submissions" },
+        { value: "comments", label: "comments" },
+        { value: "threads", label: "threads" },
+        { value: "replies", label: "replies" },
+      ];
 
   return (
     <LoadingBlock values={{ profile: loaded }}>
@@ -39,6 +84,8 @@ export default function UserPage(props: {
             </div>
           );
         }
+
+        const createdDay = isoDayFromUnix(profile.created);
 
         return (
           <div>
@@ -72,7 +119,9 @@ export default function UserPage(props: {
                 )}
                 <dt>created</dt>
                 <dd title={formatExactUnix(profile.created)}>
-                  {formatRelativeUnix(profile.created)}
+                  <Link to="/front" search={{ day: createdDay, page: 1 }}>
+                    {formatRelativeUnix(profile.created)}
+                  </Link>
                 </dd>
                 <dt>karma</dt>
                 <dd>{profile.karma.toLocaleString()}</dd>
@@ -98,68 +147,46 @@ export default function UserPage(props: {
             </section>
 
             <TextTabs
-              label="Posts to show"
-              value={tab}
-              options={[
-                {
-                  value: "stories",
-                  label: `submissions (${String(profile.recentStories.length)})`,
-                },
-                {
-                  value: "comments",
-                  label: `comments (${String(profile.recentComments.length)})`,
-                },
-              ]}
-              onSelect={setTab}
+              label="Activity to show"
+              value={activeTab}
+              options={tabOptions}
+              onSelect={(next) => {
+                void navigate({
+                  to: "/user/$username",
+                  params: { username: props.username },
+                  search: { tab: next, page: 1 },
+                });
+              }}
             />
 
-            {tab === "stories" ? (
-              <ul className="hn-story-list">
-                {profile.recentStories.map((hit) => (
-                  <li key={hit.id} className="hn-list-row">
-                    <div>
-                      <Link to="/item/$id" params={{ id: String(hit.id) }}>
-                        {hit.title ?? `Item #${String(hit.id)}`}
-                      </Link>
-                      {hit.domain !== null && (
-                        <span className="hn-story-domain">({hit.domain})</span>
-                      )}
-                    </div>
-                    <div className="hn-story-meta">
-                      <span>{hit.points ?? 0} points</span>
-                      <span aria-hidden="true">|</span>
-                      <span>{formatRelativeUnix(hit.time)}</span>
-                      <span aria-hidden="true">|</span>
-                      <Link to="/item/$id" params={{ id: String(hit.id) }}>
-                        {hit.numComments ?? 0} comments
-                      </Link>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <ul className="hn-story-list">
-                {profile.recentComments.map((hit) => (
-                  <li key={hit.id} className="hn-list-row">
-                    <div className="hn-story-meta">
-                      <span>{formatRelativeUnix(hit.time)}</span>
-                      {hit.storyId !== null && (
-                        <>
-                          <span>on</span>
-                          <Link
-                            to="/item/$id"
-                            params={{ id: String(hit.storyId) }}
-                            hash={`c-${String(hit.id)}`}
-                          >
-                            {hit.storyTitle ?? `Story #${String(hit.storyId)}`}
-                          </Link>
-                        </>
-                      )}
-                    </div>
-                    <RichText blocks={hit.commentBlocks} />
-                  </li>
-                ))}
-              </ul>
+            {activeTab === "replies" && (
+              <UserRepliesTab
+                username={profile.username}
+                viewer={props.viewer}
+              />
+            )}
+            {activeTab === "threads" && (
+              <UserThreadsTab
+                username={profile.username}
+                viewer={props.viewer}
+              />
+            )}
+            {activeTab === "submissions" && (
+              <UserActivityTab
+                username={profile.username}
+                kind="story"
+                page={activePage}
+              />
+            )}
+            {activeTab === "comments" && (
+              <UserActivityTab
+                username={profile.username}
+                kind="comment"
+                page={activePage}
+              />
+            )}
+            {(activeTab === "upvoted" || activeTab === "hidden") && (
+              <UserPersonalListTab kind={activeTab} />
             )}
           </div>
         );

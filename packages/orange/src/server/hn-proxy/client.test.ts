@@ -62,8 +62,10 @@ describe("createLiveHnProxy account list sync", () => {
     expect(first).toEqual({
       upvotedIds: [40_001_001],
       favoritedIds: [40_001_002, 40_002_001],
+      hiddenIds: [40_001_002],
+      karma: 420,
     });
-    expect(fetchCount).toBe(3);
+    expect(fetchCount).toBe(5);
 
     // Second call within 10 minutes hits cache without fetching.
     nowMs += 5 * 60_000;
@@ -73,12 +75,12 @@ describe("createLiveHnProxy account list sync", () => {
       "alice",
     );
     expect(cached).toEqual(first);
-    expect(fetchCount).toBe(3);
+    expect(fetchCount).toBe(5);
 
     // After 10 minutes elapse, fetches fresh lists.
     nowMs += 6 * 60_000;
     await proxy.syncAccountLists("acct-1", "alice&token-123", "alice");
-    expect(fetchCount).toBe(6);
+    expect(fetchCount).toBe(10);
   });
 
   test("refetches synced lists after a favorite removes an entry", async () => {
@@ -376,6 +378,8 @@ describe("createFixtureHnProxy and createFixtureHnUpstream", () => {
     expect(lists).toEqual({
       upvotedIds: [40_001_001],
       favoritedIds: [40_001_001],
+      hiddenIds: [],
+      karma: 1420,
     });
 
     const { commentId } = await proxy.reply(

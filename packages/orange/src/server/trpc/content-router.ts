@@ -14,13 +14,20 @@ import {
   shouldDimMuted,
 } from "@shepherdjerred/orange/server/hydration.ts";
 import { loadChronoPage } from "@shepherdjerred/orange/server/chrono/selection.ts";
+import {
+  loadUserReplies,
+  loadUserThreads,
+} from "@shepherdjerred/orange/server/users/user-threads.ts";
 import type { ViewerOverlay } from "@shepherdjerred/orange/server/store-types.ts";
 import {
   ChronoFilterSchema,
   FeedKindSchema,
   SearchQueryInputSchema,
   type StoryDetail,
+  type UserActivityPage,
   type UserProfile,
+  type UserReplyEntry,
+  type UserThreadEntry,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   publicProcedure,
@@ -74,6 +81,84 @@ async function hydrateFeedPageStories(
       dimMutedSubmissions: shouldDimMuted(ctx.viewer?.account ?? null),
     }),
   );
+}
+
+function createUsersRouter(deps: HnTrpcDeps) {
+  return trpc.router({
+    profile: publicProcedure
+      .input(z.object({ username: z.string().trim().min(1).max(64) }))
+      .query(async ({ ctx, input }): Promise<UserProfile | null> => {
+        const profile = await deps.upstream.getUserProfile(input.username);
+        if (profile === null) return null;
+        const usernames = [
+          profile.username,
+          ...profile.recentStories.map((hit) => hit.by),
+          ...profile.recentComments.map((hit) => hit.by),
+        ];
+        const overlay = await loadOverlay(deps, ctx, [], usernames);
+        return {
+          username: profile.username,
+          karma: profile.karma,
+          created: profile.created,
+          aboutBlocks: profile.aboutBlocks,
+          note:
+            overlay.notesByUsernameLower.get(profile.username.toLowerCase()) ??
+            null,
+          recentStories: hydrateSearchHits(profile.recentStories, overlay),
+          recentComments: hydrateSearchHits(profile.recentComments, overlay),
+        };
+      }),
+
+    activity: publicProcedure
+      .input(
+        z.object({
+          username: z.string().trim().min(1).max(64),
+          kind: z.enum(["story", "comment"]),
+          page: z.number().int().min(0).max(50).default(0),
+        }),
+      )
+      .query(async ({ ctx, input }): Promise<UserActivityPage> => {
+        const result = await deps.upstream.getUserActivityPage(
+          input.username,
+          input.kind,
+          input.page,
+        );
+        const overlay = await loadOverlay(
+          deps,
+          ctx,
+          [],
+          result.hits.map((hit) => hit.by),
+        );
+        return {
+          hits: hydrateSearchHits(result.hits, overlay),
+          page: result.page,
+          nbPages: result.nbPages,
+          nbHits: result.nbHits,
+        };
+      }),
+
+    threads: publicProcedure
+      .input(z.object({ username: z.string().trim().min(1).max(64) }))
+      .query(async ({ ctx, input }): Promise<readonly UserThreadEntry[]> =>
+        loadUserThreads({
+          upstream: deps.upstream,
+          username: input.username,
+          loadOverlay: (itemIds, usernames) =>
+            loadOverlay(deps, ctx, itemIds, usernames),
+        }),
+      ),
+
+    replies: publicProcedure
+      .input(z.object({ username: z.string().trim().min(1).max(64) }))
+      .query(async ({ ctx, input }): Promise<readonly UserReplyEntry[]> =>
+        loadUserReplies({
+          upstream: deps.upstream,
+          username: input.username,
+          loadOverlay: (itemIds, usernames) =>
+            loadOverlay(deps, ctx, itemIds, usernames),
+        }),
+      ),
+  });
 }
 
 export function createContentRouters(deps: HnTrpcDeps) {
@@ -216,31 +301,7 @@ export function createContentRouters(deps: HnTrpcDeps) {
       }),
   });
 
-  const users = trpc.router({
-    profile: publicProcedure
-      .input(z.object({ username: z.string().trim().min(1).max(64) }))
-      .query(async ({ ctx, input }): Promise<UserProfile | null> => {
-        const profile = await deps.upstream.getUserProfile(input.username);
-        if (profile === null) return null;
-        const usernames = [
-          profile.username,
-          ...profile.recentStories.map((hit) => hit.by),
-          ...profile.recentComments.map((hit) => hit.by),
-        ];
-        const overlay = await loadOverlay(deps, ctx, [], usernames);
-        return {
-          username: profile.username,
-          karma: profile.karma,
-          created: profile.created,
-          aboutBlocks: profile.aboutBlocks,
-          note:
-            overlay.notesByUsernameLower.get(profile.username.toLowerCase()) ??
-            null,
-          recentStories: hydrateSearchHits(profile.recentStories, overlay),
-          recentComments: hydrateSearchHits(profile.recentComments, overlay),
-        };
-      }),
-  });
+  const users = createUsersRouter(deps);
 
   const search = trpc.router({
     query: publicProcedure

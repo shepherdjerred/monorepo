@@ -278,6 +278,9 @@ describe("item detail and search hydration", () => {
       descendants: 4,
       time: 1_730_000_000,
       itemType: "story",
+      parentId: null,
+      storyId: null,
+      storyTitle: null,
       textBlocks: [],
       source: "fixture",
       comments: [

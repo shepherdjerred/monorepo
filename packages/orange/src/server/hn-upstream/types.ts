@@ -1,5 +1,6 @@
 import type {
   FeedKind,
+  ItemDetailBase,
   RichTextBlock,
   SearchHit,
   SearchQueryInput,
@@ -30,19 +31,8 @@ export type UpstreamComment = {
   readonly children: readonly UpstreamComment[];
 };
 
-export type UpstreamItemDetail = {
-  readonly id: number;
-  readonly title: string;
-  readonly url: string | null;
-  readonly domain: string | null;
-  readonly by: string;
-  readonly score: number;
-  readonly descendants: number;
-  readonly time: number;
-  readonly itemType: "story" | "job" | "poll" | "comment";
-  readonly textBlocks: readonly RichTextBlock[];
+export type UpstreamItemDetail = ItemDetailBase & {
   readonly comments: readonly UpstreamComment[];
-  readonly source: "algolia" | "firebase" | "fixture";
 };
 
 export type UpstreamSearchHit = Omit<SearchHit, "authorNote">;
@@ -79,6 +69,8 @@ export type UpstreamItemSummary = {
   readonly by: string;
   /** The start of a comment's text. Null for stories. */
   readonly excerpt: string | null;
+  /** The story ID for a comment. Null for stories. */
+  readonly storyId: number | null;
 };
 
 export type HnUpstream = {
@@ -101,6 +93,11 @@ export type HnUpstream = {
   readonly getUserProfile: (
     username: string,
   ) => Promise<UpstreamUserProfile | null>;
+  readonly getUserActivityPage: (
+    username: string,
+    kind: "story" | "comment",
+    page: number,
+  ) => Promise<UpstreamSearchResult>;
   readonly search: (input: SearchQueryInput) => Promise<UpstreamSearchResult>;
   readonly getFrontPageByDate: (
     dayIso: string,

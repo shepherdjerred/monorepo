@@ -7,6 +7,7 @@ import {
   getFixtureTopStoriesByDay,
   getFixtureTopStoryIds,
   getFixtureItemSummaries,
+  getFixtureUserActivityPage,
   getFixtureUserProfile,
   searchFixtureItems,
   SECONDS_PER_DAY,
@@ -256,6 +257,8 @@ export function createFixtureHnUpstream(): FixtureHnUpstream {
       Promise.resolve(getFixtureItemSummaries(state, ids)),
     getUserProfile: (username) =>
       Promise.resolve(getFixtureUserProfile(state, username)),
+    getUserActivityPage: (username, kind, page) =>
+      Promise.resolve(getFixtureUserActivityPage(state, username, kind, page)),
     search: (input) => Promise.resolve(searchFixtureItems(state, input)),
     getFrontPageByDate: (dayIso, page) =>
       Promise.resolve(getFixtureFrontPageByDate(state, dayIso, page)),

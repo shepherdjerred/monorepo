@@ -71,6 +71,7 @@ export function UserBadge(props: {
       <Link
         to="/user/$username"
         params={{ username: props.username }}
+        search={{ tab: undefined, page: 1 }}
         className={props.isOp === true ? "hn-user-link is-op" : "hn-user-link"}
       >
         {props.username}

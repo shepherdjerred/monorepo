@@ -4,7 +4,6 @@ import type {
   MuteFilterDto,
   MuteFilterKind,
   NoteColor,
-  SavedItemDto,
   SavedKind,
   UserNoteDto,
   ViewerSessionInfo,
@@ -47,6 +46,11 @@ import {
   upsertMemoryStoryVisit,
   upsertMemoryUserNote,
 } from "./store-memory-personal.ts";
+import {
+  listMemoryHiddenItemIds,
+  listMemoryUpvotedItemIds,
+  mergeMemorySyncedHidden,
+} from "./users/store-memory-lists.ts";
 import type {
   AccountRecord,
   HnStore,
@@ -246,55 +250,43 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
     );
   }
 
-  listSavedItems(
-    accountId: string,
-    kind?: SavedKind,
-  ): Promise<readonly SavedItemDto[]> {
-    return Promise.resolve(
-      listMemorySavedItems(this.state.saved, accountId, kind),
-    );
-  }
-
-  setSavedItem(
+  listSavedItems = (accountId: string, kind?: SavedKind) =>
+    Promise.resolve(listMemorySavedItems(this.state.saved, accountId, kind));
+  setSavedItem = (
     accountId: string,
     input: Parameters<HnStore["setSavedItem"]>[1],
-  ): Promise<void> {
+  ) => {
     setMemorySavedItem(this.state.saved, accountId, input);
     return Promise.resolve();
-  }
-
-  describeSavedItems(
+  };
+  describeSavedItems = (
     accountId: string,
     summaries: readonly UpstreamItemSummary[],
-  ): Promise<void> {
+  ) => {
     describeMemorySavedItems(this.state.saved, accountId, summaries);
     return Promise.resolve();
-  }
-
-  mergeSyncedFavorites(
-    accountId: string,
-    itemIds: readonly number[],
-  ): Promise<void> {
+  };
+  mergeSyncedFavorites = (accountId: string, itemIds: readonly number[]) => {
     mergeMemorySyncedFavorites(this.state.saved, accountId, itemIds);
     return Promise.resolve();
-  }
-
-  setUpvotedItem(
-    accountId: string,
-    itemId: number,
-    upvoted: boolean,
-  ): Promise<void> {
+  };
+  setUpvotedItem = (accountId: string, itemId: number, upvoted: boolean) => {
     setMemoryUpvotedItem(this.state.upvoted, accountId, itemId, upvoted);
     return Promise.resolve();
-  }
-
-  mergeSyncedUpvotes(
-    accountId: string,
-    itemIds: readonly number[],
-  ): Promise<void> {
+  };
+  mergeSyncedUpvotes = (accountId: string, itemIds: readonly number[]) => {
     mergeMemorySyncedUpvotes(this.state.upvoted, accountId, itemIds);
     return Promise.resolve();
-  }
+  };
+
+  listUpvotedItemIds = (accountId: string) =>
+    Promise.resolve(listMemoryUpvotedItemIds(this.state.upvoted, accountId));
+  listHiddenItemIds = (accountId: string) =>
+    Promise.resolve(listMemoryHiddenItemIds(this.state.hidden, accountId));
+  mergeSyncedHidden = (accountId: string, itemIds: readonly number[]) => {
+    mergeMemorySyncedHidden(this.state.hidden, accountId, itemIds);
+    return Promise.resolve();
+  };
 
   setHiddenItem(
     accountId: string,

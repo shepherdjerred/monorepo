@@ -159,6 +159,8 @@ export const SavedItemDtoSchema = z.object({
   authorSnapshot: z.string().nullable(),
   /** The start of a saved comment, whose title is its story's. */
   excerptSnapshot: z.string().nullable(),
+  /** The story ID for a saved comment. Null for stories. */
+  storyId: z.number().int().positive().nullable(),
   createdAt: z.string(),
 });
 export type SavedItemDto = z.infer<typeof SavedItemDtoSchema>;
@@ -238,7 +240,7 @@ export type CommentNode = {
   readonly children: readonly CommentNode[];
 };
 
-export type StoryDetail = {
+export type ItemDetailBase = {
   readonly id: number;
   readonly title: string;
   readonly url: string | null;
@@ -248,7 +250,14 @@ export type StoryDetail = {
   readonly descendants: number;
   readonly time: number;
   readonly itemType: "story" | "job" | "poll" | "comment";
+  readonly parentId: number | null;
+  readonly storyId: number | null;
+  readonly storyTitle: string | null;
   readonly textBlocks: readonly RichTextBlock[];
+  readonly source: "algolia" | "firebase" | "fixture";
+};
+
+export type StoryDetail = ItemDetailBase & {
   readonly upvoted: boolean;
   readonly bookmarked: boolean;
   readonly favorited: boolean;
@@ -261,7 +270,6 @@ export type StoryDetail = {
   } | null;
   readonly newCommentIds: readonly number[];
   readonly comments: readonly CommentNode[];
-  readonly source: "algolia" | "firebase" | "fixture";
   readonly categoryScores?: readonly StoryCategoryScoreDto[] | undefined;
   readonly mirrors?: readonly StoryMirrorLink[] | undefined;
   readonly tweetPreview?: TweetPreview | null | undefined;
@@ -291,6 +299,38 @@ export type UserProfile = {
   readonly note: UserNoteDto | null;
   readonly recentStories: readonly SearchHit[];
   readonly recentComments: readonly SearchHit[];
+};
+
+export type UserThreadEntry = {
+  readonly comment: CommentNode;
+  readonly storyId: number;
+  readonly storyTitle: string;
+  readonly parentId: number;
+};
+
+export type UserReplyEntry = {
+  readonly reply: CommentNode;
+  readonly storyId: number;
+  readonly storyTitle: string;
+  readonly parentId: number;
+  readonly parentKind: "story" | "comment";
+  readonly parentExcerpt: string;
+};
+
+export type UserActivityPage = {
+  readonly hits: readonly SearchHit[];
+  readonly page: number;
+  readonly nbPages: number;
+  readonly nbHits: number;
+};
+
+export type SummarizedAccountItem = {
+  readonly id: number;
+  readonly title: string | null;
+  readonly url: string | null;
+  readonly by: string | null;
+  readonly excerpt: string | null;
+  readonly storyId: number | null;
 };
 
 export const HnRankSnapshotSummarySchema = z.object({

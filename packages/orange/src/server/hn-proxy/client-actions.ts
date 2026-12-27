@@ -335,22 +335,34 @@ export async function syncAccountListsAction(
       fallbackUrl,
     });
   const upvotedPage = await getListPage(`upvoted?id=${encoded}`);
-  assertAuthenticatedPage(
+  const authed = assertAuthenticatedPage(
     runtime.onMetric,
     upvotedPage,
     "sync_lists",
     fallbackUrl,
   );
-  const favStories = await getListPage(`favorites?id=${encoded}`);
-  const favComments = await getListPage(`favorites?id=${encoded}&comments=t`);
+  const [upvotedComments, favStories, favComments, hiddenPage] =
+    await Promise.all([
+      getListPage(`upvoted?id=${encoded}&comments=t`),
+      getListPage(`favorites?id=${encoded}`),
+      getListPage(`favorites?id=${encoded}&comments=t`),
+      getListPage(`hidden?id=${encoded}`),
+    ]);
   const lists: HnSyncedLists = {
-    upvotedIds: extractItemIdsFromList(upvotedPage.body),
+    upvotedIds: [
+      ...new Set<number>([
+        ...extractItemIdsFromList(upvotedPage.body),
+        ...extractItemIdsFromList(upvotedComments.body),
+      ]),
+    ],
     favoritedIds: [
       ...new Set<number>([
         ...extractItemIdsFromList(favStories.body),
         ...extractItemIdsFromList(favComments.body),
       ]),
     ],
+    hiddenIds: extractItemIdsFromList(hiddenPage.body),
+    karma: authed.karma,
   };
   syncCache.set(input.accountKey, { syncedAtMs: now(), lists });
   runtime.onMetric?.("sync_lists", "ok");

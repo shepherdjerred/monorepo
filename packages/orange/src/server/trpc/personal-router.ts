@@ -6,6 +6,7 @@ import {
   SavedKindSchema,
   UpsertUserNoteInputSchema,
   type AccountPreferences,
+  type SummarizedAccountItem,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { authedProcedure, trpc, type HnTrpcDeps } from "./context.ts";
 import {
@@ -136,6 +137,26 @@ function createNotesRouter(deps: HnTrpcDeps) {
   });
 }
 
+async function summarizeAccountIds(
+  deps: HnTrpcDeps,
+  ids: readonly number[],
+): Promise<readonly SummarizedAccountItem[]> {
+  if (ids.length === 0) return [];
+  const summaries = await deps.upstream.getItemSummaries(ids);
+  const byId = new Map(summaries.map((s) => [s.id, s]));
+  return ids.map((id) => {
+    const s = byId.get(id);
+    return {
+      id,
+      title: s?.title ?? null,
+      url: s?.url ?? null,
+      by: s?.by ?? null,
+      excerpt: s?.excerpt ?? null,
+      storyId: s?.storyId ?? null,
+    };
+  });
+}
+
 function createLibraryRouter(deps: HnTrpcDeps) {
   return trpc.router({
     listSaved: authedProcedure
@@ -143,6 +164,16 @@ function createLibraryRouter(deps: HnTrpcDeps) {
       .query(({ ctx, input }) =>
         loadSavedItems(deps, ctx.viewer.account.id, input?.kind),
       ),
+
+    listUpvoted: authedProcedure.query(async ({ ctx }) => {
+      const ids = await deps.store.listUpvotedItemIds(ctx.viewer.account.id);
+      return summarizeAccountIds(deps, ids);
+    }),
+
+    listHidden: authedProcedure.query(async ({ ctx }) => {
+      const ids = await deps.store.listHiddenItemIds(ctx.viewer.account.id);
+      return summarizeAccountIds(deps, ids);
+    }),
 
     toggleBookmark: authedProcedure
       .input(
