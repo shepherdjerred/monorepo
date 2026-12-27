@@ -247,6 +247,13 @@ describe("every rule catches its seeded violation", () => {
       ],
       ["test-sleeps", "packages/a/x.test.ts", "await Bun.sl" + "eep(25);\n"],
       [
+        "test-sleeps",
+        "packages/a/src/usage.rs",
+        "fn prod() { tokio::time::sl" +
+          "eep(d).await; }\n#[cfg(test)]\nmod tests {\n  fn t() { tokio::time::sl" +
+          "eep(d).await; }\n}\n",
+      ],
+      [
         "test-snapshot-only",
         "packages/a/x.test.ts",
         "expect(result).toMatch" + "Snapshot();\n",
@@ -314,12 +321,45 @@ describe("matching stays specific", () => {
       "await Bun.sl" + "eep(10);",
     ],
     [
+      "a setTimeout wait driven by fake timers",
+      "packages/a/x.test.ts",
+      "vi.useFakeTimers();\nawait new Promise((r) => setTime" + "out(r, 10));",
+    ],
+    [
+      "a setTimeout wait when toFake includes setTimeout",
+      "packages/a/x.test.ts",
+      'vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });\nsetTime' +
+        "out(resolve, 10);",
+    ],
+    [
+      "a Rust sleep outside #[cfg(test)]",
+      "packages/a/src/usage.rs",
+      "#[cfg(test)]\nmod tests;\nfn prod() { tokio::time::sl" +
+        "eep(d).await; }",
+    ],
+    [
       "a test file mixing snapshot and non-snapshot assertions",
       "packages/a/x.test.ts",
       "expect(a).toBe(1);\nexpect(b).toMatch" + "Snapshot();",
     ],
   ])("ignores %s", (_name, path, line) => {
     expect([...countFile(path, `${line}\n`).keys()]).toEqual([]);
+  });
+
+  test("still counts Bun.sleep and Date-only fake timers as real sleeps", () => {
+    expect(
+      countFile(
+        "packages/a/x.test.ts",
+        "vi.useFakeTimers();\nawait Bun.sl" + "eep(10);\n",
+      ).get("test-sleeps"),
+    ).toBe(1);
+    expect(
+      countFile(
+        "packages/a/x.test.ts",
+        'vi.useFakeTimers({ toFake: ["Date"] });\nawait new Promise((r) => setTime' +
+          "out(r, 10));\n",
+      ).get("test-sleeps"),
+    ).toBe(1);
   });
 });
 

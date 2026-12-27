@@ -113,7 +113,7 @@ export function countFile(
       if (matcher.count === undefined) {
         lineMatchers.push(matcher);
       } else if (matcher.pattern.test(text)) {
-        count += matcher.count(text);
+        count += matcher.count(text, test);
       }
     }
     if (lineMatchers.some((m) => m.pattern.test(text))) {
