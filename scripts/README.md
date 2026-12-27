@@ -12,6 +12,15 @@ changes without inheriting unrelated release catalog and pin-state changes.
 The root scripts' own tests, lint and typecheck retain their complete inputs
 and dependency graph.
 
+## Merge Train verification
+
+Woodpecker sets `CI_VERIFY_FAIL_FAST=1` for multi-member trains. On those
+trains, `bun run verify` checks undeclared readers and Dockerfile workspace
+copies before starting the full Turbo run. The reader check uses its own
+dry run and the Dockerfile check follows imports from source. Each runs once.
+Other runs keep both checks after Turbo. The unhashed reads check always
+follows a successful graph run so it can use that run’s summary.
+
 ## Gates before push
 
 `bun run gates` runs the cheap repository gates that would otherwise first fail

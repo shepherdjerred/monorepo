@@ -3,6 +3,7 @@ import nodePath from "node:path";
 import { z } from "zod";
 import { rootCheckEnvironment } from "./ci/root-check-inputs.ts";
 import { undeclaredReaderFilters } from "./ci/undeclared-readers.ts";
+import { type Check, runVerifySteps, waitForChild } from "./ci/verify/steps.ts";
 import { VERIFY_TASKS, verifyContinueFlag } from "./verify-tasks.ts";
 
 /**
@@ -305,6 +306,28 @@ export async function main(
     console.log(JSON.stringify(VERIFY_TASKS));
     return 0;
   }
+  const check: Check = (command) =>
+    waitForChild(
+      Bun.spawn(command, {
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+        env: environment,
+        windowsHide: true,
+      }),
+    );
+  return runVerifySteps(
+    environment,
+    () => verifyGraphAndInputs(environment, forwardedArgs, check),
+    check,
+  );
+}
+
+async function verifyGraphAndInputs(
+  environment: Readonly<Record<string, string | undefined>>,
+  forwardedArgs: readonly string[],
+  check: Check,
+): Promise<number> {
   const hasConcurrencyOverride = forwardedArgs.some(
     (argument) =>
       argument === "--concurrency" || argument.startsWith("--concurrency="),
@@ -353,21 +376,7 @@ export async function main(
       windowsHide: true,
     },
   );
-  const forwardInterrupt = (): void => {
-    turbo.kill("SIGINT");
-  };
-  const forwardTerminate = (): void => {
-    turbo.kill("SIGTERM");
-  };
-  process.on("SIGINT", forwardInterrupt);
-  process.on("SIGTERM", forwardTerminate);
-  let turboExitCode: number;
-  try {
-    turboExitCode = await turbo.exited;
-  } finally {
-    process.off("SIGINT", forwardInterrupt);
-    process.off("SIGTERM", forwardTerminate);
-  }
+  const turboExitCode = await waitForChild(turbo);
   if (turboExitCode !== 0) {
     const summaries = await readNewTurboSummaries(
       rootDirectory,
@@ -388,7 +397,7 @@ export async function main(
     affectedFilters.length > 0
       ? environment["CI_CHANGED_BASE"]?.trim()
       : undefined;
-  const checks: readonly (readonly string[])[] = [
+  return check(
     unhashedReadsCommand({
       summaryFile:
         summaryName === undefined
@@ -398,31 +407,7 @@ export async function main(
       changedFiles:
         base === undefined ? undefined : await readChangedFilesWithGit(base),
     }),
-    ["bun", "--no-install", "scripts/checks/turbo/check-undeclared-readers.ts"],
-    [
-      "bun",
-      "--no-install",
-      "run",
-      "--cwd",
-      "packages/scout-for-lol/packages/design-audit",
-      "check:tokens",
-    ],
-    ["bun", "--no-install", "scripts/checks/dockerfile-workspace-copies.ts"],
-    ["bun", "--no-install", "scripts/checks/check-analytics-sites.ts"],
-    ["bun", "--no-install", "scripts/checks/site-health/check-site-health.ts"],
-  ];
-  for (const command of checks) {
-    const child = Bun.spawn([...command], {
-      stdin: "inherit",
-      stdout: "inherit",
-      stderr: "inherit",
-      env: environment,
-      windowsHide: true,
-    });
-    const code = await child.exited;
-    if (code !== 0) return code;
-  }
-  return 0;
+  );
 }
 
 if (import.meta.main) process.exitCode = await main();
