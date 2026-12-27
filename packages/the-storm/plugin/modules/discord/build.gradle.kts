@@ -16,3 +16,10 @@ dependencies {
     exclude(module = "tink")
   }
 }
+
+tasks.test {
+  inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/discord.yml"))
+      .withPropertyName("shippedConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+}

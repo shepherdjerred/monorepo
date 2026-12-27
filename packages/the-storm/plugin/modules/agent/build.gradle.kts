@@ -6,3 +6,10 @@ dependencies {
   implementation(project(":essentials"))
   implementation(project(":tickets"))
 }
+
+tasks.test {
+  inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/agent.yml"))
+      .withPropertyName("shippedConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+}

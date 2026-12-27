@@ -30,3 +30,14 @@ val e2eJar =
     }
 
 tasks.assemble { dependsOn(e2eJar) }
+
+tasks.test {
+  inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/mechanics.yml"))
+      .withPropertyName("shippedConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/stargates.yml"))
+      .withPropertyName("shippedStargatesConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+}
