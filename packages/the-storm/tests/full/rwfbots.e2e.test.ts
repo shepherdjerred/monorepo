@@ -111,7 +111,6 @@ async function teamOf(log: Transcript): Promise<Team> {
   return z.enum(["Red", "Blue"]).parse(seen.groups?.["team"]);
 }
 
-/** The bots in the match, which `/snd who` marks with a star. */
 async function botNames(rcon: RconClient): Promise<string[]> {
   return [
     ...plain(await rcon.command("snd who")).matchAll(/(?<name>\w+) ✦/gu),
@@ -125,12 +124,13 @@ async function joinedBots(
   human: string,
   count: number,
 ): Promise<string[]> {
-  // Bots now walk in over the countdown. Observe that lifecycle rather than
-  // racing its last arrival against an unrelated fifteen-second deadline.
   try {
     await eventually(
       `${count.toString()} bots to join`,
-      async () => (await botNames(rcon)).length >= count,
+      async () => {
+        const names = await botNames(rcon);
+        return names.length >= count;
+      },
       CountdownMillisSchema.parse(fullRwfTestSettings.countdown),
     );
   } catch (error) {
