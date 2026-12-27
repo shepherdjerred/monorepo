@@ -13,7 +13,11 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { GOLDEN_MARKER, syncTree } from "#src/checkout/golden.ts";
+import {
+  COMPACT_GOLDEN,
+  GOLDEN_MARKER,
+  syncTree,
+} from "#src/checkout/golden.ts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -51,6 +55,22 @@ async function text(file: string): Promise<string> {
 }
 
 describe("syncTree", () => {
+  test("the RAM sync excludes the compact pack and removes any prior copy", async () => {
+    const { source, target } = await trees();
+    await Bun.write(path.join(source, COMPACT_GOLDEN, "objects", "new"), "new");
+    await Bun.write(path.join(target, COMPACT_GOLDEN, "objects", "old"), "old");
+    await Bun.write(path.join(source, ".git", "objects", "full"), "history");
+    await Bun.write(path.join(target, GOLDEN_MARKER), "untouched");
+    await syncTree(source, target, { omitCompact: true });
+    await expect(
+      lstat(path.join(target, COMPACT_GOLDEN)),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await text(path.join(target, ".git", "objects", "full"))).toBe(
+      "history",
+    );
+    expect(await text(path.join(target, GOLDEN_MARKER))).toBe("untouched");
+  });
+
   test("leaves a file that matches by size and time untouched", async () => {
     const { source, target } = await trees();
     await syncTree(source, target);

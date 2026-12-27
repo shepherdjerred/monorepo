@@ -276,6 +276,23 @@ its step and nothing reads back the commit graph and pack index that automatic
 maintenance writes; setting them in the golden means every clone has them before
 its own first fetch.
 
+The NVMe publisher also builds a self-contained depth-one store in
+`.git/ci-compact` from the same verified local commit. After checking the
+objects and tree, it sets `compact: true` in the marker. The RAM publisher
+excludes this store and omits that field. Older markers remain valid.
+
+On a Merge Train, the Scout design audits, alert-dashboard SQLite check,
+Trivy scan and resume build only need the requested tree. When their source
+cache checkout finds a marked compact store, it keeps the index and installed
+dependencies, moves the compact objects into fresh Git metadata in the
+private clone, and fetches the delta from origin. It runs the same strict
+full object check and verifies the requested commit and tree. The checkout
+diagnostic reports `compact: true`, the fetched bytes and timings. These
+jobs trade an extra fetch on a cache hit for checking fewer objects, and
+neither wait for a shared snapshot writer nor read or publish its objects.
+Jobs that need history keep the full checkout. A damaged marked store
+fails checkout.
+
 The golden's own `git gc` writes a commit graph of its complete history. Every
 checkout leaves its clone shallow, and Git neither writes nor reads a commit
 graph in a shallow repository, so the checkout deletes the clone's graph, and

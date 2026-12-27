@@ -165,6 +165,8 @@ export type CiStep = {
     readonly claim: string;
     /** Default-branch work may fill more of the claim than a proposal. */
     readonly tier: "main" | "proposal";
+    /** The trusted pipeline selected a current-tree-only workflow. */
+    readonly compact?: true;
     readonly incremental?: boolean;
     readonly cold?: boolean;
     readonly gradle?: { readonly image: string };

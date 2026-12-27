@@ -13,8 +13,10 @@ snapshot="$cache/v1/$repository_key/$commit"
 helper=/app/packages/woodpecker-config-extension/src/checkout/main.ts
 
 # The emitter holds the shared GC lock for this entire script. Ready snapshots
-# are immutable, so warm readers can copy and verify their objects concurrently.
-if [[ -d "$snapshot" ]]; then
+# are immutable. A private compact checkout never publishes either, so it
+# need not wait behind a full-history writer for the same train. The helper
+# validates the marker and refuses to publish without the writer lock.
+if [[ -d "$snapshot" ]] || [[ "${CI_SOURCE_COMPACT:-}" == true && -f .ci-golden && -d .git/ci-compact && -z "${CI_PREPARED_PROFILE:-}" ]]; then
   exec bun "$helper" "$cache" "$commit"
 fi
 

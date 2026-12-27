@@ -8,7 +8,8 @@ import {
   WORKSPACE_ROOT,
 } from "../../packages/woodpecker-config-extension/src/checkout/golden.ts";
 import { git } from "../../packages/woodpecker-config-extension/src/checkout/git.ts";
-import { cloneTree } from "../../packages/woodpecker-config-extension/src/checkout/snapshot.ts";
+import { publishCompactGolden } from "../../packages/woodpecker-config-extension/src/checkout/compact-golden.ts";
+import { cloneTree } from "../../packages/woodpecker-config-extension/src/checkout/clone-tree.ts";
 
 // Copies this freshly installed main checkout into the golden claim at the
 // same path a workflow workspace uses, so a claim cloned from its snapshot is
@@ -25,7 +26,7 @@ if (
   ""
 )
   throw new Error("Golden workspace source has modified tracked files");
-const marker = GoldenMarkerSchema.parse({ version: 1, commit });
+const marker = GoldenMarkerSchema.parse({ version: 1, commit, compact: true });
 const target = path.join(GOLDEN_ROOT, relative);
 // The new tree is built beside the target and swapped in complete, so a
 // snapshot taken during publication never holds a partial checkout.
@@ -33,6 +34,7 @@ const staging = `${target}.staging`;
 await rm(staging, { recursive: true, force: true });
 await mkdir(path.dirname(target), { recursive: true });
 await cloneTree(workspace, staging);
+await publishCompactGolden(workspace, staging, commit);
 // The install ran as root and the copy keeps owners, but checkout and the
 // prepared-seed clear run as UID 1000 and must rewrite or delete anything in
 // a clone. Hand the whole tree to that user once here, not in every workflow.

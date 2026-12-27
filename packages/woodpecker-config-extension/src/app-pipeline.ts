@@ -83,6 +83,7 @@ export async function pipelineEmitter(
             credentialless,
             trustDomain,
             main,
+            mergeTrain: access.mergeTrain !== undefined,
             image: options.trustedGateImage,
           }),
           performance,

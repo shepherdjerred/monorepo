@@ -31,6 +31,36 @@ export const SOURCE_CACHE_CONTROL = "woodpecker-source-control";
 export const SOURCE_CACHE_PATH = "/woodpecker/source-cache";
 export const SOURCE_CACHE_CONTROL_PATH = "/woodpecker/source-control";
 
+export function cloneEnvironment(cache: NonNullable<CiStep["sourceCache"]>) {
+  return {
+    CI_SOURCE_CACHE_COLD: String(cache.cold === true),
+    CI_SOURCE_CACHE_TIER: cache.tier,
+    CI_SOURCE_COMPACT: String(cache.compact === true),
+    CI_SOURCE_INCREMENTAL: String(cache.incremental === true),
+    ...(cache.gradle === undefined
+      ? {}
+      : { CI_GRADLE_SEED_IMAGE: cache.gradle.image }),
+    ...(cache.prepared === undefined
+      ? {}
+      : {
+          CI_PREPARED_PROFILE: cache.prepared.profile,
+          CI_PREPARED_IMAGE: cache.prepared.image,
+        }),
+  };
+}
+
+// Only these train checks need the current tree alone. In particular, the
+// release rehearsal, Semgrep and train-gates read ancestors or other refs.
+const CURRENT_TREE_STEPS = new Set([
+  "alert-dashboard-sqlite",
+  "resume-build",
+  "scout-design-audit-app-1",
+  "scout-design-audit-app-2",
+  "scout-design-audit-docs",
+  "scout-design-audit-public",
+  "trivy",
+]);
+
 /**
  * Only the pinned helper image's checkout writes either claim, never the code
  * under test, so the claim follows the trust domain rather than the branch:
@@ -46,6 +76,7 @@ export function cacheSourceSteps(
     trustDomain: CacheTrustDomain;
     /** A push or manual run on the default branch. */
     main: boolean;
+    mergeTrain?: boolean;
     image?: string | undefined;
   },
 ): CiStep[] {
@@ -59,6 +90,11 @@ export function cacheSourceSteps(
           ...step,
           sourceCache: {
             image,
+            ...(input.mergeTrain === true &&
+            !input.main &&
+            CURRENT_TREE_STEPS.has(step.key)
+              ? { compact: true as const }
+              : {}),
             claim:
               input.trustDomain === "trusted"
                 ? SOURCE_CACHE_MAIN

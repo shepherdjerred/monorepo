@@ -30,8 +30,8 @@ if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative))
 const source = path.join(GOLDEN_ROOT, relative);
 // Only a complete publication carries the marker: the NVMe publisher swaps a
 // marked tree in whole. Without it there is nothing to seed from.
-const marker = await goldenMarker(source);
-if (marker === undefined)
+const sourceMarker = await goldenMarker(source);
+if (sourceMarker === undefined)
   throw new Error(
     `No published golden workspace at ${source}: ${GOLDEN_MARKER} is missing`,
   );
@@ -44,7 +44,9 @@ await rm(`${target}.retired`, { recursive: true, force: true });
 await rm(path.join(target, GOLDEN_MARKER), { force: true });
 // The NVMe publisher already handed its tree to UID 1000, which checkout and
 // the prepared-seed clear run as; the copy must stay theirs to rewrite.
-await syncTree(source, target, { owner: "1000:1000" });
+await syncTree(source, target, { owner: "1000:1000", omitCompact: true });
+// Never advertise a pack deliberately omitted from this 12 GiB claim.
+const marker = { version: sourceMarker.version, commit: sourceMarker.commit };
 await Bun.write(path.join(target, GOLDEN_MARKER), JSON.stringify(marker));
 console.log(`CI_WORKSPACE_GOLDEN_RAM ${JSON.stringify(marker)}`);
 console.log(`CI_MAINTENANCE_RESULT ${JSON.stringify({ status: "completed" })}`);

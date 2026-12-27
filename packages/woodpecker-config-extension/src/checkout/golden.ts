@@ -10,6 +10,8 @@ import { CommitSchema } from "./git.ts";
  * commit and removes the file, so its presence means "unconverted clone".
  */
 export const GOLDEN_MARKER = ".ci-golden";
+/** An additional, verified depth-one object store on the NVMe golden. */
+export const COMPACT_GOLDEN = ".git/ci-compact";
 /** Where the maintenance publisher mounts the golden claim. */
 export const GOLDEN_ROOT = "/woodpecker/golden";
 /** Where the RAM golden seed mounts the RAM pool's golden claim. */
@@ -20,6 +22,7 @@ export const WORKSPACE_ROOT = "/woodpecker";
 export const GoldenMarkerSchema = z.object({
   version: z.literal(1),
   commit: CommitSchema,
+  compact: z.literal(true).optional(),
 });
 export type GoldenMarker = z.infer<typeof GoldenMarkerSchema>;
 
@@ -58,6 +61,8 @@ function missing(error: unknown): boolean {
 export type SyncTreeOptions = {
   /** `uid:gid` every copied file is given; omitted, ownership is preserved. */
   readonly owner?: string;
+  /** The RAM pool keeps only the full history used by its own workflows. */
+  readonly omitCompact?: boolean;
 };
 
 /**
@@ -82,6 +87,11 @@ export async function syncTree(
       "--numeric-ids",
       "--delete-before",
       `--exclude=/${GOLDEN_MARKER}`,
+      // Hide on the sender only. Unlike an exclusion, this also removes a
+      // stale compact pack from the receiving volume on the next sync.
+      ...(options.omitCompact === true
+        ? [`--filter=H /${COMPACT_GOLDEN}`]
+        : []),
       ...(options.owner === undefined ? [] : [`--chown=${options.owner}`]),
       `${source}/`,
       `${target}/`,
