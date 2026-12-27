@@ -20,6 +20,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
+use tracing_subscriber::EnvFilter;
+use tracing_subscriber::prelude::*;
+
+#[path = "otel/reporting.rs"]
+mod reporting;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -39,7 +44,16 @@ async fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    tracing_subscriber::fmt().json().init();
+    let _reporting = reporting::start();
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let _ = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer().json())
+        .with(
+            sentry::integrations::tracing::ErrorLayer::new()
+                .with_filter(tracing_subscriber::filter::LevelFilter::ERROR),
+        )
+        .try_init();
 
     if let Err(err) = run().await {
         tracing::error!(error = %err, "llm-gateway exited with error");

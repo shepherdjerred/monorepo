@@ -223,6 +223,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         println!("launcher service runtime loaded");
         return Ok(());
     }
+    let _reporting = errors_rust::sdk::start_server_reporting("glitter-boys-service");
     // DSN is bootstrap configuration. No arbitrary payloads or bearer tokens are accepted from clients.
     let raw_dsn =
         errors_rust::resolve_dsn_from_env().ok_or("Missing ERRORS_DSN (or BUGSINK_DSN)")?;

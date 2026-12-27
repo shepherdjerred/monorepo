@@ -14,6 +14,7 @@ axum = { version = "0.8", features = ["ws"] }
 base64 = "0.23"
 bytes = "1"
 chrono = { version = "0.4", features = ["serde"] }
+errors-rust = { path = "../errors-rust", features = ["sentry-sdk"] }
 flate2 = "1.1"
 futures-util = "0.3"
 hex = "0.4"
@@ -37,6 +38,13 @@ rustls = { version = "0.23", default-features = false, features = [
   "logging",
 ] }
 rustls-pemfile = "2"
+sentry = { version = "0.49.5", default-features = false, features = [
+  "backtrace",
+  "panic",
+  "reqwest",
+  "rustls",
+  "tracing",
+] }
 serde = { version = "1.0", features = ["derive"] }
 # Models write structured output in the order of the schema, so objects keep their order.
 serde_json = { version = "1.0", features = ["preserve_order"] }

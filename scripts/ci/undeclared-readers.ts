@@ -160,6 +160,7 @@ export const UNDECLARED_READERS: readonly {
       "@shepherdjerred/charts",
       "@shepherdjerred/ci-cache",
       "@shepherdjerred/glitter-boys-launcher",
+      "@shepherdjerred/llm-gateway",
       "@shepherdjerred/root-scripts",
     ],
   },
@@ -171,6 +172,7 @@ export const UNDECLARED_READERS: readonly {
       "@shepherdjerred/charts",
       "@shepherdjerred/ci-cache",
       "@shepherdjerred/glitter-boys-launcher",
+      "@shepherdjerred/llm-gateway",
     ],
   },
   {
