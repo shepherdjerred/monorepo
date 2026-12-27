@@ -41,6 +41,13 @@ const applicationOverrides: Readonly<Record<string, BakeTarget>> = {
 };
 
 const infrastructureOverrides: Readonly<Record<string, BakeTarget>> = {
+  "ha-custom-components": {
+    contexts: {
+      "apt-snapshot": "ci/scripts",
+      "ha-patches": "packages/homelab/src/cdk8s/patches",
+    },
+  },
+  "host-collectors": { contexts: { "apt-snapshot": "ci/scripts" } },
   redlib: { contexts: { "apt-snapshot": "ci/scripts" } },
   "glitter-boys-launcher": {
     context: "packages/glitter-boys-launcher",

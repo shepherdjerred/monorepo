@@ -114,7 +114,7 @@ export async function createHostTextfileCollector(
       privileged: true,
       allowPrivilegeEscalation: true,
       ensureNonRoot: false,
-      readOnlyRootFilesystem: false,
+      readOnlyRootFilesystem: true,
       user: 0,
       group: 0,
     },
@@ -140,6 +140,14 @@ export async function createHostTextfileCollector(
   );
   daemonSet.addVolume(scriptVolume);
   container.mount("/scripts", scriptVolume);
+
+  const tmpVolume = Volume.fromEmptyDir(
+    chart,
+    `${options.collectorName}-tmp`,
+    `${options.collectorName}-tmp`,
+  );
+  daemonSet.addVolume(tmpVolume);
+  container.mount("/tmp", tmpVolume);
 
   for (const mount of options.hostMounts) {
     const volume = Volume.fromHostPath(chart, mount.id, mount.id, {

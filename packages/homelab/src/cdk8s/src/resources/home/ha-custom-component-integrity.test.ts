@@ -3,28 +3,69 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import { fetchGithubTagArchive } from "@shepherdjerred/homelab/cdk8s/src/github-tag-archive.ts";
-import { HA_CUSTOM_COMPONENTS } from "./ha-custom-components.ts";
+import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import {
+  createHaCustomComponentsInitContainer,
+  HA_CUSTOM_COMPONENTS,
+} from "./ha-custom-components.ts";
 
 /**
  * HA custom-component tarball integrity check.
  *
- * The Home Assistant init containers verify each pinned custom-component/plugin
- * release tarball against its recorded SHA-256 before extracting it onto the
- * config PVC. If a component's version and hash diverge, its init container
- * fails with a sha256 mismatch and the pod gets stuck in `Init:CrashLoopBackOff`.
+ * The `ha-custom-components` image build verifies each pinned custom-component
+ * and frontend plugin release tarball against its recorded SHA-256 before
+ * extracting it into `/components`. If a component's version and hash diverge,
+ * the image build fails with a sha256 mismatch.
  *
  * Renovate bumps each version string automatically but cannot refresh the
- * matching hash, so this test exists to force any version-bump PR to also
- * update the hash -- a mismatch here fails CI long before the broken values
- * reach the cluster. For components with checked-in patches (eufy_security,
- * mysa), this also re-verifies each patch still applies cleanly against the
- * freshly-verified pristine source, so a version bump that shifts a patch's
- * context fails CI instead of crash-looping the pod.
- *
- * CI-only: requires network access. Gate with the same environment the other
- * network tests in this package use (CI / explicit opt-in).
+ * matching hash or `components.json`, so this test verifies both offline
+ * manifest parity and (in CI) upstream tarball integrity + patch dry-runs.
  */
+
+const IMAGE_COMPONENTS_PATH = path.resolve(
+  import.meta.dir,
+  "../../../../../images/ha-custom-components/components.json",
+);
+
+const BakedComponentSchema = z.strictObject({
+  repo: z.string(),
+  version: z.string(),
+  sha256: z.string(),
+  install: z.discriminatedUnion("kind", [
+    z.strictObject({
+      kind: z.literal("custom_components"),
+      slug: z.string(),
+      patches: z.array(z.string()).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal("www_community"),
+      slug: z.string(),
+      files: z.array(z.string()),
+    }),
+  ]),
+});
+
+describe("HA custom-component baked image contract", () => {
+  it("matches components.json to HA_CUSTOM_COMPONENTS with zero runtime installs", async () => {
+    const raw: unknown = await Bun.file(IMAGE_COMPONENTS_PATH).json();
+    const manifest = z.array(BakedComponentSchema).parse(raw);
+    expect(manifest).toEqual(
+      HA_CUSTOM_COMPONENTS.map(({ repo, version, sha256, install }) => ({
+        repo,
+        version,
+        sha256,
+        install,
+      })),
+    );
+
+    const init = createHaCustomComponentsInitContainer();
+    expect(init.image).toBe(firstPartyImageRecipe("ha-custom-components"));
+    expect(init.securityContext?.readOnlyRootFilesystem).toBe(true);
+    expect(init.args).toBeUndefined();
+  });
+});
 
 const shouldRun =
   Bun.env["CI"] === "true" ||

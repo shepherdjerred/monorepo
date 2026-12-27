@@ -774,5 +774,13 @@
         "source": "packages/browser/src/server/cluster-entry.ts"
       }
     }
+  },
+  "cluster-observability": {
+    "kind": "excluded",
+    "reason": "Shell textfile host-metrics collectors (nvme-cli, smartmontools, zfsutils-linux) baked into a first-party image with no application runtime."
+  },
+  "home": {
+    "kind": "excluded",
+    "reason": "Upstream Home Assistant with a first-party offline custom-components sync init container (shell cp/tar only, no application runtime)."
   }
 }

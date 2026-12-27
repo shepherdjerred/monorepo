@@ -104,6 +104,7 @@ export const INFRA_IMAGE_INPUTS = [
   "packages/homelab/src/domain-registry.json",
   "packages/homelab/src/domain-registry.ts",
   "packages/homelab/images/",
+  "packages/homelab/src/cdk8s/patches/",
   "packages/homelab/scripts/smoke-images.ts",
   "packages/homelab/src/cdk8s/scripts/generate-caddyfile.ts",
   "packages/homelab/src/cdk8s/src/misc/common.ts",

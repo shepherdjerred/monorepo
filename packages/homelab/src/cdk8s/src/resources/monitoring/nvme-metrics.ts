@@ -1,6 +1,5 @@
 import type { Chart } from "cdk8s";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { COLLECTOR_PIP_PACKAGES } from "./collector-packages.ts";
+import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createHostTextfileCollector } from "./textfile-collector.ts";
 
 export async function createNvmeMetricsMonitoring(chart: Chart) {
@@ -23,15 +22,9 @@ export async function createNvmeMetricsMonitoring(chart: Chart) {
         "Required when privileged is true",
       "ignore-check.kube-linter.io/run-as-non-root":
         "Required for NVMe device access as root",
-      "ignore-check.kube-linter.io/no-read-only-root-fs":
-        "Required to install nvme-cli at runtime",
     },
-    image: `docker.io/library/python:${versions["library/python"]}`,
+    image: firstPartyImageRecipe("host-collectors"),
     shellScript: `
-      # Install dependencies - exit on failure to trigger pod restart
-      apk add --no-cache nvme-cli || exit 1
-      pip install ${COLLECTOR_PIP_PACKAGES.prometheusClient} || exit 1
-
       # Create textfile collector directory
       mkdir -p /host/var/lib/node_exporter/textfile_collector
 
