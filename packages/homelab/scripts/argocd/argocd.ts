@@ -628,7 +628,9 @@ function renderedResourceIdentity(manifestSource: string): string {
 function renderedResourceIdentities(
   manifests: readonly string[],
 ): ReadonlySet<string> {
-  const identities = manifests.map(renderedResourceIdentity);
+  const identities = manifests.map((manifest) =>
+    renderedResourceIdentity(manifest),
+  );
   if (identities.length === 0) {
     throw new Error("Rendered sync source contains no resources");
   }
@@ -1282,14 +1284,13 @@ async function suspendRepositoryAutoSync(
   }
   const token = requireEnv("ARGOCD_TOKEN");
   const renderedRevision =
-    exactRevision === undefined
-      ? latestSuccessfulRevision(
-          rootAppName,
-          RootDeploymentHistorySchema.parse(
-            await getApplication(rootAppName, token),
-          ),
-        )
-      : exactRevision;
+    exactRevision ??
+    latestSuccessfulRevision(
+      rootAppName,
+      RootDeploymentHistorySchema.parse(
+        await getApplication(rootAppName, token),
+      ),
+    );
   const manifests = await getApplicationManifests(
     rootAppName,
     renderedRevision,
@@ -1887,7 +1888,7 @@ async function assertRootPruneSafe(
     const lifecycle = annotations[APPLICATION_LIFECYCLE_ANNOTATION];
     if (lifecycle !== "cascade") {
       throw new Error(
-        `Refusing to prune Application ${childName}: lifecycle is ${String(lifecycle ?? "undeclared")}`,
+        `Refusing to prune Application ${childName}: lifecycle is ${JSON.stringify(lifecycle ?? "undeclared")}`,
       );
     }
     if (!finalizers.includes(APPLICATION_RESOURCES_FINALIZER)) {
@@ -3263,7 +3264,7 @@ function applicationSyncWave(
   }
   const wave = Number(raw);
   if (!Number.isSafeInteger(wave)) {
-    throw new Error(
+    throw new TypeError(
       `Application ${application.metadata.name} has unsafe sync wave ${raw}`,
     );
   }
@@ -3653,8 +3654,7 @@ async function assertLiveAutoSyncMatchesRelease(
 ): Promise<void> {
   const exactRevision = BuildRevisionSchema.parse(revision);
   console.log(
-    `--- argocd verify-auto-sync: ${rootAppName} at ${exactRevision}` +
-      `${dryRun ? " (dry run)" : ""}`,
+    `--- argocd verify-auto-sync: ${rootAppName} at ${exactRevision}${dryRun ? " (dry run)" : ""}`,
   );
   if (dryRun) {
     return;
@@ -3922,7 +3922,7 @@ async function deleteApplication(
     if (getRes.status !== 200) {
       const body = (await getRes.text()).slice(0, 1024);
       throw new Error(
-        `ERROR: ${getUrl} returned HTTP ${getRes.status.toString()}\n` +
+        `ERROR: ${getUrl.href} returned HTTP ${getRes.status.toString()}\n` +
           `Response body (first 1KB): ${body}`,
       );
     }

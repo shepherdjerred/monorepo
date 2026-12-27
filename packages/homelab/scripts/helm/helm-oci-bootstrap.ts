@@ -68,13 +68,20 @@ async function computeArchiveDigest(archivePath: string): Promise<string> {
     .digest("hex")}`;
 }
 
-export async function publishOciBootstrapChart(
-  archivePath: string,
-  version: string,
-  runCommand: (command: readonly string[]) => Promise<void>,
-  transport: RegistryTransport = fetch,
-  expectedArchiveDigest?: string,
-): Promise<string> {
+export async function publishOciBootstrapChart(options: {
+  readonly archivePath: string;
+  readonly version: string;
+  readonly runCommand: (command: readonly string[]) => Promise<void>;
+  readonly transport?: RegistryTransport;
+  readonly expectedArchiveDigest?: string;
+}): Promise<string> {
+  const {
+    archivePath,
+    version,
+    runCommand,
+    transport = fetch,
+    expectedArchiveDigest,
+  } = options;
   const archiveDigest =
     expectedArchiveDigest ?? (await computeArchiveDigest(archivePath));
   const ociUser = Bun.env["DOCKERHUB_USERNAME"]?.trim();
@@ -152,13 +159,13 @@ export async function ensureOciBootstrapChart(options: {
       throw error;
     }
   }
-  return publishOciBootstrapChart(
-    options.archivePath,
-    options.version,
-    options.runCommand,
+  return publishOciBootstrapChart({
+    archivePath: options.archivePath,
+    version: options.version,
+    runCommand: options.runCommand,
     transport,
-    options.archiveDigest,
-  );
+    expectedArchiveDigest: options.archiveDigest,
+  });
 }
 
 export type EnsureOciBootstrapFn = (archive: {
@@ -241,16 +248,16 @@ export async function publishedChartReceiptDigest(options: {
   readonly ociEnabled?: boolean;
 }): Promise<string> {
   const { ociEnabled = CHARTS_BOOTSTRAP_OCI_ENABLED } = options;
-  if (options.name !== "charts-bootstrap" || !ociEnabled) {
+  if (!ociEnabled || options.name !== "charts-bootstrap") {
     return options.archiveDigest;
   }
-  return publishOciBootstrapChart(
-    options.archivePath,
-    options.version,
-    options.runCommand,
-    fetch,
-    options.archiveDigest,
-  );
+  return publishOciBootstrapChart({
+    archivePath: options.archivePath,
+    version: options.version,
+    runCommand: options.runCommand,
+    transport: fetch,
+    expectedArchiveDigest: options.archiveDigest,
+  });
 }
 
 export function chartsBootstrapRetainOptions(
@@ -306,7 +313,8 @@ export async function pushChartArchive(options: {
     body: Bun.file(options.archive),
   });
   if (!response.ok) {
-    const body = (await response.text()).slice(0, 1024);
+    const bodyText = await response.text();
+    const body = bodyText.slice(0, 1024);
     throw new Error(
       `${options.chart}: chart push failed (HTTP ${response.status.toString()}): ${body}`,
     );
