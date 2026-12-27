@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { runDetailHelpers } from "./repro-command.ts";
+import { resolveContextMenuRowKey } from "./row-context-menu.tsx";
 
 const { buildReproCommand, nextStatusSearch, resolveStatusFilter } =
   runDetailHelpers;
@@ -47,8 +48,8 @@ describe("buildReproCommand", () => {
   });
 
   test("builds runner-specific commands for playwright, go, cargo, pytest, dotnet, swift", () => {
-    expect(buildReproCommand({ ...base, runner: "playwright" })).toContain(
-      "bunx playwright test",
+    expect(buildReproCommand({ ...base, runner: "playwright" })).toBe(
+      "bun --no-install --bun playwright test 'packages/tracker/src/server/issues.test.ts' -g 'creates and transitions an issue'",
     );
     expect(buildReproCommand({ ...base, runner: "go" })).toBe(
       "go test ./... -run 'creates and transitions an issue'",
@@ -65,6 +66,28 @@ describe("buildReproCommand", () => {
     expect(buildReproCommand({ ...base, runner: "swift" })).toBe(
       "swift test --filter 'creates and transitions an issue'",
     );
+  });
+
+  test("returns null for generic junit runner", () => {
+    expect(buildReproCommand({ ...base, runner: "junit" })).toBeNull();
+  });
+});
+
+describe("resolveContextMenuRowKey", () => {
+  test("prefers target data-key and falls back to keyboard current row", () => {
+    const targetRow = { dataset: { key: "row-clicked" } };
+    const currentRow = { dataset: { key: "row-current" } };
+    const container = {
+      querySelector: (selector: string) =>
+        selector === "tr[data-current][data-key]" ? currentRow : null,
+    };
+
+    expect(resolveContextMenuRowKey(targetRow, container)).toBe("row-clicked");
+    expect(resolveContextMenuRowKey(null, container)).toBe("row-current");
+    expect(resolveContextMenuRowKey({ dataset: {} }, container)).toBe(
+      "row-current",
+    );
+    expect(resolveContextMenuRowKey(null, null)).toBeNull();
   });
 });
 

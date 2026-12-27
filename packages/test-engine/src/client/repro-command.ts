@@ -54,9 +54,11 @@ function nextRunDetailStatusSearch(
 
 /**
  * Builds a copyable local reproduction command for a single test case based on
- * its recorded runner, file path, and test name.
+ * its recorded runner, file path, and test name. Returns `null` for runners
+ * whose generic report format (such as `"junit"`) does not map to a single
+ * local CLI invocation.
  */
-function buildReproCommand(row: ReproTestCase): string {
+function buildReproCommand(row: ReproTestCase): string | null {
   const quotedName = shellQuote(row.caseName);
   const fileArg =
     row.filePath === null || row.filePath.length === 0
@@ -69,7 +71,7 @@ function buildReproCommand(row: ReproTestCase): string {
     case "vitest-browser":
       return `bun --no-install --bun vitest --config vitest.browser.config.ts run ${fileArg}-t ${quotedName}`;
     case "playwright":
-      return `bunx playwright test ${fileArg}-g ${quotedName}`;
+      return `bun --no-install --bun playwright test ${fileArg}-g ${quotedName}`;
     case "go":
       return `go test ./... -run ${quotedName}`;
     case "cargo":
@@ -80,6 +82,8 @@ function buildReproCommand(row: ReproTestCase): string {
       return `dotnet test --filter ${quotedName}`;
     case "swift":
       return `swift test --filter ${quotedName}`;
+    case "junit":
+      return null;
     default:
       return `bun test ${fileArg}-t ${quotedName}`;
   }

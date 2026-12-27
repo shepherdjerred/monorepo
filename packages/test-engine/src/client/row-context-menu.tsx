@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ContextMenu,
   MenuItem,
   MenuLinkItem,
   MenuSeparator,
+  isContextMenuKey,
   toast,
 } from "@shepherdjerred/console-ui";
 import { woodpeckerPipelineLink } from "@shepherdjerred/ops-model/tool-links.ts";
@@ -11,6 +12,8 @@ import { CopyIcon, ExternalLinkIcon, TerminalIcon } from "lucide-react";
 import { runDetailHelpers } from "./repro-command.ts";
 
 type ReproTestCase = Parameters<typeof runDetailHelpers.buildReproCommand>[0];
+
+const CURRENT_ROW_SELECTOR = "tr[data-current][data-key]";
 
 async function copyToClipboard(text: string, label: string): Promise<void> {
   if (typeof navigator === "undefined") {
@@ -25,8 +28,106 @@ async function copyToClipboard(text: string, label: string): Promise<void> {
   }
 }
 
-function rowKeyFromTarget(target: Element | null): string | null {
-  return target instanceof HTMLElement ? (target.dataset["key"] ?? null) : null;
+function findCurrentRow(container: Element | null): HTMLElement | null {
+  const row = container?.querySelector(CURRENT_ROW_SELECTOR) ?? null;
+  return row instanceof HTMLElement ? row : null;
+}
+
+type DatasetNode = {
+  readonly dataset: Readonly<Record<string, string | undefined>>;
+};
+
+type RowContainer = {
+  readonly querySelector: (selector: string) => Element | DatasetNode | null;
+};
+
+function readRowKey(node: Element | DatasetNode | null): string | null {
+  if (node === null) return null;
+  if (typeof HTMLElement !== "undefined" && node instanceof HTMLElement) {
+    return node.dataset["key"] ?? null;
+  }
+  if ("dataset" in node) {
+    return node.dataset["key"] ?? null;
+  }
+  return null;
+}
+
+/**
+ * Resolves the row key for a context menu open event. Prefers the clicked or
+ * focused row `target`, falling back to the table's keyboard-navigated current
+ * row (`tr[data-current][data-key]`).
+ */
+export function resolveContextMenuRowKey(
+  target: Element | DatasetNode | null,
+  container: RowContainer | null,
+): string | null {
+  const targetKey = readRowKey(target);
+  if (targetKey !== null) {
+    return targetKey;
+  }
+  return readRowKey(container?.querySelector(CURRENT_ROW_SELECTOR) ?? null);
+}
+
+/**
+ * Retargets Shift+F10 / ContextMenu key presses to the table's active `j`/`k`
+ * row (`tr[data-current][data-key]`), because `DataTable` keyboard navigation
+ * updates `data-current` without moving DOM focus.
+ */
+function handleKeyboardContextMenu(
+  event: KeyboardEvent<HTMLElement>,
+  container: Element | null,
+): void {
+  if (!isContextMenuKey(event)) return;
+  const currentRow = findCurrentRow(container);
+  if (currentRow === null) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const rect = currentRow.getBoundingClientRect();
+  currentRow.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: rect.left + Math.min(16, rect.width / 2),
+      clientY: rect.top + Math.min(rect.height, 28),
+    }),
+  );
+}
+
+function RowContextMenuHost({
+  label,
+  menu,
+  onActiveKeyChange,
+  children,
+}: {
+  readonly label: string;
+  readonly menu: ReactNode;
+  readonly onActiveKeyChange: (key: string | null) => void;
+  readonly children: ReactNode;
+}): React.JSX.Element {
+  const containerRef = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      ref={containerRef}
+      onKeyDownCapture={(event) => {
+        handleKeyboardContextMenu(event, containerRef.current);
+      }}
+    >
+      <ContextMenu
+        label={label}
+        targets="tr[data-key]"
+        onOpenChange={(open, { target }) => {
+          onActiveKeyChange(
+            open
+              ? resolveContextMenuRowKey(target, containerRef.current)
+              : null,
+          );
+        }}
+        menu={menu}
+      >
+        {children}
+      </ContextMenu>
+    </div>
+  );
 }
 
 /**
@@ -50,36 +151,36 @@ export function TestCaseContextMenu<T extends ReproTestCase>({
     activeKey === null
       ? undefined
       : rows.find((row) => getKey(row) === activeKey);
+  const reproCommand =
+    activeRow === undefined
+      ? null
+      : runDetailHelpers.buildReproCommand(activeRow);
   const woodpecker =
     pipelineNumber === undefined
       ? undefined
       : woodpeckerPipelineLink(pipelineNumber);
 
   return (
-    <ContextMenu
+    <RowContextMenuHost
       label={
         activeRow === undefined
           ? "Test case actions"
           : `Actions for ${activeRow.caseName}`
       }
-      targets="tr[data-key]"
-      onOpenChange={(open, { target }) => {
-        setActiveKey(open ? rowKeyFromTarget(target) : null);
-      }}
+      onActiveKeyChange={setActiveKey}
       menu={
         activeRow === undefined ? null : (
           <>
-            <MenuItem
-              icon={TerminalIcon}
-              onSelect={() => {
-                void copyToClipboard(
-                  runDetailHelpers.buildReproCommand(activeRow),
-                  "repro command",
-                );
-              }}
-            >
-              Copy repro command
-            </MenuItem>
+            {reproCommand === null ? null : (
+              <MenuItem
+                icon={TerminalIcon}
+                onSelect={() => {
+                  void copyToClipboard(reproCommand, "repro command");
+                }}
+              >
+                Copy repro command
+              </MenuItem>
+            )}
             <MenuItem
               icon={CopyIcon}
               onSelect={() => {
@@ -105,7 +206,7 @@ export function TestCaseContextMenu<T extends ReproTestCase>({
       }
     >
       {children}
-    </ContextMenu>
+    </RowContextMenuHost>
   );
 }
 
@@ -136,16 +237,13 @@ export function RunRowContextMenu({
       : woodpeckerPipelineLink(activeRow.pipelineNumber);
 
   return (
-    <ContextMenu
+    <RowContextMenuHost
       label={
         activeRow === undefined
           ? "Run actions"
           : `Actions for pipeline #${String(activeRow.pipelineNumber)}`
       }
-      targets="tr[data-key]"
-      onOpenChange={(open, { target }) => {
-        setActiveKey(open ? rowKeyFromTarget(target) : null);
-      }}
+      onActiveKeyChange={setActiveKey}
       menu={
         activeRow === undefined || woodpecker === undefined ? null : (
           <>
@@ -181,6 +279,6 @@ export function RunRowContextMenu({
       }
     >
       {children}
-    </ContextMenu>
+    </RowContextMenuHost>
   );
 }
