@@ -4,6 +4,8 @@ import type {
   NormalizedSentryEvent,
   NormalizedStackFrame,
 } from "#domain/envelope-normalize.ts";
+import { eventOperation } from "#domain/event-context.ts";
+import { messagePattern } from "#domain/message-pattern.ts";
 
 const DEFAULT_FINGERPRINT_TOKENS = new Set(["{{ default }}", "{{default}}"]);
 
@@ -59,6 +61,7 @@ export function normalizeFunctionName(fn: string | null | undefined): string {
   return trimmed === "?" || trimmed.length === 0 ? "<anonymous>" : trimmed;
 }
 
+/** The message pattern of `previousFingerprint`. Changing it splits old issues. */
 export function parameterizeMessage(raw: string): string {
   return raw
     .replaceAll(
@@ -90,7 +93,15 @@ function collectSelectedFrames(
   return inAppFrames.length > 0 ? inAppFrames : allFrames;
 }
 
-function computeDefaultComponents(event: NormalizedSentryEvent): string[] {
+type GroupingComponents = {
+  readonly current: readonly string[];
+  /** What the same event grouped by before, when that differs. */
+  readonly previous: readonly string[] | null;
+};
+
+function computeDefaultComponents(
+  event: NormalizedSentryEvent,
+): GroupingComponents {
   const primaryException = event.exceptions.at(-1);
   const selectedFrames = collectSelectedFrames(event.exceptions);
 
@@ -107,7 +118,7 @@ function computeDefaultComponents(event: NormalizedSentryEvent): string[] {
       const fnName = normalizeFunctionName(frame.function);
       components.push(`${location}:${fnName}`);
     }
-    return components;
+    return { current: components, previous: null };
   }
 
   const head =
@@ -119,7 +130,10 @@ function computeDefaultComponents(event: NormalizedSentryEvent): string[] {
       ? primaryException.value
       : (event.message ?? "");
 
-  return [head, parameterizeMessage(bodySource)];
+  return {
+    current: [head, eventOperation(event) ?? "", messagePattern(bodySource)],
+    previous: [head, parameterizeMessage(bodySource)],
+  };
 }
 
 function hasCustomFingerprint(fingerprint: readonly string[]): boolean {
@@ -136,26 +150,41 @@ function hasCustomFingerprint(fingerprint: readonly string[]): boolean {
   return true;
 }
 
-export function computeFingerprint(event: NormalizedSentryEvent): string {
-  const defaultComponents = computeDefaultComponents(event);
-  let finalComponents: string[];
-
-  if (hasCustomFingerprint(event.fingerprint)) {
-    finalComponents = [];
-    for (const item of event.fingerprint) {
-      if (DEFAULT_FINGERPRINT_TOKENS.has(item.trim())) {
-        finalComponents.push(...defaultComponents);
-      } else {
-        finalComponents.push(item);
-      }
-    }
-  } else {
-    finalComponents = defaultComponents;
-  }
-
+function hashComponents(
+  event: NormalizedSentryEvent,
+  defaults: readonly string[],
+): string {
+  const components = hasCustomFingerprint(event.fingerprint)
+    ? event.fingerprint.flatMap((item) =>
+        DEFAULT_FINGERPRINT_TOKENS.has(item.trim()) ? defaults : [item],
+      )
+    : defaults;
   return createHash("sha256")
-    .update(finalComponents.join("\0"), "utf8")
+    .update(components.join("\0"), "utf8")
     .digest("hex");
+}
+
+export type EventFingerprints = {
+  readonly fingerprint: string;
+  /**
+   * The hash that grouped this event before events without a stack were grouped
+   * by operation and message pattern. An issue that owns it keeps the event, so
+   * the change neither splits nor duplicates issues that already exist.
+   */
+  readonly previousFingerprint: string | null;
+};
+
+export function computeFingerprints(
+  event: NormalizedSentryEvent,
+): EventFingerprints {
+  const { current, previous } = computeDefaultComponents(event);
+  const fingerprint = hashComponents(event, current);
+  const before =
+    previous === null ? fingerprint : hashComponents(event, previous);
+  return {
+    fingerprint,
+    previousFingerprint: before === fingerprint ? null : before,
+  };
 }
 
 export function extractIssueSummary(

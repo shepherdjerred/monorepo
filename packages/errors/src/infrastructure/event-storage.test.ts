@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
+import {
+  expectExistingIssuesKeepTheirEvents,
+  expectOneIssueFromConcurrentFirstEvents,
+} from "#test-support/grouping-cases.ts";
 
 const PROJECT = {
   id: 101,
@@ -65,4 +69,14 @@ it("returns an event's work and links by either ID and in its issue", async () =
   expect(await repo.getEvent(byEventId?.id ?? "")).toEqual(byEventId);
   const issue = await repo.getIssue(result.issueId);
   expect(issue?.latestEvent).toEqual(byEventId);
+});
+
+it("keeps existing issues whole when their grouping changes", async () => {
+  const { repo } = await setup();
+  await expectExistingIssuesKeepTheirEvents(repo, PROJECT);
+});
+
+it("makes one issue from first events that arrive together", async () => {
+  const { repo } = await setup();
+  await expectOneIssueFromConcurrentFirstEvents(repo, PROJECT);
 });

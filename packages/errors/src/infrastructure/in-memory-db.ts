@@ -2,6 +2,7 @@ import {
   getInMemoryEvent,
   listInMemoryEvents,
 } from "#infrastructure/in-memory-events.ts";
+import { insertInMemoryImportedEvent } from "#infrastructure/in-memory-import.ts";
 import {
   bulkUpdateInMemoryIssues,
   createInMemoryProject,
@@ -22,7 +23,6 @@ import {
 import {
   findInMemoryProject,
   ingestInMemoryEvent,
-  insertInMemoryImportedEvent,
   upsertInMemoryRelease,
   type InMemoryStore,
 } from "#infrastructure/in-memory-store.ts";
