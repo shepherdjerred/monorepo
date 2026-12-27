@@ -128,6 +128,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runHomelabAuditWorkflow: "infra",
   runCiWorkspaceReaperWorkflow: "infra",
   runTrackerAttachmentCleanup: "infra",
+  runContainerFaultWatch: "infra",
   runHubRetentionPurge: "infra",
   runStormStaffRetention: "infra",
   runBrowserFreshnessCheck: "infra",

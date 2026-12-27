@@ -486,6 +486,7 @@ test.each([
   "ci-maintenance-dispatch",
   "the-storm-rwf-recording-archive",
   "artifacts-cleanup",
+  "container-fault-watch",
   "hub-retention-purge",
   "storm-staff-retention",
   "starlight-karma-recap",
@@ -731,6 +732,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // One bounded list-and-delete Activity on the infra queue.
   "runCiWorkspaceReaperWorkflow",
   "runTrackerAttachmentCleanup",
+  // One bounded pod listing; no Workflow-level sleeps.
+  "runContainerFaultWatch",
   "runHubRetentionPurge",
   "runStormStaffRetention",
   "runBrowserFreshnessCheck",

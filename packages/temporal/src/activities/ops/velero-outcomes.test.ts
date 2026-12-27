@@ -1,8 +1,6 @@
+import type { VeleroBackupStatus } from "@shepherdjerred/ops-clients/kubernetes-storage.ts";
 import { describe, expect, test } from "vitest";
-import type {
-  VeleroBackupStatus,
-  VeleroScheduleStatus,
-} from "@shepherdjerred/ops-clients/kubernetes.ts";
+import type { VeleroScheduleStatus } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import { veleroOutcomes } from "./velero-outcomes.ts";
 
 const schedule: VeleroScheduleStatus = {

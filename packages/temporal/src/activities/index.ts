@@ -82,6 +82,7 @@ import { ciExtendedVerifyActivities } from "./maintenance/ci-extended-verify/ci-
 import { ciExtendedVerifyEvidenceActivities } from "./maintenance/ci-extended-verify/evidence.ts";
 import { ciExtendedVerifyReportActivities } from "./maintenance/ci-extended-verify/report.ts";
 import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
+import { containerFaultActivities } from "./maintenance/container-faults/container-faults.ts";
 import { hubRetentionActivities } from "./maintenance/hub-retention.ts";
 import { stormStaffRetentionActivities } from "./maintenance/storm-staff-retention.ts";
 import { browserFreshnessActivities } from "./maintenance/browser/freshness.ts";
@@ -120,6 +121,7 @@ export const infraActivities = {
   ...ddnsActivities,
   ...trackerAttachmentActivities,
   ...ciExtendedVerifyReportActivities,
+  ...containerFaultActivities,
   ...hubRetentionActivities,
   ...stormStaffRetentionActivities,
   ...browserFreshnessActivities,
