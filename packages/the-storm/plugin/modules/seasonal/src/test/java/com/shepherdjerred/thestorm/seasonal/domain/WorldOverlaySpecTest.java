@@ -64,7 +64,8 @@ final class WorldOverlaySpecTest {
       assertThat(snowPositions).doesNotContain(b.x() + "," + b.y() + "," + b.z());
     }
 
-    // Verify neither overlay touches the Winter Vigil fountain prism (blocks or 4x4x4 biome cells).
+    // Verify neither overlay touches the Winter Vigil fountain blocks; snow biomes cover the
+    // fountain so it snows instead of rains, while still excluding windmill-altar biomes.
     var fountain = ConfigFiles.load(FOUNTAIN_FILE, FountainLayout.class);
     var fountainBox =
         new WorldOverlaySpec.Box(
@@ -72,18 +73,27 @@ final class WorldOverlaySpecTest {
                 fountain.first().x(), fountain.first().y(), fountain.first().z()),
             new WorldOverlaySpec.Pos(
                 fountain.last().x(), fountain.last().y(), fountain.last().z()));
+    var windmillBox =
+        snow.exclusions().stream()
+            .filter(e -> e.name().equals("windmill-altar"))
+            .findFirst()
+            .orElseThrow()
+            .box();
     for (var overlay : overlays) {
       assertThat(overlay.blocks()).noneMatch(b -> fountainBox.contains(b.x(), b.y(), b.z()));
-      assertThat(overlay.biomes())
-          .noneMatch(c -> fountainBox.intersectsColumn(c.x(), c.z(), c.minY(), c.maxY()));
       assertThat(overlay.exclusions())
           .extracting(WorldOverlaySpec.NamedBox::name)
           .contains(
               "winter-vigil-fountain",
               "parcel:shop-avenue-01",
               "parcel:shop-avenue-18",
-              "treasury");
+              "treasury",
+              "windmill-altar");
     }
+    assertThat(snow.biomes())
+        .anyMatch(c -> fountainBox.intersectsColumn(c.x(), c.z(), c.minY(), c.maxY()));
+    assertThat(snow.biomes())
+        .noneMatch(c -> windmillBox.intersectsColumn(c.x(), c.z(), c.minY(), c.maxY()));
   }
 
   @Test

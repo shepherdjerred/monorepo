@@ -57,9 +57,10 @@ public record WorldOverlaySpec(Meta meta, Window window, Region region, Layers l
             "overlay " + meta.id() + " biome column outside bounds: " + column);
       }
       for (var exclusion : exclusions) {
-        if (exclusion
-            .box()
-            .intersectsColumn(column.x(), column.z(), column.minY(), column.maxY())) {
+        if (!exclusion.blocksOnly()
+            && exclusion
+                .box()
+                .intersectsColumn(column.x(), column.z(), column.minY(), column.maxY())) {
           throw new IllegalArgumentException(
               "overlay "
                   + meta.id()
@@ -250,12 +251,16 @@ public record WorldOverlaySpec(Meta meta, Window window, Region region, Layers l
     }
   }
 
-  public record NamedBox(String name, Box box) {
+  public record NamedBox(String name, Box box, boolean blocksOnly) {
     public NamedBox {
       if (name == null || name.isBlank()) {
         throw new IllegalArgumentException("exclusion name must not be blank");
       }
       Objects.requireNonNull(box, "box");
+    }
+
+    public NamedBox(String name, Box box) {
+      this(name, box, false);
     }
   }
 
