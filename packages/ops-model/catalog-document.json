@@ -4112,7 +4112,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/19"
+      "configurationRevisionId": "tofu-openai/prod/20"
     },
     {
       "id": "tofu-seaweedfs/prod",
