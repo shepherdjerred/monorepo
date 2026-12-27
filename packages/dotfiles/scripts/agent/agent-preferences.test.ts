@@ -525,3 +525,53 @@ test("Windows installs the shared ci-driver subagent unchanged", async () => {
     ),
   ).toBe(shared);
 });
+
+test("Windows Antigravity statusLine invokes the AOT binary directly when destDir has no spaces", async () => {
+  const windowsSource = path.resolve(
+    import.meta.dir,
+    "../../../dotfiles-windows",
+  );
+  const template = await Bun.file(
+    path.join(
+      windowsSource,
+      "dot_gemini/antigravity-cli/modify_settings.json.ps1.tmpl",
+    ),
+  ).text();
+  const cleanDest = windows ? String.raw`C:\Users\Jerred` : "/Users/jerred";
+  const spacedDest = windows
+    ? String.raw`C:\Users\First Last`
+    : "/Users/First Last";
+  const directModifier = renderChezmoiTemplate(
+    ["--source", windowsSource, "--destination", cleanDest, "execute-template"],
+    template,
+  );
+  expect(directModifier).toMatch(
+    /[^\s"]+\\\\\.local\\\\bin\\\\agent-statusline\.exe agy/,
+  );
+  expect(directModifier).not.toContain("agent-statusline.cmd agy");
+
+  const spacedModifier = renderChezmoiTemplate(
+    [
+      "--source",
+      windowsSource,
+      "--destination",
+      spacedDest,
+      "execute-template",
+    ],
+    template,
+  );
+  expect(spacedModifier).toContain("agent-statusline.cmd agy");
+
+  const buildTemplate = await Bun.file(
+    path.join(
+      windowsSource,
+      "run_onchange_after_build-agent-statusline.ps1.tmpl",
+    ),
+  ).text();
+  const buildScript = renderChezmoiTemplate(
+    ["--source", windowsSource, "--destination", cleanDest, "execute-template"],
+    buildTemplate,
+  );
+  expect(buildScript).toMatch(/# Source hash: [0-9a-f]{64}/);
+  expect(buildScript).toContain("build --compile --aot --trim");
+});
