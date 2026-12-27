@@ -31,6 +31,8 @@
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
     "@types/bun": "1.4.5",
     "tsrs": "catalog:",
     "jsonata": "2.2.2",
