@@ -115,15 +115,20 @@ type Lane = {
  * one-minute scanner waited behind every verify holding a slot while Kueue
  * gated it. Main and trusted merge trains keep them in the main pool.
  *
- * With the flag on, the workspace-heavy workflows move to their lane's RAM
- * workspace pool. Background work keeps its NVMe workspace and its usual pool.
+ * Train verification shares the PR RAM pool. A train replaces several PR
+ * verifies and can otherwise wait behind main's site archives. Both pools
+ * use the same compute queue. Background work keeps its NVMe workspace.
  */
 function agentPool(step: CiStep, lane: Lane): string {
   const ram =
     lane.ramWorkspace &&
     !lane.background &&
     RAM_WORKSPACE_STEP_KEYS.has(step.key);
-  if (lane.main || lane.mergeTrain) return ram ? "main-ram" : "main";
+  if (lane.main) return ram ? "main-ram" : "main";
+  if (lane.mergeTrain) {
+    if (!ram) return "main";
+    return step.key === "verify" ? "pr-ram" : "main-ram";
+  }
   if (lane.maintenance) return "maintenance";
   if (ram) return "pr-ram";
   return !lane.background && isPrLightWorkflow(step) ? "pr-light" : "pr";

@@ -467,19 +467,28 @@ describe("merge-train routing", () => {
     }
   });
 
-  test("routes trusted merge-train RAM workspace steps to main-ram at ci-main", () => {
+  test("shares PR RAM slots only for train verify and keeps ci-main priority", () => {
     const routed = routeSteps(
       trainSteps,
       { ...trainContext, mergeTrain: true, ramWorkspace: true },
       image,
     );
     expect(pools(routed)).toEqual({
-      verify: "main-ram",
+      verify: "pr-ram",
       trivy: "main",
       semgrep: "main",
       "pr-dryrun": "main",
       "tofu-validate": "main-ram",
       "ci-complete": "completion",
+    });
+    const [original] = routeSteps(
+      [verify],
+      { ...trainContext, mergeTrain: true },
+      image,
+    );
+    expect(routed[0]).toEqual({
+      ...original,
+      agentLabels: { ...original?.agentLabels, "ci-pool": "pr-ram" },
     });
     for (const step of routed) {
       expect(
