@@ -174,11 +174,15 @@ describe("ImapIdleTransport", () => {
         ),
     });
 
+    const pollSeen = Promise.withResolvers<undefined>();
     const handle = await transport.startIdle(outlook, "INBOX", (event) => {
       events.push(event.reason);
+      if (event.reason === "poll") {
+        pollSeen.resolve(undefined);
+      }
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await pollSeen.promise;
     expect(handle.getMode()).toBe("short_poll");
     expect(events).toContain("poll");
     await handle.stop();

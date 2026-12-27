@@ -1,14 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
-  FINANCE_EXIT_CODES,
-  financeAuthCommand,
-} from "#commands/finance/auth.ts";
-import { financeImportMonarchCommand } from "#commands/finance/import-monarch.ts";
-import { parseFinanceFlags } from "#commands/finance/index.ts";
-import {
   assertSafeCredentialPayload,
   assertVaultIsolation,
+  DEFAULT_FINANCE_URL,
+  FINANCE_EXIT_CODES,
   FINANCE_PROVIDERS,
   FINANCES_AUTOMATION_VAULT,
   type FinanceProviderId,
@@ -17,11 +13,13 @@ import {
   isForbiddenCredentialKey,
   listFinanceProviders,
   redactSecrets,
-} from "#commands/finance/providers.ts";
+} from "#commands/finance/helpers.ts";
 import {
-  DEFAULT_FINANCE_URL,
+  financeAuthCommand,
+  financeImportMonarchCommand,
   financeStatusCommand,
-} from "#commands/finance/status.ts";
+  parseFinanceFlags,
+} from "#commands/finance/index.ts";
 
 const EXPECTED_PROVIDERS: readonly FinanceProviderId[] = [
   "simplefin",
