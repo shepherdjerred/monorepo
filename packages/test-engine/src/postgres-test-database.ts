@@ -8,6 +8,7 @@ import {
   psqlMaintenanceCommandsAsync,
   runCommandAsync,
 } from "@shepherdjerred/test-postgres";
+import { afterAll, beforeAll } from "vitest";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import { createPrismaClient } from "./db.ts";
 
@@ -53,5 +54,22 @@ export async function provisionTestDatabase(): Promise<TestDatabaseHandle> {
         { adminUrl: superUrl },
       );
     },
+  };
+}
+
+/** Gives a test file its own migrated database, and removes it afterwards. */
+export function useTestDatabase(): () => PrismaClient {
+  let handle: TestDatabaseHandle | undefined;
+  beforeAll(async () => {
+    handle = await provisionTestDatabase();
+  });
+  afterAll(async () => {
+    await handle?.teardown();
+  });
+  return () => {
+    if (handle === undefined) {
+      throw new Error("Test database handle was not initialized");
+    }
+    return handle.prisma;
   };
 }

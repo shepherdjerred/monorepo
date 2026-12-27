@@ -28,6 +28,7 @@ describe("workflow bundle", () => {
       "runStormStaffRetention",
       "runBrowserFreshnessCheck",
       "runMergeTick",
+      "runTestEngineBackfill",
       "runCiBudgetAuditWorkflow",
       "runStarlightKarmaRecap",
       "runSeaweedfsLifecycleEnforcer",

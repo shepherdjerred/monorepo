@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
 import { Prisma } from "#generated/prisma/client.ts";
 import type { TestEngineRepository } from "./repository.ts";
+import type { FinishedUpload } from "./summaries/upload-watch.ts";
 import {
   IngestEvalPayloadSchema,
   IngestRunPayloadSchema,
@@ -179,6 +180,8 @@ function createValidatedIngestHandler<TSchema extends z.ZodType>(options: {
 export function createIngestRunHandler(options: {
   readonly repository: TestEngineRepository;
   readonly maxConcurrentIngests?: number | undefined;
+  /** Called after each upload is stored or fails, with its time in the queue. */
+  readonly onFinished?: (upload: FinishedUpload) => void;
 }): (context: Context) => Promise<Response> {
   const limitIngest = createConcurrencyLimiter(
     options.maxConcurrentIngests ?? DEFAULT_MAX_CONCURRENT_INGESTS,
@@ -186,8 +189,23 @@ export function createIngestRunHandler(options: {
   return createValidatedIngestHandler({
     schema: IngestRunPayloadSchema,
     errorMessage: "Invalid ingest payload",
-    handle: (payload) =>
-      limitIngest(() => options.repository.ingestRun(payload)),
+    handle: async (payload) => {
+      const startedAt = performance.now();
+      let failed = true;
+      try {
+        const result = await limitIngest(() =>
+          options.repository.ingestRun(payload),
+        );
+        failed = false;
+        return result;
+      } finally {
+        options.onFinished?.({
+          results: payload.testCases.length,
+          durationMs: performance.now() - startedAt,
+          failed,
+        });
+      }
+    },
   });
 }
 

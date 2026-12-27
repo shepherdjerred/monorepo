@@ -7,6 +7,7 @@ import {
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import type { TestEngineBootstrap } from "./config.ts";
 import { createPrismaClient } from "./db.ts";
 import {
@@ -17,6 +18,8 @@ import {
 import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import type { TestEngineRepository } from "./repository.ts";
 import { appRouter } from "./router.ts";
+import { addSummaryMaintenanceRoutes } from "./summaries/routes.ts";
+import { createUploadWatch } from "./summaries/upload-watch.ts";
 
 export type AppOptions = {
   /** A built client directory to serve; the API answers alone when unset. */
@@ -36,6 +39,8 @@ export type AppOptions = {
   readonly ingestEnabled?: () => Promise<boolean>;
   /** Maximum concurrent `POST /api/ingest/run` operations; defaults to 4. */
   readonly maxConcurrentIngests?: number | undefined;
+  /** Adds the token-guarded summary backfill routes over this database. */
+  readonly maintenanceDatabase?: PrismaClient;
   /** Port used when creating a full `ConsoleServer`; defaults to `0`. */
   readonly port?: number;
   /** Hostname used when creating a full `ConsoleServer`; defaults to `"0.0.0.0"`. */
@@ -54,6 +59,7 @@ export function createTestEngineServer({
   ingestToken,
   ingestEnabled,
   maxConcurrentIngests,
+  maintenanceDatabase,
   port = 0,
   hostname = "0.0.0.0",
 }: AppOptions): ConsoleServer {
@@ -79,6 +85,7 @@ export function createTestEngineServer({
       createContext: () => ({ repository }),
     },
     routes: (app) => {
+      const uploads = createUploadWatch();
       app.use("/api/ingest/*", async (context, next) => {
         if (ingestEnabled !== undefined && !(await ingestEnabled())) {
           return context.text("Ingest temporarily disabled", 503);
@@ -91,9 +98,14 @@ export function createTestEngineServer({
         createIngestRunHandler({
           repository,
           maxConcurrentIngests,
+          onFinished: uploads.record,
         }),
       );
       app.post("/api/ingest/eval", createIngestEvalHandler({ repository }));
+      if (maintenanceDatabase !== undefined) {
+        app.use("/api/maintenance/*", ...createIngestGuards(ingestToken));
+        addSummaryMaintenanceRoutes(app, maintenanceDatabase, uploads);
+      }
     },
   });
 }
@@ -127,6 +139,7 @@ export function startServer(
     repository,
     ready,
     ingestToken: bootstrap.TEST_ENGINE_INGEST_TOKEN,
+    maintenanceDatabase: prisma,
     ...(ingestEnabled === undefined ? {} : { ingestEnabled }),
     port,
     hostname,

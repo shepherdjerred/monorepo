@@ -83,6 +83,7 @@ import { ciExtendedVerifyEvidenceActivities } from "./maintenance/ci-extended-ve
 import { ciExtendedVerifyReportActivities } from "./maintenance/ci-extended-verify/report.ts";
 import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
 import { containerFaultActivities } from "./maintenance/container-faults/container-faults.ts";
+import { testEngineSummaryActivities } from "./maintenance/test-engine/summary-backfill.ts";
 import { hubRetentionActivities } from "./maintenance/hub-retention.ts";
 import { stormStaffRetentionActivities } from "./maintenance/storm-staff-retention.ts";
 import { browserFreshnessActivities } from "./maintenance/browser/freshness.ts";
@@ -199,6 +200,7 @@ export const codeReviewWorkerActivities = {
 };
 
 export const scoutActivities = {
+  ...testEngineSummaryActivities,
   ...dataDragonActivities,
   ...lanePriorActivities,
   ...championMetaActivities,
