@@ -242,3 +242,69 @@ export async function loadLocalCoreId(hcFn, sharedFn, setSharedFn) {
     return null;
   }
 }
+
+export function buildKidsByParent(all) {
+  const byParent = new Map();
+  for (const k of all) {
+    if (k.state !== "live" || !k.parent) continue;
+    const list = byParent.get(k.parent);
+    if (list) list.push(k);
+    else byParent.set(k.parent, [k]);
+  }
+  return byParent;
+}
+
+export function buildLabeler(all, allSpaces, allPanes, formatTitle) {
+  const tabById = new Map();
+  for (const s of allSpaces) {
+    for (const tab of s.tabs ?? []) tabById.set(tab.id, tab);
+  }
+  const panesByTab = new Map();
+  for (const p of allPanes) {
+    if (!p.terminal) continue;
+    const list = panesByTab.get(p.tab);
+    if (list) list.push(p);
+    else panesByTab.set(p.tab, [p]);
+  }
+  const namedAgents = new Map(
+    all.map((term) => [term.address, term.labels?.["herdr.agent-name"]]),
+  );
+  const cache = new Map();
+  return (a) => {
+    const hit = cache.get(a.address);
+    if (hit !== undefined) return hit;
+    const name = namedAgents.get(a.address);
+    let value;
+    if (name) {
+      value = name;
+    } else {
+      const tab = tabById.get(a.tab);
+      const mine = tab ? (panesByTab.get(tab.id) ?? []) : [];
+      const tabLead =
+        mine.find((p) => p.program?.agent) ??
+        mine.find((p) => p.focused) ??
+        mine[0];
+      value = tab
+        ? formatTitle(tab, tabLead)
+        : (a.title ?? a.program?.name ?? "");
+    }
+    cache.set(a.address, value);
+    return value;
+  };
+}
+
+export function buildPriorityLookup(marks, priorities, buckets) {
+  const priorityById = new Map(priorities.map((p) => [p.id, p]));
+  const bucketById = new Map(buckets.map((b) => [b.id, b]));
+  const defaultBucket = bucketById.get("none");
+  const idOf = (address) => {
+    const level = marks[address];
+    return priorityById.has(level) ? level : null;
+  };
+  return {
+    idOf,
+    priorityOf: (address) => priorityById.get(idOf(address)),
+    bucketOf: (address) =>
+      bucketById.get(idOf(address) ?? "none") ?? defaultBucket,
+  };
+}
