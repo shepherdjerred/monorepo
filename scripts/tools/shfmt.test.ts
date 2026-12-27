@@ -3,12 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
-import {
-  checkShellFormat,
-  formatTargets,
-  isFishIndentTarget,
-  isShfmtTarget,
-} from "./shfmt.ts";
+import { checkShellFormat, formatTargets } from "./shfmt.ts";
+import { isFishIndentTarget, isShfmtTarget } from "./shell-files.ts";
 
 const FORMATTED_SHELL = "#!/bin/sh\nif true; then\n  echo hi\nfi\n";
 const UNFORMATTED_SHELL = "#!/bin/sh\nif true; then\n      echo hi\nfi\n";

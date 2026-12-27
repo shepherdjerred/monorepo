@@ -3,7 +3,6 @@ import {
   MergeTrainStatusSchema,
   MergeTrainWorkSchema,
   type MergeTrainConfig,
-  type MergeTrainMember,
   type MergeTrainOutcome,
   type MergeTrainResult,
   type MergeTrainStatus,
@@ -16,6 +15,7 @@ import { load } from "./read.ts";
 import { MergeError } from "./scheduler.ts";
 import {
   claimableTrain,
+  type CreateTrainFn,
   markIncidentRevoked,
   maybeCoalesceTrain,
 } from "./train-coalesce.ts";
@@ -84,6 +84,7 @@ async function persistTrain(
     event: string;
     claimed?: MergeTrainWork["kind"];
     delaySeconds?: number;
+    keepAvailableAt?: boolean;
     branchCleaned?: boolean;
   },
 ): Promise<MergeTrainStatus> {
@@ -112,7 +113,8 @@ async function persistTrain(
     ON CONFLICT(id) DO UPDATE SET
       snapshot = excluded.snapshot,
       claimed = excluded.claimed,
-      available_at = excluded.available_at,
+      available_at = CASE WHEN ${options.keepAvailableAt === true}::boolean
+        THEN merge_trains.available_at ELSE excluded.available_at END,
       branch_cleaned = merge_trains.branch_cleaned OR excluded.branch_cleaned`;
   for (const [position, member] of snapshot.members.entries()) {
     await sql`
@@ -129,17 +131,18 @@ async function persistTrain(
   return snapshot;
 }
 
-async function createTrainRecord(
-  sql: SQL,
-  params: {
-    baseSha: string;
-    members: readonly MergeTrainMember[];
-    parentTrainId: string | null;
-    reason: string;
-    incidentId?: string | undefined;
-  },
-  persistBatch: PersistBatchFn,
-): Promise<MergeTrainStatus> {
+const createTrainRecord: CreateTrainFn = async (sql, params, persistBatch) => {
+  const waitingId = params.spareSlot?.waitingId;
+  if (waitingId !== undefined && waitingId !== null) {
+    // The queue lock covers selection and creation. Advance only the untouched,
+    // unclaimed sibling, so a cancelled or failed group cannot jump it again.
+    const { status } = await loadTrain(sql, waitingId);
+    await persistTrain(sql, status, {
+      actor: worker,
+      event: "yielded-slot",
+      keepAvailableAt: true,
+    });
+  }
   const [row] = await sql<
     unknown[]
   >`SELECT 'MT-' || nextval('merge_train_number') AS id`;
@@ -169,7 +172,12 @@ async function createTrainRecord(
     },
     {
       actor: worker,
-      event: params.parentTrainId === null ? "coalesce" : "bisect-child",
+      event:
+        params.spareSlot === undefined
+          ? params.parentTrainId === null
+            ? "coalesce"
+            : "bisect-child"
+          : "coalesce-spare",
     },
   );
   for (const member of params.members) {
@@ -187,7 +195,7 @@ async function createTrainRecord(
     );
   }
   return created;
-}
+};
 
 /** Once the worker claims a train, its combined commit may hold the batch. */
 export async function removeFromWaitingTrain(

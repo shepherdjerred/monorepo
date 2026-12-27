@@ -2,17 +2,9 @@ import path from "node:path";
 
 import { runAllowExit } from "../lib/run.ts";
 import { readFirstLine, trackedExistingFiles } from "../lib/tracked-files.ts";
-import {
-  fileTypeOf,
-  isShellStartupFile,
-  needsShebang,
-} from "./quality-ratchet-files.ts";
-import {
-  isShellcheckNamed,
-  isShellcheckShebang,
-  isShellcheckShebangCandidate,
-  trackedShellScripts,
-} from "./shellcheck.ts";
+import { isShellStartupFile, needsShebang } from "./quality-ratchet-files.ts";
+import { isFishIndentTarget, isFirstPartyShellFile } from "./shell-files.ts";
+import { trackedShellScripts } from "./shellcheck.ts";
 
 /**
  * Passing printer flags also stops shfmt reading EditorConfig files, and it has
@@ -30,34 +22,6 @@ const FISH_INDENT = [
   "-c",
   "fish_indent --check -- $argv",
 ];
-
-/** Third-party agent skills are copied verbatim, so no formatter rewrites them. */
-const VENDORED = "packages/dotfiles/dot_agents/skills/";
-
-function isFirstParty(file: string): boolean {
-  return !file.startsWith("sandbox/") && !file.startsWith(VENDORED);
-}
-
-/**
- * True when shfmt formats the file: what shellcheck lints, plus the shell
- * startup files, which carry neither an extension nor a shebang. chezmoi
- * `.tmpl` files are Go templates until rendered, so they are not here.
- */
-export function isShfmtTarget(file: string, firstLine?: string): boolean {
-  return (
-    isFirstParty(file) &&
-    (isShellcheckNamed(file) ||
-      isShellStartupFile(file) ||
-      (isShellcheckShebangCandidate(file) &&
-        firstLine !== undefined &&
-        isShellcheckShebang(firstLine)))
-  );
-}
-
-/** True when fish_indent formats the file: `*.fish` or a fish shebang. */
-export function isFishIndentTarget(file: string, firstLine?: string): boolean {
-  return isFirstParty(file) && fileTypeOf(file, firstLine) === "fish";
-}
 
 export type FormatTargets = {
   readonly shell: readonly string[];
@@ -79,7 +43,7 @@ export async function formatTargets(
   // An empty file has nothing to format, and chezmoi reads an empty source as
   // "remove the target", so adding the newline shfmt wants would change that.
   const shell = [...new Set([...scripts, ...startup])]
-    .filter((file) => isFirstParty(file) && Bun.file(file).size > 0)
+    .filter((file) => isFirstPartyShellFile(file) && Bun.file(file).size > 0)
     .toSorted();
   const fish = await Promise.all(
     tracked.map(async (file) => {

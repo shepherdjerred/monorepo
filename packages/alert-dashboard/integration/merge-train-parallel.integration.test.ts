@@ -33,6 +33,15 @@ async function assembled(fx: Fixture, work: MergeTrainWork) {
   });
 }
 
+async function evictAll(fx: Fixture, work: MergeTrainWork) {
+  const reason = "Conflict against main";
+  await fx.reportTrain(work, {
+    kind: "all-evicted",
+    evicted: work.members.map(({ batchId }) => ({ batchId, reason })),
+    reason,
+  });
+}
+
 const verified = {
   kind: "verified" as const,
   pipelineUrl: woodpeckerPipelineLink(91).url,
@@ -95,6 +104,7 @@ test.each(["assembling", "verifying"])(
       trainFirst: true,
       maxParallelTrains: 2,
       maxBatchSize: 2,
+      maxPrsPerTrain: 2, // The first two-PR stack exceeds the spare PR limit.
       coalesceWindowSeconds: 30,
     });
     await split(fx);
@@ -137,6 +147,73 @@ test("the spare slot skips returning batches and regular groups still take them"
     WHERE state = 'assembling'`;
   const regular = await claim(fx, "MT-5", "assemble");
   expect(regular.members.map((m) => m.batchId)).toEqual([returning]);
+});
+
+test.each([
+  { maxBatchSize: 8, maxPrsPerTrain: 8, expected: 4 },
+  { maxBatchSize: 7, maxPrsPerTrain: 15, expected: 3 },
+  { maxBatchSize: 15, maxPrsPerTrain: 5, expected: 2 },
+  { maxBatchSize: 30, maxPrsPerTrain: 30, expected: 4 },
+])(
+  "the spare slot takes $expected FIFO batches at limits $maxBatchSize/$maxPrsPerTrain, then yields to the waiting half",
+  async ({ maxBatchSize, maxPrsPerTrain, expected }) => {
+    await using fx = await setup({
+      maxParallelTrains: 2,
+      maxBatchSize,
+      maxPrsPerTrain,
+    });
+    await split(fx);
+    const waiting = await queueForTrain(fx, [313, 314, 315, 316, 317, 318]);
+    const first = await claim(fx, "MT-2", "assemble");
+    const waitingSlot = () => fx.sql`
+      SELECT available_at::text, claimed FROM merge_trains WHERE id = 'MT-3'`;
+    const before = await waitingSlot();
+    const fresh = await claim(fx, "MT-4", "assemble");
+    expect(await waitingSlot()).toEqual(before);
+    expect(fresh.members.map((m) => m.batchId)).toEqual(
+      waiting.slice(0, expected).map((batch) => batch.id),
+    );
+    expect(await fx.claimTrain()).toBeNull();
+    await evictAll(fx, fresh);
+    // Even if the admitted group disappears immediately, MT-3 goes next.
+    await claim(fx, "MT-3", "assemble");
+    await assembled(fx, first);
+    for (const batch of waiting.slice(expected)) {
+      await expectUnassigned(fx, batch.id);
+    }
+  },
+);
+
+test("a fresh group's own split cannot recursively admit another group", async () => {
+  await using fx = await setup({ maxParallelTrains: 2 });
+  await split(fx);
+  const first = await claim(fx, "MT-2", "assemble");
+  await queueForTrain(fx, [313, 314, 315]);
+  const fresh = await claim(fx, "MT-4", "assemble");
+  expect(fresh.members).toHaveLength(3);
+  await assembled(fx, fresh);
+  await evictAll(fx, first);
+  await evictAll(fx, await claim(fx, "MT-3", "assemble"));
+  await fx.expireLease("MT-4");
+  await fx.reportTrain(await claim(fx, "MT-4", "verify"), {
+    kind: "ci-failed",
+    reason: "Failed combined verification",
+  });
+
+  const waiting = await queueForTrain(fx, [316, 317]);
+  await claim(fx, "MT-5", "assemble");
+  await claim(fx, "MT-6", "assemble");
+  for (const batch of waiting) await expectUnassigned(fx, batch.id);
+});
+
+test("a lone split can still share its idle slot with one first-time batch", async () => {
+  await using fx = await setup({ maxParallelTrains: 2 });
+  await split(fx);
+  await evictAll(fx, await claim(fx, "MT-2", "assemble"));
+  await claim(fx, "MT-3", "assemble");
+  const waiting = await queueForTrain(fx, [313, 314]);
+  const fresh = await claim(fx, "MT-4", "assemble");
+  expect(fresh.members.map((m) => m.batchId)).toEqual([waiting[0]?.id]);
 });
 
 test("a routine root still waits for the previous root to finish", async () => {

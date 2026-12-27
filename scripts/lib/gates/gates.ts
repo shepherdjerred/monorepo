@@ -14,63 +14,27 @@ import {
   packagesForStagedPaths,
 } from "../../checks/staged-package-quality.ts";
 import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
+import { needsShebang } from "../../tools/quality-ratchet-files.ts";
+import { isFishIndentTarget, isShfmtTarget } from "../../tools/shell-files.ts";
 import { runAllowExit } from "../run.ts";
+import { readFirstLine } from "../tracked-files.ts";
+import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf } from "./git.ts";
 import { prepareScratch } from "./scratch.ts";
 import { install, READER_CHECK, runTasks } from "./turbo.ts";
-
-export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
-  [
-    "cap-ratchet",
-    "bun run cap-ratchet, then shrink or split what grew, or record an improvement with --update",
-  ],
-  [
-    "lint-ratchet",
-    "bun run lint-ratchet, then remove the new findings it names",
-  ],
-  [
-    "check-system-budgets",
-    "reduce the package, or bun run check-system-budgets -- --write <package> and give the row a reason",
-  ],
-  ["check-flag-usage", "bun run generate-flag-usage, then commit the result"],
-  [
-    "check-test-standardization",
-    "bun run check-test-standardization, then fix each violation it names",
-  ],
-  ["ruff", "bun run ruff, then fix the Python findings"],
-  ["quality-ratchet", "bun run quality-ratchet"],
-  ["jscpd", "bun run jscpd, then share the duplicated code"],
-  ["check-suppressions", "bun run check-suppressions"],
-  ["check-config-suppressions", "bun run check-config-suppressions"],
-  ["check-language-coverage", "bun run check-language-coverage"],
-  ["check-single-owners", "bun run check-single-owners"],
-  ["check-platform-conventions", "bun run check-platform-conventions"],
-]);
-
-/**
- * What a Merge Train also runs before naming a member. `check-large-change`
- * judges one pull request at a time, so before a push it would count a whole
- * stack as one change.
- */
-export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([
-  ...ROOT_GATES,
-  [
-    "check-large-change",
-    "bun run check-large-change, then split the change or add config/large-changes/<branch-name>.json",
-  ],
-]);
 
 /** The command that reproduces and explains one failed gate. */
 function fixFor(taskId: string): string {
   if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
   const [workspace = "", task = ""] = taskId.split("#", 2);
-  const root = workspace === "//" ? ROOT_GATES.get(task) : undefined;
+  const root = workspace === "//" ? TRAIN_GATES.get(task) : undefined;
   return root ?? `bunx turbo run ${task} --filter=${workspace}`;
 }
 
 type GatesOptions = {
   readonly root: string;
   readonly cacheRoot: string;
+  readonly platform: NodeJS.Platform;
   /** The commit being pushed. */
   readonly head: string;
   readonly main: string;
@@ -84,20 +48,50 @@ type GatesOptions = {
   readonly log: (line: string) => void;
 };
 
-async function changedTasks(tree: string, base: string): Promise<string[]> {
+/** Use the formatter's own rules, reading shebangs from the merged checkout. */
+async function touchesShellFiles(
+  tree: string,
+  files: readonly string[],
+): Promise<boolean> {
+  for (const file of files) {
+    const named = isShfmtTarget(file) || isFishIndentTarget(file);
+    if (!named && !needsShebang(file)) continue;
+    const target = path.join(tree, file);
+    if (!(await Bun.file(target).exists())) continue;
+    if (named) return true;
+    const line = await readFirstLine(target);
+    if (isShfmtTarget(file, line) || isFishIndentTarget(file, line))
+      return true;
+  }
+  return false;
+}
+
+async function changedTasks(
+  tree: string,
+  base: string,
+  platform: NodeJS.Platform,
+): Promise<string[]> {
   const changed = await gitText(tree, [
     "diff",
     "--name-only",
+    "-z",
     "--no-renames",
     base,
     "HEAD",
   ]);
   const workspaces = await loadWorkspaces(tree);
-  const files = changed.split("\n").filter((file) => file !== "");
+  const files = changed.split("\0").filter((file) => file !== "");
   const tasks = packagesForStagedPaths(
     files,
     workspaces.filter((workspace) => workspace.scripts.has("lint")),
   ).map((name) => `${name}#lint`);
+  // Match the platforms with a pinned fish release in .mise.toml.
+  if (
+    (platform === "linux" || platform === "darwin") &&
+    (await touchesShellFiles(tree, files))
+  ) {
+    tasks.push("//#shfmt");
+  }
   const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
   if (
     files.some(
@@ -154,7 +148,7 @@ async function judge(options: GatesOptions): Promise<number> {
   await options.install(tree);
   const tasks = [
     ...[...ROOT_GATES.keys()].map((task) => `//#${task}`),
-    ...(await changedTasks(tree, subject.base)),
+    ...(await changedTasks(tree, subject.base, options.platform)),
   ];
   const failed = await options.runTasks(tree, subject.base, tasks);
   if (failed.length === 0) {
@@ -208,13 +202,17 @@ async function snapshotWorkingTree(root: string): Promise<string> {
   }
 }
 
-type Runners = Pick<GatesOptions, "install" | "runTasks" | "cacheRoot">;
+type Runners = Pick<
+  GatesOptions,
+  "install" | "runTasks" | "cacheRoot" | "platform"
+>;
 
 function defaultRunners(): Runners {
   const cache = Bun.env["XDG_CACHE_HOME"] ?? path.join(homedir(), ".cache");
   return {
     install,
     runTasks,
+    platform: process.platform,
     cacheRoot: path.join(cache, "monorepo-gates"),
   };
 }

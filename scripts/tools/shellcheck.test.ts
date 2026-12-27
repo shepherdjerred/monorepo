@@ -4,14 +4,13 @@ import path from "node:path";
 import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { isShellcheckCandidate } from "../misc/migration-core.ts";
+import { checkShellScripts, trackedShellScripts } from "./shellcheck.ts";
 import {
-  checkShellScripts,
+  isShellcheckCandidate,
   isShellcheckNamed,
   isShellcheckShebang,
   isShellcheckShebangCandidate,
-  trackedShellScripts,
-} from "./shellcheck.ts";
+} from "./shell-files.ts";
 
 vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
