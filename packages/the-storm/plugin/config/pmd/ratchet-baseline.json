@@ -821,7 +821,6 @@
     "modules/world/src/main/java/com/shepherdjerred/thestorm/world/domain/AmbientConfig.java": 1,
     "modules/world/src/main/java/com/shepherdjerred/thestorm/world/domain/MerchantConfig.java": 1,
     "modules/world/src/main/java/com/shepherdjerred/thestorm/world/domain/WorldBorderSpec.java": 1,
-    "modules/world/src/main/java/com/shepherdjerred/thestorm/world/domain/WorldConfig.java": 1,
     "tools/rwfmap/src/main/java/com/shepherdjerred/thestorm/tools/rwfmap/CloseStartReport.java": 2,
     "tools/rwfmap/src/main/java/com/shepherdjerred/thestorm/tools/rwfmap/HealthAudit.java": 2
   },

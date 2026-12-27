@@ -80,7 +80,7 @@ public final class OverturnFlow {
   private CompletableFuture<Outcome> reverse(AgentDecision decision, UUID staff, String staffName) {
     var lifted =
         switch (decision.action()) {
-          case MUTE -> liftMute(decision);
+          case MUTE -> liftMute(decision, staffName);
           // The agent never executes tempbans; the review ticket is the record.
           case WARN, KICK, TEMPBAN, ALLOW, ESCALATE -> false;
         };
@@ -93,10 +93,12 @@ public final class OverturnFlow {
         .thenApply(done -> new Outcome.Overturned(decision, lifted));
   }
 
-  private boolean liftMute(AgentDecision decision) {
-    if (!decision.classification().startsWith("safety-")) return chat.unmute(decision.player());
+  private boolean liftMute(AgentDecision decision, String staffName) {
+    if (!decision.classification().startsWith("safety-")) {
+      return chat.unmute(decision.player(), staffName);
+    }
     var reference = SafetyReviews.reference(decision);
-    return chat.unmute(decision.player(), "StormSafety", reference);
+    return chat.unmute(decision.player(), staffName, "StormSafety", reference);
   }
 
   private CompletableFuture<Void> note(AgentDecision decision, String staffName, boolean lifted) {

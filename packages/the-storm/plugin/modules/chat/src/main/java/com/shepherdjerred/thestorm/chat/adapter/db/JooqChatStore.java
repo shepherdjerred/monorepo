@@ -68,8 +68,8 @@ public final class JooqChatStore implements ChatStore {
   }
 
   @Override
-  public void deleteMute(UUID player) {
-    report(removeMute(player));
+  public void deleteMute(UUID player, String actor) {
+    report(removeMute(player, actor));
   }
 
   /** {@link #saveProfile}, returning the write for callers that wait on it. */
@@ -134,14 +134,15 @@ public final class JooqChatStore implements ChatStore {
   }
 
   /** {@link #deleteMute}, returning the write for callers that wait on it. */
-  public CompletableFuture<Integer> removeMute(UUID player) {
+  public CompletableFuture<Integer> removeMute(UUID player, String actor) {
     var at = time.instant();
     return database.write(dsl -> {
       dsl.execute(
           """
           INSERT INTO chat_mute_audit (player, action, issuer, reason, at_ms, until_ms)
-          SELECT player, 'mute_removed', issuer, reason, ?, until_ms FROM chat_mute WHERE player = ?
+          SELECT player, 'mute_removed', ?, reason, ?, until_ms FROM chat_mute WHERE player = ?
           """,
+          actor,
           at.toEpochMilli(),
           player.toString());
       return dsl.deleteFrom(CHAT_MUTE).where(CHAT_MUTE.PLAYER.eq(player.toString())).execute();

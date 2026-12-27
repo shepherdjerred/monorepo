@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.players.NpcNames;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
 import com.shepherdjerred.thestorm.messages.domain.DeathCause;
@@ -47,7 +48,8 @@ final class DeathMessageListenerTest {
         new DeathMessageListener(
             catalog(),
             DeathSpamLimiter.of(1, Duration.ofMinutes(1)),
-            new DeathMessageListener.Sources(new Random(1), InstantSource.fixed(Instant.EPOCH)),
+            new DeathMessageListener.Sources(
+                new Random(1), InstantSource.fixed(Instant.EPOCH), new NpcNames()),
             new DeathMessageListener.Survival(sealed, ignored -> arena));
     server.getPluginManager().registerEvents(listener, MockBukkit.createMockPlugin());
   }
@@ -128,6 +130,7 @@ final class DeathMessageListenerTest {
     for (var cause : DeathCause.values()) {
       pools.put("cause." + cause.key(), tones("{player} died by " + cause.key() + "."));
     }
+    pools.put("npc.any", tones("{player} met an NPC."));
     pools.put("mob.any", tones("{player} met a mob."));
     pools.put("player.any", tones("{player} met their equal."));
     pools.put("sequence.shot.fall", tones("{player} fell after {killer} shot them."));

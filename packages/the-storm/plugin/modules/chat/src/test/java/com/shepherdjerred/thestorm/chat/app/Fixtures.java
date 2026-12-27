@@ -84,9 +84,9 @@ final class Fixtures {
     }
 
     @Override
-    public void deleteMute(UUID player) {
+    public void deleteMute(UUID player, String actor) {
       mutes.remove(player);
-      writes.add("unmute " + player);
+      writes.add("unmute " + player + " by " + actor);
     }
   }
 }

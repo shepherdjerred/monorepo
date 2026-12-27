@@ -58,6 +58,11 @@ public record DeathFacts(
     } else if (killer instanceof Killer.Player) {
       addPlayer(keys, raw);
       return keys;
+    } else if (killer instanceof Killer.Npc) {
+      if (cause.isAttack()) {
+        keys.add("npc.any");
+        return keys;
+      }
     } else if (killer instanceof Killer.Mob(var type)) {
       keys.add("mob." + type + "." + raw);
       if (cause.isAttack()) {

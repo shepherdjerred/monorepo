@@ -127,7 +127,12 @@ public final class MessagesModule implements StormModule {
         new DeathMessageListener(
             deathCatalog,
             deaths.spam().limiter(),
-            new DeathMessageListener.Sources(context.random(), context.time()),
+            new DeathMessageListener.Sources(
+                context.random(),
+                context.time(),
+                context
+                    .services()
+                    .require(com.shepherdjerred.thestorm.core.players.NpcNames.class)),
             new DeathMessageListener.Survival(
                 context.services().require(SealedWorlds.class),
                 player ->

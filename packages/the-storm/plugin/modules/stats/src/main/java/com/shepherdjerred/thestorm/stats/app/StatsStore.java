@@ -58,6 +58,9 @@ public interface StatsStore {
 
   CompletableFuture<Void> acknowledgeEvents(List<UUID> eventIds);
 
+  /** Sets the refused events aside with why each was refused. Returns how many left the queue. */
+  CompletableFuture<Integer> quarantineEvents(Map<UUID, String> reasons, Instant at);
+
   CompletableFuture<Void> recordSpellCast(UUID player, String spellId);
 
   CompletableFuture<Void> recordHighestMobLevel(UUID player, int mobLevel);

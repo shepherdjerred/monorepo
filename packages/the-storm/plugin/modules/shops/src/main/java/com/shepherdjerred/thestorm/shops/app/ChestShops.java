@@ -25,7 +25,6 @@ import com.shepherdjerred.thestorm.shops.domain.trade.TradeSite;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -441,24 +440,13 @@ public final class ChestShops {
   }
 
   /**
-   * Closes every admin shop whose prices loop with the server's, for example after a catalog edit.
-   * Called once the shops are loaded; each closed shop is logged loudly and listed by {@code /shop}
-   * for admins.
+   * Closes every admin shop the server's offers do not allow, for example after a catalog edit.
+   * Called once the shops are loaded; closed shops are listed by {@code /shop} for admins.
    *
    * @return the shops closed
    */
   public List<SignShop> closeLoopingAdminShops() {
-    var closedNow = new ArrayList<SignShop>();
-    for (var shop : registry.all()) {
-      var loop = offers.check(shop);
-      if (loop.isPresent()) {
-        var why = loop.orElseThrow().describe();
-        if (registry.closure(shop.id()).isEmpty()) registry.close(shop.id(), why);
-        logger.error("Closed admin shop {} at {}: {}", shop.id(), shop.sign(), why);
-        closedNow.add(shop);
-      }
-    }
-    return List.copyOf(closedNow);
+    return new AdminShopClosures(registry, offers, logger).closeAll();
   }
 
   private Optional<TradeProblem> refusal(

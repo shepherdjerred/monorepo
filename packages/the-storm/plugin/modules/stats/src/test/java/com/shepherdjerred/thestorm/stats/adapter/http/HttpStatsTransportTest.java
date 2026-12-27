@@ -175,4 +175,87 @@ final class HttpStatsTransportTest {
       server.stop(0);
     }
   }
+
+  @Test
+  void aRefusedEventIsQuarantinedAndTheRestAreDelivered(@TempDir Path tempDir) throws Exception {
+    var refused = new CopyOnWriteArrayList<String>();
+    var delivered = new CopyOnWriteArrayList<String>();
+    var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/api/v1/ingest",
+        exchange -> {
+          var events = JSON.readTree(exchange.getRequestBody().readAllBytes()).required("events");
+          var ids = new java.util.ArrayList<String>();
+          events.forEach(event -> ids.add(event.required("eventId").asString()));
+          if (refused.isEmpty()) {
+            refused.add(ids.getFirst());
+          }
+          var bad = ids.contains(refused.getFirst());
+          if (!bad) {
+            delivered.addAll(ids);
+          }
+          var reply =
+              (bad
+                      ? "{\"error\":\"Invalid ingest batch payload\",\"invalidEvents\":[{\"eventId\":\""
+                          + refused.getFirst()
+                          + "\",\"reason\":\"endReason: expected string\"}]}"
+                      : "{}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(bad ? 400 : 200, reply.length);
+          exchange.getResponseBody().write(reply);
+          exchange.close();
+        });
+    server.start();
+
+    try (var db = StormDatabase.open(tempDir.resolve("quarantine-test.db"))) {
+      db.migrate("stats", JooqStatsStore.class.getClassLoader());
+      var store = new JooqStatsStore(db);
+      var env =
+          Map.of(
+              "STORM_STATS_INGEST_URL",
+              "http://127.0.0.1:" + server.getAddress().getPort(),
+              "STORM_STATS_INGEST_TOKEN",
+              "test-token-123");
+      var endpoint =
+          StatsEndpoint.resolve(CONFIG, key -> Optional.ofNullable(env.get(key))).orElseThrow();
+      try (var service =
+          new StatsService(
+              new StatsService.Dependencies(
+                  CONFIG,
+                  store,
+                  new HttpStatsTransport(endpoint),
+                  () -> CompletableFuture.completedFuture(true)),
+              new StatsService.Clocks(
+                  () -> Instant.parse("2026-11-22T15:00:00Z"),
+                  UUID::randomUUID,
+                  LoggerFactory.getLogger(HttpStatsTransportTest.class)))) {
+        for (var name : List.of("Alice", "Bob", "Carol")) {
+          service.recordBounce(
+              new StatsService.BounceInput(
+                  UUID.randomUUID(),
+                  name,
+                  BounceCategory.FULL,
+                  "Server full",
+                  "ts-mc.net",
+                  null,
+                  null));
+        }
+        assertThat(store.pendingEvents(10).get()).hasSize(3);
+
+        service.flush().get();
+
+        assertThat(delivered).hasSize(2).doesNotContain(refused.getFirst());
+        assertThat(store.pendingEvents(10).get()).isEmpty();
+
+        // The next server start queues it again.
+        var restarted =
+            JooqStatsStore.start(db, LoggerFactory.getLogger(HttpStatsTransportTest.class));
+        assertThat(restarted.pendingEvents(10).get())
+            .extracting(event -> event.eventId().toString())
+            .containsExactly(refused.getFirst());
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
 }
