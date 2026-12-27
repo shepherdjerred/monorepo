@@ -54,6 +54,7 @@ test("excludes Plex inline extra suffixes and OS/NAS metadata files", () => {
     "Series/Mini-short.mkv",
     "Series/Teaser-trailer.mkv",
     "Series/The World of Example-other.mkv",
+    "Release/Example.Movie.extras.mkv",
     "Series/._Example S01E01.mp4",
     "Series/.AppleDouble/Example S01E01.mkv",
     "Series/@eaDir/Example S01E01.mkv",

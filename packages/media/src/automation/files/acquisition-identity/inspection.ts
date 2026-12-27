@@ -47,7 +47,7 @@ export function assertInspectionPlanPresent(
 const EXTRA_SUBDIRECTORY =
   /^(?:samples?|extras?|behind[\s._-]+the[\s._-]+scenes|deleted[\s._-]+scenes|featurettes?|interviews?|scenes|shorts|trailers?|other|sps?|ncop|nced|@eadir|\.appledouble)$/iu;
 const EXTRA_FILENAME =
-  /(?:^|[._ -])(?:sample|featurettes?|trailer)(?:[._ -]|$)|-(?:behindthescenes|deleted|featurette|interview|scene|short|trailer|other)(?:\.[^.]+)?$/iu;
+  /(?:^|[._ -])(?:sample|featurettes?|trailer)(?:[._ -]|$)|[._ -]extras(?:[._ -]|$)|-(?:behindthescenes|deleted|featurette|interview|scene|short|trailer|other)(?:\.[^.]+)?$/iu;
 const MIN_MAIN_MOVIE_BYTES = 500 * 1024 * 1024;
 const MAIN_MOVIE_SIZE_RATIO = 5;
 

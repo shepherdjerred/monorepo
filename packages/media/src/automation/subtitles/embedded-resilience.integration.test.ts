@@ -73,7 +73,7 @@ test("oversized or failing embedded subtitle extraction skips that stream withou
   expect(result.subtitles[0]?.streamIndex).toBe(4);
 });
 
-test("workflow cancellation during embedded subtitle extraction still propagates", async () => {
+test("workflow cancellation and missing ffmpeg tool errors still propagate", async () => {
   const db = h.database();
   const files = await fileFixture(db);
   await db.mediaRequest.update({
@@ -81,15 +81,17 @@ test("workflow cancellation during embedded subtitle extraction still propagates
     data: { subtitleLanguages: ["en"] },
   });
 
-  await expect(
-    stageEmbedded({
-      context: files.context,
-      kind: "movies",
-      source: "/tmp/unused.mkv",
-      probe: probeWithSubtitles(),
-      mediaIds: [files.media.id],
-      assetId: crypto.randomUUID(),
-      extract: () => Promise.reject(new MediaToolError("ffmpeg", "cancelled")),
-    }),
-  ).rejects.toThrow(MediaToolError);
+  for (const reason of ["cancelled", "unavailable"] as const) {
+    await expect(
+      stageEmbedded({
+        context: files.context,
+        kind: "movies",
+        source: "/tmp/unused.mkv",
+        probe: probeWithSubtitles(),
+        mediaIds: [files.media.id],
+        assetId: crypto.randomUUID(),
+        extract: () => Promise.reject(new MediaToolError("ffmpeg", reason)),
+      }),
+    ).rejects.toThrow(MediaToolError);
+  }
 });

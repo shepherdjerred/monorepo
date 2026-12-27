@@ -175,7 +175,10 @@ async function tryExtractEmbedded(
   try {
     return await extract(input);
   } catch (error) {
-    if (error instanceof MediaToolError && error.reason !== "cancelled")
+    if (
+      error instanceof MediaToolError &&
+      (error.reason === "limit" || error.reason === "failed")
+    )
       return null;
     throw error;
   }
