@@ -46,6 +46,14 @@ async function upsertBranchRef(
       `Failed creating ref ${branch} (HTTP ${String(create.status)})`,
     );
   }
+  await updateBranchRef(api, branch, targetSha);
+}
+
+async function updateBranchRef(
+  api: TrainGitApi,
+  branch: string,
+  targetSha: string,
+): Promise<void> {
   const update = await api.send(`${root}/git/refs/heads/${branch}`, {
     method: "PATCH",
     body: JSON.stringify({ sha: targetSha, force: true }),
@@ -55,6 +63,11 @@ async function upsertBranchRef(
       `Failed updating ref ${branch} (HTTP ${String(update.status)})`,
     );
   }
+  const ref = z
+    .object({ object: z.object({ sha }) })
+    .parse(await update.json());
+  if (ref.object.sha !== targetSha)
+    throw new Error(`Unexpected tip after updating ref ${branch}`);
 }
 
 export async function deleteBranchRef(
@@ -78,12 +91,7 @@ export async function deleteBranchRef(
 async function validateMemberHeads(
   api: TrainGitApi,
   entry: MergeTrainMember,
-): Promise<
-  | { ok: true; mergeableAgainstMain: boolean | null }
-  | { ok: false; eviction: MergeTrainEviction }
-> {
-  let hasConflict = false;
-  let hasUnknown = false;
+): Promise<{ ok: true } | { ok: false; eviction: MergeTrainEviction }> {
   for (const member of entry.members) {
     const pull = LandingPullSchema.parse(await api.read(pullPath(member.pr)));
     if (
@@ -110,54 +118,34 @@ async function validateMemberHeads(
         },
       };
     }
-    if (pull.mergeable === false) hasConflict = true;
-    else if (pull.mergeable !== true) hasUnknown = true;
   }
-  return {
-    ok: true,
-    mergeableAgainstMain: hasConflict ? false : hasUnknown ? null : true,
-  };
+  return { ok: true };
 }
 
-function conflictEviction(params: {
-  batchId: string;
-  pr: number;
+type Stage = {
+  stagingBranch: string;
+  entry: MergeTrainMember;
+  previousSha: string;
+  baseSha: string;
   trainId: string;
-  hasEarlierMembers: boolean;
-  mergeableAgainstMain: boolean | null;
-}): MergeTrainEviction {
-  if (params.hasEarlierMembers && params.mergeableAgainstMain !== false) {
-    return {
-      batchId: params.batchId,
-      pr: params.pr,
-      reason: `Deferred to next Merge Train: PR #${String(params.pr)} conflicted with an earlier PR in ${params.trainId} (still mergeable against main).`,
-      requeue: true,
-    };
-  }
-  return {
-    batchId: params.batchId,
-    pr: params.pr,
-    reason: `PR #${String(params.pr)} has a merge conflict against main. Rebase onto main and resolve conflicts.`,
-  };
-}
+};
 
-async function mergeEntryOntoStaging(
+type Staged = { ok: true; tipSha: string; treeSha: string };
+type StageFailure = {
+  ok: false;
+  status: number;
+  pr: number;
+  detail: string;
+  tipSha: string;
+};
+
+async function stageBatch(
   api: TrainGitApi,
-  params: {
-    stagingBranch: string;
-    entry: MergeTrainMember;
-    previousSha: string;
-    trainId: string;
-    hasEarlierMembers: boolean;
-    mergeableAgainstMain: boolean | null;
-  },
-): Promise<
-  | { ok: true; tipSha: string; treeSha: string }
-  | { ok: false; eviction: MergeTrainEviction }
-> {
-  const { stagingBranch, entry, previousSha } = params;
-  let tipSha = previousSha;
-  let treeSha: string | null = null;
+  { stagingBranch, entry }: Stage,
+  start: string,
+): Promise<Staged | StageFailure> {
+  let tipSha = start;
+  let treeSha: string | undefined;
   for (const member of entry.members) {
     const response = await api.send(`${root}/merges`, {
       method: "POST",
@@ -173,49 +161,98 @@ async function mergeEntryOntoStaging(
       treeSha = merged.commit.tree.sha;
       continue;
     }
-    if (response.status === 204) {
-      const current = CommitTreeSchema.parse(
-        await api.read(commitPath(tipSha)),
-      );
-      treeSha = current.tree.sha;
-      continue;
-    }
-    if (response.status === 409) {
-      if (tipSha !== previousSha) {
-        await upsertBranchRef(api, stagingBranch, previousSha);
-      }
+    if (response.status === 204) continue;
+    const detail =
+      response.status === 409
+        ? ""
+        : sanitizeText(await response.text().catch(() => "")).slice(0, 200);
+    return {
+      ok: false,
+      pr: member.pr,
+      status: response.status,
+      detail,
+      tipSha,
+    };
+  }
+  if (treeSha === undefined) {
+    const current = CommitTreeSchema.parse(await api.read(commitPath(tipSha)));
+    treeSha = current.tree.sha;
+  }
+  return { ok: true, tipSha, treeSha };
+}
+
+/** Only a conflict on the isolated, pinned stack can send an owner back to repair it. */
+async function classifyConflict(
+  api: TrainGitApi,
+  stage: Stage,
+  conflict: StageFailure,
+): Promise<MergeTrainEviction> {
+  const { entry, stagingBranch, previousSha, baseSha, trainId } = stage;
+  const batchId = entry.batchId;
+  let isolated: Staged | StageFailure = conflict;
+  // Reuse the disposable staging ref. Never publish this probe as a CI branch.
+  // A partial stack must restart at its first PR, even if a later PR failed.
+  if (previousSha !== baseSha) {
+    await updateBranchRef(api, stagingBranch, baseSha);
+    isolated = await stageBatch(api, stage, baseSha);
+  }
+  const heads = await validateMemberHeads(api, entry);
+  if (!heads.ok) return heads.eviction;
+  const deferred = { batchId, pr: conflict.pr, requeue: true };
+  if ((await api.main()) !== baseSha) {
+    return {
+      ...deferred,
+      reason: `Deferred to next Merge Train: main moved while checking a conflict in ${trainId}.`,
+    };
+  }
+  if (isolated.ok) {
+    return {
+      ...deferred,
+      reason: `Deferred to next Merge Train: PR #${String(conflict.pr)} conflicted with an earlier PR in ${trainId} (batch merges alone on ${baseSha.slice(0, 10)}).`,
+    };
+  }
+  if (isolated.status !== 409) {
+    return {
+      ...deferred,
+      reason: `Deferred to next Merge Train: GitHub could not recheck PR #${String(isolated.pr)} on ${baseSha.slice(0, 10)} (HTTP ${String(isolated.status)}).`,
+    };
+  }
+  return {
+    batchId,
+    pr: isolated.pr,
+    reason: `PR #${String(isolated.pr)} has a merge conflict against main at ${baseSha.slice(0, 10)}. Rebase onto main and resolve conflicts.`,
+  };
+}
+
+async function mergeEntryOntoStaging(
+  api: TrainGitApi,
+  stage: Stage,
+): Promise<Staged | { ok: false; eviction: MergeTrainEviction }> {
+  const { previousSha, stagingBranch, entry } = stage;
+  const result = await stageBatch(api, stage, previousSha);
+  if (result.ok) return result;
+  const probed = result.status === 409 && previousSha !== stage.baseSha;
+  try {
+    if (result.status === 409) {
       return {
         ok: false,
-        eviction: conflictEviction({
-          batchId: entry.batchId,
-          pr: member.pr,
-          trainId: params.trainId,
-          hasEarlierMembers: params.hasEarlierMembers,
-          mergeableAgainstMain: params.mergeableAgainstMain,
-        }),
+        eviction: await classifyConflict(api, stage, result),
       };
-    }
-    const body = sanitizeText(await response.text().catch(() => "")).slice(
-      0,
-      200,
-    );
-    if (tipSha !== previousSha) {
-      await upsertBranchRef(api, stagingBranch, previousSha);
     }
     return {
       ok: false,
       eviction: {
         batchId: entry.batchId,
-        pr: member.pr,
-        reason: `GitHub could not stage PR #${String(member.pr)} (HTTP ${String(response.status)})${body === "" ? "" : `: ${body}`}.`,
+        pr: result.pr,
+        reason: `GitHub could not stage PR #${String(result.pr)} (HTTP ${String(result.status)})${result.detail === "" ? "" : `: ${result.detail}`}.`,
       },
     };
+  } finally {
+    // Do not stage the next batch on a probe or on part of a rejected stack.
+    if (probed || result.tipSha !== previousSha) {
+      await updateBranchRef(api, stagingBranch, previousSha);
+    }
   }
-  if (treeSha === null) {
-    const current = CommitTreeSchema.parse(await api.read(commitPath(tipSha)));
-    treeSha = current.tree.sha;
-  }
-  return { ok: true, tipSha, treeSha };
 }
 
 /** Assemble a linear Merge Train commit purely via GitHub REST APIs (no local
@@ -249,8 +286,7 @@ export async function assembleTrain(
         entry,
         previousSha: stagingTip,
         trainId: work.id,
-        hasEarlierMembers: included.length > 0,
-        mergeableAgainstMain: headCheck.mergeableAgainstMain,
+        baseSha,
       });
       if (!merged.ok) {
         evicted.push(merged.eviction);
