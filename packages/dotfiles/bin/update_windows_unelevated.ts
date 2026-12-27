@@ -45,7 +45,7 @@ function powershellArgs(payloadPath: string): string[] {
     "-ExecutionPolicy",
     "Bypass",
     "-File",
-    path.join(import.meta.dirname, "run_unelevated.ps1"),
+    path.join(import.meta.dirname, "update_windows_unelevated.ps1"),
     "-PayloadPath",
     payloadPath,
   ];
