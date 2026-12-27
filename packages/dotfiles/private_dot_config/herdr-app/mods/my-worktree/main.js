@@ -718,7 +718,7 @@ export default class Worktree extends View {
   makeTextarea(placeholder) {
     this.lastPlaceholder = placeholder;
     const state = TextareaState.new({ placeholder, value: this.text });
-    state.set_auto_grow(3, 8);
+    state.set_auto_grow(3, 5);
     // Enter can insert a newline before or after submit. Restore the whole
     // snapshot in either case so inline images survive that edit.
     this.messageContent = state.content();
@@ -1357,7 +1357,7 @@ export default class Worktree extends View {
     return div()
       .relative()
       .flex_1()
-      .min_h(0)
+      .min_h(160)
       .child(
         v_flex()
           .id("agent-list")

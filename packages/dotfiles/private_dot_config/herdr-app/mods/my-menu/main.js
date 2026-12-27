@@ -602,7 +602,7 @@ export default class Menu extends View {
         ...(it[2].action === "open"
           ? { width: 560, height: 480 }
           : it[2].action === "new"
-            ? { width: 640, height: 520 }
+            ? { width: 640, height: 620 }
             : { width: 440, height: 260 }),
         props: it[2],
       });
