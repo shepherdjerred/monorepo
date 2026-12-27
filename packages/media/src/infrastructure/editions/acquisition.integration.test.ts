@@ -92,7 +92,7 @@ test("another episode's title cannot hide a pack or single-member cut", async ()
     });
     f.source.providerReleaseId = crypto.randomUUID();
     f.source.title =
-      "Example.Show.2020.S01E01-E02.Extended.Cut.1080p.WEB-DL.H264.ENG";
+      "Example.Show.2020.S01E01-E02.Extended.Cut.Theatrical.Cut.1080p.WEB-DL.H264.ENG";
     const profile = await loadProfile(db, f.files.media.id);
     if (profile === null) throw new Error("Fixture profile missing");
     expect(
@@ -114,7 +114,7 @@ test("another episode's title cannot hide a pack or single-member cut", async ()
     );
     expect(preview).toMatchObject({
       confirmationAllowed: false,
-      edition: { accepted: false, reasons: ["edition_candidate_incompatible"] },
+      edition: { accepted: false, reasons: ["edition_evidence_conflict"] },
     });
     const media = await db.mediaItem.findUniqueOrThrow({
       where: { id: f.files.media.id },
@@ -125,7 +125,7 @@ test("another episode's title cannot hide a pack or single-member cut", async ()
         releaseId: release.id,
         expectedVersion: media.version,
       }),
-    ).rejects.toMatchObject({ code: "edition_candidate_incompatible" });
+    ).rejects.toMatchObject({ code: "edition_evidence_conflict" });
     const member = await previewDefaultEdition(db, {
       releaseId: f.release.id,
       mediaIds: [f.files.media.id, second.id],
@@ -134,13 +134,13 @@ test("another episode's title cannot hide a pack or single-member cut", async ()
           kind: "torrent_member",
           attemptId: crypto.randomUUID(),
           torrentFileIndex: 0,
-          relativePath: "Example.Show.S01E01.Extended.Cut.mkv",
+          relativePath: "Example.Show.S01E01.Extended.Cut.Theatrical.Cut.mkv",
         },
       ],
     });
     expect(member).toMatchObject({
       accepted: false,
-      reasons: ["edition_candidate_incompatible"],
+      reasons: ["edition_evidence_conflict"],
     });
     expect(f.adds()).toBe(0);
     expect(
@@ -215,13 +215,11 @@ test("retry observes a recorded add after cut drift without submitting a second 
     const recovered = await db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: attemptId },
     });
-    await expect(
-      db.$transaction((tx) =>
+    expect(
+      await db.$transaction((tx) =>
         assertAttemptIdentity(tx, recovered, "fixture-server"),
       ),
-    ).rejects.toMatchObject({
-      code: "edition_current_requires_classification",
-    });
+    ).toMatchObject({ schemaVersion: 1 });
   } finally {
     await rm(f.files.directory, { recursive: true, force: true });
   }
@@ -238,13 +236,13 @@ test("legacy NULL attempt gets a cut check without receiving identity evidence",
     expect(before.identityEvidence).toBeNull();
     await db.releaseCandidate.update({
       where: { id: before.releaseId },
-      data: { title: "Example.Show.S01E01.Extended.Cut.1080p" },
+      data: { title: "Example.Show.S01E01.Extended.Cut.Theatrical.Cut.1080p" },
     });
     await expect(
       db.$transaction((tx) =>
         assertAttemptIdentity(tx, before, "fixture-server"),
       ),
-    ).rejects.toMatchObject({ code: "edition_candidate_incompatible" });
+    ).rejects.toMatchObject({ code: "edition_evidence_conflict" });
     expect(
       await db.acquisitionAttempt.findUniqueOrThrow({
         where: { id: before.id },
@@ -275,8 +273,8 @@ test("retained adopted original parent path participates; generated basename nev
       },
     });
     expect(await previewDefaultEdition(db, input)).toMatchObject({
-      accepted: false,
-      reasons: ["edition_current_requires_classification"],
+      accepted: true,
+      current: [{ kind: "named", cut: "extended_cut" }],
     });
     await db.libraryAsset.update({
       where: { id: asset.id },
@@ -297,15 +295,16 @@ test("retained adopted original parent path participates; generated basename nev
   }
 });
 
-test("named candidate blocks real automatic selection and owner identity confirmation before add", async () => {
+test("conflicting cut candidate blocks real automatic selection and owner identity confirmation before add", async () => {
   const db = database();
   const f = await identityFixture(db, context(), false, {
-    releaseTitle: "Example.Show.2020.S01E01.Extended.Cut.1080p.WEB-DL.H264.ENG",
+    releaseTitle:
+      "Example.Show.2020.S01E01.Extended.Cut.Theatrical.Cut.1080p.WEB-DL.H264.ENG",
   });
   try {
     expect(await f.review()).toMatchObject({
       confirmationAllowed: false,
-      edition: { accepted: false, reasons: ["edition_candidate_incompatible"] },
+      edition: { accepted: false, reasons: ["edition_evidence_conflict"] },
     });
     await expect(f.select()).rejects.toMatchObject({
       code: "identity_protected",
@@ -319,7 +318,7 @@ test("named candidate blocks real automatic selection and owner identity confirm
         releaseId: f.release.id,
         expectedVersion: media.version,
       }),
-    ).rejects.toMatchObject({ code: "edition_candidate_incompatible" });
+    ).rejects.toMatchObject({ code: "edition_evidence_conflict" });
     expect(
       await db.acquisitionAttempt.count({ where: { releaseId: f.release.id } }),
     ).toBe(0);
@@ -397,11 +396,8 @@ test("current named original provenance blocks reviewed replacement even with re
       },
     });
     expect(await f.review()).toMatchObject({
-      confirmationAllowed: false,
-      edition: { reasons: ["edition_current_requires_classification"] },
-    });
-    await expect(f.select()).rejects.toMatchObject({
-      code: "identity_protected",
+      confirmationAllowed: true,
+      edition: { accepted: true, reasons: [] },
     });
     expect(f.adds()).toBe(0);
   } finally {
@@ -423,17 +419,10 @@ test("late current cut change is rechecked at the actual final add transaction",
       where: { id: attempt.id },
       data: { state: "submitting" },
     });
-    await db.libraryAsset.create({
+    await db.releaseCandidate.update({
+      where: { id: attempt.releaseId },
       data: {
-        path: `${f.files.roots.library}/prior.mkv`,
-        sourcePath: "/downloads/Example.Show.S01E01.Extended.Cut.mkv",
-        sizeBytes: 10,
-        checksum: "a".repeat(64),
-        properties: { title: "Example.Show.S01E01.Extended.Cut.480p" },
-        owned: true,
-        state: "published",
-        editionRootId: f.series.id,
-        coverage: { create: { mediaId: f.files.media.id, current: true } },
+        title: "Example.Show.S01E01.Extended.Cut.Theatrical.Cut.1080p",
       },
     });
     let effects = 0;

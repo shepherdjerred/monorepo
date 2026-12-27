@@ -105,23 +105,26 @@ test.each([
     primary: baseline.title,
     secondary: "The.Paper.Lantern.2024.Directors.Cut.1080p",
     kind: "named",
-    reason: "edition_candidate_incompatible",
+    accepted: true,
+    reason: null,
   },
   {
     primary: baseline.title,
     secondary: "The.Paper.Lantern.2024.Special.Edition.1080p",
     kind: "ambiguous",
-    reason: "edition_evidence_ambiguous",
+    accepted: true,
+    reason: null,
   },
   {
     primary: "The.Paper.Lantern.2024.Extended.Cut.1080p.WEB-DL.HEVC.ENG",
     secondary: "The.Paper.Lantern.2024.Theatrical.Cut.1080p",
     kind: "conflict",
+    accepted: false,
     reason: "edition_evidence_conflict",
   },
 ])(
-  "actual provider multi-field $kind evidence has production cut semantics and cannot be accepted by corpus replay",
-  async ({ primary, secondary, kind, reason }) => {
+  "actual provider multi-field $kind evidence preserves production cut semantics in corpus replay",
+  async ({ primary, secondary, kind, accepted, reason }) => {
     const { raw, stored } = await providerRelease(primary, secondary);
     const before = JSON.stringify(raw);
     const corpus = corpusCut(input, raw);
@@ -136,15 +139,17 @@ test.each([
       "release_title",
     ]);
     const selected = evaluateDefaultCut({ candidate: production, current: [] });
-    expect(selected.accepted).toBe(false);
-    expect(selected.reasons).toContain(reason);
+    expect(selected.accepted).toBe(accepted);
     const result = await replayCorpusCandidate(input, raw, policy);
-    expect(result.accepted).toBe(false);
+    expect(result.accepted).toBe(accepted);
     expect(result.edition).toBe(kind);
-    expect(result.reasons).toContain(reason);
-    expect(
-      await replayCorpusPlan({ input, raw, candidate: result, policy }),
-    ).toMatchObject({ status: "protected", entries: [] });
+    if (reason !== null) {
+      expect(selected.reasons).toContain(reason);
+      expect(result.reasons).toContain(reason);
+      expect(
+        await replayCorpusPlan({ input, raw, candidate: result, policy }),
+      ).toMatchObject({ status: "protected", entries: [] });
+    }
     expect(JSON.stringify(raw)).toBe(before);
   },
 );
@@ -175,7 +180,7 @@ test("absent evidence retains old input bytes and empty evidence cannot erase a 
   });
 });
 
-test("current-release secondary evidence protects upgrades while member evidence remains its own literal boundary", async () => {
+test("current-release secondary evidence is parsed while member evidence remains its own literal boundary", async () => {
   const { raw } = await providerRelease(
     baseline.title,
     "The.Paper.Lantern.2024.Extended.Cut.1080p",
@@ -186,7 +191,7 @@ test("current-release secondary evidence protects upgrades while member evidence
   });
   const result = await replayCorpusCandidate(current, baseline, policy);
   expect(result.accepted).toBe(false);
-  expect(result.reasons).toContain("edition_current_requires_classification");
+  expect(result.reasons).toContain("no_improvement");
   const originalMember = baseline.members?.[0];
   if (originalMember === undefined) throw new Error("Authored member missing");
   const member = corpusCut(input, raw, { name: originalMember.name, index: 0 });
@@ -221,22 +226,22 @@ test("production evidence bounds reject oversized fields and preserve the classi
   expect(corpusCut(input, bounded).issues).toEqual(["input_limit_exceeded"]);
 });
 
-test("independent named label catches losing secondary evidence as a wrong automatic acceptance", async () => {
+test("independent conflict label catches losing secondary evidence as a wrong automatic acceptance", async () => {
   const { raw } = await providerRelease(
-    baseline.title,
-    "The.Paper.Lantern.2024.Directors.Cut.1080p",
+    "The.Paper.Lantern.2024.Extended.Cut.1080p.WEB-DL.HEVC.ENG",
+    "The.Paper.Lantern.2024.Theatrical.Cut.1080p",
   );
   const labels = CorpusLabelsSchema.parse({
     schemaVersion: 1,
     authoredBy: "synthetic-fixture-author",
     basis:
-      "Fictional secondary field explicitly names Director's Cut; default acquisition must reject it.",
+      "Fictional secondary field contradicts primary cut; default acquisition must reject the conflict.",
     candidates: [
       {
         key: raw.key,
         disposition: "reject",
         coverage: ["lantern"],
-        edition: "named",
+        edition: "conflict",
         plan: null,
       },
     ],

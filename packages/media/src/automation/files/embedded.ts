@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import {
   extractEmbeddedSubtitle,
+  MediaToolError,
   type MediaProbe,
 } from "#filesystem/media-tools.ts";
 import { validateSubtitle } from "#integrations/subtitle-validation.ts";
@@ -35,11 +36,13 @@ export async function stageEmbedded(input: {
   mediaIds: string[];
   assetId: string;
   householdOriginal?: string | null | undefined;
+  extract?: typeof extractEmbeddedSubtitle;
 }): Promise<{
   subtitles: FilePlanEntry["embeddedSubtitles"];
   rejectedStreams: number[];
 }> {
   const { context, kind, source, probe, mediaIds, assetId } = input;
+  const extract = input.extract ?? extractEmbeddedSubtitle;
   if (!probe.streams.some((stream) => extractableStream(stream)))
     return { subtitles: [], rejectedStreams: [] };
   const wanted = await collectWantedEmbeddedLanguages(
@@ -57,11 +60,15 @@ export async function stageEmbedded(input: {
     if (language === null || stream.codec_name === undefined)
       throw new Error("Eligible stream contract violated");
     await context.checkpoint("extracting-subtitle");
-    const extracted = await extractEmbeddedSubtitle({
+    const extracted = await tryExtractEmbedded(extract, {
       path: source,
       streamIndex: stream.index,
       codec: stream.codec_name,
     });
+    if (extracted === null) {
+      rejectedStreams.push(stream.index);
+      continue;
+    }
     const filename = `embedded.${extracted.format}`;
     const validation = validateEmbedded(
       extracted.bytes,
@@ -159,6 +166,19 @@ function eligibleStream(
       );
     })
   );
+}
+
+async function tryExtractEmbedded(
+  extract: typeof extractEmbeddedSubtitle,
+  input: Parameters<typeof extractEmbeddedSubtitle>[0],
+) {
+  try {
+    return await extract(input);
+  } catch (error) {
+    if (error instanceof MediaToolError && error.reason !== "cancelled")
+      return null;
+    throw error;
+  }
 }
 
 function validateEmbedded(

@@ -248,7 +248,7 @@ export async function extractEmbeddedSubtitle(
       "pipe:1",
     ],
     {
-      maxBytes: 8 * 1024 * 1024,
+      maxBytes: 32 * 1024 * 1024,
       timeoutMs: 60_000,
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     },
