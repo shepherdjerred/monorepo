@@ -1,5 +1,34 @@
-import { expect, test } from "vitest";
-import { runVerifySteps } from "./steps.ts";
+import { expect, test, vi } from "vitest";
+import { runVerifySteps, waitForChild } from "./steps.ts";
+
+test("forwards both signals only until the child exits", async () => {
+  const signals = ["SIGINT", "SIGTERM"] as const;
+  const before = signals.map((signal) => process.listeners(signal));
+  const kill = vi.fn();
+  const result = waitForChild({ kill, exited: Promise.resolve(23) });
+  // Invoke just the handlers added by this call, never signal the test runner.
+  for (const [index, signal] of signals.entries()) {
+    const added = process
+      .listeners(signal)
+      .filter((listener) => !before[index]?.includes(listener));
+    expect(added).toHaveLength(1);
+    for (const listener of added) listener(signal);
+  }
+  expect(await result).toBe(23);
+  expect(kill.mock.calls).toEqual([["SIGINT"], ["SIGTERM"]]);
+  expect(signals.map((signal) => process.listeners(signal))).toEqual(before);
+});
+
+test("removes both handlers even when the wait rejects", async () => {
+  const interrupt = process.listeners("SIGINT");
+  const terminate = process.listeners("SIGTERM");
+  const exited = Promise.reject(new Error("child lost"));
+  await expect(waitForChild({ kill: vi.fn(), exited })).rejects.toThrow(
+    "child lost",
+  );
+  expect(process.listeners("SIGINT")).toEqual(interrupt);
+  expect(process.listeners("SIGTERM")).toEqual(terminate);
+});
 
 const readers =
   "bun --no-install scripts/checks/turbo/check-undeclared-readers.ts";
