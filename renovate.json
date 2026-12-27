@@ -209,9 +209,6 @@
         "ci/scripts/apt-snapshot.sh",
         "ci/scripts/toolchain.sh",
         "packages/tasks-for-obsidian/ios/ci_scripts/**",
-        "packages/dotfiles/dot_local/bin/executable_cf",
-        "packages/dotfiles-windows/dot_local/bin/cf.cmd",
-        "packages/dotfiles-windows/dot_local/bin/mmdc.cmd",
         "packages/dotfiles/install.sh",
         "packages/dotfiles/install_macos.sh",
         "packages/dotfiles/run_once_after_install-sublime-package-control.sh.tmpl",
@@ -380,8 +377,7 @@
       "managerFilePatterns": [
         "packages/the-storm/server/plugins.json",
         "packages/the-storm/tests/e2e/harness/pins.ts",
-        "packages/mc-harness/src/pins.ts",
-        "packages/the-storm/plugin/dist/build.gradle.kts"
+        "packages/mc-harness/src/pins.ts"
       ],
       "matchStrings": [
         "\"?url\"?:[ \\t]*\"(?<currentValue>https://cdn[.]modrinth[.]com/data/(?<packageName>[A-Za-z0-9]+)/versions/[A-Za-z0-9]+/(?<depName>[A-Za-z][A-Za-z-]*)-[0-9][^\"/]*[.]jar)\"",
@@ -446,6 +442,17 @@
       ],
       "datasourceTemplate": "docker",
       "depNameTemplate": "docker.io/library/swift",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Rust toolchain fallback image in the service scaffold; kept in lockstep with .mise.toml and the Rust service Dockerfiles.",
+      "managerFilePatterns": ["scripts/misc/new-service/env.ts"],
+      "matchStrings": [
+        "FROM rust:(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+-bookworm)@(?<currentDigest>sha256:[a-f0-9]{64}) AS rust-toolchain"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "rust",
       "versioningTemplate": "docker"
     }
   ],
@@ -888,14 +895,19 @@
       "enabled": false
     },
     {
-      "description": "mise rust and both cross-compiler RUST_VERSION ARGs must be equal (scripts/checks/deps/check-toolchain-version-sync.ts), so they move in one PR.",
+      "description": "mise rust, both cross-compiler RUST_VERSION ARGs, and the Rust service FROM rust:<version>-bookworm images must be equal (scripts/checks/deps/check-toolchain-version-sync.ts), so they move in one PR.",
       "groupName": "Rust toolchain",
-      "matchDatasources": ["rust-version"],
+      "matchDatasources": ["rust-version", "docker"],
       "matchPackageNames": ["rust"],
       "matchFileNames": [
         ".mise.toml",
         "packages/macos-cross-compiler/Dockerfile",
-        "packages/windows-cross-compiler/Dockerfile"
+        "packages/windows-cross-compiler/Dockerfile",
+        "packages/charts/Dockerfile",
+        "packages/ci-cache/Dockerfile",
+        "packages/llm-gateway/Dockerfile",
+        "packages/glitter-boys-launcher/Dockerfile",
+        "scripts/misc/new-service/env.ts"
       ],
       "prBodyNotes": [
         "Check `rustc -vV` for {{{newVersion}}}: `LLVM_VERSION` in `packages/macos-cross-compiler/Dockerfile` must be at least rustc's LLVM major. Relock with `mise lock --platform linux-x64,macos-arm64`."

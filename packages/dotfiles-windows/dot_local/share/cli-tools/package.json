@@ -1,0 +1,8 @@
+{
+  "name": "workstation-cli-tools",
+  "private": true,
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "cf": "0.15.0"
+  }
+}

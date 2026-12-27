@@ -4,7 +4,7 @@
   "steps": [
     {
       "runner": "vitest",
-      "args": ["test/"]
+      "args": ["test/", "scripts/php-toolchain.test.ts"]
     }
   ]
 }

@@ -13,8 +13,8 @@ test("ruff is pinned for deterministic repository checks", () => {
 
 test("the Python gate lints and checks formatting with the pinned ruff", () => {
   expect(ruffCommands(["bin/tool"])).toEqual([
-    ["uvx", `ruff@${RUFF_VERSION}`, "check", ".", "bin/tool"],
-    ["uvx", `ruff@${RUFF_VERSION}`, "format", "--check", ".", "bin/tool"],
+    ["ruff", "check", ".", "bin/tool"],
+    ["ruff", "format", "--check", ".", "bin/tool"],
   ]);
 });
 

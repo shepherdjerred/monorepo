@@ -1,0 +1,40 @@
+# Installs locked CLI tools into ~/.local/share/cli-tools using the committed
+# bun.lock so shims in ~/.local/bin never run unpinned `bun x`.
+# package-json-sha256: {{ include "dot_local/share/cli-tools/package.json" | sha256sum }}
+# bun-lock-sha256: {{ include "dot_local/share/cli-tools/bun.lock" | sha256sum }}
+{{- if or (not (stat (joinPath .chezmoi.homeDir ".local/share/cli-tools/node_modules/.bin/cf.exe"))) (not (stat (joinPath .chezmoi.homeDir ".local/share/cli-tools/node_modules/.bin/mmdc.exe"))) }}
+# state: missing-bin
+{{- else }}
+# state: installed
+{{- end }}
+$ErrorActionPreference = 'Stop'
+
+$homeDir = '{{ .chezmoi.homeDir | replace "'" "''" }}'
+$cliToolsDir = Join-Path $homeDir '.local\share\cli-tools'
+$lockfile = Join-Path $cliToolsDir 'bun.lock'
+if (-not (Test-Path -LiteralPath $lockfile -PathType Leaf)) {
+    exit 0
+}
+
+$bunExe = Join-Path $homeDir '.local\bin\bun.exe'
+if (-not (Test-Path -LiteralPath $bunExe -PathType Leaf)) {
+    $cmd = Get-Command bun -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $cmd) {
+        Write-Warning 'install-cli-tools: bun is not installed yet; skipping'
+        exit 0
+    }
+    $bunExe = $cmd.Source
+}
+
+$env:PUPPETEER_SKIP_DOWNLOAD = 'true'
+$env:PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = 'true'
+
+Push-Location -LiteralPath $cliToolsDir
+try {
+    & $bunExe install --frozen-lockfile --ignore-scripts
+    if ($LASTEXITCODE -ne 0) {
+        throw "bun install --frozen-lockfile --ignore-scripts failed with exit code $LASTEXITCODE"
+    }
+} finally {
+    Pop-Location
+}

@@ -14,7 +14,13 @@
     {
       "runner": "command",
       "name": "python-validation",
-      "command": ["uv", "run", "python/validate_context.py"]
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "--script",
+        "python/validate_context.py"
+      ]
     }
   ]
 }

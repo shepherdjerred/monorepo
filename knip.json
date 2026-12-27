@@ -13,7 +13,9 @@
   "workspaces": {
     ".": {
       "entry": ["ci/scripts/**/*.ts"],
-      "project": ["ci/**/*.ts"]
+      "project": ["ci/**/*.ts"],
+      // pyright is invoked via `bunx --no-install pyright` from scripts/tools/pyright-check.ts.
+      "ignoreDependencies": ["pyright"]
     },
     "scripts": {
       "entry": [

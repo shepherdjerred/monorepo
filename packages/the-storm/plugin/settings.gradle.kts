@@ -11,8 +11,16 @@ dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
   repositories {
     mavenCentral()
-    // Paper API and its Mojang/md_5 dependencies.
-    maven("https://repo.papermc.io/repository/maven-public/")
+    // Paper API and its Mojang/md_5/Adventure dependencies.
+    maven("https://repo.papermc.io/repository/maven-public/") {
+      content {
+        includeGroupByRegex("io\\.papermc.*")
+        includeGroup("com.mojang")
+        includeGroup("net.md-5")
+        includeGroup("net.kyori")
+        includeGroup("com.velocitypowered")
+      }
+    }
     // BlueMap API (town claim markers).
     maven("https://repo.bluecolored.de/releases") {
       content { includeGroup("de.bluecolored") }

@@ -1,0 +1,42 @@
+{
+  "lockContentHash": "f10ee44af8c2b4f05bbe6c65b0077a7a",
+  "composerJsonSha256": "b0137aac34da017cd136b1f9eec02e13f5ac98d4e67a5946f719a9f493117067",
+  "composerLockSha256": "74f1a6b5e8dfbd34eb4814b17f28c4ee0af2e9d9e06323343a228314c22ac376",
+  "packages": {
+    "ergebnis/phpstan-rules": {
+      "version": "2.19.0",
+      "reference": "538387f06e6a444669e242df45b2d68b3dc0682a",
+      "treeSha256": "80892c17a9ea62ff8e4717a47120f47b980d8b86db1112b9d99ca1262e44ddc6"
+    },
+    "ergebnis/version": {
+      "version": "1.8.0",
+      "reference": "50248d5807da66eabd856ba1ac829c0c93bc5eaf",
+      "treeSha256": "969295e946eadd12685ca8b87543d00a00bb0fcdd1934b915e5d204328473e1f"
+    },
+    "php-cs-fixer/shim": {
+      "version": "v3.95.32",
+      "reference": "c95a290fc4486d4a68fb75f88d7b166f4141686a",
+      "treeSha256": "38c2c075970f0cee64ef979a239a0deebc9ee9d2cea764068cc29ed1f6c6e61c"
+    },
+    "phpstan/phpstan": {
+      "version": "2.3.7",
+      "reference": "90c91c2498849ab8cc4e873864bbf1cb2bf6ea12",
+      "treeSha256": "3fae7d48e28b7d4d552a0b5d539389a23dba5bae531c9f26a6d41a83a1ed690e"
+    },
+    "phpstan/phpstan-deprecation-rules": {
+      "version": "2.0.6",
+      "reference": "bcb050f0a5c923798ff408926ec5f9b9b59faafc",
+      "treeSha256": "a7ded5f6fcbde411b87d0d018e844f31b54cba98a0169d4f4d53b13d73871bf2"
+    },
+    "phpstan/phpstan-strict-rules": {
+      "version": "2.1.2",
+      "reference": "c250a77b36059007de360f28522f0e7b687b8572",
+      "treeSha256": "ea70e22084944ce8aea834cdac0d678d1784991dc8e15f4ad8ee8f777557c31f"
+    },
+    "spaze/phpstan-disallowed-calls": {
+      "version": "v4.15.1",
+      "reference": "8eb041156055055e4aced679e9c166f4b0a4eba6",
+      "treeSha256": "d106cce5ce96b8b4bca90e0ce9e55ef0dcbeb8b6d9625a81eab643deefd49864"
+    }
+  }
+}

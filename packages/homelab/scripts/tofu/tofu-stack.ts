@@ -13,7 +13,7 @@ import {
 } from "@shepherdjerred/root-scripts/lib/transient.ts";
 import { TransientError } from "@shepherdjerred/root-scripts/lib/transient-error.ts";
 import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,8 +30,13 @@ import {
 } from "./tofu-stack-manifest.ts";
 import { assertApplicationSecretAction } from "./application-secrets.ts";
 import { adoptApplicationSecrets } from "./adopt-application-secrets.ts";
-import { assertSynthesizedStack } from "./tofu-external-files.ts";
-import { prepareLocalProviders } from "./local-providers.ts";
+import {
+  assertSynthesizedStack,
+  buildTofuInitArgs,
+  cleanupTempDirs,
+  printTofuStackUsage as usage,
+  runStackInit,
+} from "./tofu-external-files.ts";
 import {
   assertStackExecutionContext,
   runDockerTokenStack,
@@ -220,23 +225,28 @@ export async function validationEnvironment(
   return { env, dataRoot };
 }
 
-async function removeTemporaryDirectory(directory: string): Promise<void> {
-  await rm(directory, { recursive: true, force: true });
+export function stackUsesLockfile(stack: TofuStack): boolean {
+  return stack !== "asuswrt";
 }
-
-export function validationInitArguments(stack: TofuStack): string[] {
-  const argumentsList = [
-    "tofu",
-    `-chdir=${STACKS_REL}/${stack}`,
-    "init",
-    "-backend=false",
-    "-reconfigure",
-  ];
-  if (STACK_MANIFEST[stack].localProvider === undefined) {
-    argumentsList.push("-lockfile=readonly");
-  }
-  argumentsList.push("-input=false");
-  return argumentsList;
+export function validationInitArguments(
+  stack: TofuStack,
+  chdir = `${STACKS_REL}/${stack}`,
+): string[] {
+  return buildTofuInitArgs({
+    chdir,
+    lockfileReadonly: stack !== "asuswrt",
+    validationOnly: true,
+  });
+}
+export function stackInitArguments(
+  stack: TofuStack,
+  chdir = `${STACKS_REL}/${stack}`,
+): string[] {
+  return buildTofuInitArgs({
+    chdir,
+    lockfileReadonly: stack !== "asuswrt",
+    validationOnly: false,
+  });
 }
 
 async function validateStack(
@@ -249,41 +259,25 @@ async function validateStack(
   if (definition.platform !== undefined) {
     await addDesiredStateEnvironment(stackDir, definition.platform, env);
   }
-  let localProviderRoot: string | null = null;
+  const cleanup = [dataRoot];
   try {
-    if (definition.localProvider !== undefined) {
-      localProviderRoot = await prepareLocalProviders(env, {
-        sources: [definition.localProvider],
-      });
-    }
-    const options = isolatedOptions(env, root);
-    await run(validationInitArguments(stack), options);
-    await run(["tofu", `-chdir=${STACKS_REL}/${stack}`, "validate"], options);
+    await runStackInit({
+      localProvider: definition.localProvider,
+      root,
+      stackDir,
+      env,
+      cleanup,
+      lockfileReadonly: stackUsesLockfile(stack),
+      validationOnly: true,
+      buildArgs: (c?: string) => validationInitArguments(stack, c),
+    });
+    await run(
+      ["tofu", `-chdir=${STACKS_REL}/${stack}`, "validate"],
+      isolatedOptions(env, root),
+    );
   } finally {
-    if (localProviderRoot !== null) {
-      await removeTemporaryDirectory(localProviderRoot);
-    }
-    await removeTemporaryDirectory(dataRoot);
+    await cleanupTempDirs(cleanup);
   }
-}
-
-function usage(): never {
-  console.error(
-    [
-      "Usage: bun packages/homelab/scripts/tofu/tofu-stack.ts <stack> validate|plan|apply [--dry-run]",
-      "  plan flags: [--service-account] [--expect-no-changes]",
-      "    --service-account     Resolve homelab-vault op:// references from deliveryTofuGrants(stack)",
-      "                          via scripts/onepassword/with-service-account.sh (automatic and",
-      "                          reviewed-plan stacks; operator-only stacks argocd, asuswrt,",
-      "                          backblaze, dockerhub-tokens, google, and application-secrets",
-      "                          require desktop or operator credentials).",
-      "    --expect-no-changes   Fail with a non-zero exit when tofu plan detects changes (exit 2).",
-      "  backblaze and google plan with read-only credentials when OP_SERVICE_ACCOUNT_TOKEN is",
-      "  set and OP_ACCOUNT is not (ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader, <stack>-plan.env).",
-      "Application adoption: application-secrets adopt EXPECTED_HEAD",
-    ].join("\n"),
-  );
-  process.exit(1);
 }
 
 function parseAction(value: string | undefined): TofuAction {
@@ -373,16 +367,21 @@ async function runStackAction(options: {
       ? await temporaryDirectory("tofu-plan", ambientEnvironment())
       : null;
   if (dataRoot !== null) env["TF_DATA_DIR"] = dataRoot;
-  let localProviderRoot: string | null = null;
+  const cleanup = dataRoot === null ? [] : [dataRoot];
   try {
-    if (definition.localProvider !== undefined) {
-      localProviderRoot = await prepareLocalProviders(env, {
-        sources: [definition.localProvider],
-      });
-    }
-    const runOpts = isolatedOptions(env, root);
     const chdir = `-chdir=${STACKS_REL}/${stack}`;
-    await run(["tofu", chdir, "init", "-input=false"], runOpts);
+    const stackDir = path.join(root, STACKS_REL, stack);
+    await runStackInit({
+      localProvider: definition.localProvider,
+      root,
+      stackDir,
+      env,
+      cleanup,
+      lockfileReadonly: stackUsesLockfile(stack),
+      validationOnly: false,
+      buildArgs: (c?: string) => stackInitArguments(stack, c),
+    });
+    const runOpts = isolatedOptions(env, root);
     if (action === "plan") {
       const result = await runAllowExit(
         ["tofu", chdir, "plan", "-input=false", "-detailed-exitcode"],
@@ -397,9 +396,7 @@ async function runStackAction(options: {
     );
     console.log(`--- applied: ${stack}`);
   } finally {
-    if (localProviderRoot !== null)
-      await removeTemporaryDirectory(localProviderRoot);
-    if (dataRoot !== null) await removeTemporaryDirectory(dataRoot);
+    await cleanupTempDirs(cleanup);
   }
 }
 

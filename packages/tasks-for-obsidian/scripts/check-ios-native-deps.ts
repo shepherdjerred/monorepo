@@ -40,8 +40,8 @@ export function findNativeBootstrapMessages(options: {
       "Post-clone must bootstrap the tracked native Apple mise wrapper.",
     ],
     [
-      '"$facet_mise" install --yes bun aqua:yonaskolb/XcodeGen',
-      "Post-clone must install native tools from the root manifest.",
+      '"$facet_mise" install --locked --yes bun aqua:yonaskolb/XcodeGen',
+      "Post-clone must install native tools from the root manifest with locked versions.",
     ],
     [
       "export MISE_EXEC_AUTO_INSTALL=false",

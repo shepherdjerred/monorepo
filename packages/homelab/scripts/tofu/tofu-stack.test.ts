@@ -10,6 +10,7 @@ import {
   interpretPlanExit,
   parseTofuStackFlags,
   selectStackCredentials,
+  stackInitArguments,
   validationEnvironment,
   validationInitArguments,
 } from "./tofu-stack.ts";
@@ -260,12 +261,16 @@ describe("OpenTofu credential contracts", () => {
     expect(variable.cloudflare_api_tokens).not.toHaveProperty("default");
   });
 
-  test("keeps validation lockfiles read-only without requiring an AsusWRT lockfile", () => {
-    expect(validationInitArguments("openai")).toContain("-lockfile=readonly");
-    expect(validationInitArguments("openai")).not.toContain("-upgrade");
+  test("keeps validation and stack init lockfiles read-only without requiring an AsusWRT lockfile", () => {
+    for (const stack of ["openai", "apple", "apple-portal"] as const) {
+      expect(validationInitArguments(stack)).toContain("-lockfile=readonly");
+      expect(validationInitArguments(stack)).not.toContain("-upgrade");
+      expect(stackInitArguments(stack)).toContain("-lockfile=readonly");
+    }
     expect(validationInitArguments("asuswrt")).not.toContain(
       "-lockfile=readonly",
     );
+    expect(stackInitArguments("asuswrt")).not.toContain("-lockfile=readonly");
   });
 });
 

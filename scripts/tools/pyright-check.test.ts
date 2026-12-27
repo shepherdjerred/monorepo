@@ -12,7 +12,7 @@ vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
 beforeEach(resetFakeRun);
 
-const PYRIGHT = ["bunx", "--bun", `pyright@${PYRIGHT_VERSION}`];
+const PYRIGHT = ["bunx", "--no-install", "pyright"];
 
 test("a second pyright run names the scripts with no extension", async () => {
   const scratch = await mkdtemp(path.join(tmpdir(), "pyright-check-"));

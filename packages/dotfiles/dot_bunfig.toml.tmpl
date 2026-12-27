@@ -1,10 +1,14 @@
-{{- if eq .chezmoi.os "darwin" -}}
 [install]
+# Reject newly published npm releases under 30 days old by default so global
+# `bun install` / `bun add` / `bunx` invocations cannot pull fresh supply-chain
+# compromises.
+minimumReleaseAge = 2592000
+{{- if eq .chezmoi.os "darwin" }}
+
 # Bun already defaults to clonefile on macOS/APFS (confirmed via
 # `bun install --help` on v1.4.0), so this is a defensive pin rather than a
 # functional change — it survives a future Bun default change. macOS-only:
 # "clonefile" isn't a valid backend on Linux (any Linux
-# machine this dotfiles source is ever applied to), so this whole file is
-# templated out there rather than living in the repo's own bunfig.toml.
+# machine this dotfiles source is ever applied to), so it is gated here.
 backend = "clonefile"
-{{- end -}}
+{{- end }}

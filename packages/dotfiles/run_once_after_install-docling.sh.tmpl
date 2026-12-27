@@ -6,8 +6,15 @@ set -euo pipefail
 # useful macOS-compatible conversion, OCR, VLM, ASR, and remote-client extras.
 # Python 3.13 retains binary-wheel coverage for the remote-serving extra's
 # pinned gRPC client while remaining within Docling's supported Python range.
-uv tool install --python 3.13 --upgrade --compile-bytecode \
-  'docling[asr,easyocr,htmlrender,ocrmac,onnxruntime,rapidocr,remote-serving,tesserocr,vlm,xbrl]'
+# Pin both the exact Docling release (uploaded 2026-11-26, >= 30 days old) and
+# an --exclude-newer cutoff so transitive dependencies cannot float to newly
+# published packages.
+DOCLING_VERSION="2.154.0"
+DOCLING_EXCLUDE_NEWER="2026-11-27T00:00:00Z"
+
+uv tool install --python 3.13 --compile-bytecode \
+  --exclude-newer "$DOCLING_EXCLUDE_NEWER" \
+  "docling[asr,easyocr,htmlrender,ocrmac,onnxruntime,rapidocr,remote-serving,tesserocr,vlm,xbrl]==${DOCLING_VERSION}"
 
 # The HTML-rendering extra depends on Playwright, whose browser payload is
 # deliberately installed separately from its Python package.

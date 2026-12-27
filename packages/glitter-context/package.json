@@ -24,7 +24,7 @@
     "build:runtime": "bun --no-install run scripts/generate.ts && bun --no-install build src/index.ts src/schema.ts --outdir dist --target browser --external zod",
     "typecheck": "bun run scripts/generate.ts && bun --no-install run tsrs --noEmit",
     "lint": "bun run scripts/generate.ts && oxlint-run . --max-warnings=0 && check-architecture",
-    "test": "bun run scripts/generate.ts && bun --no-install --bun vitest --config ../../vitest.config.ts run test && uv run python/validate_context.py",
+    "test": "bun run scripts/generate.ts && bun --no-install --bun vitest --config ../../vitest.config.ts run test && uv run --locked --script python/validate_context.py",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {

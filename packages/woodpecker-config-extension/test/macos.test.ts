@@ -83,4 +83,14 @@ describe("macOS native lanes", () => {
       expect(step.commands[0]).toContain("macos-native-env.sh");
     }
   });
+
+  test("lock xcodebuild SwiftPM resolution to Package.resolved", () => {
+    const xcodebuildCommands = steps.flatMap((step) =>
+      step.commands.filter((cmd) => cmd.includes("xcodebuild")),
+    );
+    expect(xcodebuildCommands.length).toBeGreaterThan(0);
+    for (const cmd of xcodebuildCommands) {
+      expect(cmd).toContain("-onlyUsePackageVersionsFromResolvedFile");
+    }
+  });
 });

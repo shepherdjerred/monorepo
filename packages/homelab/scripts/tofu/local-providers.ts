@@ -1,12 +1,13 @@
 /**
  * Builds repository-owned OpenTofu providers (`"local": true` in
- * `src/tofu/provider-versions.json`) into a throwaway filesystem mirror.
- * Unpublished providers are never queried from a registry; both stack runs and
- * the cdktn binding generator install them from this mirror via
- * `TF_CLI_CONFIG_FILE`.
+ * `src/tofu/provider-versions.json`) either into a `dev_overrides` directory
+ * (for stack `validate`/`plan`/`apply` runs so registry providers remain
+ * verified against `.terraform.lock.hcl`) or into a throwaway filesystem mirror
+ * (for `cdktn get` schema discovery). Unpublished providers are never queried
+ * from a registry; both modes wire them through `TF_CLI_CONFIG_FILE`.
  */
 import path from "node:path";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import { run, runAllowExit } from "@shepherdjerred/root-scripts/lib/run.ts";
@@ -24,6 +25,23 @@ const MiseGoSchema = z.object({
     go: z.string().min(1),
   }),
 });
+
+const RequiredProviderEntrySchema = z.looseObject({
+  source: z.string().optional(),
+});
+
+const TofuMainJsonSchema = z.looseObject({
+  terraform: z
+    .looseObject({
+      required_providers: z
+        .record(z.string(), RequiredProviderEntrySchema)
+        .optional(),
+    })
+    .optional(),
+  variable: z.record(z.string(), z.unknown()).optional(),
+});
+
+export type LocalProviderMode = "filesystem_mirror" | "dev_overrides";
 
 export type LocalProviderPin = ProviderPin & {
   local: true;
@@ -162,17 +180,171 @@ export function localProvidersInstallationConfig(
   return `provider_installation {\n  filesystem_mirror {\n    path = ${JSON.stringify(mirrorRoot)}\n    include = [${formatted}]\n  }\n  direct {\n    exclude = [${formatted}]\n  }\n}\n`;
 }
 
+/**
+ * Renders an OpenTofu `dev_overrides` CLI configuration mapping each local
+ * provider's full registry address to its compiled binary directory while
+ * keeping `direct {}` enabled for registry-backed providers.
+ */
+export function localProvidersDevOverridesConfig(
+  overrides: Readonly<Record<string, string>>,
+): string {
+  const entries = Object.entries(overrides)
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(
+      ([address, directory]) =>
+        `    ${JSON.stringify(address)} = ${JSON.stringify(directory)}`,
+    )
+    .join("\n");
+  return `provider_installation {\n  dev_overrides {\n${entries}\n  }\n  direct {}\n}\n`;
+}
+
 export function localProviderBinaryName(pin: LocalProviderPin): string {
   const type = pin.source.split("/").at(-1) ?? pin.source;
   return `terraform-provider-${type}_v${pin.version}`;
 }
 
+export function localProviderDevBinaryName(pin: LocalProviderPin): string {
+  const type = pin.source.split("/").at(-1) ?? pin.source;
+  return `terraform-provider-${type}`;
+}
+
 /**
- * Compiles the requested repository-owned providers (or all `"local": true`
- * providers when `sources` is omitted) at their pinned versions and points
- * `TF_CLI_CONFIG_FILE` in `env` at a CLI configuration that serves them from a
- * single filesystem mirror. Returns the temporary root the caller removes when
- * OpenTofu is done.
+ * Builds a throwaway init directory mirroring `stackDir`'s `terraform` and
+ * `variable` blocks with the local provider stripped from `required_providers`,
+ * plus a copy of `.terraform.lock.hcl` when present. OpenTofu's `tofu init`
+ * ignores `dev_overrides`, so running `tofu init -lockfile=readonly` against
+ * this directory verifies and installs registry providers into `TF_DATA_DIR`
+ * (and initializes any backend) without querying a registry for the local
+ * provider or mutating the stack's lockfile.
+ */
+export async function prepareRegistryInitDirectory(
+  stackDir: string,
+  localSource: string,
+  baseTempDir?: string,
+): Promise<{
+  initDir: string;
+  hasRegistryProviders: boolean;
+  hasLockfile: boolean;
+}> {
+  const parsed = TofuMainJsonSchema.parse(
+    await Bun.file(path.join(stackDir, "main.tf.json")).json(),
+  );
+  const localSources = new Set([
+    localSource,
+    `registry.opentofu.org/${localSource}`,
+  ]);
+  const registryProviders = Object.fromEntries(
+    Object.entries(parsed.terraform?.required_providers ?? {}).filter(
+      ([, entry]) =>
+        entry.source === undefined || !localSources.has(entry.source),
+    ),
+  );
+  const parent =
+    baseTempDir !== undefined && baseTempDir !== "" ? baseTempDir : tmpdir();
+  const initDir = await mkdtemp(path.join(parent, "tofu-registry-init-"));
+  await Bun.write(
+    path.join(initDir, "main.tf.json"),
+    JSON.stringify({
+      ...(parsed.terraform === undefined
+        ? {}
+        : {
+            terraform: {
+              ...parsed.terraform,
+              required_providers: registryProviders,
+            },
+          }),
+      ...(parsed.variable === undefined ? {} : { variable: parsed.variable }),
+    }),
+  );
+  const lockFile = Bun.file(path.join(stackDir, ".terraform.lock.hcl"));
+  const hasLockfile = await lockFile.exists();
+  if (hasLockfile) {
+    await Bun.write(
+      path.join(initDir, ".terraform.lock.hcl"),
+      await lockFile.text(),
+    );
+  }
+  return {
+    initDir,
+    hasRegistryProviders: Object.keys(registryProviders).length > 0,
+    hasLockfile,
+  };
+}
+
+async function buildLocalProviderBinary(params: {
+  pin: LocalProviderPin;
+  repoRoot: string;
+  mode: LocalProviderMode;
+  alsoStageMirror: boolean;
+  temporaryRoot: string;
+  devDir: string;
+  goEnv: Record<string, string>;
+}): Promise<{ address: string; devOverrideDir?: string }> {
+  const { pin, repoRoot, mode, alsoStageMirror, temporaryRoot, devDir, goEnv } =
+    params;
+  const providerSource = path.resolve(repoRoot, pin.localPackage);
+  const address = providerAddress(pin);
+  const goos = await output(["go", "env", "GOOS"], goEnv, providerSource);
+  const goarch = await output(["go", "env", "GOARCH"], goEnv, providerSource);
+  const binarySuffix = goos === "windows" ? ".exe" : "";
+  const isDev = mode === "dev_overrides";
+  const mirrorDirectory = `${temporaryRoot}/mirror/${address}/${pin.version}/${goos}_${goarch}`;
+  const outputDirectory = isDev ? devDir : mirrorDirectory;
+  const binaryName = isDev
+    ? localProviderDevBinaryName(pin)
+    : localProviderBinaryName(pin);
+  const builtBinary = path.join(
+    outputDirectory,
+    `${binaryName}${binarySuffix}`,
+  );
+  await mkdir(outputDirectory, { recursive: true });
+  await run(
+    ["go", "build", "-trimpath", "-buildvcs=false", "-o", builtBinary, "."],
+    { env: goEnv, inheritEnv: false, cwd: providerSource },
+  );
+  if (isDev && alsoStageMirror) {
+    await mkdir(mirrorDirectory, { recursive: true });
+    await copyFile(
+      builtBinary,
+      path.join(
+        mirrorDirectory,
+        `${localProviderBinaryName(pin)}${binarySuffix}`,
+      ),
+    );
+  }
+  return isDev ? { address, devOverrideDir: devDir } : { address };
+}
+
+async function writeLocalProviderCliConfigs(params: {
+  temporaryRoot: string;
+  mode: LocalProviderMode;
+  alsoStageMirror: boolean;
+  addresses: readonly string[];
+  devOverrides: Readonly<Record<string, string>>;
+}): Promise<string> {
+  const { temporaryRoot, mode, alsoStageMirror, addresses, devOverrides } =
+    params;
+  const cliConfig = `${temporaryRoot}/tofu.tfrc`;
+  await Bun.write(
+    cliConfig,
+    mode === "dev_overrides"
+      ? localProvidersDevOverridesConfig(devOverrides)
+      : localProvidersInstallationConfig(`${temporaryRoot}/mirror`, addresses),
+  );
+  if (mode === "dev_overrides" && alsoStageMirror) {
+    await Bun.write(
+      `${temporaryRoot}/tofu-mirror.tfrc`,
+      localProvidersInstallationConfig(`${temporaryRoot}/mirror`, addresses),
+    );
+  }
+  return cliConfig;
+}
+
+/**
+ * Compiles pinned local providers into a temporary directory and points
+ * `TF_CLI_CONFIG_FILE` at either a `filesystem_mirror` or `dev_overrides`
+ * configuration. Returns the temporary root the caller removes when OpenTofu
+ * is done.
  */
 export async function prepareLocalProviders(
   env: Record<string, string>,
@@ -180,59 +352,53 @@ export async function prepareLocalProviders(
     sources?: readonly string[];
     pinsFile?: string;
     repoRoot?: string;
+    mode?: LocalProviderMode;
+    alsoStageMirror?: boolean;
   },
 ): Promise<string> {
   const repoRoot = options?.repoRoot ?? REPOSITORY_ROOT;
+  const mode = options?.mode ?? "filesystem_mirror";
+  const alsoStageMirror = options?.alsoStageMirror ?? false;
   const pins =
     options?.sources === undefined
       ? await localProviderPins(options?.pinsFile)
       : await Promise.all(
-          options.sources.map((source) =>
-            localProviderPin(source, options.pinsFile),
-          ),
+          options.sources.map((s) => localProviderPin(s, options.pinsFile)),
         );
-  if (pins.length === 0) {
+  if (pins.length === 0)
     throw new Error("No local providers requested or pinned");
-  }
 
   const goEnv = await resolveGoToolchainEnv(env, { repoRoot });
-  const baseTempDir =
-    goEnv["TMPDIR"] !== undefined && goEnv["TMPDIR"] !== ""
-      ? goEnv["TMPDIR"]
-      : tmpdir();
+  const envTmp = goEnv["TMPDIR"];
+  const baseTempDir = envTmp !== undefined && envTmp !== "" ? envTmp : tmpdir();
   const temporaryRoot = await mkdtemp(
     path.join(baseTempDir, "local-providers-"),
   );
-
+  const devDir = path.join(temporaryRoot, "dev");
   const addresses: string[] = [];
+  const devOverrides: Record<string, string> = {};
   for (const pin of pins) {
-    const providerSource = path.resolve(repoRoot, pin.localPackage);
-    const address = providerAddress(pin);
-    addresses.push(address);
-    const goos = await output(["go", "env", "GOOS"], goEnv, providerSource);
-    const goarch = await output(["go", "env", "GOARCH"], goEnv, providerSource);
-    const binarySuffix = goos === "windows" ? ".exe" : "";
-    const mirror = `${temporaryRoot}/mirror/${address}/${pin.version}/${goos}_${goarch}`;
-    await mkdir(mirror, { recursive: true });
-    await run(
-      [
-        "go",
-        "build",
-        "-trimpath",
-        "-buildvcs=false",
-        "-o",
-        `${mirror}/${localProviderBinaryName(pin)}${binarySuffix}`,
-        ".",
-      ],
-      { env: goEnv, inheritEnv: false, cwd: providerSource },
-    );
+    const built = await buildLocalProviderBinary({
+      pin,
+      repoRoot,
+      mode,
+      alsoStageMirror,
+      temporaryRoot,
+      devDir,
+      goEnv,
+    });
+    addresses.push(built.address);
+    if (built.devOverrideDir !== undefined) {
+      devOverrides[built.address] = built.devOverrideDir;
+    }
   }
 
-  const cliConfig = `${temporaryRoot}/tofu.tfrc`;
-  await Bun.write(
-    cliConfig,
-    localProvidersInstallationConfig(`${temporaryRoot}/mirror`, addresses),
-  );
-  env["TF_CLI_CONFIG_FILE"] = cliConfig;
+  env["TF_CLI_CONFIG_FILE"] = await writeLocalProviderCliConfigs({
+    temporaryRoot,
+    mode,
+    alsoStageMirror,
+    addresses,
+    devOverrides,
+  });
   return temporaryRoot;
 }

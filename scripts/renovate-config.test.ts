@@ -746,14 +746,6 @@ const HINTED_PINS: [
     "v",
   ],
   ["packages/discord-plays-pokemon/Dockerfile", "pypi", "uv", "plain"],
-  ["packages/dotfiles/dot_local/bin/executable_cf", "npm", "cf", "plain"],
-  ["packages/dotfiles-windows/dot_local/bin/cf.cmd", "npm", "cf", "plain"],
-  [
-    "packages/dotfiles-windows/dot_local/bin/mmdc.cmd",
-    "npm",
-    "@mermaid-js/mermaid-cli",
-    "plain",
-  ],
   [
     "packages/dotfiles/install_macos.sh",
     "github-releases",
@@ -1099,6 +1091,25 @@ test("moves pins that must stay equal in one Renovate branch", async () => {
       miseRust,
       extracted(macos, "rust"),
       extracted(windows, "rust"),
+      ...[
+        "packages/charts/Dockerfile",
+        "packages/ci-cache/Dockerfile",
+        "packages/llm-gateway/Dockerfile",
+        "packages/glitter-boys-launcher/Dockerfile",
+      ].map((file) => ({
+        manager: "dockerfile",
+        file,
+        datasource: "docker",
+        depName: "rust",
+        packageName: "rust",
+      })),
+      {
+        manager: "custom.regex",
+        file: "scripts/misc/new-service/env.ts",
+        datasource: "docker",
+        depName: "rust",
+        packageName: "rust",
+      },
     ],
     ".NET SDK": [
       globalJsonSdk,

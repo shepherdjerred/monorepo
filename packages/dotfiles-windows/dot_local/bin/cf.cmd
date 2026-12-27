@@ -1,12 +1,10 @@
 @echo off
 rem Windows counterpart of packages/dotfiles/dot_local/bin/executable_cf.
-rem Pinned here and invoked via `bun x` so fresh machines get the exact version
-rem without exposing a global CLOUDFLARE_API_TOKEN to `tofu apply`.
+rem Runs the pinned binary from the locked ~/.local/share/cli-tools Bun project
+rem so fresh machines get the exact lockfile-verified version without exposing
+rem a global CLOUDFLARE_API_TOKEN to `tofu apply`.
 setlocal
-rem renovate: datasource=npm depName=cf
-set "CF_VERSION=0.15.0"
-set "BUN_EXE=%~dp0bun.exe"
-if not exist "%BUN_EXE%" set "BUN_EXE=bun"
+set "CF_BIN=%USERPROFILE%\.local\share\cli-tools\node_modules\.bin\cf.exe"
 
 if "%~1"=="--version" goto :run_unauth
 if "%~1"=="--help" goto :run_unauth
@@ -17,10 +15,19 @@ if "%CF_API_TOKEN%"=="" (
   exit /b 1
 )
 
+if not exist "%CF_BIN%" (
+  >&2 echo cf: %CF_BIN% is missing; run `chezmoi apply` to install locked cli-tools
+  exit /b 1
+)
+
 set "CLOUDFLARE_API_TOKEN=%CF_API_TOKEN%"
-"%BUN_EXE%" x "cf@%CF_VERSION%" %*
+"%CF_BIN%" %*
 exit /b %ERRORLEVEL%
 
 :run_unauth
-"%BUN_EXE%" x "cf@%CF_VERSION%" %*
+if not exist "%CF_BIN%" (
+  >&2 echo cf: %CF_BIN% is missing; run `chezmoi apply` to install locked cli-tools
+  exit /b 1
+)
+"%CF_BIN%" %*
 exit /b %ERRORLEVEL%

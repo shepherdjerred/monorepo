@@ -1,3 +1,4 @@
+#!/usr/bin/env -S uv run --locked --script
 """Export relative jigsaw metadata from a locally licensed, pinned Paper jar. No game assets are copied."""
 
 # /// script

@@ -2,6 +2,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   extractArg,
+  extractRustImageVersion,
   formatToolchainReport,
   GLOBAL_JSON_PATH,
   loadAndValidateToolchainSync,
@@ -14,6 +15,14 @@ import {
 } from "./check-toolchain-version-sync.ts";
 
 const repoRoot = path.resolve(import.meta.dir, "../../..");
+
+const TEST_RUST_IMAGE_FILES = [
+  "packages/charts/Dockerfile",
+  "packages/ci-cache/Dockerfile",
+  "packages/llm-gateway/Dockerfile",
+  "packages/glitter-boys-launcher/Dockerfile",
+  "scripts/misc/new-service/env.ts",
+] as const;
 
 function validFixture(): ToolchainSyncInputs {
   return {
@@ -45,6 +54,12 @@ function validFixture(): ToolchainSyncInputs {
       "ARG LYCHEE_VERSION=lychee-v0.24.2",
       "ARG POSTGRESQL_BINARIES_VERSION=18.7.0",
     ].join("\n"),
+    rustImageFiles: Object.fromEntries(
+      TEST_RUST_IMAGE_FILES.map((file) => [
+        file,
+        `FROM rust:1.100.0-bookworm@sha256:${"a".repeat(64)} AS rust-toolchain\n`,
+      ]),
+    ),
   };
 }
 
@@ -126,6 +141,32 @@ describe("check-toolchain-version-sync", () => {
       file: GLOBAL_JSON_PATH,
       message:
         'sdk.version = "10.0.400" does not match .mise.toml\'s dotnet = "10.0.404"',
+    });
+  });
+
+  test("reports drifted or unpinned Rust service base images", () => {
+    const fixture = validFixture();
+    fixture.rustImageFiles = {
+      "packages/charts/Dockerfile": `FROM rust:1.99.0-bookworm@sha256:${"a".repeat(64)} AS rust-toolchain\n`,
+      "scripts/misc/new-service/env.ts":
+        'rustToolchain: "FROM rust:1.100.0-bookworm AS rust-toolchain"\n',
+    };
+
+    expect(
+      extractRustImageVersion(
+        `FROM rust:1.100.1-bookworm@sha256:${"b".repeat(64)} AS rust-toolchain`,
+      ),
+    ).toBe("1.100.1");
+
+    const violations = validateToolchainVersionSync(fixture);
+    expect(violations).toContainEqual({
+      file: "packages/charts/Dockerfile",
+      message:
+        'FROM rust:1.99.0-bookworm does not match .mise.toml\'s rust = "1.100.0"',
+    });
+    expect(violations).toContainEqual({
+      file: "scripts/misc/new-service/env.ts",
+      message: "no digest-pinned FROM rust:<version>-bookworm@sha256:... found",
     });
   });
 });

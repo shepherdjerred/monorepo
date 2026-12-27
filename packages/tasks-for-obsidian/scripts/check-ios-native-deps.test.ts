@@ -163,7 +163,7 @@ describe("native archive bootstrap", () => {
       const callsText = await Bun.file(path.join(root, "calls")).text();
       expect(callsText.trim().split("\n")).toEqual([
         `${root}|trust ${root}/.mise.toml`,
-        `${root}|install --yes bun aqua:yonaskolb/XcodeGen`,
+        `${root}|install --locked --yes bun aqua:yonaskolb/XcodeGen`,
         `${root}|exec -- bun install --frozen-lockfile --ignore-scripts`,
         `${root}|exec -- bun ${root}/packages/tasknotes-macos/scripts/generate-native-notices.ts --ios`,
         `${root}/packages/tasks-for-obsidian/ios|exec -- xcodegen generate`,

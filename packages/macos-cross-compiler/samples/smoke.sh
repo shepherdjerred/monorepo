@@ -65,9 +65,9 @@ expect hello-c-macos26 macos 26.0 arm64
 cp -R "$samples/rust" rust && (
   cd rust
   for target in aarch64-apple-darwin x86_64-apple-darwin; do
-    MACOSX_DEPLOYMENT_TARGET=15.0 cargo build --quiet --release --target "$target"
+    MACOSX_DEPLOYMENT_TARGET=15.0 cargo build --quiet --release --locked --target "$target"
   done
-  IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo build --quiet --release --target aarch64-apple-ios
+  IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo build --quiet --release --locked --target aarch64-apple-ios
 )
 lipo -create rust/target/{aarch64,x86_64}-apple-darwin/release/hello -output hello-rust
 expect hello-rust macos 15.0 arm64 x86_64
