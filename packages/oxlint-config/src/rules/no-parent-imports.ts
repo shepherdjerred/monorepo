@@ -229,7 +229,7 @@ function findNearestPackage(
   let current = startDir;
   let result: PackageLocation | null = null;
 
-  while (true) {
+  for (;;) {
     const existing = manifestCache.get(current);
     if (existing !== undefined) {
       result = existing;

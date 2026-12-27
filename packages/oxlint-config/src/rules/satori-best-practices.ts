@@ -131,18 +131,11 @@ export const satoriBestPractices = createRule<Options, MessageIds>({
       let elementCount = 0;
 
       for (const child of node.children) {
-        switch (child.type) {
-          case AST_NODE_TYPES.JSXElement:
-          case AST_NODE_TYPES.JSXFragment: {
-            elementCount++;
-
-            break;
-          }
-          case AST_NODE_TYPES.JSXText:
-          case AST_NODE_TYPES.JSXExpressionContainer: {
-            break;
-          }
-          // No default
+        if (
+          child.type === AST_NODE_TYPES.JSXElement ||
+          child.type === AST_NODE_TYPES.JSXFragment
+        ) {
+          elementCount++;
         }
       }
 

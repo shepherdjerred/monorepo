@@ -143,7 +143,7 @@ function extractScriptDefineVars(
   let i = exprStart;
   let quote: string | null = null;
   while (i < openTag.length && depth > 0) {
-    const ch = openTag[i];
+    const ch = openTag.charAt(i);
     if (quote === null) {
       switch (ch) {
         case '"':
@@ -198,9 +198,8 @@ function extractScriptDefineVars(
     if (unwrapped !== undefined && ts.isObjectLiteralExpression(unwrapped)) {
       for (const prop of unwrapped.properties) {
         if (
-          (ts.isPropertyAssignment(prop) ||
-            ts.isShorthandPropertyAssignment(prop)) &&
-          prop.name !== undefined
+          ts.isPropertyAssignment(prop) ||
+          ts.isShorthandPropertyAssignment(prop)
         ) {
           const name = ts.isIdentifier(prop.name)
             ? prop.name.text
@@ -361,10 +360,10 @@ export async function lintAstroFiles(
     );
 
     const [oxlintRes, templateEslintDiags, rawZodDiags] = await Promise.all([
-      spawnOxlintProcess(
+      spawnOxlintProcess({
         oxlintJsBin,
         oxlintConfigBinDir,
-        [
+        args: [
           "--type-aware",
           "--tsconfig",
           shadowTsconfig,
@@ -375,8 +374,8 @@ export async function lintAstroFiles(
           ...emittedAbsFiles,
         ],
         cwd,
-        "capture",
-      ),
+        mode: "capture",
+      }),
       runAstroTemplateEslint(astroFiles, cwd),
       runZodCheck
         ? checkZodTypes({

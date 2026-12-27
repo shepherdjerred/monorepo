@@ -133,13 +133,18 @@ const RUNTIME_CONSTRAINT_TYPE_MARKERS = [
 const RUNTIME_CONSTRAINT_CALL_PATTERN =
   /\.(?:refine|superRefine|check|min|max|length|regex|nonempty|int|positive|nonnegative|negative|nonpositive|finite|multipleOf|startsWith|endsWith|includes|trim|toLowerCase|toUpperCase|strict|strictObject|transform|pipe|email|url|uuid|datetime|date|time|duration|ip|cidr|base64|jwt|e164|cuid|cuid2|ulid|nanoid)\s*\(/;
 
+type ZodNodeContext = {
+  ts: typeof tsTypes;
+  schemaNode: tsTypes.Expression;
+  sourceFile: tsTypes.SourceFile;
+};
+
 function hasRuntimeConstraints(
-  ts: typeof tsTypes,
+  ctx: ZodNodeContext,
   checker: tsTypes.TypeChecker,
-  schemaNode: tsTypes.Expression,
   schemaTypeString: string,
-  sourceFile: tsTypes.SourceFile,
 ): boolean {
+  const { ts, schemaNode, sourceFile } = ctx;
   if (
     RUNTIME_CONSTRAINT_TYPE_MARKERS.some((marker) =>
       schemaTypeString.includes(marker),
@@ -190,14 +195,13 @@ function isUnknownOrAny(typeString: string): boolean {
 }
 
 function isInSafeParseConditional(
-  ts: typeof tsTypes,
+  ctx: ZodNodeContext,
   parseCallNode: tsTypes.CallExpression,
-  schemaNode: tsTypes.Expression,
   argument: tsTypes.Expression,
-  sourceFile: tsTypes.SourceFile,
 ): boolean {
-  let parent: tsTypes.Node | undefined = parseCallNode.parent;
-  while (parent !== undefined) {
+  const { ts, schemaNode, sourceFile } = ctx;
+  let parent: tsTypes.Node = parseCallNode.parent;
+  while (!ts.isSourceFile(parent)) {
     if (ts.isConditionalExpression(parent)) {
       const cond = parent.condition;
       if (
@@ -344,16 +348,11 @@ export async function checkZodTypes(
           argument === undefined
             ? null
             : getZodSchemaTypeString(checker, schemaNode);
+        const nodeCtx: ZodNodeContext = { ts, schemaNode, sourceFile };
         if (
           argument !== undefined &&
           schemaTypeString !== null &&
-          !hasRuntimeConstraints(
-            ts,
-            checker,
-            schemaNode,
-            schemaTypeString,
-            sourceFile,
-          )
+          !hasRuntimeConstraints(nodeCtx, checker, schemaTypeString)
         ) {
           try {
             const argType = checker.getTypeAtLocation(argument);
@@ -365,13 +364,7 @@ export async function checkZodTypes(
 
               if (
                 argTypeString === parseReturnTypeString &&
-                !isInSafeParseConditional(
-                  ts,
-                  node,
-                  schemaNode,
-                  argument,
-                  sourceFile,
-                )
+                !isInSafeParseConditional(nodeCtx, node, argument)
               ) {
                 const pos = sourceFile.getLineAndCharacterOfPosition(
                   node.expression.name.getStart(sourceFile),
