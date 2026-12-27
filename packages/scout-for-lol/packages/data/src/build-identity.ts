@@ -26,7 +26,7 @@ export function scoutReleaseVersion(raw: string): string {
   return BAKE_NUMBER.test(raw) ? `2.0.0-${raw}` : raw;
 }
 
-/** Written by scripts/lib/scout/scout-site-stamp.ts, which checks this name. */
+/** Written by scripts/lib/scout/scout-archive.ts, which checks this name. */
 const SITE_RELEASE_META = "scout-site-release";
 
 type ReleasePage = {

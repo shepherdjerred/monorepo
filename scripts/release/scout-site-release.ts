@@ -18,8 +18,8 @@ import {
 import {
   DELIVERY_SCOUT_RELEASE_WORK_DIR,
   hashSiteArchive,
+  stampSiteRelease,
 } from "../lib/scout/scout-archive.ts";
-import { stampSiteRelease } from "../lib/scout/scout-site-stamp.ts";
 
 const SITE_PACKAGE_DIR = "packages/scout-for-lol";
 const DIST_DIR = "packages/scout-for-lol/packages/frontend/dist";
