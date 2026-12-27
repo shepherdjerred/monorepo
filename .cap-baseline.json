@@ -963,9 +963,7 @@
     "scripts/checks/turbo/unhashed-reads.ts": 4,
     "scripts/lib/ci/ci-secret-grant-schema.ts": 4,
     "scripts/lib/ci/ci-secret-grant-schema.ts~2": 4,
-    "scripts/verify-extended.ts": 4,
-    "vitest.config.ts": 4,
-    "vitest.config.ts~2": 4
+    "scripts/verify-extended.ts": 4
   },
   "max-lines": {
     "ci/scripts/images/bake-images.ts": 475,
@@ -1746,7 +1744,7 @@
     "scripts/misc/new-service/bun-runtime.ts": 450,
     "scripts/misc/new-service/k8s.ts": 426,
     "scripts/release/windows-cross-compiler.ts": 499,
-    "vitest.config.ts": 457
+    "vitest.config.ts": 455
   },
   "max-lines-per-function": {
     "packages/agents/src/infrastructure/prisma-repository.ts#createPrismaAgentsRepository": 330,

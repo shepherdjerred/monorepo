@@ -34,6 +34,7 @@
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/ci/scripts/**/*.ts",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
@@ -41,6 +42,8 @@
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.config.ts",
+        "$TURBO_ROOT$/tsconfig.json",
         "$TURBO_ROOT$/ci/**",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]

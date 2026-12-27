@@ -1,0 +1,16 @@
+{
+  // Discovery shim for oxlint's type-aware linter (and editors):
+  // vitest.config.ts is typechecked by the root-scripts workspace
+  // (scripts/tsconfig.json includes ../vitest.config.ts), but tsgolint
+  // walks UP from a file's directory and never finds scripts/tsconfig.json,
+  // so typed linting of vitest.config.ts needs a tsconfig at the repo root.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // The isolated linker hoists nothing to the repo root, so Bun's types
+    // resolve from the root-scripts workspace that owns this file.
+    "typeRoots": ["scripts/node_modules/@types"],
+    "types": ["bun"],
+    "noEmit": true
+  },
+  "include": ["vitest.config.ts"]
+}

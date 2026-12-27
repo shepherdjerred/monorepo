@@ -16,7 +16,7 @@ const defaultTestExclude = [
   "**/*.browser.test.?(c|m)[jt]s?(x)",
 ];
 
-const defaultRepositoryRoot = __dirname;
+const defaultRepositoryRoot = import.meta.dirname;
 
 // A busy CI pod can pause a healthy test for longer than Vitest's 5 s test and
 // 10 s hook limits, which stay in force everywhere else.
@@ -56,10 +56,9 @@ function readDirectoryMtimeToken(directory: string): string {
 }
 
 function currentRuntimeIdentifier(): string {
-  const bunVersion = process.versions["bun"];
-  return bunVersion === undefined
-    ? `node-${process.versions.node}`
-    : `bun-${bunVersion}`;
+  return Object.hasOwn(process.versions, "bun")
+    ? `bun-${process.versions.bun}`
+    : `node-${process.versions.node}`;
 }
 
 type VitestConfigTestOverrides = {
@@ -168,7 +167,8 @@ const CHAR_BACKTICK = 96;
 const CHAR_BACKSLASH = 92;
 const CHAR_LOWER_I = 105;
 
-function isAsciiWordChar(charCode: number): boolean {
+function isAsciiWordChar(charCode: number | undefined): boolean {
+  if (charCode === undefined) return false;
   return (
     (charCode >= 48 && charCode <= 57) ||
     (charCode >= 65 && charCode <= 90) ||
@@ -185,32 +185,18 @@ function matchBunImportMetaProperty(
 ): { readonly length: number; readonly replacement: string } | undefined {
   if (!code.startsWith(IMPORT_META_PREFIX, index)) return undefined;
   const propStart = index + IMPORT_META_PREFIX.length;
-  if (
-    code.startsWith("dirname", propStart) &&
-    !isAsciiWordChar(code.charCodeAt(propStart + 7))
-  ) {
-    return {
-      length: IMPORT_META_PREFIX.length + 7,
-      replacement: directory,
-    };
-  }
-  if (
-    code.startsWith("dir", propStart) &&
-    !isAsciiWordChar(code.charCodeAt(propStart + 3))
-  ) {
-    return {
-      length: IMPORT_META_PREFIX.length + 3,
-      replacement: directory,
-    };
-  }
-  if (
-    code.startsWith("path", propStart) &&
-    !isAsciiWordChar(code.charCodeAt(propStart + 4))
-  ) {
-    return {
-      length: IMPORT_META_PREFIX.length + 4,
-      replacement: filePath,
-    };
+  const candidates: readonly (readonly [string, string])[] = [
+    ["dirname", directory],
+    ["dir", directory],
+    ["path", filePath],
+  ];
+  for (const [prop, replacement] of candidates) {
+    if (
+      code.startsWith(prop, propStart) &&
+      !isAsciiWordChar(code.codePointAt(propStart + prop.length))
+    ) {
+      return { length: IMPORT_META_PREFIX.length + prop.length, replacement };
+    }
   }
   return undefined;
 }
@@ -222,7 +208,7 @@ function skipQuotedLiteral(
 ): number {
   let index = startIndex + 1;
   while (index < code.length) {
-    const current = code.charCodeAt(index);
+    const current = code.codePointAt(index);
     index += 1;
     if (current === CHAR_BACKSLASH) {
       index += 1;
@@ -231,6 +217,19 @@ function skipQuotedLiteral(
     }
   }
   return index;
+}
+
+function skipComment(code: string, index: number): number | undefined {
+  const next = code.codePointAt(index + 1);
+  if (next === CHAR_SLASH) {
+    const newlineIndex = code.indexOf("\n", index + 2);
+    return newlineIndex === -1 ? code.length : newlineIndex + 1;
+  }
+  if (next === CHAR_STAR) {
+    const endIndex = code.indexOf("*/", index + 2);
+    return endIndex === -1 ? code.length : endIndex + 2;
+  }
+  return undefined;
 }
 
 function replaceBunImportMetaDir(code: string, filename: string): string {
@@ -242,7 +241,7 @@ function replaceBunImportMetaDir(code: string, filename: string): string {
       () => `\${${directory}}`,
     );
     code = code.replaceAll(
-      /\$\{import\.meta\.path\}/g,
+      `\${${IMPORT_META_PREFIX}path}`,
       () => `\${${filePath}}`,
     );
   }
@@ -253,41 +252,40 @@ function replaceBunImportMetaDir(code: string, filename: string): string {
   const length = code.length;
 
   while (index < length) {
-    const charCode = code.charCodeAt(index);
-    if (charCode === CHAR_SLASH) {
-      const next = code.charCodeAt(index + 1);
-      if (next === CHAR_SLASH) {
-        const newlineIndex = code.indexOf("\n", index + 2);
-        if (newlineIndex === -1) break;
-        index = newlineIndex + 1;
+    const charCode = code.codePointAt(index);
+    if (charCode === undefined) break;
+    switch (charCode) {
+      case CHAR_SLASH: {
+        const afterComment = skipComment(code, index);
+        if (afterComment !== undefined) {
+          index = afterComment;
+          continue;
+        }
+        break;
+      }
+      case CHAR_DOUBLE_QUOTE:
+      case CHAR_SINGLE_QUOTE:
+      case CHAR_BACKTICK: {
+        index = skipQuotedLiteral(code, index, charCode);
         continue;
       }
-      if (next === CHAR_STAR) {
-        const endIndex = code.indexOf("*/", index + 2);
-        if (endIndex === -1) break;
-        index = endIndex + 2;
-        continue;
+      case CHAR_LOWER_I: {
+        const matched = matchBunImportMetaProperty(
+          code,
+          index,
+          directory,
+          filePath,
+        );
+        if (matched !== undefined) {
+          parts.push(code.slice(chunkStart, index), matched.replacement);
+          index += matched.length;
+          chunkStart = index;
+          continue;
+        }
+        break;
       }
-    } else if (
-      charCode === CHAR_DOUBLE_QUOTE ||
-      charCode === CHAR_SINGLE_QUOTE ||
-      charCode === CHAR_BACKTICK
-    ) {
-      index = skipQuotedLiteral(code, index, charCode);
-      continue;
-    } else if (charCode === CHAR_LOWER_I) {
-      const matched = matchBunImportMetaProperty(
-        code,
-        index,
-        directory,
-        filePath,
-      );
-      if (matched !== undefined) {
-        parts.push(code.slice(chunkStart, index), matched.replacement);
-        index += matched.length;
-        chunkStart = index;
-        continue;
-      }
+      default:
+        break;
     }
     index += 1;
   }
@@ -483,7 +481,7 @@ function createVitestConfig(
 
 const defaultVitestConfig = Object.assign(
   createVitestConfig({
-    mode: env["NODE_ENV"] ?? "test",
+    mode: env.NODE_ENV ?? "test",
     command: "serve",
   }),
   { createVitestConfig, replaceBunImportMetaDir },

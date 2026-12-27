@@ -9,7 +9,8 @@
     "types/**/*.d.ts",
     "observability/**/*.ts",
     "../ci/scripts/**/*.ts",
-    "../packages/release-tools/**/*.ts"
+    "../packages/release-tools/**/*.ts",
+    "../vitest.config.ts"
   ],
   // local-stack is a standalone mini-package (own package.json + bun.lock,
   // deliberately outside the workspace); its deps only exist after its own

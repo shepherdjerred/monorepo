@@ -1707,7 +1707,8 @@
       "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
       "off custom-rules/no-relative-packages @ *": "legacy: unreviewed",
       "off custom-rules/no-type-guards @ **/ci/scripts/macos/macos-native-preflight.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
+      "off no-console @ *": "legacy: unreviewed",
+      "off no-restricted-imports @ vitest.config.ts": "Vitest bundles root vitest.config.ts as synchronous CJS under both Node 24 and Bun, so realpathSync and statSync require node:fs"
     }
   }
 }

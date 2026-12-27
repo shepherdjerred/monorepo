@@ -29,5 +29,15 @@ export default recommended({
         "custom-rules/no-type-guards": "off",
       },
     },
+    {
+      // Vitest bundles the root vitest.config.ts as CJS (root package.json
+      // has no "type": "module"), exports a synchronous plain config object,
+      // and runs under both Node 24 (Temporal workflow suites) and Bun, so
+      // realpathSync/statSync cannot use top-level await or Bun-only APIs.
+      files: ["vitest.config.ts"],
+      rules: {
+        "no-restricted-imports": "off",
+      },
+    },
   ],
 });

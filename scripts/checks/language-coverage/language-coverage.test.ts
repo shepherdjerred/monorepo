@@ -497,6 +497,11 @@ describe("oxlint", () => {
         targets: ["src", ".storybook"],
       },
       { base: "ci", config: "scripts/oxlint.config.ts", targets: ["scripts"] },
+      {
+        base: "",
+        config: "scripts/oxlint.config.ts",
+        targets: ["vitest.config.ts"],
+      },
     ]);
   });
 
