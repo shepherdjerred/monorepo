@@ -507,3 +507,35 @@ describe("resolveAutoSetupAlias", () => {
     expect(resolvedWithRegion).toBe("Alex#EUW (EUW)");
   });
 });
+
+describe("interactive setup Riot ID formats", () => {
+  test("manual modal accepts a Riot ID whose tag line contains a space", async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.resolvePuuid).mockResolvedValueOnce({
+      kind: "ok",
+      puuid: SEED_PUUID,
+      gameName: "ward raptors lv1",
+      tagLine: "i beg",
+    });
+    const modal = makeModal(
+      "modal-manual",
+      { riotId: "ward raptors lv1#i beg", region: "EUW", alias: "" },
+      [PermissionFlagsBits.ManageChannels],
+    );
+
+    await handleSetupModalSubmit(modal.interaction, deps);
+
+    expect(deps.resolvePuuid).toHaveBeenCalledWith(
+      { game_name: "ward raptors lv1", tag_line: "i beg" },
+      "EU_WEST",
+    );
+    expect(deps.trackPlayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameName: "ward raptors lv1",
+        tagLine: "i beg",
+        alias: "ward raptors lv1",
+        region: "EU_WEST",
+      }),
+    );
+  });
+});

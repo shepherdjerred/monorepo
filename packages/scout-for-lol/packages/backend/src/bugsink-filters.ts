@@ -39,7 +39,7 @@ function getRiot5xxSampleRate(): number {
  * `<game_name>#<tag_line>`, the command handler responds to them with a
  * friendly error. There is no actionable bug for the operator.
  *
- * The string is the literal `message` argument passed to `.regex(...)` in
+ * The string is the literal format-validation message emitted by
  * `RiotIdSchema` (see `packages/data/src/model/riot/league-account.ts`).
  */
 const RIOT_ID_FORMAT_MESSAGE =

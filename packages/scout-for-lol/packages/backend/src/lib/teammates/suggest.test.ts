@@ -298,3 +298,35 @@ describe("aggregateTeammates", () => {
     });
   });
 });
+
+describe("aggregateTeammates — Riot ID formats", () => {
+  test("includes teammates whose tag line contains a space", async () => {
+    const base = await baseMatch();
+    const rounds = [
+      roster(base, [
+        { puuid: SELF, team: 100, name: "Me" },
+        {
+          puuid: puuid("spaced-tag"),
+          team: 100,
+          name: "ward raptors lv1",
+          tag: "i beg",
+        },
+      ]),
+    ];
+
+    const suggestions = aggregateTeammates({
+      rounds,
+      selfPuuids: new Set([SELF]),
+      trackedPuuids: new Set([SELF]),
+      topN: 5,
+    });
+
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]).toMatchObject({
+      puuid: puuid("spaced-tag"),
+      gameName: "ward raptors lv1",
+      tagLine: "i beg",
+      riotId: "ward raptors lv1#i beg",
+    });
+  });
+});

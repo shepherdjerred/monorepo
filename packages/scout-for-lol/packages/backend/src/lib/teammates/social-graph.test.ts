@@ -214,6 +214,43 @@ describe("aggregateSocialGraph", () => {
     expect(suggestions[0]?.riotId).toBe("ValidFriend#NA1");
     expect(suggestions[0]?.suggestedAlias).toBe("ValidFriend");
   });
+
+  test("keeps teammates whose tag line contains a space", async () => {
+    const base = await loadMatchTemplate();
+    const spacedPuuid = puuid("spaced-tag");
+    const rounds = [
+      {
+        region: REGION,
+        summary: summarizeRawMatch(
+          buildMatchFixture(base, matchId(12), [
+            { puuid: SEED_A, team: 100, name: "Alice" },
+            {
+              puuid: spacedPuuid,
+              team: 100,
+              name: "ward raptors lv1",
+              tag: "i beg",
+            },
+          ]),
+        ),
+      },
+    ];
+
+    const suggestions = aggregateSocialGraph({
+      rounds,
+      seedPuuids: new Set([SEED_A]),
+      seedAliases: new Map([[SEED_A, "Alice"]]),
+      trackedPuuids: new Set([SEED_A]),
+      topN: 10,
+    });
+
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]).toMatchObject({
+      puuid: spacedPuuid,
+      gameName: "ward raptors lv1",
+      tagLine: "i beg",
+      riotId: "ward raptors lv1#i beg",
+    });
+  });
 });
 
 describe("expandSocialGraph", () => {

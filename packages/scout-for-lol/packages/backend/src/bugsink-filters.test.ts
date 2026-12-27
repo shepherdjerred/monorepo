@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { ErrorEvent, EventHint } from "@sentry/bun";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { RiotIdSchema } from "@scout-for-lol/data";
 import { filterScoutBugsinkEvent } from "#src/bugsink-filters.ts";
 import { RiotHttpError } from "#src/league/api/client/errors.ts";
 import { LlmBudgetExceeded } from "#src/lib/llm-budget.ts";
@@ -188,14 +189,8 @@ describe("filterScoutBugsinkEvent — keeps non-noise events regardless of sampl
 });
 
 describe("filterScoutBugsinkEvent — Riot ID Zod filter", () => {
-  test("drops ZodError with the riotId regex message", () => {
-    const schema = z
-      .string()
-      .regex(
-        /^[\p{L}0-9 ]{3,16}#[\p{L}0-9]{3,5}$/u,
-        "Riot ID must be in the format <game_name>#<tag_line>",
-      );
-    const parseResult = schema.safeParse("not a riot id");
+  test("drops ZodError emitted by RiotIdSchema for malformed Riot IDs", () => {
+    const parseResult = RiotIdSchema.safeParse("not a riot id");
     if (parseResult.success) {
       throw new Error("expected parse to fail");
     }

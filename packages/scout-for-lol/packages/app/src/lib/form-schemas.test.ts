@@ -24,7 +24,11 @@ describe("Scout editable value schemas", () => {
 
   test("validates Riot IDs at the editable string boundary", () => {
     expect(RiotIdTextSchema.safeParse("Summoner#NA1").success).toBe(true);
+    expect(RiotIdTextSchema.parse("  ward raptors lv1#i beg  ")).toBe(
+      "ward raptors lv1#i beg",
+    );
     expect(RiotIdTextSchema.safeParse("Summoner").success).toBe(false);
+    expect(RiotIdTextSchema.safeParse("Summoner#   ").success).toBe(false);
   });
 
   test("preserves nullable subscription filters and optional Discord users", () => {
