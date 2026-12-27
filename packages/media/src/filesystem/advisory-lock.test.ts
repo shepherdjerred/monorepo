@@ -119,7 +119,19 @@ test("losing any batch helper prevents subsequent effects and releases the other
       const first = owned[0];
       if (first === undefined) throw new Error("Missing batch helper");
       process.kill(first, "SIGKILL");
-      await delay(30);
+      await expect
+        .poll(
+          () => {
+            try {
+              process.kill(first, 0);
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          { timeout: 5000, interval: 10 },
+        )
+        .toBe(false);
       assertHeld();
       effect = true;
     }),

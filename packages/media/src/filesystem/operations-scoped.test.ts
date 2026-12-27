@@ -13,7 +13,6 @@ import { createHash } from "node:crypto";
 import { FileOperations } from "./operations.ts";
 import { ContentProof } from "./content-proof.ts";
 import { ownedLockHelpers as ownedHelpers } from "./fixtures/lock-helper-processes.ts";
-import { setTimeout as delay } from "node:timers/promises";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -199,7 +198,19 @@ it("helper death inside a scoped callback cannot return a successful result", as
       if (pid === undefined)
         throw new Error("Exact fixture lock helper missing");
       process.kill(pid, "SIGKILL");
-      await delay(30);
+      await expect
+        .poll(
+          () => {
+            try {
+              process.kill(pid, 0);
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          { timeout: 5000, interval: 10 },
+        )
+        .toBe(false);
       return "must not succeed";
     }),
   ).rejects.toMatchObject({ kind: "lost" });
