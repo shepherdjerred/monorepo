@@ -915,7 +915,7 @@ describe("Merge-Train-First PR skip mode", () => {
     expect(harness.cancelSupersededPr).toHaveBeenCalledTimes(1);
   });
 
-  test("preserves full merge-train/MT-42-a1 verification routed to main/main-ram at ci-main when mergeTrainFirstEnabled is true", async () => {
+  test("preserves full train verification on pr-ram at ci-main with train-first enabled", async () => {
     const harness = createTrainApp(
       createGitHubMock({
         changedFiles: [
@@ -935,7 +935,7 @@ describe("Merge-Train-First PR skip mode", () => {
 
     expectRoutedLabels(
       workflowData(configs, "verify"),
-      "main-ram",
+      "pr-ram",
       "ci-main",
       "verify",
     );

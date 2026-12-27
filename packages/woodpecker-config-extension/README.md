@@ -609,6 +609,13 @@ and commands are the same either way. The production inventory enables the
 flag; `ci-canary/` branches have beta targeting, and an unavailable flag keeps
 the declared production default.
 
+With RAM workspaces enabled, trusted Merge Trains send only `verify` to
+`pr-ram` at `ci-main` priority. A train replaces individual PR checks, so it
+can use those slots while main publishes site archives. Train OpenTofu
+validation stays in `main-ram`. Both agents use the same workspace class
+and share the compute quota. With RAM workspaces disabled, train verification
+uses `main`.
+
 Every container of a RAM-routed workflow starts with an EXIT trap. When the
 container fails and its `/woodpecker` workspace is a `zfspv-pool-ram` dataset
 with under 1 GiB available (at its 12Gi quota or on a full pool),
