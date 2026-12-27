@@ -59,6 +59,7 @@ export const BootstrapSchema = z
     ARGOCD_RECOVERY_TOKEN: z.string().min(1).optional(),
     DELIVERY_GH_TOKEN: z.string().min(1).optional(),
     FLAGS_URL: z.url().optional(),
+    ERRORS_API_URL: z.url().optional(),
     DELIVERY_FORUM_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     DELIVERY_FORUM_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     DELIVERY_FORUM_OBSERVATION_TOKEN: z.string().min(1).optional(),

@@ -1,9 +1,17 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
 import type { extractIssueSummary } from "#domain/fingerprint.ts";
 import type { evaluateIssueIngestion } from "#domain/lifecycle.ts";
-import { extractEventDetailViews } from "#domain/stacktrace-markdown.ts";
+import {
+  symbolicateEvent,
+  type StoredSourceMapRef,
+} from "#domain/source-map.ts";
+import {
+  extractEventDetailViews,
+  renderStacktraceMarkdown,
+} from "#domain/stacktrace-markdown.ts";
 import type { RepositoryUrlOptions } from "#infrastructure/repository-types.ts";
 import {
   buildProjectDsn,
@@ -313,15 +321,26 @@ export function toEventListItem(
 export function toEventDetail(
   event: StoredEventRow,
   project: { readonly slug: string },
+  sourceMaps: readonly StoredSourceMapRef[] = [],
 ): EventDetail {
   const rawData = coerceRawDataRecord(event.data);
+  const stacktraceMd =
+    sourceMaps.length > 0
+      ? renderStacktraceMarkdown(
+          symbolicateEvent(normalizeSentryEventPayload(rawData), sourceMaps),
+        )
+      : event.stacktraceMd;
   return {
     ...toEventListItem(event),
-    ...extractEventDetailViews(rawData, {
-      projectSlug: project.slug,
-      timestamp: event.timestamp,
-    }),
-    stacktraceMd: event.stacktraceMd,
+    ...extractEventDetailViews(
+      rawData,
+      {
+        projectSlug: project.slug,
+        timestamp: event.timestamp,
+      },
+      sourceMaps,
+    ),
+    stacktraceMd,
     rawData,
   };
 }

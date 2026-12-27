@@ -1,5 +1,6 @@
 import {
   getInMemoryEvent,
+  getInMemoryIssue,
   listInMemoryEvents,
 } from "#infrastructure/in-memory-events.ts";
 import { insertInMemoryImportedEvent } from "#infrastructure/in-memory-import.ts";
@@ -20,6 +21,7 @@ import {
   completeInMemoryOutbox,
   failInMemoryOutbox,
 } from "#infrastructure/in-memory-outbox.ts";
+import { createInMemoryVerificationRepository } from "#infrastructure/in-memory-verification.ts";
 import {
   findInMemoryProject,
   ingestInMemoryEvent,
@@ -36,9 +38,7 @@ import {
 } from "#infrastructure/repository-aggregates.ts";
 import {
   EMPTY_PROJECT_AGGREGATES,
-  findIssueInMap,
   resolveUrlConfig,
-  toEventDetail,
   toIssueListItem,
   toProjectSummary,
   TWENTY_FOUR_HOURS_MS,
@@ -54,13 +54,10 @@ export type InMemoryRepositoryOptions = RepositoryUrlOptions & {
   readonly healthy?: (() => boolean) | undefined;
 };
 
-export function createInMemoryErrorsRepository(
-  options?: InMemoryRepositoryOptions,
-): ErrorsRepository {
-  const urls = resolveUrlConfig(options);
-  const isHealthy = options?.healthy ?? (() => true);
-  let quarantinedProjectIds = new Set<number>();
-  const store: InMemoryStore = {
+function createEmptyInMemoryStore(
+  urls: ReturnType<typeof resolveUrlConfig>,
+): InMemoryStore {
+  return {
     urls,
     projects: new Map(),
     issues: new Map(),
@@ -69,9 +66,21 @@ export function createInMemoryErrorsRepository(
     eventKeyIndex: new Map(),
     releases: new Map(),
     outbox: new Map(),
+    checkIns: new Map(),
+    selfTests: new Map(),
+    sourceMaps: new Map(),
     nextProjectId: 100,
     nextIssueNumber: 1,
   };
+}
+
+export function createInMemoryErrorsRepository(
+  options?: InMemoryRepositoryOptions,
+): ErrorsRepository {
+  const urls = resolveUrlConfig(options);
+  const isHealthy = options?.healthy ?? (() => true);
+  let quarantinedProjectIds = new Set<number>();
+  const store = createEmptyInMemoryStore(urls);
 
   return {
     ping: () => Promise.resolve(isHealthy()),
@@ -226,32 +235,7 @@ export function createInMemoryErrorsRepository(
       return Promise.resolve({ items, nextCursor });
     },
 
-    getIssue: (id) => {
-      const issue = findIssueInMap(store.issues, id);
-      if (issue === null) {
-        return Promise.resolve(null);
-      }
-      const project = store.projects.get(issue.projectId);
-      if (project === undefined) {
-        return Promise.resolve(null);
-      }
-      const fps = [...store.fingerprints.values()]
-        .filter((f) => f.issueId === issue.id)
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-        .map((f) => f.fingerprint);
-      const latestEvent = [...store.events.values()]
-        .filter((e) => e.issueId === issue.id)
-        .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())[0];
-
-      return Promise.resolve({
-        ...toIssueListItem(issue, project),
-        fingerprints: fps,
-        latestEvent:
-          latestEvent === undefined
-            ? null
-            : toEventDetail(latestEvent, project),
-      });
-    },
+    getIssue: (id) => Promise.resolve(getInMemoryIssue(store, id)),
 
     updateIssueState: (id, input) =>
       Promise.resolve(updateInMemoryIssueState(store, id, input)),
@@ -305,6 +289,7 @@ export function createInMemoryErrorsRepository(
 
     createRelease: (input) =>
       Promise.resolve(createInMemoryRelease(store, input)),
+    ...createInMemoryVerificationRepository(store),
 
     upsertImportedProject: (input) => {
       upsertInMemoryImportedProject(store, input);

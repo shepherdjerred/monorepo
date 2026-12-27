@@ -17,6 +17,13 @@ import {
   type RateLimitDecision,
   type UnprovenRequestGate,
 } from "#domain/rate-limit.ts";
+import { isSyntheticTestEvent } from "#domain/self-test.ts";
+import {
+  applyCorsHeaders,
+  extractClientIp,
+  handleIngestCheckInPost,
+  handleSyntheticTestEvent,
+} from "#server/ingest-checkins.ts";
 import {
   constantTimeStringEquals,
   parsePositiveIntId,
@@ -40,37 +47,6 @@ export type IngestAppDeps = {
   readonly metrics?: ErrorsMetrics | undefined;
   readonly onOutboxQueued?: (() => void) | undefined;
 };
-
-const INGEST_CORS_HEADERS: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Content-Encoding, X-Sentry-Auth, Authorization, Baggage, Sentry-Trace",
-  "Access-Control-Expose-Headers": "X-Sentry-Rate-Limits, Retry-After",
-  "Access-Control-Max-Age": "86400",
-};
-
-function applyCorsHeaders(c: Context): void {
-  for (const [key, value] of Object.entries(INGEST_CORS_HEADERS)) {
-    c.header(key, value);
-  }
-}
-
-function extractClientIp(c: Context): string {
-  const cfIp = c.req.header("CF-Connecting-IP")?.trim();
-  if (cfIp !== undefined && cfIp.length > 0) {
-    return cfIp;
-  }
-  const forwarded = c.req.header("X-Forwarded-For");
-  if (forwarded !== undefined) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first !== undefined && first.length > 0) {
-      return first;
-    }
-  }
-  const realIp = c.req.header("X-Real-IP")?.trim();
-  return realIp !== undefined && realIp.length > 0 ? realIp : "unknown";
-}
 
 function concatByteChunks(
   chunks: readonly Uint8Array[],
@@ -355,8 +331,25 @@ export async function handleEnvelopePost(
   if (parsed.event === null) {
     return handleNonEventEnvelope(c, runtime, project, parsed);
   }
+  if (isSyntheticTestEvent(parsed.event)) {
+    return handleSyntheticTestEvent(c, runtime, project, parsed.event);
+  }
 
   return storeEvent(c, runtime, project, parsed.event);
+}
+
+export function handleCheckInPost(
+  c: Context,
+  runtime: ResolvedIngestRuntime,
+): Promise<Response> {
+  return handleIngestCheckInPost(c, runtime, {
+    applyCorsHeaders,
+    extractClientIp,
+    requestCredentials,
+    findProvenProject: (projectId, publicKey) =>
+      findProvenProject(runtime, projectId, publicKey),
+    rateLimited,
+  });
 }
 
 export function createIngestApp(deps: IngestAppDeps): Hono {
@@ -376,6 +369,10 @@ export function createIngestApp(deps: IngestAppDeps): Hono {
   app.options("/api/:projectId/envelope/", (c) => handleEnvelopeOptions(c));
   app.post("/api/:projectId/envelope", (c) => handleEnvelopePost(c, runtime));
   app.post("/api/:projectId/envelope/", (c) => handleEnvelopePost(c, runtime));
+  app.options("/api/:projectId/check-ins", (c) => handleEnvelopeOptions(c));
+  app.options("/api/:projectId/check-ins/", (c) => handleEnvelopeOptions(c));
+  app.post("/api/:projectId/check-ins", (c) => handleCheckInPost(c, runtime));
+  app.post("/api/:projectId/check-ins/", (c) => handleCheckInPost(c, runtime));
 
   app.all("*", (c) => c.json({ error: "not_found" }, 404));
 

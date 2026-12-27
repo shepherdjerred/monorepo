@@ -3,6 +3,7 @@ import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import { activeEnvironmentIds } from "#infrastructure/delivery-selection.ts";
 import { ciIdentity } from "#infrastructure/qualification.ts";
+import { warnMissingErrorsCheckIn } from "#infrastructure/errors-checkin.ts";
 import type { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import {
   ComposeVersionSetSchema,
@@ -39,6 +40,7 @@ export type ExecutionHandlerDeps = {
   readonly writesEnabled: () => Promise<boolean>;
   readonly enabled: (environmentId: string) => Promise<void>;
   readonly inspectRecovery?: ReturnType<typeof createRecoveryInspector>;
+  readonly errorsApiUrl?: string | undefined;
 };
 
 /**
@@ -135,11 +137,20 @@ export function createExecutionHandlers(deps: ExecutionHandlerDeps) {
       readBody: () => Promise<unknown>,
     ) {
       requireScope(principal, "execute");
-      return await delivery.finish(
+      const finished = await delivery.finish(
         id,
         FinishDeploymentSchema.parse(await readBody()),
         principal,
       );
+      if (finished.status === "succeeded" && deps.errorsApiUrl !== undefined) {
+        void warnMissingErrorsCheckIn({
+          errorsApiUrl: deps.errorsApiUrl,
+          component: finished.serviceId,
+          release: finished.versionSetRevisionId,
+          environment: finished.environmentId,
+        });
+      }
+      return finished;
     },
   };
 }

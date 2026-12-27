@@ -117,6 +117,9 @@ const app = createApp({
   },
   changeFeed,
   enrichment,
+  ...(bootstrap.ERRORS_API_URL === undefined
+    ? {}
+    : { errorsApiUrl: bootstrap.ERRORS_API_URL }),
   ...(forumBundleReader === undefined
     ? {}
     : { verifyForumBundle: createForumBundleVerifier(forumBundleReader) }),

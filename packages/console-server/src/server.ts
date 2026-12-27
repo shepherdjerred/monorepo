@@ -6,7 +6,10 @@ import type { Registry } from "prom-client";
 import { z } from "zod";
 import type { ConsoleBindings, ConsoleEnv } from "./context.ts";
 import { buildServerThemeCookie } from "./cors.ts";
-import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
+import {
+  sendErrorCheckIn,
+  type ErrorContext,
+} from "@shepherdjerred/bugsink-config/server";
 import {
   consoleErrorReporter,
   flushConsoleReporting,
@@ -157,6 +160,32 @@ function rawRequestContext(request: Request): ErrorContext {
 function levelFor(status: number): RequestLogLine["level"] {
   if (status >= 500) return "error";
   return status >= 400 ? "warn" : "info";
+}
+
+function onServerStarted(
+  name: string,
+  port: number | undefined,
+  errorReporting: ConsoleServerOptions<AnyTRPCRouter>["errorReporting"],
+): void {
+  if (
+    errorReporting?.dsn !== undefined &&
+    errorReporting.release !== undefined
+  ) {
+    void sendErrorCheckIn({
+      dsn: errorReporting.dsn,
+      component: name,
+      release: errorReporting.release,
+      environment: errorReporting.environment,
+    });
+  }
+  console.warn(
+    JSON.stringify({
+      level: "info",
+      message: "server_started",
+      service: name,
+      port,
+    }),
+  );
 }
 
 /**
@@ -374,14 +403,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
         }),
     });
     server = listening;
-    console.warn(
-      JSON.stringify({
-        level: "info",
-        message: "server_started",
-        service: options.name,
-        port: listening.port,
-      }),
-    );
+    onServerStarted(options.name, listening.port, options.errorReporting);
     if (startOptions?.handleSignals !== false) {
       for (const signal of ["SIGTERM", "SIGINT"] as const) {
         process.once(signal, () => {

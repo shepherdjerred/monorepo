@@ -5,6 +5,7 @@ import {
   extractIssueSummary,
 } from "#domain/fingerprint.ts";
 import { evaluateIssueIngestion } from "#domain/lifecycle.ts";
+import { symbolicateEvent } from "#domain/source-map.ts";
 import { renderStacktraceMarkdown } from "#domain/stacktrace-markdown.ts";
 import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
 import {
@@ -169,7 +170,19 @@ export async function executePrismaIngestEvent(
   const fingerprints = computeFingerprints(normalizedEvent);
   const { fingerprint } = fingerprints;
   const summary = extractIssueSummary(normalizedEvent);
-  const stacktraceMd = renderStacktraceMarkdown(normalizedEvent);
+  const sourceMaps =
+    normalizedEvent.release !== null &&
+    normalizedEvent.exceptions.some((exc) => exc.frames.length > 0)
+      ? await prisma.sourceMap.findMany({
+          where: { projectId: project.id, release: normalizedEvent.release },
+          select: { fileUrl: true, mapJson: true },
+        })
+      : [];
+  const renderedEvent =
+    sourceMaps.length > 0
+      ? symbolicateEvent(normalizedEvent, sourceMaps)
+      : normalizedEvent;
+  const stacktraceMd = renderStacktraceMarkdown(renderedEvent);
 
   return prisma.$transaction(async (tx) => {
     // First events of one group arrive together, and only one may create it.

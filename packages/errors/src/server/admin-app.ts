@@ -17,6 +17,7 @@ import {
 import type { AdminApiDeps } from "#server/admin-operations.ts";
 import { registerAdminApiRoutes } from "#server/admin-routes.ts";
 import {
+  handleCheckInPost,
   handleEnvelopeOptions,
   handleEnvelopePost,
   resolveIngestRuntime,
@@ -72,6 +73,13 @@ function registerEnvelopeRoutes(
   ]) {
     app.options(envelopeRoute, (c) => handleEnvelopeOptions(c));
     app.post(envelopeRoute, (c) => handleEnvelopePost(c, ingestRuntime));
+  }
+  for (const checkInRoute of [
+    "/api/:projectId/check-ins",
+    "/api/:projectId/check-ins/",
+  ]) {
+    app.options(checkInRoute, (c) => handleEnvelopeOptions(c));
+    app.post(checkInRoute, (c) => handleCheckInPost(c, ingestRuntime));
   }
 }
 
