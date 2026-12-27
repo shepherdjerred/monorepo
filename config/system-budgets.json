@@ -382,16 +382,16 @@
     "packages/incidents": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9819,
-        "modules": 50,
-        "transitivePairs": 407,
-        "edgesPerModule": 3.68,
-        "exports": 374,
+        "sourceLines": 10682,
+        "modules": 56,
+        "transitivePairs": 477,
+        "edgesPerModule": 3.7,
+        "exports": 391,
         "entryPoints": 7,
         "versionedIds": 0,
-        "workspaceDeps": 9
+        "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "Requirement: Plan v5 D17 (FM-1125) read-time 'Mentioned in' backlinks on Incidents with cross-service Tracker aggregation. Existing module: no existing Incidents module computed read-time backlinks; canonical entity-ref parsing reuses @shepherdjerred/ops-model (added alongside main's @shepherdjerred/bugsink-config). Deleted in exchange: nothing is deleted in this PR because Incidents had no prior backlink implementation; read-time evaluation over existing IncidentLink/event rows avoids adding persistent link tables and backfill pipelines (replacing the heavier write-time link table design from plan v4)."
     },
     "packages/llm-observability": {
       "mode": "growing",

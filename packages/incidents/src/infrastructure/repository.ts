@@ -58,6 +58,18 @@ export class SystemsTakenError extends Error {
   }
 }
 
+export type IncidentMentionCandidate = {
+  readonly incident: IncidentRecord;
+  readonly events: readonly NewEvent[];
+};
+
+export type IncidentMentionQuery = {
+  readonly tokens: readonly string[];
+  readonly linkKinds: readonly string[];
+  readonly linkRefs: readonly string[];
+  readonly limit: number;
+};
+
 export type IncidentsRepository = {
   readonly ping: () => Promise<boolean>;
   readonly close: () => Promise<void>;
@@ -78,6 +90,10 @@ export type IncidentsRepository = {
   /** Every non-terminal record, for dedupe and signal targeting. */
   readonly openIncidents: () => Promise<IncidentRecord[]>;
   readonly timeline: (incidentId: string) => Promise<NewEvent[]>;
+  /** Read-time candidate lookup for backlinks across incident text, updates, and links. */
+  readonly findMentionCandidates: (
+    query: IncidentMentionQuery,
+  ) => Promise<IncidentMentionCandidate[]>;
   /** Persist a declared record, drawing its `INC-N` number. */
   readonly create: (transition: Transition) => Promise<IncidentRecord>;
   /** Persist a Transition decided against `previous` (CAS on `previous.revision`). */

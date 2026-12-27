@@ -4,9 +4,11 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import type { ActorInput, IncidentDetail } from "#shared/contract.ts";
+import type { BacklinksResult } from "#shared/mentions-contract.ts";
 import {
   actingActor,
   incidentDetailQuery,
+  incidentMentionsQuery,
   incidentsKeys,
   IncidentsApiError,
   runIncidentMutation,
@@ -36,6 +38,7 @@ import {
   Timeline,
   type TrackerIssueHref,
 } from "#client/detail-sections.tsx";
+import { MentionedInSection } from "#client/mentioned-in.tsx";
 import { useIncidentStream, useNow } from "#client/live.ts";
 import {
   ActingAs,
@@ -73,11 +76,19 @@ export function IncidentDetailView({
   props,
   notice,
   trackerIssueHref,
+  mentions,
 }: {
   readonly incident: IncidentDetail;
   readonly props: ActionProps;
   readonly trackerIssueHref?: TrackerIssueHref | undefined;
   readonly notice: PageNotice | null;
+  readonly mentions?:
+    | {
+        readonly backlinks?: BacklinksResult | undefined;
+        readonly loading?: boolean;
+        readonly error?: string | null;
+      }
+    | undefined;
 }): React.JSX.Element {
   return (
     <>
@@ -97,6 +108,7 @@ export function IncidentDetailView({
           <AddLinkForm {...props} />
         </LinksList>
       </div>
+      {mentions === undefined ? null : <MentionedInSection {...mentions} />}
       <Timeline incident={incident} />
     </>
   );
@@ -133,6 +145,13 @@ function IncidentDetailContent({
   const run = useRunCommand();
   const [notice, setNotice] = useState<PageNotice | null>(null);
   const actor = actingActor(viewer);
+  const mentionsQuery = useQuery(incidentMentionsQuery(incident.identifier));
+  const mentionsLoaded = Loaded.fromQueryOutcome(mentionsQuery);
+  const mentionsData = Loaded.getOrElse(mentionsLoaded, undefined);
+  const mentionsError =
+    mentionsLoaded.status === "error" || mentionsLoaded.status === "degraded"
+      ? Loaded.messageOf(mentionsLoaded.errors[0].error)
+      : null;
 
   return (
     <>
@@ -169,6 +188,11 @@ function IncidentDetailContent({
         notice={notice}
         props={{ incident, actor, nowMs, run, report: setNotice }}
         trackerIssueHref={trackerIssueHref}
+        mentions={{
+          backlinks: mentionsData,
+          loading: mentionsLoaded.status === "loading",
+          error: mentionsError,
+        }}
       />
     </>
   );

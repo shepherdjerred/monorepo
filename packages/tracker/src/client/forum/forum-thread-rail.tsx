@@ -12,6 +12,7 @@ import { queryClient, useTRPC, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { StateIcon } from "#client/ui/icons.tsx";
+import { MentionedIn } from "#client/ui/mentioned-in.tsx";
 import { notify } from "#client/ui/toast.ts";
 import { ActorChip, Swatch } from "#client/ui/ui.tsx";
 import { useClaimForumPost, useRefreshForum, type PostDetail } from "./data.ts";
@@ -315,6 +316,7 @@ export function ThreadPropertiesRail({
           linked,
         ]}
       />
+      <MentionedIn refId={post.identifier} />
     </aside>
   );
 }

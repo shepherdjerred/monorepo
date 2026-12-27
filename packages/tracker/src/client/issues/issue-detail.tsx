@@ -4,6 +4,7 @@ import { IssueTimeline, eventItems } from "./issue-timeline.tsx";
 import { IssueProperties } from "./issue-properties.tsx";
 import { IssueRelations } from "./issue-relations.tsx";
 import { IssueForumThreads } from "./issue-forum-threads.tsx";
+import { MentionedIn } from "#client/ui/mentioned-in.tsx";
 import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RouterLink } from "@shepherdjerred/console-client";
@@ -382,6 +383,7 @@ function IssueContent({
           <SubIssues issue={issue} bootstrap={bootstrap} />
           <IssueRelations issue={issue} />
           {bootstrap.forumEnabled && <IssueForumThreads issue={issue} />}
+          <MentionedIn refId={issue.identifier} />
           <ActivitySection issue={issue} />
         </div>
         <IssueProperties

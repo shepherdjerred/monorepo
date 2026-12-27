@@ -18,6 +18,7 @@ import {
   toIncidentRecord,
   toSignalWatermark,
 } from "#infrastructure/prisma-mapping.ts";
+import { findMentionCandidatesInPrisma } from "#infrastructure/prisma-mentions.ts";
 import {
   RevisionConflictError,
   SystemsTakenError,
@@ -309,6 +310,9 @@ export function createPrismaIncidentsRepository(
       });
       return rows.map((row) => toEvent(row));
     },
+
+    findMentionCandidates: (query) =>
+      findMentionCandidatesInPrisma(prisma, query),
 
     create: async (transition) =>
       prisma.$transaction(

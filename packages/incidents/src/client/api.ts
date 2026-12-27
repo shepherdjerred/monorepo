@@ -33,6 +33,10 @@ import {
   type ActorInput,
   type ListIncidentsInput,
 } from "#shared/contract.ts";
+import {
+  BacklinksResultSchema,
+  MentionsInputSchema,
+} from "#shared/mentions-contract.ts";
 import { TrpcErrorSchema, TrpcResultSchema } from "#shared/trpc-wire.ts";
 
 const TRPC_PATH = `${INCIDENTS_API_PREFIX}/trpc`;
@@ -111,7 +115,7 @@ function clearIncidentAccess(
 }
 
 async function queryResource<S extends z.ZodType>(
-  path: "viewer" | "list" | "byRef",
+  path: "viewer" | "list" | "byRef" | "mentions",
   input: unknown,
   output: S,
   { client, queryKey, signal }: QueryFunctionContext,
@@ -247,6 +251,7 @@ export const incidentsKeys = {
   list: (input: ListIncidentsInput) =>
     [...incidentsKeys.lists(), input] as const,
   detail: (ref: string) => [...incidentsKeys.all, "detail", ref] as const,
+  mentions: (ref: string) => [...incidentsKeys.all, "mentions", ref] as const,
 };
 
 export function viewerQuery() {
@@ -279,6 +284,19 @@ export function incidentDetailQuery(ref: string) {
         "byRef",
         IncidentRefInputSchema.parse({ ref }),
         IncidentDetailSchema,
+        context,
+      ),
+  });
+}
+
+export function incidentMentionsQuery(ref: string) {
+  return queryOptions({
+    queryKey: incidentsKeys.mentions(ref),
+    queryFn: (context) =>
+      queryResource(
+        "mentions",
+        MentionsInputSchema.parse({ ref }),
+        BacklinksResultSchema,
         context,
       ),
   });

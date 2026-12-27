@@ -133,6 +133,7 @@ model IncidentLink {
   incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 
   @@unique([incidentId, kind, ref])
+  @@index([kind, ref])
   @@map("incident_links")
 }
 

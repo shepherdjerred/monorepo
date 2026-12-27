@@ -3,6 +3,7 @@ import { Prisma } from "#generated/prisma/client.ts";
 import { TrackerError } from "#domain/error.ts";
 import type { Issues } from "#infrastructure/issues.ts";
 import type { Forum } from "#infrastructure/forum.ts";
+import type { Mentions } from "#infrastructure/mentions/index.ts";
 import type { Collaboration } from "#infrastructure/collaboration.ts";
 import type { Catalog } from "#infrastructure/catalog.ts";
 import type { Attachments } from "#infrastructure/attachments.ts";
@@ -14,6 +15,7 @@ export type RouterContext = {
   forum: Forum;
   forumEnabled: () => Promise<boolean>;
   issues: Issues;
+  mentions?: Mentions | undefined;
   collaboration: Collaboration;
   catalog: Catalog;
   attachments: Attachments;

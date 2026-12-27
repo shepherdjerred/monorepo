@@ -29,6 +29,15 @@ import {
   LiveChangeSchema as BaseLiveChangeSchema,
   LiveMessageSchema as BaseLiveMessageSchema,
 } from "./live-updates.ts";
+import {
+  BacklinkEntityKindSchema as BaseBacklinkEntityKindSchema,
+  BacklinkItemSchema as BaseBacklinkItemSchema,
+  BacklinkMatchReasonSchema as BaseBacklinkMatchReasonSchema,
+  BacklinksResultSchema as BaseBacklinksResultSchema,
+  MentionsInputSchema as BaseMentionsInputSchema,
+  MentionSourceResultSchema as BaseMentionSourceResultSchema,
+  MentionSourceStatusSchema as BaseMentionSourceStatusSchema,
+} from "./mentions.ts";
 import type { z } from "zod";
 import {
   ForumKindSchema as BaseForumKindSchema,
@@ -125,3 +134,17 @@ export const CLIENT_REQUEST_ID_HEADER: typeof ClientRequestIdHeader =
   "x-tracker-request-id";
 export type LiveChange = z.infer<typeof BaseLiveChangeSchema>;
 export type LiveMessage = z.infer<typeof BaseLiveMessageSchema>;
+export const BacklinkEntityKindSchema = BaseBacklinkEntityKindSchema.clone();
+export const BacklinkItemSchema = BaseBacklinkItemSchema.clone();
+export const BacklinkMatchReasonSchema = BaseBacklinkMatchReasonSchema.clone();
+export const BacklinksResultSchema = BaseBacklinksResultSchema.clone();
+export const MentionsInputSchema = BaseMentionsInputSchema.clone();
+export const MentionSourceResultSchema = BaseMentionSourceResultSchema.clone();
+export const MentionSourceStatusSchema = BaseMentionSourceStatusSchema.clone();
+export type BacklinkEntityKind = z.infer<typeof BaseBacklinkEntityKindSchema>;
+export type BacklinkItem = z.infer<typeof BaseBacklinkItemSchema>;
+export type BacklinkMatchReason = z.infer<typeof BaseBacklinkMatchReasonSchema>;
+export type BacklinksResult = z.infer<typeof BaseBacklinksResultSchema>;
+export type MentionsInput = z.input<typeof BaseMentionsInputSchema>;
+export type MentionSourceResult = z.infer<typeof BaseMentionSourceResultSchema>;
+export type MentionSourceStatus = z.infer<typeof BaseMentionSourceStatusSchema>;

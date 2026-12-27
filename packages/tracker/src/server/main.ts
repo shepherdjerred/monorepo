@@ -9,6 +9,7 @@ import { createDatabase } from "#infrastructure/database.ts";
 import { PrismaUnitOfWork } from "#infrastructure/prisma-unit-of-work.ts";
 import { Issues } from "#infrastructure/issues.ts";
 import { Forum } from "#infrastructure/forum.ts";
+import { Mentions } from "#infrastructure/mentions/index.ts";
 import { Collaboration } from "#infrastructure/collaboration.ts";
 import { Catalog } from "#infrastructure/catalog.ts";
 import { Attachments } from "#infrastructure/attachments.ts";
@@ -49,6 +50,10 @@ const app = createApp({
   forum: new Forum(database, unit, agents),
   forumEnabled: () => behavior.value("forumEnabled"),
   issues: new Issues(database, unit, agents),
+  mentions: new Mentions(database, {
+    publicOrigin: config.TRACKER_PUBLIC_ORIGIN,
+    incidentsApiUrl: config.INCIDENTS_API_URL,
+  }),
   collaboration: new Collaboration(database, unit, agents, dispatch),
   catalog: new Catalog(unit),
   attachments: new Attachments(database, unit, store),

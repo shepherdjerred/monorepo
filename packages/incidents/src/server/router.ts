@@ -24,6 +24,10 @@ import {
   TakeCommandResultSchema,
   type ActorInput,
 } from "#shared/contract.ts";
+import {
+  BacklinksResultSchema,
+  MentionsInputSchema,
+} from "#shared/mentions-contract.ts";
 import { IncidentError } from "#domain/errors.ts";
 import type { IncidentsService } from "#server/service.ts";
 import { effectiveActor } from "#server/viewer.ts";
@@ -95,6 +99,10 @@ export const incidentsRouter = t.router({
     .input(IncidentRefInputSchema)
     .output(IncidentDetailSchema)
     .query(({ ctx, input }) => ctx.service.byRef(input.ref)),
+  mentions: procedure
+    .input(MentionsInputSchema)
+    .output(BacklinksResultSchema)
+    .query(({ ctx, input }) => ctx.service.mentions(input)),
   check: procedure
     .input(CheckIncidentsInputSchema.prefault({}))
     .output(CheckIncidentsResultSchema)

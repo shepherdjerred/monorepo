@@ -29,6 +29,7 @@ export const BootstrapSchema = z.object({
   AGENTS_API_URL: optionalNonEmpty(z.url()),
   AGENTS_SERVICE_TOKEN: optionalNonEmpty(z.string().min(1)),
   TRACKER_PUBLIC_ORIGIN: optionalNonEmpty(z.url()),
+  INCIDENTS_API_URL: optionalNonEmpty(z.url()),
   ENVIRONMENT: z
     .enum(["production", "beta", "development", "test"])
     .default("production"),

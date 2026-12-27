@@ -6,6 +6,8 @@
  */
 import type { Hono } from "hono";
 import { INCIDENTS_MODULE_ID } from "#shared/contract.ts";
+import { BacklinksResultSchema } from "#shared/mentions-contract.ts";
+import type { BacklinkSourceRunner } from "#domain/mentions.ts";
 import {
   createIncidentsFlagReader,
   staticIncidentsFlags,
@@ -67,6 +69,12 @@ export type IncidentsHubServerOptions = (
   readonly flags?: IncidentsFlagReader;
   readonly clock?: () => Date;
   readonly heartbeatMs?: number;
+  /** Optional Tracker API base URL for cross-service read-time backlinks. */
+  readonly trackerUrl?: string | undefined;
+  /** Optional additional backlink sources (overrides `trackerUrl` when supplied). */
+  readonly backlinkSources?: readonly BacklinkSourceRunner[] | undefined;
+  /** Per-source timeout for read-time backlink aggregation (ms). */
+  readonly backlinkTimeoutMs?: number | undefined;
 };
 
 export type IncidentsHubServer = {
@@ -87,6 +95,25 @@ function mintToken(): string {
   return Buffer.from(bytes).toString("base64url");
 }
 
+function createTrackerBacklinkSource(baseUrl: string): BacklinkSourceRunner {
+  const origin = baseUrl.replace(/\/$/u, "");
+  return {
+    source: "tracker",
+    fetch: async (target, limit, signal) => {
+      const url = `${origin}/api/mentions?ref=${encodeURIComponent(target.id)}&limit=${String(limit)}&localOnly=1`;
+      const response = await fetch(url, {
+        headers: { accept: "application/json" },
+        signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Tracker returned HTTP ${String(response.status)}`);
+      }
+      const parsed = BacklinksResultSchema.parse(await response.json());
+      return { items: parsed.items, sources: parsed.sources };
+    },
+  };
+}
+
 export function createIncidentsHubServer(
   options: IncidentsHubServerOptions,
 ): IncidentsHubServer {
@@ -105,6 +132,12 @@ export function createIncidentsHubServer(
       token: options.agentsServiceToken ?? Bun.env["AGENTS_SERVICE_TOKEN"],
       publicOrigin,
     });
+  const trackerUrl = options.trackerUrl ?? Bun.env["TRACKER_URL"];
+  const backlinkSources =
+    options.backlinkSources ??
+    (trackerUrl !== undefined && trackerUrl !== ""
+      ? [createTrackerBacklinkSource(trackerUrl)]
+      : []);
   const service = createIncidentsService({
     repository,
     bus,
@@ -114,6 +147,8 @@ export function createIncidentsHubServer(
     newId: () => crypto.randomUUID(),
     newToken: mintToken,
     agents,
+    backlinkSources,
+    backlinkTimeoutMs: options.backlinkTimeoutMs,
   });
   return {
     id: INCIDENTS_MODULE_ID,
