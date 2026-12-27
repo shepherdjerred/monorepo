@@ -1677,7 +1677,7 @@
     "packages/toolkit/test/lib/ci/github-budget-fakes.ts": 432,
     "packages/toolkit/test/lib/git-spice/git-spice-shim.ts": 489,
     "packages/tracker/e2e/controls.spec.ts": 419,
-    "packages/tracker/e2e/forum.spec.ts": 411,
+    "packages/tracker/e2e/forum.spec.ts": 410,
     "packages/tracker/src/client/data/issue-edits.ts": 469,
     "packages/tracker/src/client/forum/forum-modals.tsx": 409,
     "packages/tracker/src/client/forum/forum-replies.tsx": 480,

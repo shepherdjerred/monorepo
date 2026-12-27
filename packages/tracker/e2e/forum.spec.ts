@@ -394,10 +394,9 @@ test("promotes a forum thread to an AI issue with bidirectional backlink", async
     await expect(page).toHaveURL(/\/issues\/AI-\d+$/u);
     promotedIssueIdentifier = page.url().split("/issues/")[1];
 
-    await expect(
-      page.getByRole("heading", { name: "Forum threads", exact: true }),
-    ).toBeVisible();
-    const backlink = page.getByRole("link", {
+    const forumThreads = page.getByRole("list", { name: "Forum threads" });
+    await expect(forumThreads).toBeVisible();
+    const backlink = forumThreads.getByRole("link", {
       name: new RegExp(String.raw`${forumIdentifier}\s+${title}`, "u"),
     });
     await expect(backlink).toBeVisible();
