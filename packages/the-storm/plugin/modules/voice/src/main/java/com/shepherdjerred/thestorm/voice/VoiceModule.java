@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.voice.adapter.paper.VoiceContextSampler;
 import com.shepherdjerred.thestorm.voice.adapter.paper.VoicePresenceListener;
 import com.shepherdjerred.thestorm.voice.adapter.paper.VoiceSettings;
 import com.shepherdjerred.thestorm.voice.adapter.voicechat.StormVoicechatPlugin;
+import com.shepherdjerred.thestorm.voice.app.VoiceBridge;
 import com.shepherdjerred.thestorm.voice.app.VoiceCoordinator;
 import com.shepherdjerred.thestorm.voice.app.VoicePreferenceService;
 import java.time.Duration;
@@ -45,7 +46,7 @@ public final class VoiceModule implements StormModule {
       VoiceCoordinator coordinator,
       VoicePresenceListener listener,
       Cancellable sampleTask,
-      AtomicReference<StormVoicechatPlugin.@Nullable Handle> bridge) {}
+      AtomicReference<@Nullable VoiceBridge> bridge) {}
 
   @Override
   public String id() {
@@ -78,7 +79,7 @@ public final class VoiceModule implements StormModule {
                 logger));
     sampler.sample();
 
-    var bridgeRef = new AtomicReference<StormVoicechatPlugin.@Nullable Handle>();
+    var bridgeRef = new AtomicReference<@Nullable VoiceBridge>();
     var mainThread = context.scheduler().mainThread();
     var coordinator =
         new VoiceCoordinator(
@@ -108,7 +109,11 @@ public final class VoiceModule implements StormModule {
                     context.time())));
     context.services().provide(VoiceTelemetry.class, coordinator);
 
-    StormVoicechatPlugin.register(server, coordinator, logger).ifPresent(bridgeRef::set);
+    if (server.getPluginManager().isPluginEnabled("voicechat")) {
+      StormVoicechatPlugin.register(server, coordinator, logger).ifPresent(bridgeRef::set);
+    } else {
+      logger.info("Simple Voice Chat plugin is not installed; voice integration stays idle");
+    }
 
     var listener = new VoicePresenceListener(coordinator, sampler);
     server.getPluginManager().registerEvents(listener, context.plugin());

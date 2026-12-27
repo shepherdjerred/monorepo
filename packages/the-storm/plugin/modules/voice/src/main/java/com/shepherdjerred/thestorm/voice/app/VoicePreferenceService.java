@@ -17,9 +17,13 @@ import java.util.function.Consumer;
  */
 public final class VoicePreferenceService {
 
+  private static final CompletableFuture<Void> COMPLETED = CompletableFuture.completedFuture(null);
+
+  private record Entry(VoicePreference preference, CompletableFuture<Void> pendingWrite) {}
+
   private final VoiceStore store;
   private final Consumer<Throwable> onWriteFailure;
-  private final Map<UUID, VoicePreference> preferences = new ConcurrentHashMap<>();
+  private final Map<UUID, Entry> entries = new ConcurrentHashMap<>();
   private volatile boolean ready;
 
   public VoicePreferenceService(VoiceStore store, Consumer<Throwable> onWriteFailure) {
@@ -31,7 +35,7 @@ public final class VoicePreferenceService {
     return store
         .loadAll()
         .thenAccept(loaded -> {
-          loaded.forEach(preferences::putIfAbsent);
+          loaded.forEach((player, pref) -> entries.putIfAbsent(player, new Entry(pref, COMPLETED)));
           ready = true;
         });
   }
@@ -42,22 +46,29 @@ public final class VoicePreferenceService {
 
   /** {@code player}'s current preference, or {@link VoicePreference#DEFAULT} when unset. */
   public VoicePreference preference(UUID player) {
-    return preferences.getOrDefault(player, VoicePreference.DEFAULT);
+    var entry = entries.get(player);
+    return entry == null ? VoicePreference.DEFAULT : entry.preference();
   }
 
-  /** Persists {@code player}'s audience choice and updates the cache. */
+  /** Persists {@code player}'s audience choice and updates the cache in serialized write order. */
   public CompletableFuture<Result<VoiceAudience, String>> setAudience(
       UUID player, VoiceAudience audience) {
     if (!ready) {
       return CompletableFuture.completedFuture(Result.err(VoiceCopy.settingsLoading()));
     }
     var updated =
-        preferences.compute(
+        entries.compute(
             player,
-            (ignored, current) ->
-                (current == null ? VoicePreference.DEFAULT : current).withAudience(audience));
-    return store
-        .save(player, updated)
+            (ignored, current) -> {
+              var base = current == null ? VoicePreference.DEFAULT : current.preference();
+              var next = base.withAudience(audience);
+              var prior = current == null ? COMPLETED : current.pendingWrite();
+              var write =
+                  prior.handle((r, e) -> null).thenCompose(ignored2 -> store.save(player, next));
+              return new Entry(next, write);
+            });
+    return updated
+        .pendingWrite()
         .handle((ignored, failure) -> {
           if (failure != null) {
             onWriteFailure.accept(failure);
@@ -77,20 +88,24 @@ public final class VoicePreferenceService {
     }
     var first = new AtomicBoolean();
     var updated =
-        preferences.compute(
+        entries.compute(
             player,
             (ignored, current) -> {
-              var existing = current == null ? VoicePreference.DEFAULT : current;
-              if (existing.noticeSeen()) {
-                return existing;
+              var base = current == null ? VoicePreference.DEFAULT : current.preference();
+              if (base.noticeSeen()) {
+                return current;
               }
               first.set(true);
-              return existing.withNoticeSeen();
+              var next = base.withNoticeSeen();
+              var prior = current == null ? COMPLETED : current.pendingWrite();
+              var write =
+                  prior.handle((r, e) -> null).thenCompose(ignored2 -> store.save(player, next));
+              return new Entry(next, write);
             });
-    if (first.get()) {
+    if (first.get() && updated != null) {
       var _ =
-          store
-              .save(player, updated)
+          updated
+              .pendingWrite()
               .whenComplete((ignored, failure) -> {
                 if (failure != null) {
                   onWriteFailure.accept(failure);
@@ -102,7 +117,15 @@ public final class VoicePreferenceService {
 
   /** Clears {@code player}'s stored voice preferences during an account reset. */
   public CompletableFuture<Void> resetPlayer(UUID player) {
-    preferences.remove(player);
-    return store.delete(player);
+    var updated =
+        entries.compute(
+            player,
+            (ignored, current) -> {
+              var prior = current == null ? COMPLETED : current.pendingWrite();
+              var write =
+                  prior.handle((r, e) -> null).thenCompose(ignored2 -> store.delete(player));
+              return new Entry(VoicePreference.DEFAULT, write);
+            });
+    return updated.pendingWrite();
   }
 }

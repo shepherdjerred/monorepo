@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.voice.adapter.voicechat;
 
+import com.shepherdjerred.thestorm.voice.app.VoiceBridge;
 import com.shepherdjerred.thestorm.voice.app.VoiceCoordinator;
 import com.shepherdjerred.thestorm.voice.domain.VoiceGroupKind;
 import de.maxhenkel.voicechat.api.BukkitVoicechatService;
@@ -46,7 +47,7 @@ public final class StormVoicechatPlugin implements VoicechatPlugin {
    *
    * @return a supplier of the live active group count, or empty when Simple Voice Chat is absent
    */
-  public static Optional<Handle> register(
+  public static Optional<VoiceBridge> register(
       Server server, VoiceCoordinator coordinator, ComponentLogger logger) {
     var service = server.getServicesManager().load(BukkitVoicechatService.class);
     if (service == null) {
@@ -61,18 +62,20 @@ public final class StormVoicechatPlugin implements VoicechatPlugin {
   }
 
   /** Live handle to query active group counts from the registered plugin. */
-  public static final class Handle {
+  private static final class Handle implements VoiceBridge {
     private final AtomicReference<@Nullable VoicechatServerApi> api;
 
     private Handle(AtomicReference<@Nullable VoicechatServerApi> api) {
       this.api = api;
     }
 
+    @Override
     public int activeGroupCount() {
       var current = api.get();
       return current == null ? 0 : current.getGroups().size();
     }
 
+    @Override
     public void close() {
       api.set(null);
     }
