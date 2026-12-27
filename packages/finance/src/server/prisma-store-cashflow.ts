@@ -40,8 +40,22 @@ export function buildHistoricalMonths(
   currentNetWorth: number,
   now: Date,
 ): readonly HistoricalMonth[] {
-  const byMonth = new Map<string, Cents>();
+  const latestByAccountMonth = new Map<string, PrismaBalanceSnapshot>();
   for (const snap of snapshots) {
+    const monthKey = formatMonthKey(snap.asOfDate);
+    const dedupKey = `${snap.accountId}:${monthKey}`;
+    const existing = latestByAccountMonth.get(dedupKey);
+    if (
+      existing === undefined ||
+      snap.asOfDate.getTime() > existing.asOfDate.getTime() ||
+      (snap.asOfDate.getTime() === existing.asOfDate.getTime() &&
+        snap.createdAt.getTime() > existing.createdAt.getTime())
+    ) {
+      latestByAccountMonth.set(dedupKey, snap);
+    }
+  }
+  const byMonth = new Map<string, Cents>();
+  for (const snap of latestByAccountMonth.values()) {
     const key = formatMonthKey(snap.asOfDate);
     byMonth.set(key, (byMonth.get(key) ?? 0n) + snap.balanceCents);
   }
@@ -63,25 +77,27 @@ export function buildHistoricalMonths(
       },
     ];
   }
-  return [...byMonth.entries()].map(([monthKey, totalCents]) => {
-    const [yearStr, monthStr] = monthKey.split("-");
-    const monthIdx = Math.max(0, Number(monthStr ?? "1") - 1);
-    const short = MONTH_SHORT[monthIdx] ?? "Jan";
-    const nw = centsToDollars(totalCents);
-    return {
-      id: monthKey,
-      short,
-      full: `${short} ${yearStr ?? ""}`.trim(),
-      inc: 0,
-      rsu: 0,
-      exp: 0,
-      nw,
-      assets: Math.max(0, nw),
-      debt: Math.max(0, -nw),
-      pin: null,
-      movers: [],
-    };
-  });
+  return [...byMonth.entries()]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, totalCents]) => {
+      const [yearStr, monthStr] = monthKey.split("-");
+      const monthIdx = Math.max(0, Number(monthStr ?? "1") - 1);
+      const short = MONTH_SHORT[monthIdx] ?? "Jan";
+      const nw = centsToDollars(totalCents);
+      return {
+        id: monthKey,
+        short,
+        full: `${short} ${yearStr ?? ""}`.trim(),
+        inc: 0,
+        rsu: 0,
+        exp: 0,
+        nw,
+        assets: Math.max(0, nw),
+        debt: Math.max(0, -nw),
+        pin: null,
+        movers: [],
+      };
+    });
 }
 
 export async function queryAccountsList(

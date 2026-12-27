@@ -178,4 +178,106 @@ describe("scoped tRPC API and SSE /v1/events", () => {
       await close();
     }
   });
+
+  test("drains >500 stored events in pages with zero gaps before delivering live events", async () => {
+    const backlogCount = 550;
+    const emails = Array.from({ length: backlogCount }, (_, idx) => {
+      const n = idx + 1;
+      return {
+        uid: n,
+        raw: [
+          "From: receipts@example.com",
+          "To: root@sjer.red",
+          `Message-ID: <backlog-${String(n)}@example.com>`,
+          `Subject: Receipt #${String(n)}`,
+          "Date: Sat, 26 Dec 2026 16:00:00 +0000",
+          "",
+          `Body #${String(n)}`,
+        ].join("\r\n"),
+      };
+    });
+
+    const { handle, store, eventHub } = await createMailboxTestFixture(emails);
+    const controller = new AbortController();
+    const response = await handle(
+      new Request("http://localhost/v1/events?since=0", {
+        headers: { authorization: "Bearer finance-ro-token" },
+        signal: controller.signal,
+      }),
+    );
+    expect(response.status).toBe(200);
+    if (response.body === null) {
+      throw new Error("Expected SSE response body");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const seenIds: number[] = [];
+    let buffer = "";
+    let livePublished = false;
+
+    const collectIds = () => {
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
+      for (const frame of frames) {
+        const match = /^id:\s*(\d+)$/mu.exec(frame);
+        if (match?.[1] !== undefined) {
+          seenIds.push(Number.parseInt(match[1], 10));
+        }
+      }
+    };
+
+    while (seenIds.length < backlogCount + 1) {
+      const { value, done } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      collectIds();
+
+      if (!livePublished && seenIds.length >= backlogCount) {
+        livePublished = true;
+        const inbox = await store.getOrCreateFolder("acct-1", "INBOX", "idle");
+        const { event } = await store.insertMessageWithEvent({
+          accountId: "acct-1",
+          folderId: inbox.id,
+          folderPath: "INBOX",
+          currentUid: backlogCount + 1,
+          s3RawKey: "mailbox/acct-1/live-551.eml",
+          parsed: {
+            stableKey: "rfc:<live-551@example.com>",
+            rfcMessageId: "<live-551@example.com>",
+            gmailMessageId: null,
+            subject: "Live Receipt #551",
+            fromAddress: "receipts@example.com",
+            toAddresses: ["root@sjer.red"],
+            receivedAt: new Date("2026-12-26T16:30:00.000Z"),
+            excerptText: "Live event after backlog",
+            replyTo: null,
+            returnPath: null,
+            deliveredTo: null,
+            inReplyTo: null,
+            referencesHeader: null,
+            authenticationResults: null,
+            listUnsubscribe: null,
+            listId: null,
+            xSpamHeaders: {},
+            contentSha256: "live-551-sha256",
+          },
+        });
+        await eventHub.publish(event);
+      }
+    }
+
+    controller.abort();
+    await reader.cancel();
+
+    expect(seenIds).toHaveLength(backlogCount + 1);
+    expect(seenIds[0]).toBe(1);
+    expect(seenIds[backlogCount - 1]).toBe(backlogCount);
+    expect(seenIds[backlogCount]).toBe(backlogCount + 1);
+    for (let i = 0; i < seenIds.length; i += 1) {
+      expect(seenIds[i]).toBe(i + 1);
+    }
+  });
 });

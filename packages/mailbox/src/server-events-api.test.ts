@@ -92,6 +92,7 @@ describe("GET /api/v1/events JSON cursor polling seam", () => {
           messageId: insertedIds[0],
           subject: "Your Costco Warehouse Receipt",
           sender: "receipts@costco.com",
+          excerptText: "Total: $184.20",
           financeRelevant: true,
         },
         {
@@ -99,6 +100,7 @@ describe("GET /api/v1/events JSON cursor polling seam", () => {
           messageId: insertedIds[1],
           subject: "Weekly Tech Digest",
           sender: "news@example.com",
+          excerptText: "Top articles this week.",
           financeRelevant: false,
         },
       ],
@@ -120,6 +122,7 @@ describe("GET /api/v1/events JSON cursor polling seam", () => {
           messageId: insertedIds[2],
           subject: "Monthly Membership Invoice #442",
           sender: "billing@small-gym.example",
+          excerptText: "Amount due: $55.00",
           financeRelevant: true,
         },
       ],

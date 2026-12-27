@@ -298,7 +298,7 @@
     "packages/feature-flags": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6461,
+        "sourceLines": 6462,
         "modules": 31,
         "transitivePairs": 151,
         "edgesPerModule": 2,
@@ -307,7 +307,7 @@
         "versionedIds": 0,
         "workspaceDeps": 2
       },
-      "reason": "Registered finance-sync-enabled and mailbox-sync-enabled feature flags and typed flag schemas for the personal finance planner and mailbox service."
+      "reason": "Requirement: register typed feature flags (FINANCE_ACTIVE, MAILBOX_ACTIVE, and finance/mailbox rollout gates) required to gate the new personal finance planner and mailbox services in production. Existing module: packages/feature-flags is the single monorepo-wide managed-flag registry, so new services must register their typed schemas and flags here rather than inventing a parallel flag store or raw env vars. Deleted in exchange: nothing deleted in this PR because these are net-new rollout flags for parallel cutover alongside packages/monarch; monarch-specific flags remain until post-cutover decommissioning."
     },
     "packages/feeds": {
       "mode": "growing",
@@ -326,16 +326,16 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 22481,
-        "modules": 104,
-        "transitivePairs": 836,
-        "edgesPerModule": 2.99,
-        "exports": 545,
+        "sourceLines": 23413,
+        "modules": 107,
+        "transitivePairs": 1004,
+        "edgesPerModule": 3.17,
+        "exports": 560,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 8
       },
-      "reason": "Initial baseline for the new personal finance planner service, covering the financial engine, connector adapters, enrichment pipeline, tRPC server, and workbench SPA."
+      "reason": "Requirement: deliver the self-hosted personal finance planner service (financial engine, Tier 1-4 connector adapters, Tier 1-3 receipt enrichment pipeline, tRPC/internal API server, and workbench SPA) to replace Monarch Money. Existing module: packages/monarch is coupled to Monarch Money's external GraphQL API and local MacBook export scripts rather than an in-cluster PostgreSQL ledger and Temporal-orchestrated sync pipeline, so it cannot host the replacement ledger or connectors. Deleted in exchange: nothing deleted in this PR because packages/monarch must remain operational during parallel cutover and live acceptance before decommissioning; packages/monarch is tracked for removal post-cutover."
     },
     "packages/flags": {
       "mode": "growing",
@@ -480,16 +480,16 @@
     "packages/mailbox": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3690,
-        "modules": 20,
-        "transitivePairs": 48,
-        "edgesPerModule": 1.75,
-        "exports": 109,
+        "sourceLines": 3757,
+        "modules": 21,
+        "transitivePairs": 50,
+        "edgesPerModule": 1.76,
+        "exports": 111,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Initial baseline for the new mailbox IMAP ingestion service that archives and indexes vendor receipts for downstream enrichment."
+      "reason": "Requirement: deliver the standalone mailbox IMAP ingestion and archival service (5-provider IMAP IDLE/MOVE sync, S3 raw archive, monotonic eventSeq feed, and scoped read-only consumer tokens) supplying vendor receipts to finance enrichment. Existing module: packages/mail is outbound transactional email only (SMTP/Resend sending), not multi-provider inbound IMAP IDLE/MOVE synchronization, archival, or event-cursor streaming. Deleted in exchange: nothing deleted in this PR because no inbound IMAP ingestion service existed previously and packages/mail continues to own outbound transactional email."
     },
     "packages/mc-build": {
       "mode": "growing",

@@ -72,8 +72,6 @@ export class MailboxSyncEngine {
       lastSeenUid: folder.lastSeenUid,
     });
 
-    await this.store.updateFolderCursor(folder.id, delta.cursor);
-
     let arrivedCount = 0;
     let movedCount = 0;
     let skippedCount = 0;
@@ -126,6 +124,8 @@ export class MailboxSyncEngine {
       emittedEvents.push(inserted.event);
       await this.eventHub.publish(inserted.event);
     }
+
+    await this.store.updateFolderCursor(folder.id, delta.cursor);
 
     return {
       folderPath: folder.folderPath,

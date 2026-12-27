@@ -1,3 +1,5 @@
+import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
+import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import { ACCOUNT_GROUP_META, INITIAL_ACCOUNTS } from "./demo-accounts.ts";
 import { CASHFLOW_PERIODS, createInitialBudgets } from "./demo-financials.ts";
 import { HISTORICAL_MONTHS } from "./demo-history.ts";
@@ -11,6 +13,11 @@ import {
   demoUndoLastAction,
   type DemoTxState,
 } from "./demo-store-ops.ts";
+import {
+  demoApplyEnrichmentProposals,
+  demoIngestConnectorSyncResult,
+  type ConnectorIngestSummary,
+} from "./demo-store-sync-ops.ts";
 import { createInitialConnectors, IMAP_PROVIDERS } from "./demo-sync.ts";
 import {
   createInitialRules,
@@ -132,6 +139,15 @@ export type FinanceStore = {
     readonly accepted: boolean;
     readonly transactionId: string;
   }>;
+  readonly ingestConnectorSyncResult: (
+    connector: string,
+    result: ConnectorSyncResult,
+  ) => MaybePromise<ConnectorIngestSummary>;
+  readonly applyEnrichmentProposals: (
+    proposals: readonly EnrichmentProposal[],
+  ) => MaybePromise<{ readonly appliedCount: number }>;
+  readonly getMailboxCursor: () => MaybePromise<number>;
+  readonly setMailboxCursor: (cursor: number) => MaybePromise<number>;
   readonly importMonarchData?: (
     transactionsCsv: string,
     balancesCsv?: string,
@@ -158,11 +174,13 @@ export function createDemoFinanceStore(): FinanceStore {
   const txState: DemoTxState = {
     transactions: createInitialTransactions(),
     undoStack: [],
+    seenDedupHashes: new Set<string>(),
   };
   let rules: RuleItem[] = createInitialRules();
   let hintsText = INITIAL_HINTS_TXT;
   let budgets: BudgetCategory[] = createInitialBudgets();
   let connectors: ConnectorTier[] = createInitialConnectors();
+  let mailboxCursor = 0;
 
   const getAccountName = (id: string): string =>
     accounts.find((a) => a.id === id)?.name ?? "";
@@ -330,6 +348,28 @@ export function createDemoFinanceStore(): FinanceStore {
         verifiedAt: new Date().toISOString(),
         syncedCount: accounts.length,
       };
+    },
+
+    ingestConnectorSyncResult(connector, result) {
+      const outcome = demoIngestConnectorSyncResult({
+        accounts,
+        connectors,
+        txState,
+        connector,
+        result,
+      });
+      connectors = outcome.connectors;
+      return outcome.summary;
+    },
+
+    applyEnrichmentProposals: (proposals) =>
+      demoApplyEnrichmentProposals(txState, proposals),
+
+    getMailboxCursor: () => mailboxCursor,
+
+    setMailboxCursor(cursor) {
+      mailboxCursor = Math.max(mailboxCursor, Math.max(0, Math.trunc(cursor)));
+      return mailboxCursor;
     },
   };
 }

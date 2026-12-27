@@ -154,8 +154,7 @@ export const workerDeploymentCanaryWorkflow = (
   workerDeploymentCanaryWorkflowImplementation(input);
   return Promise.resolve();
 };
-export const fetchSkillCappedManifest = (): Promise<void> =>
-  _fetchSkillCappedManifest();
+export const fetchSkillCappedManifest = () => _fetchSkillCappedManifest();
 export const runKometaWorkflow = () => runKometaWorkflowImplementation();
 export const runMainVulnScanWorkflow = vulnScan.runMainVulnScanWorkflow;
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
@@ -165,6 +164,7 @@ export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
 export const runStormStaffRetention = maintenanceWorkflows.stormStaffRetention;
 export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
 export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
+export const runTestEngineBackfill = maintenanceWorkflows.testEngine;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
 export const runDeliveryArtifactRetention = maintenanceWorkflows.retention;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
@@ -215,14 +215,18 @@ export const motionLight = (room: MotionLightRoom): Promise<void> =>
   _motionLight(room);
 export const sleepMusic = (input?: SleepAutomationInput): Promise<void> =>
   _sleepMusic(input);
-export const sleepAc = (input?: SleepAutomationInput): Promise<void> =>
-  _sleepAc(input);
+export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
+  return _sleepAc(input);
+}
 export const runZfsMaintenanceWorkflow = () => _runZfsMaintenanceWorkflow();
-export const runBugsinkHousekeepingWorkflow = (): Promise<void> =>
-  _runBugsinkHousekeepingWorkflow();
-export const runScoutImageGcWorkflow = (
+export async function runBugsinkHousekeepingWorkflow(): Promise<void> {
+  return _runBugsinkHousekeepingWorkflow();
+}
+export async function runScoutImageGcWorkflow(
   input: ScoutImageGcInput = {},
-): Promise<ScoutImageGcResult> => _runScoutImageGcWorkflow(input);
+): Promise<ScoutImageGcResult> {
+  return _runScoutImageGcWorkflow(input);
+}
 export const runVeleroOrphanAuditWorkflow = () =>
   _runVeleroOrphanAuditWorkflow();
 export async function runScoutDataDragonVersionCheck(
@@ -247,21 +251,26 @@ export async function runScoutChampionMetaRefresh(
   return _runScoutChampionMetaRefresh(input);
 }
 export const { runScoutTipRefresh, runScoutTipPatch } = { ...scoutTipRefresh };
-export const runLlmCatalogRefresh = (): Promise<LlmCatalogRefreshResult> =>
-  _runLlmCatalogRefresh();
+export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
+  return _runLlmCatalogRefresh();
+}
 
 export async function runHomelabCrdImportsRefresh(): Promise<HomelabCrdImportsRefreshResult> {
   return _runHomelabCrdImportsRefresh();
 }
 
-export const runPokeemeraldDataRefresh =
-  (): Promise<PokeemeraldDataRefreshResult> => _runPokeemeraldDataRefresh();
+export async function runPokeemeraldDataRefresh(): Promise<PokeemeraldDataRefreshResult> {
+  return _runPokeemeraldDataRefresh();
+}
 
-export const runScoutShowcaseRefresh =
-  (): Promise<ScoutShowcaseRefreshResult> => _runScoutShowcaseRefresh();
+export async function runScoutShowcaseRefresh(): Promise<ScoutShowcaseRefreshResult> {
+  return _runScoutShowcaseRefresh();
+}
 
-export const runScoutQueueWindowsWatch = (): Promise<ScoutQueueWindowsResult> =>
-  _runScoutQueueWindowsWatch();
+export async function runScoutQueueWindowsWatch(): Promise<ScoutQueueWindowsResult> {
+  return _runScoutQueueWindowsWatch();
+}
+
 export async function runScoutSeasonRefreshWorkflow(
   input: ScoutSeasonRefreshInput = {},
 ): Promise<ScoutSeasonRefreshResult> {
@@ -325,33 +334,26 @@ export const {
   runMonarchExportWorkflow,
   financeDailyPipelineWorkflow,
   mailboxSafetySweepWorkflow,
-  runOpsSnapshot,
-  runOpsDigest,
-  runAgentDeliverySync,
-  runAgentsDispatchTickWorkflow,
-  runOpsCiDashboard,
-  runOpsCiDashboardTimings,
-  runCiBudgetAuditWorkflow,
-  runDailyRenovateRanking,
-  runRenovateBundleDispatch,
-  runRenovateProposalCanary,
-  agentChatWorkflow,
-  agentChatTurnReceiptWorkflow,
-  agentChatCatalogWorkflow,
-  scheduledAgentChatTurnWorkflow,
-  discordAgentChatWorkflow,
-  httpAgentChatWorkflow,
-} = {
-  ...billingAndFinanceWorkflows,
-  ...opsSnapshot,
-  ...agentDeliverySync,
-  ...agentsDispatch,
-  ...opsCiDashboard,
-  ...ciBudgetAudit,
-  ...renovate,
-  ...agentChat,
-};
+} = { ...billingAndFinanceWorkflows };
+export const { runOpsSnapshot, runOpsDigest } = { ...opsSnapshot };
+export const runAgentDeliverySync = agentDeliverySync.runAgentDeliverySync;
+export const runAgentsDispatchTickWorkflow =
+  agentsDispatch.runAgentsDispatchTickWorkflow;
+export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
+export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
+export const runCiBudgetAuditWorkflow = ciBudgetAudit.runCiBudgetAuditWorkflow;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
+export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
+export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
+export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
+export const agentChatWorkflow = agentChat.agentChatWorkflow;
+export const agentChatTurnReceiptWorkflow =
+  agentChat.agentChatTurnReceiptWorkflow;
+export const agentChatCatalogWorkflow = agentChat.agentChatCatalogWorkflow;
+export const scheduledAgentChatTurnWorkflow =
+  agentChat.scheduledAgentChatTurnWorkflow;
+export const discordAgentChatWorkflow = agentChat.discordAgentChatWorkflow;
+export const httpAgentChatWorkflow = agentChat.httpAgentChatWorkflow;
 import * as codeReviewCoordinator from "./ci/code-review-coordinator.ts";
 import * as prCodeReview from "./ci/pr-code-review.ts";
 import * as delivery from "./delivery.ts";

@@ -40,6 +40,10 @@ export class ConnectorRegistry {
     return this;
   }
 
+  findSyncProvider(adapterKey: string): SyncProvider | undefined {
+    return this.syncProviders.get(adapterKey);
+  }
+
   getSyncProvider(adapterKey: string): SyncProvider {
     const provider = this.syncProviders.get(adapterKey);
     if (provider === undefined) {

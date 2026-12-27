@@ -13,6 +13,7 @@ export type DemoUndoEntry = {
 export type DemoTxState = {
   transactions: Transaction[];
   readonly undoStack: DemoUndoEntry[];
+  readonly seenDedupHashes: Set<string>;
 };
 
 export function demoApproveTransaction(state: DemoTxState, id: string) {

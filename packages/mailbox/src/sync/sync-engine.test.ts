@@ -265,3 +265,145 @@ describe("MailboxSyncEngine", () => {
     expect(moveCalls).toHaveLength(1);
   });
 });
+
+async function setupSeededInboxForFailureTest(
+  lastSeenUid: number,
+  highestModSeq: bigint,
+  failInsertAtCall?: number,
+) {
+  const store = new InMemoryMailboxStore();
+  const inbox = await store.getOrCreateFolder("acct-fastmail", "INBOX");
+  await store.updateFolderCursor(inbox.id, {
+    folderPath: "INBOX",
+    uidValidity: 1001n,
+    highestModSeq,
+    lastSeenUid,
+  });
+
+  let updateCursorCalls = 0;
+  let insertCount = 0;
+  const wrappedStore = new Proxy(store, {
+    get(target, prop, receiver) {
+      if (prop === "updateFolderCursor") {
+        return (
+          ...args: Parameters<InMemoryMailboxStore["updateFolderCursor"]>
+        ) => {
+          updateCursorCalls += 1;
+          return target.updateFolderCursor(...args);
+        };
+      }
+      if (prop === "insertMessageWithEvent" && failInsertAtCall !== undefined) {
+        return (
+          ...args: Parameters<InMemoryMailboxStore["insertMessageWithEvent"]>
+        ) => {
+          insertCount += 1;
+          if (insertCount === failInsertAtCall) {
+            return Promise.reject(new Error("DB insert failed mid-batch"));
+          }
+          return target.insertMessageWithEvent(...args);
+        };
+      }
+      const value: unknown = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
+  return {
+    store,
+    wrappedStore,
+    getUpdateCursorCalls: () => updateCursorCalls,
+  };
+}
+
+describe("MailboxSyncEngine cursor atomicity", () => {
+  test("does not advance folder cursor if objectStore.putRawEmail throws mid-batch", async () => {
+    const { store, wrappedStore, getUpdateCursorCalls } =
+      await setupSeededInboxForFailureTest(5, 10n);
+
+    const baseObjectStore = new InMemoryRawEmailObjectStore();
+    const failingObjectStore = {
+      putRawEmail: (key: string, bytes: Uint8Array) => {
+        if (baseObjectStore.putCount >= 1) {
+          return Promise.reject(new Error("S3 upload failed mid-batch"));
+        }
+        return baseObjectStore.putRawEmail(key, bytes);
+      },
+      getRawEmail: (key: string) => baseObjectStore.getRawEmail(key),
+    };
+
+    const engine = new MailboxSyncEngine({
+      store: wrappedStore,
+      objectStore: failingObjectStore,
+      eventHub: new InProcessEventHub(),
+    });
+    const account = makeAccount();
+    const { transport } = makeStubTransport(
+      new Map([
+        [
+          "INBOX",
+          [
+            {
+              uid: 10,
+              folderPath: "INBOX",
+              rawBytes: makeRawEmail("batch-1@example.com", "Batch Msg 1"),
+            },
+            {
+              uid: 11,
+              folderPath: "INBOX",
+              rawBytes: makeRawEmail("batch-2@example.com", "Batch Msg 2"),
+            },
+          ],
+        ],
+      ]),
+    );
+
+    await expect(
+      engine.syncFolder(account, transport, "INBOX"),
+    ).rejects.toThrow("S3 upload failed mid-batch");
+
+    expect(getUpdateCursorCalls()).toBe(0);
+    const [folderAfter] = await store.listFolders(account.accountId);
+    expect(folderAfter?.lastSeenUid).toBe(5);
+    expect(folderAfter?.highestModSeq).toBe(10n);
+  });
+
+  test("does not advance folder cursor if store.insertMessageWithEvent throws mid-batch", async () => {
+    const { store, wrappedStore, getUpdateCursorCalls } =
+      await setupSeededInboxForFailureTest(7, 20n, 2);
+
+    const engine = new MailboxSyncEngine({
+      store: wrappedStore,
+      objectStore: new InMemoryRawEmailObjectStore(),
+      eventHub: new InProcessEventHub(),
+    });
+    const account = makeAccount();
+    const { transport } = makeStubTransport(
+      new Map([
+        [
+          "INBOX",
+          [
+            {
+              uid: 12,
+              folderPath: "INBOX",
+              rawBytes: makeRawEmail("db-1@example.com", "DB Msg 1"),
+            },
+            {
+              uid: 13,
+              folderPath: "INBOX",
+              rawBytes: makeRawEmail("db-2@example.com", "DB Msg 2"),
+            },
+          ],
+        ],
+      ]),
+    );
+
+    await expect(
+      engine.syncFolder(account, transport, "INBOX"),
+    ).rejects.toThrow("DB insert failed mid-batch");
+
+    expect(getUpdateCursorCalls()).toBe(0);
+    const [folderAfter] = await store.listFolders(account.accountId);
+    expect(folderAfter?.lastSeenUid).toBe(7);
+    expect(folderAfter?.highestModSeq).toBe(20n);
+  });
+});

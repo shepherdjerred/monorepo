@@ -1,5 +1,6 @@
 import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { EnrichmentTransactionInput } from "@shepherdjerred/finance/enrichment/types.ts";
+import { z } from "zod";
 import type { ConnectorRow, Transaction } from "./types.ts";
 
 export const FINANCE_CONNECTOR_IDS = [
@@ -13,6 +14,37 @@ export const FINANCE_CONNECTOR_IDS = [
 ] as const;
 
 export type FinanceConnectorId = (typeof FINANCE_CONNECTOR_IDS)[number];
+
+const ConnectorIdSchema = z.enum(FINANCE_CONNECTOR_IDS);
+
+export const ConnectorSyncRequestSchema = z.object({
+  connectors: z.array(ConnectorIdSchema).optional(),
+  forceFullSync: z.boolean().optional(),
+  runId: z.string().min(1).optional(),
+});
+
+export const MailboxIngestRequestSchema = z.object({
+  previousCursor: z.number().int().nonnegative().optional(),
+  nextCursor: z.number().int().nonnegative().optional(),
+  events: z.array(
+    z.object({
+      eventSeq: z.number().int().nonnegative(),
+      messageId: z.string().min(1),
+      subject: z.string(),
+      sender: z.string(),
+      receivedAt: z.string(),
+      financeRelevant: z.boolean(),
+      excerptText: z.string().optional(),
+      rawBody: z.string().optional(),
+    }),
+  ),
+});
+
+export const DailyEnrichmentRequestSchema = z.object({
+  sinceIso: z.string().optional(),
+  connectorSyncRunId: z.string().optional(),
+  mailboxCursor: z.number().int().nonnegative().optional(),
+});
 
 type ConnectorTierNumber = 1 | 2 | 3 | 4;
 

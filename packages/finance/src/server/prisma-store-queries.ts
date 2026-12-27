@@ -8,10 +8,14 @@ import {
   mapAccount,
   mapConnectorClass,
   mapFlexBucket,
+  mapTransaction,
+  matchesTransactionSearch,
+  matchesTransactionStatus,
 } from "./prisma-store-mappers.ts";
-import type {
-  FinancePrismaClient,
-  PrismaRecurringWithRelations,
+import {
+  TX_INCLUDE,
+  type FinancePrismaClient,
+  type PrismaRecurringWithRelations,
 } from "./prisma-store-types.ts";
 import type {
   BudgetCategory,
@@ -20,6 +24,8 @@ import type {
   ImapProvider,
   RecurringSubscription,
   RecurringUpcoming,
+  Transaction,
+  TransactionListFilter,
 } from "./types.ts";
 
 function cadenceToMonthlyCents(
@@ -288,5 +294,64 @@ export async function querySyncStatus(prisma: FinancePrismaClient): Promise<{
     syncedCount: mappedAccounts.length,
     totalAccounts: mappedAccounts.length,
     rescuedCount: mappedAccounts.filter((a) => a.rescued).length,
+  };
+}
+
+export async function queryTransactionsList(
+  prisma: FinancePrismaClient,
+  canUndo: boolean,
+  filter?: TransactionListFilter,
+): Promise<{
+  readonly transactions: readonly Transaction[];
+  readonly pendingReviewCount: number;
+  readonly highConfidencePendingCount: number;
+  readonly categories: readonly string[];
+  readonly canUndo: boolean;
+}> {
+  const rows = await prisma.transaction.findMany({
+    where: { isHidden: false, parentTransactionId: null },
+    include: TX_INCLUDE,
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+  });
+
+  const accountNames = new Map<string, string>();
+  const allTransactions = rows.map((row) => {
+    if (row.account !== null && row.account !== undefined) {
+      accountNames.set(row.accountId, row.account.name);
+    }
+    return mapTransaction(row);
+  });
+
+  const status = filter?.status ?? "all";
+  const search = filter?.search?.trim().toLowerCase() ?? "";
+  const acctFilter = filter?.accountId;
+  const catFilter = filter?.category;
+
+  const filtered = allTransactions.filter((tx) => {
+    const acctOk =
+      acctFilter === undefined ||
+      acctFilter === "all" ||
+      tx.accountId === acctFilter;
+    const catOk =
+      catFilter === undefined ||
+      catFilter === "all" ||
+      tx.category === catFilter;
+    return (
+      acctOk &&
+      catOk &&
+      matchesTransactionStatus(tx, status) &&
+      matchesTransactionSearch(tx, accountNames.get(tx.accountId) ?? "", search)
+    );
+  });
+
+  return {
+    transactions: filtered,
+    pendingReviewCount: allTransactions.filter((t) => t.status === "review")
+      .length,
+    highConfidencePendingCount: allTransactions.filter(
+      (t) => t.status === "review" && t.confidence >= 0.95,
+    ).length,
+    categories: [...new Set(allTransactions.map((t) => t.category))].toSorted(),
+    canUndo,
   };
 }

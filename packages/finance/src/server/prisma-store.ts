@@ -1,14 +1,14 @@
 import { PrismaClient } from "#generated/prisma/client.ts";
+import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
+import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
+import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
 import { importMonarchDataTx } from "./prisma-monarch-import.ts";
 import {
   asJsonRecord,
   dollarsToCents,
   formatMonthKey,
   mapRule,
-  mapTransaction,
-  matchesTransactionSearch,
-  matchesTransactionStatus,
   readStringField,
 } from "./prisma-store-mappers.ts";
 import {
@@ -28,12 +28,18 @@ import {
   queryBudgets,
   queryRecurring,
   querySyncStatus,
+  queryTransactionsList,
 } from "./prisma-store-queries.ts";
 import {
-  TX_INCLUDE,
-  type FinancePrismaClient,
-  type MonarchImportSummary,
-  type UndoEntry,
+  applyEnrichmentProposalsOp,
+  getMailboxCursorOp,
+  ingestConnectorSyncResultOp,
+  setMailboxCursorOp,
+} from "./prisma-store-sync-ops.ts";
+import type {
+  FinancePrismaClient,
+  MonarchImportSummary,
+  UndoEntry,
 } from "./prisma-store-types.ts";
 import type { FinanceStore } from "./store.ts";
 import type {
@@ -133,58 +139,11 @@ export class PrismaFinanceStore implements FinanceStore {
     readonly categories: readonly string[];
     readonly canUndo: boolean;
   }> {
-    const rows = await this.prisma.transaction.findMany({
-      where: { isHidden: false, parentTransactionId: null },
-      include: TX_INCLUDE,
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    });
-
-    const accountNames = new Map<string, string>();
-    const allTransactions = rows.map((row) => {
-      if (row.account !== null && row.account !== undefined) {
-        accountNames.set(row.accountId, row.account.name);
-      }
-      return mapTransaction(row);
-    });
-
-    const status = filter?.status ?? "all";
-    const search = filter?.search?.trim().toLowerCase() ?? "";
-    const acctFilter = filter?.accountId;
-    const catFilter = filter?.category;
-
-    const filtered = allTransactions.filter((tx) => {
-      const acctOk =
-        acctFilter === undefined ||
-        acctFilter === "all" ||
-        tx.accountId === acctFilter;
-      const catOk =
-        catFilter === undefined ||
-        catFilter === "all" ||
-        tx.category === catFilter;
-      return (
-        acctOk &&
-        catOk &&
-        matchesTransactionStatus(tx, status) &&
-        matchesTransactionSearch(
-          tx,
-          accountNames.get(tx.accountId) ?? "",
-          search,
-        )
-      );
-    });
-
-    return {
-      transactions: filtered,
-      pendingReviewCount: allTransactions.filter((t) => t.status === "review")
-        .length,
-      highConfidencePendingCount: allTransactions.filter(
-        (t) => t.status === "review" && t.confidence >= 0.95,
-      ).length,
-      categories: [
-        ...new Set(allTransactions.map((t) => t.category)),
-      ].toSorted(),
-      canUndo: this.undoStack.length > 0,
-    };
+    return queryTransactionsList(
+      this.prisma,
+      this.undoStack.length > 0,
+      filter,
+    );
   }
 
   async approveTransaction(id: string): Promise<{
@@ -377,6 +336,32 @@ export class PrismaFinanceStore implements FinanceStore {
       ingestWalletFeedTx(tx, event, dedupHash, this.clock()),
     );
     return { accepted: true, transactionId };
+  }
+
+  async ingestConnectorSyncResult(
+    connector: string,
+    result: ConnectorSyncResult,
+  ): Promise<ConnectorIngestSummary> {
+    return ingestConnectorSyncResultOp(
+      this.prisma,
+      connector,
+      result,
+      this.clock(),
+    );
+  }
+
+  async applyEnrichmentProposals(
+    proposals: readonly EnrichmentProposal[],
+  ): Promise<{ readonly appliedCount: number }> {
+    return applyEnrichmentProposalsOp(this.prisma, this.clock(), proposals);
+  }
+
+  async getMailboxCursor(): Promise<number> {
+    return getMailboxCursorOp(this.prisma);
+  }
+
+  async setMailboxCursor(cursor: number): Promise<number> {
+    return setMailboxCursorOp(this.prisma, cursor, this.clock());
   }
 }
 

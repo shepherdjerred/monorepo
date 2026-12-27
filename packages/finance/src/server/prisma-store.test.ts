@@ -187,6 +187,14 @@ function createTransactionDelegate(
         reviewedBy:
           data.reviewedBy === undefined ? existing.reviewedBy : data.reviewedBy,
         isSplitParent: data.isSplitParent ?? existing.isSplitParent,
+        merchantName: data.merchantName ?? existing.merchantName,
+        categoryId:
+          data.categoryId === undefined ? existing.categoryId : data.categoryId,
+        notes: data.notes === undefined ? existing.notes : data.notes,
+        externalRefs:
+          data.externalRefs === undefined
+            ? existing.externalRefs
+            : toJsonValue(data.externalRefs),
         updatedAt: new Date(),
       };
       state.transactions.set(updated.id, updated);
@@ -232,6 +240,12 @@ function createAccountDelegates(
           if (where.id !== undefined && acc.id === where.id) {
             return Promise.resolve(acc);
           }
+          if (
+            where.externalId !== undefined &&
+            acc.externalId === where.externalId
+          ) {
+            return Promise.resolve(acc);
+          }
           if (where.name !== undefined && acc.name === where.name) {
             return Promise.resolve(acc);
           }
@@ -245,8 +259,8 @@ function createAccountDelegates(
           connectionId: null,
           name: data.name,
           officialName: null,
-          institutionName: null,
-          mask: null,
+          institutionName: data.institutionName ?? null,
+          mask: data.mask ?? null,
           type: data.type,
           subtype: null,
           currency: "USD",
@@ -256,10 +270,10 @@ function createAccountDelegates(
           isAsset: data.isAsset,
           isHidden: false,
           isArchived: data.isArchived ?? false,
-          externalId: null,
+          externalId: data.externalId ?? null,
           externalRefs: toJsonValue(data.externalRefs),
           lastActivityAt: data.lastActivityAt ?? null,
-          lastSyncedAt: null,
+          lastSyncedAt: data.lastSyncedAt ?? null,
           createdAt: now,
           updatedAt: now,
         };
@@ -277,10 +291,27 @@ function createAccountDelegates(
           isAsset: data.isAsset ?? existing.isAsset,
           isArchived: data.isArchived ?? existing.isArchived,
           balanceCents: data.balanceCents ?? existing.balanceCents,
+          externalId:
+            data.externalId === undefined
+              ? existing.externalId
+              : data.externalId,
+          institutionName:
+            data.institutionName === undefined
+              ? existing.institutionName
+              : data.institutionName,
+          mask: data.mask === undefined ? existing.mask : data.mask,
           lastActivityAt:
             data.lastActivityAt === undefined
               ? existing.lastActivityAt
               : data.lastActivityAt,
+          lastSyncedAt:
+            data.lastSyncedAt === undefined
+              ? existing.lastSyncedAt
+              : data.lastSyncedAt,
+          externalRefs:
+            data.externalRefs === undefined
+              ? existing.externalRefs
+              : toJsonValue(data.externalRefs),
           updatedAt: new Date(),
         };
         state.accounts.set(updated.id, updated);
@@ -518,10 +549,12 @@ function createFakeFinancePrisma(): {
             driftEvents: [],
           })),
         ),
-      updateMany: ({ data }) => {
+      updateMany: ({ where, data }) => {
         let count = 0;
         for (const [key, conn] of state.connections.entries()) {
-          if (conn.status !== "archived") {
+          const providerOk =
+            where.provider === undefined || conn.provider === where.provider;
+          if (providerOk && conn.status !== "archived") {
             state.connections.set(key, {
               ...conn,
               lastSyncedAt: data.lastSyncedAt,
@@ -794,5 +827,169 @@ describe("PrismaFinanceStore", () => {
 
     await store.disconnect();
     expect(fake.state.disconnected).toBe(true);
+  });
+});
+
+describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
+  it("uses only the latest balance snapshot per account per month for historical net worth", async () => {
+    const fake = createFakeFinancePrisma();
+    const now = new Date("2026-12-30T12:00:00.000Z");
+    const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
+
+    const createdAcct = await fake.prisma.account.create({
+      data: {
+        name: "Checking",
+        type: "checking",
+        isAsset: true,
+        balanceCents: 100_000n,
+      },
+    });
+
+    // Insert 30 daily snapshots of $1,000 for one account in December 2026
+    for (let day = 1; day <= 30; day += 1) {
+      const asOfDate = new Date(
+        `2026-12-${String(day).padStart(2, "0")}T00:00:00.000Z`,
+      );
+      await fake.prisma.balanceSnapshot.upsert({
+        where: {
+          accountId_asOfDate: { accountId: createdAcct.id, asOfDate },
+        },
+        update: { balanceCents: 100_000n, source: "simplefin" },
+        create: {
+          accountId: createdAcct.id,
+          asOfDate,
+          balanceCents: 100_000n,
+          source: "simplefin",
+        },
+      });
+    }
+
+    const overview = await store.getOverview();
+    const dec = overview.months.find((m) => m.id === "2026-12");
+    expect(dec).toBeDefined();
+    // Must be $1,000 (closing snapshot), NOT $30,000 (sum of 30 daily snapshots)
+    expect(dec?.nw).toBe(1000);
+    expect(dec?.assets).toBe(1000);
+  });
+
+  it("persists connector sync ingestion, enrichment proposals, and mailbox cursor", async () => {
+    const fake = createFakeFinancePrisma();
+    const now = new Date("2026-12-26T12:00:00.000Z");
+    const oldSync = new Date("2026-12-01T00:00:00.000Z");
+    fake.seedConnection({
+      id: "conn-sf",
+      provider: "simplefin",
+      displayName: "SimpleFIN",
+      institutionName: "SoFi",
+      externalId: null,
+      status: "active",
+      credentialsRef: null,
+      lastSyncedAt: oldSync,
+      lastError: null,
+      metadata: {},
+      createdAt: oldSync,
+      updatedAt: oldSync,
+    });
+    fake.seedConnection({
+      id: "conn-teller",
+      provider: "teller",
+      displayName: "Teller",
+      institutionName: "Chase",
+      externalId: null,
+      status: "active",
+      credentialsRef: null,
+      lastSyncedAt: oldSync,
+      lastError: null,
+      metadata: {},
+      createdAt: oldSync,
+      updatedAt: oldSync,
+    });
+
+    const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
+    const dedupHash = "a".repeat(64);
+    const synced = await store.ingestConnectorSyncResult("simplefin", {
+      adapterKey: "simplefin",
+      tier: 1,
+      syncedAt: now.toISOString(),
+      accounts: [
+        {
+          externalId: "sf-acct-1",
+          institutionName: "SoFi",
+          name: "SoFi Checking",
+          type: "checking",
+          currency: "USD",
+          balance: {
+            accountExternalId: "sf-acct-1",
+            currentCents: 250_000,
+            currency: "USD",
+            asOf: now.toISOString(),
+          },
+          adapterKey: "simplefin",
+        },
+      ],
+      transactions: [
+        {
+          externalId: "sf-tx-1",
+          accountExternalId: "sf-acct-1",
+          dedupHash,
+          postedDate: "2026-12-25",
+          amountCents: -10_000,
+          currency: "USD",
+          merchantName: "COSTCO WHSE #101",
+          statementDescription: "COSTCO WHSE #101",
+          pending: false,
+          adapterKey: "simplefin",
+        },
+      ],
+      balances: [],
+      warnings: [],
+      driftSignals: [],
+    });
+
+    expect(synced.transactionsIngested).toBe(1);
+    expect(synced.balancesUpdated).toBe(1);
+    expect(fake.state.connections.get("conn-sf")?.lastSyncedAt).toEqual(now);
+    // Unsynced connection freshness must not be bumped
+    expect(fake.state.connections.get("conn-teller")?.lastSyncedAt).toEqual(
+      oldSync,
+    );
+
+    const listed = await store.listTransactions();
+    const tx = listed.transactions[0];
+    if (tx === undefined) throw new Error("Expected synced transaction");
+
+    await store.applyEnrichmentProposals([
+      {
+        transactionId: tx.id,
+        vendor: "costco",
+        sourceTruth: true,
+        confidence: 0.99,
+        status: "auto_approved",
+        note: "🧾 Costco warehouse #12345",
+        proposedMerchant: "Costco",
+        proposedCategory: "Groceries",
+        splits: [
+          {
+            label: "Kirkland Olive Oil",
+            amountCents: -6000n,
+            category: "Groceries",
+          },
+          { label: "Paper Towels", amountCents: -4000n, category: "Household" },
+        ],
+        emailRefIds: ["msg-1"],
+      },
+    ]);
+
+    const afterEnrich = await store.listTransactions();
+    const enrichedTx = afterEnrich.transactions.find((t) => t.id === tx.id);
+    expect(enrichedTx?.merchant).toBe("Costco");
+    expect(enrichedTx?.status).toBe("approved");
+    expect(enrichedTx?.sourceTruth).toBe(true);
+    expect(enrichedTx?.note).toBe("🧾 Costco warehouse #12345");
+    expect(enrichedTx?.splits).toHaveLength(2);
+
+    expect(await store.getMailboxCursor()).toBe(0);
+    expect(await store.setMailboxCursor(42)).toBe(42);
+    expect(await store.getMailboxCursor()).toBe(42);
   });
 });

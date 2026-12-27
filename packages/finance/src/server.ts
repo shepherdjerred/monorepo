@@ -1,5 +1,6 @@
 import path from "node:path";
 import { constantTimeEqual } from "@shepherdjerred/console-server";
+import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -19,6 +20,7 @@ export type ServerHandle = {
 export type CreateHandlerOptions = {
   readonly isReady?: () => boolean;
   readonly store?: FinanceStore;
+  readonly connectorRegistry?: ConnectorRegistry;
   readonly clientRoot?: string;
   readonly walletFeedSecret?: string;
   readonly internalToken?: string;
@@ -157,6 +159,7 @@ export function createHandler(
 
   registerInternalRoutes(app, {
     store,
+    connectorRegistry: options.connectorRegistry,
     internalToken,
     requestsTotal,
   });

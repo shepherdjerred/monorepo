@@ -51,6 +51,17 @@ export type PrismaSyncConnectionWithRelations = PrismaSyncConnection & {
   readonly driftEvents?: readonly PrismaConnectorDriftEvent[];
 };
 
+type PrismaAccountMutableFields = {
+  readonly isArchived?: boolean;
+  readonly balanceCents?: bigint;
+  readonly externalId?: string | null;
+  readonly institutionName?: string | null;
+  readonly mask?: string | null;
+  readonly lastActivityAt?: Date | null;
+  readonly lastSyncedAt?: Date | null;
+  readonly externalRefs?: Prisma.InputJsonValue;
+};
+
 export type FinancePrismaTx = {
   readonly account: {
     readonly findMany: (args?: {
@@ -59,27 +70,24 @@ export type FinancePrismaTx = {
       readonly orderBy?: { readonly name?: "asc" | "desc" };
     }) => Promise<PrismaAccountWithConnection[]>;
     readonly findFirst: (args: {
-      readonly where: { readonly name?: string; readonly id?: string };
+      readonly where: {
+        readonly name?: string;
+        readonly id?: string;
+        readonly externalId?: string;
+      };
     }) => Promise<PrismaAccount | null>;
     readonly create: (args: {
-      readonly data: {
+      readonly data: PrismaAccountMutableFields & {
         readonly name: string;
         readonly type: PrismaAccountType;
         readonly isAsset: boolean;
-        readonly isArchived?: boolean;
-        readonly balanceCents?: bigint;
-        readonly lastActivityAt?: Date | null;
-        readonly externalRefs?: Prisma.InputJsonValue;
       };
     }) => Promise<PrismaAccount>;
     readonly update: (args: {
       readonly where: { readonly id: string };
-      readonly data: {
+      readonly data: PrismaAccountMutableFields & {
         readonly type?: PrismaAccountType;
         readonly isAsset?: boolean;
-        readonly isArchived?: boolean;
-        readonly balanceCents?: bigint;
-        readonly lastActivityAt?: Date | null;
       };
     }) => Promise<PrismaAccount>;
   };
@@ -222,6 +230,10 @@ export type FinancePrismaTx = {
         readonly reviewedAt?: Date | null;
         readonly reviewedBy?: string | null;
         readonly isSplitParent?: boolean;
+        readonly merchantName?: string;
+        readonly categoryId?: string | null;
+        readonly notes?: string | null;
+        readonly externalRefs?: Prisma.InputJsonValue;
       };
       readonly include?: {
         readonly account?: boolean;
@@ -287,7 +299,10 @@ export type FinancePrismaTx = {
       readonly orderBy?: { readonly provider: "asc" | "desc" };
     }) => Promise<PrismaSyncConnectionWithRelations[]>;
     readonly updateMany: (args: {
-      readonly where: { readonly status: { readonly not: "archived" } };
+      readonly where: {
+        readonly provider?: string;
+        readonly status: { readonly not: "archived" };
+      };
       readonly data: { readonly lastSyncedAt: Date };
     }) => Promise<{ readonly count: number }>;
   };

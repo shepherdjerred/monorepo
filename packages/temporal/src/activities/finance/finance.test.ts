@@ -1,17 +1,23 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test } from "vitest";
-import {
+import { financeActivityInternals } from "./index.ts";
+
+const {
   CONNECTOR_AUTH_ERROR_TYPE,
   CONNECTOR_DRIFT_ERROR_TYPE,
-  type TriggerConnectorSyncResult,
-} from "#shared/finance/contracts.ts";
-import {
+  getMailboxCursor,
   pollMailboxSinceCursor,
   runDailyEnrichment,
   triggerConnectorSync,
   verifyAdapterHealth,
-} from "./index.ts";
-import type { FetchLike } from "./client.ts";
+} = financeActivityInternals;
+type FetchLike = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+type TriggerConnectorSyncResult = Awaited<
+  ReturnType<typeof triggerConnectorSync>
+>;
 
 function staticJsonFetch(body: unknown, status = 200): FetchLike {
   return () => Promise.resolve(Response.json(body, { status }));
@@ -155,16 +161,55 @@ describe("triggerConnectorSync", () => {
 });
 
 describe("mailbox, enrichment, and adapter health activities", () => {
-  test("pollMailboxSinceCursor uses read_only Bearer token and ingests finance-relevant events", async () => {
-    const calls: { url: string; auth?: string | undefined }[] = [];
+  test("getMailboxCursor fetches committed cursor from finance using internal Bearer token", async () => {
+    const calls: { url: string; method: string; auth?: string | undefined }[] =
+      [];
+    const fetchImpl: FetchLike = (url, init) => {
+      const headers = new Headers(init?.headers);
+      calls.push({
+        url: requestUrl(url),
+        method: init?.method ?? "GET",
+        auth: headers.get("authorization") ?? undefined,
+      });
+      return Promise.resolve(Response.json({ cursor: 77 }));
+    };
+
+    const result = await getMailboxCursor({
+      financeBaseUrl: "http://finance.internal:7495",
+      financeInternalToken: "fin-token",
+      fetchImpl,
+    });
+
+    expect(result).toEqual({ cursor: 77 });
+    expect(calls).toEqual([
+      {
+        url: "http://finance.internal:7495/internal/mailbox/cursor",
+        method: "GET",
+        auth: "Bearer fin-token",
+      },
+    ]);
+  });
+
+  test("pollMailboxSinceCursor resolves persisted cursor when omitted and forwards excerptText", async () => {
+    const calls: {
+      url: string;
+      auth?: string | undefined;
+      body?: unknown;
+    }[] = [];
     const fetchImpl: FetchLike = (url, init) => {
       const headers = new Headers(init?.headers);
       const urlStr = requestUrl(url);
       calls.push({
         url: urlStr,
         auth: headers.get("authorization") ?? undefined,
+        ...(typeof init?.body === "string"
+          ? { body: JSON.parse(init.body) as unknown }
+          : {}),
       });
 
+      if (urlStr.includes("/internal/mailbox/cursor")) {
+        return Promise.resolve(Response.json({ cursor: 40 }));
+      }
       if (urlStr.includes("/api/v1/events")) {
         return Promise.resolve(
           Response.json({
@@ -178,6 +223,7 @@ describe("mailbox, enrichment, and adapter health activities", () => {
                 subject: "Your Costco receipt",
                 sender: "receipts@costco.com",
                 receivedAt: "2026-12-26T12:00:00.000Z",
+                excerptText: "Order #9981 Total $124.50",
                 financeRelevant: true,
               },
               {
@@ -197,7 +243,7 @@ describe("mailbox, enrichment, and adapter health activities", () => {
     };
 
     const result = await pollMailboxSinceCursor(
-      { cursorEventSeq: 40, limit: 50 },
+      { limit: 50 },
       {
         mailboxBaseUrl: "http://mailbox.internal:7496",
         financeBaseUrl: "http://finance.internal:7495",
@@ -217,12 +263,31 @@ describe("mailbox, enrichment, and adapter health activities", () => {
     });
     expect(calls).toEqual([
       {
+        url: "http://finance.internal:7495/internal/mailbox/cursor",
+        auth: "Bearer fin-token",
+      },
+      {
         url: "http://mailbox.internal:7496/api/v1/events?sinceSeq=40&limit=50",
         auth: "Bearer ro-mailbox-token",
       },
       {
         url: "http://finance.internal:7495/internal/mailbox/ingest",
         auth: "Bearer fin-token",
+        body: {
+          previousCursor: 40,
+          nextCursor: 42,
+          events: [
+            {
+              eventSeq: 41,
+              messageId: "msg-1",
+              subject: "Your Costco receipt",
+              sender: "receipts@costco.com",
+              receivedAt: "2026-12-26T12:00:00.000Z",
+              excerptText: "Order #9981 Total $124.50",
+              financeRelevant: true,
+            },
+          ],
+        },
       },
     ]);
   });

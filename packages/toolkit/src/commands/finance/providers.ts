@@ -1,19 +1,8 @@
 import { z } from "zod";
 
-/**
- * Dedicated 1Password vault for personal-finance automation credentials.
- * Hardcoded to prevent accidental reads/writes against general homelab vaults.
- */
 export const FINANCES_AUTOMATION_VAULT = "Finances-Automation" as const;
 
-export const CredentialClassSchema = z.enum([
-  "class0_readonly_token",
-  "class1_oauth_refresh",
-  "class2_session_cookie",
-]);
-export type CredentialClass = z.infer<typeof CredentialClassSchema>;
-
-export const FinanceProviderIdSchema = z.enum([
+const FinanceProviderIdSchema = z.enum([
   "simplefin",
   "snaptrade",
   "teller",
@@ -29,27 +18,14 @@ export const FinanceProviderIdSchema = z.enum([
   "edfinancial",
 ]);
 export type FinanceProviderId = z.infer<typeof FinanceProviderIdSchema>;
-
-export const FORBIDDEN_CREDENTIAL_FIELDS = [
-  "password",
-  "bank_password",
-  "totp",
-  "totp_seed",
-  "otp_secret",
-  "mfa_seed",
-  "okta",
-  "okta_token",
-  "okta_cookie",
-  "sso_cookie",
-  "work_sso",
-] as const;
-
+const FORBIDDEN_FIELDS = new Set(
+  "password,bank_password,totp,totp_seed,otp_secret,mfa_seed,okta,okta_token,okta_cookie,sso_cookie,work_sso".split(
+    ",",
+  ),
+);
 const FORBIDDEN_KEY_PATTERN =
   /(?:^|[_-])(?:password|passwd|pwd|totp|otp[_-]?secret|mfa[_-]?seed|okta|work[_-]?sso|sso[_-]?cookie)(?:$|[_-])/iu;
-
-const FORBIDDEN_FIELD_SET = new Set<string>(FORBIDDEN_CREDENTIAL_FIELDS);
-
-const FORBIDDEN_CREDENTIAL_SUMMARY = [
+const FORBIDDEN_SUMMARY = [
   "raw bank passwords",
   "TOTP/MFA seeds",
   "work Okta/SSO credentials",
@@ -58,7 +34,10 @@ const FORBIDDEN_CREDENTIAL_SUMMARY = [
 export type FinanceProviderSpec = {
   readonly id: FinanceProviderId;
   readonly displayName: string;
-  readonly credentialClass: CredentialClass;
+  readonly credentialClass:
+    | "class0_readonly_token"
+    | "class1_oauth_refresh"
+    | "class2_session_cookie";
   readonly vault: typeof FINANCES_AUTOMATION_VAULT;
   readonly itemTitle: string;
   readonly fieldLabel: string;
@@ -68,204 +47,92 @@ export type FinanceProviderSpec = {
   readonly forbiddenCredentials: readonly string[];
 };
 
+function s(
+  id: FinanceProviderId,
+  displayName: string,
+  host: string,
+  m: "oauth" | "cookie" | "access_url" | "user_secret" | "access_token",
+): FinanceProviderSpec {
+  const isTok = m !== "oauth" && m !== "cookie";
+  const field = isTok ? m : m === "oauth" ? "refresh_token" : "session_bundle";
+  const credentialClass = isTok
+    ? "class0_readonly_token"
+    : m === "oauth"
+      ? "class1_oauth_refresh"
+      : "class2_session_cookie";
+  const slug = isTok
+    ? field.replaceAll("_", "-")
+    : m === "oauth"
+      ? "oauth-refresh"
+      : "session-bundle";
+  return {
+    id,
+    displayName,
+    credentialClass,
+    vault: FINANCES_AUTOMATION_VAULT,
+    itemTitle: `finance-${id}-${slug}`,
+    fieldLabel: field,
+    loginUrl: `https://${host}`,
+    requiresLocalBrowser: !isTok,
+    instructions: isTok
+      ? [
+          `Generate a read-only ${displayName} ${field} in your account portal.`,
+          `Store ONLY the read-only ${field} in ${FINANCES_AUTOMATION_VAULT}; never enter bank passwords or TOTP seeds.`,
+        ]
+      : [
+          "Complete interactive MFA login on your personal MacBook browser.",
+          `Provide ONLY the ${m === "oauth" ? "OAuth refresh token" : "short-lived session cookie bundle"}; never enter your ${displayName} password or MFA/TOTP seed.`,
+        ],
+    forbiddenCredentials: FORBIDDEN_SUMMARY,
+  };
+}
+
 export const FINANCE_PROVIDERS: Readonly<
   Record<FinanceProviderId, FinanceProviderSpec>
 > = {
-  simplefin: {
-    id: "simplefin",
-    displayName: "SimpleFIN Bridge",
-    credentialClass: "class0_readonly_token",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-simplefin-access-url",
-    fieldLabel: "access_url",
-    loginUrl: "https://beta-bridge.simplefin.org/my-account",
-    requiresLocalBrowser: false,
-    instructions: [
-      "Generate a read-only SimpleFIN Bridge setup token or access URL from your SimpleFIN Bridge account.",
-      "Paste ONLY the read-only access URL/token; never enter bank passwords or TOTP seeds.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  snaptrade: {
-    id: "snaptrade",
-    displayName: "SnapTrade",
-    credentialClass: "class0_readonly_token",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-snaptrade-user-secret",
-    fieldLabel: "user_secret",
-    loginUrl: "https://app.snaptrade.com/",
-    requiresLocalBrowser: false,
-    instructions: [
-      "Complete brokerage linking in the SnapTrade portal and copy the read-only user secret.",
-      "Store ONLY the SnapTrade user secret in Finances-Automation; never store brokerage passwords.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  teller: {
-    id: "teller",
-    displayName: "Teller",
-    credentialClass: "class0_readonly_token",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-teller-access-token",
-    fieldLabel: "access_token",
-    loginUrl: "https://teller.io/",
-    requiresLocalBrowser: false,
-    instructions: [
-      "Enroll your bank via Teller Connect on your MacBook and copy the issued read-only access token.",
-      "Store ONLY the Teller enrollment access token in Finances-Automation.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  fidelity: {
-    id: "fidelity",
-    displayName: "Fidelity",
-    credentialClass: "class1_oauth_refresh",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-fidelity-oauth-refresh",
-    fieldLabel: "refresh_token",
-    loginUrl: "https://digital.fidelity.com/prgw/digital/login/full-page",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA login in your local MacBook browser.",
-      "Provide ONLY the resulting OAuth refresh token bundle; never enter your Fidelity password or TOTP seed.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  robinhood: {
-    id: "robinhood",
-    displayName: "Robinhood",
-    credentialClass: "class1_oauth_refresh",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-robinhood-oauth-refresh",
-    fieldLabel: "refresh_token",
-    loginUrl: "https://robinhood.com/login",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA login in your local MacBook browser.",
-      "Provide ONLY the OAuth refresh token; never enter your Robinhood password or MFA seed.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  usaa: {
-    id: "usaa",
-    displayName: "USAA",
-    credentialClass: "class1_oauth_refresh",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-usaa-oauth-refresh",
-    fieldLabel: "refresh_token",
-    loginUrl: "https://www.usaa.com/my/logon",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA login in your local MacBook browser.",
-      "Provide ONLY the OAuth refresh token; never enter your USAA password, PIN, or TOTP seed.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  capone: {
-    id: "capone",
-    displayName: "Capital One",
-    credentialClass: "class1_oauth_refresh",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-capone-oauth-refresh",
-    fieldLabel: "refresh_token",
-    loginUrl: "https://verified.capitalone.com/auth/signin",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA login in your local MacBook browser.",
-      "Provide ONLY the OAuth refresh token; never enter your Capital One password or MFA seed.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  citi: {
-    id: "citi",
-    displayName: "Citi",
-    credentialClass: "class1_oauth_refresh",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-citi-oauth-refresh",
-    fieldLabel: "refresh_token",
-    loginUrl: "https://online.citi.com/US/login.do",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA login in your local MacBook browser.",
-      "Provide ONLY the OAuth refresh token; never enter your Citi password or MFA seed.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  costco: {
-    id: "costco",
-    displayName: "Costco",
-    credentialClass: "class2_session_cookie",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-costco-session-bundle",
-    fieldLabel: "session_bundle",
-    loginUrl: "https://www.costco.com/LogonForm",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive sign-in on your personal MacBook browser.",
-      "Provide ONLY the short-lived session cookie bundle; never enter your Costco password.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  nordstrom: {
-    id: "nordstrom",
-    displayName: "Nordstrom",
-    credentialClass: "class2_session_cookie",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-nordstrom-session-bundle",
-    fieldLabel: "session_bundle",
-    loginUrl: "https://www.nordstromcard.com/login",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA sign-in on your personal MacBook browser.",
-      "Provide ONLY the short-lived session cookie bundle; never enter your Nordstrom password.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  synchrony: {
-    id: "synchrony",
-    displayName: "Synchrony",
-    credentialClass: "class2_session_cookie",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-synchrony-session-bundle",
-    fieldLabel: "session_bundle",
-    loginUrl: "https://www.mysynchrony.com/mysyf/home.html",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA sign-in on your personal MacBook browser.",
-      "Provide ONLY the short-lived session cookie bundle; never enter your Synchrony password.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  audi: {
-    id: "audi",
-    displayName: "Audi Financial Services",
-    credentialClass: "class2_session_cookie",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-audi-session-bundle",
-    fieldLabel: "session_bundle",
-    loginUrl: "https://www.audifs.com/",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA sign-in on your personal MacBook browser.",
-      "Provide ONLY the short-lived session cookie bundle; never enter your Audi FS password.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
-  edfinancial: {
-    id: "edfinancial",
-    displayName: "Edfinancial",
-    credentialClass: "class2_session_cookie",
-    vault: FINANCES_AUTOMATION_VAULT,
-    itemTitle: "finance-edfinancial-session-bundle",
-    fieldLabel: "session_bundle",
-    loginUrl: "https://edfinancial.studentaid.gov/",
-    requiresLocalBrowser: true,
-    instructions: [
-      "Complete interactive MFA sign-in on your personal MacBook browser.",
-      "Provide ONLY the short-lived session cookie bundle; never enter your FSA/Edfinancial password or TOTP seed.",
-    ],
-    forbiddenCredentials: FORBIDDEN_CREDENTIAL_SUMMARY,
-  },
+  simplefin: s(
+    "simplefin",
+    "SimpleFIN Bridge",
+    "beta-bridge.simplefin.org/my-account",
+    "access_url",
+  ),
+  snaptrade: s("snaptrade", "SnapTrade", "app.snaptrade.com/", "user_secret"),
+  teller: s("teller", "Teller", "teller.io/", "access_token"),
+  fidelity: s(
+    "fidelity",
+    "Fidelity",
+    "digital.fidelity.com/prgw/digital/login/full-page",
+    "oauth",
+  ),
+  robinhood: s("robinhood", "Robinhood", "robinhood.com/login", "oauth"),
+  usaa: s("usaa", "USAA", "www.usaa.com/my/logon", "oauth"),
+  capone: s(
+    "capone",
+    "Capital One",
+    "verified.capitalone.com/auth/signin",
+    "oauth",
+  ),
+  citi: s("citi", "Citi", "online.citi.com/US/login.do", "oauth"),
+  costco: s("costco", "Costco", "www.costco.com/LogonForm", "cookie"),
+  nordstrom: s(
+    "nordstrom",
+    "Nordstrom",
+    "www.nordstromcard.com/login",
+    "cookie",
+  ),
+  synchrony: s(
+    "synchrony",
+    "Synchrony",
+    "www.mysynchrony.com/mysyf/home.html",
+    "cookie",
+  ),
+  audi: s("audi", "Audi Financial Services", "www.audifs.com/", "cookie"),
+  edfinancial: s(
+    "edfinancial",
+    "Edfinancial",
+    "edfinancial.studentaid.gov/",
+    "cookie",
+  ),
 };
 
 export function listFinanceProviders(): readonly FinanceProviderSpec[] {
@@ -277,22 +144,14 @@ export function getFinanceProvider(
 ): FinanceProviderSpec | undefined {
   if (id === undefined) return undefined;
   const parsed = FinanceProviderIdSchema.safeParse(id.trim().toLowerCase());
-  if (!parsed.success) return undefined;
-  return FINANCE_PROVIDERS[parsed.data];
+  return parsed.success ? FINANCE_PROVIDERS[parsed.data] : undefined;
 }
 
 export function isForbiddenCredentialKey(key: string): boolean {
-  const normalized = key.trim().toLowerCase();
-  if (FORBIDDEN_FIELD_SET.has(normalized)) {
-    return true;
-  }
-  return FORBIDDEN_KEY_PATTERN.test(normalized);
+  const k = key.trim().toLowerCase();
+  return FORBIDDEN_FIELDS.has(k) || FORBIDDEN_KEY_PATTERN.test(k);
 }
 
-/**
- * Verifies that a provider spec obeys the Finances-Automation vault-isolation
- * invariant and does not declare a forbidden credential field.
- */
 export function assertVaultIsolation(spec: {
   readonly id: string;
   readonly vault: string;
@@ -310,16 +169,27 @@ export function assertVaultIsolation(spec: {
   }
 }
 
-function assertSafeJsonPayload(trimmed: string): void {
+export function assertSafeCredentialPayload(rawPayload: string): void {
+  const trimmed = rawPayload.trim();
+  if (trimmed.length === 0)
+    throw new Error("Credential payload cannot be empty.");
+  if (/^otpauth:\/\//iu.test(trimmed))
+    throw new Error(
+      "Refusing credential payload: TOTP/MFA seeds (otpauth://) are forbidden.",
+    );
+  if (/okta\.com|oktapreview\.com/iu.test(trimmed))
+    throw new Error(
+      "Refusing credential payload: work Okta/SSO credentials are forbidden.",
+    );
+  if (!trimmed.startsWith("{")) return;
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);
   } catch {
     return;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
     return;
-  }
   for (const key of Object.keys(parsed)) {
     if (isForbiddenCredentialKey(key)) {
       throw new Error(
@@ -329,48 +199,18 @@ function assertSafeJsonPayload(trimmed: string): void {
   }
 }
 
-/**
- * Rejects credential payloads that appear to contain raw bank passwords,
- * TOTP/MFA seeds, or work Okta/SSO credentials.
- */
-export function assertSafeCredentialPayload(rawPayload: string): void {
-  const trimmed = rawPayload.trim();
-  if (trimmed.length === 0) {
-    throw new Error("Credential payload cannot be empty.");
-  }
-  if (/^otpauth:\/\//iu.test(trimmed)) {
-    throw new Error(
-      "Refusing credential payload: TOTP/MFA seeds (otpauth://) are forbidden.",
-    );
-  }
-  if (/okta\.com|oktapreview\.com/iu.test(trimmed)) {
-    throw new Error(
-      "Refusing credential payload: work Okta/SSO credentials are forbidden.",
-    );
-  }
-  if (trimmed.startsWith("{")) {
-    assertSafeJsonPayload(trimmed);
-  }
-}
-
-/**
- * Redacts explicit secret values and common bearer/cookie/key-value secret
- * patterns before any diagnostic string is printed.
- */
 export function redactSecrets(
   text: string,
   secretValues: readonly string[] = [],
 ): string {
   let result = text;
   for (const secret of secretValues) {
-    if (secret.length > 0) {
-      result = result.split(secret).join("[REDACTED]");
-    }
+    if (secret.length > 0) result = result.split(secret).join("[REDACTED]");
   }
-  result = result.replaceAll(/(Bearer\s+)[^\s"']+/giu, "$1[REDACTED]");
-  result = result.replaceAll(
-    /((?:access_token|refresh_token|session_bundle|user_secret|access_url|password|cookie|authorization|token)\s*[:=]\s*)[^\s"',;]+/giu,
-    "$1[REDACTED]",
-  );
-  return result;
+  return result
+    .replaceAll(/(Bearer\s+)[^\s"']+/giu, "$1[REDACTED]")
+    .replaceAll(
+      /((?:access_token|refresh_token|session_bundle|user_secret|access_url|password|cookie|authorization|token)\s*[:=]\s*)[^\s"',;]+/giu,
+      "$1[REDACTED]",
+    );
 }

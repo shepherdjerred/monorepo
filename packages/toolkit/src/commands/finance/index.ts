@@ -13,50 +13,10 @@ import {
   financeStatusCommand,
 } from "#commands/finance/status.ts";
 
-export const FINANCE_HELP = `Usage: toolkit finance <auth|status|import-monarch|providers> [options]
-
-On-demand personal MacBook authentication, connector health inspection, and Monarch CSV import.
-
-Commands:
-  auth <provider>                Refresh tokens/session bundles and store ONLY in ${FINANCES_AUTOMATION_VAULT}
-  status                         Query finance service sync.status and render connector health
-  import-monarch                 Validate and import local Monarch CSV export files
-  providers                      List supported finance auth providers and credential classes
-
-Auth options:
-  --dry-run                      Print target vault, item title, and instructions without invoking op
-  --json                         Print machine-readable JSON on stdout
-
-Status options:
-  --url <financeUrl>             Override finance service URL (default: ${DEFAULT_FINANCE_URL})
-  --json                         Print machine-readable JSON on stdout
-
-Import Monarch options:
-  --transactions <path>          Path to Monarch transactions CSV export (required)
-  --balances <path>              Optional path to Monarch account balances CSV export
-  --url <financeUrl>             Override finance service URL (default: ${DEFAULT_FINANCE_URL})
-  --dry-run                      Validate and summarize locally without posting to finance service
-  --json                         Print machine-readable JSON on stdout
-
-Security boundary:
-  All auth writes target the dedicated '${FINANCES_AUTOMATION_VAULT}' 1Password vault only.
-  Raw bank passwords, TOTP/MFA seeds, and work Okta/SSO credentials are forbidden.
-  Exit codes: 0 ok, 2 usage/validation/auth/network error.
-`;
-
-function isHelpRequest(
-  subcommand: string | undefined,
-  args: readonly string[],
-): boolean {
-  return (
-    subcommand === undefined ||
-    subcommand === "--help" ||
-    subcommand === "-h" ||
-    subcommand === "help" ||
-    args.includes("--help") ||
-    args.includes("-h")
-  );
-}
+const FINANCE_HELP = `Usage: toolkit finance <auth|status|import-monarch|providers> [options]
+Commands: auth <provider> | status | import-monarch | providers
+Flags: --dry-run, --json, --url <url> (default ${DEFAULT_FINANCE_URL}), --transactions <path>, --balances <path>
+Security: writes target '${FINANCES_AUTOMATION_VAULT}' only; passwords/TOTP/Okta forbidden. Exit: 0 ok, 2 error.`;
 
 export function parseFinanceFlags(args: string[]) {
   try {
@@ -73,14 +33,11 @@ export function parseFinanceFlags(args: string[]) {
     });
   } catch (error) {
     console.error(
-      `Error: ${error instanceof Error ? error.message : String(error)}`,
+      `Error: ${error instanceof Error ? error.message : String(error)}\nRun \`toolkit finance --help\` for usage.`,
     );
-    console.error("Run `toolkit finance --help` for usage.");
     return null;
   }
 }
-
-type ParsedFinanceFlags = NonNullable<ReturnType<typeof parseFinanceFlags>>;
 
 function runProvidersList(json: boolean): number {
   const providers = listFinanceProviders();
@@ -113,43 +70,19 @@ function runProvidersList(json: boolean): number {
   return FINANCE_EXIT_CODES.ok;
 }
 
-async function dispatchFinanceSubcommand(
-  subcommand: string,
-  parsed: ParsedFinanceFlags,
-): Promise<number> {
-  switch (subcommand) {
-    case "auth":
-      return financeAuthCommand(parsed.positionals[0], {
-        dryRun: parsed.values["dry-run"],
-        json: parsed.values.json,
-      });
-    case "status":
-      return financeStatusCommand({
-        url: parsed.values.url,
-        json: parsed.values.json,
-      });
-    case "import-monarch":
-      return financeImportMonarchCommand({
-        transactions: parsed.values.transactions,
-        balances: parsed.values.balances,
-        url: parsed.values.url,
-        dryRun: parsed.values["dry-run"],
-        json: parsed.values.json,
-      });
-    case "providers":
-      return runProvidersList(parsed.values.json);
-    default:
-      console.error(`Error: unknown finance subcommand '${subcommand}'.`);
-      console.error("Run `toolkit finance --help` for usage.");
-      return FINANCE_EXIT_CODES.error;
-  }
-}
-
 export async function handleFinanceCommand(
   subcommand: string | undefined,
   args: string[],
 ): Promise<void> {
-  if (isHelpRequest(subcommand, args)) {
+  if (
+    subcommand === undefined ||
+    subcommand === "" ||
+    subcommand === "--help" ||
+    subcommand === "-h" ||
+    subcommand === "help" ||
+    args.includes("--help") ||
+    args.includes("-h")
+  ) {
     console.log(FINANCE_HELP);
     return;
   }
@@ -158,5 +91,36 @@ export async function handleFinanceCommand(
     process.exitCode = FINANCE_EXIT_CODES.error;
     return;
   }
-  process.exitCode = await dispatchFinanceSubcommand(subcommand ?? "", parsed);
+  const v = parsed.values;
+  switch (subcommand) {
+    case "auth":
+      process.exitCode = await financeAuthCommand(parsed.positionals[0], {
+        dryRun: v["dry-run"],
+        json: v.json,
+      });
+      return;
+    case "status":
+      process.exitCode = await financeStatusCommand({
+        url: v.url,
+        json: v.json,
+      });
+      return;
+    case "import-monarch":
+      process.exitCode = await financeImportMonarchCommand({
+        transactions: v.transactions,
+        balances: v.balances,
+        url: v.url,
+        dryRun: v["dry-run"],
+        json: v.json,
+      });
+      return;
+    case "providers":
+      process.exitCode = runProvidersList(v.json);
+      return;
+    default:
+      console.error(
+        `Error: unknown finance subcommand '${subcommand}'.\nRun \`toolkit finance --help\` for usage.`,
+      );
+      process.exitCode = FINANCE_EXIT_CODES.error;
+  }
 }

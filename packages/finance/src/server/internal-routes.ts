@@ -1,3 +1,8 @@
+import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
+import {
+  ConnectorAuthError,
+  ConnectorDriftError,
+} from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { runEnrichmentPipeline } from "@shepherdjerred/finance/enrichment/pipeline.ts";
 import type {
   CategoryOption,
@@ -6,13 +11,14 @@ import type {
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Counter } from "prom-client";
-import { z } from "zod";
 import {
   classifyRowHealth,
-  classifyRowSyncStatus,
   CONNECTOR_TIER_MAP,
+  ConnectorSyncRequestSchema,
+  DailyEnrichmentRequestSchema,
   FINANCE_CONNECTOR_IDS,
   findMatchingConnectorRow,
+  MailboxIngestRequestSchema,
   parseOptionalJsonBody,
   toEnrichmentTransaction,
   verifyInternalBearerToken,
@@ -21,43 +27,88 @@ import {
 import { registerMonarchImportRoute } from "./monarch-import-route.ts";
 import type { FinanceStore } from "./store.ts";
 
-const ConnectorIdSchema = z.enum(FINANCE_CONNECTOR_IDS);
-
-const ConnectorSyncRequestSchema = z.object({
-  connectors: z.array(ConnectorIdSchema).optional(),
-  forceFullSync: z.boolean().optional(),
-  runId: z.string().min(1).optional(),
-});
-
-const MailboxIngestRequestSchema = z.object({
-  previousCursor: z.number().int().nonnegative().optional(),
-  nextCursor: z.number().int().nonnegative().optional(),
-  events: z.array(
-    z.object({
-      eventSeq: z.number().int().nonnegative(),
-      messageId: z.string().min(1),
-      subject: z.string(),
-      sender: z.string(),
-      receivedAt: z.string(),
-      financeRelevant: z.boolean(),
-      excerptText: z.string().optional(),
-      rawBody: z.string().optional(),
-    }),
-  ),
-});
-
-const DailyEnrichmentRequestSchema = z.object({
-  sinceIso: z.string().optional(),
-  connectorSyncRunId: z.string().optional(),
-  mailboxCursor: z.number().int().nonnegative().optional(),
-});
-
 type InternalRouteState = {
   readonly store: FinanceStore;
+  readonly connectorRegistry: ConnectorRegistry | undefined;
   readonly requestsTotal: Counter<"path" | "status">;
   readonly ingestedEmailsById: Map<string, EnrichmentEmailInput>;
   lastVerifiedAt: string | null;
 };
+
+type ConnectorSyncItemResult = {
+  readonly connector: FinanceConnectorId;
+  readonly tier: 1 | 2 | 3 | 4;
+  readonly status: "synced" | "skipped" | "auth_error" | "drift_error";
+  readonly transactionsIngested: number;
+  readonly balancesUpdated: number;
+  readonly detail?: string;
+};
+
+async function runSingleConnectorSync(
+  connector: FinanceConnectorId,
+  forceFullSync: boolean,
+  state: InternalRouteState,
+): Promise<ConnectorSyncItemResult> {
+  const tier = CONNECTOR_TIER_MAP[connector];
+  const adapter = state.connectorRegistry?.findSyncProvider(connector);
+  if (adapter === undefined) {
+    return {
+      connector,
+      tier,
+      status: "skipped",
+      transactionsIngested: 0,
+      balancesUpdated: 0,
+      detail: "Connector adapter not configured",
+    };
+  }
+
+  try {
+    const syncResult = await adapter.syncAccountsAndTransactions(
+      forceFullSync ? {} : undefined,
+    );
+    const ingested = await state.store.ingestConnectorSyncResult(
+      connector,
+      syncResult,
+    );
+    state.lastVerifiedAt = ingested.syncedAt;
+    return {
+      connector,
+      tier,
+      status: "synced",
+      transactionsIngested: ingested.transactionsIngested,
+      balancesUpdated: ingested.balancesUpdated,
+    };
+  } catch (error) {
+    if (error instanceof ConnectorAuthError) {
+      return {
+        connector,
+        tier,
+        status: "auth_error",
+        transactionsIngested: 0,
+        balancesUpdated: 0,
+        detail: error.message,
+      };
+    }
+    if (error instanceof ConnectorDriftError) {
+      return {
+        connector,
+        tier,
+        status: "drift_error",
+        transactionsIngested: 0,
+        balancesUpdated: 0,
+        detail: error.message,
+      };
+    }
+    return {
+      connector,
+      tier,
+      status: "skipped",
+      transactionsIngested: 0,
+      balancesUpdated: 0,
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
 
 async function handleConnectorSync(c: Context, state: InternalRouteState) {
   const parsedJson = parseOptionalJsonBody(await c.req.text());
@@ -80,50 +131,31 @@ async function handleConnectorSync(c: Context, state: InternalRouteState) {
     );
   }
 
-  const verification = await state.store.verifyAllAdapters();
-  state.lastVerifiedAt = verification.verifiedAt;
-  const syncStatus = await state.store.getSyncStatus();
-  const rows = syncStatus.tiers.flatMap((tier) => tier.rows);
   const requestedConnectors = parsedBody.data.connectors ?? [
     ...FINANCE_CONNECTOR_IDS,
   ];
+  const forceFullSync = parsedBody.data.forceFullSync === true;
 
   const authFailures: FinanceConnectorId[] = [];
   const driftFailures: FinanceConnectorId[] = [];
   let totalTransactionsIngested = 0;
   let totalBalancesUpdated = 0;
+  const results: ConnectorSyncItemResult[] = [];
 
-  const results = requestedConnectors.map((connector) => {
-    const row = findMatchingConnectorRow(connector, rows);
-    const status = classifyRowSyncStatus(row);
-    if (status === "auth_error") authFailures.push(connector);
-    if (status === "drift_error") driftFailures.push(connector);
-
-    const transactionsIngested = 0;
-    const balancesUpdated =
-      row !== undefined && status === "synced" ? Math.max(0, row.count) : 0;
-    totalTransactionsIngested += transactionsIngested;
-    totalBalancesUpdated += balancesUpdated;
-
-    const detail =
-      row?.logs[0] ??
-      (row === undefined ? "Connector not configured" : undefined);
-
-    return {
-      connector,
-      tier: CONNECTOR_TIER_MAP[connector],
-      status,
-      transactionsIngested,
-      balancesUpdated,
-      ...(detail === undefined ? {} : { detail }),
-    };
-  });
+  for (const connector of requestedConnectors) {
+    const item = await runSingleConnectorSync(connector, forceFullSync, state);
+    if (item.status === "auth_error") authFailures.push(connector);
+    if (item.status === "drift_error") driftFailures.push(connector);
+    totalTransactionsIngested += item.transactionsIngested;
+    totalBalancesUpdated += item.balancesUpdated;
+    results.push(item);
+  }
 
   state.requestsTotal.inc({ path: "/internal/connectors/sync", status: "200" });
   return c.json(
     {
       runId: parsedBody.data.runId ?? `sync-${crypto.randomUUID()}`,
-      syncedAt: verification.verifiedAt,
+      syncedAt: state.lastVerifiedAt ?? new Date().toISOString(),
       results,
       totalTransactionsIngested,
       totalBalancesUpdated,
@@ -168,14 +200,24 @@ async function handleMailboxIngest(c: Context, state: InternalRouteState) {
       subject: event.subject,
       fromAddress: event.sender,
       receivedAt: event.receivedAt,
-      excerptText: event.excerptText ?? event.subject,
+      excerptText: event.excerptText ?? "",
       ...(event.rawBody === undefined ? {} : { rawBody: event.rawBody }),
     });
     ingestedCount += 1;
   }
 
+  if (parsedBody.data.nextCursor !== undefined) {
+    await state.store.setMailboxCursor(parsedBody.data.nextCursor);
+  }
+
   state.requestsTotal.inc({ path: "/internal/mailbox/ingest", status: "200" });
   return c.json({ ingestedCount }, 200);
+}
+
+async function handleMailboxCursor(c: Context, state: InternalRouteState) {
+  const cursor = await state.store.getMailboxCursor();
+  state.requestsTotal.inc({ path: "/internal/mailbox/cursor", status: "200" });
+  return c.json({ cursor }, 200);
 }
 
 async function handleDailyEnrichment(c: Context, state: InternalRouteState) {
@@ -221,6 +263,8 @@ async function handleDailyEnrichment(c: Context, state: InternalRouteState) {
     hintsText: rulesResult.hintsText,
     categories,
   });
+
+  await state.store.applyEnrichmentProposals(pipelineResult.proposals);
 
   const uncategorizedRemaining = pipelineResult.proposals.filter(
     (proposal) => proposal.proposedCategory === undefined,
@@ -275,6 +319,7 @@ async function handleConnectorHealth(c: Context, state: InternalRouteState) {
 
 export type RegisterInternalRoutesDeps = {
   readonly store: FinanceStore;
+  readonly connectorRegistry?: ConnectorRegistry | undefined;
   readonly internalToken: string | undefined;
   readonly requestsTotal: Counter<"path" | "status">;
 };
@@ -285,6 +330,7 @@ export function registerInternalRoutes(
 ): void {
   const state: InternalRouteState = {
     store: deps.store,
+    connectorRegistry: deps.connectorRegistry,
     requestsTotal: deps.requestsTotal,
     ingestedEmailsById: new Map<string, EnrichmentEmailInput>(),
     lastVerifiedAt: null,
@@ -320,6 +366,7 @@ export function registerInternalRoutes(
     bodyLimit({ maxSize: 1024 * 1024 }),
     (c) => handleMailboxIngest(c, state),
   );
+  app.get("/internal/mailbox/cursor", (c) => handleMailboxCursor(c, state));
   app.post(
     "/internal/enrichment/daily",
     bodyLimit({ maxSize: 64 * 1024 }),

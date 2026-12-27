@@ -133,6 +133,7 @@ function registerJsonEventsRoute(app: Hono, ctx: RouteContext): void {
           subject,
           sender,
           receivedAt,
+          excerptText: message?.excerptText ?? "",
           financeRelevant: isFinanceRelevantEmail({
             sender,
             subject,
@@ -200,9 +201,23 @@ function registerSseEventsRoute(app: Hono, ctx: RouteContext): void {
           });
         }
 
-        const backlog = await ctx.store.listEventsSince(sinceSeq, 500);
-        for (const event of backlog) {
-          emit(event);
+        const SSE_BACKLOG_PAGE_SIZE = 500;
+        let cursor = sinceSeq;
+        let hasMoreBacklog = true;
+        while (hasMoreBacklog) {
+          const batch = await ctx.store.listEventsSince(
+            cursor,
+            SSE_BACKLOG_PAGE_SIZE,
+          );
+          for (const event of batch) {
+            emit(event);
+          }
+          const last = batch.at(-1);
+          if (last === undefined || batch.length < SSE_BACKLOG_PAGE_SIZE) {
+            hasMoreBacklog = false;
+          } else {
+            cursor = last.eventSeq;
+          }
         }
 
         replaying = false;

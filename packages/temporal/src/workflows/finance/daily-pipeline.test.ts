@@ -2,24 +2,32 @@ import { ApplicationFailure } from "@temporalio/common";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { FinanceActivities } from "#activities/finance/index.ts";
 import {
-  FINANCE_DAILY_PIPELINE_SCHEDULE,
-  FINANCE_SCHEDULES,
-  MAILBOX_SAFETY_SWEEP_SCHEDULE,
-} from "#schedules/finance/index.ts";
-import {
-  CONNECTOR_AUTH_ERROR_TYPE,
-  CONNECTOR_DRIFT_ERROR_TYPE,
-  type PollMailboxSinceCursorResult,
-  type RunDailyEnrichmentResult,
-  type TriggerConnectorSyncResult,
-  type VerifyAdapterHealthResult,
-} from "#shared/finance/contracts.ts";
+  financeActivityInternals,
+  type financeActivities,
+} from "#activities/finance/index.ts";
+import { FINANCE_SCHEDULES } from "#schedules/monarch-export-schedule.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { billingAndFinanceWorkflows } from "#workflows/billing/exports.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
-import { financeDailyPipelineWorkflow } from "./daily-pipeline.ts";
-import { mailboxSafetySweepWorkflow } from "./mailbox-safety-sweep.ts";
+
+const { CONNECTOR_AUTH_ERROR_TYPE, CONNECTOR_DRIFT_ERROR_TYPE } =
+  financeActivityInternals;
+const { financeDailyPipelineWorkflow, mailboxSafetySweepWorkflow } =
+  billingAndFinanceWorkflows;
+type FinanceActivities = typeof financeActivities;
+type TriggerConnectorSyncResult = Awaited<
+  ReturnType<FinanceActivities["triggerConnectorSync"]>
+>;
+type PollMailboxSinceCursorResult = Awaited<
+  ReturnType<FinanceActivities["pollMailboxSinceCursor"]>
+>;
+type RunDailyEnrichmentResult = Awaited<
+  ReturnType<FinanceActivities["runDailyEnrichment"]>
+>;
+type VerifyAdapterHealthResult = Awaited<
+  ReturnType<FinanceActivities["verifyAdapterHealth"]>
+>;
 
 let testEnv: TestWorkflowEnvironment;
 
@@ -104,24 +112,61 @@ const SAMPLE_HEALTH: VerifyAdapterHealthResult = {
   summaryMarkdown: "**Finance Adapter Health:** `healthy` (1/1 healthy)",
 };
 
+function mockActivities(
+  overrides: Partial<FinanceActivities> = {},
+): FinanceActivities {
+  return {
+    triggerConnectorSync: () => Promise.resolve(SAMPLE_SYNC),
+    getMailboxCursor: () => Promise.resolve({ cursor: 10 }),
+    pollMailboxSinceCursor: () => Promise.resolve(SAMPLE_MAILBOX),
+    runDailyEnrichment: () => Promise.resolve(SAMPLE_ENRICHMENT),
+    verifyAdapterHealth: () => Promise.resolve(SAMPLE_HEALTH),
+    ...overrides,
+  };
+}
+
 describe("financeDailyPipelineWorkflow", () => {
-  test("orchestrates sync -> mailbox -> enrichment -> health in order", async () => {
+  test("resumes from persisted cursor when {} is passed and drains multiple pages", async () => {
     const order: string[] = [];
+    const cursorsSeen: number[] = [];
 
     const outcome = await runFinanceWorkflow({
-      activities: {
+      activities: mockActivities({
         triggerConnectorSync: () => {
           order.push("sync");
           return Promise.resolve(SAMPLE_SYNC);
         },
-        pollMailboxSinceCursor: () => {
+        getMailboxCursor: () => {
+          order.push("cursor");
+          return Promise.resolve({ cursor: 40 });
+        },
+        pollMailboxSinceCursor: (input) => {
           order.push("mailbox");
-          return Promise.resolve(SAMPLE_MAILBOX);
+          const cursor = input?.cursorEventSeq ?? 0;
+          cursorsSeen.push(cursor);
+          if (cursor === 40) {
+            return Promise.resolve({
+              previousCursor: 40,
+              nextCursor: 50,
+              messagesFetched: 10,
+              financeRelevantCount: 2,
+              ingestedCount: 2,
+              hasMore: true,
+            });
+          }
+          return Promise.resolve({
+            previousCursor: 50,
+            nextCursor: 55,
+            messagesFetched: 5,
+            financeRelevantCount: 1,
+            ingestedCount: 1,
+            hasMore: false,
+          });
         },
         runDailyEnrichment: (enrichmentInput) => {
           order.push("enrichment");
           expect(enrichmentInput?.connectorSyncRunId).toBe("sync-run-1");
-          expect(enrichmentInput?.mailboxCursor).toBe(15);
+          expect(enrichmentInput?.mailboxCursor).toBe(55);
           return Promise.resolve(SAMPLE_ENRICHMENT);
         },
         verifyAdapterHealth: (healthInput) => {
@@ -129,81 +174,69 @@ describe("financeDailyPipelineWorkflow", () => {
           expect(healthInput?.syncResult?.runId).toBe("sync-run-1");
           return Promise.resolve(SAMPLE_HEALTH);
         },
-      },
+      }),
       execute: () =>
         testEnv.client.workflow.execute(financeDailyPipelineWorkflow, {
           taskQueue: TASK_QUEUES.WORKFLOWS,
           workflowId: "test-finance-daily-pipeline-happy",
-          args: [{ initialMailboxCursor: 10 }],
+          args: [{}],
         }),
     });
 
-    expect(order).toEqual(["sync", "mailbox", "enrichment", "health"]);
+    expect(order).toEqual([
+      "sync",
+      "cursor",
+      "mailbox",
+      "mailbox",
+      "enrichment",
+      "health",
+    ]);
+    expect(cursorsSeen).toEqual([40, 50]);
     expect(outcome.sync).toEqual(SAMPLE_SYNC);
-    expect(outcome.mailbox).toEqual(SAMPLE_MAILBOX);
+    expect(outcome.mailbox).toEqual({
+      previousCursor: 40,
+      nextCursor: 55,
+      messagesFetched: 15,
+      financeRelevantCount: 3,
+      ingestedCount: 3,
+      hasMore: false,
+    });
     expect(outcome.enrichment).toEqual(SAMPLE_ENRICHMENT);
     expect(outcome.health).toEqual(SAMPLE_HEALTH);
   }, 30_000);
 
   test("does not retry ConnectorAuthError or ConnectorDriftError", async () => {
-    let authAttempts = 0;
-    await expect(
-      runFinanceWorkflow({
-        activities: {
-          triggerConnectorSync: () => {
-            authAttempts += 1;
-            return Promise.reject(
-              ApplicationFailure.nonRetryable(
-                "Token revoked",
-                CONNECTOR_AUTH_ERROR_TYPE,
-              ),
-            );
-          },
-          pollMailboxSinceCursor: () => Promise.resolve(SAMPLE_MAILBOX),
-          runDailyEnrichment: () => Promise.resolve(SAMPLE_ENRICHMENT),
-          verifyAdapterHealth: () => Promise.resolve(SAMPLE_HEALTH),
-        },
-        execute: () =>
-          testEnv.client.workflow.execute(financeDailyPipelineWorkflow, {
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-            workflowId: "test-finance-daily-auth-nonretryable",
+    for (const [id, errType, msg] of [
+      ["auth", CONNECTOR_AUTH_ERROR_TYPE, "Token revoked"],
+      ["drift", CONNECTOR_DRIFT_ERROR_TYPE, "GraphQL schema changed"],
+    ] as const) {
+      let attempts = 0;
+      await expect(
+        runFinanceWorkflow({
+          activities: mockActivities({
+            triggerConnectorSync: () => {
+              attempts += 1;
+              return Promise.reject(
+                ApplicationFailure.nonRetryable(msg, errType),
+              );
+            },
           }),
-      }),
-    ).rejects.toThrow();
-    expect(authAttempts).toBe(1);
-
-    let driftAttempts = 0;
-    await expect(
-      runFinanceWorkflow({
-        activities: {
-          triggerConnectorSync: () => {
-            driftAttempts += 1;
-            return Promise.reject(
-              ApplicationFailure.nonRetryable(
-                "GraphQL schema changed",
-                CONNECTOR_DRIFT_ERROR_TYPE,
-              ),
-            );
-          },
-          pollMailboxSinceCursor: () => Promise.resolve(SAMPLE_MAILBOX),
-          runDailyEnrichment: () => Promise.resolve(SAMPLE_ENRICHMENT),
-          verifyAdapterHealth: () => Promise.resolve(SAMPLE_HEALTH),
-        },
-        execute: () =>
-          testEnv.client.workflow.execute(financeDailyPipelineWorkflow, {
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-            workflowId: "test-finance-daily-drift-nonretryable",
-          }),
-      }),
-    ).rejects.toThrow();
-    expect(driftAttempts).toBe(1);
+          execute: () =>
+            testEnv.client.workflow.execute(financeDailyPipelineWorkflow, {
+              taskQueue: TASK_QUEUES.WORKFLOWS,
+              workflowId: `test-finance-daily-${id}-nonretryable`,
+            }),
+        }),
+      ).rejects.toThrow();
+      expect(attempts).toBe(1);
+    }
   }, 30_000);
 
   test("retries transient network failures and succeeds on recovery", async () => {
     let attempts = 0;
 
     const outcome = await runFinanceWorkflow({
-      activities: {
+      activities: mockActivities({
         triggerConnectorSync: () => {
           attempts += 1;
           if (attempts < 2) {
@@ -211,10 +244,7 @@ describe("financeDailyPipelineWorkflow", () => {
           }
           return Promise.resolve(SAMPLE_SYNC);
         },
-        pollMailboxSinceCursor: () => Promise.resolve(SAMPLE_MAILBOX),
-        runDailyEnrichment: () => Promise.resolve(SAMPLE_ENRICHMENT),
-        verifyAdapterHealth: () => Promise.resolve(SAMPLE_HEALTH),
-      },
+      }),
       execute: () =>
         testEnv.client.workflow.execute(financeDailyPipelineWorkflow, {
           taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -228,13 +258,14 @@ describe("financeDailyPipelineWorkflow", () => {
 });
 
 describe("mailboxSafetySweepWorkflow", () => {
-  test("drains multiple batches monotonically and triggers enrichment when events are ingested", async () => {
+  test("resumes from persisted cursor when {} is passed and drains multiple batches", async () => {
     let enrichmentCalls = 0;
     const cursorsSeen: number[] = [];
 
     const outcome = await runFinanceWorkflow({
       activities: {
         triggerConnectorSync: () => Promise.resolve(SAMPLE_SYNC),
+        getMailboxCursor: () => Promise.resolve({ cursor: 100 }),
         pollMailboxSinceCursor: (input) => {
           const cursor = input?.cursorEventSeq ?? 0;
           cursorsSeen.push(cursor);
@@ -267,7 +298,7 @@ describe("mailboxSafetySweepWorkflow", () => {
         testEnv.client.workflow.execute(mailboxSafetySweepWorkflow, {
           taskQueue: TASK_QUEUES.WORKFLOWS,
           workflowId: "test-finance-mailbox-sweep",
-          args: [{ cursorEventSeq: 100, maxBatches: 5 }],
+          args: [{}],
         }),
     });
 
@@ -287,9 +318,10 @@ describe("mailboxSafetySweepWorkflow", () => {
 
 describe("FINANCE_SCHEDULES", () => {
   test("declares daily pipeline and mailbox safety sweep paused by default", () => {
-    expect(FINANCE_SCHEDULES).toEqual([
-      FINANCE_DAILY_PIPELINE_SCHEDULE,
-      MAILBOX_SAFETY_SWEEP_SCHEDULE,
+    expect(FINANCE_SCHEDULES).toHaveLength(2);
+    expect(FINANCE_SCHEDULES.map((s) => s.id)).toEqual([
+      "finance-daily-pipeline",
+      "finance-mailbox-safety-sweep",
     ]);
     for (const schedule of FINANCE_SCHEDULES) {
       expect(schedule.initialPauseNote).toContain(
