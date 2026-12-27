@@ -4,10 +4,10 @@ import {
   type MergeTrainStatus,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test } from "vitest";
+import { splitForBisect } from "./train-reassemble.ts";
 import {
   applyTrainOutcome,
   claimTrainSnapshot,
-  splitForBisect,
   trainClaimKind,
   trainNeedsAction,
 } from "./train-scheduler.ts";
@@ -120,7 +120,9 @@ describe("merge train state machine", () => {
     expect(merged.state).toBe("merged");
     expect(trainClaimKind(merged, false)).toBe("cleanup");
   });
+});
 
+describe("splitting failed merge trains", () => {
   test("auto-bisects multi-batch train on CI failure and isolates single batch at K=1", () => {
     const multi = applyTrainOutcome(
       train({
@@ -136,9 +138,9 @@ describe("merge train state machine", () => {
       },
     );
     expect(multi.state).toBe("bisected");
-    const [left, right] = splitForBisect(train().members);
-    expect(left.map((m) => m.batchId)).toEqual(["MB-1"]);
-    expect(right.map((m) => m.batchId)).toEqual(["MB-2", "MB-3"]);
+    const [left, right] = splitForBisect(multi, train().members);
+    expect(left.members.map((m) => m.batchId)).toEqual(["MB-1"]);
+    expect(right.members.map((m) => m.batchId)).toEqual(["MB-2", "MB-3"]);
 
     const solo = applyTrainOutcome(
       train({
@@ -154,6 +156,50 @@ describe("merge train state machine", () => {
     expect(solo.members[0]?.status).toBe("needs_action");
   });
 
+  test("a root hint keeps the stack whole and clears both children's old evidence", () => {
+    const stack = {
+      ...member(2),
+      members: [...member(2).members, ...member(5).members],
+    };
+    const active = [member(1), stack, member(3), member(4)].map((item) => ({
+      ...item,
+      expectedTreeSha: tree1,
+      githubRequestId: "previous",
+      landedCommits: [commit1],
+      reason: "Previous verification",
+    }));
+    const [rest, alone] = splitForBisect(train(), active, stack.batchId);
+    expect(rest.members).toEqual([member(1), member(3), member(4)]);
+    expect(alone.members).toEqual([stack]);
+    expect(rest.reason).toBe("Verifying MT-1 without MB-2");
+    expect(alone.reason).toBe("Verifying MB-2 separately from MT-1");
+  });
+
+  test("an absent, stale or ambiguous hint and small or non-routine trains keep the ordinary halves", () => {
+    const cases = [
+      { parent: train(), ids: [1, 2, 3], hint: undefined },
+      { parent: train(), ids: [1, 2, 3], hint: "MB-9" },
+      { parent: train(), ids: [1, 2, 2], hint: "MB-2" },
+      { parent: train(), ids: [1, 2], hint: "MB-1" },
+      {
+        parent: train({ parentTrainId: "MT-7" }),
+        ids: [1, 2, 3],
+        hint: "MB-2",
+      },
+      { parent: train({ incidentId: "INC-1" }), ids: [1, 2, 3], hint: "MB-2" },
+    ];
+    for (const { parent, ids, hint } of cases) {
+      const active = ids.map((id) => member(id));
+      const [left, right] = splitForBisect(parent, active, hint);
+      expect(left.members).toEqual(active.slice(0, 1));
+      expect(right.members).toEqual(active.slice(1));
+      expect(left.reason).toBe("Bisected left half of MT-1");
+      expect(right.reason).toBe("Bisected right half of MT-1");
+    }
+  });
+});
+
+describe("merge train retries and intervention", () => {
   test("stale-base increments attempt automatically and expired landing lease fences into unknown", () => {
     const reassembled = applyTrainOutcome(
       train({

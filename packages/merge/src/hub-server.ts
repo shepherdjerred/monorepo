@@ -196,14 +196,21 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
   app.post("/internal/v1/result", async (context) =>
     context.json(await store.result(await body(context, MergeResultSchema))),
   );
-  app.post("/internal/v1/train/claim", async (context) =>
-    context.json(
-      await store.trainClaim(
-        await body(context, MergeClaimSchema),
-        context.req.query("recordsLanding") === "1",
-      ),
-    ),
-  );
+  app.post("/internal/v1/train/claim", async (context) => {
+    const claim = await store.trainClaim(
+      await body(context, MergeClaimSchema),
+      context.req.query("recordsLanding") === "1",
+    );
+    // Work and results both use strict schemas. Old workers never ask for
+    // hints, and old Hubs never grant them during a rolling upgrade.
+    if (
+      context.req.query("splitHints") === "1" &&
+      claim.work?.kind === "verify"
+    ) {
+      return context.json({ work: { ...claim.work, splitHintsEnabled: true } });
+    }
+    return context.json(claim);
+  });
   app.post("/internal/v1/train/progress", async (context) =>
     context.json(
       await store.trainProgress(await body(context, MergeTrainProgressSchema)),

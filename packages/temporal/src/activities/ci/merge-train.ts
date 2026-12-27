@@ -72,7 +72,7 @@ function jsonLog(
 }
 
 function postHubTrain(
-  action: "claim?recordsLanding=1" | "result" | "progress",
+  action: "claim?recordsLanding=1&splitHints=1" | "result" | "progress",
   body: { requestId: string } | MergeTrainResult | MergeTrainProgress,
   token: string,
   deps: MergeTrainDeps,
@@ -340,7 +340,7 @@ export async function claimAndRunMergeTrainImpl(
   const env = configured.data;
   const { work } = MergeTrainClaimResponseSchema.parse(
     await postHubTrain(
-      "claim?recordsLanding=1",
+      "claim?recordsLanding=1&splitHints=1",
       { requestId },
       env.MERGE_WORKER_TOKEN,
       deps,

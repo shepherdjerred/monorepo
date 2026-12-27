@@ -121,32 +121,6 @@ export function includedTrainMembers(
   return status.members.filter((member) => member.status === "included");
 }
 
-function resetMemberForBisect(member: MergeTrainMember): MergeTrainMember {
-  return {
-    ...member,
-    status: "included",
-    expectedTreeSha: null,
-    githubRequestId: null,
-    landedCommits: [],
-    reason: undefined,
-  };
-}
-
-export function splitForBisect(
-  members: readonly MergeTrainMember[],
-): [MergeTrainMember[], MergeTrainMember[]] {
-  if (members.length < 2) {
-    throw new MergeError(
-      "Cannot bisect a merge train with fewer than 2 members",
-    );
-  }
-  const mid = Math.floor(members.length / 2);
-  return [
-    members.slice(0, mid).map((member) => resetMemberForBisect(member)),
-    members.slice(mid).map((member) => resetMemberForBisect(member)),
-  ];
-}
-
 function applyAssembled(
   status: MergeTrainStatus,
   outcome: Extract<MergeTrainOutcome, { kind: "assembled" }>,

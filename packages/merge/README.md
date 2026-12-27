@@ -63,11 +63,21 @@ batches, including repairs.
 When one train lands, the other finishes its CI. A failure counts at once,
 and a pass assembles again on the new main. Incident recovery keeps priority.
 
+On the first split of a non-incident train with at least three batches, the
+worker can suggest one batch to verify separately. All other batches stay
+together in their original order. Both groups run full CI. The hint comes
+from agreement across diagnostics, or from a root script coverage threshold
+failure when just one batch changed script sources. Coverage can change
+through imports, so the hint alone never rejects a batch. The worker and Hub
+negotiate support on the claim request. Older versions, missing or ambiguous
+evidence, and all further splits use ordinary bisection.
+
 | CI result                                          | What happens                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Passed                                             | Members land in order.                                                        |
 | Main moved                                         | The train assembles again on the new main.                                    |
 | `train-gates` named a PR                           | That batch becomes `needs-action`. The rest assemble again as the same train. |
+| Failed with a valid split hint                     | Verify the remaining group and the suggested batch separately.                |
 | Failed another way, two or more batches            | The train splits in half and each half verifies on its own.                   |
 | Failed another way, one batch                      | The batch becomes `needs-action`.                                             |
 | Ended before any workflow failed, or only timeouts | The train assembles again, a limited number of times.                         |

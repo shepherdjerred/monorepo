@@ -123,6 +123,9 @@ export async function resolveFailedTrainPipeline(
   await deps.deleteTrainBranch();
   return {
     kind: "ci-failed",
+    ...(triage.kind === "proceed" && triage.isolateBatchId !== undefined
+      ? { isolateBatchId: triage.isolateBatchId }
+      : {}),
     reason: await enrichSingleBatchFailureReason(
       work,
       `${baseReason}${triage.kind === "proceed" ? triage.note : ""}`,

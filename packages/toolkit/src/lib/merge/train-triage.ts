@@ -29,7 +29,11 @@ export type TrainTriageIO = {
 export type TrainTriage =
   | { readonly kind: "retry"; readonly reason: string }
   /** Carry on as usual, adding `note` to the failure reason. */
-  | { readonly kind: "proceed"; readonly note: string };
+  | {
+      readonly kind: "proceed";
+      readonly note: string;
+      readonly isolateBatchId?: string;
+    };
 
 async function readBatches(
   work: MergeTrainWork,
@@ -71,7 +75,7 @@ async function classify(
 
 /**
  * Read a failed pipeline's logs: retry a transient failure once per train, or
- * name the likely culprit for whoever reads the bisect. Nothing is evicted.
+ * suggest a batch to verify separately. Nothing is evicted.
  */
 export async function triageFailedTrain(
   work: MergeTrainWork,
@@ -79,11 +83,19 @@ export async function triageFailedTrain(
   io: TrainTriageIO,
 ): Promise<TrainTriage> {
   const verdict = await classify(work, pipeline, io);
-  if (verdict?.kind === "culprit") {
+  if (verdict?.kind === "culprit" || verdict?.kind === "split") {
     const evidence = verdict.evidence.slice(0, MAX_EVIDENCE_CHARS);
+    const canHint =
+      work.splitHintsEnabled === true &&
+      work.incidentId === undefined &&
+      work.members.filter((m) => m.status === "included").length >= 3;
     return {
       kind: "proceed",
-      note: `. Likely culprit: #${String(verdict.pr)} (${evidence})`,
+      note:
+        verdict.kind === "culprit"
+          ? `. Likely culprit: #${String(verdict.pr)} (${evidence})`
+          : `. Coverage signal: ${evidence}`,
+      ...(canHint ? { isolateBatchId: verdict.batchId } : {}),
     };
   }
   const retry =

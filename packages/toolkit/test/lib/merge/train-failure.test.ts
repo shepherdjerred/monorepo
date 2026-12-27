@@ -46,6 +46,54 @@ const HOOK_TIMEOUT = stepLog("@homelab/cdktn#test:ci", "packages/cdktn", [
   "⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯",
 ]);
 
+describe("script coverage split", () => {
+  const threshold =
+    "ERROR: Coverage for functions (89.64%) does not meet global threshold (90%)";
+  const start = "Checking migrated scripts in scripts";
+  const log = stepLog("//#script-coverage", "", [start, threshold]);
+  const other = batch(1, "packages/ops-model/src/merge/train.ts");
+  const source = batch(2, "scripts/ci/mutation/index.ts", "bun.lock");
+  const docs = batch(3, "README.md");
+  test("suggests one whole batch without calling it a culprit", () => {
+    expect(classify(log, other, source, docs)).toMatchObject({
+      kind: "split",
+      batchId: "MB-2",
+    });
+  });
+  test("requires complete, unambiguous evidence in the root scripts run", () => {
+    for (const result of [
+      classify(log, other, source),
+      classify(log, other, source, batch(4, "ci/scripts/another.ts")),
+      classify(log, other, docs, batch(4, "scripts/README.md")),
+      classify(log, other, source, {
+        batchId: "MB-3",
+        members: [{ pr: 3, files: null }],
+      }),
+      classify(
+        stepLog("//#script-coverage", "", [
+          start,
+          "Checking migrated scripts in packages/toolkit",
+          threshold,
+        ]),
+        other,
+        source,
+        docs,
+      ),
+      classify(
+        stepLog("//#script-coverage", "", [start, "Error: unrelated"]),
+        other,
+        source,
+        docs,
+      ),
+      classifyTrainFailure({
+        steps: [step(log), step(MEDIA_LINT)],
+        batches: [other, source, docs],
+      }),
+    ])
+      expect(result.kind).toBe("bisect");
+  });
+});
+
 describe("culprit", () => {
   test("blames the batch that added the file lint names (#7101)", () => {
     expect(

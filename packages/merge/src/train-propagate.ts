@@ -7,7 +7,7 @@ import type {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { SQL } from "bun";
 import { load } from "./read.ts";
-import { includedTrainMembers, splitForBisect } from "./train-scheduler.ts";
+import { splitForBisect } from "./train-reassemble.ts";
 
 const worker = "merge-worker";
 
@@ -146,18 +146,18 @@ export async function propagateCiFailed(
 ) {
   const { saved, activeBefore, outcome, createChild } = params;
   if (activeBefore.length > 1) {
-    const [left, right] = splitForBisect(activeBefore);
-    for (const [label, slice] of [
-      ["left", left],
-      ["right", right],
-    ] as const) {
+    const children = splitForBisect(
+      saved,
+      activeBefore,
+      outcome.isolateBatchId,
+    );
+    for (const child of children) {
       await createChild(
         sql,
         {
           baseSha: saved.baseSha,
-          members: slice,
           parentTrainId: saved.id,
-          reason: `Bisected ${label} half of ${saved.id}`,
+          ...child,
         },
         persistBatch,
       );
@@ -185,14 +185,17 @@ export async function propagateCiFailed(
   );
 }
 
-export async function propagateProgress(
+async function propagateProgress(
   sql: SQL,
-  saved: MergeTrainStatus,
+  {
+    trainId,
+    members,
+  }: { trainId: string; members: readonly MergeTrainMember[] },
   outcome: Extract<MergeTrainOutcome, { kind: "pending" | "verified" }>,
   persistBatch: PersistBatchFn,
 ) {
   if (outcome.pipelineUrl === undefined) return;
-  for (const member of includedTrainMembers(saved)) {
+  for (const member of members) {
     const { status: batch } = await load(sql, member.batchId);
     if (batch.terminal) continue;
     await persistBatch(
@@ -202,7 +205,7 @@ export async function propagateProgress(
         pipelineUrl: outcome.pipelineUrl,
         reason:
           outcome.kind === "verified"
-            ? `Verified in Merge Train ${saved.id}; awaiting main verification to land`
+            ? `Verified in Merge Train ${trainId}; awaiting main verification to land`
             : outcome.reason,
       },
       { actor: worker, event: "train-progress" },
@@ -252,7 +255,13 @@ export async function propagateTrainOutcome(
       return;
     case "pending":
     case "verified":
-      await propagateProgress(sql, saved, outcome, persistBatch);
+      // Neither progress outcome changes which batches are on the train.
+      await propagateProgress(
+        sql,
+        { trainId: saved.id, members: activeBefore },
+        outcome,
+        persistBatch,
+      );
       return;
     case "ci-failed":
       await propagateCiFailed(
