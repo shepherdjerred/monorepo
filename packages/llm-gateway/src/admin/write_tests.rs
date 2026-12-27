@@ -179,3 +179,28 @@ async fn budgets_report_their_standing_and_can_be_deleted() -> TestResult {
     assert_eq!(left, json!([]));
     Ok(())
 }
+
+#[tokio::test]
+async fn only_subscription_hosts_can_be_passed_through() -> TestResult {
+    let admin = Admin::new()?;
+    let path = "/connect-passthrough";
+    for body in [
+        json!({"host": "example.com", "reason": "typo"}),
+        json!({"host": "api2.cursor.sh", "reason": " "}),
+    ] {
+        assert_eq!(admin.send("PUT", path, body).await?.0, 400);
+    }
+    for reason in ["pinning", "wire format"] {
+        let body = json!({"host": "API2.cursor.sh:443", "reason": reason});
+        assert_eq!(admin.send("PUT", path, body).await?.0, 200);
+    }
+    let (_, hosts) = admin.send("GET", path, Value::Null).await?;
+    assert_eq!(hosts.as_array().map(Vec::len), Some(1));
+    assert_eq!(hosts[0]["host"], "api2.cursor.sh");
+    assert_eq!(hosts[0]["reason"], "wire format");
+    for status in [200, 404] {
+        let path = format!("{path}/api2.cursor.sh");
+        assert_eq!(admin.send("DELETE", &path, Value::Null).await?.0, status);
+    }
+    Ok(())
+}

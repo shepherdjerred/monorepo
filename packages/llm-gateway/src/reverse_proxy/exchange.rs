@@ -196,7 +196,7 @@ impl Exchange {
             timer: self.turn.timer,
             request_headers: sanitize_headers_for_capture(&self.headers),
             response_headers: HashMap::new(),
-            request_body: self.inbound.into_json(),
+            request: self.inbound.into_archive(),
             submitted_usage: self.turn.submitted_usage,
             admission: self.decision.admission,
             content_type: None,
@@ -246,7 +246,7 @@ impl Exchange {
         recorded.content_type.clone_from(&content_type);
         recorded.content_encoding = content_encoding;
         if let Some(request) = &served.translated {
-            recorded.request_body = request.body.clone();
+            recorded.request.0 = request.body.clone();
         }
         let (tx, rx) = oneshot::channel::<TeeCapture>();
         let client_status = record_when_done(&lifecycle, recorded, rx);

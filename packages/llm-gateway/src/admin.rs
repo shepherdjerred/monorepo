@@ -24,7 +24,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use chrono::Utc;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -34,6 +34,7 @@ mod batch;
 mod budgets;
 mod finance;
 mod keys;
+mod passthrough;
 pub(crate) mod reports;
 use batch::{
     list_unresolved_batches, reconcile_anthropic_batches, reconcile_anthropic_batches_scoped,
@@ -177,6 +178,11 @@ pub fn router(state: Arc<AdminState>) -> Router {
                 .put(upsert_kill_switch),
         )
         .route("/kill-switches/{id}", delete(delete_kill_switch))
+        .route(
+            "/connect-passthrough",
+            get(passthrough::list).put(passthrough::set),
+        )
+        .route("/connect-passthrough/{host}", delete(passthrough::delete))
         .route("/audit-log", get(audit::list_audit_log))
         .route(
             "/quotas",
@@ -337,10 +343,7 @@ async fn upsert_alias(
 }
 
 async fn delete_alias(State(state): State<Arc<AdminState>>, Path(alias): Path<String>) -> Response {
-    match state.store.delete_alias(&alias).await {
-        Ok(()) => (StatusCode::OK, Json(json!({ "deleted": alias }))).into_response(),
-        Err(err) => error_response(&err),
-    }
+    deleted(&alias, state.store.delete_alias(&alias).await)
 }
 
 async fn list_kill_switches(State(state): State<Arc<AdminState>>) -> Response {
@@ -376,7 +379,7 @@ async fn delete_kill_switch(
     deleted(id, state.ledger.delete_kill_switch(id).await)
 }
 
-fn deleted(id: Uuid, outcome: Result<(), GatewayError>) -> Response {
+fn deleted(id: impl Serialize, outcome: Result<(), GatewayError>) -> Response {
     match outcome {
         Ok(()) => (StatusCode::OK, Json(json!({ "deleted": id }))).into_response(),
         Err(err) => error_response(&err),

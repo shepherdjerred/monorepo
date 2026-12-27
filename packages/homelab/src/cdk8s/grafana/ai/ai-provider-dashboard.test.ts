@@ -60,7 +60,7 @@ describe("AI Provider Health Grafana dashboard", () => {
       metricsSource.matchAll(/registry\.register\(\s*"([^"]+)"/gu),
       (match) => match[1] ?? "",
     );
-    expect(emittedBases).toHaveLength(13);
+    expect(emittedBases).toHaveLength(14);
 
     const built = DashboardSchema.parse(createAiProviderDashboard());
     const allExprs = built.panels.flatMap((panel) =>

@@ -1313,6 +1313,7 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "webpki-roots 1.0.12",
+ "x509-parser",
 ]
 
 [[package]]

@@ -1,8 +1,7 @@
 use crate::parsers::{
     HttpExchange, ParsedExchange, SubscriptionTurnInput, build_subscription_turn,
-    codex::extract_responses_usage, header_ci, is_sse_response, maybe_decompress_body,
-    parse_json_or_null, parse_sse_json_events, parse_timestamp_str, sse_events_to_json_array,
-    strip_query,
+    codex::extract_responses_usage, header_ci, is_sse_response, parse_json_or_null,
+    parse_sse_json_events, parse_timestamp_str, sse_events_to_json_array, strip_query,
 };
 use crate::types::{
     GROK_USAGE_SOURCE_CLI, GatewayError, NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow,
@@ -19,8 +18,8 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     let path = strip_query(exchange.path);
 
     if exchange.method.eq_ignore_ascii_case("GET") && path == "/v1/settings" {
-        let resp_bytes = maybe_decompress_body(exchange.response_headers, exchange.response_body);
-        let json = parse_json_or_null(&resp_bytes);
+        let resp_bytes = exchange.response_body;
+        let json = parse_json_or_null(resp_bytes);
         let plan_tier = json
             .get("subscription_tier_display")
             .or_else(|| json.get("subscription_tier"))
@@ -58,19 +57,19 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     }
 
     if exchange.method.eq_ignore_ascii_case("POST") && path == "/v1/responses" {
-        let req_bytes = maybe_decompress_body(exchange.request_headers, exchange.request_body);
-        let req_json = parse_json_or_null(&req_bytes);
+        let req_bytes = exchange.request_body;
+        let req_json = parse_json_or_null(req_bytes);
         let req_model = req_json
             .get("model")
             .and_then(|v| v.as_str())
             .map(str::to_owned);
 
-        let resp_bytes = maybe_decompress_body(exchange.response_headers, exchange.response_body);
+        let resp_bytes = exchange.response_body;
         let mut response_model: Option<String> = None;
         let mut usage = NormalizedUsage::default();
 
-        let resp_json = if is_sse_response(exchange.response_headers, &resp_bytes) {
-            let events = parse_sse_json_events(&resp_bytes);
+        let resp_json = if is_sse_response(exchange.response_headers, resp_bytes) {
+            let events = parse_sse_json_events(resp_bytes);
             for (ev_name, payload) in &events {
                 let kind = payload
                     .get("type")
@@ -87,9 +86,9 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
                     }
                 }
             }
-            sse_events_to_json_array(&events)
+            sse_events_to_json_array(events)
         } else {
-            let json = parse_json_or_null(&resp_bytes);
+            let json = parse_json_or_null(resp_bytes);
             if let Some(m) = json.get("model").and_then(|v| v.as_str()) {
                 response_model = Some(m.to_owned());
             }

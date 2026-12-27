@@ -1,5 +1,6 @@
 //! Bounds on label values taken from requests.
 
+use crate::types::passthrough::UnrecordedReason;
 use prometheus_client::encoding::EncodeLabelSet;
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
@@ -30,6 +31,18 @@ pub struct TokenLabels {
     pub token_type: String,
 }
 
+impl TokenLabels {
+    pub(super) fn new(turn: &TurnDimensionLabels, token_type: &str) -> Self {
+        Self {
+            provider: turn.provider.clone(),
+            model: turn.model.clone(),
+            billing_mode: turn.billing_mode.clone(),
+            caller: turn.caller.clone(),
+            token_type: token_type.to_owned(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 pub struct QuotaLabels {
     pub provider: String,
@@ -57,6 +70,21 @@ pub struct TierLabels {
     pub provider: String,
     pub model: String,
     pub tier: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct UnrecordedTunnelLabels {
+    pub host: String,
+    pub reason: String,
+}
+
+impl UnrecordedTunnelLabels {
+    pub fn new(host: &str, reason: UnrecordedReason) -> Self {
+        Self {
+            host: host.to_owned(),
+            reason: reason.as_str().to_owned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]

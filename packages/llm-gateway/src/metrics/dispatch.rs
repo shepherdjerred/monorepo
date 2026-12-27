@@ -1,8 +1,37 @@
-use super::TelemetryEvent;
 use crate::archive::ArchiveClient;
 use crate::otel::OtlpTraceExporter;
-use crate::types::GatewayStore;
+use crate::types::{CapturedTurn, GatewayStore, QuotaSnapshot};
 use std::sync::Arc;
+use tokio::sync::{OwnedSemaphorePermit, mpsc};
+use tokio_util::sync::CancellationToken;
+
+#[derive(Debug, Clone)]
+pub enum TelemetryEvent {
+    Turn(Box<CapturedTurn>),
+    Quota(QuotaSnapshot),
+}
+
+/// An event, with its share of the memory for bodies.
+pub(super) type QueuedEvent = (TelemetryEvent, Option<OwnedSemaphorePermit>);
+
+/// Write out events until all senders are gone, or until `finish` and the queue is empty.
+pub(super) async fn dispatch_queued(
+    mut receiver: mpsc::Receiver<QueuedEvent>,
+    finish: CancellationToken,
+    store: Arc<dyn GatewayStore>,
+    archive: ArchiveClient,
+    otlp: OtlpTraceExporter,
+) {
+    loop {
+        tokio::select! {
+            event = receiver.recv() => {
+                let Some((event, _held)) = event else { break };
+                dispatch_event(&store, &archive, &otlp, event).await;
+            }
+            () = finish.cancelled(), if !receiver.is_closed() => receiver.close(),
+        }
+    }
+}
 
 pub(super) async fn dispatch_event(
     store: &Arc<dyn GatewayStore>,

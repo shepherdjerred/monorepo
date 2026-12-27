@@ -157,16 +157,24 @@ impl ArchiveClient {
             usage: &turn.usage,
             request_headers: redact_headers(&turn.request_headers, secrets),
             response_headers: redact_headers(&turn.response_headers, secrets),
-            request_body: redact_json(&turn.request_body, secrets),
-            response_body: redact_json(&turn.response_body, secrets),
+            request_body: Value::Null,
+            response_body: Value::Null,
             started_at: turn.started_at,
             ended_at: turn.ended_at,
         };
 
-        match serde_json::to_value(&envelope) {
+        let mut envelope = match serde_json::to_value(&envelope) {
             Ok(val) => redact_json(&val, secrets),
             Err(_) => Value::Object(serde_json::Map::new()),
+        };
+        // Bodies can be large, so they are copied only once.
+        for (field, body) in [
+            ("requestBody", &turn.request_body),
+            ("responseBody", &turn.response_body),
+        ] {
+            envelope[field] = redact_json(body, secrets);
         }
+        envelope
     }
 
     pub async fn archive_turn(
@@ -177,12 +185,14 @@ impl ArchiveClient {
         let json_bytes = serde_json::to_vec(&envelope).map_err(|err| {
             GatewayError::Internal(format!("failed to serialize archive envelope: {err}"))
         })?;
+        drop(envelope);
         let uncompressed_bytes = i64::try_from(json_bytes.len()).unwrap_or(i64::MAX);
 
         let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
         encoder.write_all(&json_bytes).map_err(|err| {
             GatewayError::Internal(format!("failed to gzip archive envelope: {err}"))
         })?;
+        drop(json_bytes);
         let compressed = encoder.finish().map_err(|err| {
             GatewayError::Internal(format!("failed to finish gzip archive envelope: {err}"))
         })?;

@@ -1,21 +1,94 @@
 //! A client's request body: the model it names, how to rename it, and what it says about usage.
 
-use super::audio_length;
 use super::multipart::{FormIndex, is_multipart};
 use super::operation::Operation;
+use super::{MAX_REQUEST_BODY_BYTES, audio_length};
+use crate::body_scan::json_memory::{MAX_STRUCTURE_BYTES, structure_bytes};
 use crate::types::{GatewayError, NormalizedUsage};
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::http::HeaderMap;
 use serde_json::Value;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+
+/// Memory for the parsed requests of all clients, besides their text.
+const REQUEST_MEMORY_KIB: usize = 64 * 1024;
+/// Requests that need at most this have room of their own, so a few large ones cannot hold them up.
+const SMALL_STRUCTURE_BYTES: usize = 64 * 1024;
+/// Enough for 512 of the largest small requests at once.
+const SMALL_REQUEST_MEMORY_KIB: usize = 32 * 1024;
+const REQUEST_MEMORY_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Requests stay parsed until they are archived, so what they take together has a limit.
+#[derive(Clone)]
+pub(crate) struct RequestMemory {
+    large: Arc<Semaphore>,
+    small: Arc<Semaphore>,
+}
+
+impl Default for RequestMemory {
+    fn default() -> Self {
+        Self {
+            large: Arc::new(Semaphore::new(REQUEST_MEMORY_KIB)),
+            small: Arc::new(Semaphore::new(SMALL_REQUEST_MEMORY_KIB)),
+        }
+    }
+}
+
+impl RequestMemory {
+    /// The body of a batch request, with the room to parse it.
+    pub(super) async fn read_batch(
+        &self,
+        body: Body,
+    ) -> Result<(Bytes, Option<OwnedSemaphorePermit>), GatewayError> {
+        let bytes = axum::body::to_bytes(body, MAX_REQUEST_BODY_BYTES)
+            .await
+            .map_err(|_| {
+                GatewayError::BadRequest("failed to read Anthropic batch request body".to_owned())
+            })?;
+        let held = self.hold(&bytes).await?;
+        Ok((bytes, held))
+    }
+
+    /// Room to parse `bytes`, waiting for other requests to finish if there is none.
+    async fn hold(&self, bytes: &[u8]) -> Result<Option<OwnedSemaphorePermit>, GatewayError> {
+        let structure = structure_bytes(bytes);
+        if structure > MAX_STRUCTURE_BYTES {
+            return Err(GatewayError::BadRequest(
+                "the request has too many JSON values".to_owned(),
+            ));
+        }
+        let memory = if structure <= SMALL_STRUCTURE_BYTES {
+            &self.small
+        } else {
+            &self.large
+        };
+        let kib = u32::try_from(structure.div_ceil(1024)).unwrap_or(u32::MAX);
+        let room = Arc::clone(memory).acquire_many_owned(kib);
+        match tokio::time::timeout(REQUEST_MEMORY_TIMEOUT, room).await {
+            Ok(held) => Ok(held.ok()),
+            Err(_) => Err(GatewayError::RateLimited(
+                "the gateway is busy with other requests; try again".to_owned(),
+            )),
+        }
+    }
+}
 
 pub(super) struct InboundBody {
+    /// Has to outlive the parsed request.
+    memory: Option<OwnedSemaphorePermit>,
     bytes: Bytes,
     json: Option<Value>,
     form: Option<FormIndex>,
 }
 
 impl InboundBody {
-    pub(super) fn parse(headers: &HeaderMap, bytes: Bytes) -> Result<Self, GatewayError> {
+    pub(super) async fn parse(
+        headers: &HeaderMap,
+        bytes: Bytes,
+        memory: &RequestMemory,
+    ) -> Result<Self, GatewayError> {
         let content_type = headers
             .get("content-type")
             .and_then(|v| v.to_str().ok())
@@ -26,12 +99,18 @@ impl InboundBody {
         } else {
             None
         };
-        let json = if is_multipart {
-            None
+        let (memory, json) = if !is_multipart && is_json(content_type, &bytes) {
+            let held = memory.hold(&bytes).await?;
+            (held, serde_json::from_slice(&bytes).ok())
         } else {
-            parse_json(content_type, &bytes)
+            (None, None)
         };
-        Ok(Self { bytes, json, form })
+        Ok(Self {
+            memory,
+            bytes,
+            json,
+            form,
+        })
     }
 
     pub(super) fn model(&self) -> Option<&str> {
@@ -99,9 +178,9 @@ impl InboundBody {
         self.json.as_ref()
     }
 
-    /// The JSON to archive.
-    pub(super) fn into_json(self) -> Value {
-        self.json.unwrap_or(Value::Null)
+    /// The JSON to archive, with its share of the memory.
+    pub(super) fn into_archive(self) -> (Value, Option<OwnedSemaphorePermit>) {
+        (self.json.unwrap_or(Value::Null), self.memory)
     }
 
     /// Whether the request refers to something only the provider it was written for has stored.
@@ -114,23 +193,53 @@ impl InboundBody {
     }
 }
 
-fn parse_json(content_type: &str, bytes: &[u8]) -> Option<Value> {
+fn is_json(content_type: &str, bytes: &[u8]) -> bool {
     let looks_like_object = bytes
         .iter()
         .find(|b| !b.is_ascii_whitespace())
         .is_some_and(|b| *b == b'{');
-    if !looks_like_object && !content_type.to_ascii_lowercase().contains("json") {
-        return None;
-    }
-    serde_json::from_slice(bytes).ok()
+    looks_like_object || content_type.to_ascii_lowercase().contains("json")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_renamed_model_leaves_the_rest_of_the_request_as_it_was() -> Result<(), GatewayError> {
+    #[tokio::test]
+    async fn a_request_waits_for_room_and_a_dense_one_is_refused() -> Result<(), GatewayError> {
+        let memory = RequestMemory::default();
+        let dense = |objects| Body::from(format!("[{}0]", r#"{"":0},"#.repeat(objects)));
+        let refused = memory.read_batch(dense(100_000)).await;
+        assert!(matches!(refused, Err(GatewayError::BadRequest(_))));
+
+        let first = memory.read_batch(dense(60_000)).await?;
+        let second = memory.read_batch(dense(60_000)).await?;
+        let third = memory.read_batch(dense(60_000));
+        tokio::pin!(third);
+        let waited = tokio::time::timeout(Duration::from_millis(50), &mut third).await;
+        assert!(waited.is_err());
+        // One held room and the other is queued for it, but a small request passes both.
+        let small = async || {
+            let read = memory.read_batch(dense(129));
+            tokio::time::timeout(Duration::from_millis(50), read).await
+        };
+        let mut held = Vec::new();
+        while let Ok(read) = small().await {
+            held.push(read?);
+        }
+        // Small requests have a limit too, which they share only with each other.
+        assert_eq!(held.len(), 512);
+        held.pop();
+        assert!(small().await.is_ok());
+        drop(first);
+        third.await?;
+        drop(second);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_renamed_model_leaves_the_rest_of_the_request_as_it_was() -> Result<(), GatewayError>
+    {
         let request = |model: &str| {
             format!(
                 r#"{{"schema":{{"reasoning":{{}},"answer":{{}}}},"model":"{model}","b":1,"a":2}}"#
@@ -141,7 +250,8 @@ mod tests {
             "content-type",
             axum::http::HeaderValue::from_static("application/json"),
         );
-        let mut body = InboundBody::parse(&headers, request("fast").into())?;
+        let mut body =
+            InboundBody::parse(&headers, request("fast").into(), &RequestMemory::default()).await?;
         body.rename_model("gpt-6-luna");
         assert_eq!(body.bytes(), request("gpt-6-luna"));
         Ok(())
