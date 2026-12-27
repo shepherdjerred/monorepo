@@ -10,7 +10,7 @@
       },
       "labels": {
         "path": "movie.labels.json",
-        "sha256": "d4eb544bd6883fd5d881e4044468be15b3be1457f7379dac23bcfe2a8c4ad9ab"
+        "sha256": "bd95cb9c221a1c7f1f2800ae758a52aad400b0e04a5fb14e2ba5af135e399641"
       },
       "provenance": {
         "kind": "synthetic",
