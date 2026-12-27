@@ -1188,6 +1188,11 @@
         "scripts/lib/run.ts"
       ]
     },
+    "//#check-flyway-migrations": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"],
+      "inputs": ["scripts/checks/flyway/**", "scripts/lib/run.ts"]
+    },
     // Names the Python scripts with no extension, as //#ruff does.
     "//#pyright": {
       "inputs": [

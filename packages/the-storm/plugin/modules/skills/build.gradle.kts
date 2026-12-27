@@ -14,3 +14,10 @@ dependencies {
   implementation(project(":towns"))
   implementation(project(":tracks"))
 }
+
+tasks.test {
+  inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/skills.yml"))
+      .withPropertyName("shippedConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+}

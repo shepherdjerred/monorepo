@@ -32,3 +32,25 @@ dependencies {
   // Shopkeeper dialogue buttons open ServerShops catalogs directly.
   implementation(project(":shops"))
 }
+
+tasks.test {
+  inputs
+      .files(
+          rootProject.file("../server/owned/plugins/TheStorm/npcs.yml"),
+          rootProject.file("../server/owned/plugins/TheStorm/npcs-presentation.yml"),
+          rootProject.file("../server/owned/plugins/TheStorm/npcs-ambience.yml"),
+          rootProject.file("../server/owned/plugins/TheStorm/npcs-professions.yml"),
+          rootProject.file("../server/owned/plugins/TheStorm/parcels.yml"),
+          rootProject.file("../server/owned/plugins/Citizens/config.yml"),
+      )
+      .withPropertyName("shippedConfigs")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+      .dir(rootProject.file("../server/owned/plugins/TheStorm/npcs"))
+      .withPropertyName("shippedNpcData")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
+      .dir(rootProject.file("../server/owned/plugins/TheStorm/shops"))
+      .withPropertyName("shippedShopsData")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+}

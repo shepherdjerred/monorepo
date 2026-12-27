@@ -64,6 +64,7 @@ export const VERIFY_TASKS = [
   "ruff",
   "pyright",
   "check-prisma-schemas",
+  "check-flyway-migrations",
   "tunnel-dns-coverage",
   "check:talos",
   "lint:helm",

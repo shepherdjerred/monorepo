@@ -6,15 +6,12 @@ import com.shepherdjerred.thestorm.chat.app.ChatAuthor;
 import com.shepherdjerred.thestorm.chat.app.ChatLine;
 import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
-import com.shepherdjerred.thestorm.core.config.Problem;
-import com.shepherdjerred.thestorm.core.config.StrictYaml;
+import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.moderation.StaffWarningAlerts;
-import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
-import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -448,14 +445,8 @@ final class DiscordRelayTest {
   }
 
   @Test
-  void rendersTheShippedTicketDm() throws Exception {
-    var shipped =
-        switch (StrictYaml.parse(
-            "discord.yml", Files.readString(DiscordConfigTest.SHIPPED), DiscordConfig.class)) {
-          case Result.Ok<DiscordConfig, List<Problem>>(var value) -> value;
-          case Result.Err<DiscordConfig, List<Problem>>(var problems) ->
-              throw new AssertionError(problems.toString());
-        };
+  void rendersTheShippedTicketDm() {
+    var shipped = ConfigFiles.load(DiscordConfigTest.SHIPPED, DiscordConfig.class);
     var shippedRelay =
         new DiscordRelay(
             shipped,

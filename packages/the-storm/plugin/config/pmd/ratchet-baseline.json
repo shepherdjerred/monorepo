@@ -202,9 +202,6 @@
     "modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockCommands.java": 1,
     "modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/TownsPaper.java": 1
   },
-  "ProcessingError": {
-    "modules/discord/src/test/java/com/shepherdjerred/thestorm/discord/app/DiscordRelayTest.java": 1
-  },
   "RecordComponentCount": {
     "../client/src/main/java/com/shepherdjerred/thestorm/client/wire/DuelMarker.java": 1,
     "bridge/src/main/java/com/shepherdjerred/mcbridge/BridgeRoutes.java": 1,
