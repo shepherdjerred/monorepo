@@ -25,6 +25,10 @@ import {
   type HostVitalsSampler,
 } from "./daemon/heartbeat-batch.ts";
 import { syncLocalPlansIfSupported } from "./daemon/plans-sync.ts";
+import {
+  syncMainRepoIfDue,
+  type MainRepoSyncResult,
+} from "./daemon/repo-sync.ts";
 import { readUsageSessionRecords } from "./daemon/usage-sessions.ts";
 import { deliverPendingWakeupsIfSupported } from "./daemon/wakeups-delivery.ts";
 import {
@@ -61,6 +65,13 @@ export type AgentDaemonDeps = {
   readonly now?: (() => Date) | undefined;
   readonly gitProbe?: GitWorktreeProbe | null | undefined;
   readonly sampleVitals?: HostVitalsSampler | null | undefined;
+  readonly syncMainRepo?:
+    | ((
+        lastSyncedAt: string | undefined,
+        now: Date,
+      ) => Promise<MainRepoSyncResult>)
+    | null
+    | undefined;
 };
 
 export type AgentDaemonTickReport = {
@@ -102,6 +113,33 @@ function tryMachineId(host: string): string {
     return normalizeMachineId(host);
   } catch {
     return "unknown";
+  }
+}
+
+async function runMainRepoSyncStep(params: {
+  readonly syncMainRepo: AgentDaemonDeps["syncMainRepo"];
+  readonly previousSyncedAt: string | undefined;
+  readonly now: Date;
+  readonly warnings: string[];
+}): Promise<string | undefined> {
+  if (params.syncMainRepo === null) return params.previousSyncedAt;
+  try {
+    const syncResult =
+      params.syncMainRepo === undefined
+        ? await syncMainRepoIfDue({
+            lastSyncedAt: params.previousSyncedAt,
+            now: params.now,
+          })
+        : await params.syncMainRepo(params.previousSyncedAt, params.now);
+    if (syncResult.status === "error" && syncResult.detail !== undefined) {
+      params.warnings.push(`Main repo sync failed: ${syncResult.detail}`);
+    }
+    return syncResult.lastSyncedAt;
+  } catch (error: unknown) {
+    params.warnings.push(
+      `Main repo sync failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return params.previousSyncedAt;
   }
 }
 
@@ -206,11 +244,19 @@ export async function runAgentDaemonOnce(
       warnings,
     });
 
+  const lastMainRepoSyncAt = await runMainRepoSyncStep({
+    syncMainRepo: deps.syncMainRepo,
+    previousSyncedAt: previous?.lastMainRepoSyncAt,
+    now: observedDate,
+    warnings,
+  });
+
   await persistDaemonState({
     filePath: paths.daemonStateFile,
     observedAt,
     liveTerminals: nextSnapshots,
     uploadedPlans,
+    lastMainRepoSyncAt,
     warnings,
   });
 
