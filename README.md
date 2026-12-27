@@ -43,6 +43,14 @@ bun run verify                  # exhaustive whole-repo gate — what CI runs
 locally only to reproduce a CI failure or when changing the verification
 machinery itself.
 
+For `verify`, a change to `.mise.toml` or `mise.lock` still selects all workspaces.
+Turbo hashes shared tools and new pins globally. Gradle, chezmoi and the forum's
+PHP tools have separate hashes for their consumers. `scripts/ci/verify/toolchain.ts`
+computes them from the current checkout and removes its temporary Turbo config
+on exit. Standalone Turbo commands keep hashing the whole `.mise.toml`.
+When adding a consumer, including one behind a script, declare its tool hash
+in the task's `env` and update the consumer check in that script.
+
 The three root shard checks (`prettier-root`, `line-endings-root`, and
 `large-files-root`) get a semantic Git-input fingerprint from `verify.ts` before
 Turbo calculates their cache keys. This preserves staged content, tracked file

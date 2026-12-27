@@ -15,6 +15,12 @@ export const UNDECLARED_READERS: readonly {
   readonly readers: readonly string[];
 }[] = [
   {
+    // Verify scopes these toolchain inputs by hash, so they no longer
+    // automatically select every workspace via globalDependencies.
+    input: "{.mise.toml,mise.lock}",
+    readers: [EVERY_WORKSPACE],
+  },
+  {
     // The shared theme's title consistency test reads player pages. The docs
     // already depend on the theme, so the reverse edge would create a cycle.
     input: "packages/ts-mc-docs/src/content/docs/",

@@ -3,6 +3,8 @@
   // Root-level files whose change must invalidate every task hash.
   // (Root package.json, turbo.json, and bun.lock are always hashed by turbo.)
   "globalDependencies": [
+    // Standalone Turbo calls always hash the whole file. Only verify, which
+    // supplies freshly computed shared and per-tool hashes, replaces this.
     ".mise.toml",
     "global.json",
     "bunfig.toml",
@@ -682,6 +684,7 @@
     "//#gitleaks": {
       "env": ["CI_COMMIT_SHA", "CI_CHANGED_BASE"],
       "inputs": [
+        ".mise.toml",
         "scripts/ci/gitleaks.ts",
         "**/*",
         ".gitleaks.toml",

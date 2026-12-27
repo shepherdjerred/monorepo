@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod";
+import { verifyToolchain } from "./ci/verify/toolchain.ts";
 import { rootCheckEnvironment } from "./ci/root-check-inputs.ts";
 import { undeclaredReaderFilters } from "./ci/undeclared-readers.ts";
 import { type Check, runVerifySteps, waitForChild } from "./ci/verify/steps.ts";
@@ -337,6 +338,7 @@ async function verifyGraphAndInputs(
   const previousSummaries = await listTurboSummaryFiles(rootDirectory).catch(
     () => new Set<string>(),
   );
+  await using toolchain = await verifyToolchain(rootDirectory);
   const turbo = Bun.spawn(
     [
       "bun",
@@ -345,6 +347,7 @@ async function verifyGraphAndInputs(
       "turbo",
       "run",
       ...VERIFY_TASKS,
+      toolchain.configArgument,
       ...verifyContinueFlag(forwardedArgs, environment),
       // The CI verify pod has a 12-CPU limit. Most tasks are short lint,
       // typecheck and root checks that queued behind long test suites at
@@ -369,6 +372,7 @@ async function verifyGraphAndInputs(
       stderr: "inherit",
       env: {
         ...(await rootCheckEnvironment(environment)),
+        ...toolchain.environment,
         CI_VITEST_MAX_WORKERS:
           environment["CI_VITEST_MAX_WORKERS"] ??
           String(VERIFY_VITEST_MAX_WORKERS),
@@ -397,7 +401,7 @@ async function verifyGraphAndInputs(
     affectedFilters.length > 0
       ? environment["CI_CHANGED_BASE"]?.trim()
       : undefined;
-  return check(
+  return await check(
     unhashedReadsCommand({
       summaryFile:
         summaryName === undefined

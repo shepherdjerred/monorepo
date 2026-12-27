@@ -50,6 +50,8 @@
     },
     "test": {
       "inputs": [
+        "$TURBO_ROOT$/mise.lock",
+        "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/ci/scripts/**",
@@ -171,6 +173,10 @@
       "passThroughEnv": ["MISE_DATA_DIR"],
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
+        // Renovate extraction and toolchain tests read raw pins and config.
+        "$TURBO_ROOT$/.mise.toml",
+        "$TURBO_ROOT$/mise.lock",
+        "$TURBO_ROOT$/turbo.json",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
