@@ -26,6 +26,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/orange'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/orange packages/agent-identity packages/analytics-client packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/llm-models packages/llm-observability packages/llm-runtime packages/loaded packages/s3-signed-request ./
 RUN cd packages/orange && bun run generate && bun run build
 

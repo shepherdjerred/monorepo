@@ -1,13 +1,12 @@
+import "./platform/report-errors.ts";
 import { State } from "@shepherdjerred/console-ui";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createConsoleQueryClient } from "@shepherdjerred/console-client";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  initConsoleBrowserErrors,
-  reportCaughtConsoleError,
-} from "@shepherdjerred/console-client/error-reporting";
+import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 
 import { registry } from "./modules.ts";
 import { RegistryProvider } from "./platform/registry.tsx";
@@ -16,15 +15,7 @@ import { trpcClient, TRPCProvider } from "./trpc.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "#styles/globals.css";
 
-initConsoleBrowserErrors({
-  service: "hub",
-  production: import.meta.env.PROD,
-  release: import.meta.env["VITE_RELEASE"],
-  hostname: location.hostname,
-});
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 15_000 } },
-});
+const queryClient = createConsoleQueryClient();
 const router = createHubRouter();
 const root = document.querySelector("#root");
 if (root === null) throw new Error("Missing #root element");

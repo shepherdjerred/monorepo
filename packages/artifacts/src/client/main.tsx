@@ -1,4 +1,5 @@
 import "./zod-config.ts";
+import "./report-errors.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "katex/dist/katex.min.css";
 import "./styles/base.css";
@@ -16,10 +17,7 @@ import {
   createConsoleQueryClient,
   createConsoleTRPCClient,
 } from "@shepherdjerred/console-client";
-import {
-  initConsoleBrowserErrors,
-  reportCaughtConsoleError,
-} from "@shepherdjerred/console-client/error-reporting";
+import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 import type { AppRouter } from "@shepherdjerred/artifacts/contract";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
@@ -29,12 +27,6 @@ import { createAppRouter } from "./app.tsx";
 import { TRPCProvider } from "./data/api.ts";
 import { installCommentCursor } from "./lib/pin-shape.ts";
 
-initConsoleBrowserErrors({
-  service: "artifacts",
-  hostname: location.hostname,
-  production: String(import.meta.env["PROD"]) === "true",
-  release: import.meta.env["VITE_RELEASE"],
-});
 installCommentCursor();
 
 const root = document.querySelector("#root");

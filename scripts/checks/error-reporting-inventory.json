@@ -10,7 +10,7 @@
       "browser": {
         "kind": "project",
         "project": "delivery",
-        "source": "packages/delivery/src/client/main.tsx"
+        "source": "packages/delivery/src/client/report-errors.ts"
       },
       "background-work": {
         "kind": "unverified",
@@ -149,7 +149,7 @@
       "browser": {
         "kind": "project",
         "project": "better-skill-capped",
-        "source": "packages/better-skill-capped/src/main.tsx"
+        "source": "packages/better-skill-capped/src/report-errors.ts"
       },
       "published-site": {
         "kind": "unverified",
@@ -328,7 +328,7 @@
       "browser": {
         "kind": "project",
         "project": "tracker",
-        "source": "packages/tracker/src/client/main.tsx"
+        "source": "packages/tracker/src/client/report-errors.ts"
       },
       "event-streams": {
         "kind": "unverified",
@@ -409,12 +409,12 @@
       "browser": {
         "kind": "project",
         "project": "hub",
-        "source": "packages/alert-dashboard/src/client/main.tsx"
+        "source": "packages/alert-dashboard/src/client/platform/report-errors.ts"
       },
       "promotion-browser": {
         "kind": "project",
         "project": "hub",
-        "source": "packages/alert-dashboard/src/client/promotion/main.tsx"
+        "source": "packages/alert-dashboard/src/client/platform/report-errors.ts"
       },
       "reconciliation-workers": {
         "kind": "unverified",
@@ -462,7 +462,7 @@
       "browser": {
         "kind": "project",
         "project": "golink",
-        "source": "packages/golink/src/client/main.tsx"
+        "source": "packages/golink/src/client/report-errors.ts"
       },
       "kubernetes-discovery": {
         "kind": "unverified",
@@ -499,7 +499,7 @@
       "browser": {
         "kind": "project",
         "project": "mail",
-        "source": "packages/mail/src/client/main.tsx"
+        "source": "packages/mail/src/client/report-errors.ts"
       },
       "smtp-and-relay": {
         "kind": "unverified",
@@ -518,7 +518,7 @@
       "browser": {
         "kind": "project",
         "project": "flags",
-        "source": "packages/flags/src/client/main.tsx"
+        "source": "packages/flags/src/client/report-errors.ts"
       },
       "evaluation-listener": {
         "kind": "unverified",
@@ -556,7 +556,7 @@
       "browser": {
         "kind": "project",
         "project": "feeds",
-        "source": "packages/feeds/src/client/main.tsx"
+        "source": "packages/feeds/src/client/report-errors.ts"
       },
       "reader-listener": {
         "kind": "unverified",
@@ -574,7 +574,7 @@
       },
       "browser": {
         "kind": "unverified",
-        "reason": "Source reporting is configured in packages/charts/client/main.tsx; deployed behavior remains unverified."
+        "reason": "Source reporting is configured in packages/charts/client/report-errors.ts; deployed behavior remains unverified."
       },
       "server-runtime": {
         "kind": "unverified",
@@ -592,7 +592,7 @@
       },
       "browser": {
         "kind": "unverified",
-        "reason": "Source reporting is configured in packages/ci-cache/client/main.tsx; deployed behavior remains unverified."
+        "reason": "Source reporting is configured in packages/ci-cache/client/report-errors.ts; deployed behavior remains unverified."
       },
       "server-runtime": {
         "kind": "unverified",
@@ -615,7 +615,7 @@
       "browser": {
         "kind": "project",
         "project": "artifacts",
-        "source": "packages/artifacts/src/client/main.tsx"
+        "source": "packages/artifacts/src/client/report-errors.ts"
       },
       "stream-and-maintenance": {
         "kind": "unverified",
@@ -634,7 +634,7 @@
       "browser": {
         "kind": "project",
         "project": "experiments",
-        "source": "packages/experiments/src/browser/standalone.tsx"
+        "source": "packages/experiments/src/browser/report-errors.ts"
       },
       "internal-listener": {
         "kind": "unverified",
@@ -653,7 +653,7 @@
       "browser": {
         "kind": "project",
         "project": "analytics",
-        "source": "packages/analytics/src/client/main.tsx"
+        "source": "packages/analytics/src/client/report-errors.ts"
       },
       "ingest-listener-and-site-seeding": {
         "kind": "unverified",
@@ -682,7 +682,7 @@
       "browser": {
         "kind": "project",
         "project": "test-engine",
-        "source": "packages/test-engine/src/client/main.tsx"
+        "source": "packages/test-engine/src/client/report-errors.ts"
       }
     }
   },

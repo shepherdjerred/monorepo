@@ -2747,7 +2747,6 @@
         "@fontsource/nunito": "^5.2.7",
         "@iconify-json/mdi": "^1.2.3",
         "@resvg/resvg-js": "^2.6.2",
-        "@sentry/browser": "^11.18.0",
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/text": "workspace:*",
         "@shikijs/twoslash": "^4.0.2",

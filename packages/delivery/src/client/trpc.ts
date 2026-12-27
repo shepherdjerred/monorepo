@@ -1,8 +1,10 @@
-import { QueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { z } from "zod";
-import { createConsoleTRPCClient } from "@shepherdjerred/console-client";
+import {
+  createConsoleQueryClient,
+  createConsoleTRPCClient,
+} from "@shepherdjerred/console-client";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 import { createChangeFeed } from "./change-feed.ts";
 
@@ -33,14 +35,11 @@ export function deliveryFailure(
 }
 
 /** The one query cache: the change feed invalidates it, routes prefetch into it. */
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 15_000,
-      retry: (failures, error) => {
-        const failure = deliveryFailure(error);
-        return failures < 1 && !(failure !== null && failure.status < 500);
-      },
+export const queryClient = createConsoleQueryClient({
+  queries: {
+    retry: (failures, error) => {
+      const failure = deliveryFailure(error);
+      return failures < 1 && !(failure !== null && failure.status < 500);
     },
   },
 });

@@ -67,6 +67,14 @@ reports uncaught exceptions and unhandled rejections, and the process still
 exits with status 1. `prepareBrowserError` (`./browser`) adds the route and
 drops noise from browser extensions.
 
+A caught failure in a page needs a helper from `./browser-failures`:
+
+- `createFailedRequestReporter()` reports a failed query or mutation once per
+  key and page load. It skips 4xx answers, cancelled requests and offline
+  readers. Consoles get it from `createConsoleQueryClient`.
+- `recoverFromStalePage(release)` reports `vite:preloadError`, which follows a
+  deploy, and reloads the page once per release and tab.
+
 Applications pass `ERRORS_DSN` (with `resolveErrorsDsn` falling back to legacy
 `BUGSINK_DSN`), `release`, and `environment` explicitly from their own bootstrap
 configuration. The new name wins when the two differ, and a blank value counts as
