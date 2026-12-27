@@ -606,6 +606,20 @@
         "scripts/lib/tracked-files.ts"
       ]
     },
+    // The verdict depends on the installed swift-format and on tracked paths,
+    // so like the other tree scanners it never caches and hashes only its own
+    // files.
+    "//#swift-format": {
+      "cache": false,
+      "passThroughEnv": ["DEVELOPER_DIR"],
+      "inputs": [
+        ".swift-format",
+        "ci/scripts/swiftlint/pins.json",
+        "scripts/tools/swift-format/**",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts"
+      ]
+    },
     // Reads every tracked Cargo.toml and package.json, so like the other tree
     // scanners it never caches and hashes only its own files.
     "//#check-rust-lints": {

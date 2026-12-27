@@ -33,6 +33,7 @@ export const VERIFY_TASKS = [
   "check-shell-strict-mode",
   "hadolint",
   "golangci-fmt",
+  "swift-format",
   "check-rust-lints",
   "knip",
   "gitleaks",

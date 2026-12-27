@@ -19,6 +19,7 @@ import {
 } from "../../tools/shellcheck.ts";
 import { isFishIndentTarget, isShfmtTarget } from "../../tools/shfmt.ts";
 import { isGoFormatCandidate } from "../../tools/golangci-fmt.ts";
+import { isSwiftFormatCandidate } from "../../lib/tracked-files.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import {
@@ -245,12 +246,14 @@ export const TOOLS: readonly Tool[] = [
   workspaceTool("go vet", "lint", ["go"], /\bgo vet\b/u),
   workspaceTool("rustfmt", "format", ["rust"], /\bcargo fmt\b.*--check\b/u),
   workspaceTool("clippy", "lint", ["rust"], /\bcargo clippy\b/u),
-  workspaceTool(
-    "swift-format",
-    "format",
-    ["swift"],
-    /\bswift[ -]format lint\b/u,
-  ),
+  {
+    // Every tracked Swift file against the root `.swift-format`.
+    name: "swift-format",
+    aspect: "format",
+    types: ["swift"],
+    rootScript: "swift-format",
+    reaches: (path) => isSwiftFormatCandidate(path),
+  },
   workspaceTool("SwiftLint", "lint", ["swift"], /\bswiftlint lint\b/u),
   workspaceTool("CSharpier", "format", ["csharp"], /\bcsharpier check\b/u),
   workspaceTool(
