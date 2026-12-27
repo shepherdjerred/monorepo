@@ -62,6 +62,11 @@ function fakeBucket() {
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
+const serving =
+  (answer: Uint8Array, status = 200) =>
+  () =>
+    Promise.resolve(new Response(Buffer.from(answer), { status }));
+
 describe("immutable release objects", () => {
   test("uploads once with the immutable cache policy and reads it back", async () => {
     const { bucket, objects } = fakeBucket();
@@ -148,7 +153,8 @@ describe("channel manifest concurrency", () => {
         expectedETag: first?.etag ?? null,
       }),
     ).rejects.toThrow(/changed during publication/);
-    expect((await readObject(bucket, key))?.body).toEqual(bytes("two"));
+    const latest = await readObject(bucket, key);
+    expect(latest?.body).toEqual(bytes("two"));
   });
 
   test("the bucket itself refuses a stale precondition", async () => {
@@ -158,14 +164,15 @@ describe("channel manifest concurrency", () => {
       body: bytes("one"),
       expectedETag: null,
     });
-    const stale = (await readObject(bucket, key))?.etag ?? null;
+    const initial = await readObject(bucket, key);
+    const stale = initial?.etag ?? null;
     // Another publisher lands between our check and our write.
     const inner = bucket.fetcher;
     let raced = false;
     const racing: Bucket = {
       ...bucket,
       fetcher: async (request) => {
-        if (request.method === "PUT" && !raced) {
+        if (!raced && request.method === "PUT") {
           raced = true;
           objects.set(key, {
             body: bytes("raced"),
@@ -190,10 +197,6 @@ describe("channel manifest concurrency", () => {
 describe("public readback", () => {
   test("passes only for exactly the published bytes", async () => {
     const body = bytes("installer");
-    const serving =
-      (answer: Uint8Array, status = 200) =>
-      () =>
-        Promise.resolve(new Response(Buffer.from(answer), { status }));
     await expect(
       publicReadback("https://download.example.test/x", body, serving(body)),
     ).resolves.toBeUndefined();

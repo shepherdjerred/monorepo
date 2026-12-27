@@ -95,6 +95,7 @@ export const UNDECLARED_READERS: readonly {
       "@scout-for-lol/data",
       "@scout-for-lol/design-audit",
       "@scout-for-lol/design-system",
+      "@scout-for-lol/desktop",
       "@scout-for-lol/docs-site",
       "@scout-for-lol/domain",
       "@scout-for-lol/frontend",

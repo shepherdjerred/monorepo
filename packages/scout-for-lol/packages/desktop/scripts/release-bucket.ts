@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import {
   createSignedS3Request,
   type SignedS3RequestConfig,
-} from "../../../../s3-signed-request/src/index.ts";
+} from "@shepherdjerred/s3-signed-request";
 
 export const RELEASE_BUCKET = "scout-desktop";
 export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";

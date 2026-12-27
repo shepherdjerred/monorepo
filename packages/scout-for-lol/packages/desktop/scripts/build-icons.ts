@@ -3,11 +3,14 @@
 //   bun scripts/build-icons.ts
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const source = join(root, "../design-system/assets/brand/app-icon-512.png");
+const source = path.join(
+  root,
+  "../design-system/assets/brand/app-icon-512.png",
+);
 
 async function run(command: string[]): Promise<void> {
   const process = Bun.spawn(command, {
@@ -21,7 +24,7 @@ async function run(command: string[]): Promise<void> {
 }
 
 async function resized(directory: string, size: number): Promise<Buffer> {
-  const output = join(directory, `${size}.png`);
+  const output = path.join(directory, `${String(size)}.png`);
   await run([
     "sips",
     "-z",
@@ -53,17 +56,17 @@ function ico(images: { size: number; png: Buffer }[]): Buffer {
   return Buffer.concat([header, ...images.map(({ png }) => png)]);
 }
 
-const scratch = await mkdtemp(join(tmpdir(), "scout-icons-"));
+const scratch = await mkdtemp(path.join(tmpdir(), "scout-icons-"));
 try {
   const icoSizes = [16, 24, 32, 48, 64, 128, 256];
   const images = [];
   for (const size of icoSizes) {
     images.push({ size, png: await resized(scratch, size) });
   }
-  await mkdir(join(root, "assets"), { recursive: true });
-  await writeFile(join(root, "assets/icon.ico"), ico(images));
+  await mkdir(path.join(root, "assets"), { recursive: true });
+  await writeFile(path.join(root, "assets/icon.ico"), ico(images));
 
-  const iconset = join(scratch, "icon.iconset");
+  const iconset = path.join(scratch, "icon.iconset");
   await mkdir(iconset);
   for (const [name, size] of [
     ["icon_16x16", 16],
@@ -76,7 +79,10 @@ try {
     ["icon_256x256@2x", 512],
     ["icon_512x512", 512],
   ] as const) {
-    await writeFile(join(iconset, `${name}.png`), await resized(scratch, size));
+    await writeFile(
+      path.join(iconset, `${name}.png`),
+      await resized(scratch, size),
+    );
   }
   await run([
     "iconutil",
@@ -84,7 +90,7 @@ try {
     "icns",
     iconset,
     "-o",
-    join(root, "assets/icon.icns"),
+    path.join(root, "assets/icon.icns"),
   ]);
 } finally {
   await rm(scratch, { recursive: true, force: true });

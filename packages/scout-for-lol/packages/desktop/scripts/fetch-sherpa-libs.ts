@@ -6,28 +6,33 @@
 // instead (see package-release.ts and the README's "Release builds").
 //   bun scripts/fetch-sherpa-libs.ts [destination]
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { download, sha256 } from "./verified-download.ts";
 
+const SherpaPinsSchema = z.object({
+  version: z.string(),
+  baseUrl: z.string(),
+  archives: z.record(z.string(), z.string()),
+});
+
 const root = fileURLToPath(new URL("..", import.meta.url));
-const pins: {
-  version: string;
-  baseUrl: string;
-  archives: Record<string, string>;
-} = JSON.parse(await readFile(join(root, "sherpa-onnx-libs.json"), "utf8"));
+const pins = SherpaPinsSchema.parse(
+  JSON.parse(await readFile(path.join(root, "sherpa-onnx-libs.json"), "utf8")),
+);
 const destination =
-  process.argv[2] ?? join(root, "target/sherpa-onnx-archives");
+  process.argv[2] ?? path.join(root, "target/sherpa-onnx-archives");
 
 await mkdir(destination, { recursive: true });
 for (const [name, expected] of Object.entries(pins.archives)) {
-  const path = join(destination, name);
-  const cached = await readFile(path).catch(() => undefined);
-  if (cached !== undefined && sha256(cached) === expected) {
+  const archivePath = path.join(destination, name);
+  const cached = await readFile(archivePath).catch(() => null);
+  if (cached !== null && sha256(cached) === expected) {
     continue;
   }
   const bytes = await download(`${pins.baseUrl}/${name}`, expected);
-  await writeFile(`${path}.partial`, bytes);
-  await rename(`${path}.partial`, path);
+  await writeFile(`${archivePath}.partial`, bytes);
+  await rename(`${archivePath}.partial`, archivePath);
 }
 console.log(`sherpa-onnx ${pins.version} archives verified in ${destination}`);

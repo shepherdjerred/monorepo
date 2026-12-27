@@ -44,6 +44,9 @@
         "CARGO_PROFILE_TEST_DEBUG"
       ],
       "inputs": [
+        "scripts/**/*.ts",
+        "tsconfig.json",
+        "architecture.config.ts",
         "**/*.rs",
         "**/Cargo.toml",
         "Cargo.lock",
@@ -154,6 +157,10 @@
         "CARGO_PROFILE_TEST_DEBUG"
       ],
       "inputs": [
+        "scripts/**/*.ts",
+        "tsconfig.json",
+        "architecture.config.ts",
+        "$TURBO_ROOT$/packages/scout-for-lol/oxlint.config.ts",
         "$TURBO_ROOT$/clippy.toml",
         "**/*.rs",
         "**/Cargo.toml",

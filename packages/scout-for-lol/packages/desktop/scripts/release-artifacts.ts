@@ -9,22 +9,22 @@
 // Each host packages its own platform, so a directory may hold either, both
 // (after copying one host's outputs to the other), or neither.
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import type {
   ScoutDesktopUpdateChannel,
   ScoutDesktopUpdatePlatform,
-} from "../../data/src/scout-client/desktop-update-manifest.schema.ts";
+} from "@scout-for-lol/data/scout-client/desktop-update-manifest.schema.ts";
 import {
   macDiskImageFileName,
   updateArtifactFileName,
-} from "../../data/src/scout-client/desktop-update-release.ts";
+} from "@scout-for-lol/data/scout-client/desktop-update-release.ts";
 
 /** The directory macOS packaging writes into; a dry run never writes here. */
 export function macOutputDirectory(
   root: string,
   channel: ScoutDesktopUpdateChannel,
 ): string {
-  return join(root, "dist", channel, "macos");
+  return path.join(root, "dist", channel, "macos");
 }
 
 /** Where an unsigned macOS dry run writes, so publication never sees it. */
@@ -32,7 +32,7 @@ export function macDryRunDirectory(
   root: string,
   channel: ScoutDesktopUpdateChannel,
 ): string {
-  return join(root, "dist", channel, "macos-dry-run");
+  return path.join(root, "dist", channel, "macos-dry-run");
 }
 
 export type LocalArtifact = {
@@ -59,8 +59,9 @@ async function listing(directory: string): Promise<string[]> {
   }
 }
 
-async function readSignature(path: string): Promise<string> {
-  return (await readFile(path, "utf8")).trim();
+async function readSignature(filePath: string): Promise<string> {
+  const raw = await readFile(filePath, "utf8");
+  return raw.trim();
 }
 
 async function windowsArtifact(
@@ -68,7 +69,7 @@ async function windowsArtifact(
   channel: ScoutDesktopUpdateChannel,
   version: string,
 ): Promise<LocalArtifact | null> {
-  const directory = join(root, "dist", channel);
+  const directory = path.join(root, "dist", channel);
   const suffix = `_${version}_x64-setup.exe`;
   const names = await listing(directory);
   const matches = names.filter((name) => name.endsWith(suffix));
@@ -87,8 +88,8 @@ async function windowsArtifact(
   return {
     platform: "windows-x86_64",
     fileName: updateArtifactFileName(channel, version, "windows-x86_64"),
-    body: new Uint8Array(await readFile(join(directory, name))),
-    signature: await readSignature(join(directory, `${name}.sig`)),
+    body: new Uint8Array(await readFile(path.join(directory, name))),
+    signature: await readSignature(path.join(directory, `${name}.sig`)),
     companions: [],
   };
 }
@@ -114,12 +115,12 @@ async function macArtifact(
   return {
     platform: "darwin-universal",
     fileName: archive,
-    body: new Uint8Array(await readFile(join(directory, archive))),
-    signature: await readSignature(join(directory, `${archive}.sig`)),
+    body: new Uint8Array(await readFile(path.join(directory, archive))),
+    signature: await readSignature(path.join(directory, `${archive}.sig`)),
     companions: [
       {
         fileName: diskImage,
-        body: new Uint8Array(await readFile(join(directory, diskImage))),
+        body: new Uint8Array(await readFile(path.join(directory, diskImage))),
         contentType: "application/x-apple-diskimage",
       },
     ],

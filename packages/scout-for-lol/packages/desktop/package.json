@@ -4,10 +4,10 @@
   "description": "Pure-Rust desktop observer for Scout, with a gpui-kit window and an egui fallback",
   "scripts": {
     "build": "mise exec -- cargo build --workspace --all-targets --locked",
-    "typecheck": "mise exec -- cargo check --workspace --all-targets --all-features --locked",
+    "typecheck": "mise exec -- cargo check --workspace --all-targets --all-features --locked && bun --no-install run tsrs --noEmit",
     "test": "mise exec -- cargo test --workspace --all-features --locked && SCOUT_DESKTOP_PROFILE=stable mise exec -- cargo test --workspace --all-features --locked && bun --no-install --bun vitest --config ../../../../vitest.config.ts run scripts",
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
-    "lint": "mise exec -- cargo fmt --all -- --check && mise exec -- cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && SCOUT_DESKTOP_PROFILE=stable mise exec -- cargo clippy --workspace --all-targets --all-features --locked -- -D warnings",
+    "lint": "mise exec -- cargo fmt --all -- --check && mise exec -- cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && SCOUT_DESKTOP_PROFILE=stable mise exec -- cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
     "format": "mise exec -- cargo fmt --all -- --check",
     "format:write": "mise exec -- cargo fmt --all",
     "icons": "bun scripts/build-icons.ts",
@@ -23,9 +23,18 @@
     "release:publish:beta": "bun scripts/with-release-credentials.ts beta publish-release.ts"
   },
   "dependencies": {
-    "@shepherdjerred/native-release": "workspace:*"
+    "@scout-for-lol/data": "workspace:*",
+    "@shepherdjerred/native-release": "workspace:*",
+    "@shepherdjerred/root-scripts": "workspace:*",
+    "@shepherdjerred/s3-signed-request": "workspace:*",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "bun-types": "1.4.5",
+    "tsrs": "catalog:",
+    "typescript": "^6.0.3",
     "vitest": "5.1.2"
   }
 }

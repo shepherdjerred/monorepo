@@ -1,6 +1,6 @@
 // The files `scout-voice` locates in its model directory, from the shared
 // contract, and the directory the packager configs ship as a resource.
-import { SCOUT_VOICE_CASCADE } from "../../data/src/scout-client/voice-cascade.schema.ts";
+import { SCOUT_VOICE_CASCADE } from "@scout-for-lol/data/scout-client/voice-cascade.schema.ts";
 
 /** Resource directory name; matches `scout_voice::models::MODEL_DIRECTORY_NAME`. */
 export const MODEL_DIRECTORY_NAME = "voice-models";

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const desktop = fileURLToPath(new URL("..", import.meta.url));
 const repository = path.resolve(desktop, "../../../..");
 const [channel, entry, ...rest] = process.argv.slice(2);
-if ((channel !== "stable" && channel !== "beta") || entry === undefined) {
+if (entry === undefined || (channel !== "stable" && channel !== "beta")) {
   throw new Error("usage: with-release-credentials.ts stable|beta <entry.ts>");
 }
 const environmentFiles: Record<string, string> = {

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   artifactContentType,
@@ -10,16 +10,16 @@ import {
 } from "./release-artifacts.ts";
 
 async function checkout(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "scout-release-"));
-  await mkdir(join(root, "dist", "stable", "macos"), { recursive: true });
+  const root = await mkdtemp(path.join(tmpdir(), "scout-release-"));
+  await mkdir(path.join(root, "dist", "stable", "macos"), { recursive: true });
   return root;
 }
 
 async function windowsOutputs(root: string, version: string) {
   const name = `Scout Desktop_${version}_x64-setup.exe`;
-  await writeFile(join(root, "dist", "stable", name), "exe");
+  await writeFile(path.join(root, "dist", "stable", name), "exe");
   await writeFile(
-    join(root, "dist", "stable", `${name}.sig`),
+    path.join(root, "dist", "stable", `${name}.sig`),
     "c2lnbmF0dXJl\n",
   );
 }
@@ -33,7 +33,7 @@ async function macOutputs(root: string, version: string, skip?: string) {
     [`scout-desktop-stable_${version}_universal.dmg`]: "dmg",
   };
   for (const [name, body] of Object.entries(files)) {
-    if (name !== skip) await writeFile(join(directory, name), body);
+    if (name !== skip) await writeFile(path.join(directory, name), body);
   }
 }
 
@@ -110,7 +110,7 @@ describe("local release outputs", () => {
   test("an unsigned Windows installer is refused", async () => {
     const root = await checkout();
     await writeFile(
-      join(root, "dist", "stable", "Scout Desktop_0.2.0_x64-setup.exe"),
+      path.join(root, "dist", "stable", "Scout Desktop_0.2.0_x64-setup.exe"),
       "exe",
     );
     await expect(readLocalArtifacts(root, "stable", "0.2.0")).rejects.toThrow(
@@ -129,7 +129,7 @@ describe("local release outputs", () => {
       "scout-desktop-stable_0.2.0_universal.app.tar.gz",
       "scout-desktop-stable_0.2.0_universal.dmg",
     ]) {
-      await writeFile(join(dryRun, name), "unsigned");
+      await writeFile(path.join(dryRun, name), "unsigned");
     }
     await expect(readLocalArtifacts(root, "stable", "0.2.0")).rejects.toThrow(
       /No signed/,

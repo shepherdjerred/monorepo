@@ -18,13 +18,13 @@
 // unsigned into `dist/<channel>/macos-dry-run/` (which publication never
 // reads) and prints the credentialed commands instead of running them.
 import { mkdir, rm, symlink } from "node:fs/promises";
-import { join } from "node:path";
-import type { ScoutDesktopUpdateChannel } from "../../data/src/scout-client/desktop-update-manifest.schema.ts";
-import { verifyMinisign } from "../../data/src/scout-client/desktop-update-minisign.ts";
+import path from "node:path";
+import type { ScoutDesktopUpdateChannel } from "@scout-for-lol/data/scout-client/desktop-update-manifest.schema.ts";
+import { verifyMinisign } from "@scout-for-lol/data/scout-client/desktop-update-minisign.ts";
 import {
   macDiskImageFileName,
   updateArtifactFileName,
-} from "../../data/src/scout-client/desktop-update-release.ts";
+} from "@scout-for-lol/data/scout-client/desktop-update-release.ts";
 import {
   bunRunner,
   capture as captureCommand,
@@ -71,8 +71,6 @@ const ENVIRONMENT_HELP = {
   SCOUT_DESKTOP_MAC_NOTARY_PROFILE:
     "the notarytool keychain profile; create it once with `xcrun notarytool store-credentials <name> --apple-id <id> --team-id <team>`",
 } as const;
-
-export type MacSigning = AppleSigning;
 
 /** The output file names for one release. */
 export function macOutputNames(
@@ -160,7 +158,7 @@ function wouldRun(command: string[]): void {
 async function preflight(
   root: string,
   dryRun: boolean,
-): Promise<MacSigning | null> {
+): Promise<AppleSigning | null> {
   const missing = await missingTools(
     bunRunner,
     [
@@ -273,9 +271,9 @@ export async function packageMac(input: MacPackageInput): Promise<void> {
   announce("preflight");
   const signing = await preflight(root, dryRun);
 
-  const distribution = join(root, "dist", channel);
+  const distribution = path.join(root, "dist", channel);
   const appName = `${input.productName}.app`;
-  const app = join(distribution, appName);
+  const app = path.join(distribution, appName);
   const output = dryRun
     ? macDryRunDirectory(root, channel)
     : macOutputDirectory(root, channel);
@@ -305,10 +303,9 @@ export async function packageMac(input: MacPackageInput): Promise<void> {
       env: packagerEnvironment(process.env, channel, input.sherpaArchives),
     },
   );
-  const binary = join(app, "Contents", "MacOS", input.binaryName);
-  const architectures = (await capture(["lipo", "-archs", binary], root))
-    .trim()
-    .split(/\s+/);
+  const binary = path.join(app, "Contents", "MacOS", input.binaryName);
+  const lipoOutput = await capture(["lipo", "-archs", binary], root);
+  const architectures = lipoOutput.trim().split(/\s+/);
   for (const architecture of MAC_ARCHITECTURES) {
     if (!architectures.includes(architecture)) {
       throw new Error(
@@ -317,7 +314,7 @@ export async function packageMac(input: MacPackageInput): Promise<void> {
     }
   }
 
-  const notarizationZip = join(output, "notarization.zip");
+  const notarizationZip = path.join(output, "notarization.zip");
   announce("signing, notarizing and stapling the app");
   if (signing === null) {
     wouldRun(codesignCommand("<Developer ID>", app));
@@ -347,7 +344,7 @@ export async function packageMac(input: MacPackageInput): Promise<void> {
   }
 
   announce("the update archive");
-  const archive = join(output, names.archive);
+  const archive = path.join(output, names.archive);
   await run(updateArchiveCommand(distribution, appName, archive), {
     cwd: root,
     // Belt and braces for bsdtar's AppleDouble `._*` entries.
@@ -369,21 +366,22 @@ export async function packageMac(input: MacPackageInput): Promise<void> {
     // Reads CARGO_PACKAGER_SIGN_PRIVATE_KEY(_PASSWORD) from this environment
     // and writes `<archive>.sig`.
     await run(signCommand, { cwd: root });
+    const rawSignature = await Bun.file(
+      path.join(output, names.signature),
+    ).text();
     verifyMinisign({
       publicKeyBase64: input.updatePublicKey,
-      signatureBase64: (
-        await Bun.file(join(output, names.signature)).text()
-      ).trim(),
+      signatureBase64: rawSignature.trim(),
       data: new Uint8Array(await Bun.file(archive).arrayBuffer()),
     });
   }
 
   announce("the disk image");
-  const staging = join(output, "dmg-root");
+  const staging = path.join(output, "dmg-root");
   await mkdir(staging, { recursive: true });
-  await run(["ditto", app, join(staging, appName)], { cwd: root });
-  await symlink("/Applications", join(staging, "Applications"));
-  const diskImage = join(output, names.diskImage);
+  await run(["ditto", app, path.join(staging, appName)], { cwd: root });
+  await symlink("/Applications", path.join(staging, "Applications"));
+  const diskImage = path.join(output, names.diskImage);
   await run(diskImageCommand(input.productName, staging, diskImage), {
     cwd: root,
   });

@@ -8,33 +8,34 @@
 // with `lipo` into one universal binary.
 //   bun scripts/prepare-package.ts stable|beta
 import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { MODEL_STAGING_DIRECTORY } from "./voice-model-files.ts";
+
+const ReleaseProfileSchema = z.object({
+  binary_name: z.string(),
+});
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const channel = process.argv[2];
 if (channel !== "stable" && channel !== "beta") {
   throw new Error("usage: prepare-package.ts stable|beta");
 }
-const profile: unknown = JSON.parse(
-  await readFile(join(root, `release-profiles/${channel}.json`), "utf8"),
+const parsedProfile = ReleaseProfileSchema.safeParse(
+  JSON.parse(
+    await readFile(path.join(root, `release-profiles/${channel}.json`), "utf8"),
+  ),
 );
-const binaryName =
-  typeof profile === "object" &&
-  profile !== null &&
-  "binary_name" in profile &&
-  typeof profile.binary_name === "string"
-    ? profile.binary_name
-    : undefined;
-if (binaryName === undefined) {
+if (!parsedProfile.success) {
   throw new Error(`release-profiles/${channel}.json has no binary_name`);
 }
+const binaryName = parsedProfile.data.binary_name;
 
 // The voice models ship as the `voice-models` resource in packaging/*.json.
 // Assemble them fresh so a stale or partial directory is never packaged;
 // fetch-voice-models.ts checks every SHA-256 and throws on a mismatch.
-const modelDirectory = join(root, MODEL_STAGING_DIRECTORY);
+const modelDirectory = path.join(root, MODEL_STAGING_DIRECTORY);
 await rm(modelDirectory, { recursive: true, force: true });
 const fetchModels = Bun.spawn(
   ["bun", "scripts/fetch-voice-models.ts", modelDirectory],
@@ -65,15 +66,15 @@ const cargoBuild = [
   "--package",
   "scout-client-app",
 ];
-const staged = join(root, "target/package", channel);
+const staged = path.join(root, "target/package", channel);
 await mkdir(staged, { recursive: true });
 const target = process.env["SCOUT_DESKTOP_TARGET"];
 if (target === undefined || target === "") {
   await run(cargoBuild, "cargo build failed");
   const extension = process.platform === "win32" ? ".exe" : "";
   await copyFile(
-    join(root, `target/release/scout-client${extension}`),
-    join(staged, `${binaryName}${extension}`),
+    path.join(root, `target/release/scout-client${extension}`),
+    path.join(staged, `${binaryName}${extension}`),
   );
 } else if (
   target === "universal-apple-darwin" &&
@@ -91,9 +92,9 @@ if (target === undefined || target === "") {
       "lipo",
       "-create",
       "-output",
-      join(staged, binaryName),
+      path.join(staged, binaryName),
       ...slices.map((slice) =>
-        join(root, `target/${slice}/release/scout-client`),
+        path.join(root, `target/${slice}/release/scout-client`),
       ),
     ],
     "lipo could not join the slices",
