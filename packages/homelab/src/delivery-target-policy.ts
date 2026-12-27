@@ -46,13 +46,13 @@ const PENDING_DELIVERY_DELEGATIONS: Readonly<Record<string, string>> = {
 function reviewedDelegations(): Readonly<Record<string, string>> {
   const active = SERVICE_CATALOG.deliveryDelegations ?? {};
   for (const application of Object.keys(PENDING_DELIVERY_DELEGATIONS))
-    if (active[application] !== undefined)
+    if (Object.hasOwn(active, application))
       throw new Error(
         `Pending Delivery delegation ${application} is in the catalog now; delete it from PENDING_DELIVERY_DELEGATIONS`,
       );
   const reviewed = { ...active, ...PENDING_DELIVERY_DELEGATIONS };
   for (const application of SPECIALIZED_DELIVERY_APPLICATIONS)
-    if (reviewed[application] === undefined)
+    if (!Object.hasOwn(reviewed, application))
       throw new Error(
         `Specialized Delivery application ${application} has no catalog or pending delegation`,
       );
@@ -82,6 +82,13 @@ export const SPECIALIZED_DELIVERY_ENVIRONMENTS: Readonly<
   Record<string, string>
 > = delegationsWhere(true);
 
+const ORDINARY_DELIVERY_ENVIRONMENT_MAP = new Map(
+  Object.entries(ORDINARY_DELIVERY_ENVIRONMENTS),
+);
+const SPECIALIZED_DELIVERY_ENVIRONMENT_MAP = new Map(
+  Object.entries(SPECIALIZED_DELIVERY_ENVIRONMENTS),
+);
+
 const INFRASTRUCTURE_SERVICE_OWNERS = new Set([
   "gitops",
   "observability",
@@ -109,10 +116,14 @@ export type ApplicationReleasePolicy =
 export function applicationReleasePolicy(
   application: string,
 ): ApplicationReleasePolicy {
-  const ordinary = ORDINARY_DELIVERY_ENVIRONMENTS[application];
+  const ordinary = ORDINARY_DELIVERY_ENVIRONMENT_MAP.get(application);
   if (ordinary !== undefined)
-    return { owner: "delivery", environmentId: ordinary, adapter: "ordinary" };
-  const specialized = SPECIALIZED_DELIVERY_ENVIRONMENTS[application];
+    return {
+      owner: "delivery",
+      environmentId: ordinary,
+      adapter: "ordinary",
+    };
+  const specialized = SPECIALIZED_DELIVERY_ENVIRONMENT_MAP.get(application);
   if (specialized !== undefined)
     return {
       owner: "delivery",

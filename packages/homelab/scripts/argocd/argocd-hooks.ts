@@ -26,9 +26,12 @@ const ARGO_HOOK_DELETE_POLICY_ANNOTATION =
 export function targetIsRecreatedHook(
   target: Record<string, unknown>,
 ): boolean {
-  const annotations = HookAnnotationsSchema.parse(target).metadata?.annotations;
-  if (annotations?.[ARGO_HOOK_ANNOTATION] === undefined) return false;
-  const policy = annotations[ARGO_HOOK_DELETE_POLICY_ANNOTATION];
+  const rawAnnotations =
+    HookAnnotationsSchema.parse(target).metadata?.annotations;
+  if (rawAnnotations === undefined) return false;
+  const annotations = new Map(Object.entries(rawAnnotations));
+  if (!annotations.has(ARGO_HOOK_ANNOTATION)) return false;
+  const policy = annotations.get(ARGO_HOOK_DELETE_POLICY_ANNOTATION);
   return (
     policy === undefined ||
     policy

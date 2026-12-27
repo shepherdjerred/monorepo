@@ -428,7 +428,7 @@
         "packages/glitter-boys": 2,
         "packages/golink": 1,
         "packages/home-assistant": 1,
-        "packages/homelab": 19,
+        "packages/homelab": 2,
         "packages/homelab-cdktn": 1,
         "packages/homelab/src/cdk8s": 1,
         "packages/homelab/src/helm-types": 1,
