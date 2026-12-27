@@ -49,11 +49,8 @@ import {
 } from "./nav-state.ts";
 import { outboxSearch } from "./outbox-search.ts";
 import { createMailRouter } from "./router.tsx";
-import {
-  isOutboxItemCurrent,
-  isSenderItemCurrent,
-  SENDER_ITEMS,
-} from "./shell.tsx";
+import { isOutboxItemCurrent, isSenderItemCurrent } from "./shell.tsx";
+import { SENDER_ITEMS } from "./shortcuts.ts";
 import { createMailTRPCClient, TRPCProvider } from "./trpc.ts";
 
 type MailTRPC = TRPCOptionsProxy<AppRouter>;
@@ -433,18 +430,17 @@ describe("Shell, routing, and Outbox view", () => {
 
     expect(html.match(/aria-current="page"/gu)).toHaveLength(1);
 
-    expect(html).toContain(
-      'class="ui-table-scroll" role="region" aria-label="Outbound messages" tabindex="0"',
-    );
-    expect(html).toContain(
-      '<caption class="ui-sr-only">Outbound mail messages</caption>',
-    );
-    expect(html).toContain('<th scope="col">Status</th>');
-    expect(html).toContain('<th scope="col">Subject</th>');
-    expect(html).toContain('<th scope="col">Sender</th>');
-    expect(html).toContain('<th scope="col">Recipient</th>');
-    expect(html).toContain('<th scope="col" class="ui-num">Attempts</th>');
-    expect(html).toContain('<th scope="col">Updated</th>');
+    expect(html).toContain('class="ui-table-scroll ui-datatable-scroll"');
+    expect(html).toContain(">Outbound mail messages</caption>");
+    expect(html).toContain(">Status<");
+    expect(html).toContain(">Subject<");
+    expect(html).toContain(">Sender<");
+    expect(html).toContain(">Recipient<");
+    expect(html).toContain(">Attempts<");
+    expect(html).toContain(">Updated<");
+    expect(html).toContain(">Copy CSV<");
+    expect(html).toContain('class="ui-status-dot"');
+    expect(html).toContain("1 queued");
     expect(html).toContain('href="/messages/msg_sent_1"');
     expect(html).toContain('data-sev="ok"');
     expect(html).toContain('data-sev="warning"');

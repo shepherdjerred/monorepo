@@ -1,122 +1,54 @@
 import {
   Banner,
   Button,
-  Chip,
-  ExactTime,
   FigureStrip,
   HeaderBar,
   Pager,
   SearchField,
   State,
-  StatusGlyph,
+  StatusDot,
 } from "@shepherdjerred/console-ui";
-import {
-  formatMailClientLabel,
-  type AdminMessagesResponse,
-  type AdminMessageSummary,
-} from "@shepherdjerred/mail/shared/contract.ts";
+import type { AdminMessagesResponse } from "@shepherdjerred/mail/shared/contract.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { useAdminMessages, useAdminOverview } from "./api.ts";
 import {
   buildOutboxFigures,
-  formatRecipientsCompact,
   formatRelayMeta,
   hasActiveOutboxFilter,
-  messageStatusLabel,
-  messageStatusSeverity,
   outboxDocumentTitle,
   outboxFilterHeading,
   parseOutboxFilter,
   syncDocumentTitle,
   type OutboxSearch,
 } from "./format.ts";
+import { buildOutboxLiveStatus } from "./mail-cli.ts";
+import { MessagePreviewSheet } from "./message-preview-sheet.tsx";
 import { registerSearchInput } from "./nav-state.ts";
 import {
   outboxCountLabel,
   outboxPageHref,
   outboxPageInfo,
 } from "./outbox-paging.ts";
+import { OutboxTable } from "./outbox-table.tsx";
 import { MailLink, routerLink } from "./router-link.tsx";
-
-function OutboxTable({
-  items,
-}: {
-  readonly items: readonly AdminMessageSummary[];
-}): React.JSX.Element {
-  return (
-    <div
-      className="ui-table-scroll"
-      role="region"
-      aria-label="Outbound messages"
-      tabIndex={0}
-    >
-      <table className="ui-table" data-stack="">
-        <caption className="ui-sr-only">Outbound mail messages</caption>
-        <thead>
-          <tr>
-            <th scope="col">Status</th>
-            <th scope="col">Subject</th>
-            <th scope="col">Sender</th>
-            <th scope="col">Recipient</th>
-            <th scope="col" className="ui-num">
-              Attempts
-            </th>
-            <th scope="col">Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id}>
-              <td data-label="Status">
-                <StatusGlyph
-                  severity={messageStatusSeverity(item.status)}
-                  label={messageStatusLabel(item.status)}
-                />
-              </td>
-              <th scope="row" className="ui-lead">
-                <span className="mail-subject">
-                  <MailLink
-                    className="ui-truncate mail-subject-link"
-                    href={`/messages/${encodeURIComponent(item.id)}`}
-                  >
-                    {item.subject.length > 0 ? item.subject : "(no subject)"}
-                  </MailLink>
-                  {item.tag === null ? null : <Chip>{item.tag}</Chip>}
-                </span>
-              </th>
-              <td data-label="Sender">
-                {formatMailClientLabel(item.clientId)}
-              </td>
-              <td data-label="Recipient" title={item.recipients.join(", ")}>
-                <span className="ui-truncate ui-mono mail-recipient">
-                  {formatRecipientsCompact(item.recipients)}
-                </span>
-              </td>
-              <td data-label="Attempts" className="ui-num">
-                {item.attemptCount}
-              </td>
-              <td data-label="Updated" className="ui-muted">
-                <ExactTime value={item.updatedAt} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 /** One page of messages, or why it has none, and the links to the others. */
 function OutboxPageView({
   data,
   search,
   filtered,
+  onOpenPreview,
+  onOpenDetails,
 }: {
   readonly data: AdminMessagesResponse;
   readonly search: OutboxSearch;
   readonly filtered: boolean;
+  readonly onOpenPreview: (id: string) => void;
+  readonly onOpenDetails: (id: string) => void;
 }): React.JSX.Element {
   const offset = search.offset ?? 0;
   const { older, lastPage } = outboxPageInfo(
@@ -149,7 +81,11 @@ function OutboxPageView({
   }
   return (
     <>
-      <OutboxTable items={data.items} />
+      <OutboxTable
+        items={data.items}
+        onOpenPreview={onOpenPreview}
+        onOpenDetails={onOpenDetails}
+      />
       {older !== undefined || offset > 0 ? (
         <Pager
           label="Outbox pages"
@@ -169,11 +105,15 @@ function OutboxResults({
   search,
   filtered,
   onRetry,
+  onOpenPreview,
+  onOpenDetails,
 }: {
   readonly messages: Loaded<AdminMessagesResponse>;
   readonly search: OutboxSearch;
   readonly filtered: boolean;
   readonly onRetry: () => void;
+  readonly onOpenPreview: (id: string) => void;
+  readonly onOpenDetails: (id: string) => void;
 }): React.JSX.Element {
   return (
     <LoadingBlock
@@ -196,7 +136,13 @@ function OutboxResults({
               Showing the last known outbound messages. Refresh failed.
             </Banner>
           )}
-          <OutboxPageView data={data} search={search} filtered={filtered} />
+          <OutboxPageView
+            data={data}
+            search={search}
+            filtered={filtered}
+            onOpenPreview={onOpenPreview}
+            onOpenDetails={onOpenDetails}
+          />
         </>
       )}
     </LoadingBlock>
@@ -214,6 +160,8 @@ export function OutboxPage({
   readonly onQueryChange: (value: string) => void;
   readonly onClearFilters: () => void;
 }): React.JSX.Element {
+  const navigate = useNavigate();
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const filter = parseOutboxFilter(search);
   const heading = outboxFilterHeading(filter);
   const pageTitle = outboxDocumentTitle(filter);
@@ -225,13 +173,24 @@ export function OutboxPage({
   const overview = Loaded.fromQuery(overviewQuery);
   const messages = Loaded.fromQuery(messagesQuery);
   const { map: mapLoaded } = Loaded;
+  const overviewData = Loaded.getOrElse(overview, undefined);
   const figures = Loaded.getOrElse(
     mapLoaded(overview, buildOutboxFigures),
     null,
   );
+  const liveStatus = buildOutboxLiveStatus(overviewData);
+  const loadedItems = Loaded.getOrElse(
+    mapLoaded(messages, (data) => data.items),
+    [],
+  );
+
   function retry() {
     void messagesQuery.refetch();
     void overviewQuery.refetch();
+  }
+
+  function openDetails(id: string): void {
+    void navigate({ href: `/messages/${encodeURIComponent(id)}` });
   }
 
   const rawSearchValue = search.q ?? "";
@@ -257,7 +216,16 @@ export function OutboxPage({
   return (
     <main id="main">
       <title>{pageTitle}</title>
-      <HeaderBar title={heading} titleId="main-heading" meta={relayMeta} />
+      <HeaderBar
+        title={heading}
+        titleId="main-heading"
+        meta={relayMeta}
+        actions={
+          liveStatus === null ? undefined : (
+            <StatusDot state={liveStatus.state} label={liveStatus.label} />
+          )
+        }
+      />
 
       {figures !== null && <FigureStrip figures={figures} />}
 
@@ -292,6 +260,14 @@ export function OutboxPage({
         search={search}
         filtered={isFiltered}
         onRetry={retry}
+        onOpenPreview={setPreviewId}
+        onOpenDetails={openDetails}
+      />
+
+      <MessagePreviewSheet
+        items={loadedItems}
+        previewId={previewId}
+        onPreviewIdChange={setPreviewId}
       />
     </main>
   );
