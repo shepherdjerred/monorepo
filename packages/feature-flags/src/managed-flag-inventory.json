@@ -3853,6 +3853,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-voice-chat-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-voice",
+      "purpose": "Enable Simple Voice Chat proximity and group voice routing in The Storm.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "temporal-code-review-enabled",
       "owner": "temporal",
       "namespace": "temporal",
