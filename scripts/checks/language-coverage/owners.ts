@@ -284,12 +284,20 @@ export const TOOLS: readonly Tool[] = [
       );
     },
   },
-  workspaceTool(
-    "Roslyn analyzers (dotnet build)",
-    "lint",
-    ["csharp", "msbuild", "xaml"],
-    /\bdotnet(?:\.ts)? build\b/u,
-  ),
+  {
+    name: "Roslyn analyzers (dotnet build)",
+    aspect: "lint",
+    types: ["csharp", "msbuild", "xaml"],
+    reaches: (path, context) => {
+      if (path === "Directory.Build.props") return true;
+      const workspace = context.workspace(path);
+      return (
+        workspace?.commands.some((line) =>
+          /\bdotnet(?:\.ts)? build\b/u.test(line),
+        ) ?? false
+      );
+    },
+  },
   gradleTool("Spotless", "format", ["java"], ["spotlessCheck", "lint"]),
   {
     name: "Spotless (ktfmt)",

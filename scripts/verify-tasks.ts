@@ -41,6 +41,7 @@ export const VERIFY_TASKS = [
   "quality-ratchet",
   "cap-ratchet",
   "lint-ratchet",
+  "dotnet-metrics-ratchet",
   "compliance-check",
   "lockfile-check",
   "check-image-install-projection",

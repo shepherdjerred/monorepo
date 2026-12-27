@@ -748,6 +748,19 @@
       "dependsOn": ["@shepherdjerred/oxlint-config#build"],
       "passThroughEnv": ["CI_CHANGED_BASE"]
     },
+    // Reads the portable .NET SARIF outputs produced by tasknotes-windows#build
+    // and compares against config/dotnet-metrics-baseline.json and the merge
+    // base, so it is never cached.
+    "//#dotnet-metrics-ratchet": {
+      "cache": false,
+      "dependsOn": ["tasknotes-windows#build"],
+      "passThroughEnv": ["CI_CHANGED_BASE"],
+      "inputs": [
+        "config/dotnet-metrics-baseline.json",
+        "packages/tasknotes-windows/projects.json",
+        "scripts/checks/dotnet-metrics/**"
+      ]
+    },
     // Not cached: the architecture allowlist and each architecture-gaps.json are
     // compared with their copies at the change base, which no input hash covers.
     "//#compliance-check": {

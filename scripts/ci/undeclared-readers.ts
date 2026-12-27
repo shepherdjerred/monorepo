@@ -196,6 +196,11 @@ export const UNDECLARED_READERS: readonly {
     input: "LICENSE",
     readers: ["tasknotes-windows"],
   },
+  {
+    // Repo-root .NET analyzer and metrics configuration inherited by tasknotes-windows.
+    input: "{Directory.Build.props,.globalconfig,CodeMetricsConfig.txt}",
+    readers: ["tasknotes-windows"],
+  },
 ];
 
 function matches(input: string, file: string): boolean {
