@@ -872,7 +872,7 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 106224,
+        "sourceLines": 106287,
         "modules": 517,
         "transitivePairs": 7903,
         "edgesPerModule": 2.93,
@@ -881,7 +881,7 @@
         "versionedIds": 2,
         "workspaceDeps": 25
       },
-      "reason": "The llm keys command declares and reconciles gateway keys through llm-policy, so toolkit depends on that package."
+      "reason": "Requirement: add `toolkit llm keys` plan/reconcile commands to manage gateway virtual keys and budgets declaratively. Reuse: imports @shepherdjerred/llm-policy so CLI and Hub share one desired-state planner rather than duplicating diff logic. Deleted in exchange: replaces manual ad-hoc gateway admin curl/SQL key provisioning; no existing toolkit command performed key reconciliation."
     },
     "packages/tracker": {
       "mode": "growing",
