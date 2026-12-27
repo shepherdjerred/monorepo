@@ -19,6 +19,7 @@ import { getErrorsRuleGroups } from "./rules/errors.ts";
 import { getChartsRuleGroups } from "./rules/storage/charts.ts";
 import { getSeaweedfsRuleGroups } from "./rules/storage/seaweedfs.ts";
 import { getArtifactsRuleGroups } from "./rules/platform/artifacts.ts";
+import { getFirstPartyConsoleRuleGroups } from "./rules/consoles/first-party-consoles.ts";
 import { getMailRuleGroups } from "./rules/mail.ts";
 import { getPqKeyExchangeRuleGroups } from "./rules/platform/pq-key-exchange.ts";
 import { getSiteHealthRuleGroups } from "./rules/platform/site-health.ts";
@@ -76,6 +77,12 @@ function addArtifactStoreRules(chart: Chart) {
     "prometheus-charts-rules",
     "prometheus",
     getChartsRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-first-party-consoles-rules",
+    "prometheus",
+    getFirstPartyConsoleRuleGroups(),
   );
 }
 
