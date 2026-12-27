@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "lint": {
+      "env": ["$TURBO_EXTENDS$", "VERIFY_PHP_SHA256"],
       // CI's download-only GitHub identity, for Composer's package download
       // (scripts/php-toolchain.ts). It selects no output, so it stays unhashed.
       "passThroughEnv": ["GITHUB_DOWNLOAD_TOKEN"]

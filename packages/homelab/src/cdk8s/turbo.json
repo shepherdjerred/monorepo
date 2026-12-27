@@ -120,7 +120,8 @@
     },
     "test:ci:argo-applications": {
       "dependsOn": ["build", "^build", "generate"],
-      "env": ["NODE_ENV"],
+      // minecraft-tsmc.test.ts checks the image's Gradle pin.
+      "env": ["NODE_ENV", "VERIFY_GRADLE_SHA256"],
       "passThroughEnv": ["MISE_DATA_DIR"],
       "inputs": [
         "$TURBO_DEFAULT$",

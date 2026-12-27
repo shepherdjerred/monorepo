@@ -2,6 +2,9 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "test:ci": {
+      "env": ["$TURBO_EXTENDS$", "VERIFY_CHEZMOI_SHA256"]
+    },
     "lint": {
       // Strict env mode strips DEVELOPER_DIR; lint.ts must see an exported one.
       "env": ["$TURBO_EXTENDS$", "DEVELOPER_DIR"]

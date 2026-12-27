@@ -27,6 +27,9 @@
     // tasks that run both chains. MISE_DATA_DIR and JAVA_HOME must pass
     // through or strict env mode hides the mise-managed JDK/Gradle.
     "build": {
+      // The JVM tasks depend on this build. Standalone Turbo also hashes
+      // .mise.toml globally, while verify supplies the scoped tool digest.
+      "env": ["VERIFY_GRADLE_SHA256"],
       "dependsOn": [],
       "inputs": [
         "client/**",
