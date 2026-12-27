@@ -33,23 +33,6 @@
     {
       "reader": "@scout-for-lol/desktop",
       "inputs": [
-        "packages/scout-for-lol/packages/data/src/scout-client/client-upgrade-required.fixtures.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-api.contract.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-events.contract.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-events.fixtures.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-fixtures/*.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-update-*.ts",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-update-manifest.contract.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/desktop-update-manifest.fixtures.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/protocol.contract.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/voice-cascade.contract.json",
-        "packages/scout-for-lol/packages/data/src/scout-client/voice-cascade.fixtures.json"
-      ],
-      "reason": "the Rust crates embed the client contracts and fixtures that @scout-for-lol/data generates"
-    },
-    {
-      "reader": "@scout-for-lol/desktop",
-      "inputs": [
         "packages/scout-for-lol/packages/design-system/tokens/themes.json",
         "packages/scout-for-lol/packages/design-system/tokens/themes.schema.json"
       ],

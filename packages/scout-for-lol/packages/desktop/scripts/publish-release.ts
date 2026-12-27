@@ -16,18 +16,18 @@
 // `--dry-run` does everything except upload and needs no credentials.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SEAWEEDFS_ENDPOINT } from "../../../../../scripts/lib/seaweedfs.ts";
-import { requireEnv } from "../../../../../scripts/lib/run.ts";
-import { verifyMinisign } from "../../data/src/scout-client/desktop-update-minisign.ts";
+import { SEAWEEDFS_ENDPOINT } from "@shepherdjerred/root-scripts/lib/seaweedfs.ts";
+import { requireEnv } from "@shepherdjerred/root-scripts/lib/run.ts";
+import { verifyMinisign } from "@scout-for-lol/data/scout-client/desktop-update-minisign.ts";
 import {
   ScoutDesktopUpdateChannelSchema,
   ScoutDesktopUpdateManifestSchema,
   SCOUT_DESKTOP_UPDATE_LIMITS,
   type ScoutDesktopUpdateChannel,
   type ScoutDesktopUpdatePlatform,
-} from "../../data/src/scout-client/desktop-update-manifest.schema.ts";
+} from "@scout-for-lol/data/scout-client/desktop-update-manifest.schema.ts";
 import {
   buildUpdateManifest,
   channelManifestKey,
@@ -35,7 +35,7 @@ import {
   releaseObjectKey,
   resolvePublication,
   type PublishedArtifact,
-} from "../../data/src/scout-client/desktop-update-release.ts";
+} from "@scout-for-lol/data/scout-client/desktop-update-release.ts";
 import {
   artifactContentType,
   readLocalArtifacts,
@@ -78,7 +78,7 @@ function parseOptions(argv: string[]): Options {
 }
 
 async function workspaceVersion(): Promise<string> {
-  const cargo = await readFile(join(root, "Cargo.toml"), "utf8");
+  const cargo = await readFile(path.join(root, "Cargo.toml"), "utf8");
   const version = /^version = "([^"]+)"/m.exec(cargo)?.[1];
   if (version === undefined) {
     throw new Error("Cargo.toml has no workspace version");
@@ -88,7 +88,7 @@ async function workspaceVersion(): Promise<string> {
 
 async function readUpdateKey(channel: string): Promise<string> {
   const profile: unknown = JSON.parse(
-    await readFile(join(root, `release-profiles/${channel}.json`), "utf8"),
+    await readFile(path.join(root, `release-profiles/${channel}.json`), "utf8"),
   );
   if (
     typeof profile !== "object" ||
@@ -147,7 +147,8 @@ export async function publishRelease(options: Options): Promise<void> {
     });
   }
 
-  const notes = (await readFile(options.notesFile, "utf8")).trim();
+  const rawNotes = await readFile(options.notesFile, "utf8");
+  const notes = rawNotes.trim();
   const platforms: Partial<
     Record<ScoutDesktopUpdatePlatform, PublishedArtifact>
   > = {};

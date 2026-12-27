@@ -15,9 +15,9 @@
 //
 // `release:publish:<channel>` reads whichever of these this host produced.
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ScoutDesktopUpdateChannelSchema } from "../../data/src/scout-client/desktop-update-manifest.schema.ts";
+import { ScoutDesktopUpdateChannelSchema } from "@scout-for-lol/data/scout-client/desktop-update-manifest.schema.ts";
 import { packageMac } from "./package-macos.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -54,7 +54,7 @@ if (!dryRun) {
 
 // sherpa-onnx-sys downloads its native library at build time unchecked. Fetch
 // the pinned archives, verify their SHA-256, and point the build at them.
-const sherpaArchives = join(root, "target", "sherpa-onnx-archives");
+const sherpaArchives = path.join(root, "target", "sherpa-onnx-archives");
 const fetchSherpa = Bun.spawn(
   ["bun", "scripts/fetch-sherpa-libs.ts", sherpaArchives],
   { cwd: root, stdout: "inherit", stderr: "inherit", windowsHide: true },
@@ -63,10 +63,12 @@ if ((await fetchSherpa.exited) !== 0) {
   throw new Error("fetching the pinned sherpa-onnx archives failed");
 }
 
-async function readJson(path: string): Promise<Record<string, unknown>> {
-  const value: unknown = JSON.parse(await readFile(join(root, path), "utf8"));
+async function readJson(filePath: string): Promise<Record<string, unknown>> {
+  const value: unknown = JSON.parse(
+    await readFile(path.join(root, filePath), "utf8"),
+  );
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`${path} is not a JSON object`);
+    throw new Error(`${filePath} is not a JSON object`);
   }
   return Object.fromEntries(Object.entries(value));
 }
@@ -128,7 +130,7 @@ if (process.platform === "darwin") {
     throw new Error("cargo packager failed");
   }
 
-  const outputs = await readdir(join(root, "dist", channel));
+  const outputs = await readdir(path.join(root, "dist", channel));
   if (!outputs.some((name) => name.endsWith("_x64-setup.exe.sig"))) {
     throw new Error(
       "cargo packager wrote no signature; the update key was not applied",
