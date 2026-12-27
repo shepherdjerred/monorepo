@@ -26,6 +26,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import NotRequired, Protocol, TypedDict
 
+from archive_platform import normalized_zip_info
 from world_previews import PreviewArea, level_metadata, png_dimensions, preview_areas
 
 
@@ -202,10 +203,7 @@ def prepare(source: Path, world: WorldFiles, work: Path) -> tuple[Path, Download
                     require_space(work)
                 name = f"{world['id']}/{relative.as_posix()}"
                 digest = hashlib.sha256()
-                with (
-                    original.open(info) as src,
-                    cleaned.open(name, "w", force_zip64=True) as dst,
-                ):
+                with original.open(info) as src, cleaned.open(normalized_zip_info(name), "w", force_zip64=True) as dst:
                     while block := src.read(CHUNK):
                         dst.write(block)
                         digest.update(block)

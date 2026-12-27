@@ -24,8 +24,9 @@ class AstroCheckConfigTests(unittest.TestCase):
         )
         first, second = json.loads(result.stdout.strip().splitlines()[-1])
 
-        self.assertEqual(first, "/docs/node_modules/.vite/astro-101")
-        self.assertEqual(second, "/docs/node_modules/.vite/astro-202")
+        expected_root = Path("/docs").resolve() / "node_modules" / ".vite"
+        self.assertEqual(Path(first), expected_root / "astro-101")
+        self.assertEqual(Path(second), expected_root / "astro-202")
         self.assertNotEqual(first, second)
 
     def test_cleanup_removes_owned_and_abandoned_caches_but_preserves_live_caches(self):

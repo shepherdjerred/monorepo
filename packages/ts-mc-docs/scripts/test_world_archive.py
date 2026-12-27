@@ -147,7 +147,9 @@ class ArchiveTests(unittest.TestCase):
             "home\\server\\world\\level.dat",
         ]:
             with self.subTest(name=name), self.assertRaises(ValueError):
-                retained_path(zipfile.ZipInfo(name), "home/server/world")
+                info = zipfile.ZipInfo("entry")
+                info.filename = name
+                retained_path(info, "home/server/world")
 
 
 if __name__ == "__main__":
