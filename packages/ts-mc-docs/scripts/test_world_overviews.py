@@ -1,6 +1,5 @@
 """Conversion, archive preservation and static publication boundary tests."""
 
-import fcntl
 import gzip
 import io
 import json
@@ -15,6 +14,7 @@ from pathlib import Path
 from typing import TextIO
 from unittest.mock import Mock, patch
 
+from archive_platform import acquire_run_lock
 from overview_types import OverviewPublication, PublishedOverview
 from test_world_previews import level
 from world_archive import ORIGIN, PACKAGE, document, listed_worlds, load_catalog, sha256
@@ -166,7 +166,7 @@ class OverviewTests(unittest.TestCase):
                 run(args)
             (scratch / ".overview-scratch-owner").write_text("owned")
             with (scratch / ".run.lock").open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquire_run_lock(lock)
                 with self.assertRaisesRegex(RuntimeError, "Another overview run"):
                     run(args)
             with patch("world_overviews.run_locked") as execute:

@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import gzip
 import hashlib
 import json
@@ -26,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
+from archive_platform import acquire_run_lock
 from overview_types import (
     Asset,
     Checkpoint,
@@ -758,7 +758,7 @@ def run(args: argparse.Namespace) -> None:
     scratch.mkdir(parents=True, exist_ok=True)
     with (scratch / ".run.lock").open("a") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            acquire_run_lock(lock)
         except BlockingIOError as error:
             raise RuntimeError("Another overview run owns this scratch directory") from error
         run_locked(args)

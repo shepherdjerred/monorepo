@@ -1,4 +1,12 @@
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 
 const ownedCaches = new Set();
@@ -18,6 +26,10 @@ function getAstroCacheDir(root = process.cwd(), processId = process.pid) {
 
 /** Remove abandoned caches without disturbing another running Astro process. */
 function createAstroCacheDir(root = process.cwd()) {
+  const configPath = resolve(root, "astro.config.ts");
+  if (existsSync(configPath)) {
+    invalidateStaleAstroDataStore(root, configPath);
+  }
   const cacheDir = getAstroCacheDir(root);
   const cacheRoot = resolve(cacheDir, "..");
   mkdirSync(cacheRoot, { recursive: true });
@@ -38,4 +50,33 @@ function createAstroCacheDir(root = process.cwd()) {
   return cacheDir;
 }
 
-export { createAstroCacheDir, getAstroCacheDir };
+/**
+ * Clear Astro's cached content data store when astro.config.ts changes so
+ * Expressive Code / integration option changes cannot leave stale asset hashes
+ * in node_modules/.astro/data-store.json (AI-1425).
+ */
+function invalidateStaleAstroDataStore(
+  root = process.cwd(),
+  configPath = resolve(root, "astro.config.ts"),
+) {
+  const astroDir = resolve(root, "node_modules/.astro");
+  const dataStorePath = resolve(astroDir, "data-store.json");
+  const stampPath = resolve(astroDir, ".config-hash");
+  const hash = createHash("sha256")
+    .update(readFileSync(configPath))
+    .digest("hex");
+  const previous = existsSync(stampPath)
+    ? readFileSync(stampPath, "utf8").trim()
+    : null;
+  if (previous === hash) return false;
+  let cleared = false;
+  if (existsSync(dataStorePath)) {
+    rmSync(dataStorePath, { force: true });
+    cleared = true;
+  }
+  mkdirSync(astroDir, { recursive: true });
+  writeFileSync(stampPath, `${hash}\n`, "utf8");
+  return cleared;
+}
+
+export { createAstroCacheDir, getAstroCacheDir, invalidateStaleAstroDataStore };
