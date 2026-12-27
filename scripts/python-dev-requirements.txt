@@ -7,7 +7,7 @@
 # pin, which Renovate's pip_requirements manager updates.
 beautifulsoup4==4.15.0
 babelfish==0.6.1
-fonttools==4.68.0
+fonttools==4.69.1
 webrtcvad-wheels==2.0.14.post1
 guessit==4.5.5
 html2text==2025.4.15
