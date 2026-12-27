@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "authoredBy": "synthetic-fixture-author",
-  "basis": "Fictional movie catalog. Exact title/year standard cuts qualify; UHD remux outranks web. Remake year and contradictory provider ID must reject, missing year is ambiguous, named cut cannot enter default. Plans independently follow the documented catalog naming convention.",
+  "basis": "Fictional movie catalog. Exact title/year standard and named cuts qualify for default requests; UHD remux outranks web. Remake year and contradictory provider ID must reject, missing year is ambiguous. Plans independently follow the documented catalog naming convention.",
   "candidates": [
     {
       "key": "web",
@@ -52,11 +52,11 @@
     },
     {
       "key": "named-cut",
-      "disposition": "reject",
+      "disposition": "accept",
       "coverage": ["lantern"],
       "edition": "named",
       "plan": null
     }
   ],
-  "ranking": ["remux", "web"]
+  "ranking": ["remux", "named-cut", "web"]
 }

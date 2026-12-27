@@ -17,6 +17,10 @@ import {
   regexRequests,
 } from "#automation/resolved-evidence/runtime-evidence.ts";
 import { measureQuality } from "#automation/files/resolved-measurement.ts";
+import {
+  isSampleOrExtraFile,
+  selectMovieFeature,
+} from "#automation/files/acquisition-identity/inspection.ts";
 import { evaluateDefaultCut } from "#domain/editions/selection.ts";
 import type { ReleaseAttributes } from "#shared/contract.ts";
 import type { ResolvedProfile } from "#domain/resolved-contract.ts";
@@ -89,14 +93,26 @@ function namingItems(input: CorpusInput, ids: readonly string[]): NamingItem[] {
 
 async function planMembers(context: PlanInput) {
   const { input, raw, candidate } = context;
-  const members = (raw.members ?? []).filter(
+  const filtered = (raw.members ?? []).filter(
     (member) =>
       /\.(?:mkv|mp4|m4v|avi)$/iu.test(member.name) &&
-      !/(?:^|[/._ -])(?:sample|extras|featurettes|trailer)(?:[/._ -]|$)/iu.test(
-        member.name,
-      ),
+      !isSampleOrExtraFile(member.name),
   );
   const media = namingItems(input, candidate.attributes.mediaIds);
+  const members = media.some((item) => item.kind === "movie")
+    ? selectMovieFeature(
+        filtered.map((member, index) => ({
+          index,
+          name: member.name,
+          size: member.sizeBytes,
+          progress: 1,
+        })),
+      ).flatMap((selected) => {
+        const entry =
+          selected.index === undefined ? undefined : filtered[selected.index];
+        return entry === undefined ? [] : [entry];
+      })
+    : filtered;
   if (members.length === 0) throw new FileGuardError("video_missing");
   if (members.length > 100) throw new FileGuardError("plan_entry_bound");
   if (members.length !== 1 && media.some((item) => item.kind === "movie"))

@@ -264,7 +264,7 @@ test("provider bounds protect without truncating a dangerous suffix; member path
     }).issues,
   ).toEqual(["input_limit_exceeded"]);
 });
-test("default selection protects current provenance and whole-pack conflicts independently", () => {
+test("default selection accepts single editions/cuts and rejects whole-pack cut conflicts", () => {
   const unmarked = evidence("Example Film 2026 2160p WEB-DL");
   const extended = evidence("Example Film 2026 Extended Cut 720p WEB-DL");
   const theatrical = evidence("Example Film 2026 Theatrical Cut 1080p WEB-DL");
@@ -272,8 +272,8 @@ test("default selection protects current provenance and whole-pack conflicts ind
     evaluateDefaultCut({ candidate: unmarked, current: [unmarked] }).accepted,
   ).toBe(true);
   expect(
-    evaluateDefaultCut({ candidate: unmarked, current: [extended] }).reasons,
-  ).toContain("edition_current_requires_classification");
+    evaluateDefaultCut({ candidate: unmarked, current: [extended] }).accepted,
+  ).toBe(true);
   expect(
     evaluateDefaultCut({
       candidate: unmarked,
@@ -283,5 +283,5 @@ test("default selection protects current provenance and whole-pack conflicts ind
   ).toContain("edition_evidence_conflict");
   expect(
     evaluateDefaultCut({ candidate: extended, current: [] }).accepted,
-  ).toBe(false);
+  ).toBe(true);
 });

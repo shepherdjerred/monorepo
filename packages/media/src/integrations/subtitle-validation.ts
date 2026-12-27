@@ -130,7 +130,7 @@ export function validateSubtitle(input: {
   provenanceText: string;
   declaredEncoding?: SubtitleEncoding;
 }): ValidatedSubtitle {
-  if (input.bytes.byteLength === 0 || input.bytes.byteLength > 8 * 1024 * 1024)
+  if (input.bytes.byteLength === 0 || input.bytes.byteLength > 32 * 1024 * 1024)
     throw new Error("Subtitle exceeds content bounds");
   const format = z
     .enum(["srt", "ass", "ssa", "vtt"])

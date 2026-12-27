@@ -44,6 +44,63 @@ export function assertInspectionPlanPresent(
     throw new FileGuardError("staging_plan_required");
 }
 
+const EXTRA_SUBDIRECTORY =
+  /^(?:samples?|extras?|behind[\s._-]+the[\s._-]+scenes|deleted[\s._-]+scenes|featurettes?|interviews?|scenes|shorts|trailers?|other|sps?|ncop|nced|@eadir|\.appledouble)$/iu;
+const EXTRA_FILENAME =
+  /(?:^|[._ -])(?:sample|featurettes?|trailer)(?:[._ -]|$)|[._ -]extras(?:[._ -]|$)|-(?:behindthescenes|deleted|featurette|interview|scene|short|trailer|other)(?:\.[^.]+)?$/iu;
+const MIN_MAIN_MOVIE_BYTES = 500 * 1024 * 1024;
+const MAIN_MOVIE_SIZE_RATIO = 5;
+
+/**
+ * Excludes sample/extra videos and OS metadata without dropping a main feature
+ * in a combined folder (such as `Movie and Sample/Movie.mkv`) or a series named
+ * `Extras` or `.hack`.
+ */
+export function isSampleOrExtraFile(relativePath: string): boolean {
+  const segments = relativePath.split(/[\\/]+/u).filter(Boolean);
+  const fileName = segments.pop() ?? "";
+  if (fileName.startsWith("._")) return true;
+  const subdirs = segments.slice(1);
+  if (
+    subdirs.some(
+      (segment) =>
+        (segment.startsWith(".") && !/^\.hack\b/iu.test(segment)) ||
+        EXTRA_SUBDIRECTORY.test(segment),
+    )
+  )
+    return true;
+  if (
+    segments.length === 1 &&
+    segments[0] !== undefined &&
+    /^(?:samples?|featurettes?|trailers?|@eadir|\.appledouble)$/iu.test(
+      segments[0],
+    )
+  )
+    return true;
+  return EXTRA_FILENAME.test(fileName);
+}
+
+/**
+ * When a movie torrent includes unlabeled bonus clips alongside the main
+ * feature, pick the main feature if it is at least 500 MiB and at least 5x
+ * larger than every other surviving video file.
+ */
+export function selectMovieFeature(
+  files: readonly IdentityTorrentFile[],
+): IdentityTorrentFile[] {
+  if (files.length <= 1) return [...files];
+  const sorted = [...files].toSorted((a, b) => b.size - a.size);
+  const [largest, second] = sorted;
+  if (
+    largest !== undefined &&
+    second !== undefined &&
+    largest.size >= MIN_MAIN_MOVIE_BYTES &&
+    largest.size >= second.size * MAIN_MOVIE_SIZE_RATIO
+  )
+    return [largest];
+  return [...files];
+}
+
 /**
  * The videos of a download that belong to what was asked for. A season pack can
  * end with a special under an ordinary number: Amazon sells "The Abominable
@@ -60,13 +117,11 @@ export async function requestedFiles(
   const files = downloaded.filter(
     (file) =>
       /\.(?:mkv|mp4|m4v|avi)$/iu.test(file.name) &&
-      !/(?:^|[/._ -])(?:sample|extras|featurettes|trailer)(?:[/._ -]|$)/iu.test(
-        file.name,
-      ),
+      !isSampleOrExtraFile(file.name),
   );
   if (raw === null) return files;
   const { canonical } = DefaultAcquisitionIdentitySchema.parse(raw);
-  if (canonical.kind === "movie") return files;
+  if (canonical.kind === "movie") return selectMovieFeature(files);
   const { coordinates } = canonical;
   const unknown = files.filter((file) => {
     const resolved = resolveTvMemberCoordinates(file.name, coordinates);
