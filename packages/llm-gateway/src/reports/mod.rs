@@ -78,7 +78,7 @@ impl Reports {
     async fn json_rows(
         &self,
         name: &str,
-        mut query: QueryBuilder<'_, Postgres>,
+        mut query: QueryBuilder<Postgres>,
     ) -> Result<Vec<Value>, GatewayError> {
         report_pool::report(&self.pool, name, async |conn| {
             query.build_query_scalar().fetch_all(conn).await

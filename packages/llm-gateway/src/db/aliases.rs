@@ -2,7 +2,7 @@ use super::map_sqlx_err;
 use crate::types::{FallbackTarget, GatewayError, KeepSaved, ModelAlias, RecordedProvider};
 use sqlx::postgres::PgRow;
 use sqlx::types::Json;
-use sqlx::{PgConnection, Row};
+use sqlx::{AssertSqlSafe, PgConnection, Row};
 
 pub(super) const ALIAS_COLUMNS: &str = "alias, target_provider, target_model, fallback_provider, \
      fallback_model, fallback_chain, retry_on_statuses, enabled, updated_at";
@@ -53,7 +53,7 @@ pub(super) async fn save(
     alias: ModelAlias,
     keep: KeepSaved,
 ) -> Result<ModelAlias, GatewayError> {
-    let row = sqlx::query(&format!(
+    let row = sqlx::query(AssertSqlSafe(format!(
         "INSERT INTO model_aliases ({ALIAS_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
          ON CONFLICT (alias) DO UPDATE \
          SET target_provider = EXCLUDED.target_provider, \
@@ -67,7 +67,7 @@ pub(super) async fn save(
              enabled = EXCLUDED.enabled, \
              updated_at = EXCLUDED.updated_at \
          RETURNING {ALIAS_COLUMNS}"
-    ))
+    )))
     .bind(alias.alias)
     .bind(alias.target_provider.as_str())
     .bind(alias.target_model)

@@ -7,7 +7,7 @@ use crate::types::{
     BillingMode, CostBasis, GatewayError, RecordedProvider, TraceArchiveRow, TraceQuery,
 };
 use sqlx::postgres::PgRow;
-use sqlx::{PgPool, Postgres, QueryBuilder};
+use sqlx::{AssertSqlSafe, PgPool, Postgres, QueryBuilder};
 use std::collections::HashMap;
 
 fn parse_billing_mode(raw: &str) -> Result<BillingMode, GatewayError> {
@@ -77,7 +77,10 @@ pub(crate) async fn trace_spans(
          ORDER BY started_at, span_id"
     );
     let rows = report(pool, "trace_spans", async |conn| {
-        sqlx::query(&sql).bind(trace_id).fetch_all(conn).await
+        sqlx::query(AssertSqlSafe(sql.clone()))
+            .bind(trace_id)
+            .fetch_all(conn)
+            .await
     })
     .await?;
     rows.iter().map(row_to_trace).collect()
@@ -87,7 +90,7 @@ pub(crate) async fn query_traces_pg(
     pool: &PgPool,
     query: TraceQuery,
 ) -> Result<Vec<TraceArchiveRow>, GatewayError> {
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(format!(
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(format!(
         "SELECT {TRACE_COLUMNS} FROM trace_archive_index WHERE 1=1"
     ));
 
@@ -105,7 +108,7 @@ pub(crate) async fn query_traces_pg(
     rows.iter().map(row_to_trace).collect()
 }
 
-pub(crate) fn push_trace_filters(builder: &mut QueryBuilder<'_, Postgres>, query: TraceQuery) {
+pub(crate) fn push_trace_filters(builder: &mut QueryBuilder<Postgres>, query: TraceQuery) {
     query.filter.push(builder, UNPRICED_TRACE);
     for (column, value) in [
         ("session_id", query.session_id),

@@ -35,13 +35,13 @@ async fn postgres_spend_details_migration_keeps_the_previous_release_working() -
     let schema = format!("migration_{}", Uuid::new_v4().simple());
     let mut conn = store.pool().acquire().await?.detach();
     let mut other = store.pool().acquire().await?.detach();
-    sqlx::raw_sql(&format!("CREATE SCHEMA {schema}"))
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
         .execute(&mut conn)
         .await?;
     for session in [&mut conn, &mut other] {
-        sqlx::raw_sql(&format!(
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "SET search_path TO {schema}; SET lock_timeout = '2s'"
-        ))
+        )))
         .execute(session)
         .await?;
     }
@@ -93,7 +93,7 @@ async fn postgres_spend_details_migration_keeps_the_previous_release_working() -
         .execute(&mut conn)
         .await;
     assert!(invalid.is_err());
-    sqlx::raw_sql(&format!("DROP SCHEMA {schema} CASCADE"))
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
         .execute(&mut conn)
         .await?;
     Ok(())

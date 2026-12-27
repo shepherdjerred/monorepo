@@ -5,6 +5,7 @@ use crate::auth::constant_time_eq;
 use crate::types::admin::VirtualKeyPatch;
 use crate::types::{CreateVirtualKeyInput, GatewayError, VirtualKeyRecord};
 use chrono::{DateTime, Utc};
+use sqlx::AssertSqlSafe;
 use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use uuid::Uuid;
@@ -88,10 +89,10 @@ impl PostgresStore {
         &self,
         key_hash: &str,
     ) -> Result<Option<VirtualKeyRecord>, GatewayError> {
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "SELECT {KEY_COLUMNS} FROM virtual_keys WHERE key_hash = $1 \
              OR (previous_key_hash = $1 AND previous_key_expires_at > NOW())"
-        ))
+        )))
         .bind(key_hash)
         .fetch_optional(&self.pool)
         .await
@@ -102,10 +103,10 @@ impl PostgresStore {
     }
 
     pub(super) async fn list_keys(&self) -> Result<Vec<VirtualKeyRecord>, GatewayError> {
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "SELECT {KEY_COLUMNS} FROM virtual_keys WHERE deleted_at IS NULL \
              ORDER BY created_at DESC"
-        ))
+        )))
         .fetch_all(&self.pool)
         .await
         .map_err(|err| map_sqlx_err("list_virtual_keys", err))?
@@ -120,13 +121,13 @@ impl PostgresStore {
     ) -> Result<VirtualKeyRecord, GatewayError> {
         let db_error = |err| map_sqlx_err("create_virtual_key", err);
         let mut tx = self.policy_change().await?;
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "INSERT INTO virtual_keys (id, name, key_prefix, key_hash, workload, owner, \
              allowed_providers, allowed_models, rpm_limit, tpm_limit, enabled, created_at, \
              expires_at, description, tags) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $12, $13, $14) \
              RETURNING {KEY_COLUMNS}"
-        ))
+        )))
         .bind(key.id)
         .bind(key.name)
         .bind(key.key_prefix)
@@ -192,7 +193,7 @@ impl PostgresStore {
     ) -> Result<VirtualKeyRecord, GatewayError> {
         let db_error = |err| map_sqlx_err("update_virtual_key", err);
         let mut tx = self.policy_change().await?;
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "UPDATE virtual_keys SET \
                description = COALESCE($2, description), \
                tags = COALESCE($3, tags), \
@@ -204,7 +205,7 @@ impl PostgresStore {
                tpm_limit = CASE WHEN $10 THEN $11 ELSE tpm_limit END, \
                expires_at = CASE WHEN $12 THEN $13 ELSE expires_at END \
              WHERE id = $1 AND deleted_at IS NULL RETURNING {KEY_COLUMNS}"
-        ))
+        )))
         .bind(id)
         .bind(patch.description)
         .bind(patch.tags.map(Json))
@@ -235,13 +236,13 @@ impl PostgresStore {
     ) -> Result<VirtualKeyRecord, GatewayError> {
         let db_error = |err| map_sqlx_err("rotate_virtual_key", err);
         let mut tx = self.policy_change().await?;
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(AssertSqlSafe(format!(
             "UPDATE virtual_keys SET \
                previous_key_hash = CASE WHEN $4::timestamptz IS NULL THEN NULL ELSE key_hash END, \
                previous_key_expires_at = $4, key_prefix = $2, key_hash = $3, \
                rotated_at = clock_timestamp() \
              WHERE id = $1 AND deleted_at IS NULL RETURNING {KEY_COLUMNS}"
-        ))
+        )))
         .bind(id)
         .bind(key_prefix)
         .bind(key_hash)

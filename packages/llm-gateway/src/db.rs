@@ -16,7 +16,7 @@ use crate::types::{
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgRow;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 use std::collections::{BTreeMap, HashMap};
 use tokio::sync::RwLock;
 use uuid::Uuid;
@@ -299,9 +299,9 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn list_aliases(&self) -> Result<Vec<ModelAlias>, GatewayError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(AssertSqlSafe(format!(
             "SELECT {ALIAS_COLUMNS} FROM model_aliases ORDER BY alias ASC"
-        ))
+        )))
         .fetch_all(&self.pool)
         .await
         .map_err(|err| map_sqlx_err("list_aliases", err))?;
