@@ -6,7 +6,10 @@
     "windows-cross-compiler": "public toolchain image, built by the CI-image pipeline",
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
-  "pendingPrivateImages": {},
+  "pendingPrivateImages": {
+    "finance": "pre-provisioning private Docker Hub repository before packages/finance image target lands",
+    "mailbox": "pre-provisioning private Docker Hub repository before packages/mailbox image target lands"
+  },
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
     "charts": "self-bootstrap: charts/prod deploys charts-bootstrap from Docker Hub OCI so recovering charts never depends on charts"
