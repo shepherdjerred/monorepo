@@ -65,7 +65,7 @@ impl TurnFilter {
     }
 
     /// Add the filters to a `WHERE` clause. `unpriced` is the table's condition for such a turn.
-    pub(crate) fn push(&self, builder: &mut QueryBuilder<'_, Postgres>, unpriced: &str) {
+    pub(crate) fn push(&self, builder: &mut QueryBuilder<Postgres>, unpriced: &str) {
         let providers = self.provider.iter().flat_map(|p| p.storage_labels());
         let modes = self.billing_mode.iter().map(|mode| mode.as_str());
         let bases = self.cost_basis.iter().map(|basis| basis.as_str());

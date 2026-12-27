@@ -35,7 +35,7 @@ impl PostgresStore {
 
     pub(crate) async fn delete_policy(
         &self,
-        statement: &str,
+        statement: &'static str,
         what: &str,
         id: Uuid,
     ) -> Result<(), GatewayError> {

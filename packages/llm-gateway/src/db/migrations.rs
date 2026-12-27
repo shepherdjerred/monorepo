@@ -1,6 +1,6 @@
 use crate::types::GatewayError;
-use sqlx::PgPool;
 use sqlx::migrate::{Migration, MigrationSource, MigrationType, Migrator};
+use sqlx::{PgPool, SqlStr};
 use std::borrow::Cow;
 use std::future::Future;
 use std::pin::Pin;
@@ -137,7 +137,7 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     version,
                     Cow::Borrowed(description),
                     MigrationType::Simple,
-                    Cow::Borrowed(sql),
+                    SqlStr::from_static(sql),
                     false,
                 )
             })

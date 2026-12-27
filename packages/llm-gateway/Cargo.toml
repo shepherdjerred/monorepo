@@ -2,7 +2,7 @@
 name = "llm-gateway"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.94"
 publish = false
 
 [features]
@@ -49,7 +49,7 @@ serde = { version = "1.0", features = ["derive"] }
 # Models write structured output in the order of the schema, so objects keep their order.
 serde_json = { version = "1.0", features = ["preserve_order"] }
 sha2 = "0.11.1"
-sqlx = { version = "0.8", default-features = false, features = [
+sqlx = { version = "0.9.1", default-features = false, features = [
   "runtime-tokio",
   "tls-rustls-ring",
   "postgres",

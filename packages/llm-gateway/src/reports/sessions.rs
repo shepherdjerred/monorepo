@@ -40,14 +40,14 @@ impl SessionCursor {
     }
 }
 
-pub(super) fn push_window(builder: &mut QueryBuilder<'_, Postgres>, window: Window) {
+pub(super) fn push_window(builder: &mut QueryBuilder<Postgres>, window: Window) {
     builder
         .push(" WHERE created_at >= ")
         .push_bind(window.since);
     builder.push(" AND created_at < ").push_bind(window.until);
 }
 
-pub(super) fn push_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &TurnFilter) {
+pub(super) fn push_filter(builder: &mut QueryBuilder<Postgres>, filter: &TurnFilter) {
     filter.push(builder, unpriced_sql!());
 }
 

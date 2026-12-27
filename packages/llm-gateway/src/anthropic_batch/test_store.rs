@@ -25,7 +25,7 @@ impl IsolatedSchema {
     pub(crate) async fn create() -> Result<Self, Box<dyn std::error::Error>> {
         let admin = postgres_batch_test_store().await?;
         let name = format!("limits_{}", Uuid::new_v4().simple());
-        sqlx::raw_sql(&format!("CREATE SCHEMA {name}"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {name}")))
             .execute(admin.pool())
             .await?;
         let mut url = reqwest::Url::parse(&std::env::var("LLM_GATEWAY_BATCH_TEST_DATABASE_URL")?)?;
@@ -48,9 +48,12 @@ impl IsolatedSchema {
     }
 
     pub(crate) async fn drop(self) -> Result<(), sqlx::Error> {
-        sqlx::raw_sql(&format!("DROP SCHEMA {} CASCADE", self.name))
-            .execute(self.admin.pool())
-            .await?;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "DROP SCHEMA {} CASCADE",
+            self.name
+        )))
+        .execute(self.admin.pool())
+        .await?;
         Ok(())
     }
 }

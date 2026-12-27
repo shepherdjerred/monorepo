@@ -71,7 +71,7 @@ pub(crate) async fn summarize_session_usage_pg(
     pool: &PgPool,
     query: SessionUsageQuery,
 ) -> Result<Vec<SessionUsageSummary>, GatewayError> {
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
         "WITH filtered AS ( \
            SELECT CASE \
                     WHEN launch_id IS NOT NULL THEN 'launch:' || launch_id \
@@ -145,7 +145,7 @@ pub(crate) async fn summarize_session_usage_pg(
     rows.iter().map(row_to_session_usage).collect()
 }
 
-fn push_identity_filters(builder: &mut QueryBuilder<'_, Postgres>, query: &SessionUsageQuery) {
+fn push_identity_filters(builder: &mut QueryBuilder<Postgres>, query: &SessionUsageQuery) {
     let has_any = !query.launch_ids.is_empty()
         || !query.agent_keys.is_empty()
         || !query.session_ids.is_empty();
