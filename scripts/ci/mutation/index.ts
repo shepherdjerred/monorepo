@@ -42,11 +42,9 @@ const WorkspaceStrykerConfigSchema = z
   })
   .loose();
 
-export type WorkspaceStrykerConfig = z.infer<
-  typeof WorkspaceStrykerConfigSchema
->;
+type WorkspaceStrykerConfig = z.infer<typeof WorkspaceStrykerConfigSchema>;
 
-export type ParsedMutationArgs = {
+type ParsedMutationArgs = {
   readonly configFile: string;
 };
 
@@ -178,7 +176,7 @@ export function buildEffectiveStrykerConfig(input: {
   return { effectiveConfig, reportPath };
 }
 
-export type MutationRunDependencies = {
+type MutationRunDependencies = {
   readonly repositoryRoot?: string | undefined;
   readonly workspaceDirectory?: string | undefined;
   readonly environment?:
