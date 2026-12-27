@@ -10,6 +10,7 @@ import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
 import { createMainCompare } from "#src/github-compare.ts";
 import { createRawFetcher } from "#src/images.ts";
+import { BROWSER_WORKFLOWS } from "#src/pipeline/lanes/playwright.ts";
 import {
   lastCommitWithSuccessfulWorkflows,
   lastPipelineWithSuccessfulWorkflows,
@@ -167,6 +168,16 @@ const app = createApp({
     lastCommitWithSuccessfulWorkflows(repoId, branch, ["verify"], {
       baseUrl: serverUrl,
       token: apiToken,
+    }),
+  browserBase: (repoId, branch, before) =>
+    lastCommitWithSuccessfulWorkflows(repoId, branch, BROWSER_WORKFLOWS, {
+      baseUrl: serverUrl,
+      token: apiToken,
+      verifiedPushBefore: before,
+      scanLimit: 5,
+      // One deadline for the whole optional scan. Leave /ciconfig time for
+      // the required release comparison even if Woodpecker is slow.
+      signal: AbortSignal.timeout(2000),
     }),
   // Retain immutable build inputs only from a fully successful producer pipeline.
   imageReleaseBase: (repoId, branch) =>

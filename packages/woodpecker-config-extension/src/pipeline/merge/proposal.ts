@@ -186,6 +186,36 @@ export async function resolveAccessOrReject(
   }
 }
 
+async function browserProof(
+  options: AppOptions,
+  pipeline: Pipeline,
+  repo: { id: number; default_branch: string },
+): Promise<string | undefined> {
+  if (
+    pipeline.event !== "push" ||
+    pipeline.from_fork ||
+    pipeline.branch !== repo.default_branch ||
+    pipeline.ref !== `refs/heads/${repo.default_branch}` ||
+    pipeline.number < 1
+  ) {
+    return undefined;
+  }
+  try {
+    return await options.browserBase?.(
+      repo.id,
+      repo.default_branch,
+      pipeline.number,
+    );
+  } catch (error) {
+    reportRepeatingFailure("browser_base_lookup_failed", error, {
+      operation: "browser-base-lookup",
+      upstream: "woodpecker",
+      pipeline: pipeline.number,
+    });
+    return undefined;
+  }
+}
+
 export async function pipelineComparison(
   pipeline: Pipeline,
   repo: { id: number; name: string; default_branch: string },
@@ -219,11 +249,13 @@ export async function pipelineComparison(
       },
     };
   }
-  const [changedBase, verifyBase, imageReleaseBase] = await Promise.all([
-    options.changedBase(repo.id, repo.default_branch),
-    options.verifyBase(repo.id, repo.default_branch),
-    options.imageReleaseBase(repo.id, repo.default_branch),
-  ]);
+  const [changedBase, verifyBase, imageReleaseBase, browserBase] =
+    await Promise.all([
+      options.changedBase(repo.id, repo.default_branch),
+      options.verifyBase(repo.id, repo.default_branch),
+      options.imageReleaseBase(repo.id, repo.default_branch),
+      browserProof(options, pipeline, repo),
+    ]);
   const changedFiles = await resolveChangedFiles({
     pipeline,
     repoName: repo.name,
@@ -239,6 +271,7 @@ export async function pipelineComparison(
     bases: {
       changedBase,
       verifyBase,
+      browserBase,
       imageReleaseBase: imageReleaseBase?.commit,
       imageReleasePipeline: imageReleaseBase?.pipelineNumber,
     },

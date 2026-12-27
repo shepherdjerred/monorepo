@@ -29,8 +29,13 @@ const PARTITION_MODULE = "ci/scripts/selection/playwright-partition.ts";
 const IS_IMAGE_PROMOTION_PR =
   '[ "$CI_PIPELINE_EVENT" = "pull_request" ] || [ "$CI_PIPELINE_EVENT" = "pull_request_metadata" ]';
 
-export const APPS_BROWSER_WORKFLOW = "playwright-apps-e2e";
-export const MEDIA_BROWSER_WORKFLOW = "playwright-media-e2e";
+const APPS_BROWSER_WORKFLOW = "playwright-apps-e2e";
+const MEDIA_BROWSER_WORKFLOW = "playwright-media-e2e";
+export const BROWSER_WORKFLOWS = [
+  "playwright-e2e",
+  APPS_BROWSER_WORKFLOW,
+  MEDIA_BROWSER_WORKFLOW,
+] as const;
 
 /**
  * Main verifies the Media and heavy app (`artifacts`, `tracker`) suites in
@@ -53,12 +58,14 @@ export function playwrightSteps(
   verification?: {
     readonly stack?: StackVerification | undefined;
     readonly mergeTrainBase?: string | undefined;
+    readonly browserBase?: string | undefined;
   },
 ): CiStep[] {
   const primary = browserStep("playwright-e2e", images, changedBase, {
     publishArtifacts,
     stack: verification?.stack,
     mergeTrainBase: verification?.mergeTrainBase,
+    browserBase: verification?.browserBase,
   });
   return publishArtifacts
     ? [
@@ -66,10 +73,12 @@ export function playwrightSteps(
         browserStep(APPS_BROWSER_WORKFLOW, images, changedBase, {
           publishArtifacts: false,
           mergeTrainBase: verification?.mergeTrainBase,
+          browserBase: verification?.browserBase,
         }),
         browserStep(MEDIA_BROWSER_WORKFLOW, images, changedBase, {
           publishArtifacts: false,
           mergeTrainBase: verification?.mergeTrainBase,
+          browserBase: verification?.browserBase,
         }),
       ]
     : [primary];
@@ -83,12 +92,7 @@ export function playwrightSteps(
  * longer than on main because each partition runs in full.
  */
 export function nightlyPlaywrightSteps(images: CiImages): CiStep[] {
-  const keys = [
-    "playwright-e2e",
-    APPS_BROWSER_WORKFLOW,
-    MEDIA_BROWSER_WORKFLOW,
-  ] as const;
-  return keys.map((key) => ({
+  return BROWSER_WORKFLOWS.map((key) => ({
     ...browserStep(key, images, "", {
       publishArtifacts: false,
       partitioned: true,
@@ -99,10 +103,7 @@ export function nightlyPlaywrightSteps(images: CiImages): CiStep[] {
   }));
 }
 
-type BrowserWorkflowKey =
-  | "playwright-e2e"
-  | typeof APPS_BROWSER_WORKFLOW
-  | typeof MEDIA_BROWSER_WORKFLOW;
+type BrowserWorkflowKey = (typeof BROWSER_WORKFLOWS)[number];
 
 function browserPartitionConfig(
   key: BrowserWorkflowKey,
@@ -149,12 +150,14 @@ function browserStep(
     partitioned = publishArtifacts,
     stack,
     mergeTrainBase,
+    browserBase,
   }: {
     publishArtifacts: boolean;
     /** The primary workflow leaves the apps and Media suites to the others. */
     partitioned?: boolean;
     stack?: StackVerification | undefined;
     mergeTrainBase?: string | undefined;
+    browserBase?: string | undefined;
   },
 ): CiStep {
   const { label, secondary, command, historicalSource } =
@@ -177,6 +180,7 @@ function browserStep(
     image: images.playwright,
     environment: {
       CI_CHANGED_BASE: changedBase,
+      ...(browserBase === undefined ? {} : { CI_BROWSER_BASE: browserBase }),
       // Browser suites already hash this input; supply the actual pinned
       // image so a browser/toolchain change cannot reuse an older result.
       CI_PLAYWRIGHT_IMAGE: images.playwright,

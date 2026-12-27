@@ -32,6 +32,11 @@ export type AppOptions = {
     repoId: number,
     branch: string,
   ) => Promise<string | undefined>;
+  readonly browserBase?: (
+    repoId: number,
+    branch: string,
+    before: number,
+  ) => Promise<string | undefined>;
   /**
    * Resolves the newest pipeline with successful image and pin handoffs. Its
    * commit scopes builds; its number addresses pins not yet merged into main.

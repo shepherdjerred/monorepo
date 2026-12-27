@@ -49,6 +49,18 @@ runs Media, when the same changed-file selector includes them. The workflows
 have independent 30-minute limits and must succeed before Sites can publish and
 Delivery can register the release. Each has its own diagnostic artifact.
 
+For a default-branch push, the extension checks up to five recent pushes for
+one where all three browser workflows and their commands succeeded together.
+Its release may still be running. The runner accepts that commit as
+`CI_BROWSER_BASE` only between the last green release and the checked-out
+push, with both ancestry links verified locally. Without that proof it uses
+the normal release comparison. Changes to the browser image, selector, or
+shared inputs since the browser base still select all suites.
+
+The graph and release lanes keep `CI_CHANGED_BASE`. The primary workflow also
+runs the sjer.red and wiki targets whenever the cumulative release comparison
+requires their tested bundles. Sites consumes this pipeline's own artifacts.
+
 A merge train runs the same three workflows, but only when a member changes
 `ci/ci-playwright/**`: a new browser image discards every cached result, and one
 workflow cannot run every suite uncached within its limit.
@@ -861,9 +873,11 @@ push arrives:
   workflow and no publication workflow running. It is canceled when another run's
   `images` is running and therefore holds the `image-push` lock. Without a holder
   it is kept. Publication it already finished (`publish`, `release-please`,
-  archives) stays; the newer run diffs from the last green main, so it covers the
-  skipped commits' images, packages and browser suites. A still-running browser
-  suite does not block this. Skipped commits get no version set of their own.
+  archives) stays. The newer run compares images and packages against the last
+  green main. Browser selection covers changes since the last proven browser
+  run. A still-running browser suite does not block cancellation and cannot
+  qualify that push as a browser base. Skipped commits get no version set of
+  their own.
 - When zero active `main` push pipelines have started publication, the oldest
   `running` pipeline is kept so `main` finishes a verification and release cycle
   without resetting its timer during continuous merge bursts.

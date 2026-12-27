@@ -1,9 +1,5 @@
 import type { CiImages } from "#src/images.ts";
 import { mergeProducerGrants } from "#src/pipeline/merge/producer.ts";
-import {
-  APPS_BROWSER_WORKFLOW,
-  MEDIA_BROWSER_WORKFLOW,
-} from "#src/pipeline/lanes/playwright.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { VERIFY_TIER } from "#src/pipeline/tiers.ts";
 import {
@@ -237,7 +233,10 @@ function packagePublishCommands(): string[] {
   ];
 }
 
-export function siteSteps(images: CiImages): CiStep[] {
+export function siteSteps(
+  images: CiImages,
+  browserWorkflows: readonly string[],
+): CiStep[] {
   return [
     {
       key: "sites",
@@ -246,9 +245,7 @@ export function siteSteps(images: CiImages): CiStep[] {
       commands: siteCommands(),
       dependsOn: [
         "verify",
-        "playwright-e2e",
-        APPS_BROWSER_WORKFLOW,
-        MEDIA_BROWSER_WORKFLOW,
+        ...browserWorkflows,
         "resume-build",
         "scout-site-archives",
       ],

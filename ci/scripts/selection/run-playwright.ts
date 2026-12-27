@@ -14,6 +14,7 @@ import {
   type PlaywrightTask,
 } from "./playwright-targets.ts";
 import { ensureAncestor } from "../selectors/ensure-ancestor.ts";
+import { newerBrowserBase, withReleaseSites } from "./playwright-baseline.ts";
 import {
   parsePlaywrightPartition,
   partitionPlaywrightSelection,
@@ -22,6 +23,7 @@ import {
 import { runPlaywrightInstall } from "./playwright-install.ts";
 
 const REPORT_PATH = "playwright-selection-report.json";
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 
 type TaskCache = Record<string, string>;
 
@@ -77,36 +79,47 @@ export async function resolvePlaywrightBase(
   return (await ensureAncestor(commit, "HEAD", execute, false)) ? commit : null;
 }
 
-async function changedPaths(base: string): Promise<string[]> {
-  const child = Bun.spawn(
-    ["git", "diff", "--no-renames", "--name-only", base, "HEAD"],
-    { stdout: "pipe", stderr: "inherit", env: Bun.env, windowsHide: true },
-  );
-  const output = await new Response(child.stdout).text();
-  if ((await child.exited) !== 0) throw new Error("git diff failed");
-  return output
-    .split("\n")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== "");
+async function changedPaths(
+  base: string,
+  execute: typeof executeGit,
+): Promise<string[]> {
+  const result = await execute([
+    "git",
+    "diff",
+    "--no-renames",
+    "--name-only",
+    "-z",
+    base,
+    "HEAD",
+  ]);
+  if (result.exitCode !== 0) throw new Error("git diff failed");
+  return result.stdout.split("\0").filter((entry) => entry !== "");
 }
 
-async function selectionForBuild(): Promise<{
+export async function selectionForBuild(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+  execute = executeGit,
+): Promise<{
   readonly base: string | null;
   readonly changedPaths: readonly string[];
   readonly selection: PlaywrightSelection;
 }> {
-  if (Bun.env["CI_IO_FIXED_CORPUS"] === "true") {
+  if (env["CI_IO_FIXED_CORPUS"] === "true") {
     return {
       base: null,
       changedPaths: [],
       selection: allPlaywrightTargets("fixed CI I/O corpus requested"),
     };
   }
-  const requestedBase = Bun.env["CI_CHANGED_BASE"]?.trim();
+  const requestedBase = env["CI_CHANGED_BASE"]?.trim();
   const base =
     requestedBase === undefined || requestedBase === ""
       ? null
-      : await resolvePlaywrightBase(requestedBase);
+      : await resolvePlaywrightBase(
+          requestedBase,
+          execute,
+          env["CI_PIPELINE_EVENT"],
+        );
   if (base === null) {
     return {
       base: null,
@@ -116,12 +129,24 @@ async function selectionForBuild(): Promise<{
       ),
     };
   }
-  const paths = await changedPaths(base);
+  const paths = await changedPaths(base, execute);
   try {
+    const release = await selectPlaywrightTargets(paths, REPO_ROOT);
+    const browserBase = await newerBrowserBase(base, env, execute);
+    if (browserBase === null)
+      return { base, changedPaths: paths, selection: release };
+    const browserPaths = await changedPaths(browserBase, execute);
+    const selection = withReleaseSites(
+      await selectPlaywrightTargets(browserPaths, REPO_ROOT),
+      release,
+    );
+    console.log(
+      `Browser base ${browserBase} selected ${selection.targets.length.toString()} targets, release base ${base} selected ${release.targets.length.toString()}`,
+    );
     return {
-      base,
-      changedPaths: paths,
-      selection: await selectPlaywrightTargets(paths),
+      base: browserBase,
+      changedPaths: browserPaths,
+      selection,
     };
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);

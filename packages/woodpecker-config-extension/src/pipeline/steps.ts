@@ -22,7 +22,10 @@ import {
   tofuArchiveSteps,
   tofuValidationSteps,
 } from "#src/pipeline/lanes/tofu.ts";
-import { playwrightSteps } from "#src/pipeline/lanes/playwright.ts";
+import {
+  BROWSER_WORKFLOWS,
+  playwrightSteps,
+} from "#src/pipeline/lanes/playwright.ts";
 import { artifactPublicationSteps } from "#src/pipeline/lanes/artifacts.ts";
 import { ciImageSteps } from "#src/pipeline/lanes/ci-images.ts";
 import {
@@ -157,6 +160,8 @@ export type PipelineInputs = {
   readonly changedBase: string | undefined;
   /** Last successful verify workflow, even if a later release lane failed. */
   readonly verifyBase?: string | undefined;
+  /** All browser partitions succeeded on this earlier main push. */
+  readonly browserBase?: string | undefined;
   /**
    * Newest commit with successful image publication and pin handoffs. Stricter than
    * `changedBase`, and undefined when no recent build qualifies.
@@ -185,6 +190,7 @@ export function buildPipelineSteps({
   images,
   changedBase = "",
   verifyBase = changedBase,
+  browserBase,
   imageReleaseBase = "",
   imageReleasePipeline,
   verifyResources = TURBO_VERIFY_TIER,
@@ -242,14 +248,18 @@ export function buildPipelineSteps({
     ...tofuValidationSteps(images),
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),
-    ...playwrightSteps(images, changedBase, true, { stack, mergeTrainBase }),
+    ...playwrightSteps(images, changedBase, true, {
+      stack,
+      mergeTrainBase,
+      browserBase,
+    }),
     ...catalogReconcileSteps(images),
     ...artifactPublicationSteps(images, sharedEnvironment),
     ...deliveryPublicationSteps(images, deliveryPublication, true),
     ...ciImageSteps(images),
     ...scoutSteps(images),
     ...scoutDesignAuditPullRequestSteps(images),
-    ...siteSteps(images),
+    ...siteSteps(images, BROWSER_WORKFLOWS),
     // Native lanes are paused until the Mac agent runs in the GUI audit
     // session. The lane definitions stay in macos.ts for restoration.
     // The native PMS lane (lanes/media-pms.ts) is not part of CI. Filename

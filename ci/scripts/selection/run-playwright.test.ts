@@ -10,7 +10,7 @@ import {
   resolveBunInstallMode,
   runPlaywrightInstall,
 } from "./playwright-install.ts";
-import { resolvePlaywrightBase } from "./run-playwright.ts";
+import { resolvePlaywrightBase, selectionForBuild } from "./run-playwright.ts";
 
 const commit = "a".repeat(40);
 
@@ -115,6 +115,93 @@ test("rejects an unavailable base and a ref that moves outside the head ancestry
       "pull_request",
     ),
   ).toBeNull();
+});
+
+describe("default branch browser proof", () => {
+  const candidate = "b".repeat(40);
+  const head = "c".repeat(40);
+  const env = {
+    CI_CHANGED_BASE: commit,
+    CI_BROWSER_BASE: candidate,
+    CI_PIPELINE_EVENT: "push",
+    CI_REPO_DEFAULT_BRANCH: "main",
+    CI_COMMIT_BRANCH: "main",
+    CI_COMMIT_SHA: head,
+  };
+
+  function history(
+    browserPath = "packages/media/src/client.ts",
+    invalidLink?: string,
+  ) {
+    return async (command: readonly string[]) => {
+      if (command[1] === "rev-parse")
+        return { exitCode: 0, stdout: command[2] === "HEAD" ? head : commit };
+      if (command[1] === "diff")
+        return {
+          exitCode: 0,
+          stdout: command.includes(candidate)
+            ? browserPath
+            : "bun.lock\0" + browserPath,
+        };
+      if (
+        command[1] === "merge-base" &&
+        command[3] === invalidLink &&
+        command.includes(candidate)
+      )
+        return { exitCode: 1, stdout: "" };
+      return { exitCode: 0, stdout: "" };
+    };
+  }
+
+  test("retains both cumulative release bundles and every newly affected target", async () => {
+    const result = await selectionForBuild(env, history());
+    expect(result.base).toBe(candidate);
+    expect(result.selection.targets.map((target) => target.package)).toEqual([
+      "sjer.red",
+      "@shepherdjerred/docs-wiki",
+      "@shepherdjerred/media",
+      "@shepherdjerred/temporal",
+    ]);
+    expect(result.selection.reasons["sjer.red"]).toEqual([
+      "tested site bundle required by the release diff",
+    ]);
+  });
+
+  test.each([commit, candidate])(
+    "requires ancestry on both sides of %s",
+    async (invalid) => {
+      const result = await selectionForBuild(env, history(undefined, invalid));
+      expect(result.base).toBe(commit);
+      expect(result.selection.mode).toBe("all");
+    },
+  );
+
+  test.each([
+    { CI_PIPELINE_EVENT: "manual" },
+    { CI_COMMIT_BRANCH: "feature" },
+    { CI_COMMIT_SHA: candidate },
+    { CI_BROWSER_BASE: head },
+    { CI_BROWSER_BASE: "" },
+  ])(
+    "retains the release comparison without a qualifying push %o",
+    async (overrides) => {
+      const result = await selectionForBuild(
+        { ...env, ...overrides },
+        history(),
+      );
+      expect(result.base).toBe(commit);
+      expect(result.selection.mode).toBe("all");
+    },
+  );
+
+  test("a newer browser image invalidates the entire proof", async () => {
+    const result = await selectionForBuild(
+      env,
+      history("ci/ci-playwright/DIGEST"),
+    );
+    expect(result.selection.mode).toBe("all");
+    expect(result.selection.globalReason).toContain("ci/ci-playwright/DIGEST");
+  });
 });
 
 describe("runPlaywrightInstall", () => {
