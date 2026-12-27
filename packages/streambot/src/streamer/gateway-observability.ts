@@ -1,4 +1,4 @@
-import type { Client } from "discord.js-selfbot-v13";
+import type { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { gatewayDisruptionsTotal } from "@shepherdjerred/streambot/observability/metrics.ts";
 import { getErrorMessage } from "@shepherdjerred/streambot/util/errors.ts";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
@@ -6,7 +6,7 @@ import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 const log = logger.child("streamer");
 
 /** Surface userbot gateway loss separately from the voice-connection recovery path. */
-export function observeUserbotGateway(client: Client): void {
+export function observeUserbotGateway(client: DiscordUserGatewayClient): void {
   client.on("shardDisconnect", (event) => {
     gatewayDisruptionsTotal.inc({ client: "userbot", kind: "disconnect" });
     log.warn("userbot gateway shard disconnected", { code: event.code });

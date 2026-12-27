@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PcmSink } from "#src/stream/pcm-sink.ts";
-import { Client, ClientUser } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import type { EncoderHandles } from "@shepherdjerred/discord-stream-lifecycle/types";
 import { GameStreamerBase } from "#src/stream/game-streamer-base.ts";
 import { streamActive, runtimeGauge } from "#src/observability/metrics.ts";
@@ -42,7 +42,7 @@ class TestStreamer extends GameStreamerBase {
 
 function makeStreamer(): TestStreamer {
   return new TestStreamer({
-    selfbotClient: new Client(),
+    selfbotClient: new DiscordUserGatewayClient(),
     guildId: "guild-1",
     channelId: "channel-1",
     runtime: "test",
@@ -50,14 +50,13 @@ function makeStreamer(): TestStreamer {
   });
 }
 
-class LoggedInTestUser extends ClientUser {
-  constructor(client: Client) {
-    super(client, {
+class LoggedInTestClient extends DiscordUserGatewayClient {
+  override get user() {
+    return {
       id: "300",
       username: "stream",
-      discriminator: "0",
-      avatar: null,
-    });
+      tag: "stream",
+    };
   }
 }
 
@@ -72,8 +71,7 @@ async function gaugeValue(name: string): Promise<number | undefined> {
 
 describe("GameStreamerBase", () => {
   test("shutdown cancels a pending voice handshake and releases its listeners", async () => {
-    const client = new Client();
-    client.user = new LoggedInTestUser(client);
+    const client = new LoggedInTestClient();
     const baseline = client.listenerCount("raw");
     const streamer = new TestStreamer({
       selfbotClient: client,
@@ -156,7 +154,7 @@ describe("GameStreamerBase", () => {
 
   test("session teardown leaves the pooled gateway client alive for reuse", async () => {
     let destroys = 0;
-    class ThrowingClient extends Client {
+    class ThrowingClient extends DiscordUserGatewayClient {
       override destroy(): void {
         destroys++;
       }

@@ -7,7 +7,7 @@ import {
   Streamer,
   VoiceConnection,
 } from "@shepherdjerred/discord-video-stream";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import type {
   SendStats,
   PacketReadyStats,
@@ -224,7 +224,7 @@ const observer = {
 };
 // Construct the production types without logging in; replace the network boundary
 // with a timestamp recorder while retaining the real player, demux, and pacers.
-const client = new Client();
+const client = new DiscordUserGatewayClient();
 const streamer = new Streamer(client);
 function noNetwork() {
   // This probe records delivery locally and never opens a Discord connection.

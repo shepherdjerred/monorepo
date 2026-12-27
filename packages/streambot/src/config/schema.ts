@@ -141,7 +141,7 @@ export const ConfigSchema = z.strictObject({
     /** Bot token for the command bot (discord.js) — handles slash commands in every server. */
     botToken: BotTokenSchema,
     /**
-     * Pool of user tokens for the streamer userbots (discord.js-selfbot-v13). Each token is a
+     * Pool of user tokens for the streamer userbots (@shepherdjerred/discord-user-gateway). Each token is a
      * distinct Discord account; a session acquires a free userbot that is a member of the requesting
      * guild. One userbot streams in at most one voice channel at a time, so the pool size bounds the
      * number of concurrent streams across all servers.

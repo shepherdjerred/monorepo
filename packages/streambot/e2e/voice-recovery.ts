@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Client as ModeratorClient } from "discord.js-selfbot-v13";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import { SessionManager } from "@shepherdjerred/streambot/session/session-manager.ts";
@@ -87,16 +86,30 @@ async function waitUntil(
   }
 }
 
-async function loginModerator(token: string): Promise<ModeratorClient> {
-  const moderator = new ModeratorClient();
-  const ready = new Promise<void>((resolve) => {
-    moderator.once("ready", () => {
-      resolve();
-    });
-  });
-  await moderator.login(token);
-  await ready;
-  return moderator;
+async function disconnectGuildVoiceMember(params: {
+  readonly token: string;
+  readonly guildId: string;
+  readonly userId: string;
+  readonly reason: string;
+}): Promise<void> {
+  const response = await fetch(
+    `https://discord.com/api/v9/guilds/${encodeURIComponent(params.guildId)}/members/${encodeURIComponent(params.userId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: params.token,
+        "Content-Type": "application/json",
+        "X-Audit-Log-Reason": encodeURIComponent(params.reason),
+      },
+      body: JSON.stringify({ channel_id: null }),
+    },
+  );
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(
+      `Failed to disconnect member ${params.userId} from voice (HTTP ${String(response.status)}): ${body}`,
+    );
+  }
 }
 
 async function main(): Promise<void> {
@@ -127,10 +140,7 @@ async function main(): Promise<void> {
   const announcements: string[] = [];
 
   await generateClip(config.ffmpegPath);
-  const [, moderator] = await Promise.all([
-    streamer.login(),
-    loginModerator(moderatorToken),
-  ]);
+  await streamer.login();
   const pool = createSingleUserbotPool(streamer);
   const sessions = new SessionManager({
     config,
@@ -213,12 +223,12 @@ async function main(): Promise<void> {
       throw new Error("live E2E streamer user id was unavailable");
     }
 
-    const guild = moderator.guilds.cache.get(guildId);
-    if (guild === undefined) {
-      throw new Error("moderator test identity is not in the E2E guild");
-    }
-    const member = await guild.members.fetch(activeUserId);
-    await member.voice.disconnect("Streambot deliberate 4014 live E2E");
+    await disconnectGuildVoiceMember({
+      token: moderatorToken,
+      guildId,
+      userId: activeUserId,
+      reason: "Streambot deliberate 4014 live E2E",
+    });
     await waitUntil(
       "4014-disconnected session to tear down",
       () => sessions.getExisting(guildId, channelId) === null,
@@ -242,11 +252,6 @@ async function main(): Promise<void> {
   } finally {
     await sessions.destroyAll();
     await streamer.destroy();
-    try {
-      moderator.destroy();
-    } catch (error) {
-      process.stderr.write(`moderator destroy failed: ${String(error)}\n`);
-    }
     await rm(stateDir, { recursive: true });
     await rm(TEST_CLIP);
     await rm(TEST_SIDECAR);

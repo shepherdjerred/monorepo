@@ -155,6 +155,7 @@
     "packages/discord-plays-pokemon/packages/common",
     "packages/discord-plays-web",
     "packages/discord-stream-lifecycle",
+    "packages/discord-user-gateway",
     "packages/discord-video-stream",
     "packages/docs/wiki",
     "packages/dotfiles",
@@ -312,14 +313,7 @@
     "satteri": "0.11.7",
     "effect": "3.22.5"
   },
-  "trustedDependencies": [
-    "@lng2004/node-datachannel",
-    "@snazzah/davey",
-    "ffmpeg-static",
-    "node-av",
-    "sharp",
-    "unrs-resolver"
-  ],
+  "trustedDependencies": [],
   "patchedDependencies": {
     "@lng2004/node-datachannel@0.32.3-20260815.5": "patches/@lng2004%2Fnode-datachannel@0.32.3-20260815.5.patch",
     "mineflayer@4.39.0": "patches/mineflayer@4.39.0.patch",

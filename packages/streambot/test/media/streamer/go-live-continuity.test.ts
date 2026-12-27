@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import {
   GoLiveStreamLease,
   Streamer,
@@ -38,7 +38,7 @@ const SONG: ResolvedSource = {
 function fakeStreamHost() {
   const calls = { createStream: 0, stopStream: 0 };
   const conn = new VoiceConnection(
-    new Streamer(new Client()),
+    new Streamer(new DiscordUserGatewayClient()),
     "guild",
     "bot",
     "channel",

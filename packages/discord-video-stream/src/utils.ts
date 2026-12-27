@@ -1,9 +1,10 @@
-import type {
-  AnyChannel,
-  DMChannel,
-  GroupDMChannel,
-  VoiceBasedChannel,
-} from "discord.js-selfbot-v13";
+export type VoiceChannelLike =
+  | { readonly type: "DM" | "GROUP_DM"; readonly id: string }
+  | {
+      readonly type: "GUILD_VOICE" | "GUILD_STAGE_VOICE";
+      readonly id: string;
+      readonly guildId: string;
+    };
 
 export function normalizeVideoCodec(
   codec: string,
@@ -79,14 +80,17 @@ export function generateStreamKey(
   return streamKey;
 }
 
-export function isVoiceChannel(
-  channel: AnyChannel,
-): channel is DMChannel | GroupDMChannel | VoiceBasedChannel {
+export function isVoiceChannel(channel: {
+  readonly type: string;
+  readonly id?: string;
+  readonly guildId?: string;
+}): channel is VoiceChannelLike {
+  if (typeof channel.id !== "string") return false;
+  if (channel.type === "DM" || channel.type === "GROUP_DM") return true;
   return (
-    channel.type === "DM" ||
-    channel.type === "GROUP_DM" ||
-    channel.type === "GUILD_STAGE_VOICE" ||
-    channel.type === "GUILD_VOICE"
+    (channel.type === "GUILD_STAGE_VOICE" ||
+      channel.type === "GUILD_VOICE") &&
+    typeof channel.guildId === "string"
   );
 }
 

@@ -442,11 +442,7 @@
     },
     "packages/scout-for-lol/packages/backend": {
       "entry": ["src/**/*.test.ts", "scripts/**/*.ts"],
-      "project": ["src/**/*.ts", "scripts/**/*.ts", "prisma/**/*.prisma"],
-      // Voice playback transcodes through @discordjs/voice -> prism-media,
-      // which loads ffmpeg-static with require() at runtime; the image has no
-      // system ffmpeg, so the binary is a declared runtime dependency.
-      "ignoreDependencies": ["ffmpeg-static"]
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "prisma/**/*.prisma"]
     },
     "packages/scout-for-lol/packages/data": {
       "entry": ["scripts/**/*.ts"],
@@ -742,6 +738,10 @@
       // loads its config by filename from the package root.
       "entry": ["architecture.config.ts", "test/setup.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+    },
+    "packages/discord-user-gateway": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
     },
     "packages/feature-flags": {
       // check-architecture loads this config by filename from the package root.

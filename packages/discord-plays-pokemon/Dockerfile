@@ -99,10 +99,8 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@discord-plays-pokemon/*' '@discord-plays-pokemon/backend'
 
 # ── deps: full install (dev deps) — feeds the artifact builds below ─────────
-# trustedDependencies (node-datachannel, node-av, sharp) run their native
-# postinstalls during the frozen install.
 FROM base AS deps
-COPY --parents bunfig.toml packages/discord-video-stream/prebuilds-patched/ ./
+COPY bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@discord-plays-pokemon/*'
 
@@ -117,6 +115,7 @@ COPY --parents \
   packages/bugsink-config \
   packages/text \
   packages/discord-stream-lifecycle \
+  packages/discord-user-gateway \
   packages/discord-video-stream \
   packages/llm-models \
   packages/llm-observability \
@@ -126,7 +125,8 @@ COPY --parents \
 # `dist/` — consumers crash at startup with `Cannot find module` otherwise.
 # discord-stream-lifecycle is load-bearing (consumed as compiled JS from the
 # nested backend); llm-models' catalog resolves to dist too.
-RUN cd packages/discord-stream-lifecycle && bun run build \
+RUN cd packages/discord-user-gateway && bun run build \
+  && cd /app/packages/discord-stream-lifecycle && bun run build \
   && cd /app/packages/llm-models && bun run build
 
 # ── wasm-abi-test: prove the patched engine bridge against the real artifact ─

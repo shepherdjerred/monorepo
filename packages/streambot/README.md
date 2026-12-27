@@ -75,7 +75,7 @@ therefore splits identities:
 - **Command bot** (`discord.js`, bot token) — the ToS-clean control plane:
   registers global slash commands, routes each interaction to the right
   session, renders the status/queue player card.
-- **Userbot pool** (`discord.js-selfbot-v13`, `USER_TOKENS`) — N streaming
+- **Userbot pool** (`@shepherdjerred/discord-user-gateway`, `USER_TOKENS`) — N streaming
   accounts. A play acquires a free userbot that is a member of the requesting
   guild; account leases remain exclusive across voice channels and guilds.
 - **Rooms and sessions** — a room coordinator owns one XState v5 actor per

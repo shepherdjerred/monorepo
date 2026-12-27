@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import {
   parseRtpPacket,
   prepareReceivedOpus,
@@ -136,7 +136,7 @@ describe("bidirectional voice policy", () => {
   });
 
   test("maps an SSRC to its speaker and removes it on disconnect", () => {
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const connection = new VoiceConnection(
       streamer,
       "guild-1",
@@ -168,7 +168,7 @@ describe("bidirectional voice policy", () => {
   });
 
   test("prunes a speaker's stale SSRC on rejoin and clears all mappings on READY", () => {
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const connection = new VoiceConnection(
       streamer,
       "guild-1",
@@ -218,7 +218,7 @@ describe("bidirectional voice policy", () => {
   });
 
   test("reports a malformed packet as audio_error instead of throwing", () => {
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const connection = new VoiceConnection(
       streamer,
       "guild-1",
@@ -239,7 +239,7 @@ describe("bidirectional voice policy", () => {
     const speaking: VoiceSpeakingObservation[] = [];
     const dave: VoiceDaveObservation[] = [];
     const receiveStates: VoiceReceiveStateObservation[] = [];
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const connection = new VoiceConnection(
       streamer,
       "guild-1",
@@ -318,7 +318,7 @@ describe("bidirectional voice policy", () => {
   ])("$name", async ({ receiveAudio, expectedStates }) => {
     const states: VoiceReceiveStateObservation[] = [];
     const connection = new VoiceConnection(
-      new Streamer(new Client()),
+      new Streamer(new DiscordUserGatewayClient()),
       "guild-1",
       "bot-1",
       "channel-1",
@@ -348,7 +348,7 @@ describe("bidirectional voice policy", () => {
     const replacementDave: VoiceDaveObservation[] = [];
     const replacementStates: VoiceReceiveStateObservation[] = [];
     const connection = new VoiceConnection(
-      new Streamer(new Client()),
+      new Streamer(new DiscordUserGatewayClient()),
       "guild-1",
       "bot-1",
       "channel-1",
@@ -403,7 +403,7 @@ describe("bidirectional voice policy", () => {
   });
 
   test("isolates observer failures from accepted audio delivery", () => {
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const connection = new VoiceConnection(
       streamer,
       "guild-1",
@@ -494,7 +494,7 @@ describe("bidirectional voice policy", () => {
 describe("outbound voice audio", () => {
   /** A VoiceConnection with the private transport/negotiation state a send needs, and no sockets. */
   function connectedVoice() {
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const voice = new VoiceConnection(streamer, "guild-1", "bot-1", "channel-1", () => {});
     // The peer connection and the negotiated SSRCs normally arrive over the voice gateway. Standing
     // them in keeps this a unit test of the send path rather than of the handshake.
@@ -511,7 +511,7 @@ describe("outbound voice audio", () => {
   }
 
   test("reports a dropped frame when the transport is not connected", () => {
-    const streamer = new Streamer(new Client());
+    const streamer = new Streamer(new DiscordUserGatewayClient());
     const voice = new VoiceConnection(streamer, "guild-1", "bot-1", "channel-1", () => {});
     expect(voice.webRtcConn.lastAudioDropReason).toBeNull();
     expect(voice.webRtcConn.sendAudioFrame(Buffer.from([1, 2, 3]), 20)).toBe(false);
@@ -566,9 +566,11 @@ describe("outbound voice audio", () => {
 describe("joinVoice audio packetizer installation", () => {
   /** Drives joinVoice to the point its ready callback fires, with a fake connection. */
   async function join(options: Record<string, unknown>) {
-    const client = new Client();
+    const client = new DiscordUserGatewayClient();
     // joinVoice refuses before login; the id is all it reads.
-    client.user = { id: "bot-1" };
+    Object.defineProperty(client, "user", {
+      value: { id: "bot-1", username: "bot", tag: "bot" },
+    });
     const streamer = new Streamer(client);
     const installs: number[] = [];
     const conn = {

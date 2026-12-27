@@ -1,5 +1,5 @@
 import { PassThrough } from "node:stream";
-import type { Client } from "discord.js-selfbot-v13";
+import type { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import {
   prepareStream,
   Encoders,
@@ -18,11 +18,12 @@ import { createAudioTransport } from "#src/stream/audio-transport.ts";
 
 export type GameStreamerOptions = {
   /**
-   * Pre-built, already-logged-in `discord.js-selfbot-v13` client (typically supplied
-   * by the userbot pool). The streamer drives voice/video through this client and
-   * does not own its lifecycle — callers manage login/destroy.
+   * Pre-built, already-logged-in `@shepherdjerred/discord-user-gateway` client
+   * (typically supplied by the userbot pool). The streamer drives voice/video
+   * through this client and does not own its lifecycle — callers manage
+   * login/destroy.
    */
-  selfbotClient: Client;
+  selfbotClient: DiscordUserGatewayClient;
   guildId: string;
   channelId: string;
   // Height of the 16:9 output canvas; the 3:2 game is pillarboxed onto it.

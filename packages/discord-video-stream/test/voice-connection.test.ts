@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import type { MediaConnectionCloseInfo } from "../src/client/voice/BaseMediaConnection.js";
 import { StreamConnection } from "../src/client/voice/StreamConnection.js";
 import { VoiceConnection } from "../src/client/voice/VoiceConnection.js";
@@ -17,7 +17,7 @@ function makeConnections(): {
   first: StreamConnection;
   second: StreamConnection;
 } {
-  const streamer = new Streamer(new Client());
+  const streamer = new Streamer(new DiscordUserGatewayClient());
   const voice = new VoiceConnection(
     streamer,
     "guild-1",

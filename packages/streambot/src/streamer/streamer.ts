@@ -1,4 +1,4 @@
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { concreteMediaInput } from "@shepherdjerred/streambot/sources/prepared-sports.ts";
 import {
   Streamer,
@@ -74,7 +74,7 @@ const log = logger.child("streamer");
  * independent of the machine.
  */
 export class StreambotStreamer implements StreamerLike {
-  private readonly client: Client;
+  private readonly client: DiscordUserGatewayClient;
   private readonly streamer: Streamer;
   /** This userbot's account token (one per pool entry). */
   private readonly userToken: UserToken;
@@ -142,7 +142,7 @@ export class StreambotStreamer implements StreamerLike {
     this.joinStreamerVoice = deps.joinStreamerVoice;
     this.audioFlags = deps.audioProcessingFlags;
     this.clock = new SegmentClock(this.now);
-    this.client = shared?.owner.client ?? new Client();
+    this.client = shared?.owner.client ?? new DiscordUserGatewayClient();
     this.streamer = shared?.owner.streamer ?? new Streamer(this.client);
     this.mixer =
       shared?.owner.mixer ??
@@ -174,13 +174,7 @@ export class StreambotStreamer implements StreamerLike {
    * resolved on login alone.
    */
   async login(): Promise<void> {
-    const ready = new Promise<void>((resolve) => {
-      this.client.once("ready", () => {
-        resolve();
-      });
-    });
     await this.client.login(this.userToken);
-    await ready;
     log.info("streamer logged in", {
       user: this.client.user?.username,
       guilds: this.client.guilds.cache.size,
@@ -211,8 +205,6 @@ export class StreambotStreamer implements StreamerLike {
     try {
       this.client.destroy();
     } catch (error) {
-      // discord.js-selfbot-v13's destroy throws (`this.connection.readyState` on null) when the
-      // gateway shard never fully opened or already closed — harmless during shutdown.
       log.warn("client destroy failed", { error: getErrorMessage(error) });
     }
     await Promise.resolve();

@@ -1,13 +1,13 @@
-import { Client as SelfbotClient } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import type { PooledUserbot, PooledUserbotFactory } from "./pooled-userbot.ts";
 
 /**
- * Default `PooledUserbot` implementation backed by `discord.js-selfbot-v13`. Game drivers
- * read the raw `client` off `userbot.client` to drive voice + streaming.
+ * Default `PooledUserbot` implementation backed by `@shepherdjerred/discord-user-gateway`.
+ * Game drivers read the raw `client` off `userbot.client` to drive voice + streaming.
  */
 export type SelfbotPooledUserbot = PooledUserbot & {
-  /** Raw selfbot client — drivers use this to join voice + push frames. */
-  readonly client: SelfbotClient;
+  /** Raw user gateway client — drivers use this to join voice + push frames. */
+  readonly client: DiscordUserGatewayClient;
 };
 
 /** Default factory: build a pooled userbot from a token. Pass as `factory` to `UserbotPool`. */
@@ -19,17 +19,11 @@ export function createSelfbotPooledUserbotFactory(): PooledUserbotFactory<Selfbo
 export function createSelfbotPooledUserbot(
   token: string,
 ): SelfbotPooledUserbot {
-  const client = new SelfbotClient();
+  const client = new DiscordUserGatewayClient();
   return {
     client,
     login: async () => {
-      const ready = new Promise<void>((resolve) => {
-        client.once("ready", () => {
-          resolve();
-        });
-      });
       await client.login(token);
-      await ready;
     },
     userId: () => {
       const id = client.user?.id;
@@ -38,14 +32,9 @@ export function createSelfbotPooledUserbot(
       }
       return id;
     },
-    guildIds: () => [...client.guilds.cache.keys()],
+    guildIds: () => [...client.guildIds()],
     destroy: async () => {
-      try {
-        client.destroy();
-      } catch {
-        // discord.js-selfbot-v13's destroy throws when the gateway never opened or already closed —
-        // harmless during shutdown; the goal is just to release sockets.
-      }
+      client.destroy();
       await Promise.resolve();
     },
   };

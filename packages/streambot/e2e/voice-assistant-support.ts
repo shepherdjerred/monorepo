@@ -1,5 +1,5 @@
 import path from "node:path";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { Streamer } from "@shepherdjerred/discord-video-stream";
 import {
   DiscordOpusDecoder,
@@ -25,7 +25,7 @@ const CLOUD_VERIFICATION_PACING_MS =
 const nextCloudVerificationAt = new Map<string, number>();
 type WebRtcConnection = Awaited<ReturnType<Streamer["joinVoice"]>>;
 export type Speaker = {
-  readonly client: Client;
+  readonly client: DiscordUserGatewayClient;
   readonly streamer: Streamer;
   readonly connection: WebRtcConnection;
   readonly packetsFrom: (userId: string) => readonly Uint8Array[];
@@ -283,14 +283,8 @@ export async function connectSpeaker(
   guildId: string,
   channelId: ChannelId,
 ): Promise<Speaker> {
-  const client = new Client();
-  const ready = new Promise<void>((resolve) => {
-    client.once("ready", () => {
-      resolve();
-    });
-  });
+  const client = new DiscordUserGatewayClient();
   await client.login(token);
-  await ready;
   const streamer = new Streamer(client);
   const packetsByUser = new Map<string, Uint8Array[]>();
   let voiceSessionKey = `${guildId}/${channelId}`;

@@ -168,6 +168,10 @@
       "lines": 90.3,
       "functions": 86.9
     },
+    "@shepherdjerred/discord-user-gateway": {
+      "lines": 91.8,
+      "functions": 95.6
+    },
     "@shepherdjerred/discord-video-stream": {
       "lines": 70.3,
       "functions": 65

@@ -1,17 +1,50 @@
 import { expect, test } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { Streamer } from "../src/client/Streamer.ts";
 
 class CapturingStreamer extends Streamer {
   readonly sent: { code: number; data: unknown }[] = [];
   override sendOpcode(code: number, data: unknown): void {
-    this.sent.push({code, data});
+    this.sent.push({ code, data });
   }
 }
 
+class FakeGatewaySocket extends EventTarget {
+  readyState = 1;
+  send(_data: string): void {}
+  close(_code?: number, _reason?: string): void {
+    this.readyState = 3;
+  }
+  receiveJson(payload: unknown): void {
+    this.dispatchEvent(
+      new MessageEvent("message", { data: JSON.stringify(payload) }),
+    );
+  }
+}
+
+async function createLoggedInClient(userId: string) {
+  let socket: FakeGatewaySocket | undefined;
+  const client = new DiscordUserGatewayClient({
+    createWebSocket: () => {
+      socket = new FakeGatewaySocket();
+      return socket;
+    },
+  });
+  const loggingIn = client.login("test-token");
+  if (socket === undefined) throw new Error("Missing fake gateway socket");
+  socket.receiveJson({ op: 10, d: { heartbeat_interval: 60_000 } });
+  socket.receiveJson({
+    op: 0,
+    s: 1,
+    t: "READY",
+    d: { user: { id: userId, username: "streamer" }, session_id: "sess-1" },
+  });
+  await loggingIn;
+  return { client, socket };
+}
+
 test("cancelling a pending voice handshake settles before pooled reuse", async () => {
-  const client = new Client();
-  client.user = { id: "300" };
+  const { client } = await createLoggedInClient("300");
   const streamer = new CapturingStreamer(client);
   const controller = new AbortController();
   const joining = streamer.joinVoice("100", "200", { signal: controller.signal });
@@ -19,18 +52,24 @@ test("cancelling a pending voice handshake settles before pooled reuse", async (
     controller.abort();
     await expect(joining).rejects.toMatchObject({ name: "AbortError" });
     expect(streamer.voiceConnection).toBeUndefined();
-    expect(streamer.sent.at(-1)).toEqual({ code: 4, data: {
-      guild_id: "100", channel_id: null, self_mute: true, self_deaf: false, self_video: false,
-    }});
+    expect(streamer.sent.at(-1)).toEqual({
+      code: 4,
+      data: {
+        guild_id: "100",
+        channel_id: null,
+        self_mute: true,
+        self_deaf: false,
+        self_video: false,
+      },
+    });
   } finally {
     streamer.dispose();
+    client.destroy();
   }
 });
 
 test("leaving clears Go-Live listeners before a pooled client's next session", async () => {
-  const client = new Client();
-  // These tests drive the ready callbacks without a Discord login or socket.
-  client.user = { id: "300" };
+  const { client, socket } = await createLoggedInClient("300");
   const baseline = client.listenerCount("raw");
   const streamer = new CapturingStreamer(client);
   const joining = streamer.joinVoice("100", "200");
@@ -47,10 +86,19 @@ test("leaving clears Go-Live listeners before a pooled client's next session", a
 
   try {
     streamer.leaveVoice();
-    expect(streamer.sent.at(-1)).toEqual({ code: 4, data: {
-      guild_id: "100", channel_id: null, self_mute: true, self_deaf: false, self_video: false,
-    }});
-    client.emit("raw", {
+    expect(streamer.sent.at(-1)).toEqual({
+      code: 4,
+      data: {
+        guild_id: "100",
+        channel_id: null,
+        self_mute: true,
+        self_deaf: false,
+        self_video: false,
+      },
+    });
+    socket.receiveJson({
+      op: 0,
+      s: 2,
       t: "STREAM_CREATE",
       d: { stream_key: "guild:100:200:300", rtc_server_id: "501" },
     });
@@ -63,8 +111,9 @@ test("leaving clears Go-Live listeners before a pooled client's next session", a
     replacement.dispose();
     streamer.dispose();
     expect(client.listenerCount("raw")).toBe(baseline);
-    expect(client.user.id).toBe("300");
+    expect(client.user?.id).toBe("300");
   } finally {
     streamer.dispose();
+    client.destroy();
   }
 });
