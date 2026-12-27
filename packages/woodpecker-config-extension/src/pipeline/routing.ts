@@ -126,6 +126,9 @@ function agentPool(step: CiStep, lane: Lane): string {
     RAM_WORKSPACE_STEP_KEYS.has(step.key);
   if (lane.main) return ram ? "main-ram" : "main";
   if (lane.mergeTrain) {
+    // Start failure attribution alongside verification even during main
+    // publication. This medium workflow needs a general PR slot.
+    if (step.key === "train-gates") return "pr";
     if (!ram) return "main";
     return step.key === "verify" ? "pr-ram" : "main-ram";
   }

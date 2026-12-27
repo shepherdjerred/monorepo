@@ -462,7 +462,12 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(workflowData(configs, "train-gates")).toContain(
       "scripts/ci/train-gates/index.ts",
     );
-    for (const key of ["semgrep", "pr-dryrun", "train-gates"]) {
+    const attribution = workflowData(configs, "train-gates");
+    expectRoutedLabels(attribution, "pr", "ci-main", "train-gates");
+    expect(attribution).toContain(
+      "woodpecker-source-main:/woodpecker/source-cache",
+    );
+    for (const key of ["semgrep", "pr-dryrun"]) {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
 
@@ -938,6 +943,12 @@ describe("Merge-Train-First PR skip mode", () => {
       "pr-ram",
       "ci-main",
       "verify",
+    );
+    expectRoutedLabels(
+      workflowData(configs, "train-gates"),
+      "pr",
+      "ci-main",
+      "train-gates",
     );
     for (const key of ["semgrep", "trivy", "pr-dryrun"]) {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
