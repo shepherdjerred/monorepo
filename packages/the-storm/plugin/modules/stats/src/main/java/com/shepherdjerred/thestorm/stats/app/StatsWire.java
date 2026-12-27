@@ -30,34 +30,16 @@ public final class StatsWire {
     }
   }
 
-  public sealed interface IngestEvent
-      permits AdvancementUnlockedEvent,
-          ArenaRunCompletedEvent,
-          CombatWireEvent,
-          ConnectionBounceEvent,
-          RwfMatchCompletedEvent,
-          SessionEndedEvent,
-          SessionIntervalEvent,
-          SessionStartedEvent,
-          ShardUpgradeEvent,
-          StaffEvidenceEvent,
-          StaffModerationEvent,
-          StaffSafetyResetEvent,
-          StaffMiningEvent,
-          StaffEvidenceChunkEvent,
-          StaffModerationChunkEvent,
-          StaffModerationResetEvent,
-          StaffStandingEvent,
-          StaffStandingResetEvent,
-          StaffMiningResetEvent,
-          WorldChangeEvent,
-          ProtectionDenialsEvent {
+  public sealed interface IngestEvent {
     String type();
 
     String eventId();
 
     String occurredAt();
   }
+
+  public sealed interface InsightEvent extends IngestEvent
+      permits InsightsWire.FeatureActionEvent, InsightsWire.InsightsSnapshotEvent {}
 
   public record StaffEvidenceEvent(
       String type,

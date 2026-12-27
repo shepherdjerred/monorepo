@@ -23,6 +23,7 @@ import {
 } from "./server/demo/domains-world.ts";
 import {
   DEMO_PLAYERS,
+  buildDemoRoster,
   buildDemoGameplaySnapshot,
   createDemoBounceEvents,
   deterministicUuid,
@@ -167,7 +168,7 @@ function generatePlayerSessionEvents(
     ctx.nowMs - player.firstSeenDaysAgo * DAY_MS - 3 * HOUR_MS,
   ).toISOString();
   const hourOffset = 1 + Math.floor(ctx.rand() * 20);
-  const sessionStartMs = Math.min(
+  const scheduledStartMs = Math.min(
     ctx.nowMs - 45 * MINUTE_MS,
     ctx.dayBaseMs -
       hourOffset * HOUR_MS +
@@ -179,6 +180,10 @@ function generatePlayerSessionEvents(
     player,
     ctx.rand,
   );
+  const live = ctx.daysAgo === 0 && player.onlineNow;
+  const sessionStartMs = live
+    ? ctx.nowMs - sliceCount * sliceConnectedMs
+    : scheduledStartMs;
 
   events.push({
     type: "session_started",
@@ -250,7 +255,7 @@ function generatePlayerSessionEvents(
     cursorMs += durMs;
   }
 
-  if (!(ctx.daysAgo === 0 && player.onlineNow)) {
+  if (!live) {
     events.push({
       type: "session_ended",
       eventId: ctx.nextEventId(),
@@ -320,8 +325,9 @@ export function seedDemoData(
 
   for (let daysAgo = 89; daysAgo >= 0; daysAgo -= 1) {
     const dayBaseMs = nowMs - daysAgo * DAY_MS;
-    const activeToday = DEMO_PLAYERS.filter((p) =>
-      shouldPlayOnDay(p, daysAgo, rand),
+    const activeToday = DEMO_PLAYERS.filter(
+      (p) =>
+        shouldPlayOnDay(p, daysAgo, rand) || (daysAgo === 0 && p.onlineNow),
     );
     const ctx: DaySessionContext = {
       nowMs,
@@ -433,19 +439,7 @@ export function seedDemoData(
     nextBatchId,
   );
 
-  const onlineNowPlayers: OnlinePlayerSummary[] = DEMO_PLAYERS.filter(
-    (p) => p.onlineNow,
-  ).map((p, idx) => ({
-    uuid: playerUuidFor(p.index),
-    name: p.name,
-    mode: p.favMode,
-    world: p.favWorld,
-    afk: idx === 4,
-    pingMs: p.basePingMs,
-    sessionStartedAt: new Date(
-      nowMs - (35 + idx * 14) * MINUTE_MS,
-    ).toISOString(),
-  }));
+  const onlineNowPlayers = buildDemoRoster(allEvents);
 
   const playerSnapshots = DEMO_PLAYERS.map((p) =>
     buildDemoGameplaySnapshot(p, nowIso, rand),

@@ -4,15 +4,11 @@ import {
   formatInt,
   formatPercent,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import {
-  rankRows,
-  type ColumnAccessor,
-} from "@shepherdjerred/storm-stats/client/sort.ts";
+import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { PlayerRowHeader } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {
   ResponsiveTable,
   SortableTh,
-  useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import {
   FindMeResult,
@@ -20,7 +16,7 @@ import {
   RankedRow,
 } from "@shepherdjerred/storm-stats/client/components/find-me.tsx";
 
-type RwfLeaderRow = MinigamesOverviewResponse["rwfLeaders"][number];
+import { BoardTools, boardRanks, useBoard } from "./minigames-leaderboard.tsx";
 
 export function rwfCoreAccessors<
   T extends {
@@ -42,62 +38,17 @@ export function rwfCoreAccessors<
   };
 }
 
-const RWF_LEADER_ACCESSORS: Readonly<
-  Record<
-    | "name"
-    | "matches"
-    | "wins"
-    | "winRate"
-    | "kills"
-    | "kdr"
-    | "bestWinStreak"
-    | "bestKillstreak"
-    | "arms"
-    | "accuracyPercent"
-    | "kitsOwned",
-    ColumnAccessor<RwfLeaderRow>
-  >
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  ...rwfCoreAccessors<RwfLeaderRow>(),
-  bestWinStreak: { kind: "number", getValue: (row) => row.bestWinStreak },
-  bestKillstreak: { kind: "number", getValue: (row) => row.bestKillstreak },
-  arms: { kind: "number", getValue: (row) => row.arms + row.defuses },
-  accuracyPercent: { kind: "number", getValue: (row) => row.accuracyPercent },
-  kitsOwned: { kind: "number", getValue: (row) => row.kitsOwned },
-};
-
 export function RwfCareerLeaderboard({
   data,
 }: {
   readonly data: MinigamesOverviewResponse;
 }) {
-  const leaderSort = useClientTableSort({
-    rows: data.rwfLeaders,
-    initial: { column: "wins", direction: "descending" },
-    accessors: RWF_LEADER_ACCESSORS,
-    labels: {
-      name: "Player",
-      matches: "Matches",
-      wins: "W–L",
-      winRate: "Win%",
-      kills: "K/D/A",
-      kdr: "KDR",
-      bestWinStreak: "Best Win Streak",
-      bestKillstreak: "Best Killstreak",
-      arms: "Arms / Defuses",
-      accuracyPercent: "Accuracy%",
-      kitsOwned: "Kits",
-    },
-  });
-
-  const leaderRanks = rankRows(
+  const leaderSort = useBoard("rwf", data.boards?.rwf);
+  const leaderRanks = boardRanks(
     data.rwfLeaders,
-    leaderSort.sortState,
-    RWF_LEADER_ACCESSORS,
+    leaderSort.meta,
     (row) => row.wins,
   );
-
   return (
     <div className="panel">
       <div className="panel-header">
@@ -105,10 +56,11 @@ export function RwfCareerLeaderboard({
         <span className="panel-subtitle">
           Lifetime match records, streaks, objectives &amp; accuracy
         </span>
-        <FindMeResult rows={data.rwfLeaders} ranks={leaderRanks} />
+        <FindMeResult paged rows={data.rwfLeaders} ranks={leaderRanks} />
       </div>
-      {leaderSort.sortedRows.length === 0 ? (
-        <p className="panel-subtitle">No RWF career stats recorded yet.</p>
+      <BoardTools controls={leaderSort} />
+      {data.rwfLeaders.length === 0 ? (
+        <p className="panel-subtitle">No matching career records.</p>
       ) : (
         <ResponsiveTable caption="Search and Destroy career leaderboard">
           <thead>
@@ -168,7 +120,7 @@ export function RwfCareerLeaderboard({
             </tr>
           </thead>
           <tbody>
-            {leaderSort.sortedRows.map((row) => (
+            {data.rwfLeaders.map((row) => (
               <RankedRow
                 key={row.uuid}
                 name={row.name}

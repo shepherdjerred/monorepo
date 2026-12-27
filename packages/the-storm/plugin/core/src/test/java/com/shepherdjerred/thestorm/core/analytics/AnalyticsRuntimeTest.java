@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletionException;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,28 @@ final class AnalyticsRuntimeTest {
               }
               return null;
             });
+  }
+
+  @Test
+  void observesAcceptedInteractionsOnlyWhileSubscribed(@TempDir Path dir) {
+    try (var db = StormDatabase.open(dir.resolve("actions.db"));
+        var runtime =
+            new AnalyticsRuntime(
+                db,
+                () -> Instant.parse("2026-12-22T00:00:00Z"),
+                recordingLogger(new ArrayList<>(), new ArrayList<>()))) {
+      var player = UUID.randomUUID();
+      var actions = new ArrayList<ProductAnalytics.Action>();
+      var unsubscribe =
+          runtime.observeInteractions((id, action) -> {
+            assertThat(id).isEqualTo(player);
+            actions.add(action);
+          });
+      runtime.interaction(player, ProductAnalytics.Action.SHOP_BOUGHT);
+      unsubscribe.run();
+      runtime.interaction(player, ProductAnalytics.Action.SHOP_SOLD);
+      assertThat(actions).containsExactly(ProductAnalytics.Action.SHOP_BOUGHT);
+    }
   }
 
   @Test

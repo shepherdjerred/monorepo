@@ -1,0 +1,33 @@
+.economy-filters,
+.economy-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.economy-filters {
+  align-items: end;
+}
+
+.economy-filters .field {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.economy-filters input,
+.economy-filters select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.economy-pager {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.economy-pager .btn,
+.economy-filters .btn {
+  min-block-size: 2.5rem;
+}

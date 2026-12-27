@@ -176,7 +176,10 @@ test("an activated service renders its multi-port workload, PVC, and network pol
               },
             },
           ],
-          ports: [{ port: 7421, protocol: "TCP" }],
+          ports: [
+            { port: 7421, protocol: "TCP" },
+            { port: 7423, protocol: "TCP" },
+          ],
         },
         {
           from: [prometheusServerPeer()],
@@ -220,10 +223,25 @@ test("an activated service renders its multi-port workload, PVC, and network pol
     },
   });
 
+  expect(
+    manifests.find(
+      (m) => m.kind === "Service" && m.metadata?.name === "storm-stats-owner",
+    ),
+  ).toMatchObject({
+    spec: { ports: [expect.objectContaining({ name: "owner", port: 7423 })] },
+  });
+  expectStatsEgress(netpol);
+});
+
+function expectStatsEgress(netpol: unknown): void {
   // The app sends private event reports to Errors and traces to the OTLP
   // gateway. Skin PNGs arrive over HTTPS from Mojang's texture block only.
   const egress = EgressSchema.parse(netpol).spec.egress;
-  expect(egress).toHaveLength(5);
+  expect(egress).toHaveLength(6);
+  expect(egress[5]).toMatchObject({
+    ports: [{ port: 7461, protocol: "TCP" }],
+    to: [{ podSelector: { matchLabels: { app: "analytics" } } }],
+  });
   expect(egress[2]).toEqual({
     to: [
       {
@@ -242,4 +260,4 @@ test("an activated service renders its multi-port workload, PVC, and network pol
     ports: [{ port: 443, protocol: "TCP" }],
   });
   expect(MOJANG_TEXTURES_CIDR).toBe("150.171.110.0/24");
-});
+}

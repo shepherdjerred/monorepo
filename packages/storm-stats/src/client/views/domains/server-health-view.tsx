@@ -13,10 +13,10 @@ import {
 import {
   SERVER_HEALTH_WINDOWS,
   ServerHealthResponseSchema,
-  type ServerHealthDetail,
   type ServerHealthResponse,
   type ServerHealthWindow,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type { ServerHealthDetail } from "@shepherdjerred/storm-stats/shared/health-sample.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatCount,
@@ -28,14 +28,10 @@ import {
   formatRelativeTime,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
-import {
-  ServerResourcesChart,
-  ServerTpsMsptChart,
-  SimulationDistanceChart,
-} from "@shepherdjerred/storm-stats/client/components/charts-health.tsx";
+import { HealthTimeline } from "./server-health-timeline.tsx";
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { KpiCard } from "./domain-shared.tsx";
-import { formatOptionalInt, LiveWorldsPanel } from "./server-health-worlds.tsx";
+import { formatOptionalInt } from "./server-health-worlds.tsx";
 import { TravelPanels } from "./travel-panels.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
@@ -61,8 +57,10 @@ function formatAltarStatus(latest: ServerHealthDetail): {
 export function ServerHealthView({
   window,
   onWindowChange,
+  at,
 }: {
   readonly window: ServerHealthWindow;
+  readonly at?: string | undefined;
   readonly onWindowChange: (window: ServerHealthWindow) => void;
 }) {
   const query = useApiQuery(
@@ -115,7 +113,7 @@ export function ServerHealthView({
             className={view.stale ? "stack-lg query-results-stale" : "stack-lg"}
             aria-busy={view.stale ? true : undefined}
           >
-            <ServerHealthContent data={data} />
+            <ServerHealthContent data={data} at={at} />
           </div>
         ),
       )}
@@ -127,8 +125,10 @@ export function ServerHealthView({
 
 function ServerHealthContent({
   data,
+  at,
 }: {
   readonly data: ServerHealthResponse;
+  readonly at: string | undefined;
 }) {
   const { latest } = data;
   const worlds = latest?.worlds ?? [];
@@ -149,7 +149,7 @@ function ServerHealthContent({
           <AltarStatusStrip latest={latest} />
 
           <section
-            aria-label="Live server performance metrics"
+            aria-label="Latest server performance metrics"
             className="kpi-grid"
           >
             <KpiCard
@@ -241,30 +241,12 @@ function ServerHealthContent({
         </>
       )}
 
-      <div className="grid-2">
-        <div className="panel">
-          <div className="panel-header">
-            <h2>TPS &amp; MSPT ({WINDOW_LABELS[data.window]})</h2>
-            <span className="panel-subtitle">
-              Tick rate stability and tick execution duration
-            </span>
-          </div>
-          <ServerTpsMsptChart points={data.series} />
-          <SimulationDistanceChart points={data.series} />
-        </div>
-
-        <div className="panel">
-          <div className="panel-header">
-            <h2>Chunks, Entities &amp; Heap ({WINDOW_LABELS[data.window]})</h2>
-            <span className="panel-subtitle">
-              World load and JVM memory utilization
-            </span>
-          </div>
-          <ServerResourcesChart points={data.series} />
-        </div>
-      </div>
-
-      <LiveWorldsPanel worlds={worlds} />
+      <HealthTimeline
+        key={data.window}
+        data={data}
+        label={WINDOW_LABELS[data.window]}
+        at={at}
+      />
     </div>
   );
 }

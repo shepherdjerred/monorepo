@@ -19,7 +19,6 @@ import {
 } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatActiveRatio,
-  formatCount,
   formatDateTime,
   formatDurationMs,
   formatHours,
@@ -44,11 +43,7 @@ import {
   PlayerAvatar,
   renderQueryGate,
 } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
-import {
-  ActivityCalendarHeatmap,
-  ShareBreakdownPanel,
-} from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
-import { SessionsAccordion } from "@shepherdjerred/storm-stats/client/components/sessions-accordion.tsx";
+import { PlayerOverviewTab } from "./player-overview.tsx";
 import {
   SearchableTabPanel,
   TabListBar,
@@ -64,14 +59,20 @@ import {
   formatStormTierBadge,
   kpi,
   KpiGrid,
-  PanelFrame,
   PlayerProgressionPanel,
 } from "./player-profile-panels.tsx";
 import { PlayerStaffInspectPanel } from "./player-staff-panel.tsx";
+import { PlayerHistory } from "./player-history.tsx";
+import { PlayerCompare } from "./player-compare.tsx";
+import { PlayerFriends, verifiedPlayer } from "./player-owner.tsx";
+import { useForumViewer } from "./moderation-view.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type ProfileTabId =
   | "overview"
+  | "history"
+  | "compare"
+  | "friends"
   | "progression"
   | "survival"
   | "combat"
@@ -81,6 +82,9 @@ type ProfileTabId =
 
 const PROFILE_TABS_MAP: Readonly<Record<string, ProfileTabId>> = {
   overview: "overview",
+  history: "history",
+  compare: "compare",
+  friends: "friends",
   progression: "progression",
   survival: "survival",
   combat: "combat",
@@ -293,6 +297,7 @@ function PlayerIdentityHeader({
 function buildProfileTabs(
   data: PlayerProfileResponse,
   isStaff: boolean,
+  showFriends: boolean,
   domId: (id: ProfileTabId) => string,
 ): TabDescriptor<ProfileTabId>[] {
   const { player, gameplay } = data;
@@ -302,7 +307,10 @@ function buildProfileTabs(
     badge?: string,
   ): TabDescriptor<ProfileTabId> => ({ id, tabDomId: domId(id), label, badge });
   return [
-    tab("overview", "Overview", formatInt(player.sessionsCount)),
+    tab("overview", "Overview"),
+    tab("history", "Sessions", formatInt(player.sessionsCount)),
+    tab("compare", "Compare"),
+    ...(showFriends ? [tab("friends", "My friends")] : []),
     tab(
       "progression",
       "Progression",
@@ -324,54 +332,6 @@ function buildProfileTabs(
   ];
 }
 
-function PlayerOverviewTab({ data }: { readonly data: PlayerProfileResponse }) {
-  return (
-    <>
-      <PanelFrame
-        title="365-Day Personal Activity Calendar"
-        subtitle="Daily active hours over the past year"
-      >
-        <ActivityCalendarHeatmap
-          days={data.calendar365d}
-          caption={`${displayPlayerName(data.player.name, data.player.uuid)} 365-day activity heatmap`}
-          maxDays={365}
-        />
-      </PanelFrame>
-      <div className="grid-2">
-        <ShareBreakdownPanel
-          title="World Playtime Breakdown"
-          subtitle="Personal active hours by world"
-          items={data.worldBreakdown.map((w) => ({
-            key: w.world,
-            label: w.label,
-            sharePercent: w.sharePercent,
-            detail: `${formatHours(w.activeHours)} active`,
-          }))}
-        />
-        <ShareBreakdownPanel
-          title="Game Mode Breakdown"
-          subtitle="Personal active hours by mode"
-          items={data.modeBreakdown.map((m) => ({
-            key: m.mode,
-            label: m.label,
-            sharePercent: m.sharePercent,
-            detail: `${formatHours(m.activeHours)} active`,
-          }))}
-        />
-      </div>
-      <PanelFrame
-        title="Recent Sessions"
-        subtitle={`Latest ${formatCount(data.recentSessions.length, "session")} for ${displayPlayerName(data.player.name, data.player.uuid)}`}
-      >
-        <SessionsAccordion
-          sessions={data.recentSessions}
-          showPlayerIdentity={false}
-        />
-      </PanelFrame>
-    </>
-  );
-}
-
 function PlayerProfileLoaded({
   data,
   tab,
@@ -386,6 +346,9 @@ function PlayerProfileLoaded({
   const { player, gameplay, progression, vanilla } = data;
   const isStaff = viewerRole === "staff";
   const resolvedTab = resolveProfileTab(tab, isStaff);
+  const forum = useForumViewer();
+  const showFriends =
+    resolvedTab === "friends" || verifiedPlayer(forum)?.uuid === player.uuid;
   const baseId = useId();
   const domId = (id: ProfileTabId) => `${baseId}-tab-${id}`;
   const activePct = formatActiveRatio(player.activeMs, player.connectedMs);
@@ -396,6 +359,26 @@ function PlayerProfileLoaded({
     readonly content: ReactNode;
   }[] = [
     { id: "overview", content: <PlayerOverviewTab data={data} /> },
+    {
+      id: "history",
+      content:
+        resolvedTab === "history" ? <PlayerHistory uuid={player.uuid} /> : null,
+    },
+    {
+      id: "compare",
+      content: resolvedTab === "compare" ? <PlayerCompare data={data} /> : null,
+    },
+    ...(showFriends
+      ? [
+          {
+            id: "friends" as const,
+            content:
+              resolvedTab === "friends" ? (
+                <PlayerFriends forum={forum} uuid={player.uuid} />
+              ) : null,
+          },
+        ]
+      : []),
     {
       id: "progression",
       content: (
@@ -481,7 +464,7 @@ function PlayerProfileLoaded({
       <div className="tabs-container">
         <TabListBar
           ariaLabel="Player profile sections"
-          tabs={buildProfileTabs(data, isStaff, domId)}
+          tabs={buildProfileTabs(data, isStaff, showFriends, domId)}
           activeTab={resolvedTab}
           onSelect={onTabChange}
         />

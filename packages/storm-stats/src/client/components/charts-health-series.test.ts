@@ -6,6 +6,7 @@ import {
   findNearestXIndex,
   MAX_PLOTTED_HEALTH_POINTS,
   pickTimeTickIndices,
+  sampleHighlights,
 } from "./charts-health-series.ts";
 
 function makePoint(
@@ -31,6 +32,24 @@ function makePoint(
 }
 
 describe("health chart series helpers", () => {
+  test("a point omitted from the drawing can still be inspected and pinned", () => {
+    const points = Array.from({ length: 1200 }, (_, i) => ({
+      ...makePoint(new Date(i * 60_000).toISOString(), i === 11 ? 10 : 20),
+      onlinePlayers: i === 417 ? 91 : 7,
+      entities: i === 918 ? 5200 : 800,
+    }));
+    const drawing = downsampleHealthPoints(points, [(point) => point.tps1m]);
+    expect(drawing).not.toContain(points[417]);
+    const source = computeTimeScaledX(points, 0, 1199);
+    expect(findNearestXIndex(source, 416.8)).toBe(417);
+    expect(findNearestXIndex(source, 416.5)).toBe(416);
+    expect(sampleHighlights(points)).toEqual({
+      lowTps: points[11],
+      peakPlayers: points[417],
+      peakEntities: points[918],
+    });
+  });
+
   test("downsamples large 30d series to bounded count while preserving extrema and endpoints", () => {
     const startMs = Date.parse("2026-11-01T00:00:00Z");
     const points: ServerHealthSamplePoint[] = [];

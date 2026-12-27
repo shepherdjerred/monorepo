@@ -18,17 +18,23 @@ import {
 } from "@shepherdjerred/storm-stats/client/components/tabs.tsx";
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { KpiCard } from "./domain-shared.tsx";
-import { EconomyMarketTabPanel } from "./economy-panels.tsx";
+import {
+  EconomyBalancesTabPanel,
+  EconomyMarketTabPanel,
+} from "./economy-panels.tsx";
+import { EconomyLedgerTabPanel } from "./economy-ledger.tsx";
 import {
   CreativePlotsTabPanel,
   TownsAndCampsTabPanel,
 } from "./economy-world-panels.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
-type EconomyTabId = "market" | "towns" | "creative";
+type EconomyTabId = "market" | "balances" | "ledger" | "towns" | "creative";
 
 function normalizeEconomyTab(tab: string): EconomyTabId {
   switch (tab) {
+    case "balances":
+    case "ledger":
     case "towns":
     case "creative":
       return tab;
@@ -87,6 +93,8 @@ function EconomyContent({
 }) {
   const baseId = useId();
   const marketDomId = `${baseId}-tab-market`;
+  const balancesDomId = `${baseId}-tab-balances`;
+  const ledgerDomId = `${baseId}-tab-ledger`;
   const townsDomId = `${baseId}-tab-towns`;
   const creativeDomId = `${baseId}-tab-creative`;
 
@@ -96,8 +104,17 @@ function EconomyContent({
     {
       id: "market",
       tabDomId: marketDomId,
-      label: "Economy & Market",
-      badge: formatInt(supply.activeChestShops),
+      label: "Market",
+    },
+    {
+      id: "balances",
+      tabDomId: balancesDomId,
+      label: "Balances",
+    },
+    {
+      id: "ledger",
+      tabDomId: ledgerDomId,
+      label: "Ledger",
     },
     {
       id: "towns",
@@ -168,6 +185,18 @@ function EconomyContent({
           active={activeTab === "market"}
         >
           <EconomyMarketTabPanel data={data} />
+        </SearchableTabPanel>
+        <SearchableTabPanel
+          tabDomId={balancesDomId}
+          active={activeTab === "balances"}
+        >
+          <EconomyBalancesTabPanel data={data} />
+        </SearchableTabPanel>
+        <SearchableTabPanel
+          tabDomId={ledgerDomId}
+          active={activeTab === "ledger"}
+        >
+          <EconomyLedgerTabPanel data={data} />
         </SearchableTabPanel>
 
         <SearchableTabPanel

@@ -132,6 +132,7 @@ const SIMULATION_SERIES: readonly LineSeriesConfig[] = [
     color: SERIES_PRIMARY,
     axis: "left",
     step: true,
+    available: (point) => point.simulationDistance != null,
     getValue: (point) => point.simulationDistance ?? SIMULATION_MIN,
   },
 ];
@@ -141,11 +142,11 @@ export function SimulationDistanceChart({
 }: {
   readonly points: readonly ServerHealthSamplePoint[];
 }) {
-  const governed = points.filter((point) => point.simulationDistance != null);
+  const hasSamples = points.some((point) => point.simulationDistance != null);
 
   return (
     <HealthLineChartFrame
-      points={governed}
+      points={hasSamples ? points : []}
       caption="Survival simulation distance (10 vanilla – 15 today). The readout names the level and both caps."
       emptyMessage="No simulation samples recorded in this window."
       series={SIMULATION_SERIES}
@@ -165,7 +166,7 @@ export function SimulationDistanceChart({
           <strong>{formatDateTime(point.capturedAt)}</strong>
           <span>
             Level <strong>{point.simulationLevel ?? "—"}</strong> · distance{" "}
-            <strong>{point.simulationDistance}</strong> · monsters{" "}
+            <strong>{point.simulationDistance ?? "—"}</strong> · monsters{" "}
             <strong>{point.monsterCap ?? "—"}</strong> · animals{" "}
             <strong>{point.animalCap ?? "—"}</strong>
           </span>

@@ -8,12 +8,11 @@ import {
 } from "@tanstack/react-query";
 import { z } from "zod";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { buildPlayersSearchParams, type PlayersRouteQuery } from "./router.ts";
 import {
-  buildPlayersSearchParams,
   buildStaffQuerySearch,
-  type PlayersRouteQuery,
   type StaffQueryFilters,
-} from "./router.ts";
+} from "./router-staff-query.ts";
 
 export function buildPlayersApiUrl(query: PlayersRouteQuery): string {
   return `/api/v1/players?${buildPlayersSearchParams(query, false).toString()}`;

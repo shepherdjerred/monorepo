@@ -31,6 +31,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsInsights() {
+    return delegate.supportsInsights();
+  }
+
+  @Override
   public CompletableFuture<Boolean> supportsStaffEvidence() {
     return delegate.supportsStaffEvidence();
   }

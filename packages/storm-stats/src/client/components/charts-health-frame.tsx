@@ -1,11 +1,4 @@
-import {
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { ServerHealthSamplePoint } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   formatCount,
@@ -15,11 +8,11 @@ import {
   buildSeriesCoords,
   computeTimeScaledX,
   downsampleHealthPoints,
-  findNearestXIndex,
   healthSeriesPolyline,
   pickTimeTickIndices,
 } from "./charts-health-series.ts";
-import { tickAnchor, useChartWidth } from "./charts-line.tsx";
+import { tickAnchor, useChartWidth } from "./chart-layout.ts";
+import { useHealthCursor } from "./charts-health-cursor.ts";
 
 const SVG_HEIGHT = 220;
 const PAD_LEFT = 48;
@@ -58,6 +51,7 @@ export type LineSeriesConfig = {
   readonly dashed?: boolean;
   /** Hold each value until the next sample instead of drawing a diagonal. */
   readonly step?: boolean;
+  readonly available?: (point: ServerHealthSamplePoint) => boolean;
   readonly getValue: (point: ServerHealthSamplePoint) => number;
 };
 
@@ -98,12 +92,15 @@ export function HealthLineChartFrame({
   renderReadout,
   renderTable,
 }: HealthLineChartFrameProps) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [wrapRef, svgWidth] = useChartWidth();
-  const svgRef = useRef<SVGSVGElement | null>(null);
 
   const plotWidth = Math.max(1, svgWidth - PAD_LEFT - PAD_RIGHT);
+  const { selected, x, pointer, keyDown } = useHealthCursor(
+    points,
+    PAD_LEFT,
+    plotWidth,
+  );
 
   const plottedPoints = useMemo(
     () =>
@@ -138,7 +135,10 @@ export function HealthLineChartFrame({
             y: PAD_TOP,
             height: PLOT_HEIGHT,
           },
-        );
+        ).filter((_, index) => {
+          const point = plottedPoints[index];
+          return point !== undefined && config.available?.(point) !== false;
+        });
         return {
           config,
           coords,
@@ -152,59 +152,11 @@ export function HealthLineChartFrame({
     return <p className="panel-subtitle">{emptyMessage}</p>;
   }
 
-  const lastIndex = plottedPoints.length - 1;
-  const selectedIndex =
-    activeIndex === null
-      ? lastIndex
-      : Math.min(lastIndex, Math.max(0, activeIndex));
-  const selected = plottedPoints[selectedIndex] ?? plottedPoints.at(-1);
-
   const totalPages = Math.max(1, Math.ceil(points.length / SAMPLE_PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
   const pageEnd = points.length - safePage * SAMPLE_PAGE_SIZE;
   const pageStart = Math.max(0, pageEnd - SAMPLE_PAGE_SIZE);
   const pageSlice = points.slice(pageStart, pageEnd).reverse();
-
-  function handlePointerMove(event: MouseEvent<SVGRectElement>): void {
-    const svg = svgRef.current;
-    if (svg === null) {
-      return;
-    }
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0) {
-      return;
-    }
-    const svgX = ((event.clientX - rect.left) / rect.width) * svgWidth;
-    setActiveIndex(findNearestXIndex(xCoords, svgX));
-  }
-
-  function handleChartKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    switch (event.key) {
-      case "ArrowLeft": {
-        event.preventDefault();
-        setActiveIndex(Math.max(0, selectedIndex - 1));
-        break;
-      }
-      case "ArrowRight": {
-        event.preventDefault();
-        setActiveIndex(Math.min(lastIndex, selectedIndex + 1));
-        break;
-      }
-      case "Home": {
-        event.preventDefault();
-        setActiveIndex(0);
-        break;
-      }
-      case "End": {
-        event.preventDefault();
-        setActiveIndex(lastIndex);
-        break;
-      }
-      default: {
-        break;
-      }
-    }
-  }
 
   return (
     <figure className="chart-figure">
@@ -234,11 +186,10 @@ export function HealthLineChartFrame({
         ref={wrapRef}
         role="region"
         tabIndex={0}
-        aria-label={`${caption}. Use Left, Right, Home, or End keys to inspect samples.`}
-        onKeyDown={handleChartKeyDown}
+        aria-label={`${caption}. Use Left, Right, Home or End to inspect samples, Enter to pin and Escape to clear.`}
+        onKeyDown={keyDown}
       >
         <svg
-          ref={svgRef}
           aria-hidden="true"
           viewBox={`0 0 ${String(svgWidth)} ${String(SVG_HEIGHT)}`}
           className="chart-svg"
@@ -277,8 +228,25 @@ export function HealthLineChartFrame({
             );
           })}
 
+          <line
+            x1={x}
+            x2={x}
+            y1={PAD_TOP}
+            y2={PAD_TOP + PLOT_HEIGHT}
+            stroke="var(--text-muted)"
+            strokeDasharray="3 3"
+          />
           {preparedSeries.map(({ config, coords, polylinePoints }) => {
-            const activeCoord = coords[selectedIndex];
+            const activeCoord =
+              selected === undefined || config.available?.(selected) === false
+                ? undefined
+                : buildSeriesCoords([selected], [x], config.getValue, {
+                    min: config.axis === "left" ? leftMin : rightMin,
+                    max: config.axis === "left" ? leftMax : rightMax,
+                    x,
+                    y: PAD_TOP,
+                    height: PLOT_HEIGHT,
+                  })[0];
             return (
               <g key={config.key}>
                 {coords.length > 1 ? (
@@ -330,7 +298,8 @@ export function HealthLineChartFrame({
             width={plotWidth}
             height={PLOT_HEIGHT}
             fill="transparent"
-            onMouseMove={handlePointerMove}
+            onPointerMove={pointer}
+            onPointerUp={pointer}
           />
         </svg>
       </div>

@@ -88,6 +88,7 @@ final class JooqEconomyStatsReadTest {
     var day1 = storeAt(DAY_1);
     await(day1.transfer(SERVER, BOB, Money.crystals(300), "starting-balance"));
     await(day1.transfer(SERVER, ALICE, Money.crystals(100), "starting-balance"));
+    await(day1.transfer(SERVER, ALICE, Money.sndCredits(100), "starting-balance"));
     await(day1.transfer(ALICE, BOB, Money.crystals(50), "pay"));
     await(day1.transfer(ALICE, SERVER, Money.crystals(80), "town-upkeep"));
 

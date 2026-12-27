@@ -1,37 +1,19 @@
-import {
-  Activity,
-  Award,
-  Clock,
-  CloudLightning,
-  Flame,
-  Gem,
-  Moon,
-  Server,
-  Store,
-  Swords,
-  Users,
-  Zap,
-} from "lucide-react";
+import { CloudLightning, Moon, Server, Swords } from "lucide-react";
 import {
   ServerOverviewResponseSchema,
   type OnlinePlayerView,
   type ServerHealthLatest,
-  type ServerOverviewHighlights,
   type ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
-  formatActiveRatio,
-  formatCompact,
   formatCount,
   formatDateTime,
   formatDecimal,
   formatDurationMs,
   formatHours,
   formatInt,
-  formatMinutes,
   formatMoonPhase,
-  formatPercent,
   formatPing,
   formatRelativeTime,
   formatWorldMode,
@@ -54,7 +36,14 @@ import { SessionsAccordion } from "@shepherdjerred/storm-stats/client/components
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
-export function OverviewView() {
+import { OverviewActivity, OverviewDates } from "./overview/activity.tsx";
+import { ServerHighlightsGrid } from "./overview/highlights.tsx";
+
+export function OverviewView({
+  search = "",
+}: {
+  readonly search?: string | undefined;
+}) {
   const query = useApiQuery("/api/v1/overview", ServerOverviewResponseSchema);
 
   return (
@@ -64,34 +53,44 @@ export function OverviewView() {
           <h1 id="page-heading" tabIndex={-1}>
             Server Overview
           </h1>
-          <p className="page-subtitle">
-            Live player telemetry, 30-day activity velocity, world share, and
-            recent sessions on The Storm.
-          </p>
+          <a className="overview-jump" href="#activity-comparison">
+            Compare activity
+          </a>
         </div>
+        <OverviewDates search={search} />
         {query.state.status === "done" || query.state.status === "degraded" ? (
           <div className="page-meta">
-            Last ingest:{" "}
+            Last update:{" "}
             {query.state.data.lastIngestAt === null
-              ? "awaiting batch"
-              : formatRelativeTime(query.state.data.lastIngestAt)}
+              ? "awaiting data"
+              : formatRelativeTime(
+                  query.state.data.lastIngestAt,
+                  Date.parse(query.state.data.generatedAt),
+                )}
+            {query.state.data.lastIngestAt !== null &&
+              Date.parse(query.state.data.generatedAt) -
+                Date.parse(query.state.data.lastIngestAt) >
+                LIVE_STATUS_MAX_AGE_MS &&
+              " · delayed"}
           </div>
         ) : null}
       </PageHeader>
 
       {renderQueryGate(query, "Loading server overview…", (data) => (
-        <OverviewContent data={data} />
+        <OverviewContent data={data} search={search} />
       ))}
     </div>
   );
 }
 
-function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
+function OverviewContent({
+  data,
+  search,
+}: {
+  readonly data: ServerOverviewResponse;
+  readonly search: string;
+}) {
   const { kpis } = data;
-  const activeRatio30d = formatActiveRatio(
-    kpis.activeHours30d * 3_600_000,
-    kpis.connectedHours30d * 3_600_000,
-  );
   const refNowMs = Date.parse(data.generatedAt);
 
   return (
@@ -107,105 +106,52 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
         <LiveStatusStrip health={data.liveHealth} referenceNowMs={refNowMs} />
       )}
 
-      <section aria-label="Key server metrics" className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Unique Players (30d)</span>
-            <Users size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(kpis.uniquePlayers30d)}</div>
-          <div className="kpi-detail">
-            24h: <strong>{formatInt(kpis.uniquePlayers24h)}</strong> · 7d:{" "}
-            <strong>{formatInt(kpis.uniquePlayers7d)}</strong> · All-time:{" "}
-            <strong>{formatInt(kpis.totalPlayers)}</strong>
-          </div>
-        </div>
+      <div className="explore-row">
+        <SpaLink href="/server?window=30d">
+          Peak online · {formatInt(kpis.peakOnline30d)} in 30 days
+        </SpaLink>
+        <span className="panel-subtitle">
+          {formatInt(kpis.peakOnlineAllTime)} all time
+          {kpis.peakOnlineAt === null
+            ? ""
+            : " · " + formatDateTime(kpis.peakOnlineAt)}
+        </span>
+      </div>
 
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>New Players (30d)</span>
-            <Zap size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(kpis.newPlayers30d)}</div>
-          <div className="kpi-detail">
-            24h: <strong>{formatInt(kpis.newPlayers24h)}</strong> · 7d:{" "}
-            <strong>{formatInt(kpis.newPlayers7d)}</strong> joined The Storm
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Active vs Connected (30d)</span>
-            <Activity size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">
-            {formatHours(kpis.activeHours30d)} /{" "}
-            {formatHours(kpis.connectedHours30d)}
-          </div>
-          <div className="kpi-detail">
-            {formatPercent(activeRatio30d, 0)} active · All-time:{" "}
-            <strong>{formatHours(kpis.totalActiveHours)}</strong>
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Mean Session (30d)</span>
-            <Clock size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">
-            {formatMinutes(kpis.meanSessionMinutes30d)}
-          </div>
-          <div className="kpi-detail">
-            Mean active:{" "}
-            <strong>{formatMinutes(kpis.meanActiveMinutes30d)}</strong> ·{" "}
-            {formatCount(kpis.completedSessions30d, "session")}
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Peak Concurrent Online</span>
-            <Flame size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">
-            {formatInt(kpis.peakOnline30d)} /{" "}
-            {formatInt(kpis.peakOnlineAllTime)}
-          </div>
-          <div className="kpi-detail">
-            30d / All-Time
-            {kpis.peakOnlineAt === null
-              ? ""
-              : ` · Record ${formatDateTime(kpis.peakOnlineAt)}`}
-          </div>
-        </div>
-      </section>
+      <div id="activity-comparison" tabIndex={-1}>
+        <OverviewActivity search={search} />
+      </div>
 
       <ServerHighlightsGrid highlights={data.highlights} />
 
-      <div className="grid-2">
-        <div className="panel">
-          <div className="panel-header">
-            <h2>30-Day Daily Players</h2>
-            <span className="panel-subtitle">Unique, returning &amp; new</span>
+      <details className="session-disclosure overview-trends">
+        <summary>30-day activity history</summary>
+        <div className="grid-2">
+          <div className="panel">
+            <div className="panel-header">
+              <h2>30-Day Daily Players</h2>
+              <span className="panel-subtitle">
+                Unique, returning &amp; new
+              </span>
+            </div>
+            <DailyPlayersChart
+              points={data.dailyActivity30d}
+              caption="Daily unique, returning, and new players over the last 30 days"
+            />
           </div>
-          <DailyPlayersChart
-            points={data.dailyActivity30d}
-            caption="Daily unique, returning, and new players over the last 30 days"
-          />
-        </div>
 
-        <div className="panel">
-          <div className="panel-header">
-            <h2>30-Day Playtime Hours</h2>
-            <span className="panel-subtitle">Active vs total connected</span>
+          <div className="panel">
+            <div className="panel-header">
+              <h2>30-Day Playtime Hours</h2>
+              <span className="panel-subtitle">Active vs total connected</span>
+            </div>
+            <DailyPlaytimeChart
+              points={data.dailyActivity30d}
+              caption="Daily connected and active playtime hours over the last 30 days"
+            />
           </div>
-          <DailyPlaytimeChart
-            points={data.dailyActivity30d}
-            caption="Daily connected and active playtime hours over the last 30 days"
-          />
         </div>
-      </div>
+      </details>
 
       <div className="grid-3">
         <PlayerbaseHealthCard groups={data.playerbaseGroups} />
@@ -327,64 +273,6 @@ function LiveStatusStrip({
 
       <SpaLink href="/server" className="btn">
         Server Health
-      </SpaLink>
-    </section>
-  );
-}
-
-function ServerHighlightsGrid({
-  highlights,
-}: {
-  readonly highlights: ServerOverviewHighlights;
-}) {
-  return (
-    <section aria-label="Server highlights" className="kpi-grid">
-      <SpaLink href="/economy" className="kpi-card kpi-card-link">
-        <div className="kpi-label">
-          <span>Crystals in Circulation</span>
-          <Gem size={16} aria-hidden="true" />
-        </div>
-        <div className="kpi-value">
-          {formatCompact(highlights.totalCrystalsInCirculation)}
-        </div>
-        <div className="kpi-detail">
-          {formatInt(highlights.totalCrystalsInCirculation)} total · Economy
-          &amp; Towns
-        </div>
-      </SpaLink>
-
-      <SpaLink href="/economy?tab=market" className="kpi-card kpi-card-link">
-        <div className="kpi-label">
-          <span>Active Chest Shops</span>
-          <Store size={16} aria-hidden="true" />
-        </div>
-        <div className="kpi-value">
-          {formatInt(highlights.activeChestShops)}
-        </div>
-        <div className="kpi-detail">Live storefronts · Browse Market</div>
-      </SpaLink>
-
-      <SpaLink href="/minigames" className="kpi-card kpi-card-link">
-        <div className="kpi-label">
-          <span>Search &amp; Destroy Matches</span>
-          <Swords size={16} aria-hidden="true" />
-        </div>
-        <div className="kpi-value">{formatInt(highlights.totalRwfMatches)}</div>
-        <div className="kpi-detail">Recorded matches · Minigames</div>
-      </SpaLink>
-
-      <SpaLink href="/progression" className="kpi-card kpi-card-link">
-        <div className="kpi-label">
-          <span>Advancements Unlocked</span>
-          <Award size={16} aria-hidden="true" />
-        </div>
-        <div className="kpi-value">
-          {formatInt(highlights.totalAdvancementsUnlocked)}
-        </div>
-        <div className="kpi-detail">
-          <strong>{formatInt(highlights.totalStormShardsUpgraded)}</strong>{" "}
-          Storm Shards forged · Progression
-        </div>
       </SpaLink>
     </section>
   );

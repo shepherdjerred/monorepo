@@ -25,6 +25,11 @@ import {
 } from "./domains.ts";
 import { applyServerHealthSample } from "./health-samples.ts";
 import {
+  applyCrystalBalance,
+  applyFeatureAction,
+  applyInsightsSnapshot,
+} from "./insights.ts";
+import {
   applyPlayerDomainSubSnapshots,
   upsertPlayerJourney,
 } from "./player-domains.ts";
@@ -37,45 +42,9 @@ import {
 import type { ServerStateRow } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { applyCombatEvent } from "./combat.ts";
+import { applyConnectionBounce } from "./connection-bounce.ts";
 import { applyStaffEvent } from "./staff.ts";
 import { applyProtectionDenials, applyWorldChange } from "./travel.ts";
-
-function applyConnectionBounce(
-  db: Database,
-  event: Extract<IngestEvent, { type: "connection_bounce" }>,
-  touched: Set<string>,
-): void {
-  db.query(
-    `INSERT INTO connection_bounces (
-      event_id, occurred_at, player_uuid, player_name, category, reason, join_address,
-      kick_cause, context_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    event.eventId,
-    event.occurredAt,
-    event.playerUuid,
-    event.playerName,
-    event.category,
-    event.reason,
-    event.joinAddress,
-    event.kickCause ?? null,
-    event.context == null ? null : JSON.stringify(event.context),
-  );
-
-  if (event.playerUuid !== null) {
-    const updated = db
-      .query(
-        `UPDATE players
-         SET bounces_count = bounces_count + 1,
-             last_join_address = COALESCE(last_join_address, ?)
-         WHERE uuid = ?`,
-      )
-      .run(event.joinAddress, event.playerUuid);
-    if (updated.changes > 0) {
-      touched.add(event.playerUuid);
-    }
-  }
-}
 
 // The server's first-join time only ever moves first_seen_at earlier.
 function lowerFirstSeen(
@@ -93,6 +62,7 @@ function lowerFirstSeen(
 }
 
 function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
+  applyCrystalBalance(db, snap);
   const existing = db
     .query<
       {
@@ -283,6 +253,14 @@ function dispatchIngestEvent(
     applyProtectionDenials(db, event);
     return;
   }
+  if (event.type === "insights_snapshot") {
+    applyInsightsSnapshot(db, event);
+    return;
+  }
+  if (event.type === "feature_action") {
+    applyFeatureAction(db, event);
+    return;
+  }
   if (isCitizensNpcUuid(event.playerUuid)) {
     return;
   }
@@ -298,7 +276,9 @@ function dispatchPlayerEvent(
         | "combat_event"
         | "rwf_match_completed"
         | "arena_run_completed"
-        | "protection_denials";
+        | "protection_denials"
+        | "insights_snapshot"
+        | "feature_action";
     }
   >,
   touchedPlayers: Set<string>,

@@ -11,6 +11,10 @@ import "@shepherdjerred/storm-stats/client/styles/leaderboards.css";
 const STORAGE_KEY = "storm-stats:find-me";
 const FindMeContext = createContext("");
 
+export function useFindMeName() {
+  return useContext(FindMeContext).trim();
+}
+
 /** Minecraft names ignore case, and a stray space should not hide a player. */
 export function isSamePlayerName(name: string, wanted: string): boolean {
   const cleaned = wanted.trim().toLowerCase();
@@ -58,9 +62,11 @@ export function FindMe({ children }: { readonly children: ReactNode }) {
 export function FindMeResult<Row extends { readonly name: string }>({
   rows,
   ranks,
+  paged = false,
 }: {
   readonly rows: readonly Row[];
   readonly ranks: ReadonlyMap<Row, number>;
+  readonly paged?: boolean;
 }) {
   const wanted = useContext(FindMeContext);
   if (wanted.trim() === "") {
@@ -73,7 +79,9 @@ export function FindMeResult<Row extends { readonly name: string }>({
   return (
     <span className="find-me-result">
       {row === undefined || rank === undefined
-        ? "Not on this leaderboard"
+        ? paged
+          ? "Not on this page"
+          : "Not on this leaderboard"
         : `${row.name} is #${formatInt(rank)}`}
     </span>
   );

@@ -12,6 +12,7 @@ import {
   inMemoryUpsertDiscordArchiveMembers,
 } from "./in-memory-discord-archive.ts";
 import { inMemoryStormStats } from "./in-memory-storm.ts";
+import { inMemoryStormLandingDays } from "#infrastructure/storm-landing.ts";
 import {
   inMemoryFriction,
   inMemoryLiveEvents,
@@ -120,6 +121,8 @@ export function createInMemoryAnalyticsRepository(
       Promise.resolve(inMemoryFunnel(store, input, now)),
     getRetention: (input, now) =>
       Promise.resolve(inMemoryRetention(store, input, now)),
+    getStormLandingDays: (now) =>
+      Promise.resolve(inMemoryStormLandingDays(store.events, now)),
     getStormProductStats: (days, stage, now) =>
       Promise.resolve(inMemoryStormStats(store, days, stage, now)),
     getWebsiteBreakdowns: (days, siteKey, stage, now = new Date()) =>

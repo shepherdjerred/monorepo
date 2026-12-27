@@ -10,6 +10,7 @@ import {
   WorldBucketSchema,
   type ActivityGroup,
   type GameMode,
+  type OnlinePlayerSummary,
   type Platform,
   type PlayerHomeKind,
   type WorldBucket,
@@ -133,6 +134,34 @@ export function deterministicUuid(prefixHex: string, seq: number): string {
 
 export function playerUuidFor(index: number): string {
   return deterministicUuid("57040000", index);
+}
+
+export function buildDemoRoster(
+  events: readonly IngestEvent[],
+): OnlinePlayerSummary[] {
+  const starts = new Map<string, string>();
+  for (const event of events) {
+    if (event.type === "session_started")
+      starts.set(event.playerUuid, event.occurredAt);
+    if (event.type === "session_ended") starts.delete(event.playerUuid);
+  }
+  return DEMO_PLAYERS.filter((player) => player.onlineNow).map(
+    (player, index) => {
+      const uuid = playerUuidFor(player.index);
+      const sessionStartedAt = starts.get(uuid);
+      if (sessionStartedAt === undefined)
+        throw new Error("Missing demo session for " + player.name);
+      return {
+        uuid,
+        name: player.name,
+        mode: player.favMode,
+        world: player.favWorld,
+        afk: index === 4,
+        pingMs: player.basePingMs,
+        sessionStartedAt,
+      };
+    },
+  );
 }
 
 function tierMultiplierFor(player: DemoPlayerSeed): number {

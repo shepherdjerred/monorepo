@@ -62,8 +62,10 @@ function formatWorldWeather(world: WorldHealthSnapshot): string {
 
 export function LiveWorldsPanel({
   worlds,
+  label = "Live Per-World Telemetry",
 }: {
   readonly worlds: readonly WorldHealthSnapshot[];
+  readonly label?: string;
 }) {
   const worldSort = useClientTableSort({
     rows: worlds,
@@ -84,7 +86,7 @@ export function LiveWorldsPanel({
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>Live Per-World Telemetry</h2>
+        <h2>{label}</h2>
         <span className="panel-subtitle">
           {formatCount(worlds.length, "loaded world")}
         </span>
@@ -92,7 +94,7 @@ export function LiveWorldsPanel({
       {worldSort.sortedRows.length === 0 ? (
         <p className="panel-subtitle">No per-world snapshot data available.</p>
       ) : (
-        <ResponsiveTable caption="Live per-world server telemetry">
+        <ResponsiveTable caption={label}>
           <thead>
             <tr>
               <SortableTh label="World" {...worldSort.headerProps("world")} />

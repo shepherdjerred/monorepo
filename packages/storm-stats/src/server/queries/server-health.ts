@@ -1,7 +1,12 @@
 import type { Database } from "bun:sqlite";
 import type { ServerHealthLatest } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  HEALTH_IMPACT_MINUTES,
+  HIGH_LATENCY_MS,
+  type ServerHealthSample,
+  type ServerHealthDetail,
+} from "@shepherdjerred/storm-stats/shared/health-sample.ts";
 import type {
-  ServerHealthDetail,
   ServerHealthResponse,
   ServerHealthSamplePoint,
   ServerHealthWindow,
@@ -13,6 +18,7 @@ import {
   type ServerHealthSampleRow,
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
+import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 
 function windowDurationMs(window: ServerHealthWindow): number {
   switch (window) {
@@ -80,7 +86,59 @@ function isFreshHealthSample(capturedAt: string, nowIso: string): boolean {
   if (Number.isNaN(capturedMs) || Number.isNaN(nowMs)) {
     return false;
   }
-  return nowMs - capturedMs <= LIVE_HEALTH_MAX_AGE_MS;
+  return capturedMs <= nowMs && nowMs - capturedMs <= LIVE_HEALTH_MAX_AGE_MS;
+}
+
+/** Only aggregate completed measurements near this sample, weighting sessions equally. */
+export function queryServerHealthSample(
+  db: Database,
+  at: string,
+): ServerHealthSample | null {
+  const row = db
+    .query<ServerHealthSampleRow, [string]>(
+      "SELECT * FROM server_health_samples WHERE captured_at = ?",
+    )
+    .get(at);
+  if (row === null) return null;
+  const since = new Date(
+    Date.parse(at) - HEALTH_IMPACT_MINUTES * 60_000,
+  ).toISOString();
+  const sessions = db
+    .query<{ ping: number | null }, [string, string]>(
+      `SELECT AVG(ping_ms) AS ping FROM session_intervals
+     WHERE started_at >= ? AND ended_at <= ? AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
+     GROUP BY session_id ORDER BY ping`,
+    )
+    .all(since, at);
+  const ping = sessions.flatMap((session) =>
+    session.ping === null ? [] : [session.ping],
+  );
+  function percentile(p: number) {
+    const nearestRank = ping[Math.ceil(p * ping.length) - 1];
+    return nearestRank === undefined ? null : Math.round(nearestRank);
+  }
+  const endings = db
+    .query<ServerHealthSample["endings"], [string, string]>(
+      `SELECT COUNT(*) FILTER (WHERE end_reason = 'disconnect') AS disconnected,
+            COUNT(*) FILTER (WHERE end_reason = 'timeout') AS timedOut,
+            COUNT(*) FILTER (WHERE end_reason IN ('shutdown','interrupted')) AS shutdown,
+            COUNT(*) FILTER (WHERE end_reason IS NULL OR end_reason NOT IN ('disconnect','timeout','shutdown','interrupted')) AS other
+     FROM sessions WHERE ended_at > ? AND ended_at <= ? AND ongoing = 0
+       AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
+    )
+    .get(since, at);
+  if (endings === null) throw new Error("Missing session endings aggregate");
+  return {
+    sample: rowToHealthDetail(row),
+    onlinePlayers: row.online_players,
+    sessions: sessions.length,
+    measuredSessions: ping.length,
+    highLatencySessions: ping.filter((ms) => ms >= HIGH_LATENCY_MS).length,
+    pingP50: percentile(0.5),
+    pingP95: percentile(0.95),
+    pingP99: percentile(0.99),
+    endings,
+  };
 }
 
 export function loadLatestServerHealthSummary(

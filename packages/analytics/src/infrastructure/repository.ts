@@ -51,6 +51,12 @@ export type IngestResult = {
   readonly duplicates: number;
 };
 
+export type StormLandingDay = {
+  readonly day: string;
+  readonly visits: number;
+  readonly copies: number;
+};
+
 export type StormProductStats = {
   readonly activePlayers: {
     readonly dailyPlayers: number;
@@ -131,6 +137,9 @@ export type AnalyticsRepository = {
     input: RetentionInput,
     now?: Date,
   ) => Promise<RetentionOutput>;
+  readonly getStormLandingDays: (
+    now: Date,
+  ) => Promise<readonly StormLandingDay[]>;
   readonly getStormProductStats: (
     days: number,
     stage: string,

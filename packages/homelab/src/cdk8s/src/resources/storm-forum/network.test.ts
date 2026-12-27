@@ -85,7 +85,10 @@ test.each(["beta", "prod"] as const)(
           podSelector: { matchLabels: { app: "storm-stats" } },
         },
       ],
-      ports: [{ port: 7421, protocol: "TCP" }],
+      ports: [
+        { port: 7421, protocol: "TCP" },
+        { port: 7423, protocol: "TCP" },
+      ],
     };
     if (stage === "prod") {
       expect(policy.spec.egress).toContainEqual(statsRule);

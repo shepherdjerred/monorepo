@@ -9,16 +9,51 @@ import {
 import {
   buildRouteHref,
   DEFAULT_PLAYERS_QUERY,
-  DEFAULT_STAFF_QUERY_FILTERS,
   getRoutePageTitle,
   parseRoute,
   playerProfilePath,
 } from "./router.ts";
+import { DEFAULT_STAFF_QUERY_FILTERS } from "./router-staff-query.ts";
 import { formatDocumentTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 describe("client router and API URL builders", () => {
+  test("preserves shared overview filters without changing the default route", () => {
+    const search = "?range=30d&platform=bedrock";
+    const overview = parseRoute("/", search);
+    expect(overview).toEqual({ kind: "overview", search });
+    expect(buildRouteHref(overview)).toBe("/" + search);
+  });
+  test("preserves shared leaderboard searches, pages and match links", () => {
+    const search =
+      "?tab=arena&board=survival&player=Ari&group=settlement&page=2";
+    expect(buildRouteHref(parseRoute("/minigames", search))).toBe(
+      "/minigames" + search,
+    );
+    expect(buildRouteHref(parseRoute("/minigames", "?match=match-12"))).toBe(
+      "/minigames?match=match-12",
+    );
+    expect(buildRouteHref(parseRoute("/minigames", "?match=../invalid"))).toBe(
+      "/minigames",
+    );
+  });
+  test("shares the exact pinned server sample and rejects malformed pins", () => {
+    const at = "2026-11-21T12:34:56.789Z";
+    const search = `?window=7d&at=${encodeURIComponent(at)}`;
+    const route = parseRoute("/server", search);
+    expect(route).toEqual({ kind: "server", window: "7d", at });
+    expect(buildRouteHref(route)).toBe(`/server${search}`);
+    expect(parseRoute("/server", "?at=invalid")).toEqual({
+      kind: "server",
+      window: "24h",
+    });
+  });
+
   test("parses public, player profile, staff, and fallback routes", () => {
     expect(parseRoute("/")).toEqual({ kind: "overview" });
+    const filters = "?section=retention&range=30d&platform=bedrock";
+    expect(buildRouteHref(parseRoute("/explore", filters))).toBe(
+      "/explore" + filters,
+    );
     expect(parseRoute("/activity")).toEqual({ kind: "activity" });
     expect(parseRoute("/pvp")).toEqual({ kind: "pvp" });
     expect(parseRoute("/progression")).toEqual({

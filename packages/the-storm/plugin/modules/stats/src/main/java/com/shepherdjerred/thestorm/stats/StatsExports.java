@@ -1,0 +1,143 @@
+package com.shepherdjerred.thestorm.stats;
+
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.stats.adapter.db.InsightsExporter;
+import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
+import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
+import com.shepherdjerred.thestorm.stats.app.InsightsWire;
+import com.shepherdjerred.thestorm.stats.app.StatsService;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+
+/** Owns the optional journal exports and action subscription for one module lifetime. */
+final class StatsExports implements AutoCloseable {
+  private final ModuleContext context;
+  private final StatsService service;
+  private final Supplier<UUID> ids;
+  private final InsightsExporter exporter;
+  private final Cancellable staffTask;
+  private final Runnable unsubscribe;
+  private volatile boolean stopped;
+  private volatile boolean insightsSupported;
+
+  StatsExports(ModuleContext context, StatsService service, Supplier<UUID> ids, boolean shops) {
+    this.context = context;
+    this.service = service;
+    this.ids = ids;
+    exporter =
+        new InsightsExporter(
+            context.database(),
+            new InsightsExporter.Sources(
+                context.services().find(Friends.class).isPresent(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.chat.app.ChatService.class)
+                    .isPresent(),
+                shops));
+    staffTask = scheduleStaffExport();
+    unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
+  }
+
+  // Confirm receiver support once so transient failures do not disable local queueing.
+  void sample() {
+    if (stopped) return;
+    var id = ids.get();
+    var now = context.time().instant();
+    var ready =
+        insightsSupported ? CompletableFuture.completedFuture(true) : service.supportsInsights();
+    var _ =
+        ready
+            .thenCompose(supported -> {
+              if (!supported || stopped) return CompletableFuture.completedFuture(null);
+              insightsSupported = true;
+              return exporter.copyPage(
+                  id, now, PlayerVisibility.restored(), PlayerVisibility::hidden);
+            })
+            .exceptionally(failure -> {
+              context.logger().error("Could not export Stats insights", failure);
+              return null;
+            });
+  }
+
+  private void recordFeatureAction(UUID player, ProductAnalytics.Action action) {
+    if (!insightsSupported || stopped) return;
+    var id = ids.get();
+    var at = context.time().instant();
+    service.recordEvent(
+        id,
+        at,
+        new InsightsWire.FeatureActionEvent(
+            "feature_action",
+            id.toString(),
+            at.toString(),
+            new InsightsWire.Interaction(player.toString(), action.feature(), action.action())));
+  }
+
+  private Cancellable scheduleStaffExport() {
+    var staffExporter =
+        new StaffEvidenceExporter(
+            context.database(),
+            new StaffEvidenceExporter.Sources(
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.core.safety.ContentSafety.class)
+                    .isPresent(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.chat.app.ChatService.class)
+                    .isPresent(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class)
+                    .isPresent()));
+    var standingExporter =
+        new StaffStandingExporter(
+            new StaffStandingExporter.Dependencies(
+                context.database(),
+                context
+                    .services()
+                    .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class),
+                context.services().find(com.shepherdjerred.thestorm.chat.app.ChatService.class),
+                context.time(),
+                ids));
+    return context
+        .scheduler()
+        .repeatOnMainThread(
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(10),
+            () -> {
+              var _ =
+                  service
+                      .supportsStaffEvidence()
+                      .thenCombine(
+                          service.supportsStaffStanding(),
+                          (evidence, standing) -> new boolean[] {evidence, standing})
+                      .thenCompose(supported -> {
+                        if (!supported[0]) return CompletableFuture.completedFuture(0);
+                        return staffExporter
+                            .copyPage(supported[1])
+                            .thenCompose(copied ->
+                                supported[1]
+                                    ? standingExporter.copyPage()
+                                    : CompletableFuture.completedFuture(copied));
+                      })
+                      .exceptionally(failure -> {
+                        context.logger().error("Could not export staff evidence", failure);
+                        return 0;
+                      });
+            });
+  }
+
+  @Override
+  public void close() {
+    stopped = true;
+    unsubscribe.run();
+    staffTask.cancel();
+  }
+}

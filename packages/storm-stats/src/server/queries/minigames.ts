@@ -1,4 +1,6 @@
 import type { Database } from "bun:sqlite";
+import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
+import { pageLeaderboard, queryRwfRecentMatches } from "./minigames-pages.ts";
 import type { MinigamesOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   ArenaRunModeSchema,
@@ -69,58 +71,6 @@ function queryRwfKits(db: Database): MinigamesOverviewResponse["rwfKits"] {
   }));
 }
 
-function queryRwfRecentMatches(
-  db: Database,
-): MinigamesOverviewResponse["rwfRecentMatches"] {
-  const matchRows = db
-    .query<
-      {
-        match_id: string;
-        map_id: string;
-        started_at: string;
-        ended_at: string;
-        duration_ms: number;
-        winner_team: string | null;
-        end_reason: string;
-        humans_count: number;
-        bots_count: number;
-      },
-      []
-    >(
-      `SELECT match_id, map_id, started_at, ended_at, duration_ms,
-              winner_team, end_reason, humans_count, bots_count
-       FROM rwf_matches
-       ORDER BY ended_at DESC
-       LIMIT 25`,
-    )
-    .all();
-
-  const mvpStmt = db.query<{ player_name: string; kills: number }, [string]>(
-    `SELECT player_name, kills
-     FROM rwf_match_players
-     WHERE match_id = ?
-     ORDER BY kills DESC, damage_dealt DESC, player_name ASC
-     LIMIT 1`,
-  );
-
-  return matchRows.map((m) => {
-    const mvp = mvpStmt.get(m.match_id);
-    return {
-      matchId: m.match_id,
-      mapId: m.map_id,
-      startedAt: m.started_at,
-      endedAt: m.ended_at,
-      durationMs: m.duration_ms,
-      winnerTeam: m.winner_team,
-      endReason: m.end_reason,
-      humansCount: m.humans_count,
-      botsCount: m.bots_count,
-      mvpName: mvp?.player_name ?? null,
-      mvpKills: mvp?.kills ?? 0,
-    };
-  });
-}
-
 const ZERO_RWF_DETAIL: Omit<PlayerRwfDetailRow, "player_uuid" | "captured_at"> =
   {
     assists: 0,
@@ -173,6 +123,7 @@ function queryRwfSection(
   db: Database,
   gameplayRows: readonly PlayerGameplayRow[],
   activeMatches: number,
+  matchPage: number,
 ): Pick<
   MinigamesOverviewResponse,
   | "rwfKpis"
@@ -197,8 +148,7 @@ function queryRwfSection(
         b.kills - a.kills ||
         b.matches - a.matches ||
         a.name.localeCompare(b.name),
-    )
-    .slice(0, 30);
+    );
 
   const mapRows = db
     .query<RwfMapStatsRow, []>(
@@ -267,7 +217,7 @@ function queryRwfSection(
     rwfLeaders,
     rwfKits: queryRwfKits(db),
     rwfMaps,
-    rwfRecentMatches: queryRwfRecentMatches(db),
+    rwfRecentMatches: queryRwfRecentMatches(db, matchPage),
     rwfBots,
   };
 }
@@ -381,8 +331,7 @@ function queryArenaSection(
       `SELECT s.arena_id, s.player_uuid, p.name, s.runs, s.xp, s.best_event
        FROM player_survival_arena s
        JOIN players p ON p.uuid = s.player_uuid
-       ORDER BY s.xp DESC, s.runs DESC, p.name ASC
-       LIMIT 25`,
+       ORDER BY s.xp DESC, s.runs DESC, p.name ASC, s.arena_id, s.player_uuid`,
     )
     .all();
 
@@ -394,7 +343,7 @@ function queryArenaSection(
       totalVaultsClaimed: Math.max(detailVaults, runVaults),
       activeRuns,
     },
-    arenaLeaders: arenaLeaders.slice(0, 25),
+    arenaLeaders,
     arenaRecentRuns: runRows.map((r) => ({
       runId: r.run_id,
       arenaId: r.arena_id,
@@ -421,6 +370,7 @@ function queryArenaSection(
 export function queryMinigamesOverview(
   db: Database,
   nowIso: string,
+  query: MinigamesQuery = {},
 ): MinigamesOverviewResponse {
   const { row: state } = loadServerState(db, nowIso);
   const health = parseStoredHealthJson(state.health_json);
@@ -428,9 +378,45 @@ export function queryMinigamesOverview(
     .query<PlayerGameplayRow, []>("SELECT * FROM player_gameplay")
     .all();
 
+  const rwf = queryRwfSection(
+    db,
+    gameplayRows,
+    health?.activeRwfMatches ?? 0,
+    query.matchPage ?? 1,
+  );
+  const arena = queryArenaSection(
+    db,
+    gameplayRows,
+    health?.activeArenaRuns ?? 0,
+  );
+  const career = pageLeaderboard(rwf.rwfLeaders, "rwf", query, {
+    score: (row) => row.wins,
+  });
+  const waves = pageLeaderboard(arena.arenaLeaders, "arena", query, {
+    score: (row) => row.bestWave,
+    group: (row) => row.arena,
+  });
+  const survival = pageLeaderboard(
+    arena.survivalArenaLeaders,
+    "survival",
+    query,
+    { score: (row) => row.xp, group: (row) => row.arenaId },
+  );
   return {
     generatedAt: nowIso,
-    ...queryRwfSection(db, gameplayRows, health?.activeRwfMatches ?? 0),
-    ...queryArenaSection(db, gameplayRows, health?.activeArenaRuns ?? 0),
+    ...rwf,
+    ...arena,
+    rwfLeaders: career.rows,
+    arenaLeaders: waves.rows,
+    survivalArenaLeaders: survival.rows,
+    boards: {
+      rwf: career.meta,
+      arena: waves.meta,
+      survival: survival.meta,
+      matches:
+        db
+          .query<{ c: number }, []>("SELECT COUNT(*) AS c FROM rwf_matches")
+          .get()?.c ?? 0,
+    },
   };
 }

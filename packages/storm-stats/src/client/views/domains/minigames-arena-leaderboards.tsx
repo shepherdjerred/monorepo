@@ -5,16 +5,11 @@ import {
   formatInt,
   formatTitleIdentifier,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import {
-  groupRows,
-  rankRows,
-  type ColumnAccessor,
-} from "@shepherdjerred/storm-stats/client/sort.ts";
+import { groupRows } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { PlayerRowHeader } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {
   ResponsiveTable,
   SortableTh,
-  useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import {
   FindMeResult,
@@ -22,30 +17,7 @@ import {
   RankedRow,
 } from "@shepherdjerred/storm-stats/client/components/find-me.tsx";
 
-type ArenaLeaderRow = MinigamesOverviewResponse["arenaLeaders"][number];
-type SurvivalArenaLeaderRow =
-  MinigamesOverviewResponse["survivalArenaLeaders"][number];
-
-const ARENA_LEADER_ACCESSORS: Readonly<
-  Record<
-    "name" | "bestWave" | "runs" | "victories" | "vaultsClaimed",
-    ColumnAccessor<ArenaLeaderRow>
-  >
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  bestWave: { kind: "number", getValue: (row) => row.bestWave },
-  runs: { kind: "number", getValue: (row) => row.runs },
-  victories: { kind: "number", getValue: (row) => row.victories },
-  vaultsClaimed: { kind: "number", getValue: (row) => row.vaultsClaimed },
-};
-
-const SURVIVAL_ARENA_ACCESSORS: Readonly<
-  Record<"name" | "runs" | "xp", ColumnAccessor<SurvivalArenaLeaderRow>>
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  runs: { kind: "number", getValue: (row) => row.runs },
-  xp: { kind: "number", getValue: (row) => row.xp },
-};
+import { BoardTools, boardRanks, useBoard } from "./minigames-leaderboard.tsx";
 
 type RankedArenaGroup<Row> = {
   readonly label: string;
@@ -57,10 +29,10 @@ type RankedArenaGroup<Row> = {
 function arenaGroups<Row>(
   rows: readonly Row[],
   arenaOf: (row: Row) => string,
-  rank: (rows: readonly Row[]) => ReadonlyMap<Row, number>,
+  ranks: ReadonlyMap<Row, number>,
 ): readonly RankedArenaGroup<Row>[] {
   return groupRows(rows, (row) => formatArenaLabel(arenaOf(row))).map(
-    (group) => ({ ...group, ranks: rank(group.rows) }),
+    (group) => ({ ...group, ranks }),
   );
 }
 
@@ -77,7 +49,8 @@ function ArenaGroup<Row extends { readonly name: string }>({
     <tbody>
       <tr className="group-row">
         <th scope="rowgroup" colSpan={columns}>
-          {group.label} <FindMeResult rows={group.rows} ranks={group.ranks} />
+          {group.label}{" "}
+          <FindMeResult paged rows={group.rows} ranks={group.ranks} />
         </th>
       </tr>
       {group.rows.map((row) => children(row))}
@@ -90,31 +63,17 @@ export function ColosseumLeaderboard({
 }: {
   readonly data: MinigamesOverviewResponse;
 }) {
-  const colosseumSort = useClientTableSort({
-    rows: data.arenaLeaders,
-    initial: { column: "bestWave", direction: "descending" },
-    accessors: ARENA_LEADER_ACCESSORS,
-    labels: {
-      name: "Player",
-      bestWave: "Best Wave",
-      runs: "Runs",
-      victories: "Full Clears",
-      vaultsClaimed: "Vaults",
-    },
-  });
-
+  const colosseumSort = useBoard("arena", data.boards?.arena);
   const colosseumGroups = arenaGroups(
-    colosseumSort.sortedRows,
+    data.arenaLeaders,
     (row) => row.arena,
-    (group) =>
-      rankRows(
-        group,
-        colosseumSort.sortState,
-        ARENA_LEADER_ACCESSORS,
-        (row) => row.bestWave,
-      ),
+    boardRanks(
+      data.arenaLeaders,
+      colosseumSort.meta,
+      (row) => row.bestWave,
+      (row) => row.arena,
+    ),
   );
-
   return (
     <div className="panel">
       <div className="panel-header">
@@ -123,8 +82,9 @@ export function ColosseumLeaderboard({
           Best wave, runs, full clears, daily vaults &amp; favorite class
         </span>
       </div>
-      {colosseumSort.sortedRows.length === 0 ? (
-        <p className="panel-subtitle">No Colosseum records yet.</p>
+      <BoardTools controls={colosseumSort} />
+      {data.arenaLeaders.length === 0 ? (
+        <p className="panel-subtitle">No matching Colosseum records.</p>
       ) : (
         <ResponsiveTable caption="Colosseum 72-wave leaderboard">
           <thead>
@@ -202,29 +162,17 @@ export function SurvivalArenaLeaderboard({
 }: {
   readonly data: MinigamesOverviewResponse;
 }) {
-  const survivalSort = useClientTableSort({
-    rows: data.survivalArenaLeaders,
-    initial: { column: "xp", direction: "descending" },
-    accessors: SURVIVAL_ARENA_ACCESSORS,
-    labels: {
-      name: "Player",
-      runs: "Runs",
-      xp: "Survival XP",
-    },
-  });
-
+  const survivalSort = useBoard("survival", data.boards?.survival);
   const survivalGroups = arenaGroups(
-    survivalSort.sortedRows,
+    data.survivalArenaLeaders,
     (row) => row.arenaId,
-    (group) =>
-      rankRows(
-        group,
-        survivalSort.sortState,
-        SURVIVAL_ARENA_ACCESSORS,
-        (row) => row.xp,
-      ),
+    boardRanks(
+      data.survivalArenaLeaders,
+      survivalSort.meta,
+      (row) => row.xp,
+      (row) => row.arenaId,
+    ),
   );
-
   return (
     <div className="panel">
       <div className="panel-header">
@@ -233,10 +181,9 @@ export function SurvivalArenaLeaderboard({
           Survival runs, XP &amp; highest event reached
         </span>
       </div>
-      {survivalSort.sortedRows.length === 0 ? (
-        <p className="panel-subtitle">
-          No Survival Arena progress recorded yet.
-        </p>
+      <BoardTools controls={survivalSort} />
+      {data.survivalArenaLeaders.length === 0 ? (
+        <p className="panel-subtitle">No matching Survival Arena records.</p>
       ) : (
         <ResponsiveTable
           caption="Settlement and Rustworks Survival Arena leaderboard"

@@ -14,6 +14,19 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
   - **Public Ingest (`ANALYTICS_INGEST_PORT`, default `7461`)**: Publicly reachable ingest endpoints (`/v1/capture` and the tracker bundle `/t.js`).
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, TanStack Router (code-based, Zod-validated search params), TanStack Query + tRPC, TanStack Table, and `uPlot`. Imports `#shared/*` only.
 
+### Storm acquisition totals
+
+The public ingest endpoint `GET /storm/landing-days` returns daily page views
+and successful server address copies for the most recent 90 Pacific calendar
+days, including today. Days without either event are absent. The endpoint
+shares one five-minute cache across all requests and accepts no filters.
+
+It counts production web traffic to the Storm portal home, join page and
+campaign landing and about pages. Address events with no path must come from
+the dedicated portal or carry the Storm page key on the landing site. Port
+copies are excluded. Counts measure events. The query reads no player or
+browser identifiers and does not attribute game joins to web visitors.
+
 ### Console Routes
 
 | Route                      | Purpose                                                                                                                           |

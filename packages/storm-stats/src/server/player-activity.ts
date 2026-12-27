@@ -9,7 +9,6 @@ import {
   type PlayerDirectoryRow,
   type PlayerHomeKind,
   type PlayerbaseBreakdown,
-  type SessionSummary,
   type ViewerRole,
   type WorldBucket,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -18,9 +17,7 @@ import {
   type PlayerGameplayRow,
   type PlayerRow,
   type ServerStateRow,
-  type SessionRow,
 } from "./schema.ts";
-import { loadSkinHashLookup } from "./queries/skin-hashes.ts";
 import { DAY_MS, MINUTE_MS, computeActivityIndex } from "./time.ts";
 
 export const SERVER_SNAPSHOT_STALE_MS = 5 * MINUTE_MS;
@@ -51,6 +48,7 @@ function isServerSnapshotFresh(
   return (
     !Number.isNaN(capturedMs) &&
     !Number.isNaN(nowMs) &&
+    capturedMs <= nowMs &&
     nowMs - capturedMs <= SERVER_SNAPSHOT_STALE_MS
   );
 }
@@ -290,35 +288,6 @@ export function loadPrimaryWorldAndModeForSessions(
     }
   }
   return { worldBySession, modeBySession };
-}
-
-export function toSessionSummaries(
-  db: Database,
-  rows: readonly SessionRow[],
-): SessionSummary[] {
-  const ids = rows.map((r) => r.session_id);
-  const { worldBySession, modeBySession } = loadPrimaryWorldAndModeForSessions(
-    db,
-    ids,
-  );
-  const skinHashOf = loadSkinHashLookup(db);
-  return rows.map((row) => ({
-    sessionId: row.session_id,
-    playerUuid: row.player_uuid,
-    playerName: row.player_name,
-    skinHash: skinHashOf(row.player_uuid),
-    startedAt: row.started_at,
-    endedAt: row.ended_at,
-    ongoing: row.ongoing === 1,
-    connectedMs: row.connected_ms,
-    activeMs: row.active_ms,
-    primaryWorld: worldBySession.get(row.session_id) ?? "world",
-    primaryMode: modeBySession.get(row.session_id) ?? "survival",
-    platform: row.platform,
-    pvpKills: row.pvp_kills,
-    mobKills: row.mob_kills,
-    deaths: row.deaths,
-  }));
 }
 
 export type DirectoryRowDomainStats = {

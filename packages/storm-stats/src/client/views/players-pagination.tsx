@@ -64,6 +64,27 @@ export function PlayersPagination({
   }
 
   return (
+    <PlayerPages
+      label={label}
+      page={page}
+      totalPages={totalPages}
+      hrefFor={hrefFor}
+    />
+  );
+}
+
+export function PlayerPages({
+  label,
+  page,
+  totalPages,
+  hrefFor,
+}: {
+  readonly label: string;
+  readonly page: number;
+  readonly totalPages: number;
+  readonly hrefFor: (target: number) => string;
+}) {
+  return (
     <nav aria-label={label} className="players-pagination">
       {page > 1 ? (
         <SpaLink

@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { RotateCcw, Search } from "lucide-react";
 import {
@@ -14,10 +14,8 @@ import {
   useApiQuery,
 } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
-  activityGroupLabel,
   formatCount,
   formatInt,
-  formatPlatform,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { useAnnounce } from "@shepherdjerred/storm-stats/client/live-announcer.tsx";
 import {
@@ -31,10 +29,11 @@ import {
   type SortDirection,
 } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
-import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
+import { PlayersEmptyState } from "./players/empty.tsx";
 import { StatsGlossary } from "@shepherdjerred/storm-stats/client/components/glossary.tsx";
 import { PlayersDirectoryTable } from "@shepherdjerred/storm-stats/client/views/players-directory-table.tsx";
 import { PlayersPagination } from "@shepherdjerred/storm-stats/client/views/players-pagination.tsx";
+import { FindMyPlayer } from "./player-owner.tsx";
 import "@shepherdjerred/storm-stats/client/styles/players.css";
 
 const TOOLBAR_SORT_OPTIONS: readonly {
@@ -138,6 +137,7 @@ export function PlayersView({
           </p>
           <StatsGlossary showSkillPower />
         </div>
+        <FindMyPlayer />
       </PageHeader>
 
       <PlayersFilterBar key={formKey} initial={queryParams} />
@@ -219,6 +219,14 @@ function PlayersFilterBar({
   readonly initial: PlayersRouteQuery;
 }) {
   const [q, setQ] = useState(initial.q);
+  useEffect(() => {
+    if (globalThis.location.hash === "#players-search-q") {
+      const field =
+        document.querySelector<HTMLInputElement>("#players-search-q");
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "center" });
+    }
+  }, []);
   const [group, setGroup] = useState<PlayersRouteQuery["group"]>(initial.group);
   const [platform, setPlatform] = useState<PlayersRouteQuery["platform"]>(
     initial.platform,
@@ -382,45 +390,5 @@ function PlayersFilterBar({
         </div>
       </form>
     </search>
-  );
-}
-
-function activeFilterLabels(query: PlayersRouteQuery): readonly string[] {
-  const labels: string[] = [];
-  if (query.q.length > 0) {
-    labels.push("Player search");
-  }
-  if (query.group !== "all") {
-    labels.push(`Activity group: ${activityGroupLabel(query.group)}`);
-  }
-  if (query.platform !== "all") {
-    labels.push(`Platform: ${formatPlatform(query.platform)}`);
-  }
-  return labels;
-}
-
-function PlayersEmptyState({ query }: { readonly query: PlayersRouteQuery }) {
-  const filters = activeFilterLabels(query);
-  if (filters.length === 0) {
-    return (
-      <p className="block-message players-empty">
-        No players have joined The Storm yet.
-      </p>
-    );
-  }
-  return (
-    <div className="block-message players-empty">
-      <p>No players match these filters:</p>
-      <ul className="players-empty-filters">
-        {filters.map((label) => (
-          <li key={label}>{label}</li>
-        ))}
-      </ul>
-      <p>
-        <SpaLink href="/players" className="btn">
-          Clear filters
-        </SpaLink>
-      </p>
-    </div>
   );
 }

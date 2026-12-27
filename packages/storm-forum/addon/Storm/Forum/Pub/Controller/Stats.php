@@ -35,6 +35,17 @@ final class Stats extends \XF\Pub\Controller\AbstractController
         return (bool) $user->user_id && $user->hasPermission('general', 'stormViewStaffStats');
     }
 
+    /** @return array{uuid: string, name: string}|null */
+    private function linkedPlayer(): ?array
+    {
+        $user = \XF::visitor();
+        $player = $user->user_id > 0 ? $user->storm_minecraft_player : null;
+        if (!is_string($player['uuid'] ?? null) || !is_string($player['name'] ?? null)) {
+            return null;
+        }
+        return ['uuid' => strtolower($player['uuid']), 'name' => $player['name']];
+    }
+
     public function actionViewer(): \XF\Mvc\Reply\View
     {
         $this->prepareStatsRequest();
@@ -42,7 +53,24 @@ final class Stats extends \XF\Pub\Controller\AbstractController
         return $this->json([
             'viewer' => $user->user_id ? ['id' => $user->user_id, 'username' => $user->username] : null,
             'canView' => $this->authorized(),
+            'linkedPlayer' => $this->linkedPlayer(),
         ]);
+    }
+
+    public function actionSocial(): \XF\Mvc\Reply\AbstractReply
+    {
+        $this->prepareStatsRequest();
+        // Always resolve the current link again, including for staff. No request
+        // parameter or permission can select a different player's friendships.
+        $player = $this->linkedPlayer();
+        if ($player === null) {
+            return $this->noPermission();
+        }
+        $result = \Storm\Forum\Service\StaffStats::fetchSocial($player['uuid']);
+        if ($result['status'] !== 200 || ($result['data']['uuid'] ?? null) !== $player['uuid']) {
+            return $this->error('Your friends list is unavailable.', 503);
+        }
+        return $this->json(['viewerId' => \XF::visitor()->user_id, 'social' => $result['data']]);
     }
 
     private function proxy(string $path): \XF\Mvc\Reply\AbstractReply

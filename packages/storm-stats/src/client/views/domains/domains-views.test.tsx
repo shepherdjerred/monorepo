@@ -189,6 +189,19 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
 
 const ECONOMY_FIXTURE: EconomyOverviewResponse = {
   generatedAt: TIMESTAMP,
+  marketCapturedAt: TIMESTAMP,
+  history: {
+    currentStart: TIMESTAMP,
+    previousStart: TIMESTAMP,
+    tradeStart: null,
+    tradeThrough: null,
+    matchedItems: 0,
+    previousItems: 0,
+    currentItems: 0,
+    priceIndex: null,
+    sources: [],
+    wealth: [],
+  },
   supply: {
     totalPlayerCrystals: 850_000,
     totalTownCrystals: 310_000,

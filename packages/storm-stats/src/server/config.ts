@@ -45,6 +45,8 @@ export type StormStatsBootstrap = {
   readonly host: string;
   readonly port: number;
   readonly adminPort: number | undefined;
+  readonly analyticsOrigin?: string | undefined;
+  readonly ownerPort?: number | undefined;
   readonly ingestPort: number | undefined;
   readonly ingestToken: string | undefined;
   readonly databasePath: string;
@@ -100,6 +102,34 @@ function assertDistinctPorts(
   }
 }
 
+function readIngestToken(
+  rawToken: string | undefined,
+  port: number | undefined,
+): string | undefined {
+  const token = rawToken === "" ? undefined : rawToken;
+  if (
+    port !== undefined &&
+    (token === undefined || token.length < MIN_INGEST_TOKEN_LENGTH)
+  ) {
+    throw new Error(
+      `STORM_STATS_INGEST_TOKEN must be at least ${String(MIN_INGEST_TOKEN_LENGTH)} characters when STORM_STATS_INGEST_PORT is set`,
+    );
+  }
+  return token;
+}
+
+function parseOwnerPort(
+  input: string | undefined,
+  used: readonly (number | undefined)[],
+) {
+  const parsed = parsePort(input, "STORM_STATS_OWNER_PORT");
+  if (parsed !== undefined && parsed > 0 && used.includes(parsed))
+    throw new Error(
+      "STORM_STATS_OWNER_PORT must differ from the public, staff and ingest ports",
+    );
+  return parsed;
+}
+
 export function loadStormStatsBootstrap(
   env: EnvMap = Bun.env,
 ): StormStatsBootstrap {
@@ -118,18 +148,15 @@ export function loadStormStatsBootstrap(
     "STORM_STATS_INGEST_PORT",
   );
   assertDistinctPorts(port, adminPort, ingestPort);
-
-  const rawToken = env["STORM_STATS_INGEST_TOKEN"];
-  const ingestToken =
-    rawToken !== undefined && rawToken.length > 0 ? rawToken : undefined;
-  if (
-    ingestPort !== undefined &&
-    (ingestToken === undefined || ingestToken.length < MIN_INGEST_TOKEN_LENGTH)
-  ) {
-    throw new Error(
-      `STORM_STATS_INGEST_TOKEN must be at least ${String(MIN_INGEST_TOKEN_LENGTH)} characters when STORM_STATS_INGEST_PORT is set`,
-    );
-  }
+  const ownerPort = parseOwnerPort(env["STORM_STATS_OWNER_PORT"], [
+    port,
+    adminPort,
+    ingestPort,
+  ]);
+  const ingestToken = readIngestToken(
+    env["STORM_STATS_INGEST_TOKEN"],
+    ingestPort,
+  );
 
   const environmentRaw = env["ENVIRONMENT"];
   const environment =
@@ -157,6 +184,8 @@ export function loadStormStatsBootstrap(
     host,
     port,
     adminPort,
+    analyticsOrigin: env["STORM_STATS_ANALYTICS_ORIGIN"],
+    ownerPort,
     ingestPort,
     ingestToken,
     databasePath,

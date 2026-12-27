@@ -1,10 +1,17 @@
 import { useId } from "react";
 import {
   MinigamesOverviewResponseSchema,
+  RwfMatchDetailResponseSchema,
   type MinigamesOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/client/format.ts";
+import {
+  formatInt,
+  formatTitleIdentifier,
+} from "@shepherdjerred/storm-stats/client/format.ts";
+import { boardSearch } from "@shepherdjerred/storm-stats/shared/minigames.ts";
+import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
+import { useMinigamesLocation } from "./minigames-leaderboard.tsx";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {
   SearchableTabPanel,
@@ -14,7 +21,8 @@ import {
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { FindMe } from "@shepherdjerred/storm-stats/client/components/find-me.tsx";
 import { ArenaTabPanel } from "./minigames-arena-panels.tsx";
-import { RwfBotsTabPanel } from "./minigames-rwf-matches.tsx";
+import { RwfBotsTabPanel } from "./minigames-rwf-bots.tsx";
+import { MatchScoreboardTable } from "./minigames-rwf-matches.tsx";
 import { RwfTabPanel } from "./minigames-rwf-panels.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
@@ -37,9 +45,19 @@ export function MinigamesView({
   readonly tab: string;
   readonly onTabChange: (tab: string) => void;
 }) {
+  const { query: filters, match } = useMinigamesLocation();
+  const params = boardSearch(filters);
   const query = useApiQuery(
-    "/api/v1/minigames",
+    "/api/v1/minigames" + (params.length === 0 ? "" : "?" + params),
     MinigamesOverviewResponseSchema,
+    "public",
+    { keepPreviousData: true },
+  );
+  const detail = useApiQuery(
+    match === null
+      ? null
+      : "/api/v1/minigames/rwf/matches/" + encodeURIComponent(match),
+    RwfMatchDetailResponseSchema,
   );
   const activeTab = normalizeMinigamesTab(tab);
 
@@ -57,15 +75,40 @@ export function MinigamesView({
         </div>
       </PageHeader>
 
-      {renderQueryGate(query, "Loading minigames statistics…", (data) => (
-        <FindMe>
-          <MinigamesContent
-            data={data}
-            activeTab={activeTab}
-            onTabChange={onTabChange}
-          />
-        </FindMe>
-      ))}
+      {match !== null && (
+        <section className="panel">
+          <div className="panel-header">
+            <h2>Shared match</h2>
+            <SpaLink href="/minigames">Close match</SpaLink>
+          </div>
+          {renderQueryGate(detail, "Loading match scoreboard…", (score) => (
+            <>
+              <h3>
+                {formatTitleIdentifier(score.mapId)} ·{" "}
+                {score.winnerTeam === null
+                  ? "Draw"
+                  : formatTitleIdentifier(score.winnerTeam) + " win"}
+              </h3>
+              <MatchScoreboardTable detail={score} />
+            </>
+          ))}
+        </section>
+      )}
+      {renderQueryGate(
+        query,
+        "Loading minigames statistics…",
+        (data, { stale }) => (
+          <FindMe>
+            <div aria-busy={stale} inert={stale}>
+              <MinigamesContent
+                data={data}
+                activeTab={activeTab}
+                onTabChange={onTabChange}
+              />
+            </div>
+          </FindMe>
+        ),
+      )}
     </div>
   );
 }

@@ -15,7 +15,10 @@ import {
   flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { STORM_STATS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ANALYTICS_INGEST_ENDPOINT,
+  STORM_STATS_INGEST_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   blackboxProbeIngressRule,
@@ -38,6 +41,7 @@ export const STORM_STATS_ACTIVE = true;
 
 const STORM_STATS_PUBLIC_PORT = 7420;
 const STORM_STATS_ADMIN_PORT = 7421;
+const STORM_STATS_OWNER_PORT = 7423;
 /** The Storm game server posts its stats outbox here. */
 export const STORM_STATS_INGEST_PORT = STORM_STATS_INGEST_ENDPOINT.port;
 
@@ -90,6 +94,12 @@ export function createStormStatsDeployment(chart: Chart) {
               HOME: EnvValue.fromValue("/tmp"),
               HOST: EnvValue.fromValue("0.0.0.0"),
               PORT: EnvValue.fromValue(String(STORM_STATS_PUBLIC_PORT)),
+              STORM_STATS_OWNER_PORT: EnvValue.fromValue(
+                String(STORM_STATS_OWNER_PORT),
+              ),
+              STORM_STATS_ANALYTICS_ORIGIN: EnvValue.fromValue(
+                ANALYTICS_INGEST_ENDPOINT.url,
+              ),
               STORM_STATS_ADMIN_PORT: EnvValue.fromValue(
                 String(STORM_STATS_ADMIN_PORT),
               ),
@@ -136,7 +146,7 @@ export function createStormStatsDeployment(chart: Chart) {
                   },
                 },
               ],
-              ports: [tcp(STORM_STATS_ADMIN_PORT)],
+              ports: [tcp(STORM_STATS_ADMIN_PORT), tcp(STORM_STATS_OWNER_PORT)],
             },
             prometheusIngressRule([
               STORM_STATS_PUBLIC_PORT,
@@ -170,6 +180,10 @@ export function createStormStatsDeployment(chart: Chart) {
               to: [{ ipBlock: { cidr: MOJANG_TEXTURES_CIDR } }],
               ports: [tcp(443)],
             },
+            {
+              to: [ANALYTICS_INGEST_ENDPOINT.peer()],
+              ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+            },
           ],
         },
       ],
@@ -183,6 +197,15 @@ export function createStormStatsDeployment(chart: Chart) {
   serverContainer.addPort({ name: "admin", number: STORM_STATS_ADMIN_PORT });
   serverContainer.addPort({ name: "ingest", number: STORM_STATS_INGEST_PORT });
   webService.service.bind(STORM_STATS_INGEST_PORT, { name: "ingest" });
+
+  serverContainer.addPort({ name: "owner", number: STORM_STATS_OWNER_PORT });
+  new Service(chart, "storm-stats-owner-service", {
+    metadata: { name: "storm-stats-owner" },
+    selector: Pods.select(chart, "storm-stats-owner-selector", {
+      labels: { app: "storm-stats" },
+    }),
+    ports: [{ port: STORM_STATS_OWNER_PORT, name: "owner" }],
+  });
 
   const adminService = new Service(chart, "storm-stats-admin-service", {
     metadata: { name: "storm-stats-admin" },

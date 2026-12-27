@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require '/opt/storm-forum/addon/Storm/Forum/Service/StaffStats.php';
+require dirname(__DIR__) . '/addon/Storm/Forum/Service/StaffStats.php';
 use Storm\Forum\Service\StaffStats;
 
 $check = static function (bool $condition, string $message): void {
@@ -20,7 +20,16 @@ foreach (['-1', '01', '9007199254740992', '0/../../raw'] as $chunk) {
 foreach (['../raw', 'foo%2Fraw', 'https://example.com/', 'x?next=raw', '00112233-4455-6677-8899-aabbccddeezz'] as $input) {
     $check(StaffStats::playerPath($input) === null, 'Unsafe player identifier accepted');
 }
-foreach (['/api/staff/players/x/raw', 'http://example.com/', '/api/staff/moderation?admin=1', '/api/staff/players/------------------------------------/moderation'] as $path) {
+foreach (['Jerred', '../raw', '00112233-4455-6677-8899-aabbccddeeff?other=1', '------------------------------------'] as $input) {
+    $rejected = false;
+    try {
+        StaffStats::fetchSocial($input);
+    } catch (InvalidArgumentException $e) {
+        $rejected = true;
+    }
+    $check($rejected, 'Invalid linked UUID accepted');
+}
+foreach (['/api/owner/social/00112233-4455-6677-8899-aabbccddeeff', '/api/staff/players/x/raw', 'http://example.com/', '/api/staff/moderation?admin=1', '/api/staff/players/------------------------------------/moderation'] as $path) {
     $rejected = false;
     try {
         StaffStats::fetch($path);

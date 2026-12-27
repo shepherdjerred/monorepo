@@ -11,8 +11,6 @@ import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.TravelIntents;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
-import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
-import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
 import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.grim.MoveAnomalyListener;
@@ -209,7 +207,7 @@ public final class StatsModule implements StormModule {
       current.healthTask().cancel();
       current.domainTask().cancel();
       current.backfillTask().cancel();
-      current.staffExportTask().cancel();
+      current.exports().close();
       current.miningTask().cancel();
       current.mining().flush();
       current.flushTask().cancel();
@@ -361,8 +359,18 @@ public final class StatsModule implements StormModule {
     var scheduler = context.scheduler();
     var snapshotPeriod = Duration.ofSeconds(config.snapshotIntervalSeconds());
     var samplerTask = scheduler.repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
+    var exports =
+        new StatsExports(
+            context, service, () -> randomUuid(context), ports.analytics().shopStats().isPresent());
+    exports.sample();
     var healthTask =
-        scheduler.repeatOnMainThread(HEALTH_INTERVAL, HEALTH_INTERVAL, healthSampler::sample);
+        scheduler.repeatOnMainThread(
+            HEALTH_INTERVAL,
+            HEALTH_INTERVAL,
+            () -> {
+              healthSampler.sample();
+              exports.sample();
+            });
     var domainTask =
         scheduler.repeatOnMainThread(
             DOMAIN_INTERVAL,
@@ -381,57 +389,6 @@ public final class StatsModule implements StormModule {
     var flushTask = scheduleFlushTask(bootstrap);
     var miningTask =
         scheduler.repeatOnMainThread(Duration.ofSeconds(10), Duration.ofSeconds(10), mining::flush);
-    var staffExporter =
-        new StaffEvidenceExporter(
-            context.database(),
-            new StaffEvidenceExporter.Sources(
-                context
-                    .services()
-                    .find(com.shepherdjerred.thestorm.core.safety.ContentSafety.class)
-                    .isPresent(),
-                context
-                    .services()
-                    .find(com.shepherdjerred.thestorm.chat.app.ChatService.class)
-                    .isPresent(),
-                context
-                    .services()
-                    .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class)
-                    .isPresent()));
-    var standingExporter =
-        new StaffStandingExporter(
-            new StaffStandingExporter.Dependencies(
-                context.database(),
-                context
-                    .services()
-                    .find(com.shepherdjerred.thestorm.essentials.app.ModerationService.class),
-                context.services().find(com.shepherdjerred.thestorm.chat.app.ChatService.class),
-                context.time(),
-                () -> randomUuid(context)));
-    var staffExportTask =
-        scheduler.repeatOnMainThread(
-            Duration.ofSeconds(30),
-            Duration.ofSeconds(10),
-            () -> {
-              var _ =
-                  service
-                      .supportsStaffEvidence()
-                      .thenCombine(
-                          service.supportsStaffStanding(),
-                          (evidence, standing) -> new boolean[] {evidence, standing})
-                      .thenCompose(supported -> {
-                        if (!supported[0]) return CompletableFuture.completedFuture(0);
-                        return staffExporter
-                            .copyPage(supported[1])
-                            .thenCompose(copied ->
-                                supported[1]
-                                    ? standingExporter.copyPage()
-                                    : CompletableFuture.completedFuture(copied));
-                      })
-                      .exceptionally(failure -> {
-                        context.logger().error("Could not export staff evidence", failure);
-                        return 0;
-                      });
-            });
     var departures = SpawnDepartures.start(context, ports, stateReader, service);
     var telemetry = startTelemetry(bootstrap, healthSampler);
     return new Running(
@@ -446,7 +403,7 @@ public final class StatsModule implements StormModule {
         healthTask,
         domainTask,
         backfillTask,
-        staffExportTask,
+        exports,
         miningTask,
         flushTask,
         presence.task(),
@@ -669,7 +626,7 @@ public final class StatsModule implements StormModule {
       Cancellable healthTask,
       Cancellable domainTask,
       Cancellable backfillTask,
-      Cancellable staffExportTask,
+      StatsExports exports,
       Cancellable miningTask,
       Cancellable flushTask,
       Cancellable presenceTask,

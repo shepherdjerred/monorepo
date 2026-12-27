@@ -89,6 +89,7 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
                 ECONOMY_LEDGER.REASON)
             .from(ECONOMY_LEDGER)
             .where(ECONOMY_LEDGER.AT.ge(sinceMillis))
+            .and(ECONOMY_LEDGER.CURRENCY.eq(CurrencyId.CRYSTALS.key()))
             .and(
                 ECONOMY_LEDGER
                     .FROM_KIND

@@ -65,21 +65,18 @@ import {
   SeasonalStandingSnapshotSchema,
   SeasonalUpcomingEventSnapshotSchema,
 } from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
+import * as gameplay from "@shepherdjerred/storm-stats/shared/ingest-gameplay.ts";
 import {
-  AdvancementUnlockedEventSchema,
-  ArenaRunCompletedEventSchema,
   CombatEventSchema,
   ConnectionBounceContextSchema,
   ConnectionBounceEventSchema,
   IngestBatchSchema,
   IngestEventSchema,
   PlayerGameplaySnapshotSchema,
-  RwfMatchCompletedEventSchema,
   ServerSnapshotSchema,
   SessionEndedEventSchema,
   SessionIntervalEventSchema,
   SessionStartedEventSchema,
-  ShardUpgradeEventSchema,
   type IngestBatch,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { PlayerProfileResponseSchema } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
@@ -154,16 +151,16 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   expect(Object.keys(ConnectionBounceContextSchema.shape)).toEqual(
     INGEST_CONTRACT.connectionBounceContextFields,
   );
-  expect(Object.keys(RwfMatchCompletedEventSchema.shape)).toEqual(
+  expect(Object.keys(gameplay.RwfMatchCompletedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.rwf_match_completed,
   );
-  expect(Object.keys(ArenaRunCompletedEventSchema.shape)).toEqual(
+  expect(Object.keys(gameplay.ArenaRunCompletedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.arena_run_completed,
   );
-  expect(Object.keys(ShardUpgradeEventSchema.shape)).toEqual(
+  expect(Object.keys(gameplay.ShardUpgradeEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.shard_upgrade,
   );
-  expect(Object.keys(AdvancementUnlockedEventSchema.shape)).toEqual(
+  expect(Object.keys(gameplay.AdvancementUnlockedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.advancement_unlocked,
   );
   expect(Object.keys(WorldChangeEventSchema.shape)).toEqual(

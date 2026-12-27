@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { loadEconomyHistory, publicFlows } from "./economy-history.ts";
 import type { CreativePlotView } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import {
@@ -234,6 +235,13 @@ export function queryEconomyOverview(
 
   return {
     generatedAt: nowIso,
+    marketCapturedAt:
+      db
+        .query<{ captured_at: string }, []>(
+          "SELECT captured_at FROM shop_market_state WHERE id = 1",
+        )
+        .get()?.captured_at ?? null,
+    history: loadEconomyHistory(db, nowIso),
     supply: {
       totalPlayerCrystals: storedEcon?.totalPlayerCrystals ?? sumPlayerCrystals,
       totalTownCrystals: storedEcon?.totalTownCrystals ?? sumTownTreasury,
@@ -247,7 +255,7 @@ export function queryEconomyOverview(
           ? totalStargatesFromNetworks
           : totalStargatesFromTowns,
     },
-    dailyFlows,
+    dailyFlows: publicFlows(dailyFlows),
     baltop,
     shopMarket: {
       ...shopMarket,

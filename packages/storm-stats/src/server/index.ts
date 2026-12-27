@@ -1,5 +1,7 @@
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { createDemoSkinTexturePort } from "./demo/skins.ts";
+import { Hono } from "hono";
+import { registerOwnerSocial } from "./read/player-history.ts";
 import { DEMO_PLAYERS } from "./demo/profiles.ts";
 import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import {
@@ -23,6 +25,7 @@ export type StormStatsRunningServer = {
   readonly port: number;
   readonly hostname: string | undefined;
   readonly adminPort: number | undefined;
+  readonly ownerPort: number | undefined;
   readonly ingestPort: number | undefined;
   readonly store: StormStatsStore;
   readonly metrics: StormStatsMetrics;
@@ -35,6 +38,23 @@ export type StartStormStatsOptions = {
   readonly env?: EnvMap;
   readonly clientRoot?: string;
 };
+
+function startOwnerListener(
+  port: number | undefined,
+  hostname: string,
+  store: StormStatsStore,
+  servers: ReturnType<typeof Bun.serve>[],
+): number | undefined {
+  if (port === undefined) return undefined;
+  // XenForo supplies the verified UUID. Only its web pod has network access.
+  const app = new Hono();
+  registerOwnerSocial(app, store, () => new Date());
+  const server = Bun.serve({ hostname, port, fetch: app.fetch });
+  servers.push(server);
+  if (server.port === undefined)
+    throw new Error("storm-stats owner listener did not bind a TCP port");
+  return server.port;
+}
 
 export async function startStormStatsServer(
   options: StartStormStatsOptions = {},
@@ -88,6 +108,7 @@ export async function startStormStatsServer(
       },
       store,
       skinTextures,
+      analyticsOrigin: bootstrap.analyticsOrigin,
       publicEnabled: () => behavior.value("publicEnabled"),
       metrics,
       clientRoot,
@@ -116,6 +137,7 @@ export async function startStormStatsServer(
         },
         store,
         skinTextures,
+        analyticsOrigin: bootstrap.analyticsOrigin,
         publicEnabled: () => behavior.value("publicEnabled"),
         metrics,
         clientRoot,
@@ -134,6 +156,12 @@ export async function startStormStatsServer(
       );
     }
 
+    const ownerPort = startOwnerListener(
+      bootstrap.ownerPort,
+      hostname,
+      store,
+      startedServers,
+    );
     let ingestServer: ReturnType<typeof Bun.serve> | undefined;
     if (
       bootstrap.ingestPort !== undefined &&
@@ -176,6 +204,7 @@ export async function startStormStatsServer(
       port: publicServer.port,
       hostname: publicServer.hostname,
       adminPort: adminServer?.port,
+      ownerPort,
       ingestPort: ingestServer?.port,
       store,
       metrics,

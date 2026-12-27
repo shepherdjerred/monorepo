@@ -1,10 +1,12 @@
+import { registerDomainReads } from "./read/domain-routes.ts";
 import { Hono } from "hono";
 import type {
   ViewerInfo,
   ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { ServerHealthWindowSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import { IngestBatchSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import { registerExploreRoute } from "./explore/explore-route.ts";
+import { registerPlayerHistory } from "./read/player-history.ts";
 import type { StaffRetentionMode } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import {
@@ -46,6 +48,7 @@ import {
 const SKIN_HEAD_FILE_PATTERN = /^([0-9a-f]{16,64})\.png$/u;
 
 export type ReadAppDependencies = {
+  readonly analyticsOrigin?: string | undefined;
   readonly reportError?: (error: Error) => void;
   readonly store: StormStatsStore;
   readonly skinTextures: SkinTextureService;
@@ -182,18 +185,12 @@ function registerV1ReadRoutes(
     ["/api/v1/progression", (now) => deps.store.getProgressionOverview(now)],
     [SEASONAL_API_PATH, (now) => deps.store.getSeasonalOverview(now)],
     ["/api/v1/economy", (now) => deps.store.getEconomyOverview(now)],
-    ["/api/v1/minigames", (now) => deps.store.getMinigamesOverview(now)],
   ];
   for (const [path, query] of overviewRoutes) {
     app.get(path, (c) => c.json(query(nowFn()), 200));
   }
 
-  app.get("/api/v1/minigames/rwf/matches/:id", (c) => {
-    const match = deps.store.getRwfMatchDetail(c.req.param("id"), nowFn());
-    return match === null
-      ? c.json({ error: "Match not found" }, 404)
-      : c.json(match, 200);
-  });
+  registerDomainReads(app, deps.store, nowFn);
 
   // Same-origin skin PNGs: the CSP only allows `img-src 'self' data:`, and
   // the neutral path avoids the avatar/track/ad words content blockers match.
@@ -216,15 +213,9 @@ function registerV1ReadRoutes(
     });
   });
 
-  app.get("/api/v1/server-health", (c) => {
-    const parsedWindow = ServerHealthWindowSchema.safeParse(
-      c.req.query("window"),
-    );
-    const window = parsedWindow.success ? parsedWindow.data : "24h";
-    return c.json(deps.store.getServerHealth(window, nowFn()), 200);
-  });
-
   registerTravelReadRoutes(app, deps.store, nowFn);
+  registerExploreRoute(app, deps.store, nowFn, deps);
+  registerPlayerHistory(app, deps.store, nowFn);
 }
 
 /**
@@ -360,9 +351,13 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     if (!verifyBearerToken(c.req.header("authorization"), deps.ingestToken)) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-    return c.json({ staffEvidence: true, staffStanding: true }, 200, {
-      "Cache-Control": "no-store",
-    });
+    return c.json(
+      { staffEvidence: true, staffStanding: true, insights: true },
+      200,
+      {
+        "Cache-Control": "no-store",
+      },
+    );
   });
 
   app.post("/api/v1/ingest", async (c) => {

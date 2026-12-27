@@ -109,6 +109,39 @@
   ],
   "protectionLands": ["town", "camp", "region", "none", "unknown"],
   "maxProtectionDenialRows": 256,
+  "maxFriendPairs": 4096,
+  "maxShopTrades": 250,
+  "featureActions": [
+    { "feature": "onboarding", "action": "guide_opened" },
+    { "feature": "survival", "action": "home_set" },
+    { "feature": "survival", "action": "home_used" },
+    { "feature": "survival", "action": "warp_used" },
+    { "feature": "survival", "action": "random_teleport" },
+    { "feature": "economy", "action": "balance_viewed" },
+    { "feature": "economy", "action": "money_transferred" },
+    { "feature": "shops", "action": "opened" },
+    { "feature": "shops", "action": "bought" },
+    { "feature": "shops", "action": "sold" },
+    { "feature": "towns", "action": "viewed" },
+    { "feature": "towns", "action": "created" },
+    { "feature": "towns", "action": "joined" },
+    { "feature": "towns", "action": "land_claimed" },
+    { "feature": "quests", "action": "journal_opened" },
+    { "feature": "quests", "action": "started" },
+    { "feature": "quests", "action": "completed" },
+    { "feature": "spells", "action": "cast" },
+    { "feature": "arena", "action": "joined" },
+    { "feature": "arena", "action": "match_started" },
+    { "feature": "arena", "action": "match_completed" },
+    { "feature": "arena", "action": "left" },
+    { "feature": "search_and_destroy", "action": "joined" },
+    { "feature": "search_and_destroy", "action": "match_started" },
+    { "feature": "search_and_destroy", "action": "match_completed" },
+    { "feature": "search_and_destroy", "action": "left" },
+    { "feature": "seasonal", "action": "overview_opened" },
+    { "feature": "seasonal", "action": "doors_opened" },
+    { "feature": "seasonal", "action": "top_opened" }
+  ],
   "eventTypes": [
     "session_started",
     "session_interval",
@@ -130,7 +163,9 @@
     "staff_standing",
     "staff_standing_reset",
     "world_change",
-    "protection_denials"
+    "protection_denials",
+    "feature_action",
+    "insights_snapshot"
   ],
   "batchFields": [
     "schemaVersion",
@@ -396,8 +431,36 @@
       "occurredAt",
       "windowStart",
       "denials"
+    ],
+    "feature_action": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "playerUuid",
+      "feature",
+      "action"
+    ],
+    "insights_snapshot": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "friendships",
+      "trades",
+      "moreTrades"
     ]
   },
+  "friendPairFields": ["playerLow", "playerHigh", "since"],
+  "shopTradeFields": [
+    "tradeId",
+    "occurredAt",
+    "customerUuid",
+    "ownerUuid",
+    "source",
+    "direction",
+    "material",
+    "quantity",
+    "price"
+  ],
   "connectionBounceContextFields": [
     "platform",
     "clientVersion",

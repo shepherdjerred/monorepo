@@ -1,0 +1,88 @@
+html[data-storm-surface="stats"] .stormSiteMain {
+  font-size: 14px;
+}
+.overview-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.overview-dates label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  min-inline-size: 0;
+}
+.overview-dates :is(input, select) {
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 7px;
+  min-block-size: 34px;
+  font: inherit;
+}
+.overview-dates :is(input, select, button):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.overview-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.overview-split .explore-legend {
+  margin-block-start: 0;
+}
+.overview-split .chart-readout {
+  margin-block-end: 10px;
+}
+.overview-cohorts ul {
+  padding: 0;
+  list-style: none;
+}
+.overview-cohorts li {
+  border-block-end: 1px solid var(--border);
+  padding: 8px 0;
+}
+.overview-cohorts li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.overview-cohorts small {
+  color: var(--text-muted);
+  display: block;
+  text-align: end;
+}
+.overview-trends .grid-2 {
+  margin-block-start: 12px;
+}
+@media (max-width: 850px) {
+  .overview-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .overview-activity .explore-metrics button:last-child {
+    grid-column: 1 / -1;
+  }
+  .overview-activity .explore-chart button {
+    flex-basis: 44px;
+    font-size: 11px;
+  }
+  .overview-activity .explore-chart {
+    gap: 2px;
+  }
+}
+#activity-comparison {
+  scroll-margin-block-start: 64px;
+}
+#activity-comparison:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.overview-jump {
+  font-size: 13px;
+}

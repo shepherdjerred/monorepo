@@ -4,13 +4,32 @@ Plan-style Minecraft player, session, combat, retention, and custom gameplay ana
 
 ## Listener Architecture
 
-`storm-stats` isolates public traffic, staff diagnostics, and cluster-internal event ingestion onto separate TCP listeners inside one single-writer SQLite process:
+`storm-stats` isolates public traffic, staff diagnostics, verified profile reads and cluster-internal event ingestion onto separate TCP listeners inside one single-writer SQLite process:
 
 | Listener               | Default Port                       | Exposure                                      | Capabilities                                                                                                                                                                                                                                             |
 | ---------------------- | ---------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public HTTP + SPA      | `7420` (`PORT`)                    | Cloudflare Tunnel (`stats.ts-mc.net`)         | Read-only `/api/v1/*` (`viewer.role = "public"`), `/healthz`, `/readyz`, `/metrics`, React SPA. Never mounts `/api/staff/*` or `/api/v1/ingest`, and omits `staff` summaries from player rows.                                                           |
 | Staff Admin HTTP + SPA | `7421` (`STORM_STATS_ADMIN_PORT`)  | Tailscale Ingress (`storm-stats`)             | Full `/api/v1/*` (`viewer.role = "staff"`, unaffected by `storm-stats-public-enabled`), `/api/staff/*` (GeoIP/join-address network analytics, connection bounces, player segment query builder, per-player history overlay, raw player JSON), React SPA. |
 | Internal Ingest        | `7422` (`STORM_STATS_INGEST_PORT`) | Cluster-only (`minecraft-tsmc` NetworkPolicy) | `GET /healthz` and `POST /api/v1/ingest` authenticated via constant-time `Authorization: Bearer <STORM_STATS_INGEST_TOKEN>` check (`2 MiB` max body, Zod `IngestBatchSchema` validation, idempotent `processed_events` ledger).                          |
+| Private social data    | `7423` (`STORM_STATS_OWNER_PORT`)  | Storm Forum web pod only                      | `GET /api/owner/social/:uuid` returns current mutual friends and shared time in the same world over 30 days. XenForo supplies the UUID from the signed-in user's verified Minecraft link. A missing or stale snapshot is unavailable.                    |
+
+## Exploring Stats
+
+The overview starts with the live roster and server status. The comparison opens the last seven full Pacific days alongside the seven before them. Its date picker and selected metric or day are encoded in the link. The retention panel covers four join weeks through the selected end date.
+On **Explore**, pick a day or a return window to see the players included in that measure. Copying a link fixes the dates. Daily data, cohorts and the visible player page can be downloaded as CSV.
+Exact day returns use the Pacific date after first joining. Week +1 begins on the next Monday.
+Only observed windows contribute to complete return rates. The activity table labels weeks in progress and leaves future rates pending.
+Current town membership and quest progress describe today's snapshot. They cannot establish when a player joined a town or whether a quest caused a return.
+
+**Acquisition** reports production landing page views, address copies and game connections independently.
+Stats reads at most 90 Pacific days of anonymous daily counts from Analytics. It sends no profile identifiers or filters.
+The game buckets existing join addresses into an allowlist and groups all other values as unattributed.
+Only staff tools may select or view raw connection records. **Community** shows server-wide friendship totals and same-world overlap.
+Only the linked player can see their friends and co-play details.
+
+The Paper exporter checks the ingest capabilities before sending new insight events.
+Feature metrics cover allowlisted successful gameplay actions since collection began.
+Daily wealth uses the last observed Pacific snapshot for each player. The crystal price comparison weights materials present in both 28-day windows by their earlier quantities. Missing trade or balance history stays unmeasured.
 
 ## Bootstrap Environment & Feature Flags
 
@@ -18,6 +37,8 @@ Bootstrap environment variables carry only listener addresses, storage paths, an
 
 - `HOST` — bind address (default `"0.0.0.0"`)
 - `PORT` — public HTTP + SPA port (default `7420`)
+- `STORM_STATS_OWNER_PORT` enables the forum-only listener. It must have a separate port and a policy permitting only the forum web pod.
+- `STORM_STATS_ANALYTICS_ORIGIN` is the Analytics ingest service origin for aggregate web counts. Without it, only the web metrics are unavailable.
 - `STORM_STATS_ADMIN_PORT` — optional Tailscale staff HTTP + SPA port (e.g. `7421`; disabled when unset)
 - `STORM_STATS_INGEST_PORT` — optional internal ingest port (e.g. `7422`; disabled when unset)
 - `STORM_STATS_INGEST_TOKEN` — required when `STORM_STATS_INGEST_PORT` is set (minimum 24 characters)
@@ -34,6 +55,10 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 
 ### Public & Staff Read API (`/api/v1/*`)
 
+- `GET /api/v1/explore/summary` serves the overview with period totals, daily comparisons and aggregate cohorts.
+- `GET /api/v1/explore` compares adjacent Pacific date ranges of 1–90 days with optional platform, activity, cohort and milestone filters. Community and acquisition accept only server-wide breakdowns.
+- `GET /api/v1/players/:id/history` filters session starts by Pacific dates, platform, world and mode and returns 25 visits per page.
+- `GET /api/v1/server-health/sample?at=<ISO timestamp>` loads an exact sample with world load, five-minute session latency percentiles and grouped endings. The charts share a timestamp with the URL when pinned.
 - `GET /api/v1/viewer` — `ViewerInfo`
 - `GET /api/v1/overview` — `ServerOverviewResponse` (`24h`/`7d`/`30d` rolling KPIs, 30-day Pacific daily series, Plan Activity Index groups, world/mode shares, recent sessions)
 - `GET /api/v1/trends` — `OnlineActivityResponse` (180-day series, 168-cell Pacific punchcard, 730-day calendar, Monday retention cohorts `week1`/`week2`/`week4`, first-session engagement, new-player journey). Not named `/api/v1/activity`: EasyPrivacy blocks first-party requests matching `/api/v1/activity|`.

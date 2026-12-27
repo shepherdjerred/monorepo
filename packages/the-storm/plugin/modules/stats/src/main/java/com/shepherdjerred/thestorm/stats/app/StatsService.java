@@ -198,14 +198,7 @@ public final class StatsService implements AutoCloseable {
             bounce.joinAddress(),
             bounce.kickCause(),
             bounce.context());
-    observe(
-        store.save(
-            new StatsWrite(
-                List.of(),
-                null,
-                null,
-                List.of(new StatsWrite.OutboxDraft.Ready(eventId, at, wire)))),
-        "save connection bounce");
+    recordEvent(eventId, at, wire);
   }
 
   public void recordEvent(UUID eventId, Instant occurredAt, StatsWire.IngestEvent wireEvent) {
@@ -220,6 +213,12 @@ public final class StatsService implements AutoCloseable {
                 null,
                 List.of(new StatsWrite.OutboxDraft.Ready(eventId, occurredAt, wireEvent)))),
         "save " + wireEvent.type());
+  }
+
+  public CompletableFuture<Boolean> supportsInsights() {
+    return stopped || transport == null
+        ? CompletableFuture.completedFuture(false)
+        : transport.supportsInsights();
   }
 
   public CompletableFuture<Boolean> supportsStaffEvidence() {
