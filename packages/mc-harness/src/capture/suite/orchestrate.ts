@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { MC_DIR } from "#protocol/paths.ts";
+import { MC_DIR, SUITES_DIR } from "#protocol/paths.ts";
 import { exportMedia } from "#src/capture/export.ts";
 import { renderMedia } from "#src/capture/media.ts";
 import { verifyLiveFixtureClass, withLiveFixture } from "./csi.ts";
@@ -111,7 +111,7 @@ async function runtimeRoot(
 /** Refresh by default; an explicit content-addressed fixture reuses verified terrain. */
 export async function runSuite(options: SuiteOptions) {
   const id = randomUUID(),
-    directory = path.join(MC_DIR, "suites", id),
+    directory = path.join(SUITES_DIR, id),
     cache = path.join(MC_DIR, "suite-blobs");
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const suite = await loadSuite(options.suiteFile);
@@ -344,7 +344,7 @@ export async function replaySuite(
   const store = awsStore("the-storm-capture-fixtures");
   const previous = await readSuiteRun(store, cache, runId);
   const id = randomUUID(),
-    directory = path.join(MC_DIR, "suites", id);
+    directory = path.join(SUITES_DIR, id);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const sourceDirectory = await restoreRuntime(options.repoRoot, store, {
     cache,
@@ -403,7 +403,7 @@ export async function renderSuite(
     const original = run.scenarios.find((s) => s.id === scenario.id);
     if (original === undefined)
       throw new Error(`Run lacks scenario ${scenario.id}`);
-    const directory = path.join(MC_DIR, "suites", randomUUID());
+    const directory = path.join(SUITES_DIR, randomUUID());
     const capture = await restoreCapture(store, {
       cache,
       archive: original.archive,

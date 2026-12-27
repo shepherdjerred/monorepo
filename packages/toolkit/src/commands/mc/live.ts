@@ -1,10 +1,12 @@
 import {
+  liveProblem,
   LiveJournalResponseSchema,
   LiveStatusResponseSchema,
   LiveUndoResponseSchema,
+  renderLiveJournal,
+  renderLiveStatus,
 } from "@shepherdjerred/mc-harness/protocol/live.ts";
 import { daemonRequest } from "#lib/mc/client.ts";
-import { renderLiveJournal, renderLiveStatus } from "#lib/mc/live.ts";
 
 function print<T>(json: boolean, value: T, render: (value: T) => string): void {
   console.log(json ? JSON.stringify(value, null, 2) : render(value));
@@ -18,7 +20,7 @@ export async function mcLiveStatusCommand(json: boolean): Promise<void> {
     "/live/status",
   );
   print(json, status, renderLiveStatus);
-  if (status.refusal !== null) {
+  if (liveProblem(status) !== null) {
     process.exitCode = 1;
   }
 }

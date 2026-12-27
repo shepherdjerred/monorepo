@@ -8,6 +8,7 @@ import {
   DEFAULT_DAEMON_TTL_SECONDS,
   SOCKET_PATH,
 } from "@shepherdjerred/mc-harness/protocol/paths.ts";
+import { needsBridgeToken } from "@shepherdjerred/mc-harness/protocol/live.ts";
 import { repoRoot } from "#lib/deployed/git.ts";
 import {
   assertProtocol,
@@ -51,12 +52,16 @@ async function assertStatusMatchesCheckout(
   }
 }
 
-/**
- * Ensures a live, checkout-matched daemon is listening on `SOCKET_PATH`,
- * recovering stale crashed state/socket files and serializing concurrent
- * auto-starts through `ensureMcDaemon`.
- */
-async function ensureReadyCheckoutDaemon(): Promise<void> {
+let resolveLiveToken: () => Promise<Readonly<Record<string, string>>> = () =>
+  Promise.resolve({});
+
+export function setLiveTokenResolver(
+  resolver: () => Promise<Readonly<Record<string, string>>>,
+): void {
+  resolveLiveToken = resolver;
+}
+
+async function ensureReadyCheckoutDaemon(resourcePath: string): Promise<void> {
   const existing = await probeMcDaemonStatus();
   if (existing !== null) {
     await assertStatusMatchesCheckout(existing);
@@ -68,7 +73,10 @@ async function ensureReadyCheckoutDaemon(): Promise<void> {
     throw new Error(START_HINT);
   }
 
-  const { status, started } = await ensureMcDaemon(DEFAULT_DAEMON_TTL_SECONDS);
+  const { status, started } = await ensureMcDaemon(
+    DEFAULT_DAEMON_TTL_SECONDS,
+    needsBridgeToken(resourcePath) ? await resolveLiveToken() : {},
+  );
   if (started) {
     console.error(
       `Started the mc daemon (pid ${String(status.pid)}); stop it with 'toolkit mc daemon stop'.`,
@@ -98,7 +106,7 @@ export async function daemonSend<Schema extends z.ZodType>(
   init: { body?: unknown; headers?: Record<string, string> },
 ): Promise<z.infer<Schema>> {
   const { body, headers = {} } = init;
-  await ensureReadyCheckoutDaemon();
+  await ensureReadyCheckoutDaemon(resourcePath);
 
   let response: Response;
   try {

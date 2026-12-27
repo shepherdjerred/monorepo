@@ -33,21 +33,16 @@ Before you start, you need:
    The first three must print `yes` and the last `no`: the harness can never
    change replicas or annotations.
 
-2. Start the daemon with the bridge token from the repository root. The token
-   stays in the daemon's environment; the harness never prints, logs or
-   journals it.
+2. Stop any daemon that was started for sandbox work:
 
    ```bash
    toolkit mc daemon stop
-   scripts/onepassword/with-service-account.sh sh -c \
-     'MC_BRIDGE_TOKEN="$(op read "op://v64ocnykdqju4ui6j6pua56xw4/mpv7cti3fpwrfobgr6ydnemydy/MC_BRIDGE_TOKEN")" && export MC_BRIDGE_TOKEN && unset OP_SERVICE_ACCOUNT_TOKEN && exec toolkit mc daemon start'
    ```
 
-   The [service-account wrapper](https://github.com/shepherdjerred/monorepo/blob/main/scripts/onepassword/with-service-account.sh)
-   reads the Keychain-enrolled 1Password service account, so no desktop
-   approval is needed. The command unsets that token before the daemon starts,
-   so the daemon holds only the bridge token. The reference uses the vault and
-   item ids because `op://` rejects the parentheses in the vault name.
+   The first live command then starts a daemon with the bridge token, which
+   toolkit reads from the `storm-brain` 1Password item through its registered
+   credentials. The token stays in the daemon's environment. The harness never
+   prints, logs or journals it, and the daemon gets no other vault access.
 
 3. Check the server:
 
@@ -116,8 +111,9 @@ write. `mcLiveWorlds`, `mcLiveMaxRegionVolume`, `mcLiveNearPlayerRadius` and
 
 ## If a live call fails
 
-- **412 with a start hint:** the daemon started without `MC_BRIDGE_TOKEN`.
-  Restart it as in step 2.
+- **412 with a start hint, or "the daemon has no bridge token":** the daemon
+  was started for sandbox work. Run `toolkit mc daemon stop`, then retry the
+  live command.
 - **409 offline:** the server is stopped for maintenance or a brief update restart; wait for it to return.
 - **502 bridge health check:** the running image predates MCBridge or the token
   does not match `storm-brain`.

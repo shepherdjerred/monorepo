@@ -4,6 +4,8 @@ import {
   DEFAULT_DAEMON_TTL_SECONDS,
   DEFAULT_SANDBOX_TTL_SECONDS,
 } from "@shepherdjerred/mc-harness/protocol/paths.ts";
+import { resolveCredentialValues } from "#lib/credentials.ts";
+import { setLiveTokenResolver } from "#lib/mc/client.ts";
 import { runBuildCli } from "#lib/mc/build.ts";
 import { publishedProfileInputs } from "#lib/mc/published-profile.ts";
 import { mcBuildCommand } from "#commands/mc/build.ts";
@@ -59,7 +61,10 @@ import {
   SandboxCreateRequestSchema,
   WorldKindSchema,
 } from "@shepherdjerred/mc-harness/protocol/ipc.ts";
-import { parseAffects } from "@shepherdjerred/mc-harness/protocol/live.ts";
+import {
+  LIVE_TOKEN_ENV,
+  parseAffects,
+} from "@shepherdjerred/mc-harness/protocol/live.ts";
 import { parseTtl } from "@shepherdjerred/unix-socket-daemon";
 import { wantsHelp } from "@shepherdjerred/mc-harness/protocol/argv.ts";
 
@@ -426,6 +431,7 @@ export async function handleMcCommand(
   subcommand: string | undefined,
   args: string[],
 ): Promise<void> {
+  setLiveTokenResolver(() => resolveCredentialValues([LIVE_TOKEN_ENV]));
   try {
     if (subcommand !== undefined && wantsHelp(args)) {
       console.log(subcommandUsage(subcommand));
@@ -455,30 +461,24 @@ export async function handleMcCommand(
         process.exitCode = await runBuildCli(args, CAPTURE_ENTRY);
         return;
       }
-      case "actor": {
+      case "actor":
         await handleMcActor(args);
         return;
-      }
-      case "playtest": {
+      case "playtest":
         await handleMcPlaytest(args);
         return;
-      }
-      case "live": {
+      case "live":
         await handleMcLive(args);
         return;
-      }
-      case "client": {
+      case "client":
         await handleMcClient(args);
         return;
-      }
-      case "files": {
+      case "files":
         await handleMcFiles(args);
         return;
-      }
-      case "evidence": {
+      case "evidence":
         await handleMcEvidence(args);
         return;
-      }
     }
     if (!(await handleTargetCommand(subcommand, args))) {
       fail(`unknown mc command "${subcommand}"`);

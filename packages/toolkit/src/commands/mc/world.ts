@@ -245,10 +245,10 @@ export async function mcSnapshotRestoreCommand(
   options: TargetOptions,
   id: string,
 ): Promise<void> {
-  const result = await daemonRequest(
+  const result = await postWrite(
     SnapshotRestoreResponseSchema,
-    "POST",
-    await targetPath(options, "snapshot-restore"),
+    options,
+    "snapshot-restore",
     { id },
   );
   print(

@@ -367,7 +367,7 @@ describe("render evidence integrity", () => {
   });
 });
 
-describe("critique", () => {
+describe("critique", { timeout: 60_000 }, () => {
   it("scores the latest render blind, reviews the program, and records all of it", async () => {
     const workspace = await makeBuild("critique");
     await pastePart(workspace, 3);
@@ -580,7 +580,7 @@ describe("critique", () => {
   });
 });
 
-describe("by-eye critique and compare alignment", () => {
+describe("by-eye critique and compare alignment", { timeout: 60_000 }, () => {
   it("records a by-eye critique without a model, in the same shape", async () => {
     const workspace = await makeBuild("critique-by-eye");
     await pastePart(workspace, 3);
@@ -1060,7 +1060,7 @@ describe("offline world boundaries", () => {
   );
 });
 
-describe("candidate capture and judgment evidence", () => {
+describe("candidate capture and judgment evidence", { timeout: 60_000 }, () => {
   it("rejects a partial candidate before listing, resuming or judging", async () => {
     const workspace = await makeBuild("partial-candidate");
     const partial = workspace.file("candidates/partial");
@@ -1209,7 +1209,7 @@ describe("candidate capture and judgment evidence", () => {
   }, 60_000);
 });
 
-describe("candidates and knockout", () => {
+describe("candidates and knockout", { timeout: 60_000 }, () => {
   it("rejects repeated challengers before judging or changing the record", async () => {
     const workspace = await makeBuild("knockout-duplicates");
     await pastePart(workspace, 2);

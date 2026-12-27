@@ -5,7 +5,7 @@
  * carry a secret: the MCBridge token lives only in the daemon's environment.
  */
 import { z } from "zod";
-import { type Box, BoxSchema } from "./bridge.ts";
+import { type BlockPos, type Box, BoxSchema } from "./bridge.ts";
 import { parseBlockPos } from "./ipc.ts";
 
 /** The target id for live tsmc. Never inferred: callers pass it explicitly. */
@@ -140,6 +140,73 @@ export const LiveStatusResponseSchema = z.strictObject({
   refusal: z.string().nullable(),
 });
 export type LiveStatusResponse = z.infer<typeof LiveStatusResponseSchema>;
+
+const MISSING_TOKEN =
+  "the daemon has no bridge token; run toolkit mc daemon stop, then retry, and toolkit starts it with one";
+
+/** Why live tsmc cannot be used right now, or null when it can. */
+export function liveProblem(status: LiveStatusResponse): string | null {
+  return status.refusal ?? (status.tokenConfigured ? null : MISSING_TOKEN);
+}
+
+/** Daemon routes that reach MCBridge on live tsmc, so need its token. */
+export function needsBridgeToken(resourcePath: string): boolean {
+  const { pathname } = new URL(resourcePath, "http://daemon");
+  return (
+    pathname === "/live/status" ||
+    pathname === "/live/undo" ||
+    pathname.startsWith(`/targets/${LIVE_TARGET_ID}/`)
+  );
+}
+
+export function renderLiveStatus(status: LiveStatusResponse): string {
+  const problem = liveProblem(status);
+  return [
+    `minecraft-tsmc: ${problem === null ? "usable" : "NOT USABLE"}`,
+    `  replicas ${String(status.readyReplicas)}/${String(status.replicas)} ready, pod ${status.podPhase ?? "none"}${status.podReady ? " (ready)" : ""}`,
+    `  image ${status.image ?? "unknown"}`,
+    `  bridge token: ${status.tokenConfigured ? "configured" : "missing"}; port-forward ${status.bridge.connected ? `127.0.0.1:${String(status.bridge.localPort)}` : "not connected"}`,
+    ...(problem === null ? [] : [`  refused: ${problem}`]),
+  ].join("\n");
+}
+
+function formatPos(p: BlockPos): string {
+  return `${String(p.x)},${String(p.y)},${String(p.z)}`;
+}
+
+function describeEntryBox(entry: LiveJournalEntry): string {
+  const box = entry.box;
+  return box === null
+    ? ""
+    : ` [${box.world} ${formatPos(box.min)} → ${formatPos(box.max)}]`;
+}
+
+function renderEntry(entry: LiveJournalEntry): string {
+  const flags = [
+    `tier ${String(entry.tier)}`,
+    ...(entry.snapshotId === null ? [] : [`snapshot ${entry.snapshotId}`]),
+    ...(entry.undoes === null ? [] : [`undoes ${entry.undoes}`]),
+    ...(entry.backup === null ? [] : [`backup ${entry.backup.name}`]),
+  ].join(", ");
+  const online =
+    entry.humansOnline.length > 0
+      ? `; online: ${entry.humansOnline.join(", ")}`
+      : "";
+  return [
+    `${entry.id}  ${entry.ts}  ${entry.kind} ${entry.result === "ok" ? "ok" : "FAILED"}  (${flags})`,
+    `  ${entry.op.summary}${describeEntryBox(entry)}`,
+    `  reason: ${entry.reason}${online}`,
+    ...(entry.error === null ? [] : [`  error: ${entry.error}`]),
+  ].join("\n");
+}
+
+export function renderLiveJournal(
+  entries: readonly LiveJournalEntry[],
+): string {
+  return entries.length === 0
+    ? "No live journal entries."
+    : entries.map((entry) => renderEntry(entry)).join("\n");
+}
 
 export const LiveTierSchema = z.union([
   z.literal(0),

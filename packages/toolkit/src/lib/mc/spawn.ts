@@ -77,10 +77,12 @@ export function cleanDeadMcDaemonFiles(): Promise<boolean> {
 /**
  * Serializes concurrent daemon starts across CLI processes, cleans up dead
  * stale `daemon.sock` / `state.json` files from prior crashes, and attaches
- * when a sibling caller already started the daemon.
+ * when a sibling caller already started the daemon. `secrets` reach only a
+ * daemon this call starts.
  */
 export function ensureMcDaemon(
   ttlSeconds: number = DEFAULT_DAEMON_TTL_SECONDS,
+  secrets: Readonly<Record<string, string>> = {},
 ): Promise<{ status: StatusResponse; started: boolean }> {
   return withDaemonStartLock(
     { lockPath: START_LOCK_PATH, timeoutMs: STARTUP_TIMEOUT_MS + 15_000 },
@@ -120,6 +122,7 @@ export function ensureMcDaemon(
         stdio: ["ignore", "ignore", "pipe"],
         env: {
           ...Bun.env,
+          ...secrets,
           OP_SERVICE_ACCOUNT_TOKEN: undefined,
           TOOLKIT_MC_TTL_SECONDS: String(ttlSeconds),
         },

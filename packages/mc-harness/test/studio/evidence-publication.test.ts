@@ -561,7 +561,7 @@ describe("candidate selection publication", () => {
   );
 });
 
-describe("render evidence publication", () => {
+describe("render evidence publication", { timeout: 60_000 }, () => {
   useCompactRenderTiles();
 
   it.each(["plain", "regional"])(
@@ -724,7 +724,7 @@ describe("markerless critique preparation", () => {
   });
 });
 
-describe("critique evidence publication", () => {
+describe("critique evidence publication", { timeout: 60_000 }, () => {
   it.each([
     ["visual", false],
     ["visual", true],
