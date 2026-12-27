@@ -152,6 +152,7 @@
     "packages/alert-dashboard/src/infrastructure/merge-train-config.test.ts": 1,
     "packages/arcade/packages/backend/test/error-reporting.test.ts": 1,
     "packages/astro-opengraph-images/src/presets/custom-property.test.tsx": 1,
+    "packages/console-client/src/error-reporting.test.ts": 1,
     "packages/discord-plays-mario-kart/packages/backend/scripts/lib/test-broadcast.test.ts": 1,
     "packages/flags/src/client/render.browser.test.tsx": 2,
     "packages/flags/src/client/views/history.browser.test.tsx": 1,
