@@ -33,6 +33,17 @@ under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
 worktree is gone is removed on the next run. A gate that also fails on
 `origin/main` does not block. `lib/gates/definitions.ts` lists the gates.
 
+Both submit and `train-gates` run `bun run compliance-check` so the train can
+identify the member that introduced a package policy failure. For packages
+that split lint by language and have no `lint` script, changes to TypeScript
+or package configuration select `lint:ts` without starting a JVM build.
+
+Submit checks each changed, tracked Prisma schema outside `sandbox/` with the
+owning package's Prisma CLI. It runs `prisma format --check` and
+`prisma validate` and compares failures with the same schema on main.
+Run `prisma format` in that package to fix formatting. CI still checks all
+schemas with `bun run check-prisma-schemas`.
+
 On Linux and macOS, changes to shell or fish files also run `bun run shfmt`.
 This includes extensionless scripts identified by their shebang. Windows
 leaves this check to the train because Mise has no pinned fish for Windows.

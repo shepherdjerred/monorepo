@@ -11,7 +11,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import {
   loadWorkspaces,
-  packagesForStagedPaths,
+  ownersForStagedPaths,
 } from "../../checks/staged-package-quality.ts";
 import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { needsShebang } from "../../tools/quality-ratchet-files.ts";
@@ -21,11 +21,19 @@ import { readFirstLine } from "../tracked-files.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf } from "./git.ts";
 import { prepareScratch } from "./scratch.ts";
-import { install, READER_CHECK, runTasks } from "./turbo.ts";
+import {
+  install,
+  isPrismaTask,
+  prismaTasks,
+  READER_CHECK,
+  runTasks,
+} from "./turbo.ts";
 
 /** The command that reproduces and explains one failed gate. */
 function fixFor(taskId: string): string {
   if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
+  if (isPrismaTask(taskId))
+    return "bun run check-prisma-schemas, then run prisma format in the owning package and fix validation errors";
   const [workspace = "", task = ""] = taskId.split("#", 2);
   const root = workspace === "//" ? TRAIN_GATES.get(task) : undefined;
   return root ?? `bunx turbo run ${task} --filter=${workspace}`;
@@ -81,10 +89,18 @@ async function changedTasks(
   ]);
   const workspaces = await loadWorkspaces(tree);
   const files = changed.split("\0").filter((file) => file !== "");
-  const tasks = packagesForStagedPaths(
-    files,
-    workspaces.filter((workspace) => workspace.scripts.has("lint")),
-  ).map((name) => `${name}#lint`);
+  // Split workspaces have a Turbo-only lint task. Select the TypeScript
+  // script directly so a tools change does not launch the JVM build.
+  const eligible = workspaces.filter(
+    ({ scripts }) => scripts.has("lint") || scripts.has("lint:ts"),
+  );
+  const tasks = ownersForStagedPaths(files, eligible)
+    .map(
+      ({ name, scripts }) =>
+        `${name}#${scripts.has("lint") ? "lint" : "lint:ts"}`,
+    )
+    .sort();
+  tasks.push(...(await prismaTasks(tree, files)));
   // Match the platforms with a pinned fish release in .mise.toml.
   if (
     (platform === "linux" || platform === "darwin") &&
@@ -120,10 +136,14 @@ async function failingOnMain(
   await prepareScratch(options.root, options.cacheRoot, options.main);
   await options.install(tree);
   const workspaces = await loadWorkspaces(tree);
-  const onMain = new Set(workspaces.map((workspace) => workspace.name));
+  const onMain = new Map(
+    workspaces.map((workspace) => [workspace.name, workspace.scripts]),
+  );
   const comparable = failed.filter((task) => {
-    if (task === READER_CHECK) return true;
-    const [workspace = ""] = task.split("#");
+    if (task === READER_CHECK || isPrismaTask(task)) return true;
+    const [workspace = "", script] = task.split("#");
+    if (script === "lint:ts")
+      return onMain.get(workspace)?.has(script) === true;
     return workspace === "//" || onMain.has(workspace);
   });
   return new Set(

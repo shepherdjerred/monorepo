@@ -13,7 +13,8 @@ export async function gitText(
     capture: true,
     echoCapturedStdout: false,
   });
-  return result.stdout.trim();
+  // The first byte of a NUL-delimited filename can itself be whitespace.
+  return args.includes("-z") ? result.stdout : result.stdout.trim();
 }
 
 type Subject = {

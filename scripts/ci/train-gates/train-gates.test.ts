@@ -1,15 +1,17 @@
+import { chmod } from "node:fs/promises";
+import path from "node:path";
 import {
   formatTrainCommitMessage,
   parseTrainGatesVerdict,
 } from "@shepherdjerred/ops-model/merge-train.ts";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import {
   applyHermeticGitEnv,
   createGitFixture,
   type GitFixture,
 } from "../../lib/test-git.ts";
-import { gateError, judgeTrain } from "./index.ts";
+import { gateError, judgeTrain, runTrainGates } from "./index.ts";
 
 let fixture: GitFixture;
 let restoreEnv: () => void;
@@ -20,6 +22,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   restoreEnv();
   await fixture.remove();
 });
@@ -47,6 +51,66 @@ async function train(prs: readonly number[]): Promise<string> {
   git("switch", "--quiet", "--detach", sha);
   return sha;
 }
+
+describe("runTrainGates", () => {
+  test("runs compliance on the installed train and isolated scratch checkouts", async () => {
+    const { root, put, commit, git } = fixture;
+    const installer = "ci/scripts/bun-install.sh";
+    await put(".gitignore", "node_modules/\n.turbo/\n");
+    await put("package.json", '{"name":"train-fixture","private":true}\n');
+    await put(
+      installer,
+      '#!/bin/sh\nset -eu\ntest "$1" = --frozen-lockfile\nmkdir -p node_modules/.bin\ncp fixture-turbo node_modules/.bin/turbo\nchmod +x node_modules/.bin/turbo\n',
+    );
+    await chmod(path.join(root, installer), 0o755);
+    await put(
+      "fixture-turbo",
+      `#!/usr/bin/env bun
+import { mkdir } from "node:fs/promises";
+const tasks = [];
+for (const taskId of process.argv.slice(2).filter((arg) => arg.startsWith("//#"))) {
+  const fails = taskId === "//#compliance-check" && await Bun.file("pr-2.txt").exists();
+  if (fails) console.log("//:compliance-check: FAIL fixture package policy");
+  tasks.push({ taskId, execution: { exitCode: fails ? 1 : 0 } });
+}
+await mkdir(".turbo/runs", { recursive: true });
+await Bun.write(".turbo/runs/fixture.json", JSON.stringify({ tasks }));
+process.exitCode = tasks.some((task) => task.execution.exitCode !== 0) ? 1 : 0;
+`,
+    );
+    commit("fixture installer and Turbo");
+    const sha = await train([1, 2, 3]);
+    await put(
+      "node_modules/.bin/turbo",
+      await Bun.file(path.join(root, "fixture-turbo")).text(),
+    );
+    await chmod(path.join(root, "node_modules/.bin/turbo"), 0o755);
+    vi.stubEnv("BUN_INSTALL_LOCK_MODE", "fixture");
+    vi.stubEnv("CI", undefined);
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => {
+      lines.push(line);
+    });
+
+    expect(await runTrainGates(root, ["--train", sha])).toBe(1);
+    const verdict = parseTrainGatesVerdict(lines.join("\n"));
+    expect(verdict).toEqual({
+      version: 1,
+      trainSha: sha,
+      culprits: [
+        {
+          pr: 2,
+          gate: "compliance-check",
+          error: "FAIL fixture package policy",
+          fix: TRAIN_GATES.get("compliance-check"),
+        },
+      ],
+    });
+    expect(
+      git("worktree", "list", "--porcelain").match(/^worktree /gmu),
+    ).toHaveLength(1);
+  });
+});
 
 type Run = { files: string[]; named: string[]; branch: string; base: string };
 
@@ -128,16 +192,19 @@ describe("judgeTrain", () => {
     }
   });
 
-  test("isolates a shell formatting failure to its pull request", async () => {
-    const { code, verdict } = await judge(
-      await train([1, 2, 3]),
-      (gate, files) => gate === "shfmt" && files.includes("pr-2.txt"),
-    );
-    expect(code).toBe(1);
-    expect(verdict?.culprits).toMatchObject([
-      { pr: 2, gate: "shfmt", fix: expect.stringContaining("bun run shfmt") },
-    ]);
-  });
+  test.each(["shfmt", "compliance-check"])(
+    "isolates a %s failure to its pull request",
+    async (name) => {
+      const { code, verdict } = await judge(
+        await train([1, 2, 3]),
+        (gate, files) => gate === name && files.includes("pr-2.txt"),
+      );
+      expect(code).toBe(1);
+      expect(verdict?.culprits).toMatchObject([
+        { pr: 2, gate: name, fix: expect.stringContaining(`bun run ${name}`) },
+      ]);
+    },
+  );
 
   test("blames nobody for a gate main already fails", async () => {
     const { code, verdict, lines } = await judge(

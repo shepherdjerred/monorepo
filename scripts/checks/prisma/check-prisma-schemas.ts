@@ -54,8 +54,12 @@ export async function owningPackage(
 }
 
 /** The `prisma` binary the owning package installed. Missing means `bun install` did not run. */
-export async function prismaBinary(owner: string): Promise<string> {
-  const binary = path.join(owner, "node_modules", ".bin", "prisma");
+export async function prismaBinary(
+  owner: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string> {
+  const name = platform === "win32" ? "prisma.exe" : "prisma";
+  const binary = path.join(owner, "node_modules", ".bin", name);
   if (!(await Bun.file(binary).exists())) {
     throw new Error(
       `${binary} is missing: run \`bun install --frozen-lockfile\`; the package must depend on prisma`,
@@ -94,7 +98,8 @@ async function checkSchema(
   schema: string,
 ): Promise<PrismaCheckFailure[]> {
   const owner = await owningPackage(root, schema);
-  const schemaFromOwner = path.relative(owner, path.resolve(root, schema));
+  // A tracked filename can start with a dash. Prefix it to avoid flag parsing.
+  const schemaFromOwner = `.${path.sep}${path.relative(owner, path.resolve(root, schema))}`;
   const failures: PrismaCheckFailure[] = [];
   for (const subcommand of [["format", "--check"], ["validate"]]) {
     const { exitCode, output } = await runPrisma(
