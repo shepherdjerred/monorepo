@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/config.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 import { renderBakeConfig } from "./bake/config.ts";
+import { parseDockerfileStages } from "./guards/dockerfile-stage-entrypoints.ts";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -199,6 +200,40 @@ describe("application image runtime and smoke contracts", () => {
 });
 
 describe("application image runtime inputs", () => {
+  test("ships Storm Forum's scrub cases in the published image", async () => {
+    // runtime-smoke.ts runs the PHP scrubber against the published digest.
+    // A COPY in the sibling smoke stage alone leaves its fixture behind.
+    const stages = parseDockerfileStages(
+      await read("packages/storm-forum/Dockerfile"),
+    );
+    expect(stages.find((stage) => stage.name === "image")?.base).toBe(
+      "runtime",
+    );
+    const runtime = stages.find((stage) => stage.name === "runtime");
+    const fixture = "packages/bugsink-config/contracts/scrub-cases.json";
+    const contracts = nodePath.posix.dirname(fixture);
+    const copies = runtime?.lines.filter(
+      (line) =>
+        /^COPY\s/iu.test(line) && !/\s--(?:from|exclude)[=\s]/u.test(line),
+    );
+    expect(
+      copies?.some((line) => {
+        const [source, destination] = line.split(/\s+/u).slice(-2);
+        if (source === fixture)
+          return (
+            destination === `/app/${fixture}` ||
+            destination === `/app/${contracts}/`
+          );
+        return [contracts, nodePath.posix.dirname(contracts)].some(
+          (dir) =>
+            source?.replace(/\/$/u, "") === dir &&
+            destination?.replace(/\/$/u, "") === `/app/${dir}`,
+        );
+      }),
+      `Expected a runtime COPY providing /app/${fixture}`,
+    ).toBe(true);
+  });
+
   test("keeps Storm Forum PHP-FPM in the foreground with stderr logging", async () => {
     const dockerfile = await read("packages/storm-forum/Dockerfile");
     const fpmConfig = await read("packages/storm-forum/runtime/fpm.conf");
