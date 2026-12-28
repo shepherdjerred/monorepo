@@ -100,6 +100,37 @@ test("does not attribute an unexplained reader exit to the PR", async () => {
   ).rejects.toThrow("Reader check exited 1 without a confirmed reader failure");
 });
 
+test("checks only the new workspaces in one local Knip call outside Turbo", async () => {
+  await standIn(
+    `printf '%s\\n' "$@" >> knip.txt
+exit 1`,
+    "knip",
+  );
+  const tasks = ['knip:["packages/a","packages/b"]'];
+  expect(await runTasks(repo.directory, await head(), tasks)).toEqual(tasks);
+  const args = await Bun.file(path.join(repo.directory, "knip.txt")).text();
+  expect(args.trim().split("\n")).toEqual([
+    "--workspace",
+    "./packages/a",
+    "--workspace",
+    "./packages/b",
+    "--include",
+    "files,dependencies,devDependencies",
+    "--no-config-hints",
+  ]);
+});
+
+test.each(["packages/*", "packages/../other", "."])(
+  "rejects broad or relative Knip selectors like %s",
+  async (selector) => {
+    await expect(
+      runTasks(repo.directory, await head(), [
+        "knip:" + JSON.stringify([selector]),
+      ]),
+    ).rejects.toThrow(/literal workspace directory/u);
+  },
+);
+
 test("does not take an earlier run's summary for this one", async () => {
   await standIn("exit 1");
   const runs = path.join(repo.directory, ".turbo", "runs");

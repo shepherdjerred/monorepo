@@ -38,6 +38,7 @@ const PIN_TESTS = new Set([
   "scripts/renovate-catalog-special.test.ts",
 ]);
 
+export const TOOLCHAIN_TEST = "scripts/ci/verify/toolchain.test.ts";
 const CDK = "packages/homelab/src/cdk8s";
 const SCOUT_BACKEND = "packages/scout-for-lol/packages/backend";
 export const CHART_TESTS: ReadonlySet<string> = new Set([
@@ -82,6 +83,14 @@ const SUITES: readonly Suite[] = [
     cwd: "scripts",
     groups: [
       { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      fileContract(
+        TOOLCHAIN_TEST,
+        "package.json",
+        "turbo.json",
+        ".mise.toml",
+        "mise.lock",
+        "scripts/ci/verify/toolchain.ts",
+      ),
       {
         tests: new Set([PLAYWRIGHT_PINS]),
         affected: (file, workspaces) =>

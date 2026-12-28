@@ -162,6 +162,32 @@ export async function readerCheckFailed(
   );
 }
 
+export function isKnipTask(task: string): boolean {
+  return task.startsWith("knip:");
+}
+
+export function knipArgs(task: string): string[] {
+  const directories = z
+    .array(z.string())
+    .min(1)
+    .parse(JSON.parse(task.slice("knip:".length)));
+  return [
+    ...directories.flatMap((directory) => {
+      // Knip interprets workspace selectors as globs. Only pass literal paths.
+      if (
+        !/^[\w.-]+(?:\/[\w.-]+)*$/u.test(directory) ||
+        directory.split("/").some((part) => part === ".." || part === ".")
+      ) {
+        throw new Error(`Expected a literal workspace directory for ${task}`);
+      }
+      return ["--workspace", `./${directory}`];
+    }),
+    "--include",
+    "files,dependencies,devDependencies",
+    "--no-config-hints",
+  ];
+}
+
 // One task per schema so a failure on main cannot excuse a different schema.
 const PRISMA_PREFIX = "prisma:";
 
@@ -218,7 +244,10 @@ export async function runTasks(
 ): Promise<string[]> {
   const turboTasks = tasks.filter(
     (task) =>
-      task !== READER_CHECK && !isPrismaTask(task) && !CONTRACT_TESTS.has(task),
+      task !== READER_CHECK &&
+      !isKnipTask(task) &&
+      !isPrismaTask(task) &&
+      !CONTRACT_TESTS.has(task),
   );
   const failed: string[] = [];
   if (turboTasks.length > 0) {
@@ -228,6 +257,13 @@ export async function runTasks(
   if (tasks.includes(READER_CHECK) && (await readerCheckFailed(tree, base)))
     failed.push(READER_CHECK);
   failed.push(...(await failedPrismaTasks(tree, tasks)));
+  for (const task of tasks.filter((candidate) => isKnipTask(candidate))) {
+    const result = await runAllowExit(
+      [process.execPath, "x", "--no-install", "knip", ...knipArgs(task)],
+      { cwd: tree },
+    );
+    if (result.exitCode !== 0) failed.push(task);
+  }
   failed.push(...(await failedContractTests(tree, base, tasks)));
   return failed;
 }

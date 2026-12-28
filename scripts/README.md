@@ -84,6 +84,19 @@ undeclared reads or stale exceptions, the worker checks the same inputs on
 main and on groups of PRs to identify the change. A missing tool or broken
 inventory stops the check without attributing the failure to a PR.
 
+Changes to a root or workspace package, CI test manifest or Turbo JSON
+configuration run the Verify toolchain test at submit time. This catches a
+new command using a scoped tool before CI can reuse a result with a missing
+input. The train runs the same test for root package and Turbo changes.
+Both paths also cover the Mise configuration, its lockfile and the toolchain
+implementation.
+
+When a submission adds and registers a package manifest, Knip checks unused
+files, dependencies and dev dependencies in the new workspaces together on
+the submitting machine. Existing packages and nested fixture manifests do
+not trigger this check. CI still runs the full repository Knip check with
+configuration hints treated as errors.
+
 `bun run check-cargo-path-locks` checks the lockfiles of workspaces that
 consume a local crate. For example, enabling a new dependency in a shared
 feature can require updates in several workspaces even when the crate's own
