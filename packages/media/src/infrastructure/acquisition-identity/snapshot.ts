@@ -73,13 +73,30 @@ function stableNumbering(row: MediaItem) {
         : value.numberingProvenance,
   };
 }
+/**
+ * Stable canonical catalog identity only: exclude volatile TMDB alternative_titles
+ * aliases and their digest so routine catalog refreshes do not invalidate
+ * in-flight downloads when title, year, originalTitle, and external IDs are unchanged.
+ */
+function stableCatalogIdentity(externalIds: Prisma.JsonValue) {
+  const parsed = z
+    .object({ catalogIdentity: CatalogIdentitySchema.optional() })
+    .parse(externalIds).catalogIdentity;
+  if (parsed === undefined) return null;
+  return {
+    schemaVersion: parsed.schemaVersion,
+    originalTitle: parsed.originalTitle,
+    references: parsed.references,
+  };
+}
+
 export function fullSeriesNumberingDigest(
-  series: MediaItem,
+  series: Pick<
+    MediaItem,
+    "id" | "kind" | "tmdbId" | "title" | "year" | "catalogState" | "externalIds"
+  >,
   episodes: readonly MediaItem[],
 ): string {
-  const catalog = z
-    .object({ catalogIdentity: CatalogIdentitySchema.optional() })
-    .parse(series.externalIds);
   return identityHash({
     series: {
       id: series.id,
@@ -87,7 +104,7 @@ export function fullSeriesNumberingDigest(
       title: series.title,
       year: series.year,
       catalogState: series.catalogState,
-      catalogIdentity: catalog.catalogIdentity ?? null,
+      catalogIdentity: stableCatalogIdentity(series.externalIds),
       references: canonicalReferences(series).references,
     },
     episodes: [...episodes]
@@ -122,10 +139,7 @@ export function movieCanonicalIdentity(
       tmdbId: movie.tmdbId,
       title: movie.title,
       year: movie.year,
-      catalogIdentity:
-        z
-          .object({ catalogIdentity: CatalogIdentitySchema.optional() })
-          .parse(movie.externalIds).catalogIdentity ?? null,
+      catalogIdentity: stableCatalogIdentity(movie.externalIds),
     }),
   });
 }

@@ -14,6 +14,7 @@ import {
   IdentityTorrentFileSchema,
   type IdentityTorrentFile,
 } from "./acquisition-identity/evidence.ts";
+import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import {
   FileGuardError,
@@ -242,10 +243,7 @@ export async function prepareInspectionPlan(
         }),
       );
     const coverage = plan.flatMap((entry) => entry.mediaIds);
-    if (
-      new Set(coverage).size !== coverage.length ||
-      attempt.mediaIds.some((id) => !coverage.includes(id))
-    )
+    if (!isValidPlanCoverage(attempt.mediaIds, coverage))
       throw new FileGuardError("file_coverage_incomplete");
     const committed = plan;
     rawFilePlan = await context.db.$transaction(async (tx) => {

@@ -1,4 +1,5 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
+import { FilePlanSchema } from "#automation/files/types.ts";
 import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 
 type Receipt = {
@@ -27,15 +28,23 @@ export function publicationMatchesReceipt(
   );
 }
 
-/** True when every leaf in the attempt is already verified available in Plex. */
+/** True when every covered leaf in the attempt is already verified available in Plex. */
 export async function isAcquisitionAlreadyPublished(
   context: MediaAutomationContext,
-  attempt: { mediaIds: string[] },
+  attempt: { mediaIds: string[]; filePlan?: unknown },
 ): Promise<boolean> {
-  if (attempt.mediaIds.length === 0) return false;
+  const planCovered =
+    attempt.filePlan !== undefined && attempt.filePlan !== null
+      ? FilePlanSchema.parse(attempt.filePlan).flatMap(
+          (entry) => entry.mediaIds,
+        )
+      : [];
+  const targetMediaIds =
+    planCovered.length > 0 ? planCovered : attempt.mediaIds;
+  if (targetMediaIds.length === 0) return false;
   const coverages = await context.db.assetCoverage.findMany({
     where: {
-      mediaId: { in: attempt.mediaIds },
+      mediaId: { in: targetMediaIds },
       current: true,
       edition: "default",
     },
@@ -51,7 +60,7 @@ export async function isAcquisitionAlreadyPublished(
       media: { select: { id: true, availability: true } },
     },
   });
-  if (coverages.length !== attempt.mediaIds.length) return false;
+  if (coverages.length !== targetMediaIds.length) return false;
   if (
     coverages.some(
       (coverage) =>
@@ -64,7 +73,7 @@ export async function isAcquisitionAlreadyPublished(
     return false;
   const bindings = await findPlexBindingsForMediaIds(
     context.db,
-    attempt.mediaIds,
+    targetMediaIds,
     context.serverMachineId,
   );
   const bindingByMedia = new Map(

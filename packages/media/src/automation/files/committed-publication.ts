@@ -16,6 +16,7 @@ import {
   loadLockedDefaultProfile,
   storedMeasuredRelease,
 } from "./quality-guide/guard.ts";
+import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import {
   FileGuardError,
   FilePlanSchema,
@@ -66,7 +67,7 @@ export async function resumeCommittedPublication(input: {
   const plan = FilePlanSchema.parse(attempt.filePlan);
   const coveredIds = plan.flatMap((entry) => entry.mediaIds);
   if (
-    !sameIds(coveredIds, attempt.mediaIds) ||
+    !isValidPlanCoverage(attempt.mediaIds, coveredIds) ||
     new Set(plan.map((entry) => entry.assetId)).size !== plan.length
   )
     throw new FileGuardError("committed_coverage_changed");
