@@ -10,6 +10,8 @@ import {
 
 const CROSSPLAY_FACT =
   "Java and Bedrock players share the same survival worlds through Geyser.";
+const VOICE_CHAT_FACT =
+  "Simple Voice Chat is supported as optional proximity voice chat for Java players; vanilla Java and Bedrock players do not need it to join.";
 const US_WEST_FACT = "The dedicated server is hosted in US West.";
 
 const input: RedditInviteDraftInput = {
@@ -351,6 +353,57 @@ describe("Short live Reddit copy", () => {
       usage,
     }));
     expect(outcome.draft.reply).toBe(`${copy}\nhttps://join.ts-mc.net/`);
+  });
+});
+
+describe("Voice chat outreach detail", () => {
+  it("mentions Simple Voice Chat when a post asks for proximity voice chat", async () => {
+    const voiceRequest = {
+      ...input,
+      post: {
+        ...input.post,
+        title: "Looking for a chill SMP with Simple Voice Chat",
+        body: "Hoping to find a small survival server with proximity voice.",
+      },
+      serverFacts: REDDIT_OUTREACH_FACTS,
+    };
+    const prompt = redditInviteDraftPrompt(voiceRequest);
+    expect(prompt).toContain(`"detail":"voice chat"`);
+    expect(prompt).toContain(VOICE_CHAT_FACT);
+    const outcome = await draftRedditInvite(voiceRequest, async () => ({
+      selection: {
+        ...selection,
+        copy: "hi! our server supports optional Simple Voice Chat on Java if you want to try us out :)",
+        detail: "voice chat",
+        evidence: {
+          requestQuote: "Simple Voice Chat",
+          factQuote: VOICE_CHAT_FACT,
+        },
+      },
+      usage,
+    }));
+    expect(outcome.draft.reply).toBe(
+      "hi! our server supports optional Simple Voice Chat on Java if you want to try us out :)\nhttps://join.ts-mc.net/",
+    );
+  });
+
+  it("declines voice chat detail when evidence does not match the request or fact", async () => {
+    const outcome = await draftRedditInvite(
+      { ...input, serverFacts: REDDIT_OUTREACH_FACTS },
+      async () => ({
+        selection: {
+          ...selection,
+          copy: "hi! our server supports optional Simple Voice Chat on Java :)",
+          detail: "voice chat",
+          evidence: {
+            requestQuote: "Simple Voice Chat",
+            factQuote: VOICE_CHAT_FACT,
+          },
+        },
+        usage,
+      }),
+    );
+    expect(outcome.draft).toMatchObject({ reply: null, evidence: [] });
   });
 });
 

@@ -3,6 +3,8 @@ export const REDDIT_SERVER_FACTS = `The Storm is a small Minecraft community wit
 It is aimed at adults (18+) and has no hard age cutoff. It is not an adults-only server.
 Java and Bedrock players share the same survival worlds through Geyser. ViaVersion supports
 compatible older Java clients, and we recommend the newest supported client versions.
+Simple Voice Chat is supported as optional proximity voice chat for Java players;
+vanilla Java and Bedrock players do not need it to join.
 The survival worlds are permanent and do not reset.
 The main experience is familiar Minecraft survival with quality-of-life improvements.
 The crystal economy, spawn quests, Storm Shard equipment upgrades, and arenas are optional.
@@ -31,4 +33,4 @@ Examples of Jerred's tone: "hi! feel free to try us out :)" and
 Identify it as our server, never pretend to be an independent player or claim personal experience.
 For partial matches, explain the meaningful difference rather than hiding it.`;
 
-export const REDDIT_OUTREACH_POLICY_VERSION = 8;
+export const REDDIT_OUTREACH_POLICY_VERSION = 9;
