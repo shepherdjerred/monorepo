@@ -20,6 +20,13 @@ export const LLM_GATEWAY_CREDENTIALS = {
       ref: `${HOMELAB_VAULT_REF}/llm-gateway-admin-token/ADMIN_TOKEN`,
     },
   },
+  LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN: {
+    description: "llm-gateway token that can only post workstation heartbeats",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/llm-gateway-fleet-heartbeat/LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN`,
+    },
+  },
   LLM_GATEWAY_API_KEY: {
     description: "Developer virtual key for local LLM gateway callers",
     source: {

@@ -5,19 +5,17 @@ import type { VirtualKeysDesiredState } from "@shepherdjerred/llm-policy/schema"
 import { openOnePasswordVault } from "@shepherdjerred/llm-policy/secret-vault";
 import type { OpenVault } from "@shepherdjerred/llm-policy/virtual-keys";
 import {
-  assertTrustedGatewayOrigin,
-  trustedGatewayOrigin,
-} from "#lib/llm/gateway-origin.ts";
-import {
   opServiceToken,
   resolutionContext,
   resolveCredentialValues,
 } from "#lib/credentials.ts";
 import { HOMELAB_VAULT_ID } from "#lib/llm/credential-specs.ts";
 import {
+  assertTrustedGatewayOrigin,
+  type GatewayProxyPaths,
   gatewayProxyStatus,
   resolveGatewayProxyPaths,
-  type GatewayProxyPaths,
+  trustedGatewayOrigin,
 } from "#lib/llm/proxy-env.ts";
 
 type QuotaCommandDeps = {

@@ -54,6 +54,7 @@ Notes:
 `.trim();
 
 type LlmCommandDeps = FleetHeartbeatDeps & {
+  readonly adminToken?: string | undefined;
   readonly paths?: GatewayProxyPaths | undefined;
   readonly runner?: ProxyCommandRunner | undefined;
   readonly readFileText?:

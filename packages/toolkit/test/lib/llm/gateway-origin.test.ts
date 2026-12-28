@@ -1,7 +1,9 @@
 import { openGatewayAdmin } from "@shepherdjerred/llm-policy/gateway-admin";
 import { expect, test, vi } from "vitest";
-import { trustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
-import { DEFAULT_GATEWAY_ADMIN_URL } from "#lib/llm/proxy-env.ts";
+import {
+  DEFAULT_GATEWAY_ADMIN_URL,
+  trustedGatewayOrigin,
+} from "#lib/llm/proxy-env.ts";
 
 const HOST = new URL(DEFAULT_GATEWAY_ADMIN_URL).host;
 

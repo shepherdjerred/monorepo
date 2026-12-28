@@ -1,18 +1,28 @@
 import path from "node:path";
 import { embeddedToolkitBuildStamp } from "#lib/version/staleness.ts";
-import { resolveCredentialValues } from "#lib/credentials.ts";
-import { isTrustedGatewayOrigin } from "./gateway-origin.ts";
+import {
+  DEFAULT_CACHE_TTL_SECONDS,
+  liveCredentialCache,
+} from "#lib/credential-cache.ts";
+import type { FleetHeartbeatResult } from "#lib/agent/daemon/fleet-heartbeat-schedule.ts";
+import { flushCredentialCache } from "#lib/credential-overrides.ts";
+import {
+  resolveCredentialValues,
+  type CredentialDeps,
+} from "#lib/credentials.ts";
 import { GATEWAY_PROXY_CLIS, type GatewayProxyCliName } from "./proxy-clis.ts";
 import {
   DEFAULT_GATEWAY_ADMIN_URL,
-  gatewayProxyStatus,
-  resolveGatewayProxyPaths,
   type GatewayProxyPaths,
+  gatewayProxyStatus,
+  isTrustedGatewayOrigin,
+  resolveGatewayProxyPaths,
 } from "./proxy-env.ts";
 
 const DEFAULT_TOOLKIT_VERSION = "0.1.0";
 const DEFAULT_HEARTBEAT_TIMEOUT_MS = 3000;
 const HEARTBEAT_DEADLINE_MS = 5000;
+const TOKEN_NAME = "LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN";
 
 export type FleetHeartbeatPayload = {
   readonly host: string;
@@ -20,12 +30,6 @@ export type FleetHeartbeatPayload = {
   readonly proxy_enabled: boolean;
   readonly ca_not_after: string | null;
   readonly installed_clis: readonly string[];
-};
-
-export type FleetHeartbeatResult = {
-  readonly sent: boolean;
-  readonly status?: number | undefined;
-  readonly reason?: string | undefined;
 };
 
 export type CliWhichLookup = (cli: string, pathEnv: string) => string | null;
@@ -114,9 +118,9 @@ export function resolveHeartbeatToolkitVersion(
 }
 
 /**
- * Reports workstation LLM proxy parity state to the gateway admin endpoint.
- * Fail-open by contract: other origins, redirects, missing tokens, 404
- * (pre-deployment), non-2xx statuses, timeouts, and network failures never
+ * Reports workstation LLM proxy parity state to the gateway.
+ * Fail-open by contract: other origins, redirects, missing tokens, non-2xx
+ * statuses, timeouts, and network failures never
  * throw.
  */
 export async function sendFleetHeartbeat(options: {
@@ -135,7 +139,7 @@ export async function sendFleetHeartbeat(options: {
   if (token.length === 0) {
     return { sent: false, reason: "no_token" };
   }
-  const endpoint = `${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1/fleet/heartbeat`;
+  const endpoint = `${DEFAULT_GATEWAY_ADMIN_URL}/internal/v1/fleet/heartbeat`;
   const fetchFn =
     options.fetchImpl ??
     ((input: string, init?: RequestInit) => fetch(input, init));
@@ -156,8 +160,9 @@ export async function sendFleetHeartbeat(options: {
       return { sent: false, status: response.status, reason: "http_error" };
     }
     return { sent: true, status: response.status };
-  } catch {
-    return { sent: false, reason: "network_error" };
+  } catch (error: unknown) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    return { sent: false, reason: timedOut ? "timeout" : "network_error" };
   }
 }
 
@@ -169,37 +174,53 @@ export type FleetHeartbeatDeps = {
     | ((input: string, init?: RequestInit) => Promise<Response>)
     | undefined;
   readonly whichImpl?: CliWhichLookup | undefined;
-  readonly adminToken?: string | undefined;
+  readonly heartbeatToken?: string | undefined;
+  readonly credentialDeps?: CredentialDeps | undefined;
+  /** Gives up on the report, and ends a credential lookup that hangs. */
+  readonly signal?: AbortSignal | undefined;
   readonly heartbeatDeadlineMs?: number | undefined;
+  /** How long the gateway may take to answer. */
+  readonly heartbeatTimeoutMs?: number | undefined;
   readonly exit?: ((code: number) => void) | undefined;
 };
 
-async function resolveOptionalAdminToken(
+/**
+ * Only the service account can answer this lookup: the broker refuses to start
+ * `op` without its token, so no desktop approval prompt can open. The daemon
+ * depends on that.
+ */
+async function resolveHeartbeatToken(
   deps: FleetHeartbeatDeps,
-): Promise<string | null> {
-  if (deps.adminToken !== undefined) {
-    const trimmed = deps.adminToken.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  if (deps.env !== undefined) {
-    const fromInjected = deps.env["LLM_GATEWAY_ADMIN_TOKEN"]?.trim() ?? "";
-    return fromInjected.length > 0 ? fromInjected : null;
-  }
-  const fromAmbient = Bun.env["LLM_GATEWAY_ADMIN_TOKEN"]?.trim() ?? "";
-  if (fromAmbient.length > 0) return fromAmbient;
-  try {
-    const resolved = await resolveCredentialValues(["LLM_GATEWAY_ADMIN_TOKEN"]);
-    const token = resolved["LLM_GATEWAY_ADMIN_TOKEN"]?.trim() ?? "";
-    return token.length > 0 ? token : null;
-  } catch {
-    return null;
-  }
+): Promise<string> {
+  if (deps.heartbeatToken !== undefined) return deps.heartbeatToken;
+  if (deps.env !== undefined) return deps.env[TOKEN_NAME] ?? "";
+  const resolved = await resolveCredentialValues([TOKEN_NAME], {
+    ...deps.credentialDeps,
+    signal: deps.signal,
+  });
+  return resolved[TOKEN_NAME] ?? "";
+}
+
+/** Whether a cached token was dropped, so that the next lookup is a fresh one. */
+async function dropCachedToken(deps: FleetHeartbeatDeps): Promise<boolean> {
+  if (deps.heartbeatToken !== undefined || deps.env !== undefined) return false;
+  const cache =
+    deps.credentialDeps?.cache === undefined
+      ? liveCredentialCache(DEFAULT_CACHE_TTL_SECONDS)
+      : deps.credentialDeps.cache;
+  if (cache === null) return false;
+  const flushed = await flushCredentialCache([TOKEN_NAME], {
+    cache,
+    configPath: deps.credentialDeps?.configPath,
+  });
+  return flushed.length > 0;
 }
 
 /**
  * Sends the heartbeat within one overall deadline. The credential lookup can
  * hang on a slow `op` child, which would also keep this process alive, so a
- * missed deadline ends the process: sync-ca has already done its work.
+ * missed deadline ends the process: sync-ca has already done its work. Never
+ * call this from a process that must go on; use {@link emitFleetHeartbeat}.
  */
 export async function reportFleetHeartbeat(
   paths: GatewayProxyPaths,
@@ -211,7 +232,7 @@ export async function reportFleetHeartbeat(
     deadline.resolve("timeout");
   }, deps.heartbeatDeadlineMs ?? HEARTBEAT_DEADLINE_MS);
   const outcome = await Promise.race([
-    emitBestEffortFleetHeartbeat(paths, adminUrlOverride, deps),
+    emitFleetHeartbeat(paths, adminUrlOverride, deps),
     deadline.promise,
   ]);
   clearTimeout(timer);
@@ -220,35 +241,58 @@ export async function reportFleetHeartbeat(
   deps.exit(0);
 }
 
-async function emitBestEffortFleetHeartbeat(
+/** Collects and sends one heartbeat. It never rejects and never exits. */
+export async function emitFleetHeartbeat(
   paths: GatewayProxyPaths,
   adminUrlOverride: string | undefined,
   deps: FleetHeartbeatDeps,
-): Promise<void> {
+): Promise<FleetHeartbeatResult> {
   try {
     const status = await gatewayProxyStatus({ paths, env: deps.env });
     const adminUrl = adminUrlOverride ?? status.adminUrl;
-    if (!isTrustedGatewayOrigin(adminUrl)) return;
-    const token = await resolveOptionalAdminToken(deps);
-    if (token === null) return;
-    await sendFleetHeartbeat({
-      adminUrl,
-      token,
-      payload: {
-        host: deps.callerHost ?? status.callerHost,
-        toolkit_version: resolveHeartbeatToolkitVersion(),
-        proxy_enabled: status.effectiveEnabled,
-        ca_not_after: status.ca.notAfter,
-        installed_clis: detectInstalledClis({
-          platform: deps.platform,
-          env: deps.env,
-          paths,
-          whichImpl: deps.whichImpl,
-        }),
-      },
-      fetchImpl: deps.fetchImpl,
-    });
-  } catch {
-    // Heartbeat is strictly fail-open so sync-ca never regresses.
+    if (!isTrustedGatewayOrigin(adminUrl)) {
+      return { sent: false, reason: "untrusted_origin" };
+    }
+    const payload: FleetHeartbeatPayload = {
+      host: deps.callerHost ?? status.callerHost,
+      toolkit_version: resolveHeartbeatToolkitVersion(),
+      proxy_enabled: status.effectiveEnabled,
+      ca_not_after: status.ca.notAfter,
+      installed_clis: detectInstalledClis({
+        platform: deps.platform,
+        env: deps.env,
+        paths,
+        whichImpl: deps.whichImpl,
+      }),
+    };
+    const attempt = async (): Promise<FleetHeartbeatResult> => {
+      let token: string;
+      try {
+        token = await resolveHeartbeatToken(deps);
+      } catch (error: unknown) {
+        return { sent: false, reason: "no_token", detail: messageOf(error) };
+      }
+      return sendFleetHeartbeat({
+        adminUrl,
+        token,
+        payload,
+        fetchImpl: deps.fetchImpl,
+        timeoutMs: deps.heartbeatTimeoutMs,
+      });
+    };
+    const first = await attempt();
+    // After a rotation the cached token would be refused for up to a day, so
+    // read it again and retry, once. Without a cache there is nothing to renew.
+    return first.status === 401 &&
+      deps.signal?.aborted !== true &&
+      (await dropCachedToken(deps))
+      ? await attempt()
+      : first;
+  } catch (error: unknown) {
+    return { sent: false, reason: "internal_error", detail: messageOf(error) };
   }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

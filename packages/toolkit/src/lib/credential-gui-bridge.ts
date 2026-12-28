@@ -3,10 +3,42 @@ import path from "node:path";
 import { installedToolkitPath } from "#lib/credential-cache.ts";
 import { parseDelegatedResult, referencesOf } from "#lib/credential-reads.ts";
 
-type Run = (
+/**
+ * Subprocess seam: argv and extra environment in, exit plus captured streams
+ * out. `extraEnvironment` carries the service-account token to `op` only.
+ */
+export type CredentialRun = (
   argv: string[],
   extraEnvironment?: Readonly<Record<string, string>>,
 ) => Promise<{ exit: number; stdout: string; stderr: string }>;
+
+/**
+ * Runs a credential command. Aborting `signal` ends its child and starts no
+ * more. Only `op` children receive the service-account token.
+ */
+export function credentialRunner(
+  signal: AbortSignal | undefined,
+): CredentialRun {
+  return async (argv, extraEnvironment = {}) => {
+    signal?.throwIfAborted();
+    const env = { ...Bun.env };
+    delete env["OP_SERVICE_ACCOUNT_TOKEN"];
+    const child = Bun.spawn(argv, {
+      env: { ...env, ...extraEnvironment },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+      ...(signal === undefined ? {} : { signal, killSignal: "SIGKILL" }),
+    });
+    const [stdout, stderr, exit] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { exit, stdout, stderr };
+  };
+}
 
 /** Set on a Herdr GUI-session child so it never delegates back. */
 export const GUI_DELEGATED_ENVIRONMENT = "TOOLKIT_GUI_SESSION_DELEGATED";
@@ -40,7 +72,7 @@ export function isUnreachableLoginKeychainError(error: unknown): boolean {
  * login keychain is on the search list or the search list cannot be read.
  */
 export async function missingKeychainItemError(
-  run: Run,
+  run: CredentialRun,
   enrollmentError: Error,
 ): Promise<Error> {
   const list = await run(["security", "list-keychains"]);
@@ -55,7 +87,7 @@ export async function missingKeychainItemError(
   const session = await run(["launchctl", "managername"]);
   const sessionName = session.exit === 0 ? session.stdout.trim() : "unknown";
   return new Error(
-    `toolkit: this process ${UNREACHABLE_LOGIN_KEYCHAIN_MARKER} (launchd session: ${sessionName}; search list: ${searchList.length > 0 ? searchList : "empty"}), so enrolled credentials look missing; do not re-enroll. Run the command from a process in the GUI login session (or ensure com.jerred.herdr-core is running there). Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login stay outside the GUI session.`,
+    `toolkit: this process ${UNREACHABLE_LOGIN_KEYCHAIN_MARKER} (launchd session: ${sessionName}; search list: ${searchList.length > 0 ? searchList : "empty"}), so enrolled credentials look missing; do not re-enroll. CredentialRun the command from a process in the GUI login session (or ensure com.jerred.herdr-core is running there). Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login stay outside the GUI session.`,
   );
 }
 
@@ -90,12 +122,18 @@ export async function resolveGuiBridge(options: {
   return options.liveSubprocesses ? liveGuiBridge() : null;
 }
 
-async function isCoreRunning(bridge: GuiBridge, run: Run): Promise<boolean> {
+async function isCoreRunning(
+  bridge: GuiBridge,
+  run: CredentialRun,
+): Promise<boolean> {
   const status = await run([bridge.herdrCore, "server", "status", "--json"]);
   return status.exit === 0;
 }
 
-export function createGuiReader(bridge: GuiBridge | null, run: Run): GuiReader {
+export function createGuiReader(
+  bridge: GuiBridge | null,
+  run: CredentialRun,
+): GuiReader {
   if (bridge === null) return () => Promise.resolve(null);
   let coreReadyPromise: Promise<boolean> | undefined;
   const coreReady = (): Promise<boolean> => {

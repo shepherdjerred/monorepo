@@ -85,7 +85,10 @@ export async function credentialReferences(
  */
 export async function flushCredentialCache(
   names: readonly string[],
-  deps: { readonly cache: CredentialCache; readonly configPath?: string },
+  deps: {
+    readonly cache: CredentialCache;
+    readonly configPath?: string | undefined;
+  },
 ): Promise<string[]> {
   const configPath = deps.configPath ?? defaultToolkitConfigPath();
   const targets = names.length > 0 ? names : Object.keys(CREDENTIAL_REGISTRY);

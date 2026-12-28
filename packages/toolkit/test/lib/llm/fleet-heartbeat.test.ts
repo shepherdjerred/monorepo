@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { handleLlmCommand } from "#commands/llm.ts";
 import { sendFleetHeartbeat } from "#lib/llm/fleet-heartbeat.ts";
-import { isTrustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 import {
   DEFAULT_GATEWAY_ADMIN_URL,
   enableGatewayProxy,
+  isTrustedGatewayOrigin,
   resolveGatewayProxyPaths,
 } from "#lib/llm/proxy-env.ts";
 
@@ -46,7 +46,7 @@ async function credentialedRequests(options: {
     paths,
     env,
     platform: "linux",
-    adminToken: "tok-123",
+    heartbeatToken: "tok-123",
     readFileText: () => Promise.resolve(PEM),
     whichImpl: () => null,
     stdout: vi.fn(),
@@ -84,7 +84,7 @@ describe("fleet heartbeat token destination", () => {
     const { credentialed } = await credentialedRequests({});
     expect(credentialed).toEqual([
       {
-        url: `${DEFAULT_GATEWAY_ADMIN_URL}/admin/v1/fleet/heartbeat`,
+        url: `${DEFAULT_GATEWAY_ADMIN_URL}/internal/v1/fleet/heartbeat`,
         redirect: "error",
       },
     ]);
@@ -123,7 +123,7 @@ describe("fleet heartbeat token destination", () => {
       });
       expect(result).toEqual({ sent: false, reason: "network_error" });
       expect(received).toEqual([
-        { path: "/admin/v1/fleet/heartbeat", authorized: true },
+        { path: "/internal/v1/fleet/heartbeat", authorized: true },
       ]);
     } finally {
       await server.stop(true);
