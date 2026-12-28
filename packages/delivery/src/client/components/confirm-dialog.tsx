@@ -5,6 +5,25 @@ import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
 const PAGE_HEADING = "#main-heading";
 
 /**
+ * True when focus has already moved to another live control or status element
+ * outside the confirm button and its modal dialog (for example a decision
+ * outcome banner mounted after confirmation). Neither dialog close nor button
+ * unmount should steal focus back from that element.
+ */
+function hasExternalFocus(
+  active: Element | null,
+  button: HTMLButtonElement | null,
+): boolean {
+  return (
+    active !== null &&
+    active !== document.body &&
+    active !== document.documentElement &&
+    active !== button &&
+    active.closest('[role="dialog"]') === null
+  );
+}
+
+/**
  * A button that asks before acting, in console-ui's modal `Dialog`: focus
  * moves to "Keep as is", Escape cancels, and focus returns to the button on
  * close. A closed dialog renders nothing, so a page may hold dozens.
@@ -63,9 +82,11 @@ export function ConfirmButton({
     // A button that leaves the page takes its open question with it; focus it
     // held goes to the page heading rather than the document.
     return () => {
+      if (button === null) return;
+      const active = document.activeElement;
       if (
-        button !== null &&
-        (holdsFocus.current || document.activeElement === button)
+        active === button ||
+        (holdsFocus.current && !hasExternalFocus(active, button))
       )
         document.querySelector<HTMLElement>(PAGE_HEADING)?.focus();
     };
@@ -98,7 +119,11 @@ export function ConfirmButton({
         }}
         size="sm"
         title={title}
-        finalFocus={() => trigger.current ?? true}
+        finalFocus={() =>
+          hasExternalFocus(document.activeElement, trigger.current)
+            ? false
+            : (trigger.current ?? true)
+        }
         actions={
           <>
             <DialogClose
