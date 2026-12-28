@@ -56,7 +56,7 @@ live seek and no pause. Our fork adds seek:
 
 ## Caveats
 
-- The streamer uses `discord.js-selfbot-v13`, a self-bot library. Automating a user account is
+- The streamer uses `@shepherdjerred/discord-user-gateway`, a minimal user-account gateway client. Automating a user account is
   against Discord's Terms of Service. This is an accepted, pre-existing risk for this homelab
   service; the selfbot is isolated behind the `src/streamer/` interface so it can be swapped or
   moved to its own process.

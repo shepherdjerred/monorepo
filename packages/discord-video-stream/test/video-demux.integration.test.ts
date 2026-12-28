@@ -1,12 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { Readable } from "node:stream";
 import path from "node:path";
-import ffmpegPath from "ffmpeg-static";
+import { resolveSystemFfmpeg } from "./fixtures/system-ffmpeg.ts";
 import { demux } from "../src/media/LibavDemuxer.ts";
 
 function ffmpeg(args: string[], stdin?: Uint8Array): Buffer {
-  if (ffmpegPath === null)
-    throw new Error("Missing required ffmpeg-static binary");
+  const ffmpegPath = resolveSystemFfmpeg();
   const result = Bun.spawnSync(
     [ffmpegPath, "-hide_banner", "-loglevel", "error", ...args],
     {

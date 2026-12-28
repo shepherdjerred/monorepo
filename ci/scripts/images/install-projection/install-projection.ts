@@ -167,6 +167,7 @@ function inline(value: unknown, key = ""): string {
 function block(value: unknown, indent: string): string {
   const inner = `${indent}  `;
   if (Array.isArray(value)) {
+    if (value.length === 0) return "[]";
     const items = value.map((item) => `${inner}${block(item, inner)},\n`);
     return `[\n${items.join("")}${indent}]`;
   }

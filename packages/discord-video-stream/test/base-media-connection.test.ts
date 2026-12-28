@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import {
   BaseMediaConnection,
   type MediaConnectionCloseInfo,
@@ -77,7 +77,7 @@ class TestMediaConnection extends BaseMediaConnection {
 }
 
 function connect(): TestMediaConnection {
-  const streamer = new Streamer(new Client());
+  const streamer = new Streamer(new DiscordUserGatewayClient());
   const conn = new TestMediaConnection(
     streamer,
     "guild-1",

@@ -8,21 +8,17 @@
 # driver (intel-media-va-driver-non-free) is x86-only and installed amd64-only;
 # arm64 builds fall back to software encoding.
 #
-# Multi-stage: base-build carries the C/C++ toolchain the native
-# trustedDependencies postinstalls (node-datachannel, node-av) need during
-# `bun install`; BOTH install stages inherit it so the native builds behave
-# identically. npm is also installed because prebuild-install uses it for the
-# source-build fallback when a native prebuild is unavailable. The runtime
-# stage keeps only the ffmpeg/VAAPI runtime stack — no compilers. Dev
-# dependencies and the rest of the monorepo source never reach the final
-# image, and the source layer only invalidates when a closure package changes —
-# not on every repo commit.
+# Multi-stage: base-build provides runtime libraries and download/archive tools
+# shared by build and asset-fetch stages (no npm or C/C++ build toolchain —
+# dependencies ship prebuilt binaries and run zero postinstall scripts). The
+# runtime stage keeps only the ffmpeg/VAAPI runtime stack. Dev dependencies and
+# the rest of the monorepo source never reach the final image, and the source
+# layer only invalidates when a closure package changes — not on every repo
+# commit.
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS base
 WORKDIR /app
 
-# ── base-build: runtime libs + build toolchain for native postinstalls ──────
-# Mirrors the old single-stage apt layer exactly (ffmpeg + VAAPI + compilers)
-# so the node-datachannel / node-av native builds see the same environment.
+# ── base-build: shared runtime libs and fetch tools for build stages ────────
 FROM base AS base-build
 # apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
@@ -36,7 +32,7 @@ RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot
     bash /tmp/apt-snapshot.sh; \
     apt-get update -qq; \
     apt-get install -y -qq --no-install-recommends \
-      ca-certificates curl npm python3 build-essential cmake pkg-config \
+      bzip2 ca-certificates curl python3 \
       ffmpeg libva2 libva-drm2 vainfo; \
     if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
       apt-get install -y -qq --no-install-recommends intel-media-va-driver-non-free; \
@@ -67,7 +63,7 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 # ── deps: full install (dev deps) — feeds the dist builds below ─────────────
 FROM base-build AS deps
-COPY --parents bunfig.toml packages/discord-video-stream/prebuilds-patched/ ./
+COPY bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/streambot'
 
@@ -83,22 +79,22 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/streambot \
   packages/loaded \
   packages/discord-stream-lifecycle \
+  packages/discord-user-gateway \
   packages/discord-video-stream \
   packages/voice-assistant \
   packages/llm-models \
   packages/analytics-client \
   packages/bugsink-config \
   ./
-RUN cd packages/discord-stream-lifecycle && bun run build \
+RUN cd packages/discord-user-gateway && bun run build \
+ && cd /app/packages/discord-stream-lifecycle && bun run build \
  && cd /app/packages/discord-video-stream && bun run build \
  && cd /app/packages/llm-models && bun run build \
  && cd /app/packages/streambot && bun run build
 
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
-# Inherits base-build: the native trustedDependencies postinstalls run here
-# too and need the same toolchain.
 FROM base-build AS prod-deps
-COPY --parents bunfig.toml packages/discord-video-stream/prebuilds-patched/ ./
+COPY bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/streambot'
 # Bun can skip the .bin links between dependency-cycle members on a cold
@@ -203,6 +199,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   tsconfig.base.json \
   packages/streambot \
   packages/discord-stream-lifecycle \
+  packages/discord-user-gateway \
   packages/discord-video-stream \
   packages/voice-assistant \
   packages/config \
@@ -216,6 +213,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/s3-signed-request \
   packages/llm-runtime \
   ./
+COPY --from=build /app/packages/discord-user-gateway/dist packages/discord-user-gateway/dist
 COPY --from=build /app/packages/discord-stream-lifecycle/dist packages/discord-stream-lifecycle/dist
 COPY --from=build /app/packages/discord-video-stream/dist packages/discord-video-stream/dist
 COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist

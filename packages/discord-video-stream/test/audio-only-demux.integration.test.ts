@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import ffmpegPath from "ffmpeg-static";
+import { resolveSystemFfmpeg } from "./fixtures/system-ffmpeg.ts";
 import { Demuxer } from "node-av";
 import { demux } from "../src/media/LibavDemuxer.ts";
 import { AVCodecID } from "../src/media/LibavCodecId.ts";
@@ -23,8 +23,8 @@ import { AVCodecID } from "../src/media/LibavCodecId.ts";
  * wrong" in a live listening session. Hence a real fixture.
  *
  * Like `node-av-native.integration.test.ts`, this fails loudly rather than skipping when the ffmpeg
- * binary is unavailable: `ffmpeg-static` is a pinned devDependency, so its absence is a broken
- * install, and a test that silently skips is exactly how this coverage would evaporate unnoticed.
+ * binary is unavailable: system `ffmpeg` (or `FFMPEG_PATH`) is required for native integration
+ * coverage, and a test that silently skips is exactly how this coverage would evaporate unnoticed.
  */
 
 let fixtureDirectory = "";
@@ -33,8 +33,9 @@ let fixturePath = "";
 /** 20 ms at 48 kHz, the unit `parseOpusPacketDuration` returns (48 samples/ms × 20 ms). */
 const OPUS_FRAME_SAMPLES = 960n;
 
+let ffmpegPath = "";
+
 function runFfmpeg(args: string[]): void {
-  if (ffmpegPath === null) throw new Error("unreachable: checked in beforeAll");
   const result = Bun.spawnSync([ffmpegPath, "-hide_banner", "-loglevel", "error", "-y", ...args], { windowsHide: true });
   if (result.exitCode !== 0) {
     throw new Error(
@@ -44,11 +45,7 @@ function runFfmpeg(args: string[]): void {
 }
 
 beforeAll(async () => {
-  if (ffmpegPath === null) {
-    throw new Error(
-      `ffmpeg-static does not provide a binary for ${process.platform}/${process.arch}`,
-    );
-  }
+  ffmpegPath = resolveSystemFfmpeg();
 
   fixtureDirectory = await mkdtemp(
     path.join(tmpdir(), "discord-video-stream-audio-only-"),

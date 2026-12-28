@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { GameStreamer } from "./game-streamer.ts";
 import { spaghettiFormat, frameBytes } from "#src/engine/format.ts";
 
@@ -14,7 +14,7 @@ it.each(["stop", "abort"] as const)(
   async (method) => {
     const format = spaghettiFormat(30);
     const streamer = new EncoderProbe({
-      selfbotClient: new Client(),
+      selfbotClient: new DiscordUserGatewayClient(),
       guildId: "encoder-probe",
       channelId: "encoder-probe",
       format,

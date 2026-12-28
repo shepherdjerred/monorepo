@@ -30,7 +30,7 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@arcade/*' '@arcade/backend'
 
 FROM base AS deps
-COPY --parents bunfig.toml packages/discord-video-stream/prebuilds-patched/ ./
+COPY bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@arcade/*'
 
@@ -44,9 +44,10 @@ COPY --parents tsconfig.base.json \
   packages/discord-plays-mario-kart/packages/common \
   packages/discord-plays-pokemon/packages/backend \
   packages/discord-plays-pokemon/packages/common \
-  packages/discord-stream-lifecycle packages/discord-video-stream \
+  packages/discord-stream-lifecycle packages/discord-user-gateway packages/discord-video-stream \
   packages/llm-models packages/llm-observability packages/s3-signed-request \
   packages/agent-identity packages/bugsink-config packages/text ./
+RUN cd packages/discord-user-gateway && bun run build
 RUN cd packages/discord-stream-lifecycle && bun run build
 RUN cd packages/llm-models && bun run build
 RUN cd packages/discord-plays-mario-kart/packages/common && bun run build
@@ -56,7 +57,7 @@ RUN cd packages/oxlint-config && bun run build
 RUN cd packages/arcade/packages/frontend && bun run build
 
 FROM base AS prod-deps
-COPY --parents bunfig.toml packages/discord-video-stream/prebuilds-patched/ ./
+COPY bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --production --filter '@arcade/backend'
 # Bun can skip the .bin links between dependency-cycle members on a cold
@@ -96,12 +97,13 @@ COPY --parents tsconfig.base.json \
   packages/discord-plays-pokemon/packages/common \
   packages/discord-plays-pokemon/AGENTS.md packages/discord-plays-pokemon/knowledge \
   packages/discord-plays-pokemon/.agents \
-  packages/discord-stream-lifecycle packages/discord-video-stream \
+  packages/discord-stream-lifecycle packages/discord-user-gateway packages/discord-video-stream \
   packages/llm-models packages/llm-observability packages/s3-signed-request \
   packages/agent-identity packages/bugsink-config packages/text ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/discord-plays-mario-kart/packages/backend && CHECKPOINT_DISABLE=1 bunx --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
+COPY --from=build /app/packages/discord-user-gateway/dist packages/discord-user-gateway/dist
 COPY --from=build /app/packages/discord-stream-lifecycle/dist packages/discord-stream-lifecycle/dist
 COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist
 COPY --from=build /app/packages/discord-plays-mario-kart/packages/common/dist packages/discord-plays-mario-kart/packages/common/dist

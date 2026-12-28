@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client as BotClient } from "discord.js";
-import { Client as SelfbotClient } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import type { Session } from "@shepherdjerred/discord-stream-lifecycle/session/session.ts";
 import type { SelfbotPooledUserbot } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client.ts";
 import { Emulator, type EmulatorOptions } from "#src/emulator/emulator.ts";
@@ -74,7 +74,7 @@ function fakeStreamer(events: Events, loginError?: Error): SessionStreamer {
 
 function session(guildId: string, root: string): Session<SelfbotPooledUserbot> {
   const userbot: SelfbotPooledUserbot = {
-    client: new SelfbotClient(),
+    client: new DiscordUserGatewayClient(),
     login: () => Promise.resolve(),
     userId: () => "userbot",
     guildIds: () => [guildId],

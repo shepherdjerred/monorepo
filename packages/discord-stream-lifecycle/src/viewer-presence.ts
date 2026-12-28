@@ -2,7 +2,7 @@
  * "Real viewer" filter for Go Live userbots that share voice channels with peer userbots.
  *
  * A userbot looking at its own voice channel cannot rely on `user.bot` to find real humans —
- * peer userbots are authenticated user accounts (via discord.js-selfbot-v13), so `user.bot`
+ * peer userbots are authenticated user accounts (via @shepherdjerred/discord-user-gateway), so `user.bot`
  * is false for them. Without filtering, two userbots in the same channel keep each other
  * "occupied" forever.
  *

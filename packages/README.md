@@ -55,6 +55,7 @@ hold only scoped invariants that agents must keep in context.
 | [discord-plays-pokemon](discord-plays-pokemon/)       | Discord Plays Pokémon — headless emulator + Go-Live stream                      |
 | [discord-plays-web](discord-plays-web/)               | Shared browser code for the Discord Plays web UIs (live feed, input, bootstrap) |
 | [discord-stream-lifecycle](discord-stream-lifecycle/) | XState v5 machines managing Go-Live sessions, userbot pools, and playback       |
+| [discord-user-gateway](discord-user-gateway/)         | Minimal zero-extra-dep Discord Gateway v9 client for voice and Go-Live userbots |
 | [discord-video-stream](discord-video-stream/)         | Maintained fork of `@dank074/discord-video-stream` powering the Go-Live stack   |
 | [streambot](streambot/)                               | Discord video streaming orchestrator with per-guild sessions and token leases   |
 

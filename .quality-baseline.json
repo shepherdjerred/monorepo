@@ -1259,7 +1259,6 @@
       "ignoreDependencies cdktn-cli @ packages/homelab-cdktn": "scripts/generate-bindings.ts runs the CLI by path under Node",
       "ignoreDependencies eslint @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
       "ignoreDependencies eslint-plugin-sonarjs @ packages/oxlint-config": "the S3776 shim resolves its package.json through createRequire",
-      "ignoreDependencies ffmpeg-static @ packages/scout-for-lol/packages/backend": "prism-media loads it with require() for voice playback; the image has no system ffmpeg",
       "ignoreDependencies lighthouse @ packages/toolkit": "spawned through a Node subprocess so its dynamic audit assets stay outside dist/toolkit",
       "ignoreDependencies pyright @ .": "invoked via bunx --no-install pyright from scripts/tools/pyright-check.ts",
       "ignoreDependencies tasknotes-macos @ packages/tasks-for-obsidian": "the iOS archive script runs ../tasknotes-macos/scripts/store-release.ts by path; the dependency orders turbo's graph",

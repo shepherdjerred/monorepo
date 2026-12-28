@@ -2,15 +2,14 @@ import { EventEmitter } from "node:events";
 import { VoiceConnection } from "./voice/VoiceConnection.js";
 import { StreamConnection } from "./voice/StreamConnection.js";
 import { GatewayOpCodes } from "./GatewayOpCodes.js";
-import type {
-  Client,
-  DMChannel,
-  GroupDMChannel,
-  VoiceBasedChannel,
-} from "discord.js-selfbot-v13";
-import type { GatewayEvent, GatewayEventMap } from "./GatewayEvents.js";
+import type { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
+import type { GatewayEventMap } from "./GatewayEvents.js";
 import type { WebRtcConnWrapper } from "./voice/WebRtcWrapper.js";
-import { generateStreamKey, parseStreamKey } from "../utils.js";
+import {
+  generateStreamKey,
+  parseStreamKey,
+  type VoiceChannelLike,
+} from "../utils.js";
 import type { VoiceReceiveObserver } from "./voice/VoiceReceiveObserver.js";
 
 export type VoiceJoinOptions = {
@@ -47,21 +46,23 @@ export function voiceStateAudioFlags(receiveAudio: boolean): {
 
 export class Streamer {
   private _voiceConnection: VoiceConnection | undefined;
-  private _client: Client;
+  private _client: DiscordUserGatewayClient;
   private _gatewayEmitter = new EventEmitter<GatewayEventMap>();
-  private readonly onGatewayEvent = (packet: GatewayEvent): void => {
-    // @ts-expect-error I don't know how to make this work with TypeScript, so whatever
+  private readonly onGatewayEvent = (packet: {
+    readonly t: string;
+    readonly d: unknown;
+  }): void => {
     this._gatewayEmitter.emit(packet.t, packet.d);
   };
 
-  constructor(client: Client) {
+  constructor(client: DiscordUserGatewayClient) {
     this._client = client;
 
     //listen for messages
     this.client.on("raw", this.onGatewayEvent);
   }
 
-  public get client(): Client {
+  public get client(): DiscordUserGatewayClient {
     return this._client;
   }
 
@@ -81,7 +82,7 @@ export class Streamer {
   }
 
   public joinVoiceChannel(
-    channel: DMChannel | GroupDMChannel | VoiceBasedChannel,
+    channel: VoiceChannelLike,
     options: VoiceJoinOptions = {},
   ): Promise<WebRtcConnWrapper> {
     let guildId: string | null = null;
@@ -226,11 +227,18 @@ export class Streamer {
 
   public async setStreamPreview(image: Buffer): Promise<void> {
     if (!this.client.token) throw new Error("Please login :)");
-    if (!this.voiceConnection?.streamConnection?.guildId) return;
+    const streamConnection = this.voiceConnection?.streamConnection;
+    if (!this.voiceConnection || !streamConnection?.guildId) return;
+    const streamKey =
+      streamConnection.streamKey ??
+      generateStreamKey(
+        this.voiceConnection.type,
+        streamConnection.guildId,
+        streamConnection.channelId,
+        streamConnection.botId,
+      );
     const data = `data:image/jpeg;base64,${image.toString("base64")}`;
-    const { guildId } = this.voiceConnection.streamConnection;
-    const server = await this.client.guilds.fetch(guildId);
-    await server.members.me?.voice.postPreview(data);
+    await this.client.postStreamPreview(streamKey, data);
   }
 
   public stopStream(): void {

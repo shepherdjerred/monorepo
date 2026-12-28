@@ -1,0 +1,337 @@
+import { GatewaySessionState } from "./dispatch.ts";
+import { GatewayEventHub, type GatewayEventListenerMap } from "./events.ts";
+import { GatewayTransport } from "./gateway.ts";
+import {
+  DEFAULT_GATEWAY_URL,
+  DEFAULT_RECONNECT_DELAY_MS,
+  DISCORD_API_BASE_URL,
+  GATEWAY_OPCODES,
+  HelloDataSchema,
+  InvalidSessionDataSchema,
+  NON_RESUMABLE_CLOSE_CODES,
+  RESUMABLE_CLOSE_CODE,
+  buildIdentifyPayload,
+  buildResumePayload,
+  buildResumeUrl,
+  parseGatewayPayload,
+  type GatewayClientOptions,
+  type GatewayFetchLike,
+  type GatewayPayload,
+  type GatewayUser,
+  type GatewayWsBroadcastPayload,
+  type GuildCacheView,
+  type ShardDisconnectEvent,
+} from "./protocol.ts";
+import { postStreamPreview } from "./rest.ts";
+
+type PendingLogin = {
+  readonly resolve: (token: string) => void;
+  readonly reject: (error: Error) => void;
+};
+
+/**
+ * Minimal Discord Gateway v9 client for user accounts (voice + Go-Live).
+ * Uses native `WebSocket`, native `fetch`, and `zod` with zero other runtime deps.
+ */
+export class DiscordUserGatewayClient {
+  private readonly events = new GatewayEventHub();
+  private readonly state = new GatewaySessionState();
+  private readonly gatewayUrl: string;
+  private readonly apiBaseUrl: string;
+  private readonly fetchImpl: GatewayFetchLike | undefined;
+  private readonly transport: GatewayTransport;
+
+  private pendingLogin: PendingLogin | null = null;
+  private activeToken: string | null = null;
+  private shouldResume = false;
+  private destroyed = false;
+  private invalidated = false;
+
+  readonly ws: {
+    readonly broadcast: (payload: GatewayWsBroadcastPayload) => void;
+  };
+  readonly guilds: { readonly cache: GuildCacheView };
+
+  constructor(options: GatewayClientOptions = {}) {
+    this.gatewayUrl = options.gatewayUrl ?? DEFAULT_GATEWAY_URL;
+    this.apiBaseUrl = options.apiBaseUrl ?? DISCORD_API_BASE_URL;
+    this.fetchImpl = options.fetchImpl;
+    this.transport = new GatewayTransport({
+      createWebSocket: options.createWebSocket ?? ((url) => new WebSocket(url)),
+      reconnectDelayMs: options.reconnectDelayMs ?? DEFAULT_RECONNECT_DELAY_MS,
+      getSequence: () => this.state.lastSequence,
+      onMessage: (raw) => {
+        this.handleRawMessage(raw);
+      },
+      onClose: (event) => {
+        this.handleSocketClose(event);
+      },
+      onError: (error) => {
+        this.events.emitError(error);
+      },
+      onZombie: () => {
+        this.triggerResumeReconnect("Heartbeat ACK timed out");
+      },
+    });
+    this.ws = {
+      broadcast: (payload) => {
+        this.sendOpcode(payload.op, payload.d);
+      },
+    };
+    this.guilds = { cache: this.state.createGuildCacheView() };
+  }
+
+  get user(): GatewayUser | null {
+    return this.state.user;
+  }
+
+  get token(): string | null {
+    return this.activeToken;
+  }
+
+  guildIds(): readonly string[] {
+    return this.state.guildIds();
+  }
+
+  on<K extends keyof GatewayEventListenerMap>(
+    event: K,
+    listener: GatewayEventListenerMap[K],
+  ): this {
+    this.events.on(event, listener);
+    return this;
+  }
+
+  once<K extends keyof GatewayEventListenerMap>(
+    event: K,
+    listener: GatewayEventListenerMap[K],
+  ): this {
+    this.events.once(event, listener);
+    return this;
+  }
+
+  off<K extends keyof GatewayEventListenerMap>(
+    event: K,
+    listener: GatewayEventListenerMap[K],
+  ): this {
+    this.events.off(event, listener);
+    return this;
+  }
+
+  listenerCount(event: keyof GatewayEventListenerMap): number {
+    return this.events.listenerCount(event);
+  }
+
+  sendOpcode(op: number, d: unknown): void {
+    this.transport.sendJson({ op, d });
+  }
+
+  async postStreamPreview(
+    streamKey: string,
+    thumbnailDataUrl: string,
+  ): Promise<void> {
+    if (this.activeToken === null) {
+      throw new Error("Discord gateway client is not logged in");
+    }
+    await postStreamPreview({
+      token: this.activeToken,
+      streamKey,
+      thumbnailDataUrl,
+      apiBaseUrl: this.apiBaseUrl,
+      ...(this.fetchImpl === undefined ? {} : { fetchImpl: this.fetchImpl }),
+    });
+  }
+
+  login(token: string): Promise<string> {
+    if (token.trim().length === 0) {
+      return Promise.reject(
+        new Error("Discord gateway token must not be empty"),
+      );
+    }
+    this.transport.stop(1000, "Restarting login");
+    this.state.resetAll();
+    this.shouldResume = false;
+    this.destroyed = false;
+    this.invalidated = false;
+    this.activeToken = token;
+    return new Promise<string>((resolve, reject) => {
+      this.pendingLogin = { resolve, reject };
+      this.connect(this.gatewayUrl);
+    });
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.transport.stop(1000, "Client destroyed");
+    this.rejectPendingLogin(new Error("Discord gateway client destroyed"));
+    this.events.clear();
+  }
+
+  private connect(url: string): void {
+    if (this.destroyed || this.invalidated) return;
+    this.transport.connect(url);
+  }
+
+  private handleRawMessage(raw: string): void {
+    let payload: GatewayPayload;
+    try {
+      payload = parseGatewayPayload(raw);
+    } catch (error) {
+      this.events.emitError(
+        error instanceof Error
+          ? error
+          : new Error("Failed to parse gateway payload", { cause: error }),
+      );
+      return;
+    }
+    if (typeof payload.s === "number") this.state.lastSequence = payload.s;
+    this.routeOpcode(payload);
+  }
+
+  private routeOpcode(payload: GatewayPayload): void {
+    switch (payload.op) {
+      case GATEWAY_OPCODES.HELLO: {
+        this.handleHello(payload.d);
+        break;
+      }
+      case GATEWAY_OPCODES.HEARTBEAT: {
+        this.transport.heartbeat.sendImmediate();
+        break;
+      }
+      case GATEWAY_OPCODES.HEARTBEAT_ACK: {
+        this.transport.heartbeat.acknowledge();
+        break;
+      }
+      case GATEWAY_OPCODES.DISPATCH: {
+        this.handleDispatch(payload);
+        break;
+      }
+      case GATEWAY_OPCODES.RECONNECT: {
+        this.triggerResumeReconnect("Gateway requested reconnect");
+        break;
+      }
+      case GATEWAY_OPCODES.INVALID_SESSION: {
+        this.handleInvalidSession(payload.d);
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+  }
+
+  private handleHello(data: unknown): void {
+    const parsed = HelloDataSchema.safeParse(data);
+    if (!parsed.success) {
+      this.events.emitError(
+        new Error(`Invalid HELLO payload: ${parsed.error.message}`),
+      );
+      return;
+    }
+    this.transport.heartbeat.start(parsed.data.heartbeat_interval);
+    if (this.activeToken === null) return;
+    const handshake =
+      this.shouldResume && this.state.sessionId !== null
+        ? buildResumePayload({
+            token: this.activeToken,
+            sessionId: this.state.sessionId,
+            seq: this.state.lastSequence,
+          })
+        : buildIdentifyPayload(this.activeToken);
+    this.transport.sendJson(handshake);
+  }
+
+  private handleDispatch(payload: GatewayPayload): void {
+    const eventName = payload.t;
+    if (typeof eventName !== "string") return;
+    switch (eventName) {
+      case "READY": {
+        const result = this.state.applyReady(payload.d);
+        if (!result.ok) {
+          this.events.emitError(result.error);
+          return;
+        }
+        this.shouldResume = false;
+        this.events.emitReady();
+        this.resolvePendingLogin();
+        break;
+      }
+      case "GUILD_CREATE": {
+        this.state.applyGuildCreate(payload.d);
+        break;
+      }
+      case "GUILD_DELETE": {
+        this.state.applyGuildDelete(payload.d);
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+    this.events.emitRaw({
+      t: eventName,
+      d: payload.d,
+      s: this.state.lastSequence,
+    });
+  }
+
+  private handleInvalidSession(data: unknown): void {
+    const parsed = InvalidSessionDataSchema.safeParse(data);
+    if (parsed.success && parsed.data && this.state.sessionId !== null) {
+      this.triggerResumeReconnect("Resumable INVALID_SESSION");
+      return;
+    }
+    this.invalidateSession("Discord gateway session invalidated");
+  }
+
+  private handleSocketClose(event: ShardDisconnectEvent): void {
+    this.events.emitShardDisconnect(event);
+    if (this.destroyed || this.invalidated) return;
+    if (NON_RESUMABLE_CLOSE_CODES.has(event.code)) {
+      this.invalidateSession(
+        `Discord gateway closed with non-resumable code ${String(event.code)}`,
+      );
+      return;
+    }
+    this.shouldResume = this.state.sessionId !== null;
+    this.scheduleReconnect();
+  }
+
+  private triggerResumeReconnect(reason: string): void {
+    this.shouldResume = this.state.sessionId !== null;
+    this.transport.stop(RESUMABLE_CLOSE_CODE, reason);
+    this.scheduleReconnect();
+  }
+
+  private scheduleReconnect(): void {
+    if (this.destroyed || this.invalidated) return;
+    const targetUrl = this.shouldResume
+      ? buildResumeUrl(this.state.resumeGatewayUrl, this.gatewayUrl)
+      : this.gatewayUrl;
+    this.transport.scheduleReconnect(() => {
+      this.connect(targetUrl);
+    });
+  }
+
+  private invalidateSession(message: string): void {
+    this.invalidated = true;
+    this.transport.stop(1000, "Session invalidated");
+    this.state.clearSession();
+    this.shouldResume = false;
+    this.events.emitInvalidated();
+    this.rejectPendingLogin(new Error(message));
+  }
+
+  private resolvePendingLogin(): void {
+    if (this.pendingLogin === null || this.activeToken === null) return;
+    const { resolve } = this.pendingLogin;
+    this.pendingLogin = null;
+    resolve(this.activeToken);
+  }
+
+  private rejectPendingLogin(error: Error): void {
+    if (this.pendingLogin === null) return;
+    const { reject } = this.pendingLogin;
+    this.pendingLogin = null;
+    reject(error);
+  }
+}

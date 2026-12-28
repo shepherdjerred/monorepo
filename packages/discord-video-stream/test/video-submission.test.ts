@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { Streamer } from "../src/client/Streamer.js";
 import { VoiceConnection } from "../src/client/voice/VoiceConnection.js";
 
 describe("video submission observations", () => {
   test("distinguishes skipped submissions, async native queuing and throwing sends", () => {
-    const client = new Client();
+    const client = new DiscordUserGatewayClient();
     const streamer = new Streamer(client);
     const voice = new VoiceConnection(streamer, "guild", "bot", "channel", () => {});
     const wrapper = voice.webRtcConn;

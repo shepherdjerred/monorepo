@@ -10,7 +10,7 @@ import {
   VoiceConnection,
   type GoLiveTransition,
 } from "@shepherdjerred/discord-video-stream";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { audioProcessingFlags } from "@shepherdjerred/streambot/config/media-features.ts";
 import {
@@ -80,7 +80,7 @@ const wide = clip("wide.mp4", "1920x1080");
 const scope = clip("scope.mp4", "1920x804");
 
 // The production types, constructed without logging in; the wire is a recorder.
-const client = new Client();
+const client = new DiscordUserGatewayClient();
 const streamer = new Streamer(client);
 function noNetwork() {
   // Never opens a Discord connection.

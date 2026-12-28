@@ -2,18 +2,14 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import ffmpegPath from "ffmpeg-static";
+import { resolveSystemFfmpeg } from "./fixtures/system-ffmpeg.ts";
 import { Decoder, Demuxer, FilterAPI } from "node-av";
 
 let fixtureDirectory = "";
 let fixturePath = "";
 
 beforeAll(async () => {
-  if (ffmpegPath === null) {
-    throw new Error(
-      `ffmpeg-static does not provide a binary for ${process.platform}/${process.arch}`,
-    );
-  }
+  const ffmpegPath = resolveSystemFfmpeg();
 
   fixtureDirectory = await mkdtemp(
     path.join(tmpdir(), "discord-video-stream-node-av-"),

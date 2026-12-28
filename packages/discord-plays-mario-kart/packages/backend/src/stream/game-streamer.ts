@@ -1,4 +1,4 @@
-import type { Client } from "discord.js-selfbot-v13";
+import type { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import type { Readable } from "node:stream";
 import {
   prepareStream,
@@ -33,11 +33,12 @@ import { logger } from "#src/logger.ts";
 
 export type GameStreamerOptions = {
   /**
-   * Pre-built, already-logged-in `discord.js-selfbot-v13` client (typically supplied
-   * by the userbot pool). The streamer drives voice/video through this client and
-   * does not own its lifecycle — callers manage login/destroy.
+   * Pre-built, already-logged-in `@shepherdjerred/discord-user-gateway` client
+   * (typically supplied by the userbot pool). The streamer drives voice/video
+   * through this client and does not own its lifecycle — callers manage
+   * login/destroy.
    */
-  selfbotClient: Client;
+  selfbotClient: DiscordUserGatewayClient;
   guildId: string;
   channelId: string;
   /** Static game key when this streamer is reused by another runtime. */

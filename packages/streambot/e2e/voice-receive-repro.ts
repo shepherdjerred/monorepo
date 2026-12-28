@@ -19,7 +19,7 @@
  * Run: bun run e2e/voice-receive-repro.ts
  */
 import path from "node:path";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { Streamer } from "@shepherdjerred/discord-video-stream";
 import type {
   VoiceReceiveObserver,
@@ -48,15 +48,12 @@ const FIXTURE = path.resolve(
 );
 const WINDOW_SECONDS = Number(Bun.env["REPRO_SECONDS"] ?? "20");
 
-async function login(token: string, label: string): Promise<Client> {
-  const client = new Client();
-  const ready = new Promise<void>((resolve) => {
-    client.once("ready", () => {
-      resolve();
-    });
-  });
+async function login(
+  token: string,
+  label: string,
+): Promise<DiscordUserGatewayClient> {
+  const client = new DiscordUserGatewayClient();
   await client.login(token);
-  await ready;
   process.stdout.write(
     `[${label}] logged in as ${client.user?.username ?? "?"}\n`,
   );

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { Audio, Video, PeerConnection } from "@lng2004/node-datachannel";
-import { Client } from "discord.js-selfbot-v13";
+import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
 import { Streamer } from "../src/client/Streamer.js";
 import { VoiceConnection } from "../src/client/voice/VoiceConnection.js";
 import { CodecPayloadType } from "../src/client/voice/CodecPayloadType.js";
@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 function connection() {
-  const client = new Client();
+  const client = new DiscordUserGatewayClient();
   const streamer = new Streamer(client);
   const voice = new VoiceConnection(streamer, "guild", "user", "channel", () => {});
   voice["_webRtcParams"] = {
