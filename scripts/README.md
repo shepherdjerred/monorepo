@@ -150,6 +150,16 @@ and catalog stages. The CDK8s test `feature-flag-environments.test.ts` checks
 that chart consumers select the expected deployments. Editing either test
 alone runs just that test.
 
+Changes to the managed flag inventory, its reader, retired declarations,
+generated keys or key generator run `managed-flag-inventory.test.ts`. When
+adding a namespace, update the expected names and generated keys together.
+
+In Storm Stats, edits to the server schema, batch ingestion or connection
+reports run `new-player-journey.test.ts`. It ingests events into a fresh
+SQLite database. In Herdr, edits to `my-spaces/main.js` or `my-spaces/git.js`
+run `herdr-exhausted.test.ts`. Git versions differ in how they report a
+missing upstream, so a multi-PR train repeats this check with its own Git.
+
 Changes to the version catalog, `renovate.json` or the Renovate pin tests
 check that the update rules still match the catalog and that exceptions for
 unmanaged versions are explicit. These tests share the image tests' runner

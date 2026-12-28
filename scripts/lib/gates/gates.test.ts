@@ -328,12 +328,79 @@ describe("flag deployment contract", () => {
     );
   });
 
-  test("ignores unrelated flag inventory and generated schemas", () => {
+  test("keeps inventory changes separate from deployment checks", () => {
+    const inventory = "packages/feature-flags/src/managed-flag-inventory.json";
+    const reader = "packages/feature-flags/src/managed-flag-inventory.test.ts";
+    expect(contractTestsFor([inventory])).toEqual([reader]);
+    expect(contractTestsFor([inventory, source])).toEqual([
+      contract,
+      reader,
+      environments,
+    ]);
+  });
+
+  test("ignores generated schemas and unrelated chart sources", () => {
     expect(
       contractTestsFor([
-        "packages/feature-flags/src/managed-flag-inventory.json",
+        "packages/feature-flags/src/managed-flag-inventory.schema.json",
         "packages/feature-flags/src/flag-value-schemas.generated.json",
         `${cdk}/src/resources/flags/index.ts`,
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("managed flag, Storm Stats and Herdr contracts", () => {
+  const vitest =
+    "--no-install --bun vitest --config ../../vitest.config.ts run";
+  const spaces = "private_dot_config/herdr-app/mods/my-spaces";
+
+  test.each([
+    [
+      "packages/feature-flags",
+      "src/managed-flag-inventory.test.ts",
+      "run test",
+      [
+        "src/managed-flag-inventory.json",
+        "src/managed-flag-inventory.ts",
+        "src/retired-flag-declarations.ts",
+        "src/managed-flag-keys.generated.ts",
+        "scripts/generate-flag-types.ts",
+      ],
+    ],
+    [
+      "packages/storm-stats",
+      "src/server/new-player-journey.test.ts",
+      vitest,
+      [
+        "src/server/schema.ts",
+        "src/server/ingest/batch.ts",
+        "src/server/connection/reports.ts",
+      ],
+    ],
+    [
+      "packages/dotfiles",
+      "scripts/herdr-exhausted.test.ts",
+      vitest,
+      [`${spaces}/git.js`, `${spaces}/main.js`],
+    ],
+  ] as const)("runs only the named test in %s", (cwd, file, runner, inputs) => {
+    const contract = `${cwd}/${file}`;
+    const paths = [file, ...inputs].map((input) => `${cwd}/${input}`);
+    for (const changed of paths)
+      expect(contractTestsFor([changed])).toEqual([contract]);
+    expect(contractTestsFor(paths)).toEqual([contract]);
+    expect(contractFix(contract)).toBe(`cd ${cwd} && bun ${runner} ${file}`);
+  });
+
+  test("ignores adjacent files and matching names outside each workspace", () => {
+    expect(
+      contractTestsFor([
+        "packages/other/src/managed-flag-inventory.json",
+        "packages/storm-stats/src/server/connection/reports.test.ts",
+        "packages/other/src/server/ingest/batch.ts",
+        `packages/dotfiles/${spaces}/initiator.js`,
+        "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js",
       ]),
     ).toEqual([]);
   });
