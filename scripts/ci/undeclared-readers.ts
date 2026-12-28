@@ -21,6 +21,11 @@ export const UNDECLARED_READERS: readonly {
     readers: [EVERY_WORKSPACE],
   },
   {
+    // The shared Prisma prerequisite checks the engines installed from the lockfile.
+    input: "bun.lock",
+    readers: ["@shepherdjerred/root-scripts"],
+  },
+  {
     // The shared theme's title consistency test reads player pages. The docs
     // already depend on the theme, so the reverse edge would create a cycle.
     input: "packages/ts-mc-docs/src/content/docs/",

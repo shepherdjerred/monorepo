@@ -28,7 +28,12 @@ test("theme test hashes follow their external docs and inherited CI runner", asy
       ],
       {
         cwd: fixture,
-        env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" },
+        // This temporary repository has no local native binary for the broker.
+        env: {
+          ...Bun.env,
+          TURBO_BINARY_PATH: undefined,
+          TURBO_TELEMETRY_DISABLED: "1",
+        },
         windowsHide: true,
       },
     );
@@ -54,7 +59,21 @@ test("theme test hashes follow their external docs and inherited CI runner", asy
         name: "theme-input-fixture",
         private: true,
         packageManager: `bun@${Bun.version}`,
-        workspaces: ["packages/*"],
+        workspaces: ["packages/*", "scripts"],
+      }),
+    );
+    await Bun.write(
+      path.join(fixture, "scripts/package.json"),
+      JSON.stringify({
+        name: "@shepherdjerred/root-scripts",
+        scripts: { "ensure-prisma-engines": "true" },
+      }),
+    );
+    await Bun.write(
+      path.join(fixture, "scripts/turbo.json"),
+      JSON.stringify({
+        extends: ["//"],
+        tasks: { "ensure-prisma-engines": { cache: false } },
       }),
     );
     await Bun.write(

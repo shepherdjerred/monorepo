@@ -153,7 +153,10 @@ async function fixture() {
     path.join(root, "scripts/package.json"),
     JSON.stringify({
       name: "@shepherdjerred/root-scripts",
-      scripts: { test: "true" },
+      scripts: {
+        test: "true",
+        "ensure-prisma-engines": "bun tools/ensure-prisma-engines.ts",
+      },
       dependencies: {
         "@shepherdjerred/version-catalog": "workspace:*",
         "@shepherdjerred/s3-signed-request": "workspace:*",
@@ -201,6 +204,7 @@ async function fixture() {
     "packages/version-catalog/src/image-registry.ts",
     "ci/scripts/images/image-targets.ts",
     "scripts/ci/publish-delivery.ts",
+    "scripts/tools/ensure-prisma-engines.ts",
   ])
     await Bun.write(
       path.join(root, file),
@@ -232,7 +236,12 @@ function turbo(root: string, mode: "dry" | "run" = "dry") {
     ],
     {
       cwd: root,
-      env: { ...Bun.env, TURBO_TELEMETRY_DISABLED: "1" },
+      // This temporary repository has no local native binary for the broker.
+      env: {
+        ...Bun.env,
+        TURBO_BINARY_PATH: undefined,
+        TURBO_TELEMETRY_DISABLED: "1",
+      },
       windowsHide: true,
     },
   );
@@ -288,6 +297,56 @@ test("exported helpers and their exact artifact ownership inputs invalidate the 
     await rm(root, { recursive: true, force: true });
   }
   // Hashes the fixture with seven Turbo runs, which a loaded runner can stretch past 5 s.
+}, 30_000);
+
+test("root commands leave generator consumers warm while the Prisma prerequisite still runs", async () => {
+  const root = await fixture();
+  try {
+    const manifest = path.join(root, "package.json");
+    const config = path.join(root, "turbo.json");
+    const engine = path.join(root, "scripts/tools/ensure-prisma-engines.ts");
+    const lock = path.join(root, "bun.lock");
+    const lockfile = JSON.stringify({
+      lockfileVersion: 1,
+      workspaces: {},
+      packages: {},
+    });
+    await Bun.write(lock, lockfile);
+    // A cache hit replays stdout. Count actual executions on disk instead.
+    const runs = Bun.file(path.join(root, "engine-runs"));
+    await Bun.write(
+      engine,
+      'import { appendFileSync } from "node:fs"; appendFileSync(new URL("../../engine-runs", import.meta.url), "x");\n',
+    );
+    turbo(root, "run");
+    expect(await runs.text()).toBe("x");
+    const pkg = z
+      .looseObject({ name: z.string() })
+      .parse(await Bun.file(manifest).json());
+    await Bun.write(
+      manifest,
+      JSON.stringify({ ...pkg, scripts: { "check:other": "true" } }),
+    );
+    await Bun.write(
+      config,
+      (await Bun.file(config).text()) + "\n// unrelated root policy\n",
+    );
+    const second = turbo(root, "run");
+    expect(second).toContain("consumer:test: cache hit");
+    expect(await runs.text()).toBe("xx");
+    const key = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+    let before = hashes(root);
+    expect(before[key]).toBeDefined();
+    for (const file of [engine, lock]) {
+      await Bun.write(file, (await Bun.file(file).text()) + "\n");
+      const after = hashes(root);
+      expect(after[key]).not.toBe(before[key]);
+      expect(after["consumer#test"]).not.toBe(before["consumer#test"]);
+      before = after;
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }, 30_000);
 
 test("metadata-only changes produce an actual consumer cache hit and restore its output", async () => {
