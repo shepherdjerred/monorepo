@@ -112,8 +112,8 @@ directory = "/"
 is_incremental = false
 s3_force_path_style = true
 # Always 16 MiB parts, not the source's chunk size: objects up to 156 GiB,
-# with at most 2 parts (32 MiB) buffered per object across 8 concurrent objects
-# (256 MiB total upload buffer ceiling).
+# with at most 2 parts (32 MiB) buffered per object across 12 concurrent objects
+# (384 MiB total upload buffer ceiling).
 keep_part_size = false
 uploader_part_size = 16
 uploader_max_upload_parts = 10000
@@ -128,7 +128,7 @@ const FILER_GRPC_PORT = 18_888;
 const VOLUME_HTTP_PORT = 8080;
 
 /** Objects `filer.backup` copies at once (`-concurrency`; upstream default 32). */
-export const SEAWEEDFS_BACKUP_CONCURRENCY = 8;
+export const SEAWEEDFS_BACKUP_CONCURRENCY = 12;
 
 /**
  * Runs before `weed filer.backup`, in the same container so it also runs when
@@ -262,13 +262,11 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
       WEED_SINK_S3_AWS_SECRET_ACCESS_KEY: EnvValue.fromValue("loopback"),
     },
     securityContext: restrictedContainer(1000),
-    // TLS and request signing for every object make the copy CPU-bound. Upload
-    // buffers bound memory: four objects at once, each with up to four 16 MiB
-    // parts in flight, is about 256 MiB. With the upstream default of 32
-    // objects and 64 MiB parts the bound was 8 GiB, and a replay of a month
-    // of changes OOMed at the 2 GiB limit within seconds of every start. The
-    // request is the 14d p95 RSS to 2026-11-08 (0.37Gi); the admission
-    // webhook scales live requests by its overcommit annotation.
+    // Twelve concurrent objects with two 16 MiB parts each can buffer up to
+    // 384 MiB within the 2 GiB limit. The old defaults allowed an 8 GiB buffer
+    // budget, and a replay of a month of changes OOMed at the 2 GiB limit. The
+    // memory request is based on the 14-day p95 RSS through 2026-11-08 (0.37 GiB).
+    // The admission webhook scales live requests by its overcommit annotation.
     resources: {
       cpu: { request: Cpu.millis(500), limit: Cpu.millis(4000) },
       memory: { request: Size.mebibytes(384), limit: Size.mebibytes(2048) },
@@ -285,11 +283,10 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
   deployment.addVolume(tmp);
   container.mount("/tmp", tmp);
 
-  // Starts before filer.backup and runs until it stops. Its buffers: parts
-  // arriving out of order (at most the sink's 2 x 16 MiB per object) and
-  // the S3 backend's 2 x 16 MiB chunks per object, for 8 objects at once
-  // (512 MiB worst-case ceiling), bounded below the 2 GiB limit by GOMEMLIMIT
-  // and `--use-mmap`.
+  // Starts before filer.backup and runs until it stops. Out-of-order parts and
+  // S3 backend chunks can each buffer up to two 16 MiB parts per object, for
+  // 768 MiB across 12 objects. The sidecar runs with a 2 GiB memory limit,
+  // GOMEMLIMIT for the Go runtime, and `--use-mmap` for upload buffers.
   deployment.addInitContainer({
     name: "encrypt",
     image: `rclone/rclone:${versions["rclone/rclone"]}`,

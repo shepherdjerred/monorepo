@@ -323,7 +323,7 @@ describe("SeaweedFS backup pod", () => {
       SEAWEEDFS_BACKUP_CONCURRENCY *
       sinkSetting("uploader_concurrency") *
       sinkSetting("uploader_part_size");
-    expect(bufferedMiB).toBe(256);
+    expect(bufferedMiB).toBe(384);
     expect(container?.resources.limits.memory).toBe("2048Mi");
     expect(bufferedMiB * 4).toBeLessThanOrEqual(2048);
   });
