@@ -197,7 +197,7 @@
       "description": "Update the structured homelab version catalog",
       "managerFilePatterns": ["packages/version-catalog/src/catalog.json"],
       "matchStrings": [
-        "\"name\":\\s*\"(?<depName>[^\"]+)\",[\\s\\S]{0,240}?\"management\":\\s*\\{\\s*\"managed\":\\s*true,\\s*\"datasource\":\\s*\"(?<datasource>[^\"]+)\"(?:,\\s*\"registryUrl\":\\s*\"(?<registryUrl>[^\"]+)\")?,\\s*\"versioning\":\\s*\"(?<versioning>[^\"]+)\"(?:,\\s*\"packageName\":\\s*\"(?<packageName>[^\"]+)\")?\\s*\\},\\s*\"value\":\\s*\"(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
+        "\"name\":\\s*\"(?<depName>[^\"]+)\",[\\s\\S]{0,240}?\"management\":\\s*\\{\\s*\"managed\":\\s*true,\\s*\"datasource\":\\s*\"(?<datasource>[^\"]+)\"(?:,\\s*\"registryUrl\":\\s*\"(?<registryUrl>[^\"]+)\")?,\\s*\"versioning\":\\s*\"(?<versioning>[^\"]+)\"(?:,\\s*\"packageName\":\\s*\"(?<packageName>[^\"]+)\")?\\s*\\},\\s*\"value\":\\s*\"(?<currentValue>[^\"@]+)(?:@(?<currentDigest>(?:sha256:[a-f0-9]{64}|[a-f0-9]{40})))?\""
       ]
     },
     {
@@ -679,6 +679,202 @@
       "groupName": "seaweedfs"
     },
     {
+      "description": "Keep 1Password Connect chart and its operator/connect-api/connect-sync sub-images moving together",
+      "matchPackageNames": [
+        "connect",
+        "1password/connect-api",
+        "1password/connect-sync",
+        "1password/onepassword-operator"
+      ],
+      "groupName": "1password-connect"
+    },
+    {
+      "description": "Keep Argo CD chart and its pinned sub-images moving together",
+      "matchPackageNames": [
+        "argo-cd",
+        "argoproj/argo-helm/argo-cd",
+        "argoproj/argocd",
+        "dexidp/dex",
+        "library/redis",
+        "oliver006/redis_exporter"
+      ],
+      "groupName": "argo-cd"
+    },
+    {
+      "description": "Keep cert-manager chart and its 5 sub-images moving together",
+      "matchPackageNames": [
+        "cert-manager",
+        "jetstack/charts/cert-manager",
+        "jetstack/cert-manager-controller",
+        "jetstack/cert-manager-webhook",
+        "jetstack/cert-manager-cainjector",
+        "jetstack/cert-manager-startupapicheck",
+        "jetstack/cert-manager-acmesolver"
+      ],
+      "groupName": "cert-manager"
+    },
+    {
+      "description": "Keep trust-manager chart and its image moving together",
+      "matchPackageNames": [
+        "trust-manager",
+        "jetstack/charts/trust-manager",
+        "jetstack/trust-manager"
+      ],
+      "groupName": "trust-manager"
+    },
+    {
+      "description": "Keep Intel Device Plugins charts and images moving together",
+      "matchPackageNames": [
+        "intel-device-plugins-operator",
+        "intel-device-plugins-gpu",
+        "intel/intel-deviceplugin-operator",
+        "intel/intel-gpu-plugin"
+      ],
+      "groupName": "intel-device-plugins"
+    },
+    {
+      "description": "Keep node-feature-discovery chart and image moving together",
+      "matchPackageNames": [
+        "node-feature-discovery",
+        "nfd/charts/node-feature-discovery",
+        "nfd/node-feature-discovery"
+      ],
+      "groupName": "node-feature-discovery"
+    },
+    {
+      "description": "Keep kube-prometheus-stack chart and its pinned sub-images moving together",
+      "matchPackageNames": [
+        "kube-prometheus-stack",
+        "prometheus-community/charts/kube-prometheus-stack",
+        "prometheus-operator/prometheus-operator",
+        "prometheus-operator/prometheus-config-reloader",
+        "jkroepke/kube-webhook-certgen",
+        "prometheus/prometheus",
+        "prometheus/alertmanager",
+        "prometheus/node-exporter",
+        "kube-state-metrics/kube-state-metrics",
+        "quay.io/kiwigrid/k8s-sidecar",
+        "grafana/init-chown-busybox",
+        "grafana/grafana",
+        "grafana/grafana-image-renderer"
+      ],
+      "groupName": "kube-prometheus-stack"
+    },
+    {
+      "description": "Keep prometheus-adapter chart and image moving together",
+      "matchPackageNames": [
+        "prometheus-adapter",
+        "prometheus-community/charts/prometheus-adapter",
+        "prometheus-adapter/prometheus-adapter"
+      ],
+      "groupName": "prometheus-adapter"
+    },
+    {
+      "description": "Keep prometheus-blackbox-exporter chart and image moving together",
+      "matchPackageNames": [
+        "prometheus-blackbox-exporter",
+        "prometheus-community/charts/prometheus-blackbox-exporter",
+        "prometheus/blackbox-exporter"
+      ],
+      "groupName": "prometheus-blackbox-exporter"
+    },
+    {
+      "description": "Keep tailscale-operator chart and its operator/proxy images moving together",
+      "matchPackageNames": [
+        "tailscale-operator",
+        "tailscale/k8s-operator",
+        "tailscale/tailscale"
+      ],
+      "groupName": "tailscale-operator"
+    },
+    {
+      "description": "Keep Loki chart and its pinned sub-images moving together",
+      "matchPackageNames": [
+        "loki",
+        "grafana/helm-charts/loki",
+        "grafana/loki",
+        "grafana/loki-canary",
+        "kiwigrid/k8s-sidecar",
+        "nginxinc/nginx-unprivileged",
+        "library/memcached",
+        "prom/memcached-exporter"
+      ],
+      "groupName": "loki"
+    },
+    {
+      "description": "Keep Promtail chart and image moving together",
+      "matchPackageNames": [
+        "promtail",
+        "grafana/helm-charts/promtail",
+        "grafana/promtail"
+      ],
+      "groupName": "promtail"
+    },
+    {
+      "description": "Keep Tempo chart and image moving together",
+      "matchPackageNames": [
+        "tempo",
+        "grafana-community/helm-charts/tempo",
+        "grafana/tempo"
+      ],
+      "groupName": "tempo"
+    },
+    {
+      "description": "Keep Pyroscope chart and image moving together",
+      "matchPackageNames": [
+        "pyroscope",
+        "grafana/helm-charts/pyroscope",
+        "grafana/pyroscope"
+      ],
+      "groupName": "pyroscope"
+    },
+    {
+      "description": "Keep Alloy chart and image moving together",
+      "matchPackageNames": [
+        "alloy",
+        "grafana/helm-charts/alloy",
+        "grafana/alloy"
+      ],
+      "groupName": "alloy"
+    },
+    {
+      "description": "Keep OpenEBS chart and its localpv/CSI sub-images moving together",
+      "matchPackageNames": [
+        "openebs",
+        "openebs/provisioner-localpv",
+        "openebs/linux-utils",
+        "sig-storage/csi-node-driver-registrar",
+        "sig-storage/csi-provisioner",
+        "sig-storage/csi-resizer",
+        "sig-storage/csi-snapshotter",
+        "sig-storage/snapshot-controller"
+      ],
+      "groupName": "openebs"
+    },
+    {
+      "description": "Keep Kueue chart and controller image moving together",
+      "matchPackageNames": ["kueue", "kueue/charts/kueue", "kueue/kueue"],
+      "groupName": "kueue"
+    },
+    {
+      "description": "Keep Velero chart and server/plugin images moving together",
+      "matchPackageNames": [
+        "velero",
+        "velero/velero",
+        "velero/velero-plugin-for-aws"
+      ],
+      "groupName": "velero"
+    },
+    {
+      "description": "Keep Zalando postgres-operator chart and operator/Spilo images moving together",
+      "matchPackageNames": [
+        "postgres-operator",
+        "zalando/postgres-operator",
+        "zalando/spilo-18"
+      ],
+      "groupName": "postgres-operator"
+    },
+    {
       "description": "gpui-kit pins its pre-1.0 GPUI snapshot (the gpui-pre crates) to an exact version and ships weekly, so Scout Desktop pins both exactly and bumps them together in one PR, never automerged. Each upgrade is its own PR and is re-checked on Windows before it merges (packages/scout-for-lol/packages/desktop/README.md).",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["gpui-kit", "/^gpui-pre/"],
@@ -997,8 +1193,8 @@
     },
     {
       "description": "The argo-cd Helm chart is chart-versioned while .mise.toml and packages/temporal/Dockerfile pin the Argo CD appVersion, so Renovate cannot group them directly.",
-      "matchDatasources": ["helm"],
-      "matchPackageNames": ["argo-cd"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["argo-cd", "argoproj/argo-helm/argo-cd"],
       "prBodyNotes": [
         "**CLI companion pins.** Check the `argo-cd` chart's `appVersion` for {{{newValue}}} and align `argocd` in `.mise.toml` plus `ARGOCD_CLI_VERSION` in `packages/temporal/Dockerfile` (`bun scripts/checks/deps/check-toolchain-version-sync.ts` enforces that the two CLI pins match)."
       ]

@@ -141,11 +141,14 @@ export type ApplicationBody = z.infer<typeof ApplicationBodySchema>;
  *   prefixes its own repository.
  * - `selected-digest`: `selected@<digest>`, for a tag whose version string
  *   carries no meaning (openebs's zfs-driver plugin).
+ * - `digest`: `<digest>`, for a `.digest` or `.sha` path whose chart passes
+ *   the `sha256:...` digest separately from repository and tag.
  */
 export const ArtifactParameterFormatSchema = z.enum([
   "reference",
   "tag-digest",
   "selected-digest",
+  "digest",
 ]);
 export type ArtifactParameterFormat = z.infer<
   typeof ArtifactParameterFormatSchema
@@ -203,14 +206,10 @@ export function renderArtifactParameter(
   format: ArtifactParameterFormat,
   artifact: { uri: string; version: string; digest: string },
 ): string {
-  switch (format) {
-    case "reference":
-      return `${artifact.uri}@${artifact.digest}`;
-    case "tag-digest":
-      return `${artifact.version}@${artifact.digest}`;
-    case "selected-digest":
-      return `selected@${artifact.digest}`;
-  }
+  if (format === "reference") return `${artifact.uri}@${artifact.digest}`;
+  if (format === "tag-digest") return `${artifact.version}@${artifact.digest}`;
+  if (format === "selected-digest") return `selected@${artifact.digest}`;
+  return artifact.digest;
 }
 
 export const ProbeSchema = z.strictObject({

@@ -1,5 +1,5 @@
 {
-  "id": "argocd/prod/2",
+  "id": "argocd/prod/3",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -86,7 +86,7 @@
               "namespace": "argocd"
             },
             "source": {
-              "repoURL": "https://argoproj.github.io/argo-helm/",
+              "repoURL": "ghcr.io/argoproj/argo-helm",
               "chart": "argo-cd"
             },
             "syncOptions": ["CreateNamespace=true"],
@@ -95,7 +95,24 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:argo-cd",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "dex.image.tag": {
+              "component": "image:dex",
+              "format": "tag-digest"
+            },
+            "global.image.tag": {
+              "component": "image:argocd",
+              "format": "tag-digest"
+            },
+            "redis.exporter.image.tag": {
+              "component": "image:redis_exporter",
+              "format": "tag-digest"
+            },
+            "redis.image.tag": {
+              "component": "image:redis",
+              "format": "tag-digest"
+            }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {

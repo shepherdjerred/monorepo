@@ -10,6 +10,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { chartRevision } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // NodePort for mc-router to accept all Minecraft connections
 const MC_ROUTER_NODE_PORT = 30_000;
@@ -113,8 +114,8 @@ export function createMcRouterApp(chart: Chart) {
     name: "mc-router",
     namespace: "mc-router",
     chart: "mc-router",
-    repoUrl: "https://itzg.github.io/minecraft-server-charts/",
-    targetRevision: versions["mc-router"],
+    repoUrl: "ghcr.io/itzg/minecraft-server-charts",
+    targetRevision: chartRevision("mc-router"),
     valuesObject: mcRouterValues,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },

@@ -671,6 +671,9 @@ describe("RecipeDefinitionSchema source forms", () => {
     expect(renderArtifactParameter("selected-digest", artifact)).toBe(
       `selected@sha256:${"a".repeat(64)}`,
     );
+    expect(renderArtifactParameter("digest", artifact)).toBe(
+      `sha256:${"a".repeat(64)}`,
+    );
   });
 });
 

@@ -8,6 +8,7 @@ import {
   HOMELAB_CA_BUNDLE,
   HOMELAB_CA_BUNDLE_FILE,
 } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
+import { splitImagePin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 type KubePrometheusStackValues = HelmValuesForChart<"kube-prometheus-stack">;
 type GrafanaValues = NonNullable<KubePrometheusStackValues["grafana"]>;
@@ -19,7 +20,14 @@ type GrafanaDashboardSidecarValues = Omit<
   labelValue?: string;
 };
 type GrafanaValuesWithStringDashboardLabel = Omit<GrafanaValues, "sidecar"> & {
+  testFramework?: {
+    enabled?: boolean;
+  };
   initChownData?: {
+    image?: {
+      tag?: string;
+      sha?: string;
+    };
     resources?: {
       requests?: {
         cpu: string;
@@ -28,6 +36,10 @@ type GrafanaValuesWithStringDashboardLabel = Omit<GrafanaValues, "sidecar"> & {
     };
   };
   sidecar?: Omit<GrafanaSidecarValues, "dashboards"> & {
+    image?: {
+      tag?: string;
+      sha?: string;
+    };
     dashboards?: GrafanaDashboardSidecarValues;
   };
 };
@@ -36,6 +48,10 @@ type KubeStateMetricsValues = NonNullable<
   KubePrometheusStackValues["kube-state-metrics"]
 >;
 type KubeStateMetricsWithWoodpeckerMetadata = KubeStateMetricsValues & {
+  image?: {
+    tag?: string;
+    sha?: string;
+  };
   metricLabelsAllowlist?: string[];
   metricAnnotationsAllowList?: string[];
   resources?: {
@@ -43,34 +59,23 @@ type KubeStateMetricsWithWoodpeckerMetadata = KubeStateMetricsValues & {
   };
 };
 
+type PrometheusNodeExporterValues = NonNullable<
+  KubePrometheusStackValues["prometheus-node-exporter"]
+>;
+type PrometheusNodeExporterWithDigest = PrometheusNodeExporterValues & {
+  image?: {
+    tag?: string;
+    digest?: string;
+  };
+};
+
 export type PrometheusValuesWithBlackbox = Omit<
   KubePrometheusStackValues,
-  "grafana" | "kube-state-metrics"
+  "grafana" | "kube-state-metrics" | "prometheus-node-exporter"
 > & {
   grafana?: GrafanaValuesWithStringDashboardLabel;
   "kube-state-metrics"?: KubeStateMetricsWithWoodpeckerMetadata;
-  "prometheus-blackbox-exporter"?: {
-    enabled?: boolean;
-    resources?: {
-      requests?: Record<string, string | number>;
-    };
-    config?: {
-      modules?: Record<
-        string,
-        {
-          prober: string;
-          timeout?: string;
-          http?: {
-            valid_http_versions?: string[];
-            valid_status_codes?: number[];
-            follow_redirects?: boolean;
-            preferred_ip_protocol?: string;
-            fail_if_body_not_matches_regexp?: string[];
-          };
-        }
-      >;
-    };
-  };
+  "prometheus-node-exporter"?: PrometheusNodeExporterWithDigest;
 };
 
 /**
@@ -83,7 +88,14 @@ export type PrometheusValuesWithBlackbox = Omit<
  * Nothing fails loudly if these three drift -- the join just returns an empty
  * vector -- which is why each file names the other two.
  */
+const ksmPin = splitImagePin("kube-state-metrics/kube-state-metrics");
+
 export const CI_KUBE_STATE_METRICS_VALUES = {
+  image: {
+    tag: ksmPin.tag,
+    // kube-state-metrics template prepends `@` only, so `sha` MUST carry the `sha256:` prefix.
+    sha: ksmPin.digest,
+  },
   metricLabelsAllowlist: [
     "pods=[ci.sjer.red/step-key,ci.sjer.red/commit]",
     // ci.sjer.red/workspace-route and -route-state: the RAM workspace route
@@ -220,7 +232,10 @@ const POSTGRES_CA_DIRECTORY = "/etc/grafana/postgres-ca";
 export function createGrafanaValues(
   rendererSecretName: string,
 ): NonNullable<PrometheusValuesWithBlackbox["grafana"]> {
+  const initChownPin = splitImagePin("grafana/init-chown-busybox");
+  const sidecarPin = splitImagePin("quay.io/kiwigrid/k8s-sidecar");
   return {
+    testFramework: { enabled: false },
     "grafana.ini": {
       database: {
         type: "postgres",
@@ -296,6 +311,10 @@ export function createGrafanaValues(
       },
     },
     initChownData: {
+      image: {
+        tag: initChownPin.tag,
+        sha: initChownPin.sha,
+      },
       resources: {
         requests: { cpu: "10m", memory: "32Mi" },
       },
@@ -305,6 +324,10 @@ export function createGrafanaValues(
       [GRAFANA_DATASOURCE_HASH_ANNOTATION]: grafanaDatasourceConfigHash(),
     },
     sidecar: {
+      image: {
+        tag: sidecarPin.tag,
+        sha: sidecarPin.sha,
+      },
       resources: {
         requests: { cpu: "10m", memory: "128Mi" },
       },

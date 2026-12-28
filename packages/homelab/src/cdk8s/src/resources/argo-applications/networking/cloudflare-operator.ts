@@ -15,6 +15,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { argoApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { sourceCommitSha } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // 1Password item ID for Cloudflare API token
 const CLOUDFLARE_TUNNEL_1PASSWORD_ITEM_ID = "sc5kj6xthlxmdn7k4mesdr2mju";
@@ -117,7 +118,7 @@ export function createCloudflareOperatorApp(chart: Chart) {
     source: {
       // https://github.com/adyanth/cloudflare-operator
       repoUrl: "https://github.com/adyanth/cloudflare-operator.git",
-      targetRevision: versions["adyanth/cloudflare-operator"],
+      targetRevision: sourceCommitSha("adyanth/cloudflare-operator"),
       path: "config/default",
       // Upstream's config/manager names its image `controller` and, since
       // v0.14.0, no longer pins it at the tag; Delivery binds this override
