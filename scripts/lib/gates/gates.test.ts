@@ -259,9 +259,31 @@ describe("main", () => {
     expect(seen[0]?.tasks).toContain(READER_CHECK);
   });
 
-  test("ordinary changes and Turbo fixtures do not run the reader check", async () => {
+  test.each([
+    {
+      file: "package.json",
+      manifest: {
+        workspaces: ["packages/a"],
+        dependencies: { a: "workspace:*" },
+      },
+    },
+    {
+      file: "packages/a/package.json",
+      manifest: { name: "a", scripts: { lint: "true", build: "true" } },
+    },
+  ])(
+    "checks readers when $file changes the workspace or task graph",
+    async ({ file, manifest }) => {
+      await put(file, JSON.stringify(manifest));
+      const { seen } = await gates(() => []);
+      expect(seen[0]?.tasks).toContain(READER_CHECK);
+    },
+  );
+
+  test("ordinary changes and nested fixtures do not run the reader check", async () => {
     await put("packages/a/source.ts", "export {};");
     await put("packages/a/fixtures/turbo.json", "{}");
+    await put("packages/a/fixtures/package.json", "{}");
     const { seen } = await gates(() => []);
     expect(seen[0]?.tasks).not.toContain(READER_CHECK);
     expect(seen[0]?.tasks).toContain("a#lint");
@@ -270,6 +292,7 @@ describe("main", () => {
   test("checks readers once per checkout and only blocks a new failure", async () => {
     await put("turbo.json", "{}");
     await put("packages/a/turbo.json", "{}");
+    await put("packages/a/package.json", JSON.stringify({ name: "a" }));
     let calls = 0;
     const { code, seen } = await gates(() =>
       ++calls === 1 ? [READER_CHECK] : [],

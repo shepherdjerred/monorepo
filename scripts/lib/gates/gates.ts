@@ -156,7 +156,7 @@ async function changedTasks(
       (file) =>
         file === "scripts/ci/undeclared-readers.ts" ||
         file === KNOWN_READS_FILE ||
-        (/^turbo\.jsonc?$/u.test(path.posix.basename(file)) &&
+        (/^(?:turbo\.jsonc?|package\.json)$/u.test(path.posix.basename(file)) &&
           roots.has(path.posix.dirname(file))),
     )
   ) {
