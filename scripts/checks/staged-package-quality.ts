@@ -31,7 +31,7 @@ const ADDITIONAL_OWNERS: readonly {
   },
 ];
 
-const RootPackageSchema = z.looseObject({
+export const RootPackageSchema = z.looseObject({
   workspaces: z.array(z.string().min(1)),
 });
 const WorkspaceManifestSchema = z.looseObject({

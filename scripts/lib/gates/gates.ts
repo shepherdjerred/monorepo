@@ -13,7 +13,6 @@ import {
   loadWorkspaces,
   ownersForStagedPaths,
 } from "../../checks/staged-package-quality.ts";
-import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { needsShebang } from "../../tools/quality-ratchet-files.ts";
 import { isFishIndentTarget, isShfmtTarget } from "../../tools/shell-files.ts";
 import { runAllowExit } from "../run.ts";
@@ -29,6 +28,7 @@ import { prepareScratch } from "./scratch.ts";
 import {
   install,
   isPrismaTask,
+  needsReaderCheck,
   prismaTasks,
   READER_CHECK,
   runTasks,
@@ -158,14 +158,9 @@ async function changedTasks(
   ) {
     tasks.push("//#shfmt");
   }
-  const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
   if (
-    files.some(
-      (file) =>
-        file === "scripts/ci/undeclared-readers.ts" ||
-        file === KNOWN_READS_FILE ||
-        (/^(?:turbo\.jsonc?|package\.json)$/u.test(path.posix.basename(file)) &&
-          roots.has(path.posix.dirname(file))),
+    await needsReaderCheck(files, () =>
+      workspaces.map(({ directory }) => directory),
     )
   ) {
     tasks.push(READER_CHECK);

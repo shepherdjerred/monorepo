@@ -78,7 +78,11 @@ Changes to the root or a workspace’s `package.json`, `turbo.json` or
 `bun run check-undeclared-readers` once in that checkout. Adding a workspace
 dependency can make an exception in the known reads list obsolete. The
 check also catches tasks that would miss a change to one of their inputs.
-Only a failing check runs again on main.
+Only a failing check runs again on main. On a multi-PR train, `train-gates`
+selects the same check once from the combined changes. If the audit reports
+undeclared reads or stale exceptions, the worker checks the same inputs on
+main and on groups of PRs to identify the change. A missing tool or broken
+inventory stops the check without attributing the failure to a PR.
 
 `bun run check-cargo-path-locks` checks the lockfiles of workspaces that
 consume a local crate. For example, enabling a new dependency in a shared

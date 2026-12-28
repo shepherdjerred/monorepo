@@ -8,6 +8,7 @@ import {
   selectSchemas,
   trackedPrismaSchemas,
 } from "../../checks/prisma/check-prisma-schemas.ts";
+import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
 import { CONTRACT_TESTS, failedContractTests } from "./contract-tests.ts";
@@ -108,8 +109,58 @@ export async function runTurbo(
   };
 }
 
-/** Submit-only. This check gets its own Turbo inventory outside the task graph. */
+/** This check gets its own Turbo inventory outside the task graph. */
 export const READER_CHECK = "scripts/checks/turbo/check-undeclared-readers.ts";
+
+/** Only registered workspaces affect the graph. Nested fixtures do not. */
+export async function needsReaderCheck(
+  files: readonly string[],
+  directories: () => readonly string[] | Promise<readonly string[]>,
+): Promise<boolean> {
+  const changed = new Set<string>();
+  for (const file of files) {
+    if (
+      file === "scripts/ci/undeclared-readers.ts" ||
+      file === KNOWN_READS_FILE
+    )
+      return true;
+    if (/^(?:turbo\.jsonc?|package\.json)$/u.test(path.posix.basename(file)))
+      changed.add(path.posix.dirname(file));
+  }
+  if (changed.size === 0) return false;
+  if (changed.has(".")) return true;
+  const roots = await directories();
+  return roots.some((directory) => changed.has(directory));
+}
+
+export async function readerCheckFailed(
+  tree: string,
+  base: string,
+): Promise<boolean> {
+  const script = await lstat(path.join(tree, READER_CHECK));
+  if (!script.isFile())
+    throw new Error(`Expected a regular file for ${READER_CHECK}`);
+  const { exitCode, stderr } = await runAllowExit(
+    [process.execPath, "--no-install", READER_CHECK],
+    {
+      cwd: tree,
+      env: { CI_CHANGED_BASE: base },
+    },
+  );
+  if (exitCode === 0) return false;
+  // A broken inventory or checkout is not evidence against a PR. Only the
+  // audit's final, positive error count can trigger a comparison with main.
+  if (
+    exitCode === 1 &&
+    /(?:^|\n)check-undeclared-readers: FAIL \([1-9]\d*\)\.[^\r\n]*$/u.test(
+      Bun.stripANSI(stderr).trimEnd(),
+    )
+  )
+    return true;
+  throw new Error(
+    `Reader check exited ${String(exitCode)} without a confirmed reader failure`,
+  );
+}
 
 // One task per schema so a failure on main cannot excuse a different schema.
 const PRISMA_PREFIX = "prisma:";
@@ -174,16 +225,8 @@ export async function runTasks(
     const result = await runTurbo(tree, { base, tasks: turboTasks });
     failed.push(...result.failed);
   }
-  if (tasks.includes(READER_CHECK)) {
-    const result = await runAllowExit(
-      [process.execPath, "--no-install", READER_CHECK],
-      {
-        cwd: tree,
-        env: { CI_CHANGED_BASE: base },
-      },
-    );
-    if (result.exitCode !== 0) failed.push(READER_CHECK);
-  }
+  if (tasks.includes(READER_CHECK) && (await readerCheckFailed(tree, base)))
+    failed.push(READER_CHECK);
   failed.push(...(await failedPrismaTasks(tree, tasks)));
   failed.push(...(await failedContractTests(tree, base, tasks)));
   return failed;
