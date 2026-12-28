@@ -2262,9 +2262,11 @@ export type KubeprometheusstackHelmValuesAlertmanagerAlertmanagerSpec = {
   useExistingSecret?: boolean;
   secrets?: unknown[];
   /**
-   * If false then the user will opt out of automounting API credentials.
+   * Whether to mount a service account token into the Alertmanager Pods.
+   * Alertmanager and its config-reloader do not call the Kubernetes API, so no token is mounted by default.
+   * Set to true if you add containers to the Pods that need API credentials.
    *
-   * @default true
+   * @default false
    */
   automountServiceAccountToken?: boolean;
   configMaps?: unknown[];
@@ -5193,7 +5195,7 @@ export type KubeprometheusstackHelmValuesPrometheusnodeexporter = {
    * @default true
    */
   releaseLabel?: boolean;
-  extraArgs?: string[];
+  extraArgs?: unknown[];
   /**
    * @default {"portName":"http-metrics","ipDualStack":{"enabled":false,"ipFamilies":["IPv6","IPv4"],"ipFamilyPolicy":"PreferDualStack"},"labels":{"jobLabel":"node-exporter"}}
    */
@@ -6030,9 +6032,11 @@ export type KubeprometheusstackHelmValuesPrometheusOperatorAdmissionWebhooksDepl
      */
     containerSecurityContext?: KubeprometheusstackHelmValuesPrometheusOperatorAdmissionWebhooksDeploymentContainerSecurityContext;
     /**
-     * If false then the user will opt out of automounting API credentials.
+     * The admission webhook only serves HTTPS and does not call the Kubernetes API, so no
+     * service account token is mounted by default. Set to true if you add containers that need
+     * API credentials.
      *
-     * @default true
+     * @default false
      */
     automountServiceAccountToken?: boolean;
   };
@@ -9386,7 +9390,7 @@ export type KubeprometheusstackHelmValuesThanosRuler = {
    * Service account for ThanosRuler to use.
    * ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
    *
-   * @default {"create":true,"name":"","annotations":{}}
+   * @default {...} (4 keys)
    */
   serviceAccount?: KubeprometheusstackHelmValuesThanosRulerServiceAccount;
   /**
@@ -9459,6 +9463,15 @@ export type KubeprometheusstackHelmValuesThanosRulerServiceAccount = {
    * @default {}
    */
   annotations?: KubeprometheusstackHelmValuesThanosRulerServiceAccountAnnotations;
+  /**
+   * The ThanosRuler resource has no automountServiceAccountToken field, so the ThanosRuler Pods
+   * follow this ServiceAccount setting. Thanos Ruler and its config-reloader sidecar do not call
+   * the Kubernetes API, so no token is mounted by default. Set to true if you add containers that
+   * need API credentials.
+   *
+   * @default false
+   */
+  automountServiceAccountToken?: boolean;
 };
 
 export type KubeprometheusstackHelmValuesThanosRulerServiceAccountAnnotations =
@@ -11661,6 +11674,7 @@ export type KubeprometheusstackHelmParameters = {
   "thanosRuler.enabled"?: string;
   "thanosRuler.serviceAccount.create"?: string;
   "thanosRuler.serviceAccount.name"?: string;
+  "thanosRuler.serviceAccount.automountServiceAccountToken"?: string;
   "thanosRuler.podDisruptionBudget.enabled"?: string;
   "thanosRuler.podDisruptionBudget.minAvailable"?: string;
   "thanosRuler.podDisruptionBudget.unhealthyPodEvictionPolicy"?: string;

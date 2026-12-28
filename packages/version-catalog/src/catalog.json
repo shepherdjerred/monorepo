@@ -212,7 +212,7 @@
         "registryUrl": "https://prometheus-community.github.io/helm-charts",
         "versioning": "semver"
       },
-      "value": "93.11.1",
+      "value": "94.1.0",
       "component": true
     },
     {
