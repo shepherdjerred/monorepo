@@ -67,7 +67,10 @@ test.each([false, true])(
     await mkdir(path.dirname(script), { recursive: true });
     await writeFile(
       script,
-      'import { appendFile } from "node:fs/promises"; await appendFile("base.txt", Bun.env["CI_CHANGED_BASE"]); process.exit(1);',
+      `import { appendFile } from "node:fs/promises";
+await appendFile("base.txt", Bun.env["CI_CHANGED_BASE"]);
+console.error("check-undeclared-readers: FAIL (1). To fix a read, declare it.");
+process.exit(1);`,
     );
     if (otherGates) {
       await standIn(`mkdir -p .turbo/runs
@@ -87,6 +90,15 @@ echo '{"tasks":[{"taskId":"//#ruff","execution":{"exitCode":0}}]}' > .turbo/runs
     );
   },
 );
+
+test("does not attribute an unexplained reader exit to the PR", async () => {
+  const script = path.join(repo.directory, READER_CHECK);
+  await mkdir(path.dirname(script), { recursive: true });
+  await writeFile(script, "process.exit(1);");
+  await expect(
+    runTasks(repo.directory, await head(), [READER_CHECK]),
+  ).rejects.toThrow("Reader check exited 1 without a confirmed reader failure");
+});
 
 test("does not take an earlier run's summary for this one", async () => {
   await standIn("exit 1");
