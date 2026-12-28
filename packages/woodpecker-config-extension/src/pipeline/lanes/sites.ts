@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { STAGE_SITE_ARCHIVES } from "#src/pipeline/lanes/site-archive-handoff.ts";
 import { mergeProducerGrants } from "#src/pipeline/merge/producer.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { VERIFY_TIER } from "#src/pipeline/tiers.ts";
@@ -17,8 +18,6 @@ import {
  * own answer. Selection decides whether the LANE runs; the step decides which
  * targets within it do.
  */
-
-const SITE_ARCHIVE_GROUP = { limit: 1, group: "site-archives" } as const;
 
 /** Sites built from source in this step, with the workspace each needs. */
 const SOURCE_BUILT_SITES: readonly {
@@ -106,7 +105,7 @@ const PREBUILT_SITES = [
   { lane: "site-wiki", site: "wiki", artifact: "wiki-dist" },
 ] as const;
 
-function siteCommands(): string[] {
+function siteCommands(parallelArchives: boolean): string[] {
   const archiveFlag = " --archive";
   const lines: string[] = [
     ". ci/scripts/toolchain.sh",
@@ -169,7 +168,13 @@ function siteCommands(): string[] {
     "fi",
   );
 
-  lines.push("bun --no-install scripts/ci/write-site-archive-handoff.ts");
+  // Without Delivery publication this workflow remains the only place to
+  // validate the combined handoff, so it still needs Scout's receipts.
+  lines.push(
+    parallelArchives
+      ? STAGE_SITE_ARCHIVES
+      : "bun --no-install scripts/ci/write-site-archive-handoff.ts",
+  );
 
   return lines;
 }
@@ -236,23 +241,27 @@ function packagePublishCommands(): string[] {
 export function siteSteps(
   images: CiImages,
   browserWorkflows: readonly string[],
+  parallelArchives: boolean,
 ): CiStep[] {
   return [
     {
       key: "sites",
       label: "publish site archives",
       image: images.base,
-      commands: siteCommands(),
+      commands: siteCommands(parallelArchives),
       dependsOn: [
         "verify",
         ...browserWorkflows,
         "resume-build",
-        "scout-site-archives",
+        ...(parallelArchives ? [] : ["scout-site-archives"]),
       ],
       timeoutMinutes: 30,
       resources: VERIFY_TIER,
       defaultBranchOnly: true,
-      concurrency: SITE_ARCHIVE_GROUP,
+      concurrency: {
+        limit: 1,
+        group: parallelArchives ? "independent-site-archives" : "site-archives",
+      },
       secrets: [GITHUB_DOWNLOAD, ...DELIVERY_ARCHIVE_KEYS, ...HANDOFF_KEYS],
     },
     {

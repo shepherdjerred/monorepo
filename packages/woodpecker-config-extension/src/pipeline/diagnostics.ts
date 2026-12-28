@@ -1,4 +1,4 @@
-import { shellQuote } from "#src/pipeline/emit.ts";
+import { shellQuote } from "#src/pipeline/shell/quote.ts";
 
 /** Workflows whose task diagnostics `scripts/ci/run-with-diagnostics.ts` retains. */
 export type DiagnosticWorkflow =

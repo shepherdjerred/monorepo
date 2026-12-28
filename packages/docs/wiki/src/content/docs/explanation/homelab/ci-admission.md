@@ -563,9 +563,18 @@ most two, `verify` and `tofu-validate`. The `sites` and `scout-site-archives`
 workflows run only on main. The `pr-ram` pool has 4 of the pull requests' 12
 slots, enough for both RAM workflows on each of two pull requests. Kueue
 admits the pods from those slots against the shared compute budget.
-A main push runs `verify`, `scout-site-archives` and `sites`, but `sites` waits
-for the other two, so no more than two run at once; `main-ram` has 2 of main's
-10, and `main` keeps 8 for the push's other fourteen workflows.
+
+A main push needs only two `main-ram` slots because `verify` finishes before
+either archive build starts. The [admission budget](https://raw.githubusercontent.com/shepherdjerred/monorepo/refs/heads/main/packages/homelab/src/cdk8s/src/misc/ci-admission-budget.json)
+leaves eight of main's ten slots for other work.
+
+With Delivery registration enabled, the builds can overlap in separate
+single-slot groups. [`sites`](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/src/pipeline/lanes/sites.ts)
+waits for `resume-build` and the browser checks.
+[`scout-site-archives`](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/src/pipeline/lanes/scout.ts)
+waits for `images`. [`delivery-publish`](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/src/pipeline/lanes/delivery.ts)
+needs both sets of archives. During bootstrap without registration, `sites`
+still waits for Scout.
 
 Temporal reads `ci-workspace-golden-ram-enabled` from its own Flags deployment.
 The switch enables seeding before Woodpecker starts routing workspaces to the

@@ -1680,7 +1680,7 @@
     "packages/voice-assistant/src/audio/audio-lifecycle.ts": 499,
     "packages/voice-assistant/src/audio/codecs.ts": 442,
     "packages/voice-assistant/src/local-models.ts": 437,
-    "packages/woodpecker-config-extension/src/pipeline/emit.ts": 418,
+    "packages/woodpecker-config-extension/src/pipeline/emit.ts": 415,
     "scripts/checks/check-agent-guidance.ts": 441,
     "scripts/checks/check-ai-architecture.ts": 452,
     "scripts/checks/check-analytics-sites.ts": 445,

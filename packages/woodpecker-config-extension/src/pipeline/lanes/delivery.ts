@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { JOIN_SITE_ARCHIVES } from "#src/pipeline/lanes/site-archive-handoff.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { LIGHT_TIER } from "#src/pipeline/tiers.ts";
 import {
@@ -55,6 +56,7 @@ export function deliveryPublicationSteps(
       image: images.base,
       commands: [
         "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --filter homelab --production",
+        ...(staticArchives ? [JOIN_SITE_ARCHIVES] : []),
         DOCKERHUB_READ_LOGIN,
         `bun --no-install scripts/ci/publish-delivery.ts${staticArchives ? " --static-archives" : ""}`,
       ],

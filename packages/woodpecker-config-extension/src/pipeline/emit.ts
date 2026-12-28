@@ -1,5 +1,6 @@
 import { Scalar, parseDocument, stringify, visit } from "yaml";
 import { sharedCacheEnvironment } from "#src/pipeline/cache.ts";
+import { shellQuote } from "#src/pipeline/shell/quote.ts";
 import {
   SOURCE_CACHE_PATH,
   SOURCE_CACHE_CONTROL,
@@ -202,11 +203,6 @@ export const RAM_WORKSPACE_ENOSPC_SCRIPT = "ci/scripts/ram-workspace-enospc.sh";
  * run, and the step fails as it would have.
  */
 export const RAM_WORKSPACE_ENOSPC_TRAP = `trap 'ci_step_status=$?; set +e; if [ "$ci_step_status" -ne 0 ] && [ -f ${RAM_WORKSPACE_ENOSPC_SCRIPT} ]; then sh ${RAM_WORKSPACE_ENOSPC_SCRIPT} "$ci_step_status"; fi; exit "$ci_step_status"' EXIT`;
-
-/** Single-quote a string for POSIX sh, escaping embedded single quotes. */
-export function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", String.raw`'\''`)}'`;
-}
 
 function resources(tier: ResourceTier): Record<string, unknown> {
   return {
