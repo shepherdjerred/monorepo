@@ -123,7 +123,9 @@ workspace rules out this suggestion. If the installer fails
 before `train-gates` can run, all failed steps including `train-gates` must
 report the same frozen lockfile error. The worker can then suggest the only
 batch that changed Bun manifests, configuration, patches, the lockfile or the
-install script. A hint never rejects a batch. The worker and Hub
+install script. If exactly two batches changed these inputs and halving
+would keep them together, the worker suggests testing the later batch
+separately. A hint never rejects a batch. The worker and Hub
 negotiate support on the claim request. Older versions, missing or ambiguous
 evidence, and all further splits use ordinary bisection.
 

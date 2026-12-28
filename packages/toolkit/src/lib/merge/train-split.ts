@@ -27,10 +27,15 @@ const FROZEN_ERROR = "error: lockfile had changes, but lockfile is frozen";
 // Match the terminal diagnostic emitted by ci/scripts/bun-install.sh.
 const FAILED_INSTALL =
   /^CI_INSTALL_DIAGNOSTIC \{"schemaVersion":1,"elapsedSeconds":\d+,"exitCode":1\}$/u;
+// run-with-diagnostics.ts may publish the verify report on the way out.
+const VERIFY_REPORT =
+  /^CI task diagnostics: ci-handoff\/[1-9]\d*\/diagnostics-verify\.json$/u;
 
 function failedFrozenInstall(step: TrainFailedStep): boolean {
   if (step.exitCode !== 1) return false;
   const lines = stripVTControlCharacters(step.log).trimEnd().split(/\r?\n/u);
+  if (step.name === "verify" && VERIFY_REPORT.test(lines.at(-1) ?? ""))
+    lines.pop();
   const errors = lines.filter((line) => line.startsWith("error:"));
   return (
     errors.length === 1 &&
@@ -39,8 +44,22 @@ function failedFrozenInstall(step: TrainFailedStep): boolean {
   );
 }
 
+// Match Hub's splitForBisect midpoint over included batches. Each stack counts once.
+function halvingKeepsTogether(
+  batches: readonly TrainFailureBatch[],
+  first: string,
+  second: string,
+): boolean {
+  const ids = batches.map((batch) => batch.batchId);
+  const prs = batches.flatMap(({ members }) => members.map(({ pr }) => pr));
+  if (new Set(ids).size !== ids.length || new Set(prs).size !== prs.length)
+    return false;
+  const left = new Set(ids.slice(0, Math.floor(ids.length / 2)));
+  return left.has(first) === left.has(second);
+}
+
 // The shared install can fail before train-gates runs its attribution code.
-// A unique batch is worth testing separately but is not proof of fault.
+// Input changes can suggest a test order, never prove fault.
 export function frozenInstallSplit(
   steps: readonly TrainFailedStep[],
   batches: readonly TrainFailureBatch[],
@@ -56,8 +75,16 @@ export function frozenInstallSplit(
   )
     return;
   const owners = batchesTouching(batches, (file) => LOCK_INPUT.test(file));
-  const [owner] = owners;
-  if (owner === undefined || owners.length !== 1) return;
+  const [owner, later] = owners;
+  if (owner === undefined || owners.length > 2) return;
+  if (later !== undefined) {
+    if (!halvingKeepsTogether(batches, owner.batchId, later.batchId)) return;
+    return {
+      kind: "split",
+      batchId: later.batchId,
+      evidence: `frozen install failed and halving would keep both batches that changed Bun inputs together (${owner.batchId}, ${later.batchId})`,
+    };
+  }
   const { batchId } = owner;
   return {
     kind: "split",
