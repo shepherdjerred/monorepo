@@ -10,11 +10,11 @@
  * has none. Astro is alone because its files hold blocks of other languages.
  */
 
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { type Clone, parseReport } from "./ratchet.ts";
+import { type Clone, pairKey, parseReport, toRepoRelative } from "./ratchet.ts";
 
 export const REPO_ROOT = path.join(import.meta.dirname, "..", "..", "..");
 const LANGUAGES_FILE = ".jscpd-languages.json";
@@ -145,12 +145,102 @@ function jscpdBinary(): string {
   return binary;
 }
 
+const ManifestSchema = z.object({
+  summary: z.object({
+    totalFiles: z.number().int().nonnegative(),
+    files: z.array(z.object({ path: z.string() })),
+  }),
+});
+
+function manifest(report: unknown, root: string): string[] {
+  const { files, totalFiles } = ManifestSchema.parse(report).summary;
+  const paths = files.map((file) => toRepoRelative(file.path, root));
+  if (paths.length !== totalFiles || new Set(paths).size !== totalFiles) {
+    throw new Error("jscpd returned an incomplete or ambiguous file list");
+  }
+  if (
+    paths.some(
+      (file) => path.isAbsolute(file) || file.split("/").includes(".."),
+    )
+  ) {
+    throw new Error("jscpd reported a source outside the scan root");
+  }
+  return paths;
+}
+
+// jscpd 5 sorts the native path bytes before choosing representatives of
+// repeated token windows. Facet/ sorts before FacetWatch/ on Unix but after
+// it on Windows. Normalizing only the final report is too late.
+function orderedReplay(paths: string[]): string[] | undefined {
+  const sorted = paths
+    .map((file) => Buffer.from(file))
+    .sort((a, b) => Buffer.compare(a, b));
+  let previous: Buffer | undefined;
+  for (const file of sorted) {
+    const native = Buffer.from(file.toString().replaceAll("/", "\\"));
+    if (previous !== undefined && Buffer.compare(previous, native) > 0) {
+      return sorted.map((item) => item.toString());
+    }
+    previous = native;
+  }
+  return undefined;
+}
+
+async function scanInOrder(
+  root: string,
+  scan: Scan,
+  scratch: string,
+  detect: (paths: string[]) => Promise<unknown>,
+): Promise<Map<string, Clone[]>> {
+  const report = await detect(scan.paths);
+  const paths = orderedReplay(manifest(report, root));
+  if (paths === undefined) {
+    return clonesByLanguage(report, scan.languages, root);
+  }
+
+  // Keep the detector's full source set, including files with no reported
+  // clones. A flat, same-volume hardlink per source gives it the Unix order
+  // without copying file contents or changing an extension.
+  const dir = await realpath(await mkdtemp(path.join(scratch, "ordered-")));
+  const sources = new Map<string, string>();
+  for (const [index, file] of paths.entries()) {
+    const alias = String(index).padStart(10, "0") + path.extname(file);
+    await link(path.join(root, file), path.join(dir, alias));
+    sources.set(alias, file);
+  }
+  const ordered = await detect([dir]);
+  const read = manifest(ordered, dir);
+  if (read.length !== sources.size || read.some((file) => !sources.has(file))) {
+    throw new Error("jscpd changed its source set during the ordered scan");
+  }
+  function restore(alias: string): string {
+    const file = sources.get(alias);
+    if (file === undefined) throw new Error(`unknown jscpd source: ${alias}`);
+    return file;
+  }
+  const result = clonesByLanguage(ordered, scan.languages, dir);
+  for (const clones of result.values()) {
+    for (const clone of clones) {
+      clone.firstFile = restore(clone.firstFile);
+      clone.secondFile = restore(clone.secondFile);
+      clone.pair = pairKey(clone.firstFile, clone.secondFile);
+    }
+  }
+  return result;
+}
+
 /** Every clone jscpd finds under `root`, by language. */
 export async function runScan(
   scan: Scan,
   root: string = REPO_ROOT,
+  separator = path.sep,
 ): Promise<Map<string, Clone[]>> {
-  const scratch = await mkdtemp(path.join(tmpdir(), "jscpd-"));
+  let parent = tmpdir();
+  if (separator === "\\" && path.parse(parent).root !== path.parse(root).root) {
+    parent = path.join(root, ".cache");
+    await mkdir(parent, { recursive: true });
+  }
+  const scratch = await mkdtemp(path.join(parent, "jscpd-"));
   try {
     let config = scan.config;
     if (typeof config !== "string") {
@@ -158,20 +248,29 @@ export async function runScan(
       await Bun.write(file, JSON.stringify(config));
       config = file;
     }
-    const result =
-      await Bun.$`${jscpdBinary()} --config ${config} --reporters json --absolute --output ${scratch} ${scan.paths}`
-        .cwd(root)
-        .quiet()
-        .nothrow();
-    if (result.exitCode !== 0) {
-      throw new Error(
-        `jscpd failed on ${Object.keys(scan.languages).join(", ")} (exit ${String(result.exitCode)}):\n${result.stderr.toString()}`,
+    // The default summary lists ten files. Require a complete inventory
+    // before using it, including when a repository outgrows this limit.
+    const summary =
+      separator === "\\" ? ["--summary", "--summary-top", "1000000"] : [];
+    const detect = async (paths: string[]): Promise<unknown> => {
+      const output = await mkdtemp(path.join(scratch, "report-"));
+      const result =
+        await Bun.$`${jscpdBinary()} --config ${config} --reporters json --absolute --output ${output} ${summary} ${paths}`
+          .cwd(root)
+          .quiet()
+          .nothrow();
+      if (result.exitCode !== 0) {
+        throw new Error(
+          `jscpd failed on ${Object.keys(scan.languages).join(", ")} (exit ${String(result.exitCode)}):\n${result.stderr.toString()}`,
+        );
+      }
+      return JSON.parse(
+        await readFile(path.join(output, "jscpd-report.json"), "utf8"),
       );
-    }
-    const report: unknown = JSON.parse(
-      await readFile(path.join(scratch, "jscpd-report.json"), "utf8"),
-    );
-    return clonesByLanguage(report, scan.languages, root);
+    };
+    return separator === "\\"
+      ? await scanInOrder(await realpath(root), scan, scratch, detect)
+      : clonesByLanguage(await detect(scan.paths), scan.languages, root);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

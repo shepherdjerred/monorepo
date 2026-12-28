@@ -71,7 +71,7 @@ export function pairKey(fileA: string, fileB: string): string {
   return [fileA, fileB].sort((a, b) => a.localeCompare(b)).join("|");
 }
 
-function toRepoRelative(name: string, repoRoot: string): string {
+export function toRepoRelative(name: string, repoRoot: string): string {
   const ordinaryPath = name.replace(/^[/\\]{2}\?[/\\]/u, "");
   const rel = path.isAbsolute(ordinaryPath)
     ? path.relative(repoRoot, ordinaryPath)

@@ -340,6 +340,61 @@ describe("clonesByLanguage", () => {
   });
 });
 
+function swiftBlock(seed: string): string {
+  return lines(seed, (n) => `let ${n} = load(${n})`);
+}
+
+test("Windows gives a shared Swift fragment the same pair and token budget as Unix", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "jscpd-order-"));
+  roots.push(root);
+  const scan = scans.find((entry) => "swift" in entry.languages);
+  if (
+    scan?.languages["swift"] === undefined ||
+    typeof scan.config === "string"
+  ) {
+    throw new Error("Swift scan not found");
+  }
+  const swift = {
+    ...scan,
+    paths: ["packages"],
+    languages: { swift: scan.languages["swift"] },
+  };
+  const bridge = "packages/A.swift";
+  const phone = "packages/Facet/B.swift";
+  const watch = "packages/FacetWatch/C.swift";
+  const shared = swiftBlock("shared");
+  const outer = `${swiftBlock("before")}\n${shared}`;
+  await Bun.write(path.join(root, bridge), shared);
+  await Bun.write(path.join(root, phone), outer);
+  await Bun.write(path.join(root, watch), outer);
+  const scanned = await runScan(swift, root, "\\");
+  const clones = scanned.get("swift") ?? [];
+  // The longer B/C match subsumes A's match against the last file read.
+  expect(clones.map(({ pair, tokens }) => [pair, tokens])).toEqual([
+    [`${bridge}|${phone}`, 280],
+    [`${phone}|${watch}`, 560],
+  ]);
+  const baseline = {
+    pairs: {
+      [`${bridge}|${phone}`]: { clones: 1, tokens: 279 },
+      [`${phone}|${watch}`]: { clones: 1, tokens: 560 },
+    },
+  };
+  expect(evaluateBaseline(clones, baseline, "swift").increasedPairs).toEqual([
+    `${bridge}|${phone}`,
+  ]);
+
+  // If a filter drops even an unrelated file on replay the result is invalid.
+  await Bun.write(path.join(root, "packages/D.swift"), swiftBlock("unique"));
+  await expect(
+    runScan(
+      { ...swift, config: { ...scan.config, ignore: ["**/0000000001.swift"] } },
+      root,
+      "\\",
+    ),
+  ).rejects.toThrow("changed its source set");
+});
+
 /** Whether any of the globs matches a path. */
 function matcher(patterns: string[]): (file: string) => boolean {
   const globs = patterns.map((pattern) => new Bun.Glob(pattern));
