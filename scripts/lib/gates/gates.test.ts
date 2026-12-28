@@ -167,6 +167,23 @@ describe("browser action advisory", () => {
   });
 });
 
+const playwrightPins = "ci/scripts/images/update-ci-image-pin.test.ts";
+
+test("selects the Playwright pin contract once for each promotion input", () => {
+  const inputs = [
+    playwrightPins,
+    "ci/scripts/images/update-ci-image-pin-core.ts",
+    "ci/ci-playwright/PACKAGE_VERSION",
+    "package.json",
+  ];
+  for (const file of inputs)
+    expect(contractTestsFor([file])).toEqual([playwrightPins]);
+  expect(contractTestsFor(inputs)).toEqual([playwrightPins]);
+  expect(contractFix(playwrightPins)).toBe(
+    "cd scripts && bun --no-install --bun vitest --config ../vitest.config.ts run ../ci/scripts/images/update-ci-image-pin.test.ts",
+  );
+});
+
 describe("image selector contracts", () => {
   test.each([
     "packages/media/Dockerfile",
@@ -437,20 +454,22 @@ describe("main", () => {
       manifest: { name: "a", scripts: { lint: "true", build: "true" } },
     },
   ])(
-    "checks readers when $file changes the workspace or task graph",
+    "checks readers and Playwright pins when $file changes the workspace or task graph",
     async ({ file, manifest }) => {
       await put(file, JSON.stringify(manifest));
       const { seen } = await gates(() => []);
       expect(seen[0]?.tasks).toContain(READER_CHECK);
+      expect(seen[0]?.tasks).toContain(playwrightPins);
     },
   );
 
-  test("ordinary changes and nested fixtures do not run the reader check", async () => {
+  test("ordinary changes and nested fixtures skip reader and Playwright pin checks", async () => {
     await put("packages/a/source.ts", "export {};");
     await put("packages/a/fixtures/turbo.json", "{}");
     await put("packages/a/fixtures/package.json", "{}");
     const { seen } = await gates(() => []);
     expect(seen[0]?.tasks).not.toContain(READER_CHECK);
+    expect(seen[0]?.tasks).not.toContain(playwrightPins);
     expect(seen[0]?.tasks).toContain("a#lint");
   });
 

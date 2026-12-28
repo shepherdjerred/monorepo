@@ -134,14 +134,23 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
     { cwd: root, capture: true, echoCapturedStdout: false },
   );
   const files = stdout.split("\0");
-  const gates = [...TRAIN_GATES.keys(), ...contractTestsFor(files)];
-  if (
-    await needsReaderCheck(files, async () => {
+  // Both checks must use the exact train's workspace list, even off HEAD.
+  // Read it at most once and only for inputs that require membership.
+  let directories: readonly string[] | undefined;
+  const workspaces = async () => {
+    if (directories === undefined) {
       const manifest = await git(root, "show", `${train}:package.json`);
-      return RootPackageSchema.parse(JSON.parse(manifest)).workspaces;
-    })
-  )
-    gates.push(READER_CHECK);
+      directories = RootPackageSchema.parse(JSON.parse(manifest)).workspaces;
+    }
+    return directories;
+  };
+  const roots =
+    !files.includes("package.json") &&
+    files.some((file) => file.endsWith("/package.json"))
+      ? new Set(await workspaces())
+      : undefined;
+  const gates = [...TRAIN_GATES.keys(), ...contractTestsFor(files, roots)];
+  if (await needsReaderCheck(files, workspaces)) gates.push(READER_CHECK);
   const whole = await options.runGates(train, { base, gates, branch });
   if (whole.failed.length === 0) {
     log(`train-gates: ${String(gates.length)} passed`);

@@ -150,7 +150,8 @@ async function changedTasks(
     )
     .sort();
   tasks.push(...(await prismaTasks(tree, files)));
-  tasks.push(...contractTestsFor(files));
+  const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
+  tasks.push(...contractTestsFor(files, roots));
   // Match the platforms with a pinned fish release in .mise.toml.
   if (
     (platform === "linux" || platform === "darwin") &&
