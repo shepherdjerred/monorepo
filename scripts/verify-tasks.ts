@@ -36,6 +36,7 @@ export const VERIFY_TASKS = [
   "swift-format",
   "check-rust-lints",
   "check-cargo-path-locks",
+  "check-image-workspace-copies",
   "knip",
   "gitleaks",
   "jscpd",

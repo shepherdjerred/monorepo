@@ -42,6 +42,7 @@
     "hadolint": "bun scripts/tools/hadolint.ts",
     "check-rust-lints": "bun scripts/checks/rust/check-rust-lints.ts",
     "check-cargo-path-locks": "bun scripts/checks/turbo/check-cargo-path-locks.ts",
+    "check-image-workspace-copies": "bun ci/scripts/images/guards/check-image-workspace-copies.ts",
     "golangci-fmt": "bun scripts/tools/golangci-fmt.ts",
     "swift-format": "bun scripts/tools/swift-format/swift-format.ts",
     "gitleaks": "bun --no-install scripts/ci/gitleaks.ts",
