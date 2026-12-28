@@ -201,6 +201,45 @@ function buildClaimedWork(
   });
 }
 
+/** Only on an idle tick. Use the last actual assembly, never a predicted base.
+ * Keep the window ahead of the filters so a full current group stops the scan. */
+async function idleRecheck(sql: SQL, config: MergeTrainConfig) {
+  if (!config.enabled || !config.trainFirst) return;
+  const width = Math.min(8, config.maxBatchSize, config.maxPrsPerTrain);
+  const [row] = await sql<unknown[]>`
+    WITH verifying AS (
+      SELECT t.base_sha, e.recorded_at FROM merge_trains t
+      JOIN merge_train_events e ON e.train_id = t.id
+        AND e.attempt = (t.snapshot->>'attempt')::int AND e.event = 'assembled'
+      WHERE t.state = 'verifying'
+      ORDER BY e.recorded_at DESC LIMIT 1
+    ), upcoming AS (
+      SELECT * FROM merge_queue
+      WHERE state = 'queued' AND incident IS NULL
+        AND snapshot->>'trainId' IS NULL
+        AND snapshot->>'trainEligibleBaseSha' IS NOT NULL
+      ORDER BY position LIMIT ${width}
+    )
+    SELECT q.* FROM upcoming q CROSS JOIN verifying v
+    WHERE q.snapshot->>'mode' = 'single' AND q.snapshot->>'producer' IS NULL
+      AND q.snapshot->>'trainEligibleBaseSha' <> v.base_sha
+      AND q.available_at < v.recorded_at
+      AND NOT EXISTS (
+        SELECT 1 FROM merge_trains
+        WHERE state IN ('landing','reconciling','unknown','ready','assembling','coalescing')
+           OR (state = 'verifying' AND snapshot->>'incidentId' IS NOT NULL)
+      )
+      -- A claim moves available_at to its lease expiry. A result resets it
+      -- to at least the current time. Leave the worker to regular traffic.
+      AND NOT EXISTS (
+        SELECT 1 FROM merge_batches
+        WHERE snapshot->>'trainId' IS NULL
+          AND available_at >= statement_timestamp() - interval '1 minute'
+      )
+    ORDER BY q.position LIMIT 1`;
+  return row;
+}
+
 export async function nextBatchWork(
   sql: SQL,
   active: CheckIncident,
@@ -208,7 +247,7 @@ export async function nextBatchWork(
 ) {
   const trainFirstActive = trainConfig.enabled && trainConfig.trainFirst;
   const holdReadyForTrain = await shouldHoldReadyForTrain(sql, trainConfig);
-  const [row] = await sql<unknown[]>`WITH cohort AS (
+  const [ordinary] = await sql<unknown[]>`WITH cohort AS (
       SELECT id FROM merge_queue
       WHERE state IN ('queued','ready','checking') AND incident IS NULL
         AND snapshot->>'mode' = 'single'
@@ -243,6 +282,7 @@ export async function nextBatchWork(
         AND (SELECT count(*) FROM cohort) >= ${automaticGrouping.minimum} AND id IN (SELECT id FROM cohort)) DESC,
       (state = 'ready') DESC, available_at, position
     LIMIT 1`;
+  const row = ordinary ?? (await idleRecheck(sql, trainConfig));
   if (row === undefined) return null;
   const { status } = fromRow(row);
   const kind = claimKind(status.state);
@@ -272,7 +312,16 @@ export async function nextBatchWork(
       baseSha: status.prepared?.baseSha ?? null,
     };
   }
-  const saved = await persistBatch(sql, claimSnapshot(status, kind), {
+  // A lost refresh lease must be reclaimable by the ordinary prepare query.
+  const candidate =
+    ordinary === undefined
+      ? {
+          ...status,
+          trainEligibleBaseSha: undefined,
+          reason: "Rechecking frozen head while another train verifies",
+        }
+      : status;
+  const saved = await persistBatch(sql, claimSnapshot(candidate, kind), {
     actor: worker,
     event: "claim-" + kind,
     claimed: kind,

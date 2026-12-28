@@ -12,6 +12,7 @@
       "tier": "extended",
       "args": [
         "integration/merge.integration.test.ts",
+        "integration/merge-recheck.integration.test.ts",
         "integration/merge-train.integration.test.ts",
         "integration/merge-train-landing.integration.test.ts",
         "integration/merge-train-parallel.integration.test.ts",
