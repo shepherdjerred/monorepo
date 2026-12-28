@@ -729,6 +729,27 @@ describe("Woodpecker merge-train security boundaries", () => {
 });
 
 describe("Woodpecker merge-train cache and trust isolation", () => {
+  test("a single PR using the isolated cache keeps separate train attribution", async () => {
+    const { app } = createTrainApp(
+      createGitHubMock({
+        message: trainMessage({ members: [{ pr: 6101, headSha: PR1_SHA }] }),
+        pulls: [
+          { number: 6101, headSha: PR1_SHA, author: "long-summer-intern[bot]" },
+        ],
+      }),
+    );
+    const response = await app.request(await signedRequest());
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    expect(workflowData(configs, "verify")).toContain(
+      "TURBO_TEAM: monorepo-pull-request",
+    );
+    expect(workflowData(configs, "train-gates")).toBeDefined();
+    expect(workflowData(configs, "ci-complete")).toContain(
+      "ci/woodpecker/push/train-gates",
+    );
+  });
+
   test("unapproved Renovate member PR downgrades train to credentialless without ci-complete, and still rejects later untrusted member", async () => {
     const unapproved = createGitHubMock({
       pulls: [
@@ -1023,14 +1044,23 @@ describe("Merge-Train-First PR skip mode", () => {
     const singleConfigs = ConfigResponseSchema.parse(
       await singleResponse.json(),
     ).configs;
-    const singleVerify = VerifyEnvSchema.parse(
-      parse(workflowData(singleConfigs, "verify") ?? ""),
+    const singleYaml = workflowData(singleConfigs, "verify");
+    expectRoutedLabels(singleYaml, "pr-ram", "ci-main", "verify");
+    expect(singleYaml).toContain(
+      `test "$$(git rev-parse HEAD^)" = ${BASE_SHA}`,
     );
+    expect(singleYaml).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
+    expect(singleYaml).toContain("bun --no-install run verify");
+    const singleVerify = VerifyEnvSchema.parse(parse(singleYaml ?? ""));
     expect(singleVerify.steps[0]?.environment?.["CI_VERIFY_FAIL_FAST"]).toBe(
       "1",
     );
     expect(singleConfigs.map(({ name }) => name)).toContain(
       ".woodpecker/ci-complete.yaml",
     );
+    expect(workflowData(singleConfigs, "train-gates")).toBeUndefined();
+    const singleComplete = workflowData(singleConfigs, "ci-complete");
+    expect(singleComplete).toContain("ci/woodpecker/push/verify");
+    expect(singleComplete).not.toContain("ci/woodpecker/push/train-gates");
   });
 });

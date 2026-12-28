@@ -180,6 +180,8 @@ export type PipelineInputs = {
    * split or return a single PR to its owner for repair.
    */
   readonly verifyFailFast?: boolean;
+  /** Verify covers every root gate. A single trusted PR needs no attribution. */
+  readonly trustedSinglePrTrain?: boolean;
 };
 
 export function buildPipelineSteps({
@@ -194,6 +196,7 @@ export function buildPipelineSteps({
   imageReleasePipeline,
   verifyResources = TURBO_VERIFY_TIER,
   verifyFailFast = false,
+  trustedSinglePrTrain = false,
 }: PipelineInputs): CiStep[] {
   const sharedEnvironment = {
     CI_CHANGED_BASE: changedBase,
@@ -266,7 +269,7 @@ export function buildPipelineSteps({
     // deliberately unclaimed, so the lane cannot pass here (AI-375). Operators
     // run it through reproduction/pms-runner.
     ...prGateSteps(images),
-    ...(mergeTrainBase === undefined
+    ...(mergeTrainBase === undefined || trustedSinglePrTrain
       ? []
       : [trainGatesStep(images, mergeTrainBase)]),
   ];

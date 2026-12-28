@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
-import { ROOT_GATES } from "./definitions.ts";
+import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { main } from "./gates.ts";
 import { failedTasks, READER_CHECK } from "./turbo.ts";
 
@@ -346,10 +346,9 @@ describe("failedTasks", () => {
 });
 
 describe("catalog", () => {
-  test("every gate is one CI runs", () => {
+  test("verify runs every submit and train gate, even without a separate attribution checkout", () => {
     const verify = new Set<string>(VERIFY_TASKS);
-    expect([...ROOT_GATES.keys()].filter((task) => !verify.has(task))).toEqual(
-      [],
-    );
+    const gateNames = new Set([...ROOT_GATES.keys(), ...TRAIN_GATES.keys()]);
+    expect([...gateNames].filter((task) => !verify.has(task))).toEqual([]);
   });
 });
