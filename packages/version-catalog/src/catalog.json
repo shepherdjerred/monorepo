@@ -51,14 +51,11 @@
       "category": "upstream",
       "artifactType": "package",
       "management": {
-        "managed": true,
-        "datasource": "github-releases",
-        "versioning": "semver-coerced",
-        "packageName": "BlueMap-Minecraft/BlueMap"
+        "managed": false
       },
       "value": "5.28",
       "notes": [
-        "Storm archive's static low-resolution viewers. CLI artifact is checksum-pinned in the overview configuration; upgrades require a new immutable viewer release."
+        "Storm archive's static low-resolution viewers (bluemap-5.28-v7 on docs.ts-mc.net). Permanently frozen provenance pin; published archival world overviews are never re-rendered."
       ]
     },
     {

@@ -27,11 +27,7 @@ test("tracks archive renderers from their upstream release feeds", async () => {
   const unmined = catalog.entries.find(
     (entry: { name: string }) => entry.name === "unmined/unmined-cli",
   );
-  expect(bluemap.management).toMatchObject({
-    managed: true,
-    packageName: "BlueMap-Minecraft/BlueMap",
-    versioning: "semver-coerced",
-  });
+  expect(bluemap.management).toEqual({ managed: false });
   expect(unmined.management).toMatchObject({
     managed: true,
     datasource: "custom.unmined",
