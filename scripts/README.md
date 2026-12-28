@@ -65,10 +65,12 @@ On Linux and macOS, changes to shell or fish files also run `bun run shfmt`.
 This includes extensionless scripts identified by their shebang. Windows
 leaves this check to the train because Mise has no pinned fish for Windows.
 
-Changing the root or a workspace’s `turbo.json` or `turbo.jsonc`, the reader
-map or the known reads list also runs `bun run check-undeclared-readers`
-once in that checkout. This catches inputs a task hashes without being
-selected when those inputs change. Only a failing check runs again on main.
+Changes to the root or a workspace’s `package.json`, `turbo.json` or
+`turbo.jsonc`, the reader map or the known reads list run
+`bun run check-undeclared-readers` once in that checkout. Adding a workspace
+dependency can make an exception in the known reads list obsolete. The
+check also catches tasks that would miss a change to one of their inputs.
+Only a failing check runs again on main.
 
 `bun run check-cargo-path-locks` checks the lockfiles of workspaces that
 consume a local crate. For example, enabling a new dependency in a shared
