@@ -40,7 +40,7 @@ describe("pull-request design audit", () => {
       expect(step.image).toBe(TEST_IMAGES.playwright);
       expect(step.events).toEqual(["pull_request"]);
       expect(step.defaultBranchOnly).toBeUndefined();
-      expect(step.resources).toEqual(BROWSER_TIER);
+      expect(step.resources).toEqual({ ...BROWSER_TIER, cpuRequest: "2" });
       expect(step.dependsOn).toBeUndefined();
       expect(step.timeoutMinutes).toBeLessThanOrEqual(45);
     }
@@ -219,6 +219,7 @@ describe("nightly design audit", () => {
     expect(step.image).toBe(TEST_IMAGES.playwright);
     expect(step.dependsOn).toEqual([]);
     expect(step.resources.memoryLimit).toBe("16Gi");
+    expect(step.resources.cpuRequest).toBe(BROWSER_TIER.cpuRequest);
     expect(step.timeoutMinutes).toBeGreaterThanOrEqual(90);
     expect(step.concurrency).toEqual({
       limit: 1,
