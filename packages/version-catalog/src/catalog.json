@@ -735,7 +735,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "13.3.4-distroless@sha256:6d57c7f9d57c9aebedb297d65c51ed27c1bcfd31038dfc650900f2a71979b9f4",
+      "value": "13.4.1-distroless@sha256:f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c",
       "component": true,
       "notes": [
         "Overrides the kube-prometheus-stack chart's default Grafana image because the chart lags on security fixes. Remove this override once the chart's own default is newer."
