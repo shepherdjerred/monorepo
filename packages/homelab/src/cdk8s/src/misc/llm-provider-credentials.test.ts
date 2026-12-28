@@ -142,6 +142,13 @@ test("rendered manifests read declared per-workload and shared gateway keys", as
       "LLM_GATEWAY_API_KEY_SCOUT_PROD_VOICE",
       "LLM_GATEWAY_API_KEY_STREAMBOT_CURATORS",
       "LLM_GATEWAY_API_KEY_STREAMBOT_VOICE",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_AGENT_TASK",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_GLITTER_CONTEXT",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_HOMELAB_AUDIT",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_REDDIT_OUTREACH",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_RENOVATE_ENRICHMENT",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_RENOVATE_PROPOSAL",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_STORM_PROMOTION",
       "LLM_GATEWAY_WORKLOADS",
     ]),
   );
@@ -165,6 +172,13 @@ test("rendered manifests read declared per-workload and shared gateway keys", as
       "streambot-curators-llm-gateway/LLM_GATEWAY_API_KEY",
       "streambot-voice-llm-gateway/LLM_GATEWAY_API_KEY",
       "tasknotes-tasknotes-1p/LLM_GATEWAY_API_KEY",
+      "temporal-agent-task-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-glitter-context-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-homelab-audit-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-reddit-outreach-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-renovate-enrichment-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-renovate-proposal-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-storm-promotion-llm-gateway/LLM_GATEWAY_API_KEY",
       "temporal-temporal-worker-1p/LLM_GATEWAY_API_KEY",
     ]
   `);

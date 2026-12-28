@@ -113,6 +113,15 @@ describe("Renovate proposal worker", () => {
     ).toEqual([
       workerSecretEnv("OPENAI_API_KEY", "OPENAI_API_KEY"),
       workerSecretEnv("LLM_GATEWAY_API_KEY", "LLM_GATEWAY_API_KEY"),
+      {
+        name: "LLM_GATEWAY_API_KEY_TEMPORAL_RENOVATE_PROPOSAL",
+        valueFrom: {
+          secretKeyRef: {
+            name: "temporal-renovate-proposal-llm-gateway",
+            key: "LLM_GATEWAY_API_KEY",
+          },
+        },
+      },
       workerSecretEnv(
         "OPENAI_API_KEY_RENOVATE_PROPOSAL",
         "OPENAI_API_KEY_RENOVATE_PROPOSAL",

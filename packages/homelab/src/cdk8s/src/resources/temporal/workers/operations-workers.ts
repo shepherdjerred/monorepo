@@ -17,7 +17,10 @@ import { createBrowserFreshnessAccess } from "./browser-freshness.ts";
 import { codexCloneWorker } from "./clone-scratch.ts";
 import { createStormStaffRetentionAccess } from "./storm-staff-retention.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
-import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
+import {
+  temporalWorkerGatewayEnv,
+  temporalWorkloadOpenAiEnv,
+} from "./openai-workload-env.ts";
 import {
   deliveryReadEnv,
   repoWorkerServiceEnv,
@@ -204,15 +207,11 @@ export function createTemporalOperationsWorkers(
       ),
       KUBECONFIG: EnvValue.fromValue("/etc/kubernetes/infra-worker/config"),
       DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
-      OPENAI_API_KEY: EnvValue.fromSecretValue({
-        secret: props.secret,
-        key: "OPENAI_API_KEY",
+      ...temporalWorkerGatewayEnv(chart, props.secret, {
+        caller: "temporal-infra-worker",
+        workloads: ["renovate-enrichment", "homelab-audit"],
+        batchReconciliation: true,
       }),
-      ...llmGatewayEnvVars(props.secret, "temporal-infra-worker", chart),
-      ...temporalWorkloadOpenAiEnv(props.secret, [
-        "renovate-enrichment",
-        "homelab-audit",
-      ]),
       ...seaweedfsS3.bucketEnv("REPORT_RECEIPT_BUCKET", "temporal"),
       ...s3Env(props.secret),
       ...githubEnv(props.secret),
