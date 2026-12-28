@@ -97,6 +97,7 @@
     "scripts/zfs-pg-recordsize.test.ts",
     "scripts/zfs-pv-selinux-mount-options.ts",
     "scripts/zfs-pv-selinux-mount-options.test.ts",
+    "scripts/seaweedfs/*.ts",
     "scripts/platform-desired-state.ts",
     "scripts/tofu/tofu-stack-manifest.ts",
     "scripts/tofu/tofu-service-account.ts",
