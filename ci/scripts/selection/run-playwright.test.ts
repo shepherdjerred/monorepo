@@ -15,14 +15,18 @@ import { resolvePlaywrightBase, selectionForBuild } from "./run-playwright.ts";
 
 const commit = "a".repeat(40);
 
-test("only the complete Apps pair shares the worker", () => {
-  const selection = allPlaywrightTargets("changed-file base unavailable");
-  const pair = partitionPlaywrightSelection(selection, "apps").targets.map(
-    (target) => target.package,
-  );
+test("the Apps pair can overlap with or without the console audit", () => {
+  const pair = ["@shepherdjerred/tracker", "@shepherdjerred/artifacts"];
+  const audit = "@shepherdjerred/console-audit";
   expect(browserTaskConcurrency("apps", pair)).toBe(2);
   expect(browserTaskConcurrency("apps", pair.toReversed())).toBe(2);
+  expect(browserTaskConcurrency("apps", [...pair, audit])).toBe(2);
+  expect(browserTaskConcurrency("apps", [audit, ...pair])).toBe(2);
+  expect(browserTaskConcurrency("apps", [audit])).toBe(1);
+  expect(browserTaskConcurrency("apps", [...pair, audit, audit])).toBe(1);
   for (const name of pair) {
+    expect(browserTaskConcurrency("apps", [name, audit])).toBe(1);
+    expect(browserTaskConcurrency("apps", [...pair, name])).toBe(1);
     expect(browserTaskConcurrency("apps", [name])).toBe(1);
     expect(browserTaskConcurrency("apps", [name, name])).toBe(1);
     expect(browserTaskConcurrency("apps", [name, "unrelated"])).toBe(1);
@@ -61,6 +65,7 @@ test("partitions the entire fail-open selection once and preserves its rationale
   expect(apps.targets.map((target) => target.package)).toEqual([
     "@shepherdjerred/tracker",
     "@shepherdjerred/artifacts",
+    "@shepherdjerred/console-audit",
   ]);
   expect(media.targets.map((target) => target.package)).toEqual([
     "@shepherdjerred/tasknotes-web",

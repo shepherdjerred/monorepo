@@ -43,7 +43,9 @@ guarantee a dependency-closed set, which the emitter then relies on.
 ## Browser verification
 
 On main, the checked-out runner splits the selected browser projects across
-three workflows. `playwright-apps-e2e` runs Artifacts and Tracker.
+three workflows. `playwright-apps-e2e` runs Artifacts, Tracker and the
+console audit. The audit uses the same built Tracker and Artifacts clients
+as their browser suites when they run together.
 `playwright-media-e2e` runs Media and TaskNotes (`tasknotes-web`) to share
 the cost of cold browser runs. `playwright-e2e` runs the remaining selected
 projects and produces the tested site bundles. The workflows
@@ -51,9 +53,10 @@ have independent 30-minute limits and must succeed before Sites can publish and
 Delivery can register the release. Each has its own diagnostic artifact.
 
 When both Tracker and Artifacts are selected, the Apps workflow gives Turbo
-two slots in the same pod. Each Playwright suite keeps one worker, a private
-server and its own report directory. All other browser test runs use one
-Turbo slot, including the full selection for browser image changes.
+two slots in the same pod, including when the console audit also runs.
+The audit starts separate fixture servers and writes its own browser report.
+Other selections use one Turbo slot, including the full selection for
+browser image changes.
 
 For a default-branch push, the extension checks up to five recent pushes for
 one where all three browser workflows and their commands succeeded together.
