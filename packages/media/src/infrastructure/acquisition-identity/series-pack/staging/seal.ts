@@ -88,12 +88,14 @@ export function completeSeriesPackStagingPartitionV1(
     );
   const plan = ordered.flatMap((receipt) => receipt.prepared.entries);
   const covered = plan.flatMap((entry) => entry.mediaIds);
+  const expectedCovered = scope.members.flatMap((member) => member.coverage);
   if (
     plan.length !== scope.members.length ||
     new Set(plan.map((entry) => entry.assetId)).size !== plan.length ||
     new Set(plan.map((entry) => entry.operationId)).size !== plan.length ||
     new Set(covered).size !== covered.length ||
-    identityHash([...covered].sort()) !== identityHash(scope.coverage)
+    identityHash([...covered].sort()) !==
+      identityHash([...expectedCovered].sort())
   )
     throw new Error(
       "Series pack staging complete plan changed its exact coverage",

@@ -1,10 +1,22 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { queueOperation, serializable } from "#automation/store.ts";
 import { assertDefaultEdition } from "#shared/editions/scope.ts";
+import { FilePlanSchema } from "#automation/files/types.ts";
 import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
 import { queueCurrentSubtitleTargets } from "#automation/subtitles/queue.ts";
 import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
+
+function planCoveredMediaIds(attempt: {
+  mediaIds: string[];
+  filePlan: unknown;
+}): string[] {
+  if (attempt.filePlan === null) return attempt.mediaIds;
+  const covered = FilePlanSchema.parse(attempt.filePlan).flatMap(
+    (entry) => entry.mediaIds,
+  );
+  return covered.length > 0 ? covered : attempt.mediaIds;
+}
 
 export async function finalize(
   context: MediaAutomationContext,
@@ -16,24 +28,29 @@ export async function finalize(
     where: { id: attemptId },
   });
   assertDefaultEdition(attempt.edition);
+  const coveredMediaIds = planCoveredMediaIds(attempt);
+  const coveredSet = new Set(coveredMediaIds);
+  const uncoveredMediaIds = attempt.mediaIds.filter(
+    (id) => !coveredSet.has(id),
+  );
   await serializable(context.db, async (tx) => {
-    if (!(await recordsOwned(tx, { mediaIds: attempt.mediaIds })))
+    if (!(await recordsOwned(tx, { mediaIds: coveredMediaIds })))
       throw new Error("Finalization ownership authority changed");
     const media = await tx.mediaItem.findMany({
-      where: { id: { in: attempt.mediaIds } },
+      where: { id: { in: coveredMediaIds } },
     });
     if (media.some((item) => item.availability !== "available"))
       throw new Error("Cannot finalize media not verified in Plex");
     const coverages = await tx.assetCoverage.findMany({
       where: {
-        mediaId: { in: attempt.mediaIds },
+        mediaId: { in: coveredMediaIds },
         current: true,
         edition: "default",
       },
     });
     const bindings = await findPlexBindingsForMediaIds(
       tx,
-      attempt.mediaIds,
+      coveredMediaIds,
       context.serverMachineId,
     );
     const bindingByMedia = new Map(
@@ -51,6 +68,14 @@ export async function finalize(
     await tx.acquisitionReservation.deleteMany({
       where: { attemptId: attempt.id, edition: "default" },
     });
+    if (uncoveredMediaIds.length > 0)
+      await tx.mediaItem.updateMany({
+        where: {
+          id: { in: uncoveredMediaIds },
+          availability: "downloading",
+        },
+        data: { availability: "wanted" },
+      });
     if (attempt.torrentId !== null)
       await queueOperation(tx, {
         key: `seed:${attempt.torrentId}`,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
+import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import { FileGuardError, type FilePlanEntry } from "#automation/files/types.ts";
 import {
   fileIdentityEvidence,
@@ -68,9 +69,7 @@ export function seriesPackStagingScopeV1(
       members.length ||
     new Set(members.map((member) => member.relativePath)).size !==
       members.length ||
-    new Set(covered).size !== covered.length ||
-    identityHash([...covered].sort()) !==
-      identityHash([...attempt.mediaIds].sort())
+    !isValidPlanCoverage(attempt.mediaIds, covered)
   )
     throw new FileGuardError("file_coverage_incomplete");
   return SeriesPackStagingScopeV1Schema.parse({
