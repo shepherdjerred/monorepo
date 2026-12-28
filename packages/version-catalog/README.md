@@ -6,6 +6,12 @@ values. PostgreSQL owns selected first-party releases and retained worker
 routing. Image reuse reads original qualified artifacts from Delivery; it
 does not infer deployment state from this catalog.
 
+Delivery reads a new catalog with the reader it already runs. To add an
+entry field, land the reader and `src/schema.json` first. Verify the updated
+Delivery control plane is live before submitting values in `src/catalog.json`.
+`bun run compliance-check` compares entry field names with the change base's
+schema. That check cannot tell which reader is deployed.
+
 `catalog.json` is outside this package's Turbo build hash, so a version bump
 re-runs only the tasks that read it. A package that imports
 `@shepherdjerred/version-catalog/catalog.json`, or opens the file by path, adds

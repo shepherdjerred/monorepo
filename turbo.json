@@ -822,6 +822,7 @@
         "scripts/checks/compliance/**",
         "packages/delivery/registrations/v2/**/recipe.json",
         "packages/delivery/src/shared/model/recipe-{contract,steps,target}.ts",
+        "packages/version-catalog/src/{catalog,schema}.json",
         // The root-scripts uncovered list, every test it can name, and the
         // Vitest config that selects those tests.
         "scripts/checks/script-coverage/**",

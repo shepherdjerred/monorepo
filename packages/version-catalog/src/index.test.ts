@@ -17,6 +17,13 @@ import {
 } from "./index.ts";
 
 describe("version catalog", () => {
+  test("the published entry fields match the reader before their first use", () => {
+    const fields = catalogSchema.properties.entries.items.properties;
+    expect(Object.keys(fields).toSorted()).toEqual(
+      Object.keys(VersionCatalogEntrySchema.shape).toSorted(),
+    );
+  });
+
   test("conforms to the published language-neutral JSON Schema", () => {
     const validate = new Ajv2020({
       strict: true,
