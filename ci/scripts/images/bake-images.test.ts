@@ -961,78 +961,24 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags c
     "docker.io/shepherdjerred/scout-for-lol:candidate-commit-42",
     "docker.io/shepherdjerred/starlight-karma-bot:candidate-commit-42",
   ]);
-  expect(events.filter((event) => event.startsWith("public:"))).toEqual([
-    `public:streambot:${digest}`,
-    `public:scout-for-lol:${digest}`,
-    `public:starlight-karma-bot:${digest}`,
-  ]);
-  expect(events.filter((event) => event.startsWith("source:"))).toEqual([
-    `source:docker.io/shepherdjerred/streambot@${digest}`,
-    `source:docker.io/shepherdjerred/scout-for-lol@${digest}`,
-    `source:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-  ]);
-  expect(events[0]).toBe(
-    "resolve:docker.io/shepherdjerred/streambot:candidate-commit-42",
-  );
-  expect(events[1]).toBe(`public:streambot:${digest}`);
-  expect(events[2]).toBe(`source:docker.io/shepherdjerred/streambot@${digest}`);
-  // Classification precedes exact-digest smoke.
-  expect(events[3]).toBe(
-    `fingerprint:docker.io/shepherdjerred/streambot@${digest}`,
-  );
-  expect(events[4]).toBe(
-    `fingerprint:docker.io/shepherdjerred/streambot@${pinned}`,
-  );
-  expect(events[5]).toBe(
-    `smoke:streambot:docker.io/shepherdjerred/streambot@${digest}`,
-  );
+  // Reads may overlap across targets. Each candidate still goes through
+  // access and source checks and classification before its exact smoke.
+  for (const name of ["streambot", "scout-for-lol", "starlight-karma-bot"]) {
+    const repository = `docker.io/shepherdjerred/${name}`;
+    const candidate = `${repository}@${digest}`;
+    expect(events.filter((event) => event.includes(name))).toEqual([
+      `resolve:${repository}:candidate-commit-42`,
+      `public:${name}:${digest}`,
+      `source:${candidate}`,
+      `fingerprint:${candidate}`,
+      `fingerprint:${repository}@${pinned}`,
+      ...(name === "scout-for-lol" ? [] : [`smoke:${name}:${candidate}`]),
+    ]);
+  }
   expect(events.filter((event) => event.startsWith("smoke:"))).toEqual([
     `smoke:streambot:docker.io/shepherdjerred/streambot@${digest}`,
     `smoke:starlight-karma-bot:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
   ]);
-  expect(
-    events.indexOf(
-      "resolve:docker.io/shepherdjerred/scout-for-lol:candidate-commit-42",
-    ),
-  ).toBeLessThan(events.indexOf(`public:scout-for-lol:${digest}`));
-  expect(events.indexOf(`public:scout-for-lol:${digest}`)).toBeLessThan(
-    events.indexOf(`source:docker.io/shepherdjerred/scout-for-lol@${digest}`),
-  );
-  expect(
-    events.indexOf(`source:docker.io/shepherdjerred/scout-for-lol@${digest}`),
-  ).toBeLessThan(
-    events.indexOf(
-      `fingerprint:docker.io/shepherdjerred/scout-for-lol@${digest}`,
-    ),
-  );
-  expect(
-    events.indexOf(
-      "resolve:docker.io/shepherdjerred/starlight-karma-bot:candidate-commit-42",
-    ),
-  ).toBeLessThan(events.indexOf(`public:starlight-karma-bot:${digest}`));
-  expect(events.indexOf(`public:starlight-karma-bot:${digest}`)).toBeLessThan(
-    events.indexOf(
-      `source:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-    ),
-  );
-  expect(
-    events.indexOf(
-      `source:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-    ),
-  ).toBeLessThan(
-    events.indexOf(
-      `fingerprint:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-    ),
-  );
-  expect(
-    events.indexOf(
-      `fingerprint:docker.io/shepherdjerred/starlight-karma-bot@${pinned}`,
-    ),
-  ).toBeLessThan(
-    events.indexOf(
-      `smoke:starlight-karma-bot:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
-    ),
-  );
   // A content-unchanged candidate is never handed to Delivery as a new
   // artifact; its qualified original is retained instead. Every target was
   // built, so the retained list holds only that original.
@@ -1055,6 +1001,170 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags c
     },
   ]);
 });
+
+function inspectThree(
+  events: string[],
+  read: (name: string) => Promise<void>,
+  smoke: (name: string) => Promise<void>,
+) {
+  return pushImages(
+    {
+      targets: ["streambot", "scout-for-lol", "starlight-karma-bot"],
+      commit: "commit",
+      buildNumber: "42",
+      contractHash: "contract",
+    },
+    {
+      environment: {},
+      executor: async (command) => {
+        events.push(command.includes("--push") ? "push" : "tag");
+        return commandResult();
+      },
+      readRetainableImages: async () => new Map(),
+      verifyPrivateRepositories: async () => {
+        events.push("private");
+      },
+      getManifestDigest: async () => {
+        events.push("manifest");
+        return `sha256:${"b".repeat(64)}`;
+      },
+      verifyRegistryAccess: read,
+      verifySourceLabel: () => Promise.resolve(),
+      getRuntimeFingerprint: async () => "new",
+      smokeCandidate: async (name) => {
+        events.push(`smoke:${name}`);
+        await smoke(name);
+      },
+      writeDeliveryMetadata: async (digests) => {
+        events.push(...Object.keys(digests));
+      },
+      writeText: async () => {
+        events.push("outcomes");
+      },
+    },
+  );
+}
+
+test("reads one image ahead, even when the first inspection and smoke are slow", async () => {
+  const events: string[] = [];
+  const releaseFirst = Promise.withResolvers<undefined>();
+  const secondStarted = Promise.withResolvers<undefined>();
+  const smoking = Promise.withResolvers<undefined>();
+  const finishSmoke = Promise.withResolvers<undefined>();
+  const result = inspectThree(
+    events,
+    async (name) => {
+      if (name === "streambot") await releaseFirst.promise;
+      if (name === "scout-for-lol") secondStarted.resolve(undefined);
+    },
+    async (name) => {
+      if (name === "streambot") {
+        smoking.resolve(undefined);
+        await finishSmoke.promise;
+      }
+    },
+  );
+  await secondStarted.promise;
+  expect(events).toEqual(["private", "push", "manifest", "manifest"]);
+  releaseFirst.resolve(undefined);
+  await smoking.promise;
+  expect(events).toEqual([
+    "private",
+    "push",
+    "manifest",
+    "manifest",
+    "smoke:streambot",
+  ]);
+  finishSmoke.resolve(undefined);
+  await result;
+  expect(events).toEqual([
+    "private",
+    "push",
+    "manifest",
+    "manifest",
+    "smoke:streambot",
+    "manifest",
+    "smoke:scout-for-lol",
+    "smoke:starlight-karma-bot",
+    "tag",
+    "shepherdjerred/streambot",
+    "shepherdjerred/scout-for-lol",
+    "shepherdjerred/starlight-karma-bot",
+    "outcomes",
+  ]);
+});
+
+test("a later transient read error stops prefetch and is reported in target order", async () => {
+  const events: string[] = [];
+  const second = Promise.withResolvers<undefined>();
+  const failure = new TransientError("registry unavailable");
+  const result = inspectThree(
+    events,
+    async (name) => {
+      if (name === "streambot") await second.promise;
+      if (name === "scout-for-lol") {
+        second.resolve(undefined);
+        throw failure;
+      }
+    },
+    () => Promise.resolve(),
+  );
+  await expect(result).rejects.toBe(failure);
+  expect(events).toEqual([
+    "private",
+    "push",
+    "manifest",
+    "manifest",
+    "smoke:streambot",
+  ]);
+});
+
+test.each(["inspection", "smoke"])(
+  "drains a failing lookahead after a first %s error",
+  async (stage) => {
+    const events: string[] = [];
+    const failed = Promise.withResolvers<undefined>();
+    const releaseSecond = Promise.withResolvers<undefined>();
+    const first = new Error("first failure");
+    const fail = () => {
+      failed.resolve(undefined);
+      throw first;
+    };
+    async function exercise() {
+      try {
+        await inspectThree(
+          events,
+          async (name) => {
+            if (name === "streambot" && stage === "inspection") fail();
+            if (name === "scout-for-lol") {
+              await releaseSecond.promise;
+              events.push("second failed");
+              throw new TransientError("later failure");
+            }
+          },
+          async () => fail(),
+        );
+      } finally {
+        events.push("settled");
+      }
+    }
+    const result = expect(exercise()).rejects.toBe(first);
+    await failed.promise;
+    // Allow the first rejection to propagate with the next read still blocked.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    releaseSecond.resolve(undefined);
+    await result;
+    expect(events).toEqual([
+      "private",
+      "push",
+      "manifest",
+      "manifest",
+      ...(stage === "smoke" ? ["smoke:streambot"] : []),
+      "second failed",
+      "settled",
+    ]);
+  },
+);
 
 test("keeps an exact candidate fingerprint propagation miss transient", async () => {
   const digest = `sha256:${"b".repeat(64)}`;
