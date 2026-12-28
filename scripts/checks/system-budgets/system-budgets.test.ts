@@ -11,6 +11,7 @@ import {
   type Measurements,
 } from "./evaluate.ts";
 import { measureWorkspace, transitivePairs } from "./measure.ts";
+import { measureWorkspaces } from "./scan.ts";
 import {
   BUDGET_NUMBERS,
   formatBudgets,
@@ -293,7 +294,8 @@ test("transitivePairs counts reachable modules, not the start", () => {
 describe("measureWorkspace", () => {
   let repoRoot = "";
   const files = new Map<string, string>();
-  const workspaces = ["packages/a", "packages/a/src/nested"];
+  const nested = "packages/a/src/nested";
+  const workspaces = [WS, nested];
 
   async function put(file: string, text: string): Promise<void> {
     await Bun.write(path.join(repoRoot, file), text);
@@ -359,6 +361,42 @@ describe("measureWorkspace", () => {
     });
   });
 
+  test("both threads agree with serial measurements and preserve workspace order", async () => {
+    await put("packages/z/src/z.ts", "export const z = 1;\n");
+    await put(`${nested}/package.json`, "{}");
+    await put(`${nested}/tsconfig.json`, "{}");
+    await put(`${nested}/src/n.ts`, "export const nestedV2 = 1;\n");
+    // The worker measures the parent, so it needs the other thread's nested
+    // workspace in its inventory to avoid counting n.ts a second time.
+    const result = await measureWorkspaces({
+      repoRoot,
+      workspaces: ["packages/z", nested, WS, "packages/0"],
+      tracked: new Set(files.keys()),
+    });
+    expect([...result.numbers]).toStrictEqual([
+      [WS, await measure()],
+      [nested, await measure(nested)],
+    ]);
+    expect([...result.unmeasured]).toStrictEqual([
+      ["packages/0", "no src/ directory"],
+      ["packages/z", "no tsconfig.json"],
+    ]);
+  });
+
+  test("a missing source root on the worker rejects the whole scan", async () => {
+    await put(
+      `${WS}/architecture.config.ts`,
+      'export default { sourceRoots: ["src", "tools"] };\n',
+    );
+    await expect(
+      measureWorkspaces({
+        repoRoot,
+        workspaces: [WS, "packages/0"],
+        tracked: new Set(files.keys()),
+      }),
+    ).rejects.toThrow("source root does not exist");
+  });
+
   test("a new import that closes a cycle breaks a frozen budget", async () => {
     await put("packages/a/src/c.ts", "export const c = 1;\n");
     const before = await measure();
@@ -411,7 +449,6 @@ describe("measureWorkspace", () => {
   });
 
   test("says why a workspace has no numbers", async () => {
-    const nested = "packages/a/src/nested";
     expect(await measure(nested)).toStrictEqual({
       unmeasured: "no src/ directory",
     });

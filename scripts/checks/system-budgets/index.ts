@@ -23,13 +23,8 @@ import {
   writeRows,
   type Measurements,
 } from "./evaluate.ts";
-import { measureWorkspace } from "./measure.ts";
-import {
-  BUDGETS_FILE,
-  formatBudgets,
-  parseBudgets,
-  type BudgetNumbers,
-} from "./schema.ts";
+import { measureWorkspaces } from "./scan.ts";
+import { BUDGETS_FILE, formatBudgets, parseBudgets } from "./schema.ts";
 
 const repoRoot = await realpath(path.resolve(import.meta.dir, "../../.."));
 
@@ -38,20 +33,7 @@ async function measureAll(): Promise<Measurements> {
     .object({ workspaces: z.array(z.string()) })
     .parse(await Bun.file(path.join(repoRoot, "package.json")).json());
   const tracked = new Set(await trackedExistingFiles());
-  const numbers = new Map<string, BudgetNumbers>();
-  const unmeasured = new Map<string, string>();
-  // One at a time: the cruise is CPU-bound, so running several gains nothing.
-  for (const workspace of workspaces.toSorted()) {
-    const result = await measureWorkspace({
-      repoRoot,
-      workspace,
-      workspaces,
-      tracked,
-    });
-    if ("unmeasured" in result) unmeasured.set(workspace, result.unmeasured);
-    else numbers.set(workspace, result);
-  }
-  return { numbers, unmeasured };
+  return measureWorkspaces({ repoRoot, workspaces, tracked });
 }
 
 process.chdir(repoRoot);
