@@ -90,10 +90,17 @@ bin/install_hermes_light.ts
 bin/hermes_light_core.ts
 {{- end }}
 
-{{- if eq .profile "agent-host" }}
-# Agent hosts keep no rendered secrets on disk; commands resolve credentials
-# at call time through toolkit or scripts/onepassword/with-service-account.sh.
-# ~/.kube/config and ~/.aws/config still render there, secret-free: kubectl and
+{{- $brokeredCredentials := eq (includeTemplate "brokered-credentials.tmpl" .) "true" }}
+{{- if not (and $brokeredCredentials (eq .profile "workstation")) }}
+.config/fish/functions/with-home-assistant.fish
+.config/fish/functions/with-openai.fish
+.config/fish/home-assistant.env.example
+.config/fish/openai.env.example
+{{- end }}
+
+{{- if $brokeredCredentials }}
+# Commands resolve credentials at call time through toolkit.
+# ~/.kube/config and ~/.aws/config still render: kubectl and
 # the AWS SDKs call toolkit as their credential plugin. gcx takes its server
 # and token from `toolkit grafana`, so the gcx login script stays off.
 .aws/credentials
@@ -101,7 +108,7 @@ bin/hermes_light_core.ts
 .talos/config
 configure-gcx.sh
 {{- else }}
-# toolkit credential-broker shims exist only on agent hosts.
+# Toolkit shims are enabled with brokered credentials.
 .local/share/toolkit/shims
 {{- end }}
 
