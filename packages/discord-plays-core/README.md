@@ -62,8 +62,9 @@ fix lands once.
 - `src/logger.ts` — the `Logger` interface core logs through, the
   `createGameLogger()` stdout winston logger both games use, and `silentLogger`
   for tests.
-- `src/entry.ts` — `bootGameBot()`: Bugsink init, tracing, bot wiring, and
-  SIGTERM/SIGINT handlers in one entrypoint.
+- `src/entry.ts` — `initializeGameObservability()`, `readPeerUserbotIds()`,
+  `reportGameError()`, and `flushGameErrors()`: shared Errors/Sentry init, OTLP
+  tracing, and peer userbot ID parsing.
 
 ## Consumption
 

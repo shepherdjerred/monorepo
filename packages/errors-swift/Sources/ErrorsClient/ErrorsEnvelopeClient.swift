@@ -60,6 +60,12 @@ public struct ParsedErrorsDsn: Equatable, Sendable {
         return components.url
     }
 
+    /// Canonical DSN string preserving scheme, public key, host, optional port, and project ID.
+    public var dsnString: String {
+        let authority = port.map { "\(host):\($0)" } ?? host
+        return "\(scheme)://\(publicKey)@\(authority)/\(projectId)"
+    }
+
     /// `X-Sentry-Auth` header value for HTTP envelope submission.
     public func sentryAuthHeader(clientName: String) -> String {
         "Sentry sentry_version=7, sentry_key=\(publicKey), sentry_client=\(clientName)"
@@ -178,8 +184,7 @@ public struct ErrorsEnvelopeClient: Sendable {
 
     private func envelope(_ payload: [String: Any]) throws -> Data {
         let eventJson = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-        let header =
-            "{\"dsn\":\"\(dsn.scheme)://\(dsn.publicKey)@\(dsn.host)/\(dsn.projectId)\"}\n{\"type\":\"event\"}\n"
+        let header = "{\"dsn\":\"\(dsn.dsnString)\"}\n{\"type\":\"event\"}\n"
         var envelope = Data(header.utf8)
         envelope.append(eventJson)
         return envelope
