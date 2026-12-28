@@ -63,6 +63,9 @@ const server = createGolinkServer({
   dynamicAliasesEnabled: () => behavior.value("dynamicAliasesEnabled"),
   writesEnabled: () => behavior.value("writesEnabled"),
   metrics: createGolinkMetrics(),
+  ...(config.GOLINK_CLIENT_ROOT === undefined
+    ? {}
+    : { clientRoot: config.GOLINK_CLIENT_ROOT }),
   hostname: config.HOST,
   port: config.PORT,
   onShutdown: async () => {

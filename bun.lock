@@ -1609,6 +1609,7 @@
         "@shepherdjerred/console-server": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
+        "@shepherdjerred/prisma-migrator": "workspace:*",
         "@trpc/server": "catalog:",
         "hono": "catalog:",
         "prisma": "catalog:",
@@ -2422,6 +2423,24 @@
         "typescript": "^6.0.3",
         "vite": "^8.0.11",
         "vitest": "5.1.2",
+      },
+    },
+    "packages/prisma-migrator": {
+      "name": "@shepherdjerred/prisma-migrator",
+      "version": "0.1.0",
+      "dependencies": {
+        "pg": "8.23.1",
+      },
+      "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/test-postgres": "workspace:*",
+        "@types/bun": "1.5.0",
+        "@types/pg": "8.23.1",
+        "@vitest/coverage-istanbul": "catalog:",
+        "tsrs": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
       },
     },
     "packages/release-tools": {
@@ -5596,6 +5615,8 @@
     "@shepherdjerred/pr-fleet-controller": ["@shepherdjerred/pr-fleet-controller@workspace:packages/pr-fleet-controller"],
 
     "@shepherdjerred/pr-fleet-web": ["@shepherdjerred/pr-fleet-web@workspace:packages/pr-fleet-controller/packages/web"],
+
+    "@shepherdjerred/prisma-migrator": ["@shepherdjerred/prisma-migrator@workspace:packages/prisma-migrator"],
 
     "@shepherdjerred/release-tools": ["@shepherdjerred/release-tools@workspace:packages/release-tools"],
 

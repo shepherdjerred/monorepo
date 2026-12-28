@@ -100,8 +100,8 @@ const commands: Record<string, SmokeCommand> = {
     }),
   },
   golink: {
-    command: spaProbeSmoke("golink", 17_352),
-    env: dbEnv(17_352, "golink", TEST_MODE),
+    command: "/usr/local/bin/golink --smoke",
+    env: {},
   },
   media: {
     command:

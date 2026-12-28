@@ -57,6 +57,10 @@
       "entry": ["architecture.config.ts", "src/**/*.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}", "prisma/**/*.prisma", "*.ts"]
     },
+    "packages/prisma-migrator": {
+      // check-architecture loads architecture.config.ts by filename.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/alert-dashboard": {
       "entry": [
         "src/client/promotion/main.tsx",

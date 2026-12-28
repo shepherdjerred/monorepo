@@ -23,6 +23,10 @@ export const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(0).max(65_535).default(7352),
   TAILNET_DOMAIN: z.string().min(1).default("tailnet-1a49.ts.net"),
+  GOLINK_CLIENT_ROOT: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).optional(),
+  ),
   GOLINK_PLATFORM_MODEL_PATH: z.preprocess(
     emptyStringToUndefined,
     z.string().min(1).optional(),

@@ -10,7 +10,10 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   errorsEnv,
   flagsEnv,
@@ -99,19 +102,12 @@ function buildGolinkMigrateContainer(
   image: string,
   dbEnv: Record<string, EnvValue>,
 ): FirstPartyInitContainer {
-  return {
-    name: "prisma-migrate",
+  return prismaMigrateInitContainer({
     image,
-    command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
     securityContext: restrictedContainer(GOLINK_UID),
-    resources: golinkContainerResources({
-      cpuRequestMillis: 25,
-      cpuLimitMillis: 250,
-      memoryRequestMib: 64,
-      memoryLimitMib: 256,
-    }),
-    envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
-  };
+    dbEnv,
+    command: ["/usr/local/bin/golink", "--migrate"],
+  });
 }
 
 function buildTailscaleHandoverContainer(
@@ -123,7 +119,7 @@ function buildTailscaleHandoverContainer(
   return {
     name: "tailscale-handover",
     image,
-    command: ["bun", "src/server/handover-tailscale.ts"],
+    command: ["/usr/local/bin/golink", "--handover-tailscale"],
     securityContext: restrictedContainer(GOLINK_UID),
     resources: golinkContainerResources({
       cpuRequestMillis: 25,
@@ -154,7 +150,6 @@ function buildGolinkServerContainer(
 ): FirstPartyServerContainer {
   return {
     image,
-    command: ["bun", "src/server/index.ts"],
     securityContext: restrictedContainer(GOLINK_UID),
     resources: golinkContainerResources({
       cpuRequestMillis: 50,
