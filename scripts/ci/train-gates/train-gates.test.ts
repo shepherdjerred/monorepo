@@ -192,7 +192,7 @@ describe("judgeTrain", () => {
     }
   });
 
-  test.each(["shfmt", "compliance-check"])(
+  test.each(["shfmt", "compliance-check", "check-image-workspace-copies"])(
     "isolates a %s failure to its pull request",
     async (name) => {
       const { code, verdict } = await judge(

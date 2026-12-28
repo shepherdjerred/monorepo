@@ -60,6 +60,12 @@ lockfile is current. The check reads tracked manifests and lockfiles offline.
 It runs before push, in `train-gates` for attribution, and in verification.
 Cargo still validates the full resolution with `--locked` during the build.
 
+`bun run check-image-workspace-copies` follows imports from each application
+image's build and runtime entrypoints, including imports through other
+workspaces. When a dependency is missing, the report names its Dockerfile
+stage and the importing source file. Submission and `train-gates` run the
+same check so the train can test which member introduced the missing copy.
+
 The local pre-commit guidance check inspects staged guidance files and adapters.
 It skips commits that stage no guidance changes, and compares `~/AGENTS.md` only
 when `packages/dotfiles/AGENTS.md` itself is staged. Run

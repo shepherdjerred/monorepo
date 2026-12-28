@@ -641,6 +641,12 @@
         "scripts/verify-tasks.ts"
       ]
     },
+    // Imports can reach any workspace through source and package exports.
+    // Trace the current tree on each probe, including the judge's subsets.
+    "//#check-image-workspace-copies": {
+      "cache": false,
+      "inputs": ["ci/scripts/images/**"]
+    },
     "//#hadolint": {
       "inputs": [
         "**/Dockerfile",

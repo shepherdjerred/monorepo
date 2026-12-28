@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { CATALOG_CORE } from "../../../../packages/ops-model/src/delivery-catalog/core.ts";
 import { SERVICE_CATALOG } from "../../../../packages/ops-model/src/catalog.ts";
 import { publicationOwners } from "../../../../packages/ops-model/src/delivery-catalog/publication-owners.ts";
-import { renderBakeConfig } from "../bake/config.ts";
+import { inspectApplicationCopies } from "./check-image-workspace-copies.ts";
 import {
   parseDockerfileStages,
   parseWorkspaceManifestFilters,
@@ -14,7 +14,6 @@ import {
 import {
   checkDockerfileWorkspaceCopies,
   checkImageCatalogRegistration,
-  type DockerfileClosureReport,
 } from "./dockerfile-workspace-closure.ts";
 import {
   APPLICATION_IMAGE_TARGETS,
@@ -30,32 +29,6 @@ const REPO_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 // so give it headroom beyond Vitest's 5s default under parallel CI load.
 const GUARD_TIMEOUT_MS = 30_000;
 
-function collectApplicationAndUpstreamDockerfiles(): {
-  readonly target: string;
-  readonly dockerfile: string;
-}[] {
-  const bake = renderBakeConfig();
-  const names = new Set<string>(APPLICATION_IMAGE_TARGETS);
-  for (const target of APPLICATION_IMAGE_TARGETS) {
-    for (const value of Object.values(bake.target[target]?.contexts ?? {})) {
-      if (value.startsWith("target:")) {
-        names.add(value.slice("target:".length));
-      }
-    }
-  }
-  const results: { target: string; dockerfile: string }[] = [];
-  for (const name of [...names].sort()) {
-    const body = bake.target[name];
-    if (body === undefined) continue;
-    const parent = body.inherits?.[0];
-    const inherited = parent === undefined ? undefined : bake.target[parent];
-    const context = body.context ?? inherited?.context ?? ".";
-    const dockerfile = nodePath.join(context, body.dockerfile ?? "Dockerfile");
-    results.push({ target: name, dockerfile });
-  }
-  return results;
-}
-
 const repoGraphPromise: Promise<WorkspaceGraph> = loadWorkspaceGraph(REPO_ROOT);
 
 describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
@@ -63,31 +36,10 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
     "every application and upstream Dockerfile copies all build and runtime workspace imports",
     async () => {
       const graph = await repoGraphPromise;
-      const targets = collectApplicationAndUpstreamDockerfiles();
-      const reports = new Map<string, DockerfileClosureReport>();
-      const allViolations: string[] = [];
-
-      const evaluated = await Promise.all(
-        targets.map(async ({ target, dockerfile }) => {
-          const dockerfileText = await Bun.file(
-            nodePath.join(REPO_ROOT, dockerfile),
-          ).text();
-          const report = await checkDockerfileWorkspaceCopies({
-            dockerfilePath: dockerfile,
-            dockerfileText,
-            graph,
-          });
-          return { target, report };
-        }),
-      );
-      for (const { target, report } of evaluated) {
-        if (!report.usesWorkspaceManifests) continue;
-        reports.set(target, report);
-        allViolations.push(...report.violations);
-      }
+      const { reports, violations } = await inspectApplicationCopies(graph);
 
       expect(reports.size).toBeGreaterThanOrEqual(25);
-      expect(allViolations).toEqual([]);
+      expect(violations).toEqual([]);
 
       // Non-vacuous proof: the live graph traces the exact packages behind
       // recurring main-only packaging incidents.
