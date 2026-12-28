@@ -1,4 +1,5 @@
 import "./lib/worker-environment/start.ts";
+import "@shepherdjerred/llm-runtime/take-workload-keys";
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
 import * as Sentry from "@sentry/bun";
@@ -386,10 +387,7 @@ async function main(): Promise<void> {
   startMetricsServer(() => slotWatchdog.healthzResponse());
 
   let shutdownStarted = false;
-  let finishControlLifecycle: (() => void) | undefined;
-  const controlLifecycle = new Promise<void>((resolve) => {
-    finishControlLifecycle = resolve;
-  });
+  const controlLifecycle = Promise.withResolvers<undefined>();
   const workerRuns = workers.map((roleWorker) => roleWorker.run());
   const drain = createWorkerShutdown({
     workers,
@@ -435,7 +433,7 @@ async function main(): Promise<void> {
     try {
       await drain();
     } finally {
-      finishControlLifecycle?.();
+      controlLifecycle.resolve(undefined);
     }
   };
 
@@ -450,7 +448,7 @@ async function main(): Promise<void> {
     void restoreDiscordArchiveMetricsAfterWorkerStart(() => shutdownStarted);
   }
   if (workerRuns.length === 0) {
-    await controlLifecycle;
+    await controlLifecycle.promise;
   } else {
     try {
       await Promise.all(workerRuns);

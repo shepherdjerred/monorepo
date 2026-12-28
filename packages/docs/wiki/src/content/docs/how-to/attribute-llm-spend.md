@@ -37,6 +37,9 @@ traces resolve to a single caller automatically.
    LLM_GATEWAY_CALLER=<service-or-worker-name>
    ```
 
+   A process that runs several workloads reads one key for each instead; see
+   "Giving a workload its key" in `packages/llm-policy/README.md`.
+
    Setting `LLM_GATEWAY_CALLER` attaches `X-LLM-Caller` to every gateway call
    including chat, embeddings, Decisions, audio transcriptions, moderations,
    and Anthropic batches.

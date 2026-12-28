@@ -84,6 +84,7 @@ COPY --parents \
   packages/config \
   packages/facet-protocol \
   packages/feature-flags \
+  packages/llm-policy \
   packages/llm-runtime \
   packages/llm-models \
   packages/llm-observability \

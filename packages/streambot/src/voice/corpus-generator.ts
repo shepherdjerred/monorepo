@@ -80,8 +80,8 @@ async function runProcess(
 ): Promise<Uint8Array> {
   const child = Bun.spawn(command, {
     stdin: stdin === null ? "ignore" : "pipe",
-    stdout: "pipe",
     stderr: "pipe",
+    env: Bun.env,
     windowsHide: true,
   });
   if (stdin !== null) {

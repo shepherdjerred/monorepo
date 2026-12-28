@@ -1,5 +1,8 @@
 import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
-import { openAiWorkloadKey } from "#shared/agent/openai-workload-credentials.ts";
+import {
+  GATEWAY_WORKLOAD_OF,
+  openAiWorkloadKey,
+} from "#shared/agent/openai-workload-credentials.ts";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type {
   RenovateAttempt,
@@ -308,7 +311,9 @@ export function isWebResearchEnabled(
   if (deps.enableWebResearch !== undefined) return deps.enableWebResearch;
   if (deps.researchLlm !== undefined) return true;
   return (
-    providerCredentialsFromEnv(env).gateway !== undefined ||
+    providerCredentialsFromEnv(env, {
+      workload: GATEWAY_WORKLOAD_OF["renovate-enrichment"],
+    }).gateway !== undefined ||
     openAiWorkloadKey("renovate-enrichment", env) !== undefined
   );
 }

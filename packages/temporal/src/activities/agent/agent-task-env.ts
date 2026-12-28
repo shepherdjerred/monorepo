@@ -1,5 +1,13 @@
+import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
+import {
+  gatewayChildEnv,
+  takenGatewayKeys,
+} from "@shepherdjerred/llm-runtime/credentials";
 import type { AgentTaskProvider } from "#shared/agent/agent-task.ts";
-import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
+import {
+  isProviderCredentialKey,
+  PROVIDER_CREDENTIAL_ENV_VARS,
+} from "#shared/agent/provider-credentials.ts";
 import { z } from "zod/v4";
 
 const CodexCredentialTokensSchema = z.object({
@@ -13,21 +21,24 @@ const CodexCredentialTokensSchema = z.object({
 export function agentTaskProviderSecretTokens(
   environment: Readonly<Record<string, string | undefined>>,
 ): string[] {
-  return Object.entries(environment).flatMap(([key, value]) => {
-    if (value === undefined || value === "" || !isProviderCredentialKey(key))
-      return [];
-    if (key !== "CODEX_AUTH_JSON_B64") return [value];
-    const decoded = Buffer.from(value, "base64").toString("utf8");
-    const parsed: unknown = JSON.parse(decoded);
-    const auth = CodexCredentialTokensSchema.parse(parsed);
-    return [
-      value,
-      decoded,
-      ...Object.values(auth.tokens).flatMap((token) =>
-        token === undefined || token === "" ? [] : [token],
-      ),
-    ];
-  });
+  const fromEnvironment = Object.entries(environment).flatMap(
+    ([key, value]) => {
+      if (value === undefined || value === "" || !isProviderCredentialKey(key))
+        return [];
+      if (key !== "CODEX_AUTH_JSON_B64") return [value];
+      const decoded = Buffer.from(value, "base64").toString("utf8");
+      const parsed: unknown = JSON.parse(decoded);
+      const auth = CodexCredentialTokensSchema.parse(parsed);
+      return [
+        value,
+        decoded,
+        ...Object.values(auth.tokens).flatMap((token) =>
+          token === undefined || token === "" ? [] : [token],
+        ),
+      ];
+    },
+  );
+  return [...fromEnvironment, ...takenGatewayKeys()];
 }
 
 const MOUNTED_SECRET_PATHS = [
@@ -145,6 +156,7 @@ export function agentTaskSecretTokens(
   );
   const tokens: (string | undefined)[] = [
     ...environmentSecretTokens,
+    ...takenGatewayKeys(),
     ...mountedSecretTokens,
   ];
   tokens.push(githubAppToken);
@@ -291,4 +303,20 @@ export function envForEvidenceCollector(
   const env = filterSourceEnv(sourceEnv, isAgentTaskCommonEnvironmentKey);
   env["HOME"] = workdir;
   return env;
+}
+
+/**
+ * Overrides for a repository script that calls models as one workload. Once
+ * that workload has its own gateway key, the key is the only inference
+ * credential the script gets. Until then the script inherits what it always did.
+ */
+export function llmChildEnvironment(
+  workload: GatewayWorkload,
+): Record<string, string | undefined> {
+  const own = gatewayChildEnv(workload);
+  if (Object.keys(own).length === 0) return {};
+  const cleared = PROVIDER_CREDENTIAL_ENV_VARS.map(
+    (name): [string, undefined] => [name, undefined],
+  );
+  return { ...Object.fromEntries(cleared), ...own };
 }

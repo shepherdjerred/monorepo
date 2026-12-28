@@ -368,16 +368,16 @@
     "packages/homelab/src/cdk8s": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 70760,
-        "modules": 545,
-        "transitivePairs": 16082,
-        "edgesPerModule": 3.4,
-        "exports": 1614,
+        "sourceLines": 70597,
+        "modules": 551,
+        "transitivePairs": 16063,
+        "edgesPerModule": 3.38,
+        "exports": 1628,
         "entryPoints": 0,
         "versionedIds": 8,
-        "workspaceDeps": 11
+        "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "Requirement: mount one 1Password-backed LLM gateway key per workload via llmWorkloadKeyEnvVars. Reuse: imports @shepherdjerred/llm-policy directly rather than duplicating workload names or blocked-key rules in cdk8s. Deleted in exchange: net sourceLines (-163), transitivePairs (-19), and edgesPerModule (-0.02) dropped by simplifying llm-provider-credentials; existing shared LLM_GATEWAY_API_KEY mounts cannot be deleted yet because workloads migrate one manifest at a time after live key reconciliation."
     },
     "packages/incidents": {
       "mode": "growing",
@@ -816,16 +816,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 201758,
-        "modules": 1276,
-        "transitivePairs": 19368,
+        "sourceLines": 202239,
+        "modules": 1278,
+        "transitivePairs": 19424,
         "edgesPerModule": 3.06,
-        "exports": 5730,
+        "exports": 5744,
         "entryPoints": 0,
         "versionedIds": 89,
-        "workspaceDeps": 36
+        "workspaceDeps": 37
       },
-      "reason": "Unified daily Trivy FS + cluster image vuln scan, Hub Security sync, and OSV severity fast-track (Wave 1 security hardening)."
+      "reason": "Requirement: isolate per-workload LLM gateway keys across Temporal workers and child processes with non-retryable model-denial handling. Reuse: imports @shepherdjerred/llm-policy for canonical workload names and @shepherdjerred/llm-runtime for key extraction/denial errors instead of duplicating them in Temporal. Deleted in exchange: deleted direct OPENAI_API_KEY-only Renovate web-research gating, implicit full-env Bun.spawn inheritance across Temporal activities, and inline Data Dragon script spawning (extracted into data-dragon-updater.ts); the shared LLM_GATEWAY_API_KEY fallback cannot be deleted yet because workers migrate workloads one at a time after live key reconciliation."
     },
     "packages/test-engine": {
       "mode": "growing",

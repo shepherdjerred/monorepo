@@ -47,6 +47,9 @@ toolkit run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- \
   --author shepherdjerred
 ```
 
+The `pr-fleet` gateway key allows only `gpt-*` models. Change its declaration in
+`packages/llm-policy` before you pass another provider's model.
+
 `--author <login>` scopes the run to that author's open PRs. Drafts remain in
 scope; using the operator's login naturally excludes Renovate and other bots.
 The manifest and dashboard show the selected scope.

@@ -29,10 +29,7 @@ export type CreateVoiceDecisionsRuntimeOptions = {
   readonly logger?: LlmRuntimeLogger | undefined;
 };
 
-let cachedProductionRuntime: {
-  readonly accessKey: string;
-  readonly runtime: LlmRuntime;
-} | null = null;
+const productionRuntimes = new Map<string, LlmRuntime>();
 
 export function createVoiceDecisionsRuntime(
   options: CreateVoiceDecisionsRuntimeOptions,
@@ -67,10 +64,9 @@ export function getOrCreateVoiceDecisionsRuntime(
     return createVoiceDecisionsRuntime(options);
   }
   const accessKey = voiceOpenAiAccessKey(options.access);
-  if (cachedProductionRuntime?.accessKey === accessKey) {
-    return cachedProductionRuntime.runtime;
-  }
+  const existing = productionRuntimes.get(accessKey);
+  if (existing !== undefined) return existing;
   const runtime = createVoiceDecisionsRuntime(options);
-  cachedProductionRuntime = { accessKey, runtime };
+  productionRuntimes.set(accessKey, runtime);
   return runtime;
 }

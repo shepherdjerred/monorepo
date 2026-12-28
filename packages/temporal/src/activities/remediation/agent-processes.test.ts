@@ -32,6 +32,7 @@ function endedBy(killed: number[]) {
     killed.push(pid);
     // The next scan no longer finds it.
     Bun.spawnSync(["rm", "-r", `${procDir}/${String(pid)}`], {
+      env: Bun.env,
       windowsHide: true,
     });
   };

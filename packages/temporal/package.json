@@ -86,6 +86,7 @@
     "@shepherdjerred/incidents": "workspace:*",
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-observability": "workspace:*",
+    "@shepherdjerred/llm-policy": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
     "@shepherdjerred/mail": "workspace:*",
     "@shepherdjerred/media": "workspace:*",

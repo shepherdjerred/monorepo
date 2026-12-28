@@ -1,4 +1,6 @@
 import { ApplicationFailure } from "@temporalio/common";
+import type { ActivityInterceptorsFactory } from "@temporalio/worker";
+import { gatewayDenialFrom } from "@shepherdjerred/llm-runtime";
 import {
   providerBudgetFailure,
   type ProviderBudgetExceeded,
@@ -12,6 +14,7 @@ import {
  */
 export function isAuthOrQuotaFailure(error: unknown): boolean {
   if (providerBudgetFailure(error) !== undefined) return true;
+  if (gatewayDenialFrom(error) !== undefined) return true;
   const message = error instanceof Error ? error.message : String(error);
   const normalized = message.toLowerCase();
   return [
@@ -91,14 +94,14 @@ export function agentTurnExecutionError(input: {
   possiblyAppliedEffects: boolean;
   messagePrefix: string;
 }): AgentTurnExecutionError {
-  const detail =
-    input.cause instanceof Error ? input.cause.message : String(input.cause);
+  const cause = gatewayDenialFrom(input.cause) ?? input.cause;
+  const detail = cause instanceof Error ? cause.message : String(cause);
   return new AgentTurnExecutionError(`${input.messagePrefix}: ${detail}`, {
     provider: input.provider,
     generationStarted: input.generationStarted,
     possiblyAppliedEffects: input.possiblyAppliedEffects,
     authOrQuotaFailure: isAuthOrQuotaFailure(input.cause),
-    cause: input.cause,
+    cause,
   });
 }
 
@@ -122,3 +125,36 @@ export function nonRetryableGenerationFailure(
       : `${failureTypePrefix}BilledGenerationFailure`,
   });
 }
+
+const GATEWAY_DENIAL_FAILURE_TYPE = "LlmGatewayModelDenied";
+
+/**
+ * A model that the workload's key does not allow fails the same way every
+ * time, so end the Activity instead of retrying it, and lead with the message
+ * that names the workload and the model.
+ */
+export async function failOnGatewayDenial(
+  operation: () => Promise<unknown>,
+): Promise<unknown> {
+  try {
+    return await operation();
+  } catch (error: unknown) {
+    if (error instanceof ApplicationFailure && error.nonRetryable === true) {
+      throw error;
+    }
+    const denial = gatewayDenialFrom(error);
+    if (denial === undefined) throw error;
+    throw ApplicationFailure.create({
+      message: denial.message,
+      type: GATEWAY_DENIAL_FAILURE_TYPE,
+      nonRetryable: true,
+    });
+  }
+}
+
+export const gatewayDenialInterceptor: ActivityInterceptorsFactory = () => ({
+  inbound: {
+    execute: async (input, next) =>
+      await failOnGatewayDenial(() => next(input)),
+  },
+});

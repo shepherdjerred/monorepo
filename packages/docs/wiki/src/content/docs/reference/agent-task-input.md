@@ -16,21 +16,21 @@ Schema and dispatcher:
 
 ## Task fields
 
-| Field                 | Required | Value                                                           |
-| --------------------- | -------- | --------------------------------------------------------------- |
-| `contractVersion`     | yes      | `2`                                                             |
-| `title`               | yes      | human label; also part of the workflow ID                       |
-| `provider`            | yes      | `codex`                                                         |
-| `mode`                | no       | defaults to `report-only`; that is the only accepted value      |
-| `prompt`              | yes      | investigation instructions                                      |
-| `checks`              | yes      | one or more declared check definitions                          |
-| `repo`                | yes      | `{ fullName, ref }`                                             |
-| `runAt`               | no       | ISO timestamp for a deferred one-off run                        |
-| `cron`                | no       | cron expression for a recurring run                             |
-| `scheduleId`          | no       | recurring schedule ID; generated from task content when omitted |
-| `source`              | no       | `{ docPath, url, note }` provenance                             |
-| `model`, `maxTurns`   | no       | provider execution controls                                     |
-| `agentTimeoutMinutes` | no       | positive integer, at most 90                                    |
+| Field                 | Required | Value                                                            |
+| --------------------- | -------- | ---------------------------------------------------------------- |
+| `contractVersion`     | yes      | `2`                                                              |
+| `title`               | yes      | human label; also part of the workflow ID                        |
+| `provider`            | yes      | `codex`                                                          |
+| `mode`                | no       | defaults to `report-only`; that is the only accepted value       |
+| `prompt`              | yes      | investigation instructions                                       |
+| `checks`              | yes      | one or more declared check definitions                           |
+| `repo`                | yes      | `{ fullName, ref }`                                              |
+| `runAt`               | no       | ISO timestamp for a deferred one-off run                         |
+| `cron`                | no       | cron expression for a recurring run                              |
+| `scheduleId`          | no       | recurring schedule ID; generated from task content when omitted  |
+| `source`              | no       | `{ docPath, url, note }` provenance                              |
+| `model`, `maxTurns`   | no       | provider execution controls; the gateway key allows only `gpt-*` |
+| `agentTimeoutMinutes` | no       | positive integer, at most 90                                     |
 
 Set at most one of `runAt` and `cron`. Omitting both starts a one-off workflow
 immediately. Cron expressions are evaluated in `America/Los_Angeles`.

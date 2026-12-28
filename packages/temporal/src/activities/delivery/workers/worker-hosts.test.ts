@@ -263,6 +263,7 @@ it("the complete central chart's unrelated multi-container hosts do not enter le
         .pathname,
       stdout: "pipe",
       stderr: "pipe",
+      env: Bun.env,
       windowsHide: true,
     },
   );
