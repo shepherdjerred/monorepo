@@ -30,6 +30,7 @@ export type EnqueuePrOwnerWakeupInput = {
   readonly baseSha: string;
   readonly message: string;
   readonly metadata?: Readonly<Record<string, unknown>> | undefined;
+  readonly ttlSeconds?: number | undefined;
   readonly ownerWakeupEnabled?: boolean | undefined;
 };
 
@@ -118,6 +119,9 @@ export async function enqueuePrOwnerWakeup(
       baseSha: input.baseSha,
       message: input.message,
       ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
+      ...(input.ttlSeconds === undefined
+        ? {}
+        : { ttlSeconds: input.ttlSeconds }),
     },
     EnqueueWakeupOutputSchema,
   );

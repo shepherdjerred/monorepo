@@ -154,6 +154,14 @@ evidence, and all further splits use ordinary bisection.
 | Failed another way, one batch                      | The batch becomes `needs-action`.                                             |
 | Ended before any workflow failed, or only timeouts | The train assembles again, a limited number of times.                         |
 
+When verification names a likely cause, the owning agent can start investigating
+while the two groups run. The five-minute owner sync requests `repairHints=true`
+on the internal batch list. For ten minutes after a split, Hub can return the
+identifiers of one ordinary PR whose head matches both the failed train and
+its active child. It sends no log text. The owner checks the evidence on the
+original machine and can prepare a local fix. This message neither changes the
+queue nor replaces the separate notice if CI confirms a failure.
+
 An agent restart can leave a default workspace claim behind. A retry requires
 Woodpecker's exact claim collision error and no separate step or pipeline failure.
 Canceled siblings alone do not qualify. Infrastructure interruptions share two

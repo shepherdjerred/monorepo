@@ -1,18 +1,16 @@
-import { isRenovatePullRequest } from "@shepherdjerred/ops-clients/renovate.ts";
-import {
-  MergeListSchema,
-  type MergeStatus,
-} from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import { temporalOwnerWakeupEnabled } from "#config/owner-wakeups.ts";
 import type { FetchLike, HttpTarget } from "./delivery-sync-http.ts";
 import {
   enqueuePrOwnerWakeup,
   type EnqueuePrOwnerWakeupResult,
 } from "./owner-wakeups-enqueue.ts";
-import type {
-  OpenPrWakeupCandidate,
-  OpenPrWakeupSnapshot,
+import {
+  hasPassingPrChecks,
+  type OpenPrWakeupCandidate,
+  type OpenPrWakeupSnapshot,
 } from "./owner-wakeups-github.ts";
+import { repairAdvisories, loadBatchesSafely } from "./owner-wakeups-queue.ts";
 
 export const DEFAULT_READY_UNQUEUED_MINUTES = 30;
 export const DEFAULT_WAKEUP_REPO_OWNER = "shepherdjerred";
@@ -21,6 +19,7 @@ export const DEFAULT_WAKEUP_REPO_NAME = "monorepo";
 export type OwnerWakeupSyncSummary = {
   readonly enabled: boolean;
   readonly mergeNeedsActionEnqueued: number;
+  readonly repairAdvisoriesEnqueued: number;
   readonly readyUnqueuedEnqueued: number;
   readonly deduplicated: number;
   readonly suppressed: number;
@@ -70,26 +69,6 @@ function readyUnqueuedMessage(
   return `PR #${String(prNumber)} is ready (ci/code-review + ci/merge-conflict green, untouched ${String(untouchedMinutes)}m) and not in Hub Merge Queue. Run \`toolkit pr land ${String(prNumber)} --json\` if authorized.`;
 }
 
-async function fetchHubMergeBatches(
-  target: HttpTarget,
-): Promise<readonly MergeStatus[]> {
-  const base = target.baseUrl.replace(/\/+$/u, "");
-  const response = await target.fetch(`${base}/api/merge/internal/v1/batches`, {
-    method: "GET",
-    headers: {
-      authorization: `Bearer ${target.token}`,
-      accept: "application/json",
-    },
-    ...(target.signal === undefined ? {} : { signal: target.signal }),
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Hub Merge batches GET returned HTTP ${String(response.status)}`,
-    );
-  }
-  return MergeListSchema.parse(await response.json()).items;
-}
-
 function needsActionTargets(batch: MergeStatus) {
   if (batch.affectedPr !== undefined) {
     const affected = batch.members.find(
@@ -102,6 +81,7 @@ function needsActionTargets(batch: MergeStatus) {
 
 type WakeupCounts = {
   mergeNeedsActionEnqueued: number;
+  repairAdvisoriesEnqueued: number;
   readyUnqueuedEnqueued: number;
   deduplicated: number;
   suppressed: number;
@@ -110,12 +90,13 @@ type WakeupCounts = {
 
 function tallyResult(
   counts: WakeupCounts,
-  kind: "merge-needs-action" | "pr-ready-unqueued",
+  kind: "merge-needs-action" | "pr-ready-unqueued" | "investigate",
   result: EnqueuePrOwnerWakeupResult,
 ): void {
   switch (result.outcome) {
     case "enqueued": {
       if (kind === "merge-needs-action") counts.mergeNeedsActionEnqueued += 1;
+      else if (kind === "investigate") counts.repairAdvisoriesEnqueued += 1;
       else counts.readyUnqueuedEnqueued += 1;
       return;
     }
@@ -215,17 +196,7 @@ function untouchedMinutesForReadyPr(
   nowMs: number,
   minAgeMs: number,
 ): number | null {
-  if (pr.isDraft || pr.mergeable !== "MERGEABLE") return null;
-  if (!pr.codeReviewSuccess || !pr.mergeConflictSuccess) return null;
-  if (activeQueuedPrs.has(pr.number)) return null;
-  if (
-    isRenovatePullRequest({
-      branch: pr.headRefName,
-      authorLogin: pr.authorLogin ?? undefined,
-    })
-  ) {
-    return null;
-  }
+  if (activeQueuedPrs.has(pr.number) || !hasPassingPrChecks(pr)) return null;
   const updatedMs = Date.parse(pr.updatedAt);
   if (!Number.isFinite(updatedMs)) return null;
   const ageMs = nowMs - updatedMs;
@@ -288,16 +259,15 @@ function collectActiveQueuedPrs(batches: readonly MergeStatus[]): Set<number> {
   return active;
 }
 
-async function loadBatchesSafely(
-  mergeHubTarget: HttpTarget | undefined,
+async function loadOpenPrs(
+  options: ReconcileOwnerWakeupsOptions,
   warnings: string[],
-): Promise<readonly MergeStatus[] | null> {
-  if (mergeHubTarget === undefined) return null;
+) {
   try {
-    return await fetchHubMergeBatches(mergeHubTarget);
+    return await options.fetchOpenPrSnapshot?.();
   } catch (error: unknown) {
     warnings.push(
-      `Could not inspect Hub Merge queue for owner wakeups: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not inspect GitHub PRs for owner wakeups: ${error instanceof Error ? error.message : String(error)}`,
     );
     return null;
   }
@@ -305,7 +275,7 @@ async function loadBatchesSafely(
 
 /**
  * Bounded helper invoked inside `agent-delivery-sync` to emit deduplicated
- * owner wakeups for Hub Merge `needs-action` batches and ready unqueued PRs.
+ * owner wakeups for Hub Merge failures, ready unqueued PRs and early diagnosis.
  */
 export async function reconcileOwnerWakeups(
   options: ReconcileOwnerWakeupsOptions,
@@ -314,6 +284,7 @@ export async function reconcileOwnerWakeups(
     options.ownerWakeupEnabled ?? (await temporalOwnerWakeupEnabled());
   const counts: WakeupCounts = {
     mergeNeedsActionEnqueued: 0,
+    repairAdvisoriesEnqueued: 0,
     readyUnqueuedEnqueued: 0,
     deduplicated: 0,
     suppressed: 0,
@@ -332,39 +303,45 @@ export async function reconcileOwnerWakeups(
     (options.readyUnqueuedMinAgeMinutes ?? DEFAULT_READY_UNQUEUED_MINUTES) *
     60_000;
 
-  const batches = await loadBatchesSafely(options.mergeHubTarget, warnings);
-  if (batches === null) {
+  const queue = await loadBatchesSafely(options.mergeHubTarget, warnings);
+  if (queue === null) {
     return { enabled: true, ...counts, warnings };
   }
 
+  const target = { agentsTarget: options.agentsTarget, owner, repo };
   await processMergeNeedsActionBatches({
-    batches,
-    agentsTarget: options.agentsTarget,
-    owner,
-    repo,
+    batches: queue.items,
+    ...target,
     counts,
     warnings,
   });
 
-  if (options.fetchOpenPrSnapshot !== undefined) {
+  const snapshot = await loadOpenPrs(options, warnings);
+  if (snapshot === null || snapshot === undefined) {
+    return { enabled: true, ...counts, warnings };
+  }
+
+  await processReadyUnqueuedPrs({
+    snapshot,
+    activeQueuedPrs: collectActiveQueuedPrs(queue.items),
+    ...target,
+    nowMs,
+    minAgeMs,
+    counts,
+    warnings,
+  });
+  for (const advisory of repairAdvisories(queue, snapshot, options.now)) {
     try {
-      const snapshot = await options.fetchOpenPrSnapshot();
-      if (snapshot !== null) {
-        await processReadyUnqueuedPrs({
-          snapshot,
-          activeQueuedPrs: collectActiveQueuedPrs(batches),
-          agentsTarget: options.agentsTarget,
-          owner,
-          repo,
-          nowMs,
-          minAgeMs,
-          counts,
-          warnings,
-        });
-      }
+      const result = await enqueuePrOwnerWakeup({
+        ...target,
+        ...advisory,
+        eventKind: "merge-needs-action",
+        ownerWakeupEnabled: true,
+      });
+      tallyResult(counts, "investigate", result);
     } catch (error: unknown) {
       warnings.push(
-        `Could not inspect GitHub PRs for ready-unqueued owner wakeups: ${error instanceof Error ? error.message : String(error)}`,
+        `Failed early investigation wakeup for PR #${String(advisory.prNumber)}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

@@ -1,3 +1,4 @@
+import { isRenovatePullRequest } from "@shepherdjerred/ops-clients/renovate.ts";
 import { z } from "zod";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import type { FetchLike } from "./delivery-sync-http.ts";
@@ -22,7 +23,7 @@ query OwnerWakeupOpenPrs($owner: String!, $name: String!) {
         mergeable
         headRefName
         baseRefName
-        author { login }
+        author { __typename login }
         commits(last: 1) {
           nodes {
             commit {
@@ -83,7 +84,9 @@ const OpenPrGraphqlResponseSchema = z.object({
             mergeable: z.enum(["MERGEABLE", "CONFLICTING", "UNKNOWN"]),
             headRefName: z.string(),
             baseRefName: z.string(),
-            author: z.object({ login: z.string() }).nullable(),
+            author: z
+              .object({ __typename: z.string(), login: z.string() })
+              .nullable(),
             commits: z.object({
               nodes: z.array(
                 z.object({
@@ -117,6 +120,7 @@ export type OpenPrWakeupCandidate = {
   readonly headRefName: string;
   readonly baseRefName: string;
   readonly authorLogin: string | null;
+  readonly authorIsUser: boolean;
   readonly headSha: string;
   readonly codeReviewSuccess: boolean;
   readonly mergeConflictSuccess: boolean;
@@ -126,6 +130,19 @@ export type OpenPrWakeupSnapshot = {
   readonly mainSha: string;
   readonly pullRequests: readonly OpenPrWakeupCandidate[];
 };
+
+export function hasPassingPrChecks(pr: OpenPrWakeupCandidate): boolean {
+  return (
+    !pr.isDraft &&
+    pr.mergeable === "MERGEABLE" &&
+    pr.codeReviewSuccess &&
+    pr.mergeConflictSuccess &&
+    !isRenovatePullRequest({
+      branch: pr.headRefName,
+      authorLogin: pr.authorLogin ?? undefined,
+    })
+  );
+}
 
 function hasPassingCheck(
   nodes: readonly (z.infer<typeof ContextNodeSchema> | null)[],
@@ -178,7 +195,11 @@ export async function fetchGitHubOpenPrWakeupSnapshot(params: {
       `GitHub GraphQL open PR query returned HTTP ${String(response.status)}`,
     );
   }
-  const parsed = OpenPrGraphqlResponseSchema.parse(await response.json());
+  return parseOpenPrSnapshot(await response.json());
+}
+
+function parseOpenPrSnapshot(input: unknown): OpenPrWakeupSnapshot | null {
+  const parsed = OpenPrGraphqlResponseSchema.parse(input);
   const mainSha = parsed.data.repository.defaultBranchRef?.target?.oid ?? null;
   if (mainSha === null) return null;
 
@@ -197,6 +218,7 @@ export async function fetchGitHubOpenPrWakeupSnapshot(params: {
       headRefName: node.headRefName,
       baseRefName: node.baseRefName,
       authorLogin: node.author?.login ?? null,
+      authorIsUser: node.author?.__typename === "User",
       headSha: commit.oid,
       codeReviewSuccess: hasPassingCheck(contexts, "ci/code-review"),
       mergeConflictSuccess: hasPassingCheck(contexts, "ci/merge-conflict"),

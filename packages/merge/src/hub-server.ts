@@ -10,6 +10,7 @@ import {
   type MergeProducer,
   MergeResultSchema,
   MergeSubmissionSchema,
+  isRepairCandidate,
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
   MergeTrainIdSchema,
@@ -28,6 +29,7 @@ import { routePath } from "hono/route";
 import { z } from "zod";
 import { MergeError } from "./scheduler.ts";
 import { renderMergeMetrics } from "./metrics.ts";
+import { repairHints } from "./train/repair-hints.ts";
 import { MergeStore } from "./store.ts";
 import { readTiming } from "./timing.ts";
 
@@ -120,7 +122,31 @@ function internalReadRoute(
       z.enum(["true", "false"]).optional(),
       context.req.query("needsAction"),
     );
-    return context.json(await store.list(filter === "true"));
+    const includeHints = parse(
+      z.enum(["true", "false"]).optional(),
+      context.req.query("repairHints"),
+    );
+    const batches = await store.list(filter === "true");
+    if (
+      includeHints !== "true" ||
+      filter === "true" ||
+      !batches.items.some(isRepairCandidate)
+    )
+      return context.json(batches);
+    // A failed secondary read must not hold up confirmed failure notices.
+    const trains = await store.listTrains().catch((error: unknown) => {
+      reportRepeatingFailure("merge_repair_hints_unavailable", error, {
+        operation: "merge-repair-hints",
+        service: "hub",
+        module: "merge",
+      });
+      return null;
+    });
+    if (trains === null) return context.json(batches);
+    return context.json({
+      ...batches,
+      repairHints: repairHints(batches.items, trains.items, Date.now()),
+    });
   });
 }
 

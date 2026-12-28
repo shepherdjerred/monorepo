@@ -1,24 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import {
+  EnqueueWakeupInputSchema,
+  type EnqueueWakeupInput as EnqueueBody,
+} from "@shepherdjerred/agent-identity/wakeup-contract";
+import type {
+  MergeRepairHint,
+  MergeStatus,
+} from "@shepherdjerred/ops-model/merge.ts";
 import { reconcileOwnerWakeups } from "./owner-wakeups.ts";
 import { buildConflictWakeupMessage } from "./owner-wakeups-enqueue.ts";
-import type { OpenPrWakeupSnapshot } from "./owner-wakeups-github.ts";
+import type {
+  OpenPrWakeupCandidate,
+  OpenPrWakeupSnapshot,
+} from "./owner-wakeups-github.ts";
 import type { FetchLike } from "./delivery-sync-http.ts";
 
 const NOW = new Date("2026-12-22T20:00:00.000Z");
 const MAIN_SHA = "e".repeat(40);
-
-const EnqueueBodySchema = z.object({
-  agentKey: z.string(),
-  prNumber: z.number().int(),
-  eventKind: z.string(),
-  headSha: z.string(),
-  baseSha: z.string(),
-  message: z.string(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-});
-type EnqueueBody = z.infer<typeof EnqueueBodySchema>;
 
 function makeAgentRecord(key: string, status: "active" | "idle" | "blocked") {
   return {
@@ -131,7 +130,7 @@ function handleEnqueueWakeup(
   >,
   enqueuedCalls: EnqueueBody[],
 ): Response {
-  const body = EnqueueBodySchema.parse(JSON.parse(raw));
+  const body = EnqueueWakeupInputSchema.parse(JSON.parse(raw));
   enqueuedCalls.push(body);
   const blocked = owners.get(body.prNumber)?.status === "blocked";
   return Response.json({
@@ -172,6 +171,7 @@ function handleEnqueueWakeup(
 
 function buildMockFetch(params: {
   readonly batches: readonly MergeStatus[];
+  readonly repairHints?: readonly unknown[];
   readonly owners: ReadonlyMap<
     number,
     { key: string; status: "active" | "idle" | "blocked" }
@@ -182,9 +182,15 @@ function buildMockFetch(params: {
   return async (input, init) => {
     const url = parseRequestUrl(input);
     if (url.origin === "https://hub.example.test") {
+      if (url.searchParams.get("repairHints") !== "true") {
+        throw new Error("Expected the owner read to request repair hints");
+      }
       return params.hubFail
         ? Response.json({ error: "down" }, { status: 503 })
-        : Response.json({ items: params.batches });
+        : Response.json({
+            items: params.batches,
+            repairHints: params.repairHints,
+          });
     }
     if (url.pathname === "/trpc/agents.resolveTarget") {
       return handleResolveTarget(url, params.owners);
@@ -231,6 +237,7 @@ describe("reconcileOwnerWakeups", () => {
           mergeable: "MERGEABLE",
           headRefName: "feat/ready",
           baseRefName: "main",
+          authorIsUser: true,
           authorLogin: "shepherdjerred",
           headSha: "c".repeat(40),
           codeReviewSuccess: true,
@@ -246,6 +253,7 @@ describe("reconcileOwnerWakeups", () => {
           mergeable: "MERGEABLE",
           headRefName: "feat/blocked",
           baseRefName: "main",
+          authorIsUser: true,
           authorLogin: "shepherdjerred",
           headSha: "d".repeat(40),
           codeReviewSuccess: true,
@@ -261,6 +269,7 @@ describe("reconcileOwnerWakeups", () => {
           mergeable: "MERGEABLE",
           headRefName: "feat/queued",
           baseRefName: "main",
+          authorIsUser: true,
           authorLogin: "shepherdjerred",
           headSha: "b".repeat(40),
           codeReviewSuccess: true,
@@ -276,6 +285,7 @@ describe("reconcileOwnerWakeups", () => {
           mergeable: "MERGEABLE",
           headRefName: "feat/fresh",
           baseRefName: "main",
+          authorIsUser: true,
           authorLogin: "shepherdjerred",
           headSha: "f".repeat(40),
           codeReviewSuccess: true,
@@ -291,6 +301,7 @@ describe("reconcileOwnerWakeups", () => {
           mergeable: "MERGEABLE",
           headRefName: "feat/draft",
           baseRefName: "main",
+          authorIsUser: true,
           authorLogin: "shepherdjerred",
           headSha: "1".repeat(40),
           codeReviewSuccess: true,
@@ -306,6 +317,7 @@ describe("reconcileOwnerWakeups", () => {
           mergeable: "MERGEABLE",
           headRefName: "feat/pending",
           baseRefName: "main",
+          authorIsUser: true,
           authorLogin: "shepherdjerred",
           headSha: "2".repeat(40),
           codeReviewSuccess: false,
@@ -335,6 +347,7 @@ describe("reconcileOwnerWakeups", () => {
     expect(summary).toEqual({
       enabled: true,
       mergeNeedsActionEnqueued: 1,
+      repairAdvisoriesEnqueued: 0,
       readyUnqueuedEnqueued: 1,
       deduplicated: 0,
       suppressed: 1,
@@ -398,6 +411,203 @@ describe("reconcileOwnerWakeups", () => {
     expect(githubQueried).toBe(false);
     expect(hubDown.warnings[0]).toContain("503");
   });
+});
+
+const HINT: MergeRepairHint = {
+  batchId: "MB-400",
+  attempt: 2,
+  trainId: "MT-44",
+  parentTrainId: "MT-40",
+  pipeline: 32_591,
+  pr: 6701,
+  headSha: "a".repeat(40),
+  failedAt: "2026-12-22T19:52:00.000Z",
+};
+
+async function checkAdvisory(
+  options: {
+    readonly batch?: Partial<MergeStatus>;
+    readonly pr?: Partial<OpenPrWakeupCandidate> | null;
+    readonly hints?: readonly unknown[];
+    readonly noOwner?: boolean;
+    readonly disabled?: boolean;
+  } = {},
+) {
+  const enqueuedCalls: EnqueueBody[] = [];
+  const mockFetch = buildMockFetch({
+    batches: [
+      makeBatch({
+        state: "queued",
+        needsAction: false,
+        trainId: HINT.trainId,
+        reason: "UNTRUSTED failure reason",
+        ...options.batch,
+      }),
+    ],
+    repairHints: options.hints ?? [HINT],
+    owners:
+      options.noOwner === true
+        ? new Map()
+        : new Map([[HINT.pr, { key: "codex:owner-6701", status: "idle" }]]),
+    enqueuedCalls,
+  });
+  const pr: OpenPrWakeupCandidate = {
+    number: HINT.pr,
+    title: "UNTRUSTED title",
+    url: "UNTRUSTED url",
+    isDraft: false,
+    updatedAt: NOW.toISOString(),
+    mergeable: "MERGEABLE",
+    headRefName: "UNTRUSTED branch",
+    baseRefName: "main",
+    authorLogin: "shepherdjerred",
+    authorIsUser: true,
+    headSha: HINT.headSha,
+    codeReviewSuccess: true,
+    mergeConflictSuccess: true,
+    ...options.pr,
+  };
+  const summary = await reconcileOwnerWakeups({
+    agentsTarget: {
+      baseUrl: "https://agents.example.test",
+      token: "agents-tok",
+      fetch: mockFetch,
+      signal: undefined,
+    },
+    mergeHubTarget: {
+      baseUrl: "https://hub.example.test",
+      token: "hub-tok",
+      fetch: mockFetch,
+      signal: undefined,
+    },
+    fetchOpenPrSnapshot: async () => ({
+      mainSha: MAIN_SHA,
+      pullRequests: options.pr === null ? [] : [pr],
+    }),
+    ownerWakeupEnabled: options.disabled !== true,
+    now: NOW,
+  });
+  return { enqueuedCalls, summary };
+}
+
+describe("early owner investigation during isolation", () => {
+  it("sends one short-lived, diagnostic-only advisory with a stable key across splits", async () => {
+    const { enqueuedCalls, summary } = await checkAdvisory({
+      hints: [HINT, HINT],
+    });
+    expect(summary.warnings).toEqual([]);
+    expect(summary.repairAdvisoriesEnqueued).toBe(1);
+    expect(summary.mergeNeedsActionEnqueued).toBe(0);
+    expect(enqueuedCalls).toHaveLength(1);
+    expect(enqueuedCalls[0]).toMatchObject({
+      eventKind: "merge-needs-action",
+      agentKey: "codex:owner-6701",
+      prNumber: HINT.pr,
+      headSha: HINT.headSha,
+      baseSha: "MB-400:a2:investigate",
+      metadata: {
+        advisory: true,
+        batchId: HINT.batchId,
+        attempt: 2,
+        trainId: "MT-44",
+        parentTrainId: "MT-40",
+        pipeline: 32_591,
+      },
+      ttlSeconds: 120,
+    });
+    expect(enqueuedCalls[0]?.message).toContain("MT-40 pipeline #32591");
+    expect(enqueuedCalls[0]?.message).toContain("PR #6701 at aaaaaaaaaa");
+    expect(enqueuedCalls[0]?.message).toContain(
+      "Do not push, cancel or retry until CI confirms",
+    );
+    expect(JSON.stringify(enqueuedCalls)).not.toContain("UNTRUSTED");
+
+    const split = await checkAdvisory({
+      batch: { trainId: "MT-45" },
+      hints: [
+        {
+          ...HINT,
+          trainId: "MT-45",
+          parentTrainId: "MT-44",
+          failedAt: NOW.toISOString(),
+        },
+      ],
+    });
+    expect(split.enqueuedCalls[0]?.baseSha).toBe(enqueuedCalls[0]?.baseSha);
+    expect(split.enqueuedCalls[0]?.ttlSeconds).toBe(300);
+  });
+
+  it("preserves the actual needs-action wakeup when advisory data is malformed", async () => {
+    const { enqueuedCalls, summary } = await checkAdvisory({
+      batch: { state: "needs-action", needsAction: true },
+      hints: [{ ...HINT, parentTrainId: "UNTRUSTED" }],
+    });
+    expect(summary.warnings[0]).toContain("invalid repair hints");
+    expect(enqueuedCalls).toHaveLength(1);
+    expect(enqueuedCalls[0]?.baseSha).toBe("MB-400:a2");
+    expect(enqueuedCalls[0]?.ttlSeconds).toBeUndefined();
+  });
+
+  it("uses existing owner resolution and the wakeup flag", async () => {
+    const noOwner = await checkAdvisory({ noOwner: true });
+    expect(noOwner.summary.noOwner).toBe(1);
+    expect(noOwner.enqueuedCalls).toEqual([]);
+    const disabled = await checkAdvisory({ disabled: true });
+    expect(disabled.summary.enabled).toBe(false);
+    expect(disabled.enqueuedCalls).toEqual([]);
+  });
+
+  it.each<Partial<MergeStatus>>([
+    { id: "MB-401" },
+    { attempt: 3 },
+    { trainId: "MT-45" },
+    { state: "checking" },
+    { terminal: true },
+    { needsAction: true },
+    { incidentId: "INC-280" },
+    { producer: "ci-image-pin" },
+    { mode: "atomic" },
+    { members: [{ pr: 6701, headSha: MAIN_SHA }] },
+    { members: [{ pr: 6702, headSha: HINT.headSha }] },
+    {
+      members: [
+        { pr: 6701, headSha: HINT.headSha },
+        { pr: 6702, headSha: MAIN_SHA },
+      ],
+    },
+  ])("skips an ineligible or changed batch %j", async (batch) => {
+    const { enqueuedCalls, summary } = await checkAdvisory({ batch });
+    expect(summary.warnings).toEqual([]);
+    expect(enqueuedCalls).toEqual([]);
+  });
+
+  it.each<Partial<OpenPrWakeupCandidate> | null>([
+    null,
+    { headSha: MAIN_SHA },
+    { isDraft: true },
+    { baseRefName: "release" },
+    { mergeable: "UNKNOWN" },
+    { mergeable: "CONFLICTING" },
+    { codeReviewSuccess: false },
+    { mergeConflictSuccess: false },
+    { authorIsUser: false },
+    { headRefName: "renovate/dependency" },
+  ])("skips a missing, stale or ineligible GitHub PR %j", async (pr) => {
+    const { enqueuedCalls, summary } = await checkAdvisory({ pr });
+    expect(summary.warnings).toEqual([]);
+    expect(enqueuedCalls).toEqual([]);
+  });
+
+  it.each(["19:49:59", "19:50:59", "20:00:01"])(
+    "skips expired, nearly expired or future hints at %s",
+    async (time) => {
+      const { enqueuedCalls, summary } = await checkAdvisory({
+        hints: [{ ...HINT, failedAt: `2026-12-22T${time}.000Z` }],
+      });
+      expect(summary.warnings).toEqual([]);
+      expect(enqueuedCalls).toEqual([]);
+    },
+  );
 });
 
 describe("buildConflictWakeupMessage", () => {
