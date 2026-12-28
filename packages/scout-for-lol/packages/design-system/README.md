@@ -163,3 +163,8 @@ story.
 `tokens/themes.json` is the source of truth. `bun run generate` writes
 `src/generated/tokens.ts` and `styles/generated/tokens.css`; `bun run
 check:generated` fails when either drifts. Never edit the generated files.
+
+The token generator reads local theme files and uses the workspace formatter.
+It overrides the shared Prisma setup dependency so an unrelated lockfile
+edit can reuse the generated tokens and the public site build. Changes to
+the theme, schema, generator or its dependencies still invalidate that work.
