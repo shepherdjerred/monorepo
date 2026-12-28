@@ -1500,8 +1500,9 @@ stack, retry without `--refresh` using the original attempt and request ID.
 An operator can request priority once per eligible, unassigned batch attempt.
 `prioritize` reads the batch from Hub, checks the expected attempt and pins
 all PRs and their heads in stack order. Supply a single-line reason of 1 to
-240 characters. The receipt includes the request ID and the 60-minute expiry.
-Use `--json` for the machine-readable receipt.
+240 characters. New requests last up to three hours or until the first train
+assignment. The receipt shows the request ID and exact expiry. Replaying a
+request keeps its original deadline. Use `--json` for the machine-readable receipt.
 
 Priority applies only to regular train admission. At most four batches can
 take priority, subject to half the train's batch and PR limits. Other batches

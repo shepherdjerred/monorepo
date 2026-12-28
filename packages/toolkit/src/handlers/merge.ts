@@ -27,7 +27,7 @@ const HELP = `toolkit merge <COMMAND> [--json] [--hub-url URL]
   retry MB-N [--expected-attempt N]           Pin repaired heads in the same PR order
   retry MB-N --refresh --expected-attempt N   Restack and push only this clean local downstack
   prioritize MB-N --expected-attempt N --reason TEXT
-                                              Request priority for one eligible attempt for 60 minutes
+                                              Request up to 3 hours of priority once per eligible attempt
   cancel MB-N [--expected-attempt N]          Ask Hub to cancel before dispatch
   list [--needs-action]                       Inspect batches
   trains                                      Inspect active and recent Merge Trains

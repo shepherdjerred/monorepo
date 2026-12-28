@@ -80,7 +80,7 @@ test("only an operator can request priority and an exact replay cannot renew it"
     requestId: input.requestId,
   });
   expect(
-    Temporal.Instant.from(receipt.requestedAt).add({ minutes: 60 }).toString(),
+    Temporal.Instant.from(receipt.requestedAt).add({ hours: 3 }).toString(),
   ).toBe(Temporal.Instant.from(receipt.expiresAt).toString());
   expect(await fx.readBatch(batch.id)).toEqual(batch);
   const [audit] = await fx.sql<unknown[]>`
@@ -188,17 +188,52 @@ test.each([
   },
 );
 
-test("an expired request no longer changes admission order", async () => {
+test("replaying an expired one-hour receipt preserves its original deadline", async () => {
   await using fx = await setup(config);
   await queueForTrain(fx, [131, 132, 133, 134]);
   const last = await prepare(fx, await fx.submitPr(135));
-  await grant(fx, last);
+  const input = request(last);
+  const receipt = await grant(fx, last, input);
+  // Simulate a receipt issued by the previous Hub one hour and a minute ago.
+  const start = Temporal.Instant.from(receipt.requestedAt).subtract({
+    minutes: 61,
+  });
+  const requestedAt = start.toString({ smallestUnit: "millisecond" });
+  const expiresAt = start
+    .add({ hours: 1 })
+    .toString({ smallestUnit: "millisecond" });
   await fx.sql`UPDATE merge_admission_priority
-    SET requested_at = requested_at - interval '2 hours',
-        expires_at = expires_at - interval '2 hours'
-    WHERE batch_id = ${last.id}`;
+    SET requested_at = ${requestedAt}, expires_at = ${expiresAt}
+    WHERE request_id = ${input.requestId}`;
+  expect(await grant(fx, last, input)).toEqual({
+    ...receipt,
+    requestedAt,
+    expiresAt,
+  });
+  expect(await fx.post(route(last), request(last))).toMatchObject({
+    status: 409,
+  });
   expect(await selectedPrs(fx)).toEqual([131, 132, 133, 134]);
 });
+
+test.each([
+  { hours: 2, expected: [135, 131, 132, 133] },
+  { hours: 3, expected: [131, 132, 133, 134] },
+])(
+  "regular admission honors a new receipt's deadline after $hours hours",
+  async ({ hours, expected }) => {
+    await using fx = await setup(config);
+    await queueForTrain(fx, [131, 132, 133, 134]);
+    const last = await prepare(fx, await fx.submitPr(135));
+    await grant(fx, last);
+    // Move both timestamps together to preserve the lifetime assigned by Hub.
+    await fx.sql`UPDATE merge_admission_priority
+    SET requested_at = requested_at - make_interval(hours => ${hours}::int),
+        expires_at = expires_at - make_interval(hours => ${hours}::int)
+    WHERE batch_id = ${last.id}`;
+    expect(await selectedPrs(fx)).toEqual(expected);
+  },
+);
 
 test("a conflict deferred after assignment returns to FIFO even on an exact replay", async () => {
   await using fx = await setup(config);

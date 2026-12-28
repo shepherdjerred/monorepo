@@ -44,9 +44,10 @@ submission, preparation and dispatch. Priority leaves the other checks intact.
 An operator can request earlier admission for a routine batch with
 `toolkit merge prioritize MB-123 --expected-attempt 2 --reason "Restore image publishing"`.
 Hub records the operator, reason, request ID and ordered heads. The batch keeps
-its queue position and checks. A request expires after 60 minutes or the first
-train assignment, even if the train later defers the batch. Replaying the same
-request returns the original receipt. A new request for that attempt is refused.
+its queue position and checks. New requests expire after three hours. The
+first train assignment consumes priority even if the train later defers the
+batch. Replaying a request returns its original receipt and expiry. Hub
+refuses a second request for the same attempt, even after expiry.
 
 With `trainFirst` enabled, regular admission considers requests in acceptance
 order, then fills the remaining places in queue order. Priority can use at most

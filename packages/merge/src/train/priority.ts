@@ -46,7 +46,7 @@ export async function grantPriority(
     INSERT INTO merge_admission_priority
       (batch_id, attempt, batch_revision, request_id, requested_at, expires_at)
     SELECT ${id}, ${status.attempt}, ${status.revision}, ${input.requestId},
-           t, t + interval '60 minutes' FROM (SELECT clock_timestamp() AS t) stamp
+           t, t + interval '3 hours' FROM (SELECT clock_timestamp() AS t) stamp
     ON CONFLICT (batch_id, attempt) DO NOTHING RETURNING batch_id`;
   if (rows.length === 0)
     throw new MergeError("Priority was already requested for this attempt");
