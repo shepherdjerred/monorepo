@@ -111,6 +111,12 @@ catalog sources or v2 registrations run the cluster and catalog inventory
 tests in the integrated checkout. They compare the rendered resources
 and Delivery revisions with their committed inventories.
 
+The Delivery workflow worker and its control plane chart select the ordinary
+registration test. It checks the rendered worker environment. Changes to the
+Scout backend's package, CI test groups or Turbo configuration check that
+the groups cover the right tests and exclude the right files from the cache.
+Each test also runs when its own file changes.
+
 The submitting machine selects each group from the proposed changes. On a
 multi-PR train, `train-gates` makes the same selection once from the combined
 diff against the pinned base. It rechecks each failing test file on that base

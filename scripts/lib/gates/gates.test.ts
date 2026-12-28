@@ -322,6 +322,49 @@ describe("chart inventory contracts", () => {
   });
 });
 
+describe("Delivery worker and Scout test group contracts", () => {
+  const cdk = "packages/homelab/src/cdk8s";
+  const backend = "packages/scout-for-lol/packages/backend";
+  const registration = `${cdk}/src/resources/delivery/ordinary-registrations.test.ts`;
+  const partition = `${backend}/scripts/ci-test-groups.test.ts`;
+
+  test.each([
+    [`${cdk}/src/resources/delivery/workflow-worker.ts`, registration],
+    [
+      `${cdk}/src/cdk8s-charts/platform/delivery-control-plane.ts`,
+      registration,
+    ],
+    [`${backend}/ci-tests.json`, partition],
+    [`${backend}/turbo.json`, partition],
+    [`${backend}/package.json`, partition],
+  ] as const)("selects only the contract for %s", (file, expected) => {
+    expect(contractTestsFor([file])).toEqual([expected]);
+  });
+
+  test("runs each changed contract once in its own package", () => {
+    expect(
+      contractTestsFor([registration, partition, `${backend}/ci-tests.json`]),
+    ).toEqual([registration, partition]);
+    expect(contractFix(registration)).toBe(
+      `cd ${cdk} && bun run test src/resources/delivery/ordinary-registrations.test.ts`,
+    );
+    expect(contractFix(partition)).toBe(
+      `cd ${backend} && bun run test scripts/ci-test-groups.test.ts`,
+    );
+  });
+
+  test("does not run these contracts for other workers, source or manifests", () => {
+    expect(
+      contractTestsFor([
+        `${cdk}/src/resources/temporal/workers/workflow-worker.ts`,
+        `${backend}/src/lib/subscription/add.ts`,
+        "packages/scout-for-lol/packages/app/ci-tests.json",
+        "bun.lock",
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("schema and split lint selection", () => {
   test("blocks a new schema failure independently of one inherited from main", async () => {
     await put("packages/a/old.prisma", "base\n");

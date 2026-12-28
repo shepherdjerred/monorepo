@@ -3,7 +3,7 @@
  *
  * The gates were chosen from the Merge Train failures they would have stopped
  * and what each costs: together they take about as long as the slowest one.
- * Only image selection and chart inventory tests run here, on relevant changes.
+ * File-level contract tests run only for changes that select them.
  */
 
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
