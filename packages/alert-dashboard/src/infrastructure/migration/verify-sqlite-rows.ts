@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 
 import { Prisma, type PrismaClient } from "#generated/prisma/client/index.js";
 import {
@@ -25,7 +26,7 @@ import {
 
 const SAMPLE_SLICE = 25;
 
-function canonicalize(value: unknown): unknown {
+function normalizeForParity(value: unknown): unknown {
   if (value === Prisma.DbNull || value === Prisma.JsonNull) {
     return null;
   }
@@ -33,13 +34,12 @@ function canonicalize(value: unknown): unknown {
     return `${String(value)}n`;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => canonicalize(item));
+    return value.map((item) => normalizeForParity(item));
   }
   if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value).toSorted(([a], [b]) =>
-      a.localeCompare(b),
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, normalizeForParity(v)]),
     );
-    return Object.fromEntries(entries.map(([k, v]) => [k, canonicalize(v)]));
   }
   return value;
 }
@@ -49,8 +49,8 @@ export function assertParityEqual(
   actual: unknown,
   expected: unknown,
 ): void {
-  const left = JSON.stringify(canonicalize(actual));
-  const right = JSON.stringify(canonicalize(expected));
+  const left = canonicalJson(normalizeForParity(actual));
+  const right = canonicalJson(normalizeForParity(expected));
   if (left !== right) {
     throw new Error(
       `Parity mismatch at ${label}: postgres=${left.slice(0, 400)} sqlite=${right.slice(0, 400)}`,

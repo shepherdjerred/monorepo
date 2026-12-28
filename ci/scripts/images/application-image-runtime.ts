@@ -1,3 +1,4 @@
+import { canonicalJson } from "../../../packages/ops-model/src/encoding/canonical-json.ts";
 import { asRecord, parseStringArray } from "../../../scripts/lib/json.ts";
 import { TransientError } from "../../../scripts/lib/transient-error.ts";
 import {
@@ -43,26 +44,6 @@ function exactDigestInspectIsPropagating(
     (IMAGE_ABSENT_PATTERN.test(diagnostics) ||
       HTTP_NOT_FOUND_PATTERN.test(diagnostics))
   );
-}
-
-function canonicalJson(value: unknown): string {
-  if (value === null) return "null";
-  if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "boolean") return value ? "true" : "false";
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
-  }
-  const record = asRecord(value);
-  if (record === null) {
-    throw new TypeError("runtime fingerprint contains a non-JSON value");
-  }
-  return `{${Object.keys(record)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(",")}}`;
 }
 
 /**

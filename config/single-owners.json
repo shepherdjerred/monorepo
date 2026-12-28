@@ -3,61 +3,7 @@
   "allow": [
     {
       "rule": "canonical-json",
-      "path": "ci/scripts/images/application-image-runtime.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/alert-dashboard/src/infrastructure/migration/verify-sqlite-rows.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
       "path": "packages/cooklang-for-obsidian/scripts/publish-manifest.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/delivery/src/infrastructure/delivery-records.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/delivery/src/shared/model/catalog-contract.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/homelab-cdktn/src/stacks/apple-shared.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/homelab/scripts/argocd/argocd.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/homelab/scripts/canonical-json.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/media/src/domain/quality-guide/compile.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/media/src/infrastructure/command-base.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
     },
@@ -94,30 +40,6 @@
     {
       "rule": "canonical-json",
       "path": "packages/scout-for-lol/packages/data/src/tips/input-hash.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/temporal/src/activities/renovate/bundle/pins.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/temporal/src/shared/agent/agent-task-identifiers.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "packages/temporal/src/shared/agent/agent-task-json-schema.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
-    },
-    {
-      "rule": "canonical-json",
-      "path": "scripts/lib/delivery/immutable-revisions.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Its output may be hashed or signed, so pin its bytes before moving it to an owner."
     },

@@ -9,7 +9,7 @@ function canonicalJsonValue(value: JsonValue): string {
     return `[${value.map((item) => canonicalJsonValue(item)).join(",")}]`;
   }
   const fields = Object.entries(value)
-    .sort(([left], [right]) => left.localeCompare(right))
+    .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(
       ([key, inner]) => `${JSON.stringify(key)}:${canonicalJsonValue(inner)}`,
     );

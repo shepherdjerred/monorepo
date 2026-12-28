@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { AuditAction } from "#shared/hub/change-contract.ts";
@@ -44,18 +45,8 @@ export async function persistDeploymentRequest(
     resultId: deployment.id,
   });
 }
-function canonical(value: unknown): string {
-  if (Array.isArray(value))
-    return `[${value.map((entry) => canonical(entry)).join(",")}]`;
-  return value !== null && typeof value === "object"
-    ? `{${Object.entries(value)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
-        .join(",")}}`
-    : JSON.stringify(value);
-}
 export function fingerprint(value: unknown) {
-  return createHash("sha256").update(canonical(value)).digest("hex");
+  return createHash("sha256").update(canonicalJson(value)).digest("hex");
 }
 /** The one named shared lock (model T1). */
 export const PLATFORM_LOCK = "platform";

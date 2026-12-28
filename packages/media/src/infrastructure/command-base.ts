@@ -2,21 +2,13 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import { tokenHash } from "#application/security.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import type { Database } from "./database.ts";
 import { CommandResultSchema } from "#shared/api.ts";
 import { retryConflicts } from "./locks.ts";
 import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 type Transaction = Prisma.TransactionClient;
 type JsonResult = Prisma.InputJsonObject;
-function canonical(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  return Array.isArray(value)
-    ? `[${value.map((item) => canonical(item)).join(",")}]`
-    : `{${Object.entries(value)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
-        .join(",")}}`;
-}
 
 export type MediaCommandSettings = {
   keepDays: number;
@@ -59,7 +51,7 @@ export class MediaCommandBase {
     work: (db: Transaction) => Promise<JsonResult>,
   ): Promise<T> {
     const { command, decode } = protocol;
-    const requestHash = tokenHash(canonical(command));
+    const requestHash = tokenHash(canonicalJson(command));
     const replayInput = { userId: actor.id, key, requestHash, decode };
     if (protocol.beforeNewCommand !== undefined) {
       const replay = await this.readReplay(this.database, replayInput);

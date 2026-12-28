@@ -29,6 +29,7 @@
  *   ARGOCD_POLL_INTERVAL_MS — optional polling interval override for tests
  */
 
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import { requireEnv, optionalEnv } from "../../../../scripts/lib/run.ts";
 import { publishVerifiedRootReleaseReceipt } from "./argocd-verified-receipt.ts";
 import { deliveryEnvironment } from "../../src/delivery-ownership.ts";
@@ -3359,23 +3360,6 @@ function latestDeployment(current: z.infer<typeof ReconcileApplicationSchema>):
   return history.reduce((latest, candidate) =>
     candidate.id > latest.id ? candidate : latest,
   );
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`;
-  }
-  if (isRecord(value)) {
-    return `{${Object.keys(value)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
-      .join(",")}}`;
-  }
-  const serialized = JSON.stringify(value);
-  if (serialized === undefined) {
-    throw new TypeError("Application source contains a non-JSON value");
-  }
-  return serialized;
 }
 
 /**

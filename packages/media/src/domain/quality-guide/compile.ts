@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { QualityRulesSchema } from "#shared/api.ts";
+import { canonicalJson } from "#shared/encoding/hash.ts";
 import {
   GuideOverridesSchema,
   QUALITY_GUIDE_VARIANTS,
@@ -20,16 +21,6 @@ import {
   type GuideBundle,
 } from "./contract.ts";
 
-function canonical(value: z.infer<ReturnType<typeof z.json>>): string {
-  if (Array.isArray(value))
-    return `[${value.map((item) => canonical(item)).join(",")}]`;
-  return value !== null && typeof value === "object"
-    ? `{${Object.entries(value)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
-        .join(",")}}`
-    : JSON.stringify(value);
-}
 function unique(values: readonly string[], subject: string) {
   if (new Set(values).size !== values.length)
     throw new Error(`Duplicate ${subject} in selected guide`);
@@ -226,7 +217,7 @@ export function compileQualityGuide(
     throw new Error("Selected guide uses an unverified source evaluator");
   const contentHash = createHash("sha256")
     .update(
-      canonical(
+      canonicalJson(
         z.json().parse({
           kind,
           formats: bundle.formats,

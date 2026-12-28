@@ -1,4 +1,5 @@
 import path from "node:path";
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import { z } from "zod";
 
 const RECIPE_ROOT = "packages/delivery/registrations/v2";
@@ -34,26 +35,11 @@ export function nextRevisionId(revisionId: string): string {
     : `${match[1]}/${String(Number(match[2]) + 1)}`;
 }
 
-function canonicalJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => canonicalJsonValue(item));
-  }
-  if (typeof value !== "object" || value === null) {
-    return value;
-  }
-  const record = RevisionRecordSchema.parse(value);
-  return Object.fromEntries(
-    Object.keys(record)
-      .sort((a, b) => a.localeCompare(b))
-      .map((key) => [key, canonicalJsonValue(record[key])]),
-  );
-}
-
 function splitRevisionJson(raw: unknown): SplitRevision {
   const { id, ...rest } = RevisionRecordSchema.parse(raw);
   return {
     id: typeof id === "string" ? id : undefined,
-    payloadKey: JSON.stringify(canonicalJsonValue(rest)),
+    payloadKey: canonicalJson(rest),
   };
 }
 
