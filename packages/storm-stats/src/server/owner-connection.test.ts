@@ -11,7 +11,6 @@ import { applyServerHealthSample } from "./ingest/health-samples.ts";
 import { queryOwnerConnection } from "./queries/owner-connection.ts";
 import { registerOwnerReads } from "./read/player-history.ts";
 import { initializeSchema } from "./schema.ts";
-import { initializeConnectionDiagnostics } from "./connection/reports.ts";
 
 const now = new Date("2026-12-28T20:20:00.000Z");
 const owner = "20000000-0000-4000-8000-000000000001";
@@ -23,7 +22,6 @@ let db: Database;
 beforeEach(() => {
   db = new Database(":memory:");
   initializeSchema(db);
-  initializeConnectionDiagnostics(db);
 });
 afterEach(() => {
   db.close();

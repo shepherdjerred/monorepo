@@ -7,8 +7,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/connection-diagnostics.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 
-export function initializeConnectionDiagnostics(db: Database): void {
-  db.run(`
+export const CONNECTION_DIAGNOSTICS_DDL = `
     CREATE TABLE IF NOT EXISTS connection_diagnostics (
       event_id TEXT PRIMARY KEY NOT NULL,
       code TEXT NOT NULL,
@@ -24,8 +23,7 @@ export function initializeConnectionDiagnostics(db: Database): void {
       ON connection_diagnostics(code);
     CREATE INDEX IF NOT EXISTS idx_connection_diagnostics_player
       ON connection_diagnostics(player_uuid, occurred_at);
-  `);
-}
+  `;
 
 function cutoff(now: Date): string {
   return new Date(now.getTime() - 7 * DAY_MS).toISOString();

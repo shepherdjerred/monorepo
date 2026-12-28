@@ -12,11 +12,11 @@ import {
   createStaffApp,
 } from "@shepherdjerred/storm-stats/server/app.ts";
 import {
-  initializeConnectionDiagnostics,
   loadOwnerReportCode,
   pruneConnectionDiagnostics,
   storeConnectionDiagnostic,
 } from "./reports.ts";
+import { initializeSchema } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import { createTestSkinTextures } from "@shepherdjerred/storm-stats/server/test-harness.ts";
 
@@ -147,10 +147,35 @@ test("report lookup requires staff access and reads are uncached and bounded by 
   }
 });
 
+test("shared schema upgrades an existing database and preserves stored reports when reopened", () => {
+  const db = new Database(":memory:");
+  try {
+    initializeSchema(db);
+    db.run("UPDATE server_state SET server_name = 'Older world' WHERE id = 1");
+    // Simulate a database created before diagnostics were introduced.
+    db.run("DROP TABLE connection_diagnostics");
+    initializeSchema(db);
+    const report = reportFixture();
+    const now = new Date(report.occurredAt);
+    storeConnectionDiagnostic(db, report);
+    initializeSchema(db);
+    expect(
+      db.query("SELECT server_name FROM server_state WHERE id = 1").get(),
+    ).toEqual({
+      server_name: "Older world",
+    });
+    expect(
+      loadOwnerReportCode(db, report.playerUuid, report.sessionId, now),
+    ).toBe(connectionReportCode(report.eventId));
+  } finally {
+    db.close();
+  }
+});
+
 test("owner codes bind to the report's player and session and expired rows are pruned", () => {
   const db = new Database(":memory:");
   try {
-    initializeConnectionDiagnostics(db);
+    initializeSchema(db);
     const report = reportFixture();
     const now = new Date(report.occurredAt);
     storeConnectionDiagnostic(db, report);

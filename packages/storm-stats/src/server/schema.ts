@@ -10,9 +10,9 @@ import {
   type TownSummarySnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import { purgeCitizensNpcRows } from "./hygiene.ts";
+import { CONNECTION_DIAGNOSTICS_DDL } from "./connection/reports.ts";
 import { initializeDomainSchema } from "./schema-domains-ddl.ts";
 import { migrateLegacyColumns } from "./schema-migrations.ts";
-
 const OnlinePlayersArraySchema = z.array(OnlinePlayerSummarySchema);
 const TownsArraySchema = z.array(TownSummarySnapshotSchema);
 const NumberRecordSchema = z.record(z.string(), z.number().int().min(0));
@@ -437,7 +437,7 @@ import { initializeModerationSchema } from "./schema-moderation.ts";
 import { ensureInsightSchema } from "./ingest/insights.ts";
 
 export function initializeSchema(db: Database): void {
-  db.run(SCHEMA_DDL);
+  db.run(SCHEMA_DDL + CONNECTION_DIAGNOSTICS_DDL);
   initializeModerationSchema(db);
   ensureInsightSchema(db);
   initializeDomainSchema(db);

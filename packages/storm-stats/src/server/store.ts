@@ -1,6 +1,5 @@
 import { Database } from "bun:sqlite";
 import {
-  initializeConnectionDiagnostics,
   listConnectionReports,
   loadConnectionReport,
 } from "./connection/reports.ts";
@@ -125,7 +124,6 @@ export class StormStatsStore {
   private constructor(db: Database) {
     this.#db = db;
     initializeSchema(this.#db);
-    initializeConnectionDiagnostics(this.#db);
   }
 
   static open(databasePath = ":memory:"): StormStatsStore {
