@@ -15,7 +15,7 @@ import {
   updateTransaction,
   updateTransactionSplits,
 } from "./api.ts";
-import type { PayloadError } from "./api.ts";
+import type { PayloadError, UpdateTransactionResponse } from "./api.ts";
 
 const TxnCacheSchema = z.object({
   cachedAt: z.string(),
@@ -156,6 +156,18 @@ function assertNoPayloadErrors(
   throw new Error(`${label} failed: ${formatPayloadErrors(errors)}`);
 }
 
+export function assertCategoryApplied(
+  result: UpdateTransactionResponse,
+  expectedCategoryId: string,
+): void {
+  const { id, category } = result.updateTransaction.transaction;
+  if (category.id !== expectedCategoryId) {
+    throw new Error(
+      `Category update failed for ${id}: expected ${expectedCategoryId}, got ${category.id}`,
+    );
+  }
+}
+
 export async function applyCategory(
   transactionId: string,
   categoryId: string,
@@ -167,12 +179,7 @@ export async function applyCategory(
     `updateTransaction(${transactionId})`,
     result.updateTransaction.errors,
   );
-  const actualCategoryId = result.updateTransaction.transaction.category.id;
-  if (actualCategoryId !== categoryId) {
-    log.error(
-      `Category update may have failed for ${transactionId}: expected ${categoryId}, got ${actualCategoryId}`,
-    );
-  }
+  assertCategoryApplied(result, categoryId);
   await sleep(500);
 }
 
@@ -300,20 +307,12 @@ export function isBiltTransaction(name: string, plaidName: string): boolean {
 }
 
 export function isUsaaInsurance(name: string, plaidName: string): boolean {
-  const lower = name.toLowerCase();
-  const plaidLower = plaidName.toLowerCase();
-  return lower.includes("usaa") || plaidLower.includes("usaa");
+  return `${name} ${plaidName}`.toLowerCase().includes("usaa");
 }
 
 export function isSclTransaction(name: string, plaidName: string): boolean {
-  const lower = name.toLowerCase();
-  const plaidLower = plaidName.toLowerCase();
-  return (
-    lower.includes("seattle city light") ||
-    plaidLower.includes("seattle city light") ||
-    lower.includes("scl") ||
-    plaidLower.includes("scl")
-  );
+  const combined = `${name} ${plaidName}`.toLowerCase();
+  return combined.includes("seattle city light") || combined.includes("scl");
 }
 
 // Apple's emailed receipts cover purchases wherever they were made — the App
@@ -418,11 +417,8 @@ function isBrokerageTransfer(
 const COSTCO_MERCHANT_PATTERNS = ["costco", "costco whse", "costco.com"];
 
 export function isCostcoMerchant(name: string, plaidName: string): boolean {
-  const lower = name.toLowerCase();
-  const plaidLower = plaidName.toLowerCase();
-  return COSTCO_MERCHANT_PATTERNS.some(
-    (p) => lower.includes(p) || plaidLower.includes(p),
-  );
+  const combined = `${name} ${plaidName}`.toLowerCase();
+  return COSTCO_MERCHANT_PATTERNS.some((p) => combined.includes(p));
 }
 
 export function separateDeepPaths(

@@ -16,7 +16,7 @@ import {
   runEnrichmentPipeline,
   unreachableCounts,
 } from "./lib/enrichment/pipeline.ts";
-import { promptConfirm, applyChanges } from "./lib/apply.ts";
+import { promptConfirm, applyChangesAndThen } from "./lib/apply.ts";
 import {
   initLlm,
   setWebSearchEnabled,
@@ -162,8 +162,9 @@ async function runDerivedOnly(
     await writeEnrichmentNotes(enriched, true);
     return;
   }
-  if ((await applyChanges(guarded, false)) === "quit") return;
-  await writeEnrichmentNotes(enriched);
+  await applyChangesAndThen(guarded, false, async () => {
+    await writeEnrichmentNotes(enriched);
+  });
 }
 
 async function applyOrSaveChanges(
@@ -192,11 +193,16 @@ async function applyOrSaveChanges(
   }
   // Quitting the interactive review is a request to stop mutating the
   // account, not just to stop applying categories.
-  if ((await applyChanges(finalChanges, config.interactive)) === "quit") {
+  const report = await applyChangesAndThen(
+    finalChanges,
+    config.interactive,
+    async () => {
+      await writeEnrichmentNotes(enrichedTransactions);
+    },
+  );
+  if (report.outcome === "quit") {
     log.info("Stopped before writing enrichment notes.");
-    return;
   }
-  await writeEnrichmentNotes(enrichedTransactions);
 }
 
 function logTier3Failures(): void {
