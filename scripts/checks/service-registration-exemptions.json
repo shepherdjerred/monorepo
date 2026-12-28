@@ -7,6 +7,7 @@
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
   "pendingPrivateImages": {
+    "antispam": "pre-provisioning private Docker Hub repository before packages/antispam image target lands",
     "finance": "pre-provisioning private Docker Hub repository before packages/finance image target lands",
     "mailbox": "pre-provisioning private Docker Hub repository before packages/mailbox image target lands"
   },
