@@ -1,6 +1,11 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
+import static com.shepherdjerred.thestorm.stats.adapter.paper.FakeServerHealthReadings.samplerContext;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -14,10 +19,13 @@ import com.shepherdjerred.thestorm.core.compute.ComputeSettings;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.compute.PlatformComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.world.TravelIntents;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
@@ -179,14 +187,11 @@ final class StatsPaperTest {
     var services = new Services();
     services.provide(
         CatalogCommands.class, CatalogCommands.load(StatsPaperTest.class.getClassLoader()));
-    var metrics = new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
-    services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, metrics);
-    services.provide(
-        com.shepherdjerred.thestorm.core.protection.ProtectionDenials.class,
-        new com.shepherdjerred.thestorm.core.protection.ProtectionDenials(metrics));
-    services.provide(
-        com.shepherdjerred.thestorm.core.world.TravelIntents.class,
-        new com.shepherdjerred.thestorm.core.world.TravelIntents(java.time.InstantSource.system()));
+    var metrics = new GameMetrics();
+    services.provide(GameMetrics.class, metrics);
+    services.provide(ProtectionDenials.class, new ProtectionDenials(metrics));
+    services.provide(TravelIntents.class, new TravelIntents(java.time.InstantSource.system()));
+    services.provide(ServerHealthReadings.class, FakeServerHealthReadings.healthy());
     return services;
   }
 
@@ -396,7 +401,7 @@ final class StatsPaperTest {
         var reader = new PlayerStateReader(server, ports, now::get, GeoIpDatabase.empty());
         var sampler =
             new StatsSampler(
-                new StatsSampler.Context(server, customService, ports, reader), now::get, logger);
+                samplerContext(server, customService, ports, reader), now::get, logger);
         var listener =
             new StatsSessionListener(customService, reader, sampler::prepareQuitSnapshot);
         server.getPluginManager().registerEvents(listener, harnessPlugin);
@@ -669,7 +674,7 @@ final class StatsPaperTest {
         var reader = new PlayerStateReader(server, ports, now::get, GeoIpDatabase.empty());
         var sampler =
             new StatsSampler(
-                new StatsSampler.Context(server, customService, ports, reader), now::get, logger);
+                samplerContext(server, customService, ports, reader), now::get, logger);
 
         sampler.sampleAsync().get();
         customService.flush().get();
@@ -1255,36 +1260,30 @@ final class StatsPaperTest {
 
   private static void provideFakeSiblingPorts(Services services) {
     var wallets = mock(Wallets.class);
-    when(wallets.balance(
-            org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.eq(CurrencyId.CRYSTALS)))
+    when(wallets.balance(any(), eq(CurrencyId.CRYSTALS)))
         .thenReturn(CompletableFuture.completedFuture(Money.crystals(750L)));
-    when(wallets.balance(
-            org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.eq(CurrencyId.SND_CREDITS)))
+    when(wallets.balance(any(), eq(CurrencyId.SND_CREDITS)))
         .thenReturn(CompletableFuture.completedFuture(Money.sndCredits(50L)));
     services.provide(Wallets.class, wallets);
 
     var skills = mock(SkillLevels.class);
-    when(skills.progress(org.mockito.ArgumentMatchers.any()))
+    when(skills.progress(any()))
         .thenReturn(CompletableFuture.completedFuture(new SkillProgress(Map.of())));
     services.provide(SkillLevels.class, skills);
 
     var townRead = mock(TownRead.class);
-    when(townRead.page(
-            org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt()))
+    when(townRead.page(anyInt(), anyInt()))
         .thenReturn(new TownRead.Listing(1, List.of(new TownRead.TownSummary("Spawn", 2, 10))));
-    when(townRead.claims(org.mockito.ArgumentMatchers.any())).thenReturn(OptionalInt.empty());
+    when(townRead.claims(any())).thenReturn(OptionalInt.empty());
     services.provide(TownRead.class, townRead);
 
     var quests = mock(QuestCompletions.class);
-    when(quests.counted(org.mockito.ArgumentMatchers.any())).thenReturn(OptionalInt.of(4));
+    when(quests.counted(any())).thenReturn(OptionalInt.of(4));
     services.provide(QuestCompletions.class, quests);
 
     services.provide(ArenaCatalog.class, () -> List.of("colosseum"));
     var arenaRecords = mock(ArenaRecords.class);
-    when(arenaRecords.bestWave(
-            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString()))
+    when(arenaRecords.bestWave(any(), anyString()))
         .thenReturn(CompletableFuture.completedFuture(OptionalInt.of(12)));
     services.provide(ArenaRecords.class, arenaRecords);
   }

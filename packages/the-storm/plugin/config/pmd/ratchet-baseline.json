@@ -113,7 +113,6 @@
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/http/HttpLiveMapPresencePublisher.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/ExternalClientInspector.java": 3,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/PlayerStateReader.java": 8,
-    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/ServerHealthSampler.java": 6,
     "modules/tickets/src/main/java/com/shepherdjerred/thestorm/tickets/adapter/discord/TicketDiscordPosts.java": 1,
     "modules/tickets/src/main/java/com/shepherdjerred/thestorm/tickets/adapter/paper/TicketRuntime.java": 1,
     "modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/PackedShops.java": 1,
@@ -145,7 +144,6 @@
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/StatsModule.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/files/VanillaPlayerDataReader.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/PlayerStateReader.java": 6,
-    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/adapter/paper/ServerHealthSampler.java": 3,
     "modules/tracks/src/main/java/com/shepherdjerred/thestorm/tracks/app/PurchaseService.java": 3
   },
   "MethodLength": {

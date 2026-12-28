@@ -52,10 +52,6 @@
       "clones": 1,
       "tokens": 71
     },
-    "packages/the-storm/plugin/dist/src/main/java/com/shepherdjerred/thestorm/TheStormPlugin.java|packages/the-storm/plugin/modules/stats/src/test/java/com/shepherdjerred/thestorm/stats/adapter/paper/StatsPaperTest.java": {
-      "clones": 1,
-      "tokens": 108
-    },
     "packages/the-storm/plugin/modules/advancements/src/test/java/com/shepherdjerred/thestorm/advancements/adapter/paper/AdvancementAwarderTest.java|packages/the-storm/plugin/modules/discord/src/test/java/com/shepherdjerred/thestorm/discord/adapter/paper/ServerEventsListenerTest.java": {
       "clones": 1,
       "tokens": 74
@@ -1286,7 +1282,7 @@
     },
     "packages/the-storm/plugin/modules/stats/src/test/java/com/shepherdjerred/thestorm/stats/adapter/paper/StatsPaperTest.java|packages/the-storm/plugin/modules/stats/src/test/java/com/shepherdjerred/thestorm/stats/adapter/paper/StatsPaperTest.java": {
       "clones": 2,
-      "tokens": 263
+      "tokens": 260
     },
     "packages/the-storm/plugin/modules/tickets/src/main/java/com/shepherdjerred/thestorm/tickets/app/TicketService.java|packages/the-storm/plugin/modules/tickets/src/main/java/com/shepherdjerred/thestorm/tickets/app/TicketService.java": {
       "clones": 1,
