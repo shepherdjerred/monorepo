@@ -26,6 +26,10 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
     "run cargo tree --depth 0 beside each named lockfile, review the diff and rerun bun run check-cargo-path-locks",
   ],
   [
+    "check-patched-deps",
+    "align resolved versions with the root patches, refresh bun.lock and rerun bun run check-patched-deps",
+  ],
+  [
     "check-analytics-sites",
     "bun run check-analytics-sites, then fix the named site or registry entry",
   ],

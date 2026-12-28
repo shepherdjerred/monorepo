@@ -91,6 +91,11 @@ lockfile is current. The check reads tracked manifests and lockfiles offline.
 It runs before push, in `train-gates` for attribution, and in verification.
 Cargo still validates the full resolution with `--locked` during the build.
 
+`bun run check-patched-deps` checks that the root patches cover every
+resolved version of a patched dependency. Submission and `train-gates` use
+the same cached check as verification. A new workspace can bring back an
+unpatched version even when the frozen install succeeds.
+
 `bun run check-image-workspace-copies` follows imports from each application
 image's build and runtime entrypoints, including imports through other
 workspaces. When a dependency is missing, the report names its Dockerfile

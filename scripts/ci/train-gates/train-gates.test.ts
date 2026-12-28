@@ -404,6 +404,7 @@ describe("judgeTrain", () => {
     "check-image-workspace-copies",
     "mise-lock-sync",
     "toolchain-version-sync",
+    "check-patched-deps",
   ])("isolates a %s failure to its pull request", async (name) => {
     const { code, verdict } = await judge(
       await train([1, 2, 3]),

@@ -657,6 +657,8 @@ describe("catalog", () => {
       expect(result).toBe(0);
       expect(ROOT_GATES.has("check-analytics-sites")).toBe(true);
       expect(TRAIN_GATES.has("check-analytics-sites")).toBe(true);
+      expect(ROOT_GATES.has("check-patched-deps")).toBe(true);
+      expect(TRAIN_GATES.has("check-patched-deps")).toBe(true);
       const gateNames = new Set([...ROOT_GATES.keys(), ...TRAIN_GATES.keys()]);
       expect([...gateNames].filter((task) => !verify.has(task))).toEqual([]);
     },
