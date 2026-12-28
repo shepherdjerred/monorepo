@@ -1,10 +1,11 @@
-import { chmod } from "node:fs/promises";
+import { chmod, symlink, unlink } from "node:fs/promises";
 import path from "node:path";
 import {
   formatTrainCommitMessage,
   parseTrainGatesVerdict,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { CHART_TESTS, SELECTOR_TESTS } from "../../lib/gates/contract-tests.ts";
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import {
   applyHermeticGitEnv,
@@ -29,13 +30,18 @@ afterEach(async () => {
 });
 
 /** A train of pull requests that each add `pr-<number>.txt`. */
-async function train(prs: readonly number[]): Promise<string> {
+async function train(
+  prs: readonly number[],
+  extra: ReadonlyMap<number, string> = new Map(),
+): Promise<string> {
   const { git, put, commit } = fixture;
   const main = git("rev-parse", "main");
   const members: { pr: number; headSha: string }[] = [];
   for (const pr of prs) {
     git("switch", "--quiet", "-c", `pr-${String(pr)}`, "main");
     await put(`pr-${String(pr)}.txt`, "x\n");
+    const file = extra.get(pr);
+    if (file !== undefined) await put(file, "fixture\n");
     members.push({ pr, headSha: commit(`pr ${String(pr)}`) });
   }
   git("switch", "--quiet", "--detach", "main");
@@ -52,9 +58,20 @@ async function train(prs: readonly number[]): Promise<string> {
   return sha;
 }
 
+function captureLogs() {
+  const lines: string[] = [];
+  vi.spyOn(console, "log").mockImplementation((line: string) => {
+    lines.push(line);
+  });
+  return lines;
+}
+
 describe("runTrainGates", () => {
-  test("runs compliance on the installed train and isolated scratch checkouts", async () => {
-    const { root, put, commit, git } = fixture;
+  const cdk = "packages/homelab/src/cdk8s";
+  const inventory = `${cdk}/src/catalog/catalog-inventory.test.ts`;
+
+  beforeEach(async () => {
+    const { root, put, commit } = fixture;
     const installer = "ci/scripts/bun-install.sh";
     await put(".gitignore", "node_modules/\n.turbo/\n");
     await put("package.json", '{"name":"train-fixture","private":true}\n');
@@ -69,17 +86,18 @@ describe("runTrainGates", () => {
 import { mkdir } from "node:fs/promises";
 const tasks = [];
 for (const taskId of process.argv.slice(2).filter((arg) => arg.startsWith("//#"))) {
+  if (taskId.endsWith(".test.ts")) throw new Error("contract passed to Turbo");
   const fails = taskId === "//#compliance-check" && await Bun.file("pr-2.txt").exists();
   if (fails) console.log("//:compliance-check: FAIL fixture package policy");
   tasks.push({ taskId, execution: { exitCode: fails ? 1 : 0 } });
 }
+if (tasks.length === 0) throw new Error("empty Turbo invocation");
 await mkdir(".turbo/runs", { recursive: true });
 await Bun.write(".turbo/runs/fixture.json", JSON.stringify({ tasks }));
 process.exitCode = tasks.some((task) => task.execution.exitCode !== 0) ? 1 : 0;
 `,
     );
     commit("fixture installer and Turbo");
-    const sha = await train([1, 2, 3]);
     await put(
       "node_modules/.bin/turbo",
       await Bun.file(path.join(root, "fixture-turbo")).text(),
@@ -87,11 +105,12 @@ process.exitCode = tasks.some((task) => task.execution.exitCode !== 0) ? 1 : 0;
     await chmod(path.join(root, "node_modules/.bin/turbo"), 0o755);
     vi.stubEnv("BUN_INSTALL_LOCK_MODE", "fixture");
     vi.stubEnv("CI", undefined);
-    const lines: string[] = [];
-    vi.spyOn(console, "log").mockImplementation((line: string) => {
-      lines.push(line);
-    });
+  });
 
+  test("runs compliance on the installed train and isolated scratch checkouts", async () => {
+    const { root, git } = fixture;
+    const sha = await train([1, 2, 3]);
+    const lines = captureLogs();
     expect(await runTrainGates(root, ["--train", sha])).toBe(1);
     const verdict = parseTrainGatesVerdict(lines.join("\n"));
     expect(verdict).toEqual({
@@ -110,9 +129,79 @@ process.exitCode = tasks.some((task) => task.execution.exitCode !== 0) ? 1 : 0;
       git("worktree", "list", "--porcelain").match(/^worktree /gmu),
     ).toHaveLength(1);
   });
+
+  async function inventoryTrain(incomplete = false) {
+    const { put, commit } = fixture;
+    for (const file of CHART_TESTS) await put(file, "");
+    await put(`${cdk}/package.json`, '{"scripts":{"test":"bun ./probe.ts"}}');
+    await put(
+      `${cdk}/probe.ts`,
+      `
+const args = Bun.argv.slice(2);
+const report = args.find(arg => arg.startsWith("--outputFile.json=")).split("=")[1];
+const bad = await Bun.file("../../../../pr-4.txt").exists();
+const tests = args.filter(arg => arg.endsWith(".test.ts"));
+const testResults = ${String(incomplete)} ? [] : tests.map(file => ({
+  name: process.cwd() + "/" + file,
+  status: bad && file.endsWith("inventory.test.ts") ? "failed" : "passed",
+}));
+await Bun.write(report, JSON.stringify({testResults}));
+process.exitCode = testResults.some(t => t.status === "failed") ? 1 : 0;
+`,
+    );
+    commit("inventory fixture");
+    // A later member triggers selection. The earlier failing prefix alone
+    // does not change an inventory input, but must still run the failing file.
+    return train([4, 5, 6], new Map([[6, "packages/ops-model/services.json"]]));
+  }
+
+  test("probes the failed inventory file even on unrelated prefixes", async () => {
+    const sha = await inventoryTrain();
+    const lines = captureLogs();
+    expect(await runTrainGates(fixture.root, ["--train", sha])).toBe(1);
+    expect(parseTrainGatesVerdict(lines.join("\n"))).toEqual({
+      version: 1,
+      trainSha: sha,
+      culprits: [
+        {
+          pr: 4,
+          gate: inventory,
+          error: `Vitest failed in ${inventory}`,
+          fix: `cd ${cdk} && bun run test src/catalog/catalog-inventory.test.ts`,
+        },
+      ],
+    });
+  });
+
+  test("does not attribute an incomplete contract report", async () => {
+    const sha = await inventoryTrain(true);
+    const lines = captureLogs();
+    await expect(runTrainGates(fixture.root, ["--train", sha])).rejects.toThrow(
+      "matching result for every contract test",
+    );
+    expect(parseTrainGatesVerdict(lines.join("\n"))).toBeNull();
+  });
+
+  test("cannot blame a member from a redirected test file in the CI checkout", async () => {
+    await inventoryTrain();
+    const lines = captureLogs();
+    const file = path.join(fixture.root, inventory);
+    await unlink(file);
+    await symlink("../cluster-baseline.test.ts", file);
+    await expect(runTrainGates(fixture.root, [])).rejects.toThrow(
+      `Expected a regular file for ${inventory}`,
+    );
+    expect(parseTrainGatesVerdict(lines.join("\n"))).toBeNull();
+  });
 });
 
-type Run = { files: string[]; named: string[]; branch: string; base: string };
+type Run = {
+  files: string[];
+  named: string[];
+  branch: string;
+  base: string;
+  gates: readonly string[];
+};
 
 async function judge(
   sha: string,
@@ -137,7 +226,7 @@ async function judge(
           .git("show", "--no-patch", "--format=%B", commit)
           .matchAll(/^Member-PR: #(\d+)@/gmu),
       ].map((match) => `pr-${match[1] ?? ""}.txt`);
-      runs.push({ files, named, branch, base });
+      runs.push({ files, named, branch, base, gates });
       const failed = gates.filter((gate) => fails(gate, files));
       const output = failed
         .map((gate) => `//:${gate}: FAIL ${files.join(" ")}`)
@@ -161,7 +250,29 @@ describe("judgeTrain", () => {
     );
     expect(code).toBe(0);
     expect(runs).toHaveLength(1);
+    expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys()]);
     expect(verdict).toBeNull();
+  });
+
+  test("selects from the pinned train diff with embedded newlines, even off HEAD", async () => {
+    const sha = await train(
+      [1, 2],
+      new Map([[1, "images/odd\npath/Dockerfile"]]),
+    );
+    fixture.git("switch", "--quiet", "main");
+    await fixture.put("packages/ops-model/services.json", "{}");
+    fixture.commit("different changes on the current branch");
+    const { code, runs } = await judge(sha, () => false);
+    expect(code).toBe(0);
+    expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys(), ...SELECTOR_TESTS]);
+  });
+
+  test("rechecks the same failing contract on main before naming a member", async () => {
+    const sha = await train([1, 2], new Map([[2, "ci/Dockerfile"]]));
+    const file = "ci/scripts/selectors/select-image-targets.test.ts";
+    const { runs, verdict } = await judge(sha, (gate) => gate === file);
+    expect(runs.find((run) => run.branch === "main")?.gates).toEqual([file]);
+    expect(verdict?.culprits).toEqual([]);
   });
 
   test("names the pull request that breaks a gate and how to fix it", async () => {

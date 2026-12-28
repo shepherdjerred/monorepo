@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
+import { CHART_TESTS, SELECTOR_TESTS } from "./contract-tests.ts";
 import { install, prismaTasks, READER_CHECK, runTasks } from "./turbo.ts";
 
 let repo: TempGitRepo;
@@ -148,6 +149,94 @@ test("refuses a tracked symlink before spawning Prisma", async () => {
   await expect(runTasks(repo.directory, await head(), tasks)).rejects.toThrow(
     "Expected a regular file",
   );
+});
+
+test("runs both selector contracts in scripts and identifies one failing file", async () => {
+  const direct = "ci/scripts/selectors/select-image-targets.test.ts";
+  const docker =
+    "ci/scripts/selectors/select-image-targets-dockerfiles.test.ts";
+  const files = [direct, docker];
+  await mkdir(path.join(repo.directory, "scripts"));
+  await mkdir(path.join(repo.directory, "ci/scripts/selectors"), {
+    recursive: true,
+  });
+  for (const file of files)
+    await writeFile(path.join(repo.directory, file), "");
+  await standIn(
+    `printf '%s\\n' "$@" >> selector-args
+for arg in "$@"; do
+  case "$arg" in
+    --outputFile.json=*) report="\${arg#*=}" ;;
+  esac
+done
+root="$(cd .. && pwd -P)"
+if [ -f clean ]; then
+  printf '{"testResults":[{"name":"%s/${docker}","status":"passed"}]}' "$root" > "$report"
+  exit 0
+fi
+printf '{"testResults":[{"name":"%s/${docker}","status":"failed"},{"name":"%s/${direct}","status":"passed"}]}' "$root" "$root" > "$report"
+exit 1`,
+    "vitest",
+  );
+  const base = await head();
+  expect(await runTasks(repo.directory, base, files)).toEqual([docker]);
+  const args = await Bun.file(
+    path.join(repo.directory, "scripts/selector-args"),
+  ).text();
+  expect(args.split("\n").slice(0, 5)).toEqual([
+    "--config",
+    "../vitest.config.ts",
+    "run",
+    ...files.map((file) => `../${file}`),
+  ]);
+  expect(args.match(/--outputFile\.json=/gu)).toHaveLength(1);
+  await expect(runTasks(repo.directory, base, [direct])).rejects.toThrow(
+    "Unexpected Vitest result",
+  );
+  await writeFile(path.join(repo.directory, "scripts/clean"), "");
+  expect(await runTasks(repo.directory, base, [docker])).toEqual([]);
+  await expect(runTasks(repo.directory, base, files)).rejects.toThrow(
+    "matching result for every contract test",
+  );
+});
+
+test("runs only the failing inventory file on the pinned main checkout", async () => {
+  const dir = path.join(repo.directory, "packages/homelab/src/cdk8s");
+  const file = "src/catalog/catalog-inventory.test.ts";
+  await mkdir(path.join(dir, "src/catalog"), { recursive: true });
+  await writeFile(path.join(dir, file), "");
+  await writeFile(
+    path.join(dir, "package.json"),
+    JSON.stringify({
+      scripts: { test: "bun ./probe.ts" },
+    }),
+  );
+  await writeFile(
+    path.join(dir, "probe.ts"),
+    `
+    const [file, ...args] = Bun.argv.slice(2);
+    const report = args.find(a => a.startsWith("--outputFile.json=")).split("=")[1];
+    await Bun.write("args.json", JSON.stringify([file, Bun.env.CI, Bun.env.CI_CHANGED_BASE]));
+    await Bun.write(report, JSON.stringify({testResults: [
+      { name: process.cwd() + "/" + file, status: "passed" }
+    ]}));
+  `,
+  );
+  const base = await head();
+  const target = "packages/homelab/src/cdk8s/" + file;
+  expect(CHART_TESTS.has(target)).toBe(true);
+  expect(await runTasks(repo.directory, base, [target])).toEqual([]);
+  expect(await Bun.file(path.join(dir, "args.json")).json()).toEqual([
+    file,
+    "true",
+    base,
+  ]);
+});
+
+test("a deleted selector contract cannot silently pass", async () => {
+  await expect(
+    runTasks(repo.directory, await head(), [...SELECTOR_TESTS]),
+  ).rejects.toThrow("ENOENT");
 });
 
 test("installs from the lockfile and refuses one that is out of date", async () => {

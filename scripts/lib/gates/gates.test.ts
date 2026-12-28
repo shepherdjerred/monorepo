@@ -15,6 +15,14 @@ import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import { runVerifySteps } from "../../ci/verify/steps.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { main } from "./gates.ts";
+import {
+  affectsImageSelectors,
+  CHART_TESTS,
+  CONTRACT_TESTS,
+  contractFix,
+  contractTestsFor,
+  SELECTOR_TESTS,
+} from "./contract-tests.ts";
 import { failedTasks, READER_CHECK } from "./turbo.ts";
 
 let repo: TempGitRepo;
@@ -154,6 +162,97 @@ describe("browser action advisory", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+describe("image selector contracts", () => {
+  test.each([
+    "packages/media/Dockerfile",
+    "ci/application-image-smoke.Dockerfile",
+    "ci/scripts/selectors/select-image-targets-inputs.ts",
+    "ci/scripts/selectors/select-image-targets.test.ts",
+    "ci/scripts/images/bake/config.ts",
+    "ci/scripts/images/image-targets.ts",
+    "packages/ops-model/src/image-targets.json",
+    "packages/ops-model/src/images/image-targets.ts",
+    "packages/ops-model/src/images/image-selection-lockfile.ts",
+  ])("recognizes %s", (file) => {
+    expect(affectsImageSelectors(file)).toBe(true);
+  });
+
+  test("runs no contracts for unrelated source and dependency edits", async () => {
+    await put("bun.lock", "{}");
+    await put("packages/a/source.ts", "export {};");
+    await put("ci/scripts/selectors/ci-changed.ts", "export {};");
+    const { seen } = await gates(() => []);
+    expect(seen[0]?.tasks.filter((task) => CONTRACT_TESTS.has(task))).toEqual(
+      [],
+    );
+  });
+
+  test("compares only failing contracts present on main", async () => {
+    const existing = "ci/scripts/selectors/select-image-targets.test.ts";
+    const added =
+      "ci/scripts/selectors/select-image-targets-dockerfiles.test.ts";
+    await put(existing, "base");
+    await commit("older selector tests");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(added, "new");
+    await put("packages/a/Dockerfile", "FROM scratch");
+    const { code, seen } = await gates(() => [existing, added]);
+    expect(code).toBe(1);
+    expect(seen[0]?.tasks.filter((task) => SELECTOR_TESTS.has(task))).toEqual([
+      existing,
+      added,
+    ]);
+    expect(seen[1]?.tasks).toEqual([existing]);
+    const inherited = await gates(() => [existing]);
+    expect(inherited.code).toBe(0);
+    expect(inherited.seen[1]?.tasks).toEqual([existing]);
+  });
+});
+
+describe("chart inventory contracts", () => {
+  const cdk = "packages/homelab/src/cdk8s";
+  const cluster = `${cdk}/src/cluster-baseline.test.ts`;
+  const catalog = `${cdk}/src/catalog/catalog-inventory.test.ts`;
+
+  test.each([
+    `${cdk}/src/setup-charts.ts`,
+    `${cdk}/src/release-configuration.ts`,
+    `${cdk}/src/catalog/catalog-values.ts`,
+    `${cdk}/src/resources/argo-applications/games/minecraft-tsmc.ts`,
+    `${cdk}/src/resources/cluster-baseline/platform.ts`,
+    "packages/delivery/registrations/v2/example/recipe.json",
+    "packages/ops-model/catalog-document.json",
+    "packages/ops-model/services.json",
+    cluster,
+    catalog,
+  ])("selects exactly the two inventory tests for %s", (file) => {
+    expect(contractTestsFor([file])).toEqual([cluster, catalog]);
+  });
+
+  test("selects each suite once for overlapping changes", () => {
+    expect(
+      contractTestsFor(["Dockerfile", cluster, catalog, "ci/Dockerfile"]),
+    ).toEqual([...SELECTOR_TESTS, ...CHART_TESTS]);
+    expect(contractFix(cluster)).toBe(
+      `cd ${cdk} && bun run test src/cluster-baseline.test.ts`,
+    );
+  });
+
+  test("an existing chart failure does not excuse a new catalog failure", async () => {
+    await put(cluster, "existing");
+    await put(catalog, "new");
+    await commit("chart tests");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(`${cdk}/src/resources/cluster-baseline/platform.ts`, "change");
+    let calls = 0;
+    const { code, seen } = await gates(() =>
+      ++calls === 1 ? [cluster, catalog] : [cluster],
+    );
+    expect(code).toBe(1);
+    expect(seen[1]?.tasks).toEqual([cluster, catalog]);
   });
 });
 

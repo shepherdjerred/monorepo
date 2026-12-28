@@ -3,7 +3,7 @@
  *
  * The gates were chosen from the Merge Train failures they would have stopped
  * and what each costs: together they take about as long as the slowest one.
- * Tests, `knip` and `script-coverage` are not here.
+ * Only image selection and chart inventory tests run here, on relevant changes.
  */
 
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
@@ -18,6 +18,11 @@ import { needsShebang } from "../../tools/quality-ratchet-files.ts";
 import { isFishIndentTarget, isShfmtTarget } from "../../tools/shell-files.ts";
 import { runAllowExit } from "../run.ts";
 import { readFirstLine } from "../tracked-files.ts";
+import {
+  CONTRACT_TESTS,
+  contractFix,
+  contractTestsFor,
+} from "./contract-tests.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf } from "./git.ts";
 import { prepareScratch } from "./scratch.ts";
@@ -31,6 +36,8 @@ import {
 
 /** The command that reproduces and explains one failed gate. */
 function fixFor(taskId: string): string {
+  const fix = contractFix(taskId);
+  if (fix !== undefined) return fix;
   if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
   if (isPrismaTask(taskId))
     return "bun run check-prisma-schemas, then run prisma format in the owning package and fix validation errors";
@@ -143,6 +150,7 @@ async function changedTasks(
     )
     .sort();
   tasks.push(...(await prismaTasks(tree, files)));
+  tasks.push(...contractTestsFor(files));
   // Match the platforms with a pinned fish release in .mise.toml.
   if (
     (platform === "linux" || platform === "darwin") &&
@@ -181,7 +189,17 @@ async function failingOnMain(
   const onMain = new Map(
     workspaces.map((workspace) => [workspace.name, workspace.scripts]),
   );
+  // A test introduced on this branch cannot have failed on main.
+  const onMainTests = new Set<string>();
+  for (const file of CONTRACT_TESTS) {
+    if (
+      failed.includes(file) &&
+      (await Bun.file(path.join(tree, file)).exists())
+    )
+      onMainTests.add(file);
+  }
   const comparable = failed.filter((task) => {
+    if (CONTRACT_TESTS.has(task)) return onMainTests.has(task);
     if (task === READER_CHECK || isPrismaTask(task)) return true;
     const [workspace = "", script] = task.split("#");
     if (script === "lint:ts")

@@ -94,6 +94,24 @@ It skips dynamic selectors, assertions and helpers. It inspects at most
 two browser workspaces, 64 source paths and 3 MiB of blobs per workspace.
 It never starts a browser. Main still runs the affected suites.
 
+Changes to a Dockerfile, the image selector, its target registry or the Bake
+configuration run both `select-image-targets` test files at submit time.
+These check which images a change selects and whether each image covers the
+files its Dockerfile copies.
+
+Changes to CDK8s chart setup, Argo applications, the cluster baseline,
+catalog sources or v2 registrations run the cluster and catalog inventory
+tests in the integrated checkout. They compare the rendered resources
+and Delivery revisions with their committed inventories.
+
+The submitting machine selects each group from the proposed changes. On a
+multi-PR train, `train-gates` makes the same selection once from the combined
+diff against the pinned base. It rechecks each failing test file on that base
+and on subsets of the train, even if a smaller diff would no longer select it.
+This lets Hub name the PR that introduced a failure. A failure on the base
+alone or an incomplete test report cannot identify a PR. Every train still
+runs full verification.
+
 The local pre-commit guidance check inspects staged guidance files and adapters.
 It skips commits that stage no guidance changes, and compares `~/AGENTS.md` only
 when `packages/dotfiles/AGENTS.md` itself is staged. Run
