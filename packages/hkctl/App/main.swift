@@ -4,6 +4,7 @@ import UIKit
 
 @MainActor
 private func bootstrap() -> Never {
+    HKCTLErrorReporting.start()
     let arguments = Array(CommandLine.arguments.dropFirst())
     do {
         let invocation = try CLI.parse(arguments: arguments)

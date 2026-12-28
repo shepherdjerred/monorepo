@@ -228,12 +228,6 @@
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
-    "id": "packages/hkctl",
-    "reason": "Swift HomeKit CLI Errors wiring pending alongside native apps in PR #7357",
-    "owner": "PR-7357",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
     "id": "packages/llm-gateway",
     "reason": "Rust Errors SDK wired in packages/llm-gateway/src/otel/reporting.rs; awaits canonical Errors project and cdk8s errorsEnv",
     "owner": "errors-phase4",
@@ -243,12 +237,6 @@
     "id": "packages/media",
     "reason": "Media server and worker Errors wiring in progress in PR #7348",
     "owner": "PR-7348",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
-    "id": "packages/pr-fleet-controller/packages/web",
-    "reason": "Browser Errors wiring in progress in PR #7356",
-    "owner": "PR-7356",
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   }
 ]

@@ -12,20 +12,29 @@ let package = Package(
     name: "HKCTL",
     platforms: [
         .macOS(.v15),
-        .iOS(.v17),
+        .iOS(.v18),
     ],
     products: [
         .library(name: "HKCTLCore", targets: ["HKCTLCore"])
     ],
+    dependencies: [
+        .package(path: "../errors-swift")
+    ],
     targets: [
         .target(
             name: "HKCTLCore",
+            dependencies: [
+                .product(name: "ErrorsClient", package: "errors-swift")
+            ],
             path: "Sources/HKCTLCore",
             swiftSettings: strictSwiftSettings,
         ),
         .testTarget(
             name: "HKCTLCoreTests",
-            dependencies: ["HKCTLCore"],
+            dependencies: [
+                "HKCTLCore",
+                .product(name: "ErrorsClient", package: "errors-swift"),
+            ],
             path: "Tests/HKCTLCoreTests",
             swiftSettings: strictSwiftSettings,
         ),
