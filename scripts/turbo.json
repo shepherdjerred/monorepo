@@ -12,12 +12,20 @@
         "@shepherdjerred/ops-model#build",
         "@shepherdjerred/version-catalog#build"
       ],
-      // No helper imports a test, so lib tests stay out of consumers' hashes.
+      // Tests and submission gates are private. root-library-inputs.test.ts
+      // checks that no exported helper imports an excluded module.
       "inputs": [
         "package.json",
         "types/**",
         "lib/**",
         "!lib/**/*.test.ts",
+        "!lib/gates/**",
+        // The native publisher is exported too. Its relative imports cross
+        // workspace boundaries without going through the package entrypoints.
+        "release/publish-launcher.ts",
+        "$TURBO_ROOT$/packages/glitter-boys-launcher/scripts/{public-release,release-manifest,release-profile,windows-tools}.ts",
+        "$TURBO_ROOT$/packages/native-release/src/{runner,windows}.ts",
+        "$TURBO_ROOT$/packages/s3-signed-request/src/index.ts",
         "$TURBO_ROOT$/ci/scripts/images/image-targets.ts",
         "$TURBO_ROOT$/packages/ops-model/src/images/image-targets.ts",
         "$TURBO_ROOT$/packages/ops-model/src/image-targets.json"

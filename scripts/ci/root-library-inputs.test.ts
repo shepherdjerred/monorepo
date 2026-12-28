@@ -53,6 +53,20 @@ function moduleReferences(file: string, text: string): string[] {
   return references;
 }
 
+function libraryMatcher(inputs: readonly string[]) {
+  const includes: Bun.Glob[] = [];
+  const excludes: Bun.Glob[] = [];
+  for (const pattern of inputs) {
+    const negated = pattern.startsWith("!");
+    const glob = negated ? pattern.slice(1) : pattern;
+    const list = negated ? excludes : includes;
+    list.push(new Bun.Glob(glob.replace("$TURBO_ROOT$/", "../")));
+  }
+  return (file: string) =>
+    includes.some((glob) => glob.match(file)) &&
+    !excludes.some((glob) => glob.match(file));
+}
+
 test("the library dependency hash covers every export, local import and workspace import", async () => {
   const manifest = z
     .object({
@@ -81,11 +95,11 @@ test("the library dependency hash covers every export, local import and workspac
       }),
     })
     .parse(parsed.config).tasks.build;
-  const covers = (file: string) =>
-    config.inputs.some((pattern) =>
-      new Bun.Glob(pattern.replace("$TURBO_ROOT$/", "../")).match(file),
-    );
+  const covers = libraryMatcher(config.inputs);
   expect(covers("package.json")).toBe(true);
+  expect(covers("lib/gates/contract-tests.ts")).toBe(false);
+  expect(covers("lib/run.test.ts")).toBe(false);
+  expect(covers("ci/publish-delivery.ts")).toBe(false);
   const pending = Object.values(manifest.exports)
     .flatMap((value) =>
       typeof value === "string" ? [value] : Object.values(value),
@@ -126,6 +140,12 @@ test("the library dependency hash covers every export, local import and workspac
     }
   }
 });
+
+const launcherInputs = [
+  "scripts/release/publish-launcher.ts",
+  "packages/glitter-boys-launcher/scripts/release-manifest.ts",
+  "packages/native-release/src/windows.ts",
+];
 
 async function fixture() {
   const root = await mkdtemp(path.join(tmpdir(), "root-library-inputs-"));
@@ -198,6 +218,8 @@ async function fixture() {
   );
   for (const file of [
     "scripts/lib/run.ts",
+    "scripts/lib/gates/contract-tests.ts",
+    ...launcherInputs,
     "packages/version-catalog/src/catalog.json",
     "packages/s3-signed-request/src/index.ts",
     "packages/delivery/src/shared/contract.ts",
@@ -361,6 +383,7 @@ test("exported helpers and their exact artifact ownership inputs invalidate the 
     let before = hashes(root);
     for (const file of [
       "scripts/lib/run.ts",
+      ...launcherInputs,
       "packages/s3-signed-request/src/index.ts",
       "packages/delivery/src/shared/contract.ts",
       "packages/ops-model/src/catalog.ts",
@@ -375,7 +398,7 @@ test("exported helpers and their exact artifact ownership inputs invalidate the 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-  // Hashes the fixture with seven Turbo runs, which a loaded runner can stretch past 5 s.
+  // Repeated Turbo invocations can take more than 5 s on a loaded runner.
 }, 30_000);
 
 test("root commands leave generator consumers warm while the Prisma prerequisite still runs", async () => {
@@ -466,21 +489,28 @@ test("Scout theme generation follows its tokens independently of Prisma setup", 
   }
 }, 30_000);
 
-test("metadata-only changes produce an actual consumer cache hit and restore its output", async () => {
-  const root = await fixture();
-  try {
-    turbo(root, "run");
-    const proof = path.join(root, "packages/consumer/results/proof.txt");
-    expect(await Bun.file(proof).text()).toBe("executed");
-    await rm(proof);
-    await Bun.write(
-      path.join(root, "scripts/ci/publish-delivery.ts"),
-      '{"version":2}\n',
-    );
-    const result = turbo(root, "run");
-    expect(result).toContain("consumer:test: cache hit");
-    expect(await Bun.file(proof).text()).toBe("executed");
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+test.each([
+  "scripts/ci/publish-delivery.ts",
+  "scripts/lib/gates/contract-tests.ts",
+])(
+  "private change to %s revalidates scripts and restores a cached consumer output",
+  async (file) => {
+    const root = await fixture();
+    try {
+      const key = "@shepherdjerred/root-scripts#test";
+      const before = hashes(root);
+      expect(before[key]).toBeDefined();
+      turbo(root, "run");
+      const proof = path.join(root, "packages/consumer/results/proof.txt");
+      expect(await Bun.file(proof).text()).toBe("executed");
+      await rm(proof);
+      await Bun.write(path.join(root, file), "export const version = 2;\n");
+      expect(hashes(root)[key]).not.toBe(before[key]);
+      const result = turbo(root, "run");
+      expect(result).toContain("consumer:test: cache hit");
+      expect(await Bun.file(proof).text()).toBe("executed");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
