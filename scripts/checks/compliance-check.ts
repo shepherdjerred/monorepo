@@ -14,6 +14,7 @@ import { collectCargoProfileErrors } from "./compliance/cargo-profile.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 import { collectRecipeCompatibilityErrors } from "./compliance/recipe-compatibility.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
+import { collectVersionCatalogCompatibilityErrors } from "./compliance/version-catalog-compatibility.ts";
 import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
 
 const PackageJsonSchema = z
@@ -200,6 +201,7 @@ if (import.meta.main) {
   const errors = [
     ...(await findComplianceErrors(root)),
     ...(await collectRecipeCompatibilityErrors(root)),
+    ...(await collectVersionCatalogCompatibilityErrors(root)),
     ...(await collectUncoveredListErrors(root)),
   ];
   if (errors.length > 0) {
