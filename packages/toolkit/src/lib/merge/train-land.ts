@@ -19,6 +19,7 @@ import {
 import {
   pipelineCiWindow,
   resolveFailedTrainPipeline,
+  workspaceCollisionRetry,
 } from "./train-verify.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
@@ -82,6 +83,7 @@ async function handleRunningTrainPipeline(
   work: MergeTrainWork,
   found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
   io: TrainLandIO,
+  currentMain: string,
 ): Promise<MergeTrainOutcome> {
   const { pipeline, url } = found;
   const earlyFailures = earlyFailedWorkflows(pipeline);
@@ -119,6 +121,8 @@ async function handleRunningTrainPipeline(
     };
   }
   await cleanupStaleTrain(work, io);
+  const collision = workspaceCollisionRetry(work, pipeline, currentMain);
+  if (collision !== null) return collision;
   const baseReason = `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`;
   return {
     kind: "ci-failed",
@@ -173,7 +177,7 @@ export async function verifyTrain(
   }
   const { pipeline, url } = found;
   if (["created", "pending", "running"].includes(pipeline.status)) {
-    return handleRunningTrainPipeline(work, found, io);
+    return handleRunningTrainPipeline(work, found, io, currentMain);
   }
   const complete = pipeline.workflows.some(
     (workflow) =>

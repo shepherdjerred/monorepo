@@ -117,10 +117,16 @@ evidence, and all further splits use ordinary bisection.
 | Passed                                             | Members land in order.                                                        |
 | Main moved                                         | The train assembles again on the new main.                                    |
 | `train-gates` named a PR                           | That batch becomes `needs-action`. The rest assemble again as the same train. |
+| Woodpecker could not recreate its workspace claim  | Retry the group within the existing infrastructure retry budget.              |
 | Failed with a valid split hint                     | Verify the remaining group and the suggested batch separately.                |
 | Failed another way, two or more batches            | The train splits in half and each half verifies on its own.                   |
 | Failed another way, one batch                      | The batch becomes `needs-action`.                                             |
 | Ended before any workflow failed, or only timeouts | The train assembles again, a limited number of times.                         |
+
+An agent restart can leave a default workspace claim behind. A retry requires
+Woodpecker's exact claim collision error and no separate step or pipeline failure.
+Canceled siblings alone do not qualify. Infrastructure interruptions share two
+retries before normal failure handling resumes. Each retry requires fresh CI.
 
 The transitions are in [`train-scheduler.ts`](src/train-scheduler.ts), and the
 worker's decisions are in toolkit's `src/lib/merge`. The wiki explains

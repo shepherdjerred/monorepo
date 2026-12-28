@@ -6,6 +6,7 @@ import {
 import { describe, expect, test, vi } from "vitest";
 import type { TrainLandIO } from "#lib/merge/train-land.ts";
 import { runMergeTrainWork } from "#lib/merge/train-worker.ts";
+import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 
 const BASE = "a".repeat(40);
 const TRAIN_SHA = "8".repeat(40);
@@ -47,6 +48,8 @@ function work(
 
 type Pipeline = {
   readonly status: string;
+  readonly workflows?: WoodpeckerPipeline["workflows"];
+  readonly errors?: WoodpeckerPipeline["errors"];
   readonly gates?: string;
   readonly culprits?: readonly number[];
   readonly trainSha?: string;
@@ -55,6 +58,8 @@ type Pipeline = {
 
 function io({
   status,
+  workflows: checks = [{ name: "verify", state: "failure" }],
+  errors,
   gates,
   culprits = [],
   trainSha = TRAIN_SHA,
@@ -79,8 +84,9 @@ function io({
           number: 910,
           commit: TRAIN_SHA,
           status,
+          errors,
           workflows: [
-            { name: "verify", state: "failure" },
+            ...checks,
             ...(gates === undefined
               ? []
               : [{ name: "train-gates", state: gates }]),
@@ -192,20 +198,224 @@ test.each<[string, Partial<MergeTrainWork>, object]>([
 ])(
   "counts infrastructure retries apart from ejections: %s",
   async (_name, overrides, expected) => {
-    const { value } = io({ status: "killed" });
-    const outcome = await runMergeTrainWork(work([[1], [2]], overrides), {
-      ...value,
-      trainPipeline: () =>
-        Promise.resolve({
-          url: URL,
-          pipeline: {
-            number: 910,
-            commit: TRAIN_SHA,
-            status: "killed",
-            workflows: [],
-          },
-        }),
-    });
+    const { value } = io({ status: "killed", workflows: [] });
+    const outcome = await runMergeTrainWork(work([[1], [2]], overrides), value);
     expect(outcome).toMatchObject(expected);
   },
 );
+
+function workspaceFixtures() {
+  const step = {
+    id: 1,
+    pid: 1,
+    name: "verify",
+    state: "success",
+    exit_code: 0,
+  };
+  const collision = {
+    name: "verify",
+    state: "failure",
+    error:
+      'persistentvolumeclaims "wp-01may36w4ggzfg0f8cezwwxn2f-0-default" already exists',
+    children: [step],
+  };
+  const apps = "playwright-apps-e2e";
+  const canceled = {
+    name: "playwright-e2e",
+    state: "failure",
+    error: "context canceled",
+  };
+  const auditName = "scout-design-audit-app-1";
+  const stopped = {
+    ...step,
+    name: auditName,
+    state: "killed",
+    error: "Canceled",
+  };
+  const interrupted = { name: auditName, state: "killed", children: [stopped] };
+  return { step, collision, apps, canceled, stopped, interrupted };
+}
+
+describe("default workspace collision", () => {
+  const { step, collision, apps, canceled, stopped, interrupted } =
+    workspaceFixtures();
+
+  test.each<Pipeline>([
+    {
+      status: "running",
+      workflows: [
+        { ...collision, name: apps, children: [{ ...step, name: apps }] },
+        { name: "verify", state: "running" },
+      ],
+    },
+    {
+      status: "killed",
+      workflows: [collision, canceled, { ...collision, name: apps }],
+      errors: [{ is_warning: true, message: "lint warning" }],
+    },
+    {
+      status: "killed",
+      workflows: [collision, interrupted],
+    },
+    {
+      status: "failure",
+      workflows: [{ ...collision, children: [{ ...step, state: "killed" }] }],
+    },
+  ])(
+    "reassembles a $status train on the new main within the infrastructure budget",
+    async (pipeline) => {
+      const { value, cancelTrainPipeline } = io(pipeline);
+      const tip = "b".repeat(40);
+      const train = work([[1], [2]], {
+        siblingLandedTip: tip,
+        attempt: 8,
+        infraRetries: 1,
+      });
+      expect(
+        await runMergeTrainWork(train, {
+          ...value,
+          main: () => Promise.resolve(tip),
+        }),
+      ).toEqual({
+        kind: "stale-base",
+        newBaseSha: tip,
+        infraRetry: true,
+        reason: expect.stringMatching(/workspace/i),
+      });
+      expect(cancelTrainPipeline).toHaveBeenCalledWith(
+        train.branchName,
+        TRAIN_SHA,
+      );
+    },
+  );
+
+  test.each<[string, string]>([
+    ["running", "pending"],
+    ["success", "stale-base"],
+    ["failure", "ci-failed"],
+  ])(
+    "keeps a %s verification result when a Scout claim collides",
+    async (state, kind) => {
+      const audit = { ...collision, name: "scout-design-audit-public" };
+      const { value, cancelTrainPipeline } = io({
+        status: "running",
+        workflows: [audit, { name: "verify", state }],
+      });
+      expect(await runMergeTrainWork(work([[1]]), value)).toMatchObject({
+        kind,
+      });
+      expect(cancelTrainPipeline).toHaveBeenCalledTimes(
+        state === "running" ? 0 : 1,
+      );
+    },
+  );
+
+  test.each<[string, Partial<Pipeline>, string]>([
+    ["main is red", { main: "red" }, "pending"],
+    ["gates are running", { gates: "running" }, "pending"],
+    ["gates found a culprit", { gates: "failure", culprits: [2] }, "eject"],
+  ])(
+    "preserves the existing verdict when %s",
+    async (_label, overrides, kind) => {
+      const { value, cancelTrainPipeline } = io({
+        status: "running",
+        workflows: [collision],
+        ...overrides,
+      });
+      expect(await runMergeTrainWork(work([[1], [2]]), value)).toMatchObject({
+        kind,
+      });
+      expect(cancelTrainPipeline).toHaveBeenCalledTimes(
+        kind === "pending" ? 0 : 1,
+      );
+    },
+  );
+
+  test.each([
+    { status: "running", workflow: interrupted },
+    { status: "killed", workflow: { ...interrupted, state: "success" } },
+    ...[
+      { state: "success" },
+      { exit_code: 1 },
+      { error: "Canceled during a build error" },
+    ].map((change) => ({
+      status: "killed",
+      workflow: { ...interrupted, children: [{ ...stopped, ...change }] },
+    })),
+  ])(
+    "rejects ambiguous cancellation evidence %j",
+    async ({ status, workflow }) => {
+      const { value } = io({ status, workflows: [collision, workflow] });
+      expect(await runMergeTrainWork(work([[1], [2]]), value)).toMatchObject({
+        kind: "ci-failed",
+      });
+    },
+  );
+
+  test.each<[string, Partial<Pipeline>, Partial<MergeTrainWork>]>([
+    ["infrastructure retries exhausted", {}, { infraRetries: 2 }],
+    ["legacy attempts exhausted", {}, { ejectEnabled: undefined, attempt: 3 }],
+    ["a pipeline error", { errors: [{ message: "invalid config" }] }, {}],
+    ["an unknown diagnostic", { errors: [null] }, {}],
+    [
+      "a diagnostic on an interrupted sibling",
+      {
+        workflows: [
+          collision,
+          { ...canceled, state: "killed", error: "out of memory" },
+        ],
+      },
+      {},
+    ],
+    ["context cancellation alone", { workflows: [canceled] }, {}],
+    [
+      "another claim",
+      {
+        workflows: [
+          {
+            ...collision,
+            error: collision.error.replace("-default", "-cache"),
+          },
+        ],
+      },
+      {},
+    ],
+    [
+      "an unrelated failure past the display limit",
+      {
+        workflows: [
+          ...Array.from({ length: 5 }, (_, i) => ({
+            ...collision,
+            name: String(i),
+          })),
+          { name: "lint", state: "failure" },
+        ],
+      },
+      {},
+    ],
+  ])("does not retry with %s", async (_label, pipeline, overrides) => {
+    const { value } = io({
+      status: "killed",
+      workflows: [collision],
+      ...pipeline,
+    });
+    expect(
+      await runMergeTrainWork(work([[1], [2]], overrides), value),
+    ).toMatchObject({ kind: "ci-failed" });
+  });
+
+  test.each([
+    { state: "failure" },
+    { state: "error" },
+    { exit_code: 1 },
+    { error: "unexpected build error" },
+  ])("does not hide step evidence %j", async (failure) => {
+    const { value } = io({
+      status: "running",
+      workflows: [{ ...collision, children: [{ ...step, ...failure }] }],
+    });
+    expect(await runMergeTrainWork(work([[1], [2]]), value)).toMatchObject({
+      kind: "ci-failed",
+    });
+  });
+});

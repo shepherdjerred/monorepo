@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type {
   MergeTrainOutcome,
   MergeTrainWork,
@@ -13,6 +14,10 @@ import { triageFailedTrain, type TrainTriageIO } from "./train-triage.ts";
 
 const MAX_INFRA_RETRY_ATTEMPTS = 3;
 
+function isConfigError(pipeline: WoodpeckerPipeline): boolean {
+  return pipeline.status === "error" && pipeline.workflows.length === 0;
+}
+
 function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
   const hasWorkflowFailure = pipeline.workflows.some(
     (workflow) => workflow.state === "failure" || workflow.state === "error",
@@ -21,7 +26,7 @@ function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
   return (
     pipeline.status === "killed" ||
     pipeline.status === "canceled" ||
-    (pipeline.status === "error" && pipeline.workflows.length === 0)
+    isConfigError(pipeline)
   );
 }
 
@@ -40,28 +45,76 @@ export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   };
 }
 
-/** Assemble again after CI ended before any workflow failed, a few times. */
+/** Both interruption paths spend the same budget, including across ejections. */
 function infraRetry(
   work: MergeTrainWork,
   pipeline: WoodpeckerPipeline,
   currentMain: string,
-  configError: boolean,
+  cause: string,
 ): MergeTrainOutcome | null {
   // Ejecting also raises `attempt`, so a Hub that ejects counts these apart.
   const separate = work.ejectEnabled === true;
   const attempt = separate ? (work.infraRetries ?? 0) + 1 : work.attempt;
-  if (
-    attempt >= MAX_INFRA_RETRY_ATTEMPTS ||
-    !isTransientTrainInfraFailure(pipeline)
-  )
-    return null;
+  if (attempt >= MAX_INFRA_RETRY_ATTEMPTS) return null;
   return {
     kind: "stale-base",
     newBaseSha: currentMain,
     ...(separate ? { infraRetry: true } : {}),
-    ...(configError ? { configError: true } : {}),
-    reason: `Merge Train CI #${String(pipeline.number)} ended with transient status ${pipeline.status} before any workflow failed; re-assembling automatically (attempt ${String(attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
+    ...(isConfigError(pipeline) ? { configError: true } : {}),
+    reason: `Merge Train CI #${String(pipeline.number)} ${cause}; re-assembling automatically (attempt ${String(attempt + 1)}/${String(MAX_INFRA_RETRY_ATTEMPTS)}).`,
   };
+}
+
+// After an agent restarts Woodpecker can try to create its own workspace
+// again. Only the backend workflow error identifies this collision. A killed
+// pipeline alone is ambiguous because we also cancel after an early failure.
+const WORKSPACE_COLLISION =
+  /^persistentvolumeclaims "wp-[0-7][0-9a-hjkmnp-tv-z]{25}-0-default" already exists$/;
+
+const PipelineWarnings = z.array(z.object({ is_warning: z.literal(true) }));
+
+export function workspaceCollisionRetry(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+  currentMain: string,
+): MergeTrainOutcome | null {
+  if (!PipelineWarnings.safeParse(pipeline.errors ?? []).success) return null;
+  let collision = false;
+  for (const workflow of pipeline.workflows) {
+    if (
+      (workflow.children ?? []).some(
+        (step) =>
+          step.exit_code !== 0 ||
+          step.state === "failure" ||
+          step.state === "error" ||
+          // After cancellation Woodpecker records this marker on interrupted
+          // siblings. Only a separate workflow can prove a claim collision.
+          ((step.error ?? "") !== "" &&
+            !(
+              pipeline.status === "killed" &&
+              workflow.state === "killed" &&
+              step.state === "killed" &&
+              step.error === "Canceled"
+            )),
+      )
+    )
+      return null;
+    if (workflow.error === "context canceled") continue;
+    if (workflow.state !== "failure" && workflow.state !== "error") {
+      if ((workflow.error ?? "") !== "") return null;
+      continue;
+    }
+    if (!WORKSPACE_COLLISION.test(workflow.error ?? "")) return null;
+    collision = true;
+  }
+  return collision
+    ? infraRetry(
+        work,
+        pipeline,
+        currentMain,
+        "could not recreate its workspace claim",
+      )
+    : null;
 }
 
 export async function resolveFailedTrainPipeline(
@@ -81,9 +134,14 @@ export async function resolveFailedTrainPipeline(
 ): Promise<MergeTrainOutcome> {
   const { pipeline, url } = found;
   const ci = pipelineCiWindow(pipeline);
-  const configError =
-    pipeline.status === "error" && pipeline.workflows.length === 0;
-  const retry = infraRetry(work, pipeline, currentMain, configError);
+  const retry = isTransientTrainInfraFailure(pipeline)
+    ? infraRetry(
+        work,
+        pipeline,
+        currentMain,
+        `ended with transient status ${pipeline.status} before any workflow failed`,
+      )
+    : null;
   if (retry !== null) {
     await deps.cleanupStale();
     return retry;
@@ -96,6 +154,11 @@ export async function resolveFailedTrainPipeline(
         "Main is red; holding train verification instead of bisecting clean PRs.",
       pipelineUrl: url,
     };
+  }
+  const collision = workspaceCollisionRetry(work, pipeline, currentMain);
+  if (collision !== null) {
+    await deps.cleanupStale();
+    return collision;
   }
   const triage = await triageFailedTrain(work, pipeline, deps);
   const flakeRetryReason =
@@ -134,6 +197,6 @@ export async function resolveFailedTrainPipeline(
     ),
     pipelineUrl: url,
     ci,
-    ...(configError ? { configError: true } : {}),
+    ...(isConfigError(pipeline) ? { configError: true } : {}),
   };
 }
