@@ -28,7 +28,9 @@ type Blame = {
   readonly evidence: string;
 };
 
-type Resolution = Blame | { readonly why: string };
+type Resolution =
+  | Blame
+  | { readonly why: string; readonly workspaceBatchId?: string };
 
 const TRANSIENT_SIGNATURES =
   /HookTimeoutError:|TestTimeoutError:|Test timeout of \d+ms exceeded|Read timed out|ECONNRESET|ConnectionReset/u;
@@ -179,7 +181,10 @@ function changedDirectory(
   if ("why" in blame) return blame;
   const others = batches.filter((batch) => batch.batchId !== blame.batchId);
   return batchesTouching(others, (file) => SHARED_INPUT.test(file)).length > 0
-    ? { why: `another batch changed an input shared with ${dir}/` }
+    ? {
+        why: `another batch changed an input shared with ${dir}/`,
+        workspaceBatchId: blame.batchId,
+      }
     : blame;
 }
 
@@ -322,6 +327,51 @@ function advisorySplit(
   };
 }
 
+function failedWorkspaceTest(task: FailedTask, exitCode: number): boolean {
+  // Vitest can include stack frames from a harness outside the checkout.
+  // Keep every repository path, including paths into sibling workspaces.
+  const paths = diagnosticPaths(task).filter((path) => !path.startsWith("../"));
+  if (paths.some((path) => !path.startsWith(`${task.dir}/`))) return false;
+  const vitest =
+    exitCode === 1 && paths.length > 0 && failureBlocks(task.lines).length > 0;
+  const cargo =
+    exitCode === 101 &&
+    task.lines.some((line) =>
+      /^test result: FAILED\. \d+ passed; [1-9]\d* failed;/u.test(line),
+    );
+  return vitest || cargo;
+}
+
+// A shared input prevents attribution. If a single test task failed and
+// only one batch touched its workspace, try that whole batch separately.
+function workspaceTestSplit(
+  steps: readonly TrainFailedStep[],
+  tasks: readonly FailedTask[],
+  batches: readonly TrainFailureBatch[],
+  batchId: string | undefined,
+): TrainFailureVerdict | undefined {
+  const [step] = steps;
+  const [task] = tasks;
+  if (
+    batchId === undefined ||
+    batches.length < 3 ||
+    batches.some(({ members }) => members.length === 0) ||
+    steps.length !== 1 ||
+    step?.name !== "verify" ||
+    tasks.length !== 1 ||
+    task?.task !== "test:ci" ||
+    task.pkg === "//" ||
+    !task.dir.startsWith("packages/")
+  )
+    return;
+  if (!failedWorkspaceTest(task, step.exitCode)) return;
+  return {
+    kind: "split",
+    batchId,
+    evidence: `${task.id} failed. Only ${batchId} touched ${task.dir}/. Another batch changed a shared input`,
+  };
+}
+
 /** Decide what a failed Merge Train pipeline should do before bisecting. */
 export function classifyTrainFailure(input: {
   readonly steps: readonly TrainFailedStep[];
@@ -354,7 +404,13 @@ export function classifyTrainFailure(input: {
   const split = advisorySplit(tasks, input.batches);
   if (split !== undefined) return split;
   const blame = agree(tasks.map((task) => attribute(task, input.batches)));
-  return "why" in blame
-    ? { kind: "bisect", why: blame.why }
-    : { kind: "culprit", ...blame };
+  if (!("why" in blame)) return { kind: "culprit", ...blame };
+  return (
+    workspaceTestSplit(
+      input.steps,
+      tasks,
+      input.batches,
+      blame.workspaceBatchId,
+    ) ?? { kind: "bisect", why: blame.why }
+  );
 }
