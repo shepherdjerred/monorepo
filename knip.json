@@ -340,6 +340,9 @@
       "entry": ["src/index.ts", "src/codegen/cli.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
+    "packages/llm-policy": {
+      "entry": ["architecture.config.ts"]
+    },
     "packages/llm-models": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts", "test/**/*.ts"],

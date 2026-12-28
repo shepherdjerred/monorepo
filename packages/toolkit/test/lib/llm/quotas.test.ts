@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleLlmCommand } from "#commands/llm.ts";
 import {
+  DEFAULT_GATEWAY_ADMIN_URL,
   enableGatewayProxy,
   resolveGatewayProxyPaths,
 } from "#lib/llm/proxy-env.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { listQuotas, pushGrokUsage } from "#lib/llm/quotas.ts";
+import { listQuotas, pushGrokUsage } from "@shepherdjerred/llm-policy/quotas";
+import { trustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 
 const usage = JSON.stringify({
   status: "ok",
@@ -65,12 +67,14 @@ describe("gateway quota admin", () => {
 
     await pushGrokUsage({
       adminUrl: "https://llm-gateway.tailnet-1a49.ts.net/",
+      trustedOrigin: trustedGatewayOrigin,
       token: "test-token",
       body: usage,
       fetchImpl,
     });
     const listed = await listQuotas({
       adminUrl: "https://llm-gateway.tailnet-1a49.ts.net",
+      trustedOrigin: trustedGatewayOrigin,
       token: "test-token",
       fetchImpl,
     });
@@ -95,6 +99,8 @@ describe("gateway quota admin", () => {
   it("reports a rejected snapshot by status", async () => {
     await expect(
       pushGrokUsage({
+        adminUrl: DEFAULT_GATEWAY_ADMIN_URL,
+        trustedOrigin: trustedGatewayOrigin,
         token: "test-token",
         body: "{}",
         fetchImpl: rejectedQuotaResponse,
@@ -159,6 +165,8 @@ describe("quota admin token destination", () => {
     });
     // Stand in for the gateway with a real server and Bun's real fetch.
     const options = {
+      adminUrl: DEFAULT_GATEWAY_ADMIN_URL,
+      trustedOrigin: trustedGatewayOrigin,
       token: "test-token",
       fetchImpl: (url: string, init: RequestInit) =>
         fetch(new URL(new URL(url).pathname, server.url), init),

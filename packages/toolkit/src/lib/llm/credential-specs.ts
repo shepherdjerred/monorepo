@@ -6,7 +6,8 @@ import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
  * spread into the toolkit credential registry.
  */
 
-const HOMELAB_VAULT_REF = "op://v64ocnykdqju4ui6j6pua56xw4";
+export const HOMELAB_VAULT_ID = "v64ocnykdqju4ui6j6pua56xw4";
+const HOMELAB_VAULT_REF = `op://${HOMELAB_VAULT_ID}`;
 
 /** The `llm-gateway` reverse proxy as tailnet devices reach it. */
 const LLM_GATEWAY_TAILNET_URL = "https://llm-gateway.tailnet-1a49.ts.net";

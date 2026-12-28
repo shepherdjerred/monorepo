@@ -1805,6 +1805,25 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/llm-policy": {
+      "name": "@shepherdjerred/llm-policy",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.4.3",
+      },
+      "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/recommended": "^1.0.13",
+        "@tsconfig/strictest": "^2.0.8",
+        "@types/bun": "1.4.5",
+        "tsrs": "catalog:",
+        "typescript": "^6.0.3",
+        "vitest": "5.1.2",
+      },
+    },
     "packages/llm-runtime": {
       "name": "@shepherdjerred/llm-runtime",
       "version": "1.0.0",
@@ -3480,6 +3499,7 @@
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/incidents": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/llm-policy": "workspace:*",
         "@shepherdjerred/ops-clients": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/security": "workspace:*",
@@ -5386,6 +5406,8 @@
     "@shepherdjerred/llm-models": ["@shepherdjerred/llm-models@workspace:packages/llm-models"],
 
     "@shepherdjerred/llm-observability": ["@shepherdjerred/llm-observability@workspace:packages/llm-observability"],
+
+    "@shepherdjerred/llm-policy": ["@shepherdjerred/llm-policy@workspace:packages/llm-policy"],
 
     "@shepherdjerred/llm-runtime": ["@shepherdjerred/llm-runtime@workspace:packages/llm-runtime"],
 
@@ -9330,6 +9352,8 @@
     "@shadcn/registry/type-fest": ["type-fest@4.41.0", "", {}, "sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA=="],
 
     "@shadcn/registry/undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
+
+    "@shepherdjerred/llm-policy/@tsconfig/node-lts": ["@tsconfig/node-lts@24.0.1", "", {}, "sha512-xo+1KtV5zVb90fyyeglG1n5cqg3cQXLlCkEpLptYlZUNk28xmwhuD5GmxoXwmrVtUTvaMyclun9kAd0TK7H+Pg=="],
 
     "@shuding/opentype.js/fflate": ["fflate@0.7.3", "", {}, "sha512-0Zz1jOzJWERhyhsimS54VTqOteCNwRtIlh8isdL0AXLo0g7xNTfTL7oWrkmCnPhZGocKIkWHBistBrrpoNH3aw=="],
 

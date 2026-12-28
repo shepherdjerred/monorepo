@@ -1,0 +1,41 @@
+{
+  "name": "@shepherdjerred/llm-policy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./live": "./src/live.ts",
+    "./plan": "./src/plan.ts",
+    "./gateway-admin": "./src/gateway-admin.ts",
+    "./keys-command": "./src/keys-command.ts",
+    "./quotas": "./src/quotas.ts",
+    "./secret-vault": "./src/secret-vault.ts",
+    "./virtual-keys": "./src/virtual-keys.ts",
+    "./virtual-keys-format": "./src/virtual-keys-format.ts",
+    "./virtual-keys-desired-state.json": "./src/virtual-keys-desired-state.json"
+  },
+  "scripts": {
+    "build": "bun --no-install build src/index.ts src/live.ts src/plan.ts --outdir dist --target browser",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/llm-models": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@tsconfig/node-lts": "^24.0.0",
+    "@tsconfig/recommended": "^1.0.13",
+    "@tsconfig/strictest": "^2.0.8",
+    "@types/bun": "1.4.5",
+    "tsrs": "catalog:",
+    "typescript": "^6.0.3",
+    "vitest": "5.1.2"
+  }
+}

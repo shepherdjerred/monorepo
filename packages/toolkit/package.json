@@ -65,6 +65,7 @@
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",
     "@shepherdjerred/llm-models": "workspace:*",
+    "@shepherdjerred/llm-policy": "workspace:*",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/security": "workspace:*",
