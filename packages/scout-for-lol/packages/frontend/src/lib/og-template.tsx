@@ -2,7 +2,7 @@
 /** @jsx React.createElement */
 /** @jsxFrag React.Fragment */
 import type { ReactNode } from "react";
-import type { RenderFunctionInput } from "astro-opengraph-images";
+import type { PageDetails } from "astro-opengraph-images";
 import { scoutOgCard } from "@scout-for-lol/design-system/satori/og-card";
 
 // This file is imported directly by `astro.config.mjs`, so Astro's config
@@ -12,10 +12,7 @@ import { scoutOgCard } from "@scout-for-lol/design-system/satori/og-card";
 // `jsxDEV` undefined and crashing the `astro:build:done` OG-image hook. The
 // pragmas above pin this file to the classic runtime so JSX compiles to
 // `React.createElement`, independent of the ambient transpile mode.
-export function ogTemplate({
-  title,
-  description,
-}: RenderFunctionInput): ReactNode {
+export function ogTemplate({ title, description }: PageDetails): ReactNode {
   return typeof description === "string"
     ? scoutOgCard({ title, description })
     : scoutOgCard({ title });

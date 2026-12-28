@@ -9,7 +9,7 @@ export function sanitizeHtml(html: string): string {
     .replaceAll(/<script[^>]*>[^<]*<\/script>/gi, "");
 }
 
-function getMetaContent(document: Document, property: string): string | null {
+function getMetaContent(document: ParentNode, property: string): string | null {
   const content = document
     .querySelector(`meta[property='${property}']`)
     ?.getAttribute("content");
@@ -18,7 +18,7 @@ function getMetaContent(document: Document, property: string): string | null {
     : content;
 }
 
-export function extract(document: Document): PageDetails {
+export function extract(document: ParentNode): PageDetails {
   const title = getMetaContent(document, "og:title");
   const description = getMetaContent(document, "og:description");
   const url = getMetaContent(document, "og:url");
