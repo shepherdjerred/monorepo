@@ -245,11 +245,20 @@ Three standing exceptions apply during an update sweep:
 A targeted install or update, where someone chose that software, may always use
 the latest version and the new dependencies it needs. Two checks need to be told:
 
-- For a tool in `.mise.toml`, name it when you record its date:
+- For a tool tracked in `config/tool-pin-ages.json` (`.mise.toml`, `mise.lock`
+  dated rebuilds, root `package.json` `devDependencies`, the dotfiles mise
+  configs, `dotnet-tools.json`, Storm Gradle Java linters, the Storm Forum PHP
+  image, or unmanaged `version-catalog` entries), name it when you record its
+  date:
 
   ```bash
   bun run check-tool-pin-age --update --targeted <tool>
   ```
+
+  Managed `packages/version-catalog/src/catalog.json` entries stay gated by
+  Renovate's fail-closed `minimumReleaseAge: "30 days"` + `timestamp-required`
+  policy (verified offline by `check-tool-pin-age`), so Renovate PRs for the
+  catalog need no manual step.
 
 - For a Bun package, turn the limit off for that one command. Packages already in
   the lockfile keep their versions:
