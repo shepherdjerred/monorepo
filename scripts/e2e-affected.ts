@@ -30,8 +30,11 @@ import { mkdir, mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import { ciImageDefinition } from "../ci/scripts/images/build-ci-image-core.ts";
 import {
+  browserChangedPaths,
+  selectBrowserComparison,
+} from "../ci/scripts/selection/playwright-comparison.ts";
+import {
   allPlaywrightTargets,
-  selectPlaywrightTargets,
   type PlaywrightSelection,
 } from "../ci/scripts/selection/playwright-targets.ts";
 import { loadWorkspaces } from "../ci/scripts/selectors/select-image-targets-workspaces.ts";
@@ -308,19 +311,8 @@ async function selectionFor(
   changedBase: string,
 ): Promise<PlaywrightSelection> {
   if (options.all) return allPlaywrightTargets("--all requested");
-  const { stdout, exitCode } = await capture([
-    "git",
-    "diff",
-    "--no-renames",
-    "--name-only",
-    changedBase,
-    "HEAD",
-  ]);
-  if (exitCode !== 0) throw new Error("git diff failed");
-  return selectPlaywrightTargets(
-    stdout.split("\n").filter((entry) => entry.trim() !== ""),
-    REPO_ROOT,
-  );
+  const paths = await browserChangedPaths(changedBase, capture);
+  return selectBrowserComparison(paths, REPO_ROOT, changedBase, capture);
 }
 
 async function warnAboutPlatformSnapshots(

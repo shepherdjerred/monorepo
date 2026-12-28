@@ -181,9 +181,83 @@ test("rejects an unavailable base and a ref that moves outside the head ancestry
   ).toBeNull();
 });
 
+const candidate = "b".repeat(40);
+const head = "c".repeat(40);
+
+function history(
+  browserPath = "packages/media/src/client.ts",
+  invalidLink?: string,
+) {
+  return async (command: readonly string[]) => {
+    if (command[1] === "rev-parse")
+      return { exitCode: 0, stdout: command[2] === "HEAD" ? head : commit };
+    if (command[1] === "diff")
+      return {
+        exitCode: 0,
+        stdout: command.includes(candidate)
+          ? browserPath
+          : "bun.lock\0" + browserPath,
+      };
+    if (
+      command[1] === "merge-base" &&
+      command[3] === invalidLink &&
+      command.includes(candidate)
+    )
+      return { exitCode: 1, stdout: "" };
+    return { exitCode: 0, stdout: "" };
+  };
+}
+
+const mail = "packages/mail/package.json";
+const lockAndManifest = ["bun.lock", mail].join("\0");
+const rootInputs = ["package.json", "turbo.json"].join("\0");
+
+function changedInputs(paths: string, owner = "@shepherdjerred/mail") {
+  const git = history(paths);
+  return async (argv: readonly string[]) => {
+    if (argv[1] !== "show") return git(argv);
+    const [ref, filename] = (argv[2] ?? "").split(":");
+    const updated = ref === "HEAD";
+    const dependency = updated ? "^11.0.0" : "^10.0.0";
+    const tool = updated
+      ? "scripts/tools/jscpd/index.ts"
+      : "scripts/tools/jscpd-check.ts";
+    const lock = {
+      lockfileVersion: 2,
+      configVersion: 1,
+      workspaces: {
+        "": { name: "root" },
+        "packages/mail": {
+          name: owner,
+          dependencies: { nodemailer: dependency },
+        },
+      },
+      packages: {
+        nodemailer: [
+          "nodemailer@" + dependency.slice(1),
+          "",
+          {},
+          "sha512-" + "b".repeat(86) + "==",
+        ],
+      },
+    };
+    const files = new Map<string, unknown>([
+      ["bun.lock", lock],
+      ["package.json", { scripts: { jscpd: "bun " + tool } }],
+      ["turbo.json", { tasks: { "//#jscpd": { inputs: [tool] } } }],
+    ]);
+    if (
+      !filename ||
+      !files.has(filename) ||
+      (!updated && ref !== candidate && ref !== commit)
+    ) {
+      throw new Error("unexpected object");
+    }
+    return { exitCode: 0, stdout: JSON.stringify(files.get(filename)) };
+  };
+}
+
 describe("default branch browser proof", () => {
-  const candidate = "b".repeat(40);
-  const head = "c".repeat(40);
   const env = {
     CI_CHANGED_BASE: commit,
     CI_BROWSER_BASE: candidate,
@@ -193,29 +267,83 @@ describe("default branch browser proof", () => {
     CI_COMMIT_SHA: head,
   };
 
-  function history(
-    browserPath = "packages/media/src/client.ts",
-    invalidLink?: string,
-  ) {
-    return async (command: readonly string[]) => {
-      if (command[1] === "rev-parse")
-        return { exitCode: 0, stdout: command[2] === "HEAD" ? head : commit };
-      if (command[1] === "diff")
-        return {
-          exitCode: 0,
-          stdout: command.includes(candidate)
-            ? browserPath
-            : "bun.lock\0" + browserPath,
-        };
-      if (
-        command[1] === "merge-base" &&
-        command[3] === invalidLink &&
-        command.includes(candidate)
-      )
-        return { exitCode: 1, stdout: "" };
-      return { exitCode: 0, stdout: "" };
-    };
-  }
+  test("a private lock change keeps direct, indirect, synthetic, install and release consumers", async () => {
+    const result = await selectionForBuild(env, changedInputs(lockAndManifest));
+    const selected = result.selection.targets.map((target) => target.package);
+    expect(result.base).toBe(candidate);
+    expect(result.changedPaths).toEqual(["bun.lock", mail]);
+    expect(result.selection.mode).toBe("selected");
+    expect(selected).toEqual(
+      expect.arrayContaining([
+        "@shepherdjerred/mail",
+        "@shepherdjerred/console-audit",
+        "@shepherdjerred/media",
+        "@shepherdjerred/errors",
+        "@scout-for-lol/app",
+        "@scout-for-lol/design-system",
+        "sjer.red",
+        "@shepherdjerred/docs-wiki",
+      ]),
+    );
+    expect(selected).not.toContain("@shepherdjerred/flags");
+    expect(result.selection.reasons["@scout-for-lol/app"]).toContain(
+      "Scout install dependency: @shepherdjerred/mail",
+    );
+  });
+
+  test("only scoped pairs can leave the release bundles as the sole targets", async () => {
+    const result = await selectionForBuild(env, changedInputs(rootInputs));
+    expect(result.selection.targets.map((target) => target.package)).toEqual([
+      "sjer.red",
+      "@shepherdjerred/docs-wiki",
+    ]);
+    for (const filename of [
+      "package.json",
+      "turbo.json",
+      "bun.lock",
+      rootInputs + "\0patches/other.patch",
+    ]) {
+      const unpaired = await selectionForBuild(env, changedInputs(filename));
+      expect(unpaired.selection.mode).toBe("all");
+    }
+    const mismatch = await selectionForBuild(
+      env,
+      changedInputs(lockAndManifest, "wrong"),
+    );
+    expect(mismatch.selection.mode).toBe("all");
+  });
+
+  test("does not narrow a missing object, missing proof, unrecognized CI job or manual run", async () => {
+    const inputs = changedInputs(lockAndManifest);
+    for (const overrides of [
+      { CI_BROWSER_BASE: "" },
+      { CI_PIPELINE_EVENT: undefined },
+      { CI_PIPELINE_EVENT: "manual", BUN_INSTALL_LOCK_MODE: "local" },
+      { CI_IO_FIXED_CORPUS: "true" },
+    ]) {
+      const unproven = await selectionForBuild(
+        { ...env, ...overrides },
+        inputs,
+      );
+      expect(unproven.selection.mode).toBe("all");
+    }
+    for (const exitCode of [0, 1]) {
+      const result = await selectionForBuild(env, async (argv) =>
+        argv[1] === "show" ? { exitCode, stdout: "{" } : inputs(argv),
+      );
+      expect(result.selection.mode).toBe("all");
+    }
+  });
+
+  test("local affected selection uses the committed diff without adding release bundles", async () => {
+    const result = await selectionForBuild(
+      { CI_CHANGED_BASE: commit, BUN_INSTALL_LOCK_MODE: "local" },
+      changedInputs(lockAndManifest),
+    );
+    expect(result.selection.mode).toBe("selected");
+    expect(result.selection.reasons["@shepherdjerred/mail"]).toBeDefined();
+    expect(result.selection.reasons["sjer.red"]).toBeUndefined();
+  });
 
   test("retains both cumulative release bundles and every newly affected target", async () => {
     const result = await selectionForBuild(env, history());

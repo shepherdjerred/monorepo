@@ -1695,7 +1695,7 @@
     "scripts/ci/merge-guard/impact-model.ts": 498,
     "scripts/ci/merge-guard/measure-merge-guard-impact.ts": 424,
     "scripts/ci/run-ci-test.ts": 500,
-    "scripts/e2e-affected.ts": 430,
+    "scripts/e2e-affected.ts": 422,
     "scripts/lib/ci/ci-artifact-archive.ts": 429,
     "scripts/lib/ci/test-engine-upload.ts": 410,
     "scripts/lib/npm-release-eligibility.ts": 431,

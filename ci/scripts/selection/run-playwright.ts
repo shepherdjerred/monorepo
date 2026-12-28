@@ -9,12 +9,14 @@ import {
   additionalPlaywrightInstallFilters,
   playwrightReportFilename,
   playwrightTasks,
-  selectPlaywrightTargets,
   type PlaywrightSelection,
   type PlaywrightTask,
 } from "./playwright-targets.ts";
 import { ensureAncestor } from "../selectors/ensure-ancestor.ts";
-import { newerBrowserBase, withReleaseSites } from "./playwright-baseline.ts";
+import {
+  browserChangedPaths,
+  compareBrowserBuild,
+} from "./playwright-comparison.ts";
 import {
   browserTaskConcurrency,
   parsePlaywrightPartition,
@@ -103,23 +105,6 @@ export async function resolvePlaywrightBase(
   return (await ensureAncestor(commit, "HEAD", execute, false)) ? commit : null;
 }
 
-async function changedPaths(
-  base: string,
-  execute: typeof executeGit,
-): Promise<string[]> {
-  const result = await execute([
-    "git",
-    "diff",
-    "--no-renames",
-    "--name-only",
-    "-z",
-    base,
-    "HEAD",
-  ]);
-  if (result.exitCode !== 0) throw new Error("git diff failed");
-  return result.stdout.split("\0").filter((entry) => entry !== "");
-}
-
 export async function selectionForBuild(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
   execute = executeGit,
@@ -153,25 +138,15 @@ export async function selectionForBuild(
       ),
     };
   }
-  const paths = await changedPaths(base, execute);
+  const paths = await browserChangedPaths(base, execute);
   try {
-    const release = await selectPlaywrightTargets(paths, REPO_ROOT);
-    const browserBase = await newerBrowserBase(base, env, execute);
-    if (browserBase === null)
-      return { base, changedPaths: paths, selection: release };
-    const browserPaths = await changedPaths(browserBase, execute);
-    const selection = withReleaseSites(
-      await selectPlaywrightTargets(browserPaths, REPO_ROOT),
-      release,
-    );
-    console.log(
-      `Browser base ${browserBase} selected ${selection.targets.length.toString()} targets, release base ${base} selected ${release.targets.length.toString()}`,
-    );
-    return {
-      base: browserBase,
-      changedPaths: browserPaths,
-      selection,
-    };
+    return await compareBrowserBuild({
+      paths,
+      root: REPO_ROOT,
+      base,
+      env,
+      execute,
+    });
   } catch (error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
     return {

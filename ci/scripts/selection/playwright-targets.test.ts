@@ -322,6 +322,9 @@ describe("Playwright target selection", () => {
   test("selects every target for shared browser machinery", async () => {
     for (const changedPath of [
       "ci/ci-playwright/Dockerfile",
+      "ci/scripts/selection/playwright-comparison.ts",
+      "ci/scripts/selection/playwright-gate-inputs.ts",
+      "ci/scripts/selection/playwright-lock-inputs.ts",
       "ci/scripts/selection/playwright-partition.ts",
       "ci/scripts/selection/playwright-baseline.ts",
       "ci/scripts/selection/playwright-install.ts",
