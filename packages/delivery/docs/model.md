@@ -362,6 +362,17 @@ lock if one is required, and the acceptance oracle.
 - P4. A value that names a component, a sub-step, a lock, or an oracle
   belongs to the recipe. Every other target input is configuration (4.8).
 
+Deploy reader support before a recipe uses a new Kubernetes step kind or
+artifact parameter format. First land the reader change on its own. Verify
+that the Delivery control plane is running that revision or a successor that
+includes it. Then submit the registration change. The running reader must
+accept the catalog before the pipeline can publish its replacement.
+
+`bun run compliance-check` compares changed v2 recipes with the reader
+at the change base, including when a Merge Train groups multiple PRs.
+This detects a reader and its first use arriving together. A successful
+comparison still requires a separate check of the deployed revision.
+
 **Is not.** A promotion tree. In code this primitive is currently named
 `Pipeline`; see the glossary.
 

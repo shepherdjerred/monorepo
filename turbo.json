@@ -806,6 +806,8 @@
         "scripts/checks/compliance-check.ts",
         "scripts/checks/compliance-required-scripts.ts",
         "scripts/checks/compliance/**",
+        "packages/delivery/registrations/v2/**/recipe.json",
+        "packages/delivery/src/shared/model/recipe-{contract,steps,target}.ts",
         // The root-scripts uncovered list, every test it can name, and the
         // Vitest config that selects those tests.
         "scripts/checks/script-coverage/**",

@@ -12,6 +12,7 @@ import { collectArchitectureGapErrors } from "./compliance/architecture-gaps.ts"
 import { collectArchitectureOptInErrors } from "./compliance/architecture-opt-in.ts";
 import { collectCargoProfileErrors } from "./compliance/cargo-profile.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
+import { collectRecipeCompatibilityErrors } from "./compliance/recipe-compatibility.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
 import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
 
@@ -198,6 +199,7 @@ if (import.meta.main) {
   );
   const errors = [
     ...(await findComplianceErrors(root)),
+    ...(await collectRecipeCompatibilityErrors(root)),
     ...(await collectUncoveredListErrors(root)),
   ];
   if (errors.length > 0) {
