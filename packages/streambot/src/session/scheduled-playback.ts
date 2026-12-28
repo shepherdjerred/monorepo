@@ -3,12 +3,31 @@ import type { SchedulePorts } from "@shepherdjerred/streambot/sports/playback-sc
 import type { ScheduleTarget } from "@shepherdjerred/streambot/sports/schedule-types.ts";
 import type { Source } from "@shepherdjerred/streambot/sources/source.ts";
 import type { ResolvedSource } from "@shepherdjerred/streambot/machine/types.ts";
+import { mediaFeatureGate } from "@shepherdjerred/streambot/config/media-features.ts";
 import {
   GuildIdSchema,
   ChannelIdSchema,
   UserIdSchema,
 } from "@shepherdjerred/streambot/types/ids.ts";
 import { PlaybackChannelNumberSchema } from "@shepherdjerred/streambot/types/playback-channel.ts";
+
+export async function scheduledPlaybackAllowed(
+  numbered: Pick<SessionManager["numbered"], "selected" | "maximum">,
+  target: ScheduleTarget,
+): Promise<boolean> {
+  const scope = {
+    guildId: target.guildId,
+    channelId: target.channelId,
+    userId: target.userId,
+  };
+  return (
+    (await mediaFeatureGate.sportsStreaming?.(scope)) === true &&
+    (await mediaFeatureGate.lolEsports?.(scope)) === true &&
+    (await mediaFeatureGate.lolAutoplay?.(scope)) === true &&
+    (await numbered.selected(scope)) !== undefined &&
+    target.slot <= numbered.maximum(target.guildId)
+  );
+}
 
 export function scheduledPlaybackPorts(input: {
   sessions: Pick<

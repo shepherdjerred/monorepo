@@ -1,4 +1,5 @@
 import { UserbotPool as SharedUserbotPool } from "@shepherdjerred/discord-stream-lifecycle/pool/userbot-pool";
+import { DiscordGatewayCloseError } from "@shepherdjerred/discord-user-gateway";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import { StreambotStreamer } from "@shepherdjerred/streambot/streamer/streamer.ts";
 import type { StreamerLike } from "@shepherdjerred/streambot/streamer/streamer-types.ts";
@@ -64,8 +65,18 @@ export class UserbotPool implements UserbotProvider {
     });
   }
 
-  async start(): Promise<void> {
-    await this.inner.start();
+  async start(): Promise<boolean> {
+    await this.inner.start(
+      (error) =>
+        error instanceof DiscordGatewayCloseError && error.code === 4004,
+    );
+    const available = this.inner.size() > 0;
+    if (!available) {
+      log.error(
+        "Playback is unavailable because Discord rejected every userbot login",
+      );
+    }
+    return available;
   }
 
   acquire(guildId: string): UserbotEntry | null {

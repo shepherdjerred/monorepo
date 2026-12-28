@@ -37,6 +37,20 @@ describe("production burst-memory headroom alerts", () => {
   });
 });
 
+it("warns when a Tracker app pod has been unschedulable for two minutes", () => {
+  const rule = getResourceMonitoringRuleGroups()
+    .flatMap((group) => group.rules ?? [])
+    .find((candidate) => candidate.alert === "TrackerPodUnschedulable");
+  expect(rule?.for).toBe("2m");
+  expect(rule?.labels?.["severity"]).toBe("warning");
+  expect(rule?.expr.value).toContain(
+    'kube_pod_status_unschedulable{namespace="tracker"}) == 1',
+  );
+  expect(rule?.expr.value).toContain(
+    'and on (namespace, pod) kube_pod_owner{namespace="tracker",owner_kind="ReplicaSet",owner_name=~"tracker-.+",owner_is_controller="true"}',
+  );
+});
+
 describe("node PSI pressure alerts", () => {
   it.each([
     {

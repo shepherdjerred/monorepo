@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { DiscordGatewayCloseError } from "@shepherdjerred/discord-user-gateway";
 import {
   UserbotPool,
   type StreamerFactory,
@@ -153,6 +154,28 @@ describe("UserbotPool", () => {
   test("start throws (surfacing the cause) when every userbot fails to log in", async () => {
     const pool = new UserbotPool(tokens(2), STREAM_CONFIG, allFailFactory);
     await expect(pool.start()).rejects.toThrow("an invalid token was provided");
+  });
+
+  test("can serve no playback when Discord rejects all userbot authentications", async () => {
+    const factory: StreamerFactory = () =>
+      fakeStreamer([GUILD_A], () =>
+        Promise.reject(new DiscordGatewayCloseError(4004)),
+      ).streamer;
+    const pool = new UserbotPool(tokens(2), STREAM_CONFIG, factory);
+    await expect(pool.start()).resolves.toBe(false);
+    expect(pool.acquire(GUILD_A)).toBeNull();
+    expect(pool.userIds().size).toBe(0);
+  });
+
+  test("still fails startup when rejection causes are mixed", async () => {
+    let first = true;
+    const factory: StreamerFactory = () => {
+      const error = new DiscordGatewayCloseError(first ? 4004 : 4014);
+      first = false;
+      return fakeStreamer([GUILD_A], () => Promise.reject(error)).streamer;
+    };
+    const pool = new UserbotPool(tokens(2), STREAM_CONFIG, factory);
+    await expect(pool.start()).rejects.toThrow("no userbots could log in");
   });
 
   test("serveableGuildIds unions all member guilds", async () => {

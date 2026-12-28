@@ -1,5 +1,24 @@
 import { expect, it, vi } from "vitest";
 import { scheduleHandler } from "./schedule-server.ts";
+
+it("continues refreshing sports with playback unavailable", async () => {
+  const token = crypto.randomUUID();
+  const refreshAll = vi.fn(() => Promise.resolve({}));
+  const handler = scheduleHandler(token, undefined, { refreshAll });
+  const request = (path: string) =>
+    new Request(`http://localhost/internal/sports/${path}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+  const refresh = await handler(request("refresh"));
+  const reconcile = await handler(request("reconcile"));
+  expect(refresh.status).toBe(200);
+  expect(refreshAll).toHaveBeenCalledOnce();
+  expect(reconcile.status).toBe(503);
+  await expect(reconcile.json()).resolves.toEqual({ reconciled: false });
+});
+
 it("requires the scheduler credential and exact internal POST route", async () => {
   const reconcile = vi.fn(() => Promise.resolve());
   const refreshAll = vi.fn(() => Promise.resolve({}));

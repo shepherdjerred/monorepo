@@ -29,6 +29,14 @@ type PendingLogin = {
   readonly reject: (error: Error) => void;
 };
 
+/** A Gateway close that prevents the client from resuming its session. */
+export class DiscordGatewayCloseError extends Error {
+  constructor(readonly code: number) {
+    super(`Discord gateway closed with non-resumable code ${String(code)}`);
+    this.name = "DiscordGatewayCloseError";
+  }
+}
+
 /**
  * Minimal Discord Gateway v9 client for user accounts (voice + Go-Live).
  * Uses native `WebSocket`, native `fetch`, and `zod` with zero other runtime deps.
@@ -280,16 +288,14 @@ export class DiscordUserGatewayClient {
       this.triggerResumeReconnect("Resumable INVALID_SESSION");
       return;
     }
-    this.invalidateSession("Discord gateway session invalidated");
+    this.invalidateSession(new Error("Discord gateway session invalidated"));
   }
 
   private handleSocketClose(event: ShardDisconnectEvent): void {
     this.events.emitShardDisconnect(event);
     if (this.destroyed || this.invalidated) return;
     if (NON_RESUMABLE_CLOSE_CODES.has(event.code)) {
-      this.invalidateSession(
-        `Discord gateway closed with non-resumable code ${String(event.code)}`,
-      );
+      this.invalidateSession(new DiscordGatewayCloseError(event.code));
       return;
     }
     this.shouldResume = this.state.sessionId !== null;
@@ -312,13 +318,13 @@ export class DiscordUserGatewayClient {
     });
   }
 
-  private invalidateSession(message: string): void {
+  private invalidateSession(error: Error): void {
     this.invalidated = true;
     this.transport.stop(1000, "Session invalidated");
     this.state.clearSession();
     this.shouldResume = false;
     this.events.emitInvalidated();
-    this.rejectPendingLogin(new Error(message));
+    this.rejectPendingLogin(error);
   }
 
   private resolvePendingLogin(): void {

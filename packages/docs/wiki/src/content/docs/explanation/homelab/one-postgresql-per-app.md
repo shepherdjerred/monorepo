@@ -28,7 +28,7 @@ A December 2026 snapshot of all 15 live clusters plus `postgres-operator` on
 
 Declared pod requests are slightly higher than admitted requests because the
 [request overcommit policy](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/cluster-baseline/request-overcommit.ts)
-halves CPU requests and scales memory requests to 85% on `torvalds`.
+halves CPU requests and scales memory requests to 80% on `torvalds`.
 
 Disk usage is dominated by data volume rather than cluster count. Every app
 cluster requests a `32Gi` PVC by default on `zfs-ssd` or `zfs-ssd-lz4`, as defined in

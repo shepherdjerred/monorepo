@@ -76,7 +76,10 @@ import { SportsBrowser } from "@shepherdjerred/streambot/sports/browser/sports-b
 import { SportsService } from "@shepherdjerred/streambot/sports/sports-service.ts";
 import { LolEsportsClient } from "@shepherdjerred/streambot/sports/lolesports.ts";
 import { LolPlaybackSchedules } from "@shepherdjerred/streambot/sports/playback-schedules.ts";
-import { scheduledPlaybackPorts } from "@shepherdjerred/streambot/session/scheduled-playback.ts";
+import {
+  scheduledPlaybackAllowed,
+  scheduledPlaybackPorts,
+} from "@shepherdjerred/streambot/session/scheduled-playback.ts";
 import { startScheduleServer } from "@shepherdjerred/streambot/sports/schedule-server.ts";
 import { createSportsResolver } from "@shepherdjerred/streambot/sources/create-sports-resolver.ts";
 import { curatorOpenAiAccess } from "@shepherdjerred/streambot/voice/openai-access.ts";
@@ -223,7 +226,7 @@ async function main(): Promise<void> {
 
   // Log every userbot in and snapshot guild membership before anything tries to acquire one.
   const pool = new UserbotPool(config.discord.userTokens, config);
-  await pool.start();
+  const playbackAvailable = await pool.start();
 
   // The command bot resolves sessions lazily so it can be constructed before the SessionManager
   // (which needs the bot's `announce`), breaking the wiring cycle.
@@ -310,8 +313,10 @@ async function main(): Promise<void> {
   setActiveRoomSource(() => sessions.activeRoomCount());
 
   await Promise.all([commandBot.login(), commandBot.ready]);
-  // Resume after login so the back-online announcements can be posted (and the pool is up).
-  await sessions.resumeAll();
+  // Leave saved sessions intact until a healthy pool can determine membership.
+  if (playbackAvailable) {
+    await sessions.resumeAll();
+  }
   if (config.scheduling !== undefined) {
     schedules = new LolPlaybackSchedules(
       path.join(config.state.dir, "streambot-schedules.sqlite"),
@@ -321,27 +326,19 @@ async function main(): Promise<void> {
         resolve: (source, signal) =>
           resolveSource(config, source, signal, { sportsResolver, lol }),
         authority: (target) => commandBot.scheduleAuthority(target),
-        allowed: async (target) => {
-          const scope = {
-            guildId: target.guildId,
-            channelId: target.channelId,
-            userId: target.userId,
-          };
-          return (
-            (await mediaFeatureGate.sportsStreaming?.(scope)) === true &&
-            (await mediaFeatureGate.lolEsports?.(scope)) === true &&
-            (await mediaFeatureGate.lolAutoplay?.(scope)) === true &&
-            (await sessions.numbered.selected(scope)) !== undefined &&
-            target.slot <= sessions.numbered.maximum(target.guildId)
-          );
-        },
+        allowed: (target) =>
+          scheduledPlaybackAllowed(sessions.numbered, target),
       }),
     );
   }
   const scheduleServer =
-    schedules === undefined || config.scheduling === undefined
+    config.scheduling === undefined
       ? undefined
-      : startScheduleServer(config.scheduling, schedules, sports);
+      : startScheduleServer(
+          config.scheduling,
+          playbackAvailable ? schedules : undefined,
+          sports,
+        );
   const web =
     config.web === undefined
       ? undefined

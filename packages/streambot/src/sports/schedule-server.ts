@@ -36,7 +36,7 @@ async function settleOnAbort<T>(
 
 export function scheduleHandler(
   token: string,
-  schedules: Pick<LolPlaybackSchedules, "reconcile">,
+  schedules: Pick<LolPlaybackSchedules, "reconcile"> | undefined,
   sports: Pick<SportsService, "refreshAll">,
 ) {
   return async (request: Request) => {
@@ -66,6 +66,9 @@ export function scheduleHandler(
         return Response.json({ refreshed: false }, { status: 503 });
       }
     }
+    if (schedules === undefined) {
+      return Response.json({ reconciled: false }, { status: 503 });
+    }
     try {
       // Reconcile must observe the deadline even when an in-flight lookup does not.
       await settleOnAbort(schedules.reconcile(signal), signal);
@@ -77,7 +80,7 @@ export function scheduleHandler(
 }
 export function startScheduleServer(
   bootstrap: { token: string; port: number },
-  schedules: LolPlaybackSchedules,
+  schedules: LolPlaybackSchedules | undefined,
   sports: Pick<SportsService, "refreshAll">,
 ) {
   return Bun.serve({

@@ -390,7 +390,11 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     const loginPromise = client.login("bad-token");
     sockets[0]!.emitClose(4004, "Authentication failed", false);
 
-    await expect(loginPromise).rejects.toThrow("4004");
+    await expect(loginPromise).rejects.toMatchObject({
+      name: "DiscordGatewayCloseError",
+      code: 4004,
+      message: "Discord gateway closed with non-resumable code 4004",
+    });
     expect(invalidatedSpy).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(500);

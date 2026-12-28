@@ -6,6 +6,26 @@ import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/reso
 export function getProductionResourceMonitoringRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
+      name: "production-pod-scheduling",
+      rules: [
+        {
+          alert: "TrackerPodUnschedulable",
+          annotations: {
+            summary: "A Tracker app pod has been unschedulable for two minutes",
+            description: escapePrometheusTemplate(
+              "Check scheduler events for {{ $labels.namespace }}/{{ $labels.pod }} and available resource requests on eligible nodes.",
+            ),
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `max by (namespace, pod) (kube_pod_status_unschedulable{namespace="tracker"}) == 1
+             and on (namespace, pod) kube_pod_owner{namespace="tracker",owner_kind="ReplicaSet",owner_name=~"tracker-.+",owner_is_controller="true"}`,
+          ),
+          for: "2m",
+          labels: { severity: "warning" },
+        },
+      ],
+    },
+    {
       name: "resource-memory-monitoring-production",
       rules: [
         {
