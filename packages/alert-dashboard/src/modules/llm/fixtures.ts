@@ -37,7 +37,7 @@ import {
   type QuotaSnapshot,
   type VirtualKeyRecord,
 } from "./schema.ts";
-import { createLlmGatewayServerModule } from "./server.ts";
+import { createLlmGatewayHttpModule } from "./server-routes.ts";
 import type { LlmTempoPort } from "./server-payload.ts";
 
 const FIXTURE_ARCHIVE_CONFIG: ArchiveConfig = {
@@ -239,30 +239,33 @@ export function createFixtureLlmServerModule(): ServerModule {
     },
   };
 
-  return createLlmGatewayServerModule({
-    origin: "http://llm-gateway.fixture",
-    token: "local-fixture-only",
-    authorize: () => Promise.resolve(null),
-    archive: FIXTURE_ARCHIVE_CONFIG,
-    archiveReader: (_config, key) => {
-      const event = byArchiveKey.get(key);
-      if (event === undefined) return Promise.resolve(undefined);
-      const workload = state.keys.find(
-        (entry) => entry.name === event.caller,
-      )?.workload;
-      return Promise.resolve(
-        JSON.stringify(archiveObjectFor(event, workload ?? "default")),
-      );
-    },
-    tempo,
-    fetch: Object.assign(
-      (input: URL | RequestInfo, init?: RequestInit) =>
-        Promise.resolve(
-          upstreamApp.fetch(
-            input instanceof Request ? input : new Request(input, init),
+  return createLlmGatewayHttpModule(
+    {
+      origin: "http://llm-gateway.fixture",
+      token: "local-fixture-only",
+      authorize: () => Promise.resolve(null),
+      archive: FIXTURE_ARCHIVE_CONFIG,
+      archiveReader: (_config, key) => {
+        const event = byArchiveKey.get(key);
+        if (event === undefined) return Promise.resolve(undefined);
+        const workload = state.keys.find(
+          (entry) => entry.name === event.caller,
+        )?.workload;
+        return Promise.resolve(
+          JSON.stringify(archiveObjectFor(event, workload ?? "default")),
+        );
+      },
+      tempo,
+      fetch: Object.assign(
+        (input: URL | RequestInfo, init?: RequestInit) =>
+          Promise.resolve(
+            upstreamApp.fetch(
+              input instanceof Request ? input : new Request(input, init),
+            ),
           ),
-        ),
-      { preconnect: globalThis.fetch.preconnect },
-    ),
-  });
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    },
+    () => Promise.resolve(undefined),
+  );
 }

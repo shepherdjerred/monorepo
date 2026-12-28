@@ -16,10 +16,6 @@
       "clones": 3,
       "tokens": 268
     },
-    "packages/alert-dashboard/src/modules/agents/agents.css|packages/alert-dashboard/src/modules/llm/llm.css": {
-      "clones": 3,
-      "tokens": 240
-    },
     "packages/alert-dashboard/src/styles/globals.css|packages/alert-dashboard/src/styles/signals.css": {
       "clones": 1,
       "tokens": 84

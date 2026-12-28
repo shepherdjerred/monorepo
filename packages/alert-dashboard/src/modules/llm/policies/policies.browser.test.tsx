@@ -15,15 +15,6 @@ import {
   type RecordedCall,
 } from "#modules/llm/workbench/browser-harness.tsx";
 
-// Both reach for the file system or S3; the fixture gateway needs neither.
-vi.mock("@shepherdjerred/llm-observability", () => ({
-  readArchiveObject: vi.fn(),
-}));
-vi.mock("#server/platform/upstream-proxy", () => ({
-  createHubOperatorCheck: vi.fn(),
-  resolveHubUpstreamConfig: vi.fn(),
-}));
-
 const SCOUT = "11111111-1111-4111-8111-111111111102";
 const mount = setupConsoleTests();
 

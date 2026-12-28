@@ -106,7 +106,11 @@ export default defineArchitecture({
       comment:
         "Invented alerts and services. Only tests, their page helpers and the development server may use them.",
       module: "test-fixtures",
-      allowedFrom: ["dev", "client/ops/pages/facet-page-test-helpers"],
+      allowedFrom: [
+        "dev",
+        "client/ops/pages/facet-page-test-helpers",
+        "modules/llm/workbench/browser-harness",
+      ],
       tests: "exempt",
     },
   ],

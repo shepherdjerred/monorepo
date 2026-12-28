@@ -15,15 +15,6 @@ import {
   type ConsoleOptions,
 } from "./workbench/browser-harness.tsx";
 
-// Both reach for the file system or S3; the fixture gateway needs neither.
-vi.mock("@shepherdjerred/llm-observability", () => ({
-  readArchiveObject: vi.fn(),
-}));
-vi.mock("#server/platform/upstream-proxy", () => ({
-  createHubOperatorCheck: vi.fn(),
-  resolveHubUpstreamConfig: vi.fn(),
-}));
-
 const SESSION = "sess-codex-karpathy-0022";
 const TRACE_ID = "aaaa1111bbbb2222cccc3333dddd4444";
 /** What a turn and its archived request both state. */
