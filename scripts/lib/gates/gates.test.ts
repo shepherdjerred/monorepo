@@ -224,6 +224,8 @@ describe("main", () => {
     expect(seen[0]?.files).toEqual(["branch.ts", "main.ts", "new.ts"]);
     expect(seen[0]?.tasks).toContain("//#cap-ratchet");
     expect(seen[0]?.tasks).toContain("//#compliance-check");
+    expect(seen[0]?.tasks).toContain("//#mise-lock-sync");
+    expect(seen[0]?.tasks).toContain("//#toolchain-version-sync");
     expect(seen[0]?.tasks).toContain("//#check-image-workspace-copies");
     expect(seen[0]?.tasks).toContain("a#lint");
     // The author's index is left as it was.

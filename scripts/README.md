@@ -41,6 +41,11 @@ under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
 worktree is gone is removed on the next run. A gate that also fails on
 `origin/main` does not block. `lib/gates/definitions.ts` lists the gates.
 
+Submit and `train-gates` check tool versions and locked artifacts before
+full verification. For a missing platform, run `bun run mise-lock-sync` and
+use the reported `mise lock` command to regenerate `mise.lock`. For a version
+mismatch, `bun run toolchain-version-sync` identifies the files to align.
+
 Both submit and `train-gates` run `bun run check-analytics-sites` and
 `bun run compliance-check` so the train can identify the member that
 introduced an analytics or package policy failure. For packages

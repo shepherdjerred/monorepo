@@ -192,19 +192,22 @@ describe("judgeTrain", () => {
     }
   });
 
-  test.each(["shfmt", "compliance-check", "check-image-workspace-copies"])(
-    "isolates a %s failure to its pull request",
-    async (name) => {
-      const { code, verdict } = await judge(
-        await train([1, 2, 3]),
-        (gate, files) => gate === name && files.includes("pr-2.txt"),
-      );
-      expect(code).toBe(1);
-      expect(verdict?.culprits).toMatchObject([
-        { pr: 2, gate: name, fix: expect.stringContaining(`bun run ${name}`) },
-      ]);
-    },
-  );
+  test.each([
+    "shfmt",
+    "compliance-check",
+    "check-image-workspace-copies",
+    "mise-lock-sync",
+    "toolchain-version-sync",
+  ])("isolates a %s failure to its pull request", async (name) => {
+    const { code, verdict } = await judge(
+      await train([1, 2, 3]),
+      (gate, files) => gate === name && files.includes("pr-2.txt"),
+    );
+    expect(code).toBe(1);
+    expect(verdict?.culprits).toMatchObject([
+      { pr: 2, gate: name, fix: expect.stringContaining(`bun run ${name}`) },
+    ]);
+  });
 
   test("blames nobody for a gate main already fails", async () => {
     const { code, verdict, lines } = await judge(
