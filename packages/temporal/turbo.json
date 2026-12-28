@@ -83,6 +83,7 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!src/activities/ops/**/*.test.ts",
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
@@ -120,7 +121,11 @@
         "!**/README.md",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
-        "!src/activities/**/*.test.ts",
+        // Only ops activity tests run in core. A new directory stays in
+        // both input sets until explicitly excluded here.
+        "!src/activities/*.test.ts",
+        "!src/activities/{agent,ci,data-dragon,delivery,discord-archive,glitter,ha,homelab,infra}/**/*.test.ts",
+        "!src/activities/{maintenance,media,monarch,promotion,remediation,renovate,repo,reports,scout}/**/*.test.ts",
         "!src/workflows/**/*.test.ts",
         "!src/workflows/*.test.ts",
         "!src/integration.test.ts",

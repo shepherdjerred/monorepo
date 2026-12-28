@@ -1546,6 +1546,12 @@ ephemeral credential storage. Subscription Codex requires an isolated
 worker after execution. Codex credential renewal is a terminal authentication
 failure requiring an updated credential source, not a session-file write.
 
+## Unit tests in CI
+
+The `unit-core` group runs the activity tests in `src/activities/ops/` to
+balance the two unit groups. Other activity unit tests run in
+`unit-activities`. Both groups track the activity implementation files.
+
 ## Workflow tests in CI
 
 The `workflows-media` CI group runs the `media/`, `ha/`, `maintenance/` and
