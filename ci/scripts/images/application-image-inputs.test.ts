@@ -310,4 +310,18 @@ describe("application image runtime inputs", () => {
     const contract: unknown = JSON.parse(contractText);
     expect(contract).toMatchObject({ schemaVersion: expect.any(Number) });
   });
+
+  test("keeps temporal-worker runtime off HOME=/tmp and bundles both workflow entrypoints in smoke", async () => {
+    const stages = parseDockerfileStages(
+      await read("packages/temporal/Dockerfile"),
+    );
+    const runtime = stages.find((stage) => stage.name === "runtime");
+    expect(runtime).toBeDefined();
+    expect(runtime?.lines.join("\n")).not.toMatch(/\bHOME=\/tmp\b/u);
+    const smoke = imageSmokeCommand("temporal-worker").command;
+    expect(smoke).toContain("HOME=/home/bun");
+    expect(smoke).toContain("bundleWorkflowCode");
+    expect(smoke).toContain("/app/packages/temporal/src/workflows/index.ts");
+    expect(smoke).toContain("/app/packages/temporal/src/workflows/delivery.ts");
+  });
 });

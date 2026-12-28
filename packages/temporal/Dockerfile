@@ -589,7 +589,7 @@ ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-install-cache
 # Run from the package dir so Bun resolves this package's tsconfig + imports map
 # (the `#generated/*`, `#activities/*`, … subpath imports).
 WORKDIR /app/packages/temporal
-ENV HOME=/tmp
+# Keep bun's 0700 /home/bun (not HOME=/tmp): K8s emptyDir /tmp lacks +t and breaks @swc/core (ERR_SWC_NATIVE_CACHE).
 USER 1000:1000
 # Reap orphaned provider/tool descendants before the dedicated UID is reused. Unreadable, and started by a second exec, tini keeps its environment private too (src/lib/worker-environment/guard.ts).
 ENTRYPOINT ["/usr/bin/env", "/usr/bin/tini", "-s", "--"]
@@ -605,12 +605,8 @@ COPY .mise.toml /tmp/temporal-smoke.mise.toml
 COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
 ARG SMOKE_TARGET=temporal-worker
 ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-# Smoke runs as the non-root deploy uid (1000, the app deployment convention),
-# never root: a root smoke cannot see uid-1000-only failures — the Prisma
-# engines EACCES crash-loop (#1682) passed root smoke and died in prod. HOME
-# points at /tmp so any tool cache has a writable target.
+# Smoke runs as uid 1000 with runtime's default /home/bun (never root, so uid-1000 failures like #1682 surface).
 USER 1000:1000
-ENV HOME=/tmp
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN bun -e 'const pin = Bun.TOML.parse(await Bun.file("/tmp/temporal-smoke.mise.toml").text()).tools["github:theseus-rs/postgresql-binaries"].version; const result = Bun.spawnSync(["postgres", "--version"]); if (result.exitCode !== 0 || !result.stdout.toString().startsWith("postgres (PostgreSQL) " + pin.split(".")[0] + ".")) throw new Error("Temporal PostgreSQL binaries must match the repository major");' \
     && initdb -D /tmp/temporal-pg-smoke -U smoke --auth=trust --encoding=UTF8 --no-locale --data-checksums \

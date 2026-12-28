@@ -34,6 +34,11 @@ function createWorkflowWorker(
     // unconditionally, and it is the only role that actually hosts workflow
     // code, so it must resolve temporal-call-graph-tracing itself.
     envVariables: {
+      // SWC's native addon rejects /tmp on Kubernetes emptyDir (mode 2777, no
+      // sticky bit) with ERR_SWC_NATIVE_CACHE. Pin HOME to bun's 0700 home dir
+      // so both current and already-published retained images (which baked
+      // ENV HOME=/tmp in #7387) bundle Temporal workflows cleanly.
+      HOME: EnvValue.fromValue("/home/bun"),
       ...temporalAddressEnv(props.serverServiceName),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       ...temporalMetricsAddressEnv(),

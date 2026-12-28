@@ -107,6 +107,7 @@ function expectRetainedFlagMode(deployment: unknown, buildId: string) {
     buildId === THIRD ? "flags" : "disabled",
   );
   expect(variables.get("FLAGS_DEPLOYMENT")).toBe("temporal/prod");
+  expect(variables.get("HOME")).toBe("/home/bun");
 }
 
 function synth(chartName: string, stage?: "beta" | "prod") {

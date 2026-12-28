@@ -300,6 +300,10 @@ const commands: Record<string, SmokeCommand> = {
       `bun -e 'await import("@openai/codex-sdk");'`,
       `bun -e 'const recipe = await import("./scripts/jobs/control-plane.ts"); if (typeof recipe.run !== "function") throw new Error("Control-plane recipe runtime closure is incomplete");'`,
       `bun -e 'const guard = await import("./src/lib/delivery/credential-prune.ts"); if (typeof guard.credentialSyncPrunes !== "function") throw new Error("Credential retirement runtime closure is incomplete");'`,
+      // Verify both workflow bundles compile through @swc/core under uid 1000
+      // using bun's 0700 /home/bun cache root (Kubernetes emptyDir /tmp lacks
+      // the sticky bit and triggers ERR_SWC_NATIVE_CACHE if HOME=/tmp).
+      `HOME=/home/bun bun -e 'import { bundleWorkflowCode } from "@temporalio/worker"; for (const workflowsPath of ["/app/packages/temporal/src/workflows/index.ts", "/app/packages/temporal/src/workflows/delivery.ts"]) { const bundle = await bundleWorkflowCode({ workflowsPath }); if (bundle.code.length === 0) throw new Error("Empty workflow bundle: " + workflowsPath); }'`,
       "kubectl version --client",
       "talosctl version --client",
       "tofu version",
@@ -310,8 +314,7 @@ const commands: Record<string, SmokeCommand> = {
       "iptables --version",
       "ip6tables --version",
       "setpriv --version",
-      "pkill --version",
-      "pgrep --version",
+      "pkill --version && pgrep --version",
       "bwrap --version",
       "socat -V",
       "tini --version",

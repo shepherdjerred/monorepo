@@ -39,6 +39,10 @@ export function createDeliveryWorkflowWorker(
     memoryRequest: Size.mebibytes(1024),
     memoryLimit: Size.mebibytes(1536),
     envVariables: {
+      // SWC's native addon rejects /tmp on Kubernetes emptyDir (mode 2777, no
+      // sticky bit) with ERR_SWC_NATIVE_CACHE. Pin HOME to bun's 0700 home dir
+      // so workflow bundling never falls back to /tmp.
+      HOME: EnvValue.fromValue("/home/bun"),
       ...temporalAddressEnv(serverServiceName),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("delivery-workflows"),

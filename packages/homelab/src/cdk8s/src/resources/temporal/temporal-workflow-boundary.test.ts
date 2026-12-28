@@ -75,6 +75,7 @@ describe("central Temporal Workflow boundary", () => {
         "FLAGS_DEPLOYMENT",
         "FLAGS_TRANSPORT",
         "FLAGS_URL",
+        "HOME",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
         "OTEL_SERVICE_NAME",
         "OTLP_ENDPOINT",
@@ -87,15 +88,16 @@ describe("central Temporal Workflow boundary", () => {
         "TEMPORAL_WORKER_ROLE",
         "TZ",
       ]);
-      // Namespace isolation: this role polls the active prod namespace only.
-      expect(container.env).toContainEqual({
-        name: "TEMPORAL_NAMESPACE",
-        value: "prod",
-      });
-      expect(container.env).toContainEqual({
-        name: "TEMPORAL_WORKER_DEPLOYMENT_NAME",
-        value: "monorepo-central-workflows",
-      });
+      expect(container.env).toEqual(
+        expect.arrayContaining([
+          { name: "HOME", value: "/home/bun" },
+          { name: "TEMPORAL_NAMESPACE", value: "prod" },
+          {
+            name: "TEMPORAL_WORKER_DEPLOYMENT_NAME",
+            value: "monorepo-central-workflows",
+          },
+        ]),
+      );
       expect(container.image).toContain(
         "required `Delivery requires image:temporal-worker`",
       );
@@ -208,22 +210,22 @@ describe("central Temporal Workflow boundary", () => {
     expect(serialized).toContain('"worker-family":"central-workflows"');
     expect(serialized).toContain('"port":7233');
   });
+});
 
-  test.each(["candidate"])("scrapes only the %s Workflow track", (track) => {
-    const synthesized = resources();
-    for (const serviceName of [
-      `temporal-temporal-workflows-${track}-metrics-service`,
-      `temporal-workflows-${track}-app-metrics`,
-    ]) {
-      const service = findTemporalResource(synthesized, "Service", serviceName);
-      const spec = z
-        .object({ selector: z.record(z.string(), z.string()) })
-        .parse(service.spec);
-      expect(spec.selector).toEqual({
-        component: `central-workflows-${track}`,
-      });
-    }
-  });
+test.each(["candidate"])("scrapes only the %s Workflow track", (track) => {
+  const synthesized = resources();
+  for (const serviceName of [
+    `temporal-temporal-workflows-${track}-metrics-service`,
+    `temporal-workflows-${track}-app-metrics`,
+  ]) {
+    const service = findTemporalResource(synthesized, "Service", serviceName);
+    const spec = z
+      .object({ selector: z.record(z.string(), z.string()) })
+      .parse(service.spec);
+    expect(spec.selector).toEqual({
+      component: `central-workflows-${track}`,
+    });
+  }
 });
 
 test.each(["candidate"])(
