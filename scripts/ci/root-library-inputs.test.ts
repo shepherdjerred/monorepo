@@ -349,6 +349,34 @@ test("root commands leave generator consumers warm while the Prisma prerequisite
   }
 }, 30_000);
 
+test("Scout theme generation follows its tokens independently of Prisma setup", async () => {
+  const root = await fixture();
+  try {
+    const directory = path.join(root, "packages/consumer");
+    const config = "packages/scout-for-lol/packages/design-system/turbo.json";
+    await Bun.write(
+      path.join(directory, "turbo.json"),
+      Bun.file(path.join(repository, config)),
+    );
+    const tokens = path.join(directory, "tokens/themes.json");
+    await Bun.write(tokens, '{"version":1}\n');
+    const engine = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+    const key = "consumer#generate";
+    const before = hashes(root);
+    expect(before[key]).toBeDefined();
+    expect(before[engine]).toBeDefined();
+    const helper = path.join(root, "scripts/tools/ensure-prisma-engines.ts");
+    await Bun.write(helper, "export const version = 2;\n");
+    const after = hashes(root);
+    expect(after[engine]).not.toBe(before[engine]);
+    expect(after[key]).toBe(before[key]);
+    await Bun.write(tokens, '{"version":2}\n');
+    expect(hashes(root)[key]).not.toBe(after[key]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
 test("metadata-only changes produce an actual consumer cache hit and restore its output", async () => {
   const root = await fixture();
   try {

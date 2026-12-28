@@ -22,6 +22,9 @@
       ]
     },
     "generate": {
+      // Theme tokens use the local JSON and formatter. Inheriting Prisma
+      // setup would rebuild the public site for unrelated lockfile edits.
+      "dependsOn": [],
       "outputs": ["src/generated/**", "styles/generated/**"]
     },
     "test:browser": {
