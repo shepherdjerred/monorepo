@@ -2,11 +2,26 @@ import { createHash } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import {
+  closurePackageKeys,
+  parseLockfile,
+  resolvePackageKey,
+} from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 
 const SHARED = "VERIFY_SHARED_TOOLS_SHA256";
+const ENGINES = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+const ENGINE_KEY = "VERIFY_PRISMA_ENGINES_SHA256";
+const LOCK = "$TURBO_ROOT$/bun.lock";
 const Turbo = z.looseObject({
   globalDependencies: z.array(z.string()),
   globalEnv: z.array(z.string()).optional(),
+  tasks: z.looseObject({
+    [ENGINES]: z.looseObject({
+      cache: z.literal(false),
+      inputs: z.array(z.string()),
+      env: z.array(z.string()).optional(),
+    }),
+  }),
 });
 const Mise = z.looseObject({ tools: z.record(z.string(), z.unknown()) });
 
@@ -39,6 +54,37 @@ const SCOPED = [
 
 function digest(input: unknown): string {
   return createHash("sha256").update(JSON.stringify(input)).digest("hex");
+}
+
+/** Setup walks every installed engine, including nested versions. Start the
+ * lockfile walk at those exact keys, then follow Bun's nested resolution
+ * order for each of their dependencies. Include all global resolution rules. */
+export function prismaEngineDigest(text: string): string {
+  const lock = parseLockfile(text);
+  const deps: Record<string, { spec: string; required: boolean }> = {};
+  for (const [key, entry] of lock.packages) {
+    if (!entry.id.startsWith("@prisma/engines@")) continue;
+    deps[key] = { spec: entry.id, required: true };
+    // The setup script also requires this module directly from each engine.
+    const fetch = resolvePackageKey("@prisma/fetch-engine", key, lock.packages);
+    if (fetch === null)
+      throw new Error(`Missing @prisma/fetch-engine for ${key}`);
+    deps[fetch] = { spec: "@prisma/fetch-engine", required: true };
+  }
+  if (Object.keys(deps).length === 0)
+    throw new Error("Missing Prisma engines in bun.lock");
+  // An empty parent starts resolution at the supplied key, even when a
+  // workspace has a different installation of the same package.
+  const workspaces = new Map([["", { name: "", deps }]]);
+  const keys = closurePackageKeys([""], { ...lock, workspaces }, true);
+  if (keys === null) throw new Error("Missing Prisma engine resolution root");
+  const packages = [...keys].sort().map((key) => {
+    const entry = lock.packages.get(key);
+    if (entry === undefined || entry.integrity === "")
+      throw new Error(`Missing integrity for ${key}`);
+    return [key, entry];
+  });
+  return digest([lock.sentinel, packages]);
 }
 
 const scopedPins = new Set<string>(SCOPED.flatMap(({ pins }) => [...pins]));
@@ -136,10 +182,11 @@ async function checkConsumers(root: string) {
 /** Verify and browser CI compute these hashes before each Turbo invocation.
  * Standalone Turbo keeps the conservative global .mise.toml input. */
 export async function verifyToolchain(root: string) {
-  const [source, toml, lockfile] = await Promise.all([
+  const [source, toml, lockfile, bunLock] = await Promise.all([
     Bun.file(path.join(root, "turbo.json")).text(),
     Bun.file(path.join(root, ".mise.toml")).text(),
     Bun.file(path.join(root, "mise.lock")).text(),
+    Bun.file(path.join(root, "bun.lock")).text(),
     checkConsumers(root),
   ]);
   const config = Turbo.parse(Bun.JSONC.parse(source));
@@ -150,6 +197,12 @@ export async function verifyToolchain(root: string) {
   );
   config.globalEnv = [...(config.globalEnv ?? []), SHARED];
   const environment = toolchainHashes(toml, lockfile);
+  const setup = config.tasks[ENGINES];
+  if (!setup.inputs.includes(LOCK))
+    throw new Error("Standalone Prisma setup must hash bun.lock");
+  setup.inputs = setup.inputs.filter((file) => file !== LOCK);
+  setup.env = [...(setup.env ?? []), ENGINE_KEY];
+  environment[ENGINE_KEY] = prismaEngineDigest(bunLock);
   const file = path.join(root, ".turbo", `verify-${crypto.randomUUID()}.json`);
   await Bun.write(file, JSON.stringify(config));
   return {

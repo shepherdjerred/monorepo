@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import ts from "typescript";
+import { verifyToolchain } from "./verify/toolchain.ts";
 
 const repository = path.join(import.meta.dir, "../..");
 const Summary = z.object({
@@ -223,7 +224,11 @@ async function fixture() {
   return root;
 }
 
-function turbo(root: string, mode: "dry" | "run" = "dry") {
+function turbo(
+  root: string,
+  mode: "dry" | "run" = "dry",
+  ci?: Awaited<ReturnType<typeof verifyToolchain>>,
+) {
   const result = Bun.spawnSync(
     [
       path.join(repository, "node_modules/.bin/turbo"),
@@ -232,6 +237,7 @@ function turbo(root: string, mode: "dry" | "run" = "dry") {
       "--filter=consumer",
       "--filter=@shepherdjerred/root-scripts",
       "--cache=local:rw",
+      ...(ci === undefined ? [] : [ci.configArgument]),
       ...(mode === "dry" ? ["--dry=json"] : ["--summarize"]),
     ],
     {
@@ -239,6 +245,7 @@ function turbo(root: string, mode: "dry" | "run" = "dry") {
       // This temporary repository has no local native binary for the broker.
       env: {
         ...Bun.env,
+        ...ci?.environment,
         TURBO_BINARY_PATH: undefined,
         TURBO_TELEMETRY_DISABLED: "1",
       },
@@ -344,6 +351,16 @@ test("root commands leave generator consumers warm while the Prisma prerequisite
       expect(after["consumer#test"]).not.toBe(before["consumer#test"]);
       before = after;
     }
+    // Exercise the generated task definition and the real Turbo cache with
+    // an unchanged engine graph, then with a different resolution digest.
+    await using ci = await verifyToolchain(repository);
+    turbo(root, "run", ci);
+    await Bun.write(lock, lockfile + "\n\n");
+    expect(turbo(root, "run", ci)).toContain("consumer:test: cache hit");
+    expect(await runs.text()).toBe("xxxx");
+    ci.environment["VERIFY_PRISMA_ENGINES_SHA256"] = "changed";
+    expect(turbo(root, "run", ci)).toContain("consumer:test: cache miss");
+    expect(await runs.text()).toBe("xxxxx");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
