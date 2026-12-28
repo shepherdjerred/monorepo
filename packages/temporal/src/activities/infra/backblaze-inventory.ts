@@ -34,6 +34,9 @@ const CheckpointSchema = z.object({
   counts: CountsSchema,
   cursor: CursorSchema.optional(),
 });
+const MAX_PAGES_PER_BATCH = 64;
+const BATCH_BUDGET_MS = 12_000;
+const REQUEST_TIMEOUT_MS = 7000;
 const CredentialSchema = z.object({
   BACKBLAZE_INVENTORY_KEY_ID: z.string().min(1),
   BACKBLAZE_INVENTORY_KEY: z.string().min(1),
@@ -45,29 +48,31 @@ type Checkpoint = z.infer<typeof CheckpointSchema>;
 export async function scanBackblazeVersions(
   nextPage: (cursor?: Cursor) => Promise<ListObjectVersionsCommandOutput>,
   save: (checkpoint: Checkpoint) => void,
+  shouldYield: () => boolean,
   previous?: Checkpoint,
-) {
-  const counts = previous?.counts ?? {
+): Promise<Checkpoint> {
+  const tally = {
     currentBytes: 0,
     historicalBytes: 0,
     currentVersions: 0,
     historicalVersions: 0,
+    ...previous?.counts,
   };
   let cursor = previous?.cursor;
-  for (;;) {
+  for (let pageNumber = 1; ; pageNumber++) {
     const page = await nextPage(cursor);
     for (const entry of page.Versions ?? []) {
       const version = VersionSchema.parse(entry);
       if (version.IsLatest) {
-        counts.currentBytes += version.Size;
-        counts.currentVersions++;
+        tally.currentBytes += version.Size;
+        tally.currentVersions++;
       } else {
-        counts.historicalBytes += version.Size;
-        counts.historicalVersions++;
+        tally.historicalBytes += version.Size;
+        tally.historicalVersions++;
       }
     }
     if (page.IsTruncated !== true) {
-      return counts;
+      return { counts: tally };
     }
     const next = CursorSchema.parse({
       key: page.NextKeyMarker,
@@ -77,21 +82,27 @@ export async function scanBackblazeVersions(
       throw new Error("Backblaze version listing did not advance");
     }
     cursor = next;
-    save({ counts: { ...counts }, cursor });
+    const checkpoint = { counts: { ...tally }, cursor };
+    save(checkpoint);
+    if (pageNumber >= MAX_PAGES_PER_BATCH || shouldYield()) {
+      return checkpoint;
+    }
   }
 }
 
 export const backblazeInventoryActivities = {
-  async collectBackblazeBucket(
+  async collectBackblazeBucketBatch(
     group: BackblazeBucketGroup,
     bucket: string,
-  ): Promise<void> {
+    previous?: Checkpoint,
+  ): Promise<Checkpoint | null> {
     if (!BACKBLAZE_BUCKET_GROUPS[group].some((name) => name === bucket)) {
       throw new Error("Invalid Backblaze inventory bucket");
     }
     const credentials = CredentialSchema.parse(Bun.env);
     const context = Context.current();
     const checkpoint: unknown = context.info.heartbeatDetails;
+    const started = performance.now();
     const s3 = new S3Client({
       endpoint: "https://s3.us-west-004.backblazeb2.com",
       region: "us-west-004",
@@ -103,7 +114,7 @@ export const backblazeInventoryActivities = {
     });
 
     try {
-      const counts = await scanBackblazeVersions(
+      const result = await scanBackblazeVersions(
         async (cursor) => {
           try {
             return await s3.send(
@@ -116,7 +127,7 @@ export const backblazeInventoryActivities = {
               {
                 abortSignal: AbortSignal.any([
                   context.cancellationSignal,
-                  AbortSignal.timeout(45_000),
+                  AbortSignal.timeout(REQUEST_TIMEOUT_MS),
                 ]),
               },
             );
@@ -133,8 +144,11 @@ export const backblazeInventoryActivities = {
         (latest) => {
           context.heartbeat(latest);
         },
-        CheckpointSchema.optional().parse(checkpoint),
+        () => performance.now() - started >= BATCH_BUDGET_MS,
+        CheckpointSchema.optional().parse(checkpoint ?? previous),
       );
+      if (result.cursor !== undefined) return result;
+      const { counts } = result;
       const current = { bucket, version: "current" };
       const historical = { bucket, version: "historical" };
       backblazeStorageBytes.set(current, counts.currentBytes);
@@ -142,6 +156,7 @@ export const backblazeInventoryActivities = {
       backblazeVersions.set(current, counts.currentVersions);
       backblazeVersions.set(historical, counts.historicalVersions);
       backblazeInventoryTimestamp.set({ bucket }, Date.now() / 1000);
+      return null;
     } finally {
       s3.destroy();
     }

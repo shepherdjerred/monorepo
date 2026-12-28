@@ -6,21 +6,28 @@ import {
 } from "#shared/infra/backblaze-inventory.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
-const { collectBackblazeBucket } = proxyActivities<
+const { collectBackblazeBucketBatch } = proxyActivities<
   typeof backblazeInventoryActivities
 >({
   taskQueue: TASK_QUEUES.INFRA,
-  startToCloseTimeout: "2 hours",
-  heartbeatTimeout: "2 minutes",
+  startToCloseTimeout: "25 seconds",
+  heartbeatTimeout: "23 seconds",
   retry: { maximumAttempts: 3, initialInterval: "1 minute" },
 });
+
+async function collectBucket(group: BackblazeBucketGroup, bucket: string) {
+  let checkpoint = await collectBackblazeBucketBatch(group, bucket);
+  while (checkpoint !== null) {
+    checkpoint = await collectBackblazeBucketBatch(group, bucket, checkpoint);
+  }
+}
 
 export async function runBackblazeInventory(
   group: BackblazeBucketGroup,
 ): Promise<void> {
   const results = await Promise.allSettled(
     BACKBLAZE_BUCKET_GROUPS[group].map((bucket) =>
-      collectBackblazeBucket(group, bucket),
+      collectBucket(group, bucket),
     ),
   );
   if (results.some((result) => result.status === "rejected")) {
