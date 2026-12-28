@@ -1552,6 +1552,12 @@ The `unit-core` group runs the activity tests in `src/activities/ops/` to
 balance the two unit groups. Other activity unit tests run in
 `unit-activities`. Both groups track the activity implementation files.
 
+Each Bun unit file runs in an isolated fork. Setup defers loading
+`@temporalio/testing` until a file imports it, then installs the server
+lease hooks on the real SDK before returning it. Node workflow tests
+install the same hooks during setup. Both runtimes tear down active
+environments after the suite and check for leftover servers at exit.
+
 ## Workflow tests in CI
 
 The `workflows-media` CI group runs the `media/`, `ha/`, `maintenance/` and

@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { env } from "node:process";
-import {
-  type LocalTestWorkflowEnvironmentOptions,
+import type {
+  LocalTestWorkflowEnvironmentOptions,
   TestWorkflowEnvironment,
-  type TimeSkippingTestWorkflowEnvironmentOptions,
+  TimeSkippingTestWorkflowEnvironmentOptions,
 } from "@temporalio/testing";
 import {
   acquireTemporalTendLease,
@@ -64,7 +64,7 @@ export type TemporalEnvironmentFactoryTarget = {
 };
 
 export function installTemporalTestEnvironmentLifecycle(
-  target: TemporalEnvironmentFactoryTarget = TestWorkflowEnvironment,
+  target: TemporalEnvironmentFactoryTarget,
   leaseOptions: { ttlMs?: number; tendDir?: string } = {},
 ): void {
   if (installedTargets.has(target)) return;
@@ -158,6 +158,7 @@ export async function createLeasedLocalTemporalEnvironment(
   opts?: LocalTestWorkflowEnvironmentOptions,
   leaseOptions: { ttlMs?: number; tendDir?: string } = {},
 ): Promise<TestWorkflowEnvironment> {
+  const { TestWorkflowEnvironment } = await import("@temporalio/testing");
   const environment = await TestWorkflowEnvironment.createLocal(opts);
   try {
     await attachTemporalEnvironmentLease(environment, leaseOptions);
