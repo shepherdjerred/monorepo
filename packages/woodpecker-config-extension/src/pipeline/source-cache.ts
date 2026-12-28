@@ -49,8 +49,7 @@ export function cloneEnvironment(cache: NonNullable<CiStep["sourceCache"]>) {
   };
 }
 
-// Only these train checks need the current tree alone. In particular, the
-// release rehearsal, Semgrep and train-gates read ancestors or other refs.
+// Only these train checks need the current tree alone.
 const CURRENT_TREE_STEPS = new Set([
   "alert-dashboard-sqlite",
   "resume-build",
@@ -59,6 +58,18 @@ const CURRENT_TREE_STEPS = new Set([
   "scout-design-audit-docs",
   "scout-design-audit-public",
   "trivy",
+]);
+
+// These jobs use the tree, the pinned train parent, or a comparison that can
+// fetch older ancestors. Keep the primary browser suite on full page history.
+const TRAIN_HISTORY_STEPS = new Set([
+  "playwright-apps-e2e",
+  "playwright-media-e2e",
+  "pr-dryrun",
+  "semgrep",
+  "tofu-validate",
+  "train-gates",
+  "verify",
 ]);
 
 // These producers use the checked-out files and immutable pipeline identity.
@@ -135,6 +146,7 @@ function checkoutMode(
     return MAIN_TREE_STEPS.has(key) ? { compact: true as const } : {};
   }
   if (input.mergeTrain !== true) return {};
-  if (key === "verify" && trusted) return { compact: "train" as const };
+  if (trusted && TRAIN_HISTORY_STEPS.has(key))
+    return { compact: "train" as const };
   return CURRENT_TREE_STEPS.has(key) ? { compact: true as const } : {};
 }

@@ -14,6 +14,26 @@
 export const SHALLOW_HISTORY_DEPTH = 100;
 
 /**
+ * Comparing trees needs just the train parent. When rebuilding the members,
+ * fetching only two commits marks the parent shallow again, hiding already
+ * fetched merge bases and forcing an extra deepen for ordinary branches.
+ */
+export function mergeTrainBaseCommands(
+  baseSha: string,
+  history: "parent" | "members",
+): string[] {
+  if (!/^[a-f0-9]{40}$/u.test(baseSha)) {
+    throw new Error("Invalid merge-train base SHA");
+  }
+  const depth = history === "members" ? SHALLOW_HISTORY_DEPTH : 2;
+  return [
+    `git fetch --no-tags --depth=${depth.toString()} origin "$CI_COMMIT_SHA"`,
+    `test "$(git rev-parse HEAD^)" = ${baseSha}`,
+    `export CI_CHANGED_BASE=${baseSha}`,
+  ];
+}
+
+/**
  * Turn off automatic repacking in this workspace's own repository.
  *
  * A fetch otherwise runs `git maintenance run --auto` detached, which writes a

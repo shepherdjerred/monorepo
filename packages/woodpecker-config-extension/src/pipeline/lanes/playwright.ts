@@ -3,7 +3,6 @@ import {
   stackBaseCommands,
   type StackVerification,
 } from "#src/pipeline/merge/stack.ts";
-import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
 import { HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
@@ -12,6 +11,7 @@ import { GLOBAL_SELECTOR_INPUTS } from "#src/pipeline/inputs.ts";
 import { BUN_CACHE, BUN_CACHE_CONTROL } from "#src/pipeline/cache.ts";
 import {
   GIT_MAINTENANCE_OFF,
+  mergeTrainBaseCommands,
   SHALLOW_HISTORY_DEPTH,
 } from "#src/pipeline/git-history.ts";
 import {
@@ -210,7 +210,7 @@ function browserStep(
                 : stackBaseCommands(stack)),
               "fi",
             ]
-          : mergeTrainBaseCommands(mergeTrainBase)),
+          : mergeTrainBaseCommands(mergeTrainBase, "parent")),
         'if [ -n "$CI_CHANGED_BASE" ]; then export TURBO_SCM_BASE="$CI_CHANGED_BASE"; fi',
         // One Turbo run in a fresh workspace never reads a local cache back.
         'export TURBO_CACHE="remote:rw"',

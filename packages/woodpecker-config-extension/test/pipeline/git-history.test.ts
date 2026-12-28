@@ -20,6 +20,7 @@ import {
   SHALLOW_HISTORY_DEPTH,
 } from "#src/pipeline/git-history.ts";
 import { playwrightSteps } from "#src/pipeline/lanes/playwright.ts";
+import { trainGatesStep } from "#src/pipeline/lanes/train-gates.ts";
 import { maintenanceSteps } from "#src/pipeline/maintenance.ts";
 import { verifyCommands } from "#src/pipeline/steps.ts";
 import { TEST_IMAGES } from "#test-identity";
@@ -31,6 +32,23 @@ afterEach(async () => {
 });
 
 const verify = verifyCommands({ remoteCache: false, publishHandoff: false });
+
+test("both readers of train members retain history and validate the exact parent", () => {
+  const base = "a".repeat(40);
+  for (const commands of [
+    verifyCommands({
+      remoteCache: false,
+      publishHandoff: false,
+      mergeTrainBase: base,
+    }),
+    trainGatesStep(TEST_IMAGES, base).commands,
+  ]) {
+    expect(commands).toContain(
+      `git fetch --no-tags ${depth} origin "$CI_COMMIT_SHA"`,
+    );
+    expect(commands).toContain(`test "$(git rev-parse HEAD^)" = ${base}`);
+  }
+});
 
 test("every history fetch uses the depth the golden workspace holds, after maintenance is off", () => {
   const playwright = playwrightSteps(TEST_IMAGES)[0]?.commands ?? [];
@@ -307,6 +325,11 @@ test("a train reuses only its recent pack and leaves the complete golden usable"
   expect(written).toBeLessThan(64 * 1024);
   expect(git("rev-parse", "HEAD^")).toBe(base);
   expect(git("rev-parse", "origin/main")).toBe(base);
+  // A two-commit fetch makes the train parent a shallow boundary again.
+  expect(git("merge-base", "HEAD", seed)).toBe(seed);
+  expect(git("rev-list", "--count", "HEAD")).toBe(
+    SHALLOW_HISTORY_DEPTH.toString(),
+  );
   expect(git("diff", "--name-only", base, "HEAD")).toBe(
     "payload.bin\ntrain.txt",
   );

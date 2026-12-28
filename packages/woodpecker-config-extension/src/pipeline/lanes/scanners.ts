@@ -2,6 +2,10 @@ import type { CiImages } from "#src/images.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { SCANNER_TIER } from "#src/pipeline/tiers.ts";
 import { GLOBAL_SELECTOR_INPUTS } from "#src/pipeline/inputs.ts";
+import {
+  GIT_MAINTENANCE_OFF,
+  SHALLOW_HISTORY_DEPTH,
+} from "#src/pipeline/git-history.ts";
 
 /**
  * Optional security scanners.
@@ -136,6 +140,9 @@ function trivyCommands(isolated: boolean): string[] {
 function semgrepCommands(): string[] {
   return [
     'echo "OPTIONAL SECURITY SCAN: findings do not block merge; merge-base, config, and runtime failures do."',
+    // A recent checkout has fresh Git metadata. Background maintenance can
+    // rewrite shallow boundaries while the second fetch is reading them.
+    ...GIT_MAINTENANCE_OFF,
     // The workspace is a golden clone checked out at the PR head, depth 1.
     // Fetch both histories deeply enough for the normal case, then unshallow
     // only for an older PR. No `--filter`: a filtered fetch makes the workspace
@@ -145,7 +152,7 @@ function semgrepCommands(): string[] {
     // The ref update is forced: when the golden is more than the depth
     // behind main, the shallow fetch is truncated before the golden's
     // origin/main, so Git cannot prove a fast-forward and rejects it.
-    'git fetch --no-tags --depth=100 origin "$(git rev-parse HEAD)" +main:refs/remotes/origin/main',
+    `git fetch --no-tags --depth=${SHALLOW_HISTORY_DEPTH.toString()} origin "$(git rev-parse HEAD)" +main:refs/remotes/origin/main`,
     "if ! base=$(git merge-base origin/main HEAD); then",
     '  if [ "$(git rev-parse --is-shallow-repository)" != "true" ]; then',
     '    echo "semgrep could not resolve the PR merge-base" >&2',
