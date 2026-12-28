@@ -21,9 +21,10 @@
       transition: none !important;
       scroll-behavior: auto !important;
     }
-    /* A view transition is not an element the rule above reaches. Links ask
-       for none under reduced motion (`ui/motion/title-transition.ts`), and the
-       router can still run one when the reader goes Back: it ends at once. */
+    /* A view transition is not an element the rule above reaches. The
+       coordinator skips transitions under reduced motion
+       (`ui/motion/title-transition.ts`), and this rule ensures any browser-
+       initiated transition ends at once. */
     ::view-transition-group(*),
     ::view-transition-old(*),
     ::view-transition-new(*) {

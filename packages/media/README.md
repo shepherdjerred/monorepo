@@ -947,11 +947,12 @@ the household does not have.
 Opening a title from a poster card (Library, Discover, Home, and the Calendar's
 release rows) carries the card's poster to the page's poster, and back on Back.
 View transitions are Baseline Newly available, so this is an enhancement and
-the instant navigation is the fallback: `ui/motion/title-transition.ts` asks for a
-transition only where `document.startViewTransition` exists and the reader has
-not asked for reduced motion, through react-router's own `viewTransition` link
-prop and `useViewTransitionState`. Going back is the router's: it remembers
-which pages it moved between and repeats the transition on a history change.
+the instant navigation is the fallback: `ui/motion/title-transition.ts` wraps
+the data router with `withTitleTransitions`, running
+`document.startViewTransition` and `flushSync` only where
+`document.startViewTransition` exists and the reader has not asked for reduced
+motion. Going back (via browser Back or the page's Back link) uses the
+per-history-entry card map to repeat the transition in reverse.
 The browser takes exactly one element with a transition name from each page, so
 only the opened card's poster carries it, picked by its list (`PosterPlace`) and
 title; the name is a class (`poster.module.css`), never an inline style, which

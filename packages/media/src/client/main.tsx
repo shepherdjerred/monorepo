@@ -12,17 +12,20 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./api.ts";
 import { routes } from "./shell/routes.tsx";
 import { initializeTheme } from "./shell/theme.ts";
+import { withTitleTransitions } from "./ui/motion/title-transition.ts";
 
 // Before the first render, so a pinned theme is never painted wrong. This
 // module is the page's only script: there is no inline one to do it earlier.
 initializeTheme();
+
+const router = withTitleTransitions(createBrowserRouter(routes));
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("Application root is missing");
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={createBrowserRouter(routes)} />
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );
