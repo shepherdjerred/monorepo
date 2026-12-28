@@ -31,7 +31,7 @@ import {
   type EmailMatchResult,
 } from "#lib/mail/match.ts";
 import { guardCrossGroupChanges } from "#lib/verification/transfer-guard.ts";
-import { applyChanges } from "#lib/apply.ts";
+import { applyChanges, assertApplyComplete } from "#lib/apply.ts";
 import type { ProposedChange } from "#lib/classifier/types.ts";
 import type { TransactionCandidates } from "#lib/mail/candidates.ts";
 import {
@@ -346,7 +346,8 @@ if (values["notes-only"]) {
   process.exit(0);
 }
 
-await applyChanges(guardedChanges, false);
+const report = await applyChanges(guardedChanges, false);
+assertApplyComplete(report);
 console.log(
-  `Done. ${String(notesWritten)} notes written, ${String(guardedChanges.length)} category changes/flags applied.`,
+  `Done. ${String(notesWritten)} notes written, ${String(report.applied.length)} category changes/flags applied.`,
 );
