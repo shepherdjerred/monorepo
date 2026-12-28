@@ -27,7 +27,7 @@ import {
   checking,
 } from "herdr";
 import { readdir } from "fs/promises";
-import { divergence } from "./git.js";
+import { divergence, usableRefs } from "./git.js";
 import {
   allAtLimit,
   leastBusy,
@@ -786,7 +786,7 @@ export default class Spaces extends View {
     this.unsure.delete(key);
     try {
       // Only refs and paths, never the index or working tree. --verify
-      // applies to the last revision and exits 1 for a missing/gone upstream.
+      // applies to the last revision, the optional upstream.
       const git = (...args) => exec("git", args, { cwd, on });
       const r = await git(
         "rev-parse",
@@ -800,7 +800,7 @@ export default class Spaces extends View {
         "--quiet",
         "@{upstream}",
       );
-      if (r.code !== 0 && r.code !== 1) {
+      if (!(await usableRefs(git, r))) {
         if (!/not a git repository/i.test(r.stderr)) throw new Error(r.stderr);
         this.git[key] = null;
         return;

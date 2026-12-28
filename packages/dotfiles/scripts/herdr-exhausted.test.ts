@@ -464,10 +464,13 @@ test("my-spaces reads only Git refs and shares upstream counts per checkout and 
       if (r.code) throw Error(r.stderr);
     };
     export const calls = [];
+    export let legacy = false;
     setExec((cmd, args, opts) => {
       if (cmd !== 'git' || opts.on !== 'remote') throw Error('Unexpected git host');
       calls.push(args[0]);
-      return call(opts.cwd, args);
+      const result = call(opts.cwd, args);
+      if (args[0] === 'rev-parse' && result.code === 128) legacy = true;
+      return result;
     });
     const inspect = async (dir = cwd, counts = new Map()) => {
       const key = JSON.stringify(['remote', dir]);
@@ -504,6 +507,8 @@ test("my-spaces reads only Git refs and shares upstream counts per checkout and 
     git('switch', '--detach');
     export const detached = await inspect();
   `);
+  const { legacy } = z.object({ legacy: z.boolean() }).parse(result);
+  const confirmBranch = legacy ? ["for-each-ref"] : [];
   expect(result).toMatchObject({
     unborn: { branch: "main", linked: false, ahead: 0, behind: 0 },
     untracked: { branch: "main", ahead: 0, behind: 0 },
@@ -516,17 +521,41 @@ test("my-spaces reads only Git refs and shares upstream counts per checkout and 
       "rev-parse",
       "symbolic-ref",
       "rev-parse",
+      ...confirmBranch,
       "rev-parse",
       "rev-list",
       "rev-parse",
       "rev-parse",
+      ...confirmBranch,
       "rev-parse",
       "rev-list",
       "rev-parse",
       "rev-parse",
+      ...(legacy ? ["symbolic-ref"] : []),
     ],
   });
 }, 30_000);
+
+test("my-spaces confirms old Git upstream errors without accepting failed lookups", async () => {
+  const result = await runSpaces(String.raw`
+    import { usableRefs } from './git.js';
+    const check = (head, code, stdout) => usableRefs(async () => ({ code, stdout }), {
+      code: 128, stdout: '/repo\n/repo/.git\n' + head + '\n'
+    });
+    const main = 'refs/heads/main';
+    export const cases = [
+      await check(main, 0, main + '\t\n'),
+      await check(main, 0, main + '\trefs/remotes/origin/main\n'),
+      await check(main, 0, ''),
+      await check(main, 128, main + '\t\n'),
+      await check('HEAD', 1, ''),
+      await check('HEAD', 128, ''),
+    ];
+  `);
+  expect(result).toMatchObject({
+    cases: [true, false, false, false, true, false],
+  });
+});
 
 test("my-spaces hides remote and antigravity exhausted spaces and loads Windows icons from my-agents", async () => {
   const mod = await runSpaces(
