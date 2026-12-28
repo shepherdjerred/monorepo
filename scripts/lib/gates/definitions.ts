@@ -50,9 +50,9 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * What a Merge Train also runs before naming a member. `check-large-change`
- * judges one pull request at a time, so before a push it would count a whole
- * stack as one change. The train always runs `shfmt`, even when a developer's
+ * What a Merge Train also runs before naming a member. A git-spice submit
+ * runs `check-large-change` separately for the selected branches, since the
+ * tip may combine many PRs. The train always runs `shfmt`, even when a developer's
  * platform lacks the pinned fish binary.
  */
 export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([

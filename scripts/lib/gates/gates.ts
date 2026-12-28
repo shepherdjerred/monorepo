@@ -25,6 +25,7 @@ import {
 } from "./contract-tests.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf } from "./git.ts";
+import { checkMembers } from "./members.ts";
 import { prepareScratch } from "./scratch.ts";
 import {
   install,
@@ -53,6 +54,8 @@ type GatesOptions = {
   /** The commit being pushed. */
   readonly head: string;
   readonly main: string;
+  readonly ref: string | undefined;
+  readonly members: string | undefined;
   readonly install: (tree: string) => Promise<void>;
   /** Returns the task ids that failed. */
   readonly runTasks: (
@@ -217,6 +220,10 @@ async function failingOnMain(
 async function judge(options: GatesOptions): Promise<number> {
   const { log } = options;
   const subject = await subjectOf(options.root, options.main, options.head);
+  if (options.members !== undefined) {
+    const code = await checkMembers(options.members, options, subject);
+    if (code !== 0) return code;
+  }
   if (!subject.merged) {
     log("gates: conflicts with origin/main; judging the branch without it");
   }
@@ -319,12 +326,16 @@ export async function main(
   args: readonly string[],
   runners: Runners = defaultRunners(),
 ): Promise<number> {
-  const [flag, ref, ...rest] = args.filter((argument) => argument !== "--");
+  const [flag, ref, memberFlag, members, ...rest] = args.filter(
+    (argument) => argument !== "--",
+  );
   if (
     rest.length > 0 ||
+    (memberFlag !== undefined &&
+      (memberFlag !== "--members" || members === undefined)) ||
     (flag !== undefined && (flag !== "--ref" || ref === undefined))
   ) {
-    console.error("usage: bun run gates [-- --ref <ref>]");
+    console.error("usage: bun run gates [-- --ref <ref> [--members <json>]]");
     return 2;
   }
   const started = Date.now();
@@ -336,6 +347,8 @@ export async function main(
     ...runners,
     root,
     head,
+    ref,
+    members,
     main: await fetchMain(root),
     log: (line) => {
       console.log(line);

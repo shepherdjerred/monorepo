@@ -132,7 +132,16 @@ export async function measureChange(
 ): Promise<Measured> {
   // -l0 lifts Git's limit on rename detection: past it, a large move would
   // count as new source.
-  const numstat = ["diff", "--numstat", "-M", "-l0", "--no-ext-diff", "-z"];
+  // Use CI's diff algorithm even on machines configured for histogram.
+  const numstat = [
+    "diff",
+    "--diff-algorithm=myers",
+    "--numstat",
+    "-M",
+    "-l0",
+    "--no-ext-diff",
+    "-z",
+  ];
   const records = parseNumstat(await git(repoRoot, ...numstat, base, head));
   const files = records
     .filter(({ path, added }) => added > 0 && isLargeChangeSource(path))

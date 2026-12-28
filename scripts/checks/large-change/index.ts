@@ -14,7 +14,7 @@
 
 import path from "node:path";
 import type { Environment } from "../../tools/change-scope.ts";
-import { CHECK_NAME, selectChanges } from "./changes.ts";
+import { CHECK_NAME, selectChanges, type Change } from "./changes.ts";
 import { describe, evaluate } from "./evaluate.ts";
 import { measureChange } from "./measure.ts";
 
@@ -23,14 +23,21 @@ export async function main(
   env: Environment,
   options: { json: boolean; log: (line: string) => void },
 ): Promise<number> {
-  const { json, log } = options;
   const selection = await selectChanges(repoRoot, env);
   if ("skipped" in selection) {
-    log(`${CHECK_NAME}: skipped: ${selection.skipped}`);
+    options.log(`${CHECK_NAME}: skipped: ${selection.skipped}`);
     return 0;
   }
+  return judgeChanges(repoRoot, selection.changes, options);
+}
+
+export async function judgeChanges(
+  repoRoot: string,
+  changes: readonly Change[],
+  { json, log }: { json: boolean; log: (line: string) => void },
+): Promise<number> {
   let failed = 0;
-  for (const change of selection.changes) {
+  for (const change of changes) {
     const measured = await measureChange(repoRoot, change);
     if (json) {
       const { files, addedSourceLines, createdWorkspaces } = measured;

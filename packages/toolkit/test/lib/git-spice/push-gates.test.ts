@@ -6,6 +6,7 @@ import {
   initPackageRepo,
   registerTempDirs,
   runGit as git,
+  seedSpiceDataRef,
 } from "./spice-test-harness.ts";
 
 const { makeTempDir } = registerTempDirs();
@@ -43,6 +44,62 @@ async function gate(
 const GATED = { scripts: { gates: "bun scripts/gates.ts" } };
 
 describe("runPushGates", () => {
+  test.each([
+    { optedIn: false, updateOnly: false, members: [] },
+    {
+      optedIn: true,
+      updateOnly: false,
+      members: [
+        { branch: "lower", base: "main" },
+        { branch: "upper", base: "lower", pr: 12 },
+      ],
+    },
+    {
+      optedIn: true,
+      updateOnly: true,
+      members: [{ branch: "upper", base: "lower", pr: 12 }],
+    },
+  ])(
+    "passes submitted branches to opted-in gates ($optedIn, update-only $updateOnly)",
+    async ({ optedIn, updateOnly, members }) => {
+      const repo = await stack(
+        optedIn
+          ? {
+              scripts: {
+                ...GATED.scripts,
+                "gates:submit": "bun scripts/gates.ts",
+              },
+            }
+          : GATED,
+      );
+      await seedSpiceDataRef(
+        repo,
+        { trunk: "main" },
+        {
+          lower: { base: { name: "main" } },
+          upper: {
+            base: { name: "lower" },
+            change: { github: { pr: { number: 12 } } },
+          },
+        },
+        { makeTempDir },
+      );
+      const ran: string[] = [];
+      const result = await runPushGates(
+        createBaseIo({ cwd: repo }),
+        { repoCwd: repo, updateOnly, fullArgs: [] },
+        ["lower", "upper"],
+        async (_, branch, current) => {
+          ran.push(branch);
+          expect(await current()).toEqual(members);
+          return 0;
+        },
+      );
+      expect(result).toBe(0);
+      expect(ran).toEqual(["upper"]);
+    },
+  );
+
   test("gates only the tip of a stack", async () => {
     const repo = await stack(GATED);
     const result = await gate(repo, ["lower", "upper"], 0);
