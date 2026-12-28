@@ -51,6 +51,12 @@
     },
     {
       "rule": "console-raw-hono",
+      "path": "packages/alert-dashboard/src/modules/llm/workbench/browser-harness.tsx",
+      "count": 2,
+      "reason": "Requirement: browser-test-only in-page fixture router for Vitest browser tests. Cannot use createConsoleServer because it runs inside Chromium (no Node/Bun server runtime, sockets, or Prometheus registry). Deleted in exchange: replaces the legacy mocked overview-page.browser.test.tsx harness."
+    },
+    {
+      "rule": "console-raw-hono",
       "path": "packages/alert-dashboard/src/server/app.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
