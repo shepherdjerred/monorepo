@@ -37,6 +37,7 @@ ci-tests.json
 tsconfig.json
 turbo.json
 oxlint.config.ts
+lint.ts
 architecture.config.ts
 README.md
 oxlint-suppressions.json
