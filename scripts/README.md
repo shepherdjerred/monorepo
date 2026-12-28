@@ -83,6 +83,17 @@ workspaces. When a dependency is missing, the report names its Dockerfile
 stage and the importing source file. Submission and `train-gates` run the
 same check so the train can test which member introduced the missing copy.
 
+When a label changes, submit can point to Playwright tests that still click
+or check a role by the old text. Review the reported `file:line` locations
+and run the affected cases on the owning machine. Another module can supply
+the same label, so this warning leaves the gate result unchanged.
+
+The advisory compares literal text in edited TypeScript sources under
+`src/` with direct actions in `e2e/**/*.spec.ts` on the merged tree.
+It skips dynamic selectors, assertions and helpers. It inspects at most
+two browser workspaces, 64 source paths and 3 MiB of blobs per workspace.
+It never starts a browser. Main still runs the affected suites.
+
 The local pre-commit guidance check inspects staged guidance files and adapters.
 It skips commits that stage no guidance changes, and compares `~/AGENTS.md` only
 when `packages/dotfiles/AGENTS.md` itself is staged. Run

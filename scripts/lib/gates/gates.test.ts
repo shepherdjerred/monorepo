@@ -80,6 +80,83 @@ async function gates(
   return { code, seen };
 }
 
+describe("browser action advisory", () => {
+  const spec = "packages/a/e2e/reader.spec.ts";
+  const source = "packages/a/src/copy.ts";
+  const label = "Keep for good";
+  const action =
+    'await page.getByRole("button", { name: /^Keep for good/u }).click();';
+
+  async function browserBase() {
+    await put(
+      "packages/a/package.json",
+      JSON.stringify({
+        name: "a",
+        scripts: { lint: "true", "test:e2e": "false" },
+      }),
+    );
+    await put(source, 'export const text = "Keep for good – café";');
+    await put(
+      spec,
+      [
+        "// browser",
+        'test("reader", async () => {',
+        action,
+        action,
+        "});",
+      ].join("\n"),
+    );
+    await commit("browser on main");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+  }
+
+  test("names the affected test once without publishing copy or blocking a push", async () => {
+    await browserBase();
+    await put(
+      source,
+      '// Keep for good – café\nexport const text = "Permanent";',
+    );
+    const log = vi.spyOn(console, "log");
+    try {
+      const { code, seen } = await gates(() => []);
+      expect(code).toBe(0);
+      expect(seen[0]?.tasks).toContain("a#lint");
+      const notes = log.mock.calls
+        .flat()
+        .filter((line) => String(line).includes("Playwright"));
+      expect(notes).toEqual([expect.stringContaining("1 Playwright")]);
+      expect(notes.join("")).toContain(spec + ":2");
+      expect(notes.join("")).not.toContain(label);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test("uses the updated test and ignores a copied or still matching label", async () => {
+    await browserBase();
+    await put(source, 'export const text = "Permanent";');
+    await put(
+      "packages/a/src/moved.ts",
+      'export const text = "Keep for good instead";',
+    );
+    const log = vi.spyOn(console, "log");
+    try {
+      await gates(() => []);
+      await put("packages/a/src/moved.ts", "export {};");
+      await put(
+        spec,
+        'test("reader", async () => { await page.getByRole("button", { name: "Permanent" }).click(); });',
+      );
+      await gates(() => []);
+      expect(log).not.toHaveBeenCalledWith(
+        expect.stringContaining("Playwright"),
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
 describe("schema and split lint selection", () => {
   test("blocks a new schema failure independently of one inherited from main", async () => {
     await put("packages/a/old.prisma", "base\n");
