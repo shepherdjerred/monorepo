@@ -63,6 +63,37 @@ const ReleaseSourceRuleSchema = z.object({
   sourceUrl: z.string(),
 });
 
+export function githubReleaseSource(entry: {
+  readonly evidenceUrls: readonly string[];
+}): { owner: string; name: string } | null {
+  for (const href of entry.evidenceUrls) {
+    const url = new URL(href);
+    const [, owner, name] = url.pathname.split("/");
+    if (
+      owner !== undefined &&
+      name !== undefined &&
+      url.hostname === "github.com" &&
+      /^[\w.-]+$/u.test(owner) &&
+      /^[\w.-]+$/u.test(name)
+    ) {
+      return { owner, name: name.replace(/\.git$/u, "") };
+    }
+  }
+  return null;
+}
+
+function normalizeDockerPackageName(name: string): string {
+  const lower = name.toLowerCase();
+  const [host = "", ...rest] = lower.split("/");
+  if (
+    rest.length > 0 &&
+    (host === "localhost" || host.includes(".") || host.includes(":"))
+  ) {
+    return rest.join("/");
+  }
+  return lower;
+}
+
 export function configuredReleaseSource(
   config: AgeConfig,
   lookupName: string,
@@ -70,6 +101,10 @@ export function configuredReleaseSource(
 ): string | undefined {
   // CLI lookup reports can contain the registry's source URL before Renovate
   // applies the package rule used when fetching changelogs for a PR.
+  const normalizedDocker =
+    datasource === "docker"
+      ? normalizeDockerPackageName(lookupName)
+      : undefined;
   for (const raw of (config.packageRules ?? []).toReversed()) {
     const rule = ReleaseSourceRuleSchema.safeParse(raw);
     if (!rule.success) continue;
@@ -85,7 +120,10 @@ export function configuredReleaseSource(
     const { matchPackageNames, matchDatasources, sourceUrl } = rule.data;
     if (
       matchPackageNames.some(
-        (name) => name.toLowerCase() === lookupName.toLowerCase(),
+        (name) =>
+          name.toLowerCase() === lookupName.toLowerCase() ||
+          (normalizedDocker !== undefined &&
+            normalizeDockerPackageName(name) === normalizedDocker),
       ) &&
       matchDatasources.includes(datasource ?? "") &&
       !sourceUrl.includes("{{")

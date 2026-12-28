@@ -8,6 +8,35 @@ import type { AdvisoryImpact } from "#activities/renovate/ranking-advisories.ts"
 import type { LookupTarget } from "#activities/renovate/ranking-report.ts";
 import { higherAdvisorySeverity } from "./osv-severity.ts";
 
+function highestSeveritySource(
+  entries: readonly LookupTarget[],
+  advisories: ReadonlyMap<LookupTarget, AdvisoryImpact>,
+): {
+  readonly maxFixedSeverity?: SecurityAdvisorySeverity;
+  readonly source: SecurityAdvisory["source"];
+} {
+  let maxFixedSeverity: SecurityAdvisorySeverity | undefined;
+  let source: SecurityAdvisory["source"] = "osv";
+  for (const entry of entries) {
+    const impact = advisories.get(entry);
+    const nextSeverity = higherAdvisorySeverity(
+      maxFixedSeverity,
+      impact?.maxFixedSeverity,
+    );
+    if (
+      nextSeverity !== maxFixedSeverity ||
+      (maxFixedSeverity === undefined && impact?.source === "trivy")
+    ) {
+      source = impact?.source ?? "osv";
+    }
+    maxFixedSeverity = nextSeverity;
+  }
+  return {
+    source,
+    ...(maxFixedSeverity === undefined ? {} : { maxFixedSeverity }),
+  };
+}
+
 export function resolveSecurityFastTrack(input: {
   readonly entries: readonly LookupTarget[];
   readonly advisories: ReadonlyMap<LookupTarget, AdvisoryImpact>;
@@ -19,13 +48,10 @@ export function resolveSecurityFastTrack(input: {
   readonly bake: RankedRenovateUpdate["bake"];
   readonly securityAdvisory?: SecurityAdvisory;
 } {
-  let maxFixedSeverity: SecurityAdvisorySeverity | undefined;
-  for (const entry of input.entries) {
-    maxFixedSeverity = higherAdvisorySeverity(
-      maxFixedSeverity,
-      input.advisories.get(entry)?.maxFixedSeverity,
-    );
-  }
+  const { maxFixedSeverity, source } = highestSeveritySource(
+    input.entries,
+    input.advisories,
+  );
   const securityAdvisory: SecurityAdvisory | undefined =
     input.fixed.size > 0 &&
     input.added.size === 0 &&
@@ -33,7 +59,7 @@ export function resolveSecurityFastTrack(input: {
       ? {
           ids: [...input.fixed].sort(),
           maxSeverity: maxFixedSeverity,
-          source: "osv",
+          source,
         }
       : undefined;
   if (

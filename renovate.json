@@ -1016,6 +1016,123 @@
       "sourceUrl": "https://github.com/semgrep/semgrep"
     },
     {
+      "description": "LinuxServer Syncthing wraps upstream Syncthing; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/syncthing"],
+      "sourceUrl": "https://github.com/syncthing/syncthing"
+    },
+    {
+      "description": "LinuxServer Tautulli wraps upstream Tautulli; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/tautulli"],
+      "sourceUrl": "https://github.com/Tautulli/Tautulli"
+    },
+    {
+      "description": "LinuxServer Bazarr wraps upstream Bazarr; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/bazarr"],
+      "sourceUrl": "https://github.com/morpheus65535/bazarr"
+    },
+    {
+      "description": "LinuxServer Prowlarr wraps upstream Prowlarr; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/prowlarr"],
+      "sourceUrl": "https://github.com/Prowlarr/Prowlarr"
+    },
+    {
+      "description": "LinuxServer qBittorrent wraps upstream qBittorrent; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/qbittorrent"],
+      "sourceUrl": "https://github.com/qbittorrent/qBittorrent"
+    },
+    {
+      "description": "LinuxServer Radarr wraps upstream Radarr; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/radarr"],
+      "sourceUrl": "https://github.com/Radarr/Radarr"
+    },
+    {
+      "description": "LinuxServer Sonarr wraps upstream Sonarr; link upstream GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/sonarr"],
+      "sourceUrl": "https://github.com/Sonarr/Sonarr"
+    },
+    {
+      "description": "Home Assistant container releases correspond to home-assistant/core GitHub releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["home-assistant/home-assistant"],
+      "sourceUrl": "https://github.com/home-assistant/core"
+    },
+    {
+      "description": "The aquasec/trivy image is published from aquasecurity/trivy.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["aquasec/trivy"],
+      "sourceUrl": "https://github.com/aquasecurity/trivy"
+    },
+    {
+      "description": "Woodpecker server and agent images are published from woodpecker-ci/woodpecker.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "woodpeckerci/woodpecker-server",
+        "woodpeckerci/woodpecker-agent"
+      ],
+      "sourceUrl": "https://github.com/woodpecker-ci/woodpecker"
+    },
+    {
+      "description": "Woodpecker plugin-git image is published from woodpecker-ci/plugin-git.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["woodpeckerci/plugin-git"],
+      "sourceUrl": "https://github.com/woodpecker-ci/plugin-git"
+    },
+    {
+      "description": "The velero/velero-plugin-for-aws image is published from velero-io/velero-plugin-for-aws.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["velero/velero-plugin-for-aws"],
+      "sourceUrl": "https://github.com/velero-io/velero-plugin-for-aws"
+    },
+    {
+      "description": "The recyclarr container image is published from recyclarr/recyclarr.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["recyclarr"],
+      "sourceUrl": "https://github.com/recyclarr/recyclarr"
+    },
+    {
+      "description": "Kubelet and kubectl wrapper images track upstream Kubernetes releases and security advisories.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["siderolabs/kubelet", "bitnamilegacy/kubectl"],
+      "sourceUrl": "https://github.com/kubernetes/kubernetes"
+    },
+    {
+      "description": "The chrislusf/seaweedfs image is published from seaweedfs/seaweedfs.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["chrislusf/seaweedfs"],
+      "sourceUrl": "https://github.com/seaweedfs/seaweedfs"
+    },
+    {
+      "description": "Temporal server and admin-tools images are published from temporalio/temporal.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["temporalio/server", "temporalio/admin-tools"],
+      "sourceUrl": "https://github.com/temporalio/temporal"
+    },
+    {
+      "description": "Temporal UI image is published from temporalio/ui-server.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["temporalio/ui"],
+      "sourceUrl": "https://github.com/temporalio/ui-server"
+    },
+    {
+      "description": "Maintainerr image under jorenn92/maintainerr is published from Maintainerr/Maintainerr.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["jorenn92/maintainerr"],
+      "sourceUrl": "https://github.com/Maintainerr/Maintainerr"
+    },
+    {
+      "description": "Kueue OCI Helm chart is published from kubernetes-sigs/kueue.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["kueue/charts/kueue"],
+      "sourceUrl": "https://github.com/kubernetes-sigs/kueue"
+    },
+    {
       "description": "sherpa-onnx registry metadata still references the legacy csukuangfj repository; canonical v1/v2 releases are published under k2-fsa/sherpa-onnx.",
       "matchDatasources": ["npm", "crate"],
       "matchPackageNames": ["sherpa-onnx", "sherpa-onnx-node"],

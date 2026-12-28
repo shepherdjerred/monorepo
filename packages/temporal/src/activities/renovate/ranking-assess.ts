@@ -42,25 +42,6 @@ type AssessmentEvidence = {
   readonly now?: Date;
 };
 
-export function githubReleaseSource(
-  entry: LookupTarget,
-): { owner: string; name: string } | null {
-  for (const href of entry.evidenceUrls) {
-    const url = new URL(href);
-    const [, owner, name] = url.pathname.split("/");
-    if (
-      owner !== undefined &&
-      name !== undefined &&
-      url.hostname === "github.com" &&
-      /^[\w.-]+$/u.test(owner) &&
-      /^[\w.-]+$/u.test(name)
-    ) {
-      return { owner, name: name.replace(/\.git$/u, "") };
-    }
-  }
-  return null;
-}
-
 export function extractReleaseEvidence(
   entry: LookupTarget,
   releases: readonly GitHubReleaseNote[],
@@ -210,15 +191,12 @@ function releaseCoverageRationale(
   releaseNotes: readonly ReleaseEvidence[],
   releaseNotesPartial: boolean,
 ): string {
-  if (releaseNotes.some((item) => item.sourceStatus === "fetch-failed")) {
+  if (releaseNotes.some((item) => item.sourceStatus === "fetch-failed"))
     return "Upstream release-note fetch failed.";
-  }
-  if (releaseNotes.some((item) => item.sourceStatus === "no-github-source")) {
+  if (releaseNotes.some((item) => item.sourceStatus === "no-github-source"))
     return "No GitHub release source configured; check enrichment evidence.";
-  }
-  if (releaseNotes.some((item) => item.sourceStatus === "empty-notes")) {
+  if (releaseNotes.some((item) => item.sourceStatus === "empty-notes"))
     return "Upstream GitHub releases had empty bodies; check enrichment evidence.";
-  }
   return releaseNotesPartial
     ? "Upstream release-note coverage is incomplete."
     : "";
@@ -360,7 +338,10 @@ function classifyGroup(input: {
           (id) => `https://osv.dev/vulnerability/${encodeURIComponent(id)}`,
         ),
         ...releaseNotes.flatMap((release) => release.urls),
-        ...entries.flatMap((entry) => entry.evidenceUrls),
+        ...entries.flatMap((entry) => [
+          ...(evidence.advisories.get(entry)?.evidenceUrls ?? []),
+          ...entry.evidenceUrls,
+        ]),
       ]),
     ].slice(0, 12),
     bake: security.bake,

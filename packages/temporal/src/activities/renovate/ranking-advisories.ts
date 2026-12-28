@@ -130,6 +130,8 @@ export type AdvisoryImpact = {
   readonly fixed: string[];
   readonly added: string[];
   readonly maxFixedSeverity?: SecurityAdvisorySeverity;
+  readonly source?: "osv" | "trivy";
+  readonly evidenceUrls?: readonly string[];
 };
 
 export function renovateAdvisoryWarnings(

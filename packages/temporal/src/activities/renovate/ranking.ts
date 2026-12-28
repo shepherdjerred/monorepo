@@ -26,17 +26,13 @@ import { captureCommand } from "#activities/command-runner.ts";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
 import { compareSemver } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
-import {
-  readRenovateAdvisories,
-  renovateAdvisoryMissingVersions,
-  renovateAdvisoryWarnings,
-} from "./ranking-advisories.ts";
+import { collectRenovateAdvisories } from "./advisories/collect-advisories.ts";
 import {
   extractReleaseEvidence,
-  githubReleaseSource,
   rankLookupTargets,
   type ReleaseEvidence,
 } from "./ranking-assess.ts";
+import { githubReleaseSource } from "./ranking-diagnostics.ts";
 import {
   parseRenovateLookupInventory,
   type LookupTarget,
@@ -288,23 +284,27 @@ async function collectRenovateRanking(input: {
     phase: "collect-evidence",
     targets: inventory.targets.length,
   });
-  const [advisories, releases, xenforoSecurity, artifact] = await Promise.all([
-    readRenovateAdvisories(inventory.targets, fetch, signal),
-    readReleaseEvidence(inventory.targets, github, signal),
-    readXenforoSecurity(repoDir, signal === undefined ? {} : { signal }),
-    checkPlutoniumArtifact(repoDir, { signal }),
-  ]);
+  const [advisoryResult, releases, xenforoSecurity, artifact] =
+    await Promise.all([
+      collectRenovateAdvisories({
+        targets: inventory.targets,
+        githubToken: token,
+        tempDir: temp,
+        ...(signal === undefined ? {} : { signal }),
+      }),
+      readReleaseEvidence(inventory.targets, github, signal),
+      readXenforoSecurity(repoDir, signal === undefined ? {} : { signal }),
+      checkPlutoniumArtifact(repoDir, { signal }),
+    ]);
   signal?.throwIfAborted();
+  const advisories = advisoryResult.impacts;
   if (releases.failed.length > 0) {
     warnings.push(
       `Release notes could not be read for ${releases.failed.join(", ")}.`,
     );
   }
-  const advisoryWarnings = renovateAdvisoryWarnings(advisories.values());
-  warnings.push(
-    ...advisoryWarnings,
-    ...renovateAdvisoryMissingVersions(advisories),
-  );
+  const advisoryWarnings = advisoryResult.warnings;
+  warnings.push(...advisoryWarnings);
   if (xenforoSecurity.candidates === null)
     warnings.push(XENFORO_SECURITY_UNAVAILABLE);
   const partialReleaseNotes = [...releases.evidence.values()].some(
