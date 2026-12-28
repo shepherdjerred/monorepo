@@ -375,4 +375,14 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     initialPauseNote:
       "Approve after repeated turns are marked and the dry run from POST /admin/v1/finance/backfill is reviewed. Do not apply prices by hand before that either",
   },
+  {
+    id: "llm-budget-totals-check",
+    workflowType: "runLlmBudgetTotalsCheck",
+    args: [],
+    timing: { kind: "interval", every: "24 hours" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "15 minutes",
+    memo: "Compare the daily totals that LLM budgets read with the recorded turns",
+  },
 ]);

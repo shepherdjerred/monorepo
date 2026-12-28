@@ -220,6 +220,7 @@ pub fn router(state: Arc<AdminState>) -> Router {
         )
         .route("/finance/grants/{id}", delete(finance::delete_grant))
         .route("/finance/backfill", post(finance::backfill))
+        .route("/budgets/totals-check", get(reports::check_budget_totals))
         .route("/fleet/heartbeat", post(reports::heartbeat))
         .route("/fleet/parity", get(reports::fleet_parity))
         .route(
@@ -264,6 +265,13 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route(
             "/internal/v1/spend/backfill",
             post(finance::backfill).layer(middleware::from_fn_with_state(
+                state.clone(),
+                finance::require_batch_token,
+            )),
+        )
+        .route(
+            "/internal/v1/budgets/totals-check",
+            post(reports::check_budget_totals).layer(middleware::from_fn_with_state(
                 state.clone(),
                 finance::require_batch_token,
             )),

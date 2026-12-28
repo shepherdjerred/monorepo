@@ -9,6 +9,39 @@ mod fallback_chains;
 mod shared_limits;
 #[cfg(feature = "postgres-tests")]
 mod spend_details;
+#[cfg(feature = "postgres-tests")]
+mod spend_totals;
+
+fn sample_trace(started_at: DateTime<Utc>) -> TraceArchiveRow {
+    TraceArchiveRow {
+        trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
+        span_id: "0123456789abcdef".to_owned(),
+        parent_span_id: None,
+        billing_mode: BillingMode::Api,
+        provider: Provider::Openai.into(),
+        model: "gpt-5".to_owned(),
+        caller: "tester".to_owned(),
+        host: "local".to_owned(),
+        session_id: Some("sess-1".to_owned()),
+        launch_id: None,
+        hc_terminal: None,
+        agent_key: None,
+        subject_kind: None,
+        subject_id: None,
+        archive_bucket: "llm-archive".to_owned(),
+        archive_key: "traces/1.json.gz".to_owned(),
+        sha256: "abc".to_owned(),
+        compressed_bytes: 120,
+        uncompressed_bytes: 400,
+        input_tokens: 10,
+        output_tokens: 20,
+        cost_usd: 0.01,
+        cost_basis: None,
+        cost_basis_model: None,
+        status_code: 200,
+        started_at,
+    }
+}
 
 #[tokio::test]
 async fn memory_store_virtual_keys_budgets_spend_and_aliases() -> Result<(), GatewayError> {
@@ -139,36 +172,7 @@ async fn memory_store_quotas_priorities_and_traces() -> Result<(), GatewayError>
     assert_eq!(priorities.len(), 2);
     assert_eq!(priorities[0].provider, Provider::Anthropic.into());
 
-    store
-        .record_trace_archive(TraceArchiveRow {
-            trace_id: "0123456789abcdef0123456789abcdef".to_owned(),
-            span_id: "0123456789abcdef".to_owned(),
-            parent_span_id: None,
-            billing_mode: BillingMode::Api,
-            provider: Provider::Openai.into(),
-            model: "gpt-5".to_owned(),
-            caller: "tester".to_owned(),
-            host: "local".to_owned(),
-            session_id: Some("sess-1".to_owned()),
-            launch_id: None,
-            hc_terminal: None,
-            agent_key: None,
-            subject_kind: None,
-            subject_id: None,
-            archive_bucket: "llm-archive".to_owned(),
-            archive_key: "traces/1.json.gz".to_owned(),
-            sha256: "abc".to_owned(),
-            compressed_bytes: 120,
-            uncompressed_bytes: 400,
-            input_tokens: 10,
-            output_tokens: 20,
-            cost_usd: 0.01,
-            cost_basis: None,
-            cost_basis_model: None,
-            status_code: 200,
-            started_at: now,
-        })
-        .await?;
+    store.record_trace_archive(sample_trace(now)).await?;
 
     let traces = store
         .query_traces(TraceQuery {

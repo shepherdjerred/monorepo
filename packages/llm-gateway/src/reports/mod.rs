@@ -9,6 +9,7 @@ use serde_json::Value;
 use sqlx::{PgPool, Postgres, QueryBuilder};
 use std::sync::Arc;
 
+mod budget_totals;
 mod facets;
 pub(crate) mod fleet;
 pub(crate) mod sessions;

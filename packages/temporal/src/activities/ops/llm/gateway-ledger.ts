@@ -1,6 +1,8 @@
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
+import { Counter } from "prom-client";
 import { z } from "zod";
+import { register } from "#observability/metrics.ts";
 
 const BootstrapSchema = z.object({
   LLM_GATEWAY_URL: z.url(),
@@ -110,9 +112,40 @@ async function backfillLlmPricesPage(
   );
 }
 
+// Without labels, so that it starts at 0 and the first difference is an increase.
+export const llmBudgetTotalsMismatches = new Counter({
+  name: "llm_budget_totals_mismatches_total",
+  help: "Daily LLM spend totals that did not equal their recorded turns, counted again by each check",
+  registers: [register],
+});
+
+const TotalsCheckSchema = z.object({
+  checked: z.number().int().nonnegative(),
+  different: z.number().int().nonnegative(),
+});
+
+/**
+ * Ask the gateway whether the daily totals that budgets read equal the recorded
+ * turns, and count the ones that do not for the alert.
+ */
+async function checkLlmBudgetTotals(): Promise<
+  z.infer<typeof TotalsCheckSchema>
+> {
+  const result = TotalsCheckSchema.parse(
+    await postToLlmGateway({
+      path: "/internal/v1/budgets/totals-check",
+      failure: "LlmBudgetTotalsCheck",
+      timeoutMs: 50_000,
+    }),
+  );
+  llmBudgetTotalsMismatches.inc(result.different);
+  return result;
+}
+
 export const llmLedgerActivities = {
   reconcileAnthropicBatches,
   backfillLlmPricesPage,
+  checkLlmBudgetTotals,
 };
 
 export type LlmLedgerActivities = typeof llmLedgerActivities;
