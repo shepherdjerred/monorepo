@@ -32,6 +32,7 @@ Investigate an unconfirmed merge or a main CI failure without retrying.
 | `GET /:id?after=N`                      | Wait up to ten seconds for an actionable attempt newer than N or any terminal status. The client resumes waiting on a nonmatching snapshot. |
 | `POST /:id/retry`                       | Restart a blocked attempt with the same ordered PR numbers and optionally refreshed heads.                                                  |
 | `POST /:id/cancel`                      | Release the reservation before dispatch. A batch in a Merge Train can leave only while the train waits to assemble.                         |
+| `POST /:id/prioritize`                  | Request priority once for an eligible, unassigned attempt. Returns the request ID and its acceptance and expiry times.                      |
 | `GET /:id/timing`                       | Read timing for every attempt, including failures.                                                                                          |
 
 Retry and cancel require `expectedAttempt` and a new request ID. A failed
@@ -39,6 +40,20 @@ check keeps the members together for repair but frees the dispatch slot.
 Incident priority applies only to one repair PR linked by the current
 commander of an open `main-ci` incident. Hub verifies that grant at
 submission, preparation and dispatch. Priority leaves the other checks intact.
+
+An operator can request earlier admission for a routine batch with
+`toolkit merge prioritize MB-123 --expected-attempt 2 --reason "Restore image publishing"`.
+Hub records the operator, reason, request ID and ordered heads. The batch keeps
+its queue position and checks. A request expires after 60 minutes or the first
+train assignment, even if the train later defers the batch. Replaying the same
+request returns the original receipt. A new request for that attempt is refused.
+
+With `trainFirst` enabled, regular admission considers requests in acceptance
+order, then fills the remaining places in queue order. Priority can use at most
+four batches and half of each batch and PR limit, rounded down. The oldest
+eligible stack keeps its place if moving a request ahead of it would split it.
+Incident recovery goes first. Spare slots, split children and active trains keep
+their normal scheduling.
 
 ## Merge Trains
 

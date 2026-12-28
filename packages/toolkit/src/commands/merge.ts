@@ -2,8 +2,10 @@ import type { MergeTrainList } from "@shepherdjerred/ops-model/merge-train.ts";
 import { parseArgs } from "node:util";
 import {
   MergeIdSchema,
+  MergePriorityRequestSchema,
   type MergeList,
   type MergeMember,
+  type MergePriorityReceipt,
   type MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
@@ -27,6 +29,7 @@ function readOptions(args: string[]) {
       "hub-url": { type: "string" },
       "request-id": { type: "string" },
       "expected-attempt": { type: "string" },
+      reason: { type: "string" },
       refresh: { type: "boolean" },
       head: { type: "string" },
       stack: { type: "boolean" },
@@ -96,7 +99,7 @@ function validateOperation(
   }
   if (
     values["request-id"] !== undefined &&
-    !["submit", "retry", "cancel"].includes(command)
+    !["submit", "retry", "cancel", "prioritize"].includes(command)
   )
     throw new MergeUsageError("--request-id requires a mutation");
   if (command !== "list" && values["needs-action"] === true)
@@ -132,13 +135,29 @@ function validateAttempt(command: string, values: Values) {
   const expected = values["expected-attempt"];
   if (
     expected !== undefined &&
-    (!["retry", "cancel"].includes(command) ||
+    (!["retry", "cancel", "prioritize"].includes(command) ||
       !/^[1-9]\d{0,9}$/u.test(expected))
   )
     throw new MergeUsageError(
-      "--expected-attempt requires retry or cancel and a positive attempt number",
+      "--expected-attempt requires retry, cancel or prioritize and a positive attempt number",
     );
   return expected;
+}
+function priorityReason(command: string, values: Values) {
+  if (command !== "prioritize") {
+    if (values.reason !== undefined)
+      throw new MergeUsageError("--reason requires prioritize");
+    return;
+  }
+  if (values["expected-attempt"] === undefined)
+    throw new MergeUsageError("prioritize requires --expected-attempt N");
+  const { reason } = MergePriorityRequestSchema.shape;
+  const parsed = reason.safeParse(values.reason);
+  if (!parsed.success)
+    throw new MergeUsageError(
+      "prioritize requires a single-line --reason of 1 to 240 characters",
+    );
+  return parsed.data;
 }
 function validateRefresh(command: string, values: Values) {
   if (
@@ -165,6 +184,7 @@ export function parseMergeOptions(
       "status",
       "wait",
       "retry",
+      "prioritize",
       "cancel",
       "list",
       "trains",
@@ -193,6 +213,7 @@ export function parseMergeOptions(
     needsAction: values["needs-action"] ?? false,
     after: Number(values.after ?? 0),
     expectedAttempt: expected === undefined ? undefined : Number(expected),
+    reason: priorityReason(command, values),
     timeout:
       values.timeout === undefined ? undefined : parseTimeout(values.timeout),
     hubUrl: values["hub-url"],
@@ -204,6 +225,7 @@ export function parseMergeOptions(
 type Options = ReturnType<typeof parseMergeOptions>;
 export type MergeResult =
   | MergeStatus
+  | MergePriorityReceipt
   | MergeList
   | MergeTrainList
   | TimingReport;
@@ -211,7 +233,8 @@ type Runtime = {
   client: Pick<
     MergeClient,
     "submit" | "status" | "list" | "mutate" | "timing"
-  > & { trains?: MergeClient["trains"] };
+  > &
+    Partial<Pick<MergeClient, "trains" | "prioritize">>;
   members: typeof submitMembers;
   refresh?: typeof refreshMembers;
   signal: AbortSignal;
@@ -327,10 +350,8 @@ async function mutate(item: MergeStatus, options: Options, runtime: Runtime) {
   const { command, requestId } = options;
   const { client, signal } = runtime;
   const { id } = item;
-  if (command !== "retry" && command !== "cancel")
-    throw new MergeUsageError("Unsupported action");
   if (
-    (options.refresh || !options.replay) &&
+    (command === "prioritize" || options.refresh || !options.replay) &&
     options.expectedAttempt !== undefined &&
     options.expectedAttempt !== item.attempt
   )
@@ -341,7 +362,19 @@ async function mutate(item: MergeStatus, options: Options, runtime: Runtime) {
     requestId,
     expectedAttempt: options.expectedAttempt ?? item.attempt,
   };
+  if (command === "prioritize") {
+    if (client.prioritize === undefined)
+      throw new Error("Merge client does not support priority requests");
+    if (options.reason === undefined || options.expectedAttempt === undefined)
+      throw new MergeUsageError("Missing priority request inputs");
+    return client.prioritize(
+      id,
+      { ...input, members: item.members, reason: options.reason },
+      signal,
+    );
+  }
   if (command === "cancel") return client.mutate(id, command, input, signal);
+  if (command !== "retry") throw new MergeUsageError("Unsupported action");
   const members = options.refresh
     ? await mechanicalRetry(item, runtime)
     : await retryMembers(item, runtime);

@@ -16,6 +16,7 @@
         "integration/merge-train.integration.test.ts",
         "integration/merge-train-landing.integration.test.ts",
         "integration/merge-train-parallel.integration.test.ts",
+        "integration/merge-train-priority.integration.test.ts",
         "integration/merge-train-refill.integration.test.ts",
         "--testTimeout",
         "60000",

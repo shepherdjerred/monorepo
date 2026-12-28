@@ -67,6 +67,26 @@ export const MergeMutationSchema = z.strictObject({
   members: members.optional(),
 });
 export type MergeMutation = z.infer<typeof MergeMutationSchema>;
+export const MergePriorityRequestSchema = z.strictObject({
+  requestId,
+  expectedAttempt: positive,
+  members,
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u),
+});
+export type MergePriorityRequest = z.infer<typeof MergePriorityRequestSchema>;
+export const MergePriorityReceiptSchema = z.strictObject({
+  id: MergeIdSchema,
+  attempt: positive,
+  requestId,
+  requestedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type MergePriorityReceipt = z.infer<typeof MergePriorityReceiptSchema>;
 export const MergeBotRebaseCheckpointSchema = z.strictObject({
   pr: positive,
   previousHeadSha: sha,
