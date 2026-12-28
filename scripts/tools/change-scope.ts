@@ -66,6 +66,7 @@ export async function resolveChangeBase(
 export async function changedFiles(
   repoRoot: string,
   base: string,
+  paths: readonly string[] = [],
 ): Promise<Set<string>> {
   const output = await gitOutput(repoRoot, [
     "diff",
@@ -74,12 +75,15 @@ export async function changedFiles(
     "-z",
     base,
     "--",
+    ...paths,
   ]);
   const untracked = await gitOutput(repoRoot, [
     "ls-files",
     "--others",
     "--exclude-standard",
     "-z",
+    "--",
+    ...paths,
   ]);
   return new Set(
     `${output}${untracked}`.split("\0").filter((file) => file !== ""),

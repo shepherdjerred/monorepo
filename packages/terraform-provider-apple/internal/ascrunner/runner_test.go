@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -267,29 +268,57 @@ func TestCheckWebSession(t *testing.T) {
 	})
 }
 
+type payloadProbe struct {
+	Path    string      `json:"path"`
+	Mode    os.FileMode `json:"mode"`
+	Payload string      `json:"payload"`
+}
+
+// Reuse the compiled test binary. The payload is the only file the test
+// needs to stage, and the child must observe it before the runner cleans up.
+func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == "mock-asc-payload" {
+		if len(os.Args) != 4 || os.Args[2] != "--file" {
+			os.Exit(2)
+		}
+		if err := reportPayload(os.Args[3]); err != nil {
+			_, _ = fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func reportPayload(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(payloadProbe{Path: path, Mode: info.Mode(), Payload: string(content)})
+}
+
 func TestRunWithPayloadFile(t *testing.T) {
 	t.Parallel()
 
-	script := writeFakeScript(t, `
-file_path="$2"
-perm=$(ls -ld "$file_path" | awk '{print $1}')
-content=$(cat "$file_path")
-printf '{"path":"%s","perm":"%s","payload":%s}\n' "$file_path" "$perm" "$content"
-`)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	client := ascrunner.New(&ascrunner.Config{
 		AuthMode:  ascrunner.AuthModeAPIKey,
-		AscBinary: script,
+		AscBinary: exe,
 	})
 
-	var out struct {
-		Path    string          `json:"path"`
-		Perm    string          `json:"perm"`
-		Payload json.RawMessage `json:"payload"`
-	}
-	err := client.RunWithPayloadFile(
+	var out payloadProbe
+	err = client.RunWithPayloadFile(
 		context.Background(),
-		[]string{"--file", "__PAYLOAD__"},
+		[]string{"mock-asc-payload", "--file", "__PAYLOAD__"},
 		"__PAYLOAD__",
 		`{"name":"nightly"}`,
 		&out,
@@ -297,11 +326,14 @@ printf '{"path":"%s","perm":"%s","payload":%s}\n' "$file_path" "$perm" "$content
 	if err != nil {
 		t.Fatalf("RunWithPayloadFile failed: %v", err)
 	}
-	if !strings.HasPrefix(out.Perm, "-rw-------") {
-		t.Errorf("payload file permissions = %q, want prefix -rw-------", out.Perm)
+	if filepath.Base(out.Path) != "payload.json" {
+		t.Errorf("unexpected payload path %q", out.Path)
 	}
-	if string(out.Payload) != `{"name":"nightly"}` {
-		t.Errorf("payload = %s, want {\"name\":\"nightly\"}", string(out.Payload))
+	if out.Mode != 0o600 {
+		t.Errorf("payload file mode = %v, want a regular file with mode 0600", out.Mode)
+	}
+	if out.Payload != `{"name":"nightly"}` {
+		t.Errorf("payload = %s, want {\"name\":\"nightly\"}", out.Payload)
 	}
 	if _, err := os.Stat(out.Path); !os.IsNotExist(err) {
 		t.Errorf("ephemeral payload file %q was not cleaned up", out.Path)
