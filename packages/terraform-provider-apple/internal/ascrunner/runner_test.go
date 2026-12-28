@@ -7,69 +7,58 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/ascrunner"
 )
 
-func writeFakeScript(t *testing.T, body string) string {
+func mockASC(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "fake-asc")
-	script := "#!/bin/sh\nset -eu\n" + body + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
-		t.Fatalf("write fake script: %v", err)
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
 	return path
+}
+
+const (
+	testKey           = "FAKE-P8-PRIVATE-KEY-CONTENT"
+	missingDiagnostic = "HTTP 404 Not Found: resource missing"
+	expiredDiagnostic = "Error: session expired, please run asc web auth login"
+)
+
+type envProbe struct {
+	Ambient    bool        `json:"ambient"`
+	Bypass     string      `json:"bypass"`
+	Strict     string      `json:"strict"`
+	NoPrompt   string      `json:"no_prompt"`
+	Issuer     string      `json:"issuer"`
+	KeyID      string      `json:"key_id"`
+	KeyPath    string      `json:"key_path"`
+	KeyMode    os.FileMode `json:"key_mode"`
+	KeyMatches bool        `json:"key_matches"`
 }
 
 func TestRunAllowlistedEnvAndEphemeralKey(t *testing.T) {
 	t.Setenv("AMBIENT_LEAK_TEST_SECRET", "must-not-appear-in-child")
 
-	script := writeFakeScript(t, `
-key_perm=""
-key_content=""
-if [ -n "${ASC_PRIVATE_KEY_PATH:-}" ] && [ -f "$ASC_PRIVATE_KEY_PATH" ]; then
-  key_perm=$(ls -ld "$ASC_PRIVATE_KEY_PATH" | awk '{print $1}')
-  key_content=$(cat "$ASC_PRIVATE_KEY_PATH")
-fi
-printf '{"ambient":"%s","bypass":"%s","strict":"%s","no_prompt":"%s","issuer":"%s","key_id":"%s","key_path":"%s","key_perm":"%s","key_content":"%s"}\n' \
-  "${AMBIENT_LEAK_TEST_SECRET:-}" \
-  "${ASC_BYPASS_KEYCHAIN:-}" \
-  "${ASC_STRICT_AUTH:-}" \
-  "${ASC_NO_PROMPT:-}" \
-  "${ASC_ISSUER_ID:-}" \
-  "${ASC_KEY_ID:-}" \
-  "${ASC_PRIVATE_KEY_PATH:-}" \
-  "$key_perm" \
-  "$key_content"
-`)
-
 	client := ascrunner.New(&ascrunner.Config{
 		AuthMode:   ascrunner.AuthModeAPIKey,
-		AscBinary:  script,
+		AscBinary:  mockASC(t),
 		IssuerID:   "issuer-123",
 		KeyID:      "KEYID12345",
-		PrivateKey: "FAKE-P8-PRIVATE-KEY-CONTENT",
+		PrivateKey: testKey,
 	})
 
-	var got struct {
-		Ambient    string `json:"ambient"`
-		Bypass     string `json:"bypass"`
-		Strict     string `json:"strict"`
-		NoPrompt   string `json:"no_prompt"`
-		Issuer     string `json:"issuer"`
-		KeyID      string `json:"key_id"`
-		KeyPath    string `json:"key_path"`
-		KeyPerm    string `json:"key_perm"`
-		KeyContent string `json:"key_content"`
-	}
-	if err := client.RunJSON(context.Background(), []string{"version"}, &got); err != nil {
+	var got envProbe
+	if err := client.RunJSON(context.Background(), []string{"mock-asc-env"}, &got); err != nil {
 		t.Fatalf("RunJSON failed: %v", err)
 	}
 
-	if got.Ambient != "" {
-		t.Errorf("ambient secret leaked to child env: %q", got.Ambient)
+	if got.Ambient {
+		t.Error("ambient secret leaked to child env")
 	}
 	if got.Bypass != "1" {
 		t.Errorf("ASC_BYPASS_KEYCHAIN = %q, want 1", got.Bypass)
@@ -89,11 +78,11 @@ printf '{"ambient":"%s","bypass":"%s","strict":"%s","no_prompt":"%s","issuer":"%
 	if got.KeyPath == "" {
 		t.Fatal("ASC_PRIVATE_KEY_PATH was empty")
 	}
-	if !strings.HasPrefix(got.KeyPerm, "-rw-------") {
-		t.Errorf("ephemeral key permissions = %q, want prefix -rw-------", got.KeyPerm)
+	if got.KeyMode != 0o600 {
+		t.Errorf("ephemeral key mode = %v, want a regular file with mode 0600", got.KeyMode)
 	}
-	if got.KeyContent != "FAKE-P8-PRIVATE-KEY-CONTENT" {
-		t.Errorf("ephemeral key content = %q, want FAKE-P8-PRIVATE-KEY-CONTENT", got.KeyContent)
+	if !got.KeyMatches {
+		t.Error("ephemeral key did not match the configured test key")
 	}
 	if _, err := os.Stat(got.KeyPath); !os.IsNotExist(err) {
 		t.Errorf("ephemeral key file %q still exists after Run (err=%v)", got.KeyPath, err)
@@ -107,14 +96,9 @@ func TestRunSecretRedaction(t *testing.T) {
 	ckToken := "SUPER-SECRET-CLOUDKIT-TOKEN"
 	webhookSecret := "SUPER-SECRET-WEBHOOK-TOKEN"
 
-	script := writeFakeScript(t, `
-echo "failure leaking $1 $2 $3" >&2
-exit 2
-`)
-
 	client := ascrunner.New(&ascrunner.Config{
 		AuthMode:                ascrunner.AuthModeAPIKey,
-		AscBinary:               script,
+		AscBinary:               mockASC(t),
 		IssuerID:                "issuer-1",
 		KeyID:                   "key-1",
 		PrivateKey:              p8Secret,
@@ -123,11 +107,11 @@ exit 2
 
 	_, err := client.Run(
 		context.Background(),
-		[]string{p8Secret, ckToken, webhookSecret},
+		[]string{"mock-asc-redact", p8Secret, ckToken, webhookSecret},
 		webhookSecret,
 	)
 	if err == nil {
-		t.Fatal("expected error from failing script, got nil")
+		t.Fatal("expected error from failing child, got nil")
 	}
 
 	var cmdErr *ascrunner.CommandError
@@ -140,20 +124,23 @@ exit 2
 
 	for _, secret := range []string{p8Secret, ckToken, webhookSecret} {
 		if strings.Contains(cmdErr.Stderr, secret) {
-			t.Errorf("CommandError.Stderr leaked secret %q: %s", secret, cmdErr.Stderr)
+			t.Error("CommandError.Stderr leaked a test secret")
 		}
 		if strings.Contains(cmdErr.Error(), secret) {
-			t.Errorf("CommandError.Error() leaked secret %q: %s", secret, cmdErr.Error())
+			t.Error("CommandError.Error() leaked a test secret")
 		}
 		for _, arg := range cmdErr.Args {
 			if strings.Contains(arg, secret) {
-				t.Errorf("CommandError.Args leaked secret %q: %v", secret, cmdErr.Args)
+				t.Error("CommandError.Args leaked a test secret")
 			}
 		}
 	}
 
-	if !strings.Contains(cmdErr.Stderr, "[REDACTED]") {
-		t.Errorf("expected [REDACTED] marker in stderr, got %q", cmdErr.Stderr)
+	if cmdErr.Stderr != "failure leaking [REDACTED] [REDACTED] [REDACTED]\n" {
+		t.Error("expected three redacted arguments in stderr")
+	}
+	if !slices.Equal(cmdErr.Args, []string{"mock-asc-redact", "[REDACTED]", "[REDACTED]", "[REDACTED]"}) {
+		t.Error("expected three redacted arguments in CommandError.Args")
 	}
 }
 
@@ -161,15 +148,18 @@ func TestRunTypedErrorWrapping(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
+		command string
 		stderr  string
 		wantErr error
 	}{
 		"404 not found": {
-			stderr:  "HTTP 404 Not Found: resource missing",
+			command: "mock-asc-missing",
+			stderr:  missingDiagnostic,
 			wantErr: ascrunner.ErrNotFound,
 		},
 		"web session expired": {
-			stderr:  "Error: session expired, please run asc web auth login",
+			command: "mock-asc-login",
+			stderr:  expiredDiagnostic,
 			wantErr: ascrunner.ErrWebSessionExpired,
 		},
 	}
@@ -178,13 +168,12 @@ func TestRunTypedErrorWrapping(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			script := writeFakeScript(t, "echo '"+tc.stderr+"' >&2\nexit 1")
 			client := ascrunner.New(&ascrunner.Config{
 				AuthMode:  ascrunner.AuthModeAPIKey,
-				AscBinary: script,
+				AscBinary: mockASC(t),
 			})
 
-			_, err := client.Run(context.Background(), []string{"test"})
+			_, err := client.Run(context.Background(), []string{tc.command})
 			if err == nil {
 				t.Fatal("expected error, got nil")
 			}
@@ -193,7 +182,10 @@ func TestRunTypedErrorWrapping(t *testing.T) {
 			}
 			var cmdErr *ascrunner.CommandError
 			if !errors.As(err, &cmdErr) {
-				t.Errorf("expected wrapped *CommandError, got %v", err)
+				t.Fatalf("expected wrapped *CommandError, got %v", err)
+			}
+			if cmdErr.ExitCode != 1 || cmdErr.Stderr != tc.stderr+"\n" {
+				t.Errorf("exit %d, stderr %q, want exit 1, stderr %q", cmdErr.ExitCode, cmdErr.Stderr, tc.stderr+"\n")
 			}
 		})
 	}
@@ -225,10 +217,9 @@ func TestCheckWebSession(t *testing.T) {
 	t.Run("authenticated true succeeds", func(t *testing.T) {
 		t.Parallel()
 
-		script := writeFakeScript(t, `echo '{"authenticated":true}'`)
 		client := ascrunner.New(&ascrunner.Config{
 			AuthMode:  ascrunner.AuthModeWebSession,
-			AscBinary: script,
+			AscBinary: mockASC(t),
 			AppleID:   "dev@example.com",
 		})
 
@@ -240,11 +231,10 @@ func TestCheckWebSession(t *testing.T) {
 	t.Run("authenticated false fails with ErrWebSessionExpired", func(t *testing.T) {
 		t.Parallel()
 
-		script := writeFakeScript(t, `echo '{"authenticated":false}'`)
 		client := ascrunner.New(&ascrunner.Config{
 			AuthMode:  ascrunner.AuthModeWebSession,
-			AscBinary: script,
-			AppleID:   "dev@example.com",
+			AscBinary: mockASC(t),
+			AppleID:   "expired@example.com",
 		})
 
 		err := client.CheckWebSession(context.Background())
@@ -254,16 +244,22 @@ func TestCheckWebSession(t *testing.T) {
 		if !errors.Is(err, ascrunner.ErrWebSessionExpired) {
 			t.Errorf("CheckWebSession() error = %v, want ErrWebSessionExpired", err)
 		}
+		// A failed subprocess is also wrapped with ErrWebSessionExpired.
+		if !strings.Contains(err.Error(), "run `asc web auth login") {
+			t.Errorf("expected unauthenticated status, got %v", err)
+		}
 	})
 
 	t.Run("wrong auth mode fails", func(t *testing.T) {
 		t.Parallel()
 
 		client := ascrunner.New(&ascrunner.Config{
-			AuthMode: ascrunner.AuthModeAPIKey,
+			AuthMode:  ascrunner.AuthModeAPIKey,
+			AscBinary: mockASC(t),
 		})
-		if err := client.CheckWebSession(context.Background()); err == nil {
-			t.Fatal("CheckWebSession() in api_key mode expected error, got nil")
+		err := client.CheckWebSession(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "api_key") || !strings.Contains(err.Error(), "web_session") {
+			t.Errorf("expected auth mode mismatch, got %v", err)
 		}
 	})
 }
@@ -274,49 +270,106 @@ type payloadProbe struct {
 	Payload string      `json:"payload"`
 }
 
-// Reuse the compiled test binary. The payload is the only file the test
-// needs to stage, and the child must observe it before the runner cleans up.
+// Reuse the compiled test binary so each child sees the runner's actual
+// arguments, allowlisted environment and staged files before cleanup.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == "mock-asc-payload" {
-		if len(os.Args) != 4 || os.Args[2] != "--file" {
-			os.Exit(2)
-		}
-		if err := reportPayload(os.Args[3]); err != nil {
-			_, _ = fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		os.Exit(0)
+	if len(os.Args) > 1 && (strings.HasPrefix(os.Args[1], "mock-asc-") || os.Args[1] == "web") {
+		os.Exit(runMockASC(os.Args[1:]))
 	}
 	os.Exit(m.Run())
 }
 
-func reportPayload(path string) error {
-	info, err := os.Lstat(path)
+func runMockASC(args []string) int {
+	var err error
+	switch args[0] {
+	case "mock-asc-env":
+		err = reportEnv()
+	case "mock-asc-payload":
+		if len(args) != 3 || args[1] != "--file" {
+			return 2
+		}
+		err = reportPayload(args[2])
+	case "mock-asc-redact":
+		_, _ = fmt.Fprintln(os.Stderr, "failure leaking", strings.Join(args[1:], " "))
+		return 2
+	case "mock-asc-missing":
+		_, _ = fmt.Fprintln(os.Stderr, missingDiagnostic)
+		return 1
+	case "mock-asc-login":
+		_, _ = fmt.Fprintln(os.Stderr, expiredDiagnostic)
+		return 1
+	case "web":
+		err = reportWebSession(args)
+	default:
+		return 2
+	}
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+func reportWebSession(args []string) error {
+	id := os.Getenv("ASC_WEB_APPLE_ID")
+	if !slices.Equal(args, []string{"web", "auth", "status", "--output", "json", "--apple-id", id}) {
+		return errors.New("unexpected web status arguments")
+	}
+	if os.Getenv("ASC_NO_PROMPT") != "1" || (id != "dev@example.com" && id != "expired@example.com") {
+		return errors.New("unexpected web session environment")
+	}
+	return json.NewEncoder(os.Stdout).Encode(map[string]bool{"authenticated": id == "dev@example.com"})
+}
+
+func reportEnv() error {
+	key, err := probeFile(os.Getenv("ASC_PRIVATE_KEY_PATH"))
 	if err != nil {
 		return err
+	}
+	_, ambient := os.LookupEnv("AMBIENT_LEAK_TEST_SECRET")
+	return json.NewEncoder(os.Stdout).Encode(envProbe{
+		Ambient:    ambient,
+		Bypass:     os.Getenv("ASC_BYPASS_KEYCHAIN"),
+		Strict:     os.Getenv("ASC_STRICT_AUTH"),
+		NoPrompt:   os.Getenv("ASC_NO_PROMPT"),
+		Issuer:     os.Getenv("ASC_ISSUER_ID"),
+		KeyID:      os.Getenv("ASC_KEY_ID"),
+		KeyPath:    key.Path,
+		KeyMode:    key.Mode,
+		KeyMatches: key.Payload == testKey,
+	})
+}
+
+func reportPayload(path string) error {
+	payload, err := probeFile(path)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(payload)
+}
+
+func probeFile(path string) (payloadProbe, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return payloadProbe{}, err
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return payloadProbe{}, err
 	}
-	return json.NewEncoder(os.Stdout).Encode(payloadProbe{Path: path, Mode: info.Mode(), Payload: string(content)})
+	return payloadProbe{Path: path, Mode: info.Mode(), Payload: string(content)}, nil
 }
 
 func TestRunWithPayloadFile(t *testing.T) {
 	t.Parallel()
 
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	client := ascrunner.New(&ascrunner.Config{
 		AuthMode:  ascrunner.AuthModeAPIKey,
-		AscBinary: exe,
+		AscBinary: mockASC(t),
 	})
 
 	var out payloadProbe
-	err = client.RunWithPayloadFile(
+	err := client.RunWithPayloadFile(
 		context.Background(),
 		[]string{"mock-asc-payload", "--file", "__PAYLOAD__"},
 		"__PAYLOAD__",
