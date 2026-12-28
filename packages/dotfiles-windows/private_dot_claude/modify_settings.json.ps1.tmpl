@@ -2,4 +2,4 @@
 {{- $mergedSet := mergeOverwrite (deepCopy $prefs.claude.json.set) $prefs.claude.json.windowsSet -}}
 {{- $exe := printf "%s/.local/bin/agent-statusline.exe" (replace "\\" "/" .chezmoi.destDir) -}}
 {{- $_ := set $mergedSet.statusLine "command" (printf "%s claude" (quote $exe)) -}}
-{{- template "modify-json.ps1.tmpl" (dict "set" $mergedSet "remove" $prefs.claude.json.remove) -}}
+{{- template "modify-json.ps1.tmpl" (dict "set" $mergedSet "remove" $prefs.claude.json.remove "legacyHerdr" ".claude\\hooks") -}}

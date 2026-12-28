@@ -18,6 +18,7 @@ export default recommended({
     "!private_dot_config/herdr-app/mods/my-takeover/bulk.js",
     "!private_dot_config/herdr-app/mods/my-takeover/bulk-ui.js",
     "!private_dot_config/herdr-app/mods/my-takeover/bulk-sessions.js",
+    "!private_dot_config/herdr-app/mods/my-worktree/worker.js",
   ],
   overrides: [
     {

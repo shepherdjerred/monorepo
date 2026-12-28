@@ -34,7 +34,7 @@
     },
     "packages/dotfiles/private_dot_config/herdr-app/mods/my-takeover/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js": {
       "clones": 12,
-      "tokens": 1985
+      "tokens": 1963
     },
     "packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js|packages/dotfiles/private_dot_config/herdr-app/mods/my-worktree/main.js": {
       "clones": 2,

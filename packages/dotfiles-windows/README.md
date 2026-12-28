@@ -121,8 +121,10 @@ In a kept Herdr terminal, supported interactive PowerShell wrappers start
 `toolkit agent resume-report` in the same console. A registered conversation
 reopens through the profile with `AGENT_SAFE=1` preserved when it was set
 at launch. The existing process must finish and be relaunched through the
-profile before it can register. Claude's SessionStart identity hook records
-the conversation locally for Toolkit's resume reporter. Check `resume.words`
+profile before it can register. Claude and Codex use Toolkit's local
+SessionStart hook to record the conversation for the resume reporter.
+The old Herdr multiplexer hook is retired. An empty group in Codex's
+`hooks.json` preserves the positions of already trusted hooks. Check `resume.words`
 in `%LOCALAPPDATA%\herdr-core\default\terminals.json` and the reporter log in
 `~/.local/state/agent-resume/<terminal>.log`.
 
@@ -211,7 +213,9 @@ same-machine provider takeover and cross-machine session migration via
 **Move to machine…** or the `Alt+D` `Machine` pill, guarded by a clean, pushed
 `origin` git preflight) run the shared workers `~/bin/herdr-new-worktree.ts`
 and `~/bin/herdr-takeover.ts`, symlinks into `../dotfiles/bin/` that need `bun`
-on PATH.
+on PATH. In New worktree, you can type while Git and agent discovery run.
+Start agent closes the dialog once Bun starts the detached worker. If the
+launcher fails, the dialog keeps your draft so you can retry.
 The first naming call asks 1Password to approve reading the OpenAI key; a
 failure posts a Windows toast. See
 [New worktree dialog](../dotfiles/README.md#new-worktree-dialog) and

@@ -7,6 +7,7 @@
 // background. A given { branch } skips naming and runs here.
 
 import { View, div, svg } from "gpui-kit";
+import { launchWorker } from "./worker.js";
 import {
   v_flex,
   h_flex,
@@ -162,6 +163,10 @@ const SHELL = {
   provider: null,
   displayName: "Shell",
 };
+
+// Copies of this mod share a module, even after a dialog closes. Reuse the
+// local Windows picker while knownAgents asks PowerShell for a fresh list.
+let windowsAgents;
 
 function providerIcon(e, t, faded) {
   const color = faded ? t.dim : t.muted;
@@ -370,21 +375,26 @@ async function submodules(top, on) {
 // The repo a folder belongs to: its main checkout and name, and whether
 // the folder is itself a linked worktree. null outside git.
 async function repoOf(folder, on) {
-  const top = await git(folder, ["rev-parse", "--show-toplevel"], on);
-  const common = await git(
+  const result = await git(
     folder,
-    ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir",
+    ],
     on,
   );
-  if (!top.ok || !common.ok) return null;
-  const main = common.out.endsWith("/.git")
-    ? common.out.slice(0, -5)
-    : common.out;
+  if (!result.ok) return null;
+  const [top, common, extra] = result.out.split(/\r?\n/);
+  if (!top || !common || extra !== undefined)
+    throw new Error("Unexpected Git checkout paths.");
+  const main = common.endsWith("/.git") ? common.slice(0, -5) : common;
   return {
-    top: top.out,
+    top,
     main,
     name: main.split("/").pop(),
-    linked: main !== top.out,
+    linked: main !== top,
   };
 }
 
@@ -437,7 +447,7 @@ export default class Worktree extends View {
         );
     if (props()?.action !== "remove") {
       this.input.focus();
-      cx.timer.after(600, () => this.input.focus());
+      if (!checking()) cx.timer.after(600, () => this.input.focus());
     }
     this.busy = false;
     this.error = "";
@@ -453,6 +463,11 @@ export default class Worktree extends View {
     // Windows agents start through the PowerShell profile.
     this.windowsTarget = !this.on && window()?.platform === "windows";
     if (checking()) return;
+    if (this.picking) {
+      if (this.windowsTarget && windowsAgents)
+        this.showAgents(windowsAgents, cx);
+      cx.spawn(async (cx) => this.loadAgents(cx));
+    }
     cx.spawn(async (cx) => {
       try {
         if (this.on) {
@@ -474,7 +489,6 @@ export default class Worktree extends View {
             throw new Error("Could not find the remote home folder.");
           this.userHome = result.stdout.trim().replace(/\\/g, "/");
         }
-        if (this.picking) cx.spawn(async (cx) => this.loadAgents(cx));
         this.folder = props()?.folder || place(this.space()) || this.userHome;
         // The repo is set last: Enter does nothing until the warnings it consents to are known.
         const repo = await repoOf(this.folder, this.on);
@@ -524,23 +538,19 @@ export default class Worktree extends View {
           unranked: true,
         });
       }
-      this.agents = {
+      const agents = {
         choices: [...installed, SHELL],
         ranked: 0,
         other: 0,
         unavailable: 0,
         unranked: true,
       };
-      const retryReq = props()?.retry?.request;
-      if (retryReq && this.agents?.choices?.length) {
-        const idx = this.agents.choices.findIndex(
-          (c) => (c.provider ?? null) === (retryReq.provider ?? null),
-        );
-        if (idx >= 0) this.pick = idx;
-      }
-      this.refreshPlaceholder();
-      this.loadCatalog(this.provider(), cx);
+      if (this.windowsTarget && !this.on) windowsAgents = agents;
+      this.showAgents(agents, cx);
     } catch (error) {
+      if (this.windowsTarget && !this.on) windowsAgents = undefined;
+      this.pick = this.agents ? -1 : 0;
+      this.choosing = null;
       this.agents = {
         choices: [SHELL],
         ranked: 0,
@@ -551,6 +561,24 @@ export default class Worktree extends View {
       };
     }
     cx.notify();
+  }
+
+  showAgents(agents, cx) {
+    // Never switch a pick (including Shell) when the fresh list reorders.
+    const selected =
+      this.agents && this.pick >= 0
+        ? this.provider()
+        : props()?.retry?.request?.provider;
+    this.agents = agents;
+    this.pick =
+      selected === undefined
+        ? 0
+        : agents.choices.findIndex((c) => c.provider === selected);
+    if (this.pick < 0) {
+      this.choosing = null;
+    }
+    this.refreshPlaceholder();
+    this.loadCatalog(this.provider(), cx);
   }
 
   space() {
@@ -808,6 +836,7 @@ export default class Worktree extends View {
         ? "Type a first message."
         : "Describe the worktree to name its branch and space.";
     if (this.picking && !this.agents) return "Still finding installed agents.";
+    if (this.picking && this.pick < 0) return "Choose an agent or Shell.";
     const provider = this.provider();
     let args = [];
     let safe = false;
@@ -857,53 +886,18 @@ export default class Worktree extends View {
     return this.startWorker(request, localPngs);
   }
 
-  // Starts the detached worker on a request; "" once it runs.
   async startWorker(request, localPngs = new Set()) {
-    // The dialog closes now and its tasks with it; a process it started keeps
-    // running. Results: ~/.local/state/herdr-worktree/events.jsonl, the unified
-    // log (macOS), and a notification when it fails.
-    if (window()?.platform === "windows") {
-      // ProcessStartInfo with UseShellExecute = $false and CreateNoWindow = $true
-      // starts bun without opening a Windows Terminal / conhost window.
-      // Pass the request via environment variable to avoid quoting JSON in Arguments.
-      const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
-      // Closing the overlay can cancel this await while the child keeps
-      // running. Protect local inputs before handing them to the worker.
-      this.launchedPngs = localPngs;
-      let result;
-      try {
-        result = await exec("powershell.exe", [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          [
-            `$env:HERDR_WORKTREE_REQUEST = ${quoted(JSON.stringify(request))}`,
-            `$psi = New-Object System.Diagnostics.ProcessStartInfo`,
-            `$psi.FileName = 'bun'`,
-            `$psi.Arguments = ${quoted(`"${home()}/bin/herdr-new-worktree.ts" --request-env`)}`,
-            `$psi.WorkingDirectory = ${quoted(home())}`,
-            `$psi.UseShellExecute = $false`,
-            `$psi.CreateNoWindow = $true`,
-            `[System.Diagnostics.Process]::Start($psi) | Out-Null`,
-          ].join("; "),
-        ]);
-      } finally {
-        if (result?.code !== 0) this.launchedPngs = null;
-      }
-      return result.code === 0
-        ? ""
-        : result.stderr.trim() || "Could not start the worktree worker.";
-    } else {
-      const result = await exec("sh", [
-        "-c",
-        'test -x "$0" || exit 1; nohup "$0" "$1" >/dev/null 2>&1 &',
-        `${home()}/bin/herdr-new-worktree`,
-        JSON.stringify(request),
-      ]);
-      return result.code === 0
-        ? ""
-        : result.stderr.trim() || "Could not start the worktree worker.";
+    // Closing the dialog cancels this await. Keep handed-off screenshots.
+    this.launchedPngs = localPngs;
+    let result;
+    try {
+      result = await launchWorker(exec, home(), window()?.platform, request);
+    } finally {
+      if (result?.code !== 0) this.launchedPngs = null;
     }
+    return result.code === 0
+      ? ""
+      : result.stderr.trim() || "Could not start the worktree worker.";
   }
 
   // The agent's model list, cached, then refreshed once per window.
@@ -1265,7 +1259,7 @@ export default class Worktree extends View {
   // The agent list under the branch name: brim's sections, the pick highlighted.
   renderAgents(t) {
     const a = this.agents;
-    if (!a) return div().text_color(t.dim).child("Finding agents…");
+    if (!a) return div().flex_1().text_color(t.dim).child("Finding agents…");
     const now = Date.now();
     const cards = shared("gateway.quotas");
     const suggested = suggestAgent(a.choices, cards, now);
@@ -1344,7 +1338,11 @@ export default class Worktree extends View {
         rows.push(div().flex_none().mx(10).my(4).h(1).bg(t.border));
       rows.push(row(e, i));
     });
-    if (a.error)
+    const warning =
+      a.error ||
+      (this.pick < 0 &&
+        "Selected agent is no longer installed. Choose another.");
+    if (warning)
       rows.push(
         div()
           .flex_none()
@@ -1352,7 +1350,7 @@ export default class Worktree extends View {
           .py(4)
           .text_size(11.5)
           .text_color(t.blocked)
-          .child(`Agents: ${a.error}`),
+          .child(`Agents: ${warning}`),
       );
     return div()
       .relative()
@@ -1587,7 +1585,7 @@ export default class Worktree extends View {
       : `New worktree${r ? ` of ${r.name}` : ""}`;
     const detail =
       r === undefined
-        ? "…"
+        ? "Checking repository…"
         : r === null
           ? `${this.folder ? tilde(this.folder, this.userHome) : "This folder"} is not in a git repository.`
           : remove
@@ -1602,6 +1600,7 @@ export default class Worktree extends View {
                   : `A new space on a checkout in ${tilde(ROOT(this.userHome), this.userHome)}/${r.name}/, on a new branch from here. The branch and space are named from your description.`
               : `A new space on a checkout in ${tilde(ROOT(this.userHome), this.userHome)}/${r.name}/. A branch that exists is checked out; a new one starts from here.`;
     const blocked = !r || (remove && !r.linked);
+    const showForm = !remove && r !== null;
     const hint = this.busy
       ? "working…"
       : blocked
@@ -1682,7 +1681,7 @@ export default class Worktree extends View {
             ),
         ),
       )
-      .when(!remove && !blocked && this.messaging, (el) =>
+      .when(showForm && this.messaging, (el) =>
         el.child(
           Textarea.new(this.input)
             .token(({ token, line_height, selected }) => {
@@ -1707,7 +1706,7 @@ export default class Worktree extends View {
             .text_color(t.foreground),
         ),
       )
-      .when(!remove && !blocked && !this.messaging, (el) =>
+      .when(showForm && !this.messaging, (el) =>
         el.child(
           Input.new(this.input)
             .h(32)
@@ -1720,19 +1719,19 @@ export default class Worktree extends View {
             .text_color(t.foreground),
         ),
       )
-      .when((this.picking || this.messaging) && !blocked && !remove, (el) =>
+      .when((this.picking || this.messaging) && showForm, (el) =>
         el.child(this.renderChoices(t)),
       )
       .when(Boolean(this.error), (el) =>
         el.child(div().text_color(t.blocked).child(this.error)),
       )
-      .when(this.picking && !blocked && Boolean(this.choosing), (el) =>
+      .when(this.picking && showForm && Boolean(this.choosing), (el) =>
         el.child(this.renderOptions(t)),
       )
-      .when(this.picking && !blocked && !this.choosing, (el) =>
+      .when(this.picking && showForm && !this.choosing, (el) =>
         el.child(this.renderAgents(t)),
       )
-      .when(!(this.picking && !blocked), (el) => el.child(div().flex_1()))
+      .when(!(this.picking && showForm), (el) => el.child(div().flex_1()))
       .child(
         h_flex()
           .items_center()

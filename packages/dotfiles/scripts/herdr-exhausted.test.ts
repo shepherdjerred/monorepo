@@ -494,6 +494,10 @@ async function runWindowsWorktree(script: string): Promise<unknown> {
     const rawMain = await Bun.file(
       path.join(modsDir, "my-worktree/main.js"),
     ).text();
+    await Bun.write(
+      path.join(tempDir, "worker.js"),
+      Bun.file(path.join(modsDir, "my-worktree/worker.js")),
+    );
     await Bun.write(path.join(tempDir, "agents.js"), agentsSource);
     await Bun.write(
       path.join(tempDir, "gpui-kit.js"),
@@ -528,7 +532,8 @@ async function runWindowsWorktree(script: string): Promise<unknown> {
         "export const setBrimReply = (reply) => { brimReply = reply; };",
         "export const run = () => null;",
         "export const props = () => ({ action: 'new', space: 'sp1' });",
-        "export const closeOverlay = () => null;",
+        "export let dismissed = false;",
+        "export const closeOverlay = () => { dismissed = true; };",
         "export const theme = () => ({});",
         "export const spaces = () => [{ id: 'sp1', name: 'monorepo', folder: 'C:/Users/Jerred/Git/monorepo', machine: null, tabs: [] }];",
         "export const panes = () => [];",
@@ -536,9 +541,10 @@ async function runWindowsWorktree(script: string): Promise<unknown> {
         "export const setExec = (fn) => { exec = fn; };",
         "export const readTextFile = () => Promise.resolve(null);",
         "export const home = () => 'C:/Users/Jerred';",
-        `export const knownAgents = () => Promise.resolve(${JSON.stringify(WINDOWS_KNOWN_AGENTS)});`,
+        `export let knownAgents = () => Promise.resolve(${JSON.stringify(WINDOWS_KNOWN_AGENTS)});`,
+        "export const runDiscovery = (fn) => { knownAgents = fn; checking = () => false; };",
         "export const window = () => ({ platform: 'windows' });",
-        "export const checking = () => true;",
+        "export let checking = () => true;",
       ].join("\n"),
     );
     await Bun.write(
@@ -604,6 +610,110 @@ test("my-worktree lists installed agents including antigravity and muse", async 
   ]);
 });
 
+test("Windows worktree refresh keeps the highlighted provider while Git and agent discovery run", async () => {
+  const result = await runWindowsWorktree(String.raw`
+    import { runDiscovery, dismissed } from './herdr.js';
+    const previous = new Worktree();
+    previous.init({}, cx);
+    await previous.loadAgents(cx);
+
+    const pending = [];
+    cx.spawn = (fn) => pending.push(fn(cx));
+    let resolveAgents;
+    runDiscovery(() => new Promise((resolve) => { resolveAgents = resolve; }));
+    export const git = [], launches = [];
+    setExec(async (command, args, options) => {
+      if (command === 'git') {
+        git.push(args);
+        return { code: 0, stdout: 'C:/tree\r\nC:/main/.git\r\n' };
+      }
+      launches.push([command, args.at(-2), JSON.parse(args.at(-1)), options.cwd]);
+      return launches.length === 1 ? { code: 1, stderr: 'spawn failed' } : { code: 0 };
+    });
+    const view = new Worktree();
+    view.init({}, cx);
+    view.pick = 1;
+    export const cached = view.provider();
+    view.text = 'First message';
+    view.go(cx);
+    export const blocked = launches.length === 0 && !dismissed;
+    resolveAgents([{key:'codex', name:'Codex', installed:true}]);
+    await Promise.all(pending);
+    await view.work(cx);
+    export const failed = [view.error, dismissed];
+    await view.work(cx);
+    export const retried = [view.error, dismissed];
+  `);
+  expect(result).toMatchObject({
+    cached: "codex",
+    blocked: true,
+    git: [
+      [
+        "rev-parse",
+        "--path-format=absolute",
+        "--show-toplevel",
+        "--git-common-dir",
+      ],
+    ],
+    failed: ["spawn failed", false],
+    retried: ["", true],
+    launches: Array.from({ length: 2 }, () => [
+      "bun",
+      "C:/Users/Jerred/bin/herdr-new-worktree.ts",
+      {
+        provider: "codex",
+        launcher: "profile",
+        repoMain: "C:/main",
+        repoTop: "C:/tree",
+      },
+      "C:/Users/Jerred",
+    ]),
+  });
+});
+
+test("Windows worktree handoff detaches the worker and closes Herdr's pipes", async () => {
+  const result = await runWindowsWorktree(`
+    const view = new Worktree();
+    view.init({}, cx);
+    export let launch, unreferenced = false;
+    const request = { message: 'Test "quoted" message', launcher: 'profile' };
+    setExec(async (cmd, args) => {
+      if (cmd !== 'bun' || args[0] !== '-e' || args[2] !== '--') throw Error('Unexpected launcher');
+      // Exercise the inline launcher with an isolated Bun API instead of starting an agent.
+      const source = 'export async function launch(Bun) {' + args[1] + '}';
+      const launcher = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+      await launcher.launch({
+        argv: [process.execPath, ...args.slice(3)],
+        file: () => ({ exists: () => true }),
+        spawn(argv, { env, ...options }) {
+          launch = { argv, request: JSON.parse(env.HERDR_WORKTREE_REQUEST), options };
+          return { unref() { unreferenced = true; } };
+        },
+      });
+      return { code: 0 };
+    });
+    await view.startWorker(request);
+  `);
+  expect(result).toMatchObject({
+    unreferenced: true,
+    launch: {
+      argv: [
+        process.execPath,
+        "C:/Users/Jerred/bin/herdr-new-worktree.ts",
+        "--request-env",
+      ],
+      request: { message: 'Test "quoted" message', launcher: "profile" },
+      options: {
+        detached: true,
+        windowsHide: true,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      },
+    },
+  });
+});
+
 test("Windows first-message paste keeps live image tokens through Enter and sends only those images", async () => {
   const result = await runWindowsWorktree(String.raw`
     const view = new Worktree();
@@ -617,14 +727,13 @@ test("Windows first-message paste keeps live image tokens through Enter and send
     setExec(async (command, args, options) => {
       if (command === 'bun' && args.length === 2)
         return { code: 0, stdout: files[0] || 'C:/Temp Dir/empty.png' };
-      if (command === 'bun') copies.push(args.slice(-3));
+      if (command === 'bun' && args[1].includes('HERDR_WORKTREE_REQUEST'))
+        requests.push(JSON.parse(args.at(-1)));
+      else if (command === 'bun') copies.push(args.slice(-3));
       else if (args.includes('-STA')) {
         if (options.on) throw Error('Clipboard read was not local');
         return { code: 0, stdout: files.shift() ? 'saved' : '' };
-      } else {
-        const payload = args.at(-1).split(" = '")[1].split("'; $psi = ")[0];
-        requests.push(JSON.parse(payload.replaceAll("''", "'")));
-      }
+      } else throw Error('Unexpected launch command');
       return { code: 0, stdout: '' };
     });
     let pending;
@@ -708,7 +817,7 @@ test("closing a Windows draft cleans abandoned snips and protects only local wor
           if (action === 'during-capture') await view.close();
           return { code: 0, stdout: 'saved' };
         }
-        if (command === 'powershell.exe')
+        if (command === 'bun' && args[1].includes('HERDR_WORKTREE_REQUEST'))
           return { code: action === 'failed' ? 1 : 0, stderr: 'failed' };
         if (args[1].includes('spawnSync')) return { code: 0, stdout: '' };
         // Exercise the real reservation and cleanup helpers inside the fixture.

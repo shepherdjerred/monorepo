@@ -56,6 +56,7 @@ export function toolkitVersionOutput(
 }
 
 export type StalenessWarningOptions = {
+  readonly args?: readonly string[];
   readonly stamp?: ToolkitBuildStamp | null | undefined;
   readonly cwd?: string | undefined;
   readonly runGit?: GitSyncRunner | undefined;
@@ -113,13 +114,26 @@ function refLagsInstalledStamp(
   );
 }
 
+// Even probing the checkout can exhaust the SessionStart deadline on Windows.
+function skipStalenessCheck(
+  env: Record<string, string | undefined>,
+  [command, subcommand, action]: readonly string[] = [],
+): boolean {
+  return (
+    env["TOOLKIT_NO_STALE_WARNING"] === "1" ||
+    (command === "agent" &&
+      (subcommand === "identity-hook" || subcommand === "resume-report")) ||
+    (command === "llm" && subcommand === "proxy" && action === "env")
+  );
+}
+
 export function warnIfInstalledBinaryStale(
   env: Record<string, string | undefined> = Bun.env,
   options: StalenessWarningOptions = {},
 ): void {
   const stamp =
     options.stamp === undefined ? embeddedToolkitBuildStamp() : options.stamp;
-  if (stamp === null || env["TOOLKIT_NO_STALE_WARNING"] === "1") {
+  if (stamp === null || skipStalenessCheck(env, options.args)) {
     return;
   }
   const runGit = options.runGit ?? defaultGitSyncRunner;
