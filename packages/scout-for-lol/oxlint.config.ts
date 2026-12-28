@@ -1,4 +1,5 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
+import { scoutDataLintOverrides } from "./oxlint-data-overrides.ts";
 
 /**
  * Node built-ins the repo bans outright. Shared so the per-package overrides
@@ -323,5 +324,6 @@ export default recommended({
       files: ["packages/backend/scripts/s3/scout-client-fixtures.ts"],
       rules: { "sonarjs/cognitive-complexity": "off" },
     },
+    ...scoutDataLintOverrides,
   ],
 });
