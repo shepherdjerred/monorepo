@@ -49,14 +49,24 @@ const DATE_PATTERN =
   /^(?<year>\d{4})-(?<month>0[1-9]|1[0-2])-(?<day>0[1-9]|[12]\d|3[01])$/;
 const MS_PER_DAY = 86_400_000;
 
-function parseIsoDateToUtcMs(isoDate: string): number {
+function parseIsoDateParts(isoDate: string): {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+} {
   const match = DATE_PATTERN.exec(isoDate);
   if (match?.groups === undefined) {
     throw new RangeError(`Invalid ISO date (YYYY-MM-DD): "${isoDate}"`);
   }
-  const year = Number(match.groups["year"]);
-  const month = Number(match.groups["month"]);
-  const day = Number(match.groups["day"]);
+  return {
+    year: Number(match.groups["year"]),
+    month: Number(match.groups["month"]),
+    day: Number(match.groups["day"]),
+  };
+}
+
+function parseIsoDateToUtcMs(isoDate: string): number {
+  const { year, month, day } = parseIsoDateParts(isoDate);
   return Date.UTC(year, month - 1, day);
 }
 
@@ -79,13 +89,7 @@ export function addCadenceToDate(
   isoDate: string,
   cadence: RecurringCadence,
 ): string {
-  const match = DATE_PATTERN.exec(isoDate);
-  if (match?.groups === undefined) {
-    throw new RangeError(`Invalid ISO date (YYYY-MM-DD): "${isoDate}"`);
-  }
-  const year = Number(match.groups["year"]);
-  const month = Number(match.groups["month"]);
-  const day = Number(match.groups["day"]);
+  const { year, month, day } = parseIsoDateParts(isoDate);
 
   if (cadence === "weekly") {
     return formatUtcMsToIsoDate(Date.UTC(year, month - 1, day + 7));

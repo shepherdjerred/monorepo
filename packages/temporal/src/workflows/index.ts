@@ -254,11 +254,9 @@ export const { runScoutTipRefresh, runScoutTipPatch } = { ...scoutTipRefresh };
 export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
   return _runLlmCatalogRefresh();
 }
-
 export async function runHomelabCrdImportsRefresh(): Promise<HomelabCrdImportsRefreshResult> {
   return _runHomelabCrdImportsRefresh();
 }
-
 export async function runPokeemeraldDataRefresh(): Promise<PokeemeraldDataRefreshResult> {
   return _runPokeemeraldDataRefresh();
 }

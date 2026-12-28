@@ -191,51 +191,46 @@ export class ConnectorError extends Error {
   }
 }
 
+type BaseConnectorErrorParams = {
+  readonly adapterKey: string;
+  readonly message: string;
+  readonly endpoint?: string | undefined;
+  readonly httpStatus?: number | undefined;
+};
+
+function buildBaseConnectorErrorDetail(params: BaseConnectorErrorParams) {
+  return {
+    adapterKey: params.adapterKey,
+    message: params.message,
+    ...(params.endpoint === undefined ? {} : { endpoint: params.endpoint }),
+    ...(params.httpStatus === undefined
+      ? {}
+      : { httpStatus: params.httpStatus }),
+    detectedAt: new Date().toISOString(),
+  };
+}
+
 export class ConnectorDriftError extends ConnectorError {
   constructor(
     kind: "schema_drift",
-    params: {
-      readonly adapterKey: string;
-      readonly message: string;
-      readonly endpoint?: string | undefined;
-      readonly httpStatus?: number | undefined;
+    params: BaseConnectorErrorParams & {
       readonly issues?: readonly string[] | undefined;
     },
   ) {
     super({
       kind,
-      adapterKey: params.adapterKey,
-      message: params.message,
-      ...(params.endpoint === undefined ? {} : { endpoint: params.endpoint }),
-      ...(params.httpStatus === undefined
-        ? {}
-        : { httpStatus: params.httpStatus }),
+      ...buildBaseConnectorErrorDetail(params),
       ...(params.issues === undefined ? {} : { issues: [...params.issues] }),
-      detectedAt: new Date().toISOString(),
     });
     this.name = "ConnectorDriftError";
   }
 }
 
 export class ConnectorAuthError extends ConnectorError {
-  constructor(
-    kind: "needs_auth",
-    params: {
-      readonly adapterKey: string;
-      readonly message: string;
-      readonly endpoint?: string | undefined;
-      readonly httpStatus?: number | undefined;
-    },
-  ) {
+  constructor(kind: "needs_auth", params: BaseConnectorErrorParams) {
     super({
       kind,
-      adapterKey: params.adapterKey,
-      message: params.message,
-      ...(params.endpoint === undefined ? {} : { endpoint: params.endpoint }),
-      ...(params.httpStatus === undefined
-        ? {}
-        : { httpStatus: params.httpStatus }),
-      detectedAt: new Date().toISOString(),
+      ...buildBaseConnectorErrorDetail(params),
     });
     this.name = "ConnectorAuthError";
   }
@@ -244,26 +239,16 @@ export class ConnectorAuthError extends ConnectorError {
 export class ConnectorRateLimitError extends ConnectorError {
   constructor(
     kind: "rate_limited",
-    params: {
-      readonly adapterKey: string;
-      readonly message: string;
-      readonly endpoint?: string | undefined;
-      readonly httpStatus?: number | undefined;
+    params: BaseConnectorErrorParams & {
       readonly retryAfterSeconds?: number | undefined;
     },
   ) {
     super({
       kind,
-      adapterKey: params.adapterKey,
-      message: params.message,
-      ...(params.endpoint === undefined ? {} : { endpoint: params.endpoint }),
-      ...(params.httpStatus === undefined
-        ? {}
-        : { httpStatus: params.httpStatus }),
+      ...buildBaseConnectorErrorDetail(params),
       ...(params.retryAfterSeconds === undefined
         ? {}
         : { retryAfterSeconds: params.retryAfterSeconds }),
-      detectedAt: new Date().toISOString(),
     });
     this.name = "ConnectorRateLimitError";
   }

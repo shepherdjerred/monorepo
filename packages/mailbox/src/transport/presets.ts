@@ -18,6 +18,25 @@ export type MailboxAccountPreset = {
   readonly watchedFolders: readonly WatchedFolderConfig[];
 };
 
+function createOutlookLivePreset(emailAddress: string): MailboxAccountPreset {
+  return {
+    emailAddress,
+    displayName: `Outlook Live (${emailAddress})`,
+    provider: "outlook_live",
+    imapHost: "outlook.office365.com",
+    imapPort: 993,
+    authMode: "xoauth2",
+    transportKey: "imap_idle",
+    fallbackTransportKey: "ms_graph",
+    defaultQuarantineFolder: "Suspected Spam",
+    watchedFolders: [
+      { folderPath: "INBOX", watchMode: "idle" },
+      { folderPath: "Junk", watchMode: "rescue_poll" },
+      { folderPath: "Suspected Spam", watchMode: "headers_only" },
+    ],
+  };
+}
+
 export const MAILBOX_ACCOUNT_PRESETS: readonly MailboxAccountPreset[] = [
   {
     emailAddress: "root@sjer.red",
@@ -51,38 +70,8 @@ export const MAILBOX_ACCOUNT_PRESETS: readonly MailboxAccountPreset[] = [
       { folderPath: "Suspected Spam", watchMode: "headers_only" },
     ],
   },
-  {
-    emailAddress: "jsheph032010@live.com",
-    displayName: "Outlook Live (jsheph032010@live.com)",
-    provider: "outlook_live",
-    imapHost: "outlook.office365.com",
-    imapPort: 993,
-    authMode: "xoauth2",
-    transportKey: "imap_idle",
-    fallbackTransportKey: "ms_graph",
-    defaultQuarantineFolder: "Suspected Spam",
-    watchedFolders: [
-      { folderPath: "INBOX", watchMode: "idle" },
-      { folderPath: "Junk", watchMode: "rescue_poll" },
-      { folderPath: "Suspected Spam", watchMode: "headers_only" },
-    ],
-  },
-  {
-    emailAddress: "riotshielder@outlook.com",
-    displayName: "Outlook Live (riotshielder@outlook.com)",
-    provider: "outlook_live",
-    imapHost: "outlook.office365.com",
-    imapPort: 993,
-    authMode: "xoauth2",
-    transportKey: "imap_idle",
-    fallbackTransportKey: "ms_graph",
-    defaultQuarantineFolder: "Suspected Spam",
-    watchedFolders: [
-      { folderPath: "INBOX", watchMode: "idle" },
-      { folderPath: "Junk", watchMode: "rescue_poll" },
-      { folderPath: "Suspected Spam", watchMode: "headers_only" },
-    ],
-  },
+  createOutlookLivePreset("jsheph032010@live.com"),
+  createOutlookLivePreset("riotshielder@outlook.com"),
   {
     emailAddress: "jshepherd43@gatech.edu",
     displayName: "Georgia Tech M365 (jshepherd43@gatech.edu)",

@@ -23,6 +23,15 @@ export type PrismaAccountWithConnection = PrismaAccount & {
   readonly connection?: PrismaSyncConnection | null;
 };
 
+type PrismaTransactionInclude = {
+  readonly account?: boolean;
+  readonly category?: boolean;
+  readonly splitChildren?:
+    | boolean
+    | { readonly include?: { readonly category?: boolean } };
+  readonly enrichments?: boolean;
+};
+
 export type PrismaTransactionWithRelations = PrismaTransaction & {
   readonly account?: PrismaAccount | null;
   readonly category?: PrismaCategory | null;
@@ -214,14 +223,7 @@ export type FinancePrismaTx = {
         readonly dedupHash: string;
         readonly externalRefs?: Prisma.InputJsonValue;
       };
-      readonly include?: {
-        readonly account?: boolean;
-        readonly category?: boolean;
-        readonly splitChildren?:
-          | boolean
-          | { readonly include?: { readonly category?: boolean } };
-        readonly enrichments?: boolean;
-      };
+      readonly include?: PrismaTransactionInclude;
     }) => Promise<PrismaTransactionWithRelations>;
     readonly update: (args: {
       readonly where: { readonly id: string };
@@ -235,14 +237,7 @@ export type FinancePrismaTx = {
         readonly notes?: string | null;
         readonly externalRefs?: Prisma.InputJsonValue;
       };
-      readonly include?: {
-        readonly account?: boolean;
-        readonly category?: boolean;
-        readonly splitChildren?:
-          | boolean
-          | { readonly include?: { readonly category?: boolean } };
-        readonly enrichments?: boolean;
-      };
+      readonly include?: PrismaTransactionInclude;
     }) => Promise<PrismaTransactionWithRelations>;
     readonly deleteMany: (args: {
       readonly where: { readonly parentTransactionId: string };

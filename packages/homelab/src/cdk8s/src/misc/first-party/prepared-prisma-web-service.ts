@@ -62,30 +62,34 @@ export function createPreparedPrismaWebService(
       automountServiceAccountToken: false,
       dns: { options: [{ name: "ndots", value: "2" }] },
     },
-    containers: () => ({
-      init: [
-        prismaMigrateInitContainer({
-          image: firstPartyImageRecipe(app),
-          securityContext: restrictedContainer(1000),
-          dbEnv: database.env,
-        }),
-      ],
-      server: {
-        image: firstPartyImageRecipe(app),
-        securityContext: restrictedContainer(1000),
-        resources: {
-          cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-          memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+    containers: () => {
+      const image = firstPartyImageRecipe(app);
+      const securityContext = restrictedContainer(1000);
+      return {
+        init: [
+          prismaMigrateInitContainer({
+            image,
+            securityContext,
+            dbEnv: database.env,
+          }),
+        ],
+        server: {
+          image,
+          securityContext,
+          resources: {
+            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+          },
+          envVariables: {
+            ...database.env,
+            ...bunServerEnv(endpoint.port),
+            ENVIRONMENT: EnvValue.fromValue("production"),
+            ...extraEnv,
+            BUGSINK_DSN: EnvValue.fromValue(bugsinkDsn),
+          },
         },
-        envVariables: {
-          ...database.env,
-          ...bunServerEnv(endpoint.port),
-          ENVIRONMENT: EnvValue.fromValue("production"),
-          ...extraEnv,
-          BUGSINK_DSN: EnvValue.fromValue(bugsinkDsn),
-        },
-      },
-    }),
+      };
+    },
     serviceName: app,
     tailscale: {
       probePath: "/readyz",

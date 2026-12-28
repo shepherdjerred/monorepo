@@ -1,16 +1,16 @@
-import type { Bootstrap } from "./config.ts";
-import {
-  flushServerErrors,
-  initServerErrorReporting,
-  reportServerError,
-  resolveErrorsDsn,
-} from "@shepherdjerred/bugsink-config/server";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import {
+  flushServerErrors,
+  initServerErrorReporting,
+  reportServerError,
+  resolveErrorsDsn,
+} from "@shepherdjerred/bugsink-config/server";
+import type { Bootstrap } from "./config.ts";
 
 let otelSdk: NodeSDK | null = null;
 
