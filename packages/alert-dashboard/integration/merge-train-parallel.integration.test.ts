@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import {
   baseSha,
   commit1,
+  mainPipeline,
   queueForTrain,
   setup,
   trainSha,
@@ -476,6 +477,83 @@ test("a routine root still waits for the previous root to finish", async () => {
   expect(await fx.claimTrain()).toBeNull();
   await expectUnassigned(fx, waiting);
 });
+
+test.each(["landed", "merged"] as const)(
+  "a lone verifying split cannot share again after its spare has %s on the same base",
+  async (kind) => {
+    await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+    await split(fx);
+    await evictAll(fx, await claim(fx, "MT-2", "assemble"));
+    await assembled(fx, await claim(fx, "MT-3", "assemble"));
+    await queueWaitingBatch(fx, 313);
+    await assembled(fx, await claim(fx, "MT-4", "assemble"));
+    await fx.expireLease("MT-4");
+    await fx.reportTrain(await claim(fx, "MT-4", "verify"), verified);
+    const land = await claim(fx, "MT-4", "land");
+    const memberResults = land.members.map(({ batchId }) => ({
+      batchId,
+      status: "landed" as const,
+      commits: [commit1],
+    }));
+    await fx.reportTrain(
+      land,
+      kind === "landed"
+        ? { kind, reason: "Spare advanced main", memberResults }
+        : { kind, mainPipeline, memberResults },
+    );
+    if (kind === "merged") {
+      await fx.reportTrain(await claim(fx, "MT-4", "cleanup"), {
+        kind: "cleaned",
+      });
+    }
+
+    const waiting = await queueWaitingBatch(fx, 314);
+    expect(await fx.claimTrain()).toBeNull();
+    await expectUnassigned(fx, waiting);
+    await fx.expireLease("MT-3");
+    const verify = await claim(fx, "MT-3", "verify");
+    expect(verify.siblingLandedTip).toBe(commit1);
+    await fx.reportTrain(verify, {
+      kind: "stale-base",
+      newBaseSha: commit1,
+      reason: "Main advanced",
+    });
+    const retry = await claim(fx, "MT-3", "assemble");
+    expect(retry).toMatchObject({ attempt: 2, baseSha: commit1 });
+    await expectUnassigned(fx, waiting);
+  },
+);
+
+test.each([
+  { state: "merged", base: trainSha, status: "landed", commits: [commit1] },
+  { state: "merged", base: baseSha, status: "aborted", commits: [commit1] },
+  {
+    state: "merged",
+    base: baseSha,
+    status: "needs_action",
+    commits: [commit1],
+  },
+  { state: "merged", base: baseSha, status: "landed", commits: [] },
+  { state: "merged", base: baseSha, status: "landed", commits: [baseSha] },
+  { state: "failed", base: baseSha, status: "landed", commits: [commit1] },
+])(
+  "a lone verifying split still shares without a proven advance ($state/$status, base $base, commits $commits)",
+  async ({ state, base, status, commits }) => {
+    await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+    await split(fx);
+    await evictAll(fx, await claim(fx, "MT-2", "assemble"));
+    await assembled(fx, await claim(fx, "MT-3", "assemble"));
+    const member = { status, landedCommits: commits };
+    await fx.sql`UPDATE merge_trains SET snapshot =
+      snapshot || ${fx.sql.json({ state, baseSha: base })}::jsonb ||
+      jsonb_build_object('members', jsonb_build_array(
+        (snapshot->'members'->0) || ${fx.sql.json(member)}::jsonb))
+      WHERE id = 'MT-2'`;
+    const waiting = await queueWaitingBatch(fx, 313);
+    const spare = await claim(fx, "MT-4", "assemble");
+    expect(spare.members.map((m) => m.batchId)).toEqual([waiting]);
+  },
+);
 
 test("a split that needs a new base gets to retry before more fresh work", async () => {
   await using fx = await setup({ maxParallelTrains: 2 });
