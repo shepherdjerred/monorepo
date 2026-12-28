@@ -183,6 +183,13 @@ bundles. Use `bun run e2e:affected -- --all` to run every target locally.
 
 ## Windows desktop verification
 
+The duplicate-code gate compares the detector's file order with Unix path
+order on Windows. When a separator changes the order, the gate scans the
+same files through temporary hard links on the checkout volume. It checks
+both file lists and restores the repository paths before evaluating each
+pair's clone and token limits. A change in which pair owns a shared block
+can otherwise cause a baseline update on one platform to fail on the other.
+
 Run `bun scripts/lib/preflight/desktop-preflight.ts` before installing the full
 toolchain. It reports Mise lockfile compatibility, GitHub download credential
 readiness, and Docker transport. Supply `GITHUB_DOWNLOAD_TOKEN` through the
