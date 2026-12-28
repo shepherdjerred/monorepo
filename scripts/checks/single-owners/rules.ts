@@ -37,9 +37,9 @@ export const RULES: readonly SingleOwnerRule[] = [
     id: "canonical-json",
     description:
       "JSON with ordered keys feeds hashes and signatures, so two copies that order keys differently disagree about the same value.",
-    fix: "Reuse a serialiser the package can already import",
+    fix: "Use canonicalJson from @shepherdjerred/ops-model/encoding/canonical-json.ts (or a package-local code-unit serialiser when @shepherdjerred/ops-model is not a dependency)",
     inScope: () => true,
-    ownedBy: [],
+    ownedBy: ["packages/ops-model/src/encoding/canonical-json.ts"],
     hint: /\.(?:sort|toSorted)\s*\(/u,
     detect: canonicalSerialisers,
   },

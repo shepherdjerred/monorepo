@@ -550,16 +550,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12463,
-        "modules": 77,
-        "transitivePairs": 122,
-        "edgesPerModule": 0.92,
-        "exports": 797,
-        "entryPoints": 21,
+        "sourceLines": 12820,
+        "modules": 82,
+        "transitivePairs": 142,
+        "edgesPerModule": 0.9,
+        "exports": 837,
+        "entryPoints": 20,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": null
+      "reason": "AI-1720: add single-owner RFC 8785 canonicalJson export in src/encoding/canonical-json.ts (+1 export over pre-existing main drift at 836/836 ceiling) to replace 13 duplicate canonical JSON implementations across delivery, homelab, homelab-cdktn, temporal, alert-dashboard, scripts, and ci."
     },
     "packages/orange": {
       "mode": "growing",

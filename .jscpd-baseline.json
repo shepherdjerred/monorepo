@@ -140,10 +140,6 @@
       "clones": 1,
       "tokens": 68
     },
-    "packages/delivery/src/infrastructure/delivery-records.ts|packages/media/src/domain/quality-guide/compile.ts": {
-      "clones": 1,
-      "tokens": 86
-    },
     "packages/delivery/src/infrastructure/delivery.integration.test.ts|packages/delivery/src/infrastructure/delivery.integration.test.ts": {
       "clones": 1,
       "tokens": 65
@@ -1501,10 +1497,6 @@
       "tokens": 65
     },
     "packages/temporal/src/shared/agent/agent-task-evidence.test.ts|packages/temporal/src/shared/agent/agent-task-evidence.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
-    "packages/temporal/src/shared/agent/agent-task-identifiers.ts|packages/temporal/src/shared/agent/agent-task-json-schema.ts": {
       "clones": 1,
       "tokens": 66
     },

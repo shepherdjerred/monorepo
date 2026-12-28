@@ -49,7 +49,7 @@ function structuralJson(value: unknown, omitVersion: boolean): unknown {
   return Object.fromEntries(
     Object.entries(record)
       .filter(([key]) => !(omitVersion && key === "version"))
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
       .map(([key, entry]) => [key, structuralJson(entry, false)]),
   );
 }

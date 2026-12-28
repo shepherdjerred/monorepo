@@ -1,26 +1,14 @@
 import type { Construct } from "constructs";
 import { TerraformVariable, type TerraformResource } from "cdktn";
+import { canonicalJson as canonicalJsonFromOpsModel } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import { adopt, protect } from "#src/state-migrations.ts";
-
-function sortJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => sortJsonValue(item));
-  }
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value)
-      .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-      .map(([key, child]) => [key, sortJsonValue(child)] as const);
-    return Object.fromEntries(entries);
-  }
-  return value;
-}
 
 /**
  * Deterministic compact JSON with recursively sorted object keys, matching
  * Go's `json.Marshal` output so adopted provider resources plan with zero diff.
  */
 export function canonicalJson(value: unknown): string {
-  return JSON.stringify(sortJsonValue(value));
+  return canonicalJsonFromOpsModel(value);
 }
 
 export function ensureSensitiveVariable(

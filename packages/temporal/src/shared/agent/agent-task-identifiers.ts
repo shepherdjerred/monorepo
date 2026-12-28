@@ -1,18 +1,5 @@
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import type { AgentTaskInput } from "./agent-task.ts";
-
-function sortJson(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((item) => sortJson(item));
-  if (typeof value === "object" && value !== null) {
-    const sorted: Record<string, unknown> = {};
-    for (const [key, entryValue] of Object.entries(value).toSorted(([a], [b]) =>
-      a.localeCompare(b),
-    )) {
-      sorted[key] = sortJson(entryValue);
-    }
-    return sorted;
-  }
-  return value;
-}
 
 async function shortSha256(input: string): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -34,8 +21,8 @@ export function sanitizeTemporalIdPart(input: string): string {
     .slice(0, 48);
 }
 
-function materialAgentTaskIdentity(input: AgentTaskInput): unknown {
-  return sortJson({
+function materialAgentTaskIdentity(input: AgentTaskInput): string {
+  return canonicalJson({
     agentTimeoutMinutes: input.agentTimeoutMinutes,
     allowSelfCancel: input.allowSelfCancel,
     checks: input.checks,
@@ -59,8 +46,7 @@ export async function agentTaskWorkflowId(
   input: AgentTaskInput,
 ): Promise<string> {
   const prefix = sanitizeTemporalIdPart(input.title) || "agent-task";
-  const key =
-    input.idempotencyKey ?? JSON.stringify(materialAgentTaskIdentity(input));
+  const key = input.idempotencyKey ?? materialAgentTaskIdentity(input);
   return `agent-task-${prefix}-${await shortSha256(key)}`;
 }
 
@@ -71,7 +57,6 @@ export async function agentTaskScheduleId(
 ): Promise<string> {
   if (input.scheduleId !== undefined) return input.scheduleId;
   const prefix = sanitizeTemporalIdPart(input.title) || "agent-task";
-  const key =
-    input.idempotencyKey ?? JSON.stringify(materialAgentTaskIdentity(input));
+  const key = input.idempotencyKey ?? materialAgentTaskIdentity(input);
   return `agent-task-${prefix}-${await shortSha256(key)}`;
 }

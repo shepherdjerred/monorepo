@@ -1,5 +1,6 @@
 import nodePath from "node:path";
 import { z } from "zod/v4";
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { rankedNpmIntegrity } from "#activities/renovate/bundle-bun.ts";
 import { expectedVersionCatalog } from "./catalog-pins.ts";
@@ -7,18 +8,6 @@ import { dependencyFields } from "#activities/renovate/bundle-policy.ts";
 
 const ManifestSchema = z.record(z.string(), z.unknown());
 const VERSION_CATALOG_FILE = "packages/version-catalog/src/catalog.json";
-
-function sortJson(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((item) => sortJson(item));
-  const parsed = ManifestSchema.safeParse(value);
-  return parsed.success
-    ? Object.fromEntries(
-        Object.entries(parsed.data)
-          .sort(([left], [right]) => left.localeCompare(right))
-          .map(([key, child]) => [key, sortJson(child)]),
-      )
-    : value;
-}
 
 function versionMatches(key: string, dependency: string): boolean {
   return key === dependency || key.startsWith(`${dependency}@`);
@@ -64,7 +53,7 @@ function expectedPackageManifest(
       return undefined;
     }
   }
-  return JSON.stringify(sortJson({ ...manifest, ...dependencies }));
+  return canonicalJson({ ...manifest, ...dependencies });
 }
 
 function escapePattern(literal: string): string {
@@ -199,9 +188,7 @@ export function expectedPinFile(
 ): string | undefined {
   if (file === VERSION_CATALOG_FILE) {
     const expected = expectedVersionCatalog(before, targets);
-    return expected === undefined
-      ? undefined
-      : JSON.stringify(sortJson(expected));
+    return expected === undefined ? undefined : canonicalJson(expected);
   }
   return nodePath.posix.basename(file) === "package.json"
     ? expectedPackageManifest(before, targets)
@@ -211,7 +198,7 @@ export function expectedPinFile(
 export function actualPinFile(file: string, after: string): string {
   return file === VERSION_CATALOG_FILE ||
     nodePath.posix.basename(file) === "package.json"
-    ? JSON.stringify(sortJson(ManifestSchema.parse(JSON.parse(after))))
+    ? canonicalJson(ManifestSchema.parse(JSON.parse(after)))
     : after.replaceAll("\r\n", "\n");
 }
 
