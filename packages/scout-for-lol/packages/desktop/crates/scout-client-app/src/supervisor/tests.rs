@@ -1458,17 +1458,17 @@ async fn nothing_is_asked_without_item_facts() -> TestResult {
     Ok(())
 }
 
-/// An overlay stub: greets, reports `report` (a JSON line, or nothing), then
-/// appends every line it is sent to `$1` until `close` or a closed stdin.
+/// Greet, send `report`, then log commands to `$1`. Open it once so a late
+/// `close` from the background reaper cannot recreate the log during cleanup.
 #[cfg(unix)]
 fn overlay_script(report: &str) -> String {
     format!(
         r#"printf '{{"type":"hello","protocol":{PROTOCOL_VERSION}}}\n'
 {report}
 while IFS= read -r line; do
-  printf '%s\n' "$line" >> "$1"
+  printf '%s\n' "$line"
   case "$line" in *'"type":"close"'*) exit 0 ;; esac
-done
+done >> "$1"
 exit 0"#
     )
 }
