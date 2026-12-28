@@ -138,6 +138,9 @@ async function runFixtureTasks(
   const environment = {
     ...Bun.env,
     CI_CHANGED_BASE: "",
+    // This temporary repository has no node_modules for a host Turbo shim.
+    // Use the installed workspace launcher to resolve its own binary.
+    TURBO_BINARY_PATH: undefined,
     TURBO_TELEMETRY_DISABLED: "1",
     CI_ROOT_CHECK_INPUTS_SHA256: undefined,
   };
