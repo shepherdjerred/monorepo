@@ -52,9 +52,16 @@ or in-process timers.
 - Do not add fallbacks for corrupt data, unknown enums, missing assets, or
   required tools. Fix the producer or contract.
 - Do not skip tests because generated output is missing; build the prerequisite.
-- [Update sweeps](packages/docs/wiki/src/content/docs/how-to/track-a-version-pin-with-renovate.md#take-a-release-under-30-days-old) take only releases at least 30 days old,
-  including transitive versions and digests, and hold unknown dates. A targeted install
-  or update may always use the latest version. Fix upgrades forward with migration guides and validation tools.
+- [Update sweeps](packages/docs/wiki/src/content/docs/how-to/track-a-version-pin-with-renovate.md#take-a-release-under-30-days-old)
+  use a 30-day normal cutoff (including transitive versions and digests, and
+  holding unknown dates). Sweeps may accelerate releases under 30 days old for
+  applicable security fixes (preferring the minimum patched version over
+  unnecessary breaking majors) or for Talos/Kubernetes when explicitly
+  authorized (with the matching live cluster upgrade and TSMC empty-server
+  gate), and should re-evaluate intentional holds on each sweep in case
+  upstream blockers have changed. A targeted install or update may always use
+  the latest version. Fix upgrades forward with migration guides and validation
+  tools.
 - Use one language-neutral data source and validate it in each language.
 - After about two failed attempts at a workaround, reconsider the design instead
   of layering more exceptions.
