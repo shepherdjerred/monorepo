@@ -85,6 +85,7 @@ test.describe("artifacts reader overhaul @desktop", () => {
     await expect(
       page.getByTestId("floating-nav").getByRole("heading", { level: 1 }),
     ).toBeVisible();
+    await page.waitForLoadState("networkidle");
 
     await page.goto("/b/rich-plan-single?view=canvas");
     await expect(page).toHaveURL(/\/b\/rich-plan-single\?view=canvas$/u);
