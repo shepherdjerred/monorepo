@@ -5,7 +5,6 @@ import { setDeliveryDigestMetadata } from "../../../scripts/lib/ci/image-publica
 import {
   exactSmokeHarnessChanged,
   imageRuntimeFingerprint,
-  runtimeOutcome,
   sourceLabelVerifier,
 } from "./application-image-runtime.ts";
 import {
@@ -31,11 +30,13 @@ import {
   type PublicationOwners,
 } from "../../../packages/ops-model/src/delivery-catalog/publication-owners.ts";
 import type { ArtifactVersion } from "../../../packages/delivery/src/shared/contract.ts";
-import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
+import {
+  inspectCandidates,
+  type CandidateReaders,
+} from "./bake/inspect-candidates.ts";
 import {
   ensureDockerHubAccess,
   ensurePrivateDockerHubRepositories,
-  type RegistryAccessVerifier,
 } from "./dockerhub-access.ts";
 import type { PushOptions, PushOutcome } from "./bake-image-push-types.ts";
 import {
@@ -61,10 +62,8 @@ import {
   publicationTargets,
 } from "./prune-unaffected-targets.ts";
 
-const registry = "docker.io/shepherdjerred";
 const selectionReport = "image-selection-report.json";
 const pushOutcomes = "image-push-outcomes.json";
-const applicationImageTargets = new Set(APPLICATION_IMAGE_TARGETS);
 
 export type CommandExecutor = (
   command: readonly string[],
@@ -300,21 +299,15 @@ async function runProductionPush(
 
 export async function pushImages(
   options: PushOptions,
-  dependencies: {
+  dependencies: Partial<CandidateReaders> & {
     readonly executor?: CommandExecutor;
     readonly environment?: Readonly<Record<string, string | undefined>>;
     readonly readRetainableImages?: () => Promise<QualifiedImageInventory>;
     /** The Delivery catalog owners that map each image to its service. */
     readonly owners?: PublicationOwners;
-    readonly getManifestDigest?: (image: string) => Promise<string>;
     readonly verifyPrivateRepositories?: (
       names: readonly string[],
     ) => Promise<void>;
-    readonly verifyRegistryAccess?: RegistryAccessVerifier;
-    readonly verifySourceLabel?: (image: string) => Promise<void>;
-    readonly getRuntimeFingerprint?: (
-      image: string,
-    ) => Promise<string | undefined>;
     readonly smokeCandidate?: (
       target: string,
       candidate: string,
@@ -368,18 +361,22 @@ export async function pushImages(
   const deliveryDigests: Record<string, string> = {};
   const retained = unbuiltImageOriginals(originals, targets);
   const outcomes: PushOutcome[] = [];
-  for (const { name, original } of targetsWithPins) {
-    const image = `${registry}/${name}`;
-    const candidateTag = `${image}:candidate-${candidateId}`;
-    const digest = await getManifestDigest(candidateTag);
-    const candidate = `${image}@${digest}`;
-    await verifyRegistryAccess(name, digest);
-    const applicationImage = applicationImageTargets.has(name);
-    if (applicationImage) await verifySourceLabel(candidate);
-    const outcome = await runtimeOutcome(
-      { image, candidate, original },
-      getRuntimeFingerprint,
-    );
+  const inspections = inspectCandidates(targetsWithPins, candidateId, {
+    getManifestDigest,
+    verifyRegistryAccess,
+    verifySourceLabel,
+    getRuntimeFingerprint,
+  });
+  for await (const result of inspections) {
+    const {
+      name,
+      original,
+      image,
+      digest,
+      candidate,
+      applicationImage,
+      outcome,
+    } = result;
     outcomes.push({ image: name, outcome });
     if (original !== undefined && outcome === "content-unchanged") {
       // Same runtime bytes (VERSION/GIT_SHA excluded): Delivery keeps the
