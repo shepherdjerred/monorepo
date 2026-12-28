@@ -119,7 +119,6 @@
         "versioning": "semver"
       },
       "value": "2.4.3",
-      "digest": "sha256:f3984636039b0e7087373f28fbae840a7e7842747df1fd175068e4fc52a9a93b",
       "component": true
     },
     {
@@ -175,7 +174,6 @@
         "versioning": "semver"
       },
       "value": "0.37.3",
-      "digest": "sha256:d7537aa9f01fc5afdfb81ffa289104ce4352ede85eddd8596d2d4fe10290d03b",
       "component": true
     },
     {
@@ -189,7 +187,6 @@
         "versioning": "semver"
       },
       "value": "0.37.3",
-      "digest": "sha256:c9bc984e0a80f5cef10ef1ec4d8fc7151fa5d2ce3b35ab6138cf8a7339d132db",
       "component": true
     },
     {
@@ -259,7 +256,6 @@
         "versioning": "semver"
       },
       "value": "1.106.3",
-      "digest": "sha256:580d522b2f139bb3f7bfa8e9e45af789c0b2d65c3b9720de5392bdff1a29066d",
       "component": true
     },
     {
@@ -629,7 +625,6 @@
         "versioning": "semver"
       },
       "value": "5.4.1",
-      "digest": "sha256:c20666878390e4c610fb1330d382f38ea4e5aa8f6da2983bd914ea89755d617b",
       "component": true
     },
     {
@@ -781,7 +776,6 @@
         "versioning": "semver"
       },
       "value": "4.6.2",
-      "digest": "sha256:87c759684e23832115466813d6f16aa0920bed7b9c1b4b63e1cff64ca6023629",
       "component": true
     },
     {
@@ -1000,7 +994,6 @@
         "versioning": "semver"
       },
       "value": "12.2.5",
-      "digest": "sha256:faf074aacc580ddffa63e85582cafd54b3dde018442af9623a710a3825f644b8",
       "component": true
     },
     {
@@ -1112,7 +1105,6 @@
         "versioning": "semver"
       },
       "value": "2.0.3",
-      "digest": "sha256:1669599940223a93c128198eba87aad71ee004260b13a5cdc2c62c113df9564d",
       "component": true
     },
     {
@@ -1162,7 +1154,6 @@
         "versioning": "semver"
       },
       "value": "4.55.0",
-      "digest": "sha256:f132e39d20d33360f75cc59e6552afdcf84dec66b94aaf365966dbd198a192e8",
       "component": true
     },
     {
