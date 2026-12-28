@@ -7,8 +7,18 @@ const PvcBackupPolicyEntrySchema = z
     name: z.string().min(1),
     backup: z.enum(["enabled", "disabled"]),
     reason: z.string().min(1),
+    monthlySnapshotExclusionLabels: z
+      .record(z.string().min(1), z.string().min(1))
+      .refine((labels) => Object.keys(labels).length > 0)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (entry) =>
+      entry.monthlySnapshotExclusionLabels === undefined ||
+      entry.backup === "enabled",
+    "Monthly snapshot exclusions apply only to enabled PVCs",
+  );
 
 const PvcBackupPolicySchema = z.array(PvcBackupPolicyEntrySchema).min(1);
 
