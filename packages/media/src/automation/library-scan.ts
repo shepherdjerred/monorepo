@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
+import { LIBRARY_ROOTS } from "#shared/capacity/contract.ts";
 import type { CollectedLibraryDiskFile } from "#shared/library-scan/contract.ts";
 import type { LibraryScanSummary } from "#shared/system/contract.ts";
 import { defaultProbeFile } from "./library-scan/adapters.ts";
@@ -69,18 +69,23 @@ async function resolveTarget(
   return resolveCatalog(parsed);
 }
 
+/** Resolves the movie and TV roots scanned on disk (never includes `/downloads`). */
+export function resolveLibraryCollectRoots(
+  options: Pick<LibraryCollectOptions, "moviesRoot" | "tvRoot"> = {},
+): readonly { kind: "movie" | "tv"; dir: string }[] {
+  return [
+    { kind: "movie", dir: options.moviesRoot ?? LIBRARY_ROOTS.movies },
+    { kind: "tv", dir: options.tvRoot ?? LIBRARY_ROOTS.tv },
+  ];
+}
+
 /** Read-only filesystem walk returning serialized disk file facts (safe for media-files worker). */
 export async function collectLibraryDiskFiles(
   options: LibraryCollectOptions = {},
 ): Promise<CollectedLibraryDiskFile[]> {
-  const moviesRoot = options.moviesRoot ?? CAPACITY_ROOTS.movies;
-  const tvRoot = options.tvRoot ?? CAPACITY_ROOTS.tv;
   const probeFile = options.probeFile ?? defaultProbeFile;
   const collected: CollectedLibraryDiskFile[] = [];
-  const roots: readonly { kind: "movie" | "tv"; dir: string }[] = [
-    { kind: "movie", dir: moviesRoot },
-    { kind: "tv", dir: tvRoot },
-  ];
+  const roots = resolveLibraryCollectRoots(options);
   for (const root of roots) {
     const files = await walkVideoFiles(root.dir);
     for (const rel of files) {

@@ -49,7 +49,10 @@ import { createSeedingNetworkFacet } from "./seeding/facet.ts";
 import { createProviderFeedNetworkFacetV1 } from "./feeds/facet.ts";
 import { verifyStaticPlexIgnoreMarkers } from "#filesystem/operations-io.ts";
 import type { FileContext } from "./files/types.ts";
-import { createCapacityFileProducer } from "./capacity/files.ts";
+import {
+  createCapacityFileProducer,
+  resolveCapacityFileRoots,
+} from "./capacity/files.ts";
 import { createPlexEventActivities } from "./plex-events/activities.ts";
 import { createMediaPathMapping } from "#filesystem/media-paths.ts";
 import {
@@ -202,7 +205,7 @@ export async function createMediaFileRuntime(
           const flag = await behavior.get("capacityObservationEnabled");
           return flag.value;
         },
-        roots: { movies: roots.movies.library, tv: roots.tv.library },
+        roots: resolveCapacityFileRoots(roots),
       }),
     },
     linkCheck: createWritableCheck({

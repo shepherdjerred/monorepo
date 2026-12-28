@@ -146,7 +146,7 @@ export function providerList(): ProviderList {
   ];
 }
 
-/** A healthy movies volume and a television volume with a stale sample. */
+/** A healthy movies volume, a stale television sample, and a healthy downloads volume. */
 export function capacityView(): Capacity {
   return {
     schemaVersion: 1,
@@ -168,6 +168,14 @@ export function capacityView(): Capacity {
         sampledAt: ago(3 * DAY),
         totalBytes: null,
         availableBytes: null,
+      },
+      {
+        role: "downloads",
+        state: "current",
+        reason: null,
+        sampledAt: ago(4 * MINUTE),
+        totalBytes: "1099511627776",
+        availableBytes: "687194767360",
       },
     ],
   };

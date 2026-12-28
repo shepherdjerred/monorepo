@@ -34,18 +34,22 @@ function execution(): CapacityExecution {
     checkpoint: () => Promise.resolve(),
   };
 }
-test("real statfs returns exact bigint capacity and private physical identity", async () => {
-  const f = await fixture();
-  const result = await createCapacityRootIO({ resolve: () => f.root }).sample(
-    "movies",
-    execution(),
-  );
-  expect(result.status).toBe("observed");
-  if (result.status !== "observed") throw new Error("Expected actual capacity");
-  expect(result.totalBytes).toBeGreaterThan(0n);
-  expect(result.availableBytes).toBeLessThanOrEqual(result.totalBytes);
-  expect(result.identity.inode).toMatch(/^\d+$/u);
-});
+test.each(["movies", "downloads"] as const)(
+  "real statfs returns exact bigint capacity and private physical identity for %s",
+  async (role) => {
+    const f = await fixture();
+    const result = await createCapacityRootIO({ resolve: () => f.root }).sample(
+      role,
+      execution(),
+    );
+    expect(result.status).toBe("observed");
+    if (result.status !== "observed")
+      throw new Error("Expected actual capacity");
+    expect(result.totalBytes).toBeGreaterThan(0n);
+    expect(result.availableBytes).toBeLessThanOrEqual(result.totalBytes);
+    expect(result.identity.inode).toMatch(/^\d+$/u);
+  },
+);
 test.each([
   ["zero available", { bsize: 4096n, blocks: 10n, bavail: 0n }, "observed"],
   ["negative", { bsize: 4096n, blocks: 10n, bavail: -1n }, "capacity_invalid"],

@@ -27,9 +27,10 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
-    initialPauseNote:
+    retiredPauseNotes: [
       "Awaiting capacity observation acceptance and compatible workers",
-    memo: "Observe canonical media library capacity without granting file authority",
+    ],
+    memo: "Observe canonical media library and downloads capacity without granting file authority",
   },
   {
     namespace: "prod",

@@ -48,6 +48,7 @@ export function createGates(stage: string) {
       | "acquisitionEnabled"
       | "legacyHandoverEnabled"
       | "subtitleMaintenanceEnabled"
+      | "capacityObservationEnabled"
       | "sourceCleanupEnabled"
       | "quarantineEnabled"
       | "purgeEnabled",
@@ -61,6 +62,7 @@ export function createGates(stage: string) {
     acquisition: () => read("acquisitionEnabled"),
     legacyHandover: () => read("legacyHandoverEnabled"),
     subtitleMaintenance: () => read("subtitleMaintenanceEnabled"),
+    capacityObservation: () => read("capacityObservationEnabled"),
     sourceCleanup: () => read("sourceCleanupEnabled"),
     quarantine: () => read("quarantineEnabled"),
     purge: () => read("purgeEnabled"),

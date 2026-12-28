@@ -36,6 +36,7 @@ import {
   validManagedAttempt,
   projectManagedSubmission,
 } from "./acquisition-management/attempt.ts";
+import { checkSubmissionCapacity } from "./capacity/admission.ts";
 const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
 const ProfileSnapshotSchema = z.object({
   profileId: z.string(),
@@ -222,12 +223,14 @@ async function submissionPrerequisite(
 
 async function prepareAndSubmit(
   context: MediaAutomationContext,
-  attempt: AcquisitionAttempt,
+  attempt: AcquisitionAttempt & { release: { attributes: unknown } },
   candidate: ProviderCandidate,
 ): Promise<{
   status: "waiting" | "blocked" | "obsolete";
   reason: string;
 } | null> {
+  const capacity = await checkSubmissionCapacity(context, attempt);
+  if (capacity !== null) return capacity;
   const preparation = await prepareTorrent(context, candidate);
   if (preparation.reason !== null)
     return {
@@ -380,27 +383,21 @@ export async function submitNew(
   try {
     const savePath = path.join(context.downloadRoot, "media", attempt.id);
     const authorized = await authorize(context, attempt, async (signal) => {
+      const submission = {
+        operationId: attempt.operationId,
+        attemptId: attempt.id,
+        hash: candidate.infoHash,
+        savePath,
+      };
       if (candidate.download.kind === "magnet")
         await context.qbittorrent.submit(
-          {
-            operationId: attempt.operationId,
-            attemptId: attempt.id,
-            hash: candidate.infoHash,
-            magnet: candidate.download.value,
-            savePath,
-          },
+          { ...submission, magnet: candidate.download.value },
           signal,
         );
       else {
         if (bytes === null) throw new Error("Prepared torrent bytes missing");
         await context.qbittorrent.submitTorrent(
-          {
-            operationId: attempt.operationId,
-            attemptId: attempt.id,
-            hash: candidate.infoHash,
-            bytes,
-            savePath,
-          },
+          { ...submission, bytes },
           signal,
         );
       }

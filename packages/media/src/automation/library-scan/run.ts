@@ -1,6 +1,6 @@
 import type { Database } from "#infrastructure/database.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
-import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
+import { LIBRARY_ROOTS } from "#shared/capacity/contract.ts";
 import type {
   CollectedLibraryDiskFile,
   LibraryScanNetworkActivities,
@@ -10,6 +10,11 @@ import { adoptCollectedLibraryFiles } from "#automation/library-scan.ts";
 import { createTmdbCatalogResolver } from "./adapters.ts";
 import { settleMissingFiles } from "./missing.ts";
 import type { CatalogResolver } from "./parse.ts";
+
+/** Default roots reconciled when no explicit roots override is provided. */
+export function defaultLibraryScanRoots(): readonly string[] {
+  return Object.values(LIBRARY_ROOTS);
+}
 
 /** Brings PostgreSQL in line with a complete disk listing. */
 export async function reconcileLibraryListing(
@@ -30,7 +35,7 @@ export async function reconcileLibraryListing(
   );
   const missing = await settleMissingFiles(db, {
     listed: new Set(files.map((file) => file.absolutePath)),
-    roots: input.roots ?? Object.values(CAPACITY_ROOTS),
+    roots: input.roots ?? defaultLibraryScanRoots(),
     startedAt,
   });
   return {

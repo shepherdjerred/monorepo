@@ -56,6 +56,14 @@ describe("/manage/system control panel cards", () => {
           totalBytes: null,
           availableBytes: null,
         },
+        {
+          role: "downloads",
+          state: "current",
+          reason: null,
+          sampledAt: "2026-10-17T14:56:00.000Z",
+          totalBytes: "1099511627776",
+          availableBytes: "687194767360",
+        },
       ],
     },
     activeDownloadCount: 3,
@@ -76,7 +84,7 @@ describe("/manage/system control panel cards", () => {
     },
   });
 
-  it("renders StorageCard with /data/movies and /data/tv usage bars and human byte sizes", () => {
+  it("renders StorageCard with /data/movies, /data/tv, and /downloads usage bars and human byte sizes", () => {
     expect(formatStorageBytes(87_961_930_563_584n)).toContain("TiB");
     expect(formatStorageBytes(536_870_912_000n)).toContain("GiB");
 
@@ -85,6 +93,8 @@ describe("/manage/system control panel cards", () => {
     );
     expect(html).toContain("/data/movies");
     expect(html).toContain("/data/tv");
+    expect(html).toContain("Downloads");
+    expect(html).toContain("/downloads");
     expect(html).toContain("<progress");
     expect(html).toContain("Used / total");
     expect(html).toContain("Free space");

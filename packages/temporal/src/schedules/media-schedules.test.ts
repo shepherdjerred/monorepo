@@ -5,6 +5,10 @@ import { buildScheduleState } from "./schedule-state.ts";
 const DATABASE_NOTE = "Awaiting media database and compatible workers";
 
 test.each([
+  [
+    "media-capacity",
+    "Awaiting capacity observation acceptance and compatible workers",
+  ],
   ["media-downloads", DATABASE_NOTE],
   ["media-watch", DATABASE_NOTE],
   ["media-feeds", DATABASE_NOTE],

@@ -32,24 +32,34 @@ function execution(): CapacityExecution {
 
 test("file producer samples disk capacity directly and exposes metrics", async () => {
   const db = cluster.database;
+  const availableByRole = {
+    movies: 400_000_000n,
+    tv: 600_000_000n,
+    downloads: 250_000_000n,
+  } as const;
+  const inodeByRole = {
+    movies: "2",
+    tv: "3",
+    downloads: "4",
+  } as const;
   const producer = createCapacityFileProducer({
     db,
     enabled: () => Promise.resolve(true),
-    roots: { movies: tempDir, tv: tempDir },
+    roots: { movies: tempDir, tv: tempDir, downloads: tempDir },
     io: {
       sample: (role) =>
         Promise.resolve({
           status: "observed",
           observedAt: new Date().toISOString(),
-          identity: { device: "1", inode: role === "movies" ? "2" : "3" },
+          identity: { device: "1", inode: inodeByRole[role] },
           totalBytes: 1_000_000_000n,
-          availableBytes: role === "movies" ? 400_000_000n : 600_000_000n,
+          availableBytes: availableByRole[role],
         }),
     },
   });
   expect(await producer(execution())).toEqual({
     status: "completed",
-    sampled: 2,
+    sampled: 3,
     unavailable: 0,
   });
   const view = await readCapacityView(db, { samplingEnabled: true });
@@ -66,6 +76,12 @@ test("file producer samples disk capacity directly and exposes metrics", async (
       totalBytes: "1000000000",
       availableBytes: "600000000",
     },
+    {
+      role: "downloads",
+      state: "current",
+      totalBytes: "1000000000",
+      availableBytes: "250000000",
+    },
   ]);
   const metrics = await renderMediaMetrics(db, true);
   expect(metrics).toContain(
@@ -74,13 +90,32 @@ test("file producer samples disk capacity directly and exposes metrics", async (
   expect(metrics).toContain(
     'media_storage_capacity_available_bytes{role="tv"} 600000000',
   );
+  expect(metrics).toContain(
+    'media_storage_capacity_total_bytes{role="downloads"} 1000000000',
+  );
+  expect(metrics).toContain(
+    'media_storage_capacity_available_bytes{role="downloads"} 250000000',
+  );
+  await expect(
+    db.mediaCapacityObservation.create({
+      data: {
+        role: "unexpected",
+        outcome: "unavailable",
+        reason: "root_missing",
+        observedAt: null,
+        completedAt: new Date(),
+        totalBytes: null,
+        availableBytes: null,
+      },
+    }),
+  ).rejects.toThrow(/MediaCapacityObservation_role/u);
 });
 
 test("disabled flag skips capacity sampling", async () => {
   const producer = createCapacityFileProducer({
     db: cluster.database,
     enabled: () => Promise.resolve(false),
-    roots: { movies: tempDir, tv: tempDir },
+    roots: { movies: tempDir, tv: tempDir, downloads: tempDir },
   });
   expect(await producer(execution())).toEqual({
     status: "disabled",

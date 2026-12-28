@@ -1,3 +1,4 @@
+import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
 import type { CapacityRoleView, CapacityView } from "#shared/capacity/view.ts";
 import { dateLabel } from "#client/components.tsx";
 import {
@@ -12,10 +13,14 @@ import styles from "./system.module.css";
 
 const cx = classNames(styles);
 
-const VOLUME_META = {
-  movies: { title: "Movies", path: "/data/movies" },
-  tv: { title: "TV", path: "/data/tv" },
-} as const;
+const VOLUME_META: Record<
+  CapacityRoleView["role"],
+  { title: string; path: string }
+> = {
+  movies: { title: "Movies", path: CAPACITY_ROOTS.movies },
+  tv: { title: "TV", path: CAPACITY_ROOTS.tv },
+  downloads: { title: "Downloads", path: CAPACITY_ROOTS.downloads },
+};
 
 const STATE_TONES: Record<CapacityRoleView["state"], StatusTone> = {
   current: "ok",
@@ -105,12 +110,12 @@ function VolumeRow({ role }: { role: CapacityRoleView }) {
   );
 }
 
-/** Displays `/data/movies` and `/data/tv` storage capacity observations. */
+/** Displays `/data/movies`, `/data/tv`, and `/downloads` storage capacity observations. */
 export function StorageCard({ capacity }: { capacity: CapacityView }) {
   return (
     <Panel
       title="Storage capacity"
-      description="Latest observed disk usage for /data/movies and /data/tv. Movies and TV may share a volume."
+      description="Latest observed disk usage for /data/movies, /data/tv, and /downloads. Volumes may share underlying storage."
     >
       {!capacity.samplingEnabled && (
         <Callout tone="neutral">
