@@ -66,11 +66,11 @@
       ]
     },
     // The browser suite runs in the ci-playwright image, which has no Java,
-    // Gradle or C compiler. It imports only source and checked-in JSON, so it
-    // needs no dependency built. The default `^build` would compile The
-    // Storm's plugin there whenever that build is not in the remote cache.
+    // Gradle or C compiler, so it cannot use the default `^build` (which would
+    // compile The Storm's plugin). Its transitive imports resolve
+    // `@shepherdjerred/llm-models`'s built `dist/` entry, so build only that.
     "test:browser": {
-      "dependsOn": []
+      "dependsOn": ["@shepherdjerred/llm-models#build"]
     },
     // This package has no `test:e2e` script, but the browser lane asks Turbo for
     // both tasks at once, and Turbo still builds a missing task's dependencies.
