@@ -25,6 +25,14 @@ export const SELECTOR_TESTS: ReadonlySet<string> = new Set([
   "ci/scripts/selectors/select-image-targets-dockerfiles.test.ts",
 ]);
 
+// These three tests read both the source catalog and Renovate's pin rules.
+const PIN_CONFIG = "scripts/renovate-config.test.ts";
+const PIN_TESTS = new Set([
+  "scripts/renovate-mirrored-pins.test.ts",
+  PIN_CONFIG,
+  "scripts/renovate-catalog-special.test.ts",
+]);
+
 const CDK = "packages/homelab/src/cdk8s";
 export const CHART_TESTS: ReadonlySet<string> = new Set([
   `${CDK}/src/cluster-baseline.test.ts`,
@@ -45,18 +53,30 @@ function affectsChartInventories(file: string): boolean {
   );
 }
 
-type Suite = {
-  cwd: string;
+type Group = {
   tests: ReadonlySet<string>;
   affected: (file: string) => boolean;
+};
+
+type Suite = {
+  cwd: string;
+  groups: readonly Group[];
   args: readonly string[];
 };
 
 const SUITES: readonly Suite[] = [
   {
     cwd: "scripts",
-    tests: SELECTOR_TESTS,
-    affected: affectsImageSelectors,
+    groups: [
+      { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      {
+        tests: PIN_TESTS,
+        affected: (file) =>
+          file === "packages/version-catalog/src/catalog.json" ||
+          file === "renovate.json" ||
+          PIN_TESTS.has(file),
+      },
+    ],
     args: [
       "--no-install",
       "--bun",
@@ -68,19 +88,19 @@ const SUITES: readonly Suite[] = [
   },
   {
     cwd: CDK,
-    tests: CHART_TESTS,
-    affected: affectsChartInventories,
+    groups: [{ tests: CHART_TESTS, affected: affectsChartInventories }],
     // Use the package runner's hook timeout for the chart synthesis.
     args: ["run", "test"],
   },
 ];
 
+const GROUPS = SUITES.flatMap(({ groups }) => groups);
 export const CONTRACT_TESTS: ReadonlySet<string> = new Set(
-  SUITES.flatMap(({ tests }) => [...tests]),
+  GROUPS.flatMap(({ tests }) => [...tests]),
 );
 
 export function contractTestsFor(files: readonly string[]): string[] {
-  return SUITES.flatMap(({ tests, affected }) =>
+  return GROUPS.flatMap(({ tests, affected }) =>
     files.some((file) => affected(file)) ? [...tests] : [],
   );
 }
@@ -88,12 +108,19 @@ export function contractTestsFor(files: readonly string[]): string[] {
 function command(suite: Suite, files: readonly string[]): string[] {
   return [
     ...suite.args,
+    // Vitest also matches the nested helper test by basename, even with an
+    // absolute filter. Keep this file-level probe exact on both checkouts.
+    ...(files.includes(PIN_CONFIG)
+      ? ["--exclude=checks/deps/renovate-config.test.ts"]
+      : []),
     ...files.map((file) => path.posix.relative(suite.cwd, file)),
   ];
 }
 
 export function contractFix(taskId: string): string | undefined {
-  const suite = SUITES.find(({ tests }) => tests.has(taskId));
+  const suite = SUITES.find(({ groups }) =>
+    groups.some(({ tests }) => tests.has(taskId)),
+  );
   if (suite === undefined) return;
   return `cd ${suite.cwd} && bun ${command(suite, [taskId]).join(" ")}`;
 }
@@ -115,7 +142,9 @@ export async function failedContractTests(
 ): Promise<string[]> {
   const failures: string[] = [];
   for (const suite of SUITES) {
-    const files = [...suite.tests].filter((file) => tasks.includes(file));
+    const files = suite.groups.flatMap(({ tests }) =>
+      [...tests].filter((file) => tasks.includes(file)),
+    );
     if (files.length > 0) {
       failures.push(...(await runSuite(tree, base, suite, files)));
     }

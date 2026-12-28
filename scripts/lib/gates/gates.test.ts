@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -21,6 +22,7 @@ import {
   CONTRACT_TESTS,
   contractFix,
   contractTestsFor,
+  failedContractTests,
   SELECTOR_TESTS,
 } from "./contract-tests.ts";
 import { failedTasks, READER_CHECK } from "./turbo.ts";
@@ -209,6 +211,70 @@ describe("image selector contracts", () => {
     const inherited = await gates(() => [existing]);
     expect(inherited.code).toBe(0);
     expect(inherited.seen[1]?.tasks).toEqual([existing]);
+  });
+});
+
+describe("Renovate catalog contracts", () => {
+  const catalog = "packages/version-catalog/src/catalog.json";
+  const mirrored = "scripts/renovate-mirrored-pins.test.ts";
+  const config = "scripts/renovate-config.test.ts";
+  const pins = [mirrored, config, "scripts/renovate-catalog-special.test.ts"];
+
+  test("selects only the pin contracts for their inputs and tests", () => {
+    for (const file of [catalog, "renovate.json", ...pins]) {
+      expect(contractTestsFor([file])).toEqual(pins);
+    }
+    expect(contractTestsFor(["scripts/renovate-dotfiles.test.ts"])).toEqual([]);
+    expect(contractFix(config)).toContain(
+      "--exclude=checks/deps/renovate-config.test.ts",
+    );
+    expect(contractFix(mirrored)).toBe(
+      "cd scripts && bun --no-install --bun vitest --config ../vitest.config.ts run renovate-mirrored-pins.test.ts",
+    );
+  });
+
+  test("runs mixed image and catalog checks in one scripts process", async () => {
+    const tasks = contractTestsFor(["Dockerfile", catalog, "renovate.json"]);
+    expect(tasks).toEqual([...SELECTOR_TESTS, ...pins]);
+    for (const file of tasks) await put(file, "");
+    const bin = "node_modules/.bin/vitest";
+    await put(
+      bin,
+      `#!/usr/bin/env bun
+import { appendFile } from "node:fs/promises";
+import { resolve } from "node:path";
+const args = Bun.argv.slice(2);
+const report = args.find(arg => arg.startsWith("--outputFile.json=")).split("=")[1];
+const testResults = args.filter(arg => !arg.startsWith("--") && arg.endsWith(".test.ts")).map(file => ({
+  name: resolve(file), status: file === "renovate-mirrored-pins.test.ts" ? "failed" : "passed",
+}));
+await appendFile("runs", Bun.env.CI_CHANGED_BASE + "\\n");
+await Bun.write(report, JSON.stringify({ testResults }));
+process.exitCode = 1;
+`,
+    );
+    await chmod(path.join(repo.directory, bin), 0o755);
+    expect(await failedContractTests(repo.directory, "base", tasks)).toEqual([
+      mirrored,
+    ]);
+    expect(
+      await readFile(path.join(repo.directory, "scripts/runs"), "utf8"),
+    ).toBe("base\n");
+  });
+
+  test("compares failing pin files individually on main", async () => {
+    for (const file of pins) await put(file, "test");
+    await commit("catalog contracts");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(catalog, "{}");
+    let first = true;
+    const { code, seen } = await gates(() => {
+      const failures = first ? [mirrored, config] : [config];
+      first = false;
+      return failures;
+    });
+    expect(code).toBe(1);
+    expect(seen[1]?.tasks).toEqual([mirrored, config]);
   });
 });
 

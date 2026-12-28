@@ -99,6 +99,11 @@ configuration run both `select-image-targets` test files at submit time.
 These check which images a change selects and whether each image covers the
 files its Dockerfile copies.
 
+Changes to the version catalog, `renovate.json` or the Renovate pin tests
+check that the update rules still match the catalog and that exceptions for
+unmanaged versions are explicit. These tests share the image tests' runner
+when a change affects both.
+
 Changes to CDK8s chart setup, Argo applications, the cluster baseline,
 catalog sources or v2 registrations run the cluster and catalog inventory
 tests in the integrated checkout. They compare the rendered resources
