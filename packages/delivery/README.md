@@ -23,6 +23,13 @@ bun run build
 bun run test:e2e
 ```
 
+Turbo builds the web client with `build`. Workspaces that import the shared
+contracts, fixtures or `@shepherdjerred/delivery/client` can depend on
+`build:library`. That dependency includes Prisma generation, shared source
+files and registrations. It excludes the browser app under `src/client/`.
+The client API is exported from `src/shared/client.ts`. A test that reads
+the browser app directly must include those files in its own inputs.
+
 Tests start isolated disposable PostgreSQL clusters using the repository's
 mise-managed `initdb` and `pg_ctl`. They require no production database or
 credentials and do not skip database verification when binaries are missing.

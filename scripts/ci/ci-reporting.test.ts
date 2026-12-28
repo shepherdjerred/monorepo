@@ -545,7 +545,7 @@ async function assertCdk8sTestCiGroups(): Promise<void> {
     expect(groupTask).toMatch(/^test:ci:/u);
     expect(cdk8sTurbo.tasks[groupTask]?.dependsOn).toEqual([
       "build",
-      "^build",
+      "^build:library",
       "generate",
     ]);
     expect(cdk8sTurbo.tasks[groupTask]?.env).toContain("NODE_ENV");
@@ -747,6 +747,8 @@ describe("CI reporting manifest", () => {
       "@shepherdjerred/oxlint-config#build",
     ]);
 
+    // Dependencies without a separate library target still build before CDK8s tests.
+    expect(tasks["build:library"]?.dependsOn).toEqual(["build"]);
     await assertCdk8sTestCiGroups();
   });
 

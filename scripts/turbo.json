@@ -8,7 +8,7 @@
     "build": {
       "dependsOn": [
         "@shepherdjerred/s3-signed-request#build",
-        "@shepherdjerred/delivery#build",
+        "@shepherdjerred/delivery#build:library",
         "@shepherdjerred/ops-model#build",
         "@shepherdjerred/version-catalog#build"
       ],

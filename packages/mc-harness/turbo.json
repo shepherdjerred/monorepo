@@ -1,0 +1,8 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The daemon and CLI use Delivery's shared contracts.
+    "build": { "dependsOn": ["^build:library"] }
+  }
+}

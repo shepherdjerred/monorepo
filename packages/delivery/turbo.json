@@ -2,20 +2,29 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // A hash of build or generate reaches every dependent's typecheck, lint
-    // and test tasks (^build, ^generate). `vite build` and `prisma generate`
-    // read src/**, prisma/**, index.html, vite.config.ts and the manifests;
-    // they never read the model document or the Playwright suite (the root
-    // inputs already leave out agent guidance, the CI manifest and the lint
-    // config). Nothing outside the package imports docs/, e2e/ or scripts/
-    // (package exports point at src/ only); scripts/ holds the lint-time
-    // requirement-trace check.
+    // Vite reads the whole client. The model guide, browser suite and
+    // lint-time requirement trace are outside both dependency surfaces.
     "build": {
       "dependsOn": ["generate", "^build"],
       "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**", "!scripts/**"]
     },
+    // Source consumers also depend on ^generate. Keep the shared source
+    // inputs on that edge so both paths cover every export, the schema
+    // and registration files loaded dynamically by integration fixtures.
+    // The ./client export lives in src/shared/client.ts.
+    "build:library": {
+      "dependsOn": ["generate", "^build"]
+    },
     "generate": {
-      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**", "!scripts/**"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!docs/**",
+        "!e2e/**",
+        "!scripts/**",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts"
+      ]
     },
     // The server's upstream-artifact acquisition imports the version catalog,
     // so the tasks that see the server hash it (the version-catalog build hash

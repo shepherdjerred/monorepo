@@ -43,7 +43,7 @@
       ]
     },
     "build": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build:library", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/config/analytics-sites.json",
@@ -95,7 +95,7 @@
     // The LLM rule and dashboard tests compare their queries with the metrics
     // llm-gateway emits.
     "test": {
-      "dependsOn": ["build", "^build", "generate"],
+      "dependsOn": ["build", "^build:library", "generate"],
       "env": ["NODE_ENV"],
       "inputs": [
         "$TURBO_EXTENDS$",
@@ -121,7 +121,7 @@
       ]
     },
     "test:ci:argo-applications": {
-      "dependsOn": ["build", "^build", "generate"],
+      "dependsOn": ["build", "^build:library", "generate"],
       // minecraft-tsmc.test.ts checks the image's Gradle pin.
       "env": ["NODE_ENV", "VERIFY_GRADLE_SHA256"],
       "passThroughEnv": ["MISE_DATA_DIR"],
@@ -146,7 +146,7 @@
       ]
     },
     "test:ci:resources": {
-      "dependsOn": ["build", "^build", "generate"],
+      "dependsOn": ["build", "^build:library", "generate"],
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
       "inputs": [
@@ -170,7 +170,7 @@
       ]
     },
     "test:ci:core": {
-      "dependsOn": ["build", "^build", "generate"],
+      "dependsOn": ["build", "^build:library", "generate"],
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
       "inputs": [
