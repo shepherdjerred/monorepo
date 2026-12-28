@@ -2246,6 +2246,7 @@ by default; pass `--apply` to mutate.
 
 ```bash
 toolkit tend status
+toolkit tend retired-tools --json
 toolkit tend run
 toolkit tend run --apply --only worktrees,tailscale-serve
 toolkit tend worktrees --summary
@@ -2258,6 +2259,10 @@ toolkit tend lease wrap --kind process --target temporal-dev --ttl 2h -- bun run
 toolkit expose http 3000 --ttl 4h
 toolkit tend lease release <LEASE_ID>
 ```
+
+`toolkit tend retired-tools` checks known retired workstation paths and launchers
+on macOS and Windows. It reports present files and loaded launchers, including
+inspection failures as `unknown`. The audit only reports findings.
 
 State, leases, hysteresis counters, and append-only sweep events live under
 `~/.toolkit/tend/` (overrideable in tests with `TOOLKIT_TEND_DIR`). Liveness
