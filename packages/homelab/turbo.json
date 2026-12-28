@@ -10,6 +10,7 @@
     // (homelab-build-inputs.test.ts verifies that coverage), so unrelated Talos,
     // OpenTofu, Helm and image edits do not re-run their suites.
     "build": {
+      "dependsOn": ["^build:library"],
       "inputs": [
         "package.json",
         "tsconfig*.json",

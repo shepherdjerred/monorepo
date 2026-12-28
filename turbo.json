@@ -104,6 +104,13 @@
       ],
       "outputs": ["dist/**"]
     },
+    // A source consumer normally needs the whole dependency build. A package
+    // that also ships a standalone binary can declare a narrower library
+    // hash in its own turbo.json. No command or output lives on this edge.
+    "build:library": {
+      "dependsOn": ["build"],
+      "inputs": ["package.json"]
+    },
     "@shepherdjerred/statically-typed#build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],

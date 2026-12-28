@@ -108,6 +108,38 @@ function consumer(
 }
 
 describe("unhashed reads", () => {
+  test("a source consumer must hash transitive CLI imports even when the binary is built", () => {
+    const entry = "packages/app/src/main.ts";
+    const shared = "packages/hub/src/shared.ts";
+    const cli = "packages/hub/src/cli.ts";
+    const library = "@demo/hub#build:library";
+    const reads = (dependencies: string[], extraInputs: string[] = []) =>
+      findings({
+        files: {
+          [entry]: 'import { value } from "@demo/hub/shared";\n',
+          [shared]: 'export { value } from "./cli.ts";\n',
+          [cli]: "export const value = 1;\n",
+        },
+        tasks: [
+          { taskId: "@demo/hub#build", inputs: [shared, cli] },
+          {
+            taskId: library,
+            command: "<NONEXISTENT>",
+            inputs: [shared],
+            dependencies,
+          },
+          {
+            taskId: "@demo/app#test:ci",
+            inputs: [entry, ...extraInputs],
+            dependencies: [library],
+          },
+        ],
+      }).reads;
+    expect(reads([])).toEqual([`@demo/app#test:ci ${cli}`]);
+    expect(reads(["@demo/hub#build"])).toEqual([]);
+    expect(reads([], [cli])).toEqual([]);
+  });
+
   test("an importer of the left-out file fails every task until it hashes the file", () => {
     const source =
       'import data from "@demo/hub/data.json" with { type: "json" };\nexport const v = data.version;\n';

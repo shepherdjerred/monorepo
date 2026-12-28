@@ -1,0 +1,9 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The shared contract build needs no Toolkit executable.
+    "build": {
+      "dependsOn": ["^build:library"]
+    }
+  }
+}
