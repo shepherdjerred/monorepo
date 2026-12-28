@@ -62,122 +62,122 @@ url = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-extra.7z"
 url_api = "https://api.github.com/repos/ip7z/7zip/releases/assets/720543114"
 
 [[tools."aqua:prometheus/prometheus"]]
-version = "3.16.0"
+version = "3.17.0"
 backend = "aqua:prometheus/prometheus"
-specifiers = ["3.16.0"]
+specifiers = ["3.17.0"]
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-arm64"]
-checksum = "sha256:fd8571b8162f4020232d886f17340bcf92e1722985ae3b4c1d096157826c0fbe"
+checksum = "sha256:149efa3659ecb9b656f49ed1c3f6527e5d069730a0f7f54e072afa8f2377ae04"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900769"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864535451"
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-arm64-musl"]
-checksum = "sha256:fd8571b8162f4020232d886f17340bcf92e1722985ae3b4c1d096157826c0fbe"
+checksum = "sha256:149efa3659ecb9b656f49ed1c3f6527e5d069730a0f7f54e072afa8f2377ae04"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900769"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864535451"
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-x64"]
-checksum = "sha256:68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+checksum = "sha256:9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900575"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864535135"
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-x64-baseline"]
-checksum = "sha256:68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+checksum = "sha256:9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900575"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864535135"
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-x64-musl"]
-checksum = "sha256:68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+checksum = "sha256:9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900575"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864535135"
 
 [tools."aqua:prometheus/prometheus"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34"
+checksum = "sha256:9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713900575"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864535135"
 
 [tools."aqua:prometheus/prometheus"."platforms.macos-arm64"]
-checksum = "sha256:f7c71b553316f822bdd860a3ea527ebefb2f8e944e5b7dfd419ae2653cf3ba01"
+checksum = "sha256:9b104a44c145964e774e03a846a81a7021afc2647410a8d486119ca72e8523df"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713898764"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864532680"
 
 [tools."aqua:prometheus/prometheus"."platforms.windows-x64"]
-checksum = "sha256:9e46350ae75dfa766e64d4abbc00f45a327bb4198915b3fe4d74baa809a83223"
+checksum = "sha256:08fe5229eb2feb58c0ae898c96b6fa74288924ae3f92db139fecbe3bd47c7e19"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.windows-amd64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713904688"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.windows-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864541396"
 
 [tools."aqua:prometheus/prometheus"."platforms.windows-x64-baseline"]
-checksum = "sha256:9e46350ae75dfa766e64d4abbc00f45a327bb4198915b3fe4d74baa809a83223"
+checksum = "sha256:08fe5229eb2feb58c0ae898c96b6fa74288924ae3f92db139fecbe3bd47c7e19"
 checksum_source = "mise-versions"
-url = "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.windows-amd64.tar.gz"
-url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/713904688"
+url = "https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.windows-amd64.tar.gz"
+url_api = "https://api.github.com/repos/prometheus/prometheus/releases/assets/864541396"
 
 [[tools."aqua:temporalio/cli"]]
-version = "1.10.2"
+version = "1.11.0"
 backend = "aqua:temporalio/cli"
-specifiers = ["1.10.2"]
+specifiers = ["1.11.0"]
 
 [tools."aqua:temporalio/cli"."platforms.linux-arm64"]
-checksum = "sha256:f56b84b9df7c2cccd066e6e6bced63692b15783b7876b456410cc3d7974fbcc3"
+checksum = "sha256:5d95ec183531597b140f330c6b0ad8be711936fec8e83cc0b4334f4a454f7bd3"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207038"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185660"
 
 [tools."aqua:temporalio/cli"."platforms.linux-arm64-musl"]
-checksum = "sha256:f56b84b9df7c2cccd066e6e6bced63692b15783b7876b456410cc3d7974fbcc3"
+checksum = "sha256:5d95ec183531597b140f330c6b0ad8be711936fec8e83cc0b4334f4a454f7bd3"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207038"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185660"
 
 [tools."aqua:temporalio/cli"."platforms.linux-x64"]
-checksum = "sha256:83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894"
+checksum = "sha256:aa4f18975ef08c367052549568e06f94038a6c3755c4581fa1556f5eb62fa24f"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207035"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185656"
 
 [tools."aqua:temporalio/cli"."platforms.linux-x64-baseline"]
-checksum = "sha256:83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894"
+checksum = "sha256:aa4f18975ef08c367052549568e06f94038a6c3755c4581fa1556f5eb62fa24f"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207035"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185656"
 
 [tools."aqua:temporalio/cli"."platforms.linux-x64-musl"]
-checksum = "sha256:83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894"
+checksum = "sha256:aa4f18975ef08c367052549568e06f94038a6c3755c4581fa1556f5eb62fa24f"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207035"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185656"
 
 [tools."aqua:temporalio/cli"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894"
+checksum = "sha256:aa4f18975ef08c367052549568e06f94038a6c3755c4581fa1556f5eb62fa24f"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207035"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185656"
 
 [tools."aqua:temporalio/cli"."platforms.macos-arm64"]
-checksum = "sha256:517b60d811253a8e2b109896ae6fbbd2f261d67bd07f8da85ba78e331f2bc0dc"
+checksum = "sha256:ee09e808724092234551f530452f578e26622813b69815bb6af202f3dd7f31c2"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207041"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185649"
 
 [tools."aqua:temporalio/cli"."platforms.windows-x64"]
-checksum = "sha256:0fbdf9df7e1d5d024cd032d011c4b59215e90cc9123cec0caa03ec76b4bd23a2"
+checksum = "sha256:f24cc086594d0527a12eba3d35081996ba592e73c16b2021fb3687f893e8edbe"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_windows_amd64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207191"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185929"
 
 [tools."aqua:temporalio/cli"."platforms.windows-x64-baseline"]
-checksum = "sha256:0fbdf9df7e1d5d024cd032d011c4b59215e90cc9123cec0caa03ec76b4bd23a2"
+checksum = "sha256:f24cc086594d0527a12eba3d35081996ba592e73c16b2021fb3687f893e8edbe"
 checksum_source = "mise-versions"
-url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_windows_amd64.tar.gz"
-url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/848207191"
+url = "https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/temporalio/cli/releases/assets/897185929"
 
 [[tools."aqua:yonaskolb/XcodeGen"]]
 version = "2.49.0"
@@ -511,65 +511,65 @@ url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606619"
 provenance = "github-attestations"
 
 [[tools."github:composer/composer"]]
-version = "2.11.3"
+version = "2.11.4"
 backend = "github:composer/composer"
-specifiers = ["2.11.3"]
+specifiers = ["2.11.4"]
 
 [tools."github:composer/composer".options]
 asset_pattern = "composer.phar"
 
 [tools."github:composer/composer"."platforms.linux-arm64"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.linux-arm64-musl"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.linux-x64"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.linux-x64-baseline"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.linux-x64-musl"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.macos-arm64"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.windows-x64"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [tools."github:composer/composer"."platforms.windows-x64-baseline"]
-checksum = "sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec"
-url = "https://github.com/composer/composer/releases/download/2.11.3/composer.phar"
-url_api = "https://api.github.com/repos/composer/composer/releases/assets/786485159"
+checksum = "sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+url = "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+url_api = "https://api.github.com/repos/composer/composer/releases/assets/856168273"
 provenance = "github-attestations"
 
 [[tools."github:php/frankenphp"]]
@@ -1494,63 +1494,63 @@ backend = "core:rust"
 specifiers = ["1.100.1"]
 
 [[tools.sccache]]
-version = "0.21.0"
+version = "0.23.0"
 backend = "aqua:mozilla/sccache"
-specifiers = ["0.21.0"]
+specifiers = ["0.23.0"]
 
 [tools.sccache."platforms.linux-arm64"]
-checksum = "sha256:3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918"
+checksum = "sha256:1fbb6f1e11cd2ffff123b448c45d4b436f79f308a7134a9f1bfb3f1138109007"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834439618"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930061587"
 
 [tools.sccache."platforms.linux-arm64-musl"]
-checksum = "sha256:3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918"
+checksum = "sha256:1fbb6f1e11cd2ffff123b448c45d4b436f79f308a7134a9f1bfb3f1138109007"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834439618"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930061587"
 
 [tools.sccache."platforms.linux-x64"]
-checksum = "sha256:178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80"
+checksum = "sha256:14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440259"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930063804"
 
 [tools.sccache."platforms.linux-x64-baseline"]
-checksum = "sha256:178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80"
+checksum = "sha256:14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440259"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930063804"
 
 [tools.sccache."platforms.linux-x64-musl"]
-checksum = "sha256:178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80"
+checksum = "sha256:14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440259"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930063804"
 
 [tools.sccache."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80"
+checksum = "sha256:14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440259"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930063804"
 
 [tools.sccache."platforms.macos-arm64"]
-checksum = "sha256:64d017986906adbec6cadbae46d3c43ede9ce9a330c5a79fc4f00aaa80abecb1"
+checksum = "sha256:7fb58b9f629842d2922912ba81ef27b06c41f32e2b5b44db389b4a98da55753b"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834439465"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930061164"
 
 [tools.sccache."platforms.windows-x64"]
-checksum = "sha256:70c0123db19dca4599c572908846b974c4e1a24525e34a311ce2c6476504ca22"
+checksum = "sha256:46af930d69ee37e5a2153813d726b77597517c77a01d0744c56e2d19a4e7bc9d"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440185"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-pc-windows-msvc.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930063640"
 
 [tools.sccache."platforms.windows-x64-baseline"]
-checksum = "sha256:70c0123db19dca4599c572908846b974c4e1a24525e34a311ce2c6476504ca22"
+checksum = "sha256:46af930d69ee37e5a2153813d726b77597517c77a01d0744c56e2d19a4e7bc9d"
 checksum_source = "mise-versions"
-url = "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-pc-windows-msvc.tar.gz"
-url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/834440185"
+url = "https://github.com/mozilla/sccache/releases/download/v0.23.0/sccache-v0.23.0-x86_64-pc-windows-msvc.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/930063640"
 
 [[tools.shellcheck]]
 version = "0.12.0"
