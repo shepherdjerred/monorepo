@@ -1684,10 +1684,6 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/toolkit/test/lib/http.test.ts|packages/toolkit/test/lib/http.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/toolkit/test/lib/incidents/wait.test.ts|packages/toolkit/test/lib/incidents/wait.test.ts": {
       "clones": 2,
       "tokens": 137

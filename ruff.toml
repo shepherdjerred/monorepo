@@ -1,5 +1,5 @@
 # Root ruff config — lints every tracked .py file in the repo.
-# Run manually: uvx ruff check . (no automated trigger since CI/hooks were removed).
+# Checked in CI via `//#ruff` (`bun run ruff`). Run manually: `bun run ruff` or `uvx ruff check .`.
 
 target-version = "py312"
 line-length = 120

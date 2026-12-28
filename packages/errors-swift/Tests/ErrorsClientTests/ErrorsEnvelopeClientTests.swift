@@ -35,6 +35,22 @@ struct ErrorsEnvelopeClientTests {
         #expect(bodyText.contains("tasknotes-macos failure in sync.pull: TimeoutError"))
     }
 
+    @Test("preserves explicit DSN port in envelope URL and envelope dsn header")
+    func preservesExplicitDsnPort() throws {
+        let rawDsn = "http://af299d1967744476b01584b14d811556@127.0.0.1:8443/10"
+        let dsn = try ParsedErrorsDsn(rawValue: rawDsn)
+        #expect(dsn.port == 8443)
+        #expect(dsn.envelopeURL?.absoluteString == "http://127.0.0.1:8443/api/10/envelope/")
+
+        let client = ErrorsEnvelopeClient(dsn: dsn, service: "tasknotes-macos")
+        let request = try client.makeRequest(operation: "sync.pull", errorType: "TimeoutError")
+        #expect(request.url?.absoluteString == "http://127.0.0.1:8443/api/10/envelope/")
+
+        let bodyText = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        let headerLine = try #require(bodyText.split(separator: "\n", maxSplits: 1).first)
+        #expect(String(headerLine) == "{\"dsn\":\"\(rawDsn)\"}")
+    }
+
     @Test("rejects invalid DSNs")
     func rejectsInvalidDsns() {
         #expect(throws: ErrorsDsnError.invalidScheme) {
