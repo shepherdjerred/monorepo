@@ -6,7 +6,7 @@ installer:
   # amd-ucode). The schematic hash + digest are kept in sync by
   # src/talos/update-image-id.ts (`bun run check:talos` fails on drift);
   # Renovate tracks the trailing :vX.Y.Z (regex manager in renovate.json).
-  image: factory.talos.dev/metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb:v1.14.8@sha256:a3e1ceb19c7d7d68187816abdc66c4f6e039af7d0a317dbb9fec6121568e4326
+  image: factory.talos.dev/metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb:v1.15.0@sha256:c1b1dc7a50b569318cf45f02a2b3a8f877911029f3257b01c0ffc59497193421
 provisioning:
   # Select the install disk by serial, never by /dev path (torvalds lesson:
   # identical NVMes get nvme0n1/nvme1n1 assigned randomly per boot, and with

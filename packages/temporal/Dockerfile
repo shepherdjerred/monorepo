@@ -207,13 +207,13 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # renovate: datasource=github-releases depName=cli/cli
 ARG GH_CLI_VERSION=2.108.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBECTL_VERSION=v1.37.3
-ARG KUBECTL_SHA256_AMD64=9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c
-ARG KUBECTL_SHA256_ARM64=da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f
+ARG KUBECTL_VERSION=v1.38.0
+ARG KUBECTL_SHA256_AMD64=1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd
+ARG KUBECTL_SHA256_ARM64=221b7e17e75568a6b65f8c73e8c2db5392784c0083328b83e9c80e603817eee0
 # renovate: datasource=github-releases depName=siderolabs/talos
-ARG TALOSCTL_VERSION=v1.14.8
-ARG TALOSCTL_SHA256_AMD64=cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece
-ARG TALOSCTL_SHA256_ARM64=8ccbb38dce92262f72f1f520b19c64c1f74cae9f21e3419f86aaf170cb0083b0
+ARG TALOSCTL_VERSION=v1.15.0
+ARG TALOSCTL_SHA256_AMD64=609de34d0484df86edd70c75b6718e5de7260f11ca7b55cd68bc629d8fccd8da
+ARG TALOSCTL_SHA256_ARM64=039f7b831dabb96a7811d9e7330a974e9cbf16d6e6f81406a54b1a47ec146399
 # renovate: datasource=github-releases depName=opentofu/opentofu
 ARG TOFU_VERSION=1.13.13
 # renovate: datasource=github-releases depName=argoproj/argo-cd
