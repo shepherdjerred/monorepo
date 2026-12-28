@@ -24,47 +24,33 @@ COPY --parents \
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/storm-stats'
 
-FROM base AS deps
+# Add each workspace dependency's directory to this COPY as the service gains
+# them. The build-only storm-theme is bundled into dist/client, assets included.
+FROM base AS build
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-stats'
-
-# Add each workspace dependency's directory to this COPY as the service gains
-# them, and runtime dependencies to the runtime stage's as well. The build-only
-# storm-theme is bundled into dist/client, assets included.
-FROM deps AS build
+COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/oxlint-config packages/loaded packages/bugsink-config ./
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/oxlint-config packages/loaded packages/bugsink-config ./
-RUN cd packages/storm-stats && bun run build
+RUN cd packages/storm-stats && bun run build \
+  && cd /app && bun build --compile --aot --outfile=/out/storm-stats packages/storm-stats/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/storm-stats'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/storm-stats /app/packages/storm-stats
-COPY --parents packages/config packages/feature-flags packages/loaded packages/bugsink-config ./
-WORKDIR /app/packages/storm-stats
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/storm-stats /usr/local/bin/storm-stats
+COPY --from=build /app/packages/storm-stats/dist/client/ /usr/share/storm-stats/client/
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
+ENV VERSION=${VERSION} \
+    STORM_STATS_CLIENT_ROOT=/usr/share/storm-stats/client \
+    NODE_ENV=production \
+    HOME=/tmp
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7420 7421 7422
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/storm-stats"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=storm-stats
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/storm-stats --smoke
 
 FROM runtime AS image

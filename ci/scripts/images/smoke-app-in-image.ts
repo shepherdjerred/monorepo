@@ -185,18 +185,8 @@ const commands: Record<string, SmokeCommand> = {
     }),
   },
   "storm-brain": {
-    command: backgroundProbeSmoke(
-      "storm-brain",
-      "src/index.ts",
-      'const app = await fetch("http://127.0.0.1:18794/readyz"); const metrics = await fetch("http://127.0.0.1:18795/metrics"); if (!app.ok || !metrics.ok || !(await metrics.text()).includes("storm_brain_requests_total")) process.exit(1);',
-    ),
-    env: {
-      FEATURE_FLAGS_MODE: "disabled",
-      METRICS_PORT: "18795",
-      OPENAI_API_KEY: "smoke-dummy",
-      STORM_BRAIN_BEARER_TOKEN: "smoke-brain-token-that-is-long-enough",
-      PORT: "18794",
-    },
+    command: "/usr/local/bin/storm-brain --smoke",
+    env: {},
   },
   "starlight-karma-bot": {
     command: [
@@ -407,18 +397,8 @@ const commands: Record<string, SmokeCommand> = {
     env: localEnv(17_360),
   },
   "storm-stats": {
-    command: backgroundProbeSmoke(
-      "storm-stats",
-      "src/index.ts",
-      String.raw`const contract = await Bun.file("./contracts/ingest-v1.json").json(); const health = await fetch("http://127.0.0.1:17420/healthz"); const page = await fetch("http://127.0.0.1:17420/"); const html = await page.text(); if (!health.ok || !page.ok || !/<div\b[^>]*\sid="root"(?=[\s>])[^>]*>\s*<\/div>/u.test(html)) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || !(await fetch(new URL(asset, page.url))).ok) process.exit(1); const viewerRes = await fetch("http://127.0.0.1:17421/api/v1/viewer"); if (!viewerRes.ok || (await viewerRes.json()).role !== "staff") process.exit(1); const staffOnPublic = await fetch("http://127.0.0.1:17420/api/staff/network"); if (staffOnPublic.status !== 404 || !(staffOnPublic.headers.get("content-type") ?? "").includes("application/json")) process.exit(1); const ingestRes = await fetch("http://127.0.0.1:17422/api/v1/ingest", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer smoke-storm-stats-ingest-token-0000" }, body: JSON.stringify({ schemaVersion: contract.schemaVersion, batchId: "00000000-0000-4000-8000-000000000001", serverName: "The Storm", sentAt: "2026-11-22T19:00:00Z", events: [{ type: "connection_bounce", eventId: "00000000-0000-4000-8000-000000000002", occurredAt: "2026-11-22T19:00:00Z", playerUuid: null, playerName: "SmokeProbe", category: "maintenance", reason: "smoke test", joinAddress: "ts-mc.net" }], playerSnapshots: [], serverSnapshot: null, domainSnapshots: null }) }); if (!ingestRes.ok || (await ingestRes.json()).acceptedEvents !== 1) process.exit(1);`,
-    ),
-    env: localEnv(17_420, {
-      STORM_STATS_ADMIN_PORT: "17421",
-      STORM_STATS_INGEST_PORT: "17422",
-      STORM_STATS_INGEST_TOKEN: "smoke-storm-stats-ingest-token-0000",
-      STORM_STATS_DATABASE_PATH: "/tmp/storm-stats-smoke.sqlite",
-      FEATURE_FLAGS_MODE: "disabled",
-    }),
+    command: "/usr/local/bin/storm-stats --smoke",
+    env: {},
   },
   mail: {
     command: "cd /app/packages/mail && bun src/smoke.ts",

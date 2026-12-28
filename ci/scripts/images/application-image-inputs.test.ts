@@ -299,11 +299,11 @@ describe("application image runtime inputs", () => {
   });
 
   test("derives storm-stats smoke ingest schemaVersion from contracts/ingest-v1.json", async () => {
-    const smoke = await read("ci/scripts/images/smoke-app-in-image.ts");
+    const smoke = await read("packages/storm-stats/src/smoke.ts");
     expect(smoke).toContain(
-      'const contract = await Bun.file("./contracts/ingest-v1.json").json();',
+      'import ingestContract from "#contracts/ingest-v1.json";',
     );
-    expect(smoke).toContain("schemaVersion: contract.schemaVersion");
+    expect(smoke).toContain("schemaVersion: ingestContract.schemaVersion");
     const contractText = await read(
       "packages/storm-stats/contracts/ingest-v1.json",
     );

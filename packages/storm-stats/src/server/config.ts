@@ -11,6 +11,7 @@ import {
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import type { StaffRetentionMode } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { z } from "zod";
+import { DEFAULT_CLIENT_ROOT } from "./static.ts";
 
 export type EnvMap = Readonly<Record<string, string | undefined>>;
 
@@ -50,6 +51,7 @@ export type StormStatsBootstrap = {
   readonly ingestPort: number | undefined;
   readonly ingestToken: string | undefined;
   readonly databasePath: string;
+  readonly clientRoot: string;
   readonly seedDemo: boolean;
   readonly featureFlagsMode: z.infer<typeof FeatureFlagModeSchema> | "disabled";
   readonly environment: string;
@@ -174,6 +176,12 @@ export function loadStormStatsBootstrap(
       ? dbPathRaw.trim()
       : defaultDbPath;
 
+  const clientRootRaw = env["STORM_STATS_CLIENT_ROOT"];
+  const clientRoot =
+    clientRootRaw !== undefined && clientRootRaw.trim().length > 0
+      ? clientRootRaw.trim()
+      : DEFAULT_CLIENT_ROOT;
+
   const modeRaw = env["FEATURE_FLAGS_MODE"];
   const featureFlagsMode =
     modeRaw === undefined || modeRaw.trim().length === 0
@@ -189,6 +197,7 @@ export function loadStormStatsBootstrap(
     ingestPort,
     ingestToken,
     databasePath,
+    clientRoot,
     seedDemo: parseSeedDemo(env["STORM_STATS_SEED_DEMO"]),
     featureFlagsMode,
     environment,

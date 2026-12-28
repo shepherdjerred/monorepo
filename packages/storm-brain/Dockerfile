@@ -24,17 +24,10 @@ COPY --parents \
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/storm-brain'
 
-FROM base AS prod-deps
+FROM base AS build
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/storm-brain'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
+RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-brain'
 COPY --parents \
   tsconfig.base.json \
   packages/llm-models \
@@ -49,25 +42,24 @@ COPY --parents \
   packages/storm-brain \
   ./
 # llm-runtime imports the catalog package whose runtime export points at
-# gitignored dist files, so compile that production dependency in the image.
-RUN cd packages/llm-models && bun run build:runtime
+# gitignored dist files, so compile that production dependency before bundling.
+RUN cd packages/llm-models && bun run build:runtime \
+  && cd /app && bun build --compile --aot --outfile=/out/storm-brain packages/storm-brain/src/index.ts
 
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/storm-brain /usr/local/bin/storm-brain
 ARG VERSION=dev
 ARG GIT_SHA=unknown
-ENV VERSION=${VERSION}
-ENV GIT_SHA=${GIT_SHA}
-ENV NODE_ENV=production
-ENV HOME=/tmp
+ENV VERSION=${VERSION} \
+    GIT_SHA=${GIT_SHA} \
+    NODE_ENV=production \
+    HOME=/tmp
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
-
 EXPOSE 3000 9090
 USER 1000:1000
-CMD ["bun", "packages/storm-brain/src/index.ts"]
+CMD ["/usr/local/bin/storm-brain"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=storm-brain
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/storm-brain --smoke
 
 FROM runtime AS image
