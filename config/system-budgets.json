@@ -333,7 +333,7 @@
         "exports": 560,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 8
+        "workspaceDeps": 7
       },
       "reason": "Requirement: deliver the self-hosted personal finance planner service (financial engine, Tier 1-4 connector adapters, Tier 1-3 receipt enrichment pipeline, tRPC/internal API server, and workbench SPA) to replace Monarch Money. Existing module: packages/monarch is coupled to Monarch Money's external GraphQL API and local MacBook export scripts rather than an in-cluster PostgreSQL ledger and Temporal-orchestrated sync pipeline, so it cannot host the replacement ledger or connectors. Deleted in exchange: nothing deleted in this PR because packages/monarch must remain operational during parallel cutover and live acceptance before decommissioning; packages/monarch is tracked for removal post-cutover."
     },
@@ -487,7 +487,7 @@
         "exports": 111,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 6
+        "workspaceDeps": 5
       },
       "reason": "Requirement: deliver the standalone mailbox IMAP ingestion and archival service (5-provider IMAP IDLE/MOVE sync, S3 raw archive, monotonic eventSeq feed, and scoped read-only consumer tokens) supplying vendor receipts to finance enrichment. Existing module: packages/mail is outbound transactional email only (SMTP/Resend sending), not multi-provider inbound IMAP IDLE/MOVE synchronization, archival, or event-cursor streaming. Deleted in exchange: nothing deleted in this PR because no inbound IMAP ingestion service existed previously and packages/mail continues to own outbound transactional email."
     },

@@ -300,8 +300,7 @@ const commands: Record<string, SmokeCommand> = {
       // using bun's 0700 /home/bun cache root (Kubernetes emptyDir /tmp lacks
       // the sticky bit and triggers ERR_SWC_NATIVE_CACHE if HOME=/tmp).
       `HOME=/home/bun bun -e 'import { bundleWorkflowCode } from "@temporalio/worker"; for (const workflowsPath of ["/app/packages/temporal/src/workflows/index.ts", "/app/packages/temporal/src/workflows/delivery.ts"]) { const bundle = await bundleWorkflowCode({ workflowsPath }); if (bundle.code.length === 0) throw new Error("Empty workflow bundle: " + workflowsPath); }'`,
-      "kubectl version --client",
-      "talosctl version --client",
+      "kubectl version --client && talosctl version --client",
       "tofu version",
       "argocd version --client",
       "velero version --client-only",
