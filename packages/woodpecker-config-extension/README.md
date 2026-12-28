@@ -657,7 +657,13 @@ validation stays in `main-ram`. Both agents use the same workspace class
 and share the compute quota. With RAM workspaces disabled, train verification
 uses `main`.
 
-Trusted Merge Trains share the general `pr` pool for `train-gates` and the
+On a trusted train with one PR, `verify` runs all the root checks and
+`ci-complete` requires it to pass. A failure goes back to that PR's owner.
+Multi-PR trains also run `train-gates` in a separate checkout to identify the
+member that broke a check. Trains using the isolated pull request cache keep
+that separate checkout even with one PR.
+
+Trusted Merge Trains share the general `pr` pool for attribution and the
 two Scout app audit shards. Two concurrent trains can use six of the eight
 general slots for these checks. The public and docs shards stay on `main`.
 Semgrep and Trivy use the four-slot `pr-light` reserve while they meet its

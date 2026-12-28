@@ -187,26 +187,28 @@ export async function resolveSelectedPipelineSteps(
     separateMaintenanceEnabled,
     publishDelivery,
   } = input;
+  const { trustDomain, credentialless, mergeTrain } = access;
   const { changedFiles, unknownStackDiff, bases } = await pipelineComparison(
     pipeline,
     repo,
     options,
-    { stack: access.stack, mergeTrain: access.mergeTrain },
+    { stack: access.stack, mergeTrain },
   );
   const steps = buildPipelineSteps({
     images,
     deliveryPublication:
-      access.mergeTrain === undefined
-        ? await publishDelivery(pipeline.branch)
-        : false,
+      mergeTrain === undefined ? await publishDelivery(pipeline.branch) : false,
     ...bases,
     verifyResources: verifyResourceTier(selectionContext.event, changedFiles),
-    verifyFailFast: access.mergeTrain !== undefined,
+    verifyFailFast: mergeTrain !== undefined,
+    trustedSinglePrTrain:
+      trustDomain === "trusted" &&
+      !credentialless &&
+      mergeTrain?.members.length === 1,
   }).map((step) => ({
     ...step,
     environment: { ...step.environment, CI_REPO_ID: String(repo.id) },
   }));
-  const { trustDomain, credentialless } = access;
   return groupSmallChecks(
     grantSccacheWebdav(
       grantGradleBuildCache(
