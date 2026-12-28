@@ -5,7 +5,7 @@ import type { DefaultAcquisitionIdentity } from "#shared/acquisition/library-man
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { effectiveCandidate } from "#domain/acquisition-identity/effective.ts";
 import { chooseUpgrade } from "#domain/quality.ts";
-import { currentRelease } from "#automation/acquisition-candidates.ts";
+import { currentRelease } from "./current-quality.ts";
 import {
   isUpgradeLocked,
   type UpgradeLockReader,
@@ -24,7 +24,10 @@ export type CandidateUpgradeInput = {
 export async function evaluateCandidateUpgradeAllowed(
   deps: {
     db: UpgradeLockReader;
-    readCurrent: (mediaId: string) => Promise<ReleaseAttributes | null>;
+    readCurrent: (
+      mediaId: string,
+      options?: { allowMissingProvenance?: boolean },
+    ) => Promise<ReleaseAttributes | null>;
   },
   input: CandidateUpgradeInput,
 ): Promise<boolean> {
@@ -47,7 +50,9 @@ export async function evaluateCandidateUpgradeAllowed(
       !chooseUpgrade({
         phase: "listing",
         candidate,
-        current: await deps.readCurrent(mediaId),
+        current: await deps.readCurrent(mediaId, {
+          allowMissingProvenance: manualSelection,
+        }),
         profile: input.profile,
         mediaIds: [mediaId],
       }).upgrade
@@ -65,7 +70,8 @@ export function candidateUpgradeAllowed(
   return evaluateCandidateUpgradeAllowed(
     {
       db: context.db,
-      readCurrent: (mediaId) => currentRelease(context, mediaId),
+      readCurrent: (mediaId, options) =>
+        currentRelease(context, mediaId, options),
     },
     input,
   );

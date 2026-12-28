@@ -81,61 +81,6 @@ export async function publicationRecordStore(
   return recordStore(roots, options, { directory, ancestors });
 }
 
-/** Open only the measured, already initialized namespace. No directory or proof is minted here. */
-export async function openMeasuredPublicationRecordStore(
-  roots: MediaFileRoots,
-  options: Options & {
-    namespace: {
-      directory: string;
-      ancestors: Awaited<ReturnType<typeof auditAncestors>>;
-      assertUnchanged: () => Promise<void>;
-    };
-  },
-) {
-  const originalActive = options.assertActive;
-  const configured = { ...roots };
-  const active = () => {
-    originalActive();
-    if (JSON.stringify(roots) !== JSON.stringify(configured))
-      throw new FileOperationConflict("Measured store roots changed");
-  };
-  active();
-  validateMediaRoots(configured, options.verifyPlexExclusion !== undefined);
-  const transitionId = z.uuid().parse(options.transitionId);
-  const continuationId = z.uuid().parse(options.continuationId);
-  const retained: Options = {
-    transitionId,
-    continuationId,
-    assertActive: active,
-    ...(options.verifyPlexExclusion === undefined
-      ? {}
-      : { verifyPlexExclusion: options.verifyPlexExclusion }),
-  };
-  const directory = path.join(
-    configured.control,
-    "publication-transitions",
-    transitionId,
-    `compensation-${continuationId}`,
-  );
-  if (directory !== options.namespace.directory)
-    throw new FileOperationConflict(
-      "Measured record namespace belongs to another command",
-    );
-  const root = await realpath(configured.control);
-  active();
-  if (root !== configured.control)
-    throw new FileOperationConflict("Measured control root is unsafe");
-  const ancestors = await auditAncestors(path.join(directory, "record"));
-  active();
-  if (JSON.stringify(ancestors) !== JSON.stringify(options.namespace.ancestors))
-    throw new FileOperationConflict(
-      "Measured record directory identity changed",
-    );
-  await options.namespace.assertUnchanged();
-  active();
-  return recordStore(configured, retained, { directory, ancestors });
-}
-
 function recordStore(
   roots: MediaFileRoots,
   options: Options,

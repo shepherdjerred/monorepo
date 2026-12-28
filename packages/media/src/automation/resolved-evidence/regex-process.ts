@@ -14,30 +14,69 @@ const requestValidator = z.fromJSONSchema(
   readRegexSchema(protocol.$defs.request),
 );
 
+const regexTimeoutCounters = {
+  unknownObservations: 0,
+  unknownRuns: 0,
+  processTimeouts: 0,
+};
+
 /** Production passes a published executable; operator tooling may supply dotnet run. */
 export async function runRegexMatcher(
   command: readonly string[],
   requests: unknown,
+  options?: { processTimeoutMs?: number },
 ) {
-  const input = JSON.stringify(
-    requestValidator.parse({ protocolVersion: 1, requests }),
-  );
+  const validated = requestValidator.parse({ protocolVersion: 1, requests });
+  const input = JSON.stringify(validated);
   if (input.length > protocol["x-execution"].maxInputCharacters)
     throw new Error("Regex input exceeds protocol limit");
   if (command.length === 0) throw new Error("Regex executable is required");
   const executable = command[0];
   if (executable === undefined) throw new Error("Regex executable is required");
-  const output = await execute(executable, command.slice(1), input);
+  const requestCount = Array.isArray(requests) ? requests.length : 0;
+  const processTimeoutMs =
+    options?.processTimeoutMs ??
+    protocol["x-execution"].processTimeoutMilliseconds;
+  const output = await execute({
+    executable,
+    args: command.slice(1),
+    input,
+    requestCount,
+    processTimeoutMs,
+  });
   const result = RegexObservationsSchema.parse(JSON.parse(output));
   if (result.culture !== "en-US") throw new Error("Regex culture mismatch");
+  const unknownCount = result.observations.filter(
+    (item) => item.result === "unknown",
+  ).length;
+  if (unknownCount > 0) {
+    regexTimeoutCounters.unknownObservations += unknownCount;
+    regexTimeoutCounters.unknownRuns += 1;
+    // Never log patterns or input values: they may contain private release metadata.
+    console.warn(
+      JSON.stringify({
+        level: "warn",
+        event: "media.regex_oracle.match_unknown",
+        unknownCount,
+        requestCount: result.observations.length,
+        matchTimeoutMs: protocol["x-execution"].matchTimeoutMilliseconds,
+        matchAttempts: protocol["x-execution"].matchAttempts,
+        totalUnknownObservations: regexTimeoutCounters.unknownObservations,
+        totalUnknownRuns: regexTimeoutCounters.unknownRuns,
+      }),
+    );
+  }
   return result;
 }
 
-function execute(
-  executable: string,
-  args: readonly string[],
-  input: string,
-): Promise<string> {
+function execute(params: {
+  executable: string;
+  args: readonly string[];
+  input: string;
+  requestCount: number;
+  processTimeoutMs: number;
+}): Promise<string> {
+  const { executable, args, input, requestCount, processTimeoutMs } = params;
   return new Promise((resolve, reject) => {
     const inheritedPath = process.env["PATH"];
     const searchPath =
@@ -72,8 +111,18 @@ function execute(
       child.kill("SIGKILL");
     };
     const timeout = setTimeout(() => {
+      regexTimeoutCounters.processTimeouts += 1;
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "media.regex_oracle.process_timeout",
+          requestCount,
+          processTimeoutMs,
+          totalProcessTimeouts: regexTimeoutCounters.processTimeouts,
+        }),
+      );
       stop("Regex matcher timed out");
-    }, protocol["x-execution"].processTimeoutMilliseconds);
+    }, processTimeoutMs);
     child.stdout.on("data", (chunk: Buffer) => {
       bytes += chunk.length;
       if (bytes > protocol["x-execution"].maxInputCharacters * 6 + 1_000_000)

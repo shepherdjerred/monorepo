@@ -724,10 +724,6 @@
       "clones": 1,
       "tokens": 69
     },
-    "packages/media/src/filesystem/content-paths.test.ts|packages/media/src/filesystem/publication-proof/measured-append.test.ts": {
-      "clones": 1,
-      "tokens": 69
-    },
     "packages/media/src/filesystem/content-paths.test.ts|packages/media/src/filesystem/publication-proof/recorder.test.ts": {
       "clones": 1,
       "tokens": 69

@@ -1,5 +1,6 @@
 import type { Database } from "#infrastructure/database.ts";
 import { lockCanonicalMedia } from "#infrastructure/editions/locks.ts";
+import { retryConflicts } from "#infrastructure/locks.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 
 export async function reconcileRetiredQualityProfiles(
@@ -70,24 +71,27 @@ async function migrateIdleProfile(
   const replacement = target.profile?.replacedByProfileId;
   if (replacement == null)
     throw new Error("Retired profile lost its replacement");
-  await db.$transaction(
-    async (tx) => {
-      await lockCanonicalMedia(tx, [target.mediaId]);
-      signal?.throwIfAborted();
-      await tx.mediaIntent.updateMany({
-        where: {
-          ...idle,
-          mediaId: target.mediaId,
-          edition: target.edition,
-          profileId: target.profileId,
-        },
-        data: {
-          profileId: replacement,
-          version: { increment: 1 },
-          generation: { increment: 1 },
-        },
-      });
-    },
-    { isolationLevel: "Serializable" },
-  );
+  await retryConflicts(() => {
+    signal?.throwIfAborted();
+    return db.$transaction(
+      async (tx) => {
+        await lockCanonicalMedia(tx, [target.mediaId]);
+        signal?.throwIfAborted();
+        await tx.mediaIntent.updateMany({
+          where: {
+            ...idle,
+            mediaId: target.mediaId,
+            edition: target.edition,
+            profileId: target.profileId,
+          },
+          data: {
+            profileId: replacement,
+            version: { increment: 1 },
+            generation: { increment: 1 },
+          },
+        });
+      },
+      { isolationLevel: "Serializable", timeout: 30_000 },
+    );
+  });
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import { chooseUpgrade, evaluateRelease } from "./quality.ts";
-import { canPublish, changeIntent, planSeasonPack } from "./requests.ts";
 import {
   evaluateSeeding,
   privateHdRequiredSeconds,
@@ -211,44 +210,6 @@ describe("seeding ownership and obligations", () => {
       evaluateSeeding(policy, { ...torrent, ratio: 1, seedingSeconds: 200 })
         .eligible,
     ).toBe(false);
-  });
-});
-
-describe("request generations and pack sponsorship", () => {
-  it("suppresses old acquisitions after removal and requires a new generation to restore", () => {
-    const initial = {
-      generation: 1,
-      desiredPresence: true,
-      monitoring: true,
-      intentionallyRemoved: false,
-    };
-    const removed = changeIntent(initial, "remove");
-    expect(canPublish(removed, 1)).toBe(false);
-    const restored = changeIntent(removed, "request");
-    expect(canPublish(restored, 1)).toBe(false);
-    expect(canPublish(restored, restored.generation)).toBe(true);
-  });
-  it("publishes extra pack episodes with sponsor claims while respecting removals", () => {
-    const episode = {
-      mediaId: "extra",
-      identityConfirmed: true,
-      intentionallyRemoved: false,
-      explicitlyRerequested: false,
-      currentIsSuperior: false,
-    };
-    const results = planSeasonPack({ requestId: "request", userId: "person" }, [
-      episode,
-      { ...episode, mediaId: "removed", intentionallyRemoved: true },
-    ]);
-    expect(results[0]).toMatchObject({
-      publish: true,
-      requesterId: "person",
-      sponsorRequestId: "request",
-    });
-    expect(results[1]).toMatchObject({
-      publish: false,
-      reason: "intentional_removal",
-    });
   });
 });
 

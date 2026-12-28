@@ -1,10 +1,11 @@
 import { z } from "zod";
-import type { Prisma } from "#generated/prisma/client.ts";
+import { Prisma, type ReleaseCandidate } from "#generated/prisma/client.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import {
   ProviderConfigurationSchema,
   defaultProviderConfiguration,
 } from "#shared/admin.ts";
+import { CandidateSourceEvidenceSchema } from "#shared/acquisition/identity.ts";
 import type { QualityProfile } from "#shared/contract.ts";
 import type { ProgressiveRank } from "#shared/quality-guide/contract.ts";
 import { evaluateProviderSelection } from "#domain/provider-selection.ts";
@@ -20,6 +21,7 @@ import {
   duplicateObsolete,
   hasRetainedSeasonCompensation,
 } from "./acquisition-management/compensated-season-pack.ts";
+import { planCoveredMediaIds } from "./publication/finalization.ts";
 
 type CandidateAdmission = {
   releaseId: string;
@@ -123,26 +125,83 @@ export async function readProviderCandidateAdmission(
     delaySeconds: 0,
     bypassAtHighestQuality: false,
   };
-  if (!provider.enabled)
-    return {
-      accepted: false,
-      reason: "provider_disabled",
-      eligibleAt: null,
-      priority: policy.priority,
-      providerId: provider.id,
-    };
+  const reject = (reason: string) => ({
+    accepted: false,
+    reason,
+    eligibleAt: null,
+    priority: policy.priority,
+    providerId: provider.id,
+  });
+  if (!provider.enabled) return reject("provider_disabled");
   if (await hasRetainedSeasonCompensation(context, transaction, release, input))
-    return {
-      accepted: false,
-      reason: duplicateObsolete.reason,
-      eligibleAt: null,
-      priority: policy.priority,
-      providerId: provider.id,
-    };
-  const failed = await transaction.acquisitionAttempt.findFirst({
+    return reject(duplicateObsolete.reason);
+  const edition = input.edition ?? "default";
+  const failed = await findRejectedAttempt(
+    transaction,
+    release,
+    input,
+    edition,
+  );
+  const rejectedAsset = await transaction.libraryAsset.findFirst({
+    where: {
+      state: "rejected",
+      properties: { path: ["releaseId"], equals: release.id },
+      coverage: {
+        some: { mediaId: input.mediaId, edition },
+      },
+    },
+    select: { id: true },
+  });
+  const rejected = failed !== null || rejectedAsset !== null;
+  if (!rejected) {
+    const infoHash = releaseInfoHash(context, release);
+    if (
+      await hasUncoveredCompletedPartialAttempt(transaction, {
+        releaseId: release.id,
+        infoHash,
+        mediaId: input.mediaId,
+        edition,
+      })
+    )
+      return reject("partial_pack_target_uncovered");
+    if (
+      infoHash !== null &&
+      (await hasOwnedActiveTorrent(transaction, infoHash))
+    )
+      return reject("torrent_already_owned");
+  }
+  const availability =
+    release.availability ?? legacyAvailability(context, release);
+  const seeders =
+    availability === null
+      ? null
+      : observedProviderSeeders(availability, release, Date.now());
+  const result = evaluateProviderSelection({
+    policy,
+    seeders,
+    firstSeenAt: release.createdAt.getTime(),
+    now: context.now?.().getTime() ?? Date.now(),
+    qualityRank: input.rank,
+    highestQualityRank: highestProviderQualityRank(input.profile),
+    rejected,
+  });
+  return { ...result, priority: policy.priority, providerId: provider.id };
+}
+
+const CompensatedFailureSchema = z.object({
+  reason: z.literal("publication_compensated"),
+});
+
+async function findRejectedAttempt(
+  tx: Prisma.TransactionClient,
+  release: ReleaseCandidate,
+  input: CandidateAdmission,
+  edition: string,
+) {
+  const failed = await tx.acquisitionAttempt.findFirst({
     where: {
       releaseId: release.id,
-      edition: input.edition ?? "default",
+      edition,
       mediaIds: { has: input.mediaId },
       state: { in: ["failed", "rejected"] },
       AND: [
@@ -177,32 +236,116 @@ export async function readProviderCandidateAdmission(
     if (proof.contentRejectionV1.releaseDigest !== candidateDigest(release))
       throw new Error("Rejected release lost its actual source identity");
   }
-  const rejectedAsset = await transaction.libraryAsset.findFirst({
+  return failed;
+}
+
+async function hasUncoveredCompletedPartialAttempt(
+  tx: Prisma.TransactionClient,
+  input: {
+    releaseId: string;
+    infoHash: string | null;
+    mediaId: string;
+    edition: string;
+  },
+): Promise<boolean> {
+  const attempts = await tx.acquisitionAttempt.findMany({
     where: {
-      state: "rejected",
-      properties: { path: ["releaseId"], equals: release.id },
-      coverage: {
-        some: { mediaId: input.mediaId, edition: input.edition ?? "default" },
+      edition: input.edition,
+      state: { in: ["imported", "completed"] },
+      filePlan: { not: Prisma.AnyNull },
+      OR: [
+        { releaseId: input.releaseId },
+        ...(input.infoHash === null
+          ? []
+          : [
+              {
+                torrent: {
+                  infoHash: {
+                    equals: input.infoHash,
+                    mode: "insensitive" as const,
+                  },
+                },
+              },
+            ]),
+      ],
+    },
+    select: {
+      mediaIds: true,
+      filePlan: true,
+    },
+  });
+  return attempts.some((attempt) => {
+    const covered = planCoveredMediaIds(attempt);
+    return (
+      covered.length < attempt.mediaIds.length &&
+      !covered.includes(input.mediaId)
+    );
+  });
+}
+
+async function hasOwnedActiveTorrent(
+  tx: Prisma.TransactionClient,
+  infoHash: string,
+): Promise<boolean> {
+  const torrent = await tx.torrent.findFirst({
+    where: {
+      infoHash: { equals: infoHash, mode: "insensitive" },
+      owned: true,
+      state: { not: "removed" },
+    },
+    select: {
+      attempts: {
+        select: { state: true, failure: true },
       },
     },
-    select: { id: true },
   });
-  const availability =
-    release.availability ?? legacyAvailability(context, release);
-  const seeders =
-    availability === null
-      ? null
-      : observedProviderSeeders(availability, release, Date.now());
-  const result = evaluateProviderSelection({
-    policy,
-    seeders,
-    firstSeenAt: release.createdAt.getTime(),
-    now: context.now?.().getTime() ?? Date.now(),
-    qualityRank: input.rank,
-    highestQualityRank: highestProviderQualityRank(input.profile),
-    rejected: failed !== null || rejectedAsset !== null,
-  });
-  return { ...result, priority: policy.priority, providerId: provider.id };
+  if (torrent === null) return false;
+  return torrent.attempts.some(
+    (attempt) =>
+      !(
+        attempt.state === "obsolete" &&
+        CompensatedFailureSchema.safeParse(attempt.failure).success
+      ),
+  );
+}
+
+function decryptStoredCandidate(
+  context: MediaAutomationContext,
+  release: {
+    providerId: string;
+    providerReleaseId: string;
+    encryptedSource: string;
+  },
+) {
+  return StoredCandidateSchema.parse(
+    JSON.parse(
+      context.cipher.decrypt(
+        release.encryptedSource,
+        `release:${release.providerId}:${release.providerReleaseId}`,
+      ),
+    ),
+  );
+}
+
+function releaseInfoHash(
+  context: MediaAutomationContext,
+  release: {
+    providerId: string;
+    providerReleaseId: string;
+    sourceEvidence: unknown;
+    encryptedSource: string | null;
+  },
+): string | null {
+  const evidence = CandidateSourceEvidenceSchema.safeParse(
+    release.sourceEvidence,
+  );
+  if (evidence.success) return evidence.data.infoHash.toLowerCase();
+  if (release.encryptedSource === null) return null;
+  return decryptStoredCandidate(context, {
+    providerId: release.providerId,
+    providerReleaseId: release.providerReleaseId,
+    encryptedSource: release.encryptedSource,
+  }).infoHash.toLowerCase();
 }
 
 function legacyAvailability(
@@ -215,14 +358,11 @@ function legacyAvailability(
   },
 ) {
   if (release.encryptedSource === null) return null;
-  const source = StoredCandidateSchema.parse(
-    JSON.parse(
-      context.cipher.decrypt(
-        release.encryptedSource,
-        `release:${release.providerId}:${release.providerReleaseId}`,
-      ),
-    ),
-  );
+  const source = decryptStoredCandidate(context, {
+    providerId: release.providerId,
+    providerReleaseId: release.providerReleaseId,
+    encryptedSource: release.encryptedSource,
+  });
   return ProviderAvailabilitySchema.parse({
     schemaVersion: 1,
     version: 0,
@@ -255,10 +395,7 @@ async function queueDelayRecheck(
     key: `provider-delay:${input.releaseId}:${target.mediaId}:${target.edition}:${String(target.generation)}:${input.profile.id}:${String(input.profile.version)}:${String(eligibleAt.getTime())}`,
     kind: "reconcile_media",
     targetId: target.mediaId,
-    payload: {
-      mediaId: target.mediaId,
-      generation: target.generation,
-    },
+    payload: { mediaId: target.mediaId, generation: target.generation },
     availableAt: eligibleAt,
   });
 }

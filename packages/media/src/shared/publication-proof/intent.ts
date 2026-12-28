@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import { FilePlanEntrySchema } from "#shared/file-plan.ts";
 import { NativeSubtitleSnapshotSchema } from "#shared/native-subtitles.ts";
 import {
@@ -106,10 +107,8 @@ export function hasCompleteDisjointPublicationCoverage(intent: {
 }) {
   const ids = intent.entries.flatMap(({ entry }) => entry.mediaIds);
   return (
-    new Set(ids).size === ids.length &&
     new Set(intent.mediaIds).size === intent.mediaIds.length &&
-    ids.length === intent.mediaIds.length &&
-    ids.every((id) => intent.mediaIds.includes(id))
+    isValidPlanCoverage(intent.mediaIds, ids)
   );
 }
 

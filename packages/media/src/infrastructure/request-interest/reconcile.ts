@@ -9,8 +9,10 @@ import {
   type InterestEvaluation,
 } from "#domain/household/interests.ts";
 import { InterestCheckNoticeSchema } from "#shared/household/interests.ts";
+import { MediaError } from "#application/errors.ts";
 import { queueOperation } from "#automation/store.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
+import { retryConflicts } from "#infrastructure/locks.ts";
 import { readStaleLibraryRules } from "#infrastructure/system/service.ts";
 import { DAY_MS } from "#domain/retention.ts";
 import { nativeInterestFacts } from "./facts.ts";
@@ -49,7 +51,7 @@ export async function reconcileRequestInterests(
     },
     orderBy: { id: "asc" },
     take: 1,
-    select: { id: true, interestNoticeEventId: true },
+    select: { id: true, mediaId: true, interestNoticeEventId: true },
   });
   const staleRules = await readStaleLibraryRules(db);
   const policyThresholds = {
@@ -65,72 +67,95 @@ export async function reconcileRequestInterests(
     )
       await input.refreshNotice(snapshot.interestNoticeEventId);
     const now = input.now ?? new Date();
-    await db.$transaction(
-      async (tx) => {
-        const initial = await tx.mediaRequest.findUniqueOrThrow({
-          where: { id: snapshot.id },
-          include: { media: true },
-        });
-        await lockDefaultScopes(
-          tx,
-          [{ mediaId: initial.mediaId, edition: "default" }],
-          { createMissing: false },
-        );
-        await tx.$queryRaw`SELECT id FROM "MediaRequest" WHERE id=${initial.id} FOR UPDATE`;
-        const request = await tx.mediaRequest.findUniqueOrThrow({
-          where: { id: initial.id },
-        });
-        if (
-          !request.active ||
-          request.excluded ||
-          !request.direct ||
-          request.keepingPolicy !== "temporary" ||
-          (request.interestState !== "following" &&
-            !automaticallyExpired(request))
-        )
-          return;
-        if (
-          automaticallyExpired(request) &&
-          !(await lockInterestPlayback(tx, [request.id]))
-        )
-          return;
-        const facts = await nativeInterestFacts(tx, request, now);
-        if (automaticallyExpired(request)) {
-          await renewExpiredInterest(tx, request, facts.progressAt, now);
-          return;
-        }
-        if (await advanceProgress(tx, request, facts, now)) return;
-        const acceptance = await noticeAcceptance(tx, request, now);
-        const evaluation = currentInterestEvaluation({
-          request,
-          facts,
-          acceptance,
-          kind: initial.media.kind,
-          now,
-          policyThresholds,
-        });
-        // Collection freshness uses the real clock, not the policy clock.
-        if (
-          evaluation.state === "release" &&
-          evaluation.reason === "lost_interest" &&
-          (await interestPlaybackIncomplete(tx, request.id, new Date()))
-        )
-          return;
-        await applyEvaluation(tx, {
-          request,
-          kind: initial.media.kind,
-          evaluation,
-          acceptance,
-          now,
-        });
-      },
-      { isolationLevel: "Serializable", timeout: 30_000 },
+    await retryConflicts(() =>
+      db.$transaction(
+        (tx) => reconcileSingleRequest(tx, snapshot, now, policyThresholds),
+        { isolationLevel: "Serializable", timeout: 30_000 },
+      ),
     );
   }
   return {
     processed: requests.length,
     nextCursor: requests.at(-1)?.id ?? null,
   };
+}
+
+async function lockAndLoadRequest(
+  tx: Prisma.TransactionClient,
+  snapshot: { id: string; mediaId: string },
+) {
+  try {
+    await lockDefaultScopes(
+      tx,
+      [{ mediaId: snapshot.mediaId, edition: "default" }],
+      { createMissing: false },
+    );
+  } catch (error) {
+    if (error instanceof MediaError && error.code === "media_not_found")
+      return null;
+    throw error;
+  }
+  await tx.$queryRaw`SELECT id FROM "MediaRequest" WHERE id=${snapshot.id} FOR UPDATE`;
+  return tx.mediaRequest.findUnique({
+    where: { id: snapshot.id },
+    include: { media: true },
+  });
+}
+
+function isReconcilableRequest(request: MediaRequest): boolean {
+  return (
+    request.active &&
+    !request.excluded &&
+    request.direct &&
+    request.keepingPolicy === "temporary" &&
+    (request.interestState === "following" || automaticallyExpired(request))
+  );
+}
+
+async function reconcileSingleRequest(
+  tx: Prisma.TransactionClient,
+  snapshot: { id: string; mediaId: string },
+  now: Date,
+  policyThresholds: { neverStartedMs: number; lostInterestMs: number },
+) {
+  const row = await lockAndLoadRequest(tx, snapshot);
+  if (row === null) return;
+  const { media, ...request } = row;
+  if (!isReconcilableRequest(request)) return;
+  if (
+    automaticallyExpired(request) &&
+    !(await lockInterestPlayback(tx, [request.id]))
+  )
+    return;
+  const facts = await nativeInterestFacts(tx, request, now);
+  if (automaticallyExpired(request)) {
+    await renewExpiredInterest(tx, request, facts.progressAt, now);
+    return;
+  }
+  if (await advanceProgress(tx, request, facts, now)) return;
+  const acceptance = await noticeAcceptance(tx, request, now);
+  const evaluation = currentInterestEvaluation({
+    request,
+    facts,
+    acceptance,
+    kind: media.kind,
+    now,
+    policyThresholds,
+  });
+  // Collection freshness uses the real clock, not the policy clock.
+  if (
+    evaluation.state === "release" &&
+    evaluation.reason === "lost_interest" &&
+    (await interestPlaybackIncomplete(tx, request.id, new Date()))
+  )
+    return;
+  await applyEvaluation(tx, {
+    request,
+    kind: media.kind,
+    evaluation,
+    acceptance,
+    now,
+  });
 }
 
 function currentInterestEvaluation(input: {

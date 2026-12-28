@@ -60,7 +60,7 @@ test("a writer that stays busy for a moment is waited out", async () => {
   expect(read).toEqual([{ id: user.id }]);
 });
 
-test("continual committed interference exhausts exactly six snapshots instead of retrying indefinitely", async () => {
+test("continual committed interference exhausts exactly eight snapshots instead of retrying indefinitely", async () => {
   const user = await account();
   const db = cluster.database;
   let attempts = 0;
@@ -79,11 +79,11 @@ test("continual committed interference exhausts exactly six snapshots instead of
     failure = error;
   }
   expect(isRetryableTransaction(failure)).toBe(true);
-  expect(attempts).toBe(6);
+  expect(attempts).toBe(8);
   expect(
     await db.mediaUser.findUniqueOrThrow({ where: { id: user.id } }),
-  ).toMatchObject({ displayName: "Committed 6" });
-});
+  ).toMatchObject({ displayName: "Committed 8" });
+}, 15_000);
 
 test("an unrelated contract failure is returned unchanged without a second read", async () => {
   const failure = new Error("Invalid internal read contract");

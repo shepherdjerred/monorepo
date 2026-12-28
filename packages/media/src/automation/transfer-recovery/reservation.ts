@@ -54,22 +54,41 @@ export async function claimableReservation(
 
 // A provider can relist the same swarm under another GUID. Its source is
 // already retained by qBit. Retrying the same hash cannot create a second
-// independent transfer, even after a search continuation.
+// independent transfer, even after a search continuation or while another
+// attempt still owns the torrent in qBittorrent.
 export async function heldTransferHashes(
   db: DB,
   target: { mediaId: string; edition: string },
 ) {
-  const rows = await db.transferRecovery.findMany({
-    where: {
-      attempt: { mediaIds: { has: target.mediaId }, edition: target.edition },
-      OR: [
-        { successorId: { not: null } },
-        { searchOperationId: { not: null } },
-      ],
-    },
-    select: { infoHash: true },
-  });
-  return new Set(rows.map((row) => row.infoHash));
+  const [recoveries, owned] = await Promise.all([
+    db.transferRecovery.findMany({
+      where: {
+        attempt: { mediaIds: { has: target.mediaId }, edition: target.edition },
+        OR: [
+          { successorId: { not: null } },
+          { searchOperationId: { not: null } },
+        ],
+      },
+      select: { infoHash: true },
+    }),
+    db.torrent.findMany({
+      where: {
+        owned: true,
+        state: { not: "removed" },
+        attempts: {
+          some: {
+            mediaIds: { has: target.mediaId },
+            edition: target.edition,
+          },
+        },
+      },
+      select: { infoHash: true },
+    }),
+  ]);
+  return new Set([
+    ...recoveries.map((row) => row.infoHash.toLowerCase()),
+    ...owned.map((row) => row.infoHash.toLowerCase()),
+  ]);
 }
 
 export async function replacesReservation(

@@ -1,12 +1,7 @@
 import { defaultScope } from "#shared/editions/scope.ts";
-import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
-import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
-import {
-  QualityRulesSchema,
-  PublicReleaseAttributesSchema,
-} from "#shared/api.ts";
+import { QualityRulesSchema } from "#shared/api.ts";
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import { matchRelease } from "#domain/release-parser.ts";
 import { chooseUpgrade } from "#domain/quality.ts";
@@ -22,15 +17,14 @@ import type { ProviderCandidate } from "#integrations/providers.ts";
 import {
   VARIANT_MISMATCH_EVALUATION,
   candidateMatchesIntentVariant,
+  isUpgradeLocked,
   markCandidateVariantMismatch,
   resolveIntentVariantScope,
   searchAndFilterProviderCandidates,
   type IntentVariantScope,
+  type UpgradeLockReader,
 } from "./variants/acquisition-filter.ts";
-import {
-  currentMeasuredQuality,
-  currentDefaultCoverageQuery,
-} from "./acquisition-management/current-quality.ts";
+import { currentRelease } from "./acquisition-management/current-quality.ts";
 import { persistCandidateSnapshot } from "./candidate-evidence.ts";
 import { storeSeriesPackCandidateV1 } from "./acquisition-management/series-pack/candidates.ts";
 import { previewDefaultEdition } from "#infrastructure/editions/acquisition.ts";
@@ -61,40 +55,6 @@ export async function loadProfile(
     id: snapshot.profileId,
     version: snapshot.version,
     ...QualityRulesSchema.parse(snapshot.rules),
-  };
-}
-
-export async function currentRelease(
-  context: MediaAutomationContext,
-  mediaId: string,
-): Promise<ReleaseAttributes | null> {
-  const coverage = await context.db.assetCoverage.findFirst(
-    currentDefaultCoverageQuery(mediaId),
-  );
-  if (coverage === null) return null;
-  const measured = PublicReleaseAttributesSchema.extend({
-    id: z.string(),
-    providerId: z.string(),
-    title: z.string(),
-  }).safeParse(await playbackProperties(context.db, coverage.asset));
-  if (measured.success)
-    return currentMeasuredQuality(
-      measured.data,
-      coverage.asset.coverage.map((item) => item.media),
-    );
-  const properties = z
-    .object({ releaseId: z.string().optional() })
-    .parse(coverage.asset.properties);
-  if (properties.releaseId === undefined)
-    throw new Error("Current asset lacks release provenance");
-  const release = await context.db.releaseCandidate.findUniqueOrThrow({
-    where: { id: properties.releaseId },
-  });
-  return {
-    id: release.id,
-    providerId: release.providerId,
-    title: release.title,
-    ...PublicReleaseAttributesSchema.parse(release.attributes),
   };
 }
 
@@ -259,27 +219,46 @@ async function storeCandidate(
     ...(policy.discovery === undefined ? {} : { discovery: policy.discovery }),
   });
 }
+export async function assessFeedCandidateWithGuard<T>(
+  deps: { db: UpgradeLockReader; assess: () => Promise<T | null> },
+  mediaId: string,
+): Promise<T | null> {
+  return (await isUpgradeLocked(deps.db, mediaId)) ? null : deps.assess();
+}
+
 /** A broad feed must prove canonical coverage before retaining a target-specific interpretation. */
 export async function assessDefaultFeedCandidate(
   context: MediaAutomationContext,
   mediaId: string,
   source: ProviderCandidate,
 ) {
-  const profile = await loadProfile(context.db, mediaId);
-  if (profile === null) return null;
-  const [target, variantScope] = await Promise.all([
-    searchTarget(context, mediaId),
-    resolveIntentVariantScope(context.db, mediaId),
-  ]);
-  const selected = await storeCandidate(context, source, target, {
-    profile,
-    current: await currentRelease(context, mediaId),
-    matchedOnly: true,
-    variantScope,
-  });
-  return selected === null
-    ? null
-    : { ...selected, profileId: profile.id, profileVersion: profile.version };
+  return assessFeedCandidateWithGuard(
+    {
+      db: context.db,
+      assess: async () => {
+        const profile = await loadProfile(context.db, mediaId);
+        if (profile === null) return null;
+        const [target, variantScope] = await Promise.all([
+          searchTarget(context, mediaId),
+          resolveIntentVariantScope(context.db, mediaId),
+        ]);
+        const selected = await storeCandidate(context, source, target, {
+          profile,
+          current: await currentRelease(context, mediaId),
+          matchedOnly: true,
+          variantScope,
+        });
+        return selected === null
+          ? null
+          : {
+              ...selected,
+              profileId: profile.id,
+              profileVersion: profile.version,
+            };
+      },
+    },
+    mediaId,
+  );
 }
 
 export async function searchCandidates(

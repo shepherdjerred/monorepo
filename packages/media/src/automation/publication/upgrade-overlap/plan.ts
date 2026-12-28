@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FilePlanEntrySchema, GenerationsSchema } from "#shared/file-plan.ts";
+import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import type { MediaUpgradeAttemptV1 } from "#shared/acquisition/upgrade-overlap.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
 import type { PlexAccess } from "#shared/plex-events/contract.ts";
@@ -104,22 +105,20 @@ function assertPlanCoverage(
 ) {
   const coverage = entries.flatMap((entry) => entry.mediaIds);
   const first = entries[0];
-  if (
-    first === undefined ||
-    entries.some((entry) => entry.libraryKind !== first.libraryKind) ||
-    !entries.some((entry) => entry.upgradeOverlap !== undefined) ||
-    new Set(entries.map((entry) => entry.assetId)).size !== entries.length ||
-    new Set(entries.map((entry) => entry.operationId)).size !==
-      entries.length ||
-    new Set(coverage).size !== coverage.length ||
-    identityHash([...coverage].sort()) !== identityHash([...mediaIds].sort()) ||
-    identityHash(Object.keys(generations).sort()) !==
-      identityHash([...coverage].sort()) ||
-    entries.some((entry) =>
-      entry.mediaIds.some((id) => generations[id] !== entry.generations[id]),
-    )
-  )
-    throw new UpgradeOverlapObsolete("scope_changed");
+  const valid =
+    first !== undefined &&
+    entries.every((entry) => entry.libraryKind === first.libraryKind) &&
+    entries.some((entry) => entry.upgradeOverlap !== undefined) &&
+    new Set(entries.map((e) => e.assetId)).size === entries.length &&
+    new Set(entries.map((e) => e.operationId)).size === entries.length &&
+    new Set(mediaIds).size === mediaIds.length &&
+    isValidPlanCoverage(mediaIds, coverage) &&
+    identityHash(Object.keys(generations).sort()) ===
+      identityHash([...mediaIds].sort()) &&
+    entries.every((e) =>
+      e.mediaIds.every((id) => generations[id] === e.generations[id]),
+    );
+  if (!valid) throw new UpgradeOverlapObsolete("scope_changed");
 }
 
 async function recordedExposures(tx: Prisma.TransactionClient, plan: Plan) {

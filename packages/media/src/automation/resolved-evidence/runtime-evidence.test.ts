@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import snapshot from "#automation/resolved-evidence/fixtures/resolved-profiles.json";
 import cases from "#automation/resolved-evidence/fixtures/source-parse.json";
 import observations from "#automation/resolved-evidence/fixtures/regex-observations.json";
@@ -135,5 +135,97 @@ describe("production resolved policy dispatch", () => {
         [],
       ),
     ).rejects.toThrow("Regex culture mismatch");
+  });
+
+  it("logs structured timeout warnings without leaking private inputs when RegexOracle reports unknown or times out", async () => {
+    const warnings: unknown[] = [];
+    const warn = vi
+      .spyOn(console, "warn")
+      .mockImplementation((message: unknown) => {
+        warnings.push(message);
+      });
+    try {
+      const cleanResponse = {
+        protocolVersion: 1,
+        engine: "dotnet-ignorecase",
+        runtimeVersion: "11.0.1",
+        culture: "en-US",
+        observations: [
+          {
+            pattern: "SECRET_PATTERN",
+            value: "Private.Release.Title.2026",
+            result: "no_match",
+          },
+        ],
+      };
+      await runRegexMatcher(
+        [
+          process.execPath,
+          "-e",
+          `process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(cleanResponse))}));`,
+        ],
+        [{ pattern: "SECRET_PATTERN", value: "Private.Release.Title.2026" }],
+      );
+      expect(warnings).toHaveLength(0);
+
+      const unknownResponse = {
+        ...cleanResponse,
+        observations: [
+          {
+            pattern: "SECRET_PATTERN",
+            value: "Private.Release.Title.2026",
+            result: "unknown",
+          },
+          {
+            pattern: "OTHER_PATTERN",
+            value: "Private.Release.Title.2026",
+            result: "match",
+          },
+        ],
+      };
+      await runRegexMatcher(
+        [
+          process.execPath,
+          "-e",
+          `process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(${JSON.stringify(JSON.stringify(unknownResponse))}));`,
+        ],
+        [
+          { pattern: "SECRET_PATTERN", value: "Private.Release.Title.2026" },
+          { pattern: "OTHER_PATTERN", value: "Private.Release.Title.2026" },
+        ],
+      );
+      expect(warnings).toHaveLength(1);
+      const unknownLog = String(warnings[0]);
+      expect(unknownLog).not.toContain("SECRET_PATTERN");
+      expect(unknownLog).not.toContain("Private.Release.Title.2026");
+      expect(JSON.parse(unknownLog)).toMatchObject({
+        level: "warn",
+        event: "media.regex_oracle.match_unknown",
+        unknownCount: 1,
+        requestCount: 2,
+        matchTimeoutMs: 25,
+        matchAttempts: 4,
+      });
+
+      await expect(
+        runRegexMatcher(
+          [process.execPath, "-e", "setTimeout(() => {}, 5000);"],
+          [{ pattern: "SECRET_PATTERN", value: "Private.Release.Title.2026" }],
+          { processTimeoutMs: 50 },
+        ),
+      ).rejects.toThrow("Regex matcher timed out");
+      expect(warnings).toHaveLength(2);
+      const timeoutLog = String(warnings[1]);
+      expect(timeoutLog).not.toContain("SECRET_PATTERN");
+      expect(timeoutLog).not.toContain("Private.Release.Title.2026");
+      expect(JSON.parse(timeoutLog)).toMatchObject({
+        level: "warn",
+        event: "media.regex_oracle.process_timeout",
+        requestCount: 1,
+        processTimeoutMs: 50,
+      });
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

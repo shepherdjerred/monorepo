@@ -4,6 +4,8 @@ import { compareProviderCandidates } from "./provider-selection.ts";
 import { chooseUpgrade, evaluateRelease } from "./quality.ts";
 import { parseResolvedScene } from "./resolved-parser.ts";
 import { parseReleaseName } from "./release-parser.ts";
+import { compileQualityGuide } from "./quality-guide/compile.ts";
+import guideFixture from "./quality-guide/guide-fixture.json";
 
 const bluRay = {
   id: 7,
@@ -521,5 +523,232 @@ describe("progressive upgrade guards", () => {
         mediaIds: ["e1"],
       }),
     ).toMatchObject({ upgrade: false, reason: "quality_downgrade" });
+  });
+});
+
+function releaseWithObservations(
+  observations: {
+    pattern: string;
+    value: string;
+    result: "match" | "no_match" | "unknown";
+  }[],
+): ReleaseAttributes {
+  const base = release("dv-timeout", bluRay.id, 10_000_000_000);
+  if (base.resolvedEvidence === undefined)
+    throw new Error("Missing fixture evidence");
+  return {
+    ...base,
+    resolvedEvidence: {
+      ...base.resolvedEvidence,
+      release: { ...base.resolvedEvidence.release, filename: "" },
+      regex: {
+        engine: "dotnet-ignorecase",
+        culture: "en-US",
+        observations,
+      },
+    },
+  };
+}
+
+describe("rejected custom format timeouts (AI-2209)", () => {
+  test("living-room-v1 never accepts a candidate whose hard-reject custom format timed out as unknown", () => {
+    const dvFormatId = 99;
+    const bonusFormatId = 100;
+    const guardedProfile: QualityProfile = {
+      ...profile,
+      resolved: {
+        ...profile.resolved,
+        profile: {
+          ...profile.resolved.profile,
+          formatItems: [
+            {
+              format: dvFormatId,
+              name: "DV (w/o HDR fallback)",
+              score: -10_000,
+            },
+            { format: bonusFormatId, name: "DD+", score: 50 },
+          ],
+        },
+        customFormats: [
+          {
+            id: dvFormatId,
+            name: "DV (w/o HDR fallback)",
+            includeCustomFormatWhenRenaming: false,
+            specifications: [
+              {
+                name: "Dolby Vision",
+                implementation: "ReleaseTitleSpecification",
+                negate: false,
+                required: true,
+                fields: [{ name: "value", value: "DV_REGEX" }],
+              },
+            ],
+          },
+          {
+            id: bonusFormatId,
+            name: "DD+",
+            includeCustomFormatWhenRenaming: false,
+            specifications: [
+              {
+                name: "DD+",
+                implementation: "ReleaseTitleSpecification",
+                negate: false,
+                required: true,
+                fields: [{ name: "value", value: "DDP_REGEX" }],
+              },
+            ],
+          },
+        ],
+        householdPolicy: {
+          ...profile.resolved.householdPolicy,
+          rejectedFormatIds: [dvFormatId],
+        },
+      },
+    };
+
+    const title = "Avengers: Age of Ultron";
+    const timedOutReject = releaseWithObservations([
+      { pattern: "DV_REGEX", value: title, result: "unknown" },
+      { pattern: "DV_REGEX", value: "", result: "no_match" },
+      { pattern: "DDP_REGEX", value: title, result: "match" },
+      { pattern: "DDP_REGEX", value: "", result: "no_match" },
+    ]);
+    expect(
+      evaluateRelease(timedOutReject, guardedProfile, ["ultron"], "listing"),
+    ).toMatchObject({
+      accepted: false,
+      reasons: expect.arrayContaining([
+        "resolved_rejected_format_unknown",
+        "resolved_custom_format_unknown",
+      ]),
+    });
+    expect(
+      chooseUpgrade({
+        candidate: timedOutReject,
+        current: null,
+        profile: guardedProfile,
+        mediaIds: ["ultron"],
+        phase: "listing",
+      }),
+    ).toMatchObject({
+      upgrade: false,
+      reason: "candidate_protected_or_rejected",
+    });
+
+    // When the hard-reject format proves no_match, an ordinary unknown bonus format remains a soft fallback.
+    const timedOutOrdinary = releaseWithObservations([
+      { pattern: "DV_REGEX", value: title, result: "no_match" },
+      { pattern: "DV_REGEX", value: "", result: "no_match" },
+      { pattern: "DDP_REGEX", value: title, result: "unknown" },
+      { pattern: "DDP_REGEX", value: "", result: "no_match" },
+    ]);
+    expect(
+      evaluateRelease(timedOutOrdinary, guardedProfile, ["ultron"], "listing"),
+    ).toMatchObject({
+      accepted: true,
+      fallbackDistanceBytes: 0,
+    });
+  });
+
+  test("compiled living-room-v1 movie guide rejects a DV release when DV regex times out, while allowing ordinary unknown formats", () => {
+    const compiled = compileQualityGuide("movie", {
+      revision: guideFixture.revision,
+      committedAt: guideFixture.committedAt,
+      ...guideFixture.sources.movie,
+    });
+    const compiledProfile: QualityProfile = {
+      id: "compiled-living-room",
+      version: 1,
+      ...compiled.rules,
+    };
+    const resolved = compiledProfile.resolved;
+    if (resolved === undefined) throw new Error("Missing compiled profile");
+    const releaseTitle = "Example.2025.2160p.WEB-DL.DDP5.1.DV.H.265-GROUP";
+    const dvFormatId = resolved.householdPolicy?.rejectedFormatIds[0];
+    const dvFormat = resolved.customFormats.find(
+      (format) => format.id === dvFormatId,
+    );
+    const dvPattern = dvFormat?.specifications.find(
+      (spec) => spec.implementation === "ReleaseTitleSpecification",
+    )?.fields[0]?.value;
+    if (typeof dvPattern !== "string")
+      throw new TypeError("Missing compiled DV pattern");
+
+    const patterns = new Set<string>();
+    for (const format of resolved.customFormats) {
+      for (const spec of format.specifications) {
+        const value = spec.fields[0]?.value;
+        if (typeof value === "string") patterns.add(value);
+      }
+    }
+    const buildCandidate = (
+      override: (pattern: string) => "match" | "no_match" | "unknown",
+    ): ReleaseAttributes => ({
+      id: "compiled-dv",
+      providerId: "fixture",
+      title: releaseTitle,
+      mediaIds: ["movie-1"],
+      identityConfidence: "exact",
+      quality: "WEB-2160p",
+      codec: "HEVC",
+      audioLanguages: ["en"],
+      sizeBytes: 15_000_000_000,
+      scoreTags: [],
+      videoCompatibility: "compatible",
+      resolvedEvidence: {
+        schemaVersion: 1,
+        source: resolved.source,
+        sourceVersion: resolved.sourceVersion,
+        parserVersion: "scene-movie-v4",
+        protectedReasons: [],
+        regex: {
+          engine: "dotnet-ignorecase",
+          culture: "en-US",
+          observations: [...patterns].flatMap((pattern) => [
+            { pattern, value: releaseTitle, result: override(pattern) },
+            { pattern, value: "GROUP", result: override(pattern) },
+            { pattern, value: "", result: "no_match" as const },
+          ]),
+        },
+        release: {
+          id: "compiled-dv",
+          qualityId: 18,
+          identityConfirmed: true,
+          releaseTitle,
+          filename: "",
+          releaseGroup: "GROUP",
+          sizeBytes: 15_000_000_000,
+          runtimeMinutes: 120,
+          audioLanguages: ["en"],
+          originalLanguage: "en",
+          revision: { version: 1, real: 0 },
+          specialEpisode: false,
+        },
+      },
+    });
+
+    const dvTimedOut = buildCandidate((pattern) =>
+      pattern === dvPattern ? "unknown" : "no_match",
+    );
+    expect(
+      evaluateRelease(dvTimedOut, compiledProfile, ["movie-1"], "listing"),
+    ).toMatchObject({
+      accepted: false,
+      reasons: expect.arrayContaining(["resolved_rejected_format_unknown"]),
+    });
+
+    const nonRejectTimedOut = buildCandidate((pattern) =>
+      pattern === dvPattern ? "no_match" : "unknown",
+    );
+    expect(
+      evaluateRelease(
+        nonRejectTimedOut,
+        compiledProfile,
+        ["movie-1"],
+        "listing",
+      ),
+    ).toMatchObject({
+      accepted: true,
+    });
   });
 });

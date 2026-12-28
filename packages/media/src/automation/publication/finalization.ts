@@ -3,15 +3,17 @@ import { queueOperation, serializable } from "#automation/store.ts";
 import { assertDefaultEdition } from "#shared/editions/scope.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
+import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { queueCurrentSubtitleTargets } from "#automation/subtitles/queue.ts";
 import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
 import { PlexBindingProtection } from "#infrastructure/plex-binding/errors.ts";
 
-function planCoveredMediaIds(attempt: {
+export function planCoveredMediaIds(attempt: {
   mediaIds: string[];
   filePlan: unknown;
 }): string[] {
-  if (attempt.filePlan === null) return attempt.mediaIds;
+  if (attempt.filePlan === null || attempt.filePlan === undefined)
+    return attempt.mediaIds;
   const covered = FilePlanSchema.parse(attempt.filePlan).flatMap(
     (entry) => entry.mediaIds,
   );
@@ -68,14 +70,19 @@ export async function finalize(
     await tx.acquisitionReservation.deleteMany({
       where: { attemptId: attempt.id, edition: "default" },
     });
-    if (uncoveredMediaIds.length > 0)
-      await tx.mediaItem.updateMany({
+    if (uncoveredMediaIds.length > 0) {
+      const released = await tx.mediaItem.updateManyAndReturn({
         where: {
           id: { in: uncoveredMediaIds },
           availability: "downloading",
         },
         data: { availability: "wanted" },
+        select: { id: true },
       });
+      const releasedIds = released.map((item) => item.id);
+      if (releasedIds.length > 0)
+        await mirrorDefaultAvailability(tx, releasedIds, "wanted");
+    }
     if (attempt.torrentId !== null)
       await queueOperation(tx, {
         key: `seed:${attempt.torrentId}`,

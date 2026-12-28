@@ -177,15 +177,14 @@ export async function prepareInspectionPlan(
 ) {
   const execution = initialContext.publicationExecution?.();
   execution?.signal.throwIfAborted();
-  if (
-    await resumeCommittedPublication({
+  const resume = (managedOnly?: true) =>
+    resumeCommittedPublication({
       context: initialContext,
       attemptId,
-      managedOnly: true,
+      ...(managedOnly === true ? { managedOnly } : {}),
       ...(execution === undefined ? {} : { execution }),
-    })
-  )
-    return null;
+    });
+  if (await resume(true)) return null;
   if (!(await initialContext.enabled.acquisition()))
     throw new FileGuardError("acquisition_disabled");
   const attempt = await initialContext.db.acquisitionAttempt.findUniqueOrThrow({
@@ -193,14 +192,7 @@ export async function prepareInspectionPlan(
     include: { release: true, torrent: true },
   });
   assertInspectionCoordinator(attempt, options.operationId);
-  if (
-    await resumeCommittedPublication({
-      context: initialContext,
-      attemptId,
-      ...(execution === undefined ? {} : { execution }),
-    })
-  )
-    return null;
+  if (await resume()) return null;
   const context = await libraryFileInvocation(
     publicationInvocation(
       initialContext,
@@ -246,25 +238,28 @@ export async function prepareInspectionPlan(
     if (!isValidPlanCoverage(attempt.mediaIds, coverage))
       throw new FileGuardError("file_coverage_incomplete");
     const committed = plan;
-    rawFilePlan = await context.db.$transaction(async (tx) => {
-      await lockAcquisitionMedia(tx, attempt.mediaIds);
-      await assertAcquisition(tx, attemptId, {
-        serverMachineId: context.serverMachineId,
-        libraryManagement: context.libraryManagement,
-      });
-      const current = await tx.acquisitionAttempt.findUniqueOrThrow({
-        where: { id: attemptId },
-      });
-      assertInspectionCoordinator(current, options.operationId);
-      await assertPlanEdition(tx, current, committed);
-      if (current.filePlan !== null) return current.filePlan;
-      const persisted = await tx.acquisitionAttempt.update({
-        where: { id: attemptId },
-        data: { filePlan: committed, state: "validating" },
-        select: { filePlan: true },
-      });
-      return persisted.filePlan;
-    });
+    rawFilePlan = await context.db.$transaction(
+      async (tx) => {
+        await lockAcquisitionMedia(tx, attempt.mediaIds);
+        await assertAcquisition(tx, attemptId, {
+          serverMachineId: context.serverMachineId,
+          libraryManagement: context.libraryManagement,
+        });
+        const current = await tx.acquisitionAttempt.findUniqueOrThrow({
+          where: { id: attemptId },
+        });
+        assertInspectionCoordinator(current, options.operationId);
+        await assertPlanEdition(tx, current, committed);
+        if (current.filePlan !== null) return current.filePlan;
+        const persisted = await tx.acquisitionAttempt.update({
+          where: { id: attemptId },
+          data: { filePlan: committed, state: "validating" },
+          select: { filePlan: true },
+        });
+        return persisted.filePlan;
+      },
+      { timeout: 30_000, maxWait: 10_000 },
+    );
     plan = FilePlanSchema.parse(rawFilePlan);
   }
   await assertPlanEdition(context.db, attempt, plan);
@@ -451,17 +446,16 @@ async function previousAsset(context: FileContext, mediaIds: string[]) {
     },
   });
   if (coverage.length === 0) return null;
-  for (const row of coverage)
-    await assertDefaultPhysicalAsset(context.db, row.assetId);
+  for (const id of new Set(coverage.map((row) => row.assetId)))
+    await assertDefaultPhysicalAsset(context.db, id);
   const asset = coverage[0]?.asset;
-  if (
+  const mismatch =
     asset === undefined ||
     !asset.owned ||
     asset.checksum === null ||
-    coverage.some((value) => value.assetId !== asset.id) ||
-    asset.coverage.some((value) => !mediaIds.includes(value.mediaId))
-  )
-    throw new FileGuardError("upgrade_coverage_conflict");
+    coverage.some((v) => v.assetId !== asset.id) ||
+    asset.coverage.some((v) => !mediaIds.includes(v.mediaId));
+  if (mismatch) throw new FileGuardError("upgrade_coverage_conflict");
   return asset;
 }
 

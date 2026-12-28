@@ -166,4 +166,57 @@ describe("candidateUpgradeAllowed manual grab overrides", () => {
       }),
     ).resolves.toBe(true);
   });
+
+  test("manual replacement skips missing provenance on adopted assets while enforcing profile rules", async () => {
+    const adoptedProps = { relativePath: "Adopted/Adopted.mkv" };
+    const readCurrent = vi.fn(
+      (_mediaId: string, options?: { allowMissingProvenance?: boolean }) => {
+        if (options?.allowMissingProvenance === true)
+          return Promise.resolve(null);
+        return Promise.reject(
+          new Error("Current asset lacks release provenance"),
+        );
+      },
+    );
+    const deps = {
+      db: lockReader(false, adoptedProps),
+      readCurrent,
+    };
+    const acceptable = releaseRow("rel-web", "WEB-1080p");
+    const disallowed = releaseRow("rel-720p", "WEB-720p");
+
+    await expect(
+      evaluateCandidateUpgradeAllowed(deps, {
+        release: acceptable,
+        identity: null,
+        profile,
+        mediaIds: ["media-1"],
+      }),
+    ).resolves.toBe(false);
+    expect(readCurrent).not.toHaveBeenCalled();
+
+    await expect(
+      evaluateCandidateUpgradeAllowed(deps, {
+        release: acceptable,
+        identity: null,
+        profile,
+        mediaIds: ["media-1"],
+        selectedReleaseId: acceptable.id,
+      }),
+    ).resolves.toBe(true);
+    expect(readCurrent).toHaveBeenCalledWith("media-1", {
+      allowMissingProvenance: true,
+    });
+
+    await expect(
+      evaluateCandidateUpgradeAllowed(deps, {
+        release: disallowed,
+        identity: null,
+        profile,
+        mediaIds: ["media-1"],
+        selectedReleaseId: disallowed.id,
+        force: false,
+      }),
+    ).resolves.toBe(false);
+  });
 });
