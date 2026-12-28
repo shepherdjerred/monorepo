@@ -1,11 +1,12 @@
 import type {
   AstroBuildDoneHookInput,
-  FilterFunction,
   IntegrationOptions,
   Page,
+  PageDetails,
+  PageRenderer,
   PathFilterFunction,
-  RenderFunction,
 } from "./types.ts";
+import type { ReactNode } from "react";
 import * as fs from "node:fs/promises";
 import type { AstroIntegrationLogger } from "astro";
 import { extract, sanitizeHtml } from "./extract.ts";
@@ -18,38 +19,30 @@ import path from "node:path";
  * How many pages are read, parsed, and rendered at once. Each in-flight page
  * holds a parsed jsdom document, a Satori layout, and a Resvg pixmap, so an
  * unbounded fan-out grows the heap linearly with the page count: 1,900 Scout
- * pages at once peaked at 4 GiB of V8 heap and 12 GB RSS. Satori and Resvg are
- * CPU-bound on the event loop thread, so more pages in flight add memory
- * without adding throughput.
+ * pages at once peaked at 4 GiB of V8 heap and 12 GB RSS. Resvg can rasterize
+ * off the event loop while Satori lays out the next card. Keep that overlap
+ * inside the same page limit.
  */
 export const RENDER_CONCURRENCY = 8;
 
-export async function buildDoneHook({
-  logger,
-  pages,
-  options,
-  dir,
-  base = "/",
-  render,
-  filter,
-  pathFilter,
-}: AstroBuildDoneHookInput & {
-  base?: string;
-  options: IntegrationOptions;
-  render: RenderFunction;
-  filter: FilterFunction | undefined;
-  pathFilter: PathFilterFunction | undefined;
-}) {
+export async function buildDoneHook(
+  input: AstroBuildDoneHookInput &
+    PageRenderer & {
+      base?: string;
+      options: IntegrationOptions;
+      pathFilter?: PathFilterFunction | undefined;
+    },
+) {
+  const { logger, pages, options, dir, base = "/", pathFilter } = input;
   logger.info("Generating Open Graph images");
   await forEachWithConcurrency(pages, RENDER_CONCURRENCY, (page) =>
     handlePage({
       page,
       options,
-      render,
+      renderer: input,
       dir,
       base,
       logger,
-      filter,
       pathFilter,
     }),
   );
@@ -78,24 +71,15 @@ export async function forEachWithConcurrency<T>(
 type HandlePageInput = {
   page: Page;
   options: IntegrationOptions;
-  render: RenderFunction;
+  renderer: PageRenderer;
   dir: URL;
   base: string;
   logger: AstroIntegrationLogger;
-  filter: FilterFunction | undefined;
   pathFilter: PathFilterFunction | undefined;
 };
 
-async function handlePage({
-  page,
-  options,
-  render,
-  dir,
-  base,
-  logger,
-  filter,
-  pathFilter,
-}: HandlePageInput) {
+async function handlePage(input: HandlePageInput) {
+  const { page, options, renderer, dir, logger, pathFilter } = input;
   if (pathFilter) {
     const shouldRender = await pathFilter(page);
 
@@ -115,64 +99,42 @@ async function handlePage({
     page: page.pathname,
   });
 
-  // read the HTML file and parse it with jsdom
-  const htmlBuffer = await fs.readFile(htmlFile);
-  const html = htmlBuffer.toString();
-  const { window } = new jsdom.JSDOM(sanitizeHtml(html));
+  const html = sanitizeHtml(await fs.readFile(htmlFile, "utf8"));
+  if (renderer.renderMetadata !== undefined) {
+    const details = extract(jsdom.JSDOM.fragment(html));
+    const node = await renderer.renderMetadata(details);
+    await writeImage(input, htmlFile, details, node);
+    return;
+  }
+
+  const { window } = new jsdom.JSDOM(html);
   try {
-    await renderPage({
-      page,
-      options,
-      render,
-      dir,
-      base,
-      logger,
-      filter,
-      htmlFile,
-      document: window.document,
-    });
+    const details = extract(window.document);
+    const renderInput = { ...page, ...details, dir, document: window.document };
+    const { filter } = renderer;
+    if (filter && !(await filter(renderInput))) {
+      if (options.verbose) logger.info(`Skipping page ${page.pathname}.`);
+      return;
+    }
+    const node = await renderer.render(renderInput);
+    await writeImage(input, htmlFile, details, node);
   } finally {
     window.close();
   }
 }
 
-async function renderPage({
-  page,
-  options,
-  render,
-  dir,
-  base,
-  logger,
-  filter,
-  htmlFile,
-  document,
-}: Omit<HandlePageInput, "pathFilter"> & {
-  htmlFile: string;
-  document: Document;
-}) {
-  // extract the OpenGraph properties from the HTML file
-  const pageDetails = extract(document);
-  const renderInput = { ...page, ...pageDetails, dir, document };
-
-  if (filter) {
-    const shouldRender = await filter(renderInput);
-
-    if (!shouldRender) {
-      if (options.verbose) {
-        logger.info(`Skipping page ${page.pathname}.`);
-      }
-      return;
-    }
-  }
-
-  // render the image using Satori and Resvg
-  const reactNode = await render(renderInput);
-  const [{ Resvg }, { default: satori }] = await Promise.all([
+async function writeImage(
+  { options, dir, base, logger }: HandlePageInput,
+  htmlFile: string,
+  pageDetails: PageDetails,
+  reactNode: ReactNode,
+) {
+  const [{ renderAsync }, { default: satori }] = await Promise.all([
     import("@resvg/resvg-js"),
     import("satori"),
   ]);
   const svg = await satori(reactNode, options);
-  const resvg = new Resvg(svg, {
+  const image = await renderAsync(svg, {
     font: {
       loadSystemFonts: false,
     },
@@ -184,7 +146,7 @@ async function renderPage({
 
   // save the image as a PNG file. The file name is the same as the HTML file, but with a .png extension.
   const pngFile = htmlFile.replace(/\.html$/, ".png");
-  await fs.writeFile(pngFile, resvg.render().asPng());
+  await fs.writeFile(pngFile, image.asPng());
 
   // get the relative filesystem path to the PNG file from the output directory. E.g. blog/index.png
   // path.relative() returns the relative path from the first argument to the second argument.

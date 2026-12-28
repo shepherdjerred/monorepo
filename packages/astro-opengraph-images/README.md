@@ -249,6 +249,15 @@ Use `pathFilter` when excluded pages may not have the required Open Graph metada
 
 ## Custom Renderers
 
+If your template only needs the Open Graph fields, pass `renderMetadata`
+instead of `render`. It receives `title`, optional `description`, `url`,
+`type`, and `image`. The integration parses a document fragment for each
+page and validates the same required tags and output paths. This avoids
+opening a browser window in jsdom for every page on large sites.
+
+Use `pathFilter` with either renderer to select routes before reading HTML.
+Use `render` when you need a full document or a document-aware `filter`.
+
 You can create your own custom images with a render function. Take a look at how [a preset](https://github.com/shepherdjerred/monorepo/blob/main/packages/astro-opengraph-images/src/presets/black-and-white.tsx) works.
 
 Renderers have access to the page's DOM using [jsdom](https://github.com/jsdom/jsdom). You can use this to render your Open Graph image using any of the content from the associated HTML page. An example of this is shown in the [custom property preset](https://github.com/shepherdjerred/monorepo/blob/main/packages/astro-opengraph-images/src/presets/custom-property.tsx) which shows a preview of the page's body text in the Open Graph image.

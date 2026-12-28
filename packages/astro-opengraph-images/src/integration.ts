@@ -13,13 +13,13 @@ const defaults: IntegrationDefaults = {
   verbose: false,
 };
 
-export function astroOpenGraphImages({
-  options,
-  render,
-  filter,
-  pathFilter,
-}: IntegrationInput): AstroIntegration {
-  const optionsWithDefaults: IntegrationOptions = { ...defaults, ...options };
+export function astroOpenGraphImages(
+  input: IntegrationInput,
+): AstroIntegration {
+  const optionsWithDefaults: IntegrationOptions = {
+    ...defaults,
+    ...input.options,
+  };
   let base = "/";
 
   return {
@@ -30,12 +30,10 @@ export function astroOpenGraphImages({
       },
       "astro:build:done": async (entry: AstroBuildDoneHookInput) => {
         return buildDoneHook({
+          ...input,
           ...entry,
           base,
           options: optionsWithDefaults,
-          render,
-          filter,
-          pathFilter,
         });
       },
     },

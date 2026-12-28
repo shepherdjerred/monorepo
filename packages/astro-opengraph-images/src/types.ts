@@ -1,10 +1,21 @@
 import type { BaseIntegrationHooks } from "astro";
 import type { ReactNode } from "react";
 
-export type IntegrationInput = {
+export type PageRenderer =
+  | {
+      render: RenderFunction;
+      filter?: FilterFunction | undefined;
+      renderMetadata?: never;
+    }
+  | {
+      /** Read only the Open Graph fields without creating a browser window. */
+      renderMetadata: (details: PageDetails) => ReactNode | Promise<ReactNode>;
+      filter?: never;
+      render?: never;
+    };
+
+export type IntegrationInput = PageRenderer & {
   options: PartialIntegrationOptions;
-  render: RenderFunction;
-  filter?: FilterFunction;
   pathFilter?: PathFilterFunction;
 };
 

@@ -99,7 +99,7 @@ export default defineConfig({
           },
         ],
       },
-      render: ogTemplate,
+      renderMetadata: ogTemplate,
     }),
   ],
   vite: {

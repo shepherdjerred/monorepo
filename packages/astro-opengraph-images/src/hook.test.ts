@@ -156,6 +156,74 @@ test("an accepted page with Open Graph metadata renders an image", async () => {
   expect(renderCalls).toBe(1);
 });
 
+test("metadata rendering decodes entities and matches the full document PNG", async () => {
+  const html = renderedPageHtml("card")
+    .replace("Rendered page", "A &amp; B")
+    .replace(
+      "</head>",
+      '<meta property="og:description" content="Scout &amp; friends"></head>',
+    );
+  const dir = await createOutputDir("card", html);
+  const entry = {
+    pages: [{ pathname: "/card/" }],
+    dir: pathToFileURL(`${dir}/`),
+    assets: new Map<string, URL[]>(),
+    logger: createTestLogger(),
+  };
+  const file = path.join(dir, "card", "index.png");
+  try {
+    await buildDoneHook({
+      ...entry,
+      options: testOptions,
+      render: ({ document, title }) => {
+        expect(document.head.querySelector("meta")).not.toBeNull();
+        return createElement("div", null, title);
+      },
+    });
+    const expected = await readFile(file);
+    await rm(file);
+    const { hooks } = astroOpenGraphImages({
+      options: testOptions,
+      renderMetadata: (details) => {
+        expect(details.title).toBe("A & B");
+        expect(details.description).toBe("Scout & friends");
+        expect(details).not.toHaveProperty("document");
+        return createElement("div", null, details.title);
+      },
+    });
+    const hook = hooks["astro:build:done"];
+    if (hook === undefined) throw new Error("Missing render hook");
+    await hook(entry);
+    expect(await readFile(file)).toEqual(expected);
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+});
+
+test.each([
+  ["<html></html>", "Missing required meta tags"],
+  [renderedPageHtml("different"), "does not match the generated image"],
+])(
+  "metadata rendering rejects invalid Open Graph markup %#",
+  async (html, message) => {
+    const dir = await createOutputDir("card", html);
+    try {
+      await expect(
+        buildDoneHook({
+          pages: [{ pathname: "/card/" }],
+          dir: pathToFileURL(`${dir}/`),
+          assets: new Map(),
+          logger: createTestLogger(),
+          options: testOptions,
+          renderMetadata: () => createElement("div"),
+        }),
+      ).rejects.toThrow(message);
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  },
+);
+
 test("the metadata-aware filter can skip a valid page", async () => {
   const outputDir = await createOutputDir(
     "metadata-skipped",
