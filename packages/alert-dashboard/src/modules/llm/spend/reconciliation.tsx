@@ -55,6 +55,16 @@ const COLUMNS: readonly DataTableColumn<ProviderPosition>[] = [
       ),
   },
   {
+    key: "provider-reported",
+    header: "Provisional provider cost",
+    align: "right",
+    sortValue: (row) => row.provider_reported_usd ?? null,
+    render: (row) =>
+      row.provider_reported_usd == null
+        ? "Unavailable"
+        : formatRecordedUsd(row.provider_reported_usd),
+  },
+  {
     key: "difference",
     header: "Outside the gateway",
     align: "right",

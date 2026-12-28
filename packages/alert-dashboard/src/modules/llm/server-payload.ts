@@ -44,6 +44,9 @@ export type LlmGatewayServerConfig = HubProxyUpstreamConfig & {
   readonly archive?: ArchiveConfig | null | undefined;
   readonly archiveReader?: LlmArchiveReaderFn | undefined;
   readonly tempo?: LlmTempoPort | null | undefined;
+  readonly openAiComplimentaryTokens?:
+    | (() => Promise<number | null>)
+    | undefined;
 };
 
 type UpstreamFetch = (url: URL, request: RequestInit) => Promise<Response>;

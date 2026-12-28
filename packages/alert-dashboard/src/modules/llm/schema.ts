@@ -143,6 +143,13 @@ export const SharedBudgetSchema = z.object({
   created_at: IsoDateTimeSchema,
   updated_at: IsoDateTimeSchema,
   ...BudgetStandingShape,
+  enforcement: z
+    .object({
+      warning_only: z.boolean(),
+      billing_cycle_day: z.number().int().min(1).max(31).nullable(),
+      billing_account_id: z.string().nullable(),
+    })
+    .optional(),
 });
 export type SharedBudget = z.infer<typeof SharedBudgetSchema>;
 
@@ -300,6 +307,35 @@ export const TraceArchiveRowSchema = z.object({
   started_at: IsoDateTimeSchema,
 });
 export type TraceArchiveRow = z.infer<typeof TraceArchiveRowSchema>;
+
+export const BalanceSnapshotSourceSchema = z.enum([
+  "console",
+  "statement",
+  "provider_api",
+]);
+
+export const BalanceSnapshotInputSchema = z.strictObject({
+  provider: ProviderSchema,
+  account_id: z.string().trim().min(1).max(256),
+  observed_at: z.iso.datetime(),
+  balance_usd: z.number().nonnegative(),
+  source: z.enum(["console", "statement"]),
+  expires_at: z.iso.datetime().nullable().optional(),
+  through_date: z.iso.date().nullable().optional(),
+});
+export type BalanceSnapshotInput = z.infer<typeof BalanceSnapshotInputSchema>;
+
+export const BalanceSnapshotSchema = BalanceSnapshotInputSchema.extend({
+  id: z.uuid(),
+  source: BalanceSnapshotSourceSchema,
+  estimate_usd: z.number().nullable(),
+  difference_usd: z.number().nullable(),
+}).strip();
+export type BalanceSnapshot = z.infer<typeof BalanceSnapshotSchema>;
+
+export const OpenAiComplimentarySchema = z.object({
+  tokens: z.number().int().nonnegative().nullable(),
+});
 
 const TracePayloadHydrationSourceSchema = z.enum([
   "archive",

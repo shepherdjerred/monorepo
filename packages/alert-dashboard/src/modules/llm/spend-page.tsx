@@ -3,6 +3,7 @@ import { Button } from "@shepherdjerred/console-ui";
 import type { SeriesRange } from "#shared/ops-schema";
 import { AiUsage } from "#client/ops/ai-usage.tsx";
 
+import { BalanceSnapshots } from "./finance/balance-snapshots.tsx";
 import { LlmConsoleShell } from "./layout.tsx";
 import { SpendCadence } from "./overview/spend-cadence.tsx";
 import { CashCadence } from "./spend/cash-cadence.tsx";
@@ -57,6 +58,7 @@ export function LlmSpendPage(): React.JSX.Element {
     >
       <FinanceStrip filters={filters} />
       <PlansAndCredits range={filters.range} />
+      <BalanceSnapshots />
       <SpendCadence filters={filters} />
       <CashCadence range={filters.range} providers={filters.provider} />
       <UsageCadence filters={filters} />

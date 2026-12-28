@@ -214,11 +214,35 @@ export function buildFixtureLedger(
       iso(-600),
     ),
   };
+  const openAiCap: SharedBudget = {
+    ...shared,
+    id: "66666666-6666-4666-8666-666666666602",
+    provider: "openai",
+    period: "monthly",
+    soft_limit_usd: 170,
+    hard_limit_usd: 400,
+    enforcement: {
+      warning_only: false,
+      billing_cycle_day: 26,
+      billing_account_id: "project-fixture",
+    },
+    ...standing(150, { soft: 170, hard: 400 }, iso(-1440)),
+  };
   return {
     ...policies,
     keys,
     budgets,
-    sharedBudgets: [shared],
+    sharedBudgets: [
+      {
+        ...shared,
+        enforcement: {
+          warning_only: true,
+          billing_cycle_day: null,
+          billing_account_id: null,
+        },
+      },
+      openAiCap,
+    ],
     aliases: policies.aliases.map((alias) => ({
       ...alias,
       fallback_chain:

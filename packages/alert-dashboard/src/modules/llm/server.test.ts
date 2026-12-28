@@ -11,6 +11,7 @@ import { FIXTURE_LLM_TRACE_IDS } from "./fixtures-tempo.ts";
 import {
   CreateVirtualKeyResponseSchema,
   ModelAliasSchema,
+  OpenAiComplimentarySchema,
   QuotaSnapshotSchema,
   ToggleKeyResponseSchema,
   TraceArchiveRowSchema,
@@ -118,6 +119,7 @@ function makeFixture(options?: {
   readonly archive?: ArchiveConfig | null;
   readonly archiveReader?: LlmArchiveReaderFn;
   readonly tempo?: LlmTempoPort | null;
+  readonly openAiComplimentaryTokens?: () => Promise<number | null>;
 }) {
   const forward = vi.fn<NonNullable<HubProxyUpstreamConfig["fetch"]>>(
     (url, init) => {
@@ -149,6 +151,7 @@ function makeFixture(options?: {
     archive: options?.archive,
     archiveReader: options?.archiveReader,
     tempo: options?.tempo,
+    openAiComplimentaryTokens: options?.openAiComplimentaryTokens,
   };
   const app = new Hono();
   app.get("/readyz", (context) => context.json({ status: "ok" }));
@@ -504,6 +507,103 @@ describe("LLM Gateway Hub server module route forwarding", () => {
     expect(forward.mock.calls.at(-1)?.[0].toString()).toBe(
       "http://llm-gateway.llm.svc:7490/admin/v1/spend/daily?since=2026-11-16T00%3A00%3A00Z&until=2026-12-16T00%3A00%3A00Z",
     );
+  });
+});
+
+describe("LLM Gateway Hub finance", () => {
+  it("authorizes balance reads and validates operator writes before forwarding", async () => {
+    const route = "/api/llm/finance/balance-snapshots";
+    const denied = makeFixture({ authStatus: 403 });
+    expect(await reqStatus(denied.app, route)).toBe(403);
+    expect(await reqStatus(denied.app, route, { method: "POST" })).toBe(403);
+    expect(denied.forward).not.toHaveBeenCalled();
+
+    const { app, forward } = makeFixture();
+    expect(await reqStatus(app, route)).toBe(200);
+    expect(forward.mock.calls.at(-1)?.[0].pathname).toBe(
+      "/admin/v1/finance/balance-snapshots",
+    );
+    const observation = {
+      provider: "openai",
+      account_id: "org-fixture",
+      observed_at: "2026-12-28T10:00:00Z",
+      balance_usd: 0,
+      source: "statement",
+      through_date: "2026-12-27",
+    };
+    const submit = (source: string) =>
+      reqStatus(app, route, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...observation, source }),
+      });
+    expect(await submit("provider_api")).toBe(400);
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(await submit("statement")).toBe(200);
+    expect(
+      await new Response(forward.mock.calls.at(-1)?.[1].body).json(),
+    ).toEqual(observation);
+  });
+
+  it("proxies the credit ledger summary after authorization", async () => {
+    const summary = { since: "2026-12-01", until: "2026-12-16", providers: [] };
+    const { app, forward } = makeFixture({
+      handler: () => Response.json(summary),
+    });
+    const response = await reqJson(app, "/api/llm/finance/summary");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(summary);
+    expect(forward.mock.calls.at(-1)?.[0].pathname).toBe(
+      "/admin/v1/finance/summary",
+    );
+
+    const forbidden = makeFixture({ authStatus: 403 });
+    expect(await reqStatus(forbidden.app, "/api/llm/finance/summary")).toBe(
+      403,
+    );
+    expect(forbidden.forward).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 9_440_000, null])(
+    "returns the observed token count %s",
+    async (tokens) => {
+      const openAiComplimentaryTokens = vi.fn(() => Promise.resolve(tokens));
+      const { app, forward } = makeFixture({ openAiComplimentaryTokens });
+      const response = await app.request(
+        "/api/llm/finance/openai-complimentary",
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(OpenAiComplimentarySchema.parse(await response.json())).toEqual({
+        tokens,
+      });
+      expect(openAiComplimentaryTokens).toHaveBeenCalledOnce();
+      expect(forward).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves authorization and distinguishes an unavailable feed", async () => {
+    const route = "/api/llm/finance/openai-complimentary";
+    const openAiComplimentaryTokens = vi.fn(() =>
+      Promise.reject(new Error("Prometheus timed out")),
+    );
+    const unauthorized = makeFixture({
+      authStatus: 401,
+      openAiComplimentaryTokens,
+    });
+    expect(await reqStatus(unauthorized.app, route)).toBe(401);
+    expect(openAiComplimentaryTokens).not.toHaveBeenCalled();
+
+    const missing = makeFixture();
+    expect(await reqStatus(missing.app, route)).toBe(503);
+
+    const unavailable = makeFixture({ openAiComplimentaryTokens });
+    expect(await reqJson(unavailable.app, route)).toEqual({
+      status: 502,
+      body: { error: "OpenAI complimentary usage is currently unavailable" },
+    });
   });
 });
 

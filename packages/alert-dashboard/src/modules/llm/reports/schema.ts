@@ -232,6 +232,7 @@ const PositionShape = {
   complimentary_savings_usd: z.number(),
   /** Null until the provider has reported a complete bill. */
   provider_billed_usd: z.number().nullable(),
+  provider_reported_usd: z.number().nullable().optional(),
   reconciliation_delta_usd: z.number().nullable(),
   included_credit_available_usd: z.number(),
   included_credit_applied_usd: z.number(),

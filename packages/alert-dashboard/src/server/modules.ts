@@ -6,6 +6,7 @@ import { createOperatorVerifier } from "@shepherdjerred/experiments/operator-ide
 import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 
+import type { SeriesPort } from "#application/ports";
 import type { AlertDashboardConfig } from "#infrastructure/config";
 import {
   agentOwnerWakeupEnabled,
@@ -36,6 +37,19 @@ import {
 } from "../modules/llm/server.ts";
 import { createSecurityServerModule } from "../modules/security/server.ts";
 import { createTrackerServerModule } from "../modules/tracker/server.ts";
+
+// The billing worker publishes today's UTC usage. Suppress yesterday's data
+// at midnight and expire a stalled hourly report after two hours.
+const OPENAI_COMPLIMENTARY_TOKENS = `
+  sum(
+    llm_billed_tokens{provider="openai",account="LLM gateway",service_tier="incentivized-tier",type=~"input|output"}
+    and on(job, instance) topk(1,
+      llm_billed_reconciliation_last_success_timestamp_seconds{provider="openai"}
+      >= (time() - time() % 86400)
+      >= (time() - 7200)
+    )
+  )
+`;
 
 function configuredExperiments(
   config: AlertDashboardConfig,
@@ -106,6 +120,7 @@ export function createServerModules(
   config: AlertDashboardConfig,
   peerAddress: (request: Request) => string | null,
   verifyOperator: ExperimentsUpstream["verifyOperator"] | undefined,
+  series: Pick<SeriesPort, "scalar">,
 ): readonly ServerModule[] {
   const tempo =
     config.TEMPO_URL === undefined
@@ -209,6 +224,8 @@ export function createServerModules(
             archive,
             archiveReader: readArchiveObject,
             tempo,
+            openAiComplimentaryTokens: () =>
+              series.scalar(OPENAI_COMPLIMENTARY_TOKENS),
           },
     ),
   ];

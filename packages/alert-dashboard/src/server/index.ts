@@ -223,6 +223,7 @@ const serverModules = createServerModules(
   config,
   peerAddress,
   verifyHubOperator,
+  series,
 );
 const tempo =
   config.TEMPO_URL === undefined

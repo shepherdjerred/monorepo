@@ -89,7 +89,7 @@ function figures(summary: FinanceSummary, providers: Providers): Figure[] {
     {
       label: "Credits used",
       value: formatRecordedUsd(position.included_credit_applied_usd),
-      hint: `${formatRecordedUsd(position.included_credit_remaining_usd)} left`,
+      hint: `${formatRecordedUsd(position.included_credit_remaining_usd)} estimated remaining`,
     },
     {
       label: "API cash",

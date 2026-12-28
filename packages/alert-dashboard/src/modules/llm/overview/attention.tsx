@@ -21,7 +21,6 @@ import { sharedBudgetsQuery } from "#modules/llm/policies/api.ts";
 import { groupedSpendQuery } from "#modules/llm/reports/api.ts";
 import type { GroupedSpendRow } from "#modules/llm/reports/schema.ts";
 import type {
-  BudgetPolicy,
   KillSwitch,
   QuotaSnapshot,
   SharedBudget,
@@ -72,8 +71,8 @@ function quotaItems(quotas: readonly QuotaSnapshot[], nowMs: number): Item[] {
 }
 
 type Standing = Pick<
-  BudgetPolicy,
-  "id" | "period" | "utilization_ratio" | "soft_exceeded"
+  SharedBudget,
+  "id" | "period" | "utilization_ratio" | "soft_exceeded" | "enforcement"
 >;
 
 function budgetItems<T extends Standing>(
@@ -82,7 +81,10 @@ function budgetItems<T extends Standing>(
 ): Item[] {
   return budgets.flatMap((budget): Item[] => {
     const used = budget.utilization_ratio;
-    const over = used !== undefined && used >= 1;
+    const over =
+      budget.enforcement?.warning_only !== true &&
+      used !== undefined &&
+      used >= 1;
     if (!over && budget.soft_exceeded !== true) return [];
     return [
       {
@@ -152,7 +154,10 @@ export function Attention({
   const traffic = useQuery(groupedSpendQuery(filters, "billing_mode"));
   const items = [
     ...switchItems(switches.data ?? []),
-    ...budgetItems(sharedBudgets.data ?? [], sharedBudgetName),
+    ...budgetItems(
+      sharedBudgets.data?.kind === "data" ? sharedBudgets.data.value : [],
+      sharedBudgetName,
+    ),
     ...budgetItems(
       budgets.data ?? [],
       ({ virtual_key_id: id }) =>
@@ -168,7 +173,12 @@ export function Attention({
     ["quotas", quotas],
     ["traffic", traffic],
   ] as const;
-  const missing = unread.filter(([, query]) => query.isError);
+  const missing = unread.filter(
+    ([label, query]) =>
+      query.isError ||
+      (label === "shared budgets" &&
+        sharedBudgets.data?.kind === "unavailable"),
+  );
   const loading = unread.some(([, query]) => query.isPending);
   return (
     <Panel title="Needs attention" note={formatInt(items.length)}>

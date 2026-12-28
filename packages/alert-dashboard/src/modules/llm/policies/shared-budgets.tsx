@@ -1,12 +1,14 @@
 /** Caps on what every key spends together, for one provider or for all. */
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, State } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { StaleNotice } from "#client/stale-notice.tsx";
 import { providerTitle } from "#modules/llm/presentation.ts";
 import { ProviderSchema, type SharedBudget } from "#modules/llm/schema.ts";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
-import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
 import { SelectField } from "#modules/llm/workbench/select-field.tsx";
 
 import {
@@ -24,7 +26,11 @@ const SCOPES = [{ value: ALL, label: "All providers" }, ...PROVIDER_OPTIONS];
 function budgetLabel(budget: SharedBudget): string {
   const scope =
     budget.provider === null ? "All providers" : providerTitle(budget.provider);
-  return `${scope}, ${PERIOD_LABELS[budget.period].toLowerCase()}`;
+  const period = PERIOD_LABELS[budget.period].toLowerCase();
+  const resetDay = budget.enforcement?.billing_cycle_day;
+  return resetDay == null
+    ? `${scope}, ${period}`
+    : `${scope}, ${period} · resets on day ${String(resetDay)} (UTC)`;
 }
 
 function SharedBudgetForm({
@@ -62,12 +68,13 @@ export function SharedBudgets(): React.JSX.Element {
   const budgets = useQuery(sharedBudgetsQuery());
   const remove = useDeletePolicy("shared-budgets");
   const [editing, setEditing] = useState(false);
+  const loaded = Loaded.fromQueryOutcome(budgets, ["Shared budgets"]);
   return (
     <Panel
       title="Shared budgets"
       note="API spend by all keys together"
       actions={
-        budgets.data === undefined ? null : (
+        budgets.data?.kind === "data" ? (
           <Button
             aria-expanded={editing}
             onClick={() => {
@@ -76,12 +83,26 @@ export function SharedBudgets(): React.JSX.Element {
           >
             {editing ? "Cancel" : "Set shared budget"}
           </Button>
-        )
+        ) : null
       }
     >
-      <ReportBlock query={budgets} label="Shared budgets">
-        {(rows) => (
+      <LoadingBlock
+        values={{ rows: loaded }}
+        fallback={<State kind="loading">Loading shared budgets…</State>}
+        renderError={(errors) => (
+          <State
+            kind="error"
+            action={
+              <Button onClick={() => void budgets.refetch()}>Retry</Button>
+            }
+          >
+            {`Shared budgets could not be loaded: ${Loaded.messageOf(errors[0].error)}`}
+          </State>
+        )}
+      >
+        {({ rows }, meta) => (
           <div className="llm-ledger" data-panel="">
+            <StaleNotice errors={meta.errors} label="Shared budgets" />
             {editing ? (
               <SharedBudgetForm
                 onSaved={() => {
@@ -97,7 +118,7 @@ export function SharedBudgets(): React.JSX.Element {
             />
           </div>
         )}
-      </ReportBlock>
+      </LoadingBlock>
     </Panel>
   );
 }

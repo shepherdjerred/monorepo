@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import type { ServerModule } from "#server/platform/module";
 import { systemClock } from "#shared/time";
 
+import { registerFixtureBalanceSnapshots } from "./finance/fixtures.ts";
 import {
   buildFixturePolicies,
   buildFixtureQuotasAndPriorities,
@@ -75,6 +76,7 @@ function buildInitialState(): FixtureState {
 
 function buildFixtureUpstreamApp(state: FixtureState): Hono {
   const app = new Hono();
+  registerFixtureBalanceSnapshots(app);
   app.get("/healthz", (c) => c.json({ status: "ok" }));
   app.get("/readyz", (c) => c.json({ status: "ok" }));
   app.get("/admin/v1/keys", (c) => c.json(state.keys));
@@ -256,6 +258,7 @@ export function createFixtureLlmServerModule(): ServerModule {
         );
       },
       tempo,
+      openAiComplimentaryTokens: () => Promise.resolve(9_440_000),
       fetch: Object.assign(
         (input: URL | RequestInfo, init?: RequestInit) =>
           Promise.resolve(

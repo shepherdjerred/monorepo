@@ -176,7 +176,11 @@ function BudgetRow({
       <ConfirmButton
         label="Delete"
         title={`Delete the ${label.toLowerCase()} budget?`}
-        description={`Spending up to this ${formatUsd(budget.hard_limit_usd)} cap is no longer refused. Other budgets still apply.`}
+        description={
+          budget.enforcement?.warning_only === true
+            ? "This policy will stop warning about spend. Other budgets still apply."
+            : `This removes the ${formatUsd(budget.hard_limit_usd)} cap. Other budgets still apply.`
+        }
         confirm="Delete budget"
         onConfirm={() => onDelete(budget.id)}
       />

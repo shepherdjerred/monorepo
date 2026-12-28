@@ -27,15 +27,15 @@ export function CreditMeter({
   return hasCredit(position) ? (
     <Meter
       block
-      label="Credit used"
+      label="Estimated credit used"
       value={position.included_credit_applied_usd}
       max={position.included_credit_available_usd}
       format={formatUsd}
       severity={creditSeverity(position)}
-      detail={`${formatUsd(position.included_credit_remaining_usd)} left`}
+      detail={`${formatUsd(position.included_credit_remaining_usd)} estimated remaining`}
     />
   ) : (
-    <span className="llm-muted">No live credit</span>
+    <span className="llm-muted">No estimated credit</span>
   );
 }
 
@@ -75,7 +75,7 @@ export function CreditWatch({
           return (
             <>
               {credited.length === 0 ? (
-                <span className="llm-facet-note">No live credit</span>
+                <span className="llm-facet-note">No estimated credit</span>
               ) : null}
               {credited.map((position) => (
                 <Meter
