@@ -103,11 +103,6 @@ async function handleRunningTrainPipeline(
       pipelineUrl: url,
     };
   }
-  const collision = workspaceCollisionRetry(work, pipeline, currentMain);
-  if (collision !== null) {
-    await cleanupStaleTrain(work, io);
-    return collision;
-  }
   const triage = await triageFailedTrain(work, pipeline, io);
   if (triage.kind === "retry") {
     await cleanupStaleTrain(work, io);
@@ -126,6 +121,8 @@ async function handleRunningTrainPipeline(
     };
   }
   await cleanupStaleTrain(work, io);
+  const collision = workspaceCollisionRetry(work, pipeline, currentMain);
+  if (collision !== null) return collision;
   const baseReason = `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`;
   return {
     kind: "ci-failed",

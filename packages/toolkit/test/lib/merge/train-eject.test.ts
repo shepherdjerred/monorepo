@@ -271,6 +271,27 @@ describe("default workspace collision", () => {
     },
   );
 
+  test.each<[string, string]>([
+    ["running", "pending"],
+    ["success", "stale-base"],
+    ["failure", "ci-failed"],
+  ])(
+    "keeps a %s verification result when a Scout claim collides",
+    async (state, kind) => {
+      const audit = { ...collision, name: "scout-design-audit-public" };
+      const { value, cancelTrainPipeline } = io({
+        status: "running",
+        workflows: [audit, { name: "verify", state }],
+      });
+      expect(await runMergeTrainWork(work([[1]]), value)).toMatchObject({
+        kind,
+      });
+      expect(cancelTrainPipeline).toHaveBeenCalledTimes(
+        state === "running" ? 0 : 1,
+      );
+    },
+  );
+
   test.each<[string, Partial<Pipeline>, string]>([
     ["main is red", { main: "red" }, "pending"],
     ["gates are running", { gates: "running" }, "pending"],
