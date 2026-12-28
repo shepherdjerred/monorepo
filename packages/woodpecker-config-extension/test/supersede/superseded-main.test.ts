@@ -85,6 +85,7 @@ function makeMainPipeline(
 
 function createSupersedeHarness(options: {
   pipelines: readonly MockPipeline[];
+  beforeList?: (status: string | null) => void;
   compareStatus?: (base: string, head: string) => string;
   onDetailRead?: (pipeline: MockPipeline, readCount: number) => MockPipeline;
   onCancel?: (number: number) => number;
@@ -118,6 +119,7 @@ function createSupersedeHarness(options: {
       );
     }
     const statusFilter = url.searchParams.get("status");
+    options.beforeList?.(statusFilter);
     return Promise.resolve(
       Response.json(
         options.pipelines.filter(
@@ -722,6 +724,74 @@ describe("supersedeMainConfig fail-safe behavior", () => {
 });
 
 describe("main push supersession skip and delayed follow-up", () => {
+  test("finds a pending push that starts between the two active scans", async () => {
+    const pipelines = [makeMainPipeline(501, "pending", [], 100)];
+    let scans = 0;
+    const harness = createSupersedeHarness({
+      pipelines,
+      beforeList: () => {
+        if (++scans === 2)
+          pipelines[0] = makeMainPipeline(501, "running", [], 100);
+      },
+    });
+    await harness.run(502, sha(502), 106);
+    expect(harness.canceledCalls).toEqual([501]);
+    expect(harness.compareCalls).toHaveLength(1);
+  });
+
+  test.each(["pending", "running"])(
+    "rechecks an unseen sibling that becomes %s after both active scans",
+    async (status) => {
+      const pipelines = [
+        makeMainPipeline(
+          32_391,
+          "running",
+          [{ name: "images", state: "running", started: 80 }],
+          70,
+        ),
+        makeMainPipeline(32_399, "created", [], 100),
+      ];
+      const followUp = vi.fn();
+      const scans: (string | null)[] = [];
+      const harness = createSupersedeHarness({
+        pipelines,
+        beforeList: (filter) => {
+          scans.push(filter);
+          if (scans.length === 3)
+            pipelines[1] = makeMainPipeline(32_399, status, [], 100);
+        },
+      });
+      await harness.run(32_400, sha(32_400), 106, followUp);
+      expect(followUp).toHaveBeenCalledTimes(1);
+      expect(harness.canceledCalls).toEqual([]);
+      const result = await harness.run(32_400, sha(32_400), 106);
+      expect(harness.canceledCalls).toEqual([32_399]);
+      expect(harness.compareCalls).toHaveLength(1);
+      expect(result.keptPipelines).toEqual([
+        { number: 32_391, reason: "publishing" },
+      ]);
+      expect(scans).toEqual(["pending", "running", null, "pending", "running"]);
+    },
+  );
+
+  test("seen, terminal, unrelated or newer pushes do not schedule another scan", async () => {
+    const followUp = vi.fn();
+    const harness = createSupersedeHarness({
+      pipelines: [
+        makeMainPipeline(501, "running", [], 100),
+        makeMainPipeline(500, "success", [], 100),
+        {
+          ...makeMainPipeline(499, "created", [], 100),
+          ref: "refs/heads/other",
+        },
+        makeMainPipeline(503, "created", [], 106),
+      ],
+    });
+    await harness.run(502, sha(502), 106, followUp);
+    expect(harness.canceledCalls).toEqual([501]);
+    expect(followUp).not.toHaveBeenCalled();
+  });
+
   test("triggers onRecentCreated only for recent (<120s) compiling created siblings, not zombies", async () => {
     const baseCreated = 1_790_000_000;
     const recentTriggered = vi.fn();

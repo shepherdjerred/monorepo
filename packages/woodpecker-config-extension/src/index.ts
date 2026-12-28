@@ -131,9 +131,8 @@ const app = createApp({
     };
     return cancelSupersededMain({
       ...baseInput,
-      // Woodpecker compiles 18 main YAML workflows in ~15-18s (status="created")
-      // before transitioning to "pending"/"running". If a recent (<120s) sibling
-      // was still compiling during this webhook, run one bounded follow-up pass.
+      // One follow-up for a recent sibling still compiling or missed as it
+      // started. The second pass has no callback, so it cannot reschedule.
       onRecentCreated: () => {
         const timer = setTimeout(() => {
           void (async () => {

@@ -5,7 +5,7 @@ import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";
 import {
   ActiveMainDetailSchema,
   createWoodpeckerClient,
-  hasRecentCreatedMainPush,
+  hasUnseenRecentMainPush,
   isCurrentStrictlyAhead,
   listActiveCandidates,
   loadActiveDetails,
@@ -158,17 +158,19 @@ function partitionCandidates(
   };
 }
 
-async function notifyIfRecentCreated(input: {
+async function notifyIfUnseen(input: {
   readonly api: ReturnType<typeof createWoodpeckerClient>;
   readonly prefix: string;
+  readonly details: readonly ActiveMainDetail[];
   readonly current: CancelSupersededMainInput["current"];
   readonly defaultBranch: string;
   readonly onRecentCreated: (() => void) | undefined;
 }): Promise<void> {
   if (input.onRecentCreated === undefined) return;
-  const hasRecent = await hasRecentCreatedMainPush({
+  const hasRecent = await hasUnseenRecentMainPush({
     api: input.api,
     prefix: input.prefix,
+    seen: new Set(input.details.map((detail) => detail.number)),
     currentNumber: input.current.number,
     currentCreated: input.current.created,
     defaultBranch: input.defaultBranch,
@@ -264,9 +266,10 @@ export async function cancelSupersededMain(
     keptPipelines: keptPipelines.toSorted((a, b) => a.number - b.number),
   };
   emitLog(result);
-  await notifyIfRecentCreated({
+  await notifyIfUnseen({
     api,
     prefix,
+    details,
     current,
     defaultBranch,
     onRecentCreated: input.onRecentCreated,
