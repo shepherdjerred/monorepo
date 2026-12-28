@@ -171,6 +171,14 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/argocd-workstation-token/tokens/ARGOCD_AUTH_TOKEN`,
     },
   },
+  ARGOCD_OPERATOR_RUN_TOKEN: {
+    description:
+      "ArgoCD operator-run release token enrolled on this workstation",
+    source: {
+      kind: "keychain",
+      service: "monorepo-workstation-argocd-operator-run-token",
+    },
+  },
   DELIVERY_PLATFORM_ARGOCD_TOKEN: {
     description:
       "ArgoCD delivery-platform API token for owned dispatch barrier patches (minted by the argocd OpenTofu stack)",
