@@ -4,6 +4,15 @@ import { z } from "zod";
 import { runMediaTool, type RunMediaTool } from "./media-tools.ts";
 
 export type ArchiveMember = { name: string; size: number; directory: boolean };
+
+/** An untrusted archive payload or listing defect, distinct from worker tool or filesystem errors. */
+export class SubtitleArchiveDefectError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SubtitleArchiveDefectError";
+  }
+}
+
 const MemberSchema = z.object({
   name: z.string().min(1),
   size: z.number().int().nonnegative(),
@@ -16,34 +25,48 @@ export function parseArchiveListing(text: string): ArchiveMember[] {
     .split(/\r?\n\r?\n/u)
     .filter((block) => block.trim() !== "");
   if (blocks.length === 0 || blocks.length > 256)
-    throw new Error("Subtitle archive member count exceeded");
+    throw new SubtitleArchiveDefectError(
+      "Subtitle archive member count exceeded",
+    );
   const names = new Set<string>();
   let expandedBytes = 0;
   return blocks.map((block) => {
     const fields = new Map<string, string>();
     for (const line of block.split(/\r?\n/u)) {
       const separator = line.indexOf(" = ");
-      if (separator < 1) throw new Error("Invalid subtitle archive listing");
+      if (separator < 1)
+        throw new SubtitleArchiveDefectError(
+          "Invalid subtitle archive listing",
+        );
       const key = line.slice(0, separator);
       if (fields.has(key))
-        throw new Error("Ambiguous subtitle archive listing");
+        throw new SubtitleArchiveDefectError(
+          "Ambiguous subtitle archive listing",
+        );
       fields.set(key, line.slice(separator + 3));
     }
     const rawSize = fields.get("Size");
     if (rawSize === undefined || !/^\d+$/u.test(rawSize))
-      throw new Error("Subtitle archive entry size missing");
-    const member = MemberSchema.parse({
+      throw new SubtitleArchiveDefectError(
+        "Subtitle archive entry size missing",
+      );
+    const parsed = MemberSchema.safeParse({
       name: fields.get("Path"),
       size: Number(rawSize),
       directory: fields.get("Folder") === "+",
     });
+    if (!parsed.success)
+      throw new SubtitleArchiveDefectError("Invalid subtitle archive member");
+    const member = parsed.data;
     validateArchiveMember(member, fields);
     if (names.has(member.name))
-      throw new Error("Duplicate subtitle archive member");
+      throw new SubtitleArchiveDefectError("Duplicate subtitle archive member");
     names.add(member.name);
     expandedBytes += member.size;
     if (expandedBytes > 32 * 1024 * 1024)
-      throw new Error("Subtitle archive expanded size exceeded");
+      throw new SubtitleArchiveDefectError(
+        "Subtitle archive expanded size exceeded",
+      );
     return member;
   });
 }
@@ -61,16 +84,20 @@ function validateArchiveMember(
       .split("/")
       .some((part) => part === ".." || part === "." || part === "")
   )
-    throw new Error("Unsafe subtitle archive member path");
+    throw new SubtitleArchiveDefectError("Unsafe subtitle archive member path");
   if (fields.get("Encrypted") !== "-")
-    throw new Error("Encrypted subtitle archives require intervention");
+    throw new SubtitleArchiveDefectError(
+      "Encrypted subtitle archives require intervention",
+    );
   const attributes = fields.get("Attributes") ?? "";
   if (
     fields.has("Symbolic Link") ||
     fields.has("Hard Link") ||
     /(?:^|\s)l[rwxstST-]{9}/u.test(attributes)
   )
-    throw new Error("Subtitle archive links are forbidden");
+    throw new SubtitleArchiveDefectError(
+      "Subtitle archive links are forbidden",
+    );
 }
 
 /** Extract one explicitly chosen member to stdout; archives never write paths into the library. */
@@ -83,7 +110,9 @@ export async function extractSubtitleArchive(
   options: { run?: RunMediaTool; signal?: AbortSignal } = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (input.bytes.byteLength === 0 || input.bytes.byteLength > 32 * 1024 * 1024)
-    throw new Error("Subtitle archive compressed size exceeded");
+    throw new SubtitleArchiveDefectError(
+      "Subtitle archive compressed size exceeded",
+    );
   const root = path.resolve(input.temporaryRoot);
   const info = await lstat(root);
   if (!info.isDirectory() || (await realpath(root)) !== root)
@@ -116,7 +145,9 @@ export async function extractSubtitleArchive(
       selected.size > 8 * 1024 * 1024 ||
       !/\.(?:srt|ass|ssa|vtt)$/iu.test(selected.name)
     )
-      throw new Error("Subtitle archive member selection is invalid");
+      throw new SubtitleArchiveDefectError(
+        "Subtitle archive member selection is invalid",
+      );
     const bytes = await run(
       "7zz",
       ["e", "-so", "-spd", "--", archive, selected.name],
@@ -127,7 +158,9 @@ export async function extractSubtitleArchive(
       },
     );
     if (bytes.byteLength !== selected.size)
-      throw new Error("Subtitle archive member size mismatch");
+      throw new SubtitleArchiveDefectError(
+        "Subtitle archive member size mismatch",
+      );
     return bytes;
   } finally {
     await rm(temporary, { recursive: true, force: true });

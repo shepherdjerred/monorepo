@@ -9,7 +9,10 @@ import {
   currentSubtitleWork,
   SubtitleWorkSchema,
 } from "./subtitles/authority.ts";
-import { hasUnsettledQuotaClaim } from "./subtitles/claims.ts";
+import {
+  claimedSubtitleDownload,
+  hasUnsettledQuotaClaim,
+} from "./subtitles/claims.ts";
 import type { SubtitleTarget } from "#domain/subtitle-quality.ts";
 import { z } from "zod";
 import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
@@ -205,6 +208,11 @@ async function persist(
     });
     const changed = assetOrIntentsChanged(current, intents, asset, ids);
     if (changed !== null) return obsolete(changed);
+    const claim = await claimedSubtitleDownload(
+      tx,
+      selection.operationId,
+      providerId,
+    );
     const subtitle = await tx.subtitleAsset.create({
       data: {
         assetId: asset.id,
@@ -218,6 +226,7 @@ async function persist(
         videoVersion: asset.version,
         matchingEvidence: {
           operationId: selection.operationId,
+          ...claim,
           ...subtitleScoreEvidenceV1(source),
           ...regularDialogueRequirement(selection, source),
           assetVersion: asset.version,

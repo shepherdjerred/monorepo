@@ -40,8 +40,26 @@ export async function hasUnresolvedSubtitleClaim(
       AND ${criteria}
       AND NOT EXISTS (
         SELECT 1 FROM "SubtitleAsset" s
-        WHERE s."assetId" = o."targetId" AND s."qualityStatus" IN ('accepted', 'rejected')
+        WHERE s."assetId" = o."targetId"
+          AND s."qualityStatus" IN ('accepted', 'rejected')
           AND s."matchingEvidence" ->> 'operationId' = o.id
+          AND (
+            o.result #>> '{subtitleDownload,providerId}' IS NULL
+            OR s."providerId" = o.result #>> '{subtitleDownload,providerId}'
+          )
+          AND (
+            o.result #>> '{subtitleDownload,candidateId}' IS NULL
+            OR s."matchingEvidence" ->> 'candidateId' = o.result #>> '{subtitleDownload,candidateId}'
+            OR (
+              s."qualityStatus" = 'accepted'
+              AND s."matchingEvidence" ->> 'candidateId' IS NULL
+            )
+          )
+          AND (
+            o.result #>> '{subtitleDownload,eventId}' IS NULL
+            OR s."matchingEvidence" ->> 'claimEventId' IS NULL
+            OR s."matchingEvidence" ->> 'claimEventId' = o.result #>> '{subtitleDownload,eventId}'
+          )
       )
     LIMIT 1`;
   return prior.length > 0;
@@ -99,24 +117,88 @@ export async function clearWedgedSubtitleOperations(
       )`;
 }
 
+/** Read the current claimed candidate identity from an operation's download journal. */
+export async function claimedSubtitleDownload(
+  tx: Pick<Prisma.TransactionClient, "operation">,
+  operationId: string,
+  providerId: string,
+): Promise<{ candidateId: string; claimEventId?: string } | undefined> {
+  const operation = await tx.operation.findUnique({
+    where: { id: operationId },
+    select: { result: true },
+  });
+  const claimed = z
+    .object({
+      subtitleDownload: z.object({
+        eventId: z.string().min(1).optional(),
+        providerId: z.string().min(1),
+        candidateId: z.string().min(1),
+      }),
+    })
+    .safeParse(operation?.result);
+  if (
+    !claimed.success ||
+    claimed.data.subtitleDownload.providerId !== providerId
+  )
+    return undefined;
+  return {
+    candidateId: claimed.data.subtitleDownload.candidateId,
+    ...(claimed.data.subtitleDownload.eventId === undefined
+      ? {}
+      : { claimEventId: claimed.data.subtitleDownload.eventId }),
+  };
+}
+
+function claimSettledByEvidence(
+  claim: { candidateId?: string; eventId?: string },
+  matchingEvidence: unknown,
+): boolean {
+  const evidence = z
+    .object({
+      candidateId: z.string().min(1).optional(),
+      claimEventId: z.string().min(1).optional(),
+    })
+    .safeParse(matchingEvidence);
+  if (!evidence.success) return false;
+  if (
+    claim.candidateId !== undefined &&
+    evidence.data.candidateId !== claim.candidateId
+  )
+    return false;
+  return (
+    claim.eventId === undefined ||
+    evidence.data.claimEventId === undefined ||
+    evidence.data.claimEventId === claim.eventId
+  );
+}
+
 /** Whether an operation carries an unsettled quota-consuming download claim. */
 export async function hasUnsettledQuotaClaim(
   tx: Pick<Prisma.TransactionClient, "subtitleAsset">,
   operation: { id: string; targetId: string | null; result: unknown },
   language?: string,
 ): Promise<boolean> {
-  const parsed = z
+  const outer = z
     .object({
       clearedByReplacement: z.boolean().optional(),
-      subtitleDownload: z.object({
-        providerId: z.string().optional(),
-        candidateId: z.string().optional(),
-      }),
+      subtitleDownload: z.unknown(),
     })
     .safeParse(operation.result);
-  if (!parsed.success || parsed.data.clearedByReplacement === true)
+  if (
+    !outer.success ||
+    outer.data.subtitleDownload === undefined ||
+    outer.data.clearedByReplacement === true
+  )
     return false;
-  const { providerId, candidateId } = parsed.data.subtitleDownload;
+  const parsed = z
+    .object({
+      eventId: z.string().min(1).optional(),
+      providerId: z.string().min(1).optional(),
+      candidateId: z.string().min(1).optional(),
+    })
+    .safeParse(outer.data.subtitleDownload);
+  if (!parsed.success) return true;
+  const { eventId, providerId, candidateId } = parsed.data;
   if (
     providerId !== undefined &&
     NON_QUOTA_SUBTITLE_PROVIDERS.includes(providerId)
@@ -136,16 +218,13 @@ export async function hasUnsettledQuotaClaim(
     },
     select: { matchingEvidence: true },
   });
-  if (settled.length === 0) return true;
-  if (candidateId === undefined) return false;
-  return !settled.some((row) => {
-    const evidence = z
-      .object({ candidateId: z.string().optional() })
-      .safeParse(row.matchingEvidence);
-    return (
-      !evidence.success ||
-      evidence.data.candidateId === undefined ||
-      evidence.data.candidateId === candidateId
-    );
-  });
+  return !settled.some((row) =>
+    claimSettledByEvidence(
+      {
+        ...(candidateId === undefined ? {} : { candidateId }),
+        ...(eventId === undefined ? {} : { eventId }),
+      },
+      row.matchingEvidence,
+    ),
+  );
 }

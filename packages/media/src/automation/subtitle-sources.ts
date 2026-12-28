@@ -13,7 +13,11 @@ import {
   OpenSubtitlesProvider,
 } from "#integrations/subtitle-providers.ts";
 import { IntegrationError } from "#integrations/http.ts";
-import { extractSubtitleArchive } from "#filesystem/subtitle-archive.ts";
+import { MediaToolError } from "#filesystem/media-tools.ts";
+import {
+  extractSubtitleArchive,
+  SubtitleArchiveDefectError,
+} from "#filesystem/subtitle-archive.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import type { SubtitleTarget } from "#domain/subtitle-quality.ts";
@@ -57,36 +61,55 @@ export class SubtitleCandidateRejectedError extends Error {
   }
 }
 
+function isSubtitleArchiveDefect(error: unknown): boolean {
+  return (
+    error instanceof SubtitleArchiveDefectError ||
+    (error instanceof MediaToolError &&
+      error.tool === "7zz" &&
+      (error.reason === "failed" || error.reason === "limit"))
+  );
+}
+
 export async function subtitleArchive(
   bytes: Uint8Array<ArrayBuffer>,
   input: SubtitleSearch,
   description: string,
+  options?: {
+    extract?: typeof extractSubtitleArchive;
+    temporaryRoot?: string;
+  },
 ): Promise<SubtitleSource> {
   let filename = "";
   let content: Uint8Array<ArrayBuffer>;
+  const extract = options?.extract ?? extractSubtitleArchive;
+  const temporaryRoot = options?.temporaryRoot ?? (await realpath(tmpdir()));
+  const signal = input.assrtLookupInvocation?.signal;
   try {
-    content = await extractSubtitleArchive({
-      bytes,
-      temporaryRoot: await realpath(tmpdir()),
-      member: (members) => {
-        const matches = members.filter(
-          (member) =>
-            !member.directory &&
-            /\.(?:srt|ass|ssa|vtt)$/iu.test(member.name) &&
-            subtitleVersionMatches(member.name, input.sourceFilename),
-        );
-        if (matches.length !== 1 || matches[0] === undefined)
-          throw new SubtitleCandidateRejectedError(
-            "subtitle_archive_member_unmatched",
-            { description },
+    content = await extract(
+      {
+        bytes,
+        temporaryRoot,
+        member: (members) => {
+          const matches = members.filter(
+            (member) =>
+              !member.directory &&
+              /\.(?:srt|ass|ssa|vtt)$/iu.test(member.name) &&
+              subtitleVersionMatches(member.name, input.sourceFilename),
           );
-        filename = matches[0].name;
-        return filename;
+          if (matches.length !== 1 || matches[0] === undefined)
+            throw new SubtitleCandidateRejectedError(
+              "subtitle_archive_member_unmatched",
+              { description },
+            );
+          filename = matches[0].name;
+          return filename;
+        },
       },
-    });
+      signal === undefined ? {} : { signal },
+    );
   } catch (error) {
     if (error instanceof SubtitleCandidateRejectedError) throw error;
-    if (error instanceof Error)
+    if (isSubtitleArchiveDefect(error))
       throw new SubtitleCandidateRejectedError("subtitle_archive_invalid", {
         description,
       });

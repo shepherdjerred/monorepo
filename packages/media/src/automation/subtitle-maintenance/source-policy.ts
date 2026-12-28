@@ -15,6 +15,7 @@ import {
   SubtitleMatchScoreV1Schema,
   type SubtitleMatchScoreV1,
 } from "#shared/subtitle-maintenance/score.ts";
+import { claimedSubtitleDownload } from "#automation/subtitles/claims.ts";
 
 /** Keep optional historical source contracts usable; every new reference-bound
  * search carries verifiable numerical matching evidence. */
@@ -98,29 +99,6 @@ export function subtitleSourceDecisionV1(
   return { accepted: reason === null, definitive, reason, checksum, score };
 }
 
-async function claimedCandidateId(
-  tx: Prisma.TransactionClient,
-  operationId: string,
-  providerId: string,
-): Promise<string | undefined> {
-  const operation = await tx.operation.findUnique({
-    where: { id: operationId },
-    select: { result: true },
-  });
-  const claimed = z
-    .object({
-      subtitleDownload: z.object({
-        providerId: z.string().min(1),
-        candidateId: z.string().min(1),
-      }),
-    })
-    .safeParse(operation?.result);
-  return claimed.success &&
-    claimed.data.subtitleDownload.providerId === providerId
-    ? claimed.data.subtitleDownload.candidateId
-    : undefined;
-}
-
 /** A definitive rejected result is history, not permission to replay a download.
  * The next operation uses a new durable key and excludes this exact digest. */
 export async function recordSubtitleSourceRejectionV1(
@@ -136,7 +114,7 @@ export async function recordSubtitleSourceRejectionV1(
 ) {
   if (input.decision.accepted || input.decision.reason === null)
     throw new Error("Only a definitive rejected candidate can be recorded");
-  const candidateId = await claimedCandidateId(
+  const claim = await claimedSubtitleDownload(
     tx,
     input.operationId,
     input.providerId,
@@ -161,7 +139,7 @@ export async function recordSubtitleSourceRejectionV1(
       matchingEvidence: z.record(z.string(), z.json()).parse({
         operationId: input.operationId,
         reason: input.decision.reason,
-        ...(candidateId === undefined ? {} : { candidateId }),
+        ...claim,
         matchScoreV1: input.decision.score,
       }),
     },
@@ -185,7 +163,7 @@ export async function recordPostClaimSubtitleRejection(
     hearingImpaired?: boolean | null;
   },
 ) {
-  const candidateId = await claimedCandidateId(
+  const claim = await claimedSubtitleDownload(
     tx,
     input.operationId,
     input.providerId,
@@ -217,7 +195,7 @@ export async function recordPostClaimSubtitleRejection(
       matchingEvidence: z.record(z.string(), z.json()).parse({
         operationId: input.operationId,
         reason: input.reason,
-        ...(candidateId === undefined ? {} : { candidateId }),
+        ...claim,
         ...(referenceHash === null ? {} : { referenceHash }),
       }),
     },
