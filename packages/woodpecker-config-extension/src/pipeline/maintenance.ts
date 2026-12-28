@@ -14,7 +14,7 @@ import {
 } from "#src/pipeline/performance.ts";
 import { GITHUB_DOWNLOAD } from "#src/pipeline/lanes/tofu.ts";
 import { MEDIUM_TIER } from "#src/pipeline/tiers.ts";
-import { shellQuote } from "#src/pipeline/emit.ts";
+import { shellQuote } from "#src/pipeline/shell/quote.ts";
 import { MAINTENANCE_SOURCE_VARIABLE } from "#src/checkout/declared.ts";
 import { goldenHistoryCommands } from "#src/pipeline/git-history.ts";
 

@@ -261,7 +261,7 @@ export function buildPipelineSteps({
     ...ciImageSteps(images),
     ...scoutSteps(images),
     ...scoutDesignAuditPullRequestSteps(images),
-    ...siteSteps(images, BROWSER_WORKFLOWS),
+    ...siteSteps(images, BROWSER_WORKFLOWS, deliveryPublication),
     // Native lanes are paused until the Mac agent runs in the GUI audit
     // session. The lane definitions stay in macos.ts for restoration.
     // The native PMS lane (lanes/media-pms.ts) is not part of CI. Filename

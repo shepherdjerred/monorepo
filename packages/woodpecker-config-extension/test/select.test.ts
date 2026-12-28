@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { selectSteps } from "#src/pipeline/select.ts";
-import { emitWorkflow, shellQuote, wrapCommands } from "#src/pipeline/emit.ts";
+import { emitWorkflow, wrapCommands } from "#src/pipeline/emit.ts";
+import { shellQuote } from "#src/pipeline/shell/quote.ts";
 import {
   buildPipelineSteps,
   credentiallessHostedAutomationSteps,

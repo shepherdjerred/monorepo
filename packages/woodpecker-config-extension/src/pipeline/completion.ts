@@ -1,6 +1,6 @@
 import type { CiStep } from "#src/pipeline/model.ts";
 import { GATE_TIER, LIGHT_TIER } from "#src/pipeline/tiers.ts";
-import { shellQuote } from "#src/pipeline/emit.ts";
+import { shellQuote } from "#src/pipeline/shell/quote.ts";
 
 /**
  * GitHub receives a status for each Woodpecker workflow, not for the whole PR.
