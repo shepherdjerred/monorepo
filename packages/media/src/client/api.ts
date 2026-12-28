@@ -1,4 +1,8 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+  createFailedRequestReporter,
+  failedRequestHandlers,
+} from "@shepherdjerred/bugsink-config/browser-failures";
 import { z } from "zod";
 import { UserSchema } from "#shared/contract.ts";
 import { SessionBoundary } from "./session.ts";
@@ -22,7 +26,13 @@ export const STALE_TIME = {
 
 const GC_TIME_MS = 10 * 60_000;
 
+const onFailedRequest = failedRequestHandlers(
+  createFailedRequestReporter((error) => error instanceof NotSentError),
+);
+
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache(onFailedRequest.query),
+  mutationCache: new MutationCache(onFailedRequest.mutation),
   defaultOptions: {
     queries: {
       staleTime: STALE_TIME.default,

@@ -206,7 +206,7 @@
       "charts": [],
       "images": ["media"],
       "bootstrapImages": [],
-      "bugsinkProjects": [],
+      "bugsinkProjects": ["media"],
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": [

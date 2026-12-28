@@ -282,4 +282,10 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     name: "Mailbox",
     publicKey: joinPublicKey("b20183a8e58abf7a", "14cb0e3076140af5"),
   },
+  {
+    id: 54,
+    slug: "media",
+    name: "Media",
+    publicKey: joinPublicKey("145790dfbb54ec5f", "b0e4ec8ff4cc65ad"),
+  },
 ];

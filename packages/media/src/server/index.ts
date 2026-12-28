@@ -3,7 +3,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { MediaAuth } from "#application/media-auth.ts";
-import { mediaRequestFailure } from "./validation.ts";
+import * as errorReporting from "./error-reporting.ts";
 import { RequestTelemetry } from "./http/request-telemetry.ts";
 import { serveMediaHttp } from "./http/service-routes.ts";
 import { CredentialCipher } from "#application/security.ts";
@@ -61,6 +61,7 @@ import { createMediaOperator } from "#infrastructure/operator/service.ts";
 import { createOperatorApp } from "./operator/app.ts";
 import { IDLE_TIMEOUT_SECONDS } from "./idle-timeout.ts";
 
+errorReporting.initMediaErrorReporting(Bun.env);
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags();
 const behavior = mediaBehaviorConfig(bootstrap.ENVIRONMENT);
@@ -74,7 +75,10 @@ const outbox = createOutboxActivities(database, temporal.start);
 let dispatching: Promise<void> | null = null;
 async function dispatchCommittedCommands(): Promise<void> {
   try {
-    await outbox.dispatchMediaOutbox();
+    await errorReporting.runWithMediaErrorReporting(
+      "dispatch-media-outbox",
+      () => outbox.dispatchMediaOutbox(),
+    );
   } finally {
     dispatching = null;
   }
@@ -84,9 +88,7 @@ const keepDays = await behavior.get("keepDays");
 const permittedMovieSectionId = await behavior.get("permittedMovieSectionId");
 const permittedTvSectionId = await behavior.get("permittedTvSectionId");
 const artworkCacheMaxBytes = await behavior.get("artworkCacheMaxBytes");
-const artworkTelemetry = new ArtworkTelemetry((entry) => {
-  console.error(JSON.stringify(entry));
-});
+const artworkTelemetry = new ArtworkTelemetry(errorReporting.logTelemetryEntry);
 const artwork = new ArtworkProxy(
   await ArtworkDiskCache.open(
     bootstrap.MEDIA_ARTWORK_CACHE_DIR,
@@ -198,9 +200,7 @@ const requestGates = {
   },
   requestsEnabled: gates.requests,
   downloadsEnabled: gates.acquisitionStatus,
-  onError: (error: Error, requestId: string) => {
-    console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
-  },
+  onError: errorReporting.logAndReportMediaRequestError,
 };
 const serverSections = {
   serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
@@ -218,9 +218,7 @@ const playbackHistory = new PrismaPlaybackHistory(
   serverSections,
   () => new Date(),
 );
-const telemetry = new RequestTelemetry((entry) => {
-  console.error(JSON.stringify(entry));
-});
+const telemetry = new RequestTelemetry(errorReporting.logTelemetryEntry);
 const app = createMediaApp({
   telemetry,
   auth,
@@ -387,11 +385,12 @@ const operatorServer =
           }),
         }).fetch,
       });
-const stop = async () => {
-  await Promise.all([http.stop(), operatorServer?.stop()]);
-  await temporal.close();
-  await database.$disconnect();
-  await shutdownFeatureFlags();
-};
-process.on("SIGTERM", () => void stop());
-process.on("SIGINT", () => void stop());
+errorReporting.registerMediaShutdown(
+  () => Promise.all([http.stop(), operatorServer?.stop()]),
+  () =>
+    Promise.all([
+      temporal.close(),
+      database.$disconnect(),
+      shutdownFeatureFlags(),
+    ]),
+);

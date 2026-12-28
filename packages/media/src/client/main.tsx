@@ -1,9 +1,12 @@
-// First, before the application: this stylesheet declares the cascade layer
+// First, before any application module loads, so boot failures are reported.
+import "./startup/report-errors.ts";
+// Before the application stylesheets: this sheet declares the cascade layer
 // order, which the browser fixes at the first `@layer` it meets. Feature
 // stylesheets arrive through the routes and must come after it.
 import "./styles/index.css";
 // Next, before any module that builds a schema.
 import "./startup/zod.ts";
+import { reportCaughtBrowserError } from "@shepherdjerred/bugsink-config/browser";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
@@ -22,7 +25,7 @@ const router = withTitleTransitions(createBrowserRouter(routes));
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("Application root is missing");
-createRoot(root).render(
+createRoot(root, { onCaughtError: reportCaughtBrowserError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

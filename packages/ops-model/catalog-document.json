@@ -645,7 +645,7 @@
         "aliases": [],
         "namespaces": [],
         "argoApps": ["media-app"],
-        "bugsinkProjects": [],
+        "bugsinkProjects": ["media"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
