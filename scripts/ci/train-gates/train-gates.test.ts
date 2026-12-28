@@ -7,6 +7,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CHART_TESTS, SELECTOR_TESTS } from "../../lib/gates/contract-tests.ts";
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
+import { READER_CHECK } from "../../lib/gates/turbo.ts";
 import {
   applyHermeticGitEnv,
   createGitFixture,
@@ -58,6 +59,25 @@ async function train(
   return sha;
 }
 
+async function readerTrain(failure: string) {
+  const { put, commit } = fixture;
+  await put("package.json", '{"workspaces":["packages/a"]}');
+  await put(
+    READER_CHECK,
+    `
+if (Bun.env.CI_CHANGED_BASE !== Bun.env.EXPECTED_READER_BASE) throw new Error("wrong base");
+if (await Bun.file("pr-4.txt").exists()) {
+console.error("stale: unexpected fixture text");
+console.error(${JSON.stringify(failure)});
+process.exit(1);
+}
+`,
+  );
+  vi.stubEnv("EXPECTED_READER_BASE", commit("reader fixture"));
+  vi.stubEnv("CI_CHANGED_BASE", "wrong");
+  return train([4, 5, 6], new Map([[6, "packages/a/package.json"]]));
+}
+
 function captureLogs() {
   const lines: string[] = [];
   vi.spyOn(console, "log").mockImplementation((line: string) => {
@@ -86,7 +106,7 @@ describe("runTrainGates", () => {
 import { mkdir } from "node:fs/promises";
 const tasks = [];
 for (const taskId of process.argv.slice(2).filter((arg) => arg.startsWith("//#"))) {
-  if (taskId.endsWith(".test.ts")) throw new Error("contract passed to Turbo");
+  if (taskId.endsWith(".ts")) throw new Error("standalone gate passed to Turbo");
   const fails = taskId === "//#compliance-check" && await Bun.file("pr-2.txt").exists();
   if (fails) console.log("//:compliance-check: FAIL fixture package policy");
   tasks.push({ taskId, execution: { exitCode: fails ? 1 : 0 } });
@@ -128,6 +148,33 @@ process.exitCode = tasks.some((task) => task.execution.exitCode !== 0) ? 1 : 0;
     expect(
       git("worktree", "list", "--porcelain").match(/^worktree /gmu),
     ).toHaveLength(1);
+  });
+
+  test("checks the pinned workspace graph on every prefix without exposing diagnostic text", async () => {
+    const sha = await readerTrain(
+      "check-undeclared-readers: FAIL (1). To fix a read, ...",
+    );
+    fixture.git("switch", "--quiet", "main");
+    await fixture.put("package.json", '{"workspaces":[]}');
+    const lines = captureLogs();
+    expect(await runTrainGates(fixture.root, ["--train", sha])).toBe(1);
+    expect(parseTrainGatesVerdict(lines.join("\n"))?.culprits).toEqual([
+      {
+        pr: 4,
+        gate: READER_CHECK,
+        error: "Missing or invalid Turbo reader declarations",
+        fix: expect.stringContaining("bun run check-undeclared-readers"),
+      },
+    ]);
+  });
+
+  test("does not attribute a reader inventory error", async () => {
+    await readerTrain("Turbo failed to build its task graph");
+    const lines = captureLogs();
+    await expect(runTrainGates(fixture.root, [])).rejects.toThrow(
+      "without a confirmed reader failure",
+    );
+    expect(parseTrainGatesVerdict(lines.join("\n"))).toBeNull();
   });
 
   async function inventoryTrain(incomplete = false) {
@@ -273,6 +320,17 @@ describe("judgeTrain", () => {
     const { runs, verdict } = await judge(sha, (gate) => gate === file);
     expect(runs.find((run) => run.branch === "main")?.gates).toEqual([file]);
     expect(verdict?.culprits).toEqual([]);
+  });
+
+  test("ignores nested fixtures when selecting reader inputs", async () => {
+    await fixture.put("package.json", '{"workspaces":["packages/a"]}');
+    fixture.commit("register workspace");
+    const sha = await train(
+      [4, 5],
+      new Map([[4, "packages/a/fixture/turbo.jsonc"]]),
+    );
+    const { runs } = await judge(sha, () => false);
+    expect(runs[0]?.gates).not.toContain(READER_CHECK);
   });
 
   test("names the pull request that breaks a gate and how to fix it", async () => {

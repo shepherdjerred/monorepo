@@ -18,6 +18,7 @@ import {
   formatTrainGatesVerdict,
   MERGE_TRAIN_BRANCH_PREFIX,
 } from "@shepherdjerred/ops-model/merge-train.ts";
+import { RootPackageSchema } from "../../checks/staged-package-quality.ts";
 import {
   CONTRACT_TESTS,
   contractFix,
@@ -26,7 +27,13 @@ import {
 } from "../../lib/gates/contract-tests.ts";
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import { prepareScratch } from "../../lib/gates/scratch.ts";
-import { install, runTurbo } from "../../lib/gates/turbo.ts";
+import {
+  install,
+  needsReaderCheck,
+  READER_CHECK,
+  readerCheckFailed,
+  runTurbo,
+} from "../../lib/gates/turbo.ts";
 import {
   commitTree,
   git,
@@ -66,6 +73,8 @@ function shellFormatFiles(lines: readonly string[]): string[] {
 
 /** The few lines of a gate's own output that say what is wrong. */
 export function gateError(gate: string, output: string): string {
+  if (gate === READER_CHECK)
+    return "Missing or invalid Turbo reader declarations";
   if (CONTRACT_TESTS.has(gate)) return `Vitest failed in ${gate}`;
   const prefix = `//:${gate}: `;
   const lines = Bun.stripANSI(output)
@@ -124,10 +133,15 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
     ["git", "diff", "--name-only", "-z", "--no-renames", base, train, "--"],
     { cwd: root, capture: true, echoCapturedStdout: false },
   );
-  const gates = [
-    ...TRAIN_GATES.keys(),
-    ...contractTestsFor(stdout.split("\0")),
-  ];
+  const files = stdout.split("\0");
+  const gates = [...TRAIN_GATES.keys(), ...contractTestsFor(files)];
+  if (
+    await needsReaderCheck(files, async () => {
+      const manifest = await git(root, "show", `${train}:package.json`);
+      return RootPackageSchema.parse(JSON.parse(manifest)).workspaces;
+    })
+  )
+    gates.push(READER_CHECK);
   const whole = await options.runGates(train, { base, gates, branch });
   if (whole.failed.length === 0) {
     log(`train-gates: ${String(gates.length)} passed`);
@@ -180,7 +194,10 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
     pr: Number(member.pr),
     gate,
     error: gateError(gate, output),
-    fix: contractFix(gate) ?? TRAIN_GATES.get(gate) ?? `bun run ${gate}`,
+    fix:
+      gate === READER_CHECK
+        ? "bun run check-undeclared-readers, then remove stale entries from scripts/checks/turbo/known-undeclared-reads.json or declare missing dependencies"
+        : (contractFix(gate) ?? TRAIN_GATES.get(gate) ?? `bun run ${gate}`),
   }));
   for (const { pr, gate, error, fix } of culprits) {
     log(
@@ -206,7 +223,9 @@ async function takeTurn(
 }
 
 async function checkGates(tree: string, { base, gates, branch }: Checkout) {
-  const roots = gates.filter((gate) => !CONTRACT_TESTS.has(gate));
+  const roots = gates.filter(
+    (gate) => gate !== READER_CHECK && !CONTRACT_TESTS.has(gate),
+  );
   const failed: string[] = [];
   let output = "";
   if (roots.length > 0) {
@@ -222,6 +241,8 @@ async function checkGates(tree: string, { base, gates, branch }: Checkout) {
     output = result.output;
   }
   failed.push(...(await failedContractTests(tree, base, gates)));
+  if (gates.includes(READER_CHECK) && (await readerCheckFailed(tree, base)))
+    failed.push(READER_CHECK);
   return { failed, output };
 }
 
