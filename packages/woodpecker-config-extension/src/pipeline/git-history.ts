@@ -39,7 +39,7 @@ export const GIT_MAINTENANCE_OFF = [
  *
  * The remote-tracking ref is what lets a clone's fetch negotiate against these
  * objects. Garbage collection then drops what an earlier generation left
- * unreachable and consolidates its packs, so the golden stays one pack of
+ * unreachable and consolidates its packs, so the golden keeps
  * exactly its history rather than growing with every refresh. Automatic
  * maintenance is switched off first (see `GIT_MAINTENANCE_OFF`) so the clones
  * inherit that setting; the explicit `gc` below is unaffected.
@@ -52,6 +52,8 @@ export function goldenHistoryCommands(): string[] {
     'if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch --no-tags --unshallow origin "$(git rev-parse HEAD)"; else git fetch --no-tags origin "$(git rev-parse HEAD)"; fi',
     'git update-ref "refs/remotes/origin/$CI_REPO_DEFAULT_BRANCH" HEAD',
     "git reflog expire --expire=now --all",
-    "git gc --prune=now --quiet",
+    // The publisher now packs recent history separately during this GC.
+    // A replay of an earlier source still needs the original GC here.
+    "if [ ! -f packages/woodpecker-config-extension/src/checkout/train-pack.ts ]; then git gc --prune=now --quiet; fi",
   ];
 }

@@ -230,7 +230,31 @@ test("compact checkouts refuse object alternates even when a full store is prese
   await expect(checkoutSource(input)).rejects.toThrow("external reference");
 });
 
-test("only train jobs that read the current tree request the compact checkout", () => {
+test("a train on an older golden keeps full history instead of taking the depth-one store", async () => {
+  const { input, parent } = await published();
+  const result = await checkoutSource({ ...input, compact: "train" });
+  expect(result.compact).toBe(false);
+  expect(await git(input.workspace, ["rev-parse", "origin/main^"])).toBe(
+    parent,
+  );
+});
+
+test("a train never silently replaces an absent marked pack", async () => {
+  const { input, commit } = await published();
+  await Bun.write(
+    join(input.workspace, GOLDEN_MARKER),
+    JSON.stringify({
+      version: 1,
+      commit,
+      trainPack: { pack: "a".repeat(40), shallow: [commit] },
+    }),
+  );
+  await expect(
+    checkoutSource({ ...input, compact: "train" }),
+  ).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+test("only trusted train verification requests recent history", () => {
   const steps = [
     ...testPipelineSteps(),
     trainGatesStep(TEST_IMAGES, TEST_IDENTITY.commit),
@@ -243,6 +267,19 @@ test("only train jobs that read the current tree request the compact checkout", 
     credentialless: false,
   };
   const train = cacheSourceSteps(steps, { ...options, mergeTrain: true });
+  const isolated = cacheSourceSteps(steps, {
+    ...options,
+    mergeTrain: true,
+    trustDomain: "pull-request",
+  });
+  expect(isolated.some((step) => step.sourceCache?.compact === "train")).toBe(
+    false,
+  );
+  expect(
+    train
+      .filter((step) => step.sourceCache?.compact === "train")
+      .map((step) => step.key),
+  ).toEqual(["verify"]);
   const compactKeys = train
     .filter((step) => step.sourceCache?.compact === true)
     .map((step) => step.key)
@@ -277,7 +314,7 @@ test("only train jobs that read the current tree request the compact checkout", 
       .parse(parse(emitWorkflow(step, TEST_IDENTITY)));
     const clone = workflow.clone.find((child) => child.name === "clone");
     expect(clone?.environment?.["CI_SOURCE_COMPACT"]).toBe(
-      String(key === "trivy"),
+      key === "verify" ? "train" : String(key === "trivy"),
     );
   }
   for (const override of [

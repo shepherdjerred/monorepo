@@ -16,7 +16,16 @@ helper=/app/packages/woodpecker-config-extension/src/checkout/main.ts
 # are immutable. A private compact checkout never publishes either, so it
 # need not wait behind a full-history writer for the same train. The helper
 # validates the marker and refuses to publish without the writer lock.
-if [[ -d "$snapshot" ]] || [[ "${CI_SOURCE_COMPACT:-}" == true && -f .ci-golden && -d .git/ci-compact && -z "${CI_PREPARED_PROFILE:-}" ]]; then
+private_checkout() {
+  [[ -f .ci-golden && ! -L .ci-golden && -z "${CI_PREPARED_PROFILE:-}" ]] || return 1
+  case "${CI_SOURCE_COMPACT:-}" in
+    true) [[ -d .git/ci-compact ]] ;;
+    train) [[ $(<.ci-golden) == *'"trainPack"'* ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+if [[ -d "$snapshot" ]] || private_checkout; then
   exec bun "$helper" "$cache" "$commit"
 fi
 

@@ -46,7 +46,11 @@ await rm(path.join(target, GOLDEN_MARKER), { force: true });
 // the prepared-seed clear run as; the copy must stay theirs to rewrite.
 await syncTree(source, target, { owner: "1000:1000", omitCompact: true });
 // Never advertise a pack deliberately omitted from this 12 GiB claim.
-const marker = { version: sourceMarker.version, commit: sourceMarker.commit };
+const marker = {
+  version: sourceMarker.version,
+  commit: sourceMarker.commit,
+  trainPack: sourceMarker.trainPack,
+};
 await Bun.write(path.join(target, GOLDEN_MARKER), JSON.stringify(marker));
 console.log(`CI_WORKSPACE_GOLDEN_RAM ${JSON.stringify(marker)}`);
 console.log(`CI_MAINTENANCE_RESULT ${JSON.stringify({ status: "completed" })}`);

@@ -32,7 +32,7 @@ export type ResourceTier = {
   readonly ephemeralStorageLimit: string;
 };
 
-export type ChangedPathGuard = {
+type ChangedPathGuard = {
   readonly include?: readonly string[];
   readonly exclude?: readonly string[];
 };
@@ -46,7 +46,7 @@ export type StepEvent = "push" | "pull_request";
  * share the step's workspace -- which is how a service can read a config file
  * committed to the repository instead of needing a mounted ConfigMap.
  */
-export type StepService = {
+type StepService = {
   readonly name: string;
   readonly image: string;
   /** Direct process arguments replacing the image entrypoint. */
@@ -165,8 +165,8 @@ export type CiStep = {
     readonly claim: string;
     /** Default-branch work may fill more of the claim than a proposal. */
     readonly tier: "main" | "proposal";
-    /** The trusted pipeline selected a current-tree-only workflow. */
-    readonly compact?: true;
+    /** Current tree only, or recent history for Merge Train verification. */
+    readonly compact?: true | "train";
     readonly incremental?: boolean;
     readonly cold?: boolean;
     readonly gradle?: { readonly image: string };

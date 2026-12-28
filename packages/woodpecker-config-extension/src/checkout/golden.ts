@@ -19,10 +19,15 @@ export const GOLDEN_RAM_ROOT = "/woodpecker/golden-ram";
 /** Where Woodpecker mounts each workflow's workspace claim. */
 export const WORKSPACE_ROOT = "/woodpecker";
 
+export const TrainPackSchema = z.object({
+  pack: CommitSchema,
+  shallow: z.array(CommitSchema).min(1),
+});
 export const GoldenMarkerSchema = z.object({
   version: z.literal(1),
   commit: CommitSchema,
   compact: z.literal(true).optional(),
+  trainPack: TrainPackSchema.optional(),
 });
 export type GoldenMarker = z.infer<typeof GoldenMarkerSchema>;
 
@@ -58,7 +63,7 @@ function missing(error: unknown): boolean {
  * still marked. Renames leave only the old tree, no tree, or the new tree;
  * a clone of "no tree" is an ordinary empty workspace.
  */
-export type SyncTreeOptions = {
+type SyncTreeOptions = {
   /** `uid:gid` every copied file is given; omitted, ownership is preserved. */
   readonly owner?: string;
   /** The RAM pool keeps only the full history used by its own workflows. */

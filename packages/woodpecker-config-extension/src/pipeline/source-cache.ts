@@ -25,7 +25,7 @@ if (
   throw new Error("Ordinary checkout requires a pinned Git clone image");
 export const ORDINARY_CLONE_IMAGE = `docker.io/woodpeckerci/plugin-git:${ordinaryCloneVersion}`;
 
-export const SOURCE_CACHE_MAIN = "woodpecker-source-main";
+const SOURCE_CACHE_MAIN = "woodpecker-source-main";
 export const SOURCE_CACHE_PR = "woodpecker-source-pr";
 export const SOURCE_CACHE_CONTROL = "woodpecker-source-control";
 export const SOURCE_CACHE_PATH = "/woodpecker/source-cache";
@@ -35,7 +35,7 @@ export function cloneEnvironment(cache: NonNullable<CiStep["sourceCache"]>) {
   return {
     CI_SOURCE_CACHE_COLD: String(cache.cold === true),
     CI_SOURCE_CACHE_TIER: cache.tier,
-    CI_SOURCE_COMPACT: String(cache.compact === true),
+    CI_SOURCE_COMPACT: String(cache.compact ?? false),
     CI_SOURCE_INCREMENTAL: String(cache.incremental === true),
     ...(cache.gradle === undefined
       ? {}
@@ -90,11 +90,11 @@ export function cacheSourceSteps(
           ...step,
           sourceCache: {
             image,
-            ...(input.mergeTrain === true &&
-            !input.main &&
-            CURRENT_TREE_STEPS.has(step.key)
-              ? { compact: true as const }
-              : {}),
+            ...trainCheckout(
+              step.key,
+              input.mergeTrain === true && !input.main,
+              input.trustDomain === "trusted",
+            ),
             claim:
               input.trustDomain === "trusted"
                 ? SOURCE_CACHE_MAIN
@@ -106,4 +106,10 @@ export function cacheSourceSteps(
           },
         },
   );
+}
+
+function trainCheckout(key: string, train: boolean, trusted: boolean) {
+  if (!train) return {};
+  if (key === "verify" && trusted) return { compact: "train" as const };
+  return CURRENT_TREE_STEPS.has(key) ? { compact: true as const } : {};
 }

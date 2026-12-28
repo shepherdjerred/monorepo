@@ -41,13 +41,30 @@ export async function publishCompactGolden(
       throw error;
   }
   await mkdir(store);
+  await fetchGoldenPack(workspace, store, commit, 1);
+  const shallow = await Bun.file(path.join(store, "shallow")).text();
+  if (shallow.trim() !== commit)
+    throw new Error(
+      "Compact golden shallow boundary differs from the selected commit",
+    );
+}
+
+/** Build and check a self-contained pack over the local Git transport. */
+export async function fetchGoldenPack(
+  workspace: string,
+  store: string,
+  commit: string,
+  depth: number,
+): Promise<void> {
   await git(store, ["init", "--bare", "--quiet", "--template="]);
   await git(store, [
     "-c",
     "pack.threads=2",
+    "-c",
+    "fetch.unpackLimit=1",
     "fetch",
     "--no-tags",
-    "--depth=1",
+    `--depth=${depth.toString()}`,
     "--no-filter",
     "--no-recurse-submodules",
     "--no-write-fetch-head",
@@ -55,11 +72,6 @@ export async function publishCompactGolden(
     pathToFileURL(workspace).href,
     commit,
   ]);
-  const shallow = await Bun.file(path.join(store, "shallow")).text();
-  if (shallow.trim() !== commit)
-    throw new Error(
-      "Compact golden shallow boundary differs from the selected commit",
-    );
   const tree = await verifyObjects(store, commit);
   if (tree !== (await git(workspace, ["rev-parse", "HEAD^{tree}"])))
     throw new Error("Compact golden tree differs from the selected source");
