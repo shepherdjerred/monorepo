@@ -221,11 +221,26 @@ The image build checks `sha256` when it downloads each plugin.
 
 ## Take a release under 30 days old
 
-An update sweep takes only releases published at least 30 full days ago, so that
-others can find a compromised release first. A sweep moves software because newer
-versions exist: Renovate, the automated bundles, or a bulk bump. The limit covers
-transitive versions and rebuilt image digests, and a sweep holds any release whose
-date is unknown.
+An update sweep uses a **30-day normal cutoff**—taking releases published at
+least 30 full days ago, so that others can find a compromised release first. A
+sweep moves software because newer versions exist: Renovate, the automated
+bundles, or a bulk bump. The limit covers transitive versions and rebuilt image
+digests, and a sweep holds any release whose date is unknown.
+
+Three standing exceptions apply during an update sweep:
+
+- **Security fixes:** Releases under 30 days old may be accelerated when they
+  fix a real, applicable security advisory. Prefer the minimum patched version
+  over an unnecessary breaking major when the current line is already patched.
+- **Talos and Kubernetes:** Cluster OS and Kubernetes releases may occasionally
+  be accelerated early when explicitly authorized, paired with the matching
+  live cluster upgrade and gated on The Storm (TSMC) having zero players online
+  before rebooting `torvalds`.
+- **Re-evaluating intentional holds:** On each sweep, re-check documented holds
+  (in `renovate.json`, `catalog.json`, and Tracker) in case upstream blockers
+  or requirements have changed. Permanently frozen provenance pins (such as
+  published archival world-overview tools) stay `"managed": false` and are
+  never re-rendered.
 
 A targeted install or update, where someone chose that software, may always use
 the latest version and the new dependencies it needs. Two checks need to be told:
