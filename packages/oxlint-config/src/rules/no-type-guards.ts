@@ -9,6 +9,22 @@ const createRule = ESLintUtils.RuleCreator(
     `https://github.com/shepherdjerred/monorepo/tree/main/packages/oxlint-config/src/rules/${name}.ts`,
 );
 
+/**
+ * Check if a return type annotation is a type predicate (e.g., "value is Type")
+ */
+function isTypePredicate(node: TSESTree.TSTypeAnnotation | undefined): boolean {
+  if (!node) {
+    return false;
+  }
+
+  // Check for type predicate: "value is Type"
+  if (node.typeAnnotation.type === AST_NODE_TYPES.TSTypePredicate) {
+    return true;
+  }
+
+  return false;
+}
+
 export const noTypeGuards = createRule({
   name: "no-type-guards",
   meta: {
@@ -22,27 +38,9 @@ export const noTypeGuards = createRule({
         "Type guard functions are not safe. Use Zod schema validation instead. Replace 'function isX(value): value is Type' with a Zod schema and 'Schema.parse(value)' or 'Schema.safeParse(value)'.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
-    /**
-     * Check if a return type annotation is a type predicate (e.g., "value is Type")
-     */
-    function isTypePredicate(
-      node: TSESTree.TSTypeAnnotation | undefined,
-    ): boolean {
-      if (!node) {
-        return false;
-      }
-
-      // Check for type predicate: "value is Type"
-      if (node.typeAnnotation.type === AST_NODE_TYPES.TSTypePredicate) {
-        return true;
-      }
-
-      return false;
-    }
-
     /**
      * Check if a function declaration has a type predicate return type
      */

@@ -26,8 +26,8 @@ export const noReExports = createRule({
         "Re-exports of imported identifiers (export type { ... }) are not allowed. Only export declarations from the same file. Import and re-declare if you need to expose external symbols.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     // Track imported identifiers (including type imports)
     const importedIdentifiers = new Set<string>();

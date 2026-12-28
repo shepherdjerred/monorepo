@@ -26,8 +26,8 @@ export const prismaClientDisconnect = createRule<Options, MessageIds>({
     },
     schema: [],
     fixable: "code",
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
     const filename = context.filename;

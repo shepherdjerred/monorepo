@@ -91,8 +91,8 @@ export const requireContainerResources = createRule({
         "a BestEffort (no requests) pod a visible, reviewable decision.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     return {
       CallExpression(node: TSESTree.CallExpression) {

@@ -223,8 +223,8 @@ export const preferZodValidation = createRule<Options, MessageIds>({
         additionalProperties: false,
       },
     ],
+    defaultOptions: [{ minChecks: DEFAULT_MIN_CHECKS }],
   },
-  defaultOptions: [{ minChecks: DEFAULT_MIN_CHECKS }],
   create(context, [options]) {
     const minChecks = options?.minChecks ?? DEFAULT_MIN_CHECKS;
 

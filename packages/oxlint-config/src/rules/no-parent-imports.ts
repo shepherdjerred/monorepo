@@ -399,8 +399,8 @@ export const noParentImports: TSESLint.RuleModule<MessageIds, Options> = {
         additionalProperties: false,
       },
     ],
+    defaultOptions: [{}],
   },
-  defaultOptions: [{ packagePrefix: "@shepherdjerred" }],
   create(context) {
     const rawOptions = context.options[0];
     const hasExplicitPrefix = rawOptions?.packagePrefix !== undefined;

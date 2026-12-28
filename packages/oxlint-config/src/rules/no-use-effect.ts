@@ -79,8 +79,8 @@ export const noUseEffect = createRule<[], MessageIds>({
       useEffectStateSync: `{{hook}} appears to reset state when a prop changes; pass the prop as a \`key\` or derive the value during render. ${ALTERNATIVES}`,
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     const bindings = collectReactBindings(context.sourceCode.ast);
     return {

@@ -178,8 +178,8 @@ export const noRenderPhaseUpdates = createRule<[], MessageIds>({
         "`{{scheduler}}` schedules work during render, which can run more than once or be thrown away. Schedule it from an event handler or an effect. See https://react.dev/reference/rules/components-and-hooks-must-be-pure",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     const { sourceCode } = context;
     const react = collectReactBindings(sourceCode.ast);
