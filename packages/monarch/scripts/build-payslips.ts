@@ -11,15 +11,15 @@
 // rather than from filenames.
 import path from "node:path";
 import { Glob } from "bun";
-import { readPdfPages } from "../src/lib/pdf/extract.ts";
+import { readPdfPages } from "#lib/pdf/extract.ts";
 import {
   parsePayslipPage,
   payslipColumns,
   isPayslipPage,
-} from "../src/lib/paystub/parse-payslip.ts";
-import type { Payslip, PayslipCache } from "../src/lib/paystub/types.ts";
-import { PAYROLL_DIR, PAYSLIPS_PATH } from "../src/lib/finance-vault.ts";
-import { log } from "../src/lib/logger.ts";
+} from "#lib/paystub/parse-payslip.ts";
+import type { Payslip, PayslipCache } from "#lib/paystub/types.ts";
+import { PAYROLL_DIR, PAYSLIPS_PATH } from "#lib/finance-vault.ts";
+import { log } from "#lib/logger.ts";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 
@@ -66,7 +66,7 @@ payslips.sort((a, b) => a.payDate.localeCompare(b.payDate));
 console.log(`\nParsed ${String(payslips.length)} payslips`);
 if (payslips.length > 0) {
   console.log(
-    `  range: ${payslips[0]?.payDate ?? "?"} .. ${payslips[payslips.length - 1]?.payDate ?? "?"}`,
+    `  range: ${payslips[0]?.payDate ?? "?"} .. ${payslips.at(-1)?.payDate ?? "?"}`,
   );
   const gross = payslips.reduce((sum, p) => sum + p.grossPay, 0);
   const net = payslips.reduce((sum, p) => sum + p.netPay, 0);

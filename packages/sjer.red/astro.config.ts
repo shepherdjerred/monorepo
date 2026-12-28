@@ -9,7 +9,8 @@ import astroOpenGraphImages, { presets } from "astro-opengraph-images";
 import { rendererRich, transformerTwoslash } from "@shikijs/twoslash";
 import rehypeMermaid from "rehype-mermaid";
 import tailwindcss from "@tailwindcss/vite";
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import { z } from "astro/zod";
 
@@ -19,13 +20,14 @@ const fontPath = fileURLToPath(
     import.meta.url,
   ),
 );
-const fontData = readFileSync(fontPath).buffer;
+const fontBuffer = await readFile(fontPath);
+const fontData = fontBuffer.buffer;
 
 const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
   .parse(
     JSON.parse(
-      readFileSync(
+      await readFile(
         new URL("../../config/analytics-sites.json", import.meta.url),
         "utf8",
       ),
@@ -37,7 +39,7 @@ const analyticsRegistry = z
 // build of the same inputs carry the same identity, and unchanged inputs still
 // rebuild to identical bytes that Delivery retains. No commit or build number
 // is baked in. Builds outside Turbo (local dev) report no release.
-const turboHash = process.env["TURBO_HASH"];
+const turboHash = env["TURBO_HASH"];
 const bugsinkReleaseDefine =
   turboHash === undefined || turboHash === ""
     ? {}

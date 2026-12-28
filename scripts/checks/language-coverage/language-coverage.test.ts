@@ -537,6 +537,10 @@ describe("oxlint", () => {
           path: "packages/mc-harness/oxlint.config.ts",
           text: 'recommended({ ignores: ["a"] })',
         },
+        {
+          path: "packages/scout-for-lol/oxlint.config.ts",
+          text: 'recommended({ ignores: [...defaults, "a"] })',
+        },
       ]),
     ).toEqual([
       "COMPUTED_IGNORES entry is no longer needed: packages/mc-harness/oxlint.config.ts",

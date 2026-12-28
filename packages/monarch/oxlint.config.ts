@@ -1,7 +1,6 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
-  extraIgnores: ["scripts/**"],
   rules: {
     "no-console": "off",
   },

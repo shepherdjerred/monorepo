@@ -1,8 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, request as httpRequest, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import path from "node:path";
 import { gameAssetManifest } from "@scout-for-lol/data/browser-assets";
 import { GameFactSchema } from "@scout-for-lol/data/game-facts/schema.ts";
 import {
@@ -10,7 +9,7 @@ import {
   ChampionTipsIndexSchema,
 } from "@scout-for-lol/data/tips/output/champion-tips.ts";
 import { loadChampionTips } from "@scout-for-lol/data/tips/output/client.ts";
-import type { Connect, PreviewServer } from "vite";
+import type { Connect } from "vite";
 import { afterEach, describe, expect, test } from "vitest";
 import {
   copyScoutAssets,
@@ -39,6 +38,16 @@ afterEach(async () => {
   }
 });
 
+async function waitUntil(
+  predicate: () => boolean,
+  timeoutMs: number,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate() && Date.now() < deadline) {
+    await Bun.sleep(10);
+  }
+}
+
 async function startAssetTestServer(
   hooks: ScoutAssetServerHooks,
 ): Promise<number> {
@@ -53,10 +62,7 @@ async function startAssetTestServer(
     },
   };
   if (typeof plugin.configurePreviewServer === "function") {
-    await plugin.configurePreviewServer.call(
-      {} as never,
-      fakePreviewServer as unknown as PreviewServer,
-    );
+    await Reflect.apply(plugin.configurePreviewServer, {}, [fakePreviewServer]);
   }
   const middleware = handlers[0];
   if (middleware === undefined) {
@@ -64,10 +70,14 @@ async function startAssetTestServer(
   }
 
   const server = createServer((req, res) => {
-    middleware(req, res, () => {
-      res.statusCode = 404;
-      res.end("unhandled");
-    });
+    Reflect.apply(middleware, undefined, [
+      req,
+      res,
+      () => {
+        res.statusCode = 404;
+        res.end("unhandled");
+      },
+    ]);
   });
   serversToClose.push(server);
 
@@ -76,7 +86,10 @@ async function startAssetTestServer(
       done();
     });
   });
-  const address = server.address() as AddressInfo;
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("Expected TCP server address");
+  }
   return address.port;
 }
 
@@ -94,7 +107,7 @@ describe("Scout asset request URLs", () => {
   test("keeps resolved asset sources inside their declared root", () => {
     const root = "/srv/scout-assets";
     expect(resolveScoutAssetSource(root, "img/champion/Aatrox.png")).toBe(
-      resolve(root, "img/champion/Aatrox.png"),
+      path.resolve(root, "img/champion/Aatrox.png"),
     );
     expect(resolveScoutAssetSource(root, "/etc/passwd")).toBeUndefined();
     expect(resolveScoutAssetSource(root, "../private.txt")).toBeUndefined();
@@ -109,11 +122,11 @@ describe("Scout asset request URLs", () => {
 
 describe("emitted game facts", () => {
   test("ship beside the game images at game/<patch>/facts/<kind>/<key>.json", async () => {
-    const outputRoot = await mkdtemp(resolve(tmpdir(), "scout-assets-"));
+    const outputRoot = await mkdtemp(path.resolve(tmpdir(), "scout-assets-"));
     try {
       await copyScoutAssets(outputRoot);
       await verifyScoutAssetBucket(outputRoot);
-      const gameRoot = resolve(
+      const gameRoot = path.resolve(
         outputRoot,
         "assets/scout/game",
         gameAssetManifest.sourceVersion,
@@ -127,7 +140,9 @@ describe("emitted game facts", () => {
       ] as const;
       for (const [kind, key] of samples) {
         const fact = GameFactSchema.parse(
-          await Bun.file(resolve(gameRoot, `facts/${kind}/${key}.json`)).json(),
+          await Bun.file(
+            path.resolve(gameRoot, `facts/${kind}/${key}.json`),
+          ).json(),
         );
         expect(`${fact.kind}/${fact.key}`).toBe(`${kind}/${key}`);
         expect(fact.patch).toBe(gameAssetManifest.sourceVersion);
@@ -140,22 +155,22 @@ describe("emitted game facts", () => {
 
 describe("emitted tips", () => {
   test("ship as static JSON under /content/v1/tips, the index and every champion", async () => {
-    const outputRoot = await mkdtemp(resolve(tmpdir(), "scout-content-"));
+    const outputRoot = await mkdtemp(path.resolve(tmpdir(), "scout-content-"));
     try {
       await copyScoutAssets(outputRoot);
-      const root = resolve(outputRoot, "content/v1/tips");
+      const root = path.resolve(outputRoot, "content/v1/tips");
       const index = ChampionTipsIndexSchema.parse(
-        await Bun.file(resolve(root, "index.json")).json(),
+        await Bun.file(path.resolve(root, "index.json")).json(),
       );
       expect(index.champions.length).toBeGreaterThan(100);
       for (const entry of index.champions) {
         const file = ChampionTipsFileSchema.parse(
-          await Bun.file(resolve(root, entry.file)).json(),
+          await Bun.file(path.resolve(root, entry.file)).json(),
         );
         expect(file.champion).toBe(entry.key);
       }
       // Only the content the pages read: not the glossary or the lane files.
-      expect(await Bun.file(resolve(root, "glossary.json")).exists()).toBe(
+      expect(await Bun.file(path.resolve(root, "glossary.json")).exists()).toBe(
         false,
       );
     } finally {
@@ -195,8 +210,10 @@ describe("Scout asset middleware stream lifecycle", () => {
     const activeStreams: { destroy: () => void }[] = [];
 
     const port = await startAssetTestServer({
-      openReadStream(source, defaultOpenReadStream) {
-        const stream = defaultOpenReadStream(source, { highWaterMark: 1024 });
+      async openReadStream(source, defaultOpenReadStream) {
+        const stream = await defaultOpenReadStream(source, {
+          highWaterMark: 1024,
+        });
         streamsCreated += 1;
         openStreams += 1;
         activeStreams.push(stream);
@@ -241,10 +258,7 @@ describe("Scout asset middleware stream lifecycle", () => {
         req.end();
       });
 
-      const deadline = Date.now() + 2_000;
-      while (openStreams > 0 && Date.now() < deadline) {
-        await Bun.sleep(10);
-      }
+      await waitUntil(() => openStreams === 0, 2000);
 
       expect(streamsCreated).toBe(2);
       expect(openStreams).toBe(0);
@@ -270,8 +284,8 @@ describe("Scout asset middleware stream lifecycle", () => {
         statFinishedCount += 1;
         return info;
       },
-      openReadStream(source, defaultOpenReadStream) {
-        const stream = defaultOpenReadStream(source);
+      async openReadStream(source, defaultOpenReadStream) {
+        const stream = await defaultOpenReadStream(source);
         streamsCreated += 1;
         openStreams += 1;
         stream.once("close", () => {
@@ -297,10 +311,7 @@ describe("Scout asset middleware stream lifecycle", () => {
     await Bun.sleep(30);
     releaseStat.resolve(true);
 
-    const deadline = Date.now() + 2_000;
-    while (statFinishedCount === 0 && Date.now() < deadline) {
-      await Bun.sleep(10);
-    }
+    await waitUntil(() => statFinishedCount > 0, 2000);
     await Bun.sleep(30);
 
     expect(statFinishedCount).toBe(1);

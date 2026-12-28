@@ -54,6 +54,11 @@ export const COMPUTED_IGNORES: Readonly<
     ...defaults.filter((pattern) => pattern !== "**/build/**/*"),
     "build/**/*",
   ],
+  "packages/scout-for-lol/oxlint.config.ts": (defaults) => [
+    ...defaults.filter((pattern) => pattern !== "**/build/**/*"),
+    "**/src-tauri/target/**/*",
+    "oxlint.config.ts",
+  ],
 };
 
 /** Parse `oxlint-run` invocations out of a workspace's CI commands. */

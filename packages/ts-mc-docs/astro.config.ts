@@ -2,19 +2,29 @@ import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import { z } from "astro/zod";
-import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { env } from "node:process";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { renderCard } from "@shepherdjerred/storm-theme/render";
-import discordInvites from "../the-storm/promotion/discord-invites.json" with { type: "json" };
 import { createAstroCacheDir } from "./src/astro-cache.mjs";
 
-const readJson = (relativePath: string): unknown =>
-  JSON.parse(readFileSync(new URL(relativePath, import.meta.url), "utf8"));
+const nav = (label: string, link: string): { label: string; link: string } => ({
+  label,
+  link,
+});
+
+const readJson = async (relPath: string): Promise<unknown> =>
+  JSON.parse(await readFile(new URL(relPath, import.meta.url), "utf8"));
+
+const discordInvites = z
+  .object({
+    surfaces: z.object({ docs: z.object({ url: z.string().min(1) }) }),
+  })
+  .parse(await readJson("../the-storm/promotion/discord-invites.json"));
 
 const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
-  .parse(readJson("../../config/analytics-sites.json"));
+  .parse(await readJson("../../config/analytics-sites.json"));
 
 const forumReleases = z
   .object({
@@ -23,15 +33,19 @@ const forumReleases = z
   })
   .strict()
   .parse(
-    readJson("../homelab/src/cdk8s/src/resources/storm-forum/releases.json"),
+    await readJson(
+      "../homelab/src/cdk8s/src/resources/storm-forum/releases.json",
+    ),
   ).releases;
 const productionForumActive = forumReleases.some(
   (release) => release.stage === "prod",
 );
-const brandRevision = readFileSync(
+const brandRevisionRaw = await readFile(
   new URL("../storm-theme/assets/brand/revision.txt", import.meta.url),
   "utf8",
-).trim();
+);
+const brandRevision = brandRevisionRaw.trim();
+const turboHash = env["TURBO_HASH"] ?? "";
 
 export default defineConfig({
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
@@ -39,24 +53,24 @@ export default defineConfig({
   scopedStyleStrategy: "where",
   vite: {
     cacheDir: createAstroCacheDir(),
+    server: { strictPort: true },
     define: {
       "import.meta.env.PUBLIC_STORM_FORUM_PRODUCTION_ACTIVE": JSON.stringify(
         productionForumActive,
       ),
       "import.meta.env.PUBLIC_STORM_BRAND_REVISION":
         JSON.stringify(brandRevision),
-      ...(process.env["TURBO_HASH"] === undefined ||
-      process.env["TURBO_HASH"] === ""
+      ...(turboHash === ""
         ? {}
         : {
             "import.meta.env.PUBLIC_BUGSINK_RELEASE": JSON.stringify(
-              `ts-mc-docs@turbo:${process.env["TURBO_HASH"]}`,
+              `ts-mc-docs@turbo:${turboHash}`,
             ),
           }),
     },
   },
   devToolbar: { enabled: false },
-  server: { host: "127.0.0.1", port: 18797, strictPort: true },
+  server: { host: "127.0.0.1", port: 18_797 },
   build: {
     format: "directory",
   },
@@ -174,10 +188,7 @@ export default defineConfig({
             { label: "Travel", link: "/survival/travel/" },
             { label: "PvP and safety", link: "/survival/pvp/" },
             { label: "Graves", link: "/survival/graves/" },
-            {
-              label: "Vanilla differences",
-              link: "/survival/vanilla-differences/",
-            },
+            nav("Vanilla differences", "/survival/vanilla-differences/"),
             { label: "LiveMap", link: "/survival/livemap/" },
             { label: "Transparency", link: "/survival/transparency/" },
             { label: "World downloads", link: "/world_downloads/" },
@@ -185,30 +196,18 @@ export default defineConfig({
               label: "Advanced survival",
               collapsed: true,
               items: [
-                {
-                  label: "PvP and combat tags",
-                  link: "/survival/advanced/combat/",
-                },
-                {
-                  label: "Recover a grave",
-                  link: "/survival/advanced/grave-recovery/",
-                },
-                {
-                  label: "Levelled monsters",
-                  link: "/survival/advanced/monsters/",
-                },
-                {
-                  label: "Travel commands in detail",
-                  link: "/survival/advanced/travel/",
-                },
-                {
-                  label: "Beginner's luck rules",
-                  link: "/survival/advanced/beginners-luck/",
-                },
-                {
-                  label: "Teleport to another player",
-                  link: "/survival/advanced/teleport-requests/",
-                },
+                nav("PvP and combat tags", "/survival/advanced/combat/"),
+                nav("Recover a grave", "/survival/advanced/grave-recovery/"),
+                nav("Levelled monsters", "/survival/advanced/monsters/"),
+                nav("Travel commands in detail", "/survival/advanced/travel/"),
+                nav(
+                  "Beginner's luck rules",
+                  "/survival/advanced/beginners-luck/",
+                ),
+                nav(
+                  "Teleport to another player",
+                  "/survival/advanced/teleport-requests/",
+                ),
               ],
             },
           ],

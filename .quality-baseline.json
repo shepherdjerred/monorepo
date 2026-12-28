@@ -529,7 +529,7 @@
     "packages/scout-for-lol/packages/backend/src/temporal/supervisor-deferred-workers.test.ts": 2,
     "packages/scout-for-lol/packages/backend/src/temporal/supervisor.test.ts": 1,
     "packages/scout-for-lol/packages/backend/src/trpc/router/operations/inbox.router.test.ts": 1,
-    "packages/scout-for-lol/packages/design-system/src/build/index.test.ts": 4,
+    "packages/scout-for-lol/packages/design-system/src/build/index.test.ts": 3,
     "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor/tests.rs": 30,
     "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/updater/service.rs": 4,
     "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/voice/tests.rs": 2,
@@ -1370,7 +1370,6 @@
     },
     "packages/cooklang-rich-preview/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
@@ -1380,7 +1379,6 @@
     },
     "packages/cross-compilers-site/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
@@ -1631,7 +1629,6 @@
     },
     "packages/glitter-boys/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
@@ -1717,7 +1714,6 @@
     },
     "packages/landing-pages/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
@@ -1740,7 +1736,6 @@
       "off typescript/no-deprecated @ src/client/ui/motion/title-transition.ts": "Tracker AI-2391: keeps useViewTransitionState on react-router 8.5+ (CVE fix) until React ViewTransition animates browser Back"
     },
     "packages/monarch/oxlint.config.ts": {
-      "ignore scripts/**": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ src/lib/**/*.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
     },
@@ -2191,7 +2186,6 @@
       "options max-lines [{\"max\":850,\"skipBlankLines\":false,\"skipComments\":true}] @ src/shared/contract.ts": "legacy: unreviewed"
     },
     "packages/sjer.red/oxlint.config.ts": {
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ astro.config.*": "legacy: unreviewed",
@@ -2203,7 +2197,6 @@
     },
     "packages/stocks-sjer-red/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
@@ -2306,7 +2299,6 @@
     },
     "packages/ts-mc-docs/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
-      "ignore astro.config.ts": "legacy: unreviewed",
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
