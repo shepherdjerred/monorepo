@@ -5,6 +5,8 @@
 "aqua:temporalio/cli" = "1.10.1"
 "github:AlexanderGrooff/mermaid-ascii" = "1.6.2"
 "pypi:jc" = "1.26.2"
+jq = "1.8.2"
+duckdb = "2.0.1"
 node = "lts"
 python = "latest"
 uv = "latest"
