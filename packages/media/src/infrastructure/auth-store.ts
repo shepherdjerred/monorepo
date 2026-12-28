@@ -11,6 +11,7 @@ function publicActor(user: MediaActor): MediaActor {
     displayName: user.displayName,
     role: user.role,
     restricted: user.restricted,
+    canKeepPermanent: user.canKeepPermanent ?? false,
     version: user.version,
   };
 }

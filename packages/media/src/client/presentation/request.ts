@@ -24,7 +24,7 @@ export function subtitlesPhrase(languages: readonly string[]): string | null {
 
 type Asked = Pick<
   MediaItem,
-  "kind" | "title" | "seasonNumber" | "episodeNumber"
+  "kind" | "title" | "seasonNumber" | "episodeNumber" | "seriesStatus"
 >;
 
 /** A season or episode by its numbers and, for an episode, its name. */
@@ -34,17 +34,24 @@ function partName(item: Asked): string {
     : `Season ${String(item.seasonNumber)}, episode ${String(item.episodeNumber)}: ${item.title}`;
 }
 
-/** What a request asks for, in the words of the person who made it. */
+/**
+ * What a request asks for, in the words of the person who made it.
+ * Movies return `null` because the title and poster already identify a film;
+ * ended or cancelled series omit "new episodes as they air".
+ */
 export const ASKED_FOR_COPY = {
-  movie: () => "The film",
-  series: (_item, options) =>
-    [
+  movie: () => null,
+  series: (item, options) => {
+    const ended =
+      item.seriesStatus === "ended" || item.seriesStatus === "cancelled";
+    return [
       options.onlyNew ? "Only new episodes" : "The whole series",
-      ...(options.future && !options.onlyNew
+      ...(!ended && options.future && !options.onlyNew
         ? ["new episodes as they air"]
         : []),
       ...(options.specials ? ["specials"] : []),
-    ].join(", "),
+    ].join(", ");
+  },
   season: (item) => partName(item),
   episode: (item) => partName(item),
 } as const satisfies Record<
@@ -52,5 +59,5 @@ export const ASKED_FOR_COPY = {
   (
     item: Asked,
     options: { future: boolean; onlyNew: boolean; specials: boolean },
-  ) => string
+  ) => string | null
 >;

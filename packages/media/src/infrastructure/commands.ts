@@ -245,9 +245,13 @@ export class PrismaMediaCommands extends QualityProfileCommands {
     actor: MediaActor,
     key: string,
     userId: string,
-    input: { expectedVersion: number; restricted: boolean },
+    input: {
+      expectedVersion: number;
+      restricted?: boolean | undefined;
+      canKeepPermanent?: boolean | undefined;
+    },
   ) {
-    const { expectedVersion, restricted } = input;
+    const { expectedVersion, restricted, canKeepPermanent } = input;
     requireOwner(actor);
     if (actor.id === userId)
       throw new MediaError(
@@ -258,11 +262,23 @@ export class PrismaMediaCommands extends QualityProfileCommands {
     return this.command(
       actor,
       key,
-      { kind: "restrict_user", input: { userId, expectedVersion, restricted } },
+      {
+        kind: "restrict_user",
+        input: {
+          userId,
+          expectedVersion,
+          ...(restricted === undefined ? {} : { restricted }),
+          ...(canKeepPermanent === undefined ? {} : { canKeepPermanent }),
+        },
+      },
       async (db) => {
         const changed = await db.mediaUser.updateMany({
           where: { id: userId, version: expectedVersion, role: "member" },
-          data: { restricted, version: { increment: 1 } },
+          data: {
+            ...(restricted === undefined ? {} : { restricted }),
+            ...(canKeepPermanent === undefined ? {} : { canKeepPermanent }),
+            version: { increment: 1 },
+          },
         });
         if (changed.count !== 1)
           throw new MediaError(

@@ -8,7 +8,14 @@ import { PlexLoginFailure, plexUnavailable } from "#application/plex-login.ts";
 export const CancelSchema = z.strictObject({
   expectedVersion: z.number().int().nonnegative(),
 });
-export const RestrictSchema = CancelSchema.extend({ restricted: z.boolean() });
+export const RestrictSchema = CancelSchema.extend({
+  restricted: z.boolean().optional(),
+  canKeepPermanent: z.boolean().optional(),
+}).refine(
+  (value) =>
+    value.restricted !== undefined || value.canKeepPermanent !== undefined,
+  { message: "Specify restricted or canKeepPermanent" },
+);
 
 export function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);

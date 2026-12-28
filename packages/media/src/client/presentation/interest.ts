@@ -22,16 +22,16 @@ export const LIBRARY_INTEREST_COPY = {
 
 /** Where a person's interest in something they asked for stands. */
 export const INTEREST_STATE_COPY = {
-  following: { label: "Following", tone: "ok" },
-  finished: { label: "Finished", tone: "neutral" },
-  dropped: { label: "Stopped following", tone: "neutral" },
-  expired: { label: "Stopped after no answer", tone: "neutral" },
+  following: { label: "Watching", tone: "ok" },
+  finished: { label: "Done", tone: "neutral" },
+  dropped: { label: "Dropped", tone: "neutral" },
+  expired: { label: "Timed out", tone: "neutral" },
 } as const satisfies Record<z.infer<typeof InterestStateSchema>, Copy>;
 
 /** How long a request asks for its title to be kept. */
 export const REQUEST_KEEPING_COPY = {
-  keep: "Kept for good",
-  temporary: "Just for now, while you follow it",
+  keep: "Permanent",
+  temporary: "Temporary",
 } as const satisfies Record<z.infer<typeof KeepingPolicySchema>, string>;
 
 // What each interest command's button says is in
@@ -44,10 +44,10 @@ export const REQUEST_KEEPING_COPY = {
  */
 export const INTEREST_DONE_COPY = {
   continue: "You are still watching this.",
-  finished: "You have finished this.",
-  drop: "You have stopped following this.",
-  keep: "This is now kept for good.",
-  temporary: "This is now kept just for now.",
+  finished: "Marked done — Media can clear it when space is needed.",
+  drop: "Dropped — Media can clear it when space is needed.",
+  keep: "Set to Permanent.",
+  temporary: "Set to Temporary.",
   notice_viewed: "You have seen this reminder.",
 } as const satisfies Record<
   z.infer<typeof RequestInterestCommandSchema>["action"],

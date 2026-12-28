@@ -13,7 +13,11 @@ import {
   type LibraryKeepingCommand,
   InterestCheckNoticeSchema,
 } from "#shared/household/interests.ts";
-import { renewedInterest, renewedCompletionFence } from "./policy.ts";
+import {
+  canKeepPermanent,
+  renewedInterest,
+  renewedCompletionFence,
+} from "./policy.ts";
 import { continuedRequestRestore } from "./continue-restore.ts";
 import type {
   MediaRequest,
@@ -320,15 +324,8 @@ function validateInterestCommand(
       "Manage interest on the original request",
       409,
     );
-  if (
-    ["keep", "temporary"].includes(input.action) &&
-    (actor.role !== "owner" || actor.restricted)
-  )
-    throw new MediaError(
-      "owner_required",
-      "Only the owner can change permanent keeping policy",
-      403,
-    );
+  if (["keep", "temporary"].includes(input.action) && !canKeepPermanent(actor))
+    throw new MediaError("owner_required", "Owner permission required", 403);
 }
 
 function changedInterestData(

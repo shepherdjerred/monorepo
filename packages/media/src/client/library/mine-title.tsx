@@ -1,13 +1,24 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
-import { InterestControls } from "#client/household/interests.tsx";
+import { INTEREST_ACTION_NAMES } from "#shared/household/names.ts";
+import { stuckSentence } from "#shared/loud-failures/stuck.ts";
+import {
+  InterestControls,
+  useInterestChange,
+} from "#client/household/interests.tsx";
+import { formatStorageBytes } from "#client/manage/system/storage-card.tsx";
 import { AVAILABILITY_COPY } from "#client/presentation/availability.ts";
 import type { Copy } from "#client/presentation/copy.ts";
 import {
   INTEREST_STATE_COPY,
   REQUEST_KEEPING_COPY,
 } from "#client/presentation/interest.ts";
+import {
+  IMPORT_BLOCK_REASON,
+  IMPORT_PROGRESS_COPY,
+  wantedCopy,
+} from "#client/presentation/progress.ts";
 import {
   ASKED_FOR_COPY,
   REQUEST_CANCELLED,
@@ -22,6 +33,7 @@ import styles from "./library.module.css";
 import {
   awaitsAnswer,
   releasedInterest,
+  type Interest,
   type MineAsk,
   type MineTitle,
   type Request,
@@ -29,7 +41,7 @@ import {
 
 const cx = classNames(styles);
 
-function asked(request: Request): string {
+function asked(request: Request): string | null {
   return ASKED_FOR_COPY[request.media.kind](request.media, {
     future: request.includeFutureEpisodes,
     onlyNew: request.newEpisodesFrom !== null,
@@ -37,7 +49,7 @@ function asked(request: Request): string {
   });
 }
 
-function what(ask: MineAsk): string {
+function what(ask: MineAsk): string | null {
   const { request, interest } = ask;
   if (request !== null) return asked(request);
   if (interest !== null) return interest.title;
@@ -52,9 +64,75 @@ function stateOf(ask: MineAsk): Copy {
   if (interest !== null && releasedInterest(interest)) {
     return INTEREST_STATE_COPY[interest.interestState];
   }
-  return request === null
-    ? INTEREST_STATE_COPY.following
-    : AVAILABILITY_COPY[request.media.availability];
+  if (request === null) return INTEREST_STATE_COPY.following;
+  if (request.importProgress !== undefined)
+    return IMPORT_PROGRESS_COPY[request.importProgress.state];
+  if (request.media.availability === "wanted")
+    return wantedCopy(request.airing);
+  return AVAILABILITY_COPY[request.media.availability];
+}
+
+function blockedReasonOf(request: Request | null): string | null {
+  if (request === null) return null;
+  if (request.importProgress?.state === "blocked")
+    return IMPORT_BLOCK_REASON[request.importProgress.reason];
+  return request.stuck === undefined
+    ? null
+    : stuckSentence(request.stuck.reason);
+}
+
+function QuickDoneButton({
+  user,
+  interest,
+}: {
+  user: MediaUser;
+  interest: Interest;
+}) {
+  const change = useInterestChange(user, interest);
+  return (
+    <button
+      type="button"
+      className="button subtle"
+      disabled={change.isPending}
+      onClick={() => {
+        change.mutate("finished");
+      }}
+    >
+      {INTEREST_ACTION_NAMES.finished}
+    </button>
+  );
+}
+
+function AskHeader({ user, ask }: { user: MediaUser; ask: MineAsk }) {
+  const { request, interest } = ask;
+  const label = what(ask);
+  const showQuickDone =
+    interest !== null &&
+    interest.userId === user.id &&
+    interest.keepingPolicy === "temporary" &&
+    interest.interestState === "following";
+  const showViewingStatus =
+    interest !== null &&
+    !releasedInterest(interest) &&
+    request?.active !== false;
+  return (
+    <div className={cx("askHead")}>
+      {label !== null && <p className={cx("askWhat")}>{label}</p>}
+      <StatePill state={stateOf(ask)} />
+      {interest !== null && (
+        <StatePill
+          state={{
+            label: REQUEST_KEEPING_COPY[interest.keepingPolicy],
+            tone: interest.keepingPolicy === "keep" ? "ok" : "neutral",
+          }}
+        />
+      )}
+      {showViewingStatus && (
+        <StatePill state={INTEREST_STATE_COPY[interest.interestState]} />
+      )}
+      {showQuickDone && <QuickDoneButton user={user} interest={interest} />}
+    </div>
+  );
 }
 
 function Ask({
@@ -62,6 +140,7 @@ function Ask({
   ask,
   name,
   open,
+  downloadText,
 }: {
   user: MediaUser;
   ask: MineAsk;
@@ -69,23 +148,25 @@ function Ask({
   name: string;
   /** Whether the controls start open: something here wants an answer. */
   open: boolean;
+  /** Live download % and ETA text when actively downloading. */
+  downloadText: string | null;
 }) {
   const { request, interest } = ask;
   const subtitles =
     request === null ? null : subtitlesPhrase(request.subtitleLanguages);
+  const blockedReason = blockedReasonOf(request);
+
   return (
     <div className={cx("ask")}>
-      <div className={cx("askHead")}>
-        <p className={cx("askWhat")}>{what(ask)}</p>
-        <StatePill state={stateOf(ask)} />
-      </div>
+      <AskHeader user={user} ask={ask} />
+      {downloadText !== null && (
+        <p className={cx("rowDetail")}>{downloadText}</p>
+      )}
+      {blockedReason !== null && (
+        <p className={cx("rowDetail")}>{blockedReason}</p>
+      )}
       {ask.userId !== null && ask.userId !== user.id && (
         <p className={cx("rowDetail")}>Another member asked for this.</p>
-      )}
-      {interest !== null && (
-        <p className={cx("rowDetail")}>
-          {REQUEST_KEEPING_COPY[interest.keepingPolicy]}
-        </p>
       )}
       {subtitles !== null && <p className={cx("rowDetail")}>{subtitles}</p>}
       {request?.media.catalogState === "pending" && (
@@ -110,15 +191,30 @@ function Ask({
 }
 
 /**
- * The seasons and episodes an ask fans out to. Each is its own request with
- * its own controls, read together only once the list is opened.
+ * Season-level summary of covered requests. Hides individual episode noise
+ * behind one row per season.
  */
-function Covered({ user, title }: { user: MediaUser; title: MineTitle }) {
-  // With no request for the title itself, its parts are all there is to see.
+function CoveredSeasons({
+  user,
+  title,
+}: {
+  user: MediaUser;
+  title: MineTitle;
+}) {
   const alone = title.asks.length === 0;
   const [open, setOpen] = useState(alone);
-  const count = title.covered.length;
-  const parts = `${String(count)} ${count === 1 ? "part" : "parts"} of ${title.name ?? "this title"}`;
+  const seasonCount = title.seasons.length;
+  const readySeasons = title.seasons.filter(
+    (season) =>
+      season.totalCount > 0 && season.readyCount === season.totalCount,
+  ).length;
+  const summaryLabel =
+    seasonCount === 1
+      ? "1 season"
+      : readySeasons === seasonCount
+        ? `${String(seasonCount)} seasons`
+        : `${String(readySeasons)} of ${String(seasonCount)} seasons ready`;
+
   return (
     <details
       className={cx("partsList")}
@@ -127,31 +223,48 @@ function Covered({ user, title }: { user: MediaUser; title: MineTitle }) {
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary>
-        {alone
-          ? `${parts} asked for`
-          : `${parts} covered by ${title.asks.length === 1 ? "this request" : "these requests"}`}
-      </summary>
+      <summary>{summaryLabel}</summary>
       {open && (
-        <ListedTargets mediaIds={title.covered.map((row) => row.mediaId)}>
+        <ListedTargets
+          mediaIds={title.seasons.flatMap((season) =>
+            season.seasonRequest === null ? [] : [season.seasonRequest.mediaId],
+          )}
+        >
           <ul>
-            {title.covered.map((row) => (
-              <li className={cx("part")} key={row.id}>
-                <div>
-                  <p className={cx("partName")}>{asked(row)}</p>
-                  <p className={cx("entryState")}>
-                    <StatePill
-                      state={
-                        row.active
-                          ? AVAILABILITY_COPY[row.media.availability]
-                          : REQUEST_CANCELLED
+            {title.seasons.map((season) => {
+              const allReady =
+                season.totalCount > 0 &&
+                season.readyCount === season.totalCount;
+              const pill: Copy = allReady
+                ? AVAILABILITY_COPY.available
+                : season.seasonRequest !== null && !season.seasonRequest.active
+                  ? REQUEST_CANCELLED
+                  : season.totalCount > 1 && season.readyCount > 0
+                    ? {
+                        label: `${String(season.readyCount)} of ${String(season.totalCount)} episodes`,
+                        tone: "progress",
                       }
+                    : season.availability === "wanted"
+                      ? wantedCopy(season.airing)
+                      : AVAILABILITY_COPY[season.availability];
+              return (
+                <li className={cx("part")} key={season.seasonNumber}>
+                  <div>
+                    <p className={cx("partName")}>{season.label}</p>
+                    <p className={cx("entryState")}>
+                      <StatePill state={pill} />
+                    </p>
+                  </div>
+                  {season.seasonRequest !== null && (
+                    <RequestProtection
+                      user={user}
+                      request={season.seasonRequest}
+                      quiet
                     />
-                  </p>
-                </div>
-                <RequestProtection user={user} request={row} quiet />
-              </li>
-            ))}
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </ListedTargets>
       )}
@@ -209,12 +322,17 @@ export function MineTitleEntry({
             </Link>
           )}
         </h2>
+        {title.diskSizeBytes > 0 && (
+          <p className={cx("rowDetail")}>
+            {formatStorageBytes(BigInt(title.diskSizeBytes))} on disk
+          </p>
+        )}
         {title.needsAnswer && (
           <p className={cx("entryState")}>
             <StatePill state={{ label: "Still watching?", tone: "warn" }} />
           </p>
         )}
-        {title.asks.map((ask) => (
+        {title.asks.map((ask, index) => (
           <Ask
             key={ask.requestId}
             user={user}
@@ -223,9 +341,12 @@ export function MineTitleEntry({
             open={
               awaitsAnswer(ask.interest) || ask.requestId === linkedRequestId
             }
+            downloadText={index === 0 ? (title.download?.text ?? null) : null}
           />
         ))}
-        {title.covered.length > 0 && <Covered user={user} title={title} />}
+        {title.seasons.length > 0 && (
+          <CoveredSeasons user={user} title={title} />
+        )}
       </div>
     </li>
   );

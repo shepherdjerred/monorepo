@@ -167,12 +167,13 @@ export function InterestControls({
       />
       <div className="action-row">
         <InterestAnswers user={user} interest={interest} change={change} />
-        {user.role === "owner" && (
-          <InterestButton
-            change={change}
-            action={interest.keepingPolicy === "keep" ? "temporary" : "keep"}
-          />
-        )}
+        {!user.restricted &&
+          (user.role === "owner" || user.canKeepPermanent === true) && (
+            <InterestButton
+              change={change}
+              action={interest.keepingPolicy === "keep" ? "temporary" : "keep"}
+            />
+          )}
       </div>
       {change.error !== null && <ErrorNotice error={change.error} />}
     </>

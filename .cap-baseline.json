@@ -1185,7 +1185,7 @@
     "packages/media/src/filesystem/operations/staging.ts": 477,
     "packages/media/src/infrastructure/admin-service.ts": 403,
     "packages/media/src/infrastructure/playback/service.ts": 412,
-    "packages/media/src/infrastructure/request-interest/commands.ts": 405,
+    "packages/media/src/infrastructure/request-interest/commands.ts": 402,
     "packages/media/src/integrations/providers.ts": 485,
     "packages/media/src/integrations/qbittorrent.ts": 414,
     "packages/media/src/integrations/subtitle-providers.ts": 498,

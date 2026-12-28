@@ -69,6 +69,7 @@ const kept = {
     poster_path: "/movie-poster.jpg",
     backdrop_path: "/movie-backdrop.jpg",
     original_language: "en",
+    vote_count: 120,
   },
   series: {
     media_type: "tv",
@@ -81,14 +82,72 @@ const kept = {
     backdrop_path: null,
     original_language: "ja",
     origin_country: ["JP"],
+    vote_count: 9,
   },
 };
 
+function expectedUrl(path: string, params: Record<string, string>) {
+  return `/3/${path}?${new URLSearchParams(params).toString()}`;
+}
+
 test.each<[CatalogFeed, string, object, object]>([
-  ["popular_movies", "/3/movie/popular?page=2", movie, kept.movie],
-  ["popular_series", "/3/tv/popular?page=2", series, kept.series],
-  ["upcoming_movies", "/3/movie/upcoming?region=US&page=2", movie, kept.movie],
-  ["on_the_air", "/3/tv/on_the_air?page=2", series, kept.series],
+  [
+    "popular_movies",
+    expectedUrl("discover/movie", {
+      language: "en-US",
+      region: "US",
+      with_original_language: "en",
+      sort_by: "popularity.desc",
+      "vote_count.gte": "50",
+      page: "2",
+    }),
+    movie,
+    kept.movie,
+  ],
+  [
+    "popular_series",
+    expectedUrl("discover/tv", {
+      language: "en-US",
+      watch_region: "US",
+      with_original_language: "en",
+      without_genres: "10763,10766,10767",
+      sort_by: "popularity.desc",
+      "vote_count.gte": "25",
+      page: "2",
+    }),
+    series,
+    kept.series,
+  ],
+  [
+    "upcoming_movies",
+    expectedUrl("discover/movie", {
+      language: "en-US",
+      region: "US",
+      with_original_language: "en",
+      "primary_release_date.gte": new Date().toISOString().slice(0, 10),
+      sort_by: "popularity.desc",
+      page: "2",
+    }),
+    movie,
+    kept.movie,
+  ],
+  [
+    "on_the_air",
+    expectedUrl("discover/tv", {
+      language: "en-US",
+      watch_region: "US",
+      with_original_language: "en",
+      without_genres: "10763,10766,10767",
+      "air_date.gte": new Date().toISOString().slice(0, 10),
+      "air_date.lte": new Date(Date.now() + 7 * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+      sort_by: "popularity.desc",
+      page: "2",
+    }),
+    series,
+    kept.series,
+  ],
 ])(
   "the %s feed reads %s and labels its single kind of title",
   async (feed, request, item, expected) => {
@@ -105,10 +164,20 @@ test.each<[CatalogFeed, string, object, object]>([
   },
 );
 
-test("the trending feed reads the week's mixed list and keeps only movies and series", async () => {
+test("the trending feed keeps English titles and major global crossover hits, dropping persons and low-vote regional titles", async () => {
+  const crossover = {
+    ...series,
+    id: 14,
+    name: "Crossover Hit",
+    overview: "A major global hit.",
+    original_language: "ko",
+    vote_count: 800,
+    media_type: "tv" as const,
+  };
   const { client, requests } = recording(() =>
     envelope([
       { ...series, media_type: "tv" },
+      crossover,
       {
         id: 13,
         media_type: "person",
@@ -122,9 +191,24 @@ test("the trending feed reads the week's mixed list and keeps only movies and se
   expect(await client.list("trending")).toEqual({
     page: 1,
     totalPages: 500,
-    results: [kept.series, kept.movie],
+    results: [
+      {
+        media_type: "tv",
+        id: 14,
+        name: "Crossover Hit",
+        original_name: "Fixture series original",
+        overview: "A major global hit.",
+        first_air_date: "",
+        poster_path: null,
+        backdrop_path: null,
+        original_language: "ko",
+        origin_country: ["JP"],
+        vote_count: 800,
+      },
+      kept.movie,
+    ],
   });
-  expect(requests).toEqual(["/3/trending/all/week?page=1"]);
+  expect(requests).toEqual(["/3/trending/all/week?language=en-US&page=1"]);
 });
 
 test("a list result TMDB labels with an unknown kind, or one missing its title, is rejected rather than guessed at", async () => {

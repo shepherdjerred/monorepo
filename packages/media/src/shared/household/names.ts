@@ -21,10 +21,10 @@ type InterestAction = z.infer<typeof RequestInterestCommandSchema>["action"];
 /** What each request-interest command's button says. */
 export const INTEREST_ACTION_NAMES = {
   continue: "Keep watching",
-  finished: "I have finished it",
-  drop: "Stop following",
-  keep: "Keep for good",
-  temporary: "Keep just for now",
+  finished: "I'm done with this",
+  drop: "Drop",
+  keep: "Make permanent",
+  temporary: "Make temporary",
   notice_viewed: "I have seen this reminder",
 } as const satisfies Record<InterestAction, string>;
 
@@ -33,6 +33,6 @@ export const INTEREST_ACTION_NAMES = {
  * it switches to. It is in the Library's compact list.
  */
 export const LIBRARY_KEEPING_NAMES = {
-  keep: "Keep for good",
-  temporary: "Keep just for now",
+  keep: "Permanent",
+  temporary: "Temporary",
 } as const;

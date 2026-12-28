@@ -67,6 +67,13 @@ export const RequestListSchema = z.array(
     importProgress: MovieImportProgressSchema.optional(),
     arrivingFrom: ArrivingFromSchema.optional(),
     stuck: StuckRequestSchema.optional(),
+    diskSizeBytes: z.number().int().nonnegative().optional(),
+    airing: z
+      .strictObject({
+        state: z.enum(["upcoming", "monitoring"]),
+        nextAirDate: z.iso.date().nullable(),
+      })
+      .optional(),
     download: z
       .strictObject({
         progress: z.number().min(0).lt(1),

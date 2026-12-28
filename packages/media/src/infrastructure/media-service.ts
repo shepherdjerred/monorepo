@@ -25,6 +25,10 @@ import { rootMedia, rootReference } from "./library/views/artwork.ts";
 import { readRemovalList } from "./library/views/removal-list.ts";
 import { readRequestDownloads } from "./visibility/request-downloads.ts";
 import {
+  readRequestAiring,
+  readRequestDiskSizes,
+} from "./visibility/request-enrichment.ts";
+import {
   importProgressKey,
   readMovieImportProgress,
 } from "./visibility/import-progress.ts";
@@ -144,6 +148,13 @@ export class PrismaMediaApplication
         tx,
         requests.map((request) => rootMedia(request.media)),
       );
+      const [diskSizes, airingByRequest] = await Promise.all([
+        readRequestDiskSizes(
+          tx,
+          requests.map((request) => rootMedia(request.media).id),
+        ),
+        readRequestAiring(tx, new Date(), requests),
+      ]);
       return RequestListSchema.parse(
         // Typed, so a value the page cannot read fails here and not on Home.
         requests.map((request): RequestRow => {
@@ -154,13 +165,18 @@ export class PrismaMediaApplication
               ? undefined
               : movieImports.get(importProgressKey(movieScope));
           const stuckRequest = stuck.get(request.mediaId);
-          const app = arrivingFrom(rootMedia(request.media));
+          const root = rootMedia(request.media);
+          const app = arrivingFrom(root);
+          const diskSizeBytes = diskSizes.get(root.id);
+          const airing = airingByRequest.get(request.id);
           return {
             ...request,
             newEpisodesFrom: request.newEpisodesFrom?.toISOString() ?? null,
             ...rootReference(request.media),
             ...(app === undefined ? {} : { arrivingFrom: app }),
             ...(stuckRequest === undefined ? {} : { stuck: stuckRequest }),
+            ...(diskSizeBytes === undefined ? {} : { diskSizeBytes }),
+            ...(airing === undefined ? {} : { airing }),
             ...(download === undefined ? {} : { download }),
             ...(importProgress === undefined ? {} : { importProgress }),
           };
@@ -292,6 +308,7 @@ export class PrismaMediaApplication
           plexAccountId: true,
           role: true,
           restricted: true,
+          canKeepPermanent: true,
           version: true,
         },
         orderBy: { displayName: "asc" },

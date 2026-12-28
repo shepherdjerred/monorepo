@@ -66,11 +66,11 @@ export function Keeping({
   onChange: (value: "keep" | "temporary") => void;
 }) {
   const name = useId();
-  if (user.role !== "owner") {
+  if (user.role !== "owner" && user.canKeepPermanent !== true) {
     return (
       <Note>
-        It stays in the library while you follow it. Media asks you before it
-        goes.
+        Temporary: stays while you are watching it; Media asks before clearing
+        it.
       </Note>
     );
   }
@@ -84,12 +84,12 @@ export function Keeping({
         {
           value: "keep",
           label: LIBRARY_KEEPING_NAMES.keep,
-          detail: "It stays in the library even when nobody follows it.",
+          detail: "Kept permanently, exempt from automatic cleanup.",
         },
         {
           value: "temporary",
           label: LIBRARY_KEEPING_NAMES.temporary,
-          detail: "It stays while someone follows it, then leaves.",
+          detail: "Kept while you are watching it, then eligible for cleanup.",
         },
       ]}
       onChange={onChange}
