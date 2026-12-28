@@ -245,12 +245,21 @@ function spareLimit(limit: number): number {
   return Math.max(1, Math.min(4, Math.floor(limit / 2)));
 }
 
+/** Only expand the original pair when three fit within half the budget. */
+function initialLimit(limit: number): number {
+  return Math.max(2, Math.min(3, Math.floor(limit / 2)));
+}
+
 function trainLimits(
   config: MergeTrainConfig,
   admission: "regular" | SpareSlot,
 ) {
   if (admission !== "regular" && admission.kind === "initial") {
-    return { batchLimit: 2, prLimit: 2, spareSlot: admission };
+    return {
+      batchLimit: initialLimit(config.maxBatchSize),
+      prLimit: initialLimit(config.maxPrsPerTrain),
+      spareSlot: admission,
+    };
   }
   if (admission === "regular") {
     return {
@@ -269,30 +278,28 @@ function trainLimits(
 
 function describeAdmission(
   slot: SpareSlot | undefined,
-  count: number,
+  count: { batches: number; prs: number },
   baseSha: string,
   promoted: readonly MergeStatus[],
 ): string {
   const base = baseSha.slice(0, 10);
   if (promoted.length > 0)
-    return `Operator priority for ${promoted.map((b) => b.id).join(", ")} in ${String(count)} batches onto ${base}`;
+    return `Operator priority for ${promoted.map((b) => b.id).join(", ")} in ${String(count.batches)} batches onto ${base}`;
   if (slot === undefined)
-    return `Coalesced ${String(count)} batch(es) onto ${base}`;
+    return `Coalesced ${String(count.batches)} batch(es) onto ${base}`;
   if (slot.kind === "initial")
-    return `Admitted two first-time PRs alongside ${slot.waitingId} onto ${base}`;
-  return `Admitted ${String(count)} first-time batch(es) alongside a split onto ${base}`;
+    return `Admitted ${String(count.prs)} first-time PRs alongside ${slot.waitingId} onto ${base}`;
+  return `Admitted ${String(count.batches)} first-time batch(es) alongside a split onto ${base}`;
 }
 
-/** Ordinary groups allow a whole first stack to exceed the PR limit.
- * The extra slot beside a root requires a complete pair instead. */
+/** A regular train can take an oversized first stack. The initial spare
+ * must fit its budget and carry at least two PRs to justify another run. */
 function fitsSpareSlot(
   slot: SpareSlot | undefined,
-  selected: readonly MergeStatus[],
+  prs: number,
+  prLimit: number,
 ): boolean {
-  return (
-    slot?.kind !== "initial" ||
-    selected.reduce((n, b) => n + b.members.length, 0) === 2
-  );
+  return slot?.kind !== "initial" || (prs >= 2 && prs <= prLimit);
 }
 
 export async function maybeCoalesceTrain(
@@ -331,7 +338,8 @@ export async function maybeCoalesceTrain(
     eligible,
     prLimit,
   );
-  if (!fitsSpareSlot(spareSlot, selected)) return null;
+  const prs = selected.reduce((n, b) => n + b.members.length, 0);
+  if (!fitsSpareSlot(spareSlot, prs, prLimit)) return null;
   const [waitingCountRow] = await sql<unknown[]>`
     SELECT count(*)::int AS cnt FROM merge_queue
     WHERE incident IS NULL
@@ -355,7 +363,12 @@ export async function maybeCoalesceTrain(
       members,
       parentTrainId: null,
       spareSlot,
-      reason: describeAdmission(spareSlot, members.length, baseSha, promoted),
+      reason: describeAdmission(
+        spareSlot,
+        { batches: members.length, prs },
+        baseSha,
+        promoted,
+      ),
     },
     deps.persistBatch,
   );

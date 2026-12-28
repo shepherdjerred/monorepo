@@ -55,7 +55,8 @@ SELECT id, snapshot, claimed, available_at, state, incident, position
 FROM merge_batches LEFT JOIN (
   SELECT id, row_number() OVER (
       ORDER BY (state IN ('dispatching','reconciling','unknown')) DESC,
-        incident IS NOT NULL DESC, (snapshot->>'createdAt'), substring(id FROM 4)::bigint
+        -- Instant strings omit trailing zeros, so text order can put .1009Z before .1Z.
+        incident IS NOT NULL DESC, (snapshot->>'createdAt')::timestamptz, substring(id FROM 4)::bigint
     )::integer AS position
   FROM merge_batches
   WHERE state NOT IN ('needs-action','landed','merged','cancelled')
