@@ -32,7 +32,7 @@ export type ResourceTier = {
   readonly ephemeralStorageLimit: string;
 };
 
-export type ChangedPathGuard = {
+type ChangedPathGuard = {
   readonly include?: readonly string[];
   readonly exclude?: readonly string[];
 };
@@ -46,7 +46,7 @@ export type StepEvent = "push" | "pull_request";
  * share the step's workspace -- which is how a service can read a config file
  * committed to the repository instead of needing a mounted ConfigMap.
  */
-export type StepService = {
+type StepService = {
   readonly name: string;
   readonly image: string;
   /** Direct process arguments replacing the image entrypoint. */

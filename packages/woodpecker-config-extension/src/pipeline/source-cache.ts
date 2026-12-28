@@ -25,7 +25,7 @@ if (
   throw new Error("Ordinary checkout requires a pinned Git clone image");
 export const ORDINARY_CLONE_IMAGE = `docker.io/woodpeckerci/plugin-git:${ordinaryCloneVersion}`;
 
-export const SOURCE_CACHE_MAIN = "woodpecker-source-main";
+const SOURCE_CACHE_MAIN = "woodpecker-source-main";
 export const SOURCE_CACHE_PR = "woodpecker-source-pr";
 export const SOURCE_CACHE_CONTROL = "woodpecker-source-control";
 export const SOURCE_CACHE_PATH = "/woodpecker/source-cache";

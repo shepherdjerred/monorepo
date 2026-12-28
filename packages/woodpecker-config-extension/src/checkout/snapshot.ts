@@ -43,7 +43,7 @@ async function optionalDirectory(path: string): Promise<boolean> {
   }
 }
 
-export type CheckoutInput = {
+type CheckoutInput = {
   readonly workspace: string;
   readonly repository: string;
   readonly commit: string;
