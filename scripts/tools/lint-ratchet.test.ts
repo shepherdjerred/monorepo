@@ -14,6 +14,7 @@ import {
   measureCounts,
   PROBATION_RULES,
   runLintRatchet,
+  testLintProbeConfig,
   touchesRuleSources,
 } from "./lint-ratchet.ts";
 import { runRatchet } from "./ratchet-run.ts";
@@ -129,6 +130,14 @@ const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
   ["jsx-a11y/no-autofocus", '<input aria-label="Name" autoFocus />'],
 ];
 
+/** Test files that violate one test-only rule on probation exactly once each. */
+const SEEDED_TESTS: readonly [rule: string, source: string][] = [
+  [
+    "vitest/expect-expect",
+    'import { test } from "vitest";\ntest("empty", () => {});\n',
+  ],
+];
+
 function hook(body: string): string {
   return [
     'import { useEffect, useRef, useState } from "react";',
@@ -155,6 +164,9 @@ const SEEDED_FILES = [
         ["src/bad.tsx"],
         `export function Bad() {\n  return ${markup};\n}\n`,
       ] as const,
+  ),
+  ...SEEDED_TESTS.map(
+    ([rule, source]) => [rule, ["src/bad.test.ts"], source] as const,
   ),
 ];
 
@@ -330,6 +342,7 @@ describe("count pass", { timeout: 60_000 }, () => {
       RULE,
       ...SEEDED_VIOLATIONS.map(([rule]) => rule),
       ...SEEDED_MARKUP.map(([rule]) => rule),
+      ...SEEDED_TESTS.map(([rule]) => rule),
     ]);
     expect([...seeded].toSorted()).toEqual([...PROBATION_RULES].toSorted());
   });
@@ -478,5 +491,76 @@ describe("runLintRatchet", { timeout: 60_000 }, () => {
     await expect(
       check([], path.join(root, "missing/plugin.js")),
     ).rejects.toThrow(/plugin\.js is missing; run `bunx turbo run build/u);
+  });
+});
+
+describe("vitest/expect-expect probe", { timeout: 60_000 }, () => {
+  let root = "";
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "lint-ratchet-vitest-"));
+    await mkdir(path.join(root, "src"), { recursive: true });
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  test("passes on expect and configured assertion helpers, fails on empty test", async () => {
+    await writeFile(
+      path.join(root, "src/good.test.ts"),
+      [
+        'import { expect, test } from "vitest";',
+        "function assertValid(x: number): void { expect(x).toBeGreaterThan(0); }",
+        "function verifyState(x: number): void { expect(x).toBe(1); }",
+        "function checkValue(x: number): void { expect(x).toBe(1); }",
+        "function expectMatch(x: number): void { expect(x).toBe(1); }",
+        'test("direct expect", () => { expect(1).toBe(1); });',
+        'test("assert helper", () => { assertValid(1); });',
+        'test("verify helper", () => { verifyState(1); });',
+        'test("check helper", () => { checkValue(1); });',
+        'test("expect helper", () => { expectMatch(1); });',
+        "",
+      ].join("\n"),
+    );
+    await writeFile(
+      path.join(root, "src/bad.test.ts"),
+      'import { test } from "vitest";\ntest("empty", () => {});\n',
+    );
+    const current = await measureCounts({
+      oxlint: OXLINT,
+      cwd: root,
+      pluginPath: PLUGIN,
+      lintTargets: ["src"],
+      tracked: new Set(["src/good.test.ts", "src/bad.test.ts"]),
+      rules: ["vitest/expect-expect"],
+    });
+    expect(
+      Object.fromEntries(current.get("vitest/expect-expect") ?? []),
+    ).toEqual({ "src/bad.test.ts": 1 });
+  });
+
+  test("fails the rule-count assertion when vitest plugin is missing", async () => {
+    await writeFile(
+      path.join(root, "src/sample.test.ts"),
+      'import { test } from "vitest";\ntest("empty", () => {});\n',
+    );
+    const testConfig = {
+      ...testLintProbeConfig(),
+      overrides: (testLintProbeConfig().overrides ?? []).map((override) => ({
+        ...override,
+        plugins: [],
+      })),
+    };
+    await expect(
+      runProbe({
+        name: LINT_RATCHET_SPEC.name,
+        oxlint: OXLINT,
+        cwd: root,
+        config: testConfig,
+        ignorePatterns: [],
+        lintTargets: ["src"],
+      }),
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 0 rules, expected 1/u);
   });
 });

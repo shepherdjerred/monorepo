@@ -60,7 +60,7 @@ export const CAP_SPEC: RatchetSpec = {
  * gitignored output, and tracked `src/build/` directories are real source.
  * The test globs are the preset's test-file definition.
  */
-const CAP_IGNORE_PATTERNS: readonly string[] = [
+export const CAP_IGNORE_PATTERNS: readonly string[] = [
   "**/generated/**",
   "**/*.generated.ts",
   "**/architecture-fixtures/**",
@@ -90,13 +90,37 @@ type OxlintRuleEntry =
   | ["error" | "off"]
   | ["error" | "off", Record<string, unknown>];
 
+export type ProbeOverride = {
+  files: string[];
+  plugins?: string[];
+  rules: Record<string, OxlintRuleEntry>;
+};
+
 export type ProbeConfig = {
   plugins: string[];
   /** JavaScript plugins, by absolute specifier. */
   jsPlugins?: { name: string; specifier: string }[];
   categories: Record<string, "off">;
   rules: Record<string, OxlintRuleEntry>;
+  overrides?: ProbeOverride[];
 };
+
+function countExpectedRules(config: ProbeConfig): number {
+  const enabled = new Set<string>();
+  for (const [rule, [severity]] of Object.entries(config.rules)) {
+    if (severity !== "off") {
+      enabled.add(rule);
+    }
+  }
+  for (const override of config.overrides ?? []) {
+    for (const [rule, [severity]] of Object.entries(override.rules)) {
+      if (severity !== "off") {
+        enabled.add(rule);
+      }
+    }
+  }
+  return enabled.size;
+}
 
 /** Every oxlint category, all switched off: a probe enables rules by name. */
 export function categoriesOff(): Record<string, "off"> {
@@ -333,9 +357,7 @@ export async function runProbe(options: ProbeOptions): Promise<ProbeReport> {
     ]);
     const name = options.name ?? CAP_SPEC.name;
     const report = parseProbeOutput(name, stdout, stderr, exitCode);
-    const expectedRules = Object.values(config.rules).filter(
-      ([severity]) => severity !== "off",
-    ).length;
+    const expectedRules = countExpectedRules(config);
     if (report.number_of_rules !== expectedRules) {
       throw new Error(
         `${name}: oxlint loaded ${String(report.number_of_rules)} rules, expected ${String(expectedRules)}`,
