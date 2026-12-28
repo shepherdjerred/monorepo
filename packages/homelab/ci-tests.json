@@ -3,6 +3,18 @@
   "package": "homelab",
   "steps": [
     {
+      "runner": "command",
+      "name": "git-recovery-python",
+      "command": [
+        "python3",
+        "../../scripts/ci/junit/python-unittest-junit.py",
+        "--start-directory",
+        "scripts/git-recovery",
+        "--suite-name",
+        "git-recovery"
+      ]
+    },
+    {
       "runner": "vitest",
       "args": [
         "scripts/argocd/argocd-delivery.test.ts",
