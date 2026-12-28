@@ -127,8 +127,8 @@ export const requireWindowsHide = createRule({
         "Pass an options object with `windowsHide: true` (for example `{ ...options, windowsHide: true }`) so Windows console suppression is statically guaranteed.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
     const cpNamed = new Map<string, string>();

@@ -61,6 +61,10 @@ const TOKEN_PATTERN = new RegExp(
   "g",
 );
 
+function isClassAttribute(name: string): boolean {
+  return name === "class" || name === "className" || name.startsWith("class:");
+}
+
 export const noShadcnThemeTokens = createRule({
   name: "no-shadcn-theme-tokens",
   meta: {
@@ -74,8 +78,8 @@ export const noShadcnThemeTokens = createRule({
         "Found shadcn theme token '{{token}}'. Use explicit Tailwind classes instead for predictable style behavior.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     function checkStringForTokens(value: string, node: TSESTree.Node) {
       const matches = value.match(TOKEN_PATTERN);
@@ -106,12 +110,6 @@ export const noShadcnThemeTokens = createRule({
           checkStringForTokens(quasi.value.raw, quasi);
         }
       }
-    }
-
-    function isClassAttribute(name: string): boolean {
-      return (
-        name === "class" || name === "className" || name.startsWith("class:")
-      );
     }
 
     return {

@@ -27,8 +27,8 @@ export const noDtoNaming = createRule({
         "Schema '{{name}}' uses *DtoSchema suffix. Use Raw*Schema instead (for example '{{suggested}}').",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     function checkName(name: string, node: TSESTree.Node) {
       if (name.endsWith("Dto") && !name.endsWith("DtoSchema")) {

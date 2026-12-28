@@ -11,6 +11,88 @@ const createRule = ESLintUtils.RuleCreator(
 
 type MessageIds = "preferAsyncAwait" | "preferTryCatch" | "preferAwait";
 
+function isPromiseMethodCall(node: TSESTree.CallExpression): {
+  method: "then" | "catch" | "finally";
+  callee: TSESTree.MemberExpression;
+} | null {
+  if (
+    node.callee.type !== AST_NODE_TYPES.MemberExpression ||
+    node.callee.property.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return null;
+  }
+
+  const methodName = node.callee.property.name;
+  return methodName === "then" ||
+    methodName === "catch" ||
+    methodName === "finally"
+    ? { method: methodName, callee: node.callee }
+    : null;
+}
+
+function isAllowedPattern(node: TSESTree.CallExpression): boolean {
+  const callee = node.callee;
+  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+    return false;
+  }
+
+  const object = callee.object;
+
+  if (
+    object.type === AST_NODE_TYPES.CallExpression &&
+    object.callee.type === AST_NODE_TYPES.MemberExpression &&
+    object.callee.object.type === AST_NODE_TYPES.Identifier &&
+    object.callee.object.name === "Promise" &&
+    object.callee.property.type === AST_NODE_TYPES.Identifier &&
+    (object.callee.property.name === "resolve" ||
+      object.callee.property.name === "reject")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function looksLikePromise(node: TSESTree.Expression): boolean {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    return true;
+  }
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    return true;
+  }
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return true;
+  }
+  if (node.type === AST_NODE_TYPES.NewExpression) {
+    return true;
+  }
+  if (node.type === AST_NODE_TYPES.AwaitExpression) {
+    return true;
+  }
+  if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+    return true;
+  }
+  return false;
+}
+
+function isAwaitedExpression(node: TSESTree.Node): boolean {
+  let current: TSESTree.Node | undefined = node.parent;
+  while (current) {
+    if (current.type === AST_NODE_TYPES.AwaitExpression) {
+      return true;
+    }
+    if (
+      current.type === AST_NODE_TYPES.FunctionDeclaration ||
+      current.type === AST_NODE_TYPES.FunctionExpression ||
+      current.type === AST_NODE_TYPES.ArrowFunctionExpression
+    ) {
+      break;
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
 export const preferAsyncAwait = createRule<[], MessageIds>({
   name: "prefer-async-await",
   meta: {
@@ -28,91 +110,9 @@ export const preferAsyncAwait = createRule<[], MessageIds>({
         "Avoid .finally() with promise chains. Use try/finally with async/await instead. Example: `try { await promise; } finally { cleanup(); }`.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
-    function isPromiseMethodCall(node: TSESTree.CallExpression): {
-      method: "then" | "catch" | "finally";
-      callee: TSESTree.MemberExpression;
-    } | null {
-      if (
-        node.callee.type !== AST_NODE_TYPES.MemberExpression ||
-        node.callee.property.type !== AST_NODE_TYPES.Identifier
-      ) {
-        return null;
-      }
-
-      const methodName = node.callee.property.name;
-      return methodName === "then" ||
-        methodName === "catch" ||
-        methodName === "finally"
-        ? { method: methodName, callee: node.callee }
-        : null;
-    }
-
-    function isAllowedPattern(node: TSESTree.CallExpression): boolean {
-      const callee = node.callee;
-      if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-        return false;
-      }
-
-      const object = callee.object;
-
-      if (
-        object.type === AST_NODE_TYPES.CallExpression &&
-        object.callee.type === AST_NODE_TYPES.MemberExpression &&
-        object.callee.object.type === AST_NODE_TYPES.Identifier &&
-        object.callee.object.name === "Promise" &&
-        object.callee.property.type === AST_NODE_TYPES.Identifier &&
-        (object.callee.property.name === "resolve" ||
-          object.callee.property.name === "reject")
-      ) {
-        return true;
-      }
-
-      return false;
-    }
-
-    function looksLikePromise(node: TSESTree.Expression): boolean {
-      if (node.type === AST_NODE_TYPES.CallExpression) {
-        return true;
-      }
-      if (node.type === AST_NODE_TYPES.Identifier) {
-        return true;
-      }
-      if (node.type === AST_NODE_TYPES.MemberExpression) {
-        return true;
-      }
-      if (node.type === AST_NODE_TYPES.NewExpression) {
-        return true;
-      }
-      if (node.type === AST_NODE_TYPES.AwaitExpression) {
-        return true;
-      }
-      if (node.type === AST_NODE_TYPES.ConditionalExpression) {
-        return true;
-      }
-      return false;
-    }
-
-    function isAwaitedExpression(node: TSESTree.Node): boolean {
-      let current: TSESTree.Node | undefined = node.parent;
-      while (current) {
-        if (current.type === AST_NODE_TYPES.AwaitExpression) {
-          return true;
-        }
-        if (
-          current.type === AST_NODE_TYPES.FunctionDeclaration ||
-          current.type === AST_NODE_TYPES.FunctionExpression ||
-          current.type === AST_NODE_TYPES.ArrowFunctionExpression
-        ) {
-          break;
-        }
-        current = current.parent;
-      }
-      return false;
-    }
-
     return {
       CallExpression(node: TSESTree.CallExpression) {
         const promiseMethod = isPromiseMethodCall(node);

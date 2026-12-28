@@ -22,8 +22,8 @@ export const noFunctionOverloads = createRule({
         "Function overloads are not allowed. Use conditional types instead. Example: Replace overloads with a single signature using conditional return types like `Promise<T extends SomeType ? ReturnTypeA : ReturnTypeB>`, or use union types for simpler cases.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     // Track function declarations by name per scope
     // Key: scope node (or "module" for top-level), Value: Map of function names to declarations

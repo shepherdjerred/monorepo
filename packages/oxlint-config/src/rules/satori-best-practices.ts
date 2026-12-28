@@ -20,6 +20,88 @@ type MessageIds =
   | "noHtmlElements"
   | "elementWithoutDisplay";
 
+function getStyleDisplayValue(node: TSESTree.JSXElement): string | null {
+  const styleAttr = node.openingElement.attributes.find(
+    (attr) =>
+      attr.type === AST_NODE_TYPES.JSXAttribute &&
+      attr.name.type === AST_NODE_TYPES.JSXIdentifier &&
+      attr.name.name === "style",
+  );
+
+  if (styleAttr?.type !== AST_NODE_TYPES.JSXAttribute || !styleAttr.value) {
+    return null;
+  }
+
+  // Handle inline style object: style={{ display: 'flex' }}
+  if (
+    styleAttr.value.type === AST_NODE_TYPES.JSXExpressionContainer &&
+    styleAttr.value.expression.type === AST_NODE_TYPES.ObjectExpression
+  ) {
+    const displayProp = styleAttr.value.expression.properties.find(
+      (prop) =>
+        prop.type === AST_NODE_TYPES.Property &&
+        ((prop.key.type === AST_NODE_TYPES.Identifier &&
+          prop.key.name === "display") ||
+          (prop.key.type === AST_NODE_TYPES.Literal &&
+            prop.key.value === "display")),
+    );
+
+    if (
+      displayProp?.type === AST_NODE_TYPES.Property &&
+      displayProp.value.type === AST_NODE_TYPES.Literal
+    ) {
+      return String(displayProp.value.value);
+    }
+  }
+
+  return null;
+}
+
+function countJSXElementChildren(node: TSESTree.JSXElement): number {
+  // Count only JSX elements (not text or expressions mixed with text)
+  // Expressions mixed with text are inline and don't need layout control
+  // Only *multiple JSX elements* need display: flex
+  let elementCount = 0;
+
+  for (const child of node.children) {
+    if (
+      child.type === AST_NODE_TYPES.JSXElement ||
+      child.type === AST_NODE_TYPES.JSXFragment
+    ) {
+      elementCount++;
+    }
+  }
+
+  // Only count pure elements that are siblings
+  // If there's text or expressions mixed in, this is inline content, not layout
+  return elementCount;
+}
+
+function isLikelyHookCall(node: TSESTree.CallExpression): boolean {
+  // Check if this looks like a React hook (starts with 'use' and is PascalCase or lowercase like useState)
+  if (node.callee.type === AST_NODE_TYPES.Identifier) {
+    const name = node.callee.name;
+    // React hooks follow the pattern of 'use' prefix
+    return (
+      name.startsWith("use") &&
+      (name.charAt(3).toUpperCase() === name.charAt(3) || name === "use")
+    );
+  }
+
+  // Also check for useXxx patterns from the callee
+  if (
+    node.callee.type === AST_NODE_TYPES.MemberExpression &&
+    node.callee.property.type === AST_NODE_TYPES.Identifier
+  ) {
+    const name = node.callee.property.name;
+    return (
+      name.startsWith("use") && name.charAt(3).toUpperCase() === name.charAt(3)
+    );
+  }
+
+  return false;
+}
+
 export const satoriBestPractices = createRule<Options, MessageIds>({
   name: "satori-best-practices",
   meta: {
@@ -60,8 +142,8 @@ export const satoriBestPractices = createRule<Options, MessageIds>({
         additionalProperties: false,
       },
     ],
+    defaultOptions: [{ satoriPaths: ["packages/report"] }],
   },
-  defaultOptions: [{ satoriPaths: ["packages/report"] }],
   create(context) {
     const options = context.options[0] ?? {};
     const satoriPaths = options.satoriPaths ?? ["packages/report"];
@@ -87,63 +169,6 @@ export const satoriBestPractices = createRule<Options, MessageIds>({
       return satoriPaths.some((path) => filePath.includes(path));
     }
 
-    function getStyleDisplayValue(node: TSESTree.JSXElement): string | null {
-      const styleAttr = node.openingElement.attributes.find(
-        (attr) =>
-          attr.type === AST_NODE_TYPES.JSXAttribute &&
-          attr.name.type === AST_NODE_TYPES.JSXIdentifier &&
-          attr.name.name === "style",
-      );
-
-      if (styleAttr?.type !== AST_NODE_TYPES.JSXAttribute || !styleAttr.value) {
-        return null;
-      }
-
-      // Handle inline style object: style={{ display: 'flex' }}
-      if (
-        styleAttr.value.type === AST_NODE_TYPES.JSXExpressionContainer &&
-        styleAttr.value.expression.type === AST_NODE_TYPES.ObjectExpression
-      ) {
-        const displayProp = styleAttr.value.expression.properties.find(
-          (prop) =>
-            prop.type === AST_NODE_TYPES.Property &&
-            ((prop.key.type === AST_NODE_TYPES.Identifier &&
-              prop.key.name === "display") ||
-              (prop.key.type === AST_NODE_TYPES.Literal &&
-                prop.key.value === "display")),
-        );
-
-        if (
-          displayProp?.type === AST_NODE_TYPES.Property &&
-          displayProp.value.type === AST_NODE_TYPES.Literal
-        ) {
-          return String(displayProp.value.value);
-        }
-      }
-
-      return null;
-    }
-
-    function countJSXElementChildren(node: TSESTree.JSXElement): number {
-      // Count only JSX elements (not text or expressions mixed with text)
-      // Expressions mixed with text are inline and don't need layout control
-      // Only *multiple JSX elements* need display: flex
-      let elementCount = 0;
-
-      for (const child of node.children) {
-        if (
-          child.type === AST_NODE_TYPES.JSXElement ||
-          child.type === AST_NODE_TYPES.JSXFragment
-        ) {
-          elementCount++;
-        }
-      }
-
-      // Only count pure elements that are siblings
-      // If there's text or expressions mixed in, this is inline content, not layout
-      return elementCount;
-    }
-
     function checkJSXElement(node: TSESTree.JSXElement) {
       if (!isSatoriComponent()) {
         return;
@@ -166,7 +191,7 @@ export const satoriBestPractices = createRule<Options, MessageIds>({
           const display = getStyleDisplayValue(node);
           const validDisplays = new Set(["flex", "contents", "none"]);
 
-          if (!display || !validDisplays.has(display)) {
+          if (display === null || !validDisplays.has(display)) {
             context.report({
               node: node.openingElement.name,
               messageId: "elementWithoutDisplay",
@@ -233,32 +258,6 @@ export const satoriBestPractices = createRule<Options, MessageIds>({
           }
         }
       });
-    }
-
-    function isLikelyHookCall(node: TSESTree.CallExpression): boolean {
-      // Check if this looks like a React hook (starts with 'use' and is PascalCase or lowercase like useState)
-      if (node.callee.type === AST_NODE_TYPES.Identifier) {
-        const name = node.callee.name;
-        // React hooks follow the pattern of 'use' prefix
-        return (
-          name.startsWith("use") &&
-          (name.charAt(3).toUpperCase() === name.charAt(3) || name === "use")
-        );
-      }
-
-      // Also check for useXxx patterns from the callee
-      if (
-        node.callee.type === AST_NODE_TYPES.MemberExpression &&
-        node.callee.property.type === AST_NODE_TYPES.Identifier
-      ) {
-        const name = node.callee.property.name;
-        return (
-          name.startsWith("use") &&
-          name.charAt(3).toUpperCase() === name.charAt(3)
-        );
-      }
-
-      return false;
     }
 
     function checkJSXChild(node: TSESTree.JSXElement) {

@@ -27,8 +27,8 @@ export const preferStructuredLogging = createRule({
         'Use a structured logger instead of console.{{method}}(). Example: const logger = createLogger("{{suggestedName}}"); logger.{{logMethod}}(...)',
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     return {
       CallExpression(node) {

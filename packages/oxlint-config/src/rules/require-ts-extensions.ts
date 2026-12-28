@@ -16,8 +16,8 @@ export const requireTsExtensions: TSESLint.RuleModule<
         "Local imports should use .ts or .tsx extensions, not .js or .jsx. Change to '{{ suggestedExtension }}'.",
     },
     schema: [],
+    defaultOptions: [],
   },
-  defaultOptions: [],
   create(context) {
     return {
       ImportDeclaration(node) {
