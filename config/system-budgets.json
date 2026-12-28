@@ -536,16 +536,16 @@
     "packages/orange": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 24535,
-        "modules": 149,
-        "transitivePairs": 2751,
-        "edgesPerModule": 3.59,
-        "exports": 655,
+        "sourceLines": 27114,
+        "modules": 158,
+        "transitivePairs": 3060,
+        "edgesPerModule": 3.6,
+        "exports": 692,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "Pages load on demand, so shared code moved out of the first script into small modules without Zod. Embedded page data and thread warming are new modules."
+      "reason": "HN parity features across #7380-#7383: comment edit/delete & deep links, profile replies/threads/upvoted/hidden tabs, comment/story moderation & polls, /comments feed & classic HN URL aliases."
     },
     "packages/oxlint-config": {
       "mode": "growing",

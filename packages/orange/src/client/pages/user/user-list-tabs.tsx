@@ -2,10 +2,49 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import type { SearchHit } from "@shepherdjerred/orange/shared/types.ts";
 import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
+import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
 import { formatRelativeUnix } from "@shepherdjerred/orange/client/lib/time.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import type { UserProfileTab } from "./user-threads-tabs.tsx";
+
+export function CommentHitRow(props: {
+  readonly hit: SearchHit;
+  readonly showAuthor: boolean;
+  readonly authenticated: boolean;
+}) {
+  const { hit } = props;
+  return (
+    <li className="hn-list-row">
+      <div className="hn-story-meta">
+        {props.showAuthor && (
+          <UserBadge
+            username={hit.by}
+            note={hit.authorNote}
+            authenticated={props.authenticated}
+          />
+        )}
+        <Link to="/item/$id" params={{ id: String(hit.id) }}>
+          {formatRelativeUnix(hit.time)}
+        </Link>
+        {hit.storyId !== null && (
+          <>
+            <span>on</span>
+            <Link
+              to="/item/$id"
+              params={{ id: String(hit.storyId) }}
+              hash={`c-${String(hit.id)}`}
+            >
+              {hit.storyTitle ?? `Story #${String(hit.storyId)}`}
+            </Link>
+          </>
+        )}
+      </div>
+      <RichText blocks={hit.commentBlocks} />
+    </li>
+  );
+}
 
 export function UserActivityTab(props: {
   readonly username: string;
@@ -60,26 +99,12 @@ export function UserActivityTab(props: {
                   </div>
                 </li>
               ) : (
-                <li key={hit.id} className="hn-list-row">
-                  <div className="hn-story-meta">
-                    <Link to="/item/$id" params={{ id: String(hit.id) }}>
-                      {formatRelativeUnix(hit.time)}
-                    </Link>
-                    {hit.storyId !== null && (
-                      <>
-                        <span>on</span>
-                        <Link
-                          to="/item/$id"
-                          params={{ id: String(hit.storyId) }}
-                          hash={`c-${String(hit.id)}`}
-                        >
-                          {hit.storyTitle ?? `Story #${String(hit.storyId)}`}
-                        </Link>
-                      </>
-                    )}
-                  </div>
-                  <RichText blocks={hit.commentBlocks} />
-                </li>
+                <CommentHitRow
+                  key={hit.id}
+                  hit={hit}
+                  showAuthor={false}
+                  authenticated={false}
+                />
               ),
             )}
           </ul>

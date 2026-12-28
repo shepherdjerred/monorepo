@@ -8,6 +8,8 @@ import type {
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   shiftIsoDay,
+  shiftIsoMonth,
+  shiftIsoYear,
   todayIsoDay,
 } from "@shepherdjerred/orange/client/lib/time.ts";
 import {
@@ -46,15 +48,43 @@ export default function FrontByDatePage(props: {
       <PageTitle name={`Front page for ${activeDay}`} />
       <div className="hn-block hn-inline">
         <h1>Front page for {activeDay}</h1>
+        <Link
+          to="/front"
+          search={{ day: shiftIsoYear(activeDay, -1), page: 1 }}
+        >
+          -1y
+        </Link>
+        <Link
+          to="/front"
+          search={{ day: shiftIsoMonth(activeDay, -1), page: 1 }}
+        >
+          -1m
+        </Link>
         <Link to="/front" search={{ day: shiftIsoDay(activeDay, -1), page: 1 }}>
-          previous day
+          -1d
         </Link>
         {activeDay < todayIsoDay() && (
           <Link
             to="/front"
             search={{ day: shiftIsoDay(activeDay, 1), page: 1 }}
           >
-            next day
+            +1d
+          </Link>
+        )}
+        {shiftIsoMonth(activeDay, 1) <= todayIsoDay() && (
+          <Link
+            to="/front"
+            search={{ day: shiftIsoMonth(activeDay, 1), page: 1 }}
+          >
+            +1m
+          </Link>
+        )}
+        {shiftIsoYear(activeDay, 1) <= todayIsoDay() && (
+          <Link
+            to="/front"
+            search={{ day: shiftIsoYear(activeDay, 1), page: 1 }}
+          >
+            +1y
           </Link>
         )}
         <input

@@ -54,6 +54,12 @@ export function Header(props: {
         <span className="hn-nav-sep" aria-hidden="true">
           |
         </span>
+        <Link to="/comments" search={{ page: 1 }}>
+          comments
+        </Link>
+        <span className="hn-nav-sep" aria-hidden="true">
+          |
+        </span>
         <Link to="/ask" search={{ page: 1 }}>
           ask
         </Link>

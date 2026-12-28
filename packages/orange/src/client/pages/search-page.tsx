@@ -9,8 +9,8 @@ import {
   type SearchQueryInput,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
-import { RichText } from "@shepherdjerred/orange/client/components/rich-text.tsx";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
+import { CommentHitRow } from "@shepherdjerred/orange/client/pages/user/user-list-tabs.tsx";
 import { formatRelativeUnix } from "@shepherdjerred/orange/client/lib/time.ts";
 import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
@@ -195,49 +195,22 @@ function SearchStoryHit(props: {
   );
 }
 
-function SearchCommentHit(props: {
-  readonly hit: SearchHit;
-  readonly authenticated: boolean;
-}) {
-  const { hit } = props;
-  return (
-    <>
-      <div className="hn-story-meta">
-        <UserBadge
-          username={hit.by}
-          note={hit.authorNote}
-          authenticated={props.authenticated}
-        />
-        <span>{formatRelativeUnix(hit.time)}</span>
-        {hit.storyId !== null && (
-          <>
-            <span>on</span>
-            <Link
-              to="/item/$id"
-              params={{ id: String(hit.storyId) }}
-              hash={`c-${String(hit.id)}`}
-            >
-              {hit.storyTitle ?? `Story #${String(hit.storyId)}`}
-            </Link>
-          </>
-        )}
-      </div>
-      <RichText blocks={hit.commentBlocks} />
-    </>
-  );
-}
-
 function SearchHitRow(props: {
   readonly hit: SearchHit;
   readonly authenticated: boolean;
 }) {
+  if (props.hit.kind !== "story") {
+    return (
+      <CommentHitRow
+        hit={props.hit}
+        showAuthor
+        authenticated={props.authenticated}
+      />
+    );
+  }
   return (
     <li className="hn-list-row">
-      {props.hit.kind === "story" ? (
-        <SearchStoryHit hit={props.hit} authenticated={props.authenticated} />
-      ) : (
-        <SearchCommentHit hit={props.hit} authenticated={props.authenticated} />
-      )}
+      <SearchStoryHit hit={props.hit} authenticated={props.authenticated} />
     </li>
   );
 }
