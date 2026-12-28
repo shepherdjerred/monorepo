@@ -908,6 +908,19 @@ const EXPECTED_EXTENDED_CONFIGS = [
   ".woodpecker/playwright-media-e2e.yaml",
 ];
 
+function expectExtendedResources(
+  data: string | undefined,
+  memory: string,
+): void {
+  const resources = {
+    requests: { cpu: "4", memory: "12Gi" },
+    limits: { cpu: "12", memory },
+  };
+  expect(parse(data ?? "")).toMatchObject({
+    steps: [{ backend_options: { kubernetes: { resources } } }],
+  });
+}
+
 describe("signed extended verification routing", () => {
   const REQUEST = "8f6d3a2e-4c1b-4e7a-9f0d-2b5c6d7e8f90";
   const manual = {
@@ -1006,6 +1019,7 @@ describe("signed extended verification routing", () => {
       limit: 1,
       group: "verify-extended",
     });
+    expectExtendedResources(body.configs[0]?.data, "24Gi");
     expect(workflow.depends_on).toBeUndefined();
     const [step] = workflow.steps;
     expect(step?.environment).toMatchObject({
@@ -1097,6 +1111,7 @@ describe("signed extended verification routing", () => {
     const response = await app.request(await request(manual));
     const body = ConfigResponseSchema.parse(await response.json());
     const data = body.configs[0]?.data ?? "";
+    expectExtendedResources(data, "36Gi");
     expect(data).toContain("ci.sjer.red/ram-scratch: verify-extended-v1");
     expect(data).toContain(
       "woodpecker-mise-installs:/woodpecker/mise-installs",

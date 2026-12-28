@@ -152,7 +152,12 @@ function buildNightlyBaseStep(options: {
     },
     dependsOn: [],
     timeoutMinutes: 90,
-    resources: TURBO_VERIFY_TIER,
+    // Six extended runs peaked at 3.39 CPU over 90s and under 9.5 GiB.
+    // Coverage averages above 8 CPU and needs the full reservation.
+    resources:
+      options.key === EXTENDED_STEP_KEY
+        ? { ...TURBO_VERIFY_TIER, cpuRequest: "4", memoryRequest: "12Gi" }
+        : TURBO_VERIFY_TIER,
     secrets: [
       GITHUB_DOWNLOAD,
       TURBO_CACHE_TOKEN,

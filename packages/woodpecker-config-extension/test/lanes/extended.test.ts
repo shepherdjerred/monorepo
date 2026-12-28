@@ -22,6 +22,7 @@ import {
   UV_CACHE,
 } from "#src/pipeline/cache.ts";
 import { emitWorkflow } from "#src/pipeline/emit.ts";
+import type { CiStep } from "#src/pipeline/model.ts";
 import { performanceSteps } from "#src/pipeline/performance.ts";
 import { RAM_SCRATCH_PROFILES } from "#src/pipeline/ram-scratch.ts";
 import { routeSteps } from "#src/pipeline/routing.ts";
@@ -164,10 +165,21 @@ const NIGHTLY_KEYS = [
   "playwright-media-e2e",
 ];
 
-describe("extended verification step", () => {
+function extendedFixture(): { steps: CiStep[]; step: CiStep } {
   const steps = extendedSteps(TEST_IMAGES, parsed);
   const step = steps[0];
   if (step === undefined) throw new Error("Missing extended step");
+  return { steps, step };
+}
+
+const EXTENDED_TIER = {
+  ...TURBO_VERIFY_TIER,
+  cpuRequest: "4",
+  memoryRequest: "12Gi",
+};
+
+describe("extended verification step", () => {
+  const { steps, step } = extendedFixture();
 
   test("is one verify-shaped workflow running the extended tier with diagnostics", () => {
     expect(steps.map((candidate) => candidate.key)).toEqual(NIGHTLY_KEYS);
@@ -175,7 +187,7 @@ describe("extended verification step", () => {
     expect(step.image).toBe(TEST_IMAGES.base);
     expect(step.dependsOn).toEqual([]);
     expect(step.timeoutMinutes).toBe(90);
-    expect(step.resources).toEqual(TURBO_VERIFY_TIER);
+    expect(step.resources).toEqual(EXTENDED_TIER);
     expect(step.concurrency).toEqual({ limit: 1, group: "verify-extended" });
     expect(step.skipClone).toBeUndefined();
     expect(step.services).toBeUndefined();
@@ -253,7 +265,7 @@ describe("extended verification step", () => {
   test("takes the extended scratch profile and shared mise installs under their flags", () => {
     const [plain] = performanceSteps(steps, DISABLED_PERFORMANCE, false);
     expect(plain?.ramScratch).toBeUndefined();
-    expect(plain?.resources).toEqual(TURBO_VERIFY_TIER);
+    expect(plain?.resources).toEqual(EXTENDED_TIER);
     const [tuned] = performanceSteps(
       steps,
       { ...DISABLED_PERFORMANCE, scratch: true, miseInstalls: true },
@@ -266,21 +278,26 @@ describe("extended verification step", () => {
       profile: "verify-extended-v1",
     });
     expect(tuned?.ramScratch).toBe(true);
-    expect(tuned?.resources).toEqual(profile.resources);
+    expect(tuned?.resources).toEqual({
+      ...EXTENDED_TIER,
+      memoryLimit: profile.resources.memoryLimit,
+    });
     expect(tuned?.volumes?.map((volume) => volume.claim)).toContain(
       MISE_INSTALLS.claim,
     );
     // The lane shares no prepared seed or Gradle seed: those are keyed to verify.
     expect(tuned?.sourceCache).toBeUndefined();
+    const keyValues = z.record(z.string(), z.string());
     const emitted = z
       .object({
         steps: z.array(
           z.object({
             backend_options: z.object({
               kubernetes: z.object({
-                labels: z.record(z.string(), z.string()),
+                labels: keyValues,
                 resources: z.object({
-                  requests: z.record(z.string(), z.string()),
+                  requests: keyValues,
+                  limits: keyValues,
                 }),
               }),
             }),
@@ -297,9 +314,16 @@ describe("extended verification step", () => {
       "ci.sjer.red/step-key": "verify-extended",
     });
     expect(
-      emitted.steps[0]?.backend_options.kubernetes.resources.requests["memory"],
-    ).toBe("20Gi");
+      emitted.steps[0]?.backend_options.kubernetes.resources,
+    ).toMatchObject({
+      requests: { cpu: "4", memory: "12Gi" },
+      limits: { cpu: "12", memory: "36Gi" },
+    });
   });
+});
+
+describe("extended verification routing", () => {
+  const { steps, step } = extendedFixture();
 
   test("routes to the PR pool at the lowest priority on the default branch", () => {
     const [routed] = routeSteps(steps, {
@@ -454,6 +478,7 @@ describe("nightly coverage steps", () => {
     const coverage = steps.find(({ key }) => key === COVERAGE_STEP_KEY);
     if (coverage === undefined) throw new Error("Missing coverage step");
     expect(coverage.key).toBe(COVERAGE_STEP_KEY);
+    expect(coverage.resources).toEqual(TURBO_VERIFY_TIER);
     expect(coverage.dependsOn).toEqual([]);
     expect(coverage.concurrency).toEqual({
       limit: 1,

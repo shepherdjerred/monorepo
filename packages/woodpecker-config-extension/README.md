@@ -100,7 +100,8 @@ Each app shard requests 1.75 CPUs and each public or docs check requests
 verifications request 20.5 of the 23 CPUs in the compute queue. They
 retain the browser tier's 8-CPU limit and memory and storage
 budgets. The full nightly audit and general browser workflows still request
-3 CPUs each.
+3 CPUs each, except on trusted pushes to the default branch. There, primary
+and Apps request 2.5 CPUs each. Media still requests 3 CPUs.
 
 The nightly extended request also emits the three browser workflows, running
 every suite of each partition and publishing no bundle.
@@ -119,16 +120,19 @@ mount a 4Gi TMPDIR (OpenTofu validation holds the provider plugin cache, about
 1.5 GiB for every pinned provider). Each profile adds its whole tmpfs allowance
 to the lane's limit, while the request stays the lane's measured tier (tmpfs
 pages included): full verify (`TURBO_VERIFY_TIER`)
-requests 7 CPU / 20Gi with a 36Gi limit, leaf-scope PR verify
+requests 7 CPU / 20Gi with a 36Gi limit. Trusted pushes to the default
+branch normally reuse the train's cache, so they request 5 CPU / 16Gi
+with the same limits. Nightly extended tests request 4 CPU / 12Gi.
+Nightly coverage retains the full reservation. Leaf-scope PR verify
 (`TURBO_VERIFY_LEAF_TIER`) requests 4 CPU / 10Gi with the same 36Gi limit,
 browser requests 4Gi with a 16Gi limit, and OpenTofu validation requests 2Gi
 with a 16Gi limit. `isLeafVerifyPr` (`src/pipeline/tiers.ts`)
 selects `TURBO_VERIFY_LEAF_TIER` only for pull-request pipelines (including
 `ready_for_review` transitions) with a non-empty, non-truncated (`< 300` files)
 diff where every changed path lies under `packages/<pkg>/...` across at most
-two distinct packages outside `NON_LEAF_VERIFY_PACKAGES`; `main` pushes and
-manuals, credentialless hosted-automation PRs, root/script/CI edits, and
-heavy-toolchain or shared fan-out packages fail closed to `TURBO_VERIFY_TIER`.
+two distinct packages outside `NON_LEAF_VERIFY_PACKAGES`. Manual runs and
+credentialless hosted-automation PRs keep the full tier. So do PRs with
+root, script, CI, heavy toolchain or shared package changes.
 Kueue admits on those requests, so inside the 23 CPU / 62Gi compute quota the
 cluster runs at most three full verify pods (21 CPU / 60Gi), up to five leaf
 verify pods (20 CPU / 50Gi), or one full verify pod alongside four leaf verify
@@ -504,9 +508,10 @@ any forge read, and a malformed request receives HTTP 400. The production
 inventory keeps the flag off until the extension image and the Temporal
 dispatcher run the same revision.
 
-An admitted request emits one `verify-extended` workflow: verify's image,
-tier, caches, remote Turbo cache and Gradle write identity in the trusted
-domain, running `bun run verify:extended` under `run-with-diagnostics.ts`
+An admitted request emits one `verify-extended` workflow. It uses verify's
+image, resource limits, caches and trusted Gradle write identity. Its lower
+CPU and memory requests leave room for train checks while extended suites
+wait for services. It runs `bun run verify:extended` under `run-with-diagnostics.ts`
 with a 90-minute bound, serialized by the `verify-extended` concurrency group,
 and routed to the PR pool at draft priority. It holds no release, publication
 or deployment credential, and `CI_CHANGED_BASE` is empty because the tier runs

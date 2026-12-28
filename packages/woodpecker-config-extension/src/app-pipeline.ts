@@ -16,7 +16,7 @@ import {
   type maintenanceMode,
 } from "#src/pipeline/maintenance.ts";
 import { pipelineComparison } from "#src/pipeline/merge/proposal.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
+import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import { performanceSteps } from "#src/pipeline/performance.ts";
 import { routeSteps } from "#src/pipeline/routing.ts";
 import { grantSccacheWebdav } from "#src/pipeline/sccache-webdav.ts";
@@ -158,6 +158,25 @@ export async function maintenancePipelineResponse(
   });
 }
 
+/**
+ * Main pushes usually reuse the train's cache. Across 81 pushes the median
+ * lifetime average was 2.5 CPU and p90 was 4.2, versus 6.9 and 9.7 on trains.
+ * Keep room for a cold graph, including all hard limits and tmpfs headroom.
+ * Primary and Apps averaged a median 1.9 and 1.3 CPU. Media stays at 3.
+ */
+function mainPushResources({
+  key,
+  resources,
+}: Pick<CiStep, "key" | "resources">): ResourceTier {
+  if (key === "verify") {
+    return { ...resources, cpuRequest: "5", memoryRequest: "16Gi" };
+  }
+  if (key === "playwright-e2e" || key === "playwright-apps-e2e") {
+    return { ...resources, cpuRequest: "2500m" };
+  }
+  return resources;
+}
+
 export async function resolveSelectedPipelineSteps(
   options: AppOptions,
   input: {
@@ -194,6 +213,12 @@ export async function resolveSelectedPipelineSteps(
     publishDelivery,
   } = input;
   const { trustDomain, credentialless, mergeTrain } = access;
+  const mainPush =
+    pipeline.event === "push" &&
+    pipeline.branch === repo.default_branch &&
+    mergeTrain === undefined &&
+    !credentialless &&
+    trustDomain === "trusted";
   const { changedFiles, unknownStackDiff, bases } = await pipelineComparison(
     pipeline,
     repo,
@@ -213,6 +238,7 @@ export async function resolveSelectedPipelineSteps(
       mergeTrain?.members.length === 1,
   }).map((step) => ({
     ...step,
+    resources: mainPush ? mainPushResources(step) : step.resources,
     environment: { ...step.environment, CI_REPO_ID: String(repo.id) },
   }));
   const selected = selectSteps(
