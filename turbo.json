@@ -608,6 +608,7 @@
       ]
     },
     "//#check-chezmoi-templates": {
+      "env": ["VERIFY_CHEZMOI_SHA256"],
       "inputs": [
         ".shellcheckrc",
         "ruff.toml",

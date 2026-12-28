@@ -166,4 +166,26 @@ describe("checkChezmoiTemplates", () => {
       await rm(fixture, { recursive: true, force: true });
     }
   });
+
+  test("stubs scripts/onepassword/with-service-account.sh without real credentials", async () => {
+    const fixture = await createFixtureRepo({
+      "packages/dotfiles/private_dot_kube/config.tmpl": [
+        "apiVersion: v1",
+        'ca: {{ output (joinPath .chezmoi.sourceDir "../../scripts/onepassword/with-service-account.sh") "op" "read" "op://vault/item/ca" | trim }}',
+        "",
+      ].join("\n"),
+    });
+
+    try {
+      const result = await checkChezmoiTemplates({
+        repoRoot: fixture,
+        templates: ["packages/dotfiles/private_dot_kube/config.tmpl"],
+        requireBothLanguages: false,
+      });
+      expect(result.errors).toEqual([]);
+      expect(result.renderedTemplates).toBe(1);
+    } finally {
+      await rm(fixture, { recursive: true, force: true });
+    }
+  });
 });
