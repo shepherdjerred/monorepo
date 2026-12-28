@@ -84,13 +84,6 @@ export const analyticsSiteLcpP75Ms = new Gauge({
   registers: [register],
 });
 
-export const cloudflareR2StorageBytes = new Gauge({
-  name: "cloudflare_r2_storage_bytes",
-  help: "Cloudflare R2 bucket payload and metadata storage in bytes",
-  labelNames: ["bucket"] as const,
-  registers: [register],
-});
-
 export const tailscaleDevicesOnline = new Gauge({
   name: "tailscale_devices_online",
   help: "Number of Tailscale tailnet devices currently connected to control",

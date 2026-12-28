@@ -629,7 +629,7 @@ function createFakeCloudflareFetch(onRdap: () => void) {
 }
 
 describe("cloudflare, tailscale, and golink facets", () => {
-  test("cloudflare facet caches RDAP for 1h, evaluates 7-check matrix, and sets R2 gauge", async () => {
+  test("cloudflare facet caches RDAP for 1h, evaluates 7-check matrix, and includes R2 buckets", async () => {
     clearRdapCacheForTests();
     let rdapCalls = 0;
     const fakeFetch = createFakeCloudflareFetch(() => {
@@ -673,10 +673,10 @@ describe("cloudflare, tailscale, and golink facets", () => {
       tls: "ok",
       recordCount: 25,
     });
-    const metrics = await register.metrics();
-    expect(metrics).toContain(
-      'cloudflare_r2_storage_bytes{bucket="backups",component="temporal-worker"} 4096',
-    );
+    expect(facet?.r2Buckets[0]).toMatchObject({
+      name: "backups",
+      storageBytes: 4096,
+    });
   });
 
   test("tailscale facet handles unconfigured gracefully and sets online gauge when configured", async () => {

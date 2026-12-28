@@ -1,3 +1,4 @@
+import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { describe, expect, test } from "vitest";
 import { SCOUT_SCHEDULES } from "./scout-schedule-definitions.ts";
 import { buildScheduleState } from "./schedule-state.ts";
@@ -94,4 +95,29 @@ describe("participant crawl schedule activation", () => {
     if (other === undefined) throw new Error("no postmatch schedule");
     expect(buildScheduleState(other, {}, created)).toEqual(created);
   });
+});
+
+test("Scout tip refresh registers active with the approved $20 patch cap", () => {
+  const schedule = SCOUT_SCHEDULES.find(
+    (candidate) => candidate.id === "scout-tip-weekly-refresh",
+  );
+  if (schedule === undefined) throw new Error("Missing Scout tip schedule");
+  expect(schedule).toMatchObject({
+    namespace: "prod",
+    workflowType: "runScoutTipRefresh",
+    overlap: ScheduleOverlapPolicy.SKIP,
+    args: [
+      {
+        model: "claude-sonnet-5-5",
+        maxCostUsd: 20,
+        afterDataDragonVersion: "16.23.1",
+      },
+    ],
+  });
+  expect(schedule.initialPauseNote).toBeUndefined();
+  const active = buildScheduleState(schedule, {});
+  expect(active).toEqual({ paused: false });
+  expect(buildScheduleState(schedule, {}, active)).toEqual(active);
+  const operatorHold = { paused: true, note: "Paused by operator" };
+  expect(buildScheduleState(schedule, {}, operatorHold)).toEqual(operatorHold);
 });

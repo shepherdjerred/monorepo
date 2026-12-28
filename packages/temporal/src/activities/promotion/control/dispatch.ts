@@ -3,6 +3,11 @@ import { withBoundedTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import {
+  stormPromotionSolverAllowanceUsd,
+  stormPromotionSolverLastSuccessTimestampSeconds,
+  stormPromotionSolverReservedUsd,
+} from "#observability/metrics-promotion.ts";
+import {
   promotionNeedsNews,
   promotionDispatchAt,
   promotionRunBlocked,
@@ -40,9 +45,9 @@ export async function states() {
   );
 }
 
-export async function solverSpend() {
+export async function solverSpend(observedAt = new Date()) {
   const current = await promotionStore().read(
-    `solver/${new Date().toISOString().slice(0, 7)}.json`,
+    `solver/${observedAt.toISOString().slice(0, 7)}.json`,
     SolverBudgetSchema,
   );
   return current === undefined ? 0 : solverReservedMicrousd(current.value);
@@ -120,7 +125,17 @@ export async function inspectPromotionTick(scheduled = false) {
       !isRedditPost(promotionTarget(id)) ||
       redditPosts.includes(id),
   );
-  const spend = await solverSpend();
+  const observedAt = new Date();
+  const spend = await solverSpend(observedAt);
+  if (config.available) {
+    const labels = { provider: "promotion_solver" };
+    stormPromotionSolverReservedUsd.set(labels, spend / 1_000_000);
+    stormPromotionSolverAllowanceUsd.set(labels, config.monthlySolverUsd);
+    stormPromotionSolverLastSuccessTimestampSeconds.set(
+      labels,
+      observedAt.getTime() / 1000,
+    );
+  }
   const alerts = snapshots.flatMap((state) => {
     const fingerprint = promotionAlertFingerprint(state, snapshots);
     return fingerprint === null || fingerprint === state.lastAlertFingerprint

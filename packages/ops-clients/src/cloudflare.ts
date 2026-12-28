@@ -5,11 +5,8 @@ import {
   UpstreamError,
   type Fetch,
 } from "@shepherdjerred/ops-clients/http.ts";
-import { postGraphql } from "@shepherdjerred/ops-clients/graphql.ts";
 import {
   cfEnvelope,
-  R2_STORAGE_QUERY,
-  R2GraphqlSchema,
   R2ListResultSchema,
   RawDnsRecordSchema,
   RawDnssecSchema,
@@ -18,6 +15,8 @@ import {
   RawZoneSchema,
   RdapDomainSchema,
 } from "@shepherdjerred/ops-clients/cloudflare-schemas.ts";
+import { fetchR2StorageMetrics } from "./cloudflare-r2-storage.ts";
+import { R2_ANALYTICS_GROUP_LIMIT } from "./web-insights/edge-queries.ts";
 
 const CF_API_BASE = "https://api.cloudflare.com/client/v4";
 const CF_GRAPHQL_URL = `${CF_API_BASE}/graphql`;
@@ -293,62 +292,37 @@ export class CloudflareClient {
     };
   }
 
-  async #fetchR2Metrics(
-    accountId: string,
-  ): Promise<Map<
-    string,
-    { payloadBytes: number; objectCount: number }
-  > | null> {
-    try {
-      const since = new Date(Date.now() - 2 * DAY_MS).toISOString();
-      const data = await postGraphql(
-        this.#fetch,
-        {
-          upstream: "cloudflare",
-          url: CF_GRAPHQL_URL,
-          headers: bearer(this.#apiToken),
-          query: R2_STORAGE_QUERY,
-          variables: { accountTag: accountId, since },
-        },
-        R2GraphqlSchema,
+  async #listR2Metadata(accountId: string, query = "") {
+    const { result } = await this.#getEnvelope(
+      `/accounts/${encodeURIComponent(accountId)}/r2/buckets${query}`,
+      R2ListResultSchema,
+    );
+    return Array.isArray(result) ? result : result.buckets;
+  }
+
+  async listR2BucketInventory(accountId?: string) {
+    const buckets = await this.#listR2Metadata(
+      this.#resolveAccountId(accountId),
+      `?per_page=${String(R2_ANALYTICS_GROUP_LIMIT)}`,
+    );
+    if (buckets.length >= R2_ANALYTICS_GROUP_LIMIT) {
+      throw new Error(
+        "Cloudflare R2 inventory reached the analytics result limit",
       );
-      const groups = data.viewer?.accounts[0]?.r2StorageAdaptiveGroups;
-      if (groups === undefined) {
-        return null;
-      }
-      const metrics = new Map<
-        string,
-        { payloadBytes: number; objectCount: number }
-      >();
-      for (const group of groups) {
-        const bytes =
-          (group.max.payloadSize ?? 0) + (group.max.metadataSize ?? 0);
-        const objects = group.max.objectCount ?? 0;
-        const prev = metrics.get(group.dimensions.bucketName);
-        if (prev === undefined || bytes >= prev.payloadBytes) {
-          metrics.set(group.dimensions.bucketName, {
-            payloadBytes: bytes,
-            objectCount: objects,
-          });
-        }
-      }
-      return metrics;
-    } catch {
-      return null;
     }
+    return buckets.map((bucket) => ({
+      name: bucket.name,
+      storageClass: bucket.storage_class ?? "Standard",
+    }));
   }
 
   /** List R2 buckets and enrich with GraphQL storage/object metrics when permitted. */
   async listR2Buckets(accountId?: string): Promise<CloudflareR2Bucket[]> {
     const acct = this.#resolveAccountId(accountId);
-    const [{ result }, metrics] = await Promise.all([
-      this.#getEnvelope(
-        `/accounts/${encodeURIComponent(acct)}/r2/buckets`,
-        R2ListResultSchema,
-      ),
-      this.#fetchR2Metrics(acct),
+    const [rawBuckets, metrics] = await Promise.all([
+      this.#listR2Metadata(acct),
+      fetchR2StorageMetrics(this.#fetch, CF_GRAPHQL_URL, this.#apiToken, acct),
     ]);
-    const rawBuckets = Array.isArray(result) ? result : result.buckets;
     return rawBuckets.map((bucket) => {
       const stat = metrics?.get(bucket.name);
       return {

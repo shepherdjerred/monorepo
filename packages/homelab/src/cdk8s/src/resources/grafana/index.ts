@@ -1,5 +1,6 @@
 import type { Chart } from "cdk8s";
 import { exportFeatureFlagsDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/feature-flags-dashboard.ts";
+import { exportExternalAccountsDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/external-accounts-dashboard.ts";
 import { exportCiCapacityDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/shared/ci-capacity-dashboard.ts";
 import { ConfigMap } from "cdk8s-plus-31";
 import { exportAiProviderDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/ai/ai-provider-dashboard.ts";
@@ -192,6 +193,12 @@ export const ALL_DASHBOARDS: DashboardConfig[] = [
   BUILDKITD_DASHBOARD,
   CI_CAPACITY_DASHBOARD,
   DISCORD_PLAYS_DASHBOARD,
+  {
+    id: "external-accounts-dashboard-configmap",
+    name: "external-accounts-dashboard",
+    jsonFilename: "external-accounts.json",
+    exportFn: exportExternalAccountsDashboardJson,
+  },
   {
     id: "minecraft-tsmc-dashboard-configmap",
     name: "minecraft-tsmc-dashboard",

@@ -1212,6 +1212,12 @@ Activity. Domains with `fastmailReady` are audited as mail domains; the others
 are audited as parked. The inventory ships in the worker image, and Activity
 results keep Workflow replay independent of later inventory changes.
 
+The infra worker also collects Cloudflare R2 usage every six hours using its
+Web Insights token. `cloudflare_r2_storage_bytes` reports storage from the latest
+24-hour peak window, and `cloudflare_r2_operations_30d` reports trailing
+requests by class. The account-level estimate uses R2 Standard pricing,
+Class A and B requests, and the shared account allowances.
+
 Temporal namespaces are environment-scoped: local servers use `dev`, Scout
 beta uses `beta`, and production plus shared control-plane jobs use `prod`.
 The shared cluster contains only the active `beta` and `prod` namespaces plus

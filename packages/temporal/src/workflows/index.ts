@@ -117,8 +117,7 @@ import * as glitterRefresh from "./glitter/glitter-context-refresh.ts";
 import * as glitterAudit from "./glitter/glitter-context-audit.ts";
 import * as vulnScan from "./ci/main-vuln-scan.ts";
 import * as linkRotScan from "./link-rot-scan.ts";
-import { runScheduleRehearsalWorkflow as runScheduleRehearsalWorkflowImplementation } from "./schedule-rehearsal.ts";
-import type { ScheduleRehearsalResult } from "#activities/scout/schedule-rehearsal.ts";
+import * as scheduleRehearsal from "./schedule-rehearsal.ts";
 import {
   runKometaWorkflow as runKometaWorkflowImplementation,
   runBunCacheGcWorkflow as runBunCacheGcWorkflowImplementation,
@@ -171,12 +170,12 @@ export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
 export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
 export const runWebInsightsMonitor = maintenanceWorkflows.webInsightsMonitor;
+export const runCloudflareR2Usage = maintenanceWorkflows.cloudflareR2Usage;
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runScheduleReruns = maintenanceWorkflows.scheduleReruns;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
 export const runScheduleRehearsalWorkflow =
-  (): Promise<ScheduleRehearsalResult> =>
-    runScheduleRehearsalWorkflowImplementation();
+  scheduleRehearsal.runScheduleRehearsalWorkflow;
 export const runBunCacheGcWorkflow = (): Promise<void> =>
   runBunCacheGcWorkflowImplementation();
 export const runUvCachePruneWorkflow = maintenanceWorkflows.uvCachePrune;

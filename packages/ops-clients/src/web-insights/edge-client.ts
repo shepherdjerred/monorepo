@@ -1,3 +1,7 @@
+import {
+  r2AnalyticsVariables,
+  type R2AnalyticsParams,
+} from "./edge-r2-variables.ts";
 import { z } from "zod";
 import { buildBotUserAgentOrFilter } from "./edge-bots.ts";
 import type { BotCategoryFilter } from "./edge-bots.ts";
@@ -426,29 +430,16 @@ export class EdgeClient {
 
   public async getR2Analytics(
     accountId: string,
-    params: {
-      readonly bucketName?: string | undefined;
-      readonly sinceIso: string;
-      readonly untilIso: string;
-    },
+    params: R2AnalyticsParams,
   ): Promise<R2Analytics> {
-    const baseFilter: Record<string, unknown> = {
-      datetime_geq: params.sinceIso,
-      datetime_leq: params.untilIso,
-      ...(params.bucketName !== undefined && params.bucketName.length > 0
-        ? { bucketName: params.bucketName }
-        : {}),
-    };
     const data = await this.queryGraphQL(
       R2_ANALYTICS_QUERY,
-      {
-        accountTag: accountId,
-        opsFilter: baseFilter,
-        storageFilter: baseFilter,
-        bwFilter: baseFilter,
-      },
+      r2AnalyticsVariables(accountId, params),
       R2AnalyticsGqlDataSchema,
     );
+    if (data.viewer.accounts.length === 0) {
+      throw new Error("Cloudflare R2 analytics returned no account");
+    }
     return mapR2Analytics(data);
   }
 

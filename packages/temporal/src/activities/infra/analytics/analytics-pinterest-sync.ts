@@ -2,8 +2,12 @@ import { PinterestSyncResultSchema } from "@shepherdjerred/analytics/shared/inge
 import { log } from "#observability/log.ts";
 import {
   recordAnalyticsJobOutcome,
+  temporalAnalyticsPinterestClicks,
   temporalAnalyticsPinterestEntitiesSynced,
+  temporalAnalyticsPinterestImpressions,
+  temporalAnalyticsPinterestLastSuccessTimestampSeconds,
   temporalAnalyticsPinterestMetricsSynced,
+  temporalAnalyticsPinterestSpendUsd,
 } from "#observability/metrics-analytics.ts";
 import {
   findMissingEnv,
@@ -112,7 +116,8 @@ export async function syncAnalyticsPinterestWithDeps(
 ): Promise<AnalyticsPinterestSyncResult> {
   const env = deps.env ?? Bun.env;
   const fetchImpl: AnalyticsFetch = deps.fetchImpl ?? fetch;
-  const now = (deps.now ?? (() => new Date()))();
+  const clock = deps.now ?? (() => new Date());
+  const now = clock();
   const timestampSeconds = now.getTime() / 1000;
 
   const resolved = resolvePinterestSyncConfig(env);
@@ -140,10 +145,8 @@ export async function syncAnalyticsPinterestWithDeps(
     config.clientSecret,
     config.refreshToken,
   ];
-  const { startDate, endDate } = buildRollingDateRange(
-    now,
-    deps.windowDays ?? PINTEREST_ANALYTICS_WINDOW_DAYS,
-  );
+  const windowDays = deps.windowDays ?? PINTEREST_ANALYTICS_WINDOW_DAYS;
+  const { startDate, endDate } = buildRollingDateRange(now, windowDays);
 
   try {
     const accessToken = await exchangePinterestRefreshToken({
@@ -173,9 +176,33 @@ export async function syncAnalyticsPinterestWithDeps(
       fetchImpl,
     });
 
-    recordAnalyticsJobOutcome(JOB_LABEL, "succeeded", timestampSeconds);
+    const completedAt = clock().getTime() / 1000;
+    recordAnalyticsJobOutcome(JOB_LABEL, "succeeded", completedAt);
     temporalAnalyticsPinterestEntitiesSynced.set(syncResult.entitiesUpserted);
     temporalAnalyticsPinterestMetricsSynced.set(syncResult.metricsUpserted);
+    if (windowDays === PINTEREST_ANALYTICS_WINDOW_DAYS) {
+      const campaignDays = new Map(
+        payload.dailyMetrics
+          .filter((row) => row.entityType === "campaign")
+          .map((row) => [`${row.day}:${row.entityId}`, row] as const),
+      );
+      let spendMicros = 0;
+      let impressions = 0;
+      let clicks = 0;
+      for (const row of campaignDays.values()) {
+        spendMicros += row.spendMicros;
+        impressions += row.impressions;
+        clicks += row.clicks;
+      }
+      const labels = { ad_account_id: config.adAccountId };
+      temporalAnalyticsPinterestSpendUsd.set(labels, spendMicros / 1_000_000);
+      temporalAnalyticsPinterestImpressions.set(labels, impressions);
+      temporalAnalyticsPinterestClicks.set(labels, clicks);
+      temporalAnalyticsPinterestLastSuccessTimestampSeconds.set(
+        labels,
+        completedAt,
+      );
+    }
     log("info", "Analytics Pinterest Ads warehouse sync completed", {
       module: "analytics.pinterest-sync",
       adAccountId: config.adAccountId,

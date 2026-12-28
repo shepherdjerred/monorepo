@@ -30,6 +30,7 @@ import {
   collectGscSource,
   collectPsiSource,
 } from "./collectors.ts";
+import { collectCloudflareR2Usage } from "./r2-usage.ts";
 
 const { jsonLog } = createActivityObservability("web-insights", "webInsights");
 
@@ -254,6 +255,7 @@ export async function collectAllWebInsights(
 export type WebInsightsActivities = typeof webInsightsActivities;
 
 export const webInsightsActivities = {
+  collectCloudflareR2Usage,
   async collectWebInsights(): Promise<WebInsightsRunReport> {
     const report = await collectAllWebInsights();
     recordWebInsightsMetrics(report);
