@@ -144,7 +144,8 @@ test("the rendered manifests still read only the shared gateway key", async () =
   });
   expect([...new Set(sources)].toSorted()).toMatchInlineSnapshot(`
     [
-      "media-media-config/LLM_GATEWAY_API_KEY",
+      "media-api-llm-gateway/LLM_GATEWAY_API_KEY",
+      "media-network-llm-gateway/LLM_GATEWAY_API_KEY",
       "media-streambot-openai/LLM_GATEWAY_API_KEY",
       "orange-secrets/LLM_GATEWAY_API_KEY",
       "scout-beta-scout-for-lol-1p/LLM_GATEWAY_API_KEY",

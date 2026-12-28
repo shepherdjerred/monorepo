@@ -152,6 +152,32 @@ export function llmWorkloadKeyEnvVars(
   return variables;
 }
 
+/**
+ * Route a single-workload process through `llm-gateway` with its own virtual
+ * key from the 1Password item that `toolkit llm keys reconcile` manages.
+ */
+export function llmDedicatedKeyEnvVars(
+  chart: Chart,
+  workload: GatewayWorkload,
+  reconciliationChart?: Chart,
+  declaredKeys: typeof VIRTUAL_KEYS_DESIRED_STATE.keys = VIRTUAL_KEYS_DESIRED_STATE.keys,
+) {
+  const key = declaredKeys.find((candidate) => candidate.name === workload);
+  if (key === undefined) {
+    throw new Error(`LLM workload ${workload} is not declared in llm-policy`);
+  }
+  if (key.cutoverBlocker !== undefined) {
+    throw new Error(
+      `LLM workload ${workload} cannot move to its own key yet: ${key.cutoverBlocker}`,
+    );
+  }
+  return llmGatewayEnvVars(
+    syncedItem(chart, key.onePassword.item),
+    workload,
+    reconciliationChart,
+  );
+}
+
 /** The workload's Gemini API key, minted by the Google stack. */
 export function geminiApiKeyEnv(chart: Chart, workload: string): EnvValue {
   const title = ITEMS.gemini[workload];
