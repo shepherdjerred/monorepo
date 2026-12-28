@@ -5,7 +5,6 @@
 # Percentages are statement coverage from a run of every test on 2026-12-23.
 ci/scripts/images/application-image-inputs.test.ts: loads packages/feature-flags/src/index.ts, which is 2% covered
 ci/scripts/images/application-image-reproducibility.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
-ci/scripts/images/bake/config-cli.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
 ci/scripts/images/guards/dockerfile-workspace-closure.test.ts: loads packages/delivery/src/shared/artifact-contract.ts, which is 67% covered
 ci/scripts/images/harden-codex-launcher.test.ts: loads ci/scripts/images/harden-codex-launcher.ts, which is 69% covered
 ci/scripts/images/install-projection/check-install-projection.test.ts: loads ci/scripts/images/install-projection/check-install-projection.ts, which is 17% covered
@@ -77,7 +76,6 @@ scripts/lib/ci/delivery-upstream-artifacts.test.ts: loads packages/delivery/src/
 scripts/lib/ci/task-diagnostics.test.ts: loads scripts/ci/run-with-diagnostics.ts, which is 40% covered
 scripts/lib/ci/test-engine-eval-upload.test.ts: loads scripts/lib/ci/test-engine-eval-upload.ts, which is 89% covered
 scripts/lib/ci/test-engine-upload.test.ts: loads packages/test-engine/src/shared/coverage-parser.ts, which is 54% covered
-scripts/lib/ci/timings/test-cases.test.ts: loads scripts/lib/ci/timings/test-cases.ts, which is 87% covered
 scripts/lib/ci/upstream-delivery-chart.test.ts: loads scripts/lib/ci/upstream-delivery-chart.ts, which is 87% covered
 scripts/lib/ci/workspace-usage.test.ts: loads scripts/ci/run-with-diagnostics.ts, which is 40% covered
 scripts/lib/e2e/e2e-port.test.ts: loads scripts/lib/e2e/e2e-port.ts, which is 75% covered
