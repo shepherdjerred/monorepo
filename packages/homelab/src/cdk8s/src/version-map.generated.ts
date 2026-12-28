@@ -54,7 +54,7 @@ export const VersionMapSchema = z
     minecraft: z.string(),
     "mc-router": z.string(),
     "itzg/mc-router": z.string(),
-    "jorenn92/maintainerr": z.string(),
+    "maintainerr/maintainerr": z.string(),
     loki: z.string(),
     promtail: z.string(),
     tempo: z.string(),

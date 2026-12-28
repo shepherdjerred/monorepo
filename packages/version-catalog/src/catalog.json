@@ -649,7 +649,7 @@
       "component": true
     },
     {
-      "name": "jorenn92/maintainerr",
+      "name": "maintainerr/maintainerr",
       "category": "upstream",
       "artifactType": "image",
       "management": {
@@ -658,7 +658,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "2.19.0@sha256:bee84707edaf589cda3d18b6813cbfe3a137b52786210c3a28190e10910c1240"
+      "value": "3.33.0@sha256:124b53cfec9c17dae03a69243b0a2e7b6de740150112b5210b784ce8fa0a2852"
     },
     {
       "name": "loki",

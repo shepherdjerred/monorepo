@@ -44,7 +44,7 @@ export function createMaintainerrDeployment(chart: Chart) {
 
   deployment.addContainer(
     withCommonProps({
-      image: `ghcr.io/jorenn92/maintainerr:${versions["jorenn92/maintainerr"]}`,
+      image: `ghcr.io/maintainerr/maintainerr:${versions["maintainerr/maintainerr"]}`,
       portNumber: MAINTAINERR_PORT,
       securityContext: {
         ...restrictedContainer(MAINTAINERR_UID),
