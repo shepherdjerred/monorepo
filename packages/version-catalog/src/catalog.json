@@ -607,7 +607,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "2.1.7@sha256:91e5a75d719b4f9919fc5332c7350d1477cf07bd62143506cec88694e94fbbc9"
+      "value": "2.2.0@sha256:1c9a0bc82dcbdde972fa092718673f507c4bb9a23a584d14329333674b9f58a9"
     },
     {
       "name": "minecraft",
