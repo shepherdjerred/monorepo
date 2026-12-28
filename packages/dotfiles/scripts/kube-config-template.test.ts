@@ -10,6 +10,7 @@ import path from "node:path";
 const goRendererSource = String.raw`package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -21,8 +22,8 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		os.Stderr.WriteString("usage: render <json-data>\n")
+	if len(os.Args) != 3 {
+		os.Stderr.WriteString("usage: render <json-data> <shared-template>\n")
 		os.Exit(2)
 	}
 	var data map[string]any
@@ -35,9 +36,18 @@ func main() {
 		os.Stderr.WriteString(err.Error() + "\n")
 		os.Exit(1)
 	}
-	tmpl, err := template.New("config.tmpl").Option("missingkey=error").Funcs(template.FuncMap{
+	tmpl := template.New("config.tmpl").Option("missingkey=error").Funcs(template.FuncMap{
 		"contains": func(substr, s string) bool {
 			return strings.Contains(s, substr)
+		},
+		"default": func(fallback bool, value any) bool {
+			if enabled, ok := value.(bool); ok && enabled {
+				return enabled
+			}
+			return fallback
+		},
+		"get": func(values map[string]any, key string) any {
+			return values[key]
 		},
 		"joinPath": func(elem ...string) string {
 			return filepath.Join(elem...)
@@ -65,7 +75,19 @@ func main() {
 			return map[string]any{"name": info.Name()}, nil
 		},
 		"trim": strings.TrimSpace,
-	}).Parse(string(source))
+	})
+	tmpl.Funcs(template.FuncMap{
+		"includeTemplate": func(name string, values any) (string, error) {
+			var rendered bytes.Buffer
+			err := tmpl.ExecuteTemplate(&rendered, name, values)
+			return rendered.String(), err
+		},
+	})
+	if _, err := tmpl.ParseFiles(os.Args[2]); err != nil {
+		os.Stderr.WriteString(err.Error() + "\n")
+		os.Exit(1)
+	}
+	_, err = tmpl.Parse(string(source))
 	if err != nil {
 		os.Stderr.WriteString(err.Error() + "\n")
 		os.Exit(1)
@@ -81,6 +103,10 @@ const temporaryDirectories: string[] = [];
 const templatePath = path.resolve(
   import.meta.dir,
   "../private_dot_kube/config.tmpl",
+);
+const brokeredCredentialsTemplatePath = path.resolve(
+  import.meta.dir,
+  "../.chezmoitemplates/brokered-credentials.tmpl",
 );
 let rendererDirectory = "";
 let rendererBinary = "";
@@ -152,6 +178,8 @@ afterEach(async () => {
 
 async function renderKubeconfig(options: {
   profile: "agent-host" | "workstation";
+  os?: "darwin" | "linux";
+  brokeredCredentials?: boolean;
   toolkitMode?: "absent" | "legacy" | "brokered";
 }) {
   const root = await mkdtemp(path.join(tmpdir(), "kube-config-tmpl-"));
@@ -195,8 +223,14 @@ async function renderKubeconfig(options: {
       rendererBinary,
       JSON.stringify({
         profile: options.profile,
-        chezmoi: { homeDir: home, sourceDir: sourceDirectory },
+        brokeredCredentials: options.brokeredCredentials,
+        chezmoi: {
+          homeDir: home,
+          sourceDir: sourceDirectory,
+          os: options.os ?? "darwin",
+        },
       }),
+      brokeredCredentialsTemplatePath,
     ],
     {
       stdin: new TextEncoder().encode(template),
@@ -221,7 +255,7 @@ describe.skipIf(process.platform === "win32")("kube config template", () => {
       profile: "agent-host",
       toolkitMode: "brokered",
     });
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode, result.stderr).toBe(0);
     expect(result.stdout).toContain(
       "certificate-authority-data: ca-from-toolkit",
     );
@@ -239,7 +273,7 @@ describe.skipIf(process.platform === "win32")("kube config template", () => {
         profile: "agent-host",
         toolkitMode,
       });
-      expect(result.exitCode).toBe(0);
+      expect(result.exitCode, result.stderr).toBe(0);
       expect(result.stdout).toContain(
         "certificate-authority-data: ca-from-wrapper",
       );
@@ -247,19 +281,48 @@ describe.skipIf(process.platform === "win32")("kube config template", () => {
     },
   );
 
-  test("renders workstation client certificates via onepasswordRead without exec auth", async () => {
-    const result = await renderKubeconfig({ profile: "workstation" });
-    expect(result.exitCode).toBe(0);
+  test("uses exec auth without embedding the client credentials on opted-in macOS workstations", async () => {
+    const result = await renderKubeconfig({
+      profile: "workstation",
+      os: "darwin",
+      brokeredCredentials: true,
+      toolkitMode: "brokered",
+    });
+    expect(result.exitCode, result.stderr).toBe(0);
     expect(result.stdout).toContain(
-      "certificate-authority-data: op-desktop:certificate-authority-data",
+      "certificate-authority-data: ca-from-toolkit",
     );
-    expect(result.stdout).toContain(
-      "client-certificate-data: op-desktop:client-certificate-data",
-    );
-    expect(result.stdout).toContain(
-      "client-key-data: op-desktop:client-key-data",
-    );
-    expect(result.stdout).not.toContain("interactiveMode: Never");
-    expect(result.calls).toBe("");
+    expect(result.stdout).toContain("interactiveMode: Never");
+    expect(result.stdout).not.toContain("client-certificate-data");
+    expect(result.stdout).not.toContain("client-key-data");
   });
+
+  test.each([
+    { name: "default macOS", os: "darwin" },
+    {
+      name: "Linux with the opt-in set",
+      os: "linux",
+      brokeredCredentials: true,
+    },
+  ] as const)(
+    "renders workstation client certificates for $name",
+    async (options) => {
+      const result = await renderKubeconfig({
+        profile: "workstation",
+        ...options,
+      });
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.stdout).toContain(
+        "certificate-authority-data: op-desktop:certificate-authority-data",
+      );
+      expect(result.stdout).toContain(
+        "client-certificate-data: op-desktop:client-certificate-data",
+      );
+      expect(result.stdout).toContain(
+        "client-key-data: op-desktop:client-key-data",
+      );
+      expect(result.stdout).not.toContain("interactiveMode: Never");
+      expect(result.calls).toBe("");
+    },
+  );
 });
