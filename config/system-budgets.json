@@ -508,7 +508,7 @@
     "packages/merge": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9308,
+        "sourceLines": 9334,
         "modules": 38,
         "transitivePairs": 166,
         "edgesPerModule": 2.37,
@@ -550,11 +550,11 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12807,
-        "modules": 82,
+        "sourceLines": 12890,
+        "modules": 83,
         "transitivePairs": 144,
-        "edgesPerModule": 0.93,
-        "exports": 842,
+        "edgesPerModule": 0.92,
+        "exports": 843,
         "entryPoints": 21,
         "versionedIds": 14,
         "workspaceDeps": 3
