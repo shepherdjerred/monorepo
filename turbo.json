@@ -122,7 +122,7 @@
     // Live-credential codegen lives in generate:live and is NEVER in a
     // default chain (temporal → live Home Assistant, helm-types → chart repos).
     "generate": {
-      "dependsOn": ["//#ensure-prisma-engines"],
+      "dependsOn": ["@shepherdjerred/root-scripts#ensure-prisma-engines"],
       // Like build: generate feeds dependents' hashes and no generator reads
       // a README, a test file, agent guidance, the CI test manifest or the
       // lint configuration (Oxlint, and ESLint where it remains).
@@ -232,10 +232,6 @@
     // Inputs are scoped so each check only re-runs when files it actually
     // reads change. Explicit input globs hash gitignored files too, so the
     // big generated dirs are negated wherever a broad glob is needed.
-    "//#ensure-prisma-engines": {
-      "cache": false,
-      "inputs": ["bun.lock", "scripts/tools/ensure-prisma-engines.ts"]
-    },
     // Both scan `git ls-files` across the roots in
     // scripts/tools/quality-ratchet-files.ts, so no input list can describe
     // what they read: any tracked file can change a count. Hashing the whole

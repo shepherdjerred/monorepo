@@ -12,6 +12,12 @@ changes without inheriting unrelated release catalog and pin-state changes.
 The root scripts' own tests, lint and typecheck retain their complete inputs
 and dependency graph.
 
+Before code generation, Turbo runs this workspace's uncached
+`ensure-prisma-engines` task once. It uses the same repository lock as
+`bun run ensure-prisma-engines` at the root. The task hashes the engine
+helper and `bun.lock` so changes to unrelated root commands leave generator
+cache keys intact.
+
 ## Merge Train verification
 
 Woodpecker sets `CI_VERIFY_FAIL_FAST=1` for multi-member trains. On those
