@@ -16,14 +16,14 @@ import {
   type maintenanceMode,
 } from "#src/pipeline/maintenance.ts";
 import { pipelineComparison } from "#src/pipeline/merge/proposal.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
+import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import { performanceSteps } from "#src/pipeline/performance.ts";
 import { routeSteps } from "#src/pipeline/routing.ts";
 import { grantSccacheWebdav } from "#src/pipeline/sccache-webdav.ts";
 import { isWorkEvent, selectSteps } from "#src/pipeline/select.ts";
 import { cacheSourceSteps } from "#src/pipeline/source-cache.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
-import { mainPushResources, verifyResourceTier } from "#src/pipeline/tiers.ts";
+import { verifyResourceTier } from "#src/pipeline/tiers.ts";
 import { signRemoteCacheSteps } from "#src/pipeline/turbo-cache.ts";
 import { isExtendedRequest } from "#src/pipeline/extended.ts";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
@@ -151,6 +151,25 @@ export async function maintenancePipelineResponse(
       await eligibleMaintenanceSteps(images, kind, target, verifiedMain),
     ),
   });
+}
+
+/**
+ * Main pushes usually reuse the train's cache. Across 81 pushes the median
+ * lifetime average was 2.5 CPU and p90 was 4.2, versus 6.9 and 9.7 on trains.
+ * Keep room for a cold graph, including all hard limits and tmpfs headroom.
+ * Primary and Apps averaged a median 1.9 and 1.3 CPU. Media stays at 3.
+ */
+function mainPushResources({
+  key,
+  resources,
+}: Pick<CiStep, "key" | "resources">): ResourceTier {
+  if (key === "verify") {
+    return { ...resources, cpuRequest: "5", memoryRequest: "16Gi" };
+  }
+  if (key === "playwright-e2e" || key === "playwright-apps-e2e") {
+    return { ...resources, cpuRequest: "2500m" };
+  }
+  return resources;
 }
 
 export async function resolveSelectedPipelineSteps(
