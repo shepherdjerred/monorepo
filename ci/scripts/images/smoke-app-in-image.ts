@@ -33,7 +33,7 @@ async function runShell(
 }
 
 const discordAuthPattern =
-  "TokenInvalid|401|Unauthorized|Invalid token|An invalid token was provided";
+  "TokenInvalid|401|Unauthorized|Invalid token|An invalid token was provided|code 4004";
 
 function backgroundProbeSmoke(
   packageDir: string,
