@@ -977,6 +977,10 @@ push arrives:
   `compare/<old>...<current>` confirms `status === "ahead"` (preventing
   out-of-order webhook reverse-cancellation) and an immediate re-read of the
   Woodpecker pipeline confirms it did not start publishing in the meantime.
+- Cleanup scans pending runs before running ones. It then reads the latest
+  25 pushes on the default branch across all states. If a push from the
+  preceding 120 seconds is still compiling or started between scans and
+  escaped review, cleanup repeats once after 20 seconds with the same checks.
 - Each run logs a structured `superseded-main` JSON summary (`currentPipeline`,
   `canceledPipelines`, `keptPipelines`); cleanup errors log a warning and never
   fail pipeline generation.

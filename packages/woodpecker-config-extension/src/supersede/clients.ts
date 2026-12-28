@@ -116,7 +116,9 @@ export async function listActiveCandidates(
   defaultBranch: string,
 ): Promise<ActiveMainSummary[]> {
   const candidates = new Map<number, ActiveMainSummary>();
-  for (const status of ["running", "pending"]) {
+  // Scan in lifecycle order so a push that starts between reads is still
+  // visible. The map deduplicates a push that appears in both.
+  for (const status of ["pending", "running"]) {
     await collectCandidatesForStatus({
       api,
       prefix,
@@ -146,9 +148,10 @@ export async function loadActiveDetails(
   return details;
 }
 
-export async function hasRecentCreatedMainPush(input: {
+export async function hasUnseenRecentMainPush(input: {
   api: ReturnType<typeof createWoodpeckerClient>;
   prefix: string;
+  seen: ReadonlySet<number>;
   currentNumber: number;
   currentCreated: number | null | undefined;
   defaultBranch: string;
@@ -163,10 +166,11 @@ export async function hasRecentCreatedMainPush(input: {
     maxAgeSeconds,
   } = input;
   if (currentCreated === undefined || currentCreated === null) return false;
+  // A compiling push can start after both active scans. Read the most recent
+  // pushes across states once. This list only triggers the normal recheck.
   const query = new URLSearchParams({
     event: "push",
     branch: defaultBranch,
-    status: "created",
     perPage: "25",
     page: "1",
   });
@@ -180,7 +184,8 @@ export async function hasRecentCreatedMainPush(input: {
         entry.event === "push" &&
         entry.branch === defaultBranch &&
         entry.ref === `refs/heads/${defaultBranch}` &&
-        entry.status === "created" &&
+        !input.seen.has(entry.number) &&
+        ["created", "pending", "running"].includes(entry.status) &&
         entry.created !== undefined &&
         entry.created !== null &&
         currentCreated >= entry.created &&
