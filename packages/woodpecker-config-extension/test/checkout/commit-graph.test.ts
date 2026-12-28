@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "#src/checkout/git.ts";
 import { GOLDEN_MARKER } from "#src/checkout/golden.ts";
-import { checkoutSource, objectBytes } from "#src/checkout/snapshot.ts";
+import { checkoutSource } from "#src/checkout/snapshot.ts";
+import { objectBytes } from "#src/checkout/restore.ts";
 import { goldenHistoryCommands } from "#src/pipeline/git-history.ts";
 const { join } = path;
 

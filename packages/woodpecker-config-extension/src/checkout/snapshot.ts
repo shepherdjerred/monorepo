@@ -1,5 +1,4 @@
 import {
-  cp,
   lstat,
   mkdir,
   readdir,
@@ -9,7 +8,9 @@ import {
   utimes,
 } from "node:fs/promises";
 import nodePath from "node:path";
-import { cloneTree as cloneDirectoryTree } from "./clone-tree.ts";
+import { cloneTree } from "./clone-tree.ts";
+import { dropCommitGraph, objectBytes, restoreObjects } from "./restore.ts";
+import { useCompactGolden } from "./use-compact-golden.ts";
 import { CommitSchema, SnapshotSchema, git, verifyObjects } from "./git.ts";
 import {
   clearWorkspace,
@@ -29,29 +30,6 @@ import {
 } from "./admission.ts";
 const { join } = nodePath;
 
-/** No symlinks, config, hooks, credentials, or external object references. */
-export async function objectBytes(directory: string): Promise<number> {
-  let bytes = 0;
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isSymbolicLink())
-      throw new Error("Source object cache contains a symlink");
-    if (entry.name === "alternates" || entry.name === "http-alternates")
-      throw new Error("Source object cache contains an external reference");
-    if (entry.isDirectory()) bytes += await objectBytes(path);
-    else if (entry.isFile()) {
-      const info = await stat(path);
-      bytes += info.size;
-    } else
-      throw new Error("Source object cache contains an unexpected file type");
-  }
-  return bytes;
-}
-
-export function cloneTree(source: string, destination: string): Promise<void> {
-  return cloneDirectoryTree(source, destination);
-}
-
 async function optionalDirectory(path: string): Promise<boolean> {
   try {
     const info = await lstat(path);
@@ -69,10 +47,13 @@ export type CheckoutInput = {
   readonly workspace: string;
   readonly repository: string;
   readonly commit: string;
-  /** The caller holds a shared GC lock, plus an exclusive commit lock on misses. */
+  /** The caller holds a shared GC lock and takes a commit lock for publication. */
   readonly cache: string;
+  /** Without a writer lock, a shared cache may only serve an existing snapshot. */
+  readonly readOnlyCache?: boolean;
   readonly seedCache?: string;
   readonly incremental?: boolean;
+  readonly compact?: boolean;
   readonly gradle?: { root: string; image: string };
   readonly prepared?: {
     root: string;
@@ -86,84 +67,6 @@ export type CheckoutInput = {
   /** Frees the caller's commit lock once this miss will not publish. */
   readonly releaseCommitLock?: () => void;
 };
-
-async function shallowLines(path: string): Promise<string[]> {
-  const file = Bun.file(path);
-  if (!(await file.exists())) return [];
-  const text = await file.text();
-  return text.split("\n").filter((line) => line !== "");
-}
-
-/**
- * Adds a snapshot's shallow boundaries to the workspace's own. A golden clone
- * keeps its commit's objects, whose boundary must stay recorded or integrity
- * checks would read the missing ancestors as damage. Written by rename: the
- * existing file may belong to another user.
- */
-async function mergeShallow(source: string, destination: string) {
-  const merged = [
-    ...new Set([
-      ...(await shallowLines(destination)),
-      ...(await shallowLines(source)),
-    ]),
-  ].toSorted();
-  const temporary = `${destination}.tmp-${crypto.randomUUID()}`;
-  await Bun.write(temporary, `${merged.join("\n")}\n`);
-  await rename(temporary, destination);
-}
-
-/**
- * Removes the commit graph from a checkout that is about to be shallow.
- *
- * Every checkout ends shallow, and Git neither writes nor reads a commit graph
- * in a shallow repository. The only reader left is `fsck`, through
- * `git commit-graph verify`, which compares each commit's graph parents with
- * the object database after the shallow file has cut them off. The golden
- * workspace holds full history and the graph `git gc` wrote for it, and a
- * snapshot published from one of its clones carried that graph. A shallow
- * boundary that names a commit the graph also lists, such as a golden commit an
- * earlier generation fetched at depth one or an ancestor of the golden, then
- * reads as "commit-graph parent list is too long". The graph is derived from the
- * objects, so the checkout loses nothing Git reads, and fsck still checks every
- * object.
- */
-async function dropCommitGraph(workspace: string): Promise<void> {
-  const info = join(workspace, ".git", "objects", "info");
-  await rm(join(info, "commit-graph"), { force: true });
-  await rm(join(info, "commit-graphs"), { recursive: true, force: true });
-}
-
-/** A seed is copied and checked before Git can advertise any of its objects. */
-async function restoreObjects(
-  snapshot: string,
-  workspace: string,
-  source: { repository: string; commit: string },
-  keepShallow = false,
-) {
-  const { repository, commit } = source;
-  const manifest = SnapshotSchema.parse(
-    await Bun.file(join(snapshot, "manifest.json")).json(),
-  );
-  if (manifest.commit !== commit || manifest.repository !== repository)
-    throw new Error("Source cache identity mismatch");
-  if ((await objectBytes(join(snapshot, "objects"))) !== manifest.objectBytes)
-    throw new Error("Source cache size mismatch");
-  await cloneTree(
-    join(snapshot, "objects"),
-    join(workspace, ".git", "objects"),
-  );
-  // Snapshots published before the checkout dropped the graph still carry one.
-  await dropCommitGraph(workspace);
-  await (keepShallow
-    ? mergeShallow(
-        join(snapshot, "shallow"),
-        join(workspace, ".git", "shallow"),
-      )
-    : cp(join(snapshot, "shallow"), join(workspace, ".git", "shallow")));
-  if ((await verifyObjects(workspace, commit)) !== manifest.tree)
-    throw new Error("Source cache tree mismatch");
-  return manifest;
-}
 
 async function latestSeed(
   parent: string,
@@ -287,6 +190,32 @@ async function publishSnapshot(
   await rename(temporary, snapshot);
 }
 
+/** Eager fetch and full integrity check for every store, including compact ones. */
+async function fetchExact(
+  workspace: string,
+  commit: string,
+  initialBytes: number,
+) {
+  const downloadStarted = performance.now();
+  await git(workspace, [
+    "fetch",
+    "--no-tags",
+    "--depth=1",
+    "--no-filter",
+    "origin",
+    `+${commit}:`,
+  ]);
+  const downloadMs = performance.now() - downloadStarted;
+  const tree = await verifyObjects(workspace, commit);
+  const storedBytes = await objectBytes(join(workspace, ".git", "objects"));
+  return {
+    tree,
+    downloadMs,
+    storedBytes,
+    fetchedBytes: Math.max(0, storedBytes - initialBytes),
+  };
+}
+
 /**
  * Fetch a missed commit and publish its snapshot if the claim's ceiling
  * admits it. The reservation is made before the fetch, sized like the largest
@@ -316,21 +245,12 @@ async function fetchSnapshot(
   });
   if (temporary === undefined) input.releaseCommitLock?.();
   try {
-    const downloadStarted = performance.now();
-    // Eager depth-one fetch: no tree:0 filter and no lazy checkout hydration.
-    await git(input.workspace, [
-      "fetch",
-      "--no-tags",
-      "--depth=1",
-      "--no-filter",
-      "origin",
-      `+${commit}:`,
-    ]);
-    const downloadMs = performance.now() - downloadStarted;
-    const tree = await verifyObjects(input.workspace, commit);
-    const storedBytes = await objectBytes(
-      join(input.workspace, ".git", "objects"),
+    const result = await fetchExact(
+      input.workspace,
+      commit,
+      target.initialBytes,
     );
+    const { storedBytes, tree } = result;
     if (
       temporary !== undefined &&
       !(await resizeReservation({
@@ -350,9 +270,7 @@ async function fetchSnapshot(
         objectBytes: storedBytes,
       });
     return {
-      tree,
-      downloadMs,
-      fetchedBytes: Math.max(0, storedBytes - target.initialBytes),
+      ...result,
       published: temporary !== undefined,
     };
   } catch (error) {
@@ -362,47 +280,104 @@ async function fetchSnapshot(
   }
 }
 
-export async function checkoutSource(input: CheckoutInput) {
-  const commit = CommitSchema.parse(input.commit);
+/** Keep the seed's shallow boundary private. No shared cache lookup or write. */
+async function fetchCompact(
+  input: CheckoutInput,
+  base: string,
+  commit: string,
+) {
+  input.releaseCommitLock?.();
+  await useCompactGolden(input.workspace, input.repository, base);
+  const { initialBytes } = await goldenObjects(input.workspace);
+  await git(input.workspace, ["update-ref", "--no-deref", "HEAD", base]);
+  // A detached HEAD alone is not a named negotiation tip.
+  await git(input.workspace, ["update-ref", "refs/heads/cache-seed", base]);
+  const result = await fetchExact(input.workspace, commit, initialBytes);
+  await git(input.workspace, ["update-ref", "-d", "refs/heads/cache-seed"]);
+  return result;
+}
+
+async function sourceObjects(
+  input: CheckoutInput,
+  commit: string,
+  golden: GoldenMarker | undefined,
+) {
+  if (input.compact === true && golden?.compact === true) {
+    const fetched = await fetchCompact(input, golden.commit, commit);
+    return {
+      ...fetched,
+      compact: true,
+      hit: false,
+      published: false,
+      seedSha: undefined,
+      snapshot: undefined,
+    };
+  }
   const key = new Bun.CryptoHasher("sha256")
     .update(input.repository)
     .digest("hex");
   const parent = join(input.cache, "v1", key);
   const snapshot = join(parent, commit);
-  const started = performance.now();
-  const golden = await prepareWorkspace(input);
   // A golden clone has full history and its graph; this checkout makes it
   // shallow, so neither the fetch nor a published snapshot may keep the graph.
   if (golden !== undefined) await dropCommitGraph(input.workspace);
-  // Private benchmark storage may live in .git, which must be initialized first.
-  await mkdir(parent, { recursive: true });
-  const hit = await optionalDirectory(snapshot);
-  let fetchedBytes = 0;
-  let downloadMs = 0;
-  let tree: string;
-  let seedSha: string | undefined;
-  let published = false;
-  if (hit) {
+  if (await optionalDirectory(snapshot)) {
     const restored = await restoreObjects(
       snapshot,
       input.workspace,
       { repository: input.repository, commit },
       golden !== undefined,
     );
-    tree = restored.tree;
-  } else {
-    const seeded =
-      golden === undefined
-        ? await seedObjects(input, parent, key, commit)
-        : await goldenObjects(input.workspace);
-    seedSha = seeded.seedSha;
-    ({ tree, downloadMs, fetchedBytes, published } = await fetchSnapshot(
-      input,
-      { parent, snapshot, commit, initialBytes: seeded.initialBytes },
-    ));
-    if (seedSha !== undefined)
-      await git(input.workspace, ["update-ref", "-d", "refs/heads/cache-seed"]);
+    return {
+      tree: restored.tree,
+      downloadMs: 0,
+      fetchedBytes: 0,
+      compact: false,
+      hit: true,
+      published: false,
+      seedSha: undefined,
+      snapshot,
+    };
   }
+  if (input.readOnlyCache === true)
+    throw new Error("Shared source cache miss without a writer lock");
+  // Private benchmark storage may live in .git, which must be initialized first.
+  await mkdir(parent, { recursive: true });
+  const { seedSha, initialBytes } =
+    golden === undefined
+      ? await seedObjects(input, parent, key, commit)
+      : await goldenObjects(input.workspace);
+  const fetched = await fetchSnapshot(input, {
+    parent,
+    snapshot,
+    commit,
+    initialBytes,
+  });
+  if (seedSha !== undefined)
+    await git(input.workspace, ["update-ref", "-d", "refs/heads/cache-seed"]);
+  return {
+    ...fetched,
+    compact: false,
+    hit: false,
+    seedSha,
+    snapshot: fetched.published ? snapshot : undefined,
+  };
+}
+
+export async function checkoutSource(input: CheckoutInput) {
+  const commit = CommitSchema.parse(input.commit);
+  const started = performance.now();
+  const golden = await prepareWorkspace(input);
+  const {
+    tree,
+    hit,
+    published,
+    compact,
+    downloadMs,
+    fetchedBytes,
+    seedSha,
+    snapshot,
+  } = await sourceObjects(input, commit, golden);
   const materializeStarted = performance.now();
   const prepared =
     input.prepared === undefined
@@ -434,7 +409,7 @@ export async function checkoutSource(input: CheckoutInput) {
   if ((await git(input.workspace, ["rev-parse", "HEAD"])) !== commit)
     throw new Error("Materialized checkout head mismatch");
   if (golden !== undefined) await rm(join(input.workspace, GOLDEN_MARKER));
-  if (hit || published) {
+  if (snapshot !== undefined) {
     const now = new Date();
     await utimes(snapshot, now, now);
   }
@@ -443,10 +418,11 @@ export async function checkoutSource(input: CheckoutInput) {
     sourceSha: commit,
     tree,
     cache: hit ? "hit" : "miss",
-    // False on a miss means the claim's ceiling refused the snapshot.
+    // Compact checkouts never publish. Other misses may exceed the claim ceiling.
     published,
     seedSha: seedSha ?? null,
     goldenSha: golden?.commit ?? null,
+    compact,
     prepared,
     gradle,
     // Stored Git object bytes, not estimated TCP/TLS wire bytes.

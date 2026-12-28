@@ -6,6 +6,7 @@ import {
   SOURCE_CACHE_CONTROL_PATH,
   SOURCE_CACHE_PREPARATION_IMAGE,
   ORDINARY_CLONE_IMAGE,
+  cloneEnvironment,
 } from "#src/pipeline/source-cache.ts";
 import { CHECKOUT_TIER, LIGHT_TIER } from "#src/pipeline/tiers.ts";
 import type {
@@ -96,22 +97,6 @@ const POD_BRANCH_ANNOTATION = "ci.sjer.red/branch";
 const POD_PIPELINE_URL_ANNOTATION = "ci.sjer.red/pipeline-url";
 
 type SourceCache = NonNullable<CiStep["sourceCache"]>;
-function cloneEnvironment(cache: SourceCache) {
-  return {
-    CI_SOURCE_CACHE_COLD: String(cache.cold === true),
-    CI_SOURCE_CACHE_TIER: cache.tier,
-    CI_SOURCE_INCREMENTAL: String(cache.incremental === true),
-    ...(cache.gradle === undefined
-      ? {}
-      : { CI_GRADLE_SEED_IMAGE: cache.gradle.image }),
-    ...(cache.prepared === undefined
-      ? {}
-      : {
-          CI_PREPARED_PROFILE: cache.prepared.profile,
-          CI_PREPARED_IMAGE: cache.prepared.image,
-        }),
-  };
-}
 function seedLock(cache: SourceCache) {
   return cache.prepared === undefined && cache.gradle === undefined
     ? ""

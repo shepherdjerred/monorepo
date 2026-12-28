@@ -19,18 +19,22 @@ const releaseCommitLock = commitLockRelease(
 const tier = SourceCacheTierSchema.parse(
   Bun.env["CI_SOURCE_CACHE_TIER"] ?? "proposal",
 );
+const cold = Bun.env["CI_SOURCE_CACHE_COLD"] === "true";
 const result = await checkoutSource({
-  cache:
-    Bun.env["CI_SOURCE_CACHE_COLD"] === "true"
-      ? path.join(process.cwd(), ".git", "ci-cold-source-cache")
-      : cache,
-  ...(Bun.env["CI_SOURCE_CACHE_COLD"] === "true" ? { seedCache: cache } : {}),
+  cache: cold
+    ? path.join(process.cwd(), ".git", "ci-cold-source-cache")
+    : cache,
+  ...(cold ? { seedCache: cache } : {}),
+  readOnlyCache: !cold && releaseCommitLock === undefined,
   commit,
   tier,
   ...(releaseCommitLock === undefined ? {} : { releaseCommitLock }),
   workspace: process.cwd(),
   repository: "https://github.com/shepherdjerred/monorepo.git",
   incremental: Bun.env["CI_SOURCE_INCREMENTAL"] === "true",
+  compact:
+    z.enum(["true", "false"]).optional().parse(Bun.env["CI_SOURCE_COMPACT"]) ===
+    "true",
   ...(Bun.env["CI_GRADLE_SEED_IMAGE"] === undefined
     ? {}
     : {
