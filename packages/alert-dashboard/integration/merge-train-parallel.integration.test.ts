@@ -6,7 +6,7 @@ import {
 import { woodpeckerPipelineLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import { expect, test } from "vitest";
 import {
-  MERGE_BASE_PATH as base,
+  MERGE_BASE_PATH,
   MERGE_OPERATOR_HEADERS as operator,
 } from "./merge-fixture.ts";
 import {
@@ -22,9 +22,12 @@ import {
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
 async function activity(fx: Fixture, batchId: string) {
-  const response = await fx.app.request(`${base}/activity?batch=${batchId}`, {
-    headers: operator,
-  });
+  const response = await fx.app.request(
+    `${MERGE_BASE_PATH}/activity?batch=${batchId}`,
+    {
+      headers: operator,
+    },
+  );
   expect(response.status).toBe(200);
   return MergeActivitySchema.parse(await response.json());
 }
@@ -136,12 +139,15 @@ test("both halves of a split verify at once when two trains are allowed, and one
 test("activity keeps a stale pass with its original attempt and records a landing hold and main proof separately", async () => {
   await using fx = await setup({ maxParallelTrains: 2 });
   await queueForTrain(fx, [311, 312]);
-  const path = base + "/activity?batch=MB-1";
+  const path = MERGE_BASE_PATH + "/activity?batch=MB-1";
   const denied = await fx.app.request(path);
   expect(denied.status).toBe(403);
-  const invalid = await fx.app.request(base + "/activity?batch=bad", {
-    headers: operator,
-  });
+  const invalid = await fx.app.request(
+    MERGE_BASE_PATH + "/activity?batch=bad",
+    {
+      headers: operator,
+    },
+  );
   expect(invalid.status).toBe(400);
   await assembled(fx, await claim(fx, "MT-1", "assemble"));
   const capable = async (kind: MergeTrainWork["kind"]) => {
