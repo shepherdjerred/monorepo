@@ -530,9 +530,12 @@ describe("selected lane contracts", () => {
       images: IMAGES,
       changedBase: "x",
     }).find((candidate) => candidate.key === "semgrep");
-    expect(semgrep?.commands[1]).toBe(
+    expect(semgrep?.commands.slice(1, 5)).toEqual([
+      "git config gc.auto 0",
+      "git config maintenance.auto false",
       'git fetch --no-tags --depth=100 origin "$(git rev-parse HEAD)" +main:refs/remotes/origin/main',
-    );
+      "if ! base=$(git merge-base origin/main HEAD); then",
+    ]);
     // A filtered fetch would make the golden-clone workspace a partial clone
     // and rewrite its whole checkout into a new pack.
     expect(semgrep?.commands.join("\n")).not.toContain("--filter");

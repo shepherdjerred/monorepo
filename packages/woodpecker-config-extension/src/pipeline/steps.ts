@@ -3,7 +3,6 @@ import {
   stackBaseCommands,
   type StackVerification,
 } from "#src/pipeline/merge/stack.ts";
-import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
 import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import {
   BUN_CACHE,
@@ -50,6 +49,7 @@ import { GRADLE_BUILD_CACHE_ENVIRONMENT } from "#src/pipeline/gradle-build-cache
 import { SCCACHE_WEBDAV_ENVIRONMENT } from "#src/pipeline/sccache-webdav.ts";
 import {
   GIT_MAINTENANCE_OFF,
+  mergeTrainBaseCommands,
   SHALLOW_HISTORY_DEPTH,
 } from "#src/pipeline/git-history.ts";
 
@@ -108,7 +108,7 @@ export function verifyCommands(options: {
             : stackBaseCommands(options.stack)),
           "fi",
         ]
-      : mergeTrainBaseCommands(options.mergeTrainBase)),
+      : mergeTrainBaseCommands(options.mergeTrainBase, "members")),
     // CI_CHANGED_BASE is empty before the first green main build. Keep the
     // full Turbo build, but compare coverage with a real predecessor instead
     // of the just-fetched origin/main, which may already equal HEAD.

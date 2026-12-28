@@ -311,13 +311,20 @@ objects from the rest of the repository during garbage collection. It
 checks the full repository again before publishing. The golden marker
 records the pack and its shallow boundaries.
 
-On a trusted Merge Train, `verify` takes that pack by rename in its private
-clone and retains the named main ref for negotiation. The exact checkout
-still runs strict full object verification, and the build still refreshes
-main, fetches the train parent and asserts its SHA. This checkout never
-publishes a shared source snapshot. Older goldens without a train pack use
-full history. The attribution step, `train-gates`, uses full history to
-find where each branch diverged.
+On a trusted Merge Train, verification, attribution, the release rehearsal,
+Semgrep, OpenTofu validation and the Apps and Media browser checks take
+the recent pack by rename in their private clones. Each retains the named
+main ref for negotiation and runs strict full object verification.
+The primary browser workflow needs older page history and keeps the full
+checkout. Older goldens without a train pack also keep full history.
+
+`verify` and `train-gates` fetch the train with the same history depth as
+main and check its exact parent. A two-commit fetch would make that parent
+a shallow boundary again and hide the common ancestors of member branches.
+Both jobs can deepen for older members. The browser checks compare the
+train directly with its parent. Semgrep disables automatic repacking before
+fetching either history and still requires a merge base. Recent checkouts
+never publish a shared source snapshot.
 
 The NVMe publisher also builds a self-contained depth-one store in
 `.git/ci-compact` from the same verified local commit. After checking the
@@ -333,8 +340,17 @@ full object check and verifies the requested commit and tree. The checkout
 diagnostic reports `compact: true`, the fetched bytes and timings. These
 jobs trade an extra fetch on a cache hit for checking fewer objects, and
 neither wait for a shared snapshot writer nor read or publish its objects.
-Other jobs keep the full checkout. A damaged marked store
-fails checkout.
+A damaged marked store fails checkout.
+
+On trusted default branch pushes, Apps and Media browser tests and the
+independent site builds use the recent pack. Their selectors still prove
+that each comparison commit is an ancestor and fetch more history when
+needed. Catalog reconciliation, the SQLite check, the resume, npm and
+OpenTofu archives and Delivery registration use the current tree. They
+depend on the exact files and pipeline identity. The primary browser
+workflow, Scout archives and verification keep their existing checkout
+because wiki and Scout pages can include dates from Git history.
+Manual runs keep their existing checkout too.
 
 The golden's own `git gc` writes a commit graph of its complete history. Every
 checkout leaves its clone shallow, and Git neither writes nor reads a commit

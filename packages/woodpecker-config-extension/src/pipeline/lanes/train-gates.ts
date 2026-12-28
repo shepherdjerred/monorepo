@@ -2,10 +2,10 @@ import type { CiImages } from "#src/images.ts";
 import { BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE } from "#src/pipeline/cache.ts";
 import {
   GIT_MAINTENANCE_OFF,
+  mergeTrainBaseCommands,
   SHALLOW_HISTORY_DEPTH,
 } from "#src/pipeline/git-history.ts";
 import { GITHUB_DOWNLOAD } from "#src/pipeline/lanes/tofu.ts";
-import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { MEDIUM_TIER } from "#src/pipeline/tiers.ts";
 import {
@@ -31,7 +31,7 @@ export function trainGatesStep(images: CiImages, baseSha: string): CiStep {
       ...GIT_MAINTENANCE_OFF,
       `git fetch --no-tags --depth=${depth} origin "$CI_REPO_DEFAULT_BRANCH"`,
       'git update-ref "refs/remotes/origin/$CI_REPO_DEFAULT_BRANCH" FETCH_HEAD',
-      ...mergeTrainBaseCommands(baseSha),
+      ...mergeTrainBaseCommands(baseSha, "members"),
       // `verify` writes the same entries; this step only reads them.
       'export TURBO_CACHE="remote:r"',
       "bun --no-install scripts/ci/train-gates/index.ts",

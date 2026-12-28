@@ -1,7 +1,5 @@
 import type { Pipeline } from "#src/schemas.ts";
 
-const SHA_RE = /^[a-f0-9]{40}$/u;
-
 export const MERGE_TRAIN_BRANCH_PREFIX = "merge-train/";
 export const MERGE_TRAIN_STAGING_PREFIX = "merge-train-staging/";
 export const MERGE_TRAIN_BRANCH_RE =
@@ -45,19 +43,4 @@ export function isMergeTrainStagingRef(
     pipeline.branch.startsWith(MERGE_TRAIN_STAGING_PREFIX) ||
     pipeline.ref.startsWith(`refs/heads/${MERGE_TRAIN_STAGING_PREFIX}`)
   );
-}
-
-/**
- * Unshallow the merge-train commit by one parent so `baseSha` is an ancestor
- * of `HEAD` inside shallow source-cache checkouts, and assert the parent SHA.
- */
-export function mergeTrainBaseCommands(baseSha: string): string[] {
-  if (!SHA_RE.test(baseSha)) {
-    throw new Error("Invalid merge-train base SHA");
-  }
-  return [
-    'git fetch --no-tags --depth=2 origin "$CI_COMMIT_SHA"',
-    `test "$(git rev-parse HEAD^)" = ${baseSha}`,
-    `export CI_CHANGED_BASE=${baseSha}`,
-  ];
 }

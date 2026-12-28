@@ -110,12 +110,14 @@ function historyScript(): string {
     (step) => step.key === "semgrep",
   );
   if (semgrep === undefined) throw new Error("semgrep step missing");
-  const start = semgrep.commands.findIndex((command) =>
+  const start = semgrep.commands.indexOf("git config gc.auto 0");
+  const fetch = semgrep.commands.findIndex((command) =>
     command.includes("git fetch"),
   );
   const end = semgrep.commands.indexOf("set +e");
   expect(start).toBeGreaterThan(0);
-  expect(end).toBeGreaterThan(start);
+  expect(fetch).toBeGreaterThan(start);
+  expect(end).toBeGreaterThan(fetch);
   return [
     ...semgrep.commands.slice(start, end),
     String.raw`printf "%s\n" "$base"`,
@@ -213,4 +215,10 @@ test("semgrep's history fetch succeeds when the golden is more than the fetch de
   });
 
   expect(runHistory(workspace)).toBe(golden);
+  expect(mustGit(["config", "--local", "--get", "gc.auto"], workspace)).toBe(
+    "0",
+  );
+  expect(
+    mustGit(["config", "--local", "--get", "maintenance.auto"], workspace),
+  ).toBe("false");
 }, 60_000);

@@ -9,7 +9,7 @@ import {
   parseTrainCommitTrailers,
 } from "#src/merge-train.ts";
 import { DISABLED_PERFORMANCE } from "#src/performance-config.ts";
-import { mergeTrainBaseCommands } from "#src/pipeline/merge/train-ref.ts";
+import { mergeTrainBaseCommands } from "#src/pipeline/git-history.ts";
 import { PipelineSchema } from "#src/schemas.ts";
 import fixture from "#test-fixtures/woodpecker-v3.18.1-config-request.json" with { type: "json" };
 import { TEST_IMAGES } from "#test-identity";
@@ -387,9 +387,19 @@ describe("merge-train protocol and trailer validation", () => {
         trainMessage({ extraLine: "Signed-off-by: attacker" }),
       ),
     ).toThrow("Unexpected trailer");
-    expect(() => mergeTrainBaseCommands("not-a-sha")).toThrow("Invalid");
+    expect(() => mergeTrainBaseCommands("not-a-sha", "members")).toThrow(
+      "Invalid",
+    );
   });
 });
+
+async function signedTrainConfigs(
+  app: ReturnType<typeof createTrainApp>["app"],
+) {
+  const response = await app.request(await signedRequest());
+  expect(response.status).toBe(200);
+  return ConfigResponseSchema.parse(await response.json()).configs;
+}
 
 function workflowData(
   configs: readonly { readonly name: string; readonly data: string }[],
@@ -458,6 +468,11 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(verify).toContain("TURBO_TEAM: monorepo");
     expect(verify).toContain("GRADLE_BUILD_CACHE_USERNAME: ci-main");
     expect(verify).toContain("woodpecker-source-main:/woodpecker/source-cache");
+    for (const name of ["verify", "train-gates", "pr-dryrun", "semgrep"]) {
+      expect(workflowData(configs, name), name).toContain(
+        "CI_SOURCE_COMPACT: train",
+      );
+    }
     expectRoutedLabels(verify, "main", "ci-main", "verify");
     expect(workflowData(configs, "train-gates")).toContain(
       "scripts/ci/train-gates/index.ts",
@@ -523,9 +538,7 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     for (const mode of ["truncated", "diverged"] as const) {
       const github = createGitHubMock({ changedFiles: mode });
       const { app } = createTrainApp(github);
-      const response = await app.request(await signedRequest());
-      expect(response.status).toBe(200);
-      const { configs } = ConfigResponseSchema.parse(await response.json());
+      const configs = await signedTrainConfigs(app);
       const names = configs.map((entry) => entry.name);
       expect(names).toContain(".woodpecker/verify.yaml");
       expect(names).toContain(".woodpecker/playwright-e2e.yaml");
@@ -589,10 +602,8 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     const github = createGitHubMock({
       changedFiles: ["ci/ci-playwright/DIGEST", "ci/ci-playwright/STATE.json"],
     });
-    const { app } = createTrainApp(github);
-    const response = await app.request(await signedRequest());
-    expect(response.status).toBe(200);
-    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const { app } = createTrainApp(github, { sourceCache: true });
+    const configs = await signedTrainConfigs(app);
     const complete = workflowData(configs, "ci-complete");
     for (const [key, partition] of [
       ["playwright-e2e", "primary"],
@@ -603,6 +614,9 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
       expect(workflow, key).toContain(`--partition ${partition}`);
       expect(workflow, key).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
       expect(complete, key).toContain(`ci/woodpecker/push/${key}`);
+      expect(workflow?.includes("CI_SOURCE_COMPACT: train"), key).toBe(
+        partition !== "primary",
+      );
     }
   });
 });
@@ -738,9 +752,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
         ],
       }),
     );
-    const response = await app.request(await signedRequest());
-    expect(response.status).toBe(200);
-    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const configs = await signedTrainConfigs(app);
     expect(workflowData(configs, "verify")).toContain(
       "TURBO_TEAM: monorepo-pull-request",
     );
@@ -758,9 +770,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
       ],
     });
     const { app } = createTrainApp(unapproved, { sourceCache: true });
-    const response = await app.request(await signedRequest());
-    expect(response.status).toBe(200);
-    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const configs = await signedTrainConfigs(app);
     expect(configs.map((entry) => entry.name)).not.toContain(
       ".woodpecker/ci-complete.yaml",
     );
@@ -817,9 +827,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
         ],
       });
       const { app } = createTrainApp(github, { sourceCache: true });
-      const response = await app.request(await signedRequest());
-      expect(response.status).toBe(200);
-      const { configs } = ConfigResponseSchema.parse(await response.json());
+      const configs = await signedTrainConfigs(app);
       const verify = configs.find(
         (entry) => entry.name === ".woodpecker/verify.yaml",
       );
@@ -834,6 +842,9 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
         "woodpecker-source-pr:/woodpecker/source-cache",
       );
       expect(verify?.data).not.toContain("woodpecker-source-main");
+      expect(
+        configs.some(({ data }) => data.includes("CI_SOURCE_COMPACT: train")),
+      ).toBe(false);
       expect(configs.map((entry) => entry.name)).toContain(
         ".woodpecker/ci-complete.yaml",
       );

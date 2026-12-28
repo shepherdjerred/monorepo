@@ -254,7 +254,7 @@ test("a train never silently replaces an absent marked pack", async () => {
   ).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-test("only trusted train verification requests recent history", () => {
+test("trusted trains request recent history only for checks with bounded history or deepening", () => {
   const steps = [
     ...testPipelineSteps(),
     trainGatesStep(TEST_IMAGES, TEST_IDENTITY.commit),
@@ -267,6 +267,15 @@ test("only trusted train verification requests recent history", () => {
     credentialless: false,
   };
   const train = cacheSourceSteps(steps, { ...options, mergeTrain: true });
+  const recent = [
+    "playwright-apps-e2e",
+    "playwright-media-e2e",
+    "pr-dryrun",
+    "semgrep",
+    "tofu-validate",
+    "train-gates",
+    "verify",
+  ];
   const isolated = cacheSourceSteps(steps, {
     ...options,
     mergeTrain: true,
@@ -278,8 +287,9 @@ test("only trusted train verification requests recent history", () => {
   expect(
     train
       .filter((step) => step.sourceCache?.compact === "train")
-      .map((step) => step.key),
-  ).toEqual(["verify"]);
+      .map((step) => step.key)
+      .sort(),
+  ).toEqual(recent);
   const compactKeys = train
     .filter((step) => step.sourceCache?.compact === true)
     .map((step) => step.key)
@@ -293,13 +303,7 @@ test("only trusted train verification requests recent history", () => {
     "scout-design-audit-public",
     "trivy",
   ]);
-  for (const key of [
-    "verify",
-    "train-gates",
-    "semgrep",
-    "pr-dryrun",
-    "trivy",
-  ]) {
+  for (const key of [...recent, "playwright-e2e", "trivy"]) {
     const step = train.find((candidate) => candidate.key === key);
     if (step === undefined) throw new Error(`Missing ${key} fixture`);
     const workflow = z
@@ -314,12 +318,16 @@ test("only trusted train verification requests recent history", () => {
       .parse(parse(emitWorkflow(step, TEST_IDENTITY)));
     const clone = workflow.clone.find((child) => child.name === "clone");
     expect(clone?.environment?.["CI_SOURCE_COMPACT"]).toBe(
-      key === "verify" ? "train" : String(key === "trivy"),
+      recent.includes(key) ? "train" : String(key === "trivy"),
     );
   }
   for (const override of [
     {},
     { main: true },
+    { main: true, mainPush: true, trustDomain: "pull-request" as const },
+    { main: true, mainPush: true, credentialless: true },
+    { main: true, mainPush: true, enabled: false },
+    { main: false, mainPush: true },
     { mergeTrain: true, credentialless: true },
     { mergeTrain: true, enabled: false },
   ]) {

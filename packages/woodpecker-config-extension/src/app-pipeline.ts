@@ -84,6 +84,11 @@ export async function pipelineEmitter(
             credentialless,
             trustDomain,
             main,
+            mainPush:
+              main &&
+              context.event === "push" &&
+              !context.maintenance &&
+              !context.extended,
             mergeTrain: access.mergeTrain !== undefined,
             image: options.trustedGateImage,
           }),
