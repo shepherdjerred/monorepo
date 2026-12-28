@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { lintAstroFiles, type LintAstroResult } from "./astro-lint.js";
 import {
   spawnOxlintProcess,
-  type SpawnOxlintMode,
+  type SpawnOxlintOptions,
   type SpawnOxlintResult,
 } from "./astro-shadow.js";
 import type { LintDiagnostic } from "./suppressions.js";
@@ -135,14 +135,8 @@ function parseNativeWarningCount(output: string): number {
   return Number.isNaN(count) ? 0 : count;
 }
 
-function spawnOxlint(
-  oxlintJsBin: string,
-  oxlintConfigBinDir: string,
-  args: readonly string[],
-  cwd: string,
-  mode: SpawnOxlintMode,
-): Promise<SpawnOxlintResult> {
-  return spawnOxlintProcess(oxlintJsBin, oxlintConfigBinDir, args, cwd, mode);
+function spawnOxlint(options: SpawnOxlintOptions): Promise<SpawnOxlintResult> {
+  return spawnOxlintProcess(options);
 }
 
 function formatDiagnostics(diagnostics: readonly LintDiagnostic[]): string {
@@ -165,13 +159,13 @@ async function main(): Promise<void> {
     parsed.runAstroCheck;
 
   // Spawn Oxlint immediately before any local file scans or lazy TypeScript load.
-  const oxlintPromise = spawnOxlint(
+  const oxlintPromise = spawnOxlint({
     oxlintJsBin,
     oxlintConfigBinDir,
-    parsed.oxlintArgs,
+    args: parsed.oxlintArgs,
     cwd,
-    needsCombinedWarningCount ? "tee" : "inherit",
-  );
+    mode: needsCombinedWarningCount ? "tee" : "inherit",
+  });
 
   // Run full type-aware `.astro` linting in parallel whenever `.astro` files exist in targets.
   const astroPromise: Promise<LintAstroResult> = parsed.runAstroCheck

@@ -20,6 +20,14 @@ export type SpawnOxlintResult = {
 
 export type SpawnOxlintMode = "inherit" | "capture" | "tee";
 
+export type SpawnOxlintOptions = {
+  oxlintJsBin: string;
+  oxlintConfigBinDir: string;
+  args: readonly string[];
+  cwd: string;
+  mode: SpawnOxlintMode;
+};
+
 function resolveTsgolintBinary(): string {
   const tsgolintRequire = createRequire(
     localRequire.resolve("oxlint-tsgolint/package.json"),
@@ -31,12 +39,9 @@ function resolveTsgolintBinary(): string {
 }
 
 export function spawnOxlintProcess(
-  oxlintJsBin: string,
-  oxlintConfigBinDir: string,
-  args: readonly string[],
-  cwd: string,
-  mode: SpawnOxlintMode,
+  options: SpawnOxlintOptions,
 ): Promise<SpawnOxlintResult> {
+  const { oxlintJsBin, oxlintConfigBinDir, args, cwd, mode } = options;
   return new Promise((resolve, reject) => {
     const currentPath = process.env["PATH"] ?? "";
     const env = {

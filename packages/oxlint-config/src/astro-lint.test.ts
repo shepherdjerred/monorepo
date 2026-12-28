@@ -158,13 +158,13 @@ describe("Oxlint backend selection", () => {
         "print-backend.cjs":
           "process.stdout.write(process.env.OXLINT_TSGOLINT_PATH ?? '');",
       });
-      const result = await spawnOxlintProcess(
-        path.join(dir, "print-backend.cjs"),
+      const result = await spawnOxlintProcess({
+        oxlintJsBin: path.join(dir, "print-backend.cjs"),
         oxlintConfigBinDir,
-        [],
-        dir,
-        "capture",
-      );
+        args: [],
+        cwd: dir,
+        mode: "capture",
+      });
 
       expect(result.exitCode).toBe(0);
       if (override === undefined) {

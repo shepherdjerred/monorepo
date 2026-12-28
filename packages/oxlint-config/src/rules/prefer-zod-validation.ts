@@ -72,25 +72,21 @@ function isStaticMemberAccess(node: TSESTree.MemberExpression): boolean {
 function getRootName(subject: TSESTree.Node): string | null {
   let current = subject;
   for (;;) {
-    switch (current.type) {
-      case AST_NODE_TYPES.Identifier: {
-        return current.name;
-      }
-      case AST_NODE_TYPES.ChainExpression:
-      case AST_NODE_TYPES.TSNonNullExpression: {
-        current = current.expression;
-        break;
-      }
-      case AST_NODE_TYPES.MemberExpression: {
-        if (!isStaticMemberAccess(current)) {
-          return null;
-        }
-        current = current.object;
-        break;
-      }
-      default: {
+    if (current.type === AST_NODE_TYPES.Identifier) {
+      return current.name;
+    }
+    if (
+      current.type === AST_NODE_TYPES.ChainExpression ||
+      current.type === AST_NODE_TYPES.TSNonNullExpression
+    ) {
+      current = current.expression;
+    } else if (current.type === AST_NODE_TYPES.MemberExpression) {
+      if (!isStaticMemberAccess(current)) {
         return null;
       }
+      current = current.object;
+    } else {
+      return null;
     }
   }
 }

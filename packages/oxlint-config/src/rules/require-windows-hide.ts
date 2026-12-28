@@ -201,10 +201,7 @@ export const requireWindowsHide = createRule({
             if (CHILD_PROCESS_FUNCTIONS.has(imported)) {
               cpNamed.set(specifier.local.name, imported);
             }
-          } else if (
-            specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier ||
-            specifier.type === AST_NODE_TYPES.ImportDefaultSpecifier
-          ) {
+          } else {
             cpNamespaces.add(specifier.local.name);
           }
         }

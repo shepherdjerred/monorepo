@@ -128,14 +128,7 @@ export const noReExports = createRule({
 
         // Check if any exported identifiers are imported but not locally declared
         for (const specifier of node.specifiers) {
-          // ExportSpecifier is the only type for specifiers in ExportNamedDeclaration without source
-          const exportSpecifier = specifier as TSESTree.ExportSpecifier;
-
-          // ExportSpecifier.local is always an Identifier (type narrowing)
-          if (exportSpecifier.local.type !== "Identifier") {
-            continue;
-          }
-          const localName = exportSpecifier.local.name;
+          const localName = specifier.local.name;
 
           // Flag if it's imported but not locally declared (i.e., it's a re-export)
           if (
@@ -143,7 +136,7 @@ export const noReExports = createRule({
             !localDeclarations.has(localName)
           ) {
             context.report({
-              node: exportSpecifier,
+              node: specifier,
               messageId: "noReExportImported",
             });
           }
