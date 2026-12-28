@@ -75,6 +75,9 @@
       "runtimeReason": "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
       "args": [
         "src/workflows/media/",
+        "src/workflows/ha/",
+        "src/workflows/maintenance/",
+        "src/workflows/photon/",
         "--exclude",
         "src/workflows/media/retention.test.ts"
       ]
@@ -109,6 +112,12 @@
         "src/workflows",
         "--exclude",
         "src/workflows/media/**",
+        "--exclude",
+        "src/workflows/ha/**",
+        "--exclude",
+        "src/workflows/maintenance/**",
+        "--exclude",
+        "src/workflows/photon/**",
         "--exclude",
         "src/workflows/delivery/**",
         "--exclude",

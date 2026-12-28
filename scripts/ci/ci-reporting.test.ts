@@ -620,9 +620,8 @@ describe("CI reporting manifest", () => {
         args: [...HOMELAB_VITEST_ARGS],
       },
     ]);
-    // Pre-bundled parallel Temporal workflow suites run in the ci tier on
-    // affected PRs and main across three balanced parallel groups; only the
-    // two real-time sleep media retention suites stay in extended tier.
+    // The three parallel Temporal workflow groups share the CI tier.
+    // The media retention suite runs only in the extended tier.
     const temporalRuntimeReason =
       "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.";
     expect(
@@ -641,6 +640,9 @@ describe("CI reporting manifest", () => {
         runtimeReason: temporalRuntimeReason,
         args: [
           "src/workflows/media/",
+          "src/workflows/ha/",
+          "src/workflows/maintenance/",
+          "src/workflows/photon/",
           "--exclude",
           "src/workflows/media/retention.test.ts",
         ],
@@ -663,6 +665,12 @@ describe("CI reporting manifest", () => {
           "src/workflows",
           "--exclude",
           "src/workflows/media/**",
+          "--exclude",
+          "src/workflows/ha/**",
+          "--exclude",
+          "src/workflows/maintenance/**",
+          "--exclude",
+          "src/workflows/photon/**",
           "--exclude",
           "src/workflows/delivery/**",
           "--exclude",

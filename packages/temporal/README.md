@@ -1546,6 +1546,15 @@ ephemeral credential storage. Subscription Codex requires an isolated
 worker after execution. Codex credential renewal is a terminal authentication
 failure requiring an updated credential source, not a session-file write.
 
+## Workflow tests in CI
+
+The `workflows-media` CI group runs the `media/`, `ha/`, `maintenance/` and
+`photon/` directories under `src/workflows/` to balance the three workflow
+groups. The top-level `media.test.ts` and `maintenance.test.ts` stay in
+`workflows-core`. Only the extended tier runs `media/retention.test.ts`.
+When moving a suite, keep its `ci-tests.json` selection and the matching
+`turbo.json` task inputs together.
+
 ## Quick start
 
 Run from `packages/temporal`:
