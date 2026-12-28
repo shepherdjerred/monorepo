@@ -118,17 +118,64 @@ export function unusedKnipPaths(lines: readonly string[]): string[] {
   return paths.length === Number(match[2]) ? [...new Set(paths)] : [];
 }
 
-export function rootCoverageFailed(lines: readonly string[]): boolean {
+function ranRootScripts(lines: readonly string[]): boolean {
   const runs = lines.filter((line) =>
     line.startsWith("Checking migrated scripts in "),
   );
   return (
     runs.length === 1 &&
-    runs[0]?.trim() === "Checking migrated scripts in scripts" &&
+    runs[0]?.trim() === "Checking migrated scripts in scripts"
+  );
+}
+
+// The coverage runner invokes Vitest from scripts/. Only use one complete
+// exception report. Several tests can share that exception and its trace.
+export function scriptTestReport(
+  lines: readonly string[],
+): string[] | undefined {
+  if (!ranRootScripts(lines)) return;
+  const headings = lines.filter((line) => /^\s*⎯+ Failed /u.test(line));
+  const [heading] = headings;
+  if (heading === undefined || headings.length !== 1) return;
+  const count = /^\s*⎯+ Failed Tests ([1-9]\d*) ⎯+\s*$/u.exec(heading)?.[1];
+  if (count === undefined) return;
+  const tail = lines.slice(lines.indexOf(heading) + 1);
+  const end = tail.findIndex((line) => /^\s*⎯+\[1\/1\]⎯+\s*$/u.test(line));
+  if (end === -1) return;
+  const report = tail.slice(0, end + 1);
+  const names = report.filter((line) => /^\s*FAIL\s/u.test(line));
+  if (
+    names.length !== Number(count) ||
+    names.some(
+      (line) => !/^\s*FAIL\s+[\w./-]+\.test\.[cm]?[jt]sx?\s+>/u.test(line),
+    )
+  )
+    return;
+  return report;
+}
+
+export function rootCoverageFailed(lines: readonly string[]): boolean {
+  return (
+    ranRootScripts(lines) &&
     lines.some((line) =>
       /^ERROR: Coverage for (?:functions|lines|statements|branches) \([\d.]+%\) does not meet global threshold/u.test(
         line,
       ),
     )
   );
+}
+
+export function rootCoverageSplit(
+  batches: readonly TrainFailureBatch[],
+): TrainFailureVerdict | undefined {
+  const owners = batchesTouching(batches, (file) =>
+    /^(?:ci\/)?scripts\/.*\.[cm]?[jt]sx?$/u.test(file),
+  );
+  const [owner] = owners;
+  if (owner === undefined || owners.length !== 1) return;
+  return {
+    kind: "split",
+    batchId: owner.batchId,
+    evidence: `only ${owner.batchId} changed scripts source under the failing global threshold`,
+  };
 }
