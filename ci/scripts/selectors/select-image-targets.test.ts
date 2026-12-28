@@ -467,10 +467,11 @@ describe("inputs outside workspace closures", () => {
     for (const path of [
       "scripts/lib/run.ts",
       "packages/the-storm/promotion/README.md",
-      ".mise.toml",
-      "mise.lock",
     ]) {
       expect(await select([path]), path).toEqual(["temporal-worker"]);
+    }
+    for (const path of [".mise.toml", "mise.lock"]) {
+      expect(await select([path]), path).toEqual(["media", "temporal-worker"]);
     }
   });
 
