@@ -67,7 +67,7 @@ fi
 # Stale images without mise (the Playwright image) bootstrap the same release
 # ci-base pins, so both read mise.lock's format identically.
 # renovate: datasource=github-releases depName=jdx/mise
-MISE_BOOTSTRAP_VERSION="v2026.12.6"
+MISE_BOOTSTRAP_VERSION="v2026.12.19"
 # An image baked before the pin carries an older mise that rejects the
 # lockfile's format, so replace any mise older than the pin, not only a missing
 # one. The bootstrap targets ~/.local/bin, which the PATH below puts first.
@@ -84,8 +84,8 @@ mise_current() {
 # means the bootstrap neither depends on GitHub serving that manifest nor runs
 # an unpinned installer script. Asset names carry the version, so a version
 # bump without new checksums fails scripts/checks/deps/check-mise-lock-sync.ts.
-MISE_BOOTSTRAP_SHA256="63f11b397341161da357890df744606eae4734f8adfa9253ffefc6c106590424  mise-v2026.12.6-linux-x64-musl.tar.gz
-e32ee2b14b1576ec934e1faf711b087f2a38b85404cf47cda388bc5d22948986  mise-v2026.12.6-linux-arm64-musl.tar.gz"
+MISE_BOOTSTRAP_SHA256="3b0aef88c3bee29454bb2dc050403955e575633ef217a77d2bd2e00b0accae0b  mise-v2026.12.19-linux-x64-musl.tar.gz
+55005f4d0a161979591b87fa192073dbff1abcffe86976d51ee71fba4480e87f  mise-v2026.12.19-linux-arm64-musl.tar.gz"
 install_bootstrap_mise() {
   case "$(uname -m)" in
     x86_64 | amd64) mise_arch=x64 ;;
