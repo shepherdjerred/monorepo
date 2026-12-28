@@ -41,7 +41,11 @@ public interface ProductAnalytics {
     RWF_LEFT("search_and_destroy", "left"),
     SEASONAL_OVERVIEW_OPENED("seasonal", "overview_opened"),
     SEASONAL_DOORS_OPENED("seasonal", "doors_opened"),
-    SEASONAL_TOP_OPENED("seasonal", "top_opened");
+    SEASONAL_TOP_OPENED("seasonal", "top_opened"),
+    VOICE_CONNECTED("voice", "connected"),
+    VOICE_SPOKE("voice", "spoke"),
+    VOICE_GROUP_CREATED("voice", "group_created"),
+    VOICE_GROUP_JOINED("voice", "group_joined");
 
     private final String feature;
     private final String action;
@@ -105,7 +109,15 @@ public interface ProductAnalytics {
     /** A human activated an interactive seasonal keepsake item. */
     SEASONAL_ITEM_USED("seasonal_item_used"),
     /** Unspent seasonal currency expired after an event's post-event grace window ended. */
-    SEASONAL_CURRENCY_EXPIRED("seasonal_currency_expired");
+    SEASONAL_CURRENCY_EXPIRED("seasonal_currency_expired"),
+    /** A human completed the Simple Voice Chat UDP handshake. */
+    STORM_VOICE_CONNECTED("storm_voice_connected"),
+    /** A human's Simple Voice Chat session ended, with connected and speaking totals. */
+    STORM_VOICE_SESSION_ENDED("storm_voice_session_ended"),
+    /** A human created a Simple Voice Chat group. */
+    STORM_VOICE_GROUP_CREATED("storm_voice_group_created"),
+    /** A human joined a Simple Voice Chat group. */
+    STORM_VOICE_GROUP_JOINED("storm_voice_group_joined");
 
     private final String eventName;
 

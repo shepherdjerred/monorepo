@@ -36,6 +36,7 @@ import com.shepherdjerred.thestorm.tickets.TicketsModule;
 import com.shepherdjerred.thestorm.titles.TitlesModule;
 import com.shepherdjerred.thestorm.towns.TownsModule;
 import com.shepherdjerred.thestorm.tracks.TracksModule;
+import com.shepherdjerred.thestorm.voice.VoiceModule;
 import com.shepherdjerred.thestorm.world.WorldModule;
 import java.util.List;
 
@@ -95,6 +96,7 @@ final class Modules {
         new SkytravelModule(),
         new ResetModule(),
         new AdvancementsModule(),
+        new VoiceModule(),
         new SettingsModule(),
         new StatsModule());
   }

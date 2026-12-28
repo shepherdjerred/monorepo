@@ -40,3 +40,8 @@ dependencies:
       load: BEFORE
       required: true
       join-classpath: true
+    # Optional Simple Voice Chat hooks (mutes, ignores, audience, telemetry).
+    voicechat:
+      load: BEFORE
+      required: false
+      join-classpath: true

@@ -279,6 +279,16 @@ function configureRouterPortForwards(
     internalIp: "192.168.1.81",
     internalPort: "30005",
   });
+  // Simple Voice Chat proximity and group voice (UDP 24454 -> NodePort 30006).
+  // Clients reach mc.ts-mc.net:24454 (IPv4-only).
+  new PortForward(scope, "minecraft_tsmc_voicechat", {
+    provider: router,
+    name: "The Storm Voice Chat",
+    protocol: "UDP",
+    externalPort: "24454",
+    internalIp: "192.168.1.81",
+    internalPort: "30006",
+  });
   // IW4x dedicated server on Jerred-Desktop. Port 28961 avoids colliding
   // with a local IW4x client binding default 28960 on the same host; TCP
   // serves IW4x's built-in HTTP mod/usermap downloads.

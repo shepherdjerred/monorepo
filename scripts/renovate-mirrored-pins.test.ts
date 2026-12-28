@@ -260,9 +260,9 @@ test("orders every Modrinth URL by its file name within one artifact family", as
       }
     }
   }
-  // 7 in plugins.json and 3 + 4 in the pins.ts mirrors (Gradle runServer reads
+  // 8 in plugins.json and 3 + 4 in the pins.ts mirrors (Gradle runServer reads
   // plugins.json directly rather than duplicating URLs).
-  expect(checked).toBe(14);
+  expect(checked).toBe(15);
 });
 
 test("asks Modrinth for the Minecraft version each server runs", async () => {

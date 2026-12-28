@@ -57,7 +57,8 @@ final class ArchitectureTest {
               "org.flywaydb..",
               "tools.jackson..",
               "net.dv8tion..",
-              "net.citizensnpcs..")
+              "net.citizensnpcs..",
+              "de.maxhenkel.voicechat..")
           .allowEmptyShould(true)
           .because("domain logic must be testable without a server, database or network");
 
@@ -100,6 +101,19 @@ final class ArchitectureTest {
           .because(
               "net.citizensnpcs.api and the trait classes are the supported surface; the rest of"
                   + " citizens-main is internal and must never be reached into or copied");
+
+  @ArchTest
+  static final ArchRule VOICECHAT_STAYS_IN_ITS_ADAPTER =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..voice.adapter.voicechat..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("de.maxhenkel.voicechat..")
+          .allowEmptyShould(true)
+          .because(
+              "Simple Voice Chat API types stay inside voice.adapter.voicechat; domains, apps"
+                  + " and every other module stay free of it");
 
   @ArchTest
   static final ArchRule NO_SERVER_INTERNALS =

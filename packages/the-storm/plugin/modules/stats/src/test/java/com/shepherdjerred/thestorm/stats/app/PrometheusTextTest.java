@@ -40,7 +40,9 @@ final class PrometheusTextTest {
             2,
             12,
             122,
-            26);
+            26,
+            2,
+            1);
 
     var body =
         PrometheusText.render(
@@ -53,6 +55,8 @@ final class PrometheusTextTest {
             "thestorm_mspt_milliseconds{stat=\"p95\"} 31.25",
             "thestorm_health_sample_age_seconds 4",
             "thestorm_players_online 3",
+            "thestorm_voice_connected_players 2",
+            "thestorm_voice_active_groups 1",
             "thestorm_world_loaded_chunks{world=\"frontier\"} 900",
             "thestorm_simulation_level 2",
             "thestorm_simulation_distance 12",

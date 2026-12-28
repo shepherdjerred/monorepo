@@ -5,8 +5,8 @@ import java.util.UUID;
 
 /**
  * Whether a player has ignored another with {@code /ignore}. The chat module owns ignore lists and
- * provides this; teleport requests and payment notices read it so an ignored player cannot reach
- * someone through them either. Main thread.
+ * provides this; teleport requests, payment notices and voice chat read it so an ignored player
+ * cannot reach someone through them either. Thread-safe.
  */
 public interface IgnoreLookup {
 

@@ -439,7 +439,7 @@ public final class StatsModule implements StormModule {
     server.getPluginManager().registerEvents(kicks, context.plugin());
 
     var pings = new PingHistogram();
-    var sampler = new MetricsSampler(server, healthSampler, context.time(), pings);
+    var sampler = MetricsSampler.create(context, healthSampler, pings);
     sampler.sample();
     var sampleTask =
         context.scheduler().repeatOnMainThread(METRICS_INTERVAL, METRICS_INTERVAL, sampler::sample);

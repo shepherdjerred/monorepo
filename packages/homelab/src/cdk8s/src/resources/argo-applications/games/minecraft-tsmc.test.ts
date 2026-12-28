@@ -390,21 +390,25 @@ describe("minecraft-tsmc runs The Storm's image", () => {
   });
 });
 
+async function readPluginsManifest() {
+  return z
+    .object({
+      plugins: z.array(
+        z.object({
+          name: z.string(),
+          version: z.string(),
+          url: z.string().min(1),
+          sha256: z.string(),
+          file: z.string(),
+        }),
+      ),
+    })
+    .parse(await Bun.file(`${serverDir}/plugins.json`).json());
+}
+
 describe("minecraft-tsmc image configuration", () => {
   test("bakes the verified Geyser and Floodgate builds", async () => {
-    const manifest = z
-      .object({
-        plugins: z.array(
-          z.object({
-            name: z.string(),
-            version: z.string(),
-            url: z.string().min(1),
-            sha256: z.string(),
-            file: z.string(),
-          }),
-        ),
-      })
-      .parse(await Bun.file(`${serverDir}/plugins.json`).json());
+    const manifest = await readPluginsManifest();
     expect(
       manifest.plugins.filter(
         ({ name }) => name === "Geyser-Spigot" || name === "floodgate",
@@ -644,5 +648,64 @@ describe("minecraft-tsmc game metrics", () => {
         "NetworkPolicy/minecraft-tsmc-metrics",
       ]),
     );
+  });
+});
+
+describe("minecraft-tsmc Simple Voice Chat", () => {
+  test("exposes voicechat UDP 24454 on NodePort 30006 with Local traffic policy", () => {
+    const server = z
+      .record(z.string(), z.unknown())
+      .parse(tsmcValues()["minecraftServer"]);
+    const ports = z
+      .array(z.record(z.string(), z.unknown()))
+      .parse(server["extraPorts"]);
+    expect(ports).toContainEqual({
+      service: {
+        enabled: true,
+        type: "NodePort",
+        port: 24_454,
+        nodePort: 30_006,
+        externalTrafficPolicy: "Local",
+      },
+      protocol: "UDP",
+      containerPort: 24_454,
+      name: "voicechat",
+      ingress: { enabled: false },
+    });
+  });
+
+  test("bakes the pinned Simple Voice Chat plugin build", async () => {
+    const manifest = await readPluginsManifest();
+    expect(manifest.plugins.find(({ name }) => name === "voicechat")).toEqual({
+      name: "voicechat",
+      version: "2.6.28",
+      url: "https://cdn.modrinth.com/data/9eGKb6K1/versions/D1HSyonS/voicechat-bukkit-2.6.28.jar",
+      sha256:
+        "0765ea4edcd45e244fd2aa2f96d5ccaebb29494903e7186f39ea300d575718bc",
+      file: "voicechat-bukkit-2.6.28.jar",
+    });
+  });
+
+  test("ships the repository-owned voicechat-server.properties settings", async () => {
+    const text = await Bun.file(
+      `${serverDir}/owned/plugins/voicechat/voicechat-server.properties`,
+    ).text();
+    const properties = Object.fromEntries(
+      text
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !line.startsWith("#"))
+        .map((line) => {
+          const separator = line.indexOf("=");
+          return [line.slice(0, separator), line.slice(separator + 1)];
+        }),
+    );
+    expect(properties).toMatchObject({
+      port: "24454",
+      voice_host: "mc.ts-mc.net",
+      enable_groups: "true",
+      force_voice_chat: "false",
+      allow_recording: "false",
+    });
   });
 });

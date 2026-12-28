@@ -25,7 +25,9 @@ public record LiveGauges(
     @Nullable Integer simulationLevel,
     @Nullable Integer simulationDistance,
     @Nullable Integer monsterCap,
-    @Nullable Integer animalCap) {
+    @Nullable Integer animalCap,
+    int voiceConnectedPlayers,
+    int voiceActiveGroups) {
 
   public LiveGauges {
     worlds = Map.copyOf(worlds);

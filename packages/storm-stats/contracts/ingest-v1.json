@@ -140,7 +140,11 @@
     { "feature": "search_and_destroy", "action": "left" },
     { "feature": "seasonal", "action": "overview_opened" },
     { "feature": "seasonal", "action": "doors_opened" },
-    { "feature": "seasonal", "action": "top_opened" }
+    { "feature": "seasonal", "action": "top_opened" },
+    { "feature": "voice", "action": "connected" },
+    { "feature": "voice", "action": "spoke" },
+    { "feature": "voice", "action": "group_created" },
+    { "feature": "voice", "action": "group_joined" }
   ],
   "eventTypes": [
     "session_started",

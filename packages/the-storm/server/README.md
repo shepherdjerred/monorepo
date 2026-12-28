@@ -1,7 +1,7 @@
 # The Storm server image
 
 `minecraft-tsmc` runs `docker.io/shepherdjerred/the-storm-server`: pinned,
-pre-patched Paper, TheStorm, the MCBridge agent bridge, thirteen supporting
+pre-patched Paper, TheStorm, the MCBridge agent bridge, fourteen supporting
 plugins, and repository-owned configuration. The image builds through `docker-bake.json`;
 CI publishes immutable artifacts and Delivery records accepted selections in PostgreSQL.
 Publish and qualify the candidate, complete any required stopped-volume maintenance,
@@ -248,7 +248,7 @@ repair the storage issue before restarting.
 
 The supporting plugins are LuckPerms, WorldEdit, CoreProtect, BlueMap, Chunky,
 Geyser-Spigot, floodgate, BedrockSkinFixer, Multiverse-Core, ViaVersion,
-ViaBackwards, Citizens, and GrimAC. `plugins.json` is the authority for their versions, artifact URLs,
+ViaBackwards, Citizens, GrimAC, and Simple Voice Chat (`voicechat`). `plugins.json` is the authority for their versions, artifact URLs,
 and hashes. CoreProtect 25.1 is unpublished, so the image downloads it from
 `https://public.sjer.red/the-storm/plugins/CoreProtect-25.1.jar`. That object
 sits outside `pr/assets/` and the public bucket keeps it. Compile stays on the
@@ -315,6 +315,7 @@ Configuration belongs in these places:
 | `owned/plugins/BlueMap/core.conf`                          | Map bootstrap configuration                                                           |
 | `owned/plugins/Citizens/config.yml`                        | NPC tab-list, player-list, and nameplate hologram defaults, overwritten on every boot |
 | `owned/plugins/GrimAC/`                                    | Pinned upstream config and evidence-only punishment commands                          |
+| `owned/plugins/voicechat/voicechat-server.properties`      | Optional Simple Voice Chat UDP 24454, `mc.ts-mc.net`, and zero-recording policy       |
 | `world-protection/`                                        | Per-dimension anti-xray profiles applied before Paper boots                           |
 | `patches/`                                                 | Selected Bukkit, Paper, Spigot, and Chunky settings forced on every boot              |
 | Homelab chart                                              | Server identity, credentials, and service bootstrap                                   |
@@ -652,3 +653,10 @@ Geyser advertises gameplay as `ipv4.ddns.sjer.red:19133` so clients are not
 offered the IPv6 addresses on `mc.ts-mc.net`. This direct route requires
 the server to be online first. Java on `ts-mc.net` uses an SRV record for TCP
 25565 and needs no typed port. That public port reaches mc-router NodePort 30000. There is no public TCP 30000 forward.
+
+Optional Java proximity and group voice chat runs through Simple Voice Chat
+(`voicechat`) on UDP 24454, published as NodePort 30006 (`externalTrafficPolicy:
+Local`) and forwarded by the router from public UDP 24454. `voicechat-server.properties`
+sets `voice_host=mc.ts-mc.net` (the unproxied IPv4-only CNAME to
+`ipv4.ddns.sjer.red`), `force_voice_chat=false`, `enable_groups=true`, and
+`allow_recording=false`. Vanilla Java and Bedrock clients do not need the mod to join.

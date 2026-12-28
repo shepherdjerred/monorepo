@@ -3,6 +3,7 @@ import {
   formatColumnHeading,
   formatMs,
   formatOffsetMs,
+  formatPercent,
   formatRatePercent,
   formatTableScalar,
   formatUsd,
@@ -58,6 +59,9 @@ describe("formatting & selector metadata", () => {
     expect(formatMs(null)).toBe("—");
     expect(formatUsd(12.5)).toBe("$12.50");
     expect(formatRatePercent(0.425)).toBe("42.5%");
+    expect(formatPercent(0.5)).toBe("0.5%");
+    expect(formatPercent(1)).toBe("1%");
+    expect(formatPercent(50)).toBe("50%");
     expect(formatTableScalar("spendUsd", 45.2)).toBe("$45.20");
     expect(formatTableScalar("p75LcpMs", 1900)).toBe("1.9s");
     expect(formatColumnHeading("costPerInstallUsd")).toBe(

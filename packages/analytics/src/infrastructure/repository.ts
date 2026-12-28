@@ -95,6 +95,15 @@ export type StormProductStats = {
     readonly interactions: number;
     readonly uniquePlayers: number;
   }[];
+  readonly voiceChat: {
+    readonly connectedPlayers: number;
+    readonly adoptionPercent: number;
+    readonly speakingPlayers: number;
+    readonly connectedHours: number;
+    readonly speakingMinutes: number;
+    readonly groupsCreated: number;
+    readonly groupsJoined: number;
+  };
   readonly discordInvites: readonly {
     readonly surface: string;
     readonly category: string;

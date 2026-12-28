@@ -25,7 +25,7 @@ import {
 import {
   formatCompact,
   formatMs,
-  formatRatePercent,
+  formatPercent,
   formatUsd,
 } from "#client/format.ts";
 import { errorMessage, useTRPC } from "#client/trpc.ts";
@@ -38,7 +38,7 @@ const DASHBOARD_WINDOWS = [
 
 function formatStatValue(value: number, unit: string | undefined): string {
   if (unit === "USD" || unit === "usd") return formatUsd(value);
-  if (unit === "%") return formatRatePercent(value);
+  if (unit === "%") return formatPercent(value);
   if (unit === "ms") return formatMs(value);
   const formatted = formatCompact(value);
   return unit === undefined || unit === "" ? formatted : `${formatted} ${unit}`;

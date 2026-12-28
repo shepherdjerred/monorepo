@@ -209,6 +209,22 @@
       "web": false
     },
     {
+      "key": "voice.audience",
+      "module": "voice",
+      "category": "chat",
+      "type": "enum",
+      "values": [
+        { "id": "everyone", "label": "Everyone" },
+        { "id": "town_and_friends", "label": "Friends, town & games" },
+        { "id": "friends", "label": "Friends & games" },
+        { "id": "off", "label": "Off" }
+      ],
+      "default": "everyone",
+      "label": "Voice chat audience",
+      "description": "Who you can hear in Simple Voice Chat. Players you /ignore are always muted.",
+      "web": true
+    },
+    {
       "key": "messages.tips",
       "module": "messages",
       "category": "notifications",

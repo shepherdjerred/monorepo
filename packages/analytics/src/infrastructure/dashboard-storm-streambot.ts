@@ -3,12 +3,9 @@ import {
   buildStormDiscordArchiveTiles,
   STORM_DISCORD_GUILD_KEY,
 } from "./dashboard-storm-discord.ts";
+import { buildStormVoiceChatTile, round2 } from "./dashboard-storm-voice.ts";
 import type { AnalyticsRepository } from "./repository.ts";
 import { stormRetentionInput } from "./storm-exclusions.ts";
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 export async function buildStormProductTiles(
   repo: AnalyticsRepository,
@@ -170,6 +167,7 @@ export async function buildStormProductTiles(
         unique_players: f.uniquePlayers,
       })),
     },
+    buildStormVoiceChatTile(stats.voiceChat),
     {
       id: "discord_invites",
       title: "Discord invites by surface",
