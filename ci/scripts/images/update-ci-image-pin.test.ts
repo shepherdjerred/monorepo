@@ -445,6 +445,7 @@ describe("Playwright candidate promotion", () => {
       "packages/test-engine/package.json",
       "packages/alert-dashboard/package.json",
       "packages/analytics/package.json",
+      "packages/antispam/package.json",
       "packages/artifacts/package.json",
       "packages/charts/package.json",
       "packages/ci-cache/package.json",
