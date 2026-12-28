@@ -125,6 +125,14 @@ export async function handleMessageMovedEvent(
   const existingVerdict = await deps.repository.getVerdictByMessageId(
     move.messageId,
   );
+  if (
+    feedbackKind === "false_negative" &&
+    existingVerdict?.actionStatus === "moved" &&
+    existingVerdict.mailboxActionId !== null
+  ) {
+    return { handled: false, reason: "classifier_generated_move" };
+  }
+
   const { fromAddress, subject } = await resolveMoveMetadata(
     move.messageId,
     existingVerdict,

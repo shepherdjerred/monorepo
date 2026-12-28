@@ -40,13 +40,13 @@ describe("antispam internal HTTP activities", () => {
     expect(init?.method).toBe("POST");
   });
 
-  it("POSTs backfill parameters to /internal/backfill", async () => {
+  it("POSTs accountId and limit to /internal/backfill", async () => {
     const fetchMock = vi
       .fn<AntispamHttpFetcher>()
       .mockResolvedValue(Response.json({ status: "ok", scanned: 25 }));
 
     const result = await runAntispamShadowBackfillWithDeps(
-      { limit: 25, mailbox: "INBOX" },
+      { accountId: "acct-fastmail", limit: 25 },
       { baseUrl: "http://antispam.test:7470", fetchImpl: fetchMock },
     );
 
@@ -54,7 +54,26 @@ describe("antispam internal HTTP activities", () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe("http://antispam.test:7470/internal/backfill");
     expect(init?.method).toBe("POST");
-    expect(init?.body).toBe(JSON.stringify({ limit: 25, mailbox: "INBOX" }));
+    expect(init?.body).toBe(
+      JSON.stringify({ accountId: "acct-fastmail", limit: 25 }),
+    );
+  });
+
+  it("translates mailbox fallback to accountId in /internal/backfill", async () => {
+    const fetchMock = vi
+      .fn<AntispamHttpFetcher>()
+      .mockResolvedValue(Response.json({ status: "ok", scanned: 10 }));
+
+    const result = await runAntispamShadowBackfillWithDeps(
+      { mailbox: "acct-gmail", limit: 10 },
+      { baseUrl: "http://antispam.test:7470", fetchImpl: fetchMock },
+    );
+
+    expect(result).toEqual({ status: "ok", scanned: 10 });
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(init?.body).toBe(
+      JSON.stringify({ accountId: "acct-gmail", limit: 10 }),
+    );
   });
 
   it("throws an informative error on non-2xx responses", async () => {

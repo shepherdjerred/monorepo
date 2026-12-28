@@ -1,5 +1,8 @@
 import path from "node:path";
-import { extractEmailAddress } from "@shepherdjerred/antispam/engine/header-utils.ts";
+import {
+  extractEmailAddress,
+  extractMessageIds,
+} from "@shepherdjerred/antispam/engine/header-utils.ts";
 import { parseEmlHeadersAndBody } from "./eml-loader.ts";
 
 const SKIPPED_MAILBOXES = new Set([
@@ -61,22 +64,6 @@ function classifyMailboxCategory(
     return "spam";
   }
   return HAM_MAILBOXES.has(leaf) ? "ham" : null;
-}
-
-export function extractMessageIds(
-  headerValue: string | null | undefined,
-): string[] {
-  if (headerValue === null || headerValue === undefined) {
-    return [];
-  }
-  const ids: string[] = [];
-  for (const match of headerValue.matchAll(/<([^<>\s]+)>/gu)) {
-    const id = match[1]?.trim().toLowerCase();
-    if (id !== undefined && id.length > 0) {
-      ids.push(id);
-    }
-  }
-  return ids;
 }
 
 export function getOrCreateSet(

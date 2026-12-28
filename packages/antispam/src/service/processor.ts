@@ -27,6 +27,7 @@ import {
   handleMessageMovedEvent,
   undoVerdictAction,
 } from "./feedback-handler.ts";
+import { MailboxSentIndex } from "./sent-index.ts";
 
 const DEFAULT_SPRAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_EXCERPT_RETENTION_DAYS = 30;
@@ -120,8 +121,20 @@ export class AntispamProcessor {
     this.excerptRetentionDays =
       options.excerptRetentionDays ?? DEFAULT_EXCERPT_RETENTION_DAYS;
     this.now = options.now ?? (() => new Date());
-    this.isSentRecipient = options.isSentRecipient ?? (() => false);
-    this.isRepliedThread = options.isRepliedThread ?? (() => false);
+    const sentIndex =
+      options.isSentRecipient !== undefined &&
+      options.isRepliedThread !== undefined
+        ? null
+        : new MailboxSentIndex({ mailbox: this.mailbox, now: this.now });
+    this.isSentRecipient =
+      options.isSentRecipient ??
+      ((accountId, fromAddress) =>
+        sentIndex?.isSentRecipient(accountId, fromAddress) ?? false);
+    this.isRepliedThread =
+      options.isRepliedThread ??
+      ((accountId, inReplyTo, referencesHeader) =>
+        sentIndex?.isRepliedThread(accountId, inReplyTo, referencesHeader) ??
+        false);
   }
 
   private async buildContext(accountId: string): Promise<PipelineContext> {
@@ -226,6 +239,10 @@ export class AntispamProcessor {
     const message = await this.mailbox.getMessage(messageId);
     if (message === null) {
       return { handled: false, reason: "message_not_found" };
+    }
+
+    if (message.folderPath.trim().toLowerCase() !== "inbox") {
+      return { handled: false, reason: "message_not_in_inbox" };
     }
 
     const ctx = await this.buildContext(message.accountId);

@@ -45,6 +45,7 @@ export const MailboxMessageSchema = z.object({
   replyTo: z.string().nullable().optional(),
   returnPath: z.string().nullable().optional(),
   deliveredTo: z.string().nullable().optional(),
+  stableKey: z.string().nullable().optional(),
   inReplyTo: z.string().nullable().optional(),
   referencesHeader: z.string().nullable().optional(),
   authenticationResults: z.string().nullable().optional(),

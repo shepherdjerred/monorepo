@@ -60,16 +60,16 @@
     "packages/antispam": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 8293,
-        "modules": 39,
-        "transitivePairs": 297,
-        "edgesPerModule": 2.62,
-        "exports": 280,
+        "sourceLines": 8501,
+        "modules": 40,
+        "transitivePairs": 315,
+        "edgesPerModule": 2.63,
+        "exports": 283,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 12
       },
-      "reason": "Full in-cluster anti-spam console (Stage 0-3 classifier engine, mailbox consumer, Prisma store, operator UI, and local MailMate eval CLI)"
+      "reason": "1. Requirement: add an in-cluster inbound email anti-spam console (Stage 0-3 classifier engine, mailbox consumer, Prisma store, operator UI, and local MailMate eval CLI). 2. Existing modules: closest modules are packages/mail (outbound transactional SMTP relay only) and packages/mailbox (shared 5-account IMAP/Graph transport holding Mailbox-Automation credentials); packages/antispam cannot be merged into either without breaking credential isolation (antispam holds only a scoped move-only token, zero IMAP/Graph/bank secrets) and standalone console ownership. 3. Deleted in exchange: nothing — this adds the first in-cluster inbound email anti-spam capability rather than replacing an existing package."
     },
     "packages/arcade/packages/backend": {
       "mode": "growing",

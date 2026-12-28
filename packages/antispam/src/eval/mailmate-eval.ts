@@ -1,6 +1,9 @@
 import { homedir } from "node:os";
 import path from "node:path";
-import { extractEmailAddress } from "@shepherdjerred/antispam/engine/header-utils.ts";
+import {
+  extractEmailAddress,
+  extractMessageIds,
+} from "@shepherdjerred/antispam/engine/header-utils.ts";
 import { classifyAndRouteEmail } from "@shepherdjerred/antispam/engine/pipeline.ts";
 import { evaluateStage0Safety } from "@shepherdjerred/antispam/engine/stage0-safety.ts";
 import {
@@ -31,7 +34,6 @@ import {
 import {
   buildSentIndex,
   discoverMailmateFiles,
-  extractMessageIds,
   getOrCreateSet,
   type DiscoveredEml,
   type SentIndex,

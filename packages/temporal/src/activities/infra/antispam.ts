@@ -10,9 +10,11 @@ export type AntispamInternalResponse = z.infer<
 >;
 
 export type AntispamBackfillInput = {
+  readonly accountId?: string | undefined;
   readonly limit?: number | undefined;
   readonly mailbox?: string | undefined;
 };
+export type AntispamShadowBackfillInput = AntispamBackfillInput;
 
 export type AntispamActivities = {
   runAntispamReconcile: () => Promise<AntispamInternalResponse>;
@@ -84,7 +86,12 @@ export function runAntispamShadowBackfillWithDeps(
   input: AntispamBackfillInput = {},
   deps: AntispamActivityDeps = {},
 ): Promise<AntispamInternalResponse> {
-  return postAntispamInternal("/internal/backfill", input, deps);
+  const accountId = input.accountId ?? input.mailbox;
+  const payload: Record<string, unknown> = {
+    ...(accountId === undefined ? {} : { accountId }),
+    ...(input.limit === undefined ? {} : { limit: input.limit }),
+  };
+  return postAntispamInternal("/internal/backfill", payload, deps);
 }
 
 export const antispamActivities: AntispamActivities = {

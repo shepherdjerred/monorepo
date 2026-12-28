@@ -23,6 +23,23 @@ function stripHeaderDelimiters(raw: string): string {
   return raw.replaceAll(/^["<]+|[">]+$/gu, "");
 }
 
+/** Extracts lowercased RFC 5322 Message-IDs (inside `<...>`) from a header value. */
+export function extractMessageIds(
+  headerValue: string | null | undefined,
+): string[] {
+  if (headerValue === null || headerValue === undefined) {
+    return [];
+  }
+  const ids: string[] = [];
+  for (const match of headerValue.matchAll(/<([^<>\s]+)>/gu)) {
+    const id = match[1]?.trim().toLowerCase();
+    if (id !== undefined && id.length > 0) {
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
 /** Extracts a lowercased email address from a header value like `"Name" <a@b.com>` or `a@b.com`. */
 export function extractEmailAddress(
   raw: string | null | undefined,

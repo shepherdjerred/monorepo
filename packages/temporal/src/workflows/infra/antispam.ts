@@ -1,8 +1,8 @@
 import { log, proxyActivities } from "@temporalio/workflow";
 import type {
   AntispamActivities,
-  AntispamBackfillInput,
   AntispamInternalResponse,
+  AntispamShadowBackfillInput,
 } from "#activities/infra/antispam.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { FIRST_PARTY_OUTAGE_RETRY } from "#workflows/infra/first-party-retry.ts";
@@ -30,7 +30,7 @@ export async function runAntispamDailyMaintenanceWorkflow(): Promise<AntispamInt
 }
 
 export async function antispamShadowBackfillWorkflow(
-  input: AntispamBackfillInput = {},
+  input: AntispamShadowBackfillInput = {},
 ): Promise<AntispamInternalResponse> {
   const result = await runAntispamShadowBackfill(input);
   log.info("Antispam shadow backfill completed", result);
