@@ -10,6 +10,7 @@ import {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { MergeError } from "./scheduler.ts";
 import { applyEject, applyStaleBase } from "./train-reassemble.ts";
+import { applyRefill } from "./train/refill.ts";
 
 export function trainOwnsMain(state: MergeTrainState): boolean {
   return state === "landing" || state === "reconciling" || state === "unknown";
@@ -218,7 +219,7 @@ function validateTrainTransition(
 ): void {
   if (
     kind === "assemble" &&
-    !["assembled", "all-evicted", "stale-base", "pending"].includes(
+    !["assembled", "all-evicted", "stale-base", "pending", "refill"].includes(
       outcome.kind,
     )
   ) {
@@ -336,6 +337,8 @@ export function applyTrainOutcome(
   switch (outcome.kind) {
     case "assembled":
       return applyAssembled(status, outcome);
+    case "refill":
+      return applyRefill(status, outcome);
     case "all-evicted":
       return applyAllEvicted(status, outcome);
     case "pending":

@@ -320,7 +320,7 @@ export class MergeStore {
     return readMergeMetricsSnapshot(this.database, this.readMainCiRed);
   }
 
-  async trainClaim(input: MergeClaim, recordsLanding = false) {
+  async trainClaim(input: MergeClaim, recordsLanding = false, refill = false) {
     const trainConfig = await this.readTrainConfig();
     return this.database.begin(async (sql) => {
       await lock(sql);
@@ -330,6 +330,7 @@ export class MergeStore {
       const work = await nextTrainWork(sql, trainConfig, persistBatch, {
         active: this.active,
         recordsLanding,
+        refill,
       });
       if (work !== null) await record(sql, input.requestId, payload, null);
       return { work };
@@ -345,6 +346,10 @@ export class MergeStore {
   }
 
   async trainResult(input: MergeTrainResult) {
+    const refillConfig =
+      input.outcome.kind === "refill"
+        ? await this.readTrainConfig()
+        : undefined;
     return this.database.begin(async (sql) => {
       await lock(sql);
       const payload = { operation: "train-result", input };
@@ -352,7 +357,12 @@ export class MergeStore {
         const previous = await loadTrain(sql, input.id);
         return previous.status;
       }
-      const status = await finishTrainWork(sql, input, persistBatch);
+      const status = await finishTrainWork(
+        sql,
+        input,
+        persistBatch,
+        refillConfig,
+      );
       await record(sql, input.requestId, payload, null);
       return status;
     });

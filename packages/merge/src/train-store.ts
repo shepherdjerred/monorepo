@@ -30,6 +30,11 @@ import {
 } from "./train-propagate.ts";
 import { withoutBatch } from "./train-reassemble.ts";
 import {
+  assignMembers,
+  offerRefill,
+  reserveReplacements,
+} from "./train/refill.ts";
+import {
   applyTrainOutcome,
   claimTrainSnapshot,
   includedTrainMembers,
@@ -180,20 +185,12 @@ const createTrainRecord: CreateTrainFn = async (sql, params, persistBatch) => {
           : "coalesce-spare",
     },
   );
-  for (const member of params.members) {
-    const { status: batch } = await load(sql, member.batchId);
-    await persistBatch(
-      sql,
-      {
-        ...batch,
-        state: "queued",
-        prepared: null,
-        trainId: id,
-        reason: `Queued in Merge Train ${id} (${String(params.members.length)} batch(es))`,
-      },
-      { actor: worker, event: "train-assign" },
-    );
-  }
+  await assignMembers(
+    sql,
+    { id, size: params.members.length },
+    params.members,
+    persistBatch,
+  );
   return created;
 };
 
@@ -256,7 +253,7 @@ export async function nextTrainWork(
   sql: SQL,
   config: MergeTrainConfig,
   persistBatch: PersistBatchFn,
-  caller: { active: CheckIncident; recordsLanding: boolean },
+  caller: { active: CheckIncident; recordsLanding: boolean; refill: boolean },
 ): Promise<MergeTrainWork | null> {
   const { active, recordsLanding } = caller;
   await maybeCoalesceTrain(sql, config, {
@@ -278,12 +275,13 @@ export async function nextTrainWork(
     kind === "reconcile" && trainOwnsMain(status.state)
       ? await landingEvidence(sql, status)
       : { members: status.members };
+  const refill = await offerRefill(sql, status, config, caller.refill);
   const saved = await persistTrain(
     sql,
     claimTrainSnapshot({ ...status, members: evidence.members }, kind),
     {
       actor: worker,
-      event: "claim-" + kind,
+      event: refill ? "claim-assemble-refill" : "claim-" + kind,
       claimed: kind,
       delaySeconds: trainLeaseSeconds,
     },
@@ -295,10 +293,11 @@ export async function nextTrainWork(
     kind === "verify" && config.maxParallelTrains > 1
       ? await siblingLandedTip(sql, saved)
       : undefined;
-  return trainWork(saved, kind, config, {
+  const work = trainWork(saved, kind, config, {
     undispatched: recordsLanding ? evidence.undispatched : undefined,
     siblingLandedTip: siblingTip,
   });
+  return refill ? { ...work, refillEnabled: true } : work;
 }
 
 function trainOutcomeBackoff(outcome: MergeTrainOutcome): number {
@@ -325,6 +324,7 @@ export async function finishTrainWork(
   sql: SQL,
   result: MergeTrainResult,
   persistBatch: PersistBatchFn,
+  refillConfig: MergeTrainConfig | undefined,
 ): Promise<MergeTrainStatus> {
   const { status, claimed } = await loadTrain(sql, result.id);
   if (
@@ -335,9 +335,12 @@ export async function finishTrainWork(
     throw new MergeError("Stale train work result");
   }
   const activeBefore = includedTrainMembers(status);
+  const change = applyTrainOutcome(status, claimed, result.outcome);
   const saved = await persistTrain(
     sql,
-    applyTrainOutcome(status, claimed, result.outcome),
+    result.outcome.kind === "refill"
+      ? await reserveReplacements(sql, change, refillConfig, persistBatch)
+      : change,
     {
       actor: worker,
       event: trainOutcomeEvent(result.outcome),

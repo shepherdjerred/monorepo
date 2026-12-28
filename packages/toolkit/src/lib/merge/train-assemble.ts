@@ -309,6 +309,12 @@ export async function assembleTrain(
       };
     }
 
+    // Only staging refs exist so far. Hub releases the named batches and
+    // fills the holes atomically. The next claim rebuilds every tree on main.
+    if (work.refillEnabled === true && evicted.length > 0) {
+      return { kind: "refill", baseSha, evicted };
+    }
+
     const message = formatTrainCommitMessage({
       id: work.id,
       attempt: work.attempt,

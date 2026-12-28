@@ -200,6 +200,7 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
     const claim = await store.trainClaim(
       await body(context, MergeClaimSchema),
       context.req.query("recordsLanding") === "1",
+      context.req.query("refill") === "1",
     );
     // Work and results both use strict schemas. Old workers never ask for
     // hints, and old Hubs never grant them during a rolling upgrade.

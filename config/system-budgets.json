@@ -480,16 +480,16 @@
     "packages/merge": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5948,
-        "modules": 23,
-        "transitivePairs": 76,
-        "edgesPerModule": 1.96,
-        "exports": 104,
+        "sourceLines": 6611,
+        "modules": 26,
+        "transitivePairs": 99,
+        "edgesPerModule": 2.19,
+        "exports": 118,
         "entryPoints": 3,
         "versionedIds": 0,
-        "workspaceDeps": 5
+        "workspaceDeps": 6
       },
-      "reason": null
+      "reason": "A single refill before CI must reserve replacements atomically without opening a second train. Coalescing creates a new train and would lose the existing claim and eviction history. Reuse its batch conversion, remove the inline assignment loop from train-store and share that loop between creation and refill. The extra internal exports connect the scheduler and the database transaction. Package entry points stay unchanged. The sixth workspace dependency is already on main from #7356."
     },
     "packages/monarch": {
       "mode": "growing",
