@@ -253,6 +253,15 @@ describe("Option A shell interactions", () => {
     await expect
       .element(screen.getByRole("link", { name: "All 42 Services" }))
       .toBeVisible();
+    const popup = screen.getByRole("dialog", {
+      name: "All platform consoles and tools",
+      exact: true,
+    });
+    await expect.element(popup).toBeVisible();
+    // A visible popup can still be fading in when axe samples its contrast.
+    await expect
+      .poll(() => getComputedStyle(popup.element()).opacity, { timeout: 3000 })
+      .toBe("1");
     await expectNoAxeViolations();
   });
 
