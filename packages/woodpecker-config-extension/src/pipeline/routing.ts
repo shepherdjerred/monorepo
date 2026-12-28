@@ -103,12 +103,14 @@ type Lane = {
   readonly ramWorkspace: boolean;
 };
 
-// Two concurrent trains can use six of the eight general PR slots. Keep the
-// public and docs shards on main so other PR workflows can still start.
+// Two full trains can use all eight general PR slots until train-gates
+// finishes. The longer Scout audits can start together while main publishes.
+// The shorter docs audit stays on main. Draft preflight uses pr-light.
 const TRAIN_PR_WORKFLOWS: ReadonlySet<string> = new Set([
   "train-gates",
   "scout-design-audit-app-1",
   "scout-design-audit-app-2",
+  "scout-design-audit-public",
 ]);
 
 function trainAgentPool(step: CiStep, ram: boolean): string {

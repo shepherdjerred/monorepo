@@ -40,7 +40,12 @@ describe("pull-request design audit", () => {
       expect(step.image).toBe(TEST_IMAGES.playwright);
       expect(step.events).toEqual(["pull_request"]);
       expect(step.defaultBranchOnly).toBeUndefined();
-      expect(step.resources).toEqual({ ...BROWSER_TIER, cpuRequest: "2" });
+      expect(step.resources).toEqual({
+        ...BROWSER_TIER,
+        cpuRequest: step.key.startsWith("scout-design-audit-app-")
+          ? "1750m"
+          : "1500m",
+      });
       expect(step.dependsOn).toBeUndefined();
       expect(step.timeoutMinutes).toBeLessThanOrEqual(45);
     }

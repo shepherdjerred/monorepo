@@ -80,9 +80,10 @@ routes on Chromium desktop and mobile. The nightly extended request emits
 `scout-design-audit-nightly`, the complete 934-case matrix in 16 shards, and
 Temporal requires it green. Neither lane writes a golden.
 
-Each golden check uses a single Playwright worker and requests 2 CPUs.
-All four can fit beside two 7-CPU verifications in the 23-CPU compute
-queue. They retain the browser tier's 8-CPU limit and memory and storage
+Each app shard requests 1.75 CPUs and each public or docs check requests
+1.5 CPUs. Each runs one Playwright worker. All four checks and two 7-CPU
+verifications request 20.5 of the 23 CPUs in the compute queue. They
+retain the browser tier's 8-CPU limit and memory and storage
 budgets. The full nightly audit and general browser workflows still request
 3 CPUs each.
 
@@ -680,7 +681,10 @@ that separate checkout even with one PR.
 
 Trusted Merge Trains share the general `pr` pool for attribution and the
 two Scout app audit shards. Two concurrent trains can use six of the eight
-general slots for these checks. The public and docs shards stay on `main`.
+general slots for these checks. The public site audits can use the other
+two slots so all three long Scout audits per train can start while main
+publishes. The shorter docs audit stays on `main`. Draft preflight uses
+`pr-light`.
 Semgrep and Trivy use the four-slot `pr-light` reserve while they meet its
 service and resource limits. A scanner that outgrows those limits stays on
 `main`. This leaves main workers available to publish while trains run.

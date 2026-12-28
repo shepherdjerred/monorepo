@@ -37,14 +37,15 @@ export const SCOUT_DESIGN_AUDIT_NIGHTLY_KEY = "scout-design-audit-nightly";
 
 const AUDIT_PACKAGE = "packages/scout-for-lol/packages/design-audit";
 
-// One Playwright worker checks the goldens. Across 161 pods the highest
-// lifetime average was 1.55 cores and the p90 peak over 90s was 2.01. Keep
-// the browser limits for startup bursts. Four checks now fit alongside two
-// full verifies in the 23-CPU compute queue.
-const GOLDEN_TIER: ResourceTier = {
-  ...BROWSER_TIER,
-  cpuRequest: "2",
-};
+// With one Playwright worker, the highest lifetime average across 164
+// pods was 1.61 CPUs for app and 1.23 for public or docs. The browser
+// limits still allow startup bursts while all four request 6.5 CPUs.
+function goldenTier(surface: "app" | "public" | "docs"): ResourceTier {
+  return {
+    ...BROWSER_TIER,
+    cpuRequest: surface === "app" ? "1750m" : "1500m",
+  };
+}
 const SCOUT = "packages/scout-for-lol";
 
 /**
@@ -184,7 +185,7 @@ export function scoutDesignAuditPullRequestSteps(images: CiImages): CiStep[] {
             : {}),
         }),
         timeoutMinutes: 45,
-        resources: GOLDEN_TIER,
+        resources: goldenTier(surface),
         volumes: AUDIT_VOLUMES,
         secrets: AUDIT_SECRETS,
         changed: { include: [...SHARED_INPUTS, ...inputs] },
