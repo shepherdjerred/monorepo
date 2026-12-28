@@ -9,16 +9,14 @@ import {
   FINANCES_AUTOMATION_VAULT,
   type FinanceProviderId,
   type FinanceProviderSpec,
-  getFinanceProvider,
-  isForbiddenCredentialKey,
-  listFinanceProviders,
-  redactSecrets,
-} from "#commands/finance/helpers.ts";
-import {
   financeAuthCommand,
   financeImportMonarchCommand,
   financeStatusCommand,
+  getFinanceProvider,
+  isForbiddenCredentialKey,
+  listFinanceProviders,
   parseFinanceFlags,
+  redactSecrets,
 } from "#commands/finance/index.ts";
 
 const EXPECTED_PROVIDERS: readonly FinanceProviderId[] = [
