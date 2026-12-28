@@ -353,16 +353,10 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/home-assistant", workloadClass: "library" },
   { workspace: "packages/homelab", workloadClass: "library" },
   { workspace: "packages/homelab-cdktn", workloadClass: "library" },
-  {
-    workspace: "packages/homelab/images/caddy-s3proxy/plugin",
-    workloadClass: "library",
-  },
+  library("packages/homelab/images/caddy-s3proxy/plugin"),
   { workspace: "packages/homelab/src/cdk8s", workloadClass: "library" },
   { workspace: "packages/homelab/src/helm-types", workloadClass: "library" },
-  {
-    workspace: "packages/homelab/src/talos/seccomp",
-    workloadClass: "library",
-  },
+  library("packages/homelab/src/talos/seccomp"),
   { workspace: "packages/incidents", workloadClass: "library" },
   { workspace: "packages/leetcode", workloadClass: "library" },
   { workspace: "packages/llm-models", workloadClass: "library" },
