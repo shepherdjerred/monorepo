@@ -49,6 +49,11 @@ runs Media, when the same changed-file selector includes them. The workflows
 have independent 30-minute limits and must succeed before Sites can publish and
 Delivery can register the release. Each has its own diagnostic artifact.
 
+When both Tracker and Artifacts are selected, the Apps workflow gives Turbo
+two slots in the same pod. Each Playwright suite keeps one worker, a private
+server and its own report directory. All other browser test runs use one
+Turbo slot, including the full selection for browser image changes.
+
 For a default-branch push, the extension checks up to five recent pushes for
 one where all three browser workflows and their commands succeeded together.
 Its release may still be running. The runner accepts that commit as

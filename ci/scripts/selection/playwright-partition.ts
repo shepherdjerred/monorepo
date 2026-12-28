@@ -51,3 +51,16 @@ export function partitionPlaywrightSelection(
     ),
   };
 }
+
+// Tracker and Artifacts each use one Playwright worker, private servers and
+// separate report directories. Other partitions can start multi-worker suites.
+export function browserTaskConcurrency(
+  partition: PlaywrightPartition,
+  packages: readonly string[],
+): 1 | 2 {
+  return partition === "apps" &&
+    packages.length === 2 &&
+    [...APPS_PACKAGES].every((name) => packages.includes(name))
+    ? 2
+    : 1;
+}

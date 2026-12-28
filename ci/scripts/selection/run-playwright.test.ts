@@ -2,6 +2,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { allPlaywrightTargets } from "./playwright-targets.ts";
 import {
+  browserTaskConcurrency,
   parsePlaywrightPartition,
   partitionPlaywrightSelection,
 } from "./playwright-partition.ts";
@@ -13,6 +14,25 @@ import {
 import { resolvePlaywrightBase, selectionForBuild } from "./run-playwright.ts";
 
 const commit = "a".repeat(40);
+
+test("only the complete Apps pair shares the worker", () => {
+  const selection = allPlaywrightTargets("changed-file base unavailable");
+  const pair = partitionPlaywrightSelection(selection, "apps").targets.map(
+    (target) => target.package,
+  );
+  expect(browserTaskConcurrency("apps", pair)).toBe(2);
+  expect(browserTaskConcurrency("apps", pair.toReversed())).toBe(2);
+  for (const name of pair) {
+    expect(browserTaskConcurrency("apps", [name])).toBe(1);
+    expect(browserTaskConcurrency("apps", [name, name])).toBe(1);
+    expect(browserTaskConcurrency("apps", [name, "unrelated"])).toBe(1);
+  }
+  expect(browserTaskConcurrency("apps", [])).toBe(1);
+  expect(browserTaskConcurrency("apps", [...pair, "unrelated"])).toBe(1);
+  for (const partition of ["all", "primary", "media"] as const) {
+    expect(browserTaskConcurrency(partition, pair)).toBe(1);
+  }
+});
 
 test("defaults to the full runner and refuses invalid partition flags", () => {
   expect(parsePlaywrightPartition([])).toBe("all");

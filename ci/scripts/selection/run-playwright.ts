@@ -16,6 +16,7 @@ import {
 import { ensureAncestor } from "../selectors/ensure-ancestor.ts";
 import { newerBrowserBase, withReleaseSites } from "./playwright-baseline.ts";
 import {
+  browserTaskConcurrency,
   parsePlaywrightPartition,
   partitionPlaywrightSelection,
   type PlaywrightPartition,
@@ -371,9 +372,7 @@ async function main(args: readonly string[]): Promise<number> {
     "test:e2e",
     "test:browser",
     ...selectedPackages.map((name) => `--filter=${name}`),
-    // Browser suites can each start Chromium workers; avoid cross-package
-    // startup contention while preserving each suite's own worker settings.
-    "--concurrency=1",
+    `--concurrency=${browserTaskConcurrency(partition, selectedPackages).toString()}`,
     "--summarize",
   ]);
   if (e2eStatus !== 0) return e2eStatus;
