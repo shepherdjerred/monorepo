@@ -14,10 +14,11 @@
  */
 import { z } from "zod";
 import {
-  accountInfo,
+  accountCosts,
   accountKey,
   accountName,
   addCost,
+  dailyCosts,
   DAY_SECONDS,
   getJson,
   listAccounts,
@@ -27,6 +28,7 @@ import {
   type AccountEntry,
   type AccountTotals,
   type BilledAccountCost,
+  type BilledDailyCost,
   type BilledInputSplitRow,
   type BilledTokenRow,
   type BillingFetch,
@@ -319,10 +321,12 @@ function inputSplitRows(
 export async function fetchOpenAiBilling(input: {
   readonly adminKey: string;
   readonly now: Date;
+  readonly lookbackDays?: number;
   readonly fetcher?: BillingFetch;
   readonly cancellationSignal?: AbortSignal;
 }): Promise<{
   costs: BilledAccountCost[];
+  daily: BilledDailyCost[];
   tokens: BilledTokenRow[];
   inputSplit: BilledInputSplitRow[];
 }> {
@@ -330,7 +334,11 @@ export async function fetchOpenAiBilling(input: {
   const today = utcMidnightSeconds(input.now);
   const weekStart = today - 6 * DAY_SECONDS;
   const monthStart = utcMonthStartSeconds(input.now);
-  const costWindowStart = Math.min(weekStart, monthStart);
+  const costWindowStart = Math.min(
+    weekStart,
+    monthStart,
+    today - (input.lookbackDays ?? 0) * DAY_SECONDS,
+  );
   const end = Math.floor(input.now.getTime() / 1000);
   const common = {
     adminKey: input.adminKey,
@@ -391,18 +399,15 @@ export async function fetchOpenAiBilling(input: {
   }
 
   return {
-    costs: [...byAccountId].map(([key, totals]) => {
-      const info = accountInfo(projects, key === accountKey(null) ? null : key);
-      return {
-        provider: "openai",
-        accountId: info.accountId,
-        account: info.account,
-        archived: info.archived,
-        todayUsd: totals.today,
-        trailingSevenDaysUsd: totals.week,
-        monthToDateUsd: totals.mtd,
-      };
-    }),
+    daily: dailyCosts(
+      projects,
+      costRows.map(({ startTime, result }) => ({
+        start: startTime,
+        accountId: result.project_id,
+        usd: result.amount.value,
+      })),
+    ),
+    costs: accountCosts("openai", projects, byAccountId),
     tokens: [...tokensBySeries.values()],
     inputSplit: [
       ...inputSplitRows("completions", names, completionUsageRows),

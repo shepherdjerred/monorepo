@@ -25,6 +25,8 @@ describe("Temporal LLM billing boundary", () => {
       "BUGSINK_DSN",
       "ENVIRONMENT",
       "FEATURE_FLAGS_MODE",
+      "LLM_GATEWAY_BILLING_INGEST_TOKEN",
+      "LLM_GATEWAY_URL",
       "OPENAI_ADMIN_KEY",
       "OTEL_EXPORTER_OTLP_ENDPOINT",
       "OTEL_SERVICE_NAME",
@@ -64,6 +66,15 @@ describe("Temporal LLM billing boundary", () => {
         },
       },
     });
+    expect(container.env).toContainEqual({
+      name: "LLM_GATEWAY_BILLING_INGEST_TOKEN",
+      valueFrom: {
+        secretKeyRef: {
+          key: "LLM_GATEWAY_BILLING_INGEST_TOKEN",
+          name: "temporal-workers-temporal-llm-gateway-billing-ingest-1p",
+        },
+      },
+    });
     expect(
       JSON.stringify(
         synthesized.filter(
@@ -72,6 +83,14 @@ describe("Temporal LLM billing boundary", () => {
         ),
       ),
     ).not.toContain("OPENAI_ADMIN_KEY");
+    expect(
+      JSON.stringify(
+        synthesized.filter(
+          (resource) =>
+            resource.metadata.name !== "temporal-temporal-billing-worker",
+        ),
+      ),
+    ).not.toContain("LLM_GATEWAY_BILLING_INGEST_TOKEN");
 
     const item = findTemporalResource(
       synthesized,
@@ -83,7 +102,7 @@ describe("Temporal LLM billing boundary", () => {
     ).toMatch(/\/items\/openai-usage-monitor$/u);
   });
 
-  test("allows only metrics, DNS, Temporal, tracing, and HTTPS", () => {
+  test("allows metrics, DNS, Temporal, tracing, HTTPS, and gateway billing ingestion", () => {
     const synthesized = resources();
     const base = findTemporalResource(
       synthesized,
@@ -94,6 +113,12 @@ describe("Temporal LLM billing boundary", () => {
     for (const port of [53, 443, 4318, 7233, 9464, 9465]) {
       expect(baseJson).toContain(String(port));
     }
+    const gateway = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-workers-llm-gateway-egress",
+    );
+    expect(JSON.stringify(gateway.spec)).toContain('"billing-worker"');
     expect(
       synthesized.some(
         (resource) =>

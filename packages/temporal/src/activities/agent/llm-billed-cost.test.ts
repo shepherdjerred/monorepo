@@ -17,7 +17,9 @@ const billingMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@temporalio/activity", () => ({
-  Context: { current: () => ({ cancellationSignal: undefined }) },
+  Context: {
+    current: () => ({ cancellationSignal: new AbortController().signal }),
+  },
 }));
 
 vi.mock("#shared/llm-billing/openai.ts", () => ({
@@ -32,6 +34,87 @@ vi.mock("#shared/llm-billing/anthropic.ts", () => ({
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  llmBilledReconciliationLastSuccessTimestampSeconds.reset();
+});
+
+test("weekly replay sends provider rows and counts only the latest balance per account", async () => {
+  vi.stubEnv("OPENAI_ADMIN_KEY", "test-openai-key");
+  vi.stubEnv("ANTHROPIC_ADMIN_API_KEY", "test-anthropic-key");
+  vi.stubEnv("LLM_GATEWAY_URL", "https://gateway.example");
+  vi.stubEnv("LLM_GATEWAY_BILLING_INGEST_TOKEN", "test-billing-token");
+  const day = {
+    day: "2026-11-18",
+    account_id: "project",
+    account_name: "Gateway",
+    account_status: "active",
+    billed_usd: 13.25,
+    is_complete: false,
+  };
+  billingMocks.fetchOpenAiBilling.mockResolvedValueOnce({
+    daily: [day],
+    costs: [],
+    tokens: [],
+    inputSplit: [],
+  });
+  billingMocks.fetchAnthropicBilling.mockResolvedValueOnce({
+    daily: [],
+    costs: [],
+    keyCosts: [],
+    keyTokens: [],
+  });
+  billingMocks.fetchOpenAiProjectCaps.mockResolvedValueOnce([]);
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ written: 1 }))
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          provider: "openai",
+          account_id: "org",
+          observed_at: "2026-11-20T01:00:00Z",
+          difference_usd: 18,
+        },
+        {
+          provider: "openai",
+          account_id: "org",
+          observed_at: "2026-11-21T01:00:00Z",
+          difference_usd: null,
+        },
+        {
+          provider: "google",
+          account_id: "billing",
+          observed_at: "2026-11-21T01:00:00Z",
+          difference_usd: 25,
+        },
+      ]),
+    );
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(
+    llmBilledCostActivities.reconcileLlmBilledCost(62),
+  ).resolves.toMatchObject({
+    balances: { comparable: 1, discrepant: 1, unknown: 1 },
+  });
+  expect(billingMocks.fetchOpenAiBilling).toHaveBeenCalledWith(
+    expect.objectContaining({ lookbackDays: 62 }),
+  );
+  expect(billingMocks.fetchAnthropicBilling).toHaveBeenCalledWith(
+    expect.objectContaining({ lookbackDays: 62 }),
+  );
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    1,
+    new URL("https://gateway.example/internal/v1/billing/reconcile"),
+    expect.objectContaining({
+      body: JSON.stringify({ provider: "openai", rows: [day] }),
+      redirect: "error",
+    }),
+  );
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    2,
+    new URL("https://gateway.example/internal/v1/billing/balance-snapshots"),
+    expect.objectContaining({ method: "GET" }),
+  );
 });
 
 describe("reconcileLlmBilledCost", () => {
@@ -90,6 +173,7 @@ describe("reconcileLlmBilledCost", () => {
     );
     billingMocks.fetchAnthropicBilling.mockResolvedValueOnce({
       costs: [anthropicCost],
+      daily: [],
       keyCosts: [anthropicKeyCost],
       keyTokens: [anthropicKeyToken],
     });
@@ -174,6 +258,7 @@ describe("reconcileLlmBilledCost", () => {
     };
     billingMocks.fetchOpenAiBilling.mockResolvedValueOnce({
       costs: [openAiCost],
+      daily: [],
       tokens: [openAiToken],
       inputSplit: [
         { ...openAiToken, source: "completions", type: "cached", tokens: 40 },

@@ -28,6 +28,38 @@ export type AccountEntry = {
   readonly archived: boolean;
 };
 
+export type BilledDailyCost = {
+  readonly day: string;
+  readonly account_id: string;
+  readonly account_name: string;
+  readonly account_status: "active" | "archived";
+  readonly billed_usd: number;
+  readonly is_complete: false;
+};
+
+export function dailyCosts(
+  accounts: ReadonlyMap<string, AccountEntry>,
+  rows: readonly { start: number; accountId: string | null; usd: number }[],
+): BilledDailyCost[] {
+  const days = new Map<string, BilledDailyCost>();
+  for (const row of rows) {
+    const day = new Date(row.start * 1000).toISOString().slice(0, 10);
+    const info = accountInfo(accounts, row.accountId);
+    const key = JSON.stringify([day, info.accountId]);
+    const seen = days.get(key);
+    days.set(key, {
+      day,
+      account_id: info.accountId,
+      account_name: info.account,
+      account_status: info.archived ? "archived" : "active",
+      billed_usd: (seen?.billed_usd ?? 0) + row.usd,
+      // Neither cost API certifies that this day has finished settling.
+      is_complete: false,
+    });
+  }
+  return [...days.values()];
+}
+
 /** OpenAI token usage for the current UTC day, per project, model, and tier. */
 export type BilledTokenRow = {
   readonly provider: "openai";
@@ -83,9 +115,28 @@ export type LlmBillingSnapshot = {
   readonly tokens: readonly BilledTokenRow[];
   readonly keyCosts: readonly BilledKeyCostRow[];
   readonly keyTokens: readonly BilledKeyTokenRow[];
+  readonly balances?: {
+    readonly comparable: number;
+    readonly discrepant: number;
+    readonly unknown: number;
+  };
 };
 
 export const DAY_SECONDS = 24 * 60 * 60;
+
+export function billingWindows(start: number, end: number) {
+  const windowSeconds = 31 * DAY_SECONDS;
+  return Array.from(
+    { length: Math.ceil((end - start) / windowSeconds) },
+    (_, index) => {
+      const from = start + index * windowSeconds;
+      return {
+        startDate: new Date(from * 1000),
+        tomorrow: new Date(Math.min(from + windowSeconds, end) * 1000),
+      };
+    },
+  );
+}
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /** The label for spend no named project or workspace owns. */
@@ -263,6 +314,20 @@ export function accountName(
 
 export function accountKey(id: string | null): string {
   return id ?? DEFAULT_ACCOUNT;
+}
+
+export function accountCosts(
+  provider: BilledAccountCost["provider"],
+  accounts: ReadonlyMap<string, AccountEntry>,
+  totals: AccountTotals,
+): BilledAccountCost[] {
+  return [...totals].map(([key, cost]) => ({
+    provider,
+    ...accountInfo(accounts, key === accountKey(null) ? null : key),
+    todayUsd: cost.today,
+    trailingSevenDaysUsd: cost.week,
+    monthToDateUsd: cost.mtd,
+  }));
 }
 
 export function accountInfo(

@@ -1655,6 +1655,26 @@ queue, whose worker alone holds `OPENAI_ADMIN_KEY` and
 use `container="temporal-billing-worker"` for worker freshness, which is stable
 across pod recreations. The retired `openai-complimentary-usage-hourly` schedule
 is deleted at registration.
+
+The billing worker sends observed daily charges to the gateway with the
+dedicated billing-ingest credential. A provider report without a finality
+signal stays provisional. The weekly `llm-billed-cost-weekly` schedule replays
+62 UTC days to pick up corrections and checks the latest verified provider
+balance per account for discrepancies. Enable the weekly schedule after a
+scheduled hourly run successfully writes provider rows to the gateway.
+
+Google Cloud Billing is an operator bootstrap. Apply the reviewed Google
+OpenTofu stack to create the US dataset and the dedicated BigQuery reader.
+In Cloud Billing, enable the standard usage cost export into the dataset
+named by the stack's `billing_export_dataset` output. After the export table
+appears, refresh the committed 1Password vault snapshot and set the fully
+qualified `table` and the gateway's Gemini project ID as `geminiProject` in
+the Temporal `google-billing-export-bootstrap.json` connection. Deploy the
+billing worker, then read back the gateway's
+Google rows and compare them with the same Gemini project in BigQuery.
+The Cloud Billing export reports usage and applied credits. A verified
+remaining credit balance still needs a separate balance observation.
+
 Scout pollers are materialized from the frozen PostgreSQL worker pool. Native
 baseline adoption retains exact observed host identities without qualifying an
 old failed build as a new candidate. A new release selects a genuinely qualified

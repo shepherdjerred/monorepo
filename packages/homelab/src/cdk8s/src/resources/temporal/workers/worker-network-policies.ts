@@ -130,6 +130,7 @@ const SEAWEEDFS_CONSUMER_COMPONENTS = [
 ] as const;
 
 const LLM_GATEWAY_CONSUMER_COMPONENTS = [
+  "billing-worker",
   "infra-worker",
   "repo-worker",
   "scout-worker",
