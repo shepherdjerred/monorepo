@@ -77,7 +77,10 @@ const TRAIN_HISTORY_STEPS = new Set([
 const MAIN_TREE_STEPS = new Set([
   "alert-dashboard-sqlite",
   "catalog-reconcile",
+  "ci-images-register",
   "delivery-publish",
+  "helm-push",
+  "image-os-vulnerability-scan",
   "npm-package-archives",
   "resume-build",
   "tofu-archives",
@@ -86,6 +89,7 @@ const MAIN_TREE_STEPS = new Set([
 // These selectors verify ancestry and can deepen for an older comparison.
 // Keep wiki and Scout builds separate: they read per-page Git history.
 const MAIN_SELECTOR_STEPS = new Set([
+  "images",
   "playwright-apps-e2e",
   "playwright-media-e2e",
   "sites",

@@ -1336,16 +1336,16 @@ test.each(["push", "manual"])(
       return;
     }
     expect(full).toEqual(
-      expect.arrayContaining([
-        "playwright-e2e",
-        "scout-site-archives",
-        "images",
-      ]),
+      expect.arrayContaining(["playwright-e2e", "scout-site-archives"]),
     );
     expect(compact).toEqual({
       "alert-dashboard-sqlite": "true",
       "catalog-reconcile": "true",
+      "ci-images-register": "true",
       "delivery-publish": "true",
+      "helm-push": "true",
+      "image-os-vulnerability-scan": "true",
+      images: "train",
       "npm-package-archives": "true",
       "playwright-apps-e2e": "train",
       "playwright-media-e2e": "train",
