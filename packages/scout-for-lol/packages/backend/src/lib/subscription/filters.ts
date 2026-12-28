@@ -5,7 +5,6 @@ import {
   type QueueType,
   type SubscriptionFilterSpec,
 } from "@scout-for-lol/data/index.ts";
-import { getErrorMessage } from "#src/utils/errors.ts";
 import { createLogger } from "#src/logger.ts";
 import type { Db } from "#src/database/index.ts";
 import { updateChannelSubscription } from "#src/lib/subscription/update-channel-subscription.ts";
@@ -42,9 +41,6 @@ export async function setSubscriptionFilters(
         `✅ Set filters for "${alias}" in ${channelId} (${filters ? "applied" : "cleared"})`,
       );
     },
-    onError: (error) => {
-      logger.error("❌ Error setting subscription filters:", error);
-    },
   });
 }
 
@@ -59,26 +55,21 @@ export async function setChannelFilters(
 ): Promise<SetChannelFiltersResult> {
   const { guildId, channelId, filters } = input;
 
-  try {
-    const serialized = filters ? serializeSubscriptionFilters(filters) : null;
-    const where =
-      channelId === undefined
-        ? { serverId: guildId }
-        : { serverId: guildId, channelId };
-    const result = await db.subscription.updateMany({
-      where,
-      data: { filters: serialized, updatedTime: new Date() },
-    });
+  const serialized = filters ? serializeSubscriptionFilters(filters) : null;
+  const where =
+    channelId === undefined
+      ? { serverId: guildId }
+      : { serverId: guildId, channelId };
+  const result = await db.subscription.updateMany({
+    where,
+    data: { filters: serialized, updatedTime: new Date() },
+  });
 
-    const scopeLabel = channelId ?? `guild ${guildId}`;
-    logger.info(
-      `✅ Bulk-set filters for ${result.count.toString()} subscriptions in ${scopeLabel} (${filters ? "applied" : "cleared"})`,
-    );
-    return { kind: "updated", count: result.count };
-  } catch (error) {
-    logger.error("❌ Error bulk-setting channel filters:", error);
-    return { kind: "internal-error", message: getErrorMessage(error) };
-  }
+  const scopeLabel = channelId ?? `guild ${guildId}`;
+  logger.info(
+    `✅ Bulk-set filters for ${result.count.toString()} subscriptions in ${scopeLabel} (${filters ? "applied" : "cleared"})`,
+  );
+  return { kind: "updated", count: result.count };
 }
 
 type ExcludeSpecOutcome =
@@ -149,52 +140,47 @@ export async function excludeQueuesFromChannel(
     (queue) => !excludedSet.has(queue),
   );
 
-  try {
-    const where =
-      channelId === undefined
-        ? { serverId: guildId }
-        : { serverId: guildId, channelId };
-    const subscriptions = await db.subscription.findMany({
-      where,
-      select: { id: true, filters: true },
-    });
+  const where =
+    channelId === undefined
+      ? { serverId: guildId }
+      : { serverId: guildId, channelId };
+  const subscriptions = await db.subscription.findMany({
+    where,
+    select: { id: true, filters: true },
+  });
 
-    let updatedCount = 0;
-    let unchangedCount = 0;
-    let skippedCount = 0;
-    const now = new Date();
+  let updatedCount = 0;
+  let unchangedCount = 0;
+  let skippedCount = 0;
+  const now = new Date();
 
-    for (const sub of subscriptions) {
-      const outcome = computeExcludedQueueSpec(
-        sub.filters,
-        excludedSet,
-        allRemainingQueues,
-      );
-      if (outcome.kind === "unchanged") {
-        unchangedCount += 1;
-        continue;
-      }
-      if (outcome.kind === "skipped") {
-        skippedCount += 1;
-        continue;
-      }
-      await db.subscription.update({
-        where: { id: sub.id },
-        data: {
-          filters: serializeSubscriptionFilters(outcome.spec),
-          updatedTime: now,
-        },
-      });
-      updatedCount += 1;
-    }
-
-    const scopeLabel = channelId ?? `guild ${guildId}`;
-    logger.info(
-      `✅ Excluded queues [${excludedQueues.join(", ")}] in ${scopeLabel}: updated=${updatedCount.toString()}, unchanged=${unchangedCount.toString()}, skipped=${skippedCount.toString()}`,
+  for (const sub of subscriptions) {
+    const outcome = computeExcludedQueueSpec(
+      sub.filters,
+      excludedSet,
+      allRemainingQueues,
     );
-    return { kind: "updated", updatedCount, unchangedCount, skippedCount };
-  } catch (error) {
-    logger.error("❌ Error excluding queues from subscriptions:", error);
-    return { kind: "internal-error", message: getErrorMessage(error) };
+    if (outcome.kind === "unchanged") {
+      unchangedCount += 1;
+      continue;
+    }
+    if (outcome.kind === "skipped") {
+      skippedCount += 1;
+      continue;
+    }
+    await db.subscription.update({
+      where: { id: sub.id },
+      data: {
+        filters: serializeSubscriptionFilters(outcome.spec),
+        updatedTime: now,
+      },
+    });
+    updatedCount += 1;
   }
+
+  const scopeLabel = channelId ?? `guild ${guildId}`;
+  logger.info(
+    `✅ Excluded queues [${excludedQueues.join(", ")}] in ${scopeLabel}: updated=${updatedCount.toString()}, unchanged=${unchangedCount.toString()}, skipped=${skippedCount.toString()}`,
+  );
+  return { kind: "updated", updatedCount, unchangedCount, skippedCount };
 }

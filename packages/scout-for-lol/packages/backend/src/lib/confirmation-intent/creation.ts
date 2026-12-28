@@ -273,10 +273,7 @@ async function executeCompetition(
  * prevent.
  */
 function subscriptionRefusal(
-  result: Exclude<
-    AddSubscriptionResult,
-    { kind: "created" } | { kind: "internal-error" }
-  >,
+  result: Exclude<AddSubscriptionResult, { kind: "created" }>,
   payload: CreationIntentPayload & { kind: "subscription" },
 ): CreationExecution {
   if (result.kind === "account-already-subscribed") {
@@ -409,14 +406,6 @@ async function executeSubscription(
     tx,
     initialHistoryImportEnabled,
   );
-  // `addSubscription` preserves its public result contract by turning database
-  // failures into `internal-error`. Rethrow inside this transaction, exactly as
-  // `subscription.add` does, or a rolled-back write would report success.
-  if (result.kind === "internal-error") {
-    throw new Error(
-      `Subscription creation failed for ${payload.alias}: ${result.message}`,
-    );
-  }
   if (result.kind !== "created") {
     return subscriptionRefusal(result, payload);
   }

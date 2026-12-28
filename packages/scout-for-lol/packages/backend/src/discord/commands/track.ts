@@ -195,18 +195,6 @@ export async function executeTrack(
           tx,
         );
       }
-      // addSubscription catches database failures and reports them as
-      // `internal-error` instead of throwing. Returning here would let Prisma
-      // commit whatever it managed first — typically a Player and Account with
-      // no Subscription, which consumes the server's quota and makes every
-      // retry answer `account-already-subscribed`. Throwing rolls that back,
-      // and the catch below turns it into the user reply plus an `error` on
-      // the command metric.
-      if (created.kind === "internal-error") {
-        throw new Error(
-          `/track failed for ${effectiveAlias}: ${created.message}`,
-        );
-      }
       return created;
     });
 
@@ -261,7 +249,5 @@ export function formatTrackResult(
       return `Scout's account limit has been reached (${result.current.toString()}/${result.max.toString()}). Manage existing accounts from ${getDashboardUrl()}`;
     case "riot-id-not-found":
       return `Scout could not find that Riot ID: ${result.message}`;
-    case "internal-error":
-      return `Scout could not create the subscription: ${result.message}`;
   }
 }

@@ -147,8 +147,6 @@ function addChannelResultError(
       return "Player not found.";
     case "already-subscribed":
       return `Already subscribed in ${channelLabel(channels, result.channelId)}.`;
-    case "internal-error":
-      return result.message;
   }
 }
 
@@ -166,8 +164,6 @@ function moveResultError(
       return "Player is already subscribed in the destination channel.";
     case "same-channel":
       return "Choose a different destination channel.";
-    case "internal-error":
-      return result.message;
   }
 }
 

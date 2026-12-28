@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { getErrorMessage } from "#src/utils/errors.ts";
 import { createLogger } from "#src/logger.ts";
 import type { Db } from "#src/database/index.ts";
 import type {
@@ -64,7 +63,6 @@ export async function addSubscriptionChannel(
     if (isUniqueConstraintError(error)) {
       return { kind: "already-subscribed", channelId };
     }
-    logger.error("❌ Error adding subscription channel:", error);
-    return { kind: "internal-error", message: getErrorMessage(error) };
+    throw error;
   }
 }

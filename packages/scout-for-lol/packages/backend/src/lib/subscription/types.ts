@@ -151,8 +151,7 @@ export type AddSubscriptionResult =
     }
   | { kind: "subscription-limit-reached"; current: number; max: number }
   | { kind: "account-limit-reached"; current: number; max: number }
-  | { kind: "riot-id-not-found"; message: string }
-  | { kind: "internal-error"; message: string };
+  | { kind: "riot-id-not-found"; message: string };
 
 export type RemoveSubscriptionResult =
   | {
@@ -164,47 +163,38 @@ export type RemoveSubscriptionResult =
       kind: "not-subscribed-in-channel";
       otherChannelIds: string[];
     }
-  | { kind: "player-not-found" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "player-not-found" };
 
 export type MoveSubscriptionResult =
   | { kind: "moved" }
   | { kind: "player-not-found" }
   | { kind: "not-subscribed-in-from-channel" }
   | { kind: "already-subscribed-in-to-channel" }
-  | { kind: "same-channel" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "same-channel" };
 
 export type AddSubscriptionChannelResult =
   | { kind: "added"; allChannelIds: string[] }
   | { kind: "player-not-found" }
-  | { kind: "already-subscribed"; channelId: DiscordChannelId }
-  | { kind: "internal-error"; message: string };
+  | { kind: "already-subscribed"; channelId: DiscordChannelId };
 
 export type SetSubscriptionFiltersResult =
   | { kind: "updated" }
   | { kind: "player-not-found" }
-  | { kind: "not-subscribed-in-channel" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "not-subscribed-in-channel" };
 
-export type SetChannelFiltersResult =
-  | { kind: "updated"; count: number }
-  | { kind: "internal-error"; message: string };
+export type SetChannelFiltersResult = { kind: "updated"; count: number };
 
-export type ExcludeQueuesResult =
-  | {
-      kind: "updated";
-      updatedCount: number;
-      unchangedCount: number;
-      skippedCount: number;
-    }
-  | { kind: "internal-error"; message: string };
+export type ExcludeQueuesResult = {
+  kind: "updated";
+  updatedCount: number;
+  unchangedCount: number;
+  skippedCount: number;
+};
 
 export type SetSubscriptionMutedResult =
   | { kind: "updated" }
   | { kind: "player-not-found" }
-  | { kind: "not-subscribed-in-channel" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "not-subscribed-in-channel" };
 
 export type SubscriptionListItem = {
   subscriptionId: number;

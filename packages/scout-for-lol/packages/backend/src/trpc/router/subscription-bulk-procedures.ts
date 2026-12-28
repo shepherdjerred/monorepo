@@ -111,14 +111,11 @@ export const subscriptionBulkProcedures = {
             },
             tx,
           ),
-        (result) =>
-          result.kind === "updated"
-            ? {
-                action: "SUBSCRIPTION_BULK_SET_FILTERS",
-                targetChannelId: input.channelId ?? null,
-                payload: { filters: input.filters, count: result.count },
-              }
-            : null,
+        (result) => ({
+          action: "SUBSCRIPTION_BULK_SET_FILTERS",
+          targetChannelId: input.channelId ?? null,
+          payload: { filters: input.filters, count: result.count },
+        }),
       );
     }),
 
@@ -149,7 +146,7 @@ export const subscriptionBulkProcedures = {
             tx,
           ),
         (result) =>
-          result.kind === "updated" && result.updatedCount > 0
+          result.updatedCount > 0
             ? {
                 action: "SUBSCRIPTION_BULK_SET_FILTERS",
                 targetChannelId: input.channelId ?? null,
