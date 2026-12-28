@@ -87,7 +87,15 @@ export function workspaceCollisionRetry(
           step.exit_code !== 0 ||
           step.state === "failure" ||
           step.state === "error" ||
-          (step.error ?? "") !== "",
+          // After cancellation Woodpecker records this marker on interrupted
+          // siblings. Only a separate workflow can prove a claim collision.
+          ((step.error ?? "") !== "" &&
+            !(
+              pipeline.status === "killed" &&
+              workflow.state === "killed" &&
+              step.state === "killed" &&
+              step.error === "Canceled"
+            )),
       )
     )
       return null;

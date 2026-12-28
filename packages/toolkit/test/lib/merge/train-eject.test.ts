@@ -204,7 +204,7 @@ test.each<[string, Partial<MergeTrainWork>, object]>([
   },
 );
 
-describe("default workspace collision", () => {
+function workspaceFixtures() {
   const step = {
     id: 1,
     pid: 1,
@@ -225,6 +225,20 @@ describe("default workspace collision", () => {
     state: "failure",
     error: "context canceled",
   };
+  const auditName = "scout-design-audit-app-1";
+  const stopped = {
+    ...step,
+    name: auditName,
+    state: "killed",
+    error: "Canceled",
+  };
+  const interrupted = { name: auditName, state: "killed", children: [stopped] };
+  return { step, collision, apps, canceled, stopped, interrupted };
+}
+
+describe("default workspace collision", () => {
+  const { step, collision, apps, canceled, stopped, interrupted } =
+    workspaceFixtures();
 
   test.each<Pipeline>([
     {
@@ -238,6 +252,10 @@ describe("default workspace collision", () => {
       status: "killed",
       workflows: [collision, canceled, { ...collision, name: apps }],
       errors: [{ is_warning: true, message: "lint warning" }],
+    },
+    {
+      status: "killed",
+      workflows: [collision, interrupted],
     },
     {
       status: "failure",
@@ -310,6 +328,27 @@ describe("default workspace collision", () => {
       expect(cancelTrainPipeline).toHaveBeenCalledTimes(
         kind === "pending" ? 0 : 1,
       );
+    },
+  );
+
+  test.each([
+    { status: "running", workflow: interrupted },
+    { status: "killed", workflow: { ...interrupted, state: "success" } },
+    ...[
+      { state: "success" },
+      { exit_code: 1 },
+      { error: "Canceled during a build error" },
+    ].map((change) => ({
+      status: "killed",
+      workflow: { ...interrupted, children: [{ ...stopped, ...change }] },
+    })),
+  ])(
+    "rejects ambiguous cancellation evidence %j",
+    async ({ status, workflow }) => {
+      const { value } = io({ status, workflows: [collision, workflow] });
+      expect(await runMergeTrainWork(work([[1], [2]]), value)).toMatchObject({
+        kind: "ci-failed",
+      });
     },
   );
 
