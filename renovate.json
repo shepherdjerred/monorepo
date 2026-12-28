@@ -789,12 +789,6 @@
       "allowedVersions": "/^v1\\.1\\.8-b\\.24$/"
     },
     {
-      "description": "Hold react-router below 8.5 in Media (Tracker AI-2391). 8.5 deprecates useViewTransitionState, which fails Media lint, and its replacement does not animate browser Back.",
-      "matchFileNames": ["packages/media/package.json"],
-      "matchPackageNames": ["react-router"],
-      "allowedVersions": "<8.5.0"
-    },
-    {
       "description": "plexus-xml 4.x is built on the Maven 4 XML API. Paper's API brings in Maven 3.9, which needs 3.x.",
       "matchPackageNames": ["org.codehaus.plexus:plexus-xml"],
       "allowedVersions": "<4"
