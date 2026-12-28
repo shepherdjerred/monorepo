@@ -45,6 +45,7 @@ export function normalizeFrameLocation(
   }
   const stripped = stripUrlOriginAndParams(rawLocation)
     .replaceAll("\\", "/")
+    .replace(/^\/(?:\$bunfs\/root|app)\//u, "")
     .replace(/:\d+(?::\d+)?$/u, "")
     .replace(/[-.]\w{6,16}\.(m?js|cjs|tsx?|jsx?)$/u, ".$1")
     .replaceAll(/\/{2,}/gu, "/")
@@ -99,6 +100,31 @@ type GroupingComponents = {
   readonly previous: readonly string[] | null;
 };
 
+function computeFrameComponents(
+  head: string,
+  selectedFrames: readonly NormalizedStackFrame[],
+): GroupingComponents {
+  const components: string[] = [head];
+  const previousComponents: string[] = [head];
+  let hasLegacyAppPrefix = false;
+  for (const frame of selectedFrames) {
+    const location = normalizeFrameLocation(
+      frame.module ?? frame.filename ?? frame.absPath,
+    );
+    const fnName = normalizeFunctionName(frame.function);
+    components.push(`${location}:${fnName}`);
+    const legacyLocation = location.startsWith("packages/")
+      ? `/app/${location}`
+      : location;
+    if (legacyLocation !== location) hasLegacyAppPrefix = true;
+    previousComponents.push(`${legacyLocation}:${fnName}`);
+  }
+  return {
+    current: components,
+    previous: hasLegacyAppPrefix ? previousComponents : null,
+  };
+}
+
 function computeDefaultComponents(
   event: NormalizedSentryEvent,
 ): GroupingComponents {
@@ -106,19 +132,11 @@ function computeDefaultComponents(
   const selectedFrames = collectSelectedFrames(event.exceptions);
 
   if (selectedFrames.length > 0) {
-    const components: string[] = [
+    const head =
       primaryException !== undefined && primaryException.type.trim().length > 0
         ? primaryException.type.trim()
-        : "Error",
-    ];
-    for (const frame of selectedFrames) {
-      const location = normalizeFrameLocation(
-        frame.module ?? frame.filename ?? frame.absPath,
-      );
-      const fnName = normalizeFunctionName(frame.function);
-      components.push(`${location}:${fnName}`);
-    }
-    return { current: components, previous: null };
+        : "Error";
+    return computeFrameComponents(head, selectedFrames);
   }
 
   const head =

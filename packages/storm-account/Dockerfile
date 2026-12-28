@@ -28,8 +28,8 @@ COPY --parents tsconfig.base.json \
   packages/the-storm/contracts/player-settings.json ./
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-RUN cd packages/storm-account && bun run build:client \
-  && bun build --compile --aot --outfile=/out/storm-account src/server/index.ts
+RUN cd packages/storm-account && bun run build:client
+RUN bun build --compile --aot --outfile=/out/storm-account packages/storm-account/src/server/index.ts
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/storm-account /usr/local/bin/storm-account

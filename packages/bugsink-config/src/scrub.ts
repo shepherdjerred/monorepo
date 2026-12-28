@@ -220,7 +220,19 @@ function scrubException(exception: Exception): void {
   const { stacktrace } = exception;
   if (stacktrace?.frames === undefined) return;
   stacktrace.frames = stacktrace.frames.filter((frame) => isRealFrame(frame));
-  for (const frame of stacktrace.frames) delete frame.vars;
+  for (const frame of stacktrace.frames) {
+    delete frame.vars;
+    const loc = frame.filename ?? frame.abs_path;
+    if (loc === undefined) continue;
+    if (/(?:^|\/)node_modules\//u.test(loc)) {
+      if (frame.in_app === true) frame.in_app = false;
+    } else if (
+      frame.in_app === false &&
+      /^(?:\/app\/|\/\$bunfs\/root\/)?packages\//u.test(loc)
+    ) {
+      frame.in_app = true;
+    }
+  }
 }
 
 function scrubContexts(

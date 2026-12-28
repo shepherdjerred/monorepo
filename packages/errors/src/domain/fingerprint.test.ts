@@ -106,4 +106,48 @@ describe("grouping events without a stack", () => {
       "39fb4885bc2a34588b171861df224c47dc78426b871e6eada309751b3c7da245",
     );
   });
+
+  it("groups pre-AOT /app/packages frames and AOT repo-relative frames identically", () => {
+    const preAot = group({
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value: "boom",
+            stacktrace: {
+              frames: [
+                {
+                  filename: "/app/packages/storm-account/src/server/index.ts",
+                  function: "handleRequest",
+                  in_app: true,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const aot = group({
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value: "boom",
+            stacktrace: {
+              frames: [
+                {
+                  filename: "packages/storm-account/src/server/index.ts",
+                  function: "handleRequest",
+                  in_app: true,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(aot.fingerprint).toBe(preAot.fingerprint);
+    expect(aot.previousFingerprint).not.toBeNull();
+    expect(aot.previousFingerprint).toBe(preAot.previousFingerprint);
+  });
 });

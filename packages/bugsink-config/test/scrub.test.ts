@@ -75,3 +75,41 @@ test("an event keeps its context and loses only credentials", () => {
     },
   });
 });
+
+test("normalizes in_app for repo-relative AOT frames and node_modules", () => {
+  const event: ErrorEvent = {
+    type: undefined,
+    exception: {
+      values: [
+        {
+          type: "Error",
+          value: "aot boom",
+          stacktrace: {
+            frames: [
+              {
+                filename: "packages/storm-account/src/server/index.ts",
+                in_app: false,
+              },
+              {
+                filename: "node_modules/hono/dist/index.js",
+                in_app: true,
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  expect(
+    scrubErrorEvent(event).exception?.values?.[0]?.stacktrace?.frames,
+  ).toEqual([
+    {
+      filename: "packages/storm-account/src/server/index.ts",
+      in_app: true,
+    },
+    {
+      filename: "node_modules/hono/dist/index.js",
+      in_app: false,
+    },
+  ]);
+});
