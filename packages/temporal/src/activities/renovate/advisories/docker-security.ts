@@ -136,6 +136,7 @@ export function diffTrivyImageVulnerabilities(
   target: ReadonlyMap<string, TrivyImageVulnerability>,
 ): AdvisoryImpact | undefined {
   const fixed: string[] = [];
+  const added: string[] = [];
   const evidenceUrls = new Set<string>();
   let maxFixedSeverity: SecurityAdvisorySeverity | undefined;
   for (const [id, vuln] of current) {
@@ -144,12 +145,18 @@ export function diffTrivyImageVulnerabilities(
     maxFixedSeverity = higherAdvisorySeverity(maxFixedSeverity, vuln.severity);
     if (vuln.primaryUrl !== undefined) evidenceUrls.add(vuln.primaryUrl);
   }
-  if (fixed.length === 0) return undefined;
+  for (const [id, vuln] of target) {
+    if (current.has(id)) continue;
+    added.push(id);
+    if (vuln.primaryUrl !== undefined) evidenceUrls.add(vuln.primaryUrl);
+  }
+  if (fixed.length === 0 && added.length === 0) return undefined;
   fixed.sort((left, right) => left.localeCompare(right));
+  added.sort((left, right) => left.localeCompare(right));
   return {
     state: "assessed",
     fixed,
-    added: [],
+    added,
     source: "trivy",
     ...(maxFixedSeverity === undefined ? {} : { maxFixedSeverity }),
     ...(evidenceUrls.size === 0 ? {} : { evidenceUrls: [...evidenceUrls] }),

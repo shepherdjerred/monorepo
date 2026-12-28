@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { readGitHubRepoAdvisories } from "./advisories/github-advisories.ts";
+import {
+  matchGitHubRepoAdvisories,
+  readGitHubRepoAdvisories,
+} from "./advisories/github-advisories.ts";
 import { extractReleaseEvidence, rankLookupTargets } from "./ranking-assess.ts";
 import { githubReleaseSource } from "./ranking-diagnostics.ts";
 import {
@@ -228,6 +231,76 @@ describe("wrapper Docker image upstream sourceUrl and GitHub advisory scanning",
       name: "core",
     });
   });
+
+  test("rejects multi-branch GitHub advisory when target remains inside another affected range", () => {
+    const multiBranchAdvisory = [
+      {
+        ghsa_id: "GHSA-aaaa-bbbb-cccc",
+        cve_id: "CVE-2026-90001",
+        html_url:
+          "https://github.com/syncthing/syncthing/security/advisories/GHSA-aaaa-bbbb-cccc",
+        severity: "critical",
+        state: "published",
+        vulnerabilities: [
+          {
+            vulnerable_version_range: "< 1.2.10",
+            patched_versions: "1.2.10",
+          },
+          {
+            vulnerable_version_range: ">= 1.3.0, < 1.3.5",
+            patched_versions: "1.3.5",
+          },
+        ],
+      },
+    ];
+
+    const stillVulnerableTarget = makeDockerTarget({
+      depName: "linuxserver/syncthing",
+      currentValue: "1.2.9",
+      newVersion: "1.3.1",
+      releaseTimestamp: "2026-12-27T20:00:00.000Z",
+    });
+    expect(
+      matchGitHubRepoAdvisories(stillVulnerableTarget, multiBranchAdvisory),
+    ).toBeUndefined();
+
+    const fixedTarget = makeDockerTarget({
+      depName: "linuxserver/syncthing",
+      currentValue: "1.2.9",
+      newVersion: "1.3.5",
+      releaseTimestamp: "2026-12-27T20:00:00.000Z",
+    });
+    expect(matchGitHubRepoAdvisories(fixedTarget, multiBranchAdvisory)).toEqual(
+      {
+        state: "assessed",
+        fixed: ["CVE-2026-90001"],
+        added: [],
+        source: "osv",
+        maxFixedSeverity: "CRITICAL",
+        evidenceUrls: [
+          "https://github.com/syncthing/syncthing/security/advisories/GHSA-aaaa-bbbb-cccc",
+        ],
+      },
+    );
+
+    const unparseableRange = [
+      {
+        ghsa_id: "GHSA-dddd-eeee-ffff",
+        cve_id: "CVE-2026-90002",
+        severity: "high",
+        state: "published",
+        vulnerabilities: [
+          {
+            vulnerable_version_range: "all versions",
+            patched_versions: "1.3.5",
+          },
+        ],
+      },
+    ];
+    expect(
+      matchGitHubRepoAdvisories(fixedTarget, unparseableRange),
+    ).toBeUndefined();
+  });
 });
 
 const missingTrivyRunner: TrivyCommandRunner = () =>
@@ -238,10 +311,28 @@ const missingTrivyRunner: TrivyCommandRunner = () =>
 const failingTrivyRunner: TrivyCommandRunner = () =>
   Promise.resolve({ exitCode: 1, stdout: "" });
 
-describe("Trivy Docker image transitive CVE diffing", () => {
-  const OLD_DIGEST = `sha256:${"a".repeat(64)}`;
-  const NEW_DIGEST = `sha256:${"b".repeat(64)}`;
+const OLD_DIGEST = `sha256:${"a".repeat(64)}`;
+const NEW_DIGEST = `sha256:${"b".repeat(64)}`;
 
+function trivyReportJson(
+  vulns: readonly {
+    VulnerabilityID: string;
+    PkgName: string;
+    InstalledVersion: string;
+    FixedVersion?: string;
+    Severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+    PrimaryURL?: string;
+  }[],
+): string {
+  return JSON.stringify({
+    SchemaVersion: 2,
+    ...(vulns.length === 0
+      ? {}
+      : { Results: [{ Target: "Python", Vulnerabilities: [...vulns] }] }),
+  });
+}
+
+describe("Trivy Docker image transitive CVE diffing", () => {
   test("raises urgency, attaches trivy securityAdvisory and fast-tracks when target image fixes a transitive CVE", async () => {
     const target = makeDockerTarget({
       depName: "home-assistant/home-assistant",
@@ -262,51 +353,35 @@ describe("Trivy Docker image transitive CVE diffing", () => {
       if (ref === currentRef) {
         return {
           exitCode: 0,
-          stdout: JSON.stringify({
-            SchemaVersion: 2,
-            Results: [
-              {
-                Target: "Python",
-                Vulnerabilities: [
-                  {
-                    VulnerabilityID: "CVE-2026-55555",
-                    PkgName: "orjson",
-                    InstalledVersion: "3.10.12",
-                    FixedVersion: "3.11.0",
-                    Severity: "CRITICAL",
-                    PrimaryURL: "https://avd.aquasec.com/nvd/cve-2026-55555",
-                  },
-                  {
-                    VulnerabilityID: "CVE-2026-00001",
-                    PkgName: "openssl",
-                    InstalledVersion: "3.0.0",
-                    Severity: "HIGH",
-                  },
-                ],
-              },
-            ],
-          }),
+          stdout: trivyReportJson([
+            {
+              VulnerabilityID: "CVE-2026-55555",
+              PkgName: "orjson",
+              InstalledVersion: "3.10.12",
+              FixedVersion: "3.11.0",
+              Severity: "CRITICAL",
+              PrimaryURL: "https://avd.aquasec.com/nvd/cve-2026-55555",
+            },
+            {
+              VulnerabilityID: "CVE-2026-00001",
+              PkgName: "openssl",
+              InstalledVersion: "3.0.0",
+              Severity: "HIGH",
+            },
+          ]),
         };
       }
       if (ref === targetRef) {
         return {
           exitCode: 0,
-          stdout: JSON.stringify({
-            SchemaVersion: 2,
-            Results: [
-              {
-                Target: "Python",
-                Vulnerabilities: [
-                  {
-                    VulnerabilityID: "CVE-2026-00001",
-                    PkgName: "openssl",
-                    InstalledVersion: "3.0.0",
-                    Severity: "HIGH",
-                  },
-                ],
-              },
-            ],
-          }),
+          stdout: trivyReportJson([
+            {
+              VulnerabilityID: "CVE-2026-00001",
+              PkgName: "openssl",
+              InstalledVersion: "3.0.0",
+              Severity: "HIGH",
+            },
+          ]),
         };
       }
       throw new Error(`unexpected image ref: ${String(ref)}`);
@@ -348,6 +423,92 @@ describe("Trivy Docker image transitive CVE diffing", () => {
     );
   });
 
+  test("blocks and suppresses fast-track when target image introduces a new CVE", async () => {
+    const target = makeDockerTarget({
+      depName: "home-assistant/home-assistant",
+      currentValue: "2026.11.3",
+      currentDigest: OLD_DIGEST,
+      newVersion: "2026.12.3",
+      newDigest: NEW_DIGEST,
+      releaseTimestamp: "2026-12-27T20:00:00.000Z",
+    });
+    const currentRef = `ghcr.io/home-assistant/home-assistant@${OLD_DIGEST}`;
+
+    const runMixed: TrivyCommandRunner = async (args) => ({
+      exitCode: 0,
+      stdout:
+        args.at(-1) === currentRef
+          ? trivyReportJson([
+              {
+                VulnerabilityID: "CVE-2026-55555",
+                PkgName: "orjson",
+                InstalledVersion: "3.10.12",
+                Severity: "CRITICAL",
+              },
+            ])
+          : trivyReportJson([
+              {
+                VulnerabilityID: "CVE-2026-66666",
+                PkgName: "aiohttp",
+                InstalledVersion: "3.12.0",
+                Severity: "HIGH",
+                PrimaryURL: "https://avd.aquasec.com/nvd/cve-2026-66666",
+              },
+            ]),
+    });
+
+    const { impacts } = await scanDockerImageAdvisories([target], {
+      runTrivy: runMixed,
+      trivyDbMetadataPath: "/nonexistent/trivy/metadata.json",
+    });
+    expect(impacts.get(target)).toEqual({
+      state: "assessed",
+      fixed: ["CVE-2026-55555"],
+      added: ["CVE-2026-66666"],
+      source: "trivy",
+      maxFixedSeverity: "CRITICAL",
+      evidenceUrls: ["https://avd.aquasec.com/nvd/cve-2026-66666"],
+    });
+
+    const [candidate] = rankLookupTargets([target], {
+      advisories: impacts,
+      releases: new Map(),
+      now: NOW,
+    });
+    expect(candidate?.securityAdvisory).toBeUndefined();
+    expect(candidate?.bake.state).toBe("waiting");
+    expect(candidate?.blockers).toContain(
+      "The target introduces an advisory absent from the installed version (CVE-2026-66666).",
+    );
+
+    const runAddedOnly: TrivyCommandRunner = async (args) => ({
+      exitCode: 0,
+      stdout:
+        args.at(-1) === currentRef
+          ? trivyReportJson([])
+          : trivyReportJson([
+              {
+                VulnerabilityID: "CVE-2026-77777",
+                PkgName: "urllib3",
+                InstalledVersion: "2.3.0",
+                Severity: "HIGH",
+              },
+            ]),
+    });
+    const addedOnly = await scanDockerImageAdvisories([target], {
+      runTrivy: runAddedOnly,
+      trivyDbMetadataPath: "/nonexistent/trivy/metadata.json",
+    });
+    expect(addedOnly.impacts.get(target)).toEqual({
+      state: "assessed",
+      fixed: [],
+      added: ["CVE-2026-77777"],
+      source: "trivy",
+    });
+  });
+});
+
+describe("Trivy Docker image scan fail-soft and filtering", () => {
   test("fails soft with a diagnostic warning when trivy binary is unavailable", async () => {
     const target = makeDockerTarget({
       depName: "home-assistant/home-assistant",

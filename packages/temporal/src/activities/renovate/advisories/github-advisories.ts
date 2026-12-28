@@ -1,7 +1,10 @@
 import type { SecurityAdvisorySeverity } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
-import { isVersionInDeltaWindow } from "#activities/ops/renovate-delta/semver-utils.ts";
+import {
+  compareSemver,
+  isVersionInDeltaWindow,
+} from "#activities/ops/renovate-delta/semver-utils.ts";
 import type { AdvisoryImpact } from "#activities/renovate/ranking-advisories.ts";
 import {
   githubReleaseSource,
@@ -82,6 +85,83 @@ function patchedVersionsInWindow(
   return false;
 }
 
+const RANGE_CLAUSE_PATTERN =
+  /^(<=|>=|[<>=])?\s*(v?\d+\.\d+(?:\.\d+)?(?:[-+][\w.+-]+)?)$/u;
+
+function evaluateComparator(
+  operator: string,
+  comparison: number,
+): boolean | null {
+  switch (operator) {
+    case "<=":
+      return comparison <= 0;
+    case "<":
+      return comparison < 0;
+    case ">=":
+      return comparison >= 0;
+    case ">":
+      return comparison > 0;
+    case "=":
+    case "":
+      return comparison === 0;
+    default:
+      return null;
+  }
+}
+
+export function matchesVulnerableVersionRange(
+  version: string,
+  rawRange: string | null | undefined,
+): boolean | null {
+  if (rawRange == null || rawRange.trim() === "") return null;
+  const clauses = rawRange
+    .split(",")
+    .map((part) => part.replace(/\s*\([^)]*\)\s*$/u, "").trim())
+    .filter((part) => part !== "");
+  if (clauses.length === 0) return null;
+  for (const clause of clauses) {
+    const match = RANGE_CLAUSE_PATTERN.exec(clause);
+    if (match?.[2] === undefined) return null;
+    const comparison = compareSemver(version, match[2]);
+    if (comparison === undefined) return null;
+    const satisfied = evaluateComparator(match[1] ?? "", comparison);
+    if (satisfied === null) return null;
+    if (!satisfied) return false;
+  }
+  return true;
+}
+
+function advisoryFixedByUpdate(
+  advisory: GitHubRepoAdvisory,
+  fromVersion: string,
+  targetVersion: string,
+): boolean {
+  const vulns = advisory.vulnerabilities ?? [];
+  if (vulns.length === 0) return false;
+  let fromAffected = false;
+  let patchedInWindow = false;
+  for (const vuln of vulns) {
+    const fromMatch = matchesVulnerableVersionRange(
+      fromVersion,
+      vuln.vulnerable_version_range,
+    );
+    const targetMatch = matchesVulnerableVersionRange(
+      targetVersion,
+      vuln.vulnerable_version_range,
+    );
+    if (fromMatch === null || targetMatch === null || targetMatch) {
+      return false;
+    }
+    if (fromMatch) fromAffected = true;
+    if (
+      patchedVersionsInWindow(vuln.patched_versions, fromVersion, targetVersion)
+    ) {
+      patchedInWindow = true;
+    }
+  }
+  return fromAffected && patchedInWindow;
+}
+
 export function matchGitHubRepoAdvisories(
   entry: LookupTarget,
   advisories: readonly GitHubRepoAdvisory[],
@@ -98,14 +178,7 @@ export function matchGitHubRepoAdvisories(
     if (advisory.state !== undefined && advisory.state !== "published") {
       continue;
     }
-    const matched = (advisory.vulnerabilities ?? []).some((vuln) =>
-      patchedVersionsInWindow(
-        vuln.patched_versions,
-        fromVersion,
-        targetVersion,
-      ),
-    );
-    if (!matched) continue;
+    if (!advisoryFixedByUpdate(advisory, fromVersion, targetVersion)) continue;
     fixed.add(normalizeId(advisory.cve_id ?? advisory.ghsa_id));
     maxFixedSeverity = higherAdvisorySeverity(
       maxFixedSeverity,
