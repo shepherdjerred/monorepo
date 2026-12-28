@@ -280,22 +280,26 @@ async function assembleLargeRoot(fx: Fixture) {
   await assembled(fx, await claim(fx, "MT-1", "assemble"));
 }
 
-test("a newly assembled root shares once with the oldest fresh pair and keeps its verify slot", async () => {
-  await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+test("a newly assembled root shares once with at most three fresh PRs and keeps its verify slot", async () => {
+  await using fx = await setup({
+    maxParallelTrains: 2,
+    trainFirst: true,
+    maxBatchSize: 8,
+  });
   await assembleLargeRoot(fx);
   const returning = await queueWaitingBatch(fx, 315);
   await fx.sql`INSERT INTO merge_train_members(train_id, batch_id, position, status)
     VALUES ('MT-1', ${returning}, 5, 'evicted_conflict')`;
-  const fresh = await queueForTrain(fx, [316, 317, 318, 319]);
+  const fresh = await queueForTrain(fx, [316, 317, 318, 319, 320]);
   const slot = () => fx.sql`
     SELECT available_at::text, claimed FROM merge_trains WHERE id = 'MT-1'`;
   const before = await slot();
-  const pair = await claim(fx, "MT-2", "assemble");
-  expect(pair.members.map((m) => m.batchId)).toEqual(
-    fresh.slice(0, 2).map((b) => b.id),
+  const spare = await claim(fx, "MT-2", "assemble");
+  expect(spare.members.map((m) => m.batchId)).toEqual(
+    fresh.slice(0, 3).map((b) => b.id),
   );
   expect(await slot()).toEqual(before);
-  await evictAll(fx, pair);
+  await evictAll(fx, spare);
   expect(await fx.claimTrain()).toBeNull();
   await fx.expireLease("MT-1");
   await fx.reportTrain(await claim(fx, "MT-1", "verify"), {
@@ -307,11 +311,41 @@ test("a newly assembled root shares once with the oldest fresh pair and keeps it
   await claim(fx, "MT-3", "assemble");
   await claim(fx, "MT-4", "assemble");
   await expectUnassigned(fx, returning);
-  for (const batch of fresh.slice(2)) await expectUnassigned(fx, batch.id);
+  for (const batch of fresh.slice(3)) await expectUnassigned(fx, batch.id);
 });
 
-test("a newly assembled root shares with an atomic pair as a single batch", async () => {
-  await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+test("a spare preserves FIFO when adjacent creation instants have different precision", async () => {
+  await using fx = await setup({
+    maxParallelTrains: 2,
+    trainFirst: true,
+    maxBatchSize: 8,
+    maxPrsPerTrain: 8,
+  });
+  await assembleLargeRoot(fx);
+  const first = await queueWaitingBatch(fx, 315);
+  const second = await queueWaitingBatch(fx, 316);
+  const third = await queueWaitingBatch(fx, 317);
+  const fourth = await queueWaitingBatch(fx, 318);
+  // Instant.toString() trims trailing zeros. The third timestamp sorts
+  // after the fourth as text, despite being 900 microseconds earlier.
+  await fx.sql`UPDATE merge_batches SET snapshot = jsonb_set(
+    snapshot, '{createdAt}', to_jsonb(CASE id
+      WHEN ${first} THEN '2026-01-01T00:00:00.097Z'
+      WHEN ${second} THEN '2026-01-01T00:00:00.099Z'
+      WHEN ${third} THEN '2026-01-01T00:00:00.1Z'
+      WHEN ${fourth} THEN '2026-01-01T00:00:00.1009Z'
+    END)) WHERE id IN (${first}, ${second}, ${third}, ${fourth})`;
+  const spare = await claim(fx, "MT-2", "assemble");
+  expect(spare.members.map((m) => m.batchId)).toEqual([first, second, third]);
+  await expectUnassigned(fx, fourth);
+});
+
+test("a five-PR limit keeps the initial spare at one atomic pair", async () => {
+  await using fx = await setup({
+    maxParallelTrains: 2,
+    trainFirst: true,
+    maxPrsPerTrain: 5,
+  });
   await assembleLargeRoot(fx);
   const stack = await queueStack(fx, [315, 316]);
   const next = await queueWaitingBatch(fx, 317);
@@ -322,19 +356,43 @@ test("a newly assembled root shares with an atomic pair as a single batch", asyn
   await expectUnassigned(fx, next);
 });
 
-test.each(["single", "oversized", "single then pair"])(
-  "a newly assembled root leaves an incomplete FIFO pair queued (%s)",
-  async (order) => {
-    await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+test.each([
+  { maxPrsPerTrain: 5, order: [[315, 316, 317], [318], [319]], take: 0 },
+  { maxPrsPerTrain: 5, order: [[315], [316, 317], [318]], take: 0 },
+  { maxPrsPerTrain: 6, order: [[315], [316], [317]], take: 2 },
+  { maxPrsPerTrain: 6, order: [[315], [316, 317]], take: 2 },
+  { maxPrsPerTrain: 6, order: [[315, 316], [317]], take: 2 },
+  { maxPrsPerTrain: 6, order: [[315, 316, 317]], take: 1 },
+  { maxPrsPerTrain: 6, order: [[315, 316], [317, 318], [319]], take: 1 },
+  { maxPrsPerTrain: 6, order: [[315, 316, 317, 318], [319], [320]], take: 0 },
+  { maxPrsPerTrain: 6, order: [[315], [316, 317, 318], [319]], take: 0 },
+  { maxPrsPerTrain: 6, order: [[315]], take: 0 },
+])(
+  "an initial spare at limits 5/$maxPrsPerTrain takes $take whole FIFO batches from $order",
+  async ({ maxPrsPerTrain, order, take }) => {
+    await using fx = await setup({
+      maxParallelTrains: 2,
+      trainFirst: true,
+      maxBatchSize: 5,
+      maxPrsPerTrain,
+    });
     await assembleLargeRoot(fx);
-    const first =
-      order === "oversized"
-        ? await queueStack(fx, [315, 316, 317])
-        : { id: await queueWaitingBatch(fx, 315) };
-    if (order === "single then pair") await queueStack(fx, [316, 317]);
-    if (order !== "single") await queueForTrain(fx, [318, 319]);
-    expect(await fx.claimTrain()).toBeNull();
-    await expectUnassigned(fx, first.id);
+    const ids: string[] = [];
+    for (const prs of order) {
+      const [first] = prs;
+      if (first === undefined) throw new Error("Expected a PR");
+      if (prs.length === 1) {
+        ids.push(await queueWaitingBatch(fx, first));
+      } else {
+        const stack = await queueStack(fx, prs);
+        ids.push(stack.id);
+      }
+    }
+    const spare = await fx.claimTrain();
+    expect(spare?.members.map((m) => m.members.map((p) => p.pr))).toEqual(
+      take === 0 ? undefined : order.slice(0, take),
+    );
+    for (const id of ids.slice(take)) await expectUnassigned(fx, id);
   },
 );
 

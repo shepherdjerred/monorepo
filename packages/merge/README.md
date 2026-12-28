@@ -63,10 +63,12 @@ run. By default one train verifies at a time. Only one train can land at a time.
 
 With `maxParallelTrains: 2` and `speculativeOverlap` enabled, a regular train
 that assembles at least four batches can share the second slot before its
-first verification poll. The scheduler takes exactly two PRs from the oldest
-eligible batches with no train history. Two singles or one two-PR stack fit.
-If the next stack would overflow, it stays in line. The pair gets its own
-full CI run and the first train keeps its scheduled poll.
+first verification poll. The scheduler takes two or three PRs from the oldest
+eligible batches with no train history. A third PR requires a normal PR limit
+of at least six. A third batch also requires a batch limit of at least six.
+The scheduler stops at the first stack that would overflow either limit.
+If fewer than two PRs fit, the slot stays free. The group gets its own full
+CI run and the first train keeps its scheduled poll.
 
 When a train splits, a worker starts assembling or verifying one half first.
 If the train has yet to share, the waiting half can yield the second slot
