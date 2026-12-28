@@ -19,7 +19,7 @@ export async function waitForChild(
 
 export type Check = (command: string[]) => Promise<number>;
 
-/** Multi-member trains can fail before the full graph. The reader check
+/** Trains can fail before the full graph. The reader check
  * gets its own dry-run inventory and the Dockerfile check walks source. */
 export async function runVerifySteps(
   environment: Readonly<Record<string, string | undefined>>,

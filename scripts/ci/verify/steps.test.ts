@@ -54,7 +54,7 @@ async function trace(failFast: string | undefined, failure?: string) {
   return { steps, exit };
 }
 
-test("a multi-member train runs each independent check once before Turbo", async () => {
+test("a train runs each independent check once before Turbo", async () => {
   expect(await trace("1")).toEqual({
     steps: [readers, copies, graph, tokens, analytics, health],
     exit: 0,

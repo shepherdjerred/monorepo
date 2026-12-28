@@ -20,11 +20,12 @@ cache keys intact.
 
 ## Merge Train verification
 
-Woodpecker sets `CI_VERIFY_FAIL_FAST=1` for multi-member trains. On those
-trains, `bun run verify` checks undeclared readers and Dockerfile workspace
-copies before starting the full Turbo run. The reader check uses its own
-dry run and the Dockerfile check follows imports from source. Each runs once.
-Other runs keep both checks after Turbo. The unhashed reads check always
+Woodpecker sets `CI_VERIFY_FAIL_FAST=1` for every Merge Train, including
+one-PR trains. On trains, `bun run verify` checks undeclared readers and
+Dockerfile workspace copies before Turbo and stops at the first failed
+task. The reader check uses its own dry run and the Dockerfile check follows
+imports from source. Each runs once. Other runs keep both checks after
+Turbo and collect failures across tasks. The unhashed reads check always
 follows a successful graph run so it can use that run’s summary.
 
 The `train-gates` step always runs `bun run shfmt` so it can identify which

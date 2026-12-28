@@ -176,9 +176,8 @@ export type PipelineInputs = {
    */
   readonly verifyResources?: ResourceTier;
   /**
-   * Fail fast on the first broken Turbo task during multi-PR Merge Train
-   * verification so bisection starts in seconds instead of running remaining
-   * suites to completion.
+   * Stop train verification on the first failed Turbo task so the train can
+   * split or return a single PR to its owner for repair.
    */
   readonly verifyFailFast?: boolean;
 };
