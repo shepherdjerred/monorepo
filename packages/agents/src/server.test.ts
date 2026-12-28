@@ -21,8 +21,40 @@ import {
 import { InMemoryAgentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createAgentsServer } from "#server/app.ts";
 import { trpcMutate, trpcQuery } from "#server/trpc-test-helpers.ts";
-import { DEFAULT_HUB_PUBLIC_ORIGIN, loadAgentsConfig } from "#server/config.ts";
+import {
+  AgentsStartupConfigError,
+  DEFAULT_HUB_PUBLIC_ORIGIN,
+  loadAgentsConfig,
+} from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
+import { main } from "#server/index.ts";
+
+const VALID_S3_ENV = {
+  S3_ENDPOINT: "http://127.0.0.1:18333",
+  LLM_ARCHIVE_S3_BUCKET: "agents-test",
+  AWS_ACCESS_KEY_ID: "test-access-key",
+  AWS_SECRET_ACCESS_KEY: "test-secret-key",
+} as const;
+
+const VALID_PROD_ENV = {
+  AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+  ...VALID_S3_ENV,
+} as const;
+
+function reserveFreePort(): string {
+  const listener = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      data() {
+        // Ephemeral probe only reserves an unused port.
+      },
+    },
+  });
+  const port = String(listener.port);
+  listener.stop(true);
+  return port;
+}
 
 const TEST_TIME = new Date("2026-12-06T20:00:00.000Z");
 const TOKENS = {
@@ -49,9 +81,37 @@ describe("config loading", () => {
     );
   });
 
+  it("fails fast without S3 archive settings unless fixture mode is enabled", () => {
+    expect(() =>
+      loadAgentsConfig({
+        AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+      }),
+    ).toThrow(AgentsStartupConfigError);
+
+    try {
+      loadAgentsConfig({
+        AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+        S3_ENDPOINT: "http://127.0.0.1:18333",
+      });
+      expect.unreachable("expected loadAgentsConfig to throw");
+    } catch (error) {
+      if (!(error instanceof AgentsStartupConfigError)) {
+        throw error;
+      }
+      expect(error.missingEnvVars).toEqual([
+        "LLM_ARCHIVE_S3_BUCKET",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+      ]);
+      expect(error.message).toContain("LLM_ARCHIVE_S3_BUCKET");
+      expect(error.message).toContain("AWS_ACCESS_KEY_ID");
+      expect(error.message).toContain("AWS_SECRET_ACCESS_KEY");
+    }
+  });
+
   it("parses AGENTS_* bearer tokens and rejects duplicates", () => {
     const cfg = loadAgentsConfig({
-      AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+      ...VALID_PROD_ENV,
       AGENTS_HUB_TOKEN: "t-hub",
       AGENTS_DEVICE_TOKEN: "t-device",
       AGENTS_SERVICE_TOKEN: "t-service",
@@ -66,11 +126,86 @@ describe("config loading", () => {
 
     expect(() =>
       loadAgentsConfig({
-        AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+        ...VALID_PROD_ENV,
         AGENTS_HUB_TOKEN: "same",
         AGENTS_DEVICE_TOKEN: "same",
       }),
     ).toThrow(/distinct/u);
+  });
+});
+
+describe("server startup", () => {
+  it("fails loudly without --fixture when S3 archive env vars are missing", async () => {
+    await expect(
+      main([], {
+        AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+        HOST: "127.0.0.1",
+        PORT: reserveFreePort(),
+      }),
+    ).rejects.toThrow(
+      /S3_ENDPOINT.*LLM_ARCHIVE_S3_BUCKET.*AWS_ACCESS_KEY_ID.*AWS_SECRET_ACCESS_KEY/u,
+    );
+  });
+
+  it("starts cleanly in --fixture mode without database or S3 env vars", async () => {
+    const started = await main(["--fixture"], {
+      HOST: "127.0.0.1",
+      PORT: reserveFreePort(),
+    });
+    try {
+      const health = await started.consoleServer.app.request("/healthz");
+      expect(health.status).toBe(200);
+    } finally {
+      await started.consoleServer.stop();
+    }
+  });
+
+  it("uses the S3 archive (not memory) when started with valid S3 env vars", async () => {
+    const seenRequests: {
+      method: string;
+      path: string;
+      auth: string | null;
+    }[] = [];
+    const mockS3 = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url);
+        seenRequests.push({
+          method: request.method,
+          path: url.pathname,
+          auth: request.headers.get("authorization"),
+        });
+        return new Response("# Plan from S3", {
+          status: 200,
+          headers: { "content-type": "text/markdown; charset=utf-8" },
+        });
+      },
+    });
+    const started = await main([], {
+      AGENTS_DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/agents",
+      S3_ENDPOINT: `http://127.0.0.1:${String(mockS3.port)}`,
+      LLM_ARCHIVE_S3_BUCKET: "agents-startup-test",
+      AWS_ACCESS_KEY_ID: "test-access-key",
+      AWS_SECRET_ACCESS_KEY: "test-secret-key",
+      HOST: "127.0.0.1",
+      PORT: reserveFreePort(),
+    });
+    try {
+      const content = await started.archive.readPlanContent(
+        "plans/v1/test-agent/plan.md",
+      );
+      expect(content).toBe("# Plan from S3");
+      expect(seenRequests).toHaveLength(1);
+      expect(seenRequests[0]?.method).toBe("GET");
+      expect(seenRequests[0]?.path).toBe(
+        "/agents-startup-test/plans/v1/test-agent/plan.md",
+      );
+      expect(seenRequests[0]?.auth).toMatch(/^AWS4-HMAC-SHA256 /u);
+    } finally {
+      await started.consoleServer.stop();
+      await mockS3.stop(true);
+    }
   });
 });
 

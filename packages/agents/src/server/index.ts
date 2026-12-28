@@ -12,10 +12,7 @@ import {
   createNoopUsageClient,
   type LlmGatewayUsageClient,
 } from "#infrastructure/llm-gateway-usage.ts";
-import {
-  createMemoryArchive,
-  type AgentsArchive,
-} from "#infrastructure/plan-store.ts";
+import type { AgentsArchive } from "#infrastructure/plan-store.ts";
 import { createPrismaAgentsRepository } from "#infrastructure/prisma-repository.ts";
 import { createAgentsDatabase } from "#infrastructure/prisma-transaction.ts";
 import type { AgentsRepository } from "#infrastructure/repository.ts";
@@ -26,7 +23,12 @@ import {
 import { writeRuntimeSshConfig } from "#infrastructure/runtime/ssh-config.ts";
 import { createS3GatewayArchive } from "#infrastructure/s3-gateway-archive.ts";
 import { createAgentsServer } from "#server/app.ts";
-import { loadAgentsConfig, type AgentsServerConfig } from "#server/config.ts";
+import {
+  AgentsStartupConfigError,
+  REQUIRED_S3_ARCHIVE_ENV_VARS,
+  loadAgentsConfig,
+  type AgentsServerConfig,
+} from "#server/config.ts";
 import { seedFixtureData } from "#server/fixture-seed.ts";
 import { createFixtureUsageClient } from "#server/fixture-server.ts";
 
@@ -45,9 +47,12 @@ async function buildProductionRuntime(
   return new HerdrExecutionRuntime({ sshConfigPath });
 }
 
-export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
+export async function main(
+  argv: readonly string[] = Bun.argv.slice(2),
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+) {
   const fixtureMode = argv.includes("--fixture");
-  const config = loadAgentsConfig(Bun.env, { fixtureMode });
+  const config = loadAgentsConfig(env, { fixtureMode });
 
   let repository: AgentsRepository;
   let archive: AgentsArchive;
@@ -71,8 +76,15 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
     });
   } else {
     if (config.databaseUrl === undefined) {
-      throw new Error(
+      throw new AgentsStartupConfigError(
         "AGENTS_DATABASE_URL is required unless started with --fixture",
+        ["AGENTS_DATABASE_URL"],
+      );
+    }
+    if (config.s3Archive === undefined) {
+      throw new AgentsStartupConfigError(
+        `Missing required S3 archive environment variable(s) (${REQUIRED_S3_ARCHIVE_ENV_VARS.join(", ")}) unless started with --fixture`,
+        REQUIRED_S3_ARCHIVE_ENV_VARS,
       );
     }
     const prisma = createAgentsDatabase(config.databaseUrl);
@@ -81,17 +93,10 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
       config.llmGateway === undefined
         ? createNoopUsageClient()
         : createLlmGatewayUsageClient(config.llmGateway);
-    if (config.s3Archive === undefined) {
-      console.warn(
-        "[agents] S3 archive environment variables not fully configured; falling back to in-memory archive",
-      );
-      archive = createMemoryArchive();
-    } else {
-      archive = createS3GatewayArchive({
-        s3: config.s3Archive,
-        gateway: config.llmGateway,
-      });
-    }
+    archive = createS3GatewayArchive({
+      s3: config.s3Archive,
+      gateway: config.llmGateway,
+    });
     const runtime = await buildProductionRuntime(config);
     dispatcher = new DispatchController({
       assignments: createPrismaAssignmentsStore(prisma),
@@ -125,7 +130,7 @@ export async function main(argv: readonly string[] = Bun.argv.slice(2)) {
   });
 
   const listening = consoleServer.start();
-  return { consoleServer, listening };
+  return { consoleServer, listening, archive };
 }
 
 if (import.meta.main) {

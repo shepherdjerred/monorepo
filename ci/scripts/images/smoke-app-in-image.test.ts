@@ -4,6 +4,7 @@ import { IngestBatchSchema } from "../../../packages/storm-stats/src/shared/inge
 import { SMOKE_INGEST_BATCH } from "../../../packages/storm-stats/src/smoke.ts";
 import { readConfig } from "../../../packages/alert-dashboard/src/infrastructure/config.ts";
 import { BootstrapSchema as AnalyticsBootstrapSchema } from "../../../packages/analytics/src/infrastructure/config.ts";
+import { loadAgentsConfig } from "../../../packages/agents/src/server/config.ts";
 import { loadTestEngineBootstrap } from "../../../packages/test-engine/src/config.ts";
 import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
@@ -49,6 +50,20 @@ test("analytics in-image smoke env satisfies the production bootstrap contract",
   expect(AnalyticsBootstrapSchema.parse(env).DATABASE_URL).toMatch(
     /^postgres(?:ql)?:\/\//u,
   );
+});
+
+test("agents in-image smoke env satisfies the production config contract", () => {
+  const { env } = imageSmokeCommand("agents");
+  // Production agents exits without AGENTS_DATABASE_URL or S3 archive settings,
+  // so the smoke hands it unreachable placeholders and probes /healthz only.
+  const config = loadAgentsConfig(env);
+  expect(config.databaseUrl).toMatch(/^postgres(?:ql)?:\/\//u);
+  expect(config.s3Archive).toMatchObject({
+    endpoint: "http://127.0.0.1:18333",
+    bucket: "agents-smoke",
+    accessKeyId: "smoke",
+    secretAccessKey: "smoke",
+  });
 });
 
 function extractProbeScript(target: string): string {

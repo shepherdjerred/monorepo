@@ -70,6 +70,11 @@ function spaProbeSmoke(
 
 // Unreachable on purpose: services that require a database start without one.
 const SMOKE_POSTGRES = "postgresql://smoke:smoke@127.0.0.1:15432/";
+const SMOKE_S3 = {
+  S3_ENDPOINT: "http://127.0.0.1:18333",
+  AWS_ACCESS_KEY_ID: "smoke",
+  AWS_SECRET_ACCESS_KEY: "smoke",
+};
 
 const TEST_MODE = { ENVIRONMENT: "test", FEATURE_FLAGS_MODE: "disabled" };
 
@@ -79,6 +84,8 @@ function localEnv(
 ): Record<string, string> {
   return { HOST: "127.0.0.1", PORT: String(port), ...extra };
 }
+
+const cmdOnly = (command: string): SmokeCommand => ({ command, env: {} });
 
 function healthProbeSmoke(packageDir: string, port: number): string {
   const probe = `const health = await fetch("http://127.0.0.1:${String(port)}/healthz"); if (!health.ok) process.exit(1);`;
@@ -178,10 +185,8 @@ const commands: Record<string, SmokeCommand> = {
     env: localEnv(17_351, {
       DATABASE_URL: `${SMOKE_POSTGRES}tracker`,
       ...TEST_MODE,
-      S3_ENDPOINT: "http://127.0.0.1:18333",
+      ...SMOKE_S3,
       S3_BUCKET: "tracker-smoke",
-      AWS_ACCESS_KEY_ID: "smoke",
-      AWS_SECRET_ACCESS_KEY: "smoke",
     }),
   },
   "storm-brain": {
@@ -422,9 +427,8 @@ const commands: Record<string, SmokeCommand> = {
     // internal host class, which differs from the app and content origins.
     env: localEnv(17_440, {
       DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/artifacts",
+      ...SMOKE_S3,
       S3_ENDPOINT: "http://127.0.0.1:19000",
-      AWS_ACCESS_KEY_ID: "smoke",
-      AWS_SECRET_ACCESS_KEY: "smoke",
       ARTIFACTS_APP_ORIGIN: "http://artifacts.smoke.test",
       ARTIFACTS_CONTENT_ORIGIN: "http://artifacts-content.smoke.test",
       ARTIFACTS_OPERATOR_LOGINS: "smoke@example.test",
@@ -455,24 +459,16 @@ const commands: Record<string, SmokeCommand> = {
   },
   agents: {
     command: healthProbeSmoke("agents", 17_465),
-    env: localEnv(17_465, { AGENTS_DATABASE_URL: `${SMOKE_POSTGRES}agents` }),
+    env: localEnv(17_465, {
+      AGENTS_DATABASE_URL: `${SMOKE_POSTGRES}agents`,
+      ...SMOKE_S3,
+      LLM_ARCHIVE_S3_BUCKET: "agents-smoke",
+    }),
   },
-  "storm-account": {
-    command: "/usr/local/bin/storm-account --smoke",
-    env: {},
-  },
-  "llm-gateway": {
-    command: "/usr/local/bin/llm-gateway --smoke",
-    env: {},
-  },
-  browser: {
-    command: "cd /app/packages/browser && bun src/smoke.ts",
-    env: {},
-  },
-  orange: {
-    command: "cd /app/packages/orange && bun src/smoke.ts",
-    env: {},
-  },
+  "storm-account": cmdOnly("/usr/local/bin/storm-account --smoke"),
+  "llm-gateway": cmdOnly("/usr/local/bin/llm-gateway --smoke"),
+  browser: cmdOnly("cd /app/packages/browser && bun src/smoke.ts"),
+  orange: cmdOnly("cd /app/packages/orange && bun src/smoke.ts"),
   antispam: {
     command: healthProbeSmoke("antispam", 17_470),
     env: localEnv(17_470),
