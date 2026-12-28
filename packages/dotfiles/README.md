@@ -207,8 +207,9 @@ paths in the first message, as it does for other agents. Keep **Send as
 first message** on to include images.
 
 Enter starts `~/bin/herdr-new-worktree` and closes the dialog. The detached
-worker names a branch and title with one OpenAI Responses call (`naming.js`,
-the personal key read with `op read`). It allocates the checkout on the
+worker names a branch and title with one OpenAI Responses call through the LLM
+gateway. On HTTP 429 it generates a `worktree-<id>` branch and matching title
+locally. It allocates the checkout on the
 space's machine and opens a background space with the title and first
 message. The current terminal keeps keyboard focus. A generated branch or
 folder collision adds a numeric suffix. A given `{ branch }` skips naming,
