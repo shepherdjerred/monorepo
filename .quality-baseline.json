@@ -673,8 +673,7 @@
     "packages/woodpecker-config-extension/test/checkout/fixtures/unlock.ts": 1,
     "packages/woodpecker-config-extension/test/merge/merge-train-paths.test.ts": 1,
     "scripts/lib/concurrency/index.test.ts": 1,
-    "scripts/lib/run.test.ts": 1,
-    "scripts/tools/ensure-prisma-engines.test.ts": 2
+    "scripts/lib/run.test.ts": 1
   },
   "test-snapshot-only": {
     "packages/homelab/src/helm-types/src/snapshots.test.ts": 1,

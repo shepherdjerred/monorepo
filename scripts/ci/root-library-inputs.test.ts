@@ -174,16 +174,20 @@ async function fixture() {
     path.join(root, "scripts/package.json"),
     JSON.stringify({
       name: "@shepherdjerred/root-scripts",
-      scripts: {
-        test: "true",
-        "ensure-prisma-engines": "bun tools/ensure-prisma-engines.ts",
-      },
+      scripts: { test: "true" },
       dependencies: {
         "@shepherdjerred/version-catalog": "workspace:*",
         "@shepherdjerred/s3-signed-request": "workspace:*",
         "@shepherdjerred/delivery": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
       },
+    }),
+  );
+  await Bun.write(
+    path.join(root, "packages/script-kit/package.json"),
+    JSON.stringify({
+      name: "@shepherdjerred/script-kit",
+      scripts: { "ensure-prisma-engines": "bun src/ensure-prisma-engines.ts" },
     }),
   );
   for (const name of [
@@ -227,7 +231,7 @@ async function fixture() {
     "packages/version-catalog/src/image-registry.ts",
     "ci/scripts/images/image-targets.ts",
     "scripts/ci/publish-delivery.ts",
-    "scripts/tools/ensure-prisma-engines.ts",
+    "packages/script-kit/src/ensure-prisma-engines.ts",
   ])
     await Bun.write(
       path.join(root, file),
@@ -401,12 +405,42 @@ test("exported helpers and their exact artifact ownership inputs invalidate the 
   // Repeated Turbo invocations can take more than 5 s on a loaded runner.
 }, 30_000);
 
+test("unrelated scripts configuration keeps an independent generator consumer warm", async () => {
+  const root = await fixture();
+  try {
+    await Bun.write(
+      path.join(root, "packages/independent/package.json"),
+      JSON.stringify({
+        name: "independent",
+        scripts: { generate: "true", test: "true" },
+      }),
+    );
+    const selection = ["test", "--filter=independent"];
+    const config = path.join(root, "scripts/turbo.json");
+    await using ci = await verifyToolchain(repository);
+    const run = () => turbo(root, "run", ci, selection);
+    expect(run()).toContain("independent:test: cache miss");
+    await Bun.write(
+      config,
+      (await Bun.file(config).text()) + "\n// unrelated script gate\n",
+    );
+    expect(run()).toContain("independent:test: cache hit");
+    ci.environment["VERIFY_PRISMA_ENGINES_SHA256"] = "changed";
+    expect(run()).toContain("independent:test: cache miss");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
 test("root commands leave generator consumers warm while the Prisma prerequisite still runs", async () => {
   const root = await fixture();
   try {
     const manifest = path.join(root, "package.json");
     const config = path.join(root, "turbo.json");
-    const engine = path.join(root, "scripts/tools/ensure-prisma-engines.ts");
+    const engine = path.join(
+      root,
+      "packages/script-kit/src/ensure-prisma-engines.ts",
+    );
     const lock = path.join(root, "bun.lock");
     const lockfile = JSON.stringify({
       lockfileVersion: 1,
@@ -418,7 +452,7 @@ test("root commands leave generator consumers warm while the Prisma prerequisite
     const runs = Bun.file(path.join(root, "engine-runs"));
     await Bun.write(
       engine,
-      'import { appendFileSync } from "node:fs"; appendFileSync(new URL("../../engine-runs", import.meta.url), "x");\n',
+      'import { appendFileSync } from "node:fs"; appendFileSync(new URL("../../../engine-runs", import.meta.url), "x");\n',
     );
     turbo(root, "run");
     expect(await runs.text()).toBe("x");
@@ -436,7 +470,7 @@ test("root commands leave generator consumers warm while the Prisma prerequisite
     const second = turbo(root, "run");
     expect(second).toContain("consumer:test: cache hit");
     expect(await runs.text()).toBe("xx");
-    const key = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+    const key = "@shepherdjerred/script-kit#ensure-prisma-engines";
     let before = hashes(root);
     expect(before[key]).toBeDefined();
     for (const file of [engine, lock]) {
@@ -472,12 +506,15 @@ test("Scout theme generation follows its tokens independently of Prisma setup", 
     );
     const tokens = path.join(directory, "tokens/themes.json");
     await Bun.write(tokens, '{"version":1}\n');
-    const engine = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+    const engine = "@shepherdjerred/script-kit#ensure-prisma-engines";
     const key = "consumer#generate";
     const before = hashes(root);
     expect(before[key]).toBeDefined();
     expect(before[engine]).toBeDefined();
-    const helper = path.join(root, "scripts/tools/ensure-prisma-engines.ts");
+    const helper = path.join(
+      root,
+      "packages/script-kit/src/ensure-prisma-engines.ts",
+    );
     await Bun.write(helper, "export const version = 2;\n");
     const after = hashes(root);
     expect(after[engine]).not.toBe(before[engine]);

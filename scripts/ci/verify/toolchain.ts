@@ -9,7 +9,7 @@ import {
 } from "../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 
 const SHARED = "VERIFY_SHARED_TOOLS_SHA256";
-const ENGINES = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+const ENGINES = "@shepherdjerred/script-kit#ensure-prisma-engines";
 const ENGINE_KEY = "VERIFY_PRISMA_ENGINES_SHA256";
 const LOCK = "$TURBO_ROOT$/bun.lock";
 const Turbo = z.looseObject({

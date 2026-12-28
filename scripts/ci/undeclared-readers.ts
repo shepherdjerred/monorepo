@@ -21,9 +21,10 @@ export const UNDECLARED_READERS: readonly {
     readers: [EVERY_WORKSPACE],
   },
   {
-    // The shared Prisma prerequisite checks the engines installed from the lockfile.
+    // Script Kit checks the installed engines. The verification toolchain
+    // and its tests in scripts read the lockfile to scope the engine key.
     input: "bun.lock",
-    readers: ["@shepherdjerred/root-scripts"],
+    readers: ["@shepherdjerred/root-scripts", "@shepherdjerred/script-kit"],
   },
   {
     // The shared theme's title consistency test reads player pages. The docs

@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { z } from "zod";
 
-export const REPOSITORY_ROOT = path.resolve(import.meta.dir, "..", "..");
+export const REPOSITORY_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
 export const PRISMA_ENGINE_LOCK_RELATIVE_PATH = path.join(
   "node_modules",
   ".prisma-engine-lock.sqlite",
@@ -198,7 +198,8 @@ export async function ensurePrismaEngines(
 
 if (import.meta.main) {
   const ensured = await ensurePrismaEngines();
-  console.log(
-    `ensure-prisma-engines: verified ${String(ensured.length)} @prisma/engines package(s)`,
+  await Bun.write(
+    Bun.stdout,
+    `ensure-prisma-engines: verified ${String(ensured.length)} @prisma/engines package(s)\n`,
   );
 }

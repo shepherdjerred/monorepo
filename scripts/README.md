@@ -12,9 +12,12 @@ changes without inheriting unrelated release catalog and pin-state changes.
 The root scripts' own tests, lint and typecheck retain their complete inputs
 and dependency graph.
 
-Before code generation, Turbo runs this workspace's uncached
-`ensure-prisma-engines` task once. It uses the same repository lock as
-`bun run ensure-prisma-engines` at the root. Standalone Turbo hashes the
+Before code generation, Turbo runs the uncached `ensure-prisma-engines`
+task in Script Kit once. Turbo always includes the owning workspace's
+manifest and Turbo configuration in a task's inputs. Keeping setup in
+Script Kit lets unrelated changes to `scripts/turbo.json` reuse generated
+outputs. Setup uses the same repository lock as `bun run ensure-prisma-engines`
+at the root. Standalone Turbo hashes the
 helper and the full `bun.lock`. The generated verification config hashes
 the helper, every installed Prisma engine and its fetch module, their
 resolved dependencies, and the lockfile's global resolution settings.
