@@ -17,7 +17,7 @@ export const BUDGET_NUMBERS = [
 export type BudgetNumber = (typeof BUDGET_NUMBERS)[number];
 
 const count = z.number().int().nonnegative();
-const BudgetNumbersSchema = z.strictObject({
+export const BudgetNumbersSchema = z.strictObject({
   sourceLines: count,
   modules: count,
   transitivePairs: count,
