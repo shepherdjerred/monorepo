@@ -12,7 +12,13 @@
       "runner": "vitest",
       "name": "unit-activities",
       "group": "unit-activities",
-      "args": ["src/activities", "--exclude", "**/*.integration.test.ts"]
+      "args": [
+        "src/activities",
+        "--exclude",
+        "src/activities/ops/**",
+        "--exclude",
+        "**/*.integration.test.ts"
+      ]
     },
     {
       "runner": "command",
@@ -35,6 +41,7 @@
       "name": "unit-core",
       "group": "unit-core",
       "args": [
+        "src/activities/ops/",
         "src/event-bridge",
         "src/observability",
         "src/config",
