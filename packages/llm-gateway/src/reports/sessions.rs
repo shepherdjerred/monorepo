@@ -1,4 +1,5 @@
 use super::{PROVIDER, Reports, TOTALS, Window};
+use crate::db::report_pool;
 use crate::db_ledger::unpriced_sql;
 use crate::types::{GatewayError, TurnFilter};
 use chrono::{DateTime, Utc};
@@ -130,17 +131,32 @@ impl Reports {
              gross_catalog_cost_usd, complimentary_discount_usd, created_at, span_id, \
              (SELECT archive_key FROM trace_archive_index trace \
               WHERE trace.trace_id = spend_events.trace_id \
-                AND trace.span_id = spend_events.span_id) AS archive_key \
-             FROM spend_events WHERE session_id = "
+                AND trace.span_id = spend_events.span_id) AS archive_key FROM ("
         ));
-        builder.push_bind(session_key);
-        builder.push(" OR (session_id IS NULL AND launch_id = ");
-        builder.push_bind(session_key);
-        builder.push(") OR (session_id IS NULL AND launch_id IS NULL AND trace_id = ");
-        builder.push_bind(session_key);
-        builder.push(") ORDER BY created_at, id LIMIT ");
+        // Each branch reads one index in order. A single condition with OR let PostgreSQL scan all
+        // turns by time instead.
+        for (nth, (key, others)) in [
+            ("session_id", ""),
+            ("launch_id", "session_id IS NULL AND "),
+            ("trace_id", "session_id IS NULL AND launch_id IS NULL AND "),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let union = if nth == 0 { "" } else { " UNION ALL " };
+            builder.push(format!(
+                "{union}(SELECT * FROM spend_events WHERE {others}{key} = "
+            ));
+            builder.push_bind(session_key);
+            builder.push(" ORDER BY created_at, id LIMIT ");
+            builder.push_bind(limit.saturating_add(offset)).push(")");
+        }
+        builder.push(" ORDER BY created_at, id LIMIT ");
         builder.push_bind(limit).push(" OFFSET ").push_bind(offset);
-        builder.push(") AS report");
-        self.json_rows("session_turns", builder).await
+        builder.push(") AS spend_events ORDER BY created_at, id) AS report");
+        report_pool::lookup(&self.requests, "session_turns", async |conn| {
+            builder.build_query_scalar().fetch_all(conn).await
+        })
+        .await
     }
 }
