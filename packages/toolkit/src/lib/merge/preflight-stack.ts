@@ -109,8 +109,17 @@ function checkMainGate(
   evidence: { affectedPr: number; pipelineUrl: string | undefined },
 ): MergeOutcome | null {
   const { main, rules } = snapshot;
-  if (main.headSha !== policy.baseSha)
+  if (main.headSha !== policy.baseSha) {
+    // Train admission is read-only. A concurrent landing invalidates the
+    // snapshot, so check all pinned members again on the new main.
+    if (policy.trainFirst)
+      return {
+        kind: "pending",
+        reason: "Main changed during verification. Rechecking the batch.",
+        ...evidence,
+      };
     return blocked("Main changed during verification", member.pr);
+  }
   if (policy.trainAdmission) {
     if (main.state === "red" && !(policy.trainFirst && policy.recovery))
       return {
@@ -272,16 +281,19 @@ type VerifiedStack = {
   members: Omit<MergeStackMember, "author">[];
 };
 
-type MemberCheckInput = {
+type StackCheckInput = {
   work: MergeWork;
   io: StackVerificationIO;
+  stack: VerifiedStack;
+  baseSha: string;
   isLinear: (base: string, head: string) => Promise<boolean>;
+};
+
+type MemberCheckInput = StackCheckInput & {
   member: CandidateMember;
   top: CandidateMember;
   parent: string;
-  baseSha: string;
   index: number;
-  stack: VerifiedStack;
   needsTrain: boolean;
 };
 
@@ -348,13 +360,7 @@ async function checkSingleStackMember(input: MemberCheckInput) {
   };
 }
 
-export async function verifyStackMembers(input: {
-  work: MergeWork;
-  io: StackVerificationIO;
-  stack: VerifiedStack;
-  baseSha: string;
-  isLinear: (base: string, head: string) => Promise<boolean>;
-}): Promise<
+export async function verifyStackMembers(input: StackCheckInput): Promise<
   | { kind: "stop"; outcome: MergeOutcome }
   | {
       kind: "ok";
@@ -363,7 +369,7 @@ export async function verifyStackMembers(input: {
       ci: ReturnType<typeof elapsed>;
     }
 > {
-  const { work, io, stack, baseSha, isLinear } = input;
+  const { stack, baseSha } = input;
   const top = stack.members.at(-1);
   if (top === undefined) {
     return {
@@ -379,15 +385,11 @@ export async function verifyStackMembers(input: {
   let needsTrain = false;
   for (const [index, member] of stack.members.entries()) {
     const step = await checkSingleStackMember({
-      work,
-      io,
-      isLinear,
+      ...input,
       member,
       top,
       parent,
-      baseSha,
       index,
-      stack,
       needsTrain,
     });
     if (step.kind === "stop") return step;

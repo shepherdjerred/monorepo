@@ -33,62 +33,101 @@ async function startVerification(fx: Fixture, base = current) {
 
 const config = { trainFirst: true, maxBatchSize: 2 };
 
-test("idle verification finds an obsolete head before assembly without replacing it", async () => {
-  await using fx = await setup(config);
-  const batches = await queueForTrain(fx, [11, 12, 13, 14]);
-  expect(await fx.claimBatch()).toBeNull();
-  await startVerification(fx);
-  expect(await fx.claimBatch()).toBeNull();
-  await idle(fx);
-  const stale = await fx.claimBatch();
-  if (!stale) throw new Error("Expected read-only recheck");
-  expect(stale).toMatchObject({
-    id: "MB-3",
-    kind: "prepare",
-    trainFirst: true,
-    members: batches[2]?.members,
-    attempt: 1,
-  });
-  expect(await fx.claimBatch()).toBeNull();
-  const blocked = await fx.reportBatch(stale, {
-    kind: "needs-action",
-    affectedPr: 13,
-    reason: "Pull request head or diff parent changed",
-  });
-  expect(blocked).toMatchObject({
-    state: "needs-action",
-    members: batches[2]?.members,
-    attempt: 1,
-    needsAction: true,
-  });
-  expect(blocked.trainEligibleBaseSha).toBeUndefined();
-  expect(await fx.claimBatch()).toBeNull();
-  await idle(fx);
-  expect(await fx.claimBatch()).toMatchObject({ id: "MB-4" });
-});
-
-test("fresh preflight keeps the queue position and is not scheduled again on that base", async () => {
-  await using fx = await setup(config);
-  await queueForTrain(fx, [21, 22, 23]);
-  await startVerification(fx);
-  await idle(fx);
-  const before = await fx.readBatch("MB-3");
-  const work = await fx.claimBatch();
-  if (!work) throw new Error("Expected a recheck");
-  const after = await fx.reportBatch(work, {
+async function queueCandidate(fx: Fixture, prs: readonly number[]) {
+  if (prs.length === 1) {
+    await queueForTrain(fx, prs);
+    return;
+  }
+  const submitted = await fx.submitStack(prs);
+  const stack = await fx.claimBatch();
+  if (stack?.id !== submitted.id) throw new Error("Expected stack");
+  await fx.reportBatch(stack, {
     kind: "needs-train",
+    baseSha,
     reason: "Eligible",
-    baseSha: current,
   });
-  expect(after).toMatchObject({
-    attempt: before.attempt,
-    queuePosition: before.queuePosition,
-    members: before.members,
-    trainEligibleBaseSha: current,
-  });
-  await idle(fx);
-  expect(await fx.claimBatch()).toBeNull();
-});
+}
+
+const candidates = [
+  { mode: "single", prs: [13], affectedPr: 13 },
+  { mode: "atomic", prs: [13, 14], affectedPr: 14 },
+];
+
+test.each(candidates)(
+  "idle verification flags an obsolete $mode head without replacing it",
+  async ({ mode, prs, affectedPr }) => {
+    await using fx = await setup(config);
+    await queueForTrain(fx, [11, 12]);
+    await queueCandidate(fx, prs);
+    await queueForTrain(fx, [15]);
+    const before = await fx.readBatch("MB-3");
+    expect(await fx.claimBatch()).toBeNull();
+    await startVerification(fx);
+    expect(await fx.claimBatch()).toBeNull();
+    await idle(fx);
+    const stale = await fx.claimBatch();
+    if (!stale) throw new Error("Expected read-only recheck");
+    expect(stale).toMatchObject({
+      id: before.id,
+      mode,
+      kind: "prepare",
+      trainFirst: true,
+      members: before.members,
+      attempt: 1,
+    });
+    expect(await fx.claimBatch()).toBeNull();
+    const blocked = await fx.reportBatch(stale, {
+      kind: "needs-action",
+      affectedPr,
+      reason: "Pull request head or diff parent changed",
+    });
+    expect(blocked).toMatchObject({
+      state: "needs-action",
+      affectedPr,
+      mode,
+      members: before.members,
+      attempt: 1,
+      needsAction: true,
+    });
+    expect(blocked.trainEligibleBaseSha).toBeUndefined();
+    expect(await fx.claimBatch()).toBeNull();
+    await idle(fx);
+    expect(await fx.claimBatch()).toMatchObject({ id: "MB-4" });
+  },
+);
+
+test.each(candidates)(
+  "fresh $mode preflight keeps its position and runs once on the new base",
+  async ({ mode, prs }) => {
+    await using fx = await setup(config);
+    await queueForTrain(fx, [21, 22]);
+    await queueCandidate(fx, prs);
+    await startVerification(fx);
+    await idle(fx);
+    const before = await fx.readBatch("MB-3");
+    expect(before.members.map((member) => member.pr)).toEqual(prs);
+    expect(before.queuePosition).not.toBeNull();
+    const work = await fx.claimBatch();
+    if (!work) throw new Error("Expected a recheck");
+    expect(work.members).toEqual(before.members);
+    const after = await fx.reportBatch(work, {
+      kind: "needs-train",
+      reason: "Eligible",
+      baseSha: current,
+    });
+    expect(after).toMatchObject({
+      id: before.id,
+      state: "queued",
+      mode,
+      attempt: before.attempt,
+      queuePosition: before.queuePosition,
+      members: before.members,
+      trainEligibleBaseSha: current,
+    });
+    await idle(fx);
+    expect(await fx.claimBatch()).toBeNull();
+  },
+);
 
 test("new work wins and a lost recheck is reclaimed as ordinary preparation", async () => {
   await using fx = await setup(config);
@@ -115,25 +154,29 @@ test("new work wins and a lost recheck is reclaimed as ordinary preparation", as
   expect(retry?.revision).not.toEqual(stale?.revision);
 });
 
-test("a stack and a producer keep their original admission", async () => {
+test("a larger stack and a producer keep their original admission", async () => {
   await using fx = await setup(config);
   await queueForTrain(fx, [51, 52]);
-  await fx.submitStack([53, 54]);
-  const stack = await fx.claimBatch();
-  if (!stack) throw new Error("Expected stack");
-  await fx.reportBatch(stack, {
-    kind: "needs-train",
-    baseSha,
-    reason: "Eligible",
-  });
-  await queueForTrain(fx, [55, 56]);
+  await queueCandidate(fx, [53, 54, 55]);
+  await queueForTrain(fx, [56, 57]);
   await fx.sql`UPDATE merge_batches SET snapshot = snapshot ||
     '{"producer":"ci-image-pin"}'::jsonb WHERE id = 'MB-4'`;
   await startVerification(fx);
   await idle(fx);
   expect(await fx.claimBatch()).toBeNull();
   const queued = await fx.readBatch("MB-3");
-  expect(queued.members.map((member) => member.pr)).toEqual([53, 54]);
+  expect(queued.members.map((member) => member.pr)).toEqual([53, 54, 55]);
+});
+
+test("an automatic pair is never rechecked as a submitted stack", async () => {
+  await using fx = await setup(config);
+  await queueForTrain(fx, [81, 82]);
+  await queueCandidate(fx, [83, 84]);
+  await fx.sql`UPDATE merge_batches SET snapshot = snapshot ||
+    '{"mode":"automatic"}'::jsonb WHERE id = 'MB-3'`;
+  await startVerification(fx);
+  await idle(fx);
+  expect(await fx.claimBatch()).toBeNull();
 });
 
 test("an active incident supersedes background preparation", async () => {
