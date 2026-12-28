@@ -1,3 +1,71 @@
+import { stripVTControlCharacters } from "node:util";
+import { TRAIN_GATES_STEP } from "@shepherdjerred/ops-model/merge-train.ts";
+import type {
+  TrainFailedStep,
+  TrainFailureBatch,
+  TrainFailureVerdict,
+} from "./train-failure-types.ts";
+
+/** Every batch with a PR whose changed files match, with its first such PR. */
+export function batchesTouching(
+  batches: readonly TrainFailureBatch[],
+  matches: (file: string) => boolean,
+): { batchId: string; pr: number }[] {
+  return batches.flatMap((batch) => {
+    const member = batch.members.find(
+      (candidate) => candidate.files?.some((file) => matches(file)) === true,
+    );
+    return member === undefined
+      ? []
+      : [{ batchId: batch.batchId, pr: member.pr }];
+  });
+}
+
+const LOCK_INPUT =
+  /^(?:bun\.lockb?|(?:.+\/)?(?:package\.json|bunfig\.toml)|patches\/.+|ci\/scripts\/bun-install\.sh)$/u;
+const FROZEN_ERROR = "error: lockfile had changes, but lockfile is frozen";
+// Match the terminal diagnostic emitted by ci/scripts/bun-install.sh.
+const FAILED_INSTALL =
+  /^CI_INSTALL_DIAGNOSTIC \{"schemaVersion":1,"elapsedSeconds":\d+,"exitCode":1\}$/u;
+
+function failedFrozenInstall(step: TrainFailedStep): boolean {
+  if (step.exitCode !== 1) return false;
+  const lines = stripVTControlCharacters(step.log).trimEnd().split(/\r?\n/u);
+  const errors = lines.filter((line) => line.startsWith("error:"));
+  return (
+    errors.length === 1 &&
+    errors[0] === FROZEN_ERROR &&
+    FAILED_INSTALL.test(lines.at(-1) ?? "")
+  );
+}
+
+// The shared install can fail before train-gates runs its attribution code.
+// A unique batch is worth testing separately but is not proof of fault.
+export function frozenInstallSplit(
+  steps: readonly TrainFailedStep[],
+  batches: readonly TrainFailureBatch[],
+): TrainFailureVerdict | undefined {
+  if (
+    batches.length < 3 ||
+    !steps.some((step) => step.name === TRAIN_GATES_STEP) ||
+    !steps.every((step) => failedFrozenInstall(step)) ||
+    batches.some(
+      ({ members }) =>
+        members.length === 0 || members.some(({ files }) => files === null),
+    )
+  )
+    return;
+  const owners = batchesTouching(batches, (file) => LOCK_INPUT.test(file));
+  const [owner] = owners;
+  if (owner === undefined || owners.length !== 1) return;
+  const { batchId } = owner;
+  return {
+    kind: "split",
+    batchId,
+    evidence: `frozen install failed and only ${batchId} changed Bun inputs`,
+  };
+}
+
 /** A report about an unused export can also mean a consumer was removed.
  * Use the paths for split order only. Require one complete, known section. */
 export function unusedKnipPaths(lines: readonly string[]): string[] {

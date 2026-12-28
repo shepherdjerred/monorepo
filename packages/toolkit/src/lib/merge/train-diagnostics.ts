@@ -4,7 +4,7 @@ import type {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 import { boundedLogs } from "#lib/ci/native-logs.ts";
-import type { TrainFailedStep } from "./train-failure.ts";
+import type { TrainFailedStep } from "./train-failure-types.ts";
 import { sanitizeText } from "#lib/ci/redaction.ts";
 import { isFailure } from "#lib/ci/status.ts";
 import { pullPath, type GitHubRead } from "#lib/git-spice/merge-stack.ts";

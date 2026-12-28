@@ -111,8 +111,11 @@ worker can suggest one batch to verify separately. All other batches stay
 together in their original order. Both groups run full CI. The hint comes
 from agreement across diagnostics, a root coverage failure when only one
 batch changed script sources, or a Knip report of unused files or exported
-types when one batch alone changed all named files. Changes to imports can
-affect any of these checks, so the hint never rejects a batch. The worker and Hub
+types when one batch alone changed all named files. If the installer fails
+before `train-gates` can run, all failed steps including `train-gates` must
+report the same frozen lockfile error. The worker can then suggest the only
+batch that changed Bun manifests, configuration, patches, the lockfile or the
+install script. A hint never rejects a batch. The worker and Hub
 negotiate support on the claim request. Older versions, missing or ambiguous
 evidence, and all further splits use ordinary bisection.
 

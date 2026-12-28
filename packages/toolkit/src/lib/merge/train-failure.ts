@@ -1,37 +1,17 @@
 import nodePath from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { rootCoverageFailed, unusedKnipPaths } from "./train-split.ts";
+import {
+  batchesTouching,
+  frozenInstallSplit,
+  rootCoverageFailed,
+  unusedKnipPaths,
+} from "./train-split.ts";
 
-/** One failed step of the pipeline, with its whole log. */
-export type TrainFailedStep = {
-  readonly name: string;
-  readonly exitCode: number;
-  readonly log: string;
-};
-
-/** Changed files of one PR; null when GitHub could not list them all. */
-export type TrainFailureBatch = {
-  readonly batchId: string;
-  readonly members: readonly {
-    readonly pr: number;
-    readonly files: readonly string[] | null;
-  }[];
-};
-
-export type TrainFailureVerdict =
-  | { readonly kind: "retry" }
-  | {
-      readonly kind: "split";
-      readonly batchId: string;
-      readonly evidence: string;
-    }
-  | {
-      readonly kind: "culprit";
-      readonly batchId: string;
-      readonly pr: number;
-      readonly evidence: string;
-    }
-  | { readonly kind: "bisect"; readonly why: string };
+import type {
+  TrainFailedStep,
+  TrainFailureBatch,
+  TrainFailureVerdict,
+} from "./train-failure-types.ts";
 
 type FailedTask = {
   readonly id: string;
@@ -164,21 +144,6 @@ function diagnosticPaths(task: FailedTask): string[] {
     }),
   );
   return [...new Set(paths)];
-}
-
-/** Every batch with a PR whose changed files match, with its first such PR. */
-function batchesTouching(
-  batches: readonly TrainFailureBatch[],
-  matches: (file: string) => boolean,
-): { batchId: string; pr: number }[] {
-  return batches.flatMap((batch) => {
-    const member = batch.members.find(
-      (candidate) => candidate.files?.some((file) => matches(file)) === true,
-    );
-    return member === undefined
-      ? []
-      : [{ batchId: batch.batchId, pr: member.pr }];
-  });
 }
 
 function only(
@@ -365,6 +330,8 @@ export function classifyTrainFailure(input: {
   if (input.steps.length === 0) {
     return { kind: "bisect", why: "no failed step" };
   }
+  const install = frozenInstallSplit(input.steps, input.batches);
+  if (install !== undefined) return install;
   const timedOut = new Set(input.steps.filter((step) => ranOutOfTime(step)));
   const tasks: FailedTask[] = [];
   for (const step of input.steps) {

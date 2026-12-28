@@ -9,12 +9,12 @@ import {
 import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import { readPrChangedFiles } from "./train-diagnostics.ts";
-import {
-  classifyTrainFailure,
-  type TrainFailedStep,
-  type TrainFailureBatch,
-  type TrainFailureVerdict,
-} from "./train-failure.ts";
+import { classifyTrainFailure } from "./train-failure.ts";
+import type {
+  TrainFailedStep,
+  TrainFailureBatch,
+  TrainFailureVerdict,
+} from "./train-failure-types.ts";
 
 /** Keeps the note well inside the 2000 characters a train reason may hold. */
 const MAX_EVIDENCE_CHARS = 300;
