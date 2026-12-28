@@ -196,6 +196,44 @@ function conflictingBatch(mergeable: boolean | null = null) {
   return { work, api };
 }
 
+describe("vacancies before verification", () => {
+  test("offers the vacancies before publishing any verification commit", async () => {
+    const { work, api } = conflictingBatch();
+    const outcome = await assembleTrain({ ...work, refillEnabled: true }, api);
+    expect(outcome).toMatchObject({
+      kind: "refill",
+      baseSha: SHA.base,
+      evicted: [{ batchId: "MB-2", pr: 102 }],
+    });
+    const calls = vi.mocked(api.send).mock.calls;
+    expect(
+      calls.filter(([path]) => path.endsWith("/git/commits")),
+    ).toHaveLength(0);
+    expect(calls.filter(([path]) => path.endsWith("/git/refs"))).toHaveLength(
+      1,
+    );
+    expect(calls.at(-1)?.[1].method).toBe("DELETE");
+  });
+
+  test("a refill grant never brings an empty train back", async () => {
+    const { work, api } = conflictingBatch();
+    const outcome = await assembleTrain(
+      { ...work, members: work.members.slice(1), refillEnabled: true },
+      api,
+    );
+    expect(outcome.kind).toBe("all-evicted");
+  });
+
+  test("a full train still publishes immediately when granted a refill", async () => {
+    const { work, api } = conflictingBatch();
+    const outcome = await assembleTrain(
+      { ...work, members: work.members.slice(0, 1), refillEnabled: true },
+      api,
+    );
+    expect(outcome.kind).toBe("assembled");
+  });
+});
+
 describe("conflict on the pinned main commit", () => {
   test.each([true, false, null])(
     "trusts an isolated 409 over mergeable=%s",

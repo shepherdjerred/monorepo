@@ -98,6 +98,7 @@ export async function readMergeMetricsSnapshot(
                 'pending',
                 'unknown',
                 'claim-assemble',
+                'claim-assemble-refill',
                 'claim-verify',
                 'claim-land',
                 'claim-reconcile',

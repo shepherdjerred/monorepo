@@ -84,7 +84,7 @@ export function shouldHoldCoalesce(
   return waitedSeconds < config.coalesceWindowSeconds;
 }
 
-function toTrainMember(batch: MergeStatus): MergeTrainMember {
+export function toTrainMember(batch: MergeStatus): MergeTrainMember {
   return {
     batchId: batch.id,
     members: batch.members,

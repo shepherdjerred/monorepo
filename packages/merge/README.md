@@ -63,6 +63,14 @@ batches, including repairs.
 When one train lands, the other finishes its CI. A failure counts at once,
 and a pass assembles again on the new main. Incident recovery keeps priority.
 
+With `trainFirst`, a regular train that loses some batches during initial
+assembly can refill once before creating the CI branch. Hub examines the
+next four eligible batches in queue order and takes whole stacks that fit
+both limits. A stack too large for a vacancy stays in line. The remaining
+batches keep their order and the worker rebuilds the entire group on current
+main. Only that final commit starts CI. The worker and Hub must both support
+refill. Recovery, spare groups, split children and retries cannot refill.
+
 On the first split of a non-incident train with at least three batches, the
 worker can suggest one batch to verify separately. All other batches stay
 together in their original order. Both groups run full CI. The hint comes

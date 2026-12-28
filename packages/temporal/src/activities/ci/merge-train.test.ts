@@ -274,7 +274,10 @@ test("stores a dispatch in Hub under the land claim's own attempt and revision",
   );
   expect(answers).toEqual([true]);
   expect(posts).toEqual([
-    { path: "claim?recordsLanding=1&splitHints=1", body: { requestId } },
+    {
+      path: "claim?recordsLanding=1&splitHints=1&refill=1",
+      body: { requestId },
+    },
     {
       path: "progress",
       body: { id: "MT-1", attempt: 1, revision: 2, dispatch },
@@ -306,7 +309,7 @@ test("starts no dispatch that the adapter budget could cut off", async () => {
   );
   expect(answers).toEqual([false]);
   expect(posts.map((entry) => entry.path)).toEqual([
-    "claim?recordsLanding=1&splitHints=1",
+    "claim?recordsLanding=1&splitHints=1&refill=1",
   ]);
 });
 

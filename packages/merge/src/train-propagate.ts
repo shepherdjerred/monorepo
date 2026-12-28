@@ -250,6 +250,7 @@ export async function propagateTrainOutcome(
       await propagateAssembled(sql, saved, outcome, persistBatch);
       return;
     case "all-evicted":
+    case "refill":
     case "eject":
       await propagateEvictions(sql, outcome.evicted, persistBatch);
       return;

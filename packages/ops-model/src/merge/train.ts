@@ -47,7 +47,7 @@ export function formatTrainCommitMessage(input: {
   return `merge-train(${input.id}): verify ${String(count)} PR(s) onto ${shortBase}\n\n${trailers.join("\n")}`;
 }
 
-const MAX_TRAIN_MEMBERS = 30;
+export const MAX_TRAIN_MEMBERS = 30;
 const trainCoalesceWindow = z.number().int().min(0).max(600);
 const trainBatchBound = z.number().int().min(2).max(MAX_TRAIN_MEMBERS);
 
@@ -215,6 +215,8 @@ export const MergeTrainWorkSchema = z.strictObject({
   ejectEnabled: z.literal(true).optional(),
   /** Both Hub and the claiming worker accept advisory split hints. */
   splitHintsEnabled: z.literal(true).optional(),
+  /** This initial assembly may return vacancies before publishing a CI ref. */
+  refillEnabled: z.literal(true).optional(),
   incidentId: MergeIncidentIdSchema.optional(),
   kind: MergeTrainWorkKindSchema,
   baseSha: sha,
@@ -261,6 +263,11 @@ export type MergeTrainMemberLandResult = z.infer<
 >;
 
 export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("refill"),
+    baseSha: sha,
+    evicted: z.array(MergeTrainEvictionSchema).min(1).max(MAX_TRAIN_MEMBERS),
+  }),
   z.strictObject({
     kind: z.literal("assembled"),
     baseSha: sha,

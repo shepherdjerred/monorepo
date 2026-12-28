@@ -244,7 +244,11 @@ export function collectEligibleTrainEvictions(
 ): { batchId: string; reason: string }[] {
   if (train.incidentId !== undefined) return [];
   const raw: { batchId: string; reason: string }[] = [];
-  if (outcome.kind === "assembled" || outcome.kind === "all-evicted") {
+  if (
+    outcome.kind === "assembled" ||
+    outcome.kind === "all-evicted" ||
+    outcome.kind === "refill"
+  ) {
     for (const item of outcome.evicted) {
       if (item.requeue !== true && isAutoRebaseEligibleReason(item.reason)) {
         raw.push({ batchId: item.batchId, reason: item.reason });
