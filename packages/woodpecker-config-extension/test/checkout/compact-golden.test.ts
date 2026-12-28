@@ -320,6 +320,10 @@ test("only trusted train verification requests recent history", () => {
   for (const override of [
     {},
     { main: true },
+    { main: true, mainPush: true, trustDomain: "pull-request" as const },
+    { main: true, mainPush: true, credentialless: true },
+    { main: true, mainPush: true, enabled: false },
+    { main: false, mainPush: true },
     { mergeTrain: true, credentialless: true },
     { mergeTrain: true, enabled: false },
   ]) {

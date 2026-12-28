@@ -61,6 +61,25 @@ const CURRENT_TREE_STEPS = new Set([
   "trivy",
 ]);
 
+// These producers use the checked-out files and immutable pipeline identity.
+// They do not choose targets by comparing against an earlier release.
+const MAIN_TREE_STEPS = new Set([
+  "alert-dashboard-sqlite",
+  "catalog-reconcile",
+  "delivery-publish",
+  "npm-package-archives",
+  "resume-build",
+  "tofu-archives",
+]);
+
+// These selectors verify ancestry and can deepen for an older comparison.
+// Keep wiki and Scout builds separate: they read per-page Git history.
+const MAIN_SELECTOR_STEPS = new Set([
+  "playwright-apps-e2e",
+  "playwright-media-e2e",
+  "sites",
+]);
+
 /**
  * Only the pinned helper image's checkout writes either claim, never the code
  * under test, so the claim follows the trust domain rather than the branch:
@@ -76,6 +95,7 @@ export function cacheSourceSteps(
     trustDomain: CacheTrustDomain;
     /** A push or manual run on the default branch. */
     main: boolean;
+    mainPush?: boolean;
     mergeTrain?: boolean;
     image?: string | undefined;
   },
@@ -90,11 +110,7 @@ export function cacheSourceSteps(
           ...step,
           sourceCache: {
             image,
-            ...trainCheckout(
-              step.key,
-              input.mergeTrain === true && !input.main,
-              input.trustDomain === "trusted",
-            ),
+            ...checkoutMode(step.key, input),
             claim:
               input.trustDomain === "trusted"
                 ? SOURCE_CACHE_MAIN
@@ -108,8 +124,17 @@ export function cacheSourceSteps(
   );
 }
 
-function trainCheckout(key: string, train: boolean, trusted: boolean) {
-  if (!train) return {};
+function checkoutMode(
+  key: string,
+  input: Parameters<typeof cacheSourceSteps>[1],
+) {
+  const trusted = input.trustDomain === "trusted";
+  if (input.main) {
+    if (!trusted || input.mainPush !== true) return {};
+    if (MAIN_SELECTOR_STEPS.has(key)) return { compact: "train" as const };
+    return MAIN_TREE_STEPS.has(key) ? { compact: true as const } : {};
+  }
+  if (input.mergeTrain !== true) return {};
   if (key === "verify" && trusted) return { compact: "train" as const };
   return CURRENT_TREE_STEPS.has(key) ? { compact: true as const } : {};
 }

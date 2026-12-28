@@ -219,7 +219,7 @@ function buildGolden(
   return workspace;
 }
 
-test("a train reuses only its recent pack and leaves the complete golden usable", async () => {
+async function recentPackFixture() {
   const root = await mkdtemp(path.join(tmpdir(), "train-pack-"));
   roots.push(root);
   const { repository, commit } = await origin(root);
@@ -228,6 +228,27 @@ test("a train reuses only its recent pack and leaves the complete golden usable"
   const seed = await commit("golden", 4096);
   const golden = buildGolden(root, repository, seed, "history");
   const trainPack = await packTrainHistory(golden, seed);
+  const workspace = path.join(root, "clone");
+  run(["cp", "-a", golden, workspace], root);
+  await writeFile(
+    path.join(workspace, GOLDEN_MARKER),
+    JSON.stringify({ version: 1, commit: seed, trainPack }),
+  );
+  const input = {
+    workspace,
+    repository: pathToFileURL(repository).href,
+    compact: "train" as const,
+    cache: path.join(root, "cache"),
+    readOnlyCache: true,
+  };
+  const git = (...args: string[]) => run(["git", ...args], workspace);
+  return { repository, commit, old, seed, golden, input, git };
+}
+
+test("a train reuses only its recent pack and leaves the complete golden usable", async () => {
+  const { repository, commit, old, seed, golden, input, git } =
+    await recentPackFixture();
+  const { workspace } = input;
   const g = (...args: string[]) => run(["git", ...args], golden);
   expect(g("rev-parse", "origin/main")).toBe(seed);
   expect(g("rev-parse", `HEAD~${SHALLOW_HISTORY_DEPTH.toString()}`)).toBe(old);
@@ -238,26 +259,14 @@ test("a train reuses only its recent pack and leaves the complete golden usable"
   expect(g("count-objects", "-v")).toContain(
     `in-pack: ${objects.length.toString()}\n`,
   );
-  const workspace = path.join(root, "clone");
-  run(["cp", "-a", golden, workspace], root);
-  await writeFile(
-    path.join(workspace, GOLDEN_MARKER),
-    JSON.stringify({ version: 1, commit: seed, trainPack }),
-  );
   const base = await commit("main", 4096);
   run(["git", "checkout", "-b", "merge-train/example"], repository);
   const head = await commit("train", 4096);
-  const input = {
-    workspace,
-    repository: pathToFileURL(repository).href,
+  const result = await checkoutSource({
+    ...input,
     commit: head,
-    tier: "proposal" as const,
-    compact: "train" as const,
-    cache: path.join(root, "cache"),
-    readOnlyCache: true,
-  };
-  const result = await checkoutSource(input);
-  const git = (...args: string[]) => run(["git", ...args], workspace);
+    tier: "proposal",
+  });
   expect(result).toMatchObject({
     compact: true,
     published: false,
@@ -303,6 +312,37 @@ test("a train reuses only its recent pack and leaves the complete golden usable"
   );
   git("fsck", "--strict", "--full", "--no-reflogs", head);
   g("fsck", "--strict", "--full", "--no-reflogs", seed);
+}, 60_000);
+
+test("a main browser checkout deepens past the recent pack for an older release base", async () => {
+  const { repository, commit, old, seed, input, git } =
+    await recentPackFixture();
+  const unchanged = path.join(input.workspace, "history.txt");
+  const original = await stat(unchanged);
+  const head = await commit("push", 4096);
+  const result = await checkoutSource({ ...input, commit: head, tier: "main" });
+  expect(result).toMatchObject({
+    compact: true,
+    published: false,
+    sourceSha: head,
+  });
+  expect(git("rev-parse", "origin/main")).toBe(seed);
+  expect(git("write-tree")).toBe(result.tree);
+  expect(git("status", "--porcelain")).toBe("");
+  const retained = await stat(unchanged);
+  expect(retained.ino).toBe(original.ino);
+  expect(() => git("cat-file", "-e", old)).toThrow();
+
+  // The browser selector deepens the exact push in bounded increments.
+  // The first fetch must leave the release base outside the shallow history.
+  git("fetch", "--no-tags", "--deepen=32", "origin", head);
+  expect(() => git("merge-base", "--is-ancestor", old, head)).toThrow();
+  git("fetch", "--no-tags", "--deepen=128", "origin", head);
+  git("merge-base", "--is-ancestor", old, head);
+  const diff = ["diff", "--name-only", "--no-renames", "-z", old, "HEAD"];
+  expect(git(...diff)).toBe(run(["git", ...diff], repository));
+  git("fsck", "--strict", "--full", "--no-reflogs", head);
+  await expect(stat(input.cache)).rejects.toMatchObject({ code: "ENOENT" });
 }, 60_000);
 
 type ScenarioOptions = {

@@ -317,8 +317,17 @@ full object check and verifies the requested commit and tree. The checkout
 diagnostic reports `compact: true`, the fetched bytes and timings. These
 jobs trade an extra fetch on a cache hit for checking fewer objects, and
 neither wait for a shared snapshot writer nor read or publish its objects.
-Other jobs keep the full checkout. A damaged marked store
-fails checkout.
+A damaged marked store fails checkout.
+
+On trusted default branch pushes, Apps and Media browser tests and the
+independent site builds use the recent pack. Their selectors still prove
+that each comparison commit is an ancestor and fetch more history when
+needed. Catalog reconciliation, the SQLite check, the resume, npm and
+OpenTofu archives and Delivery registration use the current tree. They
+depend on the exact files and pipeline identity. The primary browser
+workflow, Scout archives and verification keep their existing checkout
+because wiki and Scout pages can include dates from Git history.
+Manual runs keep their existing checkout too.
 
 The golden's own `git gc` writes a commit graph of its complete history. Every
 checkout leaves its clone shallow, and Git neither writes nor reads a commit

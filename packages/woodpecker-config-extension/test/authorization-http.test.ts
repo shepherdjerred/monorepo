@@ -1276,6 +1276,71 @@ describe("repository bot dependency proposal authorization", () => {
   );
 });
 
+test.each(["push", "manual"])(
+  "trusted main %s restricts compact checkout to proven workflows",
+  async (event) => {
+    const { app } = harness(true, TEST_IMAGES.base, true);
+    const response = await app.request(
+      await request({
+        event,
+        branch: "main",
+        ref: "refs/heads/main",
+        refspec: "",
+        author: "shepherdjerred",
+        sender: "shepherdjerred",
+        changed_files: ["bun.lock"],
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { configs } = ConfigResponseSchema.parse(await response.json());
+    const compact: Record<string, string> = {};
+    const full: string[] = [];
+    for (const { name, data } of configs) {
+      const { clone } = z
+        .object({
+          clone: z
+            .array(
+              z.object({
+                name: z.string(),
+                environment: z.record(z.string(), z.string()).optional(),
+              }),
+            )
+            .optional(),
+        })
+        .parse(parse(data));
+      const env = clone?.find((step) => step.name === "clone")?.environment;
+      const mode = env?.["CI_SOURCE_COMPACT"];
+      if (mode === undefined) continue;
+      const key = name.slice(".woodpecker/".length, -".yaml".length);
+      if (mode === "false") full.push(key);
+      else compact[key] = mode;
+    }
+    expect(full).toContain("verify");
+    if (event === "manual") {
+      expect(compact).toEqual({});
+      return;
+    }
+    expect(full).toEqual(
+      expect.arrayContaining([
+        "playwright-e2e",
+        "scout-site-archives",
+        "images",
+      ]),
+    );
+    expect(compact).toEqual({
+      "alert-dashboard-sqlite": "true",
+      "catalog-reconcile": "true",
+      "delivery-publish": "true",
+      "npm-package-archives": "true",
+      "playwright-apps-e2e": "train",
+      "playwright-media-e2e": "train",
+      "resume-build": "true",
+      sites: "train",
+      "tofu-archives": "true",
+    });
+  },
+);
+
 test("push main supersession runs best-effort only when enabled", async () => {
   const gate = `docker.io/shepherdjerred/woodpecker-config-extension@sha256:${"b".repeat(64)}`;
   const pushOverride = {
