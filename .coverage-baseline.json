@@ -488,6 +488,8 @@
     }
   },
   "exemptions": {
+    "@homelab/caddy-s3proxy-plugin": "Its only step is a command that runs go test -race; command steps have no collector.",
+    "@homelab/promotion-seccomp": "Its only step is a command that runs go test; command steps have no collector.",
     "@shepherdjerred/arcade": "Its tests load only the nested packages, which have their own figures.",
     "@shepherdjerred/errors-go": "Its only step is a command that runs go test -race; command steps have no collector.",
     "@shepherdjerred/errors-rust": "Rust tests only; cargo has no collector.",

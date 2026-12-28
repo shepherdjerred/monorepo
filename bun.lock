@@ -1210,6 +1210,9 @@
         "zod": "^4.4.3",
       },
     },
+    "packages/dotfiles-windows": {
+      "name": "@shepherdjerred/dotfiles-windows",
+    },
     "packages/errors": {
       "name": "@shepherdjerred/errors",
       "version": "0.1.0",
@@ -1710,6 +1713,9 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/homelab/images/caddy-s3proxy/plugin": {
+      "name": "@homelab/caddy-s3proxy-plugin",
+    },
     "packages/homelab/src/cdk8s": {
       "name": "@homelab/cdk8s",
       "dependencies": {
@@ -1770,6 +1776,9 @@
         "tsrs": "catalog:",
         "vitest": "5.1.2",
       },
+    },
+    "packages/homelab/src/talos/seccomp": {
+      "name": "@homelab/promotion-seccomp",
     },
     "packages/incidents": {
       "name": "@shepherdjerred/incidents",
@@ -4478,9 +4487,13 @@
 
     "@happy-dom/global-registrator": ["@happy-dom/global-registrator@21.0.4", "", { "dependencies": { "@types/node": ">=20.0.0", "happy-dom": "^21.0.4" } }, "sha512-Bbr0hW9hhDhBf3Jp0EyDlkCbFgbr0z2jd3BMKYOYW+fOkPM4Nx195GMXyCtRCGEgoNn6i09FabXrSkNFm2ONzg=="],
 
+    "@homelab/caddy-s3proxy-plugin": ["@homelab/caddy-s3proxy-plugin@workspace:packages/homelab/images/caddy-s3proxy/plugin"],
+
     "@homelab/cdk8s": ["@homelab/cdk8s@workspace:packages/homelab/src/cdk8s"],
 
     "@homelab/cdktn": ["@homelab/cdktn@workspace:packages/homelab-cdktn"],
+
+    "@homelab/promotion-seccomp": ["@homelab/promotion-seccomp@workspace:packages/homelab/src/talos/seccomp"],
 
     "@hono/bun": ["@hono/bun@1.0.1", "", { "peerDependencies": { "hono": ">=4.13.9 || ^5.0.0-0" } }, "sha512-74m9j/JY6sPhjOnZZSSPFDRWWRVqO8jI7cDTrcjXP+qnlCMOu0BCLnjq31LrKsWGWW7SsRWDzqrf9vDfnwtStA=="],
 
@@ -5493,6 +5506,8 @@
     "@shepherdjerred/docs-wiki": ["@shepherdjerred/docs-wiki@workspace:packages/docs/wiki"],
 
     "@shepherdjerred/dotfiles-scripts": ["@shepherdjerred/dotfiles-scripts@workspace:packages/dotfiles"],
+
+    "@shepherdjerred/dotfiles-windows": ["@shepherdjerred/dotfiles-windows@workspace:packages/dotfiles-windows"],
 
     "@shepherdjerred/errors": ["@shepherdjerred/errors@workspace:packages/errors"],
 

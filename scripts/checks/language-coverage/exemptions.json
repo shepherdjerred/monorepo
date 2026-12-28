@@ -366,7 +366,6 @@
     "rust|lint": {
       "closes": "A4, D-R: clippy for every crate",
       "files": {
-        "packages/facet-protocol": 1,
         "packages/macos-cross-compiler": 1,
         "packages/windows-cross-compiler": 2
       }
