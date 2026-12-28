@@ -5,15 +5,14 @@ import { createAntispamChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-cha
 import { ANTISPAM_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
-const Manifest = z.looseObject({
-  kind: z.string(),
-  metadata: z.looseObject({ name: z.string().optional() }).optional(),
-  spec: z.record(z.string(), z.unknown()).optional(),
+const LabelSelectorSchema = z.object({
+  matchLabels: z.record(z.string(), z.string()).optional(),
 });
 
-const EnvVarSchema = z.object({
-  name: z.string(),
-  value: z.string().optional(),
+const RenderedResourceSchema = z.looseObject({
+  kind: z.string(),
+  spec: z.record(z.string(), z.unknown()).optional(),
+  metadata: z.looseObject({ name: z.string().optional() }).optional(),
 });
 
 const DeploymentSpecSchema = z.object({
@@ -23,7 +22,9 @@ const DeploymentSpecSchema = z.object({
       containers: z.array(
         z.object({
           name: z.string(),
-          env: z.array(EnvVarSchema).optional(),
+          env: z
+            .array(z.object({ name: z.string(), value: z.string().optional() }))
+            .optional(),
         }),
       ),
     }),
@@ -36,18 +37,14 @@ const NetworkPolicyPortSchema = z.object({
 });
 
 const NetworkPolicyPeerSchema = z.object({
-  namespaceSelector: z
-    .object({ matchLabels: z.record(z.string(), z.string()).optional() })
-    .optional(),
-  podSelector: z
-    .object({ matchLabels: z.record(z.string(), z.string()).optional() })
-    .optional(),
   ipBlock: z
     .object({
       cidr: z.string(),
       except: z.array(z.string()).optional(),
     })
     .optional(),
+  namespaceSelector: LabelSelectorSchema.optional(),
+  podSelector: LabelSelectorSchema.optional(),
 });
 
 const NetworkPolicySpecSchema = z.object({
@@ -86,7 +83,7 @@ test("a prepared service renders only its activation marker", () => {
 
 test("an activated service renders its workload with strict security and network policies", () => {
   const manifests = z
-    .array(Manifest)
+    .array(RenderedResourceSchema)
     .parse(createAntispamChart(new App(), true).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(

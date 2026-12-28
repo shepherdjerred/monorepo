@@ -28,7 +28,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/antispam'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/antispam packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/console-ui packages/console-client packages/console-server packages/ops-model packages/llm-models packages/llm-observability packages/llm-runtime packages/s3-signed-request packages/agent-identity ./
+COPY --parents tsconfig.base.json packages/antispam packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/console-ui packages/console-client packages/console-server packages/ops-model packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity ./
 RUN cd packages/antispam && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -41,7 +41,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/antispam /app/packages/antispam
-COPY --parents tsconfig.base.json packages/config packages/feature-flags packages/bugsink-config packages/console-server packages/llm-models packages/llm-observability packages/llm-runtime packages/s3-signed-request packages/agent-identity ./
+COPY --parents tsconfig.base.json packages/config packages/feature-flags packages/bugsink-config packages/console-server packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/antispam && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

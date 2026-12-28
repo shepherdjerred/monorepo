@@ -59,37 +59,44 @@ export function createAntispamDeployment(chart: Chart) {
       automountServiceAccountToken: false,
       dns: { options: [{ name: "ndots", value: "2" }] },
     },
-    containers: () => ({
-      init: [
-        prismaMigrateInitContainer({
-          image: firstPartyImageRecipe("antispam"),
-          securityContext: restrictedContainer(1000),
-          dbEnv: database.env,
-        }),
-      ],
-      server: {
-        image: firstPartyImageRecipe("antispam"),
-        securityContext: restrictedContainer(1000),
-        resources: {
-          cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-          memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+    containers: () => {
+      const image = firstPartyImageRecipe("antispam");
+      const securityContext = restrictedContainer(1000);
+      return {
+        init: [
+          prismaMigrateInitContainer({
+            image,
+            securityContext,
+            dbEnv: database.env,
+          }),
+        ],
+        server: {
+          image,
+          securityContext,
+          envVariables: {
+            ...database.env,
+            ...bunServerEnv(7470),
+            ENVIRONMENT: EnvValue.fromValue("production"),
+            ...flagsEnv({ deployment: "antispam/prod" }),
+            ...telemetryEnv({ serviceName: "antispam" }),
+            LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
+            MAILBOX_URL: EnvValue.fromValue(
+              "http://mailbox.mailbox.svc.cluster.local:7496",
+            ),
+            BUGSINK_DSN: EnvValue.fromValue(
+              `http://419f5a52618ac2c094993ec589d6d101@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/51`,
+            ),
+          },
+          resources: {
+            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+            memory: {
+              request: Size.mebibytes(64),
+              limit: Size.mebibytes(256),
+            },
+          },
         },
-        envVariables: {
-          ...database.env,
-          ...bunServerEnv(7470),
-          ENVIRONMENT: EnvValue.fromValue("production"),
-          ...flagsEnv({ deployment: "antispam/prod" }),
-          ...telemetryEnv({ serviceName: "antispam" }),
-          LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
-          MAILBOX_URL: EnvValue.fromValue(
-            "http://mailbox.mailbox.svc.cluster.local:7496",
-          ),
-          BUGSINK_DSN: EnvValue.fromValue(
-            `http://419f5a52618ac2c094993ec589d6d101@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/51`,
-          ),
-        },
-      },
-    }),
+      };
+    },
     serviceName: "antispam",
     tailscale: {
       probePath: "/readyz",

@@ -133,9 +133,7 @@ export async function classifyAndRouteEmail(
   const stage0 = await evaluateStage0Safety(email, ctx);
   if (stage0.bypassed) {
     return {
-      accountId: email.accountId,
-      mailboxMessageId: email.id,
-      mailboxEventSeq: email.eventSeq,
+      ...buildBaseVerdictFields(email, stage1),
       stage: "stage0_bypass",
       tierUsed: "none",
       verdict: "ham",
@@ -146,16 +144,7 @@ export async function classifyAndRouteEmail(
       actionStatus: stage0.reason === "rescued" ? "rescued" : "kept",
       targetFolder: null,
       mailboxActionId: null,
-      aliasClass: stage1.aliasClass,
-      deliveredTo: stage1.deliveredToNormalized,
-      fromAddress: email.fromAddress,
-      subject: email.subject,
-      excerptText: email.excerptText ?? null,
       pitchIndicators: [],
-      obfuscationFlags: stage1.obfuscation.flags,
-      authSummary: stage1.auth.summary,
-      sprayFingerprint: stage1.sprayFingerprint,
-      crossAliasSpray: stage1.crossAliasSpray,
     };
   }
 
@@ -180,9 +169,7 @@ export async function classifyAndRouteEmail(
         });
 
     return {
-      accountId: email.accountId,
-      mailboxMessageId: email.id,
-      mailboxEventSeq: email.eventSeq,
+      ...buildBaseVerdictFields(email, stage1),
       stage: "stage1_rule",
       tierUsed: "none",
       verdict,
@@ -193,16 +180,7 @@ export async function classifyAndRouteEmail(
       actionStatus: routing.actionStatus,
       targetFolder: routing.targetFolder,
       mailboxActionId: routing.mailboxActionId,
-      aliasClass: stage1.aliasClass,
-      deliveredTo: stage1.deliveredToNormalized,
-      fromAddress: email.fromAddress,
-      subject: email.subject,
-      excerptText: email.excerptText ?? null,
       pitchIndicators: [],
-      obfuscationFlags: stage1.obfuscation.flags,
-      authSummary: stage1.auth.summary,
-      sprayFingerprint: stage1.sprayFingerprint,
-      crossAliasSpray: stage1.crossAliasSpray,
     };
   }
 
@@ -234,9 +212,7 @@ export async function classifyAndRouteEmail(
   });
 
   return {
-    accountId: email.accountId,
-    mailboxMessageId: email.id,
-    mailboxEventSeq: email.eventSeq,
+    ...buildBaseVerdictFields(email, stage1),
     stage: stage2.tierUsed === "tier2" ? "stage2_tier2" : "stage2_tier1",
     tierUsed: stage2.tierUsed,
     verdict: stage2.verdict.verdict,
@@ -247,12 +223,23 @@ export async function classifyAndRouteEmail(
     actionStatus: routing.actionStatus,
     targetFolder: routing.targetFolder,
     mailboxActionId: routing.mailboxActionId,
+    pitchIndicators: stage2.verdict.pitchIndicators,
+  };
+}
+
+function buildBaseVerdictFields(
+  email: IncomingEmail,
+  stage1: Awaited<ReturnType<typeof evaluateStage1Signals>>,
+) {
+  return {
+    accountId: email.accountId,
+    mailboxMessageId: email.id,
+    mailboxEventSeq: email.eventSeq,
     aliasClass: stage1.aliasClass,
     deliveredTo: stage1.deliveredToNormalized,
     fromAddress: email.fromAddress,
     subject: email.subject,
     excerptText: email.excerptText ?? null,
-    pitchIndicators: stage2.verdict.pitchIndicators,
     obfuscationFlags: stage1.obfuscation.flags,
     authSummary: stage1.auth.summary,
     sprayFingerprint: stage1.sprayFingerprint,
