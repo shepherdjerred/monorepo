@@ -15,9 +15,9 @@ const config: StorybookConfig = {
     env["SCOUT_STORYBOOK_COMPOSED"] === "true"
       ? `${head}<script defer src="/errors.js"></script>`
       : head,
-  // Controls come from story args. react-docgen runs its own Babel pass, which
-  // trails the TypeScript version this package compiles with.
-  typescript: { reactDocgen: false },
+  // Controls come from story args. Disable docgen so Storybook does not run a
+  // separate parser pass that trails the TypeScript version here.
+  features: { docgenServer: false },
   // Resolve the theme before first paint, exactly as index.html does for the
   // SPA. scoutAssetsPlugin serves this URL in dev and emits it on build.
   previewHead: (head = "") =>
