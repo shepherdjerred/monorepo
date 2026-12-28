@@ -24,6 +24,7 @@ import {
   contractTestsFor,
   failedContractTests,
   SELECTOR_TESTS,
+  TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
 import { failedTasks, READER_CHECK } from "./turbo.ts";
 
@@ -239,11 +240,13 @@ test("selects the Playwright pin contract once for each promotion input", () => 
     playwrightPins,
     "ci/scripts/images/update-ci-image-pin-core.ts",
     "ci/ci-playwright/PACKAGE_VERSION",
-    "package.json",
   ];
   for (const file of inputs)
     expect(contractTestsFor([file])).toEqual([playwrightPins]);
   expect(contractTestsFor(inputs)).toEqual([playwrightPins]);
+  const both = [TOOLCHAIN_TEST, playwrightPins];
+  expect(contractTestsFor(["package.json"])).toEqual(both);
+  expect(contractTestsFor([...inputs, "package.json"])).toEqual(both);
   expect(contractFix(playwrightPins)).toBe(
     "cd scripts && bun --no-install --bun vitest --config ../vitest.config.ts run ../ci/scripts/images/update-ci-image-pin.test.ts",
   );
@@ -618,9 +621,67 @@ describe("main", () => {
     const { seen } = await gates(() => []);
     expect(seen[0]?.tasks).not.toContain(READER_CHECK);
     expect(seen[0]?.tasks).not.toContain(playwrightPins);
+    expect(seen[0]?.tasks).not.toContain("scripts/ci/verify/toolchain.test.ts");
     expect(seen[0]?.tasks).toContain("a#lint");
   });
+});
 
+describe("workspace input checks", () => {
+  test.each([
+    "package.json",
+    "packages/a/ci-tests.json",
+    "packages/a/turbo.json",
+    ".mise.toml",
+  ])(
+    "checks scoped tool consumers on %s without running Knip on old packages",
+    async (file) => {
+      await put(
+        file,
+        file === "package.json"
+          ? JSON.stringify({ private: true, workspaces: ["packages/a"] })
+          : "{}",
+      );
+      const { seen } = await gates(() => []);
+      expect(seen[0]?.tasks).toContain("scripts/ci/verify/toolchain.test.ts");
+      expect(seen[0]?.tasks.some((task) => task.startsWith("knip:"))).toBe(
+        false,
+      );
+    },
+  );
+
+  test("only checks newly registered manifests and never runs them against main", async () => {
+    await put(
+      "package.json",
+      JSON.stringify({
+        workspaces: ["packages/a", "packages/b", "packages/a/nested"],
+      }),
+    );
+    await put(
+      "packages/a/package.json",
+      JSON.stringify({ name: "a", private: true }),
+    );
+    await put("packages/a/fixture/package.json", "{}");
+    await put("packages/b/package.json", JSON.stringify({ name: "b" }));
+    await put(
+      "packages/a/nested/package.json",
+      JSON.stringify({ name: "nested" }),
+    );
+    const taskId = 'knip:["packages/b","packages/a/nested"]';
+    const { code, seen } = await gates(() => [taskId]);
+    expect(code).toBe(1);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.tasks.filter((task) => task.startsWith("knip:"))).toEqual([
+      taskId,
+    ]);
+    expect(
+      seen[0]?.tasks.filter(
+        (task) => task === "scripts/ci/verify/toolchain.test.ts",
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+describe("submission against main", () => {
   test("checks readers once per checkout and only blocks a new failure", async () => {
     await put("turbo.json", "{}");
     await put("packages/a/turbo.json", "{}");

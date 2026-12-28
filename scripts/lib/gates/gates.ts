@@ -21,6 +21,7 @@ import {
   CONTRACT_TESTS,
   contractFix,
   contractTestsFor,
+  TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf } from "./git.ts";
@@ -28,7 +29,9 @@ import { checkMembers } from "./members.ts";
 import { prepareScratch } from "./scratch.ts";
 import {
   install,
+  isKnipTask,
   isPrismaTask,
+  knipArgs,
   needsReaderCheck,
   prismaTasks,
   READER_CHECK,
@@ -40,6 +43,8 @@ function fixFor(taskId: string): string {
   const fix = contractFix(taskId);
   if (fix !== undefined) return fix;
   if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
+  if (isKnipTask(taskId))
+    return `bunx --no-install knip ${knipArgs(taskId).join(" ")}`;
   if (isPrismaTask(taskId))
     return "bun run check-prisma-schemas, then run prisma format in the owning package and fix validation errors";
   const [workspace = "", task = ""] = taskId.split("#", 2);
@@ -163,6 +168,37 @@ async function changedTasks(
     tasks.push("//#shfmt");
   }
   if (
+    !tasks.includes(TOOLCHAIN_TEST) &&
+    files.some(
+      (file) =>
+        /^(?:ci-tests|package|turbo)\.json$/u.test(path.posix.basename(file)) &&
+        roots.has(path.posix.dirname(file)),
+    )
+  )
+    tasks.push(TOOLCHAIN_TEST);
+  // New package manifests cannot have an inherited failure. Restrict Knip
+  // to those directories, even on a change that also edits older packages.
+  if (files.includes("package.json")) {
+    const additions = await gitText(tree, [
+      "diff",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      "--diff-filter=A",
+      base,
+      "HEAD",
+      "--",
+    ]);
+    const added = new Set(additions.split("\0"));
+    const directories = workspaces
+      .filter(({ directory }) => added.has(`${directory}/package.json`))
+      .map(({ directory }) => directory);
+    // Knip reports a single verdict for the selected set. Keep that same
+    // scope when printing the command that reproduces a failure.
+    if (directories.length > 0)
+      tasks.push("knip:" + JSON.stringify(directories));
+  }
+  if (
     await needsReaderCheck(files, () =>
       workspaces.map(({ directory }) => directory),
     )
@@ -198,6 +234,7 @@ async function failingOnMain(
       onMainTests.add(file);
   }
   const comparable = failed.filter((task) => {
+    if (isKnipTask(task)) return false;
     if (CONTRACT_TESTS.has(task)) return onMainTests.has(task);
     if (task === READER_CHECK || isPrismaTask(task)) return true;
     const [workspace = "", script] = task.split("#");
