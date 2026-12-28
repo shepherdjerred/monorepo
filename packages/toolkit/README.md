@@ -24,6 +24,14 @@ On Windows, `install:local` compiles native x64 `toolkit.exe`
 into `%USERPROFILE%\.local\bin`. The forum and Tracker commands use this
 installed toolkit.
 
+On a Mac with the Developer ID signing identity, run `bun run install:local`
+from a clean checkout of the desired revision. Transfer the installed, signed binary to the
+recipient over authenticated SSH. From the same checkout revision on the
+recipient, run `bun run install:local --from-signed-artifact /path/to/toolkit`.
+The recipient verifies the staged binary's Developer ID, architecture,
+full Git commit, and build-input digest before replacing its installed binary.
+Use `toolkit --version --json` to inspect the full build stamp.
+
 After installing, `install:local` restarts the host's agent reporter so it runs
 the new binary: the `com.jerred.agent-reporter` LaunchAgent on macOS, or the
 `ToolkitAgentReporter` task on Windows, where it waits for the old process to
