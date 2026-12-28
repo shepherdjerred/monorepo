@@ -339,6 +339,17 @@ describe("flag deployment contract", () => {
   });
 });
 
+test("runs the reporting contract once for CDK test dependencies", () => {
+  const graph = "packages/homelab/src/cdk8s/turbo.json";
+  const reporting = "scripts/ci/ci-reporting.test.ts";
+  expect(contractTestsFor([graph])).toEqual([reporting]);
+  expect(contractTestsFor([graph, reporting])).toEqual([reporting]);
+  expect(contractTestsFor(["packages/another/turbo.json"])).toEqual([]);
+  expect(contractTestsFor(["packages/homelab/src/cdk8s/src/app.ts"])).toEqual(
+    [],
+  );
+});
+
 describe("Renovate catalog contracts", () => {
   const catalog = "packages/version-catalog/src/catalog.json";
   const mirrored = "scripts/renovate-mirrored-pins.test.ts";
@@ -542,6 +553,30 @@ describe("schema and split lint selection", () => {
 });
 
 describe("main", () => {
+  test("compares ShellCheck failures by path and ignores unrelated names", async () => {
+    await put("old.sh", "#!/bin/sh\ncp -r src dst\n");
+    await commit("old warning");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put("old.sh", "#!/bin/sh\ncp -r src dst2\n");
+    await put("new.sh", "#!/bin/sh\ncp -r src dst\n");
+    await put(".gitignore", "tmp/\n");
+    await put("file.unknown", "#!/bin/sh\n");
+    await put("packages/x/archive/test.sh", "ignored\n");
+    const existing = 'shellcheck:"old.sh"';
+    const added = 'shellcheck:"new.sh"';
+    let first = true;
+    const { code, seen } = await gates(() => {
+      const failures = first ? [existing, added] : [existing];
+      first = false;
+      return failures;
+    });
+    expect(
+      seen[0]?.tasks.filter((task) => task.startsWith("shellcheck:")),
+    ).toEqual([added, existing]);
+    expect(seen[1]?.tasks).toEqual([existing, added]);
+    expect(code).toBe(1);
+  });
+
   test("blocks a new formatting failure in an extensionless agent wrapper", async () => {
     await put(
       "packages/dotfiles/dot_local/share/agent-bin/executable_agy",

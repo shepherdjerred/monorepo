@@ -34,6 +34,7 @@ afterEach(async () => {
 async function train(
   prs: readonly number[],
   extra: ReadonlyMap<number, string> = new Map(),
+  content = "fixture\n",
 ): Promise<string> {
   const { git, put, commit } = fixture;
   const main = git("rev-parse", "main");
@@ -42,7 +43,7 @@ async function train(
     git("switch", "--quiet", "-c", `pr-${String(pr)}`, "main");
     await put(`pr-${String(pr)}.txt`, "x\n");
     const file = extra.get(pr);
-    if (file !== undefined) await put(file, "fixture\n");
+    if (file !== undefined) await put(file, content);
     members.push({ pr, headSha: commit(`pr ${String(pr)}`) });
   }
   git("switch", "--quiet", "--detach", "main");
@@ -127,6 +128,39 @@ process.exitCode = tasks.some((task) => task.execution.exitCode !== 0) ? 1 : 0;
     vi.stubEnv("BUN_INSTALL_LOCK_MODE", "fixture");
     vi.stubEnv("CI", undefined);
   });
+
+  test.each([
+    [
+      "shellcheck",
+      "packages/homelab/images/ha-custom-components/build.sh",
+      "#!/bin/sh\ncp -r src dst\n",
+      "SC2336",
+    ],
+    [
+      "hadolint",
+      "packages/x/Dockerfile.release",
+      "FROM scratch\nUSER 0:0\n",
+      "DL3002",
+    ],
+  ] as const)(
+    "attributes %s to the file's owner without installing on prefixes",
+    async (gate, file, content, code) => {
+      await fixture.put(".hadolint.yaml", "ignored: []\n");
+      await fixture.put("ci/scripts/bun-install.sh", "#!/bin/sh\nexit 2\n");
+      fixture.commit("reject unnecessary installs");
+      await train([1, 3], new Map([[3, file]]), content);
+      const lines = captureLogs();
+      expect(await runTrainGates(fixture.root, [])).toBe(1);
+      expect(parseTrainGatesVerdict(lines.join("\n"))?.culprits).toEqual([
+        {
+          pr: 3,
+          gate,
+          error: `${code} in "${file}" at line 2`,
+          fix: expect.stringContaining(`bun run ${gate}`),
+        },
+      ]);
+    },
+  );
 
   test("runs compliance on the installed train and isolated scratch checkouts", async () => {
     const { root, git } = fixture;
@@ -312,7 +346,11 @@ describe("judgeTrain", () => {
     fixture.commit("different changes on the current branch");
     const { code, runs } = await judge(sha, () => false);
     expect(code).toBe(0);
-    expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys(), ...SELECTOR_TESTS]);
+    expect(runs[0]?.gates).toEqual([
+      ...TRAIN_GATES.keys(),
+      ...SELECTOR_TESTS,
+      String.raw`hadolint:"images/odd\npath/Dockerfile"`,
+    ]);
   });
 
   test("checks Playwright pins for workspaces registered on the train, even off HEAD", async () => {

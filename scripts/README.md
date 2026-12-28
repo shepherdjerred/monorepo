@@ -73,6 +73,14 @@ On Linux and macOS, changes to shell or fish files also run `bun run shfmt`.
 This includes extensionless scripts identified by their shebang. Windows
 leaves this check to the train because Mise has no pinned fish for Windows.
 
+Submit and `train-gates` run ShellCheck on changed `*.sh` files and agent
+wrappers, and Hadolint on changed Dockerfiles and their variants. They compare
+diagnostics by file so a warning on main cannot hide an error in another file.
+When only those checks fail, the train tests groups of PRs without installing
+dependencies again. Full CI still scans the repository, including scripts
+found by shebang. Changes to the CDK8s Turbo graph also run
+`scripts/ci/ci-reporting.test.ts` to verify test group dependencies.
+
 Changes to the root or a workspace’s `package.json`, `turbo.json` or
 `turbo.jsonc`, the reader map or the known reads list run
 `bun run check-undeclared-readers` once in that checkout. Adding a workspace

@@ -28,6 +28,12 @@ import {
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import { prepareScratch } from "../../lib/gates/scratch.ts";
 import {
+  fileLinter,
+  fileLintFix,
+  fileLintFailures,
+  fileLintTasks,
+} from "../../lib/gates/file-lint.ts";
+import {
   install,
   needsReaderCheck,
   READER_CHECK,
@@ -150,6 +156,7 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
       ? new Set(await workspaces())
       : undefined;
   const gates = [...TRAIN_GATES.keys(), ...contractTestsFor(files, roots)];
+  gates.push(...fileLintTasks(files));
   if (await needsReaderCheck(files, workspaces)) gates.push(READER_CHECK);
   const whole = await options.runGates(train, { base, gates, branch });
   if (whole.failed.length === 0) {
@@ -201,12 +208,15 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
   if (!found.settled) log("train-gates: stopped before every gate passed");
   const culprits = found.culprits.map(({ member, gate, output }) => ({
     pr: Number(member.pr),
-    gate,
+    gate: fileLinter(gate) ?? gate,
     error: gateError(gate, output),
     fix:
       gate === READER_CHECK
         ? "bun run check-undeclared-readers, then remove stale entries from scripts/checks/turbo/known-undeclared-reads.json or declare missing dependencies"
-        : (contractFix(gate) ?? TRAIN_GATES.get(gate) ?? `bun run ${gate}`),
+        : (fileLintFix(gate) ??
+          contractFix(gate) ??
+          TRAIN_GATES.get(gate) ??
+          `bun run ${gate}`),
   }));
   for (const { pr, gate, error, fix } of culprits) {
     log(
@@ -233,7 +243,10 @@ async function takeTurn(
 
 async function checkGates(tree: string, { base, gates, branch }: Checkout) {
   const roots = gates.filter(
-    (gate) => gate !== READER_CHECK && !CONTRACT_TESTS.has(gate),
+    (gate) =>
+      gate !== READER_CHECK &&
+      !CONTRACT_TESTS.has(gate) &&
+      fileLinter(gate) === undefined,
   );
   const failed: string[] = [];
   let output = "";
@@ -250,6 +263,10 @@ async function checkGates(tree: string, { base, gates, branch }: Checkout) {
     output = result.output;
   }
   failed.push(...(await failedContractTests(tree, base, gates)));
+  for (const [gate, message] of await fileLintFailures(tree, gates)) {
+    failed.push(gate);
+    output += `\n//:${gate}: ${message}`;
+  }
   if (gates.includes(READER_CHECK) && (await readerCheckFailed(tree, base)))
     failed.push(READER_CHECK);
   return { failed, output };
@@ -296,7 +313,8 @@ export async function runTrainGates(
           throw new Error("train-gates: no free checkout");
         try {
           const tree = await checkOut(slot, commit);
-          await setUp(tree);
+          if (!checkout.gates.every((gate) => fileLinter(gate) !== undefined))
+            await setUp(tree);
           return await checkGates(tree, checkout);
         } finally {
           free.push(slot);

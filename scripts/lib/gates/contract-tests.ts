@@ -83,6 +83,7 @@ const SUITES: readonly Suite[] = [
     cwd: "scripts",
     groups: [
       { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      fileContract("scripts/ci/ci-reporting.test.ts", `${CDK}/turbo.json`),
       fileContract(
         TOOLCHAIN_TEST,
         "package.json",
