@@ -341,6 +341,20 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     memo: "Rank the complete daily Renovate backlog for Hub and bundle dispatch",
   },
   {
+    id: "renovate-sweep-reminder-weekly",
+    workflowType: "runWeeklyRenovateSweepReminder",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "0 9 * * 0",
+      timezone: "America/Los_Angeles",
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "15 minutes",
+    memo: "Weekly Sunday 09:00 PT Renovate dependency & security sweep reminder email",
+  },
+  {
     id: "renovate-bundle-dispatch",
     workflowType: "runRenovateBundleDispatch",
     args: [],

@@ -4,6 +4,7 @@ import {
   selectCriticalCveAlerts,
   type CriticalCveAlertItem,
 } from "@shepherdjerred/ops-model/renovate/critical-cve-alert.ts";
+import { buildRenovateSweepReminderReport } from "@shepherdjerred/ops-model/renovate/sweep-reminder.ts";
 import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
 import { ClassifiedCommandError } from "#activities/command-failure.ts";
@@ -100,6 +101,10 @@ export const renovateAutomationActivities = {
       value: { schemaVersion: 1, sent: nextSent },
       ...(existing.etag === undefined ? {} : { etag: existing.etag }),
     });
+  },
+  async buildWeeklyRenovateSweepReminder(startedAt: string) {
+    const snapshot = await createRenovateStore().readRanking();
+    return buildRenovateSweepReminderReport({ snapshot, startedAt });
   },
   async dispatchRenovateBundle(
     input: Parameters<typeof dispatchRenovateBundle>[0],
