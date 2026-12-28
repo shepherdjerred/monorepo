@@ -1819,6 +1819,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "alert-dashboard-hub-graphs-enabled",
+      "owner": "alert-dashboard",
+      "namespace": "alert-dashboard",
+      "source": "alert-dashboard",
+      "purpose": "Use the interactive Merge map, timeline and Agents canvas. Disable to restore the previous Hub views.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "alert-dashboard-renovate-grouping-enabled",
       "owner": "alert-dashboard",
       "namespace": "alert-dashboard",

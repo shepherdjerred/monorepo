@@ -3317,6 +3317,7 @@
     ]
   },
   "unreferenced": [
+    "alert-dashboard-hub-graphs-enabled",
     "analytics-console-capture-enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",
