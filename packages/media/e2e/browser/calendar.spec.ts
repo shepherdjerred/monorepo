@@ -258,8 +258,10 @@ test("the whole range is read by following the cursor, with nothing to press", a
   expect(cursors[0]).toBeNull();
   expect(cursors.slice(1).every((cursor) => cursor !== null)).toBe(true);
   expect(new Set(cursors).size).toBe(cursors.length);
-  // The last day with releases, and the undated ones that sort after it.
-  await expect(agendaDay(page, `${THIS_MONTH}-27`)).toContainText("Silo");
+  // A late-month non-owned movie release (day 24 is never hidden by today's
+  // date, unlike airing episodes whose availability flips to available after
+  // their air date) and the busy day's four releases.
+  await expect(agendaDay(page, `${THIS_MONTH}-24`)).toContainText("Anora");
   await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /more/iu })).toHaveCount(0);
 });
