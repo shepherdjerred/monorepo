@@ -12,6 +12,7 @@ import {
   type PlayerSortField,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type { ServerHealthWindow } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import { PLAYER_TABS } from "./router-profile-tabs.ts";
 import { healthHref, parseHealthRoute } from "./router-health.ts";
 import {
   buildStaffQuerySearch,
@@ -86,19 +87,6 @@ const TAB_ROUTES = {
   ],
   minigames: ["/minigames", "rwf", new Set(["rwf", "bots", "arena"])],
 } as const;
-const PLAYER_TABS = new Set([
-  "history",
-  "compare",
-  "friends",
-  "overview",
-  "progression",
-  "survival",
-  "combat",
-  "economy",
-  "minigames",
-  "staff",
-]);
-
 function parseTabParam(
   search: string,
   allowed: ReadonlySet<string>,

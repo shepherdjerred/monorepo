@@ -65,15 +65,23 @@ function SessionImpact({
             </h2>
             <span className="panel-subtitle">
               {formatCount(data.onlinePlayers, "player")} online ·{" "}
-              {formatDecimal(sample.tps1m, 2)} TPS
+              {formatDecimal(sample.tps1m, 2)} TPS ·{" "}
+              {formatDecimal(sample.msptAvg, 1)} ms per tick on average
             </span>
           </div>
           <p className="panel-subtitle">
             The preceding {HEALTH_IMPACT_MINUTES} minutes include{" "}
-            {formatCount(data.sessions, "session")} with completed samples.
-            Percentiles use one average ping per measured session.
+            {formatCount(data.sessions, "session")} with completed samples.{" "}
+            {formatCount(data.measuredSessions, "session")} had recorded ping.
+            Percentiles use one average per measured session.
           </p>
           <div className="kv-grid">
+            <div className="kv-item">
+              <span className="kv-item-label">Peak recorded ping</span>
+              <strong className="kv-item-value">
+                {formatPing(data.pingMax)}
+              </strong>
+            </div>
             <div className="kv-item">
               <span className="kv-item-label">Ping · P50 / P95 / P99</span>
               <strong className="kv-item-value">
@@ -96,7 +104,8 @@ function SessionImpact({
               <span className="kv-item-label">Session endings</span>
               <strong className="kv-item-value">
                 {formatCount(endings.disconnected, "disconnect")} ·{" "}
-                {formatCount(endings.timedOut, "timeout")} ·{" "}
+                {formatCount(endings.timedOut, "timeout")} across{" "}
+                {formatCount(data.timedOutPlayers, "player")} ·{" "}
                 {formatCount(endings.shutdown, "server interruption")} ·{" "}
                 {formatInt(endings.other)} other
               </strong>
@@ -167,7 +176,9 @@ function TimelineTools({
   return (
     <section className="panel" aria-labelledby="timeline-heading">
       <div className="panel-header">
-        <h2 id="timeline-heading">Inspect a sample</h2>
+        <h2 id="timeline-heading" tabIndex={-1}>
+          Inspect a sample
+        </h2>
         <span className="panel-subtitle">
           Move across any chart or use arrow keys. Click or press Enter to pin
           and share the URL.

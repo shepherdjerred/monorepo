@@ -1,0 +1,125 @@
+.connection-history {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+  gap: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.connection-history :is(h3, p) {
+  margin: 0 0 0.65rem;
+}
+
+.connection-history h3 {
+  font-size: 1rem;
+}
+
+.connection-history summary {
+  padding-block: 0.4rem;
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--link);
+}
+
+.connection-picker {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  max-block-size: 27rem;
+  overflow-y: auto;
+  margin-block-end: 0.75rem;
+  padding: 4px;
+}
+
+.connection-picker button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.125rem 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.connection-picker time {
+  flex-basis: 100%;
+  font-weight: bold;
+}
+
+.connection-picker button:hover {
+  background: var(--bg-hover);
+}
+
+.connection-picker button[aria-pressed="true"] {
+  background: var(--bg-selected);
+  border-inline-start-color: var(--accent);
+}
+
+.connection-picker .connection-timeout {
+  color: var(--gold-fg);
+  background: var(--gold-bg);
+  padding-inline: 0.3rem;
+  border-radius: var(--radius-sm);
+}
+
+.connection-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.5rem;
+}
+
+.connection-readings > div,
+.connection-history .connection-note {
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+.connection-readings dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.connection-readings dt + dd {
+  font-size: 1.2rem;
+  color: var(--text-emphasized);
+  font-weight: bold;
+}
+
+.connection-events {
+  margin: 0 0 0.8rem;
+  padding-inline-start: 1.3rem;
+}
+
+.connection-events li {
+  padding-block: 0.3rem;
+}
+
+.connection-events span {
+  display: inline-block;
+  min-inline-size: 6.5rem;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+@media (width < 48rem) {
+  .connection-history {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .connection-picker {
+    max-block-size: 14rem;
+  }
+
+  .connection-readings > div:last-child {
+    grid-column: 1 / -1;
+  }
+}

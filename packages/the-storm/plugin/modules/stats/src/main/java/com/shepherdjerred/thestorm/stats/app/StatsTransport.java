@@ -7,6 +7,10 @@ public interface StatsTransport extends AutoCloseable {
 
   CompletableFuture<Void> send(StatsWire.IngestBatch batch);
 
+  default CompletableFuture<Boolean> supportsConnectionDiagnostics() {
+    return CompletableFuture.completedFuture(false);
+  }
+
   default CompletableFuture<Boolean> supportsInsights() {
     return CompletableFuture.completedFuture(false);
   }

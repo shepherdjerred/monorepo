@@ -35,7 +35,15 @@ public final class HttpStatsTransport implements StatsTransport {
   }
 
   private record Capabilities(
-      boolean staffEvidence, boolean staffStanding, @Nullable Boolean insights) {}
+      boolean staffEvidence,
+      boolean staffStanding,
+      @Nullable Boolean insights,
+      @Nullable Boolean connectionDiagnostics) {}
+
+  @Override
+  public CompletableFuture<Boolean> supportsConnectionDiagnostics() {
+    return capabilities().thenApply(value -> Boolean.TRUE.equals(value.connectionDiagnostics()));
+  }
 
   @Override
   public CompletableFuture<Boolean> supportsInsights() {
@@ -65,8 +73,8 @@ public final class HttpStatsTransport implements StatsTransport {
         .thenApply(response ->
             response.statusCode() == 200
                 ? json.readValue(response.body(), Capabilities.class)
-                : new Capabilities(false, false, false))
-        .exceptionally(ignored -> new Capabilities(false, false, false));
+                : new Capabilities(false, false, false, false))
+        .exceptionally(ignored -> new Capabilities(false, false, false, false));
   }
 
   @Override

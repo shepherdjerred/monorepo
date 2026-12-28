@@ -232,7 +232,7 @@ public final class EssentialsPaper {
                 com.shepherdjerred.thestorm.essentials.domain.kit.KitGuide.lines(
                     config.kits().starterKit())),
             app.afk());
-    var utilityCommands = new PlayerUtilityCommands(server, app.sealed());
+    var utilityCommands = new PlayerUtilityCommands(server, app.sealed(), context.services());
     var docsCommands = new DocsCommands(content.guides(), app.sealed());
     var moderationCommands =
         new ModerationCommands(runtime, app.moderation(), app.players(), context);

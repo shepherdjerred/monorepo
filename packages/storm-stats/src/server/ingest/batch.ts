@@ -1,5 +1,9 @@
 import type { Database } from "bun:sqlite";
 import {
+  pruneConnectionDiagnostics,
+  storeConnectionDiagnostic,
+} from "@shepherdjerred/storm-stats/server/connection/reports.ts";
+import {
   normalizeIsoTimestamp,
   type IngestBatchAck,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -264,6 +268,10 @@ function dispatchIngestEvent(
   if (isCitizensNpcUuid(event.playerUuid)) {
     return;
   }
+  if (event.type === "connection_diagnostic") {
+    storeConnectionDiagnostic(db, event);
+    return;
+  }
   dispatchPlayerEvent(db, event, touchedPlayers);
 }
 
@@ -278,7 +286,8 @@ function dispatchPlayerEvent(
         | "arena_run_completed"
         | "protection_denials"
         | "insights_snapshot"
-        | "feature_action";
+        | "feature_action"
+        | "connection_diagnostic";
     }
   >,
   touchedPlayers: Set<string>,
@@ -376,6 +385,8 @@ export function ingestBatchInTransaction(
     if (b.domainSnapshots !== null) {
       applyDomainSnapshots(db, b.domainSnapshots);
     }
+
+    pruneConnectionDiagnostics(db, new Date());
 
     return {
       acceptedEvents,

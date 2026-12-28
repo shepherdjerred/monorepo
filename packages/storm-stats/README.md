@@ -11,12 +11,29 @@ Plan-style Minecraft player, session, combat, retention, and custom gameplay ana
 | Public HTTP + SPA      | `7420` (`PORT`)                    | Cloudflare Tunnel (`stats.ts-mc.net`)         | Read-only `/api/v1/*` (`viewer.role = "public"`), `/healthz`, `/readyz`, `/metrics`, React SPA. Never mounts `/api/staff/*` or `/api/v1/ingest`, and omits `staff` summaries from player rows.                                                           |
 | Staff Admin HTTP + SPA | `7421` (`STORM_STATS_ADMIN_PORT`)  | Tailscale Ingress (`storm-stats`)             | Full `/api/v1/*` (`viewer.role = "staff"`, unaffected by `storm-stats-public-enabled`), `/api/staff/*` (GeoIP/join-address network analytics, connection bounces, player segment query builder, per-player history overlay, raw player JSON), React SPA. |
 | Internal Ingest        | `7422` (`STORM_STATS_INGEST_PORT`) | Cluster-only (`minecraft-tsmc` NetworkPolicy) | `GET /healthz` and `POST /api/v1/ingest` authenticated via constant-time `Authorization: Bearer <STORM_STATS_INGEST_TOKEN>` check (`2 MiB` max body, Zod `IngestBatchSchema` validation, idempotent `processed_events` ledger).                          |
-| Private social data    | `7423` (`STORM_STATS_OWNER_PORT`)  | Storm Forum web pod only                      | `GET /api/owner/social/:uuid` returns current mutual friends and shared time in the same world over 30 days. XenForo supplies the UUID from the signed-in user's verified Minecraft link. A missing or stale snapshot is unavailable.                    |
+| Verified owner data    | `7423` (`STORM_STATS_OWNER_PORT`)  | Storm Forum web pod only                      | `GET /api/owner/social/:uuid` returns mutual friends and time together. `GET /api/owner/connection/:uuid` returns connection history. XenForo supplies the signed-in user's current verified Minecraft UUID.                                             |
 
 ## Exploring Stats
 
 The overview starts with the live roster and server status. The comparison opens the last seven full Pacific days alongside the seven before them. Its date picker and selected metric or day are encoded in the link. The retention panel covers four join weeks through the selected end date.
 On **Explore**, pick a day or a return window to see the players included in that measure. Copying a link fixes the dates. Daily data, cohorts and the visible player page can be downloaded as CSV.
+
+On **Server**, connection history shows recorded timeouts and distinct players
+affected alongside sampled ping and tick rate. A player can have several
+timeouts in one period. Selecting a time opens the existing five-minute
+sample. Legacy timeout records group game keepalive and network timeouts.
+
+On a verified player's own profile, **Connection** shows recorded ping, visit
+outcomes and a comparison with measured players on the same platform when
+enough data is available. XenForo resolves the current verified Minecraft
+account for each request through the private owner listener.
+
+On **Staff → Network & Geo**, **Connection reports** opens the game-side
+evidence for a timeout by recent report or code. Staff can inspect the
+preceding 90 seconds, including matched replies, unanswered checks, queued
+chunks and uncompressed game packet sizes. Reports expire after seven days.
+The code identifies a report within the staff listener. The report does not
+include packet contents or a remote address.
 Exact day returns use the Pacific date after first joining. Week +1 begins on the next Monday.
 Only observed windows contribute to complete return rates. The activity table labels weeks in progress and leaves future rates pending.
 Current town membership and quest progress describe today's snapshot. They cannot establish when a player joined a town or whether a quest caused a return.

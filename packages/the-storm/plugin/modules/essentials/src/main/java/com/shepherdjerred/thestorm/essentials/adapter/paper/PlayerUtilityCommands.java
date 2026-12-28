@@ -10,10 +10,12 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.essentials.app.ConnectionLatency;
 import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.List;
@@ -41,10 +43,12 @@ final class PlayerUtilityCommands {
 
   private final Server server;
   private final SealedWorlds sealed;
+  private final Services services;
 
-  PlayerUtilityCommands(Server server, SealedWorlds sealed) {
+  PlayerUtilityCommands(Server server, SealedWorlds sealed, Services services) {
     this.server = server;
     this.sealed = sealed;
+    this.services = services;
   }
 
   private record TargetCommand(
@@ -148,16 +152,40 @@ final class PlayerUtilityCommands {
   }
 
   private void sendPing(CommandSender sender, Player target) {
-    var ping = target.getPing();
-    var body =
+    var prefix =
         target.equals(sender)
-            ? Component.text(EssentialsCopy.utilityPingSelf(), NamedTextColor.GRAY)
-                .append(Component.text(EssentialsCopy.utilityPingMs(ping), HouseStyle.BRAND))
-                .append(Component.text(".", NamedTextColor.GRAY))
-            : Component.text(EssentialsCopy.utilityPingOther(target.getName()), NamedTextColor.GRAY)
-                .append(Component.text(EssentialsCopy.utilityPingMs(ping), HouseStyle.BRAND))
-                .append(Component.text(".", NamedTextColor.GRAY));
+            ? EssentialsCopy.utilityPingSelf()
+            : EssentialsCopy.utilityPingOther(target.getName());
+    var reading =
+        services.find(ConnectionLatency.class).flatMap(probe -> probe.read(target.getUniqueId()));
+    var detail =
+        reading
+            .map(PlayerUtilityCommands::pingDetail)
+            .orElseGet(() -> {
+              int estimate = target.getPing();
+              return estimate > 0
+                  ? EssentialsCopy.utilityPingEstimate(estimate)
+                  : EssentialsCopy.utilityPingUnavailable();
+            });
+    var body =
+        Component.text(prefix, NamedTextColor.GRAY)
+            .append(Component.text(detail, HouseStyle.BRAND));
     sender.sendMessage(HouseStyle.info(EssentialsCopy.utilityLabelPing(), body));
+  }
+
+  static String pingDetail(ConnectionLatency.Reading reading) {
+    var reply = reading.lastReply();
+    String result;
+    if (reply == null) {
+      result = EssentialsCopy.utilityPingWaiting();
+    } else if (reply.ageMs() >= 3_000) {
+      result = EssentialsCopy.utilityPingStale(reply.ageMs() / 1_000, reply.rttMs());
+    } else {
+      result = EssentialsCopy.utilityPingFresh(reply.rttMs(), reply.ageMs());
+    }
+    return reading.recentReport() == null
+        ? result
+        : result + EssentialsCopy.utilityPingReport(reading.recentReport());
   }
 
   private void sendPlaytime(CommandSender sender, Player target) {

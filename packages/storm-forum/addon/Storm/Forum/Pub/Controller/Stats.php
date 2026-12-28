@@ -59,18 +59,28 @@ final class Stats extends \XF\Pub\Controller\AbstractController
 
     public function actionSocial(): \XF\Mvc\Reply\AbstractReply
     {
+        return $this->proxyOwner('social', 'Your friends list is unavailable.');
+    }
+
+    public function actionConnection(): \XF\Mvc\Reply\AbstractReply
+    {
+        return $this->proxyOwner('connection', 'Your connection history is unavailable.');
+    }
+
+    private function proxyOwner(string $resource, string $unavailable): \XF\Mvc\Reply\AbstractReply
+    {
         $this->prepareStatsRequest();
         // Always resolve the current link again, including for staff. No request
-        // parameter or permission can select a different player's friendships.
+        // parameter or permission can select a different player's private data.
         $player = $this->linkedPlayer();
         if ($player === null) {
             return $this->noPermission();
         }
-        $result = \Storm\Forum\Service\StaffStats::fetchSocial($player['uuid']);
+        $result = \Storm\Forum\Service\StaffStats::fetchOwner($resource, $player['uuid']);
         if ($result['status'] !== 200 || ($result['data']['uuid'] ?? null) !== $player['uuid']) {
-            return $this->error('Your friends list is unavailable.', 503);
+            return $this->error($unavailable, 503);
         }
-        return $this->json(['viewerId' => \XF::visitor()->user_id, 'social' => $result['data']]);
+        return $this->json(['viewerId' => \XF::visitor()->user_id, $resource => $result['data']]);
     }
 
     private function proxy(string $path): \XF\Mvc\Reply\AbstractReply

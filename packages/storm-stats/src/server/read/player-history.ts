@@ -28,16 +28,23 @@ export function registerPlayerHistory(
 }
 
 /** Mount only on the internal listener restricted to the forum by network policy. */
-export function registerOwnerSocial(
+export function registerOwnerReads(
   app: Hono,
-  store: Pick<StormStatsStore, "getOwnerSocial">,
+  store: Pick<StormStatsStore, "getOwnerSocial" | "getOwnerConnection">,
   now: () => Date,
 ): void {
-  app.get("/api/owner/social/:uuid", (c) => {
+  app.get("/api/owner/:resource{social|connection}/:uuid", (c) => {
     c.header("Cache-Control", "private, no-store");
     const uuid = PlayerUuidSchema.safeParse(c.req.param("uuid"));
-    if (!uuid.success || c.req.header("Origin") !== undefined) {
+    if (
+      !uuid.success ||
+      c.req.header("Origin") !== undefined ||
+      Object.keys(c.req.query()).length > 0
+    ) {
       return c.json({ error: "Invalid request" }, 400);
+    }
+    if (c.req.param("resource") === "connection") {
+      return c.json(store.getOwnerConnection(uuid.data, now()), 200);
     }
     const social = store.getOwnerSocial(uuid.data, now());
     return social === null

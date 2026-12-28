@@ -1,6 +1,58 @@
 import { expect, test, vi } from "vitest";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { ownerQueryOptions } from "./player-owner.tsx";
+import { connectionQueryOptions, ownerQueryOptions } from "./player-owner.tsx";
+
+test("connection history never sends a player selector and clears cached results on logout, account switch or relink", async () => {
+  const uuid = "12345678-1234-4123-8123-123456789abc";
+  const other = "22345678-1234-4123-8123-123456789abc";
+  const connection = {
+    uuid,
+    checkedAt: "2026-12-28T20:00:00.000Z",
+    visits: [],
+  };
+  const opts = connectionQueryOptions(3, uuid);
+  const client = new QueryClient();
+  const observer = new QueryObserver(client, opts);
+  const spy = vi.spyOn(globalThis, "fetch");
+  try {
+    for (const denied of [
+      new Response("", { status: 403 }),
+      Response.json({ viewerId: 4, connection }),
+      Response.json({
+        viewerId: 3,
+        connection: { ...connection, uuid: other },
+      }),
+      new Response("", { status: 503 }),
+    ]) {
+      spy
+        .mockResolvedValueOnce(Response.json({ viewerId: 3, connection }))
+        .mockResolvedValueOnce(denied);
+      const verified = await observer.refetch();
+      expect(verified.data).toEqual({
+        kind: "data",
+        value: connection,
+      });
+      await observer.refetch();
+      const cached = client.getQueryData(opts.queryKey);
+      expect(cached).toMatchObject({ kind: "unavailable" });
+      expect(cached).not.toHaveProperty("value");
+    }
+    for (const [url, init] of spy.mock.calls) {
+      expect(url).toBe("https://ts-mc.net/storm-stats/connection");
+      expect(init).toMatchObject({ cache: "no-store", credentials: "include" });
+      expect(init?.body).toBeUndefined();
+    }
+    expect(opts.queryKey).not.toEqual(connectionQueryOptions(4, uuid).queryKey);
+    expect(opts.queryKey).not.toEqual(
+      connectionQueryOptions(3, other).queryKey,
+    );
+    expect(opts.gcTime).toBe(0);
+  } finally {
+    observer.destroy();
+    client.clear();
+    spy.mockRestore();
+  }
+});
 
 test("private social queries send no identifiers and reject a changed viewer or linked player", async () => {
   const uuid = "12345678-1234-4123-8123-123456789abc";

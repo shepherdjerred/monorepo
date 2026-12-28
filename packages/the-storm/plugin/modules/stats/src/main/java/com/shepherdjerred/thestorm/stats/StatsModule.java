@@ -12,9 +12,6 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.TravelIntents;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
-import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
-import com.shepherdjerred.thestorm.stats.adapter.grim.MoveAnomalyListener;
-import com.shepherdjerred.thestorm.stats.adapter.grim.MovementFindings;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.MetricsServer;
@@ -49,7 +46,6 @@ import com.shepherdjerred.thestorm.stats.app.StatsBackfillCoordinator;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
-import com.shepherdjerred.thestorm.stats.domain.ConnectionFunnel;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
 import com.shepherdjerred.thestorm.stats.domain.KickExemptionConfig;
 import com.shepherdjerred.thestorm.stats.domain.KickExemptions;
@@ -57,7 +53,6 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -332,19 +327,13 @@ public final class StatsModule implements StormModule {
             .activityFeed()
             .map(feed -> feed.observe((playerUuid, active) -> service.syncAfk(playerUuid, !active)))
             .orElse(() -> {});
-    List<Runnable> grimUnsubscribes =
+    Runnable stopPacketMonitors =
         packetFunnelEnabled
-            ? List.of(
-                ConnectionFunnelListener.register(
-                    new ConnectionFunnel(context.time()), service, context.logger()),
-                MoveAnomalyListener.register(
-                    kickEvidence::fingerprint, kickEvidence::recordMoveAnomaly, context.logger()),
-                MovementFindings.register(
-                    context.plugin(), kickPolicy, context.time(), context.logger()))
-            : List.of();
+            ? StatsPacketMonitors.register(context, service, kickEvidence, kickPolicy)
+            : () -> {};
     Runnable funnelUnsubscribe =
         () -> {
-          grimUnsubscribes.forEach(Runnable::run);
+          stopPacketMonitors.run();
           HandlerList.unregisterAll(kickEvidence);
           HandlerList.unregisterAll(kickExemptions);
         };

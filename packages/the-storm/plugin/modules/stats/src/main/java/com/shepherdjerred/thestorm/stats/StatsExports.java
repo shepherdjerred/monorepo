@@ -47,6 +47,7 @@ final class StatsExports implements AutoCloseable {
   // Confirm receiver support once so transient failures do not disable local queueing.
   void sample() {
     if (stopped) return;
+    service.negotiateConnectionDiagnostics();
     var id = ids.get();
     var now = context.time().instant();
     var ready =

@@ -1,4 +1,9 @@
 import { Database } from "bun:sqlite";
+import {
+  initializeConnectionDiagnostics,
+  listConnectionReports,
+  loadConnectionReport,
+} from "./connection/reports.ts";
 import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import type {
   IngestBatchAck,
@@ -53,6 +58,7 @@ import type {
 import { overviewActivity } from "./explore/activity-summary.ts";
 import { queryExplore } from "./explore/explore.ts";
 import { queryOwnerSocial } from "./queries/player-history-social.ts";
+import { queryOwnerConnection } from "./queries/owner-connection.ts";
 import { queryPlayerHistory } from "./queries/player-history.ts";
 import {
   queryGameplayOverview,
@@ -119,6 +125,7 @@ export class StormStatsStore {
   private constructor(db: Database) {
     this.#db = db;
     initializeSchema(this.#db);
+    initializeConnectionDiagnostics(this.#db);
   }
 
   static open(databasePath = ":memory:"): StormStatsStore {
@@ -166,6 +173,14 @@ export class StormStatsStore {
 
   serverName(): string {
     return loadServerState(this.#db).row.server_name;
+  }
+
+  listConnectionReports(now: Date) {
+    return listConnectionReports(this.#db, now);
+  }
+
+  loadConnectionReport(code: string, now: Date) {
+    return loadConnectionReport(this.#db, code, now);
   }
 
   getSkinTexture(hash: string): Uint8Array | null {
@@ -222,6 +237,10 @@ export class StormStatsStore {
 
   getOwnerSocial(uuid: string, now: Date): OwnerSocialResponse | null {
     return queryOwnerSocial(this.#db, uuid, now.toISOString());
+  }
+
+  getOwnerConnection(uuid: string, now: Date) {
+    return queryOwnerConnection(this.#db, uuid, now);
   }
 
   getActivity(now?: Date | string): OnlineActivityResponse {

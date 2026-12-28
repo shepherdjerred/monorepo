@@ -396,11 +396,13 @@ injected into native mail/CAPTCHA options in memory, never stored in `xf_option`
 Players can open **Link Minecraft** from their forum account menu and redeem the
 one-time code with `/forum link <code>`. The code expires after ten minutes.
 The forum stores the verified UUID for Stats and the verified name for LiveMap.
-Stats uses the signed-in viewer’s link to offer **My stats** and **My friends**.
-Each GET to `/storm-stats/social` resolves the current verified link again,
+Stats uses the signed-in viewer’s link to offer **My stats**, **My friends** and **My connection**.
+Each GET to `/storm-stats/social` or `/storm-stats/connection` resolves the current verified link again,
 including for moderators. The forum selects the UUID for the internal
 Stats owner listener on port 7423. The browser sends no player identifier.
-The response is private and uncached. It contains the player's current mutual
+Both responses are private and uncached. Connection history includes the player's
+latest 12 visits, saved ping readings, eligible group comparisons and any unexpired
+support codes. The social response contains the player's current mutual
 friends and their shared time in known worlds over the last 30 days.
 If the friendship snapshot is missing or over ten minutes old, the forum
 reports that the list is unavailable.

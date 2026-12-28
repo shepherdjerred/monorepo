@@ -35,6 +35,10 @@ import {
   DEFAULT_PLAYERS_QUERY,
   setPageDocumentTitle,
 } from "@shepherdjerred/storm-stats/client/router.ts";
+import {
+  resolveProfileTab,
+  type ProfileTabId,
+} from "@shepherdjerred/storm-stats/client/router-profile-tabs.ts";
 import { playerPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
@@ -64,39 +68,9 @@ import {
 import { PlayerStaffInspectPanel } from "./player-staff-panel.tsx";
 import { PlayerHistory } from "./player-history.tsx";
 import { PlayerCompare } from "./player-compare.tsx";
-import { PlayerFriends, verifiedPlayer } from "./player-owner.tsx";
+import { PlayerOwnerPanel, verifiedPlayer } from "./player-owner.tsx";
 import { useForumViewer } from "./moderation-view.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
-
-type ProfileTabId =
-  | "overview"
-  | "history"
-  | "compare"
-  | "friends"
-  | "progression"
-  | "survival"
-  | "combat"
-  | "economy"
-  | "minigames"
-  | "staff";
-
-const PROFILE_TABS_MAP: Readonly<Record<string, ProfileTabId>> = {
-  overview: "overview",
-  history: "history",
-  compare: "compare",
-  friends: "friends",
-  progression: "progression",
-  survival: "survival",
-  combat: "combat",
-  economy: "economy",
-  minigames: "minigames",
-  staff: "staff",
-};
-
-function resolveProfileTab(rawTab: string, isStaff: boolean): ProfileTabId {
-  const parsed = PROFILE_TABS_MAP[rawTab] ?? "overview";
-  return !isStaff && parsed === "staff" ? "overview" : parsed;
-}
 
 export function PlayerProfileView({
   playerId,
@@ -297,7 +271,7 @@ function PlayerIdentityHeader({
 function buildProfileTabs(
   data: PlayerProfileResponse,
   isStaff: boolean,
-  showFriends: boolean,
+  ownerTabs: { readonly friends: boolean; readonly connection: boolean },
   domId: (id: ProfileTabId) => string,
 ): TabDescriptor<ProfileTabId>[] {
   const { player, gameplay } = data;
@@ -309,8 +283,9 @@ function buildProfileTabs(
   return [
     tab("overview", "Overview"),
     tab("history", "Sessions", formatInt(player.sessionsCount)),
+    ...(ownerTabs.connection ? [tab("connection", "Connection")] : []),
     tab("compare", "Compare"),
-    ...(showFriends ? [tab("friends", "My friends")] : []),
+    ...(ownerTabs.friends ? [tab("friends", "My friends")] : []),
     tab(
       "progression",
       "Progression",
@@ -347,8 +322,11 @@ function PlayerProfileLoaded({
   const isStaff = viewerRole === "staff";
   const resolvedTab = resolveProfileTab(tab, isStaff);
   const forum = useForumViewer();
-  const showFriends =
-    resolvedTab === "friends" || verifiedPlayer(forum)?.uuid === player.uuid;
+  const owner = verifiedPlayer(forum)?.uuid === player.uuid;
+  const ownerTabs = {
+    connection: owner || resolvedTab === "connection",
+    friends: owner || resolvedTab === "friends",
+  };
   const baseId = useId();
   const domId = (id: ProfileTabId) => `${baseId}-tab-${id}`;
   const activePct = formatActiveRatio(player.activeMs, player.connectedMs);
@@ -368,17 +346,15 @@ function PlayerProfileLoaded({
       id: "compare",
       content: resolvedTab === "compare" ? <PlayerCompare data={data} /> : null,
     },
-    ...(showFriends
-      ? [
-          {
-            id: "friends" as const,
-            content:
-              resolvedTab === "friends" ? (
-                <PlayerFriends forum={forum} uuid={player.uuid} />
-              ) : null,
-          },
-        ]
-      : []),
+    ...(["connection", "friends"] as const)
+      .filter((id) => ownerTabs[id])
+      .map((id) => ({
+        id,
+        content:
+          resolvedTab === id ? (
+            <PlayerOwnerPanel forum={forum} uuid={player.uuid} tab={id} />
+          ) : null,
+      })),
     {
       id: "progression",
       content: (
@@ -464,7 +440,7 @@ function PlayerProfileLoaded({
       <div className="tabs-container">
         <TabListBar
           ariaLabel="Player profile sections"
-          tabs={buildProfileTabs(data, isStaff, showFriends, domId)}
+          tabs={buildProfileTabs(data, isStaff, ownerTabs, domId)}
           activeTab={resolvedTab}
           onSelect={onTabChange}
         />

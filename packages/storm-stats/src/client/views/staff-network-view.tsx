@@ -22,6 +22,7 @@ import {
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
+import { StaffConnectionReports } from "./staff-connection-reports.tsx";
 
 type CountryRow = StaffNetworkResponse["countries"][number];
 type JoinAddressRow = StaffNetworkResponse["joinAddresses"][number];
@@ -82,7 +83,7 @@ export function StaffNetworkView() {
           <span>Staff · Tailnet</span>
         </span>
       </PageHeader>
-
+      <StaffConnectionReports />
       {renderQueryGate(query, "Loading staff network telemetry…", (data) => (
         <div className="stack-lg">
           <ShareBreakdownPanel

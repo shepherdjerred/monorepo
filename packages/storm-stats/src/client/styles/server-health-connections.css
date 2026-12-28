@@ -1,0 +1,66 @@
+.connection-bars {
+  padding-block: 0.75rem;
+}
+
+.connection-bars .timeout-count {
+  background: var(--accent);
+}
+
+.connection-bars .player-count {
+  background: var(--group-irregular-fg);
+}
+
+.connection-bars-plot {
+  display: flex;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.connection-period {
+  display: grid;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding: 1.5rem 0 0.4rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.connection-period:enabled {
+  cursor: pointer;
+}
+
+.connection-period:enabled:is(:hover, :focus-visible) {
+  background: var(--bg-panel);
+  outline: 2px solid var(--accent);
+}
+
+.connection-heights {
+  display: flex;
+  block-size: 4.5rem;
+  align-items: end;
+  justify-content: center;
+  gap: 3px;
+  border-block-end: 1px solid var(--border);
+  margin-block-end: 0.3rem;
+}
+
+.connection-heights > span {
+  position: relative;
+  inline-size: min(40%, 2.5rem);
+  border-radius: 3px 3px 0 0;
+}
+
+.connection-heights > span > span {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  color: var(--text-primary);
+  font-weight: 600;
+}

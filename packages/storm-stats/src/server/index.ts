@@ -1,7 +1,7 @@
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { createDemoSkinTexturePort } from "./demo/skins.ts";
 import { Hono } from "hono";
-import { registerOwnerSocial } from "./read/player-history.ts";
+import { registerOwnerReads } from "./read/player-history.ts";
 import { DEMO_PLAYERS } from "./demo/profiles.ts";
 import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import {
@@ -48,7 +48,7 @@ function startOwnerListener(
   if (port === undefined) return undefined;
   // XenForo supplies the verified UUID. Only its web pod has network access.
   const app = new Hono();
-  registerOwnerSocial(app, store, () => new Date());
+  registerOwnerReads(app, store, () => new Date());
   const server = Bun.serve({ hostname, port, fetch: app.fetch });
   servers.push(server);
   if (server.port === undefined)

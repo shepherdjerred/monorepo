@@ -1,3 +1,4 @@
+import { ConnectionDiagnosticEventSchema } from "./connection-diagnostics.ts";
 import { z } from "zod";
 import {
   BounceCategorySchema,
@@ -265,6 +266,7 @@ export const StaffModerationChunkEventSchema = z.strictObject({
 });
 
 export const IngestEventSchema = z.discriminatedUnion("type", [
+  ConnectionDiagnosticEventSchema,
   SessionStartedEventSchema,
   SessionIntervalEventSchema,
   SessionEndedEventSchema,
