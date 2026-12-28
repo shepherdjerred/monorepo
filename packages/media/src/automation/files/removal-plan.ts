@@ -13,7 +13,7 @@ import {
 } from "./types.ts";
 
 export function libraryLocation(
-  context: FileContext,
+  context: Pick<FileContext, "roots" | "pathMapping">,
   path: string,
 ): { libraryKind: "movies" | "tv"; libraryPath: string } {
   for (const libraryKind of ["movies", "tv"] as const) {

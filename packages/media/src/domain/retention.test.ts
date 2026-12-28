@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  canPurge,
   DAY_MS,
+  evaluateQuarantinePurge,
   evaluateRetention,
   extendKeep,
   RETENTION_DEFAULTS,
@@ -164,20 +164,52 @@ describe("watched retention", () => {
     expect(extendKeep(now, null)).toBe(now + 30 * DAY_MS);
     expect(extendKeep(now, now + 40 * DAY_MS)).toBe(now + 40 * DAY_MS);
   });
-  it("requires fresh ownership and generation checks at purge", () => {
-    const purge = {
+  it("enforces quarantine manifest, purgeAfter, and minimum quarantine window at purge", () => {
+    const quarantinedAt = now - RETENTION_DEFAULTS.quarantineMs;
+    const basePurge = {
       now,
-      quarantinedAt: now - 7 * DAY_MS,
-      generation: 1,
-      decisionGeneration: 1,
-      owned: true,
-      manifestVerified: true,
-      protectedByRequestOrHold: false,
-      activeOperation: false,
+      quarantinedAt,
+      purgeAfter: now,
+      hasManifest: true,
     };
-    expect(canPurge(purge)).toBe(true);
-    expect(canPurge({ ...purge, generation: 2 })).toBe(false);
-    expect(canPurge({ ...purge, protectedByRequestOrHold: true })).toBe(false);
-    expect(canPurge({ ...purge, quarantinedAt: now - 6 * DAY_MS })).toBe(false);
+    expect(evaluateQuarantinePurge(basePurge)).toEqual({
+      status: "purge",
+      purgeAt: now,
+    });
+    expect(evaluateQuarantinePurge({ ...basePurge, now: now - 1 })).toEqual({
+      status: "grace",
+      purgeAt: now,
+      reason: "retention_not_due",
+    });
+    expect(
+      evaluateQuarantinePurge({
+        ...basePurge,
+        quarantinedAt: now - 6 * DAY_MS,
+        purgeAfter: now - DAY_MS,
+      }),
+    ).toEqual({
+      status: "grace",
+      purgeAt: now + DAY_MS,
+      reason: "quarantine_incomplete",
+    });
+    expect(
+      evaluateQuarantinePurge({
+        ...basePurge,
+        purgeAfter: now + 2 * DAY_MS,
+      }),
+    ).toEqual({
+      status: "grace",
+      purgeAt: now + 2 * DAY_MS,
+      reason: "retention_not_due",
+    });
+    expect(
+      evaluateQuarantinePurge({ ...basePurge, hasManifest: false }),
+    ).toEqual({ status: "missing_manifest" });
+    expect(
+      evaluateQuarantinePurge({ ...basePurge, quarantinedAt: null }),
+    ).toEqual({ status: "missing_manifest" });
+    expect(evaluateQuarantinePurge({ ...basePurge, purgeAfter: null })).toEqual(
+      { status: "missing_manifest" },
+    );
   });
 });
