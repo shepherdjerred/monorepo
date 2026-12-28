@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Runs the cheap root gates on a Merge Train and names the pull request that
+ * Runs the cheap gates on a Merge Train and names the pull request that
  * breaks one, so Hub can take that one out instead of splitting the train.
  *
  *   bun scripts/ci/train-gates/index.ts                  # the checked-out train
@@ -18,6 +18,12 @@ import {
   formatTrainGatesVerdict,
   MERGE_TRAIN_BRANCH_PREFIX,
 } from "@shepherdjerred/ops-model/merge-train.ts";
+import {
+  CONTRACT_TESTS,
+  contractFix,
+  contractTestsFor,
+  failedContractTests,
+} from "../../lib/gates/contract-tests.ts";
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import { prepareScratch } from "../../lib/gates/scratch.ts";
 import { install, runTurbo } from "../../lib/gates/turbo.ts";
@@ -60,6 +66,7 @@ function shellFormatFiles(lines: readonly string[]): string[] {
 
 /** The few lines of a gate's own output that say what is wrong. */
 export function gateError(gate: string, output: string): string {
+  if (CONTRACT_TESTS.has(gate)) return `Vitest failed in ${gate}`;
   const prefix = `//:${gate}: `;
   const lines = Bun.stripANSI(output)
     .split("\n")
@@ -111,13 +118,19 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
   const train = await git(root, "rev-parse", `${options.train}^{commit}`);
   const base = await git(root, "rev-parse", `${train}^`);
   const branch = `${MERGE_TRAIN_BRANCH_PREFIX}MT-1-a1`;
-  const whole = await options.runGates(train, {
-    base,
-    gates: [...TRAIN_GATES.keys()],
-    branch,
-  });
+  // Select once on the exact train. Even main and prefixes with no matching
+  // paths must run the same failing file for the comparison to be meaningful.
+  const { stdout } = await run(
+    ["git", "diff", "--name-only", "-z", "--no-renames", base, train, "--"],
+    { cwd: root, capture: true, echoCapturedStdout: false },
+  );
+  const gates = [
+    ...TRAIN_GATES.keys(),
+    ...contractTestsFor(stdout.split("\0")),
+  ];
+  const whole = await options.runGates(train, { base, gates, branch });
   if (whole.failed.length === 0) {
-    log(`train-gates: ${String(TRAIN_GATES.size)} passed`);
+    log(`train-gates: ${String(gates.length)} passed`);
     return 0;
   }
   log(`train-gates: failed: ${whole.failed.join(", ")}; looking for the cause`);
@@ -167,7 +180,7 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
     pr: Number(member.pr),
     gate,
     error: gateError(gate, output),
-    fix: TRAIN_GATES.get(gate) ?? `bun run ${gate}`,
+    fix: contractFix(gate) ?? TRAIN_GATES.get(gate) ?? `bun run ${gate}`,
   }));
   for (const { pr, gate, error, fix } of culprits) {
     log(
@@ -190,6 +203,26 @@ async function takeTurn(
 ): Promise<string> {
   await Promise.allSettled([previous]);
   return prepare();
+}
+
+async function checkGates(tree: string, { base, gates, branch }: Checkout) {
+  const roots = gates.filter((gate) => !CONTRACT_TESTS.has(gate));
+  const failed: string[] = [];
+  let output = "";
+  if (roots.length > 0) {
+    const result = await runTurbo(tree, {
+      base,
+      tasks: roots.map((gate) => `//#${gate}`),
+      env: { CI_COMMIT_BRANCH: branch, CI_REPO_DEFAULT_BRANCH: "main" },
+      capture: true,
+    });
+    failed.push(
+      ...roots.filter((gate) => result.failed.includes(`//#${gate}`)),
+    );
+    output = result.output;
+  }
+  failed.push(...(await failedContractTests(tree, base, gates)));
+  return { failed, output };
 }
 
 export async function runTrainGates(
@@ -225,28 +258,16 @@ export async function runTrainGates(
         console.log(line);
       },
       now: Date.now,
-      runGates: async (commit, { base, gates, branch }) => {
-        const judge = async (tree: string) => {
-          const { failed, output } = await runTurbo(tree, {
-            base,
-            tasks: gates.map((gate) => `//#${gate}`),
-            env: { CI_COMMIT_BRANCH: branch, CI_REPO_DEFAULT_BRANCH: "main" },
-            capture: true,
-          });
-          return {
-            failed: gates.filter((gate) => failed.includes(`//#${gate}`)),
-            output,
-          };
-        };
+      runGates: async (commit, checkout) => {
         // The CI step has already installed the train it checked out.
-        if (commit === head) return judge(root);
+        if (commit === head) return checkGates(root, checkout);
         const slot = free.pop();
         if (slot === undefined)
           throw new Error("train-gates: no free checkout");
         try {
           const tree = await checkOut(slot, commit);
           await setUp(tree);
-          return await judge(tree);
+          return await checkGates(tree, checkout);
         } finally {
           free.push(slot);
         }

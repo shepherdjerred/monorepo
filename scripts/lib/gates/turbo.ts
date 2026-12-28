@@ -10,6 +10,7 @@ import {
 } from "../../checks/prisma/check-prisma-schemas.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
+import { CONTRACT_TESTS, failedContractTests } from "./contract-tests.ts";
 
 const SummarySchema = z.object({
   tasks: z.array(
@@ -165,7 +166,8 @@ export async function runTasks(
   tasks: readonly string[],
 ): Promise<string[]> {
   const turboTasks = tasks.filter(
-    (task) => task !== READER_CHECK && !isPrismaTask(task),
+    (task) =>
+      task !== READER_CHECK && !isPrismaTask(task) && !CONTRACT_TESTS.has(task),
   );
   const failed: string[] = [];
   if (turboTasks.length > 0) {
@@ -183,5 +185,6 @@ export async function runTasks(
     if (result.exitCode !== 0) failed.push(READER_CHECK);
   }
   failed.push(...(await failedPrismaTasks(tree, tasks)));
+  failed.push(...(await failedContractTests(tree, base, tasks)));
   return failed;
 }

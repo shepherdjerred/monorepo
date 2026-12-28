@@ -1,0 +1,202 @@
+import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { z } from "zod";
+import { runAllowExit } from "../run.ts";
+
+// Only changes to selector policy or Dockerfile inputs need the live contracts.
+// In particular, changing a dependency in bun.lock does not select these tests.
+export function affectsImageSelectors(file: string): boolean {
+  return (
+    /(?:^|[/.])Dockerfile$/u.test(file) ||
+    (file.startsWith("ci/scripts/selectors/select-image-targets") &&
+      file.endsWith(".ts")) ||
+    file === "ci/scripts/images/bake/config.ts" ||
+    file === "ci/scripts/images/image-targets.ts" ||
+    file === "packages/ops-model/src/image-targets.json" ||
+    file === "packages/ops-model/src/images/image-targets.ts" ||
+    file === "packages/ops-model/src/images/image-selection-lockfile.ts"
+  );
+}
+
+// The repository-relative file is the task id on both the branch and main.
+export const SELECTOR_TESTS: ReadonlySet<string> = new Set([
+  "ci/scripts/selectors/select-image-targets.test.ts",
+  "ci/scripts/selectors/select-image-targets-dockerfiles.test.ts",
+]);
+
+// These three tests read both the source catalog and Renovate's pin rules.
+const PIN_CONFIG = "scripts/renovate-config.test.ts";
+const PIN_TESTS = new Set([
+  "scripts/renovate-mirrored-pins.test.ts",
+  PIN_CONFIG,
+  "scripts/renovate-catalog-special.test.ts",
+]);
+
+const CDK = "packages/homelab/src/cdk8s";
+export const CHART_TESTS: ReadonlySet<string> = new Set([
+  `${CDK}/src/cluster-baseline.test.ts`,
+  `${CDK}/src/catalog/catalog-inventory.test.ts`,
+]);
+
+function affectsChartInventories(file: string): boolean {
+  return (
+    CHART_TESTS.has(file) ||
+    file === `${CDK}/src/setup-charts.ts` ||
+    file === `${CDK}/src/release-configuration.ts` ||
+    file.startsWith(`${CDK}/src/catalog/`) ||
+    file.startsWith(`${CDK}/src/resources/argo-applications/`) ||
+    file.startsWith(`${CDK}/src/resources/cluster-baseline/`) ||
+    file === "packages/ops-model/catalog-document.json" ||
+    file === "packages/ops-model/services.json" ||
+    file.startsWith("packages/delivery/registrations/v2/")
+  );
+}
+
+type Group = {
+  tests: ReadonlySet<string>;
+  affected: (file: string) => boolean;
+};
+
+type Suite = {
+  cwd: string;
+  groups: readonly Group[];
+  args: readonly string[];
+};
+
+const SUITES: readonly Suite[] = [
+  {
+    cwd: "scripts",
+    groups: [
+      { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      {
+        tests: PIN_TESTS,
+        affected: (file) =>
+          file === "packages/version-catalog/src/catalog.json" ||
+          file === "renovate.json" ||
+          PIN_TESTS.has(file),
+      },
+    ],
+    args: [
+      "--no-install",
+      "--bun",
+      "vitest",
+      "--config",
+      "../vitest.config.ts",
+      "run",
+    ],
+  },
+  {
+    cwd: CDK,
+    groups: [{ tests: CHART_TESTS, affected: affectsChartInventories }],
+    // Use the package runner's hook timeout for the chart synthesis.
+    args: ["run", "test"],
+  },
+];
+
+const GROUPS = SUITES.flatMap(({ groups }) => groups);
+export const CONTRACT_TESTS: ReadonlySet<string> = new Set(
+  GROUPS.flatMap(({ tests }) => [...tests]),
+);
+
+export function contractTestsFor(files: readonly string[]): string[] {
+  return GROUPS.flatMap(({ tests, affected }) =>
+    files.some((file) => affected(file)) ? [...tests] : [],
+  );
+}
+
+function command(suite: Suite, files: readonly string[]): string[] {
+  return [
+    ...suite.args,
+    // Vitest also matches the nested helper test by basename, even with an
+    // absolute filter. Keep this file-level probe exact on both checkouts.
+    ...(files.includes(PIN_CONFIG)
+      ? ["--exclude=checks/deps/renovate-config.test.ts"]
+      : []),
+    ...files.map((file) => path.posix.relative(suite.cwd, file)),
+  ];
+}
+
+export function contractFix(taskId: string): string | undefined {
+  const suite = SUITES.find(({ groups }) =>
+    groups.some(({ tests }) => tests.has(taskId)),
+  );
+  if (suite === undefined) return;
+  return `cd ${suite.cwd} && bun ${command(suite, [taskId]).join(" ")}`;
+}
+
+const Report = z.object({
+  testResults: z.array(
+    z.object({
+      name: z.string(),
+      status: z.enum(["passed", "failed"]),
+    }),
+  ),
+});
+
+/** One process per affected workspace, one verdict per selected file. */
+export async function failedContractTests(
+  tree: string,
+  base: string,
+  tasks: readonly string[],
+): Promise<string[]> {
+  const failures: string[] = [];
+  for (const suite of SUITES) {
+    const files = suite.groups.flatMap(({ tests }) =>
+      [...tests].filter((file) => tasks.includes(file)),
+    );
+    if (files.length > 0) {
+      failures.push(...(await runSuite(tree, base, suite, files)));
+    }
+  }
+  return failures;
+}
+
+async function runSuite(
+  tree: string,
+  base: string,
+  suite: Suite,
+  files: readonly string[],
+): Promise<string[]> {
+  const root = await realpath(tree);
+  for (const file of files) {
+    const info = await lstat(path.join(root, file));
+    if (!info.isFile()) throw new Error(`Expected a regular file for ${file}`);
+  }
+  const directory = await mkdtemp(path.join(tmpdir(), "gates-contracts-"));
+  const report = path.join(directory, "results.json");
+  try {
+    const { exitCode } = await runAllowExit(
+      [
+        process.execPath,
+        ...command(suite, files),
+        "--reporter=default",
+        "--reporter=json",
+        `--outputFile.json=${report}`,
+      ],
+      {
+        cwd: path.join(root, suite.cwd),
+        // In CI mode Vitest fails on a missing snapshot instead of creating it.
+        env: { CI: "true", CI_CHANGED_BASE: base },
+      },
+    );
+    const { testResults } = Report.parse(await Bun.file(report).json());
+    const pending = new Map(files.map((file) => [path.join(root, file), file]));
+    const failed: string[] = [];
+    for (const { name, status } of testResults) {
+      const key = path.normalize(name);
+      const file = pending.get(key);
+      if (file === undefined)
+        throw new Error(`Unexpected Vitest result for ${name}`);
+      pending.delete(key);
+      if (status === "failed") failed.push(file);
+    }
+    if (pending.size > 0 || (exitCode === 0) !== (failed.length === 0))
+      throw new Error(
+        "Vitest did not report a matching result for every contract test",
+      );
+    return failed;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
