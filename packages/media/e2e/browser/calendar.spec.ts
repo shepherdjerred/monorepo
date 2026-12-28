@@ -243,13 +243,13 @@ test("the date field goes to the month a date is in and marks the day", async ({
 test("the whole range is read by following the cursor, with nothing to press", async ({
   page,
 }) => {
-  // The API is asked for seven releases at a time, so the month takes
-  // several answers.
+  // The API is asked for four releases at a time so the month takes at least
+  // three cursor pages even at month-end when week-ahead seeds spill over.
   const cursors: (string | null)[] = [];
   await page.route(CALENDAR_READS, async (route) => {
     const url = new URL(route.request().url());
     cursors.push(url.searchParams.get("cursor"));
-    url.searchParams.set("limit", "7");
+    url.searchParams.set("limit", "4");
     await route.continue({ url: url.toString() });
   });
   await openAs(page, "member", "/calendar?view=agenda");
