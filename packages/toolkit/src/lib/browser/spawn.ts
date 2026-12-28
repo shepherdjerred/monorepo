@@ -30,7 +30,9 @@ import {
   shutdownUnixDaemon,
 } from "#lib/unix-daemon-client.ts";
 
-const STARTUP_TIMEOUT_MS = 20_000;
+// Cold Windows starts can spend over 20s loading the daemon entry under
+// workstation load. Ready daemons still return as soon as the probe succeeds.
+const STARTUP_TIMEOUT_MS = process.platform === "win32" ? 60_000 : 20_000;
 const DEFAULT_BROWSER_HUB_URL = "https://browser.tailnet-1a49.ts.net";
 
 function resolveBrowserHeartbeatEnv(): Record<string, string | undefined> {
@@ -170,6 +172,10 @@ export function ensureBrowserDaemon(
         },
       });
 
+      const startup: { error?: Error } = {};
+      child.once("error", (error) => {
+        startup.error = error;
+      });
       let stderrBuf = "";
       child.stderr.on("data", (chunk: Buffer) => {
         if (stderrBuf.length < 4096) {
@@ -180,15 +186,20 @@ export function ensureBrowserDaemon(
       try {
         const deadline = Date.now() + STARTUP_TIMEOUT_MS;
         while (Date.now() < deadline) {
-          if (child.exitCode !== null) {
+          if (startup.error !== undefined) {
+            throw new Error("Could not spawn the browser daemon", {
+              cause: startup.error,
+            });
+          }
+          if (child.exitCode !== null || child.signalCode !== null) {
             await cleanupFailedDaemonStart({
               pid: child.pid,
-              exitCode: child.exitCode,
+              exitCode: child.exitCode ?? 1,
               socketPath: paths.socketPath,
               statePath: paths.statePath,
             });
             throw new Error(
-              `browser daemon exited immediately (${String(child.exitCode)}): ${stderrBuf.trim() || "no stderr"}`,
+              `browser daemon exited before readiness (${String(child.exitCode ?? child.signalCode)}): ${stderrBuf.trim() || "no stderr"}`,
             );
           }
           const status = await probeBrowserDaemonStatus();
@@ -208,7 +219,7 @@ export function ensureBrowserDaemon(
           statePath: paths.statePath,
         });
         throw new Error(
-          `browser daemon did not become ready within ${String(STARTUP_TIMEOUT_MS)}ms. Logs: ${browserDaemonLogPath()}${stderrBuf.trim() ? `\n${stderrBuf.trim()}` : ""}`,
+          `browser daemon did not become ready within ${String(STARTUP_TIMEOUT_MS)}ms (pid ${String(child.pid)}). Logs: ${browserDaemonLogPath()}${stderrBuf.trim() ? `\n${stderrBuf.trim()}` : ""}`,
         );
       } finally {
         child.stderr.destroy();

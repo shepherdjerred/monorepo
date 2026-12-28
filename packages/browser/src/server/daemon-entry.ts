@@ -76,6 +76,7 @@ export async function runLocalDaemon(): Promise<void> {
   const paths = resolveBrowserPaths();
   await mkdir(paths.logsDir, { recursive: true, mode: 0o700 });
   const log = jsonlLogger(paths.logsDir);
+  log("browser daemon initializing", { pid: process.pid });
 
   const ttlRaw = Bun.env["TOOLKIT_BROWSER_DAEMON_TTL"];
   const ttlSeconds =
