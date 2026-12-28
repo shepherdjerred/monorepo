@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -24,9 +25,7 @@ func mockASC(t *testing.T) string {
 }
 
 const (
-	testKey           = "FAKE-P8-PRIVATE-KEY-CONTENT"
-	missingDiagnostic = "HTTP 404 Not Found: resource missing"
-	expiredDiagnostic = "Error: session expired, please run asc web auth login"
+	testKey = "FAKE-P8-PRIVATE-KEY-CONTENT"
 )
 
 type envProbe struct {
@@ -144,53 +143,6 @@ func TestRunSecretRedaction(t *testing.T) {
 	}
 }
 
-func TestRunTypedErrorWrapping(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]struct {
-		command string
-		stderr  string
-		wantErr error
-	}{
-		"404 not found": {
-			command: "mock-asc-missing",
-			stderr:  missingDiagnostic,
-			wantErr: ascrunner.ErrNotFound,
-		},
-		"web session expired": {
-			command: "mock-asc-login",
-			stderr:  expiredDiagnostic,
-			wantErr: ascrunner.ErrWebSessionExpired,
-		},
-	}
-
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			client := ascrunner.New(&ascrunner.Config{
-				AuthMode:  ascrunner.AuthModeAPIKey,
-				AscBinary: mockASC(t),
-			})
-
-			_, err := client.Run(context.Background(), []string{tc.command})
-			if err == nil {
-				t.Fatal("expected error, got nil")
-			}
-			if !errors.Is(err, tc.wantErr) {
-				t.Errorf("error = %v, want errors.Is(_, %v) == true", err, tc.wantErr)
-			}
-			var cmdErr *ascrunner.CommandError
-			if !errors.As(err, &cmdErr) {
-				t.Fatalf("expected wrapped *CommandError, got %v", err)
-			}
-			if cmdErr.ExitCode != 1 || cmdErr.Stderr != tc.stderr+"\n" {
-				t.Errorf("exit %d, stderr %q, want exit 1, stderr %q", cmdErr.ExitCode, cmdErr.Stderr, tc.stderr+"\n")
-			}
-		})
-	}
-}
-
 func TestRequireAuthMode(t *testing.T) {
 	t.Parallel()
 
@@ -273,13 +225,20 @@ type payloadProbe struct {
 // Reuse the compiled test binary so each child sees the runner's actual
 // arguments, allowlisted environment and staged files before cleanup.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && (strings.HasPrefix(os.Args[1], "mock-asc-") || os.Args[1] == "web") {
-		os.Exit(runMockASC(os.Args[1:]))
+	rawArgs := os.Args[1:]
+	args := rawArgs
+	hasJSONErrorFormat := false
+	if len(args) >= 2 && args[0] == "--error-format" && args[1] == "json" {
+		hasJSONErrorFormat = true
+		args = args[2:]
+	}
+	if len(args) > 0 && (strings.HasPrefix(args[0], "mock-asc-") || args[0] == "web") {
+		os.Exit(runMockASC(rawArgs, args, hasJSONErrorFormat))
 	}
 	os.Exit(m.Run())
 }
 
-func runMockASC(args []string) int {
+func runMockASC(rawArgs, args []string, hasJSONErrorFormat bool) int {
 	var err error
 	switch args[0] {
 	case "mock-asc-env":
@@ -292,13 +251,18 @@ func runMockASC(args []string) int {
 	case "mock-asc-redact":
 		_, _ = fmt.Fprintln(os.Stderr, "failure leaking", strings.Join(args[1:], " "))
 		return 2
-	case "mock-asc-missing":
-		_, _ = fmt.Fprintln(os.Stderr, missingDiagnostic)
-		return 1
-	case "mock-asc-login":
-		_, _ = fmt.Fprintln(os.Stderr, expiredDiagnostic)
-		return 1
+	case "mock-asc-echo-args":
+		_, _ = fmt.Fprintln(os.Stdout, strings.Join(rawArgs, " "))
+		return 0
+	case "mock-asc-stderr":
+		if len(args) != 5 || args[1] != "--file" || args[3] != "--exit" {
+			return 2
+		}
+		return emitMockStderr(args[2], args[4])
 	case "web":
+		if len(args) >= 4 && args[1] == "xcode-cloud" && args[2] == "env-vars" && args[3] == "set" {
+			return runMockXcodeCloudEnvSet(args, hasJSONErrorFormat)
+		}
 		err = reportWebSession(args)
 	default:
 		return 2
@@ -308,6 +272,38 @@ func runMockASC(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func emitMockStderr(path, exitStr string) int {
+	code, err := strconv.Atoi(exitStr)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	_, _ = os.Stderr.Write(content)
+	return code
+}
+
+func runMockXcodeCloudEnvSet(args []string, hasJSONErrorFormat bool) int {
+	if !hasJSONErrorFormat {
+		_, _ = fmt.Fprintf(os.Stderr, "missing --error-format json: %v\n", args)
+		return 9
+	}
+	var stderrPath, exitStr string
+	for i := range len(args) - 1 {
+		switch args[i] {
+		case "--product-id":
+			stderrPath = args[i+1]
+		case "--workflow-id":
+			exitStr = args[i+1]
+		}
+	}
+	return emitMockStderr(stderrPath, exitStr)
 }
 
 func reportWebSession(args []string) error {

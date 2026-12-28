@@ -44,10 +44,6 @@
       "clones": 1,
       "tokens": 85
     },
-    "packages/terraform-provider-apple/internal/ascrunner/portal.go|packages/terraform-provider-apple/internal/ascrunner/runner.go": {
-      "clones": 1,
-      "tokens": 72
-    },
     "packages/terraform-provider-apple/internal/provider/app_metadata_resource.go|packages/terraform-provider-apple/internal/provider/app_metadata_resource.go": {
       "clones": 1,
       "tokens": 89
