@@ -85,6 +85,20 @@ source in the `build.inputs` patterns. An imported workspace package also needs
 its build dependency in `build.dependsOn`. The export-closure and real Turbo
 cache regressions in `ci/root-library-inputs.test.ts` enforce this contract.
 
+## Affected browser tests
+
+`bun run e2e:affected` compares commits on the local machine. On main, the
+browser runner can use the same selection rules when it verifies a newer
+successful browser base. A lockfile edit can follow a single changed workspace
+manifest when every changed resolution belongs only to that workspace on both
+commits. Its browser consumers and the services they start stay in scope.
+The runner also recognizes isolated changes to the root jscpd and Windows
+metrics checks when both the command and Turbo task can be verified.
+
+Shared resolutions, unknown settings and missing Git objects keep the full
+browser run. The original release comparison still requires its tested site
+bundles. Use `bun run e2e:affected -- --all` to run every target locally.
+
 ## Windows desktop verification
 
 Run `bun scripts/lib/preflight/desktop-preflight.ts` before installing the full

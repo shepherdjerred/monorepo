@@ -163,6 +163,9 @@ const ALL_TARGET_INPUTS = [
   "packages/ops-model/src/images/image-selection-lockfile.ts",
   "ci/scripts/selection/playwright-partition.ts",
   "ci/scripts/selection/playwright-install.ts",
+  "ci/scripts/selection/playwright-comparison.ts",
+  "ci/scripts/selection/playwright-gate-inputs.ts",
+  "ci/scripts/selection/playwright-lock-inputs.ts",
   "ci/scripts/selection/playwright-baseline.ts",
   "ci/scripts/selectors/site-lane-paths.ts",
   "ci/scripts/selection/playwright-targets.ts",
@@ -346,6 +349,7 @@ export async function selectPlaywrightTargets(
   changedPaths: readonly string[],
   repoRoot = process.cwd(),
   workspacePackages?: ReadonlyMap<string, WorkspacePackage>,
+  scoutInstall?: string,
 ): Promise<PlaywrightSelection> {
   for (const path of changedPaths) {
     const input = matchingInput(path, ALL_TARGET_INPUTS);
@@ -360,6 +364,13 @@ export async function selectPlaywrightTargets(
   const reasons = new Map<string, string[]>();
   for (const target of PLAYWRIGHT_TARGETS) {
     addWorkspaceClosureReasons(target, changedPaths, packages, reasons);
+    if (scoutInstall !== undefined && SCOUT_TARGETS.has(target.package)) {
+      addReason(
+        reasons,
+        target.package,
+        `Scout install dependency: ${scoutInstall}`,
+      );
+    }
     addConfiguredInputReasons({
       target,
       changedPaths,
