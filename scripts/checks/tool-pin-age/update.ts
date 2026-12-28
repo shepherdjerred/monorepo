@@ -104,3 +104,200 @@ export async function updateRecords(
   }
   return { records: updated, unknown };
 }
+
+const GitHubReleaseSchema = z.object({
+  published_at: z.string().min(1),
+  html_url: z.string().min(1),
+});
+
+const NpmRegistrySchema = z.object({
+  time: z.record(z.string(), z.string()),
+});
+
+const NugetRegistrationSchema = z.object({
+  published: z.string().min(1),
+});
+
+const DockerHubTagSchema = z.object({
+  last_updated: z.string().min(1),
+  digest: z.string().optional(),
+});
+
+const GRADLE_LINTER_COORDS: Readonly<
+  Record<string, { repo: string; group: string; artifact: string }>
+> = {
+  errorprone: {
+    repo: "https://repo1.maven.org/maven2",
+    group: "com.google.errorprone",
+    artifact: "error_prone_core",
+  },
+  nullaway: {
+    repo: "https://repo1.maven.org/maven2",
+    group: "com.uber.nullaway",
+    artifact: "nullaway",
+  },
+  "errorprone-support": {
+    repo: "https://repo1.maven.org/maven2",
+    group: "tech.picnic.error-prone-support",
+    artifact: "error-prone-contrib",
+  },
+  "google-java-format": {
+    repo: "https://repo1.maven.org/maven2",
+    group: "com.google.googlejavaformat",
+    artifact: "google-java-format",
+  },
+  ktfmt: {
+    repo: "https://repo1.maven.org/maven2",
+    group: "org.jetbrains.kotlinx",
+    artifact: "ktfmt",
+  },
+  pmd: {
+    repo: "https://repo1.maven.org/maven2",
+    group: "net.sourceforge.pmd",
+    artifact: "pmd-java",
+  },
+  "plugin-errorprone": {
+    repo: "https://plugins.gradle.org/m2",
+    group: "net.ltgt.errorprone",
+    artifact: "net.ltgt.errorprone.gradle.plugin",
+  },
+  "plugin-spotless": {
+    repo: "https://plugins.gradle.org/m2",
+    group: "com.diffplug.spotless",
+    artifact: "spotless-plugin-gradle",
+  },
+};
+
+async function lookupGitHubRelease(
+  repo: string,
+  tag: string,
+): Promise<Release | undefined> {
+  const res = await fetch(
+    `https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`,
+  );
+  if (!res.ok) return undefined;
+  const parsed = GitHubReleaseSchema.safeParse(await res.json());
+  if (!parsed.success) return undefined;
+  return {
+    released: new Date(parsed.data.published_at).toISOString(),
+    source: parsed.data.html_url,
+  };
+}
+
+async function lookupNpmRelease(
+  pkg: string,
+  version: string,
+): Promise<Release | undefined> {
+  const url = `https://registry.npmjs.org/${encodeURIComponent(pkg)}`;
+  const res = await fetch(url);
+  if (!res.ok) return undefined;
+  const parsed = NpmRegistrySchema.safeParse(await res.json());
+  const published = parsed.success ? parsed.data.time[version] : undefined;
+  return published === undefined
+    ? undefined
+    : { released: new Date(published).toISOString(), source: url };
+}
+
+async function lookupNugetRelease(
+  name: string,
+  version: string,
+): Promise<Release | undefined> {
+  const url = `https://api.nuget.org/v3/registration5-gz-semver2/${name.toLowerCase()}/${version.toLowerCase()}.json`;
+  const res = await fetch(url);
+  if (!res.ok) return undefined;
+  const parsed = NugetRegistrationSchema.safeParse(await res.json());
+  return parsed.success
+    ? { released: new Date(parsed.data.published).toISOString(), source: url }
+    : undefined;
+}
+
+async function lookupGradleLinterRelease(
+  name: string,
+  version: string,
+): Promise<Release | undefined> {
+  const coord = GRADLE_LINTER_COORDS[name];
+  if (coord === undefined) return undefined;
+  const groupPath = coord.group.replaceAll(".", "/");
+  const url = `${coord.repo}/${groupPath}/${coord.artifact}/${version}/${coord.artifact}-${version}.pom`;
+  const res = await fetch(url, { method: "HEAD" });
+  const lastModified = res.ok ? res.headers.get("last-modified") : null;
+  return lastModified === null
+    ? undefined
+    : { released: new Date(lastModified).toISOString(), source: url };
+}
+
+async function lookupStormForumPhpRelease(
+  version: string,
+): Promise<Release | undefined> {
+  const [tag, expectedDigest] = version.split("@");
+  if (tag === undefined) return undefined;
+  const url = `https://hub.docker.com/v2/repositories/library/php/tags/${encodeURIComponent(tag)}`;
+  const res = await fetch(url);
+  if (!res.ok) return undefined;
+  const parsed = DockerHubTagSchema.safeParse(await res.json());
+  if (!parsed.success) return undefined;
+  const digestMismatch =
+    expectedDigest !== undefined &&
+    parsed.data.digest !== undefined &&
+    parsed.data.digest !== expectedDigest;
+  return digestMismatch
+    ? undefined
+    : {
+        released: new Date(parsed.data.last_updated).toISOString(),
+        source: url,
+      };
+}
+
+function stripDotfilesMisePrefix(tool: string): string | undefined {
+  for (const prefix of ["dotfiles-mise:", "dotfiles-windows-mise:"]) {
+    if (tool.startsWith(prefix)) return tool.slice(prefix.length);
+  }
+  return undefined;
+}
+
+const PREFIX_LOOKUPS: readonly [
+  string,
+  (name: string, version: string) => Promise<Release | undefined>,
+][] = [
+  ["npm:", lookupNpmRelease],
+  ["dotnet-tool:", lookupNugetRelease],
+  ["gradle-linter:", lookupGradleLinterRelease],
+];
+
+/**
+ * Looks up the authoritative publication date for any pin managed by
+ * `check-tool-pin-age`. Uses GitHub Releases for `node` (avoiding `mise
+ * ls-remote`'s pre-release date-only timestamps) and `mise-lock:python`
+ * (capturing `python-build-standalone` rebuild dates), plus npm, NuGet,
+ * Maven Central / Gradle Plugin Portal, and Docker Hub for non-mise pins.
+ */
+export async function lookupPinRelease(
+  tool: string,
+  version: string,
+  miseLookup: ReleaseLookup,
+): Promise<Release | undefined> {
+  const miseTool = stripDotfilesMisePrefix(tool);
+  if (tool === "node" || miseTool === "node") {
+    return lookupGitHubRelease("nodejs/node", `v${version}`);
+  }
+  if (miseTool !== undefined) return miseLookup(miseTool, version);
+  if (tool === "mise-lock:python") {
+    const tag = /\+(\d{8})$/u.exec(version)?.[1];
+    return tag === undefined
+      ? undefined
+      : lookupGitHubRelease("astral-sh/python-build-standalone", tag);
+  }
+  for (const [prefix, fn] of PREFIX_LOOKUPS) {
+    if (tool.startsWith(prefix)) return fn(tool.slice(prefix.length), version);
+  }
+  if (tool === "docker:storm-forum/php") {
+    return lookupStormForumPhpRelease(version);
+  }
+  if (tool === "catalog:woodpecker-ci/plugin-git") {
+    const tag = version.split("@")[0];
+    return tag === undefined
+      ? undefined
+      : lookupGitHubRelease("woodpecker-ci/plugin-git", tag);
+  }
+  return tool.startsWith("catalog:") ? undefined : miseLookup(tool, version);
+}

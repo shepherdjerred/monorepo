@@ -11,9 +11,9 @@
     },
     "node": {
       "version": "26.15.1",
-      "released": "2026-12-17T00:00:00.000Z",
+      "released": "2026-12-17T15:17:57.000Z",
       "adopted": "2026-12-25T20:50:03.641Z",
-      "source": "mise ls-remote node --json",
+      "source": "https://github.com/nodejs/node/releases/tag/v26.15.1",
       "exception": {
         "kind": "targeted"
       }
@@ -266,6 +266,249 @@
       "exception": {
         "kind": "starting-list",
         "oldEnoughOn": "2027-01-08"
+      }
+    },
+    "dotfiles-mise:bun": {
+      "version": "1.5.0",
+      "released": "2026-12-18T22:02:22.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "mise ls-remote bun --json",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "dotfiles-mise:maven": {
+      "version": "3.9.14",
+      "released": "2026-03-12T11:53:06.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/apache/maven/releases/tag/maven-3.9.14"
+    },
+    "dotfiles-windows-mise:aqua:ast-grep/ast-grep": {
+      "version": "0.51.3",
+      "released": "2026-11-16T04:06:59.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/ast-grep/ast-grep/releases/tag/0.51.3"
+    },
+    "dotfiles-windows-mise:aqua:temporalio/cli": {
+      "version": "1.10.1",
+      "released": "2026-11-13T19:40:30.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/temporalio/cli/releases/tag/v1.10.1"
+    },
+    "dotfiles-windows-mise:github:AlexanderGrooff/mermaid-ascii": {
+      "version": "1.6.2",
+      "released": "2026-11-17T20:11:16.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/AlexanderGrooff/mermaid-ascii/releases/tag/1.6.2"
+    },
+    "dotfiles-windows-mise:pypi:jc": {
+      "version": "1.26.2",
+      "released": "2026-10-29T21:58:27.118Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "mise ls-remote pypi:jc --json"
+    },
+    "dotfiles-windows-mise:jq": {
+      "version": "1.8.2",
+      "released": "2026-06-20T14:11:27.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/jqlang/jq/releases/tag/jq-1.8.2"
+    },
+    "dotfiles-windows-mise:duckdb": {
+      "version": "2.0.1",
+      "released": "2026-11-20T13:34:16.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/duckdb/duckdb/releases/tag/v2.0.1"
+    },
+    "mise-lock:python": {
+      "version": "3.15.2+20261201",
+      "released": "2026-12-01T17:37:37.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/tag/20261201",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "npm:@astrojs/compiler-rs": {
+      "version": "0.5.3",
+      "released": "2026-11-09T13:46:00.981Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/%40astrojs%2Fcompiler-rs"
+    },
+    "npm:@vitest/coverage-istanbul": {
+      "version": "5.1.2",
+      "released": "2026-11-25T11:50:54.263Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/%40vitest%2Fcoverage-istanbul"
+    },
+    "npm:jscpd": {
+      "version": "5.4.3",
+      "released": "2026-11-08T06:53:40.360Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/jscpd"
+    },
+    "npm:knip": {
+      "version": "6.55.0",
+      "released": "2026-12-09T14:42:41.901Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/knip",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "npm:lefthook": {
+      "version": "2.2.4",
+      "released": "2026-11-26T09:42:09.375Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/lefthook"
+    },
+    "npm:markdownlint-cli2": {
+      "version": "0.24.2",
+      "released": "2026-11-20T07:01:43.333Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/markdownlint-cli2"
+    },
+    "npm:oxfmt": {
+      "version": "0.82.0",
+      "released": "2026-12-07T10:45:46.325Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/oxfmt",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "npm:pyright": {
+      "version": "1.1.414",
+      "released": "2026-09-09T20:42:01.701Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/pyright"
+    },
+    "npm:turbo": {
+      "version": "2.11.14",
+      "released": "2026-12-06T08:17:32.498Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/turbo",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "npm:vitest": {
+      "version": "5.1.2",
+      "released": "2026-11-25T11:52:10.118Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://registry.npmjs.org/vitest"
+    },
+    "dotnet-tool:csharpier": {
+      "version": "1.4.1",
+      "released": "2026-11-20T22:01:03.453Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://api.nuget.org/v3/registration5-gz-semver2/csharpier/1.4.1.json"
+    },
+    "dotnet-tool:xamlstyler.console": {
+      "version": "3.2501.8",
+      "released": "2025-02-04T05:52:40.240Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://api.nuget.org/v3/registration5-gz-semver2/xamlstyler.console/3.2501.8.json"
+    },
+    "gradle-linter:errorprone": {
+      "version": "2.53.0",
+      "released": "2026-11-18T11:16:18.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/com/google/errorprone/error_prone_core/2.53.0/error_prone_core-2.53.0.pom"
+    },
+    "gradle-linter:nullaway": {
+      "version": "0.14.4",
+      "released": "2026-11-16T23:15:08.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/com/uber/nullaway/nullaway/0.14.4/nullaway-0.14.4.pom"
+    },
+    "gradle-linter:errorprone-support": {
+      "version": "0.31.0",
+      "released": "2026-12-04T20:42:37.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/tech/picnic/error-prone-support/error-prone-contrib/0.31.0/error-prone-contrib-0.31.0.pom",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "gradle-linter:google-java-format": {
+      "version": "2.0.0",
+      "released": "2026-10-30T13:16:17.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/com/google/googlejavaformat/google-java-format/2.0.0/google-java-format-2.0.0.pom"
+    },
+    "gradle-linter:ktfmt": {
+      "version": "0.65",
+      "released": "2026-10-07T10:16:28.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/ktfmt/0.65/ktfmt-0.65.pom"
+    },
+    "gradle-linter:pmd": {
+      "version": "7.30.0",
+      "released": "2026-11-27T08:49:58.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/net/sourceforge/pmd/pmd-java/7.30.0/pmd-java-7.30.0.pom"
+    },
+    "gradle-linter:plugin-errorprone": {
+      "version": "5.2.0",
+      "released": "2026-10-30T14:20:13.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://plugins.gradle.org/m2/net/ltgt/errorprone/net.ltgt.errorprone.gradle.plugin/5.2.0/net.ltgt.errorprone.gradle.plugin-5.2.0.pom"
+    },
+    "gradle-linter:plugin-spotless": {
+      "version": "8.12.0",
+      "released": "2026-11-21T00:03:56.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://plugins.gradle.org/m2/com/diffplug/spotless/spotless-plugin-gradle/8.12.0/spotless-plugin-gradle-8.12.0.pom"
+    },
+    "docker:storm-forum/php": {
+      "version": "8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd",
+      "released": "2026-12-19T10:12:18.162Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://hub.docker.com/v2/repositories/library/php/tags/8.6.1-fpm-bookworm",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "catalog:woodpecker-ci/plugin-git": {
+      "version": "2.12.1@sha256:ffb9544f1890a193db1d492af3c439dc25b73a028b472555964e4437f03ac947",
+      "released": "2026-11-07T16:24:44.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/woodpecker-ci/plugin-git/releases/tag/2.12.1"
+    },
+    "catalog:bluemap/archive-cli": {
+      "version": "5.28",
+      "released": "2026-09-25T17:09:33.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/BlueMap-Minecraft/BlueMap/releases/tag/v5.28"
+    },
+    "catalog:minecraft/archive-upgrader": {
+      "version": "1.17.1",
+      "released": "2021-07-06T12:00:00.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://launchermeta.mojang.com/mc/game/version_manifest_v2.json"
+    },
+    "catalog:itzg/minecraft-server-java17-archive": {
+      "version": "2026.9.1-java17@sha256:38afacde5d0cd46c255d744b582fd4b07524d43989da614f2bc9703c529d0fb9",
+      "released": "2026-09-12T14:09:25.973Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://hub.docker.com/v2/repositories/itzg/minecraft-server/tags/2026.9.1-java17"
+    },
+    "catalog:herdr/herdr-core-linux-x86_64": {
+      "version": "0.1.22@sha256:3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df",
+      "released": "2026-12-23T18:12:26.000Z",
+      "adopted": "2026-12-23T18:12:26.000Z",
+      "source": "first-party herdr-core 0.1.22 (adopted in #6832)",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "catalog:herdr/herdr-core-linux-aarch64": {
+      "version": "0.1.22@sha256:98757985245d45f8d73dd85e68b139b7f167c28488bb89edd9834c3f5a5cf4cf",
+      "released": "2026-12-23T18:12:26.000Z",
+      "adopted": "2026-12-23T18:12:26.000Z",
+      "source": "first-party herdr-core 0.1.22 (adopted in #6832)",
+      "exception": {
+        "kind": "targeted"
       }
     }
   }
