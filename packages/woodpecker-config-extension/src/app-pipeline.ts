@@ -8,7 +8,7 @@ import type { CacheTrustDomain } from "#src/pipeline/cache-trust-domain.ts";
 import { emitWorkflows } from "#src/pipeline/emit.ts";
 import { grantGradleBuildCache } from "#src/pipeline/gradle-build-cache.ts";
 import { groupSmallChecks } from "#src/pipeline/group-small-checks.ts";
-import { balanceScoutSiteAudits } from "#src/pipeline/lanes/scout-design-audit.ts";
+import { balanceTrainAudits } from "#src/pipeline/lanes/scout-design-audit.ts";
 import {
   eligibleMaintenanceSteps,
   maintenanceSourcePipeline,
@@ -247,7 +247,7 @@ export async function resolveSelectedPipelineSteps(
   );
   const trainAudits =
     mergeTrain !== undefined && trustDomain === "trusted" && !credentialless
-      ? balanceScoutSiteAudits(selected)
+      ? balanceTrainAudits(selected)
       : selected;
   return groupSmallChecks(
     grantSccacheWebdav(
