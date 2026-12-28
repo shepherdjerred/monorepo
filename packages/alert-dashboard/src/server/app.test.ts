@@ -68,19 +68,24 @@ describe("REST request validation", () => {
     expect(await errors.sent()).toHaveLength(0);
     const failure = await app.request("/api/v1/alerts");
     expect(failure.status).toBe(500);
+    // The SDK delivers envelopes concurrently. Flush the GET before the
+    // rejected purge can send its own report.
+    const failureReport = {
+      message: "unexpected service call",
+      tags: {
+        service: "hub",
+        method: "GET",
+        route: "/api/v1/alerts",
+        requestId: failure.headers.get("x-request-id"),
+      },
+    };
+    expect(await errors.sent()).toMatchObject([failureReport]);
     const refused = await app.request("/internal/v1/retention/purge", {
       method: "POST",
     });
     expect(refused.status).toBe(401);
     expect(await errors.sent()).toMatchObject([
-      {
-        tags: {
-          service: "hub",
-          method: "GET",
-          route: "/api/v1/alerts",
-          requestId: failure.headers.get("x-request-id"),
-        },
-      },
+      failureReport,
       {
         message: "Machine credential rejected: retention-purge-auth",
         tags: { operation: "retention-purge-auth" },
