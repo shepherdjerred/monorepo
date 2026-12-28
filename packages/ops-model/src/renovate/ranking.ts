@@ -44,7 +44,7 @@ export type SecurityAdvisorySeverity = z.infer<
 export const SecurityAdvisorySchema = z.object({
   ids: z.array(z.string().min(1)).min(1),
   maxSeverity: SecurityAdvisorySeveritySchema,
-  source: z.enum(["osv", "trivy"]),
+  source: z.enum(["osv", "trivy", "release-notes"]),
 });
 export type SecurityAdvisory = z.infer<typeof SecurityAdvisorySchema>;
 

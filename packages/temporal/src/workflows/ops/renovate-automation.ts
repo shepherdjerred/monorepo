@@ -6,6 +6,11 @@ import {
   proxyActivities,
 } from "@temporalio/workflow";
 import type { renovateAutomationActivities } from "#activities/renovate/index.ts";
+import type { ReportDeliveryActivities } from "#activities/reports/report-delivery.ts";
+import {
+  REPORT_DELIVERY_ACTIVITY_RETRY,
+  REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
+} from "#shared/reports/report-delivery-policy.ts";
 import type {
   RenovateBundleInput,
   RenovateBundleResult,
@@ -15,13 +20,29 @@ import type { renovateProposalActivities } from "#activities/renovate/proposal.t
 import type { renovateVerificationActivities } from "#activities/renovate/native-verification/activity.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
-const { refreshRenovateRanking } = proxyActivities<
-  Pick<typeof renovateAutomationActivities, "refreshRenovateRanking">
+const {
+  refreshRenovateRanking,
+  evaluateRenovateCriticalCveAlerts,
+  recordRenovateCriticalCveAlertsSent,
+} = proxyActivities<
+  Pick<
+    typeof renovateAutomationActivities,
+    | "refreshRenovateRanking"
+    | "evaluateRenovateCriticalCveAlerts"
+    | "recordRenovateCriticalCveAlertsSent"
+  >
 >({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
   startToCloseTimeout: "55 minutes",
   heartbeatTimeout: "1 minute",
   retry: { maximumAttempts: 2 },
+});
+const { deliverActivityReport } = proxyActivities<
+  Pick<ReportDeliveryActivities, "deliverActivityReport">
+>({
+  taskQueue: TASK_QUEUES.REPORTS,
+  startToCloseTimeout: REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
+  retry: REPORT_DELIVERY_ACTIVITY_RETRY,
 });
 const { dispatchRenovateBundle } = proxyActivities<
   Pick<typeof renovateAutomationActivities, "dispatchRenovateBundle">
@@ -82,7 +103,19 @@ const { verifyRenovateProposal } = proxyActivities<
 });
 
 export async function runDailyRenovateRanking() {
-  return await refreshRenovateRanking();
+  const result = await refreshRenovateRanking();
+  if (patched("renovate-critical-cve-alert-v1")) {
+    const startedAt = result.scannedAt;
+    const evaluation = await evaluateRenovateCriticalCveAlerts(startedAt);
+    if (evaluation.report !== undefined && evaluation.alerts.length > 0) {
+      await deliverActivityReport(evaluation.report);
+      await recordRenovateCriticalCveAlertsSent(
+        evaluation.alerts,
+        new Date().toISOString(),
+      );
+    }
+  }
+  return result;
 }
 
 export async function runRenovateBundleDispatch(

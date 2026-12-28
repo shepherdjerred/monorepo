@@ -11,6 +11,9 @@ import { z } from "zod";
 const RELEASE_ADVISORY_PATTERN =
   /\b(?:CVE-\d{4}-\d{4,}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})\b/giu;
 
+const RELEASE_SECURITY_SIGNAL_PATTERN =
+  /\b(?:authentication\s+bypass|auth\s+bypass|remote\s+code\s+execution|arbitrary\s+code\s+execution|privilege\s+escalation|security\s+vulnerability|security\s+advisory|security\s+release|security\s+fix(?:es)?|sql\s+injection|command\s+injection|path\s+traversal|deserialization\s+vulnerability|arbitrary\s+file\s+(?:read|write)|server-side\s+request\s+forgery|rce|xxe|ssrf)\b/iu;
+
 function normalizeAdvisoryId(raw: string): string {
   if (raw.toUpperCase().startsWith("CVE-")) return raw.toUpperCase();
   return `GHSA-${raw.slice(5).toLowerCase()}`;
@@ -28,6 +31,27 @@ export function extractReleaseAdvisories(
     }
   }
   return [...ids].sort((left, right) => left.localeCompare(right));
+}
+
+export function extractReleaseSecuritySignals(
+  releases: readonly GitHubReleaseNote[],
+): string[] {
+  const signals = new Set<string>();
+  for (const release of releases) {
+    const combined = `${release.name}\n${release.body}`;
+    if (RELEASE_ADVISORY_PATTERN.test(combined)) {
+      RELEASE_ADVISORY_PATTERN.lastIndex = 0;
+      continue;
+    }
+    RELEASE_ADVISORY_PATTERN.lastIndex = 0;
+    if (RELEASE_SECURITY_SIGNAL_PATTERN.test(combined)) {
+      const normalizedTag = release.tagName.trim();
+      if (normalizedTag !== "") {
+        signals.add(`RELEASE-SECURITY:${normalizedTag}`);
+      }
+    }
+  }
+  return [...signals].sort((left, right) => left.localeCompare(right));
 }
 
 const OSV_QUERY_BATCH = "https://api.osv.dev/v1/querybatch";
