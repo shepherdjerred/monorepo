@@ -305,7 +305,7 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
     let own = "test-fleet-heartbeat";
     let refused = StatusCode::UNAUTHORIZED;
     let past_token = StatusCode::UNSUPPORTED_MEDIA_TYPE;
-    for (verb, url, token, expected) in [
+    let cases = [
         (
             "GET",
             "/admin/v1/keys",
@@ -345,7 +345,15 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
         ("POST", beats, own, past_token),
         ("POST", bills, "test-billing-ingest", past_token),
         ("POST", backfill, "test-batch-reconcile", past_token),
-    ] {
+    ];
+    assert_bearer_statuses(&app, &cases).await
+}
+
+pub(super) async fn assert_bearer_statuses(
+    app: &axum::Router,
+    cases: &[(&str, &str, &str, StatusCode)],
+) -> Result<(), Box<dyn std::error::Error>> {
+    for &(verb, url, token, expected) in cases {
         let request = axum::http::Request::builder()
             .method(verb)
             .uri(url)

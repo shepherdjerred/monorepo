@@ -3,7 +3,6 @@ use super::write_tests::{Admin, TestResult};
 use super::*;
 use crate::db::MemoryStore;
 use serde_json::Value;
-use tower::ServiceExt;
 
 /// Every workstation holds this token, so it must open nothing but its own route.
 #[tokio::test]
@@ -87,7 +86,7 @@ async fn without_a_heartbeat_token_only_heartbeats_are_refused() -> TestResult {
         store,
         test_catalog()?,
     )));
-    for (verb, url, token, expected) in [
+    let cases = [
         ("GET", "/readyz", "", StatusCode::OK),
         (
             "GET",
@@ -107,16 +106,8 @@ async fn without_a_heartbeat_token_only_heartbeats_are_refused() -> TestResult {
             "test-fleet-heartbeat",
             StatusCode::UNAUTHORIZED,
         ),
-    ] {
-        let request = axum::http::Request::builder()
-            .method(verb)
-            .uri(url)
-            .header("authorization", format!("Bearer {token}"))
-            .body(axum::body::Body::empty())?;
-        let response = app.clone().oneshot(request).await?;
-        assert_eq!(response.status(), expected, "{verb} {url} {token}");
-    }
-    Ok(())
+    ];
+    super::tests::assert_bearer_statuses(&app, &cases).await
 }
 
 #[tokio::test]
