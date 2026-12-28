@@ -38,19 +38,21 @@
   },
   "packages/llm-gateway": {
     "kind": "unverified",
-    "reason": "Rust Errors SDK wiring is in progress in PR #7348."
+    "reason": "Rust Errors SDK is wired in packages/llm-gateway/src/otel/reporting.rs; awaits canonical Errors project and cdk8s errorsEnv."
   },
   "packages/macos-machine-vitals": {
-    "kind": "unverified",
-    "reason": "MachineVitalsErrorReporting exists in VitalsCore; startup wiring in the app entrypoint is in progress in PR #7357."
+    "kind": "project",
+    "project": "hub",
+    "source": "packages/macos-machine-vitals/Sources/VitalsCore/MachineVitalsErrorReporting.swift"
   },
   "packages/media": {
     "kind": "unverified",
     "reason": "Media server and worker Errors wiring is in progress in PR #7348."
   },
   "packages/pr-fleet-controller": {
-    "kind": "unverified",
-    "reason": "CLI and daemon Errors wrapper is in progress in PR #7358."
+    "kind": "project",
+    "project": "hub",
+    "source": "packages/pr-fleet-controller/src/cli/error-reporting.ts"
   },
   "packages/pr-fleet-controller/packages/web": {
     "kind": "unverified",
@@ -75,19 +77,23 @@
     "reason": "Generated static HTML page with no browser scripts (packages/statically-typed/test/site.test.ts)."
   },
   "packages/tasknotes-macos": {
-    "kind": "unverified",
-    "reason": "TaskNotesErrorReporting exists in TaskNotesKit; startup wiring in the app entrypoint is in progress in PR #7357."
+    "kind": "project",
+    "project": "tasknotes-app",
+    "source": "packages/tasknotes-macos/Sources/TaskNotesMac/FacetMacApplicationBootstrap.swift"
   },
   "packages/tasknotes-windows": {
-    "kind": "unverified",
-    "reason": "FirstPartyErrorsClient exists in TaskNotes.Windows.Host; startup wiring in the app entrypoint is in progress in PR #7357."
+    "kind": "project",
+    "project": "tasknotes-app",
+    "source": "packages/tasknotes-windows/src/TaskNotes.Windows.Host/FirstPartyErrorsClient.cs"
   },
   "packages/tasks-for-obsidian": {
-    "kind": "unverified",
-    "reason": "Facet iOS, widgets, and watch startup Errors wiring is in progress in PR #7357."
+    "kind": "project",
+    "project": "tasknotes-app",
+    "source": "packages/tasks-for-obsidian/ios/Facet/FacetApp.swift"
   },
   "packages/toolkit": {
-    "kind": "unverified",
-    "reason": "Toolkit CLI and daemon Errors wrapper is in progress in PR #7358."
+    "kind": "project",
+    "project": "hub",
+    "source": "packages/toolkit/src/index.ts"
   }
 }

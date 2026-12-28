@@ -60,12 +60,6 @@
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
-    "id": "experiments/internal-listener",
-    "reason": "Experiments internal listener wiring pending PR #7348 / live verification",
-    "owner": "PR-7348",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
     "id": "feeds/reader-listener",
     "reason": "Reader listener failures lack live verification",
     "owner": "errors-phase4",
@@ -84,12 +78,6 @@
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
-    "id": "glitter-boys-launcher/service-failures",
-    "reason": "Launcher service failure reporting pending PR #7348 / live verification",
-    "owner": "PR-7348",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
     "id": "golink/kubernetes-discovery",
     "reason": "Background Kubernetes discovery failures lack live verification",
     "owner": "errors-phase4",
@@ -103,9 +91,9 @@
   },
   {
     "id": "llm-gateway/server",
-    "reason": "Rust Errors SDK wiring in progress in PR #7348",
-    "owner": "PR-7348",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+    "reason": "Rust Errors SDK wired in packages/llm-gateway/src/otel/reporting.rs; awaits canonical Errors project and cdk8s errorsEnv",
+    "owner": "errors-phase4",
+    "removalCondition": "Add canonical Errors project + cdk8s errorsEnv, replace unverified entry with verified project proof, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
     "id": "media/browser",
@@ -240,12 +228,6 @@
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
-    "id": "woodpecker/pipeline-helper-images",
-    "reason": "Pipeline helper images pending audit or exclusion (CI tools stay out of Errors)",
-    "owner": "PR-7353",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
     "id": "packages/hkctl",
     "reason": "Swift HomeKit CLI Errors wiring pending alongside native apps in PR #7357",
     "owner": "PR-7357",
@@ -253,15 +235,9 @@
   },
   {
     "id": "packages/llm-gateway",
-    "reason": "Rust Errors SDK wiring in progress in PR #7348",
-    "owner": "PR-7348",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
-    "id": "packages/macos-machine-vitals",
-    "reason": "Swift app startup wiring in progress in PR #7357",
-    "owner": "PR-7357",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
+    "reason": "Rust Errors SDK wired in packages/llm-gateway/src/otel/reporting.rs; awaits canonical Errors project and cdk8s errorsEnv",
+    "owner": "errors-phase4",
+    "removalCondition": "Add canonical Errors project + cdk8s errorsEnv, replace unverified entry with verified project proof, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
     "id": "packages/media",
@@ -270,39 +246,9 @@
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   },
   {
-    "id": "packages/pr-fleet-controller",
-    "reason": "CLI and daemon Errors wrapper in progress in PR #7358",
-    "owner": "PR-7358",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
     "id": "packages/pr-fleet-controller/packages/web",
     "reason": "Browser Errors wiring in progress in PR #7356",
     "owner": "PR-7356",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
-    "id": "packages/tasknotes-macos",
-    "reason": "Swift app startup wiring in progress in PR #7357",
-    "owner": "PR-7357",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
-    "id": "packages/tasknotes-windows",
-    "reason": "C# app startup wiring in progress in PR #7357",
-    "owner": "PR-7357",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
-    "id": "packages/tasks-for-obsidian",
-    "reason": "Facet iOS/widgets/watch startup wiring in progress in PR #7357",
-    "owner": "PR-7357",
-    "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
-  },
-  {
-    "id": "packages/toolkit",
-    "reason": "Toolkit CLI and daemon Errors wrapper in progress in PR #7358",
-    "owner": "PR-7358",
     "removalCondition": "Replace unverified entry with verified project proof or live check-in, then delete from UNVERIFIED_ERROR_REPORTING_ALLOWLIST"
   }
 ]
