@@ -1,6 +1,5 @@
 import type { DiscordChannelId, DiscordGuildId } from "@scout-for-lol/data";
 import { z } from "zod";
-import { getErrorMessage } from "#src/utils/errors.ts";
 import { createLogger } from "#src/logger.ts";
 import type { Db } from "#src/database/index.ts";
 import type {
@@ -69,8 +68,7 @@ export async function moveSubscription(
       // as a domain-level result, not an internal error.
       return { kind: "already-subscribed-in-to-channel" };
     }
-    logger.error("❌ Error moving subscription:", error);
-    return { kind: "internal-error", message: getErrorMessage(error) };
+    throw error;
   }
 }
 

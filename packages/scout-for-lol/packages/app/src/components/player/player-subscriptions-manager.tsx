@@ -84,7 +84,7 @@ export function PlayerSubscriptionsManager(props: {
         return { previous };
       },
       onSuccess: (result, variables, context) => {
-        // Application-level failures (not-subscribed-in-channel, internal-error)
+        // Application-level failures (not-subscribed-in-channel, player-not-found)
         // come back as a normal result, not a throw, so onError's rollback never
         // runs — undo the optimistic mute flip here before the onSettled refetch
         // reconciles (and so it isn't left stale if that refetch fails).

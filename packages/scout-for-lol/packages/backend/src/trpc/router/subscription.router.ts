@@ -115,8 +115,8 @@ export const subscriptionRouter = router({
       const result: AddSubscriptionResult = await runAuditedMutation(
         ctx,
         input.guildId,
-        async (tx): Promise<AddSubscriptionResult> => {
-          const created = await addSubscription(
+        async (tx): Promise<AddSubscriptionResult> =>
+          addSubscription(
             {
               guildId: input.guildId,
               channelId: input.channelId,
@@ -130,17 +130,7 @@ export const subscriptionRouter = router({
             puuid,
             tx,
             initialHistoryImportEnabled,
-          );
-          // addSubscription preserves its public result contract by turning
-          // database failures into `internal-error`. Rethrow inside this
-          // transaction so Account and import-job creation stay atomic.
-          if (created.kind === "internal-error") {
-            throw new Error(
-              `Subscription creation failed for ${input.alias}: ${created.message}`,
-            );
-          }
-          return created;
-        },
+          ),
         (r) => {
           if (r.kind === "created") {
             return {

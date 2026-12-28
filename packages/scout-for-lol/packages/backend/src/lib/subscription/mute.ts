@@ -29,8 +29,5 @@ export async function setSubscriptionMuted(
         `✅ ${isMuted ? "Muted" : "Unmuted"} "${alias}" in ${channelId}`,
       );
     },
-    onError: (error) => {
-      logger.error("❌ Error setting subscription mute state:", error);
-    },
   });
 }

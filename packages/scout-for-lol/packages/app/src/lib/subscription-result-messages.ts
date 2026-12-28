@@ -8,20 +8,18 @@ export type SubscriptionResultOutcome = {
 /**
  * Exactly the variants `removeSubscription` returns (backend
  * `RemoveSubscriptionResult`). Extra per-variant payload fields are structurally
- * accepted — the helper only reads `kind` and, for failures, `message`.
+ * accepted — the helper only reads `kind`.
  */
 export type RemoveResultInput =
   | { kind: "removed" }
   | { kind: "not-subscribed-in-channel" }
-  | { kind: "player-not-found" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "player-not-found" };
 
 /** Exactly the variants the mute mutation returns. */
 export type MuteResultInput =
   | { kind: "updated" }
   | { kind: "not-subscribed-in-channel" }
-  | { kind: "player-not-found" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "player-not-found" };
 
 /**
  * Shared user-facing messages for the subscription remove/mute mutation
@@ -33,8 +31,7 @@ export type MuteResultInput =
  */
 type SharedSubscriptionErrorInput =
   | { kind: "player-not-found" }
-  | { kind: "not-subscribed-in-channel" }
-  | { kind: "internal-error"; message: string };
+  | { kind: "not-subscribed-in-channel" };
 
 function sharedErrorOutcome(
   result: SharedSubscriptionErrorInput,
@@ -47,10 +44,6 @@ function sharedErrorOutcome(
     .with({ kind: "not-subscribed-in-channel" }, () => ({
       ok: false,
       message: "Player is not subscribed in that channel.",
-    }))
-    .with({ kind: "internal-error" }, (error) => ({
-      ok: false,
-      message: error.message,
     }))
     .exhaustive();
 }

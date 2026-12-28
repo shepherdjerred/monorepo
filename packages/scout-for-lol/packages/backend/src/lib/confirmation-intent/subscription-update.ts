@@ -62,11 +62,6 @@ async function applySubscriptionUpdateToRow(
       },
       tx,
     );
-    if (moveResult.kind === "internal-error") {
-      throw new Error(
-        `Subscription move failed for ${sub.player.alias}: ${moveResult.message}`,
-      );
-    }
     if (moveResult.kind === "moved") {
       effectiveChannelId = payload.toChannelId;
       moved = true;
@@ -85,11 +80,6 @@ async function applySubscriptionUpdateToRow(
       },
       tx,
     );
-    if (filterResult.kind === "internal-error") {
-      throw new Error(
-        `Subscription filter update failed for ${sub.player.alias}: ${filterResult.message}`,
-      );
-    }
     filtered = filterResult.kind === "updated";
   }
 

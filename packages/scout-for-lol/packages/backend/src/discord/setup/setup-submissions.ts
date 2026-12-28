@@ -137,7 +137,6 @@ function resolveTrackedSeedOutcome(
     case "subscription-limit-reached":
     case "account-limit-reached":
     case "riot-id-not-found":
-    case "internal-error":
       return null;
   }
 }

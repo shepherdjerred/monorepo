@@ -211,8 +211,6 @@ export function resolveSeedFromAddResult(
         notifyAdded: false,
         message: `Account limit reached (${result.current.toString()}/${result.max.toString()}).`,
       };
-    case "internal-error":
-      return { kind: "error", notifyAdded: false, message: result.message };
   }
 }
 
@@ -259,7 +257,5 @@ export function classifySuggestionAddResult(
         stopBatch: false,
         error: `Could not add ${suggestion.riotId}: ${result.message}`,
       };
-    case "internal-error":
-      return { removeFromList: false, stopBatch: false, error: result.message };
   }
 }

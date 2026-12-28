@@ -119,8 +119,6 @@ async function applySelectedSuggestion(params: {
       return { skippedNote: `${suggestion.riotId} (account limit reached)` };
     case "riot-id-not-found":
       return { skippedNote: `${suggestion.riotId} (Riot ID not found)` };
-    case "internal-error":
-      return { skippedNote: `${suggestion.riotId} (could not be added)` };
   }
 }
 

@@ -180,11 +180,6 @@ export async function trackSetupPlayer(params: {
         tx,
       );
     }
-    if (created.kind === "internal-error") {
-      throw new Error(
-        `Setup tracking failed for ${effectiveAlias}: ${created.message}`,
-      );
-    }
     return created;
   });
 

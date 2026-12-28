@@ -56,9 +56,6 @@ export function useAddSubscription(opts: {
           case "riot-id-not-found":
             setError(`Riot ID not found: ${result.message}`);
             return;
-          case "internal-error":
-            setError(result.message);
-            return;
         }
       },
       onError: (err) => {

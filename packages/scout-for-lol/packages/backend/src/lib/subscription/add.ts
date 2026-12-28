@@ -7,7 +7,6 @@ import {
   serializeSubscriptionFilters,
 } from "@scout-for-lol/data/index.ts";
 import { backfillLastMatchTime } from "#src/league/api/backfill-match-history.ts";
-import { getErrorMessage } from "#src/utils/errors.ts";
 import { createLogger } from "#src/logger.ts";
 import type { Db } from "#src/database/index.ts";
 import type {
@@ -149,10 +148,9 @@ async function commitSubscription(params: {
   });
 
   if (!playerAccount) {
-    return {
-      kind: "internal-error",
-      message: "Failed to find player for newly created account",
-    };
+    throw new Error(
+      `Account ${account.id.toString()} vanished inside its creating transaction`,
+    );
   }
 
   const existingSubscription = await db.subscription.findUnique({
@@ -267,17 +265,12 @@ export async function addSubscription(
       "Beta subscriptions require the durable initial history import owner",
     );
   }
-  try {
-    return await commitSubscription({
-      input,
-      puuid,
-      db,
-      initialHistoryImportEnabled,
-    });
-  } catch (error) {
-    logger.error("❌ Database error during subscription:", error);
-    return { kind: "internal-error", message: getErrorMessage(error) };
-  }
+  return await commitSubscription({
+    input,
+    puuid,
+    db,
+    initialHistoryImportEnabled,
+  });
 }
 
 /**

@@ -141,14 +141,10 @@ export function GuildSubscriptions() {
     trpc.subscription.excludeQueues.mutationOptions({
       meta: analyticsMeta("subscription_channel_filters_set"),
       onSuccess: (result) => {
-        if (result.kind === "updated") {
-          setMessage(formatExcludeAramMessage(result));
-          setError(null);
-          void queryClient.invalidateQueries({ queryKey: subsKey });
-          invalidatePlayerSurfaces();
-          return;
-        }
-        setError(result.message);
+        setMessage(formatExcludeAramMessage(result));
+        setError(null);
+        void queryClient.invalidateQueries({ queryKey: subsKey });
+        invalidatePlayerSurfaces();
       },
       onError: (err) => {
         setError(err.message);

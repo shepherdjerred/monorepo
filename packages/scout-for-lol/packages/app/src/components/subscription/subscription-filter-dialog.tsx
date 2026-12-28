@@ -80,9 +80,6 @@ function SubscriptionFilterDialogContent(props: ContentProps) {
           case "not-subscribed-in-channel":
             setError("Player is not subscribed in that channel.");
             return;
-          case "internal-error":
-            setError(result.message);
-            return;
         }
       },
       onError: (err) => {
@@ -95,16 +92,9 @@ function SubscriptionFilterDialogContent(props: ContentProps) {
     trpc.subscription.setChannelFilters.mutationOptions({
       meta: analyticsMeta("subscription_channel_filters_set"),
       onSuccess: (result) => {
-        switch (result.kind) {
-          case "updated":
-            props.onDone(
-              `Filters updated for ${result.count.toString()} subscription${result.count === 1 ? "" : "s"}.`,
-            );
-            return;
-          case "internal-error":
-            setError(result.message);
-            return;
-        }
+        props.onDone(
+          `Filters updated for ${result.count.toString()} subscription${result.count === 1 ? "" : "s"}.`,
+        );
       },
       onError: (err) => {
         setError(err.message);
