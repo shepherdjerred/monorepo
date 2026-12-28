@@ -8,6 +8,9 @@
  * `excludedSuites` with the reason it runs elsewhere. A CLI `--exclude` alone
  * is not evidence that a test runs: a `ci` step that excludes
  * `**\/*.integration.test.ts` needs an `extended` step that selects them.
+ * Property tests (`*.property.test.*`) must also be selected by an `extended`
+ * Vitest step so they run at the extended iteration count (10,000) rather than
+ * silently running only the CI count (100).
  */
 import type { TestManifest, TestStep } from "./test-manifest-schema.ts";
 import { minimatch } from "minimatch";
@@ -18,6 +21,7 @@ type VitestStep = Extract<TestStep, { runner: "vitest" }>;
 
 /** Vitest's default include: `**\/*.{test,spec}.?(c|m)[jt]s?(x)`. */
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+const PROPERTY_TEST_FILE = /\.property\.test\.[cm]?[jt]sx?$/u;
 
 /** Vitest CLI options whose value is the following argument. */
 const OPTIONS_WITH_VALUES = new Set([
@@ -74,23 +78,29 @@ function isUnder(file: string, path: string): boolean {
   return file === directory || file.startsWith(`${directory}/`);
 }
 
+function isExcludedSuite(workspace: Workspace, file: string): boolean {
+  const excluded = workspace.excludedSuites ?? [];
+  return excluded.some((suite) => isUnder(file, suite.path));
+}
+
+function stepSelectsFile(step: TestStep, file: string): boolean {
+  if (step.runner !== "vitest") return false;
+  const { filters, excludes, directories } = vitestSelection(step);
+  // `--dir` is the Vitest root and limits which files this step can discover.
+  // An explicit exclusion is not evidence that this file runs elsewhere.
+  // Vitest matches positional filters as substrings of the file path.
+  return (
+    (directories.length === 0 ||
+      directories.some((directory) => isUnder(file, directory))) &&
+    !excludes.some((exclude) => minimatch(file, exclude)) &&
+    (filters.length === 0 || filters.some((filter) => file.includes(filter)))
+  );
+}
+
 /** Whether a manifest step or exclusion accounts for a workspace-relative file. */
 export function isAccountedFor(workspace: Workspace, file: string): boolean {
-  const excluded = workspace.excludedSuites ?? [];
-  if (excluded.some((suite) => isUnder(file, suite.path))) return true;
-  return workspace.steps.some((step) => {
-    if (step.runner !== "vitest") return false;
-    const { filters, excludes, directories } = vitestSelection(step);
-    // `--dir` is the Vitest root and limits which files this step can discover.
-    // An explicit exclusion is not evidence that this file runs elsewhere.
-    // Vitest matches positional filters as substrings of the file path.
-    return (
-      (directories.length === 0 ||
-        directories.some((directory) => isUnder(file, directory))) &&
-      !excludes.some((exclude) => minimatch(file, exclude)) &&
-      (filters.length === 0 || filters.some((filter) => file.includes(filter)))
-    );
-  });
+  if (isExcludedSuite(workspace, file)) return true;
+  return workspace.steps.some((step) => stepSelectsFile(step, file));
 }
 
 /**
@@ -137,6 +147,21 @@ export function unrunTestFiles(
           `${workspace.directory}/ci-tests.json (${workspace.package}): no step in either tier runs ${file}; add it to a ci or extended step, or to excludedSuites with the reason it runs elsewhere`,
       ),
   );
+  const unextendedPropertyTests = manifest.workspaces.flatMap((workspace) =>
+    workspaceTestFiles(workspace, trackedFiles, workspaceDirectories)
+      .filter(
+        (file) =>
+          PROPERTY_TEST_FILE.test(file) &&
+          !isExcludedSuite(workspace, file) &&
+          !workspace.steps.some(
+            (step) => step.tier === "extended" && stepSelectsFile(step, file),
+          ),
+      )
+      .map(
+        (file) =>
+          `${workspace.directory}/ci-tests.json (${workspace.package}): no extended Vitest step selects property test ${file}; add a tier: "extended" step (e.g. name "property") so it runs 10,000 times`,
+      ),
+  );
   const testsInTestlessWorkspaces = manifest.testlessWorkspaces.flatMap(
     (workspace) =>
       workspaceTestFiles(workspace, trackedFiles, workspaceDirectories).map(
@@ -144,5 +169,9 @@ export function unrunTestFiles(
           `scripts/ci-test-manifest.json (${workspace.package}): testless workspace contains ${file}; reclassify it so CI can account for the suite`,
       ),
   );
-  return [...unaccountedWorkspaceTests, ...testsInTestlessWorkspaces];
+  return [
+    ...unaccountedWorkspaceTests,
+    ...unextendedPropertyTests,
+    ...testsInTestlessWorkspaces,
+  ];
 }
