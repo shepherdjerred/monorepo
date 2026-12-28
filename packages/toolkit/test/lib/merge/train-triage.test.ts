@@ -144,6 +144,41 @@ describe.each(["running", "failure"] as const)(
       }
     });
 
+    test("an install failure before train-gates suggests a split without eviction", async () => {
+      const log = [
+        "error: lockfile had changes, but lockfile is frozen",
+        'CI_INSTALL_DIAGNOSTIC {"schemaVersion":1,"elapsedSeconds":1,"exitCode":1}',
+      ].join("\n");
+      const outcome = await runMergeTrainWork(
+        work([1, 2, 3], { ejectEnabled: true, splitHintsEnabled: true }),
+        io(status, null, {
+          trainPipeline: () =>
+            Promise.resolve({
+              url: URL,
+              pipeline: {
+                number: 910,
+                commit: TRAIN_SHA,
+                status,
+                workflows: [{ name: "train-gates", state: "failure" }],
+              },
+            }),
+          failedStepLogs: () =>
+            Promise.resolve([{ name: "train-gates", exitCode: 1, log }]),
+          read: (path) =>
+            Promise.resolve([
+              {
+                filename: path.includes("/pulls/2/") ? "bun.lock" : "README.md",
+              },
+            ]),
+        }),
+      );
+      expect(outcome).toMatchObject({
+        kind: "ci-failed",
+        isolateBatchId: "MB-2",
+        reason: expect.stringContaining("Split suggestion: frozen install"),
+      });
+    });
+
     test("names the likely culprit without evicting it", async () => {
       expect(
         await runMergeTrainWork(work([1, 2]), io(status, LINT_LOG)),

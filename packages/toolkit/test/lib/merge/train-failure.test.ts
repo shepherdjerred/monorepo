@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  classifyTrainFailure,
-  type TrainFailureBatch,
-} from "#lib/merge/train-failure.ts";
+import { classifyTrainFailure } from "#lib/merge/train-failure.ts";
+import type { TrainFailureBatch } from "#lib/merge/train-failure-types.ts";
 
 const ROOT = "/woodpecker/src/github.com/shepherdjerred/monorepo";
 
