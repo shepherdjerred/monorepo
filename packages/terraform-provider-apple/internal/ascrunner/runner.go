@@ -237,7 +237,7 @@ func (c *Client) run(ctx context.Context, args []string, extraSecrets ...string)
 		defer cleanup()
 	}
 
-	cmd := exec.CommandContext(ctx, c.cfg.AscBinary, args...)
+	cmd := exec.CommandContext(ctx, c.cfg.AscBinary, baseArgs(args)...)
 	cmd.Env = c.buildEnv(keyFile)
 
 	var stdout, stderr bytes.Buffer
@@ -245,28 +245,7 @@ func (c *Client) run(ctx context.Context, args []string, extraSecrets ...string)
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		exitCode := -1
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			exitCode = exitErr.ExitCode()
-		}
-		redactedStderr := c.redact(stderr.String(), extraSecrets...)
-		safeArgs := make([]string, len(args))
-		for i, a := range args {
-			safeArgs[i] = c.redact(a, extraSecrets...)
-		}
-		cmdErr := &CommandError{
-			Args:     safeArgs,
-			ExitCode: exitCode,
-			Stderr:   redactedStderr,
-		}
-		if isNotFoundStderr(redactedStderr) {
-			return nil, fmt.Errorf("%w: %w", ErrNotFound, cmdErr)
-		}
-		if isSessionExpiredStderr(redactedStderr) {
-			return nil, fmt.Errorf("%w: %w", ErrWebSessionExpired, cmdErr)
-		}
-		return nil, cmdErr
+		return nil, c.classifyExecError(err, args, stderr.String(), extraSecrets...)
 	}
 
 	return stdout.Bytes(), nil
@@ -355,19 +334,4 @@ func (c *Client) WebPublicProviderID(ctx context.Context) (string, error) {
 		return "", errors.New("asc web session has no App Store Connect public provider ID")
 	}
 	return id, nil
-}
-
-func isNotFoundStderr(s string) bool {
-	lower := strings.ToLower(s)
-	return strings.Contains(lower, "404") ||
-		strings.Contains(lower, "not found") ||
-		strings.Contains(lower, "does not exist")
-}
-
-func isSessionExpiredStderr(s string) bool {
-	lower := strings.ToLower(s)
-	return strings.Contains(lower, "session expired") ||
-		strings.Contains(lower, "no cached web session") ||
-		strings.Contains(lower, "web auth login") ||
-		strings.Contains(lower, "401 unauthorized")
 }

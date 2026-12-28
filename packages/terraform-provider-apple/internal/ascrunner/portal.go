@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -481,7 +480,7 @@ func (c *Client) DeleteWorkflowEnvVar(ctx context.Context, productID, workflowID
 }
 
 func (c *Client) runWithStdin(ctx context.Context, args []string, stdinContent string, extraSecrets ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, c.cfg.AscBinary, args...)
+	cmd := exec.CommandContext(ctx, c.cfg.AscBinary, baseArgs(args)...)
 	cmd.Env = c.buildEnv("")
 	cmd.Stdin = strings.NewReader(stdinContent)
 
@@ -490,34 +489,9 @@ func (c *Client) runWithStdin(ctx context.Context, args []string, stdinContent s
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		return nil, c.wrapStdinExecError(err, args, stderr.String(), extraSecrets...)
+		return nil, c.classifyExecError(err, args, stderr.String(), extraSecrets...)
 	}
 	return stdout.Bytes(), nil
-}
-
-func (c *Client) wrapStdinExecError(err error, args []string, stderr string, extraSecrets ...string) error {
-	exitCode := -1
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		exitCode = exitErr.ExitCode()
-	}
-	redactedStderr := c.redact(stderr, extraSecrets...)
-	safeArgs := make([]string, len(args))
-	for i, a := range args {
-		safeArgs[i] = c.redact(a, extraSecrets...)
-	}
-	cmdErr := &CommandError{
-		Args:     safeArgs,
-		ExitCode: exitCode,
-		Stderr:   redactedStderr,
-	}
-	if isNotFoundStderr(redactedStderr) {
-		return fmt.Errorf("%w: %w", ErrNotFound, cmdErr)
-	}
-	if isSessionExpiredStderr(redactedStderr) {
-		return fmt.Errorf("%w: %w", ErrWebSessionExpired, cmdErr)
-	}
-	return cmdErr
 }
 
 func normalizeWorkflowEnvVar(v *WorkflowCIEnvVar) {

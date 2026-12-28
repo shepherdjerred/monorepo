@@ -483,12 +483,8 @@ func emitJSON(v any) int {
 	return 0
 }
 
-func emitError(msg string) int {
-	_, _ = fmt.Fprintln(os.Stderr, msg)
-	return 1
-}
-
 func runMockASC(statePath string, args []string) int {
+	args = stripMockErrorFormat(args)
 	st, err := loadMockState(statePath)
 	if err != nil {
 		return emitError(fmt.Sprintf("load mock state: %v", err))
