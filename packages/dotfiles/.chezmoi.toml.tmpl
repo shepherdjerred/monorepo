@@ -19,6 +19,18 @@
 {{- else if ne $brokerOverride "" -}}
 {{-   fail "DOTFILES_BROKER_CREDENTIALS must be true or false" -}}
 {{- end -}}
+{{- $manageHermes := true -}}
+{{- if hasKey . "manageHermes" -}}
+{{-   $manageHermes = get . "manageHermes" -}}
+{{- end -}}
+{{- $hermesOverride := env "DOTFILES_MANAGE_HERMES" -}}
+{{- if eq $hermesOverride "true" -}}
+{{-   $manageHermes = true -}}
+{{- else if eq $hermesOverride "false" -}}
+{{-   $manageHermes = false -}}
+{{- else if ne $hermesOverride "" -}}
+{{-   fail "DOTFILES_MANAGE_HERMES must be true or false" -}}
+{{- end -}}
 {{- if stat $monorepoPath }}
 sourceDir = {{ $monorepoPath | quote }}
 {{- end }}
@@ -27,3 +39,4 @@ sourceDir = {{ $monorepoPath | quote }}
     codespaces = {{ env "CODESPACES" | not | not }}
     profile = {{ $profile | quote }}
     brokeredCredentials = {{ $brokeredCredentials }}
+    manageHermes = {{ $manageHermes }}

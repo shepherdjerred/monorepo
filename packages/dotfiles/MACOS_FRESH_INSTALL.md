@@ -110,6 +110,10 @@ Chezmoi manages the durable Hermes host files on this profile:
 - `~/.hermes/scripts/heartbeat-monitor.py`, `~/.hermes/scripts/set-dashboard-login.sh`,
   `~/.hermes/SOUL.md`, `~/HEARTBEAT.md`, and `~/PROACTIVE_PREFERENCES.md`.
 
+During the Iris transition, run `DOTFILES_MANAGE_HERMES=false chezmoi init`
+on an existing assistant host to leave its Hermes files and services in place.
+Chezmoi remembers the opt-out on later runs. The course workspace stays managed.
+
 At the console (or KVM) once:
 
 1. Sign in with your Apple ID, turn on Messages in iCloud, and enable FileVault.

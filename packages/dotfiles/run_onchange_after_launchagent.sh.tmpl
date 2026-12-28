@@ -30,6 +30,7 @@ if launchctl print "$GUI_DOMAIN/com.jerred.chatgpt" >/dev/null 2>&1; then
     launchctl bootout "$GUI_DOMAIN/com.jerred.chatgpt"
     wait_for_unload "$GUI_DOMAIN/com.jerred.chatgpt"
 fi
+{{- if eq (includeTemplate "manage-hermes.tmpl" .) "true" }}
 
 # Dedicated headful Chrome profile with local CDP for Hermes.
 # {{ include "Library/LaunchAgents/com.jerred.chrome-hermes.plist.tmpl" | sha256sum }}
@@ -40,5 +41,6 @@ if launchctl print "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter" >/dev/null 2
     launchctl bootout "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"
     wait_for_unload "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"
 fi
+{{- end }}
 {{- end }}
 {{ end -}}
