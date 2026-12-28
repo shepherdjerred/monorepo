@@ -41,23 +41,38 @@ const CoverageSchema = z.object({
   kind: z.literal("reviewed"),
 });
 
-/** A walkthrough or rewritten commit links alone do not prove completion. */
-export function parseCoderabbitCleanHead(body: string): string | null {
-  if (CODERABBIT_SEVERITY_RE.test(body)) return null;
-  if (
-    body.split(COVERAGE_MARKER).length !== 2 ||
-    body.split("<!-- recent_review_start -->").length !== 2
-  )
-    return null;
+const CLEAN_RESULT =
+  "No actionable comments were generated in the recent review.";
+
+function hasCleanResult(body: string): boolean {
+  // Count both ends, including unmatched markers. In #7547 the new status
+  // precedes a separate, non-verdict "Recent review info" panel.
+  const markers = body.split("<!-- recent_review").length - 1;
   const recent =
     /<!-- recent_review_start -->([\s\S]*?)<!-- recent_review_end -->/u.exec(
       body,
     );
-  if (
-    recent?.[1]?.includes(
-      "No actionable comments were generated in the recent review.",
-    ) !== true
-  )
+  const status =
+    /<!-- recent_review_status_start -->([\s\S]*?)<!-- recent_review_status_end -->/u.exec(
+      body,
+    );
+  if (status === null)
+    return markers === 2 && recent?.[1]?.includes(CLEAN_RESULT) === true;
+  if (status[1]?.trim() !== CLEAN_RESULT) return false;
+  if (recent === null) return markers === 2;
+  const summary = /<summary>([^\r\n]*?)<\/summary>/u.exec(recent[1] ?? "");
+  return (
+    markers === 4 &&
+    status.index < recent.index &&
+    summary?.[1]?.replaceAll(/<[^>]*>/gu, "").trim() === "Recent review info" &&
+    !/actionable comments/iu.test(recent[0])
+  );
+}
+
+/** A walkthrough or rewritten commit links alone do not prove completion. */
+export function parseCoderabbitCleanHead(body: string): string | null {
+  if (CODERABBIT_SEVERITY_RE.test(body)) return null;
+  if (body.split(COVERAGE_MARKER).length !== 2 || !hasCleanResult(body))
     return null;
   const matches = [
     ...body.matchAll(/<!-- final_review_risk_coverage:(.*?) -->/gu),

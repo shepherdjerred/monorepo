@@ -61,6 +61,61 @@ test("resolves a completed clean comment without a formal PR review", async () =
   });
 });
 
+// #7547 carries its result in the status and its run details separately.
+const clean = "No actionable comments were generated in the recent review.";
+const status = `<!-- recent_review_status_start -->
+
+${clean}
+
+<!-- recent_review_status_end -->`;
+const info = `<!-- recent_review_start -->
+<details><summary>Recent review info</summary>Run configuration</details>
+<!-- recent_review_end -->`;
+const current = `${status}
+<!-- final_review_risk_coverage:{"sourceCommitId":"${head}","coveredCommitId":"${head}","kind":"reviewed"} -->`;
+
+test("accepts a standalone clean status with exact reviewed coverage", () => {
+  expect(parseCoderabbitCleanHead(current)).toBe(head);
+});
+
+test("accepts the separate review info panel on a fresh bot comment", async () => {
+  const decorated = info.replace(
+    "Recent review info",
+    '<strong><picture><img alt=""></picture> Recent review info</strong>',
+  );
+  mockComments([{ ...comment, body: `${current}\n${decorated}` }]);
+  await expect(resolveReviewState(input)).resolves.toMatchObject({
+    state: "reviewed",
+    completionSignal: "issue-comment",
+    reviewedCommit: head,
+    reviewedAt: completed,
+  });
+});
+
+test.each([
+  ["quoted result", current.replace(clean, `> ${clean}`)],
+  ["conflicting result", current.replace(clean, `${clean}\nFindings pending`)],
+  ["duplicate status", `${current}\n${status}`],
+  ["duplicate info", `${current}\n${info}\n${info}`],
+  ["old verdict and new status", `${status}\n${body}`],
+  ["unpaired end", `${body}\n<!-- recent_review_status_end -->`],
+  ["wrong end", current.replace("review_status_end", "review_end")],
+  ["unclosed info", `${current}\n<!-- recent_review_start -->`],
+  [
+    "unrelated summary",
+    `${current}\n${info.replace("Recent review info", "Another result mentioning Recent review info")}`,
+  ],
+  ["reversed panels", `${info}\n${current}`],
+  [
+    "conflicting info",
+    `${current}\n${info.replace("Run configuration", "Actionable comments posted: 1")}`,
+  ],
+  ["partial coverage", current.replace(head, older)],
+  ["major finding", `${current}\n_🟠 Major_`],
+])("rejects a new status with %s", (_description, candidate) => {
+  expect(parseCoderabbitCleanHead(candidate)).toBeNull();
+});
+
 test("clean comment completion does not override an unresolved critical thread", async () => {
   mockComments([comment]);
   const completion = await resolveReviewState(input);
