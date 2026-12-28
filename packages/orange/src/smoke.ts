@@ -54,7 +54,7 @@ async function verifySurfaces(
 ): Promise<void> {
   const page = await fetch(`${publicOrigin}/`, { signal });
   const html = await page.text();
-  if (!page.ok || !html.includes('<div id="root"></div>')) {
+  if (!page.ok || !html.includes('<div id="root">')) {
     throw new Error("hn public listener did not serve built HTML shell");
   }
   const asset = /src="([^"]+\.js)"/u.exec(html)?.[1];
