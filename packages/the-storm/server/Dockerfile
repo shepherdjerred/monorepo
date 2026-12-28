@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
 #
 # The Storm's Minecraft server image: itzg/minecraft-server with Paper
 # pre-patched, every plugin jar baked in and verified, and the repository's

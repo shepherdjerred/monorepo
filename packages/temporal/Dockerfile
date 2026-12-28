@@ -194,11 +194,13 @@ RUN case "$(dpkg --print-architecture)" in \
 FROM base AS runtime
 COPY --from=renovate-node /usr/local/bin/node /usr/local/bin/node
 COPY --from=aws-cli /usr/local/aws-cli /usr/local/aws-cli
-RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws && aws --version
+COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /uvx /usr/local/bin/
+COPY --from=aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb /usr/local/bin/trivy /usr/local/bin/trivy
+RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws && aws --version && uv --version && trivy version
 
-# Fail-fast shell for every RUN in this stage: the CLI installs pipe curl into
-# tar and cat into sha256sum, and a failed producer must fail the build rather
-# than be masked by the consumer.
+# Fail-fast shell for every RUN in this stage: the CLI installs pipe printf
+# into sha256sum, and a failed producer must fail the build rather than be
+# masked by the consumer.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Pinned operator CLI versions.
@@ -206,32 +208,39 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG GH_CLI_VERSION=2.108.0
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.3
+ARG KUBECTL_SHA256_AMD64=9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c
+ARG KUBECTL_SHA256_ARM64=da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f
 # renovate: datasource=github-releases depName=siderolabs/talos
 ARG TALOSCTL_VERSION=v1.14.8
+ARG TALOSCTL_SHA256_AMD64=cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece
+ARG TALOSCTL_SHA256_ARM64=8ccbb38dce92262f72f1f520b19c64c1f74cae9f21e3419f86aaf170cb0083b0
 # renovate: datasource=github-releases depName=opentofu/opentofu
 ARG TOFU_VERSION=1.13.13
 # renovate: datasource=github-releases depName=argoproj/argo-cd
 ARG ARGOCD_CLI_VERSION=v3.6.7
 # renovate: datasource=github-releases depName=vmware-tanzu/velero
 ARG VELERO_CLI_VERSION=v1.18.4
+ARG VELERO_CLI_SHA256_AMD64=e520c17d8997e1c9d0a28ae013592e4473ca3bd82cb3acd132e51286263f74bf
+ARG VELERO_CLI_SHA256_ARM64=c323275f9853493ad302ce1697c3bf98e9ad062397941136aaa809c516d673cc
 # renovate: datasource=github-releases depName=woodpecker-ci/woodpecker
 ARG WOODPECKER_CLI_VERSION=3.21.0
+ARG WOODPECKER_CLI_SHA256_AMD64=47b14c4fe14ade8555519c7b4b8948922d89e4baeb7b23ae7c504e520094f239
+ARG WOODPECKER_CLI_SHA256_ARM64=7f44010b207c0c7154c00041cf0a0ae6fc35941fa0a5193e4934b7d3b795df2d
 # renovate: datasource=github-tags depName=temporalio/cli
 ARG TEMPORAL_CLI_VERSION=1.10.2
 # renovate: datasource=github-releases depName=grafana/gcx
 ARG GCX_VERSION=1.10.0
-# renovate: datasource=pypi depName=uv
-ARG UV_VERSION=0.13.13
-# renovate: datasource=github-releases depName=aquasecurity/trivy
-ARG TRIVY_VERSION=0.76.2
+ARG GCX_SHA256_AMD64=6d2732e6577a12b24bddb4509365dd67039a2a767e5c5e50eb4e915e4ad193da
+ARG GCX_SHA256_ARM64=7c17100897bfea9996305f71a5bcf50eace6a7b9fb3ef900b102dc4defb1e7f3
 # lychee tags carry a `lychee-v` prefix, so the pinned value is the full tag.
 # renovate: datasource=github-releases depName=lycheeverse/lychee versioning=regex:^lychee-v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
 ARG LYCHEE_VERSION=lychee-v0.24.2
 # Kometa is cloned at this tag and the build fails unless the clone's HEAD is
-# KOMETA_COMMIT, so the tag and its commit move together.
+# KOMETA_COMMIT and its requirements.txt matches KOMETA_REQUIREMENTS_SHA256.
 # renovate: datasource=github-tags depName=Kometa-Team/Kometa extractVersion=^v(?<version>\d+\.\d+\.\d+)$
 ARG KOMETA_VERSION=2.5.5
 ARG KOMETA_COMMIT=1ec206b4c9dd0e9f9ea7b9e7a4e2e56b349e68d0
+ARG KOMETA_REQUIREMENTS_SHA256=ace8f0c4ad181feba2d24536ea21da1619675e841edbbfe09048d3d57cc51f00
 # Shared local/CI Postgres pin — keep in lockstep with .mise.toml's
 # "github:theseus-rs/postgresql-binaries" entry: the bot-clone backend tests must
 # run against the same server binaries here as on dev/CI machines.
@@ -267,149 +276,134 @@ RUN set -e; \
     && 7zz i >/dev/null \
     && rm /tmp/media-7zip.tar.xz /tmp/media-tools.lock
 
-# --- gh CLI (per-arch release tarball) ---
-RUN set -e; \
+# --- gh CLI (per-arch release tarball, locked via mise.lock) ---
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -e; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in amd64) gharch=amd64 ;; arm64) gharch=arm64 ;; \
       *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/gh_${GH_CLI_VERSION}_linux_${gharch}.tar.gz" \
-      | tar xz -C /usr/local/bin --strip-components=2 "gh_${GH_CLI_VERSION}_linux_${gharch}/bin/gh"; \
+    bun /tmp/fetch-mise-locked-tool.ts gh /tmp/gh.tar.gz --expected-version "${GH_CLI_VERSION}"; \
+    tar -xzf /tmp/gh.tar.gz -C /usr/local/bin --strip-components=2 "gh_${GH_CLI_VERSION}_linux_${gharch}/bin/gh"; \
+    rm /tmp/gh.tar.gz; \
     gh --version
 
-# --- kubectl (per-arch, SHA256-verified against dl.k8s.io) ---
+# --- kubectl (per-arch, committed SHA-256 verified) ---
 RUN set -e; \
     arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) k8sarch=amd64 ;; arm64) k8sarch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${k8sarch}/kubectl"; \
-    curl -fsSL "$base" -o /usr/local/bin/kubectl; \
-    curl -fsSL "$base.sha256" -o /tmp/kubectl.sha256; \
-    echo "$(cat /tmp/kubectl.sha256)  /usr/local/bin/kubectl" | sha256sum -c -; \
+    case "$arch" in \
+      amd64) k8sarch=amd64; sha256="${KUBECTL_SHA256_AMD64}" ;; \
+      arm64) k8sarch=arm64; sha256="${KUBECTL_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${k8sarch}/kubectl" -o /usr/local/bin/kubectl; \
+    printf '%s  %s\n' "$sha256" /usr/local/bin/kubectl | sha256sum -c -; \
     chmod +x /usr/local/bin/kubectl; \
-    rm /tmp/kubectl.sha256; \
     kubectl version --client
 
-# --- talosctl (per-arch binary; no stable checksums file — verify by exec) ---
+# --- talosctl (per-arch binary, committed SHA-256 verified) ---
 RUN set -e; \
     arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) tarch=amd64 ;; arm64) tarch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
+    case "$arch" in \
+      amd64) tarch=amd64; sha256="${TALOSCTL_SHA256_AMD64}" ;; \
+      arm64) tarch=arm64; sha256="${TALOSCTL_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
     curl -fsSL "https://github.com/siderolabs/talos/releases/download/${TALOSCTL_VERSION}/talosctl-linux-${tarch}" \
       -o /usr/local/bin/talosctl; \
+    printf '%s  %s\n' "$sha256" /usr/local/bin/talosctl | sha256sum -c -; \
     chmod +x /usr/local/bin/talosctl; \
     talosctl version --client
 
-# --- OpenTofu (per-arch tarball, SHA256-verified) ---
-RUN set -e; \
-    arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) tofuarch=amd64 ;; arm64) tofuarch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}"; \
-    tarball="tofu_${TOFU_VERSION}_linux_${tofuarch}.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/tofu.tar.gz; \
-    curl -fsSL "$base/tofu_${TOFU_VERSION}_SHA256SUMS" -o /tmp/tofu.checksums.txt; \
-    expected="$(grep " $tarball$" /tmp/tofu.checksums.txt | awk '{print $1}')"; \
-    [ -n "$expected" ] || { echo "no checksum entry for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/tofu.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "tofu checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
+# --- OpenTofu (per-arch tarball, locked via mise.lock) ---
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -e; \
+    bun /tmp/fetch-mise-locked-tool.ts opentofu /tmp/tofu.tar.gz --expected-version "${TOFU_VERSION}"; \
     tar -xzf /tmp/tofu.tar.gz -C /usr/local/bin tofu; \
     chmod +x /usr/local/bin/tofu; \
-    rm /tmp/tofu.tar.gz /tmp/tofu.checksums.txt; \
+    rm /tmp/tofu.tar.gz; \
     tofu version
 
-# --- ArgoCD CLI (per-arch binary; no stable checksums file — verify by exec) ---
-RUN set -e; \
-    arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) acarch=amd64 ;; arm64) acarch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    curl -fsSL "https://github.com/argoproj/argo-cd/releases/download/${ARGOCD_CLI_VERSION}/argocd-linux-${acarch}" \
-      -o /usr/local/bin/argocd; \
+# --- ArgoCD CLI (per-arch binary, locked via mise.lock) ---
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -e; \
+    bun /tmp/fetch-mise-locked-tool.ts argocd /usr/local/bin/argocd --expected-version "${ARGOCD_CLI_VERSION#v}"; \
     chmod +x /usr/local/bin/argocd; \
     argocd version --client
 
-# --- Velero CLI (per-arch tarball) ---
+# --- Velero CLI (per-arch tarball, committed SHA-256 verified) ---
 RUN set -e; \
     arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) varch=amd64 ;; arm64) varch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
+    case "$arch" in \
+      amd64) varch=amd64; sha256="${VELERO_CLI_SHA256_AMD64}" ;; \
+      arm64) varch=arm64; sha256="${VELERO_CLI_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
     dir="velero-${VELERO_CLI_VERSION}-linux-${varch}"; \
     curl -fsSL "https://github.com/vmware-tanzu/velero/releases/download/${VELERO_CLI_VERSION}/${dir}.tar.gz" \
       -o /tmp/velero.tar.gz; \
+    printf '%s  %s\n' "$sha256" /tmp/velero.tar.gz | sha256sum -c -; \
     tar -xzf /tmp/velero.tar.gz -C /tmp; \
     mv "/tmp/${dir}/velero" /usr/local/bin/velero; \
     chmod +x /usr/local/bin/velero; \
     rm -rf /tmp/velero.tar.gz "/tmp/${dir}"; \
     velero version --client-only
 
-# --- Woodpecker CLI (per-arch tarball, SHA256-verified) ---
+# --- Woodpecker CLI (per-arch tarball, committed SHA-256 verified) ---
 # `toolkit woodpecker` shells out to this binary, and the homelab audit's CI
 # preflight runs through it.
 RUN set -e; \
     arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) wparch=amd64 ;; arm64) wparch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/woodpecker-ci/woodpecker/releases/download/v${WOODPECKER_CLI_VERSION}"; \
-    tarball="woodpecker-cli_linux_${wparch}.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/wp.tar.gz; \
-    curl -fsSL "$base/checksums.txt" -o /tmp/wp.checksums.txt; \
-    expected="$(grep " $tarball$" /tmp/wp.checksums.txt | awk '{print $1}')"; \
-    [ -n "$expected" ] || { echo "no checksum entry for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/wp.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "woodpecker-cli checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
+    case "$arch" in \
+      amd64) wparch=amd64; sha256="${WOODPECKER_CLI_SHA256_AMD64}" ;; \
+      arm64) wparch=arm64; sha256="${WOODPECKER_CLI_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/woodpecker-ci/woodpecker/releases/download/v${WOODPECKER_CLI_VERSION}/woodpecker-cli_linux_${wparch}.tar.gz" \
+      -o /tmp/wp.tar.gz; \
+    printf '%s  %s\n' "$sha256" /tmp/wp.tar.gz | sha256sum -c -; \
     tar -xzf /tmp/wp.tar.gz -C /usr/local/bin woodpecker-cli; \
     chmod +x /usr/local/bin/woodpecker-cli; \
-    rm /tmp/wp.tar.gz /tmp/wp.checksums.txt; \
+    rm /tmp/wp.tar.gz; \
     woodpecker-cli --version
 
-# --- Temporal CLI (per-arch tarball, SHA256-verified) ---
-RUN set -e; \
-    arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) tcarch=amd64 ;; arm64) tcarch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}"; \
-    tarball="temporal_cli_${TEMPORAL_CLI_VERSION}_linux_${tcarch}.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/temporal.tar.gz; \
-    curl -fsSL "$base/checksums.txt" -o /tmp/temporal.checksums.txt; \
-    expected="$(grep " $tarball$" /tmp/temporal.checksums.txt | awk '{print $1}')"; \
-    [ -n "$expected" ] || { echo "no checksum entry for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/temporal.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "temporal checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
+# --- Temporal CLI (per-arch tarball, locked via mise.lock) ---
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -e; \
+    bun /tmp/fetch-mise-locked-tool.ts aqua:temporalio/cli /tmp/temporal.tar.gz --expected-version "${TEMPORAL_CLI_VERSION}"; \
     tar -xzf /tmp/temporal.tar.gz -C /usr/local/bin temporal; \
     chmod +x /usr/local/bin/temporal; \
-    rm /tmp/temporal.tar.gz /tmp/temporal.checksums.txt; \
+    rm /tmp/temporal.tar.gz; \
     temporal --version
 
-# --- Grafana CLI (per-arch tarball, SHA256-verified) ---
+# --- Grafana CLI (per-arch tarball, committed SHA-256 verified) ---
 # Supplies the native backend for toolkit's Grafana, Prometheus, Loki, and Tempo
-# passthroughs. The release layout matches temporalio/cli above: a bare
-# `gcx` binary at the tarball root plus a `<name>_<version>_checksums.txt`.
+# passthroughs.
 RUN set -e; \
     arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) gcxarch=amd64 ;; arm64) gcxarch=arm64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/grafana/gcx/releases/download/v${GCX_VERSION}"; \
-    tarball="gcx_${GCX_VERSION}_linux_${gcxarch}.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/gcx.tar.gz; \
-    curl -fsSL "$base/gcx_${GCX_VERSION}_checksums.txt" -o /tmp/gcx.checksums.txt; \
-    expected="$(grep " $tarball$" /tmp/gcx.checksums.txt | awk '{print $1}')"; \
-    [ -n "$expected" ] || { echo "no checksum entry for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/gcx.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "gcx checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
+    case "$arch" in \
+      amd64) gcxarch=amd64; sha256="${GCX_SHA256_AMD64}" ;; \
+      arm64) gcxarch=arm64; sha256="${GCX_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/grafana/gcx/releases/download/v${GCX_VERSION}/gcx_${GCX_VERSION}_linux_${gcxarch}.tar.gz" \
+      -o /tmp/gcx.tar.gz; \
+    printf '%s  %s\n' "$sha256" /tmp/gcx.tar.gz | sha256sum -c -; \
     tar -xzf /tmp/gcx.tar.gz -C /usr/local/bin gcx; \
     chmod +x /usr/local/bin/gcx; \
-    rm /tmp/gcx.tar.gz /tmp/gcx.checksums.txt; \
+    rm /tmp/gcx.tar.gz; \
     gcx --version
 
-# --- Python + pip (required by the uv install below) ---
+# --- Python + venv (for media subtitles and Kometa; uv is copied from ghcr.io/astral-sh/uv) ---
 # apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
 RUN set -e; \
     apt-get update -qq; \
-    apt-get install -y -qq --no-install-recommends python3 python3-pip python3-venv; \
+    apt-get install -y -qq --no-install-recommends python3 python3-venv; \
     rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache
-
-# --- uv (pinned PyPI release) ---
-RUN pip3 install --no-cache-dir --break-system-packages "uv==${UV_VERSION}" && uv --version
 
 # Subtitle timing and independent, non-neural speech coverage run in an isolated
 # environment. Every transitive package is version- and hash-locked.
@@ -424,47 +418,23 @@ RUN python3 -m venv /opt/media-subtitles/venv && \
     printf '%s\n' '#!/bin/sh' 'exec /opt/media-subtitles/venv/bin/python /opt/media-subtitles/analysis.py "$@"' > /usr/local/bin/media-subtitle-analysis && \
     chmod +x /usr/local/bin/media-subtitle-analysis
 
-# --- Trivy (per-arch release tarball, SHA256-verified) ---
-RUN set -e; \
-    arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) trivyarch=64bit ;; arm64) trivyarch=ARM64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"; \
-    tarball="trivy_${TRIVY_VERSION}_Linux-${trivyarch}.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/trivy.tar.gz; \
-    curl -fsSL "$base/trivy_${TRIVY_VERSION}_checksums.txt" -o /tmp/trivy.checksums.txt; \
-    expected="$(grep " $tarball$" /tmp/trivy.checksums.txt | awk '{print $1}')"; \
-    [ -n "$expected" ] || { echo "no checksum entry for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/trivy.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "trivy checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
-    tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy; \
-    chmod +x /usr/local/bin/trivy; \
-    rm /tmp/trivy.tar.gz /tmp/trivy.checksums.txt; \
-    trivy version
-
-# --- lychee (per-arch release tarball, SHA256-verified) ---
-# Link-rot scanner for the weekly link-rot report. Each release asset ships a
-# sibling `.sha256` file; the tarball nests the binary under
-# `lychee-<target>/lychee`.
-RUN set -e; \
+# --- lychee (per-arch release tarball, locked via mise.lock) ---
+# Link-rot scanner for the weekly link-rot report. The tarball nests the binary
+# under `lychee-<target>/lychee`.
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -e; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in amd64) lycheearch=x86_64 ;; arm64) lycheearch=aarch64 ;; \
       *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/lycheeverse/lychee/releases/download/${LYCHEE_VERSION}"; \
     dir="lychee-${lycheearch}-unknown-linux-gnu"; \
-    tarball="${dir}.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/lychee.tar.gz; \
-    curl -fsSL "$base/$tarball.sha256" -o /tmp/lychee.sha256; \
-    expected="$(awk '{print $1}' /tmp/lychee.sha256)"; \
-    [ -n "$expected" ] || { echo "no checksum for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/lychee.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "lychee checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
+    bun /tmp/fetch-mise-locked-tool.ts lychee /tmp/lychee.tar.gz --expected-version "${LYCHEE_VERSION#lychee-v}"; \
     tar -xzf /tmp/lychee.tar.gz -C /usr/local/bin --strip-components=1 "${dir}/lychee"; \
     chmod +x /usr/local/bin/lychee; \
-    rm /tmp/lychee.tar.gz /tmp/lychee.sha256; \
+    rm /tmp/lychee.tar.gz; \
     lychee --version
 
-# --- Kometa (pinned source release, direct command-line install) ---
+# --- Kometa (pinned source release, hash-locked requirements via uv) ---
 # Kometa's supported local installation is the repository's requirements.txt
 # plus `python kometa.py`; keeping that layout in a venv preserves the exact
 # direct CLI behavior while the Temporal activity supplies config/credentials.
@@ -472,14 +442,16 @@ RUN set -e; \
     git clone --depth 1 --branch "v${KOMETA_VERSION}" "https://github.com/Kometa-Team/Kometa.git" /opt/kometa; \
     actual_commit="$(git -C /opt/kometa rev-parse HEAD)"; \
     [ "$actual_commit" = "$KOMETA_COMMIT" ] || { echo "Kometa commit mismatch (expected $KOMETA_COMMIT, got $actual_commit)" >&2; exit 1; }; \
+    printf '%s  %s\n' "${KOMETA_REQUIREMENTS_SHA256}" /opt/kometa/requirements.txt | sha256sum -c -
+COPY packages/temporal/kometa-requirements.txt /opt/kometa/kometa-requirements.txt
+RUN set -e; \
     python3 -m venv /opt/kometa/venv; \
-    /opt/kometa/venv/bin/python -m pip install --no-cache-dir --upgrade pip; \
-    /opt/kometa/venv/bin/pip install --no-cache-dir -r /opt/kometa/requirements.txt; \
+    uv pip install --python /opt/kometa/venv/bin/python --require-hashes -r /opt/kometa/kometa-requirements.txt; \
     printf '%s\n' '#!/bin/sh' 'exec /opt/kometa/venv/bin/python /opt/kometa/kometa.py "$@"' > /usr/local/bin/kometa; \
     chmod +x /usr/local/bin/kometa; \
     kometa --help >/dev/null
 
-# --- PostgreSQL server binaries (per-arch tarball, SHA256-verified) ---
+# --- PostgreSQL server binaries (per-arch tarball, locked via mise.lock) ---
 # The Data Dragon updater's snapshot step runs scout-backend tests, and since
 # the SQLite→Postgres migration (PR #2310) every backend test boots a local
 # Postgres via ensureDevPostgres (pg_isready/psql/postgres/initdb/pg_ctl/
@@ -488,24 +460,17 @@ RUN set -e; \
 # carry them itself or the daily data-dragon workflow fails at its final step
 # (ScoutDataDragonUpdateFailed, 2026-08-26). The full tree stays under
 # /opt/postgresql because initdb resolves share/ relative to its prefix.
-RUN set -e; \
-    arch="$(dpkg --print-architecture)"; \
-    case "$arch" in amd64) pgarch=x86_64 ;; arm64) pgarch=aarch64 ;; \
-      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; esac; \
-    base="https://github.com/theseus-rs/postgresql-binaries/releases/download/${POSTGRESQL_BINARIES_VERSION}"; \
-    tarball="postgresql-${POSTGRESQL_BINARIES_VERSION}-${pgarch}-unknown-linux-gnu.tar.gz"; \
-    curl -fsSL "$base/$tarball" -o /tmp/postgresql.tar.gz; \
-    curl -fsSL "$base/$tarball.sha256" -o /tmp/postgresql.sha256; \
-    expected="$(awk '{print $1}' /tmp/postgresql.sha256)"; \
-    [ -n "$expected" ] || { echo "no checksum for $tarball" >&2; exit 1; }; \
-    actual="$(sha256sum /tmp/postgresql.tar.gz | awk '{print $1}')"; \
-    [ "$expected" = "$actual" ] || { echo "postgresql-binaries checksum mismatch (expected $expected, got $actual)" >&2; exit 1; }; \
+RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
+    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
+    set -e; \
+    bun /tmp/fetch-mise-locked-tool.ts github:theseus-rs/postgresql-binaries /tmp/postgresql.tar.gz \
+      --expected-version "${POSTGRESQL_BINARIES_VERSION}"; \
     mkdir -p /opt/postgresql; \
     tar -xzf /tmp/postgresql.tar.gz -C /opt/postgresql --strip-components=1; \
     for bin in pg_isready psql postgres initdb pg_ctl createdb dropdb; do \
       ln -s "/opt/postgresql/bin/$bin" "/usr/local/bin/$bin"; \
     done; \
-    rm /tmp/postgresql.tar.gz /tmp/postgresql.sha256; \
+    rm /tmp/postgresql.tar.gz; \
     pg_isready --version; \
     initdb --version; \
     postgres --version
@@ -624,6 +589,8 @@ ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-install-cache
 # Run from the package dir so Bun resolves this package's tsconfig + imports map
 # (the `#generated/*`, `#activities/*`, … subpath imports).
 WORKDIR /app/packages/temporal
+ENV HOME=/tmp
+USER 1000:1000
 # Reap orphaned provider/tool descendants before the dedicated UID is reused. Unreadable, and started by a second exec, tini keeps its environment private too (src/lib/worker-environment/guard.ts).
 ENTRYPOINT ["/usr/bin/env", "/usr/bin/tini", "-s", "--"]
 CMD ["bun", "src/worker.ts"]

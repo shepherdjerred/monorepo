@@ -40,6 +40,7 @@ import {
   APT_SNAPSHOT_PREFIXES,
   GLOBAL_IMAGE_INPUTS,
   INFRA_IMAGE_INPUTS,
+  MISE_LOCK_TOOL_INPUTS,
   SHARED_APPLICATION_IMAGE_INPUTS,
 } from "./select-image-targets-inputs.ts";
 
@@ -59,15 +60,9 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       APT_SNAPSHOT,
       "packages/toolkit/",
       "ci/scripts/images/harden-codex-launcher.ts",
-      // The runtime copies scripts/lib, and the Delivery Argo CD bundle
-      // imports it, although scripts/ is no image workspace.
       "scripts/lib/",
-      // The build stage compiles with Scout's TypeScript base config, gates
-      // the Media regex SDK on the .mise.toml pin, and installs 7-Zip from its
-      // mise.lock artifact.
       "packages/scout-for-lol/tsconfig.base.json",
-      ".mise.toml",
-      "mise.lock",
+      ...MISE_LOCK_TOOL_INPUTS,
     ],
     // Arcade's native SpaghettiKart context is the Mario Kart Dockerfile's
     // spaghetti-builder stage, built from the pinned spaghetti-src inputs. Its

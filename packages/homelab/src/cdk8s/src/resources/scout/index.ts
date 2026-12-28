@@ -381,14 +381,12 @@ export function createScoutDeployment(
       image:
         '{{ required `Delivery requires image:scout-for-lol` (get (get (.Values.delivery | default dict) "images" | default dict) "scout-for-lol") }}',
       ports: [
-        {
-          name: "port-3000",
-          number: 3000,
-          protocol: Protocol.TCP,
-        },
+        { name: "port-3000", number: 3000, protocol: Protocol.TCP },
         scoutTemporalMetricsContainerPort,
       ],
       securityContext: {
+        // Keep uid 0 until live /data ZFS PVC ownership is migrated to 1000:1000.
+        user: 0,
         ensureNonRoot: false,
         readOnlyRootFilesystem: false,
         seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },

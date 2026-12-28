@@ -136,6 +136,7 @@ COPY --from=voice-models /opt/streambot/voice/ /
 
 # ── runtime: ffmpeg/VAAPI stack + COPY-only app layers — no compilers ───────
 FROM base AS runtime
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
 RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh set -e; \
@@ -160,17 +161,20 @@ RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot
 # pinned checksum, retries. Independent of the app layers below.
 # renovate: datasource=github-releases depName=yt-dlp/yt-dlp
 ARG YT_DLP_VERSION=2026.12.06
+ARG YT_DLP_SHA256_AMD64=babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046
+ARG YT_DLP_SHA256_ARM64=08f4e51c5b8ed97db1a9ee4b0a30d4865472223f8ebb8684dc343f726e2cac31
 RUN set -e; \
     arch="$(dpkg --print-architecture)"; \
-    if [ "$arch" = "amd64" ]; then asset=yt-dlp_linux; \
-    elif [ "$arch" = "arm64" ]; then asset=yt-dlp_linux_aarch64; \
-    else echo "unsupported architecture: $arch" >&2; exit 1; fi; \
+    case "$arch" in \
+      amd64) asset=yt-dlp_linux; sha256="${YT_DLP_SHA256_AMD64}" ;; \
+      arm64) asset=yt-dlp_linux_aarch64; sha256="${YT_DLP_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
     base="https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}"; \
     curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "$base/$asset" -o "/tmp/$asset"; \
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 "$base/SHA2-256SUMS" -o /tmp/SHA2-256SUMS; \
-    (cd /tmp && sha256sum -c --ignore-missing SHA2-256SUMS); \
+    printf '%s  %s\n' "$sha256" "/tmp/$asset" | sha256sum -c -; \
     install -D -m 0755 "/tmp/$asset" /usr/local/bin/yt-dlp; \
-    rm -f "/tmp/$asset" /tmp/SHA2-256SUMS
+    rm -f "/tmp/$asset"
 
 # YouTube now 403s the android_vr client yt-dlp used to reach for a muxed
 # (single-file, video+audio) format, and every other default client (web,
@@ -229,6 +233,8 @@ LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorep
 
 # Run from the package dir so Bun resolves this package's tsconfig / imports map.
 WORKDIR /app/packages/streambot
+ENV HOME=/tmp
+USER 1000:1000
 CMD ["bun", "src/index.ts"]
 
 FROM runtime AS voice-smoke
@@ -259,6 +265,7 @@ ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
 # node_modules/.vitest-cache. deps owns that tree as root, and this stage
 # runs as the deploy uid, so the cache directory has to exist for that user
 # or the first suite that writes it dies with EACCES.
+USER 0:0
 RUN mkdir -p /app/node_modules/.vitest-cache \
     && chown 1000:1000 /app/node_modules/.vitest-cache
 USER 1000:1000

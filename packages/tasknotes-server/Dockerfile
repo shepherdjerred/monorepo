@@ -106,6 +106,8 @@ LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorep
 # tasknotes-server serves on PORT (default 3000) with no external auth at boot.
 EXPOSE 3000
 
+ENV HOME=/tmp
+USER 1000:1000
 CMD ["bun", "packages/tasknotes-server/src/index.ts"]
 
 FROM runtime AS smoke

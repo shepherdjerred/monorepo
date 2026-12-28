@@ -56,21 +56,29 @@ export const GLOBAL_IMAGE_INPUTS = [
  */
 export const APT_SNAPSHOT = "ci/scripts/apt-snapshot.sh";
 
+export const MISE_LOCK_TOOL_INPUTS = [
+  ".mise.toml",
+  "mise.lock",
+  "ci/scripts/images/tools/fetch-mise-locked-tool.ts",
+] as const;
+
 /** Images whose only input outside their workspace closure is apt's archive. */
 export const APT_SNAPSHOT_PREFIXES: Readonly<
   Record<string, readonly string[]>
-> = Object.fromEntries(
-  [
-    "agents",
-    "browser",
-    "feeds",
-    "mail",
-    "media",
-    "storm-forum",
-    "streambot",
-    "woodpecker-config-extension",
-  ].map((target) => [target, [APT_SNAPSHOT]]),
-);
+> = {
+  ...Object.fromEntries(
+    [
+      "agents",
+      "browser",
+      "feeds",
+      "mail",
+      "storm-forum",
+      "streambot",
+      "woodpecker-config-extension",
+    ].map((target) => [target, [APT_SNAPSHOT]]),
+  ),
+  media: [APT_SNAPSHOT, ...MISE_LOCK_TOOL_INPUTS],
+};
 
 // These files shape every application solve. Application-only harness and
 // bin-link files stay separate from GLOBAL_IMAGE_INPUTS so editing them does

@@ -18,8 +18,19 @@
 
 import { z } from "zod";
 
-export const LOCK_PLATFORMS = ["linux-x64", "macos-arm64"] as const;
+export const LOCK_PLATFORMS = [
+  "linux-x64",
+  "linux-arm64",
+  "macos-arm64",
+] as const;
 export const RELOCK_COMMAND = `mise lock --platform ${LOCK_PLATFORMS.join(",")}`;
+export const UNCHECKSUMMED_BACKENDS = new Set([
+  "core:rust",
+  "core:dotnet",
+  "cargo:cargo-packager",
+]);
+
+const CHECKSUM_PATTERN = /^sha256:[a-f0-9]{64}$/u;
 
 const MISE_TOML_PATH = ".mise.toml";
 const MISE_LOCK_PATH = "mise.lock";
@@ -73,14 +84,86 @@ function platformKeys(entry: Record<string, unknown>): string[] {
     .map((key) => key.slice("platforms.".length));
 }
 
+const PlatformArtifactSchema = z
+  .object({
+    checksum: z.string().optional(),
+  })
+  .loose();
+
 /**
  * Lockfile coverage violations for parsed `.mise.toml` and `mise.lock`.
- * Every configured tool needs an entry bound to its requested version. An
- * entry that records artifacts must record them for every runner platform its
- * `os` option allows;
- * cargo, dotnet, and core:rust entries record only a version, which locked
- * mode accepts. Entries for tools no longer configured are stale.
+ * Every configured tool needs an entry bound to its requested version. Unless
+ * its backend is in `UNCHECKSUMMED_BACKENDS`, the entry must record artifacts
+ * with valid SHA-256 checksums for every runner platform its `os` option
+ * allows. Entries for tools no longer configured are stale.
  */
+function platformChecksumViolations(
+  name: string,
+  entry: z.infer<typeof LockEntrySchema>,
+  platforms: readonly string[],
+  required: readonly string[],
+): Violation[] {
+  const violations: Violation[] = [];
+  const missing = required.filter((platform) => !platforms.includes(platform));
+  if (missing.length > 0) {
+    violations.push({
+      file: MISE_LOCK_PATH,
+      message: `${name}@${entry.version} has no artifact for ${missing.join(", ")}`,
+    });
+  }
+  for (const platform of required) {
+    if (!platforms.includes(platform)) continue;
+    const parsed = PlatformArtifactSchema.safeParse(
+      entry[`platforms.${platform}`],
+    );
+    const checksum = parsed.success ? parsed.data.checksum : undefined;
+    if (checksum === undefined || !CHECKSUM_PATTERN.test(checksum)) {
+      violations.push({
+        file: MISE_LOCK_PATH,
+        message: `${name}@${entry.version} (${platform}) has missing or invalid checksum`,
+      });
+    }
+  }
+  return violations;
+}
+
+function toolEntryViolations(
+  name: string,
+  request: z.infer<typeof ToolRequestSchema>,
+  entries: readonly z.infer<typeof LockEntrySchema>[],
+): Violation[] {
+  const version = requestedVersion(request);
+  const entry = entries.find(
+    (candidate) =>
+      candidate.version === version ||
+      (candidate.specifiers ?? []).includes(version),
+  );
+  if (entry === undefined) {
+    return [
+      {
+        file: MISE_LOCK_PATH,
+        message: `${name} = "${version}" has no lock entry`,
+      },
+    ];
+  }
+  if (UNCHECKSUMMED_BACKENDS.has(entry.backend)) return [];
+  const platforms = platformKeys(entry);
+  if (platforms.length === 0) {
+    return [
+      {
+        file: MISE_LOCK_PATH,
+        message: `${name}@${entry.version} (${entry.backend}) has no platform artifacts`,
+      },
+    ];
+  }
+  return platformChecksumViolations(
+    name,
+    entry,
+    platforms,
+    requiredPlatforms(request),
+  );
+}
+
 export function lockViolations(
   miseToml: unknown,
   miseLock: unknown,
@@ -89,31 +172,9 @@ export function lockViolations(
   const lock = MiseLockSchema.parse(miseLock);
   const violations: Violation[] = [];
   for (const [name, request] of Object.entries(tools)) {
-    const version = requestedVersion(request);
-    const entries = lock.tools[name] ?? [];
-    const entry = entries.find(
-      (candidate) =>
-        candidate.version === version ||
-        (candidate.specifiers ?? []).includes(version),
+    violations.push(
+      ...toolEntryViolations(name, request, lock.tools[name] ?? []),
     );
-    if (entry === undefined) {
-      violations.push({
-        file: MISE_LOCK_PATH,
-        message: `${name} = "${version}" has no lock entry`,
-      });
-      continue;
-    }
-    const platforms = platformKeys(entry);
-    if (platforms.length === 0) continue;
-    const missing = requiredPlatforms(request).filter(
-      (platform) => !platforms.includes(platform),
-    );
-    if (missing.length > 0) {
-      violations.push({
-        file: MISE_LOCK_PATH,
-        message: `${name}@${entry.version} has no artifact for ${missing.join(", ")}`,
-      });
-    }
   }
   for (const name of Object.keys(lock.tools)) {
     if (!(name in tools)) {

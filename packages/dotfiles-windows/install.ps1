@@ -87,7 +87,23 @@ if ($toolkitCmd) {
 
 # fish_plugins pins the same commit, so `fisher update` keeps what this installs.
 $FISHER_COMMIT="8531fd88e71c97d1019307d2cfe808f6410ca179"
-Invoke-Native { & "$msys\usr\bin\fish.exe" -lc "type -q fisher; or begin; curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/$FISHER_COMMIT/functions/fisher.fish | source; end; fisher update" }
+$FISHER_SHA256="3400180d25fe069ccb792efff76f7560a1e2faac5fcae943ce54a0d62ce33c36"
+& "$msys\usr\bin\fish.exe" -lc 'type -q fisher'
+if ($LASTEXITCODE -ne 0) {
+    $fisherTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("fisher-" + [System.Guid]::NewGuid().ToString('N') + ".fish")
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/jorgebucaran/fisher/$FISHER_COMMIT/functions/fisher.fish" -OutFile $fisherTemp
+        $actualHash = (Get-FileHash -LiteralPath $fisherTemp -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualHash -ne $FISHER_SHA256) {
+            throw "Fisher bootstrap checksum mismatch: expected $FISHER_SHA256, got $actualHash"
+        }
+        $fisherPosix = (& "$msys\usr\bin\cygpath.exe" -u $fisherTemp).Trim()
+        Invoke-Native { & "$msys\usr\bin\fish.exe" -lc "source '$fisherPosix' && fisher install jorgebucaran/fisher@$FISHER_COMMIT" }
+    } finally {
+        Remove-Item -LiteralPath $fisherTemp -Force -ErrorAction SilentlyContinue
+    }
+}
+Invoke-Native { & "$msys\usr\bin\fish.exe" -lc 'fisher update' }
 
 # Inside WSL, packages/dotfiles/install.sh sets up the Linux side.
 $env:WSL_UTF8 = '1'

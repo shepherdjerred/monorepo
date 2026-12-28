@@ -49,23 +49,25 @@ describe("content digest", () => {
   });
 });
 
+const pin = (tag: string, hex: string) => `${tag}@sha256:${hex.repeat(64)}`;
+
 describe("ci image resolution", () => {
   const digest = "sha256:" + "b".repeat(64);
 
-  const catalog = JSON.stringify({
-    entries: [
-      { name: "aquasec/trivy", value: "0.72.0" },
-      { name: "semgrep/semgrep", value: "1.170.0" },
-      { name: "texlive/texlive", value: "TL2024-historic" },
-      { name: "grafana/tempo", value: "3.0.3" },
-      { name: "mikefarah/yq", value: "latest" },
-      { name: "pgsty/silo", value: "RELEASE" },
-      {
-        name: "plexinc/pms-docker",
-        value: `1.43.4.10903-e5521bd8c-amd64@sha256:${"c".repeat(64)}`,
-      },
-    ],
-  });
+  const validEntries = [
+    { name: "aquasec/trivy", value: pin("0.72.0", "1") },
+    { name: "semgrep/semgrep", value: pin("1.170.0", "2") },
+    { name: "texlive/texlive", value: pin("TL2024-historic", "3") },
+    { name: "grafana/tempo", value: pin("3.0.3", "4") },
+    { name: "mikefarah/yq", value: pin("4.54.3", "5") },
+    { name: "pgsty/silo", value: pin("RELEASE", "6") },
+    {
+      name: "plexinc/pms-docker",
+      value: pin("1.43.4.10903-e5521bd8c-amd64", "c"),
+    },
+  ];
+
+  const catalog = JSON.stringify({ entries: validEntries });
 
   function fetchFixture(path: string): string {
     return path.endsWith("catalog.json") ? catalog : digest;
@@ -88,8 +90,12 @@ describe("ci image resolution", () => {
     const images = await resolveCiImages("abc123", async (path) =>
       fetchFixture(path),
     );
-    expect(images.catalog["aquasec/trivy"]).toBe("aquasec/trivy:0.72.0");
-    expect(images.catalog["semgrep/semgrep"]).toBe("semgrep/semgrep:1.170.0");
+    expect(images.catalog["aquasec/trivy"]).toBe(
+      `aquasec/trivy:${pin("0.72.0", "1")}`,
+    );
+    expect(images.catalog["semgrep/semgrep"]).toBe(
+      `semgrep/semgrep:${pin("1.170.0", "2")}`,
+    );
   });
 
   /** A malformed digest would be interpolated straight into an image ref. */
@@ -110,5 +116,23 @@ describe("ci image resolution", () => {
           : digest,
       ),
     ).rejects.toThrow(/no entry named aquasec\/trivy/u);
+  });
+
+  test.each([
+    ["mutable version tag", "0.72.0"],
+    ["mutable latest tag", "latest"],
+    ["newline injection", `${pin("0.72.0", "1")}\nprivileged: true`],
+    ["shell injection", `0.72.0;rm -rf /@sha256:${"1".repeat(64)}`],
+  ])("rejects a catalog pin with %s", async (_label, badValue) => {
+    const poisonedCatalog = JSON.stringify({
+      entries: validEntries.map((entry) =>
+        entry.name === "aquasec/trivy" ? { ...entry, value: badValue } : entry,
+      ),
+    });
+    await expect(
+      resolveCiImages("abc123", async (path) =>
+        path.endsWith("catalog.json") ? poisonedCatalog : digest,
+      ),
+    ).rejects.toThrow(/invalid catalog image pin for aquasec\/trivy/u);
   });
 });

@@ -130,9 +130,7 @@ RUN --mount=type=secret,id=github-download-token,env=GITHUB_TOKEN,required=true 
     && 7zz i
 
 # uv/uvx for the python checks (ruff via uvx, pyright bootstraps a venv)
-# renovate: datasource=pypi depName=uv
-ARG UV_VERSION=0.13.13
-RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh
+COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /uvx /usr/local/bin/
 
 # The bun download cache is NOT baked into this image anymore. The old
 # bun-cache-warm stage added ~1 GiB compressed that re-pushed/re-pulled on

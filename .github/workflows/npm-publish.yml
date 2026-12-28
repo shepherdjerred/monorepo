@@ -57,7 +57,7 @@ jobs:
           ref: ${{ inputs.source_sha || inputs.source_ref || github.ref }}
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
 
@@ -67,6 +67,16 @@ jobs:
           node-version: 26.15.1
           registry-url: "https://registry.npmjs.org"
 
+      - name: Verify bundled npm CLI supports OIDC trusted publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm_version="$(npm --version)"
+          echo "Bundled npm version: ${npm_version}"
+          if [[ "$(printf '%s\n%s\n' "11.5.1" "${npm_version}" | sort -V | head -n1)" != "11.5.1" ]]; then
+            echo "ERROR: npm >= 11.5.1 is required for OIDC trusted publishing, got ${npm_version}" >&2
+            exit 1
+          fi
       - name: Resolve target package and options
         id: resolve
         shell: bash

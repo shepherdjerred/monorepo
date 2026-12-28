@@ -52,6 +52,7 @@ const IMAGE_REPOS = {
 } as const;
 
 const DIGEST_PATTERN = /^sha256:[\da-f]{64}$/u;
+const CATALOG_PIN_PATTERN = /^\w[\w.-]{0,127}@sha256:[\da-f]{64}$/u;
 
 export type CiImages = {
   /** Digest-pinned toolchain image, shared with developer machines. */
@@ -135,6 +136,9 @@ function catalogVersion(catalog: string, name: string): string {
   );
   if (entry === undefined || entry.value.length === 0) {
     throw new Error(`version catalog has no entry named ${name}`);
+  }
+  if (!CATALOG_PIN_PATTERN.test(entry.value)) {
+    throw new Error(`invalid catalog image pin for ${name}: ${entry.value}`);
   }
   return entry.value;
 }

@@ -2,11 +2,12 @@ import { describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
+import { fileURLToPath } from "node:url";
 import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/config.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 import { renderBakeConfig } from "./bake/config.ts";
 
-const repoRoot = new URL("../../..", import.meta.url).pathname;
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 async function read(path: string): Promise<string> {
   return Bun.file(`${repoRoot}/${path}`).text();
@@ -60,12 +61,10 @@ describe("application image inputs", () => {
       expect(dockerfile).toContain(
         "# renovate: datasource=github-releases depName=yt-dlp/yt-dlp",
       );
-      expect(dockerfile).toContain('"$base/SHA2-256SUMS"');
-      expect(dockerfile).toContain(
-        "sha256sum -c --ignore-missing SHA2-256SUMS",
-      );
-      expect(dockerfile).not.toContain("ARG YT_DLP_AMD64_SHA256");
-      expect(dockerfile).not.toContain("ARG YT_DLP_ARM64_SHA256");
+      expect(dockerfile).toMatch(/^ARG YT_DLP_SHA256_AMD64=[a-f0-9]{64}$/m);
+      expect(dockerfile).toMatch(/^ARG YT_DLP_SHA256_ARM64=[a-f0-9]{64}$/m);
+      expect(dockerfile).toContain("sha256sum -c -");
+      expect(dockerfile).not.toContain("SHA2-256SUMS");
       expect(dockerfile).not.toContain("releases/latest/download");
     }
     expect(new Set(versions).size).toBe(1);
@@ -75,10 +74,9 @@ describe("application image inputs", () => {
   test("pins uv instead of resolving the newest package during a build", async () => {
     const dockerfile = await read("packages/discord-plays-pokemon/Dockerfile");
     expect(dockerfile).toMatch(
-      /# renovate: datasource=pypi depName=uv\nARG UV_VERSION=\d+\.\d+\.\d+/,
+      /^COPY --from=ghcr\.io\/astral-sh\/uv:\d+\.\d+\.\d+@sha256:[a-f0-9]{64} \/uv \/uvx \/usr\/local\/bin\/$/m,
     );
-    expect(dockerfile).toContain('"uv==${UV_VERSION}"');
-    expect(dockerfile).not.toContain("--no-cache-dir uv \\");
+    expect(dockerfile).not.toContain("pip3 install");
   });
 
   test("loads from its one copied file and rejects a stale Scout contract", async () => {
