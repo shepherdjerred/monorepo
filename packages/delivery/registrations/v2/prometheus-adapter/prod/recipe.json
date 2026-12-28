@@ -1,5 +1,5 @@
 {
-  "id": "prometheus-adapter/prod/3",
+  "id": "prometheus-adapter/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "prometheus"
       },
       "source": {
-        "repoURL": "https://prometheus-community.github.io/helm-charts",
+        "repoURL": "ghcr.io/prometheus-community/charts",
         "chart": "prometheus-adapter"
       },
       "syncOptions": ["CreateNamespace=true"],
@@ -27,7 +27,12 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:prometheus-adapter",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "image.tag": {
+        "component": "image:prometheus-adapter",
+        "format": "tag-digest"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

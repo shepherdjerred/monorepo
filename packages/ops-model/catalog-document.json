@@ -1633,6 +1633,22 @@
         {
           "name": "chart:argocd-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:dex",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:argocd",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:redis_exporter",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:redis",
+          "producer": "acquisition"
         }
       ],
       "appProjects": ["cluster", "workloads"],
@@ -1950,6 +1966,14 @@
         {
           "name": "chart:prometheus-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:kube-state-metrics",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:node-exporter",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -1979,6 +2003,10 @@
         {
           "name": "chart:prometheus-adapter",
           "producer": "acquisition"
+        },
+        {
+          "name": "image:prometheus-adapter",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2005,6 +2033,10 @@
       "components": [
         {
           "name": "chart:prometheus-blackbox-exporter",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:blackbox-exporter",
           "producer": "acquisition"
         }
       ],
@@ -2083,6 +2115,30 @@
         {
           "name": "chart:loki-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:nginx-unprivileged",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:loki",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:loki-canary",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:memcached",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:memcached-exporter",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:k8s-sidecar",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2116,6 +2172,10 @@
         {
           "name": "chart:tempo-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:tempo",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2149,6 +2209,10 @@
         {
           "name": "chart:pyroscope-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:pyroscope",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2177,6 +2241,10 @@
       "components": [
         {
           "name": "chart:alloy",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:alloy",
           "producer": "acquisition"
         }
       ],
@@ -2209,6 +2277,10 @@
         {
           "name": "chart:alloy-gateway-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:alloy",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2237,6 +2309,10 @@
       "components": [
         {
           "name": "chart:promtail",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:promtail",
           "producer": "acquisition"
         }
       ],
@@ -2381,6 +2457,10 @@
         {
           "name": "chart:kueue-queues",
           "producer": "first-party"
+        },
+        {
+          "name": "image:kueue",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2447,6 +2527,34 @@
             "component": "image:zfs-driver",
             "mode": "pinned"
           }
+        },
+        {
+          "name": "image:linux-utils",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:provisioner-localpv",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:csi-provisioner",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:csi-resizer",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:snapshot-controller",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:csi-snapshotter",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:csi-node-driver-registrar",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2487,6 +2595,10 @@
         {
           "name": "chart:seaweedfs-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:seaweedfs",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2541,6 +2653,10 @@
         {
           "name": "chart:velero-schedules",
           "producer": "first-party"
+        },
+        {
+          "name": "image:velero",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2570,6 +2686,14 @@
       "components": [
         {
           "name": "chart:postgres-operator",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:spilo-18",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:postgres-operator",
           "producer": "acquisition"
         }
       ],
@@ -2602,6 +2726,14 @@
         {
           "name": "chart:tailscale-companion",
           "producer": "first-party"
+        },
+        {
+          "name": "image:k8s-operator",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:tailscale",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2696,6 +2828,26 @@
         {
           "name": "chart:cert-manager",
           "producer": "acquisition"
+        },
+        {
+          "name": "image:cert-manager-acmesolver",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:cert-manager-cainjector",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:cert-manager-controller",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:cert-manager-startupapicheck",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:cert-manager-webhook",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2722,6 +2874,10 @@
       "components": [
         {
           "name": "chart:trust-manager",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:trust-manager",
           "producer": "acquisition"
         }
       ],
@@ -2788,6 +2944,10 @@
         {
           "name": "chart:connect",
           "producer": "acquisition"
+        },
+        {
+          "name": "image:onepassword-operator",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2814,6 +2974,10 @@
       "components": [
         {
           "name": "chart:intel-device-plugins-operator",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:intel-deviceplugin-operator",
           "producer": "acquisition"
         }
       ],
@@ -2842,6 +3006,10 @@
         {
           "name": "chart:intel-device-plugins-gpu",
           "producer": "acquisition"
+        },
+        {
+          "name": "image:intel-gpu-plugin",
+          "producer": "acquisition"
         }
       ],
       "ops": {
@@ -2868,6 +3036,10 @@
       "components": [
         {
           "name": "chart:node-feature-discovery",
+          "producer": "acquisition"
+        },
+        {
+          "name": "image:node-feature-discovery",
           "producer": "acquisition"
         }
       ],
@@ -3706,7 +3878,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "mc-router/prod/3",
+      "recipeRevisionId": "mc-router/prod/4",
       "configurationRevisionId": "mc-router/prod/1"
     },
     {
@@ -3967,8 +4139,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "argocd/prod/4",
-      "configurationRevisionId": "argocd/prod/46"
+      "recipeRevisionId": "argocd/prod/5",
+      "configurationRevisionId": "argocd/prod/47"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4138,8 +4310,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "prometheus/prod/5",
-      "configurationRevisionId": "prometheus/prod/25"
+      "recipeRevisionId": "prometheus/prod/6",
+      "configurationRevisionId": "prometheus/prod/26"
     },
     {
       "id": "prometheus-adapter/prod",
@@ -4147,8 +4319,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "prometheus-adapter/prod/3",
-      "configurationRevisionId": "prometheus-adapter/prod/4"
+      "recipeRevisionId": "prometheus-adapter/prod/4",
+      "configurationRevisionId": "prometheus-adapter/prod/5"
     },
     {
       "id": "blackbox-exporter/prod",
@@ -4156,8 +4328,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "blackbox-exporter/prod/3",
-      "configurationRevisionId": "blackbox-exporter/prod/4"
+      "recipeRevisionId": "blackbox-exporter/prod/4",
+      "configurationRevisionId": "blackbox-exporter/prod/5"
     },
     {
       "id": "service-probes/prod",
@@ -4183,8 +4355,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "loki/prod/5",
-      "configurationRevisionId": "loki/prod/6"
+      "recipeRevisionId": "loki/prod/6",
+      "configurationRevisionId": "loki/prod/7"
     },
     {
       "id": "tempo/prod",
@@ -4192,7 +4364,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "tempo/prod/8",
+      "recipeRevisionId": "tempo/prod/9",
       "configurationRevisionId": "tempo/prod/9"
     },
     {
@@ -4201,8 +4373,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "pyroscope/prod/5",
-      "configurationRevisionId": "pyroscope/prod/4"
+      "recipeRevisionId": "pyroscope/prod/6",
+      "configurationRevisionId": "pyroscope/prod/5"
     },
     {
       "id": "alloy/prod",
@@ -4210,8 +4382,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "alloy/prod/3",
-      "configurationRevisionId": "alloy/prod/4"
+      "recipeRevisionId": "alloy/prod/4",
+      "configurationRevisionId": "alloy/prod/5"
     },
     {
       "id": "alloy-gateway/prod",
@@ -4219,8 +4391,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "alloy-gateway/prod/4",
-      "configurationRevisionId": "alloy-gateway/prod/9"
+      "recipeRevisionId": "alloy-gateway/prod/5",
+      "configurationRevisionId": "alloy-gateway/prod/10"
     },
     {
       "id": "promtail/prod",
@@ -4228,8 +4400,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "promtail/prod/3",
-      "configurationRevisionId": "promtail/prod/4"
+      "recipeRevisionId": "promtail/prod/4",
+      "configurationRevisionId": "promtail/prod/5"
     },
     {
       "id": "woodpecker/prod",
@@ -4255,8 +4427,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "openebs/prod/3",
-      "configurationRevisionId": "openebs/prod/4"
+      "recipeRevisionId": "openebs/prod/4",
+      "configurationRevisionId": "openebs/prod/5"
     },
     {
       "id": "seaweedfs/prod",
@@ -4264,8 +4436,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "seaweedfs/prod/4",
-      "configurationRevisionId": "seaweedfs/prod/9"
+      "recipeRevisionId": "seaweedfs/prod/5",
+      "configurationRevisionId": "seaweedfs/prod/10"
     },
     {
       "id": "velero/prod",
@@ -4273,8 +4445,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "velero/prod/4",
-      "configurationRevisionId": "velero/prod/10"
+      "recipeRevisionId": "velero/prod/5",
+      "configurationRevisionId": "velero/prod/11"
     },
     {
       "id": "postgres-operator/prod",
@@ -4282,8 +4454,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "postgres-operator/prod/3",
-      "configurationRevisionId": "postgres-operator/prod/4"
+      "recipeRevisionId": "postgres-operator/prod/4",
+      "configurationRevisionId": "postgres-operator/prod/5"
     },
     {
       "id": "tailscale/prod",
@@ -4291,8 +4463,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "tailscale/prod/4",
-      "configurationRevisionId": "tailscale/prod/3"
+      "recipeRevisionId": "tailscale/prod/5",
+      "configurationRevisionId": "tailscale/prod/4"
     },
     {
       "id": "cloudflare-tunnel/prod",
@@ -4318,8 +4490,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "cert-manager/prod/3",
-      "configurationRevisionId": "cert-manager/prod/5"
+      "recipeRevisionId": "cert-manager/prod/4",
+      "configurationRevisionId": "cert-manager/prod/6"
     },
     {
       "id": "cluster-trust-manager/prod",
@@ -4327,8 +4499,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "cluster-trust-manager/prod/4",
-      "configurationRevisionId": "cluster-trust-manager/prod/3"
+      "recipeRevisionId": "cluster-trust-manager/prod/5",
+      "configurationRevisionId": "cluster-trust-manager/prod/4"
     },
     {
       "id": "kueue/prod",
@@ -4336,8 +4508,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "kueue/prod/4",
-      "configurationRevisionId": "kueue/prod/5"
+      "recipeRevisionId": "kueue/prod/5",
+      "configurationRevisionId": "kueue/prod/6"
     },
     {
       "id": "1password/prod",
@@ -4345,8 +4517,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "1password/prod/3",
-      "configurationRevisionId": "1password/prod/4"
+      "recipeRevisionId": "1password/prod/4",
+      "configurationRevisionId": "1password/prod/5"
     },
     {
       "id": "intel-device-plugin-operator/prod",
@@ -4354,8 +4526,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "intel-device-plugin-operator/prod/3",
-      "configurationRevisionId": "intel-device-plugin-operator/prod/3"
+      "recipeRevisionId": "intel-device-plugin-operator/prod/4",
+      "configurationRevisionId": "intel-device-plugin-operator/prod/4"
     },
     {
       "id": "intel-gpu-device-plugin/prod",
@@ -4363,8 +4535,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "intel-gpu-device-plugin/prod/4",
-      "configurationRevisionId": "intel-gpu-device-plugin/prod/3"
+      "recipeRevisionId": "intel-gpu-device-plugin/prod/5",
+      "configurationRevisionId": "intel-gpu-device-plugin/prod/4"
     },
     {
       "id": "nfd/prod",
@@ -4372,8 +4544,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "nfd/prod/3",
-      "configurationRevisionId": "nfd/prod/3"
+      "recipeRevisionId": "nfd/prod/4",
+      "configurationRevisionId": "nfd/prod/4"
     },
     {
       "id": "charts/prod",

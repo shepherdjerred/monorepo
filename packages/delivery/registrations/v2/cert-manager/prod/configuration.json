@@ -1,7 +1,7 @@
 {
-  "id": "cert-manager/prod/5",
+  "id": "cert-manager/prod/6",
   "content": {
-    "helm.valuesObject": "{\"cainjector\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"128Mi\"}}},\"installCRDs\":true,\"prometheus\":{\"enabled\":true,\"servicemonitor\":{\"enabled\":true,\"labels\":{\"release\":\"prometheus\"}}},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"startupapicheck\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"32Mi\"}}},\"webhook\":{\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}}}}"
+    "helm.valuesObject": "{\"acmesolver\":{\"image\":{\"tag\":\"v1.21.4\"}},\"cainjector\":{\"image\":{\"tag\":\"v1.21.4\"},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"128Mi\"}}},\"image\":{\"tag\":\"v1.21.4\"},\"installCRDs\":true,\"prometheus\":{\"enabled\":true,\"servicemonitor\":{\"enabled\":true,\"labels\":{\"release\":\"prometheus\"}}},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"startupapicheck\":{\"image\":{\"tag\":\"v1.21.4\"},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"32Mi\"}}},\"webhook\":{\"image\":{\"tag\":\"v1.21.4\"},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}}}}"
   },
   "forwardOnly": []
 }

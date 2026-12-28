@@ -4,5 +4,3 @@ checks:
     - "unset-cpu-requirements"
     # not useful - most containers don't set explicit memory limits
     - "unset-memory-requirements"
-    # versions are pinned by versions.ts
-    - "latest-tag"

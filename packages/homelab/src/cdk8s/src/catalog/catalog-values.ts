@@ -45,9 +45,17 @@ export function artifactParameter(
   const format: ArtifactParameterFormat =
     value?.startsWith(SELECTED_DIGEST_TEMPLATE) === true
       ? "selected-digest"
-      : path === "tag" || path.endsWith(".tag")
-        ? "tag-digest"
-        : "reference";
+      : path === "digest" ||
+          path === "sha" ||
+          path.endsWith(".digest") ||
+          path.endsWith(".sha")
+        ? "digest"
+        : path === "tag" ||
+            path === "version" ||
+            path.endsWith(".tag") ||
+            path.endsWith(".version")
+          ? "tag-digest"
+          : "reference";
   return { component, format };
 }
 

@@ -1,5 +1,5 @@
 {
-  "id": "intel-device-plugin-operator/prod/3",
-  "content": {},
+  "id": "intel-device-plugin-operator/prod/4",
+  "content": { "helm.valuesObject": "{\"manager\":{\"image\":{}}}" },
   "forwardOnly": []
 }

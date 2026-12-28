@@ -1,5 +1,5 @@
 {
-  "id": "cert-manager/prod/3",
+  "id": "cert-manager/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "cert-manager"
       },
       "source": {
-        "repoURL": "https://charts.jetstack.io",
+        "repoURL": "quay.io/jetstack/charts",
         "chart": "cert-manager"
       },
       "syncOptions": ["CreateNamespace=true"],
@@ -27,7 +27,28 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:cert-manager",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "acmesolver.image.digest": {
+        "component": "image:cert-manager-acmesolver",
+        "format": "digest"
+      },
+      "cainjector.image.digest": {
+        "component": "image:cert-manager-cainjector",
+        "format": "digest"
+      },
+      "image.digest": {
+        "component": "image:cert-manager-controller",
+        "format": "digest"
+      },
+      "startupapicheck.image.digest": {
+        "component": "image:cert-manager-startupapicheck",
+        "format": "digest"
+      },
+      "webhook.image.digest": {
+        "component": "image:cert-manager-webhook",
+        "format": "digest"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

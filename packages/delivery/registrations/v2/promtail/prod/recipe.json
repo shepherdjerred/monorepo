@@ -1,5 +1,5 @@
 {
-  "id": "promtail/prod/3",
+  "id": "promtail/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "promtail"
       },
       "source": {
-        "repoURL": "https://grafana.github.io/helm-charts",
+        "repoURL": "ghcr.io/grafana/helm-charts",
         "chart": "promtail"
       },
       "syncOptions": ["CreateNamespace=true"],
@@ -27,7 +27,9 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:promtail",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "image.tag": { "component": "image:promtail", "format": "tag-digest" }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

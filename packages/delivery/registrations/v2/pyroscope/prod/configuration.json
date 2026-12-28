@@ -1,7 +1,7 @@
 {
-  "id": "pyroscope/prod/4",
+  "id": "pyroscope/prod/5",
   "content": {
-    "helm.valuesObject": "{\"alloy\":{\"enabled\":false},\"pyroscope\":{\"extraArgs\":{\"log.level\":\"info\"},\"persistence\":{\"enabled\":true,\"size\":\"32Gi\",\"storageClassName\":\"zfs-ssd\"},\"resources\":{\"requests\":{\"cpu\":\"50m\",\"memory\":\"320Mi\"}}}}"
+    "helm.valuesObject": "{\"alloy\":{\"enabled\":false},\"pyroscope\":{\"extraArgs\":{\"log.level\":\"info\"},\"image\":{},\"persistence\":{\"enabled\":true,\"size\":\"32Gi\",\"storageClassName\":\"zfs-ssd\"},\"resources\":{\"requests\":{\"cpu\":\"50m\",\"memory\":\"320Mi\"}}}}"
   },
   "forwardOnly": []
 }

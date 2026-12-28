@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { Namespace } from "cdk8s-plus-31";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import {
   dnsEgressRule,
@@ -11,6 +10,10 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import {
+  catalogPin,
+  chartRevision,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // Grafana Alloy River config: eBPF-sample every pod on the local node kernel-side
 // and push profiles to Pyroscope. No application instrumentation — works for the
@@ -117,6 +120,9 @@ export function createAlloyApp(chart: Chart) {
   createAlloyNetworkPolicy(chart);
 
   const alloyValues: HelmValuesForChart<"alloy"> = {
+    image: {
+      tag: catalogPin("grafana/alloy"),
+    },
     controller: {
       type: "daemonset",
       // eBPF reads host PIDs from /proc; share the host PID namespace.
@@ -179,8 +185,8 @@ export function createAlloyApp(chart: Chart) {
     namespace: "alloy",
     chart: "alloy",
     // https://github.com/grafana/alloy/tree/main/operations/helm/charts/alloy
-    repoUrl: "https://grafana.github.io/helm-charts",
-    targetRevision: versions.alloy,
+    repoUrl: "ghcr.io/grafana/helm-charts",
+    targetRevision: chartRevision("alloy"),
     valuesObject: alloyValues,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },

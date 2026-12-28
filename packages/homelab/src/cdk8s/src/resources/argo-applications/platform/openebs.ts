@@ -11,6 +11,7 @@ import {
   kubernetesApiEgressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { catalogPin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createOpenEBSNamespace(chart: Chart): void {
   new Namespace(chart, `openebs-namespace`, {
@@ -73,6 +74,11 @@ export function createOpenEBSApp(chart: Chart) {
         },
       },
       zfsNode: {
+        driverRegistrar: {
+          image: {
+            tag: catalogPin("sig-storage/csi-node-driver-registrar"),
+          },
+        },
         encrKeysDir: "/var",
         // The CSI node plugin must run on liskov to provision/mount the
         // CI cache volumes on its local ZFS pool.
@@ -87,6 +93,26 @@ export function createOpenEBSApp(chart: Chart) {
         },
       },
       zfsController: {
+        resizer: {
+          image: {
+            tag: catalogPin("sig-storage/csi-resizer"),
+          },
+        },
+        snapshotter: {
+          image: {
+            tag: catalogPin("sig-storage/csi-snapshotter"),
+          },
+        },
+        snapshotController: {
+          image: {
+            tag: catalogPin("sig-storage/snapshot-controller"),
+          },
+        },
+        provisioner: {
+          image: {
+            tag: catalogPin("sig-storage/csi-provisioner"),
+          },
+        },
         // Each controller container's measured p95 working set is 31-53Mi
         // (7d, 2026-10-31).
         resources: {
@@ -111,7 +137,23 @@ export function createOpenEBSApp(chart: Chart) {
     chart: "openebs",
     repoUrl: "https://openebs.github.io/openebs",
     targetRevision: versions.openebs,
-    valuesObject: openEBSValues,
+    // `localpv-provisioner.{localpv,helperPod}.image.tag` are valid subchart
+    // values omitted from the generated OpenEBS type.
+    uncheckedValuesObject: {
+      ...openEBSValues,
+      "localpv-provisioner": {
+        localpv: {
+          image: {
+            tag: catalogPin("openebs/provisioner-localpv"),
+          },
+        },
+        helperPod: {
+          image: {
+            tag: catalogPin("openebs/linux-utils"),
+          },
+        },
+      },
+    },
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],

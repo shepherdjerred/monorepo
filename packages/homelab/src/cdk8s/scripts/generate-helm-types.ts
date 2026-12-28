@@ -370,7 +370,10 @@ async function generateChartTypes(chart: ChartInfo, outputDir: string) {
     values: HelmValue;
     schema: JSONSchemaProperty | null;
     yamlComments: Map<string, string>;
-  } = await fetchHelmChart(chart);
+  } = await fetchHelmChart(
+    chart,
+    chart.digest === undefined ? undefined : { expectedDigest: chart.digest },
+  );
   const { values: helmValues, schema, yamlComments } = chartData;
 
   // Debug logging for main script

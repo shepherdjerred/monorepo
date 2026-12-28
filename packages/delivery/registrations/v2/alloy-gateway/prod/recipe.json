@@ -1,5 +1,5 @@
 {
-  "id": "alloy-gateway/prod/4",
+  "id": "alloy-gateway/prod/5",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -89,7 +89,7 @@
               "namespace": "alloy-gateway"
             },
             "source": {
-              "repoURL": "https://grafana.github.io/helm-charts",
+              "repoURL": "ghcr.io/grafana/helm-charts",
               "chart": "alloy"
             },
             "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"],
@@ -98,7 +98,9 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:alloy",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "image.tag": { "component": "image:alloy", "format": "tag-digest" }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {

@@ -379,6 +379,20 @@
       },
       "reason": "Requirement: mount one 1Password-backed LLM gateway key per workload via llmWorkloadKeyEnvVars. Reuse: imports @shepherdjerred/llm-policy directly rather than duplicating workload names or blocked-key rules in cdk8s. Deleted in exchange: net sourceLines (-163), transitivePairs (-19), and edgesPerModule (-0.02) dropped by simplifying llm-provider-credentials; existing shared LLM_GATEWAY_API_KEY mounts cannot be deleted yet because workloads migrate one manifest at a time after live key reconciliation."
     },
+    "packages/homelab/src/helm-types": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3028,
+        "modules": 17,
+        "transitivePairs": 46,
+        "edgesPerModule": 1.65,
+        "exports": 65,
+        "entryPoints": 1,
+        "versionedIds": 0,
+        "workspaceDeps": 2
+      },
+      "reason": "Requirement: fail-closed SHA-256 verification of HTTPS-only Helm chart archives during Helm type generation (Wave 4a supply-chain hardening). Existing module: chart-fetcher.ts is the existing Helm chart fetcher in the standalone @shepherdjerred/helm-types package; scripts/lib/ci/delivery-upstream-artifacts.ts handles CI mirror pulls and cannot be imported into the published helm-types package. Deleted in exchange: nothing is deleted because chart-fetcher.ts previously fetched HTTPS chart tarballs without checksum verification; this adds the missing integrity boundary and unit tests."
+    },
     "packages/incidents": {
       "mode": "growing",
       "baseline": {

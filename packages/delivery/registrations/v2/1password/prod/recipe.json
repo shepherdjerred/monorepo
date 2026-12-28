@@ -1,5 +1,5 @@
 {
-  "id": "1password/prod/3",
+  "id": "1password/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -27,7 +27,12 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:connect",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "operator.version": {
+        "component": "image:onepassword-operator",
+        "format": "tag-digest"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

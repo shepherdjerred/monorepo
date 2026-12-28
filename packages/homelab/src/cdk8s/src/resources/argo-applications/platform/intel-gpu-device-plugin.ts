@@ -2,8 +2,12 @@ import type { Chart } from "cdk8s";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { catalogPin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 export function createIntelGpuDevicePluginApp(chart: Chart) {
   const intelGpuValues: HelmValuesForChart<"intel-device-plugins-gpu"> = {
+    image: {
+      tag: catalogPin("intel/intel-gpu-plugin"),
+    },
     sharedDevNum: 10,
     nodeFeatureRule: true,
   };

@@ -8,6 +8,7 @@ export type ChartInfo = {
   version: string;
   chartName: string;
   oci?: boolean;
+  digest?: string;
 };
 
 function bareVersion(value: string): string {
@@ -44,6 +45,7 @@ export async function parseChartInfoFromVersions(
         version: bareVersion(entry.value),
         chartName: entry.management.packageName ?? entry.name,
         ...(oci ? { oci: true } : {}),
+        ...(entry.digest === undefined ? {} : { digest: entry.digest }),
       };
     });
 }
