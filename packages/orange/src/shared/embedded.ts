@@ -6,3 +6,9 @@ export type EmbeddedQuery = {
   readonly input: Readonly<Record<string, string | number>>;
   readonly data: unknown;
 };
+
+/** Full embedded payload written into `#orange-data` for SSR hydration. */
+export type EmbeddedPayload = {
+  readonly renderedAt: number;
+  readonly queries: readonly EmbeddedQuery[];
+};

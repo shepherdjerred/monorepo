@@ -67,3 +67,46 @@ test("a note is written beside the name it is about", async ({
     page.getByRole("button", { name: /kernel dev/u }).first(),
   ).toBeVisible();
 });
+
+test("SSR renders feed and thread content with JavaScript disabled", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    const homeResponse = await page.goto("/");
+    expect(homeResponse?.status()).toBe(200);
+    expect(homeResponse?.headers()["cache-control"]).toContain(
+      "public, max-age=15",
+    );
+    expect(homeResponse?.headers()["vary"]).toContain("Cookie");
+    await expect(page.locator("[data-story-id]").first()).toBeVisible();
+
+    const itemResponse = await page.goto(STORY_PATH);
+    expect(itemResponse?.status()).toBe(200);
+    await expect(page.locator("h1.hn-item-title")).toBeVisible();
+    await expect(page.locator('[id^="c-"]').first()).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("SSR pages hydrate with zero console errors or hydration warnings", async ({
+  page,
+}) => {
+  const issues: string[] = [];
+  page.on("pageerror", (error) => {
+    issues.push(`pageerror: ${error.message}`);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || /hydrat/iu.test(msg.text())) {
+      issues.push(`${msg.type()}: ${msg.text()}`);
+    }
+  });
+
+  for (const path of ["/", "/chrono", STORY_PATH]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(issues).toEqual([]);
+});

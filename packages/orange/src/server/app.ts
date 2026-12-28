@@ -202,12 +202,40 @@ function createPublicApp(
           return { html, cacheControl: "no-cache", cookies: [] };
         }
         const caller = appRouter.createCaller(context);
+        const embedded = await embedData({
+          html,
+          caller,
+          url: new URL(c.req.url),
+          deadline,
+          onSsrError: (ssrError) => {
+            logSurfaceError(deps.reportError, {
+              surface: "public",
+              method: c.req.method,
+              reqPath: c.req.path,
+              error: ssrError,
+            });
+          },
+        });
+        const cookies = headers.getSetCookie();
+        const hasSessionCookie =
+          getCookie(c, SESSION_COOKIE_NAME) !== undefined;
+        const canPublicCache =
+          embedded.didSsr &&
+          context.viewer === null &&
+          !hasSessionCookie &&
+          cookies.length === 0;
         return {
-          html: await embedData(html, caller, new URL(c.req.url), deadline),
-          // `no-store` would also stop the browser's instant "back".
-          cacheControl:
-            context.viewer === null ? "no-cache" : "private, no-cache",
-          cookies: headers.getSetCookie(),
+          html: embedded.html,
+          // Anonymous SSR pages can be cached briefly at the edge/browser;
+          // signed-in pages stay private (`no-cache`, not `no-store`, so
+          // browser back/forward cache still works).
+          cacheControl: canPublicCache
+            ? "public, max-age=15, stale-while-revalidate=60"
+            : context.viewer === null
+              ? "no-cache"
+              : "private, no-cache",
+          vary: "Cookie",
+          cookies,
         };
       } catch (error) {
         // The page still works, and asks for its data itself.

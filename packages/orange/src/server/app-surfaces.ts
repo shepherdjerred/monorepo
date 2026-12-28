@@ -54,6 +54,7 @@ type PageRenderer = (
 ) => Promise<{
   readonly html: string;
   readonly cacheControl: string;
+  readonly vary?: string | undefined;
   readonly cookies: readonly string[];
 }>;
 
@@ -206,6 +207,7 @@ export function mountStaticAndSpaRoutes(
     );
     const page = await options.renderPage(c, html);
     c.header("Cache-Control", page.cacheControl);
+    if (page.vary !== undefined) c.header("Vary", page.vary);
     for (const cookie of page.cookies) {
       c.header("Set-Cookie", cookie, { append: true });
     }

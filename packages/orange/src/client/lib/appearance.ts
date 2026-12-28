@@ -44,12 +44,20 @@ function readStored(): Appearance {
   }
 }
 
+const DEFAULT_APPEARANCE: Appearance = pickAppearance(
+  DEFAULT_ACCOUNT_PREFERENCES,
+);
+
 // Kept outside storage so a choice still applies when storage is blocked.
 let current = readStored();
 const listeners = new Set<() => void>();
 
 export function getAppearance(): Appearance {
   return current;
+}
+
+export function getDefaultAppearance(): Appearance {
+  return DEFAULT_APPEARANCE;
 }
 
 export function subscribeAppearance(onChange: () => void): () => void {

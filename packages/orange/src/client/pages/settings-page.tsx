@@ -11,6 +11,7 @@ import type {
 import {
   applyAppearance,
   getAppearance,
+  getDefaultAppearance,
   subscribeAppearance,
   type Appearance,
 } from "@shepherdjerred/orange/client/lib/appearance.ts";
@@ -38,7 +39,11 @@ export default function SettingsPage(props: { readonly viewer: ViewerState }) {
     trpc.auth.listSessions.queryOptions(undefined, { enabled: authenticated }),
   );
 
-  const appearance = useSyncExternalStore(subscribeAppearance, getAppearance);
+  const appearance = useSyncExternalStore(
+    subscribeAppearance,
+    getAppearance,
+    getDefaultAppearance,
+  );
   const updatePrefs = useMutation(
     trpc.library.updatePreferences.mutationOptions({
       // One at a time, so two quick changes cannot overwrite each other.

@@ -1,5 +1,6 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { EMBEDDED_DATA_ID } from "@shepherdjerred/orange/shared/embedded.ts";
+import { setSsrClock } from "./time.ts";
 
 /** The key tRPC gives a query. It leaves out an empty input. */
 function trpcQueryKey(path: string, input: object, type: string): QueryKey {
@@ -26,14 +27,34 @@ function storeAnswer(queryClient: QueryClient, query: unknown): void {
   queryClient.setQueryData(trpcQueryKey(path, input, "query"), data);
 }
 
+/** Seeds a QueryClient with server-loaded query answers (used in SSR & client). */
+export function seedEmbeddedQueries(
+  queryClient: QueryClient,
+  queries: readonly unknown[],
+): void {
+  for (const query of queries) storeAnswer(queryClient, query);
+}
+
 /**
  * Stores the answers in the page's HTML as if the browser had asked for them,
- * so the first render already has its list.
+ * so the first render already has its list. Also pins the relative-time clock
+ * to the server's `renderedAt` timestamp during hydration.
  */
 export function readEmbeddedData(queryClient: QueryClient): void {
   const text = document.querySelector(`#${EMBEDDED_DATA_ID}`)?.textContent;
   if (text === undefined) return;
-  const queries: unknown = JSON.parse(text);
-  if (!Array.isArray(queries)) return;
-  for (const query of queries) storeAnswer(queryClient, query);
+  const parsed: unknown = JSON.parse(text);
+  if (Array.isArray(parsed)) {
+    seedEmbeddedQueries(queryClient, parsed);
+    return;
+  }
+  if (typeof parsed !== "object" || parsed === null) return;
+  const renderedAt: unknown = Reflect.get(parsed, "renderedAt");
+  if (typeof renderedAt === "number" && Number.isFinite(renderedAt)) {
+    setSsrClock(renderedAt);
+  }
+  const queries: unknown = Reflect.get(parsed, "queries");
+  if (Array.isArray(queries)) {
+    seedEmbeddedQueries(queryClient, queries);
+  }
 }

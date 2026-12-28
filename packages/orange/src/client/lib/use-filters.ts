@@ -12,6 +12,7 @@ import { trackOrangeEvent } from "./analytics.ts";
 import {
   applyLocalFilters,
   evaluateStoryFilters,
+  getServerLocalFilters,
   readLocalFilters,
   subscribeLocalFilters,
   writeLocalFilters,
@@ -31,7 +32,11 @@ export function useFilters(viewer: ViewerState | undefined) {
   const query = useQuery(
     trpc.categories.list.queryOptions(undefined, { staleTime: 60_000 }),
   );
-  const local = useSyncExternalStore(subscribeLocalFilters, readLocalFilters);
+  const local = useSyncExternalStore(
+    subscribeLocalFilters,
+    readLocalFilters,
+    getServerLocalFilters,
+  );
   const setPrefs = useMutation(
     trpc.categories.setPrefs.mutationOptions({
       onMutate: async ({ prefs }) => {

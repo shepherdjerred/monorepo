@@ -4,6 +4,7 @@ import {
   createRoute,
   createRouter,
   Link,
+  type RouterHistory,
 } from "@tanstack/react-router";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
@@ -23,11 +24,10 @@ import {
 import type { HnTrpcClient } from "./lib/trpc.ts";
 import { ChronoPage } from "./pages/chrono-page.tsx";
 import { FeedPage } from "./pages/feed-page.tsx";
+import ItemPage from "./pages/item-page.tsx";
 import { RootShell, useViewerState } from "./root-shell.tsx";
 
-// The lists are in the first script. Other pages load when they are opened.
-const loadItemPage = () => import("./pages/item-page.tsx");
-const ItemPage = queryComponent("item", loadItemPage);
+// The lists and thread view are in the first script so SSR and hydration are synchronous.
 const FiltersPage = queryComponent(
   "filters",
   () => import("./pages/filters-page.tsx"),
@@ -330,6 +330,8 @@ const routeTree = rootRoute.addChildren([
 export function createHnRouter(services: {
   readonly queryClient: QueryClient;
   readonly trpcClient: HnTrpcClient;
+  readonly history?: RouterHistory | undefined;
+  readonly ssr?: boolean | undefined;
 }) {
   const { queryClient, trpcClient } = services;
   const trpc = createTRPCOptionsProxy<AppRouter>({
@@ -345,15 +347,16 @@ export function createHnRouter(services: {
   };
   return createRouter({
     routeTree,
+    ...(services.history === undefined ? {} : { history: services.history }),
     context: {
       preloadItem: (itemId) => {
-        void loadItemPage();
+        if (services.ssr === true) return;
         if (!Number.isInteger(itemId) || itemId <= 0) return;
         void loadThread(itemId);
       },
     },
     defaultPreload: "intent",
-    scrollRestoration: true,
+    scrollRestoration: services.ssr !== true,
     defaultNotFoundComponent: NotFoundPage,
   });
 }

@@ -122,6 +122,12 @@ function readRaw(): string | null {
   }
 }
 
+const EMPTY_LOCAL_FILTERS: LocalFilterStore = {};
+
+export function getServerLocalFilters(): LocalFilterStore {
+  return EMPTY_LOCAL_FILTERS;
+}
+
 /** Returns the same object until the stored text changes. */
 export function readLocalFilters(): LocalFilterStore {
   const raw = readRaw();
