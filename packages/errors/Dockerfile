@@ -32,51 +32,32 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/errors'
 
 FROM deps AS build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
 # The client build bundles console-ui and console-client. The server starts on
-# console-server and renders email with ops-model.
-COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
-RUN cd packages/errors && bun run generate && bun run build
+# console-server and renders email with ops-model and mail.
+COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/ops-model packages/config packages/feature-flags packages/mail/src/sender packages/mail/src/shared packages/oxlint-config packages/loaded packages/prisma-migrator ./
+RUN cd packages/errors && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/errors packages/errors/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/errors'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/errors /app/packages/errors
-COPY --parents packages/config packages/console-server packages/bugsink-config packages/feature-flags packages/mail/src/sender packages/mail/src/shared packages/ops-model ./
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/errors && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/errors
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/errors /usr/local/bin/errors
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/errors/dist/client/ /usr/share/errors/client/
+COPY --from=build /app/packages/errors/prisma/migrations/ /usr/share/errors/prisma/migrations/
 # The release version; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-# The Prisma CLI runs at container start (migrations); keep its update-check
-# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    ERRORS_CLIENT_ROOT=/usr/share/errors/client \
+    ERRORS_MIGRATIONS_DIR=/usr/share/errors/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7370 7371
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/errors"]
 
 FROM runtime AS smoke
-USER 0:0
-# The disposable database is only needed to check startup and readiness.
-# hadolint ignore=DL3008
-RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
-    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends postgresql postgresql-client && rm -rf /var/lib/apt/lists/*
-COPY --parents ci/scripts/images/smoke-app-in-image.ts ci/scripts/images/smoke/errors-postgres.ts /app/
-ARG SMOKE_TARGET=errors
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-USER 1000:1000
-RUN --network=none bunx --no-install prisma --version && \
-    bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/errors --smoke
 
 FROM runtime AS image

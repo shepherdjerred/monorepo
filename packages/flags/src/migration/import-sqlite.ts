@@ -87,8 +87,11 @@ export async function importSqliteIntoPostgres(options: {
   }
 }
 
-async function main(): Promise<void> {
+export async function runImportSqliteCli(
+  args?: readonly string[],
+): Promise<void> {
   const { values } = parseArgs({
+    ...(args === undefined ? {} : { args: [...args] }),
     options: {
       from: { type: "string" },
       cutover: { type: "boolean", default: false },
@@ -114,5 +117,5 @@ async function main(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await main();
+  await runImportSqliteCli();
 }

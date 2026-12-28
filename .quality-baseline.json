@@ -55,8 +55,6 @@
     "packages/arcade/runtimes/brawl/Dockerfile": 1,
     "packages/discord-plays-mario-kart/Dockerfile": 1,
     "packages/discord-plays-pokemon/Dockerfile": 1,
-    "packages/errors/Dockerfile": 1,
-    "packages/feeds/Dockerfile": 1,
     "packages/glitter-boys-launcher/Dockerfile": 1,
     "packages/homelab/images/ha-custom-components/Dockerfile": 1,
     "packages/homelab/images/host-collectors/Dockerfile": 1,

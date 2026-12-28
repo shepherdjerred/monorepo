@@ -25,6 +25,18 @@ export const BootstrapSchema = z.object({
   ARTIFACTS_APP_ORIGIN: OriginSchema,
   /** `https://artifacts-content.tailnet-1a49.ts.net`: sandboxed content. */
   ARTIFACTS_CONTENT_ORIGIN: OriginSchema,
+  ARTIFACTS_CLIENT_ROOT: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  ARTIFACTS_BRIDGE_PATH: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  ARTIFACTS_VIEWER_DIR: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   AGENTS_API_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   AGENTS_SERVICE_TOKEN: z.preprocess(
     emptyToUndefined,
@@ -39,3 +51,17 @@ export const BootstrapSchema = z.object({
     .default("production"),
 });
 export type Bootstrap = z.infer<typeof BootstrapSchema>;
+
+export const ARTIFACTS_SMOKE_ENV: Readonly<Record<string, string>> = {
+  HOST: "127.0.0.1",
+  PORT: "0",
+  DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/artifacts",
+  S3_ENDPOINT: "http://127.0.0.1:19000",
+  AWS_ACCESS_KEY_ID: "smoke",
+  AWS_SECRET_ACCESS_KEY: "smoke",
+  ARTIFACTS_APP_ORIGIN: "http://artifacts.smoke.test",
+  ARTIFACTS_CONTENT_ORIGIN: "http://artifacts-content.smoke.test",
+  ARTIFACTS_OPERATOR_LOGINS: "smoke@example.test",
+  ENVIRONMENT: "test",
+  FEATURE_FLAGS_MODE: "disabled",
+};

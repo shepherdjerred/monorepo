@@ -10,7 +10,10 @@ import {
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { FEEDS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   FirstPartyWebService,
@@ -54,17 +57,12 @@ const PUBLIC_FEED_EGRESS_BLOCK_EXCEPTIONS = [
 function buildFeedsMigrateContainer(
   dbEnv: Record<string, EnvValue>,
 ): FirstPartyInitContainer {
-  return {
-    name: "prisma-migrate",
+  return prismaMigrateInitContainer({
     image: firstPartyImageRecipe("feeds"),
-    command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
     securityContext: restrictedContainer(1000),
-    resources: {
-      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-      memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-    },
-    envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
-  };
+    dbEnv,
+    command: ["/usr/local/bin/feeds", "--migrate"],
+  });
 }
 
 export function createFeedsDeployment(

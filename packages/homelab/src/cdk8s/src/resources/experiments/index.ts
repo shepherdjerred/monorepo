@@ -4,7 +4,10 @@ import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { EXPERIMENTS_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   errorsEnv,
   flagsEnv,
@@ -89,20 +92,12 @@ export function createExperimentsDeployment(
       );
       return {
         init: [
-          {
-            name: "prisma-migrate",
+          prismaMigrateInitContainer({
             image,
-            command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
             securityContext: restrictedContainer(1000),
-            resources: {
-              cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-              memory: {
-                request: Size.mebibytes(64),
-                limit: Size.mebibytes(256),
-              },
-            },
-            envVariables: { ...database.env, HOME: EnvValue.fromValue("/tmp") },
-          },
+            dbEnv: database.env,
+            command: ["/usr/local/bin/experiments", "--migrate"],
+          }),
         ],
         server: {
           image,

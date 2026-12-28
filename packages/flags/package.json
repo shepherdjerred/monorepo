@@ -28,6 +28,7 @@
     "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@trpc/server": "catalog:",
     "hono": "catalog:",
     "pg": "8.23.1",

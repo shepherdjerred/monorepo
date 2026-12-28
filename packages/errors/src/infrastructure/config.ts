@@ -27,6 +27,7 @@ export const BootstrapSchema = z.object({
   ERRORS_INGEST_PORT: z.preprocess(emptyToUndefined, tcpPortNumber.optional()),
   PUBLIC_INGEST_ORIGIN: z.url().default(DEFAULT_PUBLIC_INGEST_HOST),
   CONSOLE_PUBLIC_ORIGIN: z.url().default(DEFAULT_TAILNET_CONSOLE_URL),
+  ERRORS_CLIENT_ROOT: optionalNonEmptyString,
   ERRORS_MACHINE_TOKEN: optionalNonEmptyString,
   TRACKER_API_URL: z
     .url()

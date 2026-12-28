@@ -93,7 +93,6 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/llm-models/src/catalog.json",
       "packages/errors-rust/",
     ],
-    errors: [APT_SNAPSHOT, "ci/scripts/images/smoke/errors-postgres.ts"],
     infra: INFRA_IMAGE_INPUTS,
   };
 

@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 export type StaticAsset = {
@@ -27,25 +28,10 @@ export type BridgeAssets = {
   get: (file: string) => StaticAsset | undefined;
 };
 
-/**
- * Bundles the bridge once at startup into a self-contained classic IIFE with
- * the app origin baked in. Served as `v1.js` (a stable alias) and `<hash>.js`.
- */
-export async function buildBridge(appOrigin: string): Promise<BridgeAssets> {
-  const entry = new URL("../bridge/bridge.ts", import.meta.url).pathname;
-  const result = await Bun.build({
-    entrypoints: [entry],
-    target: "browser",
-    format: "iife",
-    minify: { whitespace: true, identifiers: false, syntax: false },
-  });
-  const output = result.outputs[0];
-  if (output === undefined || !result.success) {
-    throw new Error(
-      `The bridge failed to build: ${result.logs.map(String).join("; ")}`,
-    );
-  }
-  const raw = await output.text();
+async function finalizeBridge(
+  raw: string,
+  appOrigin: string,
+): Promise<BridgeAssets> {
   const compiled = raw.replace(
     /["']__APP_ORIGIN__["']/u,
     JSON.stringify(appOrigin),
@@ -66,6 +52,38 @@ export async function buildBridge(appOrigin: string): Promise<BridgeAssets> {
   };
 }
 
+/**
+ * Bundles the bridge once at startup into a self-contained classic IIFE with
+ * the app origin baked in, or loads the pre-built bundle when `bridgePath` (or
+ * `ARTIFACTS_BRIDGE_PATH`) is set. Served as `v1.js` (a stable alias) and
+ * `<hash>.js`.
+ */
+export async function buildBridge(
+  appOrigin: string,
+  bridgePath?: string,
+): Promise<BridgeAssets> {
+  const prebuiltPath =
+    bridgePath ?? Bun.env["ARTIFACTS_BRIDGE_PATH"]?.trim() ?? "";
+  if (prebuiltPath.length > 0) {
+    const raw = await Bun.file(path.resolve(prebuiltPath)).text();
+    return await finalizeBridge(raw, appOrigin);
+  }
+  const entry = new URL("../bridge/bridge.ts", import.meta.url).pathname;
+  const result = await Bun.build({
+    entrypoints: [entry],
+    target: "browser",
+    format: "iife",
+    minify: { whitespace: true, identifiers: false, syntax: false },
+  });
+  const output = result.outputs[0];
+  if (output === undefined || !result.success) {
+    throw new Error(
+      `The bridge failed to build: ${result.logs.map(String).join("; ")}`,
+    );
+  }
+  return await finalizeBridge(await output.text(), appOrigin);
+}
+
 export type ViewerAssets = {
   /** The Mermaid viewer's entry script path, building the bundle on first use. */
   mermaidEntry: () => Promise<string>;
@@ -77,14 +95,46 @@ const MERMAID_ENTRY = new URL("../viewer/mermaid-viewer.ts", import.meta.url)
 
 /**
  * Bundles the self-hosted Mermaid viewer on first request (it is large) and
- * serves its chunks from `/_viewer/`. Chunk names carry content hashes.
+ * serves its chunks from `/_viewer/`. When `viewerDir` (or
+ * `ARTIFACTS_VIEWER_DIR`) is set, serves the pre-built chunks from disk
+ * instead of invoking `Bun.build` at runtime.
  */
-export function createViewerAssets(): ViewerAssets {
+export function createViewerAssets(viewerDir?: string): ViewerAssets {
   let built:
     | Promise<{ entry: string; files: Map<string, StaticAsset> }>
     | undefined;
 
+  async function loadFromDir(dir: string) {
+    const resolvedDir = path.resolve(dir);
+    const entries = await readdir(resolvedDir, { withFileTypes: true });
+    const files = new Map<string, StaticAsset>();
+    let entry = "";
+    for (const dirent of entries) {
+      if (!dirent.isFile()) continue;
+      const name = dirent.name;
+      const file = Bun.file(path.join(resolvedDir, name));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      files.set(name, {
+        bytes,
+        contentType: name.endsWith(".js") ? JS : file.type,
+        etag: `"${await shortHash(bytes)}"`,
+      });
+      if (/^mermaid-viewer-.*\.js$/u.test(name)) entry = name;
+    }
+    if (entry === "") {
+      throw new Error(
+        `No pre-built mermaid-viewer entry found in ${resolvedDir}`,
+      );
+    }
+    return { entry, files };
+  }
+
   async function build() {
+    const prebuiltDir =
+      viewerDir ?? Bun.env["ARTIFACTS_VIEWER_DIR"]?.trim() ?? "";
+    if (prebuiltDir.length > 0) {
+      return await loadFromDir(prebuiltDir);
+    }
     const result = await Bun.build({
       entrypoints: [MERMAID_ENTRY],
       root: path.dirname(MERMAID_ENTRY),

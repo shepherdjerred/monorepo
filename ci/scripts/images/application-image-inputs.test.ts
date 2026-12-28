@@ -3,7 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
-import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/bootstrap.ts";
+import {
+  ARTIFACTS_SMOKE_ENV,
+  BootstrapSchema as ArtifactsBootstrapSchema,
+} from "../../../packages/artifacts/src/infrastructure/bootstrap.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 import { renderBakeConfig } from "./bake/config.ts";
 import { parseDockerfileStages } from "./guards/dockerfile-stage-entrypoints.ts";
@@ -157,10 +160,11 @@ describe("application image runtime and smoke contracts", () => {
   });
 
   test("boots Artifacts with the shared smoke command's isolated environment", () => {
-    // The exact-digest harness supplies no app-specific environment.
-    const config = ArtifactsBootstrapSchema.parse(
-      imageSmokeCommand("artifacts").env,
-    );
+    expect(imageSmokeCommand("artifacts")).toEqual({
+      command: "/usr/local/bin/artifacts --smoke",
+      env: {},
+    });
+    const config = ArtifactsBootstrapSchema.parse(ARTIFACTS_SMOKE_ENV);
     expect(config).toMatchObject({
       HOST: "127.0.0.1",
       ENVIRONMENT: "test",
@@ -254,9 +258,6 @@ describe("application image runtime inputs", () => {
     expect(match).not.toBeNull();
     const smokeCaseTargets = (match?.[1] ?? "").split("|").sort();
     expect(dockerfile).toContain("postgresql postgresql-client");
-    expect(dockerfile).toContain(
-      "--mount=type=bind,source=ci/scripts/images/smoke/errors-postgres.ts,target=/app/ci/scripts/images/smoke/errors-postgres.ts",
-    );
 
     const bake = renderBakeConfig();
     const appTargets = bake.group["app"]?.targets ?? [];

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { authFromEnv } from "./auth.ts";
 import { createFlagsEvaluationApp, createFlagsServer } from "./app.ts";
 import { drainFromEnv, type FlagsDrain } from "./drain.ts";
@@ -12,6 +13,13 @@ import { FlagStore } from "./store.ts";
 import { createFlagsUsageTracker } from "./usage.ts";
 
 const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/u;
+
+function resolveClientRoot(): string {
+  const configured = Bun.env["FLAGS_CLIENT_ROOT"]?.trim();
+  return configured !== undefined && configured.length > 0
+    ? path.resolve(configured)
+    : path.resolve(import.meta.dir, "../dist/client");
+}
 
 function parseEvaluationPort(raw: string | undefined): number | undefined {
   if (raw === undefined || raw.length === 0) return undefined;
@@ -99,7 +107,7 @@ export async function startServer(
     );
     const metrics = createFlagsMetrics(store);
     const usage = createFlagsUsageTracker();
-    const clientRoot = `${import.meta.dir}/../dist/client`;
+    const clientRoot = resolveClientRoot();
     const clientReady = await Bun.file(`${clientRoot}/index.html`).exists();
     const management = createFlagsServer({
       store,

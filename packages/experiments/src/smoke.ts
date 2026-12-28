@@ -1,43 +1,81 @@
-const origin = "http://127.0.0.1:17407";
-const inheritedEnv: Record<string, string> = {};
-for (const [key, value] of Object.entries(Bun.env)) {
-  if (typeof value === "string") inheritedEnv[key] = value;
+import path from "node:path";
+import { verifyConsoleSpaSmoke } from "@shepherdjerred/console-server";
+import {
+  assertMigrationsPresent,
+  resolveMigrationsDir,
+} from "@shepherdjerred/prisma-migrator";
+import {
+  createInternalExperimentServer,
+  createPublicExperimentServer,
+} from "./app.ts";
+import { createPostgresExperimentStore } from "./postgres.ts";
+
+const SMOKE_DATABASE_URL =
+  "postgresql://smoke:smoke@127.0.0.1:15432/experiments";
+
+export async function runExperimentsSmoke(
+  migrationsDir: string,
+  clientRoot?: string,
+): Promise<void> {
+  const migrationCount = await assertMigrationsPresent(migrationsDir);
+  const resolvedClientRoot =
+    clientRoot ?? path.resolve(import.meta.dir, "../dist/client");
+  const store = createPostgresExperimentStore(SMOKE_DATABASE_URL);
+  const internalServer = createInternalExperimentServer({
+    store,
+    hostname: "127.0.0.1",
+    port: 0,
+    hubToken: "smoke-hub-token",
+    operatorLogins: ["smoke@example.test"],
+  });
+  const publicServer = createPublicExperimentServer({
+    store,
+    hostname: "127.0.0.1",
+    port: 0,
+    machineToken: "smoke-machine-token",
+    verifyOperator: () =>
+      Promise.resolve({ kind: "human", login: "smoke@example.test" }),
+    browserRoot: resolvedClientRoot,
+    onShutdown: async () => {
+      await internalServer.stop();
+      await store.close();
+    },
+  });
+
+  const internalListener = internalServer.start({ handleSignals: false });
+  const publicListener = publicServer.start({ handleSignals: false });
+  try {
+    const publicOrigin = `http://127.0.0.1:${String(publicListener.port)}`;
+    const internalOrigin = `http://127.0.0.1:${String(internalListener.port)}`;
+
+    const internalHealth = await fetch(`${internalOrigin}/healthz`);
+    if (!internalHealth.ok) {
+      throw new Error(
+        `Smoke internal /healthz failed with status ${String(internalHealth.status)}`,
+      );
+    }
+
+    await verifyConsoleSpaSmoke({ origin: publicOrigin });
+  } finally {
+    await publicServer.stop();
+  }
+
+  process.stdout.write(
+    `experiments smoke passed (${String(migrationCount)} migrations)\n`,
+  );
 }
 
-const child = Bun.spawn([process.execPath, "src/index.ts"], {
-  env: {
-    ...inheritedEnv,
-    HOST: "127.0.0.1",
-    PORT: "17407",
-    INTERNAL_PORT: "17408",
-    ENVIRONMENT: "test",
-    DATABASE_URL: "postgresql://localhost/experiments",
-    EXPERIMENTS_MACHINE_TOKEN: "fixture-machine-token",
-    EXPERIMENTS_HUB_TOKEN: "fixture-hub-token",
-    EXPERIMENTS_PUBLIC_ORIGIN: origin,
-    EXPERIMENTS_OPERATOR_LOGINS: "fixture@example.test",
-    EXPERIMENTS_INGRESS_IDENTITY_DIR: "/tmp/experiments-smoke-ingress",
-  },
-  stdout: "inherit",
-  stderr: "inherit",
-  windowsHide: true,
-});
+export function resolveExperimentsMigrationsDir(): string {
+  return resolveMigrationsDir(
+    "EXPERIMENTS_MIGRATIONS_DIR",
+    path.resolve(import.meta.dir, "../prisma/migrations"),
+  );
+}
 
-try {
-  const signal = AbortSignal.timeout(30_000);
-  let healthy = false;
-  while (!healthy) {
-    signal.throwIfAborted();
-    if (child.exitCode !== null) {
-      throw new Error("Experiments exited before becoming healthy");
-    }
-    const response = await fetch(`${origin}/healthz`, { signal }).catch(
-      () => null,
-    );
-    healthy = response?.status === 200;
-    if (!healthy) await Bun.sleep(100);
-  }
-} finally {
-  if (child.exitCode === null) child.kill("SIGTERM");
-  await child.exited;
+if (import.meta.main) {
+  const clientRoot = Bun.env["EXPERIMENTS_CLIENT_ROOT"]?.trim();
+  await runExperimentsSmoke(
+    resolveExperimentsMigrationsDir(),
+    clientRoot !== undefined && clientRoot.length > 0 ? clientRoot : undefined,
+  );
 }

@@ -39,6 +39,7 @@
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/flags": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "hono": "catalog:",

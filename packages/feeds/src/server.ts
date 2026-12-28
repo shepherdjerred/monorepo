@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import path from "node:path";
 import {
   initFeatureFlags,
   isEnabled,
@@ -223,7 +224,11 @@ export async function startServer(
       shouldRefresh: resolveShouldRefresh(useFlags, options.shouldRefresh),
       fetchFeed: options.fetchFeed,
     });
-    const clientRoot = `${import.meta.dir}/../dist/client`;
+    const configuredClientRoot = env["FEEDS_CLIENT_ROOT"]?.trim();
+    const clientRoot =
+      configuredClientRoot !== undefined && configuredClientRoot.length > 0
+        ? path.resolve(configuredClientRoot)
+        : path.resolve(import.meta.dir, "../dist/client");
     const clientReady = await Bun.file(`${clientRoot}/index.html`).exists();
     const consoleServer = createFeedsConsoleServer({
       store,

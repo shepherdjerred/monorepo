@@ -220,15 +220,12 @@ test("an activated service renders its workload and evaluation port", () => {
     "sqlite-import",
   ]);
   expect(pod.initContainers[0]?.command).toEqual([
-    "bunx",
-    "--no-install",
-    "prisma",
-    "migrate",
-    "deploy",
+    "/usr/local/bin/flags",
+    "--migrate",
   ]);
   expect(pod.initContainers[1]?.command).toEqual([
-    "bun",
-    "src/migration/import-sqlite.ts",
+    "/usr/local/bin/flags",
+    "--import-sqlite",
     "--from",
     "/var/lib/flags/flags.sqlite",
     "--cutover",

@@ -18,7 +18,7 @@
   },
   "scripts": {
     "generate": "prisma generate",
-    "build": "vite build && bun build src/index.ts --target bun --outdir dist",
+    "build": "vite build && bun scripts/build-assets.ts && bun build src/index.ts --target bun --outdir dist",
     "start": "bun src/index.ts",
     "migrate:deploy": "prisma migrate deploy",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/application src/bridge src/server src/client --testTimeout 30000 --hookTimeout 30000",
@@ -45,6 +45,7 @@
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@shikijs/core": "4.6.0",
     "@shikijs/engine-javascript": "4.6.0",
     "@shikijs/langs": "4.6.0",
