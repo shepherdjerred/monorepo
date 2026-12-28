@@ -11,7 +11,7 @@ import (
 const (
 	ascErrorSchemaVersion    = 1
 	ascExitCodeNotFound      = 4
-	ascErrorTypeNotFound     = "not_found"
+	ascErrorTypeNotFound     = "resource_not_found"
 	ascErrorTypeAuthRequired = "authentication_required"
 	ascErrorTypeAuthError    = "auth_error"
 )

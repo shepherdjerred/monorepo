@@ -295,7 +295,7 @@ func runMockXcodeCloudEnvSet(args []string, hasJSONErrorFormat bool) int {
 		return 9
 	}
 	var stderrPath, exitStr string
-	for i := 0; i < len(args)-1; i++ {
+	for i := range len(args) - 1 {
 		switch args[i] {
 		case "--product-id":
 			stderrPath = args[i+1]

@@ -50,32 +50,32 @@ func TestRunStructuredErrorClassification(t *testing.T) {
 		wantASCType string
 		wantASCExit int
 	}{
-		"asc v1 not_found exit 4": {
+		"asc v1 resource_not_found exit 4": {
 			exitCode:    4,
-			stderr:      `{"schema_version":1,"error":{"type":"not_found","exit_code":4,"message":"The specified resource does not exist","hint":"Verify the resource ID."}}`,
+			stderr:      `{"schema_version":1,"error":{"type":"resource_not_found","exit_code":4,"message":"The specified resource does not exist","hint":"Verify the resource ID."}}`,
 			wantErr:     ascrunner.ErrNotFound,
-			wantASCType: "not_found",
+			wantASCType: "resource_not_found",
 			wantASCExit: 4,
 		},
-		"asc v1 not_found after warning line": {
+		"asc v1 resource_not_found after warning line": {
 			exitCode:    4,
-			stderr:      "warning: retrying request\n{\"schema_version\":1,\"error\":{\"type\":\"not_found\",\"exit_code\":4,\"message\":\"resource missing\"}}",
+			stderr:      "warning: retrying request\n{\"schema_version\":1,\"error\":{\"type\":\"resource_not_found\",\"exit_code\":4,\"message\":\"resource missing\"}}",
 			wantErr:     ascrunner.ErrNotFound,
-			wantASCType: "not_found",
+			wantASCType: "resource_not_found",
 			wantASCExit: 4,
 		},
 		"app store connect json api 404 NOT_FOUND": {
 			exitCode:    4,
 			stderr:      `{"errors":[{"status":"404","code":"NOT_FOUND","title":"The specified resource does not exist","detail":"There is no resource of type 'bundleIds' with id 'ABC'"}]}`,
 			wantErr:     ascrunner.ErrNotFound,
-			wantASCType: "not_found",
+			wantASCType: "resource_not_found",
 			wantASCExit: 4,
 		},
 		"app store connect json api 404 NOT_FOUND subcode": {
 			exitCode:    1,
 			stderr:      `{"errors":[{"status":"404","code":"NOT_FOUND.RESOURCE","title":"Not Found","detail":"missing"}]}`,
 			wantErr:     ascrunner.ErrNotFound,
-			wantASCType: "not_found",
+			wantASCType: "resource_not_found",
 			wantASCExit: 4,
 		},
 		"asc v1 authentication_required": {
@@ -138,15 +138,15 @@ func TestRunStructuredErrorClassification(t *testing.T) {
 			wantASCType: "internal_error",
 			wantASCExit: 1,
 		},
-		"asc v1 not_found with wrong exit code 1 is not classified as ErrNotFound": {
+		"asc v1 resource_not_found with wrong exit code 1 is not classified as ErrNotFound": {
 			exitCode:    1,
-			stderr:      `{"schema_version":1,"error":{"type":"not_found","exit_code":1,"message":"not found"}}`,
-			wantASCType: "not_found",
+			stderr:      `{"schema_version":1,"error":{"type":"resource_not_found","exit_code":1,"message":"not found"}}`,
+			wantASCType: "resource_not_found",
 			wantASCExit: 1,
 		},
 		"asc unsupported schema_version 2 is not classified as ErrNotFound": {
 			exitCode: 4,
-			stderr:   `{"schema_version":2,"error":{"type":"not_found","exit_code":4,"message":"not found"}}`,
+			stderr:   `{"schema_version":2,"error":{"type":"resource_not_found","exit_code":4,"message":"not found"}}`,
 		},
 		"app store connect json api 400 mentioning not found is not ErrNotFound": {
 			exitCode: 1,
@@ -250,7 +250,7 @@ func TestRunWithStdinUsesSharedClassifier(t *testing.T) {
 	}{
 		"structured 404 maps to ErrNotFound": {
 			exitCode: 4,
-			stderr:   `{"schema_version":1,"error":{"type":"not_found","exit_code":4,"message":"workflow missing"}}`,
+			stderr:   `{"schema_version":1,"error":{"type":"resource_not_found","exit_code":4,"message":"workflow missing"}}`,
 			wantErr:  ascrunner.ErrNotFound,
 		},
 		"structured auth failure maps to ErrWebSessionExpired": {

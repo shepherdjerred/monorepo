@@ -22,7 +22,7 @@ func emitError(msg string) int {
 		errType := "command_failed"
 		exitCode := 1
 		if strings.HasPrefix(msg, "404 not found:") {
-			errType = "not_found"
+			errType = "resource_not_found"
 			exitCode = 4
 		}
 		envelope := map[string]any{
