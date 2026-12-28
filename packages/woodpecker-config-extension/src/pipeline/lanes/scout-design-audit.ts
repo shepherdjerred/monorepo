@@ -156,6 +156,42 @@ const SURFACES = [
   },
 ] as const;
 
+function goldenCommands(
+  surfaces: string,
+  shards: number,
+  shard: number,
+): string[] {
+  return designAuditCommands({
+    SCOUT_DESIGN_AUDIT_SURFACES: surfaces,
+    SCOUT_DESIGN_AUDIT_GOLDEN_ONLY: "true",
+    SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop,chromium-mobile",
+    SCOUT_DESIGN_AUDIT_SHARD_COUNT: String(shards),
+    ...(shards > 1
+      ? { SCOUT_DESIGN_AUDIT_SHARDS: `${String(shard)}-${String(shard)}` }
+      : {}),
+  });
+}
+
+/** Repartition only after selection. A single site still runs in full.
+ * Keep job keys, resources and completion dependencies on the original steps. */
+export function balanceScoutSiteAudits(steps: CiStep[]): CiStep[] {
+  const publicSite = steps.find(
+    (step) => step.key === "scout-design-audit-public",
+  );
+  const docs = steps.find((step) => step.key === "scout-design-audit-docs");
+  if (publicSite === undefined || docs === undefined) return steps;
+
+  return steps.map((step) => {
+    if (step !== publicSite && step !== docs) return step;
+    const shard = step === publicSite ? 1 : 2;
+    return {
+      ...step,
+      label: `Scout design audit (public and docs, ${String(shard)}/2)`,
+      commands: goldenCommands("public,docs", 2, shard),
+    };
+  });
+}
+
 /**
  * The pull-request subset: one workflow per touched surface (or parallel shards
  * for the larger app surface). Public and docs start the session backend for
@@ -175,15 +211,7 @@ export function scoutDesignAuditPullRequestSteps(images: CiImages): CiStep[] {
           : label,
         image: images.playwright,
         events: ["pull_request"],
-        commands: designAuditCommands({
-          SCOUT_DESIGN_AUDIT_SURFACES: surface,
-          SCOUT_DESIGN_AUDIT_GOLDEN_ONLY: "true",
-          SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop,chromium-mobile",
-          SCOUT_DESIGN_AUDIT_SHARD_COUNT: String(shards),
-          ...(sharded
-            ? { SCOUT_DESIGN_AUDIT_SHARDS: `${String(shard)}-${String(shard)}` }
-            : {}),
-        }),
+        commands: goldenCommands(surface, shards, shard),
         timeoutMinutes: 45,
         resources: goldenTier(surface),
         volumes: AUDIT_VOLUMES,

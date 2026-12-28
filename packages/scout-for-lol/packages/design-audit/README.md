@@ -27,7 +27,11 @@ public site, docs site, and app/backend, or set
 `SCOUT_DESIGN_AUDIT_APP_URL` when the surfaces use existing origins. A single
 origin can be supplied with `SCOUT_DESIGN_AUDIT_BASE_URL`.
 
-Local origins use Scout's loopback-only `/api/dev/login` route, so
+Local audits go directly to Scout's loopback-only `/api/dev/login` route.
+The redirect loads a neutral page and the audit checks the session cookie
+before visiting the protected target with its error listeners attached.
+Hosted checks still visit the login page first to resolve the app origin.
+For local runs,
 `SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS=true` boots the backend with
 `SCOUT_DESIGN_AUDIT_LOCAL_BOOT=true` (scripts/dev/dev-web.ts) and needs no real
 Discord bot token, Riot API key, or 1Password session — the audit never makes
