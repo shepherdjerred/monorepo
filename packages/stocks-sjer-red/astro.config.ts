@@ -8,7 +8,7 @@ const analyticsFile = new URL(
   "../../config/analytics-sites.json",
   import.meta.url,
 );
-const { projectToken } = z
+const analyticsRegistry = z
   .object({ projectToken: z.string().min(1) })
   .parse(JSON.parse(await readFile(analyticsFile, "utf8")));
 
@@ -27,8 +27,9 @@ export default defineConfig({
   prefetch: true,
   vite: {
     define: {
-      "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN":
-        JSON.stringify(projectToken),
+      "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN": JSON.stringify(
+        analyticsRegistry.projectToken,
+      ),
       ...releaseDefine,
     },
     plugins: [tailwindcss()],
