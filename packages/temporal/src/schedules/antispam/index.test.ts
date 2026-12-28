@@ -4,12 +4,23 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { ANTISPAM_SCHEDULES } from "./index.ts";
 import { SCHEDULES } from "#schedules/schedule-definitions.ts";
 import { buildScheduleState } from "#schedules/schedule-state.ts";
+import {
+  antispamShadowBackfillWorkflow,
+  runAntispamDailyMaintenanceWorkflow,
+  runAntispamReconcileWorkflow,
+} from "#workflows/infra/antispam.ts";
 
 describe("antispam schedules", () => {
   it("registers both antispam schedules in the central SCHEDULES list", () => {
     const ids = new Set(SCHEDULES.map((schedule) => schedule.id));
     expect(ids.has("antispam-reconcile")).toBe(true);
     expect(ids.has("antispam-daily-maintenance")).toBe(true);
+  });
+
+  it("exports all antispam workflow entrypoints from #workflows/index.ts", () => {
+    expect(typeof runAntispamReconcileWorkflow).toBe("function");
+    expect(typeof runAntispamDailyMaintenanceWorkflow).toBe("function");
+    expect(typeof antispamShadowBackfillWorkflow).toBe("function");
   });
 
   it.each([

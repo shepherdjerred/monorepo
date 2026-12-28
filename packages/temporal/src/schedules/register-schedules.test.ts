@@ -771,6 +771,9 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runAnalyticsMaintenanceWorkflow",
   // One bounded Pinterest Ads v5 sync Activity on the infra queue.
   "runAnalyticsPinterestSyncWorkflow",
+  // One bounded internal reconcile/maintenance Activity on the infra queue.
+  "runAntispamReconcileWorkflow",
+  "runAntispamDailyMaintenanceWorkflow",
   // One bounded Storm Discord invite snapshot Activity on the infra queue.
   "runStormDiscordInvitesSyncWorkflow",
   "runGitBackupWorkflow",
