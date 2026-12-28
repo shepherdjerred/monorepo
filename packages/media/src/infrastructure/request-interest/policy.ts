@@ -18,6 +18,14 @@ export function renewedCompletionFence(
     : {};
 }
 
+/** True when the actor is allowed to choose Permanent keeping (owner or explicitly permitted member). */
+export function canKeepPermanent(actor: MediaActor): boolean {
+  return (
+    !actor.restricted &&
+    (actor.role === "owner" || actor.canKeepPermanent === true)
+  );
+}
+
 export function requestKeepingPolicy(
   actor: MediaActor,
   requested: "keep" | "temporary" | undefined,
@@ -27,15 +35,15 @@ export function requestKeepingPolicy(
     keepingPolicy: "keep" | "temporary";
   } | null,
 ): "keep" | "temporary" {
-  if (actor.role !== "owner" || actor.restricted) {
+  if (!canKeepPermanent(actor)) {
     if (requested === "keep")
       throw new MediaError(
         "owner_required",
-        "Only the owner can keep a title for good",
+        "Only the owner or permitted members can keep a title permanently",
         403,
       );
     // Repeating a member request cannot revoke a permanent Keep granted by
-    // the owner. Only an owner policy command can change that protection.
+    // the owner. Only a permitted policy command can change that protection.
     return prior?.active === true && prior.keepingPolicy === "keep"
       ? "keep"
       : "temporary";
@@ -43,6 +51,7 @@ export function requestKeepingPolicy(
   if (requested !== undefined) return requested;
   if (prior?.active === true && prior.interestState === "following")
     return prior.keepingPolicy;
+  if (actor.role !== "owner") return "temporary";
   throw new MediaError(
     "keeping_policy_required",
     `Choose ${LIBRARY_KEEPING_NAMES.keep} or ${LIBRARY_KEEPING_NAMES.temporary} for this request`,

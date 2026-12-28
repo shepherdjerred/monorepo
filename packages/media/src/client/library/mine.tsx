@@ -7,6 +7,7 @@ import { classNames } from "#client/ui/class-names.ts";
 import { RowsSkeleton } from "#client/ui/skeleton.tsx";
 import { EmptyState, ErrorState } from "#client/ui/states.tsx";
 import { useCursorList } from "#client/ui/use-cursor-list.ts";
+import { formatStorageBytes } from "#client/manage/system/storage-card.tsx";
 import styles from "./library.module.css";
 import { mineTitles } from "./mine-model.ts";
 import { MineTitleEntry } from "./mine-title.tsx";
@@ -70,13 +71,21 @@ function MineRequests({ user }: { user: MediaUser }) {
       </EmptyState>
     );
   }
+  const totalBytes = titles.reduce((sum, item) => sum + item.diskSizeBytes, 0);
+  const summary = [
+    `${String(titles.length)} ${titles.length === 1 ? "title" : "titles"}`,
+    ...(totalBytes > 0
+      ? [`${formatStorageBytes(BigInt(totalBytes))} on disk`]
+      : []),
+  ].join(" · ");
   return (
     <>
-      {user.role === "owner" && (
-        <p className={cx("intro")}>
-          As the library owner you also see what other members asked for.
-        </p>
-      )}
+      <p className={cx("intro")}>
+        {summary}
+        {user.role === "owner"
+          ? " · As owner, this includes requests from other members."
+          : ""}
+      </p>
       <ListedTargets
         mediaIds={titles.flatMap((title) =>
           title.asks.flatMap((ask) =>

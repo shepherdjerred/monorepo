@@ -1,5 +1,8 @@
-import { DOWNLOAD_PROGRESS_MAX_AGE_MS } from "#shared/api.ts";
 import type { CalendarEvent } from "#shared/household/calendar.ts";
+import {
+  downloadDetail,
+  type DownloadDetail,
+} from "#client/presentation/download.ts";
 import { dayLabel, shiftDays, type CivilDate } from "#client/calendar/dates.ts";
 import { releaseDays } from "#client/calendar/events.ts";
 import type { LeavingEntry } from "#client/library/keep-run.ts";
@@ -15,6 +18,7 @@ import {
   IMPORT_BLOCK_REASON,
   IMPORT_PROGRESS_COPY,
   IN_FLIGHT_COPY,
+  wantedCopy,
 } from "#client/presentation/progress.ts";
 import { stuckSentence } from "#shared/loud-failures/stuck.ts";
 import { ASKED_FOR_COPY } from "#client/presentation/request.ts";
@@ -26,10 +30,13 @@ import { ASKED_FOR_COPY } from "#client/presentation/request.ts";
  * that one section instead of the page.
  */
 
-function stageOf({ importProgress, arrivingFrom, media }: Request) {
+function stageOf({ importProgress, arrivingFrom, airing, media }: Request) {
   if (importProgress !== undefined)
     return IMPORT_PROGRESS_COPY[importProgress.state];
-  const stage = IN_FLIGHT_COPY[media.availability];
+  const stage =
+    media.availability === "wanted"
+      ? wantedCopy(airing)
+      : IN_FLIGHT_COPY[media.availability];
   return stage !== null && arrivingFrom !== undefined
     ? arrivingCopy(arrivingFrom)
     : stage;
@@ -54,7 +61,7 @@ function waitingFor(
 }
 
 /** What a request asks for, in the words of the person who made it. */
-function askedFor(request: Request): string {
+function askedFor(request: Request): string | null {
   return ASKED_FOR_COPY[request.media.kind](request.media, {
     future: request.includeFutureEpisodes,
     onlyNew: request.newEpisodesFrom !== null,
@@ -124,80 +131,10 @@ export type OnTheWayTitle = {
   posterPath: string | null;
   /** The step the part furthest along has reached. */
   stage: Copy;
-  /** What is on the way, or how much of it has arrived. */
-  detail: string;
+  /** What is on the way, or how much of it has arrived; null when redundant (e.g. a film). */
+  detail: string | null;
   download: DownloadDetail | null;
 };
-
-type DownloadDetail = { text: string; expiresAt: number };
-
-function etaText(seconds: number | null): string {
-  if (seconds === null) return "ETA unavailable";
-  if (seconds < 60) return "Less than 1 min left";
-  if (seconds < 3600)
-    return `About ${String(Math.round(seconds / 60))} min left`;
-  const days = seconds >= 86_400;
-  const amount = Math.round(seconds / (days ? 86_400 : 3600));
-  const unit = days ? "day" : "hour";
-  return `About ${String(amount)} ${unit}${amount === 1 ? "" : "s"} left`;
-}
-
-function downloadDetail(
-  rows: readonly Request[],
-  now: number,
-): DownloadDetail | null {
-  const downloading = rows.filter(
-    (row) => row.media.availability === "downloading",
-  );
-  const samples = downloading.flatMap((row) => {
-    const download = row.download;
-    if (download === undefined) return [];
-    const observedAt = Date.parse(download.observedAt);
-    const expiresAt = observedAt + DOWNLOAD_PROGRESS_MAX_AGE_MS;
-    return observedAt <= now && now < expiresAt
-      ? [{ row, download, expiresAt }]
-      : [];
-  });
-  const [first] = samples;
-  if (first === undefined) return null;
-
-  const expiresAt = Math.min(...samples.map((sample) => sample.expiresAt));
-  const episode = first.row.media.kind === "episode";
-  const transfers = new Set(
-    samples.map((sample) => sample.download.transferGroup),
-  );
-  // A film row shares its title's availability with every other edition.
-  // Only fresh transfers prove that more than one edition is downloading.
-  if (!episode && transfers.size > 1) {
-    return {
-      text: `${String(transfers.size)} editions downloading`,
-      expiresAt,
-    };
-  }
-  if (episode && (transfers.size > 1 || samples.length < downloading.length)) {
-    return {
-      text: `${String(downloading.length)} episodes downloading`,
-      expiresAt,
-    };
-  }
-
-  const percent = Math.min(99, Math.round(first.download.progress * 100));
-  const { seasonNumber, episodeNumber } = first.row.media;
-  const parts = [
-    `${String(percent)}% complete`,
-    etaText(first.download.etaSeconds),
-  ];
-  if (episode) {
-    if (downloading.length > 1) parts.unshift("Shared pack download");
-    else if (seasonNumber === null || episodeNumber === null)
-      parts.unshift("Episode download");
-    else
-      parts.unshift(
-        `Season ${String(seasonNumber)}, episode ${String(episodeNumber)} download`,
-      );
-  }
-  return { text: parts.join(" · "), expiresAt };
-}
 
 /**
  * The rows of one title that Media is still acquiring for the reader.

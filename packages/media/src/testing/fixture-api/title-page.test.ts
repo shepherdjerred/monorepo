@@ -89,7 +89,7 @@ describe("where a reader stands with a series", () => {
       menu: ["cancel_request"],
     });
     expect(householdNotes(media, user)).toEqual([
-      "Your request keeps this for good, so Stop following is not offered. Only the owner can change how long it is kept.",
+      "Your request keeps this for good, so Drop is not offered. Only the owner can change how long it is kept.",
     ]);
   });
 
@@ -372,7 +372,7 @@ describe("in your household", () => {
     );
     // The owner is told how to let go a request that keeps the title.
     expect(householdNotes(media, user)[0]).toBe(
-      "Your request keeps this for good, so Stop following is not offered. To let it go, first change the request to Keep just for now under Mine in the Library.",
+      "Your request keeps this for good, so Drop is not offered. To let it go, first change the request to Make temporary under Mine in the Library.",
     );
   });
 

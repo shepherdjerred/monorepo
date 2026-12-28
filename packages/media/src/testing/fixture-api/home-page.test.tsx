@@ -204,11 +204,7 @@ test("needs your answer: the reader's open checks, each with one main answer", (
   expect(needs.indexOf("Shōgun")).toBeLessThan(needs.indexOf("Slow Horses"));
   expect(needs).toContain("Answer by ");
   expect(needs).toContain(`href="/media/${titleNamed("Shōgun").id}"`);
-  for (const answer of [
-    "Keep watching",
-    "I have finished it",
-    "Stop following",
-  ]) {
+  for (const answer of ["Keep watching", "I&#x27;m done with this", "Drop"]) {
     expect(count(needs, `>${answer}</button>`), answer).toBe(3);
   }
   expect(count(needs, 'class="button primary"')).toBe(3);

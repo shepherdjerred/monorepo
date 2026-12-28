@@ -220,7 +220,9 @@ test("a feed page is fetched once for the household while each reader gets their
     results: [{ ...movieItem, library: owned }],
   });
   expect(await app.discover(owner, "upcoming_movies", 1)).toEqual(first);
-  expect(paths).toEqual(["/3/movie/upcoming?region=US&page=1"]);
+  expect(paths).toEqual([
+    `/3/discover/movie?language=en-US&region=US&with_original_language=en&primary_release_date.gte=${new Date().toISOString().slice(0, 10)}&sort_by=popularity.desc&page=1`,
+  ]);
   expect(library.mock.calls.map(([actor]) => actor.id)).toEqual([
     "member",
     "owner",

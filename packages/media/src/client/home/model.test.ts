@@ -239,7 +239,7 @@ test("what is on the way is the reader's own requests that have not arrived", ()
     name: "Anora",
     posterPath: "/abcdefgh.jpg",
     stage: { label: "Looking for it", tone: "progress" },
-    detail: "The film",
+    detail: null,
   });
 });
 

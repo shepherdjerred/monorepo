@@ -9,6 +9,7 @@ export type MediaActor = {
   displayName: string;
   role: "owner" | "member";
   restricted: boolean;
+  canKeepPermanent?: boolean | undefined;
   version: number;
 };
 

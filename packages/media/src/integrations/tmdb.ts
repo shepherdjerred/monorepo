@@ -16,6 +16,7 @@ import {
   normalizeEpisodeGroup,
 } from "./tmdb/catalog.ts";
 import type { CatalogFeed } from "#shared/catalog/contract.ts";
+import { discoverFeeds, isRelevantTrendingTitle } from "./tmdb/feeds.ts";
 
 const MovieSchema = z.object({
   id: z.number().int().positive(),
@@ -26,6 +27,7 @@ const MovieSchema = z.object({
   poster_path: z.string().nullable(),
   backdrop_path: z.string().nullable(),
   original_language: z.string(),
+  vote_count: z.number().nonnegative().optional(),
 });
 const SeriesSchema = z.object({
   id: z.number().int().positive(),
@@ -37,6 +39,7 @@ const SeriesSchema = z.object({
   backdrop_path: z.string().nullable(),
   original_language: z.string(),
   origin_country: z.array(z.string()).optional(),
+  vote_count: z.number().nonnegative().optional(),
 });
 const paging = {
   page: z.number().int().positive(),
@@ -90,29 +93,6 @@ function seriesTitles(result: z.infer<typeof SeriesListSchema>): TmdbTitlePage {
     results: result.results.map((item) => ({ ...item, media_type: "tv" })),
   };
 }
-/**
- * TMDB list endpoints behind each discover feed. Only `trending/all` mixes
- * movies, series and people and labels each result with `media_type`; the
- * others return one kind and no label.
- */
-const feeds = {
-  trending: { path: "trending/all/week", params: {}, media: "mixed" },
-  popular_movies: { path: "movie/popular", params: {}, media: "movie" },
-  popular_series: { path: "tv/popular", params: {}, media: "tv" },
-  upcoming_movies: {
-    path: "movie/upcoming",
-    params: { region: "US" },
-    media: "movie",
-  },
-  on_the_air: { path: "tv/on_the_air", params: {}, media: "tv" },
-} as const satisfies Record<
-  CatalogFeed,
-  {
-    path: string;
-    params: Record<string, string>;
-    media: "mixed" | "movie" | "tv";
-  }
->;
 const EpisodeSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
@@ -173,10 +153,10 @@ export class TmdbClient {
   /** One page of a discover feed, in the shape `search` returns. */
   async list(feed: CatalogFeed, page = 1, signal?: AbortSignal) {
     z.number().int().min(1).max(500).parse(page);
-    const source = feeds[feed];
+    const source = discoverFeeds[feed];
     const wire = await this.get(
       source.path,
-      { ...source.params, page: String(page) },
+      { ...source.params(), page: String(page) },
       signal,
     );
     const result =
@@ -188,7 +168,12 @@ export class TmdbClient {
     // A list that ignored `page` would otherwise repeat its first page forever.
     if (result.page !== page)
       throw new IntegrationError("tmdb", "invalid-response");
-    return result;
+    return feed === "trending"
+      ? {
+          ...result,
+          results: result.results.filter(isRelevantTrendingTitle),
+        }
+      : result;
   }
 
   /** Chart reads need only stable IDs, including for titles with incomplete metadata. */

@@ -281,7 +281,7 @@ export function OnTheWay({ read }: { read: Read<OnTheWayTitle> }) {
                 download={title.download}
               />
             )}
-            <ItemDetail>{title.detail}</ItemDetail>
+            {title.detail !== null && <ItemDetail>{title.detail}</ItemDetail>}
           </Item>
         ))}
       </Items>

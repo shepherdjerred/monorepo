@@ -87,7 +87,11 @@ export type MediaApplication = {
     actor: MediaActor,
     key: string,
     userId: string,
-    input: { expectedVersion: number; restricted: boolean },
+    input: {
+      expectedVersion: number;
+      restricted?: boolean | undefined;
+      canKeepPermanent?: boolean | undefined;
+    },
   ) => Promise<CommandResult>;
   releases: (actor: MediaActor, mediaId: string) => Promise<ReleaseList>;
   saveProfile: (

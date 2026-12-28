@@ -231,6 +231,7 @@ model MediaUser {
   displayName            String
   role                   UserRole                     @default(member)
   restricted             Boolean                      @default(false)
+  canKeepPermanent       Boolean                      @default(false)
   version                Int                          @default(0)
   email                  String?
   emailVerifiedAt        DateTime?

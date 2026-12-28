@@ -35,6 +35,10 @@ export const MediaItemSchema = z.object({
   episodeNumber: z.number().int().nonnegative().nullable(),
   availability: AvailabilitySchema,
   catalogState: z.enum(["pending", "ready"]).optional(),
+  seriesStatus: z
+    .enum(["continuing", "ended", "cancelled"])
+    .nullable()
+    .optional(),
   version: VersionSchema,
 });
 export const UserSchema = z.object({
@@ -43,6 +47,7 @@ export const UserSchema = z.object({
   displayName: z.string().min(1),
   role: UserRoleSchema,
   restricted: z.boolean(),
+  canKeepPermanent: z.boolean().optional(),
   version: VersionSchema,
 });
 export const CreateRequestSchema = z

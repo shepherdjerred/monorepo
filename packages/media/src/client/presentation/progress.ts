@@ -3,6 +3,47 @@ import type { ArrivingFrom } from "#shared/legacy-handover/contract.ts";
 import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
 import type { Copy } from "./copy.ts";
 
+export type RequestAiringCopyInput = {
+  state: "upcoming" | "monitoring";
+  nextAirDate: string | null;
+};
+
+function shortDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (y === undefined || m === undefined || d === undefined) return isoDate;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(y === new Date().getUTCFullYear() ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** Distinguishes unaired/monitoring items from genuinely missing ("Not found yet") ones. */
+export function wantedCopy(
+  airing: RequestAiringCopyInput | undefined,
+): Copy & { step: number } {
+  if (airing === undefined) return IN_FLIGHT_COPY.wanted;
+  if (airing.state === "monitoring") {
+    return {
+      label:
+        airing.nextAirDate === null
+          ? "Waiting for new episodes"
+          : `Next episode ${shortDate(airing.nextAirDate)}`,
+      tone: "neutral",
+      step: 0,
+    };
+  }
+  return {
+    label:
+      airing.nextAirDate === null
+        ? "Upcoming"
+        : `Releases ${shortDate(airing.nextAirDate)}`,
+    tone: "neutral",
+    step: 0,
+  };
+}
+
 /**
  * How far along something a person asked for is, where the reader is
  * following its progress: each step it passes on its way into the library,

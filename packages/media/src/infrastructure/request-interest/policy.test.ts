@@ -40,8 +40,17 @@ test("a restricted account cannot grant Keep even if its stored role says owner"
 test("an owner chooses new policy explicitly and can intentionally release a prior Keep", () => {
   const owner = { ...member, role: "owner" as const };
   expect(() => requestKeepingPolicy(owner, undefined)).toThrow(
-    "Choose Keep for good or Keep just for now",
+    "Choose Permanent or Temporary",
   );
   expect(requestKeepingPolicy(owner, undefined, kept)).toBe("keep");
   expect(requestKeepingPolicy(owner, "temporary", kept)).toBe("temporary");
+});
+
+test("a member explicitly granted canKeepPermanent can choose Permanent unless restricted", () => {
+  const permitted = { ...member, canKeepPermanent: true };
+  expect(requestKeepingPolicy(permitted, "keep")).toBe("keep");
+  expect(requestKeepingPolicy(permitted, undefined)).toBe("temporary");
+  expect(() =>
+    requestKeepingPolicy({ ...permitted, restricted: true }, "keep"),
+  ).toThrow("Only the owner");
 });
