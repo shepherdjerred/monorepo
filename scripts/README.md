@@ -21,10 +21,11 @@ cache keys intact.
 ## Merge Train verification
 
 Woodpecker sets `CI_VERIFY_FAIL_FAST=1` for every Merge Train, including
-one-PR trains. On trains, `bun run verify` checks undeclared readers and
-Dockerfile workspace copies before Turbo and stops at the first failed
-task. The reader check uses its own dry run and the Dockerfile check follows
-imports from source. Each runs once. Other runs keep both checks after
+one-PR trains. On trains, `bun run verify` checks site analytics, undeclared
+readers and Dockerfile workspace copies before Turbo and stops at the first
+failure. The analytics check reads the registry and site sources, the reader
+check uses its own dry run and the Dockerfile check follows imports from
+source. Each runs once. Other runs keep all three checks after
 Turbo and collect failures across tasks. The unhashed reads check always
 follows a successful graph run so it can use that run’s summary.
 
@@ -40,8 +41,9 @@ under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
 worktree is gone is removed on the next run. A gate that also fails on
 `origin/main` does not block. `lib/gates/definitions.ts` lists the gates.
 
-Both submit and `train-gates` run `bun run compliance-check` so the train can
-identify the member that introduced a package policy failure. For packages
+Both submit and `train-gates` run `bun run check-analytics-sites` and
+`bun run compliance-check` so the train can identify the member that
+introduced an analytics or package policy failure. For packages
 that split lint by language and have no `lint` script, changes to TypeScript
 or package configuration select `lint:ts` without starting a JVM build.
 

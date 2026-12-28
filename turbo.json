@@ -637,6 +637,17 @@
         "scripts/verify-tasks.ts"
       ]
     },
+    // Registry entries point at source in many workspaces. Read it on each
+    // integrated submission and every train attribution probe.
+    "//#check-analytics-sites": {
+      "cache": false,
+      "inputs": [
+        "scripts/checks/check-analytics-sites.ts",
+        "scripts/lib/analytics-sites-targets.ts",
+        "scripts/lib/scout/scout-analytics-config.ts",
+        "config/analytics-sites.json"
+      ]
+    },
     // Imports can reach any workspace through source and package exports.
     // Trace the current tree on each probe, including the judge's subsets.
     "//#check-image-workspace-copies": {

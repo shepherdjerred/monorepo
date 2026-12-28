@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
+import { runVerifySteps } from "../../ci/verify/steps.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { main } from "./gates.ts";
 import { failedTasks, READER_CHECK } from "./turbo.ts";
@@ -346,9 +347,32 @@ describe("failedTasks", () => {
 });
 
 describe("catalog", () => {
-  test("verify runs every submit and train gate, even without a separate attribution checkout", () => {
-    const verify = new Set<string>(VERIFY_TASKS);
-    const gateNames = new Set([...ROOT_GATES.keys(), ...TRAIN_GATES.keys()]);
-    expect([...gateNames].filter((task) => !verify.has(task))).toEqual([]);
-  });
+  test.each(["1", undefined])(
+    "verify runs every submit and train gate without attribution (fail fast %s)",
+    async (flag) => {
+      const verify = new Set<string>();
+      const result = await runVerifySteps(
+        { CI_VERIFY_FAIL_FAST: flag },
+        () => {
+          for (const task of VERIFY_TASKS) verify.add(task);
+          return Promise.resolve(0);
+        },
+        (command) => {
+          // Only an exact root script invocation covers a gate outside Turbo.
+          if (
+            command.length === 4 &&
+            command.slice(0, 3).join(" ") === "bun --no-install run" &&
+            command[3] !== undefined
+          )
+            verify.add(command[3]);
+          return Promise.resolve(0);
+        },
+      );
+      expect(result).toBe(0);
+      expect(ROOT_GATES.has("check-analytics-sites")).toBe(true);
+      expect(TRAIN_GATES.has("check-analytics-sites")).toBe(true);
+      const gateNames = new Set([...ROOT_GATES.keys(), ...TRAIN_GATES.keys()]);
+      expect([...gateNames].filter((task) => !verify.has(task))).toEqual([]);
+    },
+  );
 });

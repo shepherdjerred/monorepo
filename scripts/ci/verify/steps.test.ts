@@ -36,7 +36,7 @@ const copies = "bun --no-install scripts/checks/dockerfile-workspace-copies.ts";
 const graph = "Turbo and unhashed reads";
 const tokens =
   "bun --no-install run --cwd packages/scout-for-lol/packages/design-audit check:tokens";
-const analytics = "bun --no-install scripts/checks/check-analytics-sites.ts";
+const analytics = "bun --no-install run check-analytics-sites";
 const health =
   "bun --no-install scripts/checks/site-health/check-site-health.ts";
 
@@ -56,15 +56,18 @@ async function trace(failFast: string | undefined, failure?: string) {
 
 test("a train runs each independent check once before Turbo", async () => {
   expect(await trace("1")).toEqual({
-    steps: [readers, copies, graph, tokens, analytics, health],
+    steps: [analytics, readers, copies, graph, tokens, health],
     exit: 0,
   });
 });
 
 test.each([
-  [readers, [readers]],
-  [copies, [readers, copies]],
-  [graph, [readers, copies, graph]],
+  [analytics, [analytics]],
+  [readers, [analytics, readers]],
+  [copies, [analytics, readers, copies]],
+  [graph, [analytics, readers, copies, graph]],
+  [tokens, [analytics, readers, copies, graph, tokens]],
+  [health, [analytics, readers, copies, graph, tokens, health]],
 ] as const)(
   "a train stops with the original exit code on %s",
   async (failure, steps) => {

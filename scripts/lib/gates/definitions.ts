@@ -18,6 +18,10 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
     "run cargo tree --depth 0 beside each named lockfile, review the diff and rerun bun run check-cargo-path-locks",
   ],
   [
+    "check-analytics-sites",
+    "bun run check-analytics-sites, then fix the named site or registry entry",
+  ],
+  [
     "check-image-workspace-copies",
     "copy the missing workspace into each named Dockerfile stage and rerun bun run check-image-workspace-copies",
   ],
