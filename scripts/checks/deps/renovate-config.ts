@@ -50,6 +50,7 @@ export const RenovateConfigSchema = z.object({
       minimumReleaseAge: z.string().nullable().optional(),
       minimumReleaseAgeBehaviour: z.string().optional(),
       internalChecksFilter: z.string().optional(),
+      sourceUrl: z.string().optional(),
       prBodyNotes: z.array(z.string()).optional(),
     }),
   ),

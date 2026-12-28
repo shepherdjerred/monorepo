@@ -458,8 +458,10 @@ test("rejects stale qBittorrent Ubuntu tags while retaining semantic app tags", 
   );
   const description =
     "Track modern qBittorrent app tags with single-digit majors 4-9. Historical Ubuntu tags use two-digit majors such as 14 and 20; Docker version normalization removes their zero-padded minor, so checking the minor alone cannot reject those stale images.";
-  const rules = config.packageRules.filter((candidate) =>
-    candidate.matchPackageNames?.includes("linuxserver/qbittorrent"),
+  const rules = config.packageRules.filter(
+    (candidate) =>
+      candidate.matchPackageNames?.includes("linuxserver/qbittorrent") ===
+        true && candidate.allowedVersions !== undefined,
   );
 
   expect(rules).toEqual([
