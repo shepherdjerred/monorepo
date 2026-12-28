@@ -7,6 +7,7 @@ import {
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { createAnalyticsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/analytics.ts";
+import { createAntispamChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/antispam.ts";
 import { createBrowserChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/browser/index.ts";
 import { createChartsBootstrapChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/charts.ts";
 import { createExperimentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/experiments.ts";
@@ -250,7 +251,8 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createArtifactsChart(app),
       (app: App) => createAnalyticsChart(app),
       (app: App) => createExperimentsChart(app),
-      // Render the prepared service as active: its gate would hide the consumer.
+      // Render the prepared services as active: their gates would hide the consumers.
+      (app: App) => createAntispamChart(app, true),
       (app: App) => createBrowserChart(app, true),
       (app: App) => createChartsBootstrapChart(app),
       (app: App) => createTasknotesChart(app),

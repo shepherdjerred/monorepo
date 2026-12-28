@@ -51,6 +51,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     flagCatalog: "analytics",
   },
   {
+    workspace: "packages/antispam",
+    workloadClass: "console",
+    cdk8sSource: "resources/antispam",
+    flagCatalog: "antispam",
+  },
+  {
     workspace: "packages/artifacts",
     workloadClass: "console",
     cdk8sSource: "resources/artifacts",

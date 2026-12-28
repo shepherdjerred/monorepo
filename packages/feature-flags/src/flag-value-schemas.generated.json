@@ -88,6 +88,53 @@
       "maximum": 9007199254740991
     }
   },
+  "antispam-confidence-threshold": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 0.99
+    }
+  },
+  "antispam-mode": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": ["shadow", "active"]
+    }
+  },
+  "antispam-tier1-model": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S+$",
+      "x-model-route": {
+        "kind": "native",
+        "endpoint": "language",
+        "requires": ["structuredOutputs"]
+      }
+    }
+  },
+  "antispam-tier2-model": {
+    "encoding": "string",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S+$",
+      "x-model-route": {
+        "kind": "native",
+        "endpoint": "language",
+        "requires": ["structuredOutputs"]
+      }
+    }
+  },
   "artifacts-archive-grace-days": {
     "encoding": "number",
     "schema": {

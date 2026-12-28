@@ -120,6 +120,11 @@
       "key": "charts",
       "name": "Charts",
       "description": "First-party Helm chart repository runtime controls."
+    },
+    {
+      "key": "antispam",
+      "name": "Antispam",
+      "description": "Antispam feature flags."
     }
   ],
   "flags": [
@@ -4280,6 +4285,54 @@
       "purpose": "Optional JSON array of Hacker News usernames permitted to sign in to Orange; empty permits any user.",
       "type": "variant",
       "default": "[]",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "antispam-mode",
+      "owner": "antispam",
+      "namespace": "antispam",
+      "source": "code",
+      "purpose": "Antispam enforcement mode (shadow or active). Temporarily defaults to shadow for calibration until offline MailMate evaluation and live shadow review confirm 0% false positives.",
+      "type": "variant",
+      "default": "shadow",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "antispam-tier1-model",
+      "owner": "antispam",
+      "namespace": "antispam",
+      "source": "code",
+      "purpose": "Fast Tier 1 structured-output LLM model ID used for initial antispam email triage.",
+      "type": "variant",
+      "default": "gpt-6-luna",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "antispam-tier2-model",
+      "owner": "antispam",
+      "namespace": "antispam",
+      "source": "code",
+      "purpose": "Escalation Tier 2 structured-output LLM model ID used for ambiguous antispam email classification.",
+      "type": "variant",
+      "default": "gpt-6.1-terra",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "antispam-confidence-threshold",
+      "owner": "antispam",
+      "namespace": "antispam",
+      "source": "code",
+      "purpose": "Minimum classifier confidence (0.5–0.99) required before moving a message out of the inbox in active mode.",
+      "type": "variant",
+      "default": "0.88",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

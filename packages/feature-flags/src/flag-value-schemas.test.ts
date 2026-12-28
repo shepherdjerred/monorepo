@@ -371,6 +371,8 @@ describe("model-id routes", () => {
   };
   const DECISIONS: ModelRoute = { kind: "native", endpoint: "decisions" };
   const expectedRoutes: Record<string, ModelRoute> = {
+    "antispam-tier1-model": STRUCTURED_LANGUAGE,
+    "antispam-tier2-model": STRUCTURED_LANGUAGE,
     "scout-explore-model": {
       kind: "native",
       endpoint: "language",

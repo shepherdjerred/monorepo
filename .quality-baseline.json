@@ -1307,6 +1307,11 @@
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
     },
+    "packages/antispam/oxlint.config.ts": {
+      "ignore dist/**": "Build output directory",
+      "ignore generated/**": "Generated Prisma client output",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI config uses Node process.env API"
+    },
     "packages/arcade/oxlint.config.ts": {
       "ignore packages/**": "legacy: unreviewed"
     },

@@ -95,6 +95,7 @@ import { codeReviewActivities } from "./ci/code-review.ts";
 import { bugsinkHousekeepingActivities } from "./bugsink.ts";
 import { ddnsActivities } from "./infra/ddns.ts";
 import { analyticsActivities } from "./infra/analytics/index.ts";
+import { antispamActivities } from "./infra/antispam.ts";
 import { gitBackupActivities } from "./repo/git-backup.ts";
 import { monarchActivities } from "./monarch/monarch-export.ts";
 
@@ -118,6 +119,7 @@ export const reportActivities = {
 
 export const infraActivities = {
   ...analyticsActivities,
+  ...antispamActivities,
   ...stormSeasonalAnnouncementActivities,
   ...bugsinkHousekeepingActivities,
   ...ddnsActivities,

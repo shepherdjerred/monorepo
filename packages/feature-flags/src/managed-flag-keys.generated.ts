@@ -27,6 +27,7 @@ export const MANAGED_NAMESPACES = [
   "test-engine",
   "orange",
   "charts",
+  "antispam",
 ] as const;
 
 export type ManagedNamespaceKey = (typeof MANAGED_NAMESPACES)[number];
@@ -740,6 +741,28 @@ export const CHARTS_FLAG_KEYS = [
 
 export type ChartsFlagKey = (typeof CHARTS_FLAG_KEYS)[number];
 
+export const ANTISPAM_BOOLEAN_FLAG_KEYS = [] as const;
+
+export type AntispamBooleanFlagKey =
+  (typeof ANTISPAM_BOOLEAN_FLAG_KEYS)[number];
+
+export const ANTISPAM_VARIANT_FLAG_KEYS = [
+  "antispam-mode",
+  "antispam-tier1-model",
+  "antispam-tier2-model",
+  "antispam-confidence-threshold",
+] as const;
+
+export type AntispamVariantFlagKey =
+  (typeof ANTISPAM_VARIANT_FLAG_KEYS)[number];
+
+export const ANTISPAM_FLAG_KEYS = [
+  ...ANTISPAM_BOOLEAN_FLAG_KEYS,
+  ...ANTISPAM_VARIANT_FLAG_KEYS,
+] as const;
+
+export type AntispamFlagKey = (typeof ANTISPAM_FLAG_KEYS)[number];
+
 export const MANAGED_FLAG_KEYS = [
   ...DELIVERY_FLAG_KEYS,
   ...MEDIA_FLAG_KEYS,
@@ -765,6 +788,7 @@ export const MANAGED_FLAG_KEYS = [
   ...TEST_ENGINE_FLAG_KEYS,
   ...ORANGE_FLAG_KEYS,
   ...CHARTS_FLAG_KEYS,
+  ...ANTISPAM_FLAG_KEYS,
 ] as const;
 
 export type ManagedFlagKey = (typeof MANAGED_FLAG_KEYS)[number];
@@ -794,6 +818,7 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...TEST_ENGINE_BOOLEAN_FLAG_KEYS,
   ...ORANGE_BOOLEAN_FLAG_KEYS,
   ...CHARTS_BOOLEAN_FLAG_KEYS,
+  ...ANTISPAM_BOOLEAN_FLAG_KEYS,
 ] as const;
 
 export type ManagedBooleanFlagKey = (typeof MANAGED_BOOLEAN_FLAG_KEYS)[number];
@@ -823,6 +848,7 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...TEST_ENGINE_VARIANT_FLAG_KEYS,
   ...ORANGE_VARIANT_FLAG_KEYS,
   ...CHARTS_VARIANT_FLAG_KEYS,
+  ...ANTISPAM_VARIANT_FLAG_KEYS,
 ] as const;
 
 export type ManagedVariantFlagKey = (typeof MANAGED_VARIANT_FLAG_KEYS)[number];

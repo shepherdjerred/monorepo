@@ -97,6 +97,12 @@ export const CONSOLES: readonly ConsoleDefinition[] = [
     kind: "rust-client",
   },
   {
+    id: "antispam",
+    label: "Antispam",
+    directory: "packages/antispam",
+    kind: "typescript",
+  },
+  {
     id: "console-ui",
     label: "console-ui",
     directory: "packages/console-ui",

@@ -30,7 +30,8 @@
     "agents": "@shepherdjerred/agents",
     "llm-gateway": "@shepherdjerred/llm-gateway",
     "browser": "@shepherdjerred/browser",
-    "orange": "@shepherdjerred/orange"
+    "orange": "@shepherdjerred/orange",
+    "antispam": "@shepherdjerred/antispam"
   },
   "infrastructure": [
     "buildkitd",

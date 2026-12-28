@@ -1,0 +1,131 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AccountPolicy {
+  accountId        String   @id @map("account_id")
+  emailAddress     String   @unique @map("email_address")
+  provider         String
+  mode             String   @default("shadow")
+  targetFolder     String   @default("Suspected Spam") @map("target_folder")
+  recruitingPolicy String   @default("keep_inbox") @map("recruiting_policy")
+  referralPolicy   String   @default("keep_inbox") @map("referral_policy")
+  filterMarketing  Boolean  @default(false) @map("filter_marketing")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("account_policies")
+}
+
+model Verdict {
+  id                   String   @id @default(uuid())
+  accountId            String   @map("account_id")
+  mailboxMessageId     String   @unique @map("mailbox_message_id")
+  mailboxEventSeq      BigInt   @map("mailbox_event_seq")
+  stage                String
+  tierUsed             String   @map("tier_used")
+  verdict              String
+  confidence           Float
+  category             String
+  reason               String
+  modelId              String?  @map("model_id")
+  actionStatus         String   @map("action_status")
+  targetFolder         String?  @map("target_folder")
+  mailboxActionId      String?  @map("mailbox_action_id")
+  aliasClass           String   @map("alias_class")
+  deliveredTo          String?  @map("delivered_to")
+  fromAddress          String   @map("from_address")
+  subject              String
+  excerptText          String?  @map("excerpt_text")
+  pitchIndicatorsJson  String   @default("[]") @map("pitch_indicators_json")
+  obfuscationFlagsJson String   @default("[]") @map("obfuscation_flags_json")
+  authSummary          String?  @map("auth_summary")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([accountId, createdAt])
+  @@index([verdict, createdAt])
+  @@index([deliveredTo])
+  @@map("verdicts")
+}
+
+model Rule {
+  id             String   @id @default(uuid())
+  kind           String
+  scopeAccountId String?  @map("scope_account_id")
+  matchField     String?  @map("match_field")
+  matchValue     String?  @map("match_value")
+  promptText     String?  @map("prompt_text")
+  action         String
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("rules")
+}
+
+model FeedbackEvent {
+  id               String   @id @default(uuid())
+  verdictId        String?  @map("verdict_id")
+  mailboxMessageId String   @map("mailbox_message_id")
+  accountId        String   @map("account_id")
+  kind             String
+  source           String
+  fromAddress      String   @map("from_address")
+  subject          String
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("feedback_events")
+}
+
+model RescuedMessage {
+  mailboxMessageId String   @id @map("mailbox_message_id")
+  accountId        String   @map("account_id")
+  fromAddress      String   @map("from_address")
+  reason           String
+  rescuedAt        DateTime @default(now()) @map("rescued_at") @db.Timestamptz(6)
+
+  @@map("rescued_messages")
+}
+
+model AliasStats {
+  id           String   @id @default(uuid())
+  accountId    String   @map("account_id")
+  deliveredTo  String   @map("delivered_to")
+  totalCount   Int      @default(0) @map("total_count")
+  spamCount    Int      @default(0) @map("spam_count")
+  rescuedCount Int      @default(0) @map("rescued_count")
+  lastSeenAt   DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  @@unique([accountId, deliveredTo])
+  @@map("alias_stats")
+}
+
+model SprayFingerprint {
+  id          String   @id @default(uuid())
+  fingerprint String
+  accountId   String   @map("account_id")
+  deliveredTo String   @map("delivered_to")
+  fromAddress String   @map("from_address")
+  subject     String
+  seenAt      DateTime @default(now()) @map("seen_at") @db.Timestamptz(6)
+
+  @@index([fingerprint, seenAt])
+  @@map("spray_fingerprints")
+}
+
+model ConsumerCursor {
+  consumerId   String   @id @default("antispam") @map("consumer_id")
+  lastEventSeq BigInt   @default(0) @map("last_event_seq")
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("consumer_cursors")
+}

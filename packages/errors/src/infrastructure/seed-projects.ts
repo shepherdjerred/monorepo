@@ -264,4 +264,10 @@ export const CANONICAL_PROJECTS: readonly CanonicalProjectSeed[] = [
     name: "Browser",
     publicKey: joinPublicKey("15af27e020e8f65b", "0fce1eb828ba9c33"),
   },
+  {
+    id: 51,
+    slug: "antispam",
+    name: "Antispam",
+    publicKey: joinPublicKey("419f5a52618ac2c0", "94993ec589d6d101"),
+  },
 ];

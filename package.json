@@ -129,6 +129,7 @@
     "packages/alert-dashboard",
     "packages/analytics",
     "packages/analytics-client",
+    "packages/antispam",
     "packages/architecture",
     "packages/arcade",
     "packages/arcade/packages/backend",

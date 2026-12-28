@@ -16,16 +16,11 @@ type PlaywrightPackageTarget = {
   readonly dependency: "playwright" | "playwright-core" | "@playwright/test";
 };
 
-function devTargets(
+const devTargets = (
   dependency: PlaywrightPackageTarget["dependency"],
   paths: readonly string[],
-): readonly PlaywrightPackageTarget[] {
-  return paths.map((path) => ({
-    path,
-    section: "devDependencies",
-    dependency,
-  }));
-}
+): readonly PlaywrightPackageTarget[] =>
+  paths.map((path) => ({ path, section: "devDependencies", dependency }));
 
 // Any manifest pinning a Playwright client exactly must be listed here so image
 // promotions keep every package's `Page` types in lockstep (the workspace
@@ -62,6 +57,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/test-engine/package.json",
     "packages/alert-dashboard/package.json",
     "packages/analytics/package.json",
+    "packages/antispam/package.json",
     "packages/artifacts/package.json",
     "packages/charts/package.json",
     "packages/ci-cache/package.json",

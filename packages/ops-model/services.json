@@ -1108,6 +1108,23 @@
           "argoApp": "orange"
         }
       ]
+    },
+    {
+      "id": "antispam",
+      "title": "Antispam",
+      "kind": "product",
+      "package": "antispam",
+      "aliases": [],
+      "namespaces": ["antispam"],
+      "argoApps": [],
+      "charts": ["antispam"],
+      "rootReleaseExclusions": { "antispam": "inactive" },
+      "images": ["antispam"],
+      "bootstrapImages": [],
+      "bugsinkProjects": ["antispam"],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
     }
   ]
 }

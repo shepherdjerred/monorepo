@@ -87,11 +87,7 @@ function healthProbeSmoke(packageDir: string, port: number): string {
 
 const commands: Record<string, SmokeCommand> = {
   delivery: {
-    command: [
-      "set -eu",
-      "cd /app/packages/delivery",
-      spaProbeSmoke("delivery", 17_353),
-    ].join("\n"),
+    command: spaProbeSmoke("delivery", 17_353),
     env: localEnv(17_353, {
       DATABASE_URL: `${SMOKE_POSTGRES}delivery`,
       ...TEST_MODE,
@@ -501,6 +497,10 @@ const commands: Record<string, SmokeCommand> = {
   orange: {
     command: "cd /app/packages/orange && bun src/smoke.ts",
     env: {},
+  },
+  antispam: {
+    command: healthProbeSmoke("antispam", 17_470),
+    env: localEnv(17_470),
   },
 };
 

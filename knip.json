@@ -815,6 +815,10 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },
+    "packages/antispam": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/arcade/packages/frontend": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

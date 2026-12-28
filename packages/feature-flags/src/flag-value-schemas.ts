@@ -333,6 +333,12 @@ export const flagValueSchemas = {
 
   // orange (`orange/src/config.ts`)
   "orange-login-allowlist": variantJson(NonEmptyStringListSchema),
+
+  // antispam (`antispam/src/config.ts`)
+  "antispam-mode": variantString(z.enum(["shadow", "active"])),
+  "antispam-tier1-model": variantString(STRUCTURED_LANGUAGE_MODEL),
+  "antispam-tier2-model": variantString(STRUCTURED_LANGUAGE_MODEL),
+  "antispam-confidence-threshold": variantNumber(z.number().min(0.5).max(0.99)),
 } as const satisfies Record<ManagedVariantFlagKey, VariantValueSpec>;
 
 type FlagValueSchemas = typeof flagValueSchemas;

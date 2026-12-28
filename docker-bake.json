@@ -37,7 +37,8 @@
         "agents",
         "llm-gateway",
         "browser",
-        "orange"
+        "orange",
+        "antispam"
       ]
     },
     "infra": {
@@ -478,6 +479,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/orange:buildcache"
+      ],
+      "cache-to": []
+    },
+    "antispam": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/antispam/Dockerfile",
+      "tags": [
+        "antispam:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/antispam:buildcache"
       ],
       "cache-to": []
     },

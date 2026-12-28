@@ -3,6 +3,11 @@
     "kind": "excluded",
     "reason": "Anki flashcard markdown deck source; no runtime process."
   },
+  "packages/antispam": {
+    "kind": "project",
+    "project": "antispam",
+    "source": "packages/antispam/src/observability.ts"
+  },
   "packages/cooklang-for-obsidian": {
     "kind": "excluded",
     "reason": "Third-party Obsidian plugin running in external users' vaults; excluded from first-party telemetry by design."

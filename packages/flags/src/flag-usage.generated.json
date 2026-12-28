@@ -271,6 +271,86 @@
         "count": 1
       }
     ],
+    "antispam-confidence-threshold": [
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/client/views/aliases-view.tsx",
+        "kind": "constant",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "antispam-mode": [
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/client/views/aliases-view.tsx",
+        "kind": "constant",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "antispam-tier1-model": [
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/client/views/aliases-view.tsx",
+        "kind": "constant",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "antispam-tier2-model": [
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/client/views/aliases-view.tsx",
+        "kind": "constant",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/antispam",
+        "file": "packages/antispam/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "arcade_brawl_enabled": [
       {
         "package": "@arcade/backend",

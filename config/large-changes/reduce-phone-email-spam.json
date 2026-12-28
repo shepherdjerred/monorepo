@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "Requirement: delivers the approved first-party BYOK LLM email anti-spam console (packages/antispam) in prepared shadow state (ANTISPAM_ACTIVE = false), covering the Stage 0-3 classifier, Prisma store, packages/mailbox HTTP/SSE client, tRPC API, @shepherdjerred/console-ui views, Temporal reconcile/maintenance/backfill schedules, CDK8s prepared manifests + NetworkPolicy, managed feature flags, and local MailMate offline eval CLI. Existing modules reused: packages/console-ui, packages/console-server, packages/llm-runtime, packages/feature-flags, packages/temporal, and packages/homelab CDK8s helpers; no existing service handles email spam classification or move-only mailbox feedback loops (packages/mail is outbound transactional mail only; packages/mailbox is the generic IMAP/Graph/JMAP sync layer without spam policy). Deleted in exchange: nothing is deleted because this introduces a net-new prepared service replacing manual MailMate/provider spam triage rather than an existing monorepo service (and removes the superseded config/large-changes/feat-errors-language-clients.json declaration). Coupling: repo-wide atomic registration checks (check-platform-conventions, check-console-stack, check-flag-usage, error-reporting/workloads.json, service-registration, smoke-app-in-image.ts) require the workspace, server entrypoint, managed flags, Dockerfile, and CDK8s prepared registration to land together; the Docker Hub OpenTofu repo was already split and merged as PR #7459.",
+  "addedSourceLines": 9105,
+  "createdWorkspaces": ["packages/antispam"],
+  "checks": {
+    "bun run verify": {
+      "result": "Ran focused checks across all touched workspaces: @shepherdjerred/antispam (65/65 unit tests, typecheck, lint, 55 architecture modules clean, docker build --target smoke 27/27), @shepherdjerred/temporal (5/5 antispam tests, typecheck, lint), @homelab/cdk8s (3/3 antispam chart tests, typecheck, lint), plus all 28 pre-push repo gates (including check-image-workspace-copies, jscpd, cap-ratchet, check-system-budgets, check-flag-usage, check-console-stack)."
+    },
+    "bun run verify:extended": {
+      "notRun": "Antispam is deployed in prepared state (ANTISPAM_ACTIVE = false) with no live PostgreSQL/Temporal/Minecraft integration dependencies enabled yet; the nightly extended run covers unaffected extended suites."
+    },
+    "bun run e2e:affected": {
+      "result": "Ran packages/antispam Chromium Vitest Browser Mode + axe accessibility suite (7/7 passed across /, /rules, and /aliases in light and dark modes plus reconcile/rescue interaction) and verified live rendered UI via toolkit browser (0 console errors)."
+    }
+  }
+}
