@@ -1,9 +1,11 @@
 import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as runner from "../run.ts";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { CHART_TESTS, SELECTOR_TESTS } from "./contract-tests.ts";
+import { fileLintTasks } from "./file-lint.ts";
 import { install, prismaTasks, READER_CHECK, runTasks } from "./turbo.ts";
 
 let repo: TempGitRepo;
@@ -22,6 +24,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   restoreEnv();
   await repo.cleanup();
 });
@@ -39,6 +42,54 @@ async function head(): Promise<string> {
   const sha = await repo.git(["rev-parse", "HEAD"]);
   return sha.trim();
 }
+
+test("does not invoke a linter for excluded or deleted files", async () => {
+  const run = vi.spyOn(runner, "runAllowExit");
+  const tasks = fileLintTasks([
+    "Dockerfile.dockerignore",
+    "sandbox/Dockerfile",
+    ".gitignore",
+    "gone.sh",
+  ]);
+  expect(tasks).toEqual(['shellcheck:"gone.sh"']);
+  expect(await runTasks(repo.directory, await head(), tasks)).toEqual([]);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["bad.sh", 1, "[]"],
+  ["bad.sh", 1, "not a report"],
+  ["bad.sh", 2, '[{"code":2336,"line":1,"file":"bad.sh"}]'],
+  ["bad.sh", 1, '[{"code":2336,"line":1,"file":"other.sh"}]'],
+  ["bad.sh", 1, '[{"code":"DL3002","line":1,"file":"bad.sh"}]'],
+  ["Dockerfile", 1, '[{"code":"unknown","line":1,"file":"Dockerfile"}]'],
+] as const)(
+  "does not blame a PR for a linter error on %s %i %s",
+  async (file, exitCode, stdout) => {
+    await writeFile(path.join(repo.directory, file), "fixture\n");
+    await repo.git(["add", "--", file]);
+    const lint = vi.spyOn(runner, "runAllowExit").mockResolvedValue({
+      exitCode,
+      stdout,
+      stderr: "",
+    });
+    await expect(
+      runTasks(repo.directory, await head(), fileLintTasks([file])),
+    ).rejects.toThrow();
+    expect(lint).toHaveBeenCalledTimes(1);
+    expect(lint).toHaveBeenCalledWith(
+      [
+        ...(file === "bad.sh"
+          ? ["shellcheck"]
+          : ["hadolint", "--config", ".hadolint.yaml"]),
+        "--format=json",
+        "--",
+        file,
+      ],
+      expect.objectContaining({ cwd: repo.directory }),
+    );
+  },
+);
 
 test("reports the failed tasks and judges like a Merge Train", async () => {
   await standIn(`mkdir -p .turbo/runs

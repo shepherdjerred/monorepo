@@ -27,6 +27,7 @@ import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf } from "./git.ts";
 import { checkMembers } from "./members.ts";
 import { prepareScratch } from "./scratch.ts";
+import { fileLinter, fileLintFix, fileLintTasks } from "./file-lint.ts";
 import {
   install,
   isKnipTask,
@@ -40,7 +41,7 @@ import {
 
 /** The command that reproduces and explains one failed gate. */
 function fixFor(taskId: string): string {
-  const fix = contractFix(taskId);
+  const fix = fileLintFix(taskId) ?? contractFix(taskId);
   if (fix !== undefined) return fix;
   if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
   if (isKnipTask(taskId))
@@ -158,6 +159,7 @@ async function changedTasks(
     )
     .sort();
   tasks.push(...(await prismaTasks(tree, files)));
+  tasks.push(...fileLintTasks(files));
   const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
   tasks.push(...contractTestsFor(files, roots));
   // Match the platforms with a pinned fish release in .mise.toml.
@@ -219,6 +221,8 @@ async function failingOnMain(
 ): Promise<Set<string>> {
   options.log("gates: checking whether origin/main fails the same way");
   await prepareScratch(options.root, options.cacheRoot, options.main);
+  if (failed.every((task) => fileLinter(task) !== undefined))
+    return new Set(await options.runTasks(tree, options.main, failed));
   await options.install(tree);
   const workspaces = await loadWorkspaces(tree);
   const onMain = new Map(
@@ -236,7 +240,12 @@ async function failingOnMain(
   const comparable = failed.filter((task) => {
     if (isKnipTask(task)) return false;
     if (CONTRACT_TESTS.has(task)) return onMainTests.has(task);
-    if (task === READER_CHECK || isPrismaTask(task)) return true;
+    if (
+      task === READER_CHECK ||
+      isPrismaTask(task) ||
+      fileLinter(task) !== undefined
+    )
+      return true;
     const [workspace = "", script] = task.split("#");
     if (script === "lint:ts")
       return onMain.get(workspace)?.has(script) === true;

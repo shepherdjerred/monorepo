@@ -12,6 +12,7 @@ import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
 import { CONTRACT_TESTS, failedContractTests } from "./contract-tests.ts";
+import { fileLinter, fileLintFailures } from "./file-lint.ts";
 
 const SummarySchema = z.object({
   tasks: z.array(
@@ -247,6 +248,7 @@ export async function runTasks(
       task !== READER_CHECK &&
       !isKnipTask(task) &&
       !isPrismaTask(task) &&
+      fileLinter(task) === undefined &&
       !CONTRACT_TESTS.has(task),
   );
   const failed: string[] = [];
@@ -257,6 +259,8 @@ export async function runTasks(
   if (tasks.includes(READER_CHECK) && (await readerCheckFailed(tree, base)))
     failed.push(READER_CHECK);
   failed.push(...(await failedPrismaTasks(tree, tasks)));
+  const lint = await fileLintFailures(tree, tasks);
+  failed.push(...lint.keys());
   for (const task of tasks.filter((candidate) => isKnipTask(candidate))) {
     const result = await runAllowExit(
       [process.execPath, "x", "--no-install", "knip", ...knipArgs(task)],
