@@ -24,7 +24,7 @@ public final class PresenceLog {
     for (var player : context.plugin().getServer().getOnlinePlayers()) {
       if (!Humans.isHuman(player)) continue;
       var at = player.getLocation();
-      if (at.getWorld() == null) continue;
+      if (at == null || at.getWorld() == null) continue;
       var nick =
           context
               .services()

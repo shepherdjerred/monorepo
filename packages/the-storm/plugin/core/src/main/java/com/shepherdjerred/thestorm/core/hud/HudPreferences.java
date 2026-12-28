@@ -100,16 +100,14 @@ final class HudPreferences {
         database
             .write(dsl -> {
               if (show) {
-                dsl.deleteFrom(HIDDEN)
+                return dsl.deleteFrom(HIDDEN)
                     .where(PLAYER.eq(player.toString()).and(KEY.eq(key.name())))
                     .execute();
-              } else {
-                dsl.insertInto(HIDDEN, PLAYER, KEY)
-                    .values(player.toString(), key.name())
-                    .onConflictDoNothing()
-                    .execute();
               }
-              return null;
+              return dsl.insertInto(HIDDEN, PLAYER, KEY)
+                  .values(player.toString(), key.name())
+                  .onConflictDoNothing()
+                  .execute();
             })
             .thenAcceptAsync(ignored -> apply(player, key, show), mainThread));
   }

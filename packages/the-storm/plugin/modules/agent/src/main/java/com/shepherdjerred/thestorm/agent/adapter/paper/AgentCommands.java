@@ -164,7 +164,7 @@ public final class AgentCommands {
     }
   }
 
-  private int decisions(CommandContext<CommandSourceStack> context, String playerName) {
+  private int decisions(CommandContext<CommandSourceStack> context, @Nullable String playerName) {
     var sender = context.getSource().getSender();
     CompletableFuture<Optional<UUID>> target =
         playerName == null
@@ -189,7 +189,7 @@ public final class AgentCommands {
                     sender.sendMessage(
                         Component.text(
                             AgentCopy.adminDecisionsUnknownPlayer(
-                                PlayerIdText.redact(playerName))))),
+                                PlayerIdText.redact(requireNonNull(playerName)))))),
         failure -> sender.sendMessage(Component.text(AgentCopy.adminErrorReadLog())));
     return Command.SINGLE_SUCCESS;
   }
@@ -413,7 +413,7 @@ public final class AgentCommands {
                 .toList());
   }
 
-  private void send(CommandSender sender, List<Named> rows, String playerName) {
+  private void send(CommandSender sender, List<Named> rows, @Nullable String playerName) {
     if (rows.isEmpty()) {
       sender.sendMessage(Component.text(AgentCopy.adminDecisionsEmpty()));
       return;

@@ -61,10 +61,13 @@ final class ServerGateTest {
   }
 
   @Test
-  void everyDestinationRequiresAnExplicitLanding() {
-    assertThatThrownBy(
-            () -> new ServerGate.Destination("2015", "world", ServerGate.Kind.WORLD, null))
-        .isInstanceOf(NullPointerException.class);
+  void everyDestinationRequiresAnExplicitLanding() throws NoSuchMethodException {
+    var constructor =
+        ServerGate.Destination.class.getDeclaredConstructor(
+            String.class, String.class, ServerGate.Kind.class, Pos.class);
+    assertThatThrownBy(() -> constructor.newInstance("2015", "world", ServerGate.Kind.WORLD, null))
+        .isInstanceOf(java.lang.reflect.InvocationTargetException.class)
+        .hasCauseInstanceOf(NullPointerException.class);
   }
 
   @Test

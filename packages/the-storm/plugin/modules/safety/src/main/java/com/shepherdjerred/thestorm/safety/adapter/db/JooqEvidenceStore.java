@@ -262,25 +262,28 @@ public final class JooqEvidenceStore implements EvidenceStore {
 
   private CompletableFuture<Integer> count(
       UUID player, String outcome, Instant since, Instant before) {
-    return database.read(dsl ->
-        dsl.selectCount()
-            .from(table("safety_event"))
-            .join(table("safety_submission"))
-            .on(
-                field("safety_submission.id", String.class)
-                    .eq(field("safety_event.submission_id", String.class)))
-            .where(field("safety_submission.player", String.class).eq(player.toString()))
-            .and(field("safety_event.outcome", String.class).eq(outcome))
-            .and(field("safety_event.created_at", String.class).ge(stamp(since)))
-            .and(field("safety_event.created_at", String.class).le(stamp(before)))
-            .andNotExists(
-                dsl.selectOne()
-                    .from(table("safety_event").as("correction"))
-                    .where(
-                        field("correction.submission_id", String.class)
-                            .eq(field("safety_submission.id", String.class)))
-                    .and(field("correction.outcome", String.class).eq("overturned")))
-            .fetchSingle(0, int.class));
+    return database.read(dsl -> {
+      Integer total =
+          dsl.selectCount()
+              .from(table("safety_event"))
+              .join(table("safety_submission"))
+              .on(
+                  field("safety_submission.id", String.class)
+                      .eq(field("safety_event.submission_id", String.class)))
+              .where(field("safety_submission.player", String.class).eq(player.toString()))
+              .and(field("safety_event.outcome", String.class).eq(outcome))
+              .and(field("safety_event.created_at", String.class).ge(stamp(since)))
+              .and(field("safety_event.created_at", String.class).le(stamp(before)))
+              .andNotExists(
+                  dsl.selectOne()
+                      .from(table("safety_event").as("correction"))
+                      .where(
+                          field("correction.submission_id", String.class)
+                              .eq(field("safety_submission.id", String.class)))
+                      .and(field("correction.outcome", String.class).eq("overturned")))
+              .fetchSingle(0, int.class);
+      return total == null ? 0 : total;
+    });
   }
 
   @Override

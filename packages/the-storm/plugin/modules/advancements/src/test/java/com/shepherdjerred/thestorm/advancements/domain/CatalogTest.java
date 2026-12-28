@@ -112,7 +112,11 @@ final class CatalogTest {
       throw new IOException("missing storm advancements");
     }
     try {
-      return Path.of(resource.toURI()).getParent();
+      var parent = Path.of(resource.toURI()).getParent();
+      if (parent == null) {
+        throw new IOException("advancement resource has no parent directory: " + resource);
+      }
+      return parent;
     } catch (java.net.URISyntaxException failure) {
       throw new IOException(failure);
     }

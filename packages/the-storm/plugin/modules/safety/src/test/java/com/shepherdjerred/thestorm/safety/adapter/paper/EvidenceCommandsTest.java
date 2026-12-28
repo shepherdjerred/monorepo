@@ -114,7 +114,7 @@ final class EvidenceCommandsTest {
     var reply = staff.nextComponentMessage();
     assertThat(reply).isNotNull();
     assertThat(staff.nextComponentMessage()).isNull();
-    return reply;
+    return java.util.Objects.requireNonNull(reply);
   }
 
   private String runForText(String input) throws CommandSyntaxException {

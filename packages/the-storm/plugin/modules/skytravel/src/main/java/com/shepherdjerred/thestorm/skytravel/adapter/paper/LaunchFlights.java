@@ -191,7 +191,10 @@ public final class LaunchFlights implements Listener {
 
   private boolean onPad(Player player, LaunchConfig.Tower tower) {
     var at = player.getLocation();
-    return at.getWorld().getName().equals(config.world()) && tower.onPad(at.x(), at.y(), at.z());
+    return at != null
+        && at.getWorld() != null
+        && at.getWorld().getName().equals(config.world())
+        && tower.onPad(at.x(), at.y(), at.z());
   }
 
   private void tick() {
@@ -287,10 +290,15 @@ public final class LaunchFlights implements Listener {
       return;
     }
     if (!assistChecks(player)) return;
+    var at = player.getLocation();
+    if (at == null) {
+      end(player);
+      return;
+    }
     if (lease.phase() == FlightLease.Phase.ASCENT) {
       if (player.getY() < config.apex()) {
         // Clear 3×3 launch columns are checked during commissioning. Abort on an obstruction.
-        var above = player.getLocation().add(0, 3, 0).getBlock();
+        var above = at.clone().add(0, 3, 0).getBlock();
         if (!above.getType().isAir()) {
           end(player);
           return;
@@ -302,7 +310,7 @@ public final class LaunchFlights implements Listener {
       persist(lease);
     }
     player.setGliding(true);
-    var direction = player.getLocation().getDirection();
+    var direction = at.getDirection();
     var horizontal = new Vector(direction.getX(), 0, direction.getZ()).multiply(1.15);
     // Steering follows the player's view; gentle lift allows the longest neighbour hop.
     player.setVelocity(horizontal.setY(Math.max(-1.2, Math.min(-0.12, direction.getY() * 1.5))));
