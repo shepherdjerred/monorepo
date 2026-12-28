@@ -21,9 +21,9 @@ const config: StorybookConfig = {
     env["SCOUT_STORYBOOK_COMPOSED"] === "true"
       ? `${head}<script defer src="/errors.js"></script><script defer src="https://t.sjer.red/t.js" data-site="scout-design-system" data-token="sjw_d68613bca4113bc11177ceed459fb035" data-ingest="https://t.sjer.red" data-allowed-hosts="design.scout-for-lol.com" data-spa="true"></script>`
       : head,
-  // Controls are declared through story args. Disable docgen so Storybook does
-  // not run a separate parser pass that trails the TypeScript version here.
-  features: { docgenServer: false },
+  // Use Storybook's docgen server. Turning it off selects the legacy Vite
+  // builder, which needs the optional react-docgen package on a clean install.
+  features: { docgenServer: true },
   // The Scout theme must resolve before first paint, exactly as the deleted
   // index.html arranged it. scoutAssetsPlugin serves this URL from
   // SCOUT_THEME_BOOTSTRAP_SCRIPT in dev and emits the file on build.
