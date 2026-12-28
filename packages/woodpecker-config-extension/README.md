@@ -55,8 +55,11 @@ Delivery can register the release. Each has its own diagnostic artifact.
 When both Tracker and Artifacts are selected, the Apps workflow gives Turbo
 two slots in the same pod, including when the console audit also runs.
 The audit starts separate fixture servers and writes its own browser report.
-Other selections use one Turbo slot, including the full selection for
-browser image changes.
+
+The Media workflow gives Turbo two slots only for the exact pair of Media
+and TaskNotes. Their fixture servers use separate ports and report directories.
+Media runs three Playwright workers and TaskNotes runs one. Other selections
+use one Turbo slot, including unpartitioned browser image promotion checks.
 
 For a default-branch push, the extension checks up to five recent pushes for
 one where all three browser workflows and their commands succeeded together.
