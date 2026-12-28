@@ -71,6 +71,21 @@ async function fixture() {
   };
 }
 
+test("checkout limits Git pack mappings without writing repository settings", async () => {
+  const { repository } = await fixture();
+  const config = Bun.file(join(repository, ".git", "config"));
+  const before = await config.text();
+  for (const [name, mib] of [
+    ["core.packedGitWindowSize", 64],
+    ["core.packedGitLimit", 512],
+  ] as const) {
+    expect(await git(repository, ["config", "--int", "--get", name])).toBe(
+      String(mib * 1024 * 1024),
+    );
+  }
+  expect(await config.text()).toBe(before);
+});
+
 test.each(["shared", "private"])(
   "an incremental %s-cache miss retains exact source integrity",
   async (destination) => {
