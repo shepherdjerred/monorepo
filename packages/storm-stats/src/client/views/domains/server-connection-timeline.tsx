@@ -59,7 +59,6 @@ function ConnectionBars({
                 className="connection-period"
                 key={endedAt}
                 disabled={inspectAt === null}
-                aria-label={`${periodDay.format(when)} ${periodTime.format(when)} PT, ${formatCount(timeouts, "timeout")} across ${formatCount(timedOutPlayers, "player")}${inspectAt === null ? ", no nearby server sample" : ", inspect sample"}`}
                 onClick={() => {
                   if (inspectAt !== null) onInspect(inspectAt);
                 }}
@@ -82,6 +81,13 @@ function ConnectionBars({
                 </span>
                 <span>{periodDay.format(when)}</span>
                 <span>{periodTime.format(when)}</span>
+                <span className="visually-hidden">
+                  PT, {formatCount(timeouts, "timeout")} across{" "}
+                  {formatCount(timedOutPlayers, "player")}
+                  {inspectAt === null
+                    ? ", no nearby server sample"
+                    : ", inspect sample"}
+                </span>
               </button>
             );
           })}
