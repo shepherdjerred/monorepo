@@ -569,12 +569,6 @@
       ]
     },
     {
-      "matchDepNames": ["bluemap/archive-cli"],
-      "prBodyNotes": [
-        "Manual upgrade required: coordinate the archive renderer and webapp, refresh checksums, and prepare the immutable overview release."
-      ]
-    },
-    {
       "matchDepNames": ["woodpecker-ci/plugin-git"],
       "prBodyNotes": [
         "Manual upgrade required: refresh the darwin-arm64 binary SHA-256 in the catalog before deploying the macOS agent."
