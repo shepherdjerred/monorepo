@@ -38,7 +38,7 @@
     "@trpc/server": "catalog:",
     "hono": "catalog:",
     "lucide-react": "catalog:",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^11.0.0",
     "postal-mime": "^4.2.1",
     "prisma": "catalog:",
     "prom-client": "^15.1.3",
