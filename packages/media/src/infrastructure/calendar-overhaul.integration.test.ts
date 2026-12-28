@@ -3,6 +3,7 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import { CalendarQuerySchema } from "#shared/household/calendar.ts";
 import { libraryMember } from "#infrastructure/library/views/library-test-support.ts";
+import { queryFixtureDatabase } from "#testing/query-client.ts";
 
 const harness = automationTestHarness();
 const TODAY = "2026-12-22";
@@ -544,4 +545,48 @@ test("7: SQL-level visibility and ownership filtering runs before pagination wit
   expect(page2.events.map((event) => event.mediaId)).toEqual(
     visibleIds.slice(2),
   );
+
+  // Offset past the end returns empty events while preserving totalCount and tbaCount in one CTE pass.
+  const operations: string[] = [];
+  const countedDb = queryFixtureDatabase(db, {
+    query: {
+      $allOperations({ model = "raw", operation, args, query }) {
+        operations.push(`${model}.${operation}`);
+        return query(args);
+      },
+    },
+  });
+  const countedCalendar = new PrismaCalendarApplication(countedDb, settings);
+  const pastEnd = await countedCalendar.list(
+    actor,
+    CalendarQuerySchema.parse({
+      from: "2028-01-01",
+      to: "2028-01-10",
+      limit: 2,
+      offset: 10,
+    }),
+  );
+  expect(pastEnd.events).toEqual([]);
+  expect(pastEnd.totalCount).toBe(3);
+  expect(pastEnd.hasMore).toBe(false);
+  // Two visibilityReader row locks plus ONE combined calendar CTE query.
+  expect(operations.filter((op) => op === "raw.$queryRaw").length).toBe(3);
+
+  // Hydrated page runs a single calendar CTE $queryRaw and never queries MediaIntent or MediaRequest.
+  operations.length = 0;
+  const hydrated = await countedCalendar.list(
+    actor,
+    CalendarQuerySchema.parse({
+      from: "2028-01-01",
+      to: "2028-01-10",
+      limit: 2,
+    }),
+  );
+  expect(hydrated.events).toHaveLength(2);
+  expect(operations.filter((op) => op === "raw.$queryRaw").length).toBe(3);
+  expect(
+    operations.some(
+      (op) => op.startsWith("MediaIntent.") || op.startsWith("MediaRequest."),
+    ),
+  ).toBe(false);
 });

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { readSession, sessionBoundary } from "./api.ts";
+import { readSession, sessionBoundary, STALE_TIME } from "./api.ts";
 import { Login } from "./login.tsx";
 import { ErrorNotice, Loading } from "./components.tsx";
 import { Shell } from "./shell/shell.tsx";
@@ -19,6 +19,7 @@ export function App() {
   const session = useQuery({
     queryKey: ["me"],
     queryFn: readSession,
+    staleTime: STALE_TIME.session,
   });
   const current = useSyncExternalStore(
     sessionBoundary.subscribe,

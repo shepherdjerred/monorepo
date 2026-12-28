@@ -31,7 +31,10 @@ import {
   enrichSessionViews,
   enrichTimelineEntries,
 } from "#infrastructure/watch-history/history-enrichment.ts";
-import { readPlaybackStatistics } from "#infrastructure/watch-history/history-stats.ts";
+import {
+  invalidatePlaybackStatisticsCache,
+  readPlaybackStatistics,
+} from "#infrastructure/watch-history/history-stats.ts";
 import { playbackScope } from "./scope.ts";
 
 export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
@@ -63,9 +66,7 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
     actor: MediaActor,
     db: Prisma.TransactionClient = this.database,
   ): Promise<MediaActor> {
-    const current = await db.mediaUser.findUnique({
-      where: { id: actor.id },
-    });
+    const current = await db.mediaUser.findUnique({ where: { id: actor.id } });
     if (current?.plexAccountId !== actor.plexAccountId)
       throw new MediaError(
         "unauthorized",
@@ -214,6 +215,7 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       serverMachineId: this.serverMachineId,
       query,
       readNames: (rows) => this.names(rows),
+      now: this.clock,
     });
   }
 
@@ -236,7 +238,7 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
         "Historical sessions must finish before the import boundary",
         422,
       );
-    return this.database.$transaction(
+    const result = await this.database.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`media-playback:${this.serverMachineId}`}))`;
         await requireCurrentPlaybackOwner(tx, actor);
@@ -267,34 +269,28 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
             "History source identity changed",
             409,
           );
-        const users = await historicalBindings(tx, input.userBindings);
+        const rowContext = {
+          serverMachineId: this.serverMachineId,
+          sourceInstanceId: input.sourceInstanceId,
+          users: await historicalBindings(tx, input.userBindings),
+          sealed: collectionStart !== null,
+        };
         let imported = 0;
         let unchanged = 0;
         for (const row of input.rows) {
-          if (
-            await importRow(
-              tx,
-              {
-                serverMachineId: this.serverMachineId,
-                sourceInstanceId: input.sourceInstanceId,
-                users,
-                sealed: collector.collectionStartedAt !== null,
-              },
-              row,
-            )
-          )
-            imported++;
+          if (await importRow(tx, rowContext, row)) imported++;
           else unchanged++;
         }
+        const importedThrough =
+          collector.importedThrough !== null &&
+          collector.importedThrough > through
+            ? collector.importedThrough
+            : through;
         await tx.playbackCollector.update({
           where: { serverMachineId: this.serverMachineId },
           data: {
             importSourceInstanceId: input.sourceInstanceId,
-            importedThrough:
-              collector.importedThrough !== null &&
-              collector.importedThrough > through
-                ? collector.importedThrough
-                : through,
+            importedThrough,
             version: { increment: 1 },
           },
         });
@@ -302,6 +298,8 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       },
       { timeout: 30_000 },
     );
+    if (result.imported > 0) invalidatePlaybackStatisticsCache();
+    return result;
   }
 
   async sealHandoff(actor: MediaActor, input: SealPlaybackHandoff) {
@@ -311,8 +309,7 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       where: { serverMachineId: this.serverMachineId },
     });
     if (
-      previous?.collectionStartedAt !== null &&
-      previous?.collectionStartedAt !== undefined &&
+      previous?.collectionStartedAt != null &&
       previous.importSourceInstanceId === input.sourceInstanceId &&
       handoffReplay(previous, input)
     )
@@ -328,12 +325,11 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       );
     const evidence = await this.handoffReady(actor);
     const through = new Date(input.through);
+    const where = { serverMachineId: this.serverMachineId };
     return this.database.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`media-playback:${this.serverMachineId}`}))`;
       await requireCurrentPlaybackOwner(tx, actor);
-      const checkpoint = await tx.playbackCollector.findUnique({
-        where: { serverMachineId: this.serverMachineId },
-      });
+      const checkpoint = await tx.playbackCollector.findUnique({ where });
       const now = this.clock();
       if (
         checkpoint?.importSourceInstanceId !== input.sourceInstanceId ||
@@ -366,7 +362,7 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
       const quiescedAt = assertHandoffEvidence(input, evidence, now);
       await validateFinalSnapshot(tx, input, this.serverMachineId);
       const updated = await tx.playbackCollector.update({
-        where: { serverMachineId: this.serverMachineId },
+        where,
         data: {
           collectionStartedAt: now,
           version: { increment: 1 },
@@ -390,21 +386,22 @@ export class PrismaPlaybackHistory implements PlaybackHistoryApplication {
 
   async handoffStatus(actor: MediaActor) {
     requireOwner(await this.currentActor(actor));
+    const where = { serverMachineId: this.serverMachineId };
     const checkpoint = await this.database.playbackCollector.findUnique({
-      where: { serverMachineId: this.serverMachineId },
+      where,
     });
+    const sourceId = checkpoint?.importSourceInstanceId ?? null;
     const manifest =
-      checkpoint?.importSourceInstanceId === null ||
-      checkpoint?.importSourceInstanceId === undefined
+      sourceId === null
         ? { sessions: 0, snapshotDigest: null }
         : await historicalManifest(
             this.database,
-            checkpoint.importSourceInstanceId,
+            sourceId,
             this.serverMachineId,
           );
     return {
       version: checkpoint?.version ?? 0,
-      sourceInstanceId: checkpoint?.importSourceInstanceId ?? null,
+      sourceInstanceId: sourceId,
       importedThrough: checkpoint?.importedThrough?.toISOString() ?? null,
       collectionStartedAt:
         checkpoint?.collectionStartedAt?.toISOString() ?? null,

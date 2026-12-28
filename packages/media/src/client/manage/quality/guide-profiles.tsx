@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { z } from "zod";
-import { queryClient, readApi, writeApi } from "#client/api.ts";
+import { queryClient, readApi, STALE_TIME, writeApi } from "#client/api.ts";
 import { dateLabel } from "#client/components.tsx";
 import { useUser } from "#client/shell/user.ts";
 import {
@@ -61,6 +61,7 @@ export function GuideProfiles({
   const defaults = useQuery({
     queryKey: ["profile-defaults"],
     queryFn: () => readApi("/profile-defaults", ProfileDefaultsSchema),
+    staleTime: STALE_TIME.reference,
   });
   const useDefault = useMutation({
     mutationFn: (input: { profileId: string; kind: QualityGuideKind }) => {

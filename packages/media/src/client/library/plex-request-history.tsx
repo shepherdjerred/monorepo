@@ -3,7 +3,7 @@ import {
   PlexHistoricalViewsSchema,
   type PlexHistoricalViews,
 } from "#shared/household/plex-history.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { dateLabel } from "#client/components.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { RowsSkeleton } from "#client/ui/skeleton.tsx";
@@ -61,6 +61,7 @@ export function PlexRequestHistory({ userId }: { userId: string }) {
   const heading = useId();
   const history = useCursorList({
     queryKey: ["plex-request-history", userId],
+    staleTime: STALE_TIME.moderate,
     read: (cursor) =>
       readApi(
         cursor === null

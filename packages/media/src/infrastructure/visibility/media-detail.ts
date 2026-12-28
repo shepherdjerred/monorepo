@@ -34,6 +34,12 @@ import {
   rootArtwork,
   rootMedia,
 } from "#infrastructure/library/views/artwork.ts";
+import { arrivingTitles } from "#infrastructure/legacy-handover/arriving.ts";
+import {
+  libraryKeepingView,
+  libraryPolicyInclude,
+  titleFollowers,
+} from "#infrastructure/library/views/policy.ts";
 import { readTitleHousehold } from "#infrastructure/library/views/title-household.ts";
 import { knownRuntimeMinutes } from "#shared/catalog/contract.ts";
 import { requestOwnInterest } from "#infrastructure/request-interest/read.ts";
@@ -210,7 +216,7 @@ export function readMediaDetail(
       scopedExternalVisibility(visibility, externalPermitted),
     );
     const household = await defaultHouseholdCaptionRequirements(tx, item);
-    const titleHousehold = await readTitleHousehold(tx, root, {
+    const titleHousehold = await resolveTitleHousehold(tx, item, root, {
       actorId: actor.id,
       owner: reader.owner,
       restricted: reader.user.restricted,
@@ -223,6 +229,7 @@ export function readMediaDetail(
       ...progress,
       subtitlePolicies: policies,
       rootMediaId: root.id,
+      rootTitle: root.title,
       artwork: rootArtwork(item),
       overview: root.overview,
       catalog: catalogPage(root),
@@ -261,10 +268,7 @@ export function readMediaDetail(
           ),
           subtitles: coverage.asset.subtitles.map((subtitle) => ({
             ...subtitle,
-            accepted: subtitleAccepted({
-              subtitle,
-              asset: coverage.asset,
-            }),
+            accepted: subtitleAccepted({ subtitle, asset: coverage.asset }),
           })),
         },
       })),
@@ -348,6 +352,34 @@ function readRootViewerWatch(
   if ((root.kind !== "movie" && root.kind !== "series") || root.tmdbId === null)
     return Promise.resolve(null);
   return readViewerWatchForTitle(tx, userId, root.kind, root.tmdbId);
+}
+
+/** Reuse already-loaded root MediaItem and default intent when `item.id === root.id`. */
+async function resolveTitleHousehold(
+  tx: Prisma.TransactionClient,
+  item: Pick<MediaItem, "id" | "kind" | "tmdbId" | "version"> & {
+    intents: Parameters<typeof libraryKeepingView>[0]["intents"];
+  },
+  root: Parameters<typeof readTitleHousehold>[1],
+  reader: Parameters<typeof readTitleHousehold>[2],
+) {
+  if (item.id !== root.id) return readTitleHousehold(tx, root, reader);
+  const requests = await tx.mediaRequest.findMany({
+    where: { mediaId: item.id, active: true, excluded: false },
+    select: {
+      ...libraryPolicyInclude.requests.select,
+      user: { select: { displayName: true } },
+    },
+  });
+  const app = (await arrivingTitles(tx, [item]))(item);
+  const title = { ...item, requests };
+  const { policy, libraryKeeping } = libraryKeepingView(title, reader);
+  return {
+    policy,
+    libraryKeeping,
+    ...(app === undefined ? {} : { arrivingFrom: app }),
+    followers: reader.restricted ? null : titleFollowers(title, reader.actorId),
+  };
 }
 
 function pendingSubtitleStatus(

@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { LibraryQuerySchema } from "#shared/household/library.ts";
+import { STALE_TIME } from "#client/api.ts";
+import { interestsRead, libraryRead, REMOVALS_READ } from "./reads.ts";
 import {
   DEFAULT_VIEW,
   isFiltered,
@@ -68,4 +70,12 @@ test("every view asks the API a question its query schema accepts", () => {
     limit: 48,
   });
   expect(libraryReadPath(DEFAULT_VIEW, null)).not.toContain("cursor");
+  expect(libraryReadPath(DEFAULT_VIEW, null, 20)).toContain("limit=20");
+});
+
+test("library reads use moderate staleTime and 60s removals polling", () => {
+  expect(REMOVALS_READ.staleTime).toBe(STALE_TIME.moderate);
+  expect(REMOVALS_READ.refetchInterval).toBe(60_000);
+  expect(libraryRead(DEFAULT_VIEW).staleTime).toBe(STALE_TIME.moderate);
+  expect(interestsRead("user-1").staleTime).toBe(STALE_TIME.moderate);
 });

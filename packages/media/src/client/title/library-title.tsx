@@ -1,6 +1,5 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import type { MediaDetail } from "#shared/api.ts";
 import type { MediaUser } from "#shared/contract.ts";
@@ -26,7 +25,7 @@ import {
   type Fact,
 } from "./household.tsx";
 import { useTitleRunner } from "./household-commands.ts";
-import { EpisodeList, SeasonList, mediaPath, readMedia } from "./seasons.tsx";
+import { EpisodeList, SeasonList, mediaPath } from "./seasons.tsx";
 import { TitleOwnerControls } from "./owner-controls.tsx";
 import { ReportIssueButton } from "#client/issues/report-issue-sheet.tsx";
 import { WatchedBadge } from "#client/watched/badge.tsx";
@@ -54,27 +53,21 @@ type TitleProps = {
 };
 
 /** The series a season or an episode belongs to; undefined for a title itself. */
-function useSeries(media: MediaDetail) {
-  const part = media.rootMediaId !== media.id;
-  const series = useQuery({
-    queryKey: ["media", media.rootMediaId],
-    enabled: part,
-    queryFn: () => readMedia(media.rootMediaId),
-  });
-  return part
-    ? { id: media.rootMediaId, title: series.data?.title }
-    : undefined;
+function seriesOf(media: MediaDetail) {
+  return media.rootMediaId === media.id
+    ? undefined
+    : { id: media.rootMediaId, title: media.rootTitle };
 }
 
 /** A season or episode links up to its series, and an episode to its season. */
 function trailOf(
   media: MediaDetail,
-  series: ReturnType<typeof useSeries>,
+  series: ReturnType<typeof seriesOf>,
 ): ReactNode {
   if (series === undefined) return undefined;
   return (
     <>
-      <Link to={mediaPath(series.id)}>{series.title ?? "The series"}</Link>
+      <Link to={mediaPath(series.id)}>{series.title}</Link>
       {media.kind === "episode" &&
         media.parentId !== null &&
         media.seasonNumber !== null && (
@@ -169,7 +162,7 @@ function TitleFrame({
   actions,
   children,
 }: TitleProps & {
-  series: ReturnType<typeof useSeries>;
+  series: ReturnType<typeof seriesOf>;
   actions: ReactNode;
   children: ReactNode;
 }) {
@@ -310,13 +303,11 @@ export function LibraryTitle(props: TitleProps) {
     media,
     useTelevisionRunner(user, context),
   );
-  const series = useSeries(media);
+  const series = seriesOf(media);
   const facts = televisionFacts(media, context, user);
   // A season or episode is asked for by name: "Severance, Season 2".
   const title =
-    series?.title === undefined
-      ? media.title
-      : `${series.title}, ${media.title}`;
+    series === undefined ? media.title : `${series.title}, ${media.title}`;
   const target = { mediaId: media.id };
   const subjectMeta = { catalog: media.catalog, year: media.year };
   const subject: SheetSubject =

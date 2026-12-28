@@ -13,6 +13,7 @@ import {
 } from "#domain/household/playback.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { syncCompletedPlaybackSummary } from "#infrastructure/watch-history/live-sync.ts";
+import { invalidatePlaybackStatisticsCache } from "#infrastructure/watch-history/history-stats.ts";
 import {
   findResumableSession,
   hasPriorCompletedViewing,
@@ -50,7 +51,7 @@ export class PrismaPlaybackCollector {
     const unparseable = Array.isArray(poll) ? 0 : poll.rejectedSessions;
     // A failed or incomplete Plex response never finalizes prior sessions.
     const { unique, duplicates } = separateDuplicates(sessions);
-    return this.database.$transaction(
+    const result = await this.database.$transaction(
       (tx) =>
         reconcileTransaction(tx, {
           serverMachineId: this.serverMachineId,
@@ -62,6 +63,9 @@ export class PrismaPlaybackCollector {
         }),
       { timeout: 30_000 },
     );
+    if (result.observed > 0 || result.completed > 0)
+      invalidatePlaybackStatisticsCache();
+    return result;
   }
 
   /** Native progress only. Callers still prove current account/item association and availability. */

@@ -77,6 +77,7 @@ export type AuthStore = {
     actor: MediaActor;
     csrfHash: string;
     encryptedCredential: string;
+    expiresAt?: Date | undefined;
   } | null>;
   updateCredential: (
     userId: string,

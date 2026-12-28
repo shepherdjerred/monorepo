@@ -49,7 +49,7 @@ describe("artwork disk cache", () => {
 
   test("stores each image at <root>/<size>/<file> and leaves no temporary file", async () => {
     const { cache, root } = await artworkFixture();
-    expect(cache.stored()).toBeNull();
+    expect(cache.stored()).toEqual({ entries: 0, bytes: 0 });
     expect(await cache.read("w342", posterName(1))).toBeNull();
     await cache.write("w342", posterName(1), jpeg(40));
     await cache.write("w780", posterName(1), jpeg(60));
@@ -85,12 +85,17 @@ describe("artwork disk cache", () => {
     expect(await listing(path.join(root, "w342"))).toEqual([posterName(4)]);
   });
 
-  test("rebuilds the index from one scan, oldest file first, and clears abandoned writes", async () => {
+  test("rebuilds the index eagerly on open, oldest file first, clears abandoned writes, and scales past 32 files", async () => {
     const root = await artworkRoot();
     await seed(root, [posterName(2), posterName(1), posterName(3)]);
     await writeFile(path.join(root, "w342", ".writing-abandoned"), "partial");
     await writeFile(path.join(root, "w342", "notes.txt"), "not artwork");
     const { cache } = await artworkFixture({ root, maximumBytes: 130 });
+    // Eager startup scan already indexed seeded files and removed abandoned temp files.
+    expect(cache.stored()).toEqual({ entries: 3, bytes: 120 });
+    expect(await listing(path.join(root, "w342"))).not.toContain(
+      ".writing-abandoned",
+    );
     await cache.write("w342", posterName(4), jpeg(40));
     expect(await listing(path.join(root, "w342"))).toEqual([
       posterName(1),
@@ -99,6 +104,15 @@ describe("artwork disk cache", () => {
       "notes.txt",
     ]);
     expect(cache.stored()).toEqual({ entries: 3, bytes: 120 });
+
+    const manyRoot = await artworkRoot();
+    const manyNames = Array.from({ length: 64 }, (_, i) => posterName(100 + i));
+    await seed(manyRoot, manyNames);
+    const { cache: manyCache } = await artworkFixture({
+      root: manyRoot,
+      maximumBytes: 10_000,
+    });
+    expect(manyCache.stored()).toEqual({ entries: 64, bytes: 64 * 40 });
   });
 
   test.each([

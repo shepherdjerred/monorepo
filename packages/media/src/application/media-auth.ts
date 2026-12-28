@@ -19,6 +19,12 @@ import type {
 
 /** How long reads may rely on one answer from Plex about an account. */
 const ACCESS_CHECK_LIFETIME_MS = 60_000;
+/** How long high-fanout artwork reads may reuse a verified session lookup. */
+const ARTWORK_SESSION_CACHE_TTL_MS = 10_000;
+const ARTWORK_SESSION_CACHE_MAX_ENTRIES = 1000;
+
+type StoredSession = NonNullable<Awaited<ReturnType<AuthStore["getSession"]>>>;
+type CachedSession = { session: StoredSession; expiresAt: number };
 
 type AccessCheck = {
   credential: string;
@@ -30,6 +36,11 @@ type AccessCheck = {
 export class MediaAuth {
   private readonly now: () => Date;
   private readonly accessChecks = new Map<string, AccessCheck>();
+  private readonly sessionCache = new Map<string, CachedSession>();
+  private readonly sessionLookups = new Map<
+    string,
+    Promise<StoredSession | null>
+  >();
   constructor(
     private readonly store: AuthStore,
     private readonly plex: PlexAuthentication,
@@ -128,39 +139,38 @@ export class MediaAuth {
   }
 
   /**
-   * The session itself is read every time. Asking Plex about the account takes
-   * several calls, and a page asks for dozens of pictures at once, so a caller
-   * that only reads may share an answer. Changes always ask again.
+   * The session itself is read every time except for high-fanout artwork reads
+   * (`cacheSession: true`), which share a bounded 10-second lookup cache that
+   * is cleared immediately on logout or revocation. Changes always read PG and
+   * ask Plex again.
    */
   async authenticate(
     token: string | undefined,
-    options?: { shareAccessCheck: boolean },
+    options?: { shareAccessCheck: boolean; cacheSession?: boolean },
   ) {
     if (token === undefined || token.length === 0)
       throw new MediaError("unauthenticated", "Sign in with Plex", 401);
     const id = tokenHash(token);
-    const session = await this.store.getSession(id, this.now());
+    const session = await this.loadSession(
+      id,
+      this.now(),
+      options?.cacheSession === true,
+    );
     if (!session) {
-      this.accessChecks.delete(id);
+      this.invalidateSession(id);
       throw new MediaError(
         "session_expired",
         "Session expired; sign in again",
         401,
       );
     }
-    const shared =
-      options?.shareAccessCheck === true
-        ? this.accessChecks.get(id)
-        : undefined;
-    if (
-      shared?.expiresAt !== undefined &&
-      shared.expiresAt > this.now().getTime() &&
-      shared.credential === session.encryptedCredential
-    )
-      return { actor: session.actor, csrfHash: session.csrfHash };
-    const asking = shared?.expiresAt === undefined ? shared : undefined;
-    const actor = await (asking?.outcome ?? this.checkAccess(id, session));
+    const actor = await this.resolveAccess(
+      id,
+      session,
+      options?.shareAccessCheck === true,
+    );
     if (actor === null) {
+      this.invalidateSession(id);
       await this.store.revokeSession(id);
       throw new MediaError(
         "server_access_revoked",
@@ -169,6 +179,95 @@ export class MediaAuth {
       );
     }
     return { actor, csrfHash: session.csrfHash };
+  }
+
+  private resolveAccess(
+    id: string,
+    session: StoredSession,
+    shareAccessCheck: boolean,
+  ): Promise<MediaActor | null> {
+    const shared = shareAccessCheck ? this.accessChecks.get(id) : undefined;
+    if (
+      shared?.expiresAt !== undefined &&
+      shared.expiresAt > this.now().getTime() &&
+      shared.credential === session.encryptedCredential
+    )
+      return Promise.resolve(session.actor);
+    const asking = shared?.expiresAt === undefined ? shared : undefined;
+    return asking?.outcome ?? this.checkAccess(id, session);
+  }
+
+  private invalidateSession(id: string): void {
+    this.accessChecks.delete(id);
+    this.sessionCache.delete(id);
+    this.sessionLookups.delete(id);
+  }
+
+  private rememberSession(
+    id: string,
+    session: StoredSession,
+    nowMs: number,
+  ): void {
+    const ttlExpiry = nowMs + ARTWORK_SESSION_CACHE_TTL_MS;
+    const expiresAt =
+      session.expiresAt === undefined
+        ? ttlExpiry
+        : Math.min(ttlExpiry, session.expiresAt.getTime());
+    if (expiresAt <= nowMs) return;
+    this.sessionCache.delete(id);
+    this.sessionCache.set(id, { session, expiresAt });
+    while (this.sessionCache.size > ARTWORK_SESSION_CACHE_MAX_ENTRIES) {
+      const oldest = this.sessionCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.sessionCache.delete(oldest);
+    }
+  }
+
+  private async loadSession(
+    id: string,
+    now: Date,
+    useCache: boolean,
+  ): Promise<StoredSession | null> {
+    const nowMs = now.getTime();
+    if (!useCache) {
+      const session = await this.store.getSession(id, now);
+      if (session === null) this.sessionCache.delete(id);
+      return session;
+    }
+    const cached = this.sessionCache.get(id);
+    if (cached !== undefined) {
+      if (cached.expiresAt > nowMs) {
+        this.sessionCache.delete(id);
+        this.sessionCache.set(id, cached);
+        return cached.session;
+      }
+      this.sessionCache.delete(id);
+    }
+    const existing = this.sessionLookups.get(id);
+    if (existing !== undefined) return existing;
+    const pending = this.fetchCachedSession(id, now);
+    this.sessionLookups.set(id, pending);
+    return pending;
+  }
+
+  private async fetchCachedSession(
+    id: string,
+    now: Date,
+  ): Promise<StoredSession | null> {
+    await Promise.resolve();
+    const self = this.sessionLookups.get(id);
+    if (self === undefined) return null;
+    try {
+      const session = await this.store.getSession(id, now);
+      if (session !== null && this.sessionLookups.get(id) === self) {
+        this.rememberSession(id, session, this.now().getTime());
+      } else if (session === null) {
+        this.sessionCache.delete(id);
+      }
+      return session;
+    } finally {
+      if (this.sessionLookups.get(id) === self) this.sessionLookups.delete(id);
+    }
   }
 
   private async checkAccess(
@@ -216,7 +315,8 @@ export class MediaAuth {
   }
 
   async logout(token: string): Promise<void> {
-    this.accessChecks.delete(tokenHash(token));
-    await this.store.revokeSession(tokenHash(token));
+    const id = tokenHash(token);
+    this.invalidateSession(id);
+    await this.store.revokeSession(id);
   }
 }

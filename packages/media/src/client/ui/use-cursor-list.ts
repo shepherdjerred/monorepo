@@ -105,6 +105,7 @@ export function useCursorList<Page extends CursorPage<unknown>>(options: {
   read: (cursor: string | null) => Promise<Page>;
   paging?: Paging;
   emptyPages?: "show" | "skip";
+  staleTime?: number;
   refetchInterval?: number;
 }) {
   const { read, paging = "more", emptyPages = "show" } = options;
@@ -117,6 +118,9 @@ export function useCursorList<Page extends CursorPage<unknown>>(options: {
       paging === "all" ? readEveryPage(read) : look(pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: (previous) => previous,
+    ...(options.staleTime === undefined
+      ? {}
+      : { staleTime: options.staleTime }),
     ...(options.refetchInterval === undefined
       ? {}
       : { refetchInterval: options.refetchInterval }),

@@ -155,9 +155,10 @@ test.describe("Discover loading and recovery", () => {
       await expect(snapshot).toBeVisible();
 
       await inScenario(page, "catalog-unavailable");
-      await page.clock.fastForward(11_000);
+      await page.clock.fastForward(121_000);
       await page.evaluate(() => {
-        globalThis.dispatchEvent(new globalThis.Event("visibilitychange"));
+        globalThis.dispatchEvent(new globalThis.Event("offline"));
+        globalThis.dispatchEvent(new globalThis.Event("online"));
       });
       const notice = page.getByText(
         "The last refresh failed. Showing the last known results.",

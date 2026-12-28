@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { ErrorNotice, Loading } from "#client/components.tsx";
 import { RequestInterestProgressSchema } from "#shared/household/progress.ts";
 import { classNames } from "#client/ui/class-names.ts";
@@ -21,6 +21,7 @@ export function RequestInterestProgress({
   const progress = useQuery({
     queryKey: ["request-interest-progress", actorId, requestId],
     enabled: open,
+    staleTime: STALE_TIME.moderate,
     queryFn: () =>
       readApi(
         `/request-interests/${encodeURIComponent(requestId)}/progress`,

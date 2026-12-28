@@ -406,6 +406,7 @@ test("a rescan keeps a folder's recorded show, gives new episodes the same one, 
   const show = await db.mediaItem.findUniqueOrThrow({
     where: { kind_tmdbId: { kind: "series", tmdbId: 203_857 } },
   });
+  expect(show.addedAt).not.toBeNull();
   expect(
     await db.libraryAsset.count({ where: { editionRootId: show.id } }),
   ).toBe(3);

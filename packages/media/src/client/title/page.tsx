@@ -1,4 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   Loaded,
   type LoadedError,
@@ -6,10 +10,10 @@ import {
 } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { Navigate, useParams } from "react-router";
-import { CatalogDetailSchema } from "#shared/api.ts";
-import type { MediaUser } from "#shared/contract.ts";
+import { CatalogDetailSchema, type MediaDetail } from "#shared/api.ts";
+import type { Availability, MediaUser } from "#shared/contract.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
-import { ApiError, readApi } from "#client/api.ts";
+import { ApiError, readApi, STALE_TIME } from "#client/api.ts";
 import { Notice, PageTitle } from "#client/components.tsx";
 import { readTarget } from "#client/target-controls/api.ts";
 import { ProtectionControls } from "#client/target-controls/protection.tsx";
@@ -82,18 +86,67 @@ function TitleRefreshNotice() {
   );
 }
 
+const IN_FLIGHT_POLL_MS = 15_000;
+const IN_FLIGHT_AVAILABILITY = new Set<Availability>([
+  "wanted",
+  "searching",
+  "downloading",
+  "validating",
+  "importing",
+]);
+
+function shouldPollMedia(
+  outcome: QueryOutcome<MediaDetail> | undefined,
+): boolean {
+  if (outcome?.kind !== "data") return false;
+  return (
+    IN_FLIGHT_AVAILABILITY.has(outcome.value.availability) ||
+    outcome.value.catalogState === "pending"
+  );
+}
+
+function shouldPollTarget(
+  outcome: QueryOutcome<DefaultTargetView> | undefined,
+  client: QueryClient,
+  mediaId: string,
+): boolean {
+  if (outcome?.kind !== "data") return false;
+  if (
+    outcome.value.access === "detail" &&
+    outcome.value.target !== null &&
+    IN_FLIGHT_AVAILABILITY.has(outcome.value.target.availability)
+  ) {
+    return true;
+  }
+  return shouldPollMedia(
+    client.getQueryData<QueryOutcome<MediaDetail>>(["media", mediaId, "title"]),
+  );
+}
+
 function LibraryTitlePage({ user, id }: { user: MediaUser; id: string }) {
+  const client = useQueryClient();
   // The batched target and seasons queries cache their raw payloads under the
-  // base keys. These title-only observers retain a refusal in their own cache.
+  // base keys. These title-only observers retain a refusal in their own cache,
+  // seeding the initial target view from `ListedTargets` when already loaded.
   const target = useQuery({
     queryKey: ["target", id, "title"],
     queryFn: () => titleOutcome(() => readTarget(id)),
-    refetchInterval: 15_000,
+    initialData: (): QueryOutcome<DefaultTargetView> | undefined => {
+      const cached = client.getQueryData<DefaultTargetView>(["target", id]);
+      return cached === undefined ? undefined : { kind: "data", value: cached };
+    },
+    initialDataUpdatedAt: () =>
+      client.getQueryState(["target", id])?.dataUpdatedAt,
+    refetchInterval: (query) =>
+      shouldPollTarget(query.state.data, client, id)
+        ? IN_FLIGHT_POLL_MS
+        : false,
   });
   const item = useQuery({
     queryKey: ["media", id, "title"],
     queryFn: () => titleOutcome(() => readMedia(id)),
-    refetchInterval: 15_000,
+    refetchInterval: (query) =>
+      shouldPollMedia(query.state.data) ? IN_FLIGHT_POLL_MS : false,
   });
   const refresh = () => {
     void Promise.all([item.refetch(), target.refetch()]);
@@ -157,6 +210,7 @@ export function CatalogTitlePage({ user }: { user: MediaUser }) {
   const detail = useQuery({
     queryKey: ["catalog-detail", kind, id],
     enabled: valid,
+    staleTime: STALE_TIME.catalog,
     queryFn: () =>
       titleOutcome(() =>
         readApi(`/catalog/${String(kind)}/${String(id)}`, CatalogDetailSchema),

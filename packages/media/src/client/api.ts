@@ -3,9 +3,33 @@ import { z } from "zod";
 import { UserSchema } from "#shared/contract.ts";
 import { SessionBoundary } from "./session.ts";
 
+/**
+ * Tiered TanStack Query freshness windows across the client.
+ *
+ * `SessionBoundary.publish` still cancels and purges every cached query on
+ * identity, role, restriction, or version changes.
+ */
+export const STALE_TIME = {
+  default: 30_000,
+  session: 60_000,
+  moderate: 60_000,
+  search: 2 * 60_000,
+  plexProfiles: 2 * 60_000,
+  catalog: 5 * 60_000,
+  reference: 5 * 60_000,
+  discover: 10 * 60_000,
+} as const;
+
+const GC_TIME_MS = 10 * 60_000;
+
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 10_000, retry: false },
+    queries: {
+      staleTime: STALE_TIME.default,
+      gcTime: GC_TIME_MS,
+      refetchOnWindowFocus: false,
+      retry: false,
+    },
     mutations: { retry: false },
   },
 });

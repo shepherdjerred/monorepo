@@ -15,7 +15,7 @@ export function requestsGuard(enabled: () => Promise<boolean>) {
   };
 }
 
-/** Whether new downloads may start: the `media-acquisition-enabled` flag. */
+/** Whether new downloads may start: cached `media-acquisition-enabled` snapshot on read. */
 export function registerDownloadsRoute(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   enabled: () => Promise<boolean>,

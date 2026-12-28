@@ -114,6 +114,7 @@ model PlaybackSession {
   @@index([userId, startedAt, id])
   @@index([serverMachineId, serverAccountId, ratingKey, startedAt])
   @@index([serverMachineId, state, lastSeenAt])
+  @@index([serverMachineId, startedAt(sort: Desc), id(sort: Desc)])
 }
 
 // Plex's retrospective view markers are independent of timed playback,
@@ -370,6 +371,7 @@ model MediaItem {
   tmdbId                  Int?
   externalIds             Json                         @default("{}")
   availability            Availability                 @default(wanted)
+  addedAt                 DateTime?
   version                 Int                          @default(0)
   createdAt               DateTime                     @default(now())
   updatedAt               DateTime                     @updatedAt
@@ -385,6 +387,8 @@ model MediaItem {
 
   @@unique([kind, tmdbId])
   @@index([parentId, seasonNumber, episodeNumber])
+  @@index([kind, addedAt(sort: Desc), id(sort: Desc)])
+  @@index([kind, title, id])
 }
 
 model MediaRequest {
@@ -431,6 +435,8 @@ model MediaRequest {
   @@unique([id, edition])
   @@unique([id, mediaId, edition])
   @@index([mediaId, active])
+  @@index([userId, direct, origin, id])
+  @@index([direct, updatedAt(sort: Desc), id(sort: Desc)])
 }
 
 /// A title Sonarr or Radarr monitors, or did until it was handed over to Media.
@@ -553,6 +559,8 @@ model ReleaseCandidate {
   attempts            AcquisitionAttempt[]
 
   @@unique([providerId, providerReleaseId])
+  @@index([mediaIds], type: Gin)
+  @@index([searchedForMediaIds], type: Gin)
 }
 
 model MediaProvider {
@@ -624,6 +632,7 @@ model AcquisitionAttempt {
   reservations           AcquisitionReservation[]
 
   @@unique([id, edition])
+  @@index([mediaIds], type: Gin)
 }
 
 // Independent of Torrent.observation, which is hashed into publication proofs.
@@ -834,6 +843,8 @@ model RetentionDecision {
   updatedAt         DateTime    @updatedAt
 
   @@index([mediaId, edition, state])
+  @@index([edition, state, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([state, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model Operation {
@@ -848,6 +859,8 @@ model Operation {
   createdAt      DateTime        @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
   updatedAt      DateTime        @updatedAt
   outbox         OutboxCommand?
+
+  @@index([targetId, kind, createdAt(sort: Desc)])
 }
 
 model OutboxCommand {
@@ -936,6 +949,7 @@ model NotificationDelivery {
 
   @@unique([eventId, userId, channel])
   @@index([userId, channel, readAt, createdAt])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model NotificationDeliveryAttempt {

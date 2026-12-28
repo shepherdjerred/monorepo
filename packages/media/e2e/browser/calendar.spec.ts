@@ -317,9 +317,10 @@ test("a failed refresh keeps releases until the server denies access", async ({
       },
     }),
   );
-  await page.clock.fastForward(60_000);
+  await page.clock.fastForward(61_000);
   await page.evaluate(() => {
-    globalThis.dispatchEvent(new globalThis.Event("visibilitychange"));
+    globalThis.dispatchEvent(new globalThis.Event("offline"));
+    globalThis.dispatchEvent(new globalThis.Event("online"));
   });
   const staleNotice = page.getByRole("status").filter({
     hasText: "The last refresh failed",
@@ -329,12 +330,11 @@ test("a failed refresh keeps releases until the server denies access", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   deny = true;
+  const accessDenied = "Media could not confirm your Plex access";
   const retry = page.getByRole("button", { name: "Try again" });
   await retry.click();
   const accessError = page.getByRole("alert");
-  await expect(accessError).toContainText(
-    "Media could not confirm your Plex access",
-  );
+  await expect(accessError).toContainText(accessDenied);
   await expect(releases).toHaveCount(0);
   await expect(staleNotice).toHaveCount(0);
 
@@ -348,9 +348,7 @@ test("a failed refresh keeps releases until the server denies access", async ({
     retry.click(),
   ]);
   await settle(page);
-  await expect(accessError).toContainText(
-    "Media could not confirm your Plex access",
-  );
+  await expect(accessError).toContainText(accessDenied);
   await expect(releases).toHaveCount(0);
 
   await page.unroute(CALENDAR_READS);

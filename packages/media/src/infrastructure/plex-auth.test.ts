@@ -171,3 +171,96 @@ test("Home token issuance with a lost response is an unknown effect with no URL 
     message: "plex-home: outcome-unknown",
   });
 });
+
+test("resolveServerAccess runs resources+user and identity+sections in parallel and caches machineIdentifier for 5 minutes", async () => {
+  let clock = 10_000;
+  const started: string[] = [];
+  const hop1Started = Promise.withResolvers<undefined>();
+  const hop2Started = Promise.withResolvers<undefined>();
+  const resourcesGate = Promise.withResolvers<undefined>();
+  const userGate = Promise.withResolvers<undefined>();
+  const identityGate = Promise.withResolvers<undefined>();
+  const sectionsGate = Promise.withResolvers<undefined>();
+  let gated = true;
+  let identityCalls = 0;
+
+  const auth = new PlexPinAuthentication(
+    {
+      serverMachineId: "configured-server",
+      serverUrl: "http://plex.fixture",
+      permittedMovieSectionId: "1",
+      permittedTvSectionId: "2",
+      applicationName: "Media",
+      returnUrl: "http://media.fixture",
+    },
+    async (input) => {
+      const url = new URL(input);
+      started.push(url.pathname);
+      if (started.length === 2) hop1Started.resolve(undefined);
+      if (started.length === 4) hop2Started.resolve(undefined);
+      if (url.pathname === "/api/v2/resources") {
+        if (gated) await resourcesGate.promise;
+        return Response.json([
+          {
+            clientIdentifier: "configured-server",
+            provides: "server",
+            accessToken: "scoped-token",
+          },
+        ]);
+      }
+      if (url.pathname === "/api/v2/user") {
+        if (gated) await userGate.promise;
+        return Response.json({ id: 42, restricted: false });
+      }
+      if (url.pathname === "/identity") {
+        identityCalls += 1;
+        if (gated) await identityGate.promise;
+        return Response.json({
+          MediaContainer: { machineIdentifier: "configured-server" },
+        });
+      }
+      if (url.pathname === "/library/sections") {
+        if (gated) await sectionsGate.promise;
+        return Response.json({
+          MediaContainer: {
+            size: 1,
+            Directory: [{ key: "1", title: "Movies", type: "movie" }],
+          },
+        });
+      }
+      throw new Error(`Unexpected path ${url.pathname}`);
+    },
+    () => clock,
+  );
+
+  const pending = auth.resolveServerAccess("account-token");
+  // Hop 1: both /api/v2/resources and /api/v2/user launch concurrently before either resolves.
+  await hop1Started.promise;
+  expect(started).toEqual(["/api/v2/resources", "/api/v2/user"]);
+  resourcesGate.resolve(undefined);
+  userGate.resolve(undefined);
+
+  // Hop 2: both /identity and /library/sections launch concurrently before either resolves.
+  await hop2Started.promise;
+  expect(started).toEqual([
+    "/api/v2/resources",
+    "/api/v2/user",
+    "/identity",
+    "/library/sections",
+  ]);
+  identityGate.resolve(undefined);
+  sectionsGate.resolve(undefined);
+  await expect(pending).resolves.toMatchObject({ accountId: "42" });
+  expect(identityCalls).toBe(1);
+
+  // Within 5m: /identity is served from the serverUrl cache.
+  gated = false;
+  clock += 5 * 60 * 1000 - 1;
+  await auth.resolveServerAccess("account-token");
+  expect(identityCalls).toBe(1);
+
+  // After 5m: /identity is re-fetched.
+  clock += 1;
+  await auth.resolveServerAccess("account-token");
+  expect(identityCalls).toBe(2);
+});

@@ -26,18 +26,12 @@ import {
   libraryAvailabilityMatches,
   libraryWhere,
 } from "#infrastructure/library/views/library-filters.ts";
-import {
-  libraryAddedAt,
-  libraryAddedPage,
-} from "#infrastructure/library/views/library-added.ts";
 
 type LibraryMedia = Prisma.MediaItemGetPayload<{
   include: typeof libraryViewInclude;
 }>;
 type LibraryRows = {
   rows: LibraryMedia[];
-  /** Already known when the page was ordered by it. */
-  addedAt: ReadonlyMap<string, Date> | null;
   nextCursor: string | null;
 };
 type Cursor = ReturnType<typeof libraryCursor>;
@@ -69,7 +63,6 @@ export class PrismaLibraryApplication {
       const external = new Set<string>();
       const episodes = await seriesEpisodeCounts(tx, idsOf("series"));
       const leavingSoon = await readLeavingSoon(tx, ids);
-      const addedAt = page.addedAt ?? (await libraryAddedAt(tx, ids));
       return LibraryPageSchema.parse({
         items: visible
           .map((media) => {
@@ -91,7 +84,7 @@ export class PrismaLibraryApplication {
               myInterest: libraryInterest(media, keeping.claims, actor.id),
               availability: libraryAvailability(media, external),
               episodes: media.kind === "series" ? episodes(media.id) : null,
-              addedAt: addedAt.get(media.id)?.toISOString() ?? null,
+              addedAt: media.addedAt?.toISOString() ?? null,
               leavingSoon:
                 leaving === null
                   ? null
@@ -144,7 +137,6 @@ async function titlePage(
   const last = listed.at(-1);
   return {
     rows: listed,
-    addedAt: null,
     nextCursor:
       last !== undefined && rows.length > limit
         ? JSON.stringify({ title: last.title, id: last.id })
@@ -153,9 +145,8 @@ async function titlePage(
 }
 
 /**
- * The matching titles that have something to play, newest first. The filters
- * stay in one place, the `where` both sorts share: the matching titles are
- * named first and the keyset query then orders only those.
+ * The matching titles that have something to play, newest first, ordered
+ * directly by indexed `MediaItem.addedAt DESC, id DESC`.
  */
 async function addedPage(
   tx: Prisma.TransactionClient,
@@ -165,32 +156,34 @@ async function addedPage(
     query: LibraryQuery;
   },
 ): Promise<LibraryRows> {
+  const { after } = page;
   const { limit } = page.query;
-  const matching = await tx.mediaItem.findMany({
-    where,
-    select: { id: true },
-  });
-  const ordered = await libraryAddedPage(
-    tx,
-    matching.map((media) => media.id),
-    { after: page.after, take: limit + 1 },
-  );
-  const listed = ordered.slice(0, limit);
-  const last = listed.at(-1);
+  const afterDate = after === null ? null : new Date(after.addedAt);
   const rows = await tx.mediaItem.findMany({
-    where: { id: { in: listed.map((entry) => entry.id) } },
+    where: {
+      AND: [
+        where,
+        { addedAt: { not: null } },
+        after === null || afterDate === null
+          ? {}
+          : {
+              OR: [
+                { addedAt: { lt: afterDate } },
+                { addedAt: afterDate, id: { lt: after.id } },
+              ],
+            },
+      ],
+    },
     include: libraryViewInclude,
+    orderBy: [{ addedAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
   });
+  const listed = rows.slice(0, limit);
+  const last = listed.at(-1);
   return {
-    rows: listed.map((entry) => {
-      const media = rows.find((row) => row.id === entry.id);
-      if (media === undefined)
-        throw new Error("Library page lost a title between its two reads");
-      return media;
-    }),
-    addedAt: new Map(listed.map((entry) => [entry.id, entry.addedAt])),
+    rows: listed,
     nextCursor:
-      last !== undefined && ordered.length > limit
+      last !== undefined && last.addedAt !== null && rows.length > limit
         ? JSON.stringify({ addedAt: last.addedAt.toISOString(), id: last.id })
         : null,
   };

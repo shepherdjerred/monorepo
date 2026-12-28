@@ -6,6 +6,7 @@ import {
   now,
 } from "./types.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 import { assertRetention, lockMedia } from "./guards.ts";
 import { removalPlan, assertOwnedAsset } from "./removal-plan.ts";
 import { advanceSubtitleBindings } from "./subtitle-lifecycle/ownership.ts";
@@ -223,6 +224,12 @@ export async function commitRemovalEntries(
         where: { assetId: entry.assetId },
         data: { current: false },
       });
+  }
+  if (input.purge) {
+    await syncRootMediaAddedAt(
+      tx,
+      input.plan.flatMap((entry) => entry.mediaIds),
+    );
   }
 }
 

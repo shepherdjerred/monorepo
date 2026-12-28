@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { automationTestHarness } from "#testing/automation.ts";
 import { DOWNLOAD_PROGRESS_MAX_AGE_MS } from "#shared/api.ts";
+import { readRequestDiskSizes } from "./request-enrichment.ts";
 import { visibilityFixture } from "./test-fixture.ts";
 
 const harness = automationTestHarness();
@@ -226,4 +227,92 @@ test("one request for only new episodes does not break the whole list", async ()
       newEpisodesFrom: from.toISOString(),
     }),
   ]);
+});
+
+test("readRequestDiskSizes sums distinct published assets once per root without collapsing equal byte sizes", async () => {
+  const db = harness.database();
+  const show = await db.mediaItem.create({
+    data: { kind: "series", title: `Disk Size Show ${crypto.randomUUID()}` },
+  });
+  const season = await db.mediaItem.create({
+    data: {
+      kind: "season",
+      title: "Season 1",
+      parentId: show.id,
+      seasonNumber: 1,
+    },
+  });
+  const episodes = [];
+  for (let number = 1; number <= 5; number++) {
+    const ep = await db.mediaItem.create({
+      data: {
+        kind: "episode",
+        title: `Ep ${String(number)}`,
+        parentId: season.id,
+        seasonNumber: 1,
+        episodeNumber: number,
+        availability: "available",
+      },
+    });
+    await db.mediaIntent.create({ data: { mediaId: ep.id } });
+    episodes.push(ep);
+  }
+  const [ep1, ep2, ep3, ep4, ep5] = episodes;
+  if (!ep1 || !ep2 || !ep3 || !ep4 || !ep5)
+    throw new Error("Missing fixture episodes");
+  // Two distinct files with identical sizeBytes (1000 each -> 2000 total).
+  for (const ep of [ep1, ep2]) {
+    await db.libraryAsset.create({
+      data: {
+        path: `/library/disk-${crypto.randomUUID()}.mkv`,
+        sizeBytes: 1000n,
+        properties: {},
+        owned: true,
+        state: "published",
+        coverage: { create: { mediaId: ep.id, current: true } },
+      },
+    });
+  }
+  // One multi-episode file covering ep3 & ep4 (counted once -> +2500).
+  await db.libraryAsset.create({
+    data: {
+      path: `/library/disk-${crypto.randomUUID()}.mkv`,
+      sizeBytes: 2500n,
+      properties: {},
+      owned: true,
+      state: "published",
+      coverage: {
+        create: [
+          { mediaId: ep3.id, current: true },
+          { mediaId: ep4.id, current: true },
+        ],
+      },
+    },
+  });
+  // Superseded and quarantined files must be excluded.
+  await db.libraryAsset.create({
+    data: {
+      path: `/library/disk-${crypto.randomUUID()}.mkv`,
+      sizeBytes: 9999n,
+      properties: {},
+      owned: true,
+      state: "published",
+      coverage: { create: { mediaId: ep1.id, current: false } },
+    },
+  });
+  await db.libraryAsset.create({
+    data: {
+      path: `/library/disk-${crypto.randomUUID()}.mkv`,
+      sizeBytes: 8888n,
+      properties: {},
+      owned: true,
+      state: "quarantined",
+      coverage: { create: { mediaId: ep5.id, current: true } },
+    },
+  });
+
+  const sizes = await db.$transaction((tx) =>
+    readRequestDiskSizes(tx, [show.id]),
+  );
+  expect(sizes.get(show.id)).toBe(4500);
 });

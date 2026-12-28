@@ -2,7 +2,7 @@ import { ArchiveIcon } from "lucide-react";
 import { Link } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
 import { RemovalHistoryPageSchema } from "#shared/household/calendar.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import {
   REMOVAL_REASON_COPY,
   REMOVAL_STATE_COPY,
@@ -161,6 +161,7 @@ function Unlisted({ user, removal }: { user: MediaUser; removal: Removal }) {
 export function LibraryRemoved({ user }: { user: MediaUser }) {
   const history = useCursorList({
     queryKey: ["removal-history"],
+    staleTime: STALE_TIME.moderate,
     // The API cuts a page of the household's removals first and keeps the
     // reader's own afterwards, so a page can be empty and not be the end.
     emptyPages: "skip",

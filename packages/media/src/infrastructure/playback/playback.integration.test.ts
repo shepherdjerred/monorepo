@@ -1131,6 +1131,36 @@ async function expectSingleCompletion(f: LiveFixture, tmdbId: number) {
   return stats;
 }
 
+function insertDirectPlaybackSession(
+  f: LiveFixture,
+  ratingKey: string,
+  title: string,
+) {
+  return f.db.playbackSession.create({
+    data: {
+      serverMachineId: f.server,
+      serverAccountId: "123",
+      userId: f.member.id,
+      ratingKey,
+      title,
+      mediaType: "movie",
+      platform: "Web",
+      playerId: "browser",
+      decision: "direct_play",
+      startedAt: new Date(f.time.now.getTime() - 600_000),
+      stoppedAt: new Date(f.time.now.getTime() - 300_000),
+      lastSeenAt: new Date(f.time.now.getTime() - 300_000),
+      durationMs: 300_000,
+      watchedMs: 300_000,
+      maxProgressMs: 300_000,
+      lastProgressMs: 300_000,
+      reportingCompleted: true,
+      state: "stopped",
+      source: "plex",
+    },
+  });
+}
+
 describe("resumed viewing coalescing (AI-2303)", () => {
   it("coalesces a same-player viewing dropped before 85% into one session and counts one watch", async () => {
     const f = await liveFixture();
@@ -1225,5 +1255,64 @@ describe("resumed viewing coalescing (AI-2303)", () => {
       source: "plex",
     });
     expect(rewatchStats.completedPlays).toBe(2);
+  });
+});
+
+describe("playback statistics cache isolation and invalidation", () => {
+  it("caches per (userId, userVersion, permissionsHash, query) for 45s and invalidates on collector progress", async () => {
+    const f = await liveFixture();
+    const playsFor = async (
+      actor: MediaActor,
+      query?: { limit: number; source?: "plex" | "tautulli" },
+    ) => {
+      const stats = await f.service.statistics(actor, query ?? { limit: 50 });
+      return stats.plays;
+    };
+    expect(await playsFor(f.member)).toBe(1);
+    expect(await playsFor(f.owner)).toBe(2);
+
+    // Direct DB insert bypasses collector/importer: cached entry stays warm within 45s.
+    await insertDirectPlaybackSession(
+      f,
+      "direct-insert-1",
+      "Uncached Direct Film",
+    );
+    expect(await playsFor(f.member)).toBe(1);
+
+    // Different query bypasses the cached key immediately.
+    expect(await playsFor(f.member, { limit: 50, source: "plex" })).toBe(1);
+
+    // Bumping MediaUser.version busts that actor's cache entry while keeping other actors isolated.
+    await f.db.mediaUser.update({
+      where: { id: f.member.id },
+      data: { version: { increment: 1 } },
+    });
+    expect(await playsFor(f.member)).toBe(2);
+    expect(await playsFor(f.owner)).toBe(2);
+
+    // Changing permissions (role demotion) busts cache immediately even without bumping version.
+    await f.db.mediaUser.update({
+      where: { id: f.owner.id },
+      data: { role: "member" },
+    });
+    expect(await playsFor(f.owner)).toBe(0);
+    await f.db.mediaUser.update({
+      where: { id: f.owner.id },
+      data: { role: "owner" },
+    });
+
+    // Advancing clock by 45s expires the owner's previous cached entry.
+    f.time.now = new Date(f.time.now.getTime() + 45_000);
+    expect(await playsFor(f.owner)).toBe(3);
+
+    // Collector progress invalidates immediately without waiting 45s.
+    await insertDirectPlaybackSession(
+      f,
+      "direct-insert-2",
+      "Post Collector Film",
+    );
+    expect(await playsFor(f.owner)).toBe(3);
+    await f.collector.reconcile();
+    expect(await playsFor(f.owner)).toBe(4);
   });
 });

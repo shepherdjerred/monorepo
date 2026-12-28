@@ -291,10 +291,10 @@ test("a batch issues the same queries for one title as for a page of them", asyn
   const batchOfFifty = operations.splice(0);
 
   expect(page.items).toHaveLength(50);
-  // Two row locks and the actor, then titles, own requests, effective
-  // requests, open removals and targets: eight statements however many titles
+  // Two row locks and the actor, then titles, own+effective requests in one
+  // query, open removals and targets: seven statements however many titles
   // are read.
-  expect(one).toHaveLength(8);
+  expect(one).toHaveLength(7);
   expect(batchOfOne).toEqual(one);
   expect(batchOfFifty).toEqual(one);
 });

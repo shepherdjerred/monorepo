@@ -7,7 +7,7 @@ import {
   type PlexProfiles,
   type SavePlexProfile,
 } from "#shared/plex-admin.ts";
-import { queryClient, readApi, writeApi } from "#client/api.ts";
+import { queryClient, readApi, STALE_TIME, writeApi } from "#client/api.ts";
 import { PageTitle, dateLabel } from "#client/components.tsx";
 import { useUser } from "#client/shell/user.ts";
 import { ConfirmDialog } from "#client/ui/confirm-dialog.tsx";
@@ -213,6 +213,7 @@ export function PlexPage() {
   const profiles = useQuery({
     queryKey: ["plex-profiles"],
     queryFn: async () => readApi("/admin/plex/profiles", PlexProfilesSchema),
+    staleTime: STALE_TIME.plexProfiles,
   });
   const notes = useSavedNotes();
   return (

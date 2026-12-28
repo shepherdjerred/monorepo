@@ -7,6 +7,7 @@ import {
 import { closeAssetSubtitleOperations } from "#automation/subtitles/claims.ts";
 import { z } from "zod";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
+import { recordPublishedMediaItems } from "#infrastructure/library/views/library-added.ts";
 import {
   defaultPhysicalRoot,
   assertDefaultPhysicalAsset,
@@ -335,22 +336,11 @@ export async function commitPublication(input: {
       },
     },
   });
-  await tx.mediaItem.updateMany({
-    where: { id: { in: entry.mediaIds } },
-    data: {
-      availability: "importing" as const,
-      version: { increment: 1 },
-    },
-  });
-  await mirrorDefaultAvailability(tx, entry.mediaIds, "importing");
-  await tx.applicationEvent.createMany({
-    data: entry.mediaIds.map((mediaId) => ({
-      mediaId,
-      kind: "files_published",
-      payload: {
-        assetId: entry.assetId,
-        previousAssetId: entry.previousAssetId,
-      },
-    })),
+  await recordPublishedMediaItems(tx, {
+    mediaIds: entry.mediaIds,
+    assetId: entry.assetId,
+    previousAssetId: entry.previousAssetId,
+    mirrorImporting: () =>
+      mirrorDefaultAvailability(tx, entry.mediaIds, "importing"),
   });
 }

@@ -2,6 +2,7 @@ import type { Database } from "#infrastructure/database.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { lockCanonicalMedia } from "#infrastructure/editions/locks.ts";
 import { closeAssetSubtitleOperations } from "#automation/subtitles/claims.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 import type { LibraryScanSummary } from "#shared/system/contract.ts";
 
 /** More losses than this in one scan look like a storage fault, not cleanup. */
@@ -81,8 +82,13 @@ async function retireMissingFile(
   });
   if (retired.count === 0) return false;
   await closeAssetSubtitleOperations(tx, asset.id, "asset_missing");
+  const currentIds: string[] = [];
   for (const row of coverage)
-    if (row.current) await replaceCurrentFile(tx, asset.id, row.mediaId);
+    if (row.current) {
+      await replaceCurrentFile(tx, asset.id, row.mediaId);
+      currentIds.push(row.mediaId);
+    }
+  if (currentIds.length > 0) await syncRootMediaAddedAt(tx, currentIds);
   return true;
 }
 

@@ -26,6 +26,11 @@ const ResourceSchema = z.array(
     accessToken: z.string().nullable(),
   }),
 );
+const ServerAccessIdentitySchema = z.object({
+  id: z.number().int().positive(),
+  restricted: z.boolean(),
+});
+const MACHINE_ID_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export type PlexAuthSettings = {
   serverMachineId: string;
@@ -53,12 +58,18 @@ function failLibraryRead(error: unknown, purpose?: "login"): never {
 
 /** Dedicated device keys are registered for each login; existing apps are untouched. */
 export class PlexPinAuthentication implements PlexAuthentication {
+  private readonly machineIdCache = new Map<
+    string,
+    { value: string; expiresAt: number }
+  >();
+
   constructor(
     private readonly settings: PlexAuthSettings,
     private readonly request: (
       input: URL | string,
       init?: RequestInit,
     ) => Promise<Response> = fetch,
+    private readonly now: () => number = Date.now,
   ) {}
 
   private async json(
@@ -186,19 +197,33 @@ export class PlexPinAuthentication implements PlexAuthentication {
     return server?.accessToken ?? null;
   }
 
+  private async resolveMachineIdentifier(client: PlexClient): Promise<string> {
+    const key = this.settings.serverUrl;
+    const cached = this.machineIdCache.get(key);
+    const now = this.now();
+    if (cached !== undefined && now < cached.expiresAt) return cached.value;
+    const machineId = await client.machineIdentifier();
+    if (machineId === this.settings.serverMachineId) {
+      this.machineIdCache.set(key, {
+        value: machineId,
+        expiresAt: this.now() + MACHINE_ID_CACHE_TTL_MS,
+      });
+    }
+    return machineId;
+  }
+
   async resolveServerAccess(
     token: string,
     purpose?: "login",
   ): Promise<PlexServerAccess | null> {
-    const serverToken = await this.resolveServerToken(token);
+    const [serverToken, rawIdentity] = await Promise.all([
+      this.resolveServerToken(token),
+      this.json("https://plex.tv/api/v2/user", "media-access-check", {
+        headers: { "X-Plex-Token": token },
+      }),
+    ]);
     if (serverToken === null) return null;
-    const identity = z
-      .object({ id: z.number().int().positive(), restricted: z.boolean() })
-      .parse(
-        await this.json("https://plex.tv/api/v2/user", "media-access-check", {
-          headers: { "X-Plex-Token": token },
-        }),
-      );
+    const identity = ServerAccessIdentitySchema.parse(rawIdentity);
     const client = new PlexClient(
       {
         baseUrl: this.settings.serverUrl,
@@ -207,18 +232,22 @@ export class PlexPinAuthentication implements PlexAuthentication {
       },
       this.request,
     );
+    let machineId: string;
     let sections;
     try {
-      if ((await client.machineIdentifier()) !== this.settings.serverMachineId)
-        throw new MediaError(
-          "plex_server_mismatch",
-          "The configured Plex endpoint belongs to another server",
-          503,
-        );
-      sections = await client.sections();
+      [machineId, sections] = await Promise.all([
+        this.resolveMachineIdentifier(client),
+        client.sections(),
+      ]);
     } catch (error) {
       failLibraryRead(error, purpose);
     }
+    if (machineId !== this.settings.serverMachineId)
+      throw new MediaError(
+        "plex_server_mismatch",
+        "The configured Plex endpoint belongs to another server",
+        503,
+      );
     const permitted = sections.filter(
       (section) =>
         (section.key === this.settings.permittedMovieSectionId &&

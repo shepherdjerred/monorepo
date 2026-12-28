@@ -105,7 +105,7 @@ export function useHomeReads(user: MediaUser) {
     refetchInterval: REFRESH,
     select: playingNow,
   });
-  const added = useCursorList(libraryRead(ADDED_VIEW));
+  const added = useCursorList(libraryRead(ADDED_VIEW, ADDED_SHOWN));
   // The Calendar's own read, for the week instead of a month.
   const calendar = useQuery(
     calendarRead({ kind: "all", status: "all" }, weekFrom(today)),

@@ -1,6 +1,12 @@
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ApiError, queryClient, readApi, writeApi } from "#client/api.ts";
+import {
+  ApiError,
+  queryClient,
+  readApi,
+  STALE_TIME,
+  writeApi,
+} from "#client/api.ts";
 import { useUser } from "#client/shell/user.ts";
 import {
   GuideKindSchema,
@@ -36,19 +42,26 @@ import styles from "./quality.module.css";
 
 const cx = classNames(styles);
 
-/** The living-room profiles, which follow the published quality guide. */
-export function GuideSection() {
-  const user = useUser();
-  const formHeadingId = useId();
+function useQualityGuideReads() {
   const profiles = useQuery({
     queryKey: ["quality-guide"],
     queryFn: () => readApi("/admin/quality-guide", QualityGuideStatusSchema),
+    staleTime: STALE_TIME.reference,
   });
   const formatCatalog = useQuery({
     queryKey: ["quality-guide-formats"],
     queryFn: () =>
       readApi("/admin/quality-guide/formats", QualityGuideFormatCatalogSchema),
+    staleTime: STALE_TIME.reference,
   });
+  return { profiles, formatCatalog };
+}
+
+/** The living-room profiles, which follow the published quality guide. */
+export function GuideSection() {
+  const user = useUser();
+  const formHeadingId = useId();
+  const { profiles, formatCatalog } = useQualityGuideReads();
   const [kind, setKind] = useState<QualityGuideKind>("movie");
   const [variant, setVariant] = useState<QualityGuideVariant>("trash");
   const [profileId, setProfileId] = useState<string | null>(null);

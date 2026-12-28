@@ -8,7 +8,6 @@ import {
 } from "#shared/editions/target-batch.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
-import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import {
   assessVisibilityAccess,
   visibilityAncestry,
@@ -60,14 +59,43 @@ export async function readDefaultCommandContexts(
   const media = new Map(items.map((item) => [item.id, item]));
   const ownRequests = await tx.mediaRequest.findMany({
     where: { userId: actor.id, mediaId: { in: ids }, edition: "default" },
-    select: { id: true, version: true, active: true, mediaId: true },
-  });
-  const effectiveRequests = await tx.mediaRequest.findMany({
-    where: { ...effectiveRequestWhere, userId: actor.id, mediaId: { in: ids } },
-    select: { mediaId: true },
+    select: {
+      id: true,
+      version: true,
+      active: true,
+      excluded: true,
+      direct: true,
+      interestState: true,
+      mediaId: true,
+      _count: {
+        select: {
+          coverageSources: {
+            where: {
+              edition: "default",
+              active: true,
+              rootRequest: {
+                edition: "default",
+                active: true,
+                excluded: false,
+                direct: true,
+                interestState: "following",
+              },
+            },
+          },
+        },
+      },
+    },
   });
   const effective = new Set(
-    effectiveRequests.map((request) => request.mediaId),
+    ownRequests
+      .filter(
+        (request) =>
+          request.active &&
+          !request.excluded &&
+          ((request.direct && request.interestState === "following") ||
+            request._count.coverageSources > 0),
+      )
+      .map((request) => request.mediaId),
   );
   const owner = access.user.role === "owner";
   const facts = new Map(

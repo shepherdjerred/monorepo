@@ -2,6 +2,7 @@ import type { MediaActor } from "#application/auth.ts";
 import type { Availability } from "#shared/contract.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { createTestDefaultTarget } from "#testing/editions.ts";
+import { syncRootMediaAddedAt } from "./library-added.ts";
 
 const DAY = 86_400_000;
 
@@ -91,6 +92,7 @@ async function seed(db: Database, mediaId: string, state: State) {
         coverage: { create: { mediaId, current: file.current } },
       },
     });
+  if ((state.files ?? []).length > 0) await syncRootMediaAddedAt(db, [mediaId]);
   if (state.removal !== undefined)
     await db.retentionDecision.create({
       data: {

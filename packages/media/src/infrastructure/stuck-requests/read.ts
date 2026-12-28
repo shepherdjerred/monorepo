@@ -22,9 +22,10 @@ export async function readStuckRequests(
   now: Date,
   mediaIds?: readonly string[],
 ): Promise<Map<string, StuckRequest>> {
+  if (mediaIds?.length === 0) return new Map();
   const before = new Date(now.getTime() - STUCK_AFTER_MS);
   const day = before.toISOString().slice(0, 10);
-  const stopped = await readStoppedImports(tx, before);
+  const stopped = await readStoppedImports(tx, before, mediaIds);
   const candidates = await tx.mediaItem.findMany({
     where: {
       ...(mediaIds === undefined ? {} : { id: { in: [...mediaIds] } }),
@@ -74,6 +75,7 @@ export async function readStuckRequests(
       },
     },
   });
+  if (candidates.length === 0) return new Map();
   const attempts = await tx.operation.findMany({
     where: {
       kind: { in: ["reconcile_media", "acquire_release"] },
@@ -112,15 +114,22 @@ export async function readStuckRequests(
 async function readStoppedImports(
   tx: Prisma.TransactionClient,
   before: Date,
+  mediaIds?: readonly string[],
 ): Promise<Map<string, string>> {
+  const reservationScope =
+    mediaIds === undefined ? {} : { mediaId: { in: [...mediaIds] } };
   const attempts = await tx.acquisitionAttempt.findMany({
-    where: { edition: "default", reservations: { some: {} } },
+    where: { edition: "default", reservations: { some: reservationScope } },
     select: {
       operationId: true,
       coordinatorOperationId: true,
-      reservations: { select: { mediaId: true } },
+      reservations: {
+        ...(mediaIds === undefined ? {} : { where: reservationScope }),
+        select: { mediaId: true },
+      },
     },
   });
+  if (attempts.length === 0) return new Map();
   const operations = await tx.operation.findMany({
     where: {
       id: {

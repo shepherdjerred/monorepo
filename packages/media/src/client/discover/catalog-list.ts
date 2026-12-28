@@ -2,7 +2,7 @@ import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { CatalogSearchSchema, type CatalogSearch } from "#shared/api.ts";
 import type { LibraryAccess } from "#shared/catalog/contract.ts";
-import { ApiError, readApi } from "#client/api.ts";
+import { ApiError, readApi, STALE_TIME } from "#client/api.ts";
 import { useUser } from "#client/shell/user.ts";
 import type { CursorPage } from "#client/ui/use-cursor-list.ts";
 import { uniqueEntries, type CatalogEntry } from "./card.ts";
@@ -100,6 +100,7 @@ export function useCatalogList(source: CatalogSource) {
     queryKey: [CATALOG_QUERY_KEY, user.id, source],
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
       readCatalogPage(source, pageParam),
+    staleTime: source.kind === "feed" ? STALE_TIME.discover : STALE_TIME.search,
     initialPageParam: null,
     getNextPageParam: (last) =>
       last.kind === "data" ? (last.value.nextCursor ?? undefined) : undefined,

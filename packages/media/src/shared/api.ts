@@ -158,6 +158,7 @@ export const MediaDetailSchema = MediaItemSchema.extend({
   // The movie or series this row belongs to: its art and synopsis, and the
   // TMDB identity of its catalog page (null when it has none).
   rootMediaId: z.string(),
+  rootTitle: z.string(),
   artwork: ArtworkSchema,
   overview: z.string().nullable(),
   // This row's own runtime: a film's, or an episode's. A series and a season

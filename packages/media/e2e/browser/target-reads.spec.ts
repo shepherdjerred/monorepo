@@ -46,8 +46,8 @@ for (const list of LISTS) {
     );
     expect(reads).toEqual(["batch"]);
 
-    // The 15-second refresh is one more batch, never a read per row.
-    await page.clock.fastForward(16_000);
+    // The 60-second refresh is one more batch, never a read per row.
+    await page.clock.fastForward(61_000);
     await page.waitForLoadState("networkidle");
     expect(reads).toEqual(["batch", "batch"]);
     expect(failures).toEqual([]);

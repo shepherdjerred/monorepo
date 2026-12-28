@@ -1,24 +1,87 @@
-import type { MediaItem, Prisma } from "#generated/prisma/client.ts";
+import type { MediaItem, PlexBinding } from "#generated/prisma/client.ts";
 import type { PlexAccess } from "#shared/plex-events/contract.ts";
-import { findPlexBindingsForMediaIds } from "#infrastructure/plex-binding/store.ts";
+import {
+  findPlexBindingsForMediaIds,
+  type PlexBindingClient,
+} from "#infrastructure/plex-binding/store.ts";
 
 type VisiblePlaybackItem = Pick<MediaItem, "id" | "kind" | "availability">;
-type PlaybackAsset = Prisma.LibraryAssetGetPayload<{
-  include: {
-    coverage: {
-      include: {
-        media: { select: { id: true; kind: true; availability: true } };
+type PlaybackAsset = {
+  id: string;
+  version: number;
+  owned: boolean;
+  coverage: {
+    mediaId: string;
+    media: VisiblePlaybackItem;
+  }[];
+};
+type PlaybackCoverageRow = {
+  mediaId: string;
+  assetId: string;
+  asset: PlaybackAsset;
+};
+type PlaybackClient = PlexBindingClient & {
+  assetCoverage: {
+    findMany: (args: {
+      where: {
+        mediaId: { in: string[] };
+        edition: "default";
+        current: true;
       };
-    };
+      include: {
+        asset: {
+          include: {
+            coverage: {
+              where: { current: true };
+              take: 10_001;
+              include: {
+                media: { select: { id: true; kind: true; availability: true } };
+              };
+              orderBy: { mediaId: "asc" };
+            };
+          };
+        };
+      };
+      orderBy: [{ assetId: "asc" }, { mediaId: "asc" }];
+    }) => PromiseLike<PlaybackCoverageRow[]>;
   };
-}>;
+};
 const unavailable = new Set(["importing", "quarantined", "removed"]);
 
-async function ownedPlaybackGroup(
-  tx: Prisma.TransactionClient,
+async function loadBindingsByMediaId(
+  tx: PlexBindingClient,
+  groups: ReadonlyMap<string, PlaybackAsset>,
+  serverMachineId: string,
+): Promise<Map<string, PlexBinding[]>> {
+  const allMediaIds = new Set<string>();
+  for (const asset of groups.values()) {
+    if (
+      asset.coverage.length > 10_000 ||
+      !asset.owned ||
+      asset.coverage.some((row) => unavailable.has(row.media.availability))
+    )
+      continue;
+    for (const row of asset.coverage) allMediaIds.add(row.mediaId);
+  }
+  const byMediaId = new Map<string, PlexBinding[]>();
+  const bindings = await findPlexBindingsForMediaIds(
+    tx,
+    [...allMediaIds],
+    serverMachineId,
+  );
+  for (const binding of bindings) {
+    const existing = byMediaId.get(binding.mediaId);
+    if (existing === undefined) byMediaId.set(binding.mediaId, [binding]);
+    else existing.push(binding);
+  }
+  return byMediaId;
+}
+
+function ownedPlaybackGroup(
   asset: PlaybackAsset,
   shown: PlaybackAsset["coverage"],
   access: PlexAccess,
+  bindingsByMediaId: ReadonlyMap<string, readonly PlexBinding[]>,
 ) {
   const blocked = asset.coverage.some((row) =>
     unavailable.has(row.media.availability),
@@ -32,21 +95,13 @@ async function ownedPlaybackGroup(
       },
     };
   }
-  const bindings = await findPlexBindingsForMediaIds(
-    tx,
-    asset.coverage.map((row) => row.mediaId),
-    access.serverMachineId,
+  const allBound = asset.coverage.every((row) =>
+    (bindingsByMediaId.get(row.mediaId) ?? []).some(
+      (binding) =>
+        binding.assetId === asset.id && binding.sectionKey === access.sectionId,
+    ),
   );
-  const boundIds = new Set(
-    bindings
-      .filter(
-        (binding) =>
-          binding.assetId === asset.id &&
-          binding.sectionKey === access.sectionId,
-      )
-      .map((binding) => binding.mediaId),
-  );
-  if (asset.coverage.every((row) => boundIds.has(row.mediaId))) {
+  if (allBound) {
     return {
       playable: shown.map((row) => ({
         mediaId: row.mediaId,
@@ -69,7 +124,7 @@ async function ownedPlaybackGroup(
 
 /** Resolve visible playable items from current assets and their PlexBindings. */
 export async function visiblePlayback(
-  tx: Prisma.TransactionClient,
+  tx: PlaybackClient,
   visible: readonly VisiblePlaybackItem[],
   access: PlexAccess,
 ) {
@@ -99,6 +154,11 @@ export async function visiblePlayback(
     throw new Error("Visible media has multiple current default assets");
   const groups = new Map(coverage.map((row) => [row.assetId, row.asset]));
   const visibleIds = new Set(visible.map((item) => item.id));
+  const bindingsByMediaId = await loadBindingsByMediaId(
+    tx,
+    groups,
+    access.serverMachineId,
+  );
   const playable: {
     mediaId: string;
     asset: { id: string; version: number };
@@ -119,7 +179,7 @@ export async function visiblePlayback(
       association.reconciliationRequiredItems += shown.length;
       continue;
     }
-    const owned = await ownedPlaybackGroup(tx, asset, shown, access);
+    const owned = ownedPlaybackGroup(asset, shown, access, bindingsByMediaId);
     playable.push(...owned.playable);
     association.legacyUnverifiedItems +=
       owned.association.legacyUnverifiedItems;

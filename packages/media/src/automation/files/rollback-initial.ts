@@ -8,6 +8,7 @@ import {
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
 import { fileOperations } from "./file-operations.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 
 /** Downloads are on, and every title still wants the generation being rolled back. */
 export async function assertRollbackWanted(
@@ -75,6 +76,7 @@ export async function quarantineInitialPublication(input: {
     where: { assetId: entry.assetId },
     data: { current: false },
   });
+  await syncRootMediaAddedAt(tx, entry.mediaIds);
   await tx.libraryAsset.update({
     where: { id: entry.assetId },
     data: {

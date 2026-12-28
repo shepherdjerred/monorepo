@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { MediaUser } from "#shared/contract.ts";
 import { PlexProfilesSchema } from "#shared/plex-admin.ts";
 import { LIBRARY_KEEPING_NAMES } from "#shared/household/names.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { Choice, Note, Options, Problem, Question, Tick } from "./controls.tsx";
 import type { KeepingChoice, SheetSubject, SheetValues } from "./form.ts";
 
@@ -23,6 +23,7 @@ export function ForWhom({
     queryKey: ["plex-profiles"],
     queryFn: async () => readApi("/admin/plex/profiles", PlexProfilesSchema),
     enabled: user.role === "owner",
+    staleTime: STALE_TIME.plexProfiles,
   });
   if (user.role !== "owner") return null;
   return (

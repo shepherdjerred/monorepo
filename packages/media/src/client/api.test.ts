@@ -5,7 +5,9 @@ import {
   commandKey,
   NotSentError,
   parseResponse,
+  queryClient,
   readApi,
+  STALE_TIME,
   writeApi,
   writeOutcome,
 } from "./api.ts";
@@ -25,6 +27,27 @@ function memoryStorage() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("queryClient defaults and tiered stale times", () => {
+  it("configures tiered defaults without focus refetch storms", () => {
+    expect(STALE_TIME).toEqual({
+      default: 30_000,
+      session: 60_000,
+      moderate: 60_000,
+      search: 120_000,
+      plexProfiles: 120_000,
+      catalog: 300_000,
+      reference: 300_000,
+      discover: 600_000,
+    });
+    expect(queryClient.getDefaultOptions().queries).toMatchObject({
+      staleTime: 30_000,
+      gcTime: 600_000,
+      refetchOnWindowFocus: false,
+      retry: false,
+    });
+  });
 });
 
 describe("browser command identity", () => {

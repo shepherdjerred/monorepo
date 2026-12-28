@@ -292,8 +292,7 @@ function requesters(
 }
 
 /** A film's runtime, or an episode's own; a series and a season have none. */
-function runtimeMinutes(resolved: ResolvedMedia): number | null {
-  const { item, title } = resolved;
+function runtimeMinutes({ item, title }: ResolvedMedia): number | null {
   if (item.kind === "movie") return filmRuntimeMinutes(title.tmdbId);
   return item.kind === "episode" ? 42 + versionOf(item.id) * 3 : null;
 }
@@ -310,6 +309,7 @@ export function mediaDetail(
     ...item,
     // A season or episode page shows its series' art, synopsis and catalog link.
     rootMediaId: title.id,
+    rootTitle: title.title,
     artwork: storedArtwork(title),
     overview: storedOverview(title),
     runtimeMinutes: runtimeMinutes(resolved),

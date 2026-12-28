@@ -65,3 +65,15 @@ test("an invalid snapshot fails loudly and a corrected snapshot recovers", async
   flags.publish(true);
   await expect(acquisition()).resolves.toBe(true);
 });
+
+test("acquisitionStatus reads the cached snapshot without live Flags round-trips", async () => {
+  const flags = createToggleableFlagProvider("media-acquisition-enabled");
+  await initFeatureFlags({ environment, provider: flags.provider });
+  const { acquisition, acquisitionStatus } = createGates("production");
+  await expect(acquisitionStatus()).resolves.toBe(true);
+  // Disconnect upstream Flags: read route keeps serving cached snapshot while
+  // the write gate still requires a live fresh snapshot and fails closed.
+  flags.disconnect();
+  await expect(acquisitionStatus()).resolves.toBe(true);
+  await expect(acquisition()).resolves.toBe(false);
+});

@@ -476,3 +476,25 @@ test("unavailable/unknown playback never ages an interest out", async () => {
     usableUnwatchedSince: null,
   });
 });
+
+test("listRequestInterests returns up to 200 direct requests in a single page", async () => {
+  const db = cluster.database;
+  const user = await db.mediaUser.create({
+    data: {
+      plexAccountId: crypto.randomUUID(),
+      displayName: "Bulk requester",
+    },
+  });
+  for (let i = 0; i < 60; i++) {
+    const movie = await db.mediaItem.create({
+      data: { kind: "movie", title: `Bulk Film ${String(i)}` },
+    });
+    await db.mediaIntent.create({ data: { mediaId: movie.id } });
+    await db.mediaRequest.create({
+      data: { mediaId: movie.id, userId: user.id, direct: true },
+    });
+  }
+  const page = await listRequestInterests(db, user, null);
+  expect(page.items).toHaveLength(60);
+  expect(page.nextCursor).toBeNull();
+});

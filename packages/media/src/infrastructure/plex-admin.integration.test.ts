@@ -1,12 +1,18 @@
 import { beforeAll, afterAll, test, expect } from "vitest";
 import { randomBytes } from "node:crypto";
+import { Hono } from "hono";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { CredentialCipher } from "#application/security.ts";
 import type { PlexServerAccess } from "#application/plex-access.ts";
-import { PrismaPlexAdministration } from "./plex-admin.ts";
+import {
+  PLEX_PROFILES_CACHE_TTL_MS,
+  PrismaPlexAdministration,
+} from "./plex-admin.ts";
 import { authorizeRequester } from "./requester-authorization.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { PrismaNumberingAdministration } from "./numbering-admin.ts";
+import { registerPlexRoutes } from "#server/plex-routes.ts";
+import { PlexProfilesSchema } from "#shared/plex-admin.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 const cipher = new CredentialCipher(randomBytes(32).toString("base64"));
@@ -236,4 +242,65 @@ test("revoked Home access clears scope, preserves profile identity, and cannot c
   await expect(admin.profiles(profile)).rejects.toMatchObject({
     code: "forbidden",
   });
+});
+
+test("caches owner Plex profiles for 5 minutes and supports ?refresh=1 bypass", async () => {
+  let clock = 5_000_000;
+  let plexCalls = 0;
+  const cachedAdmin = new PrismaPlexAdministration(
+    cluster.database,
+    cipher,
+    { resolveServerAccess: () => Promise.resolve(null) },
+    {
+      serverUrl: "http://plex.fixture",
+      serverMachineId: "server",
+      now: () => clock,
+      transport: async (url) => {
+        plexCalls += 1;
+        if (url.pathname === "/api/home/users")
+          return new Response(
+            '<MediaContainer size="1"><User id="10" title="Alex" restricted="1" protected="0"/></MediaContainer>',
+          );
+        if (url.pathname === "/accounts")
+          return Response.json({
+            MediaContainer: {
+              size: 1,
+              Account: [{ id: 2, name: "Alex", key: "/accounts/2" }],
+            },
+          });
+        throw new Error(`Unexpected path ${url.pathname}`);
+      },
+    },
+  );
+  const app = new Hono<{
+    Variables: { actor: MediaActor; requestId: string };
+  }>();
+  app.use("*", async (c, next) => {
+    c.set("actor", owner);
+    c.set("requestId", "req-plex-cache");
+    await next();
+  });
+  registerPlexRoutes(app, cachedAdmin);
+
+  const [first, concurrent] = await Promise.all([
+    cachedAdmin.profiles(owner),
+    cachedAdmin.profiles(owner),
+  ]);
+  expect(first).toEqual(concurrent);
+  expect(plexCalls).toBe(2);
+
+  clock += PLEX_PROFILES_CACHE_TTL_MS - 1;
+  const cachedRes = await app.request("/api/v1/admin/plex/profiles");
+  expect(cachedRes.status).toBe(200);
+  expect(PlexProfilesSchema.parse(await cachedRes.json())).toEqual(first);
+  expect(plexCalls).toBe(2);
+
+  const bypassRes = await app.request("/api/v1/admin/plex/profiles?refresh=1");
+  expect(bypassRes.status).toBe(200);
+  expect(PlexProfilesSchema.parse(await bypassRes.json())).toEqual(first);
+  expect(plexCalls).toBe(4);
+
+  clock += PLEX_PROFILES_CACHE_TTL_MS;
+  await cachedAdmin.profiles(owner);
+  expect(plexCalls).toBe(6);
 });

@@ -83,6 +83,7 @@ export function isFiltered(view: LibraryView): boolean {
 export function libraryReadPath(
   view: LibraryView,
   cursor: string | null,
+  limit = PAGE_SIZE,
 ): string {
   const params = new URLSearchParams({
     query: view.query,
@@ -90,7 +91,7 @@ export function libraryReadPath(
     policy: view.keeping,
     availability: view.status,
     sort: view.sort,
-    limit: String(PAGE_SIZE),
+    limit: String(limit),
   });
   if (cursor !== null) params.set("cursor", cursor);
   return `/library?${params.toString()}`;
