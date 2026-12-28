@@ -379,20 +379,6 @@
       },
       "reason": null
     },
-    "packages/homelab/src/helm-types": {
-      "mode": "growing",
-      "baseline": {
-        "sourceLines": 3028,
-        "modules": 17,
-        "transitivePairs": 46,
-        "edgesPerModule": 1.65,
-        "exports": 65,
-        "entryPoints": 1,
-        "versionedIds": 0,
-        "workspaceDeps": 2
-      },
-      "reason": "Added fail-closed HTTPS Helm chart archive SHA-256 verification and unit tests in chart-fetcher"
-    },
     "packages/incidents": {
       "mode": "growing",
       "baseline": {

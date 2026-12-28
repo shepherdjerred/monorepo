@@ -20,7 +20,6 @@ import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/
 import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import { chartRevision } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 const MAX_TRACE_BYTES = 50_000_000;
 const MAX_COMPACTED_BLOCK_BYTES = 67_108_864; // 64 MiB (Tempo default is 100 GiB)
@@ -167,7 +166,6 @@ export function createTempoApp(chart: Chart) {
   const tempoValues: HelmValuesForChart<"tempo"> = {
     config: TEMPO_CONFIG_TEMPLATE,
     tempo: {
-      tag: versions["grafana/tempo"],
       // Enable OTLP receivers for trace ingestion
       receivers: {
         otlp: {
@@ -336,8 +334,8 @@ export function createTempoApp(chart: Chart) {
     },
     chart: "tempo",
     // https://github.com/grafana-community/helm-charts/tree/main/charts/tempo
-    repoUrl: "ghcr.io/grafana-community/helm-charts",
-    targetRevision: chartRevision("tempo"),
+    repoUrl: "https://grafana-community.github.io/helm-charts",
+    targetRevision: versions.tempo,
     valuesObject: tempoValues,
     // StatefulSet volume-claim templates are immutable after creation.
     // Kubernetes copies API-defaulted fields (volumeMode, status) into the

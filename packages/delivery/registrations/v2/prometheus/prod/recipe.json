@@ -1,5 +1,5 @@
 {
-  "id": "prometheus/prod/4",
+  "id": "prometheus/prod/5",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -89,7 +89,7 @@
               "namespace": "prometheus"
             },
             "source": {
-              "repoURL": "ghcr.io/prometheus-community/charts",
+              "repoURL": "https://prometheus-community.github.io/helm-charts",
               "chart": "kube-prometheus-stack"
             },
             "syncOptions": ["CreateNamespace=true", "ServerSideApply=true"],
@@ -128,17 +128,9 @@
               "component": "image:grafana-image-renderer",
               "format": "tag-digest"
             },
-            "kube-state-metrics.image.sha": {
-              "component": "image:kube-state-metrics",
-              "format": "digest"
-            },
             "prometheus.prometheusSpec.containers[1].image": {
               "component": "image:caddy-s3proxy",
               "format": "reference"
-            },
-            "prometheus-node-exporter.image.digest": {
-              "component": "image:node-exporter",
-              "format": "digest"
             }
           },
           "runner": { "service": "ci", "component": "image:ci-base" },

@@ -253,9 +253,6 @@ export function createSeaweedfsApp(chart: Chart) {
   createSeaweedfsResources(chart);
 
   const seaweedfsValues: HelmValuesForChart<"seaweedfs"> = {
-    image: {
-      tag: versions["chrislusf/seaweedfs"],
-    },
     global: {
       imagePullSecrets: "dockerhub-pull-seaweedfs",
       seaweedfs: {
@@ -303,12 +300,6 @@ export function createSeaweedfsApp(chart: Chart) {
     volume: {
       enabled: true,
       replicas: 1,
-      // PVC expansions are owned by root-chart KubePersistentVolumeClaim
-      // objects; disabling the chart's resizeHook eliminates its unpinned
-      // `alpine/k8s:1.28.4` job image.
-      resizeHook: {
-        enabled: false,
-      },
       // Measured p95 working set (7d, 2026-10-31) is 286Mi.
       resources: {
         requests: {

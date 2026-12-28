@@ -1,5 +1,5 @@
 {
-  "id": "intel-gpu-device-plugin/prod/3",
+  "id": "intel-gpu-device-plugin/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -27,12 +27,7 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:intel-device-plugins-gpu",
-    "artifactParameters": {
-      "image.tag": {
-        "component": "image:intel-gpu-plugin",
-        "format": "tag-digest"
-      }
-    },
+    "artifactParameters": {},
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -97,62 +96,14 @@ async function resolveUntarredChartDir(
   throw new Error(`Helm did not extract a chart directory in ${tempDir}`);
 }
 
-export type FetchHelmChartOptions = {
-  /** Expected SHA-256 digest (`sha256:<64-hex>`) of the downloaded `.tgz` archive. */
-  expectedDigest?: string;
-};
-
-const SHA256_DIGEST = /^sha256:[a-f0-9]{64}$/u;
-
-/**
- * Verify that downloaded Helm chart `.tgz` archive bytes match the committed
- * SHA-256 digest. Fails closed on missing/invalid digest format or mismatch.
- */
-export function verifyChartArchiveDigest(
-  bytes: Uint8Array,
-  expectedDigest: string,
-  chartLabel = "Helm chart",
-): void {
-  if (!SHA256_DIGEST.test(expectedDigest)) {
-    throw new Error(
-      `Invalid expected SHA-256 digest for ${chartLabel}: ${expectedDigest}`,
-    );
-  }
-  const actualDigest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-  if (actualDigest !== expectedDigest) {
-    throw new Error(
-      `${chartLabel} archive SHA-256 mismatch: expected ${expectedDigest}, got ${actualDigest}`,
-    );
-  }
-}
-
-async function findDownloadedArchive(tempDir: string): Promise<string> {
-  const entries = await readdir(tempDir, { withFileTypes: true });
-  const archives = entries.filter(
-    (entry) => entry.isFile() && entry.name.endsWith(".tgz"),
-  );
-  if (archives.length !== 1 || archives[0] === undefined) {
-    throw new Error(
-      `Expected exactly one downloaded .tgz chart archive in ${tempDir}, found ${String(archives.length)}`,
-    );
-  }
-  return path.join(tempDir, archives[0].name);
-}
-
 /**
  * Download a chart into an isolated temporary directory and read its values,
  * optional JSON schema, and YAML documentation comments. The caller's Helm
  * repository configuration is never modified.
- *
- * When `expectedDigest` is provided (for HTTPS-only charts), the `.tgz` is
- * downloaded without untarring, its SHA-256 is verified fail-closed, and only
- * verified bytes are extracted.
  */
 export async function fetchHelmChart(
-  chart: ChartInfo & { digest?: string },
-  options: FetchHelmChartOptions = {},
+  chart: ChartInfo,
 ): Promise<FetchedHelmChart> {
-  const expectedDigest = options.expectedDigest ?? chart.digest;
   const tempDir = await mkdtemp(path.join(tmpdir(), "helm-types-"));
   try {
     const chartReference =
@@ -166,25 +117,12 @@ export async function fetchHelmChart(
       chart.version,
       "--destination",
       tempDir,
+      "--untar",
     ];
-    if (expectedDigest === undefined) {
-      pullArgs.push("--untar");
-    }
     if (chart.oci !== true) {
       pullArgs.push("--repo", chart.repoUrl);
     }
     await runCommand("helm", pullArgs);
-
-    if (expectedDigest !== undefined) {
-      const archivePath = await findDownloadedArchive(tempDir);
-      const archiveBytes = await readFile(archivePath);
-      verifyChartArchiveDigest(
-        archiveBytes,
-        expectedDigest,
-        `${chart.name}@${chart.version}`,
-      );
-      await runCommand("tar", ["-xzf", archivePath, "-C", tempDir]);
-    }
 
     const chartDir = await resolveUntarredChartDir(tempDir, chart.chartName);
     const valuesPath = path.join(chartDir, "values.yaml");

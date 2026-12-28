@@ -18,11 +18,6 @@
         "properties": {
           "name": { "type": "string", "minLength": 1 },
           "value": { "type": "string", "minLength": 1 },
-          "digest": {
-            "type": "string",
-            "pattern": "^sha256:[a-f0-9]{64}$",
-            "description": "Expected SHA-256 digest of an upstream HTTPS Helm chart .tgz archive, verified fail-closed before use."
-          },
           "category": { "enum": ["upstream", "internal-image"] },
           "artifactType": {
             "enum": ["image", "helm-chart", "package", "source"]

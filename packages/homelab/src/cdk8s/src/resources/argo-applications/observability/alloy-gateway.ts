@@ -4,6 +4,7 @@ import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { Namespace } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import {
   blackboxProbeIngressRule,
@@ -17,10 +18,6 @@ import {
 import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import {
-  catalogPin,
-  chartRevision,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 /** OTLP/HTTP metrics port published on the tailnet as `otlp-metrics`. */
 export const TAILNET_METRICS_PORT = 4319;
@@ -198,9 +195,6 @@ export function createAlloyGatewayApp(chart: Chart) {
   const monitoringAuth = createAlloyGatewayResources(chart);
 
   const alloyGatewayValues: HelmValuesForChart<"alloy"> = {
-    image: {
-      tag: catalogPin("grafana/alloy"),
-    },
     // Deterministic resource/Service names regardless of helm fullname logic:
     // producers address http://alloy-gateway.alloy-gateway.svc.cluster.local:4318.
     fullnameOverride: "alloy-gateway",
@@ -285,8 +279,8 @@ export function createAlloyGatewayApp(chart: Chart) {
     namespace: "alloy-gateway",
     chart: "alloy",
     // https://github.com/grafana/alloy/tree/main/operations/helm/charts/alloy
-    repoUrl: "ghcr.io/grafana/helm-charts",
-    targetRevision: chartRevision("alloy"),
+    repoUrl: "https://grafana.github.io/helm-charts",
+    targetRevision: versions.alloy,
     valuesObject: alloyGatewayValues,
     syncPolicy: {
       // selfHeal per the tempo.ts precedent: renderer/Helm-version drift

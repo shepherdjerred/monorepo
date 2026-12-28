@@ -27,10 +27,7 @@ import {
   createPostgresOperatorNamespace,
   createPostgresOperatorNetworkPolicy,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/postgres-operator.ts";
-import {
-  createOnePasswordConnectWorkload,
-  createOnePasswordNetworkPolicies,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/1password.ts";
+import { createOnePasswordNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/1password.ts";
 import { createVeleroNamespaces } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/storage/velero.ts";
 import { createSeaweedfsNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/storage/seaweedfs.ts";
 import { createPromtailNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/promtail.ts";
@@ -105,7 +102,6 @@ export function createClusterPlatform(chart: Chart): void {
   createOpenEBSNamespace(chart);
   createOpenEbsNetworkPolicy(chart);
   createOnePasswordNetworkPolicies(chart);
-  createOnePasswordConnectWorkload(chart);
   createTailscaleProxyClasses(chart);
   createIntelDevicePluginOperatorNamespace(chart);
   createIntelDevicePluginNetworkPolicies(chart);

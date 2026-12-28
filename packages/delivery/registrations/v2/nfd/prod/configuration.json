@@ -1,7 +1,7 @@
 {
-  "id": "nfd/prod/2",
+  "id": "nfd/prod/3",
   "content": {
-    "helm.valuesObject": "{\"image\":{},\"worker\":{\"tolerations\":[{\"effect\":\"NoSchedule\",\"key\":\"ci\",\"operator\":\"Equal\",\"value\":\"only\"}]}}"
+    "helm.valuesObject": "{\"worker\":{\"tolerations\":[{\"effect\":\"NoSchedule\",\"key\":\"ci\",\"operator\":\"Equal\",\"value\":\"only\"}]}}"
   },
   "forwardOnly": []
 }

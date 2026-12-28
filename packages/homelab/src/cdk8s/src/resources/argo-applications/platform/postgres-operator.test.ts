@@ -47,9 +47,6 @@ describe("Postgres Operator Argo CD application", () => {
 
     const values = manifest.data.spec.source.helm.valuesObject;
     expect(values.configGeneral).toEqual({
-      docker_image: expect.stringMatching(
-        /^ghcr\.io\/zalando\/spilo-18:[^@]+@sha256:[a-f0-9]{64}$/u,
-      ),
       kubernetes_use_configmaps: true,
       workers: 1,
     });

@@ -1,7 +1,7 @@
 {
-  "id": "intel-gpu-device-plugin/prod/2",
+  "id": "intel-gpu-device-plugin/prod/3",
   "content": {
-    "helm.valuesObject": "{\"image\":{},\"nodeFeatureRule\":true,\"resourceManager\":false,\"sharedDevNum\":10}"
+    "helm.valuesObject": "{\"nodeFeatureRule\":true,\"resourceManager\":false,\"sharedDevNum\":10}"
   },
   "forwardOnly": []
 }

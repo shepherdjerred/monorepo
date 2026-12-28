@@ -1,5 +1,6 @@
 import type { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import {
   controlPlaneIngressRule,
@@ -12,10 +13,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 import { createClusterCertificateAuthority } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
-import {
-  chartRevision,
-  splitImagePin,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 /**
  * Covers both `cert-manager` (controller, cainjector, webhook, startupapicheck)
@@ -142,38 +139,14 @@ export function createCertManagerApp(chart: Chart) {
     },
   };
 
-  const controllerPin = splitImagePin("jetstack/cert-manager-controller");
-  const webhookPin = splitImagePin("jetstack/cert-manager-webhook");
-  const cainjectorPin = splitImagePin("jetstack/cert-manager-cainjector");
-  const startupPin = splitImagePin("jetstack/cert-manager-startupapicheck");
-  const acmesolverPin = splitImagePin("jetstack/cert-manager-acmesolver");
-
   return helmApplication(chart, {
     name: "cert-manager",
     namespace: "cert-manager",
     chart: "cert-manager",
     // https://artifacthub.io/packages/search?org=cert-manager
-    repoUrl: "quay.io/jetstack/charts",
-    targetRevision: chartRevision("cert-manager"),
-    uncheckedValuesObject: {
-      ...certManagerValues,
-      image: { tag: controllerPin.tag, digest: controllerPin.digest },
-      webhook: {
-        ...certManagerValues.webhook,
-        image: { tag: webhookPin.tag, digest: webhookPin.digest },
-      },
-      cainjector: {
-        ...certManagerValues.cainjector,
-        image: { tag: cainjectorPin.tag, digest: cainjectorPin.digest },
-      },
-      startupapicheck: {
-        ...certManagerValues.startupapicheck,
-        image: { tag: startupPin.tag, digest: startupPin.digest },
-      },
-      acmesolver: {
-        image: { tag: acmesolverPin.tag, digest: acmesolverPin.digest },
-      },
-    },
+    repoUrl: "https://charts.jetstack.io",
+    targetRevision: versions["cert-manager"],
+    valuesObject: certManagerValues,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],

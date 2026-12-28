@@ -1,6 +1,7 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { Size } from "cdk8s";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
   CI_NODE_TOLERATION,
@@ -13,6 +14,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/grafana-values.ts";
 import { createPrometheusResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
 import { createPrometheusExporters } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/observability.ts";
+import { BLACKBOX_MODULES } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/blackbox-modules.ts";
 import { ALERTMANAGER_MAIL_SMTP_TLS } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
 import { HOMELAB_CA_BUNDLE } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
 import {
@@ -32,11 +34,6 @@ import {
   INCIDENT_ALERT_RECEIVER,
   INCIDENTS_ROUTE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/incidents-alerts.ts";
-import {
-  chartRevision,
-  imageDigest,
-  imageSha,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 const ALERT_DASHBOARD_SERVICE_URL =
   "http://alert-dashboard-alert-dashboard-service.alert-dashboard.svc.cluster.local:7341";
@@ -150,6 +147,16 @@ export async function createPrometheusApp(chart: Chart) {
   // Note: Some configurations bypass type checking due to incomplete generated types
   const prometheusValues: PrometheusValuesWithBlackbox = {
     global: { imagePullSecrets: [{ name: "dockerhub-pull-prometheus" }] },
+    // Enable blackbox-exporter for HTTP probing of static sites
+    "prometheus-blackbox-exporter": {
+      enabled: true,
+      resources: {
+        requests: { cpu: "20m", memory: "64Mi" },
+      },
+      config: {
+        modules: BLACKBOX_MODULES,
+      },
+    },
     // Tune default alert rules that are too sensitive for homelab
     customRules: {
       // CPUThrottlingHigh default is 25% for 15m - too sensitive for homelab workloads
@@ -216,18 +223,21 @@ export async function createPrometheusApp(chart: Chart) {
     ...CI_IO_OBSERVABILITY_VALUES,
     grafana: createGrafanaValues(prometheusSecrets.name),
     prometheusOperator: {
-      image: imageSha("prometheus-operator/prometheus-operator"),
-      resources: { requests: { cpu: "100m", memory: "128Mi" } },
+      resources: {
+        requests: { cpu: "100m", memory: "128Mi" },
+      },
       admissionWebhooks: {
         patch: {
-          image: imageSha("jkroepke/kube-webhook-certgen"),
           ttlSecondsAfterFinished: 300,
-          resources: { requests: { cpu: "10m", memory: "64Mi" } },
+          resources: {
+            requests: { cpu: "10m", memory: "64Mi" },
+          },
         },
       },
       prometheusConfigReloader: {
-        image: imageSha("prometheus-operator/prometheus-config-reloader"),
-        resources: { requests: { cpu: "10m", memory: "64Mi" } },
+        resources: {
+          requests: { cpu: "10m", memory: "64Mi" },
+        },
       },
     },
     nodeExporter: {
@@ -249,7 +259,6 @@ export async function createPrometheusApp(chart: Chart) {
         "ops-email.tmpl": ALERTMANAGER_EMAIL_TEMPLATE_HELM_ESCAPED,
       },
       alertmanagerSpec: {
-        image: imageSha("prometheus/alertmanager"),
         listenLocal: true,
         externalUrl: tailnetService("alertmanager").origin,
         // Alertmanager's active-alert state is in-memory only (the PVC persists
@@ -463,7 +472,6 @@ export async function createPrometheusApp(chart: Chart) {
     // Collects metrics from: SMART, OS info, NTPD, NVMe, ZFS snapshots, ZFS zpools
 
     "prometheus-node-exporter": {
-      image: imageDigest("prometheus/node-exporter"),
       // Node metrics must cover the CI-only node (liskov) too.
       tolerations: [CI_NODE_TOLERATION],
       resources: {
@@ -498,7 +506,6 @@ export async function createPrometheusApp(chart: Chart) {
     prometheus: {
       service: { targetPort: PROMETHEUS_GATEWAY_PORT },
       prometheusSpec: {
-        image: imageSha("prometheus/prometheus"),
         listenLocal: true,
         externalUrl: tailnetService("prometheus").origin,
         retention: "365d", // Keep data for 1 year
@@ -555,8 +562,8 @@ export async function createPrometheusApp(chart: Chart) {
     namespace: "prometheus",
     chart: "kube-prometheus-stack",
     // https://github.com/prometheus-community/helm-charts/
-    repoUrl: "ghcr.io/prometheus-community/charts",
-    targetRevision: chartRevision("kube-prometheus-stack"),
+    repoUrl: "https://prometheus-community.github.io/helm-charts",
+    targetRevision: versions["kube-prometheus-stack"],
     // Checked as PrometheusValuesWithBlackbox, which widens the generated
     // type where it is incomplete, so it is not assignable to the chart's own.
     uncheckedValuesObject: prometheusValues,

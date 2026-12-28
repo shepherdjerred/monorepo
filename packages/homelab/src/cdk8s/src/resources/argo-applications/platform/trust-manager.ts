@@ -1,10 +1,7 @@
 import type { Chart } from "cdk8s";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import {
-  chartRevision,
-  splitImagePin,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 /**
  * trust-manager reads Bundle sources from this namespace only. It is
@@ -42,8 +39,6 @@ export function createTrustManagerApp(chart: Chart) {
     },
   };
 
-  const imagePin = splitImagePin("jetstack/trust-manager");
-
   return helmApplication(chart, {
     // Delivery keeps the retired trust-manager Application bound to its old
     // environment. This Application uses a new name with the same Helm release.
@@ -52,12 +47,9 @@ export function createTrustManagerApp(chart: Chart) {
     chart: "trust-manager",
     helm: { releaseName: "trust-manager" },
     // https://artifacthub.io/packages/helm/cert-manager/trust-manager
-    repoUrl: "quay.io/jetstack/charts",
-    targetRevision: chartRevision("trust-manager"),
-    uncheckedValuesObject: {
-      ...values,
-      image: { tag: imagePin.tag, digest: imagePin.digest },
-    },
+    repoUrl: "https://charts.jetstack.io",
+    targetRevision: versions["trust-manager"],
+    valuesObject: values,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },
       syncOptions: ["CreateNamespace=true"],

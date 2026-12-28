@@ -265,10 +265,7 @@ describe("ArgoCD AppProjects", () => {
 
   it("derives child sources from the version catalog", () => {
     const upstream = upstreamChartRepositories();
-    expect(upstream).toContain("ghcr.io/argoproj/argo-helm");
-    expect(upstream).toContain(
-      "https://1password.github.io/connect-helm-charts",
-    );
+    expect(upstream).toContain("https://argoproj.github.io/argo-helm");
     expect(upstream).toContain("registry.k8s.io/kueue/charts");
     expect(new Set(upstream).size).toBe(upstream.length);
     const sources = childSourceRepositories();

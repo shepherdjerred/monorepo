@@ -1,5 +1,5 @@
 {
-  "id": "intel-device-plugin-operator/prod/2",
+  "id": "intel-device-plugin-operator/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -27,12 +27,7 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:intel-device-plugins-operator",
-    "artifactParameters": {
-      "manager.image.tag": {
-        "component": "image:intel-deviceplugin-operator",
-        "format": "tag-digest"
-      }
-    },
+    "artifactParameters": {},
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

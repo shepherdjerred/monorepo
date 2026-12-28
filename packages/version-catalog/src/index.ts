@@ -17,10 +17,6 @@ export const VersionCatalogEntrySchema = z
   .object({
     name: z.string().min(1),
     value: z.string().min(1),
-    digest: z
-      .string()
-      .regex(/^sha256:[a-f0-9]{64}$/u)
-      .optional(),
     category: z.enum(["upstream", "internal-image"]),
     artifactType: z.enum(["image", "helm-chart", "package", "source"]),
     management: VersionCatalogManagementSchema,
@@ -212,7 +208,6 @@ export function serializeVersionCatalog(catalog: VersionCatalog): string {
       artifactType: entry.artifactType,
       management: canonicalManagement(entry.management),
       value: entry.value,
-      ...(entry.digest === undefined ? {} : { digest: entry.digest }),
       ...(entry.imagePublisher === undefined
         ? {}
         : { imagePublisher: entry.imagePublisher }),

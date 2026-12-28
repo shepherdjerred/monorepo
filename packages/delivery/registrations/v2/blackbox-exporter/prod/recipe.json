@@ -1,5 +1,5 @@
 {
-  "id": "blackbox-exporter/prod/2",
+  "id": "blackbox-exporter/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "prometheus"
       },
       "source": {
-        "repoURL": "ghcr.io/prometheus-community/charts",
+        "repoURL": "https://prometheus-community.github.io/helm-charts",
         "chart": "prometheus-blackbox-exporter",
         "helm": { "releaseName": "prometheus-prometheus-blackbox-exporter" }
       },
@@ -28,12 +28,7 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:prometheus-blackbox-exporter",
-    "artifactParameters": {
-      "image.digest": {
-        "component": "image:blackbox-exporter",
-        "format": "digest"
-      }
-    },
+    "artifactParameters": {},
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

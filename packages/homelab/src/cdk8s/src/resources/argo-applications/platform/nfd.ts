@@ -1,5 +1,6 @@
 import type { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { Namespace } from "cdk8s-plus-31";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { CI_NODE_TOLERATION } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
@@ -8,10 +9,6 @@ import {
   kubernetesApiEgressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import {
-  catalogPin,
-  chartRevision,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createNfdNamespace(chart: Chart): void {
   new Namespace(chart, `nfd-namespace`, {
@@ -51,9 +48,6 @@ export function createNfdApp(chart: Chart) {
   // The worker is a per-node DaemonSet; it must label the tainted CI node too
   // (its pre-taint pod there raised KubeDaemonSetMisScheduled).
   const nfdValues: HelmValuesForChart<"node-feature-discovery"> = {
-    image: {
-      tag: catalogPin("nfd/node-feature-discovery"),
-    },
     worker: {
       tolerations: [CI_NODE_TOLERATION],
     },
@@ -63,8 +57,8 @@ export function createNfdApp(chart: Chart) {
     name: "nfd",
     namespace: "node-feature-discovery",
     chart: "node-feature-discovery",
-    repoUrl: "registry.k8s.io/nfd/charts",
-    targetRevision: chartRevision("node-feature-discovery"),
+    repoUrl: "https://kubernetes-sigs.github.io/node-feature-discovery/charts",
+    targetRevision: versions["node-feature-discovery"],
     valuesObject: nfdValues,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },

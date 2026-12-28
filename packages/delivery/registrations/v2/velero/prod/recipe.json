@@ -1,5 +1,5 @@
 {
-  "id": "velero/prod/3",
+  "id": "velero/prod/4",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -100,7 +100,6 @@
           },
           "chartComponent": "chart:velero",
           "artifactParameters": {
-            "image.digest": { "component": "image:velero", "format": "digest" },
             "initContainers[0].image": {
               "component": "image:velero-plugin-for-aws",
               "format": "reference"

@@ -5,6 +5,7 @@ import {
   KubePersistentVolumeClaim,
   Quantity,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
   getPvcBackupLabels,
   getPvcBackupPolicy,
@@ -17,10 +18,6 @@ import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/
 import { CI_NODE_TOLERATION } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { ConfigMap } from "cdk8s-plus-31";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import {
-  chartRevision,
-  imageTag,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // Loki alerting rules for Home Assistant logs
 // Note: Go template syntax escaped for Helm compatibility ({{ "{{" }} ... {{ "}}" }})
@@ -231,8 +228,6 @@ export function createLokiApp(chart: Chart) {
 
   const lokiValues: HelmValuesForChart<"loki"> = {
     deploymentMode: "SingleBinary",
-    test: { enabled: false },
-    memcached: { image: imageTag("library/memcached") },
     singleBinary: {
       replicas: 1,
       // Memory request: measured p95 working set (2.08Gi over 14d to
@@ -292,7 +287,6 @@ export function createLokiApp(chart: Chart) {
       allocatedCPU: "100m",
     },
     gateway: {
-      image: imageTag("nginxinc/nginx-unprivileged"),
       resources: {
         requests: { cpu: "10m", memory: "64Mi" },
       },
@@ -309,19 +303,16 @@ export function createLokiApp(chart: Chart) {
       },
     },
     sidecar: {
-      image: imageTag("kiwigrid/k8s-sidecar"),
       resources: {
         requests: { cpu: "10m", memory: "128Mi" },
       },
     },
     memcachedExporter: {
-      image: imageTag("prom/memcached-exporter"),
       resources: {
         requests: { cpu: "10m", memory: "64Mi" },
       },
     },
     loki: {
-      image: imageTag("grafana/loki"),
       commonConfig: {
         replication_factor: 1,
       },
@@ -405,7 +396,6 @@ export function createLokiApp(chart: Chart) {
     // it must cover the tainted CI node too (its pre-taint pod there raised
     // KubeDaemonSetMisScheduled).
     lokiCanary: {
-      image: imageTag("grafana/loki-canary"),
       tolerations: [CI_NODE_TOLERATION],
       resources: {
         requests: { cpu: "10m", memory: "64Mi" },
@@ -428,8 +418,8 @@ export function createLokiApp(chart: Chart) {
     },
     chart: "loki",
     // https://github.com/grafana/loki/tree/main/production/helm/loki
-    repoUrl: "ghcr.io/grafana/helm-charts",
-    targetRevision: chartRevision("loki"),
+    repoUrl: "https://grafana.github.io/helm-charts",
+    targetRevision: versions.loki,
     valuesObject: lokiValues,
     // StatefulSet volume-claim templates are immutable after creation, and
     // Kubernetes defaults fields inside the live template. PVC backup labels

@@ -24,8 +24,6 @@ export type UpstreamChartIntent = {
   version: string;
   /** Helm repository URL from the version catalog; normalised to a trailing slash. */
   repository: string;
-  /** Optional committed SHA-256 (`sha256:<64-hex>`) of the `.tgz` archive; verified fail-closed. */
-  expectedDigest?: string;
 };
 export type UpstreamChartOptions = {
   /** Copy the archive into ChartMuseum and point the artifact at the copy. */
@@ -169,25 +167,12 @@ export async function acquireUpstreamChart(
   const selected = EntrySchema.extend({ name: z.literal(name) }).parse(
     matches[0],
   );
-  if (
-    intent.expectedDigest !== undefined &&
-    `sha256:${selected.digest}` !== intent.expectedDigest
-  )
-    throw new Error(
-      `Upstream chart index digest mismatch: expected ${intent.expectedDigest}, got sha256:${selected.digest}`,
-    );
   const archive = new URL(selected.urls[0] ?? "", repository);
   if (archive.protocol !== "https:")
     throw new Error("Upstream chart archive must be served over HTTPS");
   const bytes = await boundedBytes(await request(archive));
-  const actualHex = createHash("sha256").update(bytes).digest("hex");
-  if (actualHex !== selected.digest)
+  if (createHash("sha256").update(bytes).digest("hex") !== selected.digest)
     throw new Error("Upstream chart checksum mismatch");
-  if (
-    intent.expectedDigest !== undefined &&
-    `sha256:${actualHex}` !== intent.expectedDigest
-  )
-    throw new Error("Upstream chart archive differs from committed digest");
   await verifyChart(bytes, { name, version });
   const uri = options.mirror
     ? await mirrorChart(

@@ -21,7 +21,6 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import { splitImagePin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 /**
  * The `backblaze-velero` item (OpenTofu `backblaze` stack): a key scoped to
@@ -225,13 +224,8 @@ export function createVeleroApp(chart: Chart) {
   const cloudCredentials = createVeleroResources(chart);
   createVeleroSchedules(chart);
 
-  const veleroPin = splitImagePin("velero/velero");
-
   const veleroValues: HelmValuesForChart<"velero"> = {
-    image: {
-      tag: veleroPin.tag,
-      imagePullSecrets: ["dockerhub-pull-velero"],
-    },
+    image: { imagePullSecrets: ["dockerhub-pull-velero"] },
     // Velero configuration
     metrics: {
       serviceMonitor: {
@@ -375,15 +369,7 @@ export function createVeleroApp(chart: Chart) {
     // https://vmware-tanzu.github.io/helm-charts/
     repoUrl: "https://vmware-tanzu.github.io/helm-charts",
     targetRevision: versions.velero,
-    // `image.digest` is commented out in upstream values.yaml, so the generated
-    // type omits it.
-    uncheckedValuesObject: {
-      ...veleroValues,
-      image: {
-        ...veleroValues.image,
-        digest: veleroPin.digest,
-      },
-    },
+    valuesObject: veleroValues,
     helm: {
       releaseName: "velero",
     },

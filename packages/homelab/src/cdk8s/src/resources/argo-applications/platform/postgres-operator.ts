@@ -13,7 +13,6 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import { catalogPin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createPostgresOperatorNamespace(chart: Chart): void {
   new Namespace(chart, "postgres-operator-namespace", {
@@ -64,11 +63,7 @@ export function createPostgresOperatorApp(chart: Chart) {
   createPostgresOperatorNetworkPolicy(chart);
 
   const postgresOperatorValues: HelmValuesForChart<"postgres-operator"> = {
-    image: {
-      tag: catalogPin("zalando/postgres-operator"),
-    },
     configGeneral: {
-      docker_image: `ghcr.io/zalando/spilo-18:${catalogPin("zalando/spilo-18")}`,
       // Postgres Operator v2 defaults to ConfigMaps for Patroni's DCS. Keep the
       // migration explicit so a future chart default cannot move clusters back
       // to the deprecated Endpoints-backed DCS.

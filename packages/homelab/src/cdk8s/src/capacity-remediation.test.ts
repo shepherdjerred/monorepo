@@ -152,6 +152,14 @@ function assertMonitoringHelpers(documents: readonly unknown[]): void {
           }),
         }),
       }),
+      "prometheus-blackbox-exporter": z.object({
+        resources: z.object({
+          requests: z.object({
+            cpu: z.literal("20m"),
+            memory: z.literal("64Mi"),
+          }),
+        }),
+      }),
       "prometheus-node-exporter": z.object({
         resources: z.object({
           requests: z.object({
@@ -199,20 +207,6 @@ function assertMonitoringHelpers(documents: readonly unknown[]): void {
     })
     .parse(applicationValues(documents, "prometheus-adapter"));
   expect(adapter.resources).toEqual({
-    requests: { cpu: "20m", memory: "64Mi" },
-  });
-
-  const blackbox = z
-    .object({
-      resources: z.object({
-        requests: z.object({
-          cpu: z.literal("20m"),
-          memory: z.literal("64Mi"),
-        }),
-      }),
-    })
-    .parse(applicationValues(documents, "blackbox-exporter"));
-  expect(blackbox.resources).toEqual({
     requests: { cpu: "20m", memory: "64Mi" },
   });
 }

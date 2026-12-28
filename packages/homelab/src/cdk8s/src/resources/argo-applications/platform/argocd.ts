@@ -9,6 +9,7 @@ import {
   deliveryArgoAccounts,
   DELIVERY_ARGO_SERVER_SETTINGS,
 } from "./delivery-rbac.ts";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createArgoCdTunnel } from "./argocd-tunnel.ts";
 import { createIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
@@ -18,10 +19,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/argocd-human-access.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 import { createArgoCdNetworkPolicies } from "./argocd-network-policies.ts";
-import {
-  chartRevision,
-  imageTag,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export const PROMETHEUS_HEALTH_LUA = `local hs = {
   status = "Progressing",
@@ -209,7 +206,6 @@ export function createArgoCdApp(chart: Chart) {
   const argoCdValues: HelmValuesForChart<"argo-cd"> = {
     global: {
       domain: tailnetService("argocd").fqdn,
-      image: imageTag("argoproj/argocd"),
       // Disable the upstream chart's default Ingress-only NetworkPolicies
       // (which include wide-open `argocd-server` `ingress: [{}]` and
       // `namespaceSelector: {}` on every metrics port) because NetworkPolicies
@@ -232,14 +228,22 @@ export function createArgoCdApp(chart: Chart) {
           },
         },
       },
-      resources: { requests: { cpu: "250m", memory: "1Gi" } },
+      resources: {
+        requests: {
+          cpu: "250m",
+          memory: "1Gi",
+        },
+      },
     },
     redis: {
-      image: imageTag("library/redis"),
       exporter: {
         enabled: true,
-        image: imageTag("oliver006/redis_exporter"),
-        resources: { requests: { cpu: "10m", memory: "32Mi" } },
+        resources: {
+          requests: {
+            cpu: "10m",
+            memory: "32Mi",
+          },
+        },
       },
       metrics: {
         enabled: true,
@@ -329,11 +333,20 @@ export function createArgoCdApp(chart: Chart) {
           },
         },
       },
-      resources: { requests: { cpu: "100m", memory: "128Mi" } },
+      resources: {
+        requests: {
+          cpu: "100m",
+          memory: "128Mi",
+        },
+      },
     },
     dex: {
-      image: imageTag("dexidp/dex"),
-      resources: { requests: { cpu: "10m", memory: "64Mi" } },
+      resources: {
+        requests: {
+          cpu: "10m",
+          memory: "64Mi",
+        },
+      },
     },
     configs: {
       cm: {
@@ -435,8 +448,8 @@ return hs`,
     namespace: "argocd",
     chart: "argo-cd",
     // https://argoproj.github.io/argo-helm/
-    repoUrl: "ghcr.io/argoproj/argo-helm",
-    targetRevision: chartRevision("argo-cd"),
+    repoUrl: "https://argoproj.github.io/argo-helm/",
+    targetRevision: versions["argo-cd"],
     valuesObject: argoCdValues,
     syncPolicy: {
       automated: { enabled: true },

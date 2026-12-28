@@ -17,7 +17,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import { splitImagePin } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // Memory requests follow each class's measured p95 proxy working set (7d,
 // 2026-10-31): standard 25-48Mi (most ~28Mi), medium 25-51Mi, heavy 70-123Mi.
@@ -172,26 +171,13 @@ export function createTailscaleApp(chart: Chart) {
   createTailscaleProxyClasses(chart);
   createTailscaleResources(chart);
 
-  const operatorPin = splitImagePin("tailscale/k8s-operator");
-  const proxyPin = splitImagePin("tailscale/tailscale");
-
   const tailscaleValues: HelmValuesForChart<"tailscale-operator"> = {
     operatorConfig: {
-      image: {
-        tag: operatorPin.tag,
-        digest: operatorPin.digest,
-      },
       resources: {
         requests: { cpu: "50m", memory: "128Mi" },
       },
     },
-    proxyConfig: {
-      defaultProxyClass: "standard",
-      image: {
-        tag: proxyPin.tag,
-        digest: proxyPin.digest,
-      },
-    },
+    proxyConfig: { defaultProxyClass: "standard" },
   };
 
   return helmApplication(chart, {

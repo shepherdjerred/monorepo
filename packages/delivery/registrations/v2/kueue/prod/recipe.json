@@ -1,5 +1,5 @@
 {
-  "id": "kueue/prod/3",
+  "id": "kueue/prod/4",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -33,12 +33,7 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:kueue",
-          "artifactParameters": {
-            "controllerManager.manager.image.tag": {
-              "component": "image:kueue",
-              "format": "tag-digest"
-            }
-          },
+          "artifactParameters": {},
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {

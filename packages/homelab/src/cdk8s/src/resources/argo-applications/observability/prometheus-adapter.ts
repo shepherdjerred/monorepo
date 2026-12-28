@@ -1,16 +1,10 @@
 import type { Chart } from "cdk8s";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
-import {
-  catalogPin,
-  chartRevision,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createPrometheusAdapterApp(chart: Chart) {
   const prometheusAdapterValues: HelmValuesForChart<"prometheus-adapter"> = {
-    image: {
-      tag: catalogPin("prometheus-adapter/prometheus-adapter"),
-    },
     prometheus: {
       url: "http://prometheus-kube-prometheus-prometheus.prometheus.svc",
       port: 9090,
@@ -69,8 +63,8 @@ export function createPrometheusAdapterApp(chart: Chart) {
     name: "prometheus-adapter",
     namespace: "prometheus",
     chart: "prometheus-adapter",
-    repoUrl: "ghcr.io/prometheus-community/charts",
-    targetRevision: chartRevision("prometheus-adapter"),
+    repoUrl: "https://prometheus-community.github.io/helm-charts",
+    targetRevision: versions["prometheus-adapter"],
     valuesObject: prometheusAdapterValues,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },

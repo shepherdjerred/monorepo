@@ -122,7 +122,6 @@
         "versioning": "semver"
       },
       "value": "2.4.3",
-      "digest": "sha256:f3984636039b0e7087373f28fbae840a7e7842747df1fd175068e4fc52a9a93b",
       "component": true
     },
     {
@@ -131,12 +130,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "argoproj/argo-helm/argo-cd"
+        "datasource": "helm",
+        "registryUrl": "https://argoproj.github.io/argo-helm",
+        "versioning": "semver"
       },
-      "value": "10.20.14@sha256:2709b205f2cc5c2e9e013e2c7bb47b6ae295978e4a2bbcd02778862ecbdcaca3",
+      "value": "10.20.14",
       "component": true
     },
     {
@@ -145,12 +143,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver-coerced",
-        "packageName": "jetstack/charts/cert-manager"
+        "datasource": "helm",
+        "registryUrl": "https://charts.jetstack.io",
+        "versioning": "semver-coerced"
       },
-      "value": "v1.21.4@sha256:098dbf33a43a89d87e9cdaf4037f1b16c5b827de88ab7bb8a29459d2860a9f3b",
+      "value": "v1.21.4",
       "component": true
     },
     {
@@ -159,12 +156,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver-coerced",
-        "packageName": "jetstack/charts/trust-manager"
+        "datasource": "helm",
+        "registryUrl": "https://charts.jetstack.io",
+        "versioning": "semver-coerced"
       },
-      "value": "v0.26.0@sha256:946c6e52f0a6e251c81102de83ffc6e0b11446193bed8670d4cdbfd3cecbc2e8",
+      "value": "v0.26.0",
       "component": true
     },
     {
@@ -178,7 +174,6 @@
         "versioning": "semver"
       },
       "value": "0.37.3",
-      "digest": "sha256:d7537aa9f01fc5afdfb81ffa289104ce4352ede85eddd8596d2d4fe10290d03b",
       "component": true
     },
     {
@@ -192,7 +187,6 @@
         "versioning": "semver"
       },
       "value": "0.37.3",
-      "digest": "sha256:c9bc984e0a80f5cef10ef1ec4d8fc7151fa5d2ce3b35ab6138cf8a7339d132db",
       "component": true
     },
     {
@@ -201,12 +195,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver",
-        "packageName": "nfd/charts/node-feature-discovery"
+        "datasource": "helm",
+        "registryUrl": "https://kubernetes-sigs.github.io/node-feature-discovery/charts",
+        "versioning": "semver"
       },
-      "value": "0.20.1@sha256:5c4df0919041454a3a2095965e3ada6bb514095731921f3055aa539669e79e54",
+      "value": "0.20.1",
       "component": true
     },
     {
@@ -215,12 +208,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "prometheus-community/charts/kube-prometheus-stack"
+        "datasource": "helm",
+        "registryUrl": "https://prometheus-community.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "93.11.1@sha256:694f3e8ccc96d317eaca20b9718d971de52d9914d35970b2ba6d69ad8ea9bcd0",
+      "value": "93.11.1",
       "component": true
     },
     {
@@ -229,12 +221,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "prometheus-community/charts/prometheus-adapter"
+        "datasource": "helm",
+        "registryUrl": "https://prometheus-community.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "5.4.2@sha256:6dcf6e798f300048cfd079c1792d76ab39138629579a5236c24a11228c235310",
+      "value": "5.4.2",
       "component": true
     },
     {
@@ -243,12 +234,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "prometheus-community/charts/prometheus-blackbox-exporter"
+        "datasource": "helm",
+        "registryUrl": "https://prometheus-community.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "12.0.0@sha256:43d10d7fc0c809fdb60ba9a60cea15f59b00b98b719ac18202ce091d9cf629eb",
+      "value": "12.0.0",
       "component": true
     },
     {
@@ -262,7 +252,6 @@
         "versioning": "semver"
       },
       "value": "1.106.3",
-      "digest": "sha256:580d522b2f139bb3f7bfa8e9e45af789c0b2d65c3b9720de5392bdff1a29066d",
       "component": true
     },
     {
@@ -274,7 +263,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v0.14.0@82772f50b7cc98106d62d8d42cbcf6113bc1ab48",
+      "value": "v0.14.0",
       "component": true
     },
     {
@@ -304,11 +293,11 @@
         "packageName": "adyanth/cloudflare-operator"
       },
       "value": "0.14.0@sha256:0550508c64096793e692189dcd7b05842f189d6ad179026359ce0a7409689582",
-      "component": true,
       "notes": [
         "The controller image of the adyanth/cloudflare-operator source above; keep both on one release.",
         "Upstream's v0.14.0 config/manager no longer pins an image, so the cloudflare-operator Application overrides the `controller` placeholder with this acquired image."
-      ]
+      ],
+      "component": true
     },
     {
       "name": "itzg/minecraft-server",
@@ -448,8 +437,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "v1.106.3@sha256:c5566a976f36ba480daa74c8cb059eba6004e902c9998c08ab876a643ce050b4",
-      "component": true
+      "value": "v1.106.3@sha256:c5566a976f36ba480daa74c8cb059eba6004e902c9998c08ab876a643ce050b4"
     },
     {
       "name": "home-assistant/home-assistant",
@@ -632,7 +620,6 @@
         "versioning": "semver"
       },
       "value": "5.4.1",
-      "digest": "sha256:c20666878390e4c610fb1330d382f38ea4e5aa8f6da2983bd914ea89755d617b",
       "component": true
     },
     {
@@ -641,12 +628,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "itzg/minecraft-server-charts/mc-router"
+        "datasource": "helm",
+        "registryUrl": "https://itzg.github.io/minecraft-server-charts",
+        "versioning": "semver"
       },
-      "value": "1.5.2@sha256:1534befc47a3f9da6d2a295fdf13c646019b91586412711342b6fd39cea259b3",
+      "value": "1.5.2",
       "component": true
     },
     {
@@ -680,12 +666,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "grafana/helm-charts/loki"
+        "datasource": "helm",
+        "registryUrl": "https://grafana.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "7.7.0@sha256:8d708161a019689e331fd04769e2b4232d01fbb7f627551bd63d6b89438a3aba",
+      "value": "7.7.0",
       "component": true
     },
     {
@@ -694,12 +679,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "grafana/helm-charts/promtail"
+        "datasource": "helm",
+        "registryUrl": "https://grafana.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "6.17.1@sha256:ef3211a4c9d85e4c62a8802d1c10eb13efe8fbf0653aadd7945829240aedc2a6",
+      "value": "6.17.1",
       "component": true
     },
     {
@@ -708,12 +692,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "grafana-community/helm-charts/tempo"
+        "datasource": "helm",
+        "registryUrl": "https://grafana-community.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "3.2.1@sha256:7cf66b47c9b6693900b8886d9accf296d57e5a226164d236f043ada17ff54844",
+      "value": "3.2.1",
       "component": true
     },
     {
@@ -722,12 +705,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "grafana/helm-charts/pyroscope"
+        "datasource": "helm",
+        "registryUrl": "https://grafana.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "2.4.4@sha256:3b81495b4e841771e05a085b66917ee0396facb7df1b340b2999d49b9fece15b",
+      "value": "2.4.4",
       "component": true
     },
     {
@@ -736,12 +718,11 @@
       "artifactType": "helm-chart",
       "management": {
         "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver",
-        "packageName": "grafana/helm-charts/alloy"
+        "datasource": "helm",
+        "registryUrl": "https://grafana.github.io/helm-charts",
+        "versioning": "semver"
       },
-      "value": "1.16.0@sha256:b55a879497d59b66b65c9147d1e4fe3d25f93e18aff046bdf014fbcf8871ea87",
+      "value": "1.16.0",
       "component": true
     },
     {
@@ -784,7 +765,6 @@
         "versioning": "semver"
       },
       "value": "4.6.2",
-      "digest": "sha256:87c759684e23832115466813d6f16aa0920bed7b9c1b4b63e1cff64ca6023629",
       "component": true
     },
     {
@@ -809,8 +789,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
-      "component": true
+      "value": "3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044"
     },
     {
       "name": "minio/mc",
@@ -1003,7 +982,6 @@
         "versioning": "semver"
       },
       "value": "12.2.5",
-      "digest": "sha256:faf074aacc580ddffa63e85582cafd54b3dde018442af9623a710a3825f644b8",
       "component": true
     },
     {
@@ -1017,7 +995,6 @@
         "versioning": "semver"
       },
       "value": "v1.14.4@sha256:c85a7fa803569e3128c33e4f5766f84ab156c8d171c9f1dd2715581d45ce98fa",
-      "component": true,
       "notes": [
         "v1.14.1-1.14.2 send an empty x-amz-tagging header, which Cloudflare R2 rejects with",
         "501 NotImplemented; backup-metadata uploads then fail and leave orphaned ZFS/R2 data",
@@ -1027,7 +1004,8 @@
         "R2 upload/read-back/delete probe with this repository's storage-location settings.",
         "Verify the released plugin's R2 upload path before future version bumps. A successful",
         "object probe does not prove a complete Velero backup or restore."
-      ]
+      ],
+      "component": true
     },
     {
       "name": "kubernetes/kubernetes",
@@ -1115,7 +1093,6 @@
         "versioning": "semver"
       },
       "value": "2.0.3",
-      "digest": "sha256:1669599940223a93c128198eba87aad71ee004260b13a5cdc2c62c113df9564d",
       "component": true
     },
     {
@@ -1165,7 +1142,6 @@
         "versioning": "semver"
       },
       "value": "4.55.0",
-      "digest": "sha256:f132e39d20d33360f75cc59e6552afdcf84dec66b94aaf365966dbd198a192e8",
       "component": true
     },
     {
@@ -1182,8 +1158,7 @@
       "notes": [
         "Runs weed filer.backup beside the seaweedfs chart, whose servers use the chart's own image.",
         "renovate.json groups both so filer.backup tracks the server version."
-      ],
-      "component": true
+      ]
     },
     {
       "name": "rclone/rclone",
@@ -1250,7 +1225,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2"
+      "value": "latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
     },
     {
       "name": "library/nginx",
@@ -1326,623 +1301,6 @@
       "notes": [
         "Linux aarch64 herdr-core (hc) CLI archive for packages/agents; releases.herdr.dev has no Renovate datasource. Update the release version and both Linux architecture SHA-256 checksums together."
       ]
-    },
-    {
-      "name": "1password/connect-api",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "1.8.4@sha256:0f74924c55c9156b8116f59f485223b2c2d30a5148d362562aa27838159bdffa"
-    },
-    {
-      "name": "1password/connect-sync",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "1.8.4@sha256:ca34850f2a20ca302e688a9347cdb696f29ce3bfc011d2554eff338e315c9089"
-    },
-    {
-      "name": "1password/onepassword-operator",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "1.12.1@sha256:99329ca86f28c3e79ac88766910433bb732bb50be506863c532c16bb29ff93c9",
-      "component": true
-    },
-    {
-      "name": "argoproj/argocd",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910",
-      "component": true
-    },
-    {
-      "name": "dexidp/dex",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver"
-      },
-      "value": "v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab",
-      "component": true
-    },
-    {
-      "name": "library/redis",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763",
-      "component": true
-    },
-    {
-      "name": "oliver006/redis_exporter",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver"
-      },
-      "value": "v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9",
-      "component": true
-    },
-    {
-      "name": "jetstack/cert-manager-controller",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v1.21.4@sha256:797e6681925f16de9db1661c1aa59404ee47588e0a0a2ab2223a5747bc81a287",
-      "component": true
-    },
-    {
-      "name": "jetstack/cert-manager-webhook",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v1.21.4@sha256:28d1af89de94754473c10924624a9089cf6eaaf5881e119ec2ea89a53ce71924",
-      "component": true
-    },
-    {
-      "name": "jetstack/cert-manager-cainjector",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v1.21.4@sha256:453ca3e493397081a3331ae22109eda02c37cda0f6798d6117c2645f3127f520",
-      "component": true
-    },
-    {
-      "name": "jetstack/cert-manager-startupapicheck",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v1.21.4@sha256:a8da9ba6a5c154c29c63d3724958ca59a08f450b04fbc6d6dbe770b451644e4b",
-      "component": true
-    },
-    {
-      "name": "jetstack/cert-manager-acmesolver",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v1.21.4@sha256:f057492e8473fdb09018bd534fa293dfe554356a90a0e753b3bdd3b680a7c3fa",
-      "component": true
-    },
-    {
-      "name": "jetstack/trust-manager",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v0.26.0@sha256:783afe31d39f122a811b96ac3aedab9f358488088df21622ae5b057b4a38b5c2",
-      "component": true
-    },
-    {
-      "name": "intel/intel-deviceplugin-operator",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "0.37.3@sha256:101d61aa9573a451c4fb1274a4032f20eae95022f7a880ebaf947d7204d98f53",
-      "component": true
-    },
-    {
-      "name": "intel/intel-gpu-plugin",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "0.37.3@sha256:020e26fc01a9f22431af8e51b97506767a32f7e50599057546611d8399a0b28b",
-      "component": true
-    },
-    {
-      "name": "nfd/node-feature-discovery",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v0.20.1@sha256:6fc5c9af9176e1acb5ce57a4a1d0c0d3eb25cd34f5bdd0efefebf0efe45a8379",
-      "component": true
-    },
-    {
-      "name": "prometheus-operator/prometheus-operator",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v0.95.2@sha256:7986c2afa118c9dea07d01c5e1a29555824582e92f6ee8607591d1a7178acf29"
-    },
-    {
-      "name": "prometheus-operator/prometheus-config-reloader",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v0.95.2@sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304"
-    },
-    {
-      "name": "jkroepke/kube-webhook-certgen",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver"
-      },
-      "value": "1.11.1@sha256:8009b04f9873f7279b5adee37fdd03b6a9aa7b6751d4f69fde2683010e41cd1f"
-    },
-    {
-      "name": "prometheus/prometheus",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "docker"
-      },
-      "value": "v3.16.0-distroless@sha256:9764044e09eb2c9e1abdb12d0f0188d4efb7384b0262d3c080f0fc59045c89ba"
-    },
-    {
-      "name": "prometheus/alertmanager",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09"
-    },
-    {
-      "name": "prometheus/node-exporter",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "docker"
-      },
-      "value": "v1.13.1-distroless@sha256:dbc46b5381ae47c5634a6ad16d7b4862191979b0ba4f4cfbdee85e5aa2fcd1e3",
-      "component": true
-    },
-    {
-      "name": "kube-state-metrics/kube-state-metrics",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b",
-      "component": true
-    },
-    {
-      "name": "quay.io/kiwigrid/k8s-sidecar",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver",
-        "packageName": "kiwigrid/k8s-sidecar"
-      },
-      "value": "2.14.3@sha256:52d311dcedd587421a236c4d6c621f05614c40a51386e955e0699dca97ec0880"
-    },
-    {
-      "name": "grafana/init-chown-busybox",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker",
-        "packageName": "library/busybox"
-      },
-      "value": "1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
-    },
-    {
-      "name": "prometheus-adapter/prometheus-adapter",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v0.12.0@sha256:932eae60e2bcf9c4660d6442da066ef1a79b4ea7cc232c61c7303069216ca006",
-      "component": true
-    },
-    {
-      "name": "prometheus/blackbox-exporter",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://quay.io",
-        "versioning": "semver"
-      },
-      "value": "v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13",
-      "component": true
-    },
-    {
-      "name": "tailscale/k8s-operator",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "v1.106.3@sha256:b51174bd3fd1bb5076e6d9134257bde440e991de114a4b7022475374b44404b8",
-      "component": true
-    },
-    {
-      "name": "grafana/loki",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "3.6.11@sha256:44148ad243c07957113baea950ee5ba9b0c8eff8d7e38ff3cc1c0af705790945",
-      "component": true
-    },
-    {
-      "name": "grafana/loki-canary",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "3.6.20@sha256:4f38ce9f80d0fcc2cbc2d823b14b434e46f58a4780e9500da5c5d37b7cb31621",
-      "component": true
-    },
-    {
-      "name": "kiwigrid/k8s-sidecar",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "2.5.0@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df",
-      "component": true
-    },
-    {
-      "name": "nginxinc/nginx-unprivileged",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6",
-      "component": true
-    },
-    {
-      "name": "library/memcached",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "1.6.39-alpine@sha256:c8503d4491edd3110cc07d0465089d3a41cf1daf8645e71149e39a51835e92cd",
-      "component": true
-    },
-    {
-      "name": "prom/memcached-exporter",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "v0.15.4@sha256:b6763ecb3c47f2408e0398518851b7f8c5fc46232b2649f8c78a321130c54266",
-      "component": true
-    },
-    {
-      "name": "grafana/promtail",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "3.5.1@sha256:65bfae480b572854180c78f7dc567a4ad2ba548b0c410e696baa1e0fa6381299",
-      "component": true
-    },
-    {
-      "name": "grafana/pyroscope",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "2.4.4@sha256:288da0b9b73193b5aee0843b6f1f5d033ee697d4afa280efb95de338d1409870",
-      "component": true
-    },
-    {
-      "name": "grafana/alloy",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
-      "component": true
-    },
-    {
-      "name": "openebs/provisioner-localpv",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "4.6.0@sha256:99f5116f5cb83fb9d046ef5ff5b8ea98da90e7da5250d7b101bd650662238a0a",
-      "component": true
-    },
-    {
-      "name": "openebs/linux-utils",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "4.6.0@sha256:a3043d266b1c06fb42377ced0c3fc190c66e1e83ae1efda7670ed73feb4ede14",
-      "component": true
-    },
-    {
-      "name": "sig-storage/csi-node-driver-registrar",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v2.13.0@sha256:d7138bcc3aa5f267403d45ad4292c95397e421ea17a0035888850f424c7de25d",
-      "component": true
-    },
-    {
-      "name": "sig-storage/csi-provisioner",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v5.2.0@sha256:d5e46da8aff7d73d6f00c761dae94472bcda6e78f4f17b3802dc89d44de0111b",
-      "component": true
-    },
-    {
-      "name": "sig-storage/csi-resizer",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v1.13.2@sha256:8ddd178ba5d08973f1607f9b84619b58320948de494b31c9d7cd5375b316d6d4",
-      "component": true
-    },
-    {
-      "name": "sig-storage/csi-snapshotter",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v8.2.0@sha256:dd788d79cf4c1b8edee6d9b80b8a1ebfc51a38a365c5be656986b129be9ac784",
-      "component": true
-    },
-    {
-      "name": "sig-storage/snapshot-controller",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v8.2.0@sha256:9dade8f2f3ab29e3919c41b343f8d77b12178ac51f25574d7ed2d45a3e3ef69d",
-      "component": true
-    },
-    {
-      "name": "kueue/kueue",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://registry.k8s.io",
-        "versioning": "semver"
-      },
-      "value": "v0.20.8@sha256:6500cbc1e7f1c1f7f5e66f09e782b6b13c3066bc1dc8be97929530998ab2d9bc",
-      "component": true
-    },
-    {
-      "name": "velero/velero",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b",
-      "component": true
-    },
-    {
-      "name": "zalando/postgres-operator",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "semver"
-      },
-      "value": "v2.0.3@sha256:2d3a7ca3950f8583fc16addaee94037dd6cd9e5b3f13836c486c958b2f228443",
-      "component": true
-    },
-    {
-      "name": "zalando/spilo-18",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://ghcr.io",
-        "versioning": "docker"
-      },
-      "value": "4.1-p2@sha256:258a87d34699387f3b6b45d30874c21c6b838ed51c9371ae2a70151d57137990",
-      "component": true
     }
   ]
 }

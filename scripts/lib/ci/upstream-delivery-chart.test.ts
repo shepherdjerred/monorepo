@@ -282,24 +282,3 @@ test("a chart version the index spells with a leading v is acquired exactly as p
     ),
   ).rejects.toThrow();
 });
-
-test("enforces committed expectedDigest fail-closed against index and archive bytes", async () => {
-  const { transport, bytes } = await fixture();
-  const realDigest = `sha256:${digest(bytes)}`;
-  const ok = await acquireUpstreamChart(
-    { name: "minecraft", version, repository, expectedDigest: realDigest },
-    { mirror: false, credentials, transport },
-  );
-  expect(ok.digest).toBe(realDigest);
-  await expect(
-    acquireUpstreamChart(
-      {
-        name: "minecraft",
-        version,
-        repository,
-        expectedDigest: `sha256:${"0".repeat(64)}`,
-      },
-      { mirror: false, credentials, transport },
-    ),
-  ).rejects.toThrow(/index digest mismatch/u);
-});

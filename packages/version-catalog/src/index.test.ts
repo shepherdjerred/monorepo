@@ -225,37 +225,6 @@ describe("Delivery component naming", () => {
       VersionCatalogEntrySchema.parse({ ...kueue, value: "0.20.1" }),
     ).toThrow("digest-pinned");
   });
-
-  test("round trips and validates optional chart archive digest", () => {
-    const httpsChart = {
-      name: "connect",
-      category: "upstream",
-      artifactType: "helm-chart",
-      management: {
-        managed: true,
-        datasource: "helm",
-        registryUrl: "https://1password.github.io/connect-helm-charts/",
-        versioning: "semver",
-      },
-      value: "2.4.3",
-      digest,
-      component: true,
-    };
-    const catalog = { ...rawCatalog, entries: [httpsChart] };
-    const validate = new Ajv2020({
-      strict: true,
-      validateFormats: false,
-    }).compile(catalogSchema);
-    expect(validate(catalog)).toBe(true);
-    expect(
-      parseVersionCatalogText(
-        serializeVersionCatalog(parseVersionCatalog(catalog)),
-      ),
-    ).toEqual(catalog);
-    expect(() =>
-      VersionCatalogEntrySchema.parse({ ...httpsChart, digest: "not-a-sha" }),
-    ).toThrow();
-  });
 });
 
 describe("immutable component tag digests (AI-738)", () => {

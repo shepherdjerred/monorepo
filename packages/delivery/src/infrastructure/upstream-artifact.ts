@@ -193,9 +193,7 @@ function reviewed(
       "Chart acquisition must match the catalog component's repository and name",
     );
   if (new URL(artifact.uri).protocol !== "https:")
-    refuse("Chart archive must use https");
-  if (entry.digest !== undefined && artifact.digest !== entry.digest)
-    refuse("Chart digest differs from committed catalog digest");
+    refuse("Chart archive location must be an https URL");
   return { kind: "chart", originKey, name: entry.name, repository };
 }
 
@@ -290,7 +288,8 @@ async function verifyChart(
       "Upstream index is not a readable Helm repository index for the pinned chart",
     );
   const selected = versions.data.filter(
-    (e) => e.name === plan.name && e.version === input.artifact.version,
+    (entry) =>
+      entry.name === plan.name && entry.version === input.artifact.version,
   );
   const entry = selected[0];
   if (entry === undefined || selected.length !== 1)
@@ -303,11 +302,13 @@ async function verifyChart(
   const locations = new Set([
     archive.href,
     ...CHART_MIRRORS.map(
-      (m) => `${m}/charts/${plan.name}-${input.artifact.version}.tgz`,
+      (mirror) => `${mirror}/charts/${plan.name}-${input.artifact.version}.tgz`,
     ),
   ]);
   if (!locations.has(input.artifact.uri))
-    refuse("Chart artifact must come from upstream or mirror");
+    refuse(
+      "Chart artifact location must be the upstream archive or its reviewed ChartMuseum mirror",
+    );
   redirectHosts.add(archive.hostname);
   for (const location of new Set([archive.href, input.artifact.uri]))
     if (

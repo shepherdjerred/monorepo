@@ -9,8 +9,6 @@
   "pendingPrivateImages": {
     "antispam": "pre-provisioning private Docker Hub repository before packages/antispam image target lands",
     "finance": "pre-provisioning private Docker Hub repository before packages/finance image target lands",
-    "ha-custom-components": "Pre-provisioning private Docker Hub repo via tofu-dockerhub before baking ha-custom-components in follow-up Wave 4b",
-    "host-collectors": "Pre-provisioning private Docker Hub repo via tofu-dockerhub before baking host-collectors (AI-1725) in follow-up Wave 4b",
     "mailbox": "pre-provisioning private Docker Hub repository before packages/mailbox image target lands"
   },
   "chartsWithoutRecipe": {

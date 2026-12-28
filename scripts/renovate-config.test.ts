@@ -257,10 +257,7 @@ test("extracts every managed structured version-catalog field", async () => {
   );
   const expected = catalog.entries.flatMap((entry) => {
     if (!entry.management.managed) return [];
-    const digestMatch = /@(?:sha256:[a-f0-9]{64}|[a-f0-9]{40})$/u.exec(
-      entry.value,
-    );
-    const digestSeparator = digestMatch?.index ?? -1;
+    const digestSeparator = entry.value.lastIndexOf("@sha256:");
     return [
       {
         depName: entry.name,
