@@ -12,7 +12,7 @@ import {
 } from "cdk8s-plus-31";
 import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
 import { temporalErrorReportingEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/error-reporting.ts";
-import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import { llmDedicatedKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   MEDIA_APPLICATION_LABEL,
   MEDIA_PUBLIC_ORIGIN,
@@ -129,7 +129,7 @@ export function createMediaActivityWorkers(
       ),
       PUBLIC_ORIGIN: EnvValue.fromValue(MEDIA_PUBLIC_ORIGIN),
       QBITTORRENT_DOWNLOAD_ROOT: EnvValue.fromValue("/downloads"),
-      ...llmGatewayEnvVars(props.bootstrap, "media-network"),
+      ...llmDedicatedKeyEnvVars(chart, "media-network"),
     },
   });
   const files = createTemporalDomainWorker(chart, {

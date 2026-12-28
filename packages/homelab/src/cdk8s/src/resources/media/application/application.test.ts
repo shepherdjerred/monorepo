@@ -111,10 +111,12 @@ test("active media-app chart preserves every live Kubernetes object name, immuta
     "ServiceAccount/media-operator",
     "ServiceAccount/media-api",
     "Deployment/media-media-api",
+    "OnePasswordItem/media-api-llm-gateway",
     "PersistentVolumeClaim/media-artwork-cache",
     "Service/media-api",
     "ServiceMonitor/media-api-service-monitor",
     "Ingress/media-media-api-ingress-ingress",
+    "OnePasswordItem/media-network-llm-gateway",
     "ServiceAccount/media-network",
     "Deployment/media-media-network",
     "Service/media-media-network-metrics-service",
@@ -360,29 +362,29 @@ test("Delivery binds both the API and its migration to the selected Media artifa
   });
 });
 
+const ContainerEnvEntrySchema = z.object({
+  name: z.string(),
+  value: z.string().optional(),
+  valueFrom: z
+    .object({
+      secretKeyRef: z
+        .object({
+          name: z.string(),
+          key: z.string(),
+          optional: z.boolean().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+});
+
 test("separates network credentials from writable media mounts", () => {
   const DeploymentSchema = z.object({
     template: z.object({
       spec: z.object({
         containers: z.array(
           z.object({
-            env: z.array(
-              z.object({
-                name: z.string(),
-                value: z.string().optional(),
-                valueFrom: z
-                  .object({
-                    secretKeyRef: z
-                      .object({
-                        name: z.string(),
-                        key: z.string(),
-                        optional: z.boolean().optional(),
-                      })
-                      .optional(),
-                  })
-                  .optional(),
-              }),
-            ),
+            env: z.array(ContainerEnvEntrySchema),
             volumeMounts: z.array(
               z.object({
                 mountPath: z.string(),
@@ -641,9 +643,7 @@ test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to
       spec: z.object({
         containers: z.array(
           z.object({
-            env: z.array(
-              z.object({ name: z.string(), value: z.string().optional() }),
-            ),
+            env: z.array(ContainerEnvEntrySchema),
           }),
         ),
       }),
@@ -658,9 +658,9 @@ test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to
       )?.spec,
     ).template.spec.containers[0]?.env ?? [];
 
-  for (const [deploymentName, caller] of [
-    ["media-media-api", "media-api"],
-    ["media-media-network", "media-network"],
+  for (const [deploymentName, caller, secretName] of [
+    ["media-media-api", "media-api", "media-api-llm-gateway"],
+    ["media-media-network", "media-network", "media-network-llm-gateway"],
   ] as const) {
     const env = envFor(deploymentName);
     expect(env).toContainEqual({
@@ -668,7 +668,12 @@ test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to
       value: "http://llm-gateway.llm-gateway.svc.cluster.local:7480",
     });
     expect(env).toContainEqual({ name: "LLM_GATEWAY_CALLER", value: caller });
-    expect(env.map((entry) => entry.name)).toContain("LLM_GATEWAY_API_KEY");
+    expect(env).toContainEqual({
+      name: "LLM_GATEWAY_API_KEY",
+      valueFrom: {
+        secretKeyRef: { name: secretName, key: "LLM_GATEWAY_API_KEY" },
+      },
+    });
   }
   expect(envFor("media-media-files").map((entry) => entry.name)).not.toContain(
     "LLM_GATEWAY_API_KEY",
