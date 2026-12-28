@@ -168,15 +168,16 @@ function Invoke-AgentCli {
     $gatewayConfig = if ($env:USERPROFILE) { Join-Path $env:USERPROFILE '.toolkit\llm-gateway\config.json' }
     if ($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) {
         $launcher = "$env:USERPROFILE\.local\bin\agent-launch.exe"
-        if (-not [IO.File]::Exists($launcher)) { throw 'Missing agent-launch.exe. Run bun run install:local in packages/toolkit.' }
+        # Dotfiles may update before the Toolkit installer adds the fast helper.
+        if (-not [IO.File]::Exists($launcher)) { $launcher = 'toolkit.exe' }
         $proxyExtraArgs = @('--launch-id', $launchId)
         if ($terminal) { $proxyExtraArgs += @('--terminal-id', $terminal) }
         $proxyLines = & $launcher llm proxy env $Name --format json @proxyExtraArgs
         if ($LASTEXITCODE -ne 0) {
-            throw "agent-launch llm proxy env failed for $Name (exit $LASTEXITCODE)"
+            throw "llm proxy env failed for $Name (exit $LASTEXITCODE)"
         }
         $proxyJson = ($proxyLines -join "`n").Trim()
-        if (-not $proxyJson) { throw 'agent-launch returned an empty response' }
+        if (-not $proxyJson) { throw 'llm proxy env returned an empty response' }
         if ($proxyJson -ne '{}') {
             # ConvertFrom-Json's default object is case-insensitive and throws
             # when the gateway map contains both HTTPS_PROXY and https_proxy.

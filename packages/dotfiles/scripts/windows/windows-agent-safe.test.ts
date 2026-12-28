@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -209,7 +209,7 @@ test("Windows PowerShell and fish generate AGENT_LAUNCH_ID before calling the co
   const fishExec = fish.slice(fish.indexOf("function __agent_exec"));
   const fishLaunchIdx = fishExec.indexOf("set -l launch");
   const fishProxyIdx = fishExec.indexOf(
-    'command "$HOME/.local/bin/agent-launch.exe" llm proxy env $proxy_args',
+    'command "$proxy_command" llm proxy env $proxy_args',
   );
   expect(fishLaunchIdx).toBeGreaterThan(-1);
   expect(fishProxyIdx).toBeGreaterThan(fishLaunchIdx);
@@ -474,6 +474,7 @@ class Proxy {
       ) {
         const pathEntries = [
           String.raw`C:\msys64\usr\bin`,
+          bin,
           ...(options.includeMuseOnPath ? [museDir] : []),
           system32,
         ].join(";");
@@ -571,6 +572,15 @@ class Proxy {
         /^ARG=tui\.theme="catppuccin-(latte|mocha)"$/,
       );
       expect(safeLines[3]).toBe("ARG=hello");
+
+      // The updater can apply dotfiles before it installs the compiled helper.
+      await rename(
+        path.join(bin, "agent-launch.exe"),
+        path.join(bin, "toolkit.exe"),
+      );
+      const upgradeRun = runFish("muse --version", { includeMuseOnPath: true });
+      expect(upgradeRun.code, upgradeRun.stderr).toBe(0);
+      expect(upgradeRun.stdout).toBe(versionRun.stdout);
 
       const absentRun = runFish("functions -q muse", {
         includeMuseOnPath: false,

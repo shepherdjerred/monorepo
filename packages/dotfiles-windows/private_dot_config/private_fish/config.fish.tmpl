@@ -225,7 +225,10 @@ function __agent_exec
     if test -n "$HC_TERMINAL_ID"
       set -a proxy_args --terminal-id "$HC_TERMINAL_ID"
     end
-    set -l proxy_lines (command "$HOME/.local/bin/agent-launch.exe" llm proxy env $proxy_args)
+    # The updater applies dotfiles before installing the compiled helper.
+    set -l proxy_command "$HOME/.local/bin/agent-launch.exe"
+    test -f "$proxy_command"; or set proxy_command toolkit.exe
+    set -l proxy_lines (command "$proxy_command" llm proxy env $proxy_args)
     or return $status
     # Read KEY=value as data. Function scope keeps settings past this block.
     for line in $proxy_lines
