@@ -178,7 +178,7 @@ function packages(
   return selection.targets.map((target) => target.package);
 }
 
-describe("Playwright target selection", () => {
+describe("Playwright partition assignment", () => {
   test.each([
     {
       changed: ["packages/delivery/src/client/app.tsx"],
@@ -197,6 +197,22 @@ describe("Playwright target selection", () => {
       primary: [],
       apps: [],
       media: ["@shepherdjerred/media"],
+    },
+    {
+      changed: ["packages/tasknotes-server/src/web-ui.ts"],
+      primary: [],
+      apps: [],
+      media: ["@shepherdjerred/tasknotes-web"],
+    },
+    {
+      changed: [
+        "packages/delivery/src/client/app.tsx",
+        "packages/tasknotes-server/src/web-ui.ts",
+        "packages/media/src/client/library/page.tsx",
+      ],
+      primary: ["@shepherdjerred/delivery", "@shepherdjerred/console-audit"],
+      apps: [],
+      media: ["@shepherdjerred/tasknotes-web", "@shepherdjerred/media"],
     },
     { changed: ["README.md"], primary: [], apps: [], media: [] },
   ])(
@@ -223,7 +239,9 @@ describe("Playwright target selection", () => {
       }).toEqual(selected.reasons);
     },
   );
+});
 
+describe("Playwright target selection", () => {
   test("selects Facet browser acceptance for its same-origin server changes", async () => {
     const packageName = "@shepherdjerred/tasknotes-web";
     expect(
