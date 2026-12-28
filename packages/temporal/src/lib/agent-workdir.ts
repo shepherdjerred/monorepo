@@ -67,45 +67,34 @@ export type WorkdirDeps = {
   clone: (params: CloneParams) => Promise<void>;
 };
 
+async function runSimpleCommand(command: readonly string[]): Promise<void> {
+  const proc = Bun.spawn([...command], {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: Bun.env,
+    windowsHide: true,
+  });
+  const exitCode = await proc.exited;
+  if (exitCode !== 0) {
+    const stderr = await new Response(proc.stderr).text();
+    throw new Error(
+      `${command.join(" ")} failed (exit ${String(exitCode)}): ${stderr}`,
+    );
+  }
+}
+
 /**
  * Default runtime dependencies. Spawns real `git`, real `mkdir`, real
  * `rm -rf`. Reads via Bun.file().text() with ENOENT → null.
  */
 export const defaultWorkdirDeps: WorkdirDeps = {
-  mkdir: async (path: string) => {
-    const proc = Bun.spawn(["mkdir", "-p", path], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      env: Bun.env,
-      windowsHide: true,
-    });
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) {
-      const stderr = await new Response(proc.stderr).text();
-      throw new Error(
-        `mkdir -p ${path} failed (exit ${String(exitCode)}): ${stderr}`,
-      );
-    }
-  },
+  mkdir: (path: string) => runSimpleCommand(["mkdir", "-p", path]),
   rmrf: async (path: string) => {
     if (path.length < 4 || !path.startsWith("/tmp/")) {
       throw new Error(`rmrf refusing to operate outside /tmp/: ${path}`);
     }
-    const proc = Bun.spawn(["rm", "-rf", path], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      env: Bun.env,
-      windowsHide: true,
-    });
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) {
-      const stderr = await new Response(proc.stderr).text();
-      throw new Error(
-        `rm -rf ${path} failed (exit ${String(exitCode)}): ${stderr}`,
-      );
-    }
+    await runSimpleCommand(["rm", "-rf", path]);
   },
   readFileUtf8: async (path: string) => {
     const file = Bun.file(path);

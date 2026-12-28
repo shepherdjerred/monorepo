@@ -324,13 +324,9 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/facet-protocol/generate-tokens.ts|packages/temporal/src/shared/infra/kubectl-exec.ts": {
-      "clones": 1,
-      "tokens": 69
-    },
     "packages/facet-protocol/generate-tokens.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
       "clones": 1,
-      "tokens": 68
+      "tokens": 73
     },
     "packages/feature-flags/src/providers/flags.ts|packages/feature-flags/src/providers/static.ts": {
       "clones": 1,
@@ -381,6 +377,10 @@
       "tokens": 68
     },
     "packages/homelab/scripts/tofu/tofu-stack.test.ts|packages/homelab/src/cdk8s/src/resources/ci-ram-pool.test.ts": {
+      "clones": 1,
+      "tokens": 65
+    },
+    "packages/homelab/scripts/tofu/tofu-stack.test.ts|packages/llm-runtime/test/gateway-workloads.test.ts": {
       "clones": 1,
       "tokens": 65
     },
@@ -567,6 +567,10 @@
     "packages/llm-runtime/test/decisions.test.ts|packages/llm-runtime/test/decisions.test.ts": {
       "clones": 1,
       "tokens": 65
+    },
+    "packages/llm-runtime/test/gateway-workloads.test.ts|packages/toolkit/test/mc/files.test.ts": {
+      "clones": 1,
+      "tokens": 67
     },
     "packages/llm-runtime/test/runtime.test.ts|packages/llm-runtime/test/runtime.test.ts": {
       "clones": 1,
@@ -1515,14 +1519,6 @@
     "packages/temporal/src/shared/ci/code-review.ts|packages/temporal/src/shared/schemas.ts": {
       "clones": 1,
       "tokens": 68
-    },
-    "packages/temporal/src/shared/infra/kubectl-exec.ts|packages/toolkit/src/lib/perf/local-lighthouse.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
-    "packages/temporal/src/shared/infra/kubectl-exec.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
-      "clones": 1,
-      "tokens": 71
     },
     "packages/temporal/src/workflows/agent-chat.test.ts|packages/temporal/src/workflows/http-agent-chat.test.ts": {
       "clones": 1,
