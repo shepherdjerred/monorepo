@@ -106,6 +106,12 @@ function makeTrainIO(overrides: Partial<TrainLandIO> = {}): {
       if (path.endsWith("/git/refs") && init.method === "POST") {
         return Response.json({}, { status: 201 });
       }
+      if (init.method === "PATCH" && path.includes("/merge-train-staging/")) {
+        const ref = z
+          .object({ sha: z.string() })
+          .parse(JSON.parse(init.body ?? "{}"));
+        return Response.json({ object: { sha: ref.sha } });
+      }
       if (path.endsWith("/merges") && init.method === "POST") {
         const parsed = z
           .object({ head: z.string().optional() })
@@ -213,7 +219,7 @@ test("leaves out a PR that went back to draft without merging it", async () => {
       },
     ],
   });
-  expect(merges).toEqual([HEAD1, HEAD2]);
+  expect(merges).toEqual([HEAD1, HEAD2, HEAD2]);
 });
 
 describe("merge train worker", () => {
@@ -237,7 +243,7 @@ describe("merge train worker", () => {
         },
       ],
     });
-    expect(merges).toEqual([HEAD1, HEAD2, HEAD3]);
+    expect(merges).toEqual([HEAD1, HEAD2, HEAD2, HEAD3]);
     expect(deleted).toContain(
       "/repos/shepherdjerred/monorepo/git/refs/heads/merge-train-staging/MT-7-a1",
     );

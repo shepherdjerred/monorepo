@@ -1421,6 +1421,12 @@ top git-spice branch after submitting it and registering it with GitHub.
 Merge checks that the complete ordered list of 2–15 live PRs matches local
 git-spice metadata. The worker checks those identities again before landing.
 
+If a batch conflicts with an earlier train member, the worker tries the
+entire batch alone on the same main commit. A conflict there sends the batch
+to `needs-action` for repair. A batch that merges alone stays queued for
+another train. The worker restores and verifies the temporary staging ref
+before adding the next batch. These checks never write to main.
+
 ```sh
 toolkit merge submit 6501 --json
 toolkit merge submit --stack --atomic --json
