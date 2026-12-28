@@ -55,8 +55,16 @@ The Playwright harness supplies a separate real proxy and disposable database
 for local interaction tests (`e2e/server.ts` for the release specs and
 `e2e/model-server.ts` for every `*model.spec.ts`), picking worktree-isolated free
 ports automatically unless `DELIVERY_E2E_PORT` or `DELIVERY_MODEL_E2E_PORT` is
-explicitly set. The model
-harness reconciles its own catalog and records Arcade's releases, a
+explicitly set.
+
+Full CI runs start both harnesses together in the same pod. Each has one
+Playwright worker and runs desktop before mobile against its own database.
+Both runs must succeed and produce separate JUnit reports (`playwright.xml`
+and `playwright-shard-model.xml`). Traces and screenshots go under
+`test-results/release` and `test-results/model`. Local runs and commands
+with Playwright arguments still use a single runner.
+
+The model harness reconciles its own catalog and records Arcade's releases, a
 configuration rebind, monitor observations and a quarantined deploy through Delivery's own APIs (`e2e/model.ts`), plus a tofu stack waiting
 at its approve step and archives for an operator-run stack and a channel
 (`e2e/model-plan.ts`), so its pages read the real model routes. Each harness
