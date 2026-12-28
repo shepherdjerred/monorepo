@@ -1,8 +1,8 @@
 use super::{AdminState, BudgetQueryParams, UpsertBudgetRequest, deleted};
-use crate::policy::period_start_utc;
+use crate::policy::{budget_period_start, monthly_cycle_at, period_start_utc};
 use crate::reverse_proxy::error_response;
 use crate::types::admin::{BudgetOwner, BudgetStanding, period_end_utc};
-use crate::types::limits::SharedBudget;
+use crate::types::limits::{SharedBudget, SharedBudgetEnforcement};
 use crate::types::{BudgetPeriod, BudgetPolicy, GatewayError, Provider};
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -21,6 +21,8 @@ pub(super) struct UpsertSharedBudgetRequest {
     period: BudgetPeriod,
     soft_limit_usd: Option<f64>,
     hard_limit_usd: f64,
+    #[serde(default)]
+    enforcement: SharedBudgetEnforcement,
 }
 
 /// A budget and where it stands in its current period.
@@ -67,7 +69,33 @@ async fn shared_budgets(
             .provider
             .map_or(BudgetOwner::AllProviders, BudgetOwner::Provider);
         let limits = (budget.soft_limit_usd, budget.hard_limit_usd);
-        let standing = standing(state, owner, budget.period, limits).await?;
+        let since = budget_period_start(
+            budget.period,
+            Utc::now(),
+            budget.enforcement.billing_cycle_day,
+        );
+        let (mut spent, reserved) = state.ledger.budget_spend(owner, since).await?;
+        if let (Some(provider), Some(account)) = (
+            budget.provider,
+            budget.enforcement.billing_account_id.as_deref(),
+        ) {
+            spent = (state
+                .store
+                .provider_budget_debit_since(provider, account, since)
+                .await?
+                - reserved)
+                .max(0.0);
+        }
+        let resets_at = budget.enforcement.billing_cycle_day.map_or_else(
+            || period_end_utc(budget.period, since),
+            |day| {
+                monthly_cycle_at(
+                    period_start_utc(BudgetPeriod::Monthly, since) + chrono::Months::new(1),
+                    day,
+                )
+            },
+        );
+        let standing = BudgetStanding::new(spent, reserved, limits, resets_at);
         budgets.push(WithStanding { budget, standing });
     }
     Ok(budgets)
@@ -145,13 +173,31 @@ pub(super) async fn upsert_shared_budget(
     if let Err(err) = check_budget_amounts(req.soft_limit_usd, req.hard_limit_usd) {
         return error_response(&err);
     }
+    let valid_billing = match (
+        req.enforcement.billing_cycle_day,
+        req.enforcement.billing_account_id.as_deref(),
+    ) {
+        (None, None) => true,
+        (Some(day), Some(account)) => {
+            (1..=31).contains(&day)
+                && !account.trim().is_empty()
+                && req.provider.is_some()
+                && req.period == BudgetPeriod::Monthly
+                && !req.enforcement.warning_only
+        }
+        _ => false,
+    };
+    if !valid_billing || (req.enforcement.warning_only && req.soft_limit_usd.is_none()) {
+        return error_response(&GatewayError::BadRequest("Billing scope requires a provider, monthly period, cycle day and account; warning-only policies require a warning threshold".to_owned()));
+    }
     match state
         .store
-        .upsert_shared_budget(
+        .upsert_shared_budget_with_enforcement(
             req.provider,
             req.period,
             req.soft_limit_usd,
             req.hard_limit_usd,
+            req.enforcement,
         )
         .await
     {

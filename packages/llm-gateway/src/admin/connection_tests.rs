@@ -36,6 +36,7 @@ async fn postgres_reports_use_their_own_connections_and_nothing_else_does() -> T
         "/fleet/parity",
         "/finance/summary",
         "/finance/daily",
+        "/finance/balance-snapshots",
         "/spend",
         "/spend?group_by=total",
         "/spend/daily",

@@ -139,22 +139,51 @@ impl PolicyEngine {
             if !budget.applies_to(provider) {
                 continue;
             }
-            let since = period_start_utc(budget.period, now);
+            let since =
+                budget_period_start(budget.period, now, budget.enforcement.billing_cycle_day);
+            let catalog_debit = self
+                .store
+                .shared_debit_since(budget.provider, since)
+                .await?;
+            let spent_usd = match (
+                budget.provider,
+                budget.enforcement.billing_account_id.as_deref(),
+            ) {
+                (Some(provider), Some(account)) => {
+                    self.store
+                        .provider_budget_debit_since(provider, account, since)
+                        .await?
+                }
+                _ => catalog_debit,
+            };
             let check = BudgetCheck {
                 scope: budget.scope(),
                 period: budget.period,
                 soft_limit_usd: budget.soft_limit_usd,
-                hard_limit_usd: budget.hard_limit_usd,
-                spent_usd: self
-                    .store
-                    .shared_debit_since(budget.provider, since)
-                    .await?,
+                hard_limit_usd: if budget.enforcement.warning_only {
+                    f64::INFINITY
+                } else {
+                    budget.hard_limit_usd
+                },
+                spent_usd,
             };
             let owner = budget.provider.map_or_else(
                 || "all providers".to_owned(),
                 |capped| format!("provider '{}'", capped.as_str()),
             );
-            soft_limits_exceeded.extend(check.evaluate(&owner)?);
+            let warning = check.evaluate(&owner)?;
+            if warning.is_none() && budget.enforcement.billing_account_id.is_some() {
+                soft_limits_exceeded.extend(
+                    BudgetCheck {
+                        spent_usd: catalog_debit,
+                        hard_limit_usd: f64::INFINITY,
+                        ..check
+                    }
+                    .evaluate(&owner)?,
+                );
+            } else {
+                soft_limits_exceeded.extend(warning);
+            }
         }
 
         Ok(soft_limits_exceeded)
@@ -367,6 +396,29 @@ fn model_matches(pattern: &str, model: &str) -> bool {
         return model.starts_with(prefix);
     }
     false
+}
+
+pub(crate) fn budget_period_start(
+    period: BudgetPeriod,
+    now: DateTime<Utc>,
+    cycle_day: Option<i16>,
+) -> DateTime<Utc> {
+    let Some(cycle_day) = cycle_day else {
+        return period_start_utc(period, now);
+    };
+    let this_month = period_start_utc(BudgetPeriod::Monthly, now);
+    let this_cycle = monthly_cycle_at(this_month, cycle_day);
+    if this_cycle <= now {
+        this_cycle
+    } else {
+        monthly_cycle_at(this_month - chrono::Months::new(1), cycle_day)
+    }
+}
+
+pub(crate) fn monthly_cycle_at(month_start: DateTime<Utc>, cycle_day: i16) -> DateTime<Utc> {
+    let next_month = month_start + chrono::Months::new(1);
+    let days = (next_month - month_start).num_days();
+    month_start + ChronoDuration::days(i64::from(cycle_day).min(days) - 1)
 }
 
 pub(crate) fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> DateTime<Utc> {

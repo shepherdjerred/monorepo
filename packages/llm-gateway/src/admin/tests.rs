@@ -300,6 +300,7 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
     let app = router(state);
     let scoped = "/internal/v1/anthropic-batches/reconcile";
     let bills = "/internal/v1/billing/reconcile";
+    let balances = "/internal/v1/billing/balance-snapshots";
     let backfill = "/internal/v1/spend/backfill";
     let beats = "/internal/v1/fleet/heartbeat";
     let own = "test-fleet-heartbeat";
@@ -326,6 +327,14 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
         ),
         ("POST", bills, "super-secret-admin", refused),
         ("POST", bills, "test-batch-reconcile", refused),
+        ("GET", balances, "super-secret-admin", refused),
+        ("GET", balances, "test-batch-reconcile", refused),
+        (
+            "GET",
+            balances,
+            "test-billing-ingest",
+            StatusCode::INTERNAL_SERVER_ERROR,
+        ),
         ("POST", backfill, "test-billing-ingest", refused),
         ("GET", "/admin/v1/keys", "test-billing-ingest", refused),
         ("POST", beats, "super-secret-admin", refused),

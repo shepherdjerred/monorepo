@@ -119,33 +119,39 @@ impl BatchLedger {
             .map(|item| item.cost_usd)
             .sum::<f64>();
         // Locking the shared rows serializes reservations made with different keys.
-        let limits = sqlx::query_as::<_, (bool, Option<String>, String, f64, DateTime<Utc>)>(
+        let limits = sqlx::query_as::<_, (bool, Option<String>, String, f64, Option<i16>, Option<String>)>(
             "WITH shared AS (
-               SELECT TRUE AS is_shared, provider, period, hard_limit_usd FROM shared_budgets
-               WHERE provider IS NULL OR provider = 'anthropic' ORDER BY id FOR UPDATE)
-             SELECT is_shared, provider, period, hard_limit_usd, date_trunc(
-               CASE period WHEN 'daily' THEN 'day' WHEN 'weekly' THEN 'week' ELSE 'month' END,
-               now(), 'UTC') FROM (
-                 SELECT FALSE AS is_shared, NULL AS provider, period, hard_limit_usd
-                 FROM budgets WHERE virtual_key_id = $1
-                 UNION ALL SELECT * FROM shared) AS applicable",
+               SELECT TRUE, provider, period, hard_limit_usd, billing_cycle_day, billing_account_id
+               FROM shared_budgets WHERE NOT warning_only AND (provider IS NULL OR provider = 'anthropic')
+               ORDER BY id FOR UPDATE)
+             SELECT FALSE, NULL, period, hard_limit_usd, NULL, NULL FROM budgets WHERE virtual_key_id = $1
+             UNION ALL SELECT * FROM shared",
         )
         .bind(key_id)
         .fetch_all(&mut *tx)
         .await
         .map_err(db_error)?;
-        for (is_shared, provider, period, limit, since) in limits {
+        let now = Utc::now();
+        for (is_shared, provider, period, limit, cycle_day, account) in limits {
             let provider = provider.as_deref().map(Provider::parse).transpose()?;
+            let period = BudgetPeriod::parse(&period)?;
+            let since = crate::policy::budget_period_start(period, now, cycle_day);
             let (scope, committed) = if is_shared {
                 let scope = provider.map_or(BudgetScope::Global, |_| BudgetScope::Provider);
-                (scope, shared_debit_since(&mut *tx, provider, since).await?)
+                let committed = match (provider, account.as_deref()) {
+                    (Some(provider), Some(account)) => {
+                        provider_budget_debit_since(&mut *tx, provider, account, since).await?
+                    }
+                    _ => shared_debit_since(&mut *tx, provider, since).await?,
+                };
+                (scope, committed)
             } else {
                 let committed = budget_debit_since(&mut *tx, key_id, since).await?;
                 (BudgetScope::VirtualKey, committed)
             };
             if committed + estimate > limit {
                 return Err(PolicyRejection::new(
-                    scope.rejection(BudgetPeriod::parse(&period)?),
+                    scope.rejection(period),
                     GatewayError::BudgetExceeded(format!(
                         "Anthropic batch estimate ${estimate:.4} exceeds remaining {} budget ${:.4}",
                         scope.as_str(),
@@ -412,6 +418,35 @@ pub(crate) async fn shared_debit_since<'a>(
        )::DOUBLE PRECISION"
     ))
     .bind(provider.map(Provider::as_str))
+    .bind(since)
+    .fetch_one(executor)
+    .await
+    .map_err(db_error)
+}
+
+/// Authoritative closed-day costs replace local costs for the same account and day.
+/// On other days only recorded provider prices and unsettled reservations count.
+pub(crate) async fn provider_budget_debit_since<'a>(
+    executor: impl Executor<'a, Database = Postgres>,
+    provider: Provider,
+    account: &str,
+    since: DateTime<Utc>,
+) -> Result<f64, GatewayError> {
+    sqlx::query_scalar(
+        "WITH billed AS MATERIALIZED (
+            SELECT day, billed_usd FROM provider_billed_daily
+            WHERE provider = $1 AND account_id = $2 AND day >= ($3 AT TIME ZONE 'UTC')::date AND is_complete
+         ) SELECT GREATEST(0, COALESCE((SELECT SUM(billed_usd) FROM billed), 0) +
+            COALESCE((SELECT SUM(cost_usd) FROM spend_events
+                WHERE provider = $1 AND billing_mode = 'api' AND created_at >= $3
+                  AND cost_basis = 'provider_reported'
+                  AND NOT EXISTS (SELECT 1 FROM billed WHERE billed.day = (created_at AT TIME ZONE 'UTC')::date)), 0)) +
+            COALESCE((SELECT SUM(item.reserved_cost_usd) FROM anthropic_batch_items item
+                JOIN anthropic_batches batch ON batch.id = item.batch_id
+                WHERE $1 = 'anthropic' AND batch.released_at IS NULL AND item.outcome IS NULL), 0)",
+    )
+    .bind(provider.as_str())
+    .bind(account)
     .bind(since)
     .fetch_one(executor)
     .await

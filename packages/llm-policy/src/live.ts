@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SharedBudgetEnforcementSchema } from "./schema.ts";
 
 /** The fields of the gateway's admin responses that a plan compares. */
 const BudgetFieldsSchema = z.object({
@@ -34,6 +35,7 @@ export type LiveKeyBudget = z.infer<typeof LiveKeyBudgetSchema>;
 /** `GET /admin/v1/shared-budgets`. A null provider caps all of them together. */
 export const LiveSharedBudgetSchema = BudgetFieldsSchema.extend({
   provider: z.string().nullable(),
+  enforcement: SharedBudgetEnforcementSchema.optional(),
 });
 export type LiveSharedBudget = z.infer<typeof LiveSharedBudgetSchema>;
 

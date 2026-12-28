@@ -13,6 +13,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 pub(crate) mod backfill;
+pub(crate) mod balances;
 mod credits;
 pub(crate) mod summary;
 
@@ -398,7 +399,8 @@ impl Finance {
                incentivized_flagship_tokens = EXCLUDED.incentivized_flagship_tokens, \
                incentivized_mini_tokens = EXCLUDED.incentivized_mini_tokens, \
                incentivized_savings_usd = EXCLUDED.incentivized_savings_usd, \
-               updated_at = NOW()",
+               updated_at = NOW() \
+             WHERE NOT provider_billed_daily.is_complete OR EXCLUDED.is_complete",
         )
         .bind(report.provider.as_str())
         .bind(json!(report.rows))

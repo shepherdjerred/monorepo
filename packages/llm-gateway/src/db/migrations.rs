@@ -135,6 +135,16 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "spend_daily_totals",
                     include_str!("../../migrations/0018_spend_daily_totals.sql"),
                 ),
+                (
+                    19,
+                    "shared_budget_enforcement",
+                    include_str!("../../migrations/0019_shared_budget_enforcement.sql"),
+                ),
+                (
+                    20,
+                    "balance_snapshots",
+                    include_str!("../../migrations/0020_balance_snapshots.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

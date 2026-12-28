@@ -19,6 +19,8 @@ pub(crate) struct Position {
     pub(crate) complimentary_savings_usd: f64,
     /// `null` when no day in the window has a complete bill.
     pub(crate) provider_billed_usd: Option<f64>,
+    /// Provider statements for incomplete days, shown separately from reconciled charges.
+    pub(crate) provider_reported_usd: Option<f64>,
     /// Billed minus recorded, over the days with a complete bill. Positive is use that bypassed the gateway.
     pub(crate) reconciliation_delta_usd: Option<f64>,
     /// Applied plus remaining.
@@ -164,6 +166,7 @@ impl Position {
         self.gateway_api_usd += other.gateway_api_usd;
         self.complimentary_savings_usd += other.complimentary_savings_usd;
         self.provider_billed_usd = sum(self.provider_billed_usd, other.provider_billed_usd);
+        self.provider_reported_usd = sum(self.provider_reported_usd, other.provider_reported_usd);
         self.reconciliation_delta_usd = sum(
             self.reconciliation_delta_usd,
             other.reconciliation_delta_usd,
@@ -355,6 +358,13 @@ fn position(
         let own = days.recorded.get(&day).copied().unwrap_or_default();
         position.complimentary_savings_usd += bill.savings_usd;
         *position.reconciliation_delta_usd.get_or_insert(0.0) += bill.billed_usd - own.api_usd;
+    }
+    for (_, bill) in days
+        .billed
+        .iter()
+        .filter(|(day, bill)| span.contains(**day) && !bill.is_complete)
+    {
+        *position.provider_reported_usd.get_or_insert(0.0) += bill.billed_usd;
     }
 
     let credits: Vec<Credit> = grants.iter().copied().map(credit).collect();

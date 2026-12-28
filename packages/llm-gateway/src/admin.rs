@@ -219,6 +219,10 @@ pub fn router(state: Arc<AdminState>) -> Router {
             get(finance::grants).post(finance::add_grant),
         )
         .route("/finance/grants/{id}", delete(finance::delete_grant))
+        .route(
+            "/finance/balance-snapshots",
+            get(finance::balance_snapshots).post(finance::add_balance_snapshot),
+        )
         .route("/finance/backfill", post(finance::backfill))
         .route("/budgets/totals-check", get(reports::check_budget_totals))
         .route("/fleet/parity", get(reports::fleet_parity))
@@ -257,6 +261,13 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route(
             "/internal/v1/billing/reconcile",
             post(finance::ingest_bills).layer(middleware::from_fn_with_state(
+                state.clone(),
+                finance::require_billing_token,
+            )),
+        )
+        .route(
+            "/internal/v1/billing/balance-snapshots",
+            get(finance::balance_snapshots).layer(middleware::from_fn_with_state(
                 state.clone(),
                 finance::require_billing_token,
             )),

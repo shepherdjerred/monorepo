@@ -2,6 +2,7 @@ use super::batch::verify_service_token;
 use super::reports::respond;
 use super::{AdminState, deleted};
 use crate::finance::backfill::BackfillRequest;
+use crate::finance::balances::NewBalanceSnapshot;
 use crate::finance::{BillingReport, DaySpan, Finance, NewGrant, PlanPatch};
 use crate::reverse_proxy::error_response;
 use crate::types::{GatewayError, Provider};
@@ -75,6 +76,23 @@ pub(super) async fn update_plan(
 
 pub(super) async fn grants(State(state): State<Arc<AdminState>>) -> Response {
     respond(async { state.finance()?.grants().await }.await)
+}
+
+pub(super) async fn balance_snapshots(State(state): State<Arc<AdminState>>) -> Response {
+    respond(async { state.finance()?.latest_balance_snapshots().await }.await)
+}
+
+pub(super) async fn add_balance_snapshot(
+    State(state): State<Arc<AdminState>>,
+    Json(snapshot): Json<NewBalanceSnapshot>,
+) -> Response {
+    let outcome = async {
+        state
+            .finance()?
+            .record_balance_snapshot(snapshot, Utc::now())
+            .await
+    };
+    respond(outcome.await)
 }
 
 pub(super) async fn add_grant(
