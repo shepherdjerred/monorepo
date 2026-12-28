@@ -1,9 +1,8 @@
 import type { PlaywrightSelection } from "./playwright-targets.ts";
 
-const MEDIA_PACKAGES = new Set([
-  "@shepherdjerred/media",
-  "@shepherdjerred/tasknotes-web",
-]);
+const MEDIA = "@shepherdjerred/media";
+const TASKNOTES = "@shepherdjerred/tasknotes-web";
+const MEDIA_PACKAGES = new Set([MEDIA, TASKNOTES]);
 const APPS_PAIR = ["@shepherdjerred/artifacts", "@shepherdjerred/tracker"];
 const APPS_PACKAGES = new Set([...APPS_PAIR, "@shepherdjerred/console-audit"]);
 
@@ -53,13 +52,21 @@ export function partitionPlaywrightSelection(
   };
 }
 
-// Keep two slots for Tracker and Artifacts when the console audit joins
-// them. Its servers use their own ports and fixtures, and each package
-// writes a separate report. Other partitions can start multi-worker suites.
 export function browserTaskConcurrency(
   partition: PlaywrightPartition,
   packages: readonly string[],
 ): 1 | 2 {
+  // Three Media workers and one TaskNotes worker use independent fixture
+  // servers, ports and reports. Keep any new pairing serial by default.
+  if (partition === "media") {
+    return packages.length === 2 &&
+      packages.includes(MEDIA) &&
+      packages.includes(TASKNOTES)
+      ? 2
+      : 1;
+  }
+  // Tracker and Artifacts can still share two slots with the console audit.
+  // Its servers and reports are separate from both app suites.
   return partition === "apps" &&
     new Set(packages).size === packages.length &&
     packages.every((name) => APPS_PACKAGES.has(name)) &&

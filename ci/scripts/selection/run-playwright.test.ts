@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { allPlaywrightTargets } from "./playwright-targets.ts";
+import { allPlaywrightTargets, playwrightTasks } from "./playwright-targets.ts";
 import {
   browserTaskConcurrency,
   parsePlaywrightPartition,
@@ -81,6 +81,23 @@ test("the Apps pair can overlap with or without the console audit", () => {
   }
 });
 
+test("only the exact Media and TaskNotes pair shares two slots in the Media pod", () => {
+  const pair = ["@shepherdjerred/media", "@shepherdjerred/tasknotes-web"];
+  expect(browserTaskConcurrency("media", pair)).toBe(2);
+  expect(browserTaskConcurrency("media", pair.toReversed())).toBe(2);
+  for (const name of pair) {
+    expect(browserTaskConcurrency("media", [name])).toBe(1);
+    expect(browserTaskConcurrency("media", [name, name])).toBe(1);
+    expect(browserTaskConcurrency("media", [name, "other"])).toBe(1);
+    expect(browserTaskConcurrency("media", [...pair, name])).toBe(1);
+  }
+  expect(browserTaskConcurrency("media", [])).toBe(1);
+  expect(browserTaskConcurrency("media", [...pair, "other"])).toBe(1);
+  for (const partition of ["all", "primary", "apps"] as const) {
+    expect(browserTaskConcurrency(partition, pair)).toBe(1);
+  }
+});
+
 test("defaults to the full runner and refuses invalid partition flags", () => {
   expect(parsePlaywrightPartition([])).toBe("all");
   expect(parsePlaywrightPartition(["--partition", "primary"])).toBe("primary");
@@ -113,6 +130,10 @@ test("partitions the entire fail-open selection once and preserves its rationale
   expect(media.targets.map((target) => target.package)).toEqual([
     "@shepherdjerred/tasknotes-web",
     "@shepherdjerred/media",
+  ]);
+  expect(media.targets.map(playwrightTasks)).toEqual([
+    ["test:e2e"],
+    ["test:e2e"],
   ]);
   const full = selection.targets.map((target) => target.package).sort();
   const split = [...primary.targets, ...apps.targets, ...media.targets]
