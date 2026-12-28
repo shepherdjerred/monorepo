@@ -26,7 +26,6 @@ function PullInspector({
 }: CanvasProps & { readonly node: GraphNode }) {
   const { agent, pull, pulls } = selected;
   const batch = pull?.batch;
-  const target = node.dependency ?? pull?.number;
   if (!pull)
     return (
       <p>
@@ -35,6 +34,8 @@ function PullInspector({
           : "No monorepo pull requests found in the available links."}
       </p>
     );
+  const target = node.dependency ?? pull.number;
+  const title = pulls.find((candidate) => candidate.number === target)?.title;
   return (
     <div className="ag-queue">
       {pulls.length > 1 ? (
@@ -61,14 +62,15 @@ function PullInspector({
         </label>
       ) : null}
       <a
-        href={githubPullRequestLink(pull.number).url}
+        href={githubPullRequestLink(target).url}
         target="_blank"
         rel="noreferrer"
       >
-        #{pull.number} · {pull.title}
+        #{target}
+        {title === undefined ? "" : " · " + title}
         <ExternalLink />
       </a>
-      <p>{pull.relationship}</p>
+      {node.dependency === undefined ? <p>{pull.relationship}</p> : null}
       {batch ? (
         <>
           <h3>{mergeStatusText(batch, pull.train)}</h3>

@@ -508,7 +508,7 @@
     "packages/merge": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9293,
+        "sourceLines": 9308,
         "modules": 38,
         "transitivePairs": 166,
         "edgesPerModule": 2.37,
@@ -517,7 +517,7 @@
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Hub adds a read-only activity projection, queue map, timeline and PR history. The new activity modules share the existing Merge read and inspector code. The public package entry points and dependencies remain the same."
+      "reason": "The Hub map, timeline and PR history require an activity projection across batches, trains and recorded runs. The existing list and timing readers cover current state and per-batch timings, respectively. The activity reader reuses the list readers and the UI reuses the inspector, but the existing views cannot reconstruct the shared run history. Nothing is deleted in exchange because the rollback flag must restore the existing Board and List without removing their live behavior."
     },
     "packages/monarch": {
       "mode": "growing",
@@ -559,7 +559,7 @@
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "The Hub activity response and optional worker evidence use shared schemas across Hub, Temporal and toolkit so they can validate the same payloads."
+      "reason": "Hub, Temporal and toolkit need shared validation for the activity response and the optional evidence that records main checks and stale passes. The existing Merge list and train status schemas are reused for current state. They cannot represent cross-attempt run intervals or separately negotiated worker diagnostics. Nothing is deleted in exchange because older Hub and worker versions still exchange the existing list, claim and result payloads during rollout."
     },
     "packages/orange": {
       "mode": "growing",

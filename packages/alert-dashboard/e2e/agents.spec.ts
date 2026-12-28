@@ -1,4 +1,34 @@
 import { expect, test } from "@playwright/test";
+import { activityFixture } from "#modules/merge/activity-fixture.ts";
+
+test("the dependency inspector links to the inspected PR", async ({ page }) => {
+  const activity = activityFixture();
+  const batch = activity.batches.items.find((entry) => entry.id === "MB-124");
+  if (batch === undefined) throw new Error("Missing fixture batch MB-124");
+  batch.mode = "atomic";
+  batch.members.unshift({ pr: 2081, headSha: "a".repeat(40) });
+  activity.batches.items = activity.batches.items.filter(
+    (entry) => entry.id !== "MB-121",
+  );
+  await page.route("**/api/merge/v1/activity*", (route) =>
+    route.fulfill({ json: activity }),
+  );
+  await page.goto("/agents/graph?mode=focus");
+  const graph = page.getByRole("region", { name: "Agent graph" });
+  await graph.getByRole("button", { name: /Required first.*#2081/u }).click();
+  const inspector = graph.getByRole("complementary", {
+    name: "Selected connection",
+  });
+  await expect(
+    inspector.getByRole("link", { name: "#2081", exact: true }),
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/shepherdjerred/monorepo/pull/2081",
+  );
+  await expect(
+    inspector.getByRole("link", { name: "View #2081 in merge queue" }),
+  ).toHaveAttribute("href", /[?&]pr=2081/u);
+});
 
 test("agent graph follows a pull request through the fleet and back to the merge queue", async ({
   page,
