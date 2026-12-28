@@ -467,9 +467,18 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(attribution).toContain(
       "woodpecker-source-main:/woodpecker/source-cache",
     );
-    for (const key of ["semgrep", "pr-dryrun"]) {
-      expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
-    }
+    expectRoutedLabels(
+      workflowData(configs, "semgrep"),
+      "pr-light",
+      "ci-main",
+      "semgrep",
+    );
+    expectRoutedLabels(
+      workflowData(configs, "pr-dryrun"),
+      "main",
+      "ci-main",
+      "pr-dryrun",
+    );
 
     const complete = workflowData(configs, "ci-complete");
     expect(complete).toBeDefined();
@@ -950,7 +959,25 @@ describe("Merge-Train-First PR skip mode", () => {
       "ci-main",
       "train-gates",
     );
-    for (const key of ["semgrep", "trivy", "pr-dryrun"]) {
+    for (const key of ["semgrep", "trivy"]) {
+      expectRoutedLabels(
+        workflowData(configs, key),
+        "pr-light",
+        "ci-main",
+        key,
+      );
+    }
+    for (const key of [
+      "scout-design-audit-app-1",
+      "scout-design-audit-app-2",
+    ]) {
+      expectRoutedLabels(workflowData(configs, key), "pr", "ci-main", key);
+    }
+    for (const key of [
+      "pr-dryrun",
+      "scout-design-audit-docs",
+      "scout-design-audit-public",
+    ]) {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
     const complete = workflowData(configs, "ci-complete");

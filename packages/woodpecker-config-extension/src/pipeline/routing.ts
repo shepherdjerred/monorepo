@@ -103,6 +103,26 @@ type Lane = {
   readonly ramWorkspace: boolean;
 };
 
+// Two concurrent trains can use six of the eight general PR slots. Keep the
+// public and docs shards on main so other PR workflows can still start.
+const TRAIN_PR_WORKFLOWS: ReadonlySet<string> = new Set([
+  "train-gates",
+  "scout-design-audit-app-1",
+  "scout-design-audit-app-2",
+]);
+
+function trainAgentPool(step: CiStep, ram: boolean): string {
+  if (TRAIN_PR_WORKFLOWS.has(step.key)) return "pr";
+  if (
+    (step.key === "semgrep" || step.key === "trivy") &&
+    isPrLightWorkflow(step)
+  ) {
+    return "pr-light";
+  }
+  if (!ram) return "main";
+  return step.key === "verify" ? "pr-ram" : "main-ram";
+}
+
 /**
  * The agent pool for a workflow outside the gate reserve.
  *
@@ -113,7 +133,7 @@ type Lane = {
  *
  * Short, service-free PR checks get `pr-light` for the same reason: in `pr` a
  * one-minute scanner waited behind every verify holding a slot while Kueue
- * gated it. Main and trusted merge trains keep them in the main pool.
+ * gated it. Trusted trains share that reserve for eligible scanners only.
  *
  * Train verification shares the PR RAM pool. A train replaces several PR
  * verifies and can otherwise wait behind main's site archives. Both pools
@@ -125,13 +145,7 @@ function agentPool(step: CiStep, lane: Lane): string {
     !lane.background &&
     RAM_WORKSPACE_STEP_KEYS.has(step.key);
   if (lane.main) return ram ? "main-ram" : "main";
-  if (lane.mergeTrain) {
-    // Start failure attribution alongside verification even during main
-    // publication. This medium workflow needs a general PR slot.
-    if (step.key === "train-gates") return "pr";
-    if (!ram) return "main";
-    return step.key === "verify" ? "pr-ram" : "main-ram";
-  }
+  if (lane.mergeTrain) return trainAgentPool(step, ram);
   if (lane.maintenance) return "maintenance";
   if (ram) return "pr-ram";
   return !lane.background && isPrLightWorkflow(step) ? "pr-light" : "pr";
