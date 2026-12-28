@@ -16,18 +16,18 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/config/analytics-sites.json",
-        // The cross-console link tests read the routes these files declare.
+        // Cross-console links depend on the Delivery route and its imports.
         "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
-        "$TURBO_ROOT$/packages/delivery/src/client/routes/service.tsx"
+        "$TURBO_ROOT$/packages/delivery/src/client/**"
       ]
     },
     "test:ci": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/config/analytics-sites.json",
-        // The cross-console link tests read the routes these files declare.
+        // Cross-console links depend on the Delivery route and its imports.
         "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
-        "$TURBO_ROOT$/packages/delivery/src/client/routes/service.tsx"
+        "$TURBO_ROOT$/packages/delivery/src/client/**"
       ]
     },
     "test:e2e": {

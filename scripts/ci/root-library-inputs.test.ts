@@ -136,7 +136,11 @@ test("the library dependency hash covers every export, local import and workspac
         expect(
           config.dependsOn,
           `Unhashed exported workspace import: ${specifier}`,
-        ).toContain(`${workspace[0]}#build`);
+        ).toContain(
+          workspace[0] === "@shepherdjerred/delivery"
+            ? "@shepherdjerred/delivery#build:library"
+            : `${workspace[0]}#build`,
+        );
     }
   }
 });
@@ -222,6 +226,9 @@ async function fixture() {
     ...launcherInputs,
     "packages/version-catalog/src/catalog.json",
     "packages/s3-signed-request/src/index.ts",
+    "packages/delivery/prisma/schema.prisma",
+    "packages/delivery/registrations/v2/example/prod/recipe.json",
+    "packages/delivery/src/client/components/confirm-dialog.tsx",
     "packages/delivery/src/shared/contract.ts",
     "packages/ops-model/src/catalog.ts",
     "packages/version-catalog/src/image-registry.ts",
@@ -291,19 +298,20 @@ function hashes(root: string, selection?: string[]) {
   );
 }
 
+const temporalGroups = [
+  "unit-activities",
+  "unit-core",
+  "workflows-core",
+  "workflows-media",
+  "workflows-delivery-ci",
+].map((group) => `test:ci:${group}`);
+
 test("Toolkit CLI edits preserve source consumers while shared inputs still invalidate them", async () => {
   const root = await fixture();
   try {
     const cli = "@shepherdjerred/toolkit#build";
-    const groups = [
-      "unit-activities",
-      "unit-core",
-      "workflows-core",
-      "workflows-media",
-      "workflows-delivery-ci",
-    ].map((group) => `test:ci:${group}`);
     const consumers = [
-      ...groups.map((group) => `@shepherdjerred/temporal#${group}`),
+      ...temporalGroups.map((group) => `@shepherdjerred/temporal#${group}`),
       "@shepherdjerred/agents#build",
       "homelab#build",
     ];
@@ -319,7 +327,9 @@ test("Toolkit CLI edits preserve source consumers while shared inputs still inva
           name: pkg === "homelab" ? pkg : `@shepherdjerred/${pkg}`,
           scripts:
             pkg === "temporal"
-              ? Object.fromEntries(groups.map((group) => [group, "true"]))
+              ? Object.fromEntries(
+                  temporalGroups.map((group) => [group, "true"]),
+                )
               : { build: "true" },
           dependencies:
             pkg === "toolkit"
@@ -353,6 +363,62 @@ test("Toolkit CLI edits preserve source consumers while shared inputs still inva
     const other = await edit("packages/delivery/src/shared/contract.ts");
     for (const key of consumers) expect(other[key], key).not.toBe(help[key]);
     expect(other[cli]).toBe(help[cli]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test("Delivery UI edits preserve source consumers while contract and schema edits invalidate them", async () => {
+  const root = await fixture();
+  try {
+    for (const pkg of ["delivery", "mc-harness", "toolkit", "temporal"])
+      for (const file of ["package.json", "turbo.json"]) {
+        const relative = `packages/${pkg}/${file}`;
+        await Bun.write(
+          path.join(root, relative),
+          Bun.file(path.join(repository, relative)),
+        );
+      }
+    const build = "@shepherdjerred/delivery#build";
+    const generate = "@shepherdjerred/delivery#generate";
+    const consumers = [
+      "@shepherdjerred/delivery#build:library",
+      "@shepherdjerred/root-scripts#build",
+      "@shepherdjerred/mc-harness#build",
+      "@shepherdjerred/toolkit#build:library",
+      "@shepherdjerred/toolkit#test:ci:core",
+      ...temporalGroups.map((group) => `@shepherdjerred/temporal#${group}`),
+    ];
+    const snapshot = () => {
+      const result = hashes(root, ["build", "test:ci"]);
+      for (const key of [build, generate, ...consumers])
+        expect(result[key], key).toBeDefined();
+      return result;
+    };
+    let before = snapshot();
+    for (const file of [
+      "src/client/components/confirm-dialog.tsx",
+      "src/shared/contract.ts",
+      "prisma/schema.prisma",
+      "registrations/v2/example/prod/recipe.json",
+    ]) {
+      await Bun.write(
+        path.join(root, "packages/delivery", file),
+        "export const version = 2;\n",
+      );
+      const after = snapshot();
+      expect(after[build], file).not.toBe(before[build]);
+      if (file.startsWith("src/client/"))
+        expect(after[generate]).toBe(before[generate]);
+      if (file === "prisma/schema.prisma")
+        expect(after[generate]).not.toBe(before[generate]);
+      for (const key of consumers) {
+        if (file.startsWith("src/client/"))
+          expect(after[key], key).toBe(before[key]);
+        else expect(after[key], `${key} after ${file}`).not.toBe(before[key]);
+      }
+      before = after;
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

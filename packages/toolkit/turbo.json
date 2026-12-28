@@ -30,7 +30,7 @@
     // command help (read by the dotfiles tests). check-unhashed-reads follows
     // imports through this edge, including imports made by shared helpers.
     "build:library": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build:library"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",
@@ -87,7 +87,7 @@
     "test:ci:lib-git": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
@@ -105,7 +105,7 @@
     "test:ci:core": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
