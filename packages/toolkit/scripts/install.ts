@@ -5,8 +5,8 @@ import path from "node:path";
 import { recordBrowserRuntimeHint } from "#lib/browser/spawn.ts";
 import { spawnCapture } from "#lib/spawn-capture.ts";
 import { resolveToolkitBuildStamp } from "#lib/version/build-stamp.ts";
+import { buildSteps, WINDOWS_LAUNCHER_COMPILER } from "./install-build.ts";
 import {
-  buildSteps,
   codesignArgv,
   developerIdIdentity,
   installBinary,
@@ -36,6 +36,10 @@ if (import.meta.main) {
   await mkdir(path.dirname(paths.binary), { recursive: true });
   if (artifact === undefined) {
     const steps = buildSteps(home, platform, stamp);
+    if (platform === "win32") {
+      // Only the standalone launcher uses the newer AOT compiler.
+      await $`mise install ${WINDOWS_LAUNCHER_COMPILER}`.cwd(root);
+    }
     const identity =
       platform === "darwin"
         ? developerIdIdentity(

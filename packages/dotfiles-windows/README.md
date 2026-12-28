@@ -58,7 +58,11 @@ does not change on `cd`. The profile copies each new location to the process
 folder so worktrees nest under the main checkout. A `cd` inside a fish started
 from PowerShell is not seen, because Herdr still reads the outer `pwsh`.
 
-The interactive prompt matches the Mac. Winget installs Starship, Atuin,
+The interactive prompt uses the shared Starship configuration. Fish shows an
+editable prompt with an ellipsis while Starship renders in the background.
+It refreshes the display without replacing the command line. Windows Starship
+uses native Git for status, and Windows Git caches untracked-directory scans.
+Winget installs Starship, Atuin,
 Carapace, eza, bat, fd, vivid, Neovim, btop, gping, ov, and fzf (see
 `packages.yaml`). `config.fish` starts Starship, Atuin, and Carapace, and
 abbreviates `ls`, `grep`, `cat`, `vim`, `less`, `ping`, `top`, `htop`, and
@@ -96,6 +100,10 @@ are a copy of the shared fish config; update both when they change.
 The PowerShell 7 profile's `Invoke-AgentCli` is the Windows counterpart of the
 macOS `agent-exec` wrappers. Herdr uses PowerShell 7 for new terminals and
 recovery. Windows Terminal, noctty, and the editors keep their fish defaults.
+Run `bun run --cwd packages/toolkit install:local` before applying the
+wrappers. This installs the compiled `agent-launch.exe` used by both shells
+for proxy configuration. The shells still start the agent directly, keeping
+terminal input and interrupts attached to its console.
 Each of `claude`, `codex`, `agy`, `grok` and `muse` becomes
 a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with

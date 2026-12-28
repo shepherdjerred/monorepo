@@ -21,6 +21,7 @@ import {
 } from "../bin/herdr_new_worktree_labels.ts";
 import { parseRequest as parseTakeover } from "../bin/herdr_takeover_core.ts";
 import { prepareFirstMessage } from "../bin/herdr_new_worktree_prompt.ts";
+import { parseAllocation } from "../bin/herdr_worktree/timing.ts";
 import {
   type CapturedProcess,
   dispatchWorkerCli,
@@ -97,6 +98,18 @@ function fakeRuntime(
   };
   return { runtime, allocations, spaces, spaceLabels, hc };
 }
+
+test("allocator timings keep only known numeric stages and allow older peers", () => {
+  const allocation = { branch: "demo", path: "/repo/demo" };
+  const parse = (stageMs?: unknown) =>
+    parseAllocation(JSON.stringify({ ...allocation, stageMs }));
+  expect(parse()).toEqual({ ...allocation, dedupe: "skipped", timings: {} });
+  expect(parse({ fetch: 10, claim: 0, message: "private" }).timings).toEqual({
+    fetch: 10,
+    claim: 0,
+  });
+  expect(() => parse({ checkout: -1 })).toThrow("Invalid allocator");
+});
 
 test("requests are checked strictly", () => {
   expect(parseRequest(JSON.stringify(base))).toEqual(base);
@@ -580,11 +593,18 @@ test("Codex waits for the Plan footer before sending a remote first message exac
     "• Model changed to high for Plan mode.\n? for shortcuts",
     "  Vim: Insert · Plan mode (shift+tab to cycle) · ⚠ 1 warning\n",
   ]);
+  const stageMs = {};
   const outcome = await createWorktree(
     { ...planRequest, machine: "mac-mini", agentArgs: ["-m", "model"] },
-    fake.runtime,
+    { ...fake.runtime, stageMs },
     recordStep,
   );
+  expect(stageMs).toEqual({
+    allocation: expect.any(Number),
+    space: expect.any(Number),
+    promptReady: expect.any(Number),
+    firstMessage: expect.any(Number),
+  });
   expect(outcome.messageSent).toBe("typed");
   expect(fake.spaces[0]?.["argv"]).toEqual([
     "env",
@@ -620,11 +640,14 @@ test("Codex waits for the Plan footer before sending a remote first message exac
 
 test("Codex Plan works on Windows with sending off and preserves an already-selected Plan", async () => {
   const fake = planRuntime(["  Plan mode\n"]);
+  const stageMs = {};
   const outcome = await createWorktree(
     { ...planRequest, launcher: "profile", sendMessage: false },
-    fake.runtime,
+    { ...fake.runtime, stageMs },
     recordStep,
   );
+  expect(stageMs).toHaveProperty("promptReady");
+  expect(stageMs).not.toHaveProperty("firstMessage");
   expect(outcome.messageSent).toBe("none");
   expect(fake.spaces[0]?.["argv"]).toEqual(["agent-safe", "codex"]);
   expect(fake.spaces[0]).not.toHaveProperty("task");

@@ -54,9 +54,19 @@ __windows_theme_rewrite_line ~/.config/atuin/config.toml '^name = "catppuccin-(l
 __windows_theme_rewrite_line ~/.config/btop/btop.conf '^color_theme = "catppuccin_(latte|frappe|macchiato|mocha)"' "color_theme = \"catppuccin_$flavor\""
 functions -e __windows_theme_rewrite_line
 
-# Keep direct Muse launches aligned with the current Windows appearance.
-if test -f ~/.config/muse/settings.json
+# Recheck after a theme switch or a settings edit. An unchanged login does
+# not need to start PowerShell to parse the same JSON again.
+set -l muse_settings ~/.config/muse/settings.json
+set -l muse_theme_stamp ~/.config/muse/.windows-theme
+set -l muse_theme "catppuccin-$flavor"
+if test -f "$muse_settings"; and begin
+        not test -f "$muse_theme_stamp"
+        or test "$muse_settings" -nt "$muse_theme_stamp"
+        or not string match --quiet -- "$muse_theme" <"$muse_theme_stamp"
+    end
     pwsh.exe -NoLogo -NoProfile -File (/usr/bin/cygpath -w ~/.local/share/agent-bin/sync-muse-theme.ps1) "catppuccin-$flavor"
+    or return 1
+    printf '%s\n' "$muse_theme" >"$muse_theme_stamp"
     or return 1
 end
 

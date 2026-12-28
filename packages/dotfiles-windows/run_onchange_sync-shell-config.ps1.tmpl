@@ -39,7 +39,17 @@ foreach ($copy in $copies) {
     if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
-    Copy-Item -LiteralPath $copy.Src -Destination $copy.Dst -Force
+    if ((Split-Path -Leaf $copy.Src) -eq 'create_starship.toml') {
+        $starship = [IO.File]::ReadAllText($copy.Src)
+        $section = [regex]::new('(?m)^\[git_status\](\r?)$')
+        if ($section.Matches($starship).Count -ne 1) {
+            throw 'Expected one git_status section in the shared Starship config'
+        }
+        $starship = $section.Replace($starship, "[git_status]`nuse_git_executable = true", 1)
+        [IO.File]::WriteAllText($copy.Dst, $starship)
+    } else {
+        Copy-Item -LiteralPath $copy.Src -Destination $copy.Dst -Force
+    }
 }
 
 # winget updates the user PATH in the registry. This process was started before

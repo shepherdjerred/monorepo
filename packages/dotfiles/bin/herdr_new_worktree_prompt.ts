@@ -1,4 +1,5 @@
 import type { WorktreeChoice } from "./herdr-worker-cli-args.ts";
+import { measureStage, type StageMs } from "./herdr_worktree/timing.ts";
 import {
   fields,
   firstErrorLine,
@@ -16,6 +17,7 @@ export type FirstMessage = {
 
 /** What reaching the new terminal needs from the caller. */
 export type TerminalAccess = {
+  readonly stageMs?: StageMs;
   readonly hc: (args: string[]) => Promise<CapturedProcess>;
   readonly sleep: (ms: number) => Promise<void>;
 };
@@ -157,13 +159,27 @@ export async function prepareFirstMessage(
   request: FirstMessage,
 ): Promise<void> {
   const plan = codexPlan(request);
-  await waitForAgent(runtime, terminal, plan);
+  const stages = runtime.stageMs ?? {};
+  await measureStage(stages, "promptReady", () =>
+    waitForAgent(runtime, terminal, plan),
+  );
   if (!request.sendMessage) return;
+  await measureStage(stages, "firstMessage", () =>
+    sendFirstMessage(runtime, terminal, request.message, plan),
+  );
+}
+
+async function sendFirstMessage(
+  runtime: TerminalAccess,
+  terminal: string,
+  message: string,
+  plan: boolean,
+): Promise<void> {
   const sent = await runtime.hc([
     "send",
     terminal,
     ...(plan ? ["--json", "--if", "idle", "--"] : []),
-    request.message,
+    message,
   ]);
   if (sent.code !== 0)
     throw new Error(
@@ -173,5 +189,5 @@ export async function prepareFirstMessage(
     plan &&
     fields(JSON.parse(sent.stdout), "hc send").get("started") !== true
   )
-    await confirmPlanPrompt(runtime, terminal, request.message);
+    await confirmPlanPrompt(runtime, terminal, message);
 }

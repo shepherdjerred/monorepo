@@ -27,6 +27,7 @@ import {
   checking,
 } from "herdr";
 import { readdir } from "fs/promises";
+import { divergence } from "./git.js";
 import {
   allAtLimit,
   leastBusy,
@@ -242,8 +243,7 @@ export default class Spaces extends View {
     this.refreshMachines(cx);
     this.watchJobs(cx);
     cx.timer.every(15000, (cx) => this.refreshMachines(cx));
-    // `git status` walks the whole tree, on another machine a process there:
-    // only when its answer could have changed (see `due`).
+    // Ask Git only when the answer could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
   }
 
@@ -761,7 +761,10 @@ export default class Spaces extends View {
       while (this.pending.size) {
         const keys = [...this.pending];
         this.pending.clear();
-        for (const key of keys) await this.check(key, cx);
+        // Different subdirectories may resolve to the same checkout. Share
+        // counts for this pass only so a watch event always reads fresh refs.
+        const counts = new Map();
+        for (const key of keys) await this.check(key, cx, counts);
       }
       const used = new Set(
         Object.values(this.git)
@@ -777,63 +780,60 @@ export default class Spaces extends View {
     });
   }
 
-  // One place's git: branch, ahead/behind, its repo.
-  async check(key, cx) {
+  async check(key, cx, counts) {
     const [on, cwd] = JSON.parse(key);
     this.checked[key] = Date.now();
     this.unsure.delete(key);
     try {
-      // No optional locks: a status that touched the index would wake the watch again.
-      // Writes nothing under .git (index lock, fsmonitor cookie): watch() would wake on it.
-      const r = await exec(
-        "git",
-        [
-          "--no-optional-locks",
-          "-c",
-          "core.fsmonitor=false",
-          "status",
-          "--porcelain=v2",
-          "--branch",
-        ],
-        { cwd, on },
+      // Only refs and paths, never the index or working tree. --verify
+      // applies to the last revision and exits 1 for a missing/gone upstream.
+      const git = (...args) => exec("git", args, { cwd, on });
+      const r = await git(
+        "rev-parse",
+        "--path-format=absolute",
+        "--show-toplevel",
+        "--git-common-dir",
+        "--symbolic-full-name",
+        "--revs-only",
+        "HEAD",
+        "--verify",
+        "--quiet",
+        "@{upstream}",
       );
-      if (r.code !== 0) {
-        // Only git's own "no" is remembered as no repo; anything else is asked again.
-        if (!/not a git repository/i.test(r.stderr)) this.unsure.add(key);
+      if (r.code !== 0 && r.code !== 1) {
+        if (!/not a git repository/i.test(r.stderr)) throw new Error(r.stderr);
         this.git[key] = null;
         return;
       }
-      // The repo's own .git folder names it; a worktree's top differs from it.
-      const top = await exec("git", ["rev-parse", "--show-toplevel"], {
-        cwd,
-        on,
-      });
-      const common = await exec(
-        "git",
-        ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-        { cwd, on },
-      );
-      const repo = common.stdout.trim();
-      if (top.code !== 0 || common.code !== 0 || !repo)
+      const [top, repo, head, upstream, extra] = r.stdout
+        .trimEnd()
+        .split(/\r?\n/);
+      if (!top || !repo || extra !== undefined)
         throw new Error("Could not identify the Git checkout");
+      // Unborn HEAD has a symbolic branch name but no revision yet.
+      let ref = head;
+      if (!ref) {
+        const symbolic = await git("symbolic-ref", "--quiet", "HEAD");
+        if (symbolic.code !== 0) throw new Error(symbolic.stderr);
+        ref = symbolic.stdout.trim();
+      }
       const name = repo.endsWith("/.git")
         ? base(repo.slice(0, -5))
         : base(repo).replace(/\.git$/, "");
       const info = {
         name,
-        branch: null,
+        branch:
+          ref === "HEAD" ? "(detached)" : ref.replace(/^refs\/heads\//, ""),
         ahead: 0,
         behind: 0,
         repo: JSON.stringify([on, repo]),
-        linked: repo !== `${top.stdout.trim()}/.git`,
+        linked: repo !== `${top}/.git`,
       };
-      for (const line of r.stdout.split("\n")) {
-        if (line.startsWith("# branch.head ")) info.branch = line.slice(14);
-        else if (line.startsWith("# branch.ab ")) {
-          const [a, b] = line.slice(12).split(" ");
-          info.ahead = Math.abs(parseInt(a, 10)) || 0;
-          info.behind = Math.abs(parseInt(b, 10)) || 0;
-        }
+      if (upstream) {
+        const id = JSON.stringify([on, top, head, upstream]);
+        if (!counts.has(id))
+          counts.set(id, await divergence(git, head, upstream));
+        [info.ahead, info.behind] = counts.get(id);
       }
       this.git[key] = info;
       if (!on) this.watch(repo, cx);

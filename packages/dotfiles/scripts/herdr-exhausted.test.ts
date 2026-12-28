@@ -381,7 +381,7 @@ test("my-agents hides exhausted chats across local and remote machines and match
   }
 });
 
-test("my-spaces hides remote and antigravity exhausted spaces and loads Windows icons from my-agents", async () => {
+async function runSpaces(script: string): Promise<unknown> {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "spaces-mod-test-"));
   try {
     const rawMain = await Bun.file(
@@ -414,7 +414,8 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
         "export const props = () => ({});",
         "export const openOverlay = () => null;",
         "export const closeOverlay = () => null;",
-        "export const exec = () => Promise.resolve({ code: 0, stdout: '', stderr: '' });",
+        "export let exec;",
+        "export const setExec = (fn) => { exec = fn; };",
         "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
         "export const home = () => 'C:/Users/Jerred';",
         "export const readTextFile = () => Promise.resolve(null);",
@@ -429,60 +430,148 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
     );
     await writeQuotaModule(tempDir);
     await Bun.write(
+      path.join(tempDir, "git.js"),
+      await Bun.file(path.join(modsDir, "my-spaces/git.js")).text(),
+    );
+    await Bun.write(
       path.join(tempDir, "initiator.js"),
       await Bun.file(path.join(modsDir, "my-spaces/initiator.js")).text(),
     );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
 
     const runnerPath = path.join(tempDir, "runner.js");
-    await Bun.write(
-      runnerPath,
-      [
-        "import { allAtLimit, machineIconPath } from './main.js';",
-        "const limits = { antigravity: { reason: 'weekly 100%' }, codex: { reason: '5-hour exhausted' } };",
-        "const argvOf = new Map();",
-        "export const remoteHidden = allAtLimit(",
-        "  { id: 'macbook/sp1', machine: 'macbook', tabs: [{ id: 'tb1' }] },",
-        "  [{ tab: 'tb1', terminal: 'macbook/t1', app: 'codex', program: { key: 'codex', agent: true } }],",
-        "  { argvOf },",
-        "  limits,",
-        ");",
-        "export const localAntigravityHidden = allAtLimit(",
-        "  { id: 'sp2', machine: null, tabs: [{ id: 'tb2' }] },",
-        "  [{ tab: 'tb2', terminal: 't2', app: 'antigravity', program: { key: 'antigravity', agent: true } }],",
-        "  { argvOf },",
-        "  limits,",
-        ");",
-        "export const mixedKept = allAtLimit(",
-        "  { id: 'sp3', machine: null, tabs: [{ id: 'tb3' }] },",
-        "  [",
-        "    { tab: 'tb3', terminal: 't3', app: 'codex', program: { key: 'codex', agent: true } },",
-        "    { tab: 'tb3', terminal: 't4', app: 'claude-code', program: { key: 'claude', agent: true } },",
-        "  ],",
-        "  { argvOf },",
-        "  limits,",
-        ");",
-        "export const winIcon = machineIconPath(null, null, 'windows');",
-      ].join("\n"),
-    );
-
-    const mod: unknown = await import(pathToFileURL(runnerPath).href);
-    const parsed = z
-      .object({
-        remoteHidden: z.boolean(),
-        localAntigravityHidden: z.boolean(),
-        mixedKept: z.boolean(),
-        winIcon: z.string(),
-      })
-      .parse(mod);
-
-    expect(parsed.remoteHidden).toBe(true);
-    expect(parsed.localAntigravityHidden).toBe(true);
-    expect(parsed.mixedKept).toBe(false);
-    expect(parsed.winIcon).toBe("mods/my-agents/windows.svg");
+    await Bun.write(runnerPath, script);
+    return await import(pathToFileURL(runnerPath).href);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
+}
+
+test("my-spaces reads only Git refs and shares upstream counts per checkout and refresh", async () => {
+  const result = await runSpaces(`
+    import Spaces from './main.js';
+    import { setExec } from './herdr.js';
+    import { join } from 'node:path';
+    import { mkdirSync } from 'node:fs';
+    const cwd = import.meta.dir;
+    const view = Object.assign(new Spaces(), {git: {}, checked: {}, unsure: new Set(), at: {}});
+    const call = (dir, args) => {
+      const r = Bun.spawnSync(['git', ...args], { cwd: dir, windowsHide: true });
+      return {code:r.exitCode, stdout:r.stdout.toString(), stderr:r.stderr.toString()};
+    };
+    const git = (...args) => {
+      const r = call(cwd, args);
+      if (r.code) throw Error(r.stderr);
+    };
+    export const calls = [];
+    setExec((cmd, args, opts) => {
+      if (cmd !== 'git' || opts.on !== 'remote') throw Error('Unexpected git host');
+      calls.push(args[0]);
+      return call(opts.cwd, args);
+    });
+    const inspect = async (dir = cwd, counts = new Map()) => {
+      const key = JSON.stringify(['remote', dir]);
+      await view.check(key, {}, counts);
+      if (view.unsure.has(key)) throw Error('Could not read refs');
+      return view.git[key];
+    };
+    git('init', '-b', 'main');
+    git('config', 'branch.autoSetupMerge', 'false');
+    git('config', 'core.hooksPath', join(cwd, 'no-hooks'));
+    const commit = (title) => git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+      'commit', '--no-gpg-sign', '--allow-empty', '-m', title);
+    export const unborn = await inspect();
+    commit('root');
+    export const untracked = await inspect();
+    git('branch', 'upstream');
+    git('branch', '--set-upstream-to=upstream');
+    commit('local');
+    const linked = join(cwd, 'linked');
+    git('worktree', 'add', linked, 'upstream');
+    git('-C', linked, '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+      'commit', '--no-gpg-sign', '--allow-empty', '-m', 'other');
+    const counts = new Map();
+    export const diverged = await inspect(cwd, counts);
+    const nested = join(cwd, 'sub folder');
+    mkdirSync(nested);
+    await inspect(nested, counts);
+    export const other = await inspect(linked, counts);
+    commit('another');
+    export const refreshed = await inspect();
+    git('worktree', 'remove', linked);
+    git('branch', '-D', 'upstream');
+    export const gone = await inspect();
+    git('switch', '--detach');
+    export const detached = await inspect();
+  `);
+  expect(result).toMatchObject({
+    unborn: { branch: "main", linked: false, ahead: 0, behind: 0 },
+    untracked: { branch: "main", ahead: 0, behind: 0 },
+    diverged: { branch: "main", ahead: 1, behind: 1 },
+    other: { branch: "upstream", linked: true },
+    refreshed: { branch: "main", ahead: 2, behind: 1 },
+    gone: { branch: "main", ahead: 0, behind: 0 },
+    detached: { branch: "(detached)", ahead: 0, behind: 0 },
+    calls: [
+      "rev-parse",
+      "symbolic-ref",
+      "rev-parse",
+      "rev-parse",
+      "rev-list",
+      "rev-parse",
+      "rev-parse",
+      "rev-parse",
+      "rev-list",
+      "rev-parse",
+      "rev-parse",
+    ],
+  });
+}, 30_000);
+
+test("my-spaces hides remote and antigravity exhausted spaces and loads Windows icons from my-agents", async () => {
+  const mod = await runSpaces(
+    [
+      "import { allAtLimit, machineIconPath } from './main.js';",
+      "const limits = { antigravity: { reason: 'weekly 100%' }, codex: { reason: '5-hour exhausted' } };",
+      "const argvOf = new Map();",
+      "export const remoteHidden = allAtLimit(",
+      "  { id: 'macbook/sp1', machine: 'macbook', tabs: [{ id: 'tb1' }] },",
+      "  [{ tab: 'tb1', terminal: 'macbook/t1', app: 'codex', program: { key: 'codex', agent: true } }],",
+      "  { argvOf },",
+      "  limits,",
+      ");",
+      "export const localAntigravityHidden = allAtLimit(",
+      "  { id: 'sp2', machine: null, tabs: [{ id: 'tb2' }] },",
+      "  [{ tab: 'tb2', terminal: 't2', app: 'antigravity', program: { key: 'antigravity', agent: true } }],",
+      "  { argvOf },",
+      "  limits,",
+      ");",
+      "export const mixedKept = allAtLimit(",
+      "  { id: 'sp3', machine: null, tabs: [{ id: 'tb3' }] },",
+      "  [",
+      "    { tab: 'tb3', terminal: 't3', app: 'codex', program: { key: 'codex', agent: true } },",
+      "    { tab: 'tb3', terminal: 't4', app: 'claude-code', program: { key: 'claude', agent: true } },",
+      "  ],",
+      "  { argvOf },",
+      "  limits,",
+      ");",
+      "export const winIcon = machineIconPath(null, null, 'windows');",
+    ].join("\n"),
+  );
+
+  const parsed = z
+    .object({
+      remoteHidden: z.boolean(),
+      localAntigravityHidden: z.boolean(),
+      mixedKept: z.boolean(),
+      winIcon: z.string(),
+    })
+    .parse(mod);
+
+  expect(parsed.remoteHidden).toBe(true);
+  expect(parsed.localAntigravityHidden).toBe(true);
+  expect(parsed.mixedKept).toBe(false);
+  expect(parsed.winIcon).toBe("mods/my-agents/windows.svg");
 });
 
 async function runWindowsWorktree(script: string): Promise<unknown> {

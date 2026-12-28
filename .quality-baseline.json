@@ -1431,6 +1431,7 @@
       "ignore !private_dot_config/herdr-app/mods/my-graph/main.js": "re-include this Herdr JS mod; the preset ignores every JS file and the language-coverage allowlist only shrinks",
       "ignore !private_dot_config/herdr-app/mods/my-menu/graph-actions.js": "re-include this Herdr JS mod; the preset ignores every JS file and the language-coverage allowlist only shrinks",
       "ignore !private_dot_config/herdr-app/mods/my-menu/initiator.js": "re-include this Herdr JS mod; the preset ignores every JS file and the language-coverage allowlist only shrinks",
+      "ignore !private_dot_config/herdr-app/mods/my-spaces/git.js": "include the Git helper in lint because the preset ignores JavaScript by default",
       "ignore !private_dot_config/herdr-app/mods/my-spaces/initiator.js": "re-include this Herdr JS mod; the preset ignores every JS file and the language-coverage allowlist only shrinks",
       "ignore !private_dot_config/herdr-app/mods/my-status/quota-card.js": "re-include this Herdr JS mod; the preset ignores every JS file and the language-coverage allowlist only shrinks",
       "ignore !private_dot_config/herdr-app/mods/my-takeover/bulk-sessions.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",

@@ -63,8 +63,13 @@ test("Windows fish theme uses the Mac Catppuccin color strings", async () => {
 
 test("Windows fish starts the same prompt tools as the Mac", async () => {
   const config = await Bun.file(fishConfig).text();
-  expect(config).toContain("starship init fish | source");
-  expect(config).toContain("atuin init fish | source");
+  expect(config).toContain(
+    "__windows_load_shell_init starship init fish --print-full-init",
+  );
+  expect(config).toContain(
+    'source "$__fish_config_dir/windows-async-prompt.fish"',
+  );
+  expect(config).toContain("__windows_load_shell_init atuin init fish");
   expect(config).toContain("carapace _carapace | source");
   expect(config).toContain("abbr ls eza");
   expect(config).toContain("abbr cat bat");

@@ -8,11 +8,15 @@ import { homedir, hostname } from "node:os";
 import path from "node:path";
 import { publishActive, sweepActive } from "./herdr_worktree/active.ts";
 import {
+  measureStage,
+  parseAllocation,
+  type StageMs,
+} from "./herdr_worktree/timing.ts";
+import {
   activeRun,
   createWorktree,
   failedRun,
   parseRequest,
-  type Dedupe,
   type ExecResult,
   type Named,
   type Progress,
@@ -144,26 +148,7 @@ function fetchOptions(value: unknown): RequestInit {
   return { method, body, headers: flat };
 }
 
-function parseAllocation(stdout: string): {
-  branch: string;
-  path: string;
-  dedupe: Dedupe;
-} {
-  const allocation = fields(JSON.parse(stdout), "Worktree allocation");
-  const branch = allocation.get("branch");
-  const checkoutPath = allocation.get("path");
-  if (typeof branch !== "string" || typeof checkoutPath !== "string")
-    throw new TypeError("Worktree allocator returned no branch or path.");
-  const dedupe = allocation.get("dedupe");
-  if (dedupe !== undefined && dedupe !== "started" && dedupe !== "skipped")
-    throw new TypeError(
-      "Worktree allocator returned an invalid dedupe status.",
-    );
-  // A peer running an older worker omits this field.
-  return { branch, path: checkoutPath, dedupe: dedupe ?? "skipped" };
-}
-
-function runtime(): Runtime {
+function runtime(stageMs: StageMs): Runtime {
   let key: string | null = null;
   let lastSpaceId: string | null = null;
   async function readKey(naming: Naming): Promise<string> {
@@ -186,28 +171,33 @@ function runtime(): Runtime {
     return value;
   }
   return {
+    stageMs,
     async name(message) {
       const naming = await loadNaming();
-      const apiKey = await readKey(naming);
-      const init = fetchOptions(naming.request(message, apiKey, hostname()));
-      let reply: Response;
-      try {
-        reply = await fetch(naming.url, {
-          ...init,
-          signal: AbortSignal.timeout(naming.timeoutMs),
-        });
-      } catch (error) {
-        const timedOut =
-          error instanceof DOMException && error.name === "TimeoutError";
-        throw new Error(
-          timedOut
-            ? `OpenAI didn't answer in ${String(naming.timeoutMs / 1000)} s.`
-            : `OpenAI: ${describeWorkerError(error)}`,
-          { cause: error },
-        );
-      }
-      const body: unknown = await reply.json().catch(() => null);
-      return naming.parse(reply.status, body);
+      const apiKey = await measureStage(stageMs, "credentials", () =>
+        readKey(naming),
+      );
+      return measureStage(stageMs, "naming", async () => {
+        const init = fetchOptions(naming.request(message, apiKey, hostname()));
+        let reply: Response;
+        try {
+          reply = await fetch(naming.url, {
+            ...init,
+            signal: AbortSignal.timeout(naming.timeoutMs),
+          });
+        } catch (error) {
+          const timedOut =
+            error instanceof DOMException && error.name === "TimeoutError";
+          throw new Error(
+            timedOut
+              ? `OpenAI didn't answer in ${String(naming.timeoutMs / 1000)} s.`
+              : `OpenAI: ${describeWorkerError(error)}`,
+            { cause: error },
+          );
+        }
+        const body: unknown = await reply.json().catch(() => null);
+        return naming.parse(reply.status, body);
+      });
     },
     async allocate(request, branch) {
       const { machine } = request;
@@ -255,7 +245,9 @@ function runtime(): Runtime {
             "Worktree allocation failed.",
           ),
         );
-      return parseAllocation(result.stdout);
+      const { timings, ...checkout } = parseAllocation(result.stdout);
+      Object.assign(stageMs, timings);
+      return checkout;
     },
     async newSpace(args, labels) {
       const r = await capture([
@@ -307,6 +299,7 @@ type Event = {
   ok: boolean;
   step: Step | "request";
   ms: number;
+  stageMs: StageMs;
   error: string | null;
   branch: string | null;
   title: string | null;
@@ -377,6 +370,7 @@ async function run(json: string, options?: WorkerRunOptions): Promise<number> {
   };
   let activeFile = path.join(activeDir, `${randomUUID()}.json`);
   let preservedFailure = false;
+  const stageMs: StageMs = {};
   const event: Event = {
     ts: new Date(started).toISOString(),
     host: hostname(),
@@ -385,6 +379,7 @@ async function run(json: string, options?: WorkerRunOptions): Promise<number> {
     ok: false,
     step,
     ms: 0,
+    stageMs,
     error: null,
     branch: null,
     title: null,
@@ -407,17 +402,21 @@ async function run(json: string, options?: WorkerRunOptions): Promise<number> {
       activeFile = path.join(activeDir, `${request.retryId}.json`);
     event.provider = request.provider;
     event.machine = request.machine;
-    const outcome = await createWorktree(request, runtime(), async (update) => {
-      step = update.step;
-      lastProgress = {
-        title: update.title,
-        branch: update.branch,
-        path: update.path,
-      };
-      await activeJson(activeRun(request, update, process.pid)).catch(
-        () => null,
-      );
-    });
+    const outcome = await createWorktree(
+      request,
+      runtime(stageMs),
+      async (update) => {
+        step = update.step;
+        lastProgress = {
+          title: update.title,
+          branch: update.branch,
+          path: update.path,
+        };
+        await activeJson(activeRun(request, update, process.pid)).catch(
+          () => null,
+        );
+      },
+    );
     Object.assign(event, outcome, { ok: true });
   } catch (error) {
     event.error = describeWorkerError(error);

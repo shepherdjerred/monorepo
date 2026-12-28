@@ -217,19 +217,22 @@ function __agent_exec
   # exists with enabled=true or LLM_GATEWAY_PROXY_URL is set. Applies locally so
   # native Windows .exe children inherit native paths without polluting the shell.
   if test -f "$HOME/.toolkit/llm-gateway/config.json"; or test -n "$LLM_GATEWAY_PROXY_URL"
-    if command -q toolkit
-      set -l proxy_args "$name" --format fish
-      if test -n "$launch"
-        set -a proxy_args --launch-id "$launch"
-      end
-      if test -n "$HC_TERMINAL_ID"
-        set -a proxy_args --terminal-id "$HC_TERMINAL_ID"
-      end
-      set -l llm_proxy_fish (command toolkit llm proxy env $proxy_args)
+    if test -z "$launch"
+      echo "Cannot create agent launch ID" >&2
+      return 1
+    end
+    set -l proxy_args "$name" --format cmd --launch-id "$launch"
+    if test -n "$HC_TERMINAL_ID"
+      set -a proxy_args --terminal-id "$HC_TERMINAL_ID"
+    end
+    set -l proxy_lines (command "$HOME/.local/bin/agent-launch.exe" llm proxy env $proxy_args)
+    or return $status
+    # Read KEY=value as data. Function scope keeps settings past this block.
+    for line in $proxy_lines
+      set -l pair (string split -m1 '=' -- (string trim -r -c \r -- "$line"))
+      or return 1
+      set -fx $pair[1] "$pair[2]"
       or return $status
-      if test (count $llm_proxy_fish) -gt 0
-        eval (string join '; ' -- (string replace -r '^set -gx ' 'set -lx ' -- $llm_proxy_fish))
-      end
     end
   end
   set -l no_editor (/usr/bin/cygpath -m /usr/bin/true.exe)
@@ -285,8 +288,10 @@ end
 if status is-interactive
   fish_vi_key_bindings
 
-  starship init fish | source
-  atuin init fish | source
+  # The short Starship initializer tries to execute a Win32 path from MSYS Fish.
+  __windows_load_shell_init starship init fish --print-full-init
+  source "$__fish_config_dir/windows-async-prompt.fish"
+  __windows_load_shell_init atuin init fish
 
   set -q CARAPACE_BRIDGES; or set -Ux CARAPACE_BRIDGES 'zsh,fish,bash,inshellisense'
   mkdir -p "$__fish_config_dir/completions" "$__fish_cache_dir"
