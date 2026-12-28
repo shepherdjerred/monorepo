@@ -6,6 +6,7 @@ import type {
   MergeBotRetry,
   MergeClaim,
   MergeMutation,
+  MergePriorityRequest,
   MergeProducer,
   MergeResult,
   MergeStatus,
@@ -41,6 +42,7 @@ import {
   removeFromWaitingTrain,
 } from "./train-store.ts";
 import { recordDispatch } from "./train-landing.ts";
+import { grantPriority, readPriority } from "./train/priority.ts";
 
 type ReadTrainConfig = () => Promise<MergeTrainConfig>;
 type ReadMainCiRed = () => Promise<boolean>;
@@ -174,6 +176,16 @@ export class MergeStore {
       { actor, producer, operation: "submit", input },
       (sql) => reserveBatch(sql, input, { actor, producer }, this.active),
     );
+  }
+
+  async prioritize(actor: string, id: string, input: MergePriorityRequest) {
+    const config = await this.readTrainConfig();
+    await this.command(
+      input.requestId,
+      { actor, operation: "prioritize", id, input },
+      (sql) => grantPriority(sql, id, input, config),
+    );
+    return readPriority(this.database, input.requestId);
   }
 
   update(

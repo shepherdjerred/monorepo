@@ -9,6 +9,7 @@ import type { SQL } from "bun";
 import { z } from "zod";
 import type { CheckIncident } from "./batch-ops.ts";
 import { fromRow } from "./read.ts";
+import { admissionOrder } from "./train/priority.ts";
 import type { PersistBatchFn } from "./train-propagate.ts";
 
 const worker = "merge-worker";
@@ -270,8 +271,11 @@ function describeAdmission(
   slot: SpareSlot | undefined,
   count: number,
   baseSha: string,
+  promoted: readonly MergeStatus[],
 ): string {
   const base = baseSha.slice(0, 10);
+  if (promoted.length > 0)
+    return `Operator priority for ${promoted.map((b) => b.id).join(", ")} in ${String(count)} batches onto ${base}`;
   if (slot === undefined)
     return `Coalesced ${String(count)} batch(es) onto ${base}`;
   if (slot.kind === "initial")
@@ -313,26 +317,16 @@ export async function maybeCoalesceTrain(
   const admission = await trainAdmission(sql, config);
   if (admission === null) return null;
 
-  // Regular groups take the oldest batches including repairs. Reserve the
-  // extra slot for batches that would otherwise wait for their first train.
+  // Only regular groups can honor time-limited operator requests.
   const { batchLimit, prLimit, spareSlot } = trainLimits(config, admission);
   const freshOnly = spareSlot !== undefined;
-  const eligibleRows = await sql<unknown[]>`
-    SELECT * FROM merge_queue
-    WHERE incident IS NULL
-      AND snapshot->>'trainId' IS NULL
-      AND (NOT ${freshOnly}::boolean OR NOT EXISTS (
-        SELECT 1 FROM merge_train_members WHERE batch_id = merge_queue.id
-      ))
-      AND (
-        state = 'ready'
-        OR (state = 'queued' AND snapshot->>'trainEligibleBaseSha' IS NOT NULL)
-      )
-    ORDER BY position
-    LIMIT ${batchLimit}`;
-  if (eligibleRows.length === 0) return null;
-
-  const eligible = eligibleRows.map((row) => fromRow(row).status);
+  const { eligible, promoted } = await admissionOrder(sql, {
+    batchLimit,
+    prLimit,
+    freshOnly,
+    trainFirst: config.trainFirst,
+  });
+  if (eligible.length === 0) return null;
   const { selected, cappedByPrLimit } = selectBatchesForTrain(
     eligible,
     prLimit,
@@ -361,7 +355,7 @@ export async function maybeCoalesceTrain(
       members,
       parentTrainId: null,
       spareSlot,
-      reason: describeAdmission(spareSlot, members.length, baseSha),
+      reason: describeAdmission(spareSlot, members.length, baseSha, promoted),
     },
     deps.persistBatch,
   );

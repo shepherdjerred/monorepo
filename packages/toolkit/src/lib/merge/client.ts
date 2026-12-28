@@ -4,10 +4,13 @@ import {
   MergeIdSchema,
   MergeListSchema,
   MergeMutationSchema,
+  MergePriorityReceiptSchema,
+  MergePriorityRequestSchema,
   MergeStatusSchema,
   MergeTimingSchema,
   MergeSubmissionSchema,
   type MergeMutation,
+  type MergePriorityRequest,
   type MergeStatus,
   type MergeSubmission,
 } from "@shepherdjerred/ops-model/merge.ts";
@@ -142,7 +145,7 @@ export class MergeClient {
     path: string,
     schema: z.ZodType<T>,
     signal: AbortSignal,
-    body?: MergeSubmission | MergeMutation,
+    body?: MergeSubmission | MergeMutation | MergePriorityRequest,
   ): Promise<T> {
     const url = this.root + path;
     const headers = new Headers({ Origin: new URL(url).origin });
@@ -228,6 +231,25 @@ export class MergeClient {
     );
     if (value.id !== id) throw new Error("Unexpected Merge batch identity");
     return value;
+  }
+  async prioritize(
+    id: string,
+    input: MergePriorityRequest,
+    signal: AbortSignal,
+  ) {
+    const receipt = await this.#read(
+      `/${MergeIdSchema.parse(id)}/prioritize`,
+      MergePriorityReceiptSchema,
+      signal,
+      MergePriorityRequestSchema.parse(input),
+    );
+    if (
+      receipt.id !== id ||
+      receipt.attempt !== input.expectedAttempt ||
+      receipt.requestId !== input.requestId
+    )
+      throw new Error("Unexpected Merge priority receipt identity");
+    return receipt;
   }
   async mutate(
     id: string,

@@ -26,6 +26,8 @@ const HELP = `toolkit merge <COMMAND> [--json] [--hub-url URL]
   wait MB-N [--after N] [--timeout 30m]       Wait for action after attempt N or a terminal result
   retry MB-N [--expected-attempt N]           Pin repaired heads in the same PR order
   retry MB-N --refresh --expected-attempt N   Restack and push only this clean local downstack
+  prioritize MB-N --expected-attempt N --reason TEXT
+                                              Request priority for one eligible attempt for 60 minutes
   cancel MB-N [--expected-attempt N]          Ask Hub to cancel before dispatch
   list [--needs-action]                       Inspect batches
   trains                                      Inspect active and recent Merge Trains
@@ -131,18 +133,20 @@ function formatTiming(report: Extract<MergeResult, { attempts: unknown }>) {
     )
     .join("\n");
 }
+function formatReceipt(result: Exclude<MergeResult, MergeStatus>) {
+  if ("items" in result) return formatList(result);
+  if ("attempts" in result) return formatTiming(result);
+  return `${result.id} attempt ${String(result.attempt)} priority requested at ${result.requestedAt}, expires at ${result.expiresAt}\nRequest ${result.requestId}`;
+}
 export function reportMerge(
   result: MergeResult,
   json: boolean,
   land: boolean,
   waiting: boolean,
 ): { text: string; exit: number } {
-  if ("attempts" in result) {
-    return { text: json ? safeJson(result) : formatTiming(result), exit: 0 };
-  }
-  if ("items" in result)
+  if (!("state" in result))
     return {
-      text: json ? safeJson(result) : formatList(result),
+      text: json ? safeJson(result) : formatReceipt(result),
       exit: 0,
     };
   const merged = result.state === "merged" || result.state === "landed";
@@ -249,6 +253,12 @@ function recoveryHint(request: {
     ? undefined
     : `Repeat with --request-id ${requestId} and unchanged inputs to recover the receipt.`;
 }
+function mutationRequestId(options: ReturnType<typeof parseMergeOptions>) {
+  return ["retry", "cancel", "submit", "prioritize"].includes(options.command)
+    ? z.uuid().parse(options.requestId)
+    : undefined;
+}
+
 export async function handleMergeCommand(
   command: string | undefined,
   args: string[],
@@ -284,8 +294,8 @@ export async function handleMergeCommand(
       return;
     }
     const options = parseMergeOptions(command, args, land);
-    if (["retry", "cancel", "submit"].includes(options.command))
-      requestId = z.uuid().parse(options.requestId);
+    requestId = mutationRequestId(options);
+    if (options.command === "prioritize") batch = options.target;
     const base = options.hubUrl ?? (await defaultHub());
     deadline =
       options.timeout === undefined

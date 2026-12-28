@@ -1431,6 +1431,7 @@ before adding the next batch. These checks never write to main.
 toolkit merge submit 6501 --json
 toolkit merge submit --stack --atomic --json
 toolkit merge status MB-123
+toolkit merge prioritize MB-123 --expected-attempt 2 --reason "Repair stalled train admission"
 toolkit merge wait MB-123 --json
 toolkit merge list --needs-action
 toolkit merge retry MB-123 --expected-attempt 2
@@ -1483,6 +1484,17 @@ A conflict or interrupted submission can leave local edits or some branches
 already pushed. Check `git status`, `toolkit git-spice log short --no-prompt`
 and `toolkit merge status MB-123`. After confirming the complete published
 stack, retry without `--refresh` using the original attempt and request ID.
+
+An operator can request priority once per eligible, unassigned batch attempt.
+`prioritize` reads the batch from Hub, checks the expected attempt and pins
+all PRs and their heads in stack order. Supply a single-line reason of 1 to
+240 characters. The receipt includes the request ID and the 60-minute expiry.
+Use `--json` for the machine-readable receipt.
+
+Priority applies only to regular train admission. At most four batches can
+take priority, subject to half the train's batch and PR limits. Other batches
+keep their queue order. The displayed queue position stays unchanged.
+Active trains, incident recovery priority and required checks stay intact.
 
 `timing` reports attempt-level queue, verification, landing and main proof
 times. CI measures the completed top PR pipeline and can overlap verification.

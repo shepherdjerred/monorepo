@@ -63,6 +63,116 @@ test("command grammar is strict about targets, authorization and attempts", () =
   expect(() => parseMergeOptions("cancel", ["6501"])).toThrow();
 });
 
+const attemptArgs = [id, "--expected-attempt", "2"];
+const priorityArgs = [...attemptArgs, "--reason", "  Repair CI  "];
+const priorityWrite = [...priorityArgs, "--request-id", requestId];
+const receipt = {
+  id,
+  attempt: 2,
+  requestId,
+  requestedAt: "2026-12-28T00:00:00.000Z",
+  expiresAt: "2026-12-28T01:00:00.000Z",
+};
+
+test("priority requires an explicit attempt and a scoped single-line reason", () => {
+  for (const args of [
+    [id, "--reason", "Repair"],
+    attemptArgs,
+    [...attemptArgs, "--reason", " "],
+    [...attemptArgs, "--reason", "first\nsecond"],
+    [...attemptArgs, "--reason", "x".repeat(241)],
+    [...priorityArgs, "--head", headSha],
+    [...priorityArgs, "--refresh"],
+    [...priorityArgs, "--incident", "INC-123"],
+    [...priorityArgs, "--stack", "--atomic"],
+    [...priorityArgs, "--timeout", "30s"],
+  ]) {
+    expect(() => parseMergeOptions("prioritize", args)).toThrow();
+  }
+  for (const action of ["submit", "cancel", "retry", "status"]) {
+    const target = action === "submit" ? "6501" : id;
+    expect(() => parseMergeOptions(action, [target, "--reason", "x"])).toThrow(
+      "--reason",
+    );
+  }
+});
+
+test("priority pins every Hub member in order and returns only the operator receipt", async () => {
+  const stack = [...members, { pr: 17, headSha: "b".repeat(40) }];
+  const status = batch({ mode: "atomic", members: stack });
+  const request = vi.fn((_url: string, init: RequestInit) =>
+    Promise.resolve(Response.json(init.method === "POST" ? receipt : status)),
+  );
+  const runtime = {
+    client: new MergeClient(base, request),
+    members: vi.fn(() => Promise.resolve(members)),
+    signal,
+  };
+  const result = await runMerge(
+    parseMergeOptions("prioritize", priorityWrite),
+    runtime,
+  );
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    base + "/api/merge/v1/" + id,
+    base + "/api/merge/v1/" + id + "/prioritize",
+  ]);
+  const init = request.mock.calls[1]?.[1];
+  expect(new Headers(init?.headers).get("Origin")).toBe(base);
+  expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+  expect(payload(init?.body)).toEqual({
+    requestId,
+    expectedAttempt: 2,
+    members: stack,
+    reason: "Repair CI",
+  });
+  expect(runtime.members).not.toHaveBeenCalled();
+  const human = reportMerge(result, false, false, false);
+  expect(human.exit).toBe(0);
+  expect(human.text).toContain(receipt.expiresAt);
+  expect(human.text).toContain(requestId);
+  expect(JSON.parse(reportMerge(result, true, false, false).text)).toEqual(
+    receipt,
+  );
+});
+
+test("a stale priority request cannot switch heads, even with an explicit request ID", async () => {
+  const request = vi.fn(() =>
+    Promise.resolve(Response.json(batch({ attempt: 3 }))),
+  );
+  await expect(
+    runMerge(parseMergeOptions("prioritize", priorityWrite), {
+      client: new MergeClient(base, request),
+      members: () => Promise.resolve(members),
+      signal,
+    }),
+  ).rejects.toThrow("Expected attempt 2, found 3");
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+test("priority rejects mismatched receipts and redacts operator errors", async () => {
+  const input = { requestId, expectedAttempt: 2, members, reason: "Repair CI" };
+  for (const mismatch of [
+    { id: "MB-42" },
+    { attempt: 3 },
+    { requestId: crypto.randomUUID() },
+  ]) {
+    const client = new MergeClient(base, () =>
+      Promise.resolve(Response.json({ ...receipt, ...mismatch })),
+    );
+    await expect(client.prioritize(id, input, signal)).rejects.toThrow(
+      "identity",
+    );
+  }
+  const denied = new MergeClient(base, () =>
+    Promise.resolve(
+      Response.json({ error: "TOKEN=fixture-value" }, { status: 403 }),
+    ),
+  );
+  await expect(denied.prioritize(id, input, signal)).rejects.toThrow(
+    "TOKEN=[REDACTED]",
+  );
+});
+
 test("submit pins the authorized head in one operator request and does not wait", async () => {
   const request = vi.fn((_url: string, _init: RequestInit) =>
     Promise.resolve(Response.json(batch())),

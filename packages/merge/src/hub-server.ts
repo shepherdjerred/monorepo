@@ -5,6 +5,7 @@ import {
   MergeClaimSchema,
   MergeIdSchema,
   MergeMutationSchema,
+  MergePriorityRequestSchema,
   MergeProducerSchema,
   type MergeProducer,
   MergeResultSchema,
@@ -287,6 +288,17 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
     if (typeof actor !== "string") return actor;
     return context.json(
       await store.submit(actor, await body(context, MergeSubmissionSchema)),
+    );
+  });
+  app.post("/v1/:id/prioritize", async (context) => {
+    const actor = await operator(context);
+    if (typeof actor !== "string") return actor;
+    return context.json(
+      await store.prioritize(
+        actor,
+        parse(MergeIdSchema, context.req.param("id")),
+        await body(context, MergePriorityRequestSchema),
+      ),
     );
   });
   for (const operation of ["retry", "cancel"] as const) {
