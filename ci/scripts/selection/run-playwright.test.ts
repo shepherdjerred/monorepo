@@ -43,6 +43,7 @@ test("partitions the entire fail-open selection once and preserves its rationale
     "@shepherdjerred/artifacts",
   ]);
   expect(media.targets.map((target) => target.package)).toEqual([
+    "@shepherdjerred/tasknotes-web",
     "@shepherdjerred/media",
   ]);
   const full = selection.targets.map((target) => target.package).sort();

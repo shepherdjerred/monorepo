@@ -38,10 +38,10 @@ export const BROWSER_WORKFLOWS = [
 ] as const;
 
 /**
- * Main verifies the Media and heavy app (`artifacts`, `tracker`) suites in
- * parallel browser pods so cold runs stay near ~10 min instead of serializing
- * all 22 targets in one ~21 min pod. Sites wait for all three workflows; the
- * primary browser workflow provides the tested site bundles. Vitest
+ * Main shares the browser suites across three parallel pods. The checked-out
+ * runner assigns targets to partitions, so older revisions keep their own
+ * assignments. Sites wait for all three workflows and the primary browser
+ * workflow provides the tested site bundles. Vitest
  * browser-mode suites (`test:browser` targets) run in the primary one.
  *
  * Merge trains use the same three workflows, selected only when a member
@@ -116,7 +116,7 @@ function browserPartitionConfig(
 } {
   if (key === MEDIA_BROWSER_WORKFLOW) {
     return {
-      label: "playwright e2e (Media)",
+      label: "playwright e2e (Media and TaskNotes)",
       secondary: true,
       command: `${BROWSER_RUNNER} --partition media`,
       historicalSource: `if [ ! -f ${PARTITION_MODULE} ]; then echo 'This source predates browser partitioning. The paired browser workflow runs the full selection.'; exit 0; fi`,
@@ -153,7 +153,7 @@ function browserStep(
     browserBase,
   }: {
     publishArtifacts: boolean;
-    /** The primary workflow leaves the apps and Media suites to the others. */
+    /** Run only the primary partition when the secondary workflows are present. */
     partitioned?: boolean;
     stack?: StackVerification | undefined;
     mergeTrainBase?: string | undefined;

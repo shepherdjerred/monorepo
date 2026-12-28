@@ -42,10 +42,11 @@ guarantee a dependency-closed set, which the emitter then relies on.
 
 ## Browser verification
 
-On main, `playwright-e2e` runs the selected browser projects outside Media,
-Artifacts and Tracker, and produces the tested site bundles.
-`playwright-apps-e2e` runs Artifacts and Tracker, and `playwright-media-e2e`
-runs Media, when the same changed-file selector includes them. The workflows
+On main, the checked-out runner splits the selected browser projects across
+three workflows. `playwright-apps-e2e` runs Artifacts and Tracker.
+`playwright-media-e2e` runs Media and TaskNotes (`tasknotes-web`) to share
+the cost of cold browser runs. `playwright-e2e` runs the remaining selected
+projects and produces the tested site bundles. The workflows
 have independent 30-minute limits and must succeed before Sites can publish and
 Delivery can register the release. Each has its own diagnostic artifact.
 

@@ -1,6 +1,9 @@
 import type { PlaywrightSelection } from "./playwright-targets.ts";
 
-const MEDIA_PACKAGE = "@shepherdjerred/media";
+const MEDIA_PACKAGES = new Set([
+  "@shepherdjerred/media",
+  "@shepherdjerred/tasknotes-web",
+]);
 const APPS_PACKAGES = new Set([
   "@shepherdjerred/artifacts",
   "@shepherdjerred/tracker",
@@ -27,9 +30,9 @@ function matchesPartition(
   packageName: string,
   partition: Exclude<PlaywrightPartition, "all">,
 ): boolean {
-  if (partition === "media") return packageName === MEDIA_PACKAGE;
+  if (partition === "media") return MEDIA_PACKAGES.has(packageName);
   if (partition === "apps") return APPS_PACKAGES.has(packageName);
-  return packageName !== MEDIA_PACKAGE && !APPS_PACKAGES.has(packageName);
+  return !MEDIA_PACKAGES.has(packageName) && !APPS_PACKAGES.has(packageName);
 }
 
 export function partitionPlaywrightSelection(
