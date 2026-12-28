@@ -8,7 +8,6 @@
 agentHost:
   casks:
     - 1password-cli
-    - android-commandlinetools
     - anthropics/tap/ant
     # Coding-agent CLIs that the Herdr worktree dialog starts there.
     - antigravity-cli

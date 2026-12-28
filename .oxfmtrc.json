@@ -36,7 +36,6 @@
     ".cache/",
     "**/.cache/",
     "Pods/",
-    "android/",
     "packages/tasks-for-obsidian/ios/*/*.xcassets/",
     "*.lock",
     "pnpm-lock.yaml",

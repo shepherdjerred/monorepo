@@ -15,7 +15,7 @@
       "priority": "circular-priority-tinted-checkbox"
     },
     "mobile": {
-      "platforms": ["ios", "android"],
+      "platforms": ["ios"],
       "referenceSources": [
         "tasks-for-obsidian/src/navigation/AppNavigator.tsx",
         "tasks-for-obsidian/src/components/task",
