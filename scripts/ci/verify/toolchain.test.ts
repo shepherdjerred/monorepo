@@ -4,6 +4,7 @@ import { z } from "zod";
 import { undeclaredReaderFilters } from "../undeclared-readers.ts";
 import {
   checkToolCommands,
+  prismaEngineDigest,
   toolchainHashes,
   verifyToolchain,
 } from "./toolchain.ts";
@@ -88,23 +89,40 @@ describe("verify toolchain cache inputs", () => {
   });
 
   test("uses an isolated config for each run and leaves standalone Turbo intact", async () => {
+    const engine = "@shepherdjerred/root-scripts#ensure-prisma-engines";
     const schema = z.looseObject({
       globalDependencies: z.array(z.string()),
       globalEnv: z.array(z.string()).optional(),
+      tasks: z.looseObject({ [engine]: z.unknown() }),
     });
     const original = schema.parse(
       Bun.JSONC.parse(await Bun.file(path.join(root, "turbo.json")).text()),
     );
     expect(original.globalDependencies).toContain(".mise.toml");
+    expect(original.tasks[engine]).toEqual({
+      cache: false,
+      inputs: ["$TURBO_ROOT$/bun.lock", "tools/ensure-prisma-engines.ts"],
+    });
     let file: string;
     {
       await using first = await verifyToolchain(root);
       await using second = await verifyToolchain(root);
       expect(first.environment).toEqual(second.environment);
+      expect(first.environment["VERIFY_PRISMA_ENGINES_SHA256"]).toEqual(
+        prismaEngineDigest(await Bun.file(path.join(root, "bun.lock")).text()),
+      );
       expect(first.configArgument).not.toBe(second.configArgument);
       file = first.configArgument.slice("--root-turbo-json=".length);
       expect(await Bun.file(file).json()).toEqual({
         ...original,
+        tasks: {
+          ...original.tasks,
+          [engine]: {
+            cache: false,
+            inputs: ["tools/ensure-prisma-engines.ts"],
+            env: ["VERIFY_PRISMA_ENGINES_SHA256"],
+          },
+        },
         globalDependencies: original.globalDependencies.filter(
           (input) => input !== ".mise.toml",
         ),
@@ -115,5 +133,103 @@ describe("verify toolchain cache inputs", () => {
       });
     }
     expect(await Bun.file(file).exists()).toBe(false);
+  });
+});
+
+describe("Prisma setup resolution", () => {
+  const engineLock = JSON.stringify({
+    lockfileVersion: 2,
+    workspaces: {},
+    packages: {
+      "@prisma/engines": ["@prisma/engines@7", "", {}, "sha512-top"],
+      "@prisma/fetch-engine": [
+        "@prisma/fetch-engine@7",
+        "",
+        {
+          dependencies: { "@prisma/get-platform": "7" },
+        },
+        "sha512-fetch",
+      ],
+      "@prisma/get-platform": [
+        "@prisma/get-platform@7",
+        "",
+        {},
+        "sha512-platform",
+      ],
+      "cli/@prisma/engines": [
+        "@prisma/engines@6",
+        "",
+        {
+          dependencies: { "@prisma/engines-version": "6" },
+        },
+        "sha512-nested",
+      ],
+      "cli/@prisma/engines-version": [
+        "@prisma/engines-version@6",
+        "",
+        {},
+        "sha512-version",
+      ],
+      "cli/@prisma/engines/@prisma/fetch-engine": [
+        "@prisma/fetch-engine@6",
+        "",
+        {},
+        "sha512-local",
+      ],
+      nodemailer: ["nodemailer@11.4.0", "", {}, "sha512-mail"],
+    },
+  });
+  const original = prismaEngineDigest(engineLock);
+
+  test("ignores an unrelated mail resolution", () => {
+    expect(
+      prismaEngineDigest(
+        engineLock
+          .replace("11.4.0", "11.4.1")
+          .replace("sha512-mail", "sha512-new"),
+      ),
+    ).toBe(original);
+  });
+
+  test.each([
+    "sha512-top",
+    "sha512-fetch",
+    "sha512-platform",
+    "sha512-nested",
+    "sha512-version",
+    "sha512-local",
+    "@prisma/engines@7",
+  ])("invalidates on a change to %s", (part) => {
+    expect(prismaEngineDigest(engineLock.replace(part, part + "1"))).not.toBe(
+      original,
+    );
+  });
+
+  test("includes global resolution settings", () => {
+    expect(
+      prismaEngineDigest(engineLock.replace("{", '{"overrides":{"pkg":"1"},')),
+    ).not.toBe(original);
+  });
+
+  test("rejects incomplete graphs and unsupported lockfiles", () => {
+    expect(() => prismaEngineDigest('{"workspaces":{},"packages":{}}')).toThrow(
+      /Missing Prisma engines/u,
+    );
+    expect(() =>
+      prismaEngineDigest(engineLock.replace("sha512-top", "")),
+    ).toThrow(/integrity/u);
+    expect(() =>
+      prismaEngineDigest(
+        engineLock.replace('"@prisma/get-platform":[', '"gone":['),
+      ),
+    ).toThrow(/get-platform/u);
+    expect(() =>
+      prismaEngineDigest(
+        engineLock.replace('"@prisma/fetch-engine":[', '"gone":['),
+      ),
+    ).toThrow(/fetch-engine/u);
+    expect(() =>
+      prismaEngineDigest(engineLock.replace("lockfileVersion", "newFormat")),
+    ).toThrow(/unknown lockfile key/u);
   });
 });

@@ -2,13 +2,6 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // Run the shared engine lock once before all generators. A task in the
-    // root workspace also hashes unrelated root commands and Turbo settings,
-    // which would change every dependent generator key.
-    "ensure-prisma-engines": {
-      "cache": false,
-      "inputs": ["$TURBO_ROOT$/bun.lock", "tools/ensure-prisma-engines.ts"]
-    },
     // No build command: this node hashes the public source helpers for
     // consumers' ^build edges. Release state and CLI-only dependencies must
     // not invalidate those consumers. Root script checks retain full inputs.

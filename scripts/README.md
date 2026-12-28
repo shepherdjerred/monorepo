@@ -14,9 +14,12 @@ and dependency graph.
 
 Before code generation, Turbo runs this workspace's uncached
 `ensure-prisma-engines` task once. It uses the same repository lock as
-`bun run ensure-prisma-engines` at the root. The task hashes the engine
-helper and `bun.lock` so changes to unrelated root commands leave generator
-cache keys intact.
+`bun run ensure-prisma-engines` at the root. Standalone Turbo hashes the
+helper and the full `bun.lock`. The generated verification config hashes
+the helper, every installed Prisma engine and its fetch module, their
+resolved dependencies, and the lockfile's global resolution settings.
+An unrelated package update can then reuse generated outputs. Setup runs
+even on a cache hit.
 
 ## Merge Train verification
 

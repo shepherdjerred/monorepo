@@ -118,6 +118,13 @@
     "@shepherdjerred/statically-typed#test:ci": {
       "dependsOn": ["build"]
     },
+    // Run setup once in the scripts workspace. Standalone Turbo reads the
+    // full lock. CI can scope the lock input here in its generated root
+    // config because a package-level inputs array would override it.
+    "@shepherdjerred/root-scripts#ensure-prisma-engines": {
+      "cache": false,
+      "inputs": ["$TURBO_ROOT$/bun.lock", "tools/ensure-prisma-engines.ts"]
+    },
     // Local codegen only (Prisma: scout backend, dpmk backend, starlight-karma-bot, etc.).
     // Live-credential codegen lives in generate:live and is NEVER in a
     // default chain (temporal → live Home Assistant, helm-types → chart repos).
