@@ -214,6 +214,29 @@ describe("image selector contracts", () => {
   });
 });
 
+describe("flag deployment contract", () => {
+  const source = "packages/feature-flags/src/deployments.ts";
+  const contract = "packages/feature-flags/src/deployments.test.ts";
+
+  test("checks the deployment list or its test exactly once", () => {
+    expect(contractTestsFor([source])).toEqual([contract]);
+    expect(contractTestsFor([contract])).toEqual([contract]);
+    expect(contractTestsFor([source, contract])).toEqual([contract]);
+    expect(contractFix(contract)).toBe(
+      "cd packages/feature-flags && bun run test src/deployments.test.ts",
+    );
+  });
+
+  test("ignores unrelated flag inventory and generated schemas", () => {
+    expect(
+      contractTestsFor([
+        "packages/feature-flags/src/managed-flag-inventory.json",
+        "packages/feature-flags/src/flag-value-schemas.generated.json",
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("Renovate catalog contracts", () => {
   const catalog = "packages/version-catalog/src/catalog.json";
   const mirrored = "scripts/renovate-mirrored-pins.test.ts";
