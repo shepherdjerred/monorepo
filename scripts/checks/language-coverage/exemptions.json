@@ -132,7 +132,7 @@
       "reason": "application configuration in that application's own format"
     },
     {
-      "pattern": "**/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format,nuget.config}",
+      "pattern": "**/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.globalconfig,.npmrc,.swift-format,nuget.config}",
       "aspect": "both",
       "reason": "application configuration in that application's own format"
     },

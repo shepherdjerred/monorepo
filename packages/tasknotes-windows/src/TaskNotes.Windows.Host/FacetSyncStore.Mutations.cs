@@ -1519,7 +1519,7 @@ public sealed partial class FacetSyncStore
                     List<QueuedCommand> commands = [];
                     for (int i = 0; i < ordered.Count; i++)
                     {
-                        if ((int)ordered[i].ItemOrder != i)
+                        if (ordered[i].ItemOrder != i)
                         {
                             commands.Add(
                                 new QueuedCommand(
@@ -2234,27 +2234,27 @@ public sealed partial class FacetSyncStore
             ? prefs!.Sort
             : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
         bool descending = hasPrefs ? prefs!.Descending : (isLegacy && legacy!.Query.Descending);
-        TaskGroupChoice group = hasPrefs
-            ? prefs!.Group
-            : (isLegacy ? legacy!.Query.Group : TaskGroupChoice.None);
-        string symbol = hasPrefs ? prefs!.Symbol : (isLegacy ? legacy!.Symbol : "Filter");
-        string? sortJson =
-            sort != TaskSortChoice.AsSynchronized || descending
-                ? JsonSerializer.Serialize(new SavedViewSortDocument(sort, descending))
-                : null;
+        int order = filter.ItemOrder is >= 0 and <= int.MaxValue
+            ? (int)filter.ItemOrder
+            : fallbackOrder;
         return new SavedViewDefinition
         {
             Id = filter.Id,
             Name = filter.Name,
-            Symbol = symbol,
+            Symbol = hasPrefs ? prefs!.Symbol : (isLegacy ? legacy!.Symbol : "Filter"),
             Tint = string.IsNullOrWhiteSpace(filter.Color)
                 ? (isLegacy ? legacy!.Tint : FacetSqliteCache.DefaultSwatchColor)
                 : filter.Color,
             IsFavorite = filter.IsFavorite,
-            Order = (int)filter.ItemOrder >= 0 ? (int)filter.ItemOrder : fallbackOrder,
+            Order = order,
             FilterJson = filter.Query,
-            SortJson = sortJson,
-            Group = group,
+            SortJson =
+                sort != TaskSortChoice.AsSynchronized || descending
+                    ? JsonSerializer.Serialize(new SavedViewSortDocument(sort, descending))
+                    : null,
+            Group = hasPrefs
+                ? prefs!.Group
+                : (isLegacy ? legacy!.Query.Group : TaskGroupChoice.None),
         };
     }
 

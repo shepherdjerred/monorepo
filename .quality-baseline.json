@@ -1215,6 +1215,11 @@
       "ignore storybook-static/": "build or tool output, never hand-edited",
       "ignore target/": "build or tool output, never hand-edited"
     },
+    "Directory.Build.props": {
+      "WarningsNotAsErrors CA1502": "reported as SARIF warnings and enforced by scripts/checks/dotnet-metrics against config/dotnet-metrics-baseline.json (AI-1765)",
+      "WarningsNotAsErrors CA1505": "reported as SARIF warnings and enforced by scripts/checks/dotnet-metrics against config/dotnet-metrics-baseline.json (AI-1765)",
+      "WarningsNotAsErrors CA1506": "reported as SARIF warnings and enforced by scripts/checks/dotnet-metrics against config/dotnet-metrics-baseline.json (AI-1765)"
+    },
     "knip.json": {
       "ignore **/generated/** @ .": "generated output",
       "ignore packages/tasknotes-server/src/protocol/generated.ts @ .": "generated output",
@@ -2302,7 +2307,7 @@
       "exempt both **/{.gitignore,dot_gitignore,.gitattributes,.npmignore,.dockerignore,*.dockerignore,.chezmoiignore,.chezmoiremove,.csharpierignore,.lycheeignore,.trivyignore,.largeignore,.conflictignore,.git-blame-ignore-revs,.gitkeep,.keep}": "stated in the config",
       "exempt both **/{DIGEST,PACKAGE_VERSION,.xcode-version,ARCHIVE_LAYOUT}": "stated in the config",
       "exempt both **/{LICENSE,NOTICE,COPYING-*}": "stated in the config",
-      "exempt both **/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.npmrc,.swift-format,nuget.config}": "stated in the config",
+      "exempt both **/{config,private_config,private_dot_gitconfig,create_dot_gitconfig-theme,ripgreprc,.shellcheckrc,fish_plugins,.Brewfile_*,dot_default-*,dot_duckdbrc,.editorconfig,.globalconfig,.npmrc,.swift-format,nuget.config}": "stated in the config",
       "exempt both packages/discord-video-stream/**": "stated in the config",
       "exempt both packages/dotfiles/dot_agents/skills/**": "stated in the config",
       "exempt both packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/executable_apple-data": "stated in the config",

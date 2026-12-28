@@ -1,0 +1,22 @@
+is_global = true
+
+# Code metrics rules: thresholds live in CodeMetricsConfig.txt and are ratcheted
+# via SARIF output (WarningsNotAsErrors in Directory.Build.props).
+dotnet_diagnostic.CA1502.severity = warning
+dotnet_diagnostic.CA1505.severity = warning
+dotnet_diagnostic.CA1506.severity = warning
+
+# Exhaustive switch compiler warnings pinned to error.
+dotnet_diagnostic.CS8509.severity = error
+dotnet_diagnostic.CS8524.severity = error
+
+# Zero-hit correctness and dead-code rules pinned to error.
+dotnet_diagnostic.CA1305.severity = error
+dotnet_diagnostic.CA1310.severity = error
+dotnet_diagnostic.CA1508.severity = error
+dotnet_diagnostic.CA1822.severity = error
+dotnet_diagnostic.IDE0051.severity = error
+dotnet_diagnostic.IDE0052.severity = error
+dotnet_diagnostic.IDE0059.severity = error
+dotnet_diagnostic.IDE0060.severity = error
+dotnet_diagnostic.IDE0079.severity = error
