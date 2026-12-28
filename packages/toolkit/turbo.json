@@ -25,6 +25,40 @@
       ],
       "outputs": []
     },
+    // Source consumers import library helpers. The Merge, git-spice and CI
+    // commands run in a separate process. Keep all other build inputs, even
+    // command help (read by the dotfiles tests). check-unhashed-reads follows
+    // imports through this edge, including imports made by shared helpers.
+    "build:library": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!**/ci-tests.json",
+        "!**/oxlint.config.ts",
+        "!**/oxlint-suppressions.json",
+        "!**/eslint.config.ts",
+        "!src/commands/merge.ts",
+        "!src/commands/ci.ts",
+        "!src/commands/ci-*.ts",
+        "!src/handlers/merge.ts",
+        "!src/handlers/ci.ts",
+        "!src/lib/merge/**",
+        "!src/lib/git-spice/**",
+        "!src/lib/ci/**",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    // No generator. Library sources reach consumers via their build edge.
+    "generate": {
+      "inputs": ["package.json"]
+    },
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",

@@ -77,10 +77,12 @@
     "test:e2e": {
       "dependsOn": []
     },
+    // The five groups import Toolkit source. The deployed CLI is separate
+    // and the unit tests mock the process boundary.
     "test:ci:unit-activities": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!src/activities/ops/**/*.test.ts",
@@ -115,7 +117,7 @@
     "test:ci:unit-core": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",
@@ -147,7 +149,7 @@
     "test:ci:workflows-media": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",
@@ -185,7 +187,7 @@
     "test:ci:workflows-delivery-ci": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",
@@ -237,7 +239,7 @@
     "test:ci:workflows-core": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
-      "dependsOn": ["^build", "^generate", "generate"],
+      "dependsOn": ["^build:library", "^generate", "generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",

@@ -7,6 +7,18 @@ media, alert/error triage, screenshots, and Discord sessions.
 
 See [AGENTS.md](AGENTS.md) for implementation invariants and contributor notes.
 
+## CI dependencies
+
+The `build` task checks the complete CLI. Agents, homelab and Temporal's CI
+test groups use `^build:library` for dependencies they read as source. That
+edge includes the normal build for other workspaces. For Toolkit it omits
+Merge, git-spice and CI command code while retaining shared helpers and their
+dependencies. Toolkit has no code generator.
+
+When adding an import, run `bun run check-unhashed-reads` at the repository
+root. If a source consumer needs one of those commands, include its inputs in
+the library hash or use the full build dependency for that consumer.
+
 ## Install and run
 
 ```bash

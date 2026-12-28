@@ -2,7 +2,7 @@
  * Unhashed-read analysis.
  *
  * A Turbo task's hash covers its own `inputs` and, through `dependsOn`, the
- * hashes of every task it depends on. Packages narrow their `build` and
+ * hashes of every task it depends on. Packages narrow their build and
  * `generate` inputs so an edit to tests, docs, CI manifests or data such as
  * the version catalog does not re-run every dependent. That narrowing is sound
  * only while every task that reads a left-out file hashes it itself; otherwise
@@ -12,9 +12,9 @@
  * reports a reachable file outside the task's hash closure when the narrowing
  * is what hides it:
  *
- * - the file belongs to a package whose `build` or `generate` the task depends
- *   on, and that hash leaves the file out;
- * - the task is that package's own `build` or `generate`; or
+ * - the file belongs to a package whose build, library or generator hash
+ *   the task depends on, and that hash leaves the file out;
+ * - the task is that package's own build, library or generator; or
  * - the file is one of `MENTIONED_FILES`, which tasks read by path, so any
  *   task that reaches it must hash it whatever it depends on.
  */
@@ -31,6 +31,8 @@ import { ownerOf } from "./workspaces.ts";
 
 /** The command Turbo reports for a task with no script of its own. */
 const TRANSIT_COMMAND = "<NONEXISTENT>";
+
+const DEPENDENCY_TASKS = ["build", "build:library", "generate"];
 
 /**
  * Reviewed exceptions. Each must still apply: an entry whose source no longer
@@ -221,8 +223,8 @@ function hiddenByNarrowing(
   if (graph.mentioned.has(file)) return true;
   const owner = index.owners.get(file) ?? "//";
   return owner === task.package
-    ? task.task === "build" || task.task === "generate"
-    : reach.has(`${owner}#build`) || reach.has(`${owner}#generate`);
+    ? DEPENDENCY_TASKS.includes(task.task)
+    : DEPENDENCY_TASKS.some((name) => reach.has(`${owner}#${name}`));
 }
 
 function chainTo(
@@ -238,10 +240,9 @@ function chainTo(
 }
 
 /**
- * The files any finding can name: those a build or generate hash in the
- * inventory leaves out of its own package, and the mentioned files. A file a
- * package's build and generate both hash is covered for every task that
- * depends on either, and is the build's own input when the task is that build.
+ * Files a build, library or generator leaves out of its own package, plus
+ * mentioned files. A library that forwards to the full build is already
+ * covered by that build's inputs.
  */
 function narrowableFiles(
   model: RepositoryModel,
@@ -256,7 +257,13 @@ function narrowableFiles(
   }
   const narrowable = new Set(graph.mentioned);
   for (const task of model.tasks)
-    if (task.task === "build" || task.task === "generate") {
+    if (
+      DEPENDENCY_TASKS.includes(task.task) &&
+      !(
+        task.task === "build:library" &&
+        task.dependencies.includes(`${task.package}#build`)
+      )
+    ) {
       const inputs = new Set(task.inputs);
       for (const file of byOwner.get(task.package) ?? [])
         if (!inputs.has(file)) narrowable.add(file);

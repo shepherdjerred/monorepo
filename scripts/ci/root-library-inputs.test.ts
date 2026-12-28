@@ -228,14 +228,17 @@ function turbo(
   root: string,
   mode: "dry" | "run" = "dry",
   ci?: Awaited<ReturnType<typeof verifyToolchain>>,
+  selection = [
+    "test",
+    "--filter=consumer",
+    "--filter=@shepherdjerred/root-scripts",
+  ],
 ) {
   const result = Bun.spawnSync(
     [
       path.join(repository, "node_modules/.bin/turbo"),
       "run",
-      "test",
-      "--filter=consumer",
-      "--filter=@shepherdjerred/root-scripts",
+      ...selection,
       "--cache=local:rw",
       ...(ci === undefined ? [] : [ci.configArgument]),
       ...(mode === "dry" ? ["--dry=json"] : ["--summarize"]),
@@ -258,11 +261,80 @@ function turbo(
   ).toBe(0);
   return result.stdout.toString();
 }
-function hashes(root: string) {
+function hashes(root: string, selection?: string[]) {
   return Object.fromEntries(
-    Summary.parse(JSON.parse(turbo(root))).tasks.map((t) => [t.taskId, t.hash]),
+    Summary.parse(
+      JSON.parse(turbo(root, "dry", undefined, selection)),
+    ).tasks.map((t) => [t.taskId, t.hash]),
   );
 }
+
+test("Toolkit CLI edits preserve source consumers while shared inputs still invalidate them", async () => {
+  const root = await fixture();
+  try {
+    const cli = "@shepherdjerred/toolkit#build";
+    const groups = [
+      "unit-activities",
+      "unit-core",
+      "workflows-core",
+      "workflows-media",
+      "workflows-delivery-ci",
+    ].map((group) => `test:ci:${group}`);
+    const consumers = [
+      ...groups.map((group) => `@shepherdjerred/temporal#${group}`),
+      "@shepherdjerred/agents#build",
+      "homelab#build",
+    ];
+    for (const pkg of ["toolkit", "agents", "homelab", "temporal"]) {
+      const folder = `packages/${pkg}`;
+      await Bun.write(
+        path.join(root, folder, "turbo.json"),
+        Bun.file(path.join(repository, folder, "turbo.json")),
+      );
+      await Bun.write(
+        path.join(root, folder, "package.json"),
+        JSON.stringify({
+          name: pkg === "homelab" ? pkg : `@shepherdjerred/${pkg}`,
+          scripts:
+            pkg === "temporal"
+              ? Object.fromEntries(groups.map((group) => [group, "true"]))
+              : { build: "true" },
+          dependencies:
+            pkg === "toolkit"
+              ? {}
+              : {
+                  "@shepherdjerred/toolkit": "workspace:*",
+                  "@shepherdjerred/delivery": "workspace:*",
+                },
+        }),
+      );
+    }
+    const selection = ["build", "test:ci"];
+    const before = hashes(root, selection);
+    for (const key of [cli, ...consumers])
+      expect(before[key], key).toBeDefined();
+    const edit = async (file: string) => {
+      await Bun.write(path.join(root, file), "export const version = 2;\n");
+      const after = hashes(root, selection);
+      for (const key of [cli, ...consumers])
+        expect(after[key], key).toBeDefined();
+      return after;
+    };
+    const merge = await edit("packages/toolkit/src/lib/merge/train-failure.ts");
+    expect(merge[cli]).not.toBe(before[cli]);
+    for (const key of consumers) expect(merge[key], key).toBe(before[key]);
+    const shared = await edit("packages/toolkit/src/lib/credentials.ts");
+    for (const key of [cli, ...consumers])
+      expect(shared[key], key).not.toBe(merge[key]);
+    const help = await edit("packages/toolkit/src/commands/agent/help.ts");
+    for (const key of consumers) expect(help[key], key).not.toBe(shared[key]);
+    const other = await edit("packages/delivery/src/shared/contract.ts");
+    for (const key of consumers) expect(other[key], key).not.toBe(help[key]);
+    expect(other[cli]).toBe(help[cli]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
 
 test.each(["scripts/ci/publish-delivery.ts"])(
   "CLI-only publication input %s preserves consumer hashes while root validation still invalidates",
