@@ -423,6 +423,72 @@ describe("bisect", () => {
   });
 });
 
+const coverage = (lines: string[]) => stepLog("//#script-coverage", "", lines);
+
+describe("Vitest reports in script coverage", () => {
+  // #32716 printed a simulated Prisma failure and a network retry before
+  // the two real failures, which share a single exception and stack.
+  const fake = "FAIL prisma:demo.prisma: prisma format --check";
+  const reset =
+    "Delivery API transport failed (ECONNRESET, attempt 1/3); retrying in 5ms";
+  const report = [
+    "Checking migrated scripts in scripts",
+    fake,
+    reset,
+    "⎯⎯⎯ Failed Tests 2 ⎯⎯⎯",
+    " FAIL  lib/gates/turbo.test.ts > reader only",
+    " FAIL  lib/gates/turbo.test.ts > reader with lint",
+    "Error: Reader check exited 1 without a confirmed reader failure",
+    " ❯ readerCheckFailed lib/gates/turbo.ts:160:9",
+    " ❯ lib/gates/turbo.test.ts:79:26",
+    "⎯⎯⎯[1/1]⎯",
+  ];
+  const owner = batch(2, "scripts/lib/gates/turbo.ts");
+  const members = [batch(1, "scripts/other.ts"), owner, batch(3, "bun.lock")];
+
+  test("uses the trace as a split hint and never retries because of fixture noise", () => {
+    expect(classify(coverage(report), ...members)).toMatchObject({
+      kind: "split",
+      batchId: owner.batchId,
+    });
+    expect(classify(coverage(report), owner)).toMatchObject({ kind: "bisect" });
+  });
+
+  test("rejects ambiguous, incomplete and out-of-directory reports", () => {
+    for (const log of [
+      report.slice(1),
+      report.slice(0, -1),
+      report.filter((line) => !line.endsWith("reader only")),
+      report.map((line) => line.replace("lib/gates/", "../outside/")),
+      [...report, "⎯⎯⎯ Failed Tests 1 ⎯⎯⎯"],
+    ])
+      expect(classify(coverage(log), ...members)).toMatchObject({
+        kind: "bisect",
+      });
+    expect(
+      classify(
+        coverage(report),
+        ...members,
+        batch(4, "scripts/lib/gates/turbo.test.ts"),
+      ),
+    ).toMatchObject({ kind: "bisect" });
+  });
+
+  test("requires a transient diagnostic after the final failure name", () => {
+    const name = " FAIL  lib/call.test.ts > request";
+    for (const lines of [
+      [fake, "Read timed out", name, "Error: invalid"],
+      [name, reset, "Error: invalid"],
+    ])
+      expect(classify(coverage(lines), owner)).toMatchObject({
+        kind: "bisect",
+      });
+    expect(
+      classify(coverage([fake, reset, name, "Error: read ECONNRESET"]), owner),
+    ).toEqual({ kind: "retry" });
+  });
+});
+
 describe("retry", () => {
   test("a hook timeout, even for a single batch", () => {
     expect(classify(HOOK_TIMEOUT, batch(6996, "a"))).toEqual({ kind: "retry" });

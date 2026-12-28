@@ -4,6 +4,8 @@ import {
   batchesTouching,
   frozenInstallSplit,
   rootCoverageFailed,
+  rootCoverageSplit,
+  scriptTestReport,
   unusedKnipPaths,
 } from "./train-split.ts";
 
@@ -111,19 +113,19 @@ function failureBlocks(lines: readonly string[]): string[][] {
 
 function isTransient(task: FailedTask): boolean {
   const blocks = failureBlocks(task.lines);
-  if (blocks.length === 0) {
-    // A test that exercises a retry logs the network error it injected.
-    const lines = task.lines.filter((line) => !line.includes("retrying"));
+  return (blocks.length === 0 ? [task.lines] : blocks).every((lines) => {
+    // Passing tests can print both a mock FAIL and a network reset. A
+    // shared Vitest exception follows the last test named in its block.
+    const lastName = lines.findLastIndex((line) => /^\s*FAIL\s/u.test(line));
     return (
-      lines.some((line) => TRANSIENT_SIGNATURES.test(line)) &&
-      !lines.some((line) => NEVER_TRANSIENT.test(line))
+      lines.some(
+        (line, index) =>
+          index > lastName &&
+          !line.includes("retrying") &&
+          TRANSIENT_SIGNATURES.test(line),
+      ) && !lines.some((line) => NEVER_TRANSIENT.test(line))
     );
-  }
-  return blocks.every(
-    (block) =>
-      block.some((line) => TRANSIENT_SIGNATURES.test(line)) &&
-      !block.some((line) => NEVER_TRANSIENT.test(line)),
-  );
+  });
 }
 
 function repoPath(raw: string, dir: string): string {
@@ -313,17 +315,23 @@ function advisorySplit(
       evidence: `Knip named files changed only by ${hit.batchId}`,
     };
   }
-  if (task.id !== "//#script-coverage" || !rootCoverageFailed(task.lines))
+  if (task.id !== "//#script-coverage") return;
+  if (rootCoverageFailed(task.lines)) return rootCoverageSplit(batches);
+  const report = scriptTestReport(task.lines);
+  if (report === undefined) return;
+  const paths = diagnosticPaths({ ...task, lines: report });
+  if (paths.some((path) => path.startsWith("../") || path.startsWith("/")))
     return;
-  const owners = batchesTouching(batches, (file) =>
-    /^(?:ci\/)?scripts\/.*\.[cm]?[jt]sx?$/u.test(file),
+  const hit = changedFile(
+    batches,
+    paths.map((path) => `scripts/${path}`),
+    task.id,
   );
-  const [owner] = owners;
-  if (owner === undefined || owners.length !== 1) return;
+  if ("why" in hit) return;
   return {
     kind: "split",
-    batchId: owner.batchId,
-    evidence: `only ${owner.batchId} changed scripts source under the failing global threshold`,
+    batchId: hit.batchId,
+    evidence: `only ${hit.batchId} changed a file in the scripts test failure trace`,
   };
 }
 
