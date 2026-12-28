@@ -139,10 +139,12 @@ public final class NameGate implements Listener {
       org.bukkit.entity.Entity entity,
       org.bukkit.inventory.ItemStack item,
       org.bukkit.inventory.EquipmentSlot hand) {
+    var at = player.getLocation();
     return entity.isValid()
         && !entity.isDead()
+        && at != null
         && entity.getWorld().equals(player.getWorld())
-        && entity.getLocation().distanceSquared(player.getLocation()) <= 36
+        && entity.getLocation().distanceSquared(at) <= 36
         && item.equals(player.getInventory().getItem(hand));
   }
 }

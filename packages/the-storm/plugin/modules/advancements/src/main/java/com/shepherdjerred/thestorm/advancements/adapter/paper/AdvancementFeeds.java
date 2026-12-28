@@ -42,6 +42,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Listens to the other modules and awards the milestones they already saved. Reads that finish off
@@ -225,7 +226,7 @@ public final class AdvancementFeeds implements Listener {
     if (Catalog.WORLDS.contains(here)) awarder.grant(player, List.of("a_survival/worlds/" + here));
     for (var name : Catalog.WORLDS) {
       var advancement =
-          server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/worlds/" + name));
+          server.getAdvancement(new NamespacedKey("thestorm", "a_survival/worlds/" + name));
       if (advancement == null) throw new IllegalStateException("missing world milestone " + name);
       if (!player.getAdvancementProgress(advancement).isDone()) return;
     }
@@ -560,9 +561,8 @@ public final class AdvancementFeeds implements Listener {
   }
 
   private void shardCombined(Player player, boolean catchUp) {
-    var weapon =
-        server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/shard_weapon"));
-    var armor = server.getAdvancement(NamespacedKey.fromString("thestorm:a_survival/shard_armor"));
+    var weapon = server.getAdvancement(new NamespacedKey("thestorm", "a_survival/shard_weapon"));
+    var armor = server.getAdvancement(new NamespacedKey("thestorm", "a_survival/shard_armor"));
     if (weapon == null || armor == null)
       throw new IllegalStateException("missing shard achievements");
     if (player.getAdvancementProgress(weapon).isDone()
@@ -718,19 +718,16 @@ public final class AdvancementFeeds implements Listener {
     var inventory = player.getInventory();
     tier = maxTier(tier, inventory.getStorageContents());
     tier = maxTier(tier, inventory.getArmorContents());
-    tier = maxTier(tier, new ItemStack[] {inventory.getItemInOffHand()});
+    tier = maxTier(tier, new @Nullable ItemStack[] {inventory.getItemInOffHand()});
     return maxTier(tier, player.getEnderChest().getContents());
   }
 
-  private int maxTier(int tier, ItemStack[] items) {
+  private int maxTier(int tier, @Nullable ItemStack @Nullable [] items) {
+    if (items == null) return tier;
     for (var item : items) {
-      if (item == null) {
-        continue;
-      }
+      if (item == null) continue;
       var found = shards.stormTier(item);
-      if (found.isPresent()) {
-        tier = Math.max(tier, found.getAsInt());
-      }
+      if (found.isPresent()) tier = Math.max(tier, found.getAsInt());
     }
     return tier;
   }

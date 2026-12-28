@@ -67,12 +67,12 @@ final class PromotionStrength {
           .add(game);
     }
     for (var opponent : List.of("authored", "basic"))
-      for (var side : List.of("red", "blue"))
+      for (var side : List.of("red", "blue")) {
+        var coverage = controls.get(opponent + ":" + side);
         require(
-            controls
-                .get(opponent + ":" + side)
-                .meets(PromotionMaps.minimumControlCoveragePercent()),
+            coverage != null && coverage.meets(PromotionMaps.minimumControlCoveragePercent()),
             "minimum learned control coverage");
+      }
   }
 
   private static void game(JsonNode game, PromotionMaps.Matchup expected, Set<String> matches) {

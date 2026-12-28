@@ -111,7 +111,7 @@ public final class ActivityJournal implements Listener {
     record(
         event.getPlayer(),
         "quit " + event.getReason().name(),
-        event.getPlayer().getLocation().toString(),
+        String.valueOf(event.getPlayer().getLocation()),
         false);
   }
 
@@ -234,7 +234,7 @@ public final class ActivityJournal implements Listener {
               + event.getCause()
               + " damage="
               + event.getFinalDamage(),
-          player.getLocation().toString(),
+          String.valueOf(player.getLocation()),
           event.isCancelled());
   }
 
@@ -243,7 +243,7 @@ public final class ActivityJournal implements Listener {
     record(
         event.getPlayer(),
         "death drops=" + event.getDrops().stream().map(ActivityJournal::item).toList(),
-        event.getPlayer().getLocation().toString(),
+        String.valueOf(event.getPlayer().getLocation()),
         false);
   }
 }

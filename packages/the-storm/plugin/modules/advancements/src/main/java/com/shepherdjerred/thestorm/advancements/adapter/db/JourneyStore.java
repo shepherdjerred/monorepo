@@ -20,8 +20,12 @@ public final class JourneyStore {
       dsl.execute(
           "INSERT INTO advancements_gate_journeys (player_id, journeys) VALUES (?, 1) ON CONFLICT(player_id) DO UPDATE SET journeys = journeys + 1",
           id);
-      return dsl.fetchOne("SELECT journeys FROM advancements_gate_journeys WHERE player_id = ?", id)
-          .get(0, Integer.class);
+      var row =
+          dsl.fetchOne("SELECT journeys FROM advancements_gate_journeys WHERE player_id = ?", id);
+      if (row == null) throw new IllegalStateException("missing journeys row for " + id);
+      var count = row.get(0, Integer.class);
+      if (count == null) throw new IllegalStateException("null journeys count for " + id);
+      return count;
     });
   }
 
@@ -36,11 +40,15 @@ public final class JourneyStore {
   }
 
   public CompletableFuture<Void> reset(UUID player) {
-    return database.write(dsl -> {
-      dsl.execute("DELETE FROM advancements_gate_journeys WHERE player_id = ?", player.toString());
-      dsl.execute("DELETE FROM advancements_player_facts WHERE player_id = ?", player.toString());
-      return (Void) null;
-    });
+    return database
+        .write(dsl -> {
+          dsl.execute(
+              "DELETE FROM advancements_gate_journeys WHERE player_id = ?", player.toString());
+          dsl.execute(
+              "DELETE FROM advancements_player_facts WHERE player_id = ?", player.toString());
+          return true;
+        })
+        .thenAccept(ignored -> {});
   }
 
   public CompletableFuture<Set<String>> recordFact(UUID player, String fact) {

@@ -1,4 +1,4 @@
-@NullUnmarked
+@NullMarked
 package com.shepherdjerred.thestorm.safety.adapter.db;
 
-import org.jspecify.annotations.NullUnmarked;
+import org.jspecify.annotations.NullMarked;

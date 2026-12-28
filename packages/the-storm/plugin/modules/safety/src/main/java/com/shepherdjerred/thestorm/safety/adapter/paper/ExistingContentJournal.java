@@ -63,7 +63,9 @@ public final class ExistingContentJournal implements Listener {
                     .toList())
             .append('\n');
     } else if (state instanceof Container container) {
-      for (var item : container.getSnapshotInventory().getContents())
+      var contents = container.getSnapshotInventory().getContents();
+      if (contents == null) return;
+      for (var item : contents)
         if (item != null && item.hasItemMeta())
           content
               .append(state.getLocation())

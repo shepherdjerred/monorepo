@@ -57,11 +57,13 @@ public final class WrittenContentGate implements Listener {
         player,
         submission,
         () -> {
+          var at = player.getLocation();
           if (!(block.getState() instanceof Sign current)
               || !current.getBlockData().equals(originalType)
               || current.isWaxed()
+              || at == null
               || !block.getWorld().equals(player.getWorld())
-              || block.getLocation().distanceSquared(player.getLocation()) > 64
+              || block.getLocation().distanceSquared(at) > 64
               || !current.getSide(side).lines().equals(original)) return "stale-edit";
           var approved = new SignChangeEvent(block, player, new java.util.ArrayList<>(lines), side);
           replay.add(approved);
@@ -72,10 +74,19 @@ public final class WrittenContentGate implements Listener {
           }
           if (approved.isCancelled()) return "denied-by-sign-protection";
           if (!(block.getState() instanceof Sign after)) return "stale-edit";
-          for (var index = 0; index < 4; index++)
-            after.getSide(side).line(index, approved.line(index));
+          copyApprovedLines(after, side, approved);
           return after.update(false, false) ? "sign-published" : "stale-edit";
         });
+  }
+
+  private static void copyApprovedLines(
+      Sign after, org.bukkit.block.sign.Side side, SignChangeEvent approved) {
+    for (var index = 0; index < 4; index++) {
+      var line = approved.line(index);
+      after
+          .getSide(side)
+          .line(index, line == null ? net.kyori.adventure.text.Component.empty() : line);
+    }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -96,13 +107,14 @@ public final class WrittenContentGate implements Listener {
         admission.submission(
             player,
             new ContentAdmission.Draft("book", "readers", text, components, "inventory:" + slot));
-    if (slot < 0) {
+    var item = slot < 0 ? null : player.getInventory().getItem(slot);
+    if (item == null) {
       admission.observe(submission, "ambiguous-book-slot");
       player.sendMessage(
           net.kyori.adventure.text.Component.text(SafetyCopy.bookAmbiguousSlot(submission.id())));
       return;
     }
-    var original = player.getInventory().getItem(slot).clone();
+    var original = item.clone();
     var capturedSlot = slot;
     admission.publish(
         player,

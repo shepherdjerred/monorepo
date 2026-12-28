@@ -1,4 +1,4 @@
-@NullUnmarked
+@NullMarked
 package com.shepherdjerred.thestorm.mechanics.domain.stargate;
 
-import org.jspecify.annotations.NullUnmarked;
+import org.jspecify.annotations.NullMarked;

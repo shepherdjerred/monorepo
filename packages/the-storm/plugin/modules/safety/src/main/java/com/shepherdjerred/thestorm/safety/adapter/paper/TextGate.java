@@ -424,7 +424,7 @@ public final class TextGate implements Listener {
   private void logCommand(Player player, String text, String outcome) {
     if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(player)) return;
     var at = player.getLocation();
-    if (at.getWorld() == null) return;
+    if (at == null || at.getWorld() == null) return;
     context.logger().info("{}", PlayLog.command(player.getName(), at, text, outcome));
   }
 

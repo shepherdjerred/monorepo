@@ -159,7 +159,7 @@ final class JooqStargateStoreTest {
             for (var statement : sql.split(";", -1)) {
               if (!statement.isBlank()) dsl.execute(statement);
             }
-            return null;
+            return true;
           })
           .get();
     }

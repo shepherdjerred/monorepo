@@ -216,7 +216,7 @@ final class TextGateTest {
     for (var round = 0; round < 3; round++) {
       server.getScheduler().performTicks(1);
       safety.awaitPending().join();
-      database.read(dsl -> null).join();
+      database.read(dsl -> true).join();
     }
     server.getScheduler().performTicks(1);
   }
@@ -311,7 +311,7 @@ final class TextGateTest {
     assertThat(stageTwo("block", "harassment")).isEqualTo(1L);
   }
 
-  private Long stageTwo(String decision, String category) {
+  private @Nullable Long stageTwo(String decision, String category) {
     return StageTwoOutcomes.counter(metrics).values().get(List.of(decision, category));
   }
 
