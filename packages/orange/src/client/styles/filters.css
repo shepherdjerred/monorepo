@@ -14,6 +14,44 @@
   margin-bottom: 8px;
 }
 
+.hn-heading-with-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.hn-help-tip {
+  display: inline;
+  font-size: var(--hn-text-meta);
+  color: var(--hn-ink-meta);
+}
+
+.hn-help-tip summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--hn-border-strong);
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+  color: var(--hn-ink-meta);
+}
+
+.hn-help-tip summary::-webkit-details-marker {
+  display: none;
+}
+
+.hn-help-tip-body {
+  margin: 6px 0 8px;
+  max-width: 62ch;
+  color: var(--hn-ink-meta);
+}
+
 .hn-rule-name {
   flex: 1;
   min-width: 0;

@@ -3,6 +3,10 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getCookie } from "hono/cookie";
+import {
+  sanitizeTimeZone,
+  TIMEZONE_COOKIE_NAME,
+} from "@shepherdjerred/orange/shared/timezone.ts";
 import { NOOP_ORANGE_ANALYTICS } from "./analytics.ts";
 import {
   classifyPublicRoute,
@@ -202,11 +206,14 @@ function createPublicApp(
           return { html, cacheControl: "no-cache", cookies: [] };
         }
         const caller = appRouter.createCaller(context);
+        const rawTzCookie = getCookie(c, TIMEZONE_COOKIE_NAME);
+        const timeZone = sanitizeTimeZone(rawTzCookie);
         const embedded = await embedData({
           html,
           caller,
           url: new URL(c.req.url),
           deadline,
+          timeZone,
           onSsrError: (ssrError) => {
             logSurfaceError(deps.reportError, {
               surface: "public",

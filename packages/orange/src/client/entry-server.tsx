@@ -3,7 +3,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import type { EmbeddedQuery } from "@shepherdjerred/orange/shared/embedded.ts";
 import { HnApp } from "./app.tsx";
 import { seedEmbeddedQueries } from "./lib/embedded-data.ts";
-import { setSsrClock } from "./lib/time.ts";
+import { setSsrClock, setSsrTimeZone } from "./lib/time.ts";
 import { createHnQueryClient, createHnTrpcClient } from "./lib/trpc.ts";
 import { createHnRouter } from "./router.tsx";
 
@@ -15,6 +15,7 @@ export async function renderOrangeRoute(input: {
   readonly url: string;
   readonly queries: readonly EmbeddedQuery[];
   readonly renderedAt: number;
+  readonly timeZone?: string | undefined;
 }): Promise<string> {
   const queryClient = createHnQueryClient();
   queryClient.setDefaultOptions({
@@ -37,11 +38,13 @@ export async function renderOrangeRoute(input: {
   });
   await router.load();
   setSsrClock(input.renderedAt);
+  setSsrTimeZone(input.timeZone ?? "UTC");
   try {
     return renderToString(
       <HnApp services={{ queryClient, trpcClient, router }} />,
     );
   } finally {
     setSsrClock(undefined);
+    setSsrTimeZone(undefined);
   }
 }

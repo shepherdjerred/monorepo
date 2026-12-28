@@ -87,7 +87,7 @@ describe("resolveXStatus", () => {
     });
   });
 
-  test("still links to xcancel when every source fails", async () => {
+  test("still links to fxtwitter and vxtwitter when every source fails", async () => {
     const { safeFetch } = createFakeSafeFetch({});
     const result = await resolveXStatus(STATUS_URL, safeFetch);
     expect(result).toMatchObject({
@@ -96,9 +96,15 @@ describe("resolveXStatus", () => {
       tweetPreview: null,
     });
     expect(result?.mirrors).toContainEqual({
-      kind: "xcancel",
-      label: "xcancel",
-      url: "https://xcancel.com/alice/status/123",
+      kind: "fxtwitter",
+      label: "fxtwitter",
+      url: "https://fxtwitter.com/alice/status/123",
+      sourceCommentId: null,
+    });
+    expect(result?.mirrors).toContainEqual({
+      kind: "vxtwitter",
+      label: "vxtwitter",
+      url: "https://vxtwitter.com/alice/status/123",
       sourceCommentId: null,
     });
   });
@@ -131,7 +137,7 @@ describe("resolveXStatus", () => {
     const { safeFetch } = createFakeSafeFetch({ [FX_URL]: vxPage });
     const result = await resolveXStatus(url, safeFetch);
     expect(result?.mirrors[0]?.url).toBe(
-      "https://xcancel.com/alice/status/123",
+      "https://fxtwitter.com/alice/status/123",
     );
   });
 });

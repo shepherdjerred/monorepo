@@ -61,8 +61,9 @@ export function rewriteXUrl(
     ) {
       return rawUrl;
     }
+    // Legacy "xcancel" preferences fall back to fxtwitter.com while XCancel is suspended.
     parsed.hostname =
-      preference === "xcancel" ? "xcancel.com" : "fxtwitter.com";
+      preference === "vxtwitter" ? "vxtwitter.com" : "fxtwitter.com";
     return parsed.toString();
   } catch {
     return rawUrl;

@@ -108,7 +108,7 @@ describe("readerLinks", () => {
 
   test("offers a reader for X posts unless titles already go to one", () => {
     expect(xReaderUrls("original")).toEqual([
-      "https://xcancel.com/alice/status/123",
+      "https://fxtwitter.com/alice/status/123",
     ]);
     expect(xReaderUrls("xcancel")).toEqual([]);
   });

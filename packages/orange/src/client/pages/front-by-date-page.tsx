@@ -33,7 +33,10 @@ export default function FrontByDatePage(props: {
   const navigate = useNavigate();
   const activeDay = props.day ?? shiftIsoDay(todayIsoDay(), -1);
   const query = useQuery(
-    trpc.feeds.frontByDate.queryOptions({ day: activeDay, page: props.page }),
+    trpc.feeds.frontByDate.queryOptions(
+      { day: activeDay, page: props.page },
+      { staleTime: activeDay < todayIsoDay() ? 5 * 60_000 : 60_000 },
+    ),
   );
   const loaded = Loaded.fromQuery(query);
   const actions = useStoryActions(props.viewer);

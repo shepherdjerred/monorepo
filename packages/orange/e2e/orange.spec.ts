@@ -61,9 +61,10 @@ test.describe("Orange frontend E2E", () => {
       }),
     ).toBeVisible();
 
-    // Add a user note and mute via /notes management page
-    await page.getByRole("link", { name: "notes", exact: true }).click();
-    await expect(page).toHaveURL(/\/notes/);
+    // Add a user note and mute via Settings -> Notes tab
+    await page.getByRole("link", { name: "settings", exact: true }).click();
+    await page.getByRole("button", { name: "notes", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\?tab=notes/);
     await page.getByLabel("HN Username", { exact: true }).fill("tptacek");
     await page.getByLabel("Tag", { exact: true }).fill("security");
     await page

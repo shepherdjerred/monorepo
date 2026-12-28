@@ -22,6 +22,7 @@ export const XMirrorPreferenceSchema = z.enum([
   "original",
   "xcancel",
   "fxtwitter",
+  "vxtwitter",
 ]);
 export type XMirrorPreference = z.infer<typeof XMirrorPreferenceSchema>;
 

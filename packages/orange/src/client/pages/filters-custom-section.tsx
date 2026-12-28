@@ -137,9 +137,27 @@ export function CustomCategoriesSection(props: {
 
   return (
     <section className="hn-block">
-      <h2>
-        Your categories ({rules.length} of {MAX_CUSTOM_CATEGORIES_PER_ACCOUNT})
-      </h2>
+      <div className="hn-heading-with-help">
+        <h2>
+          Your categories ({rules.length} of {MAX_CUSTOM_CATEGORIES_PER_ACCOUNT}
+          )
+        </h2>
+        <details className="hn-help-tip">
+          <summary
+            aria-label="How custom categories work"
+            title="How custom categories work"
+          >
+            ?
+          </summary>
+          <p className="hn-help-tip-body">
+            Describe any topic in plain English (up to{" "}
+            {MAX_CUSTOM_CATEGORIES_PER_ACCOUNT} per account). Orange scores
+            incoming Hacker News stories with an LLM and automatically hides,
+            dims, or tags matches across every feed based on your chosen
+            confidence threshold.
+          </p>
+        </details>
+      </div>
       {remove.error !== null && (
         <p className="hn-form-error" role="alert">
           {remove.error.message}

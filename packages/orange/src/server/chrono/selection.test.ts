@@ -109,6 +109,21 @@ describe("daily selection", () => {
     ]);
   });
 
+  test("groups days by the requested IANA timezone", async () => {
+    // 2026-12-23 02:00 UTC is still 2026-12-22 18:00 in America/Los_Angeles (UTC-8),
+    // while 2026-12-23 10:00 UTC is 2026-12-23 02:00 in America/Los_Angeles.
+    const earlyUtc = Date.UTC(2026, 11, 23, 2, 0);
+    const laterUtc = Date.UTC(2026, 11, 23, 10, 0);
+    const page = await loadChronoPage(
+      await storeWith([row(1, earlyUtc, 5), row(2, laterUtc, 5)]),
+      { filter: "all", beforeDay: null, timeZone: "America/Los_Angeles" },
+    );
+    expect(page.days.map((d) => [d.day, d.stories.length])).toEqual([
+      ["2026-12-23", 1],
+      ["2026-12-22", 1],
+    ]);
+  });
+
   test("homepage holds only stories on the front page now", async () => {
     const store = await storeWith([
       row(1, DAY_START, 5, 3),

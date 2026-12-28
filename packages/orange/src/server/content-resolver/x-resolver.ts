@@ -58,15 +58,15 @@ export function buildXMirrors(
 ): readonly StoryMirrorLink[] {
   return [
     {
-      kind: "xcancel",
-      label: "xcancel",
-      url: `https://xcancel.com/${parsed.handle}/status/${parsed.statusId}`,
-      sourceCommentId: null,
-    },
-    {
       kind: "fxtwitter",
       label: "fxtwitter",
       url: `https://fxtwitter.com/${parsed.handle}/status/${parsed.statusId}`,
+      sourceCommentId: null,
+    },
+    {
+      kind: "vxtwitter",
+      label: "vxtwitter",
+      url: `https://vxtwitter.com/${parsed.handle}/status/${parsed.statusId}`,
       sourceCommentId: null,
     },
   ];

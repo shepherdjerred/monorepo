@@ -8,6 +8,7 @@ import type {
   EmbeddedQuery,
 } from "@shepherdjerred/orange/shared/embedded.ts";
 import { EMBEDDED_DATA_ID } from "@shepherdjerred/orange/shared/embedded.ts";
+import { sanitizeTimeZone } from "@shepherdjerred/orange/shared/timezone.ts";
 import {
   FeedKindSchema,
   type ViewerState,
@@ -39,6 +40,7 @@ function pageQuery(
   caller: Caller,
   url: URL,
   viewer: ViewerState,
+  timeZone: string,
 ): PendingQuery | null {
   const preferences =
     viewer.account?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
@@ -51,7 +53,7 @@ function pageQuery(
     const asked = isHome ? null : url.searchParams.get("filter");
     const filter =
       pickChoice(CHRONO_FILTERS, asked) ?? preferences.chronoFilter;
-    const input = { filter };
+    const input = { filter, timeZone };
     return { path: "feeds.chrono", input, data: caller.feeds.chrono(input) };
   }
 
@@ -93,17 +95,19 @@ async function settle(
   return Promise.race([answer(), deadline]);
 }
 
-async function loadEmbeddedQueries(
-  caller: Caller,
-  url: URL,
-  deadline: Promise<null>,
-): Promise<{
+async function loadEmbeddedQueries(params: {
+  readonly caller: Caller;
+  readonly url: URL;
+  readonly deadline: Promise<null>;
+  readonly timeZone: string;
+}): Promise<{
   readonly queries: readonly EmbeddedQuery[];
   readonly hasPageData: boolean;
 }> {
+  const { caller, url, deadline, timeZone } = params;
   const viewer = await Promise.race([caller.auth.me(), deadline]);
   if (viewer === null) return { queries: [], hasPageData: false };
-  const page = pageQuery(caller, url, viewer);
+  const page = pageQuery(caller, url, viewer, timeZone);
   const [categories, settledPage] = await Promise.all([
     settle(
       { path: "categories.list", input: {}, data: caller.categories.list() },
@@ -134,14 +138,17 @@ export async function embedData(input: {
   readonly caller: Caller;
   readonly url: URL;
   readonly deadline: Promise<null>;
+  readonly timeZone?: string | undefined;
   readonly onSsrError?: ((error: unknown) => void) | undefined;
 }): Promise<EmbeddedPageResult> {
   const { html, caller, url, deadline, onSsrError } = input;
-  const { queries, hasPageData } = await loadEmbeddedQueries(
+  const timeZone = sanitizeTimeZone(input.timeZone);
+  const { queries, hasPageData } = await loadEmbeddedQueries({
     caller,
     url,
     deadline,
-  );
+    timeZone,
+  });
   if (queries.length === 0) return { html, didSsr: false };
 
   const renderedAt = Date.now();
@@ -155,6 +162,7 @@ export async function embedData(input: {
         url: routeUrl,
         queries,
         renderedAt,
+        timeZone,
       });
       const titleMatch = HOISTED_TITLE_RE.exec(appHtml);
       const bodyHtml =
@@ -173,7 +181,7 @@ export async function embedData(input: {
     }
   }
 
-  const payload: EmbeddedPayload = { renderedAt, queries };
+  const payload: EmbeddedPayload = { renderedAt, timeZone, queries };
   // An escaped "<" keeps story titles from closing the script element.
   const json = JSON.stringify(payload).replaceAll("<", String.raw`\u003c`);
   const block = `<script type="application/json" id="${EMBEDDED_DATA_ID}">${json}</script>`;

@@ -1,6 +1,6 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { EMBEDDED_DATA_ID } from "@shepherdjerred/orange/shared/embedded.ts";
-import { setSsrClock } from "./time.ts";
+import { setSsrClock, setSsrTimeZone } from "./time.ts";
 
 /** The key tRPC gives a query. It leaves out an empty input. */
 function trpcQueryKey(path: string, input: object, type: string): QueryKey {
@@ -56,5 +56,15 @@ export function readEmbeddedData(queryClient: QueryClient): void {
   const queries: unknown = Reflect.get(parsed, "queries");
   if (Array.isArray(queries)) {
     seedEmbeddedQueries(queryClient, queries);
+    const hasChrono = queries.some(
+      (q) =>
+        typeof q === "object" &&
+        q !== null &&
+        Reflect.get(q, "path") === "feeds.chrono",
+    );
+    const timeZone: unknown = Reflect.get(parsed, "timeZone");
+    if (hasChrono && typeof timeZone === "string" && timeZone.length > 0) {
+      setSsrTimeZone(timeZone);
+    }
   }
 }

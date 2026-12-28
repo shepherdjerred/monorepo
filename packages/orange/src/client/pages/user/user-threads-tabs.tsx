@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -127,66 +127,80 @@ function useProfileCommentActions(props: {
   return { actionError, buildActions };
 }
 
+function ProfileTabListShell<T>(props: {
+  readonly actionError: string | null;
+  readonly items: Loaded<readonly T[]>;
+  readonly emptyText: string;
+  readonly renderItems: (items: readonly T[]) => ReactNode;
+}) {
+  return (
+    <>
+      {props.actionError !== null && (
+        <div className="hn-banner hn-banner-error" role="alert">
+          {props.actionError}
+        </div>
+      )}
+      <LoadingBlock values={{ items: props.items }}>
+        {({ items }) =>
+          items.length === 0 ? (
+            <p className="hn-loading-box">{props.emptyText}</p>
+          ) : (
+            <ul className="hn-story-list">{props.renderItems(items)}</ul>
+          )
+        }
+      </LoadingBlock>
+    </>
+  );
+}
+
 export function UserRepliesTab(props: {
   readonly username: string;
   readonly viewer: ViewerState | undefined;
 }) {
   const trpc = useTRPC();
   const query = useQuery(
-    trpc.users.replies.queryOptions({ username: props.username }),
+    trpc.users.replies.queryOptions(
+      { username: props.username },
+      { staleTime: 60_000 },
+    ),
   );
   const { actionError, buildActions } = useProfileCommentActions(props);
 
   return (
-    <>
-      {actionError !== null && (
-        <div className="hn-banner hn-banner-error" role="alert">
-          {actionError}
-        </div>
-      )}
-      <LoadingBlock values={{ replies: Loaded.fromQuery(query) }}>
-        {({ replies }) =>
-          replies.length === 0 ? (
-            <p className="hn-loading-box">
-              No recent replies to {props.username}&apos;s comments or stories.
-            </p>
-          ) : (
-            <ul className="hn-story-list">
-              {replies.map((entry) => (
-                <li key={entry.reply.id} className="hn-list-row">
-                  <div className="hn-story-meta">
-                    <span>
-                      reply to{" "}
-                      {entry.parentKind === "story" ? "story" : "comment"}
-                    </span>
-                    <span aria-hidden="true">|</span>
-                    <Link
-                      to="/item/$id"
-                      params={{ id: String(entry.storyId) }}
-                      hash={`c-${String(entry.reply.id)}`}
-                    >
-                      on: {entry.storyTitle}
-                    </Link>
-                  </div>
-                  {entry.parentExcerpt.length > 0 && (
-                    <p className="hn-hint">
-                      &ldquo;{entry.parentExcerpt}&rdquo;
-                    </p>
-                  )}
-                  <CommentItem
-                    comment={entry.reply}
-                    rootId={entry.reply.id}
-                    prevSiblingId={null}
-                    nextSiblingId={null}
-                    actions={buildActions(entry.storyId)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </LoadingBlock>
-    </>
+    <ProfileTabListShell
+      actionError={actionError}
+      items={Loaded.fromQuery(query)}
+      emptyText={`No recent replies to ${props.username}'s comments or stories.`}
+      renderItems={(replies) =>
+        replies.map((entry) => (
+          <li key={entry.reply.id} className="hn-list-row">
+            <div className="hn-story-meta">
+              <span>
+                reply to {entry.parentKind === "story" ? "story" : "comment"}
+              </span>
+              <span aria-hidden="true">|</span>
+              <Link
+                to="/item/$id"
+                params={{ id: String(entry.storyId) }}
+                hash={`c-${String(entry.reply.id)}`}
+              >
+                on: {entry.storyTitle}
+              </Link>
+            </div>
+            {entry.parentExcerpt.length > 0 && (
+              <p className="hn-hint">&ldquo;{entry.parentExcerpt}&rdquo;</p>
+            )}
+            <CommentItem
+              comment={entry.reply}
+              rootId={entry.reply.id}
+              prevSiblingId={null}
+              nextSiblingId={null}
+              actions={buildActions(entry.storyId)}
+            />
+          </li>
+        ))
+      }
+    />
   );
 }
 
@@ -196,54 +210,44 @@ export function UserThreadsTab(props: {
 }) {
   const trpc = useTRPC();
   const query = useQuery(
-    trpc.users.threads.queryOptions({ username: props.username }),
+    trpc.users.threads.queryOptions(
+      { username: props.username },
+      { staleTime: 60_000 },
+    ),
   );
   const { actionError, buildActions } = useProfileCommentActions(props);
 
   return (
-    <>
-      {actionError !== null && (
-        <div className="hn-banner hn-banner-error" role="alert">
-          {actionError}
-        </div>
-      )}
-      <LoadingBlock values={{ threads: Loaded.fromQuery(query) }}>
-        {({ threads }) =>
-          threads.length === 0 ? (
-            <p className="hn-loading-box">No recent comment threads.</p>
-          ) : (
-            <ul className="hn-story-list">
-              {threads.map((entry) => (
-                <li key={entry.comment.id} className="hn-list-row">
-                  <div className="hn-story-meta">
-                    <Link
-                      to="/item/$id"
-                      params={{ id: String(entry.parentId) }}
-                    >
-                      parent
-                    </Link>
-                    <span aria-hidden="true">|</span>
-                    <Link
-                      to="/item/$id"
-                      params={{ id: String(entry.storyId) }}
-                      hash={`c-${String(entry.comment.id)}`}
-                    >
-                      on: {entry.storyTitle}
-                    </Link>
-                  </div>
-                  <CommentItem
-                    comment={entry.comment}
-                    rootId={entry.comment.id}
-                    prevSiblingId={null}
-                    nextSiblingId={null}
-                    actions={buildActions(entry.storyId)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </LoadingBlock>
-    </>
+    <ProfileTabListShell
+      actionError={actionError}
+      items={Loaded.fromQuery(query)}
+      emptyText="No recent comment threads."
+      renderItems={(threads) =>
+        threads.map((entry) => (
+          <li key={entry.comment.id} className="hn-list-row">
+            <div className="hn-story-meta">
+              <Link to="/item/$id" params={{ id: String(entry.parentId) }}>
+                parent
+              </Link>
+              <span aria-hidden="true">|</span>
+              <Link
+                to="/item/$id"
+                params={{ id: String(entry.storyId) }}
+                hash={`c-${String(entry.comment.id)}`}
+              >
+                on: {entry.storyTitle}
+              </Link>
+            </div>
+            <CommentItem
+              comment={entry.comment}
+              rootId={entry.comment.id}
+              prevSiblingId={null}
+              nextSiblingId={null}
+              actions={buildActions(entry.storyId)}
+            />
+          </li>
+        ))
+      }
+    />
   );
 }

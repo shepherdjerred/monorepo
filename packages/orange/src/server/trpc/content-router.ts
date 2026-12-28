@@ -195,12 +195,14 @@ export function createContentRouters(deps: HnTrpcDeps) {
         z.object({
           filter: ChronoFilterSchema,
           cursor: z.iso.date().nullish(),
+          timeZone: z.string().max(64).optional(),
         }),
       )
       .query(async ({ ctx, input }) => {
         const page = await loadChronoPage(deps.store, {
           filter: input.filter,
           beforeDay: input.cursor ?? null,
+          timeZone: input.timeZone,
         });
         const rows = page.days.flatMap((day) => day.stories);
         const overlay = await loadOverlay(

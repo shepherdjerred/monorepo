@@ -54,8 +54,8 @@ export function readerLinks(
     links.push({
       kind: "read",
       label: "read",
-      href: rewriteXUrl(url, "xcancel"),
-      title: "Read on xcancel.com without an account",
+      href: rewriteXUrl(url, "fxtwitter"),
+      title: "Read via fxtwitter.com",
     });
   }
   const abstract = find("arxiv_abs");

@@ -131,7 +131,11 @@ export function ReadingPrefsSection(props: {
           <label htmlFor="pref-x-links">X links open</label>
           <select
             id="pref-x-links"
-            value={prefs.xMirrorPreference}
+            value={
+              prefs.xMirrorPreference === "xcancel"
+                ? "fxtwitter"
+                : prefs.xMirrorPreference
+            }
             onChange={(e) => {
               onUpdatePrefs({
                 xMirrorPreference: XMirrorPreferenceSchema.parse(
@@ -141,8 +145,10 @@ export function ReadingPrefsSection(props: {
             }}
           >
             <option value="original">x.com</option>
-            <option value="xcancel">xcancel.com (no account needed)</option>
-            <option value="fxtwitter">fxtwitter.com</option>
+            <option value="fxtwitter">fxtwitter.com (clean preview)</option>
+            <option value="vxtwitter">
+              vxtwitter.com (alternative preview)
+            </option>
           </select>
         </div>
 
