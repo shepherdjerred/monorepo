@@ -296,3 +296,71 @@ export async function lastSuccessfulCommit(
   // last known-good base.
   return parsed.data.find((pipeline) => pipeline.status === "success")?.commit;
 }
+
+type BrowserLookup = (
+  repo: number,
+  branch: string,
+  before: number,
+) => Promise<string | undefined>;
+type Proof = { expires: number; result: ReturnType<BrowserLookup> };
+const MAX_PUSHES = 16;
+
+/** Woodpecker can request configuration twice for one push. Cleanup after
+ * the first request can supersede an image waiter whose browser commands
+ * the first lookup already proved. Keep that same comparison only for this
+ * push. Every request still passes the trusted push checks before lookup. */
+export function shareBrowserProof(
+  lookup: BrowserLookup,
+  now = () => performance.now(),
+) {
+  const entries = new Map<string, Proof>();
+  return async (
+    repo: number,
+    branch: string,
+    number: number,
+    consumer: { readonly commit: string; readonly created: number },
+  ) => {
+    const { commit, created } = consumer;
+    if (created < 1 || !/^[a-f\d]{40}$/u.test(commit))
+      return lookup(repo, branch, number);
+
+    const key = JSON.stringify([repo, branch, number, commit, created]);
+    const start = now();
+    const previous = entries.get(key);
+    const reuse = previous !== undefined && start < previous.expires;
+    const entry = reuse
+      ? previous
+      : {
+          expires: start + 20_000,
+          result: lookup(repo, branch, number),
+        };
+    if (!reuse) {
+      entries.delete(key);
+      if (entries.size >= MAX_PUSHES) {
+        const oldest = entries.keys().next();
+        if (oldest.done !== true) entries.delete(oldest.value);
+      }
+      entries.set(key, entry);
+    }
+
+    let base: string | undefined;
+    try {
+      base = await entry.result;
+      if (base !== undefined) {
+        process.stdout.write(
+          JSON.stringify({
+            component: "browser-proof",
+            repo,
+            number,
+            commit,
+            base,
+            reuse,
+          }) + "\n",
+        );
+      }
+      return base;
+    } finally {
+      if (base === undefined && entries.get(key) === entry) entries.delete(key);
+    }
+  };
+}

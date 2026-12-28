@@ -5,6 +5,7 @@ import {
   lastCommitWithSuccessfulWorkflows,
   lastPipelineWithSuccessfulWorkflows,
   lastSuccessfulCommit,
+  shareBrowserProof,
 } from "#src/woodpecker-api.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
 import { BROWSER_WORKFLOWS } from "#src/pipeline/lanes/playwright.ts";
@@ -117,6 +118,7 @@ describe("changed base injection", () => {
       fixture.repo.id,
       "main",
       main.number,
+      { commit: main.commit, created: main.created },
     );
     expect(compareChangedFiles).toHaveBeenCalledWith(
       "shepherdjerred/monorepo",
@@ -230,6 +232,66 @@ describe("browser verification on a prior push", () => {
   test("can use a browser-green push while publication is still running", async () => {
     await expect(proof({})).resolves.toBe(push.commit);
     await expect(proof({}, 18)).resolves.toBeUndefined();
+  });
+  test("repeated configuration keeps the first proof after image-waiter cleanup", async () => {
+    const consumer = { commit: "b".repeat(40), created: 123 };
+    let clock = 0;
+    let status = "running";
+    const read = vi.fn(() => proof({ status }));
+    const base = shareBrowserProof(read, () => clock);
+    const configure = () => base(7, "main", 19, consumer);
+    expect(await configure()).toBe(push.commit);
+    status = "killed";
+    clock = 1613;
+    expect(await configure()).toBe(push.commit);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(await base(8, "main", 19, consumer)).toBeUndefined();
+    expect(await base(7, "other", 19, consumer)).toBeUndefined();
+    expect(await base(7, "main", 20, consumer)).toBeUndefined();
+    expect(
+      await base(7, "main", 19, { ...consumer, created: 124 }),
+    ).toBeUndefined();
+    expect(
+      await base(7, "main", 19, { ...consumer, commit: "c".repeat(40) }),
+    ).toBeUndefined();
+    clock = 20_000;
+    expect(await configure()).toBeUndefined();
+    expect(read).toHaveBeenCalledTimes(7);
+  });
+
+  test("shares in-flight work but retains neither missing nor failed lookups", async () => {
+    const read = vi
+      .fn(() => proof({}))
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce(undefined);
+    const base = shareBrowserProof(read);
+    const configure = () =>
+      base(7, "main", 19, { commit: "b".repeat(40), created: 123 });
+    await expect(configure()).rejects.toThrow("unavailable");
+    expect(await configure()).toBeUndefined();
+    expect(await Promise.all([configure(), configure()])).toEqual([
+      push.commit,
+      push.commit,
+    ]);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  test("bounds retained pushes and requires a complete consumer identity", async () => {
+    const read = vi.fn(async () => push.commit);
+    const base = shareBrowserProof(read);
+    const consumer = { commit: "b".repeat(40), created: 123 };
+    for (let number = 19; number < 36; number++)
+      await base(7, "main", number, consumer);
+    await base(7, "main", 19, consumer);
+    expect(read).toHaveBeenCalledTimes(18);
+    for (const incomplete of [
+      { ...consumer, commit: "" },
+      { ...consumer, created: 0 },
+    ]) {
+      await base(7, "main", 19, incomplete);
+      await base(7, "main", 19, incomplete);
+    }
+    expect(read).toHaveBeenCalledTimes(22);
   });
   test.each([
     { event: "manual" },
