@@ -31,7 +31,32 @@ export function exportExternalAccountsDashboardJson(): string {
       title: "R2 estimated monthly cost",
       unit: "currencyUSD",
       targets: [
-        { query: "r2:estimated_monthly_cost_usd", legend: "R2 estimate" },
+        {
+          query: "object_storage:estimated_monthly_cost_usd",
+          legend: "Combined",
+        },
+        { query: "b2:estimated_monthly_cost_usd", legend: "Backblaze B2" },
+        { query: "r2:estimated_monthly_cost_usd", legend: "Cloudflare R2" },
+      ],
+    },
+    {
+      title: "Backblaze storage by bucket and version",
+      unit: "bytes",
+      targets: [
+        { query: "b2:storage_bytes", legend: "{{bucket}} {{version}}" },
+      ],
+    },
+    {
+      title: "Backblaze monthly storage cost by bucket",
+      unit: "currencyUSD",
+      targets: [
+        { query: "b2:bucket_estimated_monthly_cost_usd", legend: "{{bucket}}" },
+      ],
+    },
+    {
+      title: "Backblaze file versions by bucket",
+      targets: [
+        { query: "b2:file_versions", legend: "{{bucket}} {{version}}" },
       ],
     },
     {

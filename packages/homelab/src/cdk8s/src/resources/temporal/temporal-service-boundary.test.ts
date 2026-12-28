@@ -38,6 +38,7 @@ test("only the Temporal infra and repo workers get Agents access when enabled, a
       googleWebInsightsSecret: secret,
       bingWebmasterSecret: secret,
       cloudflareWebInsightsSecret: secret,
+      backblazeInventorySecret: secret,
       appleAscSecret: secret,
       stormDiscordSecret: secret,
       ciGithubSecret: secret,
@@ -193,6 +194,19 @@ test("only the Temporal infra and repo workers get Agents access when enabled, a
   );
 });
 
+const backblazeInventoryEnv = [
+  [
+    "BACKBLAZE_INVENTORY_KEY_ID",
+    "temporal-backblaze-inventory",
+    "B2_ACCESS_KEY_ID",
+  ],
+  [
+    "BACKBLAZE_INVENTORY_KEY",
+    "temporal-backblaze-inventory",
+    "B2_SECRET_ACCESS_KEY",
+  ],
+] as const;
+
 describe("Temporal internal service boundary", () => {
   test("keeps the home worker on TLS through its permitted HTTPS egress", () => {
     const synthesized = resources();
@@ -295,6 +309,7 @@ describe("Temporal internal service boundary", () => {
         "temporal-cloudflare-web-insights",
         "credential",
       ],
+      ...backblazeInventoryEnv,
       ["ASC_ISSUER_ID", "temporal-apple-asc", "issuer-id"],
       ["ASC_KEY_ID", "temporal-apple-asc", "key-id"],
       ["ASC_PRIVATE_KEY", "temporal-apple-asc", "credential"],

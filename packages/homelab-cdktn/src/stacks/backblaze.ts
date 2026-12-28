@@ -13,7 +13,7 @@ import { Item } from "#generated/providers/onepassword/item/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
-import { HOMELAB_VAULT_ID } from "#src/onepassword.ts";
+import { HOMELAB_VAULT_ID, onePasswordWrite } from "#src/onepassword.ts";
 
 // Account region is chosen when the Backblaze account is created.
 // us-west-004 is the region these buckets and the S3 endpoint assume.
@@ -117,6 +117,7 @@ export class BackblazeStack extends HomelabStack {
 
     const buckets = this.addBuckets();
     this.addKeys(buckets);
+    this.addInventoryKey(buckets);
 
     new TerraformOutput(this, "s3_endpoint", {
       description: "S3-compatible endpoint for the account region.",
@@ -188,6 +189,23 @@ export class BackblazeStack extends HomelabStack {
       postgres_wal: postgresWal,
       etcd_snapshots: etcdSnapshots,
     };
+  }
+
+  private addInventoryKey(buckets: Record<keyof typeof KEYS, Bucket>): void {
+    const key = new ApplicationKey(this, "inventory", {
+      keyName: "backblaze-inventory",
+      capabilities: ["listFiles"],
+      bucketIds: Object.values(buckets).map((bucket) => bucket.bucketId),
+    });
+    onePasswordWrite(this, "inventory_item", {
+      title: "backblaze-inventory",
+      category: "secure_note",
+      section: "credentials",
+      fields: {
+        B2_ACCESS_KEY_ID: key.applicationKeyId,
+        B2_SECRET_ACCESS_KEY: key.applicationKey,
+      },
+    });
   }
 
   private addKeys(buckets: Record<keyof typeof KEYS, Bucket>): void {

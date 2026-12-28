@@ -5,6 +5,7 @@ import { pqProbeActivities } from "./infra/pq-probe/activities.ts";
 import { siteHealthActivities } from "./infra/site-health/activities.ts";
 import { appleAscAuditActivities } from "./apple-asc-audit.ts";
 import { webInsightsActivities } from "./infra/web-insights/activities.ts";
+import { backblazeInventoryActivities } from "./infra/backblaze-inventory.ts";
 import { haActivities } from "./ha.ts";
 import { litterRobotMetricsActivities } from "./ha/litter-robot-metrics.ts";
 import { petCareAlertActivities } from "./pet-care-alerts.ts";
@@ -140,6 +141,7 @@ export const infraActivities = {
   ...siteHealthActivities,
   ...appleAscAuditActivities,
   ...webInsightsActivities,
+  ...backblazeInventoryActivities,
   ...homelabAuditActivities,
   ...homelabAuditCollectorActivities,
   ...zfsMaintenanceActivities,

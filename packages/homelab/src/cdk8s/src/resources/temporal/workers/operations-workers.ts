@@ -95,6 +95,7 @@ export type TemporalOperationsWorkerProps = {
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;
   cloudflareWebInsightsSecret: ISecret;
+  backblazeInventorySecret: ISecret;
   appleAscSecret: ISecret;
   stormDiscordSecret: ISecret;
   ciGithubSecret: ISecret;

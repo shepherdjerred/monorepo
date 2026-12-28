@@ -4,6 +4,7 @@ import * as pqKeyExchangeProbe from "#workflows/homelab/pq-key-exchange-probe.ts
 import * as siteHealthAuditWorkflow from "#workflows/homelab/site-health-audit.ts";
 import * as appleAscAuditWorkflow from "#workflows/apple/apple-asc-audit.ts";
 import * as webInsightsMonitorWorkflow from "#workflows/homelab/web-insights-monitor.ts";
+import * as backblazeInventoryWorkflow from "#workflows/homelab/backblaze-inventory.ts";
 import * as seaweedfsLifecycle from "#workflows/maintenance/seaweedfs-lifecycle.ts";
 import * as deliveryArtifactRetentionWorkflow from "#workflows/maintenance/delivery-artifact-retention.ts";
 import * as artifactsCleanupWorkflow from "#workflows/maintenance/artifacts-cleanup.ts";
@@ -25,6 +26,9 @@ export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
 export const cloudflareR2Usage = () =>
   webInsightsMonitorWorkflow.runCloudflareR2Usage();
+export const backblazeInventory = (
+  group: Parameters<typeof backblazeInventoryWorkflow.runBackblazeInventory>[0],
+) => backblazeInventoryWorkflow.runBackblazeInventory(group);
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
 export const scheduleReruns = scheduleRerunsWorkflow.runScheduleReruns;
 export const containerFaultWatch =

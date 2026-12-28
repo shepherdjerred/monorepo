@@ -118,12 +118,7 @@ import * as glitterAudit from "./glitter/glitter-context-audit.ts";
 import * as vulnScan from "./ci/main-vuln-scan.ts";
 import * as linkRotScan from "./link-rot-scan.ts";
 import * as scheduleRehearsal from "./schedule-rehearsal.ts";
-import {
-  runKometaWorkflow as runKometaWorkflowImplementation,
-  runBunCacheGcWorkflow as runBunCacheGcWorkflowImplementation,
-  runTrivyDbRefreshWorkflow as runTrivyDbRefreshWorkflowImplementation,
-  runTurboCacheCleanWorkflow as runTurboCacheCleanWorkflowImplementation,
-} from "./maintenance.ts";
+import * as legacyMaintenance from "./maintenance.ts";
 import * as freshRss from "./homelab/freshrss.ts";
 import * as feedsRefresh from "./homelab/feeds-refresh.ts";
 import * as orangeRankSnapshot from "./homelab/orange-rank-snapshot.ts";
@@ -154,7 +149,7 @@ export const workerDeploymentCanaryWorkflow = (
   return Promise.resolve();
 };
 export const fetchSkillCappedManifest = () => _fetchSkillCappedManifest();
-export const runKometaWorkflow = () => runKometaWorkflowImplementation();
+export const runKometaWorkflow = () => legacyMaintenance.runKometaWorkflow();
 export const runMainVulnScanWorkflow = vulnScan.runMainVulnScanWorkflow;
 export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
@@ -172,18 +167,21 @@ export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
 export const runWebInsightsMonitor = maintenanceWorkflows.webInsightsMonitor;
 export const runCloudflareR2Usage = () =>
   maintenanceWorkflows.cloudflareR2Usage();
+export const runBackblazeInventory = (
+  group: Parameters<typeof maintenanceWorkflows.backblazeInventory>[0],
+) => maintenanceWorkflows.backblazeInventory(group);
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runScheduleReruns = maintenanceWorkflows.scheduleReruns;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
 export const runScheduleRehearsalWorkflow =
   scheduleRehearsal.runScheduleRehearsalWorkflow;
 export const runBunCacheGcWorkflow = (): Promise<void> =>
-  runBunCacheGcWorkflowImplementation();
+  legacyMaintenance.runBunCacheGcWorkflow();
 export const runUvCachePruneWorkflow = maintenanceWorkflows.uvCachePrune;
 export const runTrivyDbRefreshWorkflow = (): Promise<void> =>
-  runTrivyDbRefreshWorkflowImplementation();
+  legacyMaintenance.runTrivyDbRefreshWorkflow();
 export const runTurboCacheCleanWorkflow = (): Promise<void> =>
-  runTurboCacheCleanWorkflowImplementation();
+  legacyMaintenance.runTurboCacheCleanWorkflow();
 export const runFreshRssSyncWorkflow = freshRss.runFreshRssSyncWorkflow;
 export const runFeedsRefreshWorkflow = feedsRefresh.runFeedsRefreshWorkflow;
 export const runOrangeRankSnapshotWorkflow =

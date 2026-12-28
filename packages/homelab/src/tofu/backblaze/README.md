@@ -9,6 +9,11 @@ Scoped keys are written into 1Password items in the homelab vault. The
 1Password provider uses the desktop app for the account named by `OP_ACCOUNT`.
 State and plans are encrypted with `TOFU_STATE_ENCRYPTION_PASSPHRASE`.
 
+The Temporal inventory worker uses the `backblaze-inventory` item, scoped to
+listing file versions in these backup buckets. It cannot download, upload, or
+delete backup data. Apply this stack and confirm 1Password has synchronized
+the item before releasing the worker that consumes it.
+
 A plan can run without the master key or desktop authentication through the
 read-only `tofu-reader` service account and `backblaze-plan.env`; see
 [Read-only plans of operator-only stacks](../README.md#read-only-plans-of-operator-only-stacks).

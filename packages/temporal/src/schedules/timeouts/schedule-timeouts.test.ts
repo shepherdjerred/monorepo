@@ -111,6 +111,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runSiteHealthAudit",
   "runWebInsightsMonitor",
   "runCloudflareR2Usage",
+  "runBackblazeInventory",
   "runDdnsSyncWorkflow",
   // One bounded internal maintenance Activity on the infra queue.
   "runAnalyticsMaintenanceWorkflow",
