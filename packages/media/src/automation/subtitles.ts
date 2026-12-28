@@ -1,18 +1,15 @@
 import nodePath from "node:path";
-import {
-  defaultIntent,
-  defaultScope,
-  assertDefaultEdition,
-} from "#shared/editions/scope.ts";
+import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { validatedSubtitleContent } from "./subtitles/validated-content.ts";
 import { lockSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
 import {
+  assetOrIntentsChanged,
   currentSubtitleWork,
-  scopedMovieJobPending,
   SubtitleWorkSchema,
 } from "./subtitles/authority.ts";
+import { hasUnsettledQuotaClaim } from "./subtitles/claims.ts";
 import type { SubtitleTarget } from "#domain/subtitle-quality.ts";
 import { z } from "zod";
 import { recordsOwned } from "#infrastructure/runtime/record-ownership.ts";
@@ -49,6 +46,7 @@ import { subtitleScoreReferenceV1 } from "#infrastructure/subtitle-maintenance/r
 import {
   subtitleSourceDecisionV1,
   recordSubtitleSourceRejectionV1,
+  recordPostClaimSubtitleRejection,
 } from "./subtitle-maintenance/source-policy.ts";
 import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
 
@@ -56,6 +54,16 @@ type Result = Awaited<ReturnType<MediaNetworkActivities["findMediaSubtitles"]>>;
 type SubtitleAsset = Awaited<ReturnType<typeof loadAsset>>;
 const blocked = (reason: string): Result => ({
   status: "blocked",
+  subtitleId: null,
+  reason,
+});
+const waiting = (reason: string): Result => ({
+  status: "waiting",
+  subtitleId: null,
+  reason,
+});
+const obsolete = (reason: string): Result => ({
+  status: "obsolete",
   subtitleId: null,
   reason,
 });
@@ -82,6 +90,15 @@ async function loadAsset(context: MediaAutomationContext, assetId: string) {
   return asset;
 }
 
+function recordRejection(
+  context: MediaAutomationContext,
+  input: Parameters<typeof recordPostClaimSubtitleRejection>[1],
+) {
+  return serializable(context.db, (tx) =>
+    recordPostClaimSubtitleRejection(tx, input),
+  );
+}
+
 async function persist(
   context: MediaAutomationContext,
   asset: SubtitleAsset,
@@ -96,12 +113,28 @@ async function persist(
   const { providerId, language } = selection;
   const query = searchInput(asset, selection);
   if (query === null) return blocked("source_identity_missing");
+  const reject = async (reason: string) => {
+    await recordRejection(context, {
+      asset,
+      providerId,
+      language,
+      operationId: selection.operationId,
+      reason,
+      scoreReferenceV1: query.scoreReferenceV1,
+      filename: source.filename,
+      description: source.description,
+      forced: source.forced,
+      hearingImpaired: source.hearingImpaired,
+    });
+    return waiting(reason);
+  };
   if (!subtitleMetadataMatches(selection, source, true))
-    return blocked("subtitle_target_metadata_unproven");
-  const simplified = ["zh-CN", "zh-Hans"].includes(language);
-  const validation = validateProviderSubtitle(source, simplified);
-  if (validation === null) return blocked("subtitle_content_requires_review");
-  const validated = validation;
+    return reject("subtitle_target_metadata_unproven");
+  const validated = validateProviderSubtitle(
+    source,
+    ["zh-CN", "zh-Hans"].includes(language),
+  );
+  if (validated === null) return reject("subtitle_content_requires_review");
   const evaluation = evaluateSubtitle({
     requestedLanguage: language,
     actualLanguage: source.actualLanguage,
@@ -115,15 +148,13 @@ async function persist(
     simplifiedOnlyCharacters: validated.simplifiedEvidence,
     minimumSimplifiedEvidence: 5,
   });
-  if (!evaluation.accepted) return blocked(evaluation.reasons.join(","));
+  if (!evaluation.accepted) return reject(evaluation.reasons.join(","));
   return await serializable(context.db, async (tx) => {
     const ids = asset.coverage.map((coverage) => coverage.mediaId).sort();
     await lockDefaultScopes(
       tx,
       ids.map((id) => defaultScope(id)),
-      {
-        createMissing: false,
-      },
+      { createMissing: false },
     );
     await lockEffectiveRequests(tx, ids);
     await lockSubtitlePolicies(tx);
@@ -136,11 +167,7 @@ async function persist(
         selection.upgradeV1,
       )
     )
-      return {
-        status: "obsolete",
-        subtitleId: null,
-        reason: "subtitle_target_changed",
-      };
+      return obsolete("subtitle_target_changed");
     const existing = findReusableSubtitleV1(
       work,
       selection,
@@ -164,42 +191,20 @@ async function persist(
         source,
         decision,
       });
-      return blocked(z.string().parse(decision.reason));
+      const rejectionReason = z.string().parse(decision.reason);
+      return decision.definitive
+        ? waiting(rejectionReason)
+        : blocked(rejectionReason);
     }
     const current = await tx.libraryAsset.findUniqueOrThrow({
       where: { id: asset.id },
       include: { coverage: { where: { current: true } } },
     });
-    if (
-      current.version !== asset.version ||
-      current.checksum !== asset.checksum ||
-      current.state !== "published" ||
-      current.edition !== "default" ||
-      current.coverage.length !== ids.length ||
-      current.coverage.some(
-        (coverage) =>
-          coverage.edition !== "default" || !ids.includes(coverage.mediaId),
-      )
-    )
-      return { status: "obsolete", subtitleId: null, reason: "asset_changed" };
     const intents = await tx.mediaIntent.findMany({
       where: { mediaId: { in: ids }, edition: "default" },
     });
-    const generations = Object.fromEntries(
-      asset.coverage.map((coverage) => [
-        coverage.mediaId,
-        defaultIntent(coverage.media.intents)?.generation,
-      ]),
-    );
-    if (
-      intents.length !== ids.length ||
-      intents.some(
-        (intent) =>
-          !intent.desiredPresence ||
-          intent.generation !== generations[intent.mediaId],
-      )
-    )
-      return { status: "obsolete", subtitleId: null, reason: "intent_changed" };
+    const changed = assetOrIntentsChanged(current, intents, asset, ids);
+    if (changed !== null) return obsolete(changed);
     const subtitle = await tx.subtitleAsset.create({
       data: {
         assetId: asset.id,
@@ -284,15 +289,6 @@ async function search(
   sources: Readonly<Record<string, Source>>,
 ): Promise<Result> {
   const { assrtLookupInvocation, ...selection } = input;
-  if (
-    selection.upgradeV1 === undefined &&
-    (await scopedMovieJobPending(context.db, asset, selection))
-  )
-    return {
-      status: "obsolete",
-      subtitleId: null,
-      reason: "subtitle_target_changed",
-    };
   const query = searchInput(asset, selection);
   return query === null
     ? blocked("source_identity_missing")
@@ -300,8 +296,19 @@ async function search(
         context,
         { ...query, assrtLookupInvocation },
         sources,
-        (source, providerId) =>
-          persist(context, asset, source, { ...selection, providerId }),
+        {
+          persist: (source, providerId) =>
+            persist(context, asset, source, { ...selection, providerId }),
+          onRejected: async (rejection) => {
+            await recordRejection(context, {
+              asset,
+              language: selection.language,
+              operationId: selection.operationId,
+              scoreReferenceV1: query.scoreReferenceV1,
+              ...rejection,
+            });
+          },
+        },
       );
 }
 
@@ -335,11 +342,7 @@ export function createSubtitleActivities(
         asset.state !== "published" ||
         asset.coverage.length === 0
       )
-        return {
-          status: "obsolete",
-          subtitleId: null,
-          reason: "asset_not_current",
-        };
+        return obsolete("asset_not_current");
       SubtitleWorkSchema.parse(input);
       const target: SubtitleTarget = {
         language: input.language,
@@ -357,11 +360,7 @@ export function createSubtitleActivities(
           input.upgradeV1,
         )
       )
-        return {
-          status: "obsolete",
-          subtitleId: null,
-          reason: "subtitle_target_changed",
-        };
+        return obsolete("subtitle_target_changed");
       const operation = await context.db.operation.findUniqueOrThrow({
         where: { id: input.operationId },
       });
@@ -369,9 +368,11 @@ export function createSubtitleActivities(
       const accepted = findReusableSubtitleV1(work, target, input.upgradeV1);
       if (accepted !== undefined)
         return { status: "found", subtitleId: accepted.id, reason: null };
-      return z
-        .object({ subtitleDownload: z.unknown() })
-        .safeParse(operation.result).success
+      return (await hasUnsettledQuotaClaim(
+        context.db,
+        operation,
+        target.language,
+      ))
         ? blocked("subtitle_download_outcome_unknown")
         : await search(
             context,

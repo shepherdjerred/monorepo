@@ -20,7 +20,11 @@ import {
   importPlexHistoricalViews,
   listPlexHistoricalViews,
 } from "./plex-history.ts";
-import type { PlexPlaybackSession } from "#integrations/plex-playback.ts";
+import {
+  PlexPlaybackClient,
+  type PlexPlaybackPoll,
+  type PlexPlaybackSession,
+} from "#integrations/plex-playback.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
 
 let postgres: Awaited<ReturnType<typeof startMediaTestPostgres>>;
@@ -997,5 +1001,229 @@ describe("playback evidence that holds expiry", () => {
       { ratingKey: "other" },
       { ratingKey: "live", state: "playing" },
     ]);
+  });
+});
+
+describe("per-session resilient Plex parsing (AI-2302)", () => {
+  it("records valid sessions when another session in the same Plex poll is malformed and preserves the hold", async () => {
+    const f = await liveFixture();
+    const validRaw = {
+      ratingKey: "live",
+      sessionKey: "7",
+      title: "Live title",
+      type: "movie",
+      duration: 1_000_000,
+      viewOffset: 60_000,
+      User: { id: "123" },
+      Player: {
+        machineIdentifier: "player",
+        platform: "tvOS",
+        state: "playing",
+      },
+      Session: { id: "valid-plex-session" },
+      Media: [{ videoDecision: "directplay", audioDecision: "directplay" }],
+    };
+    const badRaw = { ...validRaw, User: undefined };
+    let viewOffset = 60_000;
+    const plexClient = new PlexPlaybackClient(
+      {
+        baseUrl: "https://plex.example",
+        token: "test-only",
+        clientIdentifier: "test",
+      },
+      async () =>
+        Response.json({
+          MediaContainer: {
+            size: 2,
+            Metadata: [{ ...validRaw, viewOffset }, badRaw],
+          },
+        }),
+    );
+    const run = () => {
+      f.time.now = new Date(f.time.now.getTime() + 60_000);
+      return new PrismaPlaybackCollector(
+        f.db,
+        plexClient,
+        f.server,
+        () => f.time.now,
+      ).reconcile();
+    };
+    expect(await run()).toEqual({
+      observed: 2,
+      completed: 0,
+      rejections: ["unparseable"],
+    });
+    viewOffset = 120_000;
+    expect(await run()).toEqual({
+      observed: 2,
+      completed: 0,
+      rejections: ["unparseable"],
+    });
+    expect(await recorded(f)).toMatchObject([
+      {
+        ratingKey: "live",
+        state: "playing",
+        watchedMs: 60_000,
+        maxProgressMs: 120_000,
+      },
+    ]);
+    expect(
+      await f.db.playbackCollector.findUniqueOrThrow({
+        where: { serverMachineId: f.server },
+      }),
+    ).toMatchObject({
+      rejectedAt: f.time.now,
+      resumedAt: f.time.now,
+      rejectedSessions: 2,
+    });
+    const resetEvent = await f.db.applicationEvent.findFirstOrThrow({
+      where: {
+        kind: "playback_hold_reset",
+        payload: { path: ["serverMachineId"], equals: f.server },
+      },
+    });
+    expect(resetEvent.payload).toMatchObject({
+      serverMachineId: f.server,
+      reason: "unparseable",
+    });
+  });
+});
+
+async function bindLiveMovie(f: LiveFixture, ratingKey: string) {
+  const tmdbId = 500_000 + Math.floor(Math.random() * 400_000);
+  const media = await f.db.mediaItem.create({
+    data: { kind: "movie", title: "Live title", tmdbId },
+  });
+  await f.db.plexBinding.create({
+    data: {
+      mediaId: media.id,
+      serverMachineId: f.server,
+      sectionKey: "movies",
+      ratingKey,
+      filePath: `/movies/${ratingKey}.mkv`,
+    },
+  });
+  return { media, tmdbId };
+}
+
+function pollResult(f: LiveFixture, result: PlexPlaybackPoll) {
+  f.time.now = new Date(f.time.now.getTime() + 60_000);
+  return new PrismaPlaybackCollector(
+    f.db,
+    { sessions: () => Promise.resolve(result) },
+    f.server,
+    () => f.time.now,
+  ).reconcile();
+}
+
+async function expectSingleCompletion(f: LiveFixture, tmdbId: number) {
+  const summary = await f.db.userWatchSummary.findUniqueOrThrow({
+    where: {
+      userId_kind_tmdbId: { userId: f.member.id, kind: "movie", tmdbId },
+    },
+  });
+  expect(summary.watchCount).toBe(1);
+  const stats = await f.service.statistics(f.member, {
+    limit: 50,
+    source: "plex",
+  });
+  expect(stats.completedPlays).toBe(1);
+  return stats;
+}
+
+describe("resumed viewing coalescing (AI-2303)", () => {
+  it("coalesces a same-player viewing dropped before 85% into one session and counts one watch", async () => {
+    const f = await liveFixture();
+    const { tmdbId } = await bindLiveMovie(f, "live");
+    const first = { ...liveSession(), durationMs: 1_000_000 };
+    await poll(f, [{ ...first, progressMs: 300_000 }]);
+    await poll(f, [{ ...first, progressMs: 360_000 }]);
+    await poll(f, [{ ...first, progressMs: 420_000 }]);
+    // Plex drops the session for one poll before completion.
+    await poll(f, []);
+    // Same player resumes 2 minutes later with a new Plex session id.
+    const resumed = { ...first, sessionId: "resumed-plex-session" };
+    await poll(f, [{ ...resumed, progressMs: 480_000 }]);
+    await poll(f, [{ ...resumed, progressMs: 860_000 }]);
+    await poll(f, [{ ...resumed, progressMs: 920_000 }]);
+    await poll(f, []);
+
+    const rows = await recorded(f);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      state: "stopped",
+      reportingCompleted: true,
+      maxProgressMs: 920_000,
+    });
+    const stats = await expectSingleCompletion(f, tmdbId);
+    expect(stats).toMatchObject({ plays: 1, completedPlays: 1 });
+  });
+
+  it("counts completion once when a session drops after 85% and resumes shortly after", async () => {
+    const f = await liveFixture();
+    const { tmdbId } = await bindLiveMovie(f, "live");
+    const first = { ...liveSession(), durationMs: 1_000_000 };
+    await poll(f, [{ ...first, progressMs: 740_000 }]);
+    await poll(f, [{ ...first, progressMs: 800_000 }]);
+    await poll(f, [{ ...first, progressMs: 860_000 }]);
+    // Dropped after 85%: first session closes and syncs watchCount = 1.
+    await poll(f, []);
+    // Resumes 2 minutes later to finish the credits.
+    await poll(f, [{ ...first, progressMs: 900_000 }]);
+    await poll(f, [{ ...first, progressMs: 960_000 }]);
+    await poll(f, [{ ...first, progressMs: 990_000, state: "stopped" }]);
+
+    await expectSingleCompletion(f, tmdbId);
+  });
+
+  it("counts completion once when the player switches repeatedly after 85%, while counting a fresh rewatch from 0%", async () => {
+    const f = await liveFixture();
+    const { tmdbId } = await bindLiveMovie(f, "live");
+    const tv = { ...liveSession(), durationMs: 1_000_000, playerId: "tv" };
+    const phone = { ...tv, playerId: "phone" };
+
+    await poll(f, [{ ...tv, progressMs: 740_000 }]);
+    await poll(f, [{ ...tv, progressMs: 800_000 }]);
+    await poll(f, [{ ...tv, progressMs: 860_000 }]);
+    // Player switches back and forth past 85% on consecutive polls.
+    expect(await poll(f, [{ ...phone, progressMs: 890_000 }])).toMatchObject(
+      HELD,
+    );
+    expect(await poll(f, [{ ...tv, progressMs: 920_000 }])).toMatchObject(HELD);
+    await poll(f, [{ ...tv, progressMs: 980_000 }]);
+    await poll(f, [{ ...tv, progressMs: 995_000, state: "stopped" }]);
+
+    const afterFirst = await f.db.userWatchSummary.findUniqueOrThrow({
+      where: {
+        userId_kind_tmdbId: { userId: f.member.id, kind: "movie", tmdbId },
+      },
+    });
+    expect(afterFirst.watchCount).toBe(1);
+    const firstStats = await f.service.statistics(f.member, {
+      limit: 50,
+      source: "plex",
+    });
+    expect(firstStats.completedPlays).toBe(1);
+
+    // Genuine rewatch starting at 0% shortly after still counts as a 2nd watch.
+    const rewatch = { ...tv, sessionId: "rewatch-session" };
+    for (let progressMs = 0; progressMs <= 900_000; progressMs += 60_000) {
+      await pollResult(f, {
+        sessions: [{ ...rewatch, progressMs }],
+        rejectedSessions: 0,
+      });
+    }
+    await poll(f, []);
+    const afterRewatch = await f.db.userWatchSummary.findUniqueOrThrow({
+      where: {
+        userId_kind_tmdbId: { userId: f.member.id, kind: "movie", tmdbId },
+      },
+    });
+    expect(afterRewatch.watchCount).toBe(2);
+    const rewatchStats = await f.service.statistics(f.member, {
+      limit: 50,
+      source: "plex",
+    });
+    expect(rewatchStats.completedPlays).toBe(2);
   });
 });

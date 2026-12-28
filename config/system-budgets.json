@@ -494,16 +494,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 149984,
-        "modules": 1114,
-        "transitivePairs": 64887,
-        "edgesPerModule": 5,
-        "exports": 3558,
+        "sourceLines": 152833,
+        "modules": 1113,
+        "transitivePairs": 65543,
+        "edgesPerModule": 5.02,
+        "exports": 3606,
         "entryPoints": 18,
         "versionedIds": 310,
         "workspaceDeps": 9
       },
-      "reason": "The temporary handover from Sonarr and Radarr adds its own modules and one worker facet, deleted when the old apps are retired (AI-605). Stuck-request notices and the daily link check add one more facet. The owner-review count reads the job kinds and reasons from the modules that own them."
+      "reason": "Requirements: AI-2406 (asset-supersede subtitle op closing, separated provider account-quota vs daily-limit admission, post-claim rejection settlement, Zimuku pacing, and ProviderLease cold-start login / sweep deferral), AI-2302/AI-2303/AI-2304 (per-session Plex playback parsing, resumed viewing coalescing, and lost-interest hold metrics), and AI-2015 / system_intervention storm (all-automatic-op review gating, 5-min burst coalescing, 6h email cooldown, external channel gating, onUnavailable reasons, and HTTP 429 retry). Existing modules reused throughout (automation/subtitles/*, automation/providers.ts, automation/reconciliation/feeds.ts, automation/notifications/*, domain/household/playback.ts, infrastructure/playback/collector.ts, infrastructure/metrics.ts); only infrastructure/playback/collector-store.ts was split from collector.ts to stay under the 400-line cap-ratchet limit without creating a second playback subsystem. Deleted in exchange: retired all 4 dead v4 movie-edition workflow kinds (retain_movie_edition_v4, restore_movie_edition_v4, observe_movie_plex_hint_v4, acquire_movie_subtitles_v4) from automation/store.ts, deleted scopedMovieJobPending/movieSubtitlePrefix and acquire_movie_subtitles_v4 branches across 6 subtitle modules, and deleted unused extendKeep from domain/retention.ts (net module count drops to 1113 from 1114)."
     },
     "packages/merge": {
       "mode": "growing",

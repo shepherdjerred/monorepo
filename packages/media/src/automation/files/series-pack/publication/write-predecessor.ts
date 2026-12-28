@@ -4,6 +4,7 @@ import type { PublicationContext } from "#automation/publication-proof/invocatio
 import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
 import { publicationSubtitleSnapshot } from "#infrastructure/publication-proof/snapshots.ts";
 import { storedFilePath } from "#automation/files/paths/locations.ts";
+import { closeAssetSubtitleOperations } from "#automation/subtitles/claims.ts";
 import { seriesPackWriteSnapshotV1 } from "./write-snapshots.ts";
 
 /** Full before-inventory equality is checked by SQL052 before the first mutation. */
@@ -47,6 +48,7 @@ export async function writeSeriesPackPredecessorV1(
       version: { increment: 1 },
     },
   });
+  await closeAssetSubtitleOperations(tx, before.id, "asset_superseded");
   const changedSubtitles: ReturnType<typeof publicationSubtitleSnapshot>[] = [];
   for (const subtitle of before.subtitles.filter(
     (row) => row.state === "installed",

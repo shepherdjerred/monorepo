@@ -79,11 +79,11 @@ function titleMatches(value: string, reference: SubtitleScoreReferenceV1) {
  * Challenge pages stay an explicit interaction requirement. */
 export class Subf2mProvider {
   constructor(private readonly transport: FetchTransport = fetch) {}
-  private async read(url: URL, signal?: AbortSignal, consumesQuota = false) {
+  private async read(url: URL, signal?: AbortSignal) {
     try {
       return await request(this.transport, "subf2m", url, {
         method: "GET",
-        mutation: consumesQuota,
+        mutation: false,
         headers: {
           "User-Agent": "Media subtitle maintenance",
           Accept: "text/html,application/zip",
@@ -164,7 +164,7 @@ export class Subf2mProvider {
     signal?.throwIfAborted();
     await beforeDownload();
     return boundedBytes(
-      await this.read(archive, signal, true),
+      await this.read(archive, signal),
       8 * 1024 * 1024,
       "subf2m",
     );

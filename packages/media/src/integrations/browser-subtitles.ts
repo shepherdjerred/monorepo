@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { load } from "cheerio";
 import { z } from "zod";
 import {
@@ -25,6 +26,9 @@ export type SubtitlePageCandidate = {
   simplifiedLabel: boolean;
 };
 
+const signalInit = (signal?: AbortSignal): RequestInit =>
+  signal === undefined ? {} : { signal };
+
 export class SubhdProvider {
   constructor(private readonly transport: FetchTransport = fetch) {}
 
@@ -41,7 +45,7 @@ export class SubhdProvider {
       this.transport,
       "subhd",
       url,
-      signal === undefined ? {} : { signal },
+      signalInit(signal),
     );
     return parseSubhdSearch(
       new TextDecoder().decode(
@@ -55,16 +59,13 @@ export class SubhdProvider {
     signal?: AbortSignal,
   ): Promise<Uint8Array<ArrayBuffer>> {
     const approved = allowedSubtitleUrl(url, ["dl.subhd.me"]);
-    return await boundedBytes(
-      await request(
-        this.transport,
-        "subhd",
-        approved,
-        signal === undefined ? {} : { signal },
-      ),
-      32 * 1024 * 1024,
+    const response = await request(
+      this.transport,
       "subhd",
+      approved,
+      signalInit(signal),
     );
+    return await boundedBytes(response, 32 * 1024 * 1024, "subhd");
   }
 }
 
@@ -265,9 +266,22 @@ export class SubtitleBrowser {
   }
 }
 
+const ZIMUKU_HOSTS = [
+  "srtku.com",
+  "www.srtku.com",
+  "dl.srtku.com",
+  "zimuku.org",
+  "dl.zimuku.org",
+] as const;
+const defaultZimukuPaceMs = () => 2000 + Math.floor(Math.random() * 1001);
+
 export class ZimukuProvider {
   private readonly baseUrl = "https://srtku.com";
-  constructor(private readonly transport: FetchTransport = fetch) {}
+  private lastRequestAtMs: number | null = null;
+  constructor(
+    private readonly transport: FetchTransport = fetch,
+    private readonly paceMs: () => number = defaultZimukuPaceMs,
+  ) {}
 
   async search(
     query: string,
@@ -345,27 +359,39 @@ export class ZimukuProvider {
     const final = second("a[rel='nofollow']").attr("href");
     if (final === undefined)
       throw new IntegrationError("zimuku", "invalid-response");
-    const approved = allowedSubtitleUrl(new URL(final, this.baseUrl).href, [
-      "srtku.com",
-      "www.srtku.com",
-      "dl.srtku.com",
-      "zimuku.org",
-      "dl.zimuku.org",
-    ]);
-    const response = await request(this.transport, "zimuku", approved, {
+    const approved = allowedSubtitleUrl(
+      new URL(final, this.baseUrl).href,
+      ZIMUKU_HOSTS,
+    );
+    const response = await this.pacedRequest(approved, {
       headers: { Referer: sameOriginUrl(pageUrl, this.baseUrl).href },
-      ...(signal === undefined ? {} : { signal }),
+      ...signalInit(signal),
     });
     return await boundedBytes(response, 32 * 1024 * 1024, "zimuku");
   }
 
+  private async pacedRequest(url: URL, init: RequestInit): Promise<Response> {
+    const waitMs =
+      this.lastRequestAtMs === null
+        ? 0
+        : Math.ceil(this.lastRequestAtMs + this.paceMs() - performance.now());
+    if (waitMs > 0)
+      await delay(
+        waitMs,
+        undefined,
+        init.signal == null ? {} : { signal: init.signal },
+      ).catch(() => {
+        throw new IntegrationError("zimuku", "unavailable");
+      });
+    try {
+      return await request(this.transport, "zimuku", url, init);
+    } finally {
+      this.lastRequestAtMs = performance.now();
+    }
+  }
+
   private async html(url: URL, signal?: AbortSignal): Promise<string> {
-    const response = await request(
-      this.transport,
-      "zimuku",
-      url,
-      signal === undefined ? {} : { signal },
-    );
+    const response = await this.pacedRequest(url, signalInit(signal));
     const text = new TextDecoder().decode(
       await boundedBytes(response, 2 * 1024 * 1024, "zimuku"),
     );

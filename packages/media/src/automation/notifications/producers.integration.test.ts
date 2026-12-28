@@ -28,8 +28,13 @@ test("actual committed import Retry publishes once using adopted authority witho
         rules: QualityRulesSchema.parse(f.profile.rules),
       },
     });
-    await db.notificationPreference.create({
-      data: { userId: f.user.id, emailEnabled: true },
+    await db.mediaUser.update({
+      where: { id: f.user.id },
+      data: {
+        email: "retry-import@producer.fixture",
+        emailVerifiedAt: new Date(),
+        notificationPreference: { create: { emailEnabled: true } },
+      },
     });
     const acquired = await f.acquisition();
     await db.operation.update({
@@ -124,8 +129,13 @@ test("actual committed import Retry publishes once using adopted authority witho
 
 test("completed removal delivery is opt-in while per-item history remains idempotent", async () => {
   const data = await fixture();
-  await database().notificationPreference.create({
-    data: { userId: data.user.id, emailEnabled: true },
+  await database().mediaUser.update({
+    where: { id: data.user.id },
+    data: {
+      email: "removal@producer.fixture",
+      emailVerifiedAt: new Date(),
+      notificationPreference: { create: { emailEnabled: true } },
+    },
   });
   const input = {
     key: `quarantine:${data.media.id}`,
@@ -267,6 +277,8 @@ async function retentionCheck() {
       plexAccountId: crypto.randomUUID(),
       displayName: "Owner",
       role: "owner",
+      email: "retention-owner@producer.fixture",
+      emailVerifiedAt: new Date(),
       notificationPreference: { create: { emailEnabled: true } },
     },
   });

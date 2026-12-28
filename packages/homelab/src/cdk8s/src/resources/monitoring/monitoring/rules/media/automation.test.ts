@@ -91,6 +91,73 @@ test("reconciliation alerts collapse pod rollouts to namespace", async () => {
   });
 });
 
+test("lost-interest hold alert fires past 14 days, collapses rollouts, and stays quiet for normal holds", async () => {
+  const expression = requireMediaExpression(
+    "MediaPlaybackLostInterestHoldStuck",
+  );
+  expect(expression).toContain("media_playback_lost_interest_hold_seconds");
+  const fourteenDays = 14 * 86_400;
+  const fifteenDays = 15 * 86_400;
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        name: "no active hold stays silent",
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'media_playback_lost_interest_hold_seconds{namespace="media",pod="media-api"}',
+            values: "0+0x20",
+          },
+        ],
+        promql_expr_test: [
+          { expr: expression, eval_time: "20m", exp_samples: [] },
+        ],
+      },
+      {
+        name: "14-day boundary does not fire",
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'media_playback_lost_interest_hold_seconds{namespace="media",pod="media-api"}',
+            values: `${String(fourteenDays)}+0x20`,
+          },
+        ],
+        promql_expr_test: [
+          { expr: expression, eval_time: "20m", exp_samples: [] },
+        ],
+      },
+      {
+        name: "15-day hold across two rollout pods collapses to one namespace series",
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'media_playback_lost_interest_hold_seconds{namespace="media",pod="media-api-old"}',
+            values: `${String(fifteenDays)}+0x20`,
+          },
+          {
+            series:
+              'media_playback_lost_interest_hold_seconds{namespace="media",pod="media-api-new"}',
+            values: `${String(fifteenDays)}+0x20`,
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr: expression,
+            eval_time: "20m",
+            exp_samples: [
+              { labels: '{namespace="media"}', value: fifteenDays },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+});
+
 function pageRequests(method: string, outcome: string): string {
   return `media_http_requests_total{namespace="media",pod="media-api",method="${method}",route="/api/v1/requests",outcome="${outcome}"}`;
 }

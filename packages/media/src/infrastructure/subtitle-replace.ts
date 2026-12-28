@@ -2,6 +2,7 @@ import type { MediaActor } from "#application/auth.ts";
 import { MediaError, requireOwner } from "#application/errors.ts";
 import { queueOperation } from "#automation/store.ts";
 import { currentSubtitleWork } from "#automation/subtitles/authority.ts";
+import { clearWedgedSubtitleOperations } from "#automation/subtitles/claims.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import {
@@ -110,6 +111,7 @@ export async function replaceMediaSubtitle(
       },
       data: { state: "replaced", version: { increment: 1 } },
     });
+    await clearWedgedSubtitleOperations(tx, assetId, input.language);
 
     const work = await currentSubtitleWork(tx, assetId);
     const payload = replacementPayload(assetId, work.authority, input);

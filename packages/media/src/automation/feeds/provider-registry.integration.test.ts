@@ -51,7 +51,7 @@ function recent(registry: DatabaseProviderRegistry) {
   });
 }
 
-test("default pacing defers after login and reuses only the token across fresh leases", async () => {
+test("cold-start login does not self-throttle the first request and reuses the token across fresh leases", async () => {
   const { db } = await fixture();
   const calls: string[] = [];
   const owners: string[] = [];
@@ -66,23 +66,18 @@ test("default pacing defers after login and reuses only the token across fresh l
       ? Response.json({ token: "synthetic-session" })
       : Response.json({ data: [] });
   });
-  await expect(recent(registry)).rejects.toMatchObject({
-    kind: "rate-limited",
-    retryAfterSeconds: 30,
-  });
-  expect(calls).toEqual(["/api/v1/jackett/auth"]);
-  const deferred = await db.providerLease.findUniqueOrThrow({
-    where: { providerId: "privatehd" },
-  });
-  expect(deferred.ownerId).toBeNull();
-  expect(deferred.leaseUntil).toBeNull();
-  expect(deferred.nextAllowedAt.getTime()).toBeGreaterThan(Date.now());
-  await elapsed();
   await expect(recent(registry)).resolves.toEqual({
     candidates: [],
     scanned: 0,
     nextPage: null,
   });
+  expect(calls).toEqual(["/api/v1/jackett/auth", "/api/v1/jackett/torrents"]);
+  const released = await db.providerLease.findUniqueOrThrow({
+    where: { providerId: "privatehd" },
+  });
+  expect(released.ownerId).toBeNull();
+  expect(released.leaseUntil).toBeNull();
+  expect(released.nextAllowedAt.getTime()).toBeGreaterThan(Date.now());
   await elapsed();
   await recent(registry);
   expect(calls).toEqual([
@@ -90,13 +85,13 @@ test("default pacing defers after login and reuses only the token across fresh l
     "/api/v1/jackett/torrents",
     "/api/v1/jackett/torrents",
   ]);
-  expect(new Set(owners).size).toBe(3);
+  expect(new Set(owners).size).toBe(2);
   expect(
     await db.mediaProvider.findUniqueOrThrow({ where: { id: "privatehd" } }),
   ).toMatchObject({ lastError: null });
 });
 
-test("credential rotation and rejected tokens require a new paced login", async () => {
+test("credential rotation and rejected tokens require a new login without self-throttling", async () => {
   const { db, credential } = await fixture();
   let logins = 0;
   let rejectToken = false;
@@ -115,33 +110,21 @@ test("credential rotation and rejected tokens require a new paced login", async 
         : Response.json({ data: [] }),
     );
   });
-  await expect(recent(registry)).rejects.toMatchObject({
-    kind: "rate-limited",
-  });
-  await elapsed();
   await recent(registry);
   await db.credential.update({
     where: { id: credential.id },
     data: { ciphertext: authentication("rotated") },
   });
   await elapsed();
-  await expect(recent(registry)).rejects.toMatchObject({
-    kind: "rate-limited",
-  });
-  expect(logins).toBe(2);
-  await elapsed();
   rejectToken = true;
   await expect(recent(registry)).rejects.toMatchObject({
     kind: "authentication",
   });
+  expect(logins).toBe(2);
   await elapsed();
   rejectToken = false;
-  await expect(recent(registry)).rejects.toMatchObject({
-    kind: "rate-limited",
-  });
-  expect(logins).toBe(3);
-  await elapsed();
   await recent(registry);
+  expect(logins).toBe(3);
   expect(tokens).toEqual([
     "Bearer synthetic-1",
     "Bearer synthetic-2",
@@ -175,10 +158,12 @@ test.each([
         (error: unknown) => error,
       );
     };
-    await expect(recent(registry)).rejects.toMatchObject({
-      kind: "rate-limited",
+    await expect(recent(registry)).resolves.toEqual({
+      candidates: [],
+      scanned: 0,
+      nextPage: null,
     });
-    expect(await failure()).toBeNull();
+    expect(logins).toBe(1);
     refused = true;
     expect(await failure()).toMatchObject(
       admission === undefined ? { kind: "authentication" } : { admission },
@@ -186,9 +171,7 @@ test.each([
     expect(
       await db.mediaProvider.findUniqueOrThrow({ where: { id: "privatehd" } }),
     ).toMatchObject({ lastError });
-    // The next call signs in again. If that session is refused too, it is real.
-    await failure();
-    expect(logins).toBe(2);
+    // The next call signs in again and immediately hits the endpoint; if refused again, it is real.
     expect(await failure()).toMatchObject({ kind: "authentication" });
     expect(logins).toBe(2);
   },

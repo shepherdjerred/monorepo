@@ -1,24 +1,42 @@
 import type { Database } from "#infrastructure/database.ts";
 import type {
-  PlexPlaybackClient,
+  PlexPlaybackPoll,
   PlexPlaybackSession,
 } from "#integrations/plex-playback.ts";
 import {
   MINIMUM_PLAY_MS,
   playbackAdvance,
-  playbackCollectionInterrupted,
   playbackCompleted,
+  playbackHoldResetReason,
   playbackIdentityUse,
   type PlaybackRejection,
 } from "#domain/household/playback.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { syncCompletedPlaybackSummary } from "#infrastructure/watch-history/live-sync.ts";
+import {
+  findResumableSession,
+  hasPriorCompletedViewing,
+  recordHoldReset,
+} from "./collector-store.ts";
+
+type PlaybackSessionClient = {
+  sessions: (
+    signal?: AbortSignal,
+  ) => Promise<PlexPlaybackSession[] | PlexPlaybackPoll>;
+};
+
+type ObserveContext = {
+  serverMachineId: string;
+  userId: string | null;
+  now: Date;
+  uniqueIds: ReadonlySet<string>;
+};
 
 /** Whole-server observation, with a separate owner-scoped Plex token and model. */
 export class PrismaPlaybackCollector {
   constructor(
     private readonly database: Database,
-    private readonly client: Pick<PlexPlaybackClient, "sessions">,
+    private readonly client: PlaybackSessionClient,
     private readonly serverMachineId: string,
     private readonly clock = () => new Date(),
   ) {}
@@ -27,97 +45,21 @@ export class PrismaPlaybackCollector {
     // Order samples by request start. A late empty response must not close
     // sessions seen by a newer poll or cross the sealed history boundary.
     const now = this.clock();
-    const sessions = await this.client.sessions(signal);
+    const poll = await this.client.sessions(signal);
+    const sessions = Array.isArray(poll) ? poll : poll.sessions;
+    const unparseable = Array.isArray(poll) ? 0 : poll.rejectedSessions;
     // A failed or incomplete Plex response never finalizes prior sessions.
     const { unique, duplicates } = separateDuplicates(sessions);
     return this.database.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`media-playback:${this.serverMachineId}`}))`;
-        const checkpoint = await tx.playbackCollector.findUnique({
-          where: { serverMachineId: this.serverMachineId },
-        });
-        if (
-          checkpoint?.collectionStartedAt == null ||
-          now < checkpoint.collectionStartedAt
-        )
-          return { observed: 0, completed: 0, rejections: [] };
-        if (checkpoint.observedAt !== null && checkpoint.observedAt >= now)
-          return {
-            observed: sessions.length,
-            completed: 0,
-            rejections: [],
-          };
-        const mappings = await tx.plexIdentityMapping.findMany({
-          where: {
-            serverMachineId: this.serverMachineId,
-            verifiedAt: { not: null },
-          },
-          select: { serverAccountId: true, userId: true },
-        });
-        const userIds = new Map(
-          mappings.flatMap((mapping) =>
-            mapping.serverAccountId === null
-              ? []
-              : [[mapping.serverAccountId, mapping.userId] as const],
-          ),
-        );
-        const active = await tx.playbackSession.findMany({
-          where: {
-            serverMachineId: this.serverMachineId,
-            state: { not: "stopped" },
-            source: "plex",
-          },
-          select: {
-            id: true,
-            lastSeenAt: true,
-            ratingKey: true,
-            userId: true,
-            reportingCompleted: true,
-          },
-          take: 1001,
-        });
-        if (active.length > 1000)
-          throw new Error(
-            "Active playback reconciliation exceeds its bounded page",
-          );
-        const observed = new Set<string>();
-        const rejections: PlaybackRejection[] = duplicates.map(
-          () => "duplicate",
-        );
-        let completed = 0;
-        for (const session of unique) {
-          const result = await observeSession(tx, session, {
-            serverMachineId: this.serverMachineId,
-            userId: userIds.get(session.serverAccountId) ?? null,
-            now,
-          });
-          observed.add(result.id);
-          if (result.completed) completed++;
-          if (result.changed) rejections.push("viewer_or_player_changed");
-        }
-        const unobserved = active.filter((row) => !observed.has(row.id));
-        await closeUnobserved(tx, this.serverMachineId, unobserved);
-        completed += unobserved.length;
-        const interrupted = playbackCollectionInterrupted(
-          {
-            ...checkpoint,
-            collectionStartedAt: checkpoint.collectionStartedAt,
-          },
-          rejections.length > 0,
+      (tx) =>
+        reconcileTransaction(tx, {
+          serverMachineId: this.serverMachineId,
+          unique,
+          duplicates,
+          unparseable,
+          observedTotal: sessions.length + unparseable,
           now,
-        );
-        await tx.playbackCollector.update({
-          where: { serverMachineId: this.serverMachineId },
-          data: {
-            observedAt: now,
-            ...(rejections.length > 0 ? { rejectedAt: now } : {}),
-            ...(interrupted ? { resumedAt: now } : {}),
-            rejectedSessions: { increment: rejections.length },
-            version: { increment: 1 },
-          },
-        });
-        return { observed: sessions.length, completed, rejections };
-      },
+        }),
       { timeout: 30_000 },
     );
   }
@@ -142,6 +84,107 @@ export class PrismaPlaybackCollector {
   }
 }
 
+async function reconcileTransaction(
+  tx: Prisma.TransactionClient,
+  input: {
+    serverMachineId: string;
+    unique: readonly PlexPlaybackSession[];
+    duplicates: readonly PlexPlaybackSession[];
+    unparseable: number;
+    observedTotal: number;
+    now: Date;
+  },
+) {
+  const { serverMachineId, unique, duplicates, unparseable, now } = input;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`media-playback:${serverMachineId}`}))`;
+  const checkpoint = await tx.playbackCollector.findUnique({
+    where: { serverMachineId },
+  });
+  if (
+    checkpoint?.collectionStartedAt == null ||
+    now < checkpoint.collectionStartedAt
+  )
+    return { observed: 0, completed: 0, rejections: [] };
+  if (checkpoint.observedAt !== null && checkpoint.observedAt >= now)
+    return { observed: input.observedTotal, completed: 0, rejections: [] };
+  const { userIds, active } = await loadReconcileState(tx, serverMachineId);
+  const uniqueIds = new Set(unique.map((session) => session.sessionId));
+  const observed = new Set<string>();
+  const rejections: PlaybackRejection[] = [
+    ...Array.from({ length: unparseable }, () => "unparseable" as const),
+    ...duplicates.map(() => "duplicate" as const),
+  ];
+  let completed = 0;
+  for (const session of unique) {
+    const result = await observeSession(tx, session, {
+      serverMachineId,
+      userId: userIds.get(session.serverAccountId) ?? null,
+      now,
+      uniqueIds,
+    });
+    observed.add(result.id);
+    if (result.completed) completed++;
+    if (result.changed) rejections.push("viewer_or_player_changed");
+  }
+  const unobserved = active.filter((row) => !observed.has(row.id));
+  await closeUnobserved(tx, serverMachineId, unobserved);
+  completed += unobserved.length;
+  const holdCheckpoint = {
+    ...checkpoint,
+    collectionStartedAt: checkpoint.collectionStartedAt,
+  };
+  const holdReason = playbackHoldResetReason(holdCheckpoint, rejections, now);
+  await tx.playbackCollector.update({
+    where: { serverMachineId },
+    data: {
+      observedAt: now,
+      ...(rejections.length > 0 ? { rejectedAt: now } : {}),
+      ...(holdReason === null ? {} : { resumedAt: now }),
+      rejectedSessions: { increment: rejections.length },
+      version: { increment: 1 },
+    },
+  });
+  if (holdReason !== null)
+    await recordHoldReset(tx, {
+      serverMachineId,
+      checkpoint: holdCheckpoint,
+      reason: holdReason,
+      now,
+    });
+  return { observed: input.observedTotal, completed, rejections };
+}
+
+async function loadReconcileState(
+  tx: Prisma.TransactionClient,
+  serverMachineId: string,
+) {
+  const mappings = await tx.plexIdentityMapping.findMany({
+    where: { serverMachineId, verifiedAt: { not: null } },
+    select: { serverAccountId: true, userId: true },
+  });
+  const userIds = new Map(
+    mappings.flatMap((mapping) =>
+      mapping.serverAccountId === null
+        ? []
+        : [[mapping.serverAccountId, mapping.userId] as const],
+    ),
+  );
+  const active = await tx.playbackSession.findMany({
+    where: { serverMachineId, state: { not: "stopped" }, source: "plex" },
+    select: {
+      id: true,
+      lastSeenAt: true,
+      ratingKey: true,
+      userId: true,
+      reportingCompleted: true,
+    },
+    take: 1001,
+  });
+  if (active.length > 1000)
+    throw new Error("Active playback reconciliation exceeds its bounded page");
+  return { userIds, active };
+}
+
 async function closeUnobserved(
   tx: Prisma.TransactionClient,
   serverMachineId: string,
@@ -159,14 +202,13 @@ async function closeUnobserved(
       where: { id: row.id },
       data: { state: "stopped", stoppedAt: row.lastSeenAt },
     });
-    if (row.reportingCompleted) {
+    if (row.reportingCompleted)
       await syncCompletedPlaybackSummary(tx, {
         serverMachineId,
         ratingKey: row.ratingKey,
         userId: row.userId,
         watchedAt: row.lastSeenAt,
       });
-    }
   }
 }
 
@@ -188,14 +230,16 @@ async function updateExistingSession(
   previous: {
     id: string;
     state: string;
+    startedAt: Date;
     lastSeenAt: Date;
     lastProgressMs: number;
     maxProgressMs: number;
     watchedMs: number;
+    reportingCompleted: boolean;
     userId: string | null;
   },
   session: PlexPlaybackSession,
-  context: { serverMachineId: string; userId: string | null; now: Date },
+  context: ObserveContext,
 ) {
   const { serverMachineId, userId, now } = context;
   const completed = session.state === "stopped";
@@ -207,11 +251,23 @@ async function updateExistingSession(
     previousState: previous.state,
     state: session.state,
   });
-  const isReportingCompleted = playbackCompleted(
-    Math.max(previous.maxProgressMs, session.progressMs),
-    session.durationMs,
-  );
+  const nextMaxProgress = Math.max(previous.maxProgressMs, session.progressMs);
   const nextUserId = previous.userId === userId ? userId : null;
+  const isReportingCompleted =
+    previous.reportingCompleted ||
+    (playbackCompleted(nextMaxProgress, session.durationMs) &&
+      !(await hasPriorCompletedViewing(tx, {
+        serverMachineId,
+        serverAccountId: session.serverAccountId,
+        userId: nextUserId,
+        ratingKey: session.ratingKey,
+        startedAt: previous.startedAt,
+        startProgressMs: Math.max(
+          0,
+          nextMaxProgress - (previous.watchedMs + advance),
+        ),
+        excludeId: previous.id,
+      })));
   await tx.playbackSession.update({
     where: { id: previous.id },
     data: {
@@ -223,7 +279,7 @@ async function updateExistingSession(
       decision: session.decision,
       lastSeenAt: now,
       lastProgressMs: session.progressMs,
-      maxProgressMs: Math.max(previous.maxProgressMs, session.progressMs),
+      maxProgressMs: nextMaxProgress,
       watchedMs: { increment: advance },
       durationMs: session.durationMs,
       reportingCompleted: isReportingCompleted,
@@ -232,21 +288,20 @@ async function updateExistingSession(
         : {}),
     },
   });
-  if (completed && isReportingCompleted) {
+  if (completed && isReportingCompleted)
     await syncCompletedPlaybackSummary(tx, {
       serverMachineId,
       ratingKey: session.ratingKey,
       userId: nextUserId,
       watchedAt: now,
     });
-  }
   return { id: previous.id, completed, changed: false };
 }
 
 async function observeSession(
   tx: Prisma.TransactionClient,
   session: PlexPlaybackSession,
-  context: { serverMachineId: string; userId: string | null; now: Date },
+  context: ObserveContext,
 ) {
   const { serverMachineId, userId, now } = context;
   const completed = session.state === "stopped";
@@ -271,9 +326,29 @@ async function observeSession(
     if (use === "same")
       return updateExistingSession(tx, previous, session, context);
   }
+  const resumable =
+    use === "changed" ? null : await findResumableSession(tx, session, context);
+  if (resumable !== null) {
+    await tx.playbackSessionIdentity.upsert({
+      where: { source_sourceInstanceId_sourceSessionId: identity },
+      create: { ...identity, sessionId: resumable.id },
+      update: { sessionId: resumable.id },
+    });
+    return updateExistingSession(tx, resumable, session, context);
+  }
+  const reportingCompleted =
+    playbackCompleted(session.progressMs, session.durationMs) &&
+    !(await hasPriorCompletedViewing(tx, {
+      serverMachineId,
+      serverAccountId: session.serverAccountId,
+      userId,
+      ratingKey: session.ratingKey,
+      startedAt: now,
+      startProgressMs: session.progressMs,
+    }));
   const row = await tx.playbackSession.create({
     data: {
-      ...snapshot(session),
+      ...snapshot(session, reportingCompleted),
       serverMachineId,
       userId,
       startedAt: now,
@@ -290,18 +365,17 @@ async function observeSession(
     create: { ...identity, sessionId: row.id },
     update: { sessionId: row.id },
   });
-  if (completed && row.reportingCompleted) {
+  if (completed && row.reportingCompleted)
     await syncCompletedPlaybackSummary(tx, {
       serverMachineId,
       ratingKey: session.ratingKey,
       userId,
       watchedAt: now,
     });
-  }
   return { id: row.id, completed, changed: use === "changed" };
 }
 
-function snapshot(session: PlexPlaybackSession) {
+function snapshot(session: PlexPlaybackSession, reportingCompleted: boolean) {
   return {
     serverAccountId: session.serverAccountId,
     ratingKey: session.ratingKey,
@@ -314,10 +388,7 @@ function snapshot(session: PlexPlaybackSession) {
     durationMs: session.durationMs,
     maxProgressMs: session.progressMs,
     lastProgressMs: session.progressMs,
-    reportingCompleted: playbackCompleted(
-      session.progressMs,
-      session.durationMs,
-    ),
+    reportingCompleted,
     state: session.state,
   };
 }

@@ -8,6 +8,7 @@ import {
 } from "./dispatch/preferences.ts";
 import {
   enqueueChunkDeliveries,
+  externalChannelPreference,
   queueDeliveryWithDelay,
 } from "./dispatch/in-app.ts";
 import { queueSeasonBatchedSubtitles } from "./dispatch/subtitle-batch.ts";
@@ -43,33 +44,50 @@ type Recipient = Prisma.MediaUserGetPayload<{
   include: { notificationPreference: true };
 }>;
 
+export async function recordItemApplicationEvent(
+  tx: Prisma.TransactionClient,
+  input: {
+    dedupeKey: string;
+    mediaId: string;
+    kind: string;
+    payload: Prisma.InputJsonObject;
+  },
+): Promise<void> {
+  await tx.applicationEvent.upsert({
+    where: { dedupeKey: input.dedupeKey },
+    create: {
+      dedupeKey: input.dedupeKey,
+      mediaId: input.mediaId,
+      kind: input.kind,
+      payload: input.payload,
+    },
+    update: {},
+  });
+}
+
 /** Called inside the transaction which commits the verified lifecycle transition. */
 export async function queueLifecycleNotifications(
   tx: Prisma.TransactionClient,
   input: LifecycleInput,
 ): Promise<void> {
   for (const item of input.items) {
-    await tx.applicationEvent.upsert({
-      where: { dedupeKey: `${input.key}:item:${item.mediaId}` },
-      create: {
-        dedupeKey: `${input.key}:item:${item.mediaId}`,
-        mediaId: item.mediaId,
-        kind: input.kind,
-        payload: {
-          ...item,
-          ...legacyRecoveryEpoch,
-          ...(input.operationId === undefined
-            ? {}
-            : { operationId: input.operationId }),
-        },
+    await recordItemApplicationEvent(tx, {
+      dedupeKey: `${input.key}:item:${item.mediaId}`,
+      mediaId: item.mediaId,
+      kind: input.kind,
+      payload: {
+        ...item,
+        ...legacyRecoveryEpoch,
+        ...(input.operationId === undefined
+          ? {}
+          : { operationId: input.operationId }),
       },
-      update: {},
     });
   }
   const users =
     input.ownerOnly === true
       ? await tx.mediaUser.findMany({
-          where: { role: "owner" },
+          where: { role: "owner", restricted: false },
           include: { notificationPreference: true },
         })
       : await tx.mediaUser.findMany({
@@ -117,7 +135,10 @@ async function queueForUser(
   input: LifecycleInput,
   user: Recipient,
 ): Promise<void> {
-  const preference = effectivePreference(user.notificationPreference);
+  const preference = externalChannelPreference(
+    effectivePreference(user.notificationPreference),
+    user,
+  );
   if (!isKindEnabledForPreference(input.kind, preference)) return;
   const items = await resolveUserItems(tx, input, user.id);
   if (items.length === 0 && input.ownerOnly !== true) return;
@@ -164,6 +185,7 @@ async function queueForUser(
       mediaIds: chunk.map((item) => item.mediaId),
       userId: user.id,
       preference,
+      recipient: user,
       ...(input.now === undefined ? {} : { now: input.now }),
     });
   }

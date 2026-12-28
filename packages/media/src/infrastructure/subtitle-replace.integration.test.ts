@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
+import { hasUnresolvedSubtitleClaim } from "#automation/subtitles/claims.ts";
 import { replaceMediaSubtitle } from "./subtitle-replace.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
@@ -145,4 +146,83 @@ test("replaceMediaSubtitle atomically supersedes active sidecar and enqueues acq
   });
   expect(replayed.operationId).toBe(result.operationId);
   expect(replayed.supersededCount).toBe(0);
+});
+
+test("replaceMediaSubtitle clears prior wedged reconciling subtitle ops on the same asset and language only", async () => {
+  const { db, media, asset, subtitle, ownerActor } = await seedPublishedMovie();
+  const wedgedEn = await db.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: asset.id,
+      status: "reconciling",
+      payload: { assetId: asset.id, language: "en", forced: false },
+      result: {
+        reason: "subtitle_download_outcome_unknown",
+        subtitleDownload: {
+          providerId: "opensubtitles",
+          candidateId: "99",
+          requestedAt: new Date().toISOString(),
+        },
+      },
+    },
+  });
+  const wedgedInstallEn = await db.operation.create({
+    data: {
+      kind: "install_subtitle",
+      targetId: asset.id,
+      status: "reconciling",
+      payload: { subtitleId: subtitle.id },
+      result: { reason: "subtitle_path_requires_owner_review" },
+    },
+  });
+  const wedgedZh = await db.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: asset.id,
+      status: "reconciling",
+      payload: { assetId: asset.id, language: "zh-Hans", forced: false },
+      result: { reason: "subtitle_download_outcome_unknown" },
+    },
+  });
+
+  expect(
+    await hasUnresolvedSubtitleClaim(db, asset.id, {
+      target: { language: "en", forced: false, hearingImpaired: "any" },
+    }),
+  ).toBe(true);
+
+  await replaceMediaSubtitle(db, ownerActor, {
+    mediaId: media.id,
+    request: { language: "en", forced: false },
+  });
+
+  expect(
+    await db.operation.findUniqueOrThrow({ where: { id: wedgedEn.id } }),
+  ).toMatchObject({
+    status: "completed",
+    result: {
+      reason: "subtitle_replacement_requested",
+      clearedByReplacement: true,
+    },
+  });
+  expect(
+    await db.operation.findUniqueOrThrow({ where: { id: wedgedInstallEn.id } }),
+  ).toMatchObject({
+    status: "completed",
+    result: {
+      reason: "subtitle_replacement_requested",
+      clearedByReplacement: true,
+    },
+  });
+  expect(
+    await db.operation.findUniqueOrThrow({ where: { id: wedgedZh.id } }),
+  ).toMatchObject({
+    status: "reconciling",
+    result: { reason: "subtitle_download_outcome_unknown" },
+  });
+  expect(
+    await hasUnresolvedSubtitleClaim(db, asset.id, {
+      target: { language: "en", forced: false, hearingImpaired: "any" },
+    }),
+  ).toBe(false);
 });

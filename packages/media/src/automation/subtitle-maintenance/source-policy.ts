@@ -98,9 +98,32 @@ export function subtitleSourceDecisionV1(
   return { accepted: reason === null, definitive, reason, checksum, score };
 }
 
+async function claimedCandidateId(
+  tx: Prisma.TransactionClient,
+  operationId: string,
+  providerId: string,
+): Promise<string | undefined> {
+  const operation = await tx.operation.findUnique({
+    where: { id: operationId },
+    select: { result: true },
+  });
+  const claimed = z
+    .object({
+      subtitleDownload: z.object({
+        providerId: z.string().min(1),
+        candidateId: z.string().min(1),
+      }),
+    })
+    .safeParse(operation?.result);
+  return claimed.success &&
+    claimed.data.subtitleDownload.providerId === providerId
+    ? claimed.data.subtitleDownload.candidateId
+    : undefined;
+}
+
 /** A definitive rejected result is history, not permission to replay a download.
  * The next operation uses a new durable key and excludes this exact digest. */
-export function recordSubtitleSourceRejectionV1(
+export async function recordSubtitleSourceRejectionV1(
   tx: Prisma.TransactionClient,
   input: {
     asset: { id: string; version: number; checksum: string | null };
@@ -113,6 +136,11 @@ export function recordSubtitleSourceRejectionV1(
 ) {
   if (input.decision.accepted || input.decision.reason === null)
     throw new Error("Only a definitive rejected candidate can be recorded");
+  const candidateId = await claimedCandidateId(
+    tx,
+    input.operationId,
+    input.providerId,
+  );
   return tx.subtitleAsset.create({
     data: {
       assetId: input.asset.id,
@@ -133,7 +161,64 @@ export function recordSubtitleSourceRejectionV1(
       matchingEvidence: z.record(z.string(), z.json()).parse({
         operationId: input.operationId,
         reason: input.decision.reason,
+        ...(candidateId === undefined ? {} : { candidateId }),
         matchScoreV1: input.decision.score,
+      }),
+    },
+  });
+}
+
+/** Settle a post-claim archive, filename, metadata, or content failure as a
+ * rejected SubtitleAsset so the operation does not wedge in reconciling. */
+export async function recordPostClaimSubtitleRejection(
+  tx: Prisma.TransactionClient,
+  input: {
+    asset: { id: string; version: number; checksum: string | null };
+    providerId: string;
+    language: string;
+    operationId: string;
+    reason: string;
+    scoreReferenceV1?: SubtitleSearch["scoreReferenceV1"];
+    filename?: string;
+    description?: string;
+    forced?: boolean | null;
+    hearingImpaired?: boolean | null;
+  },
+) {
+  const candidateId = await claimedCandidateId(
+    tx,
+    input.operationId,
+    input.providerId,
+  );
+  const referenceHash =
+    input.scoreReferenceV1 === undefined
+      ? null
+      : subtitleScoreReferenceHashV1(input.scoreReferenceV1);
+  return tx.subtitleAsset.create({
+    data: {
+      assetId: input.asset.id,
+      providerId: input.providerId,
+      language: input.language,
+      state: "rejected",
+      qualityStatus: "rejected",
+      storageKind: "sidecar",
+      checksum: null,
+      videoChecksum: input.asset.checksum,
+      videoVersion: input.asset.version,
+      forced: input.forced ?? null,
+      hearingImpaired: input.hearingImpaired ?? null,
+      provenance: {
+        ...(input.filename === undefined ? {} : { filename: input.filename }),
+        ...(input.description === undefined
+          ? {}
+          : { description: input.description }),
+        source: "subtitle-post-claim-rejection",
+      },
+      matchingEvidence: z.record(z.string(), z.json()).parse({
+        operationId: input.operationId,
+        reason: input.reason,
+        ...(candidateId === undefined ? {} : { candidateId }),
+        ...(referenceHash === null ? {} : { referenceHash }),
       }),
     },
   });

@@ -92,6 +92,7 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
   private async client(
     providerId: string,
     transport: FetchTransport,
+    authTransport: FetchTransport,
     ownerId: string,
   ): Promise<TrackerClient> {
     const id = ProviderIdSchema.parse(providerId);
@@ -133,18 +134,23 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
           this.cipher.decrypt(credential.ciphertext, `provider:${id}`),
         ),
       );
-    const client = new AvistazFamilyProvider(
-      { providerId: id, ...authentication },
-      transport,
-      token,
-    );
-    if (token === undefined)
+    let sessionToken = token;
+    if (sessionToken === undefined) {
+      sessionToken = await new AvistazFamilyProvider(
+        { providerId: id, ...authentication },
+        authTransport,
+      ).login();
       this.sessions.set(id, {
         credentialFingerprint,
-        token: await client.login(),
+        token: sessionToken,
         accepted: false,
       });
-    return client;
+    }
+    return new AvistazFamilyProvider(
+      { providerId: id, ...authentication },
+      transport,
+      sessionToken,
+    );
   }
 
   async withProvider<T>(
@@ -202,15 +208,18 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
     let backoffSeconds = policy.minimumIntervalSeconds;
     let localRetryAt: Date | undefined;
     try {
+      const deferLocalPacing = options?.deferLocalPacing === true;
+      const transportConfig = {
+        providerId,
+        ownerId,
+        intervalSeconds: policy.minimumIntervalSeconds,
+        deferLocalPacing,
+      };
       const result = await work(
         await this.client(
           providerId,
-          this.transport(
-            providerId,
-            ownerId,
-            policy.minimumIntervalSeconds,
-            options?.deferLocalPacing === true,
-          ),
+          this.transport(transportConfig),
+          this.transport({ ...transportConfig, advanceCooldown: false }),
           ownerId,
         ),
       );
@@ -275,12 +284,20 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
     return accepted && (error.status === 401 || error.status === 412);
   }
 
-  private transport(
-    providerId: string,
-    ownerId: string,
-    intervalSeconds: number,
-    deferLocalPacing: boolean,
-  ): FetchTransport {
+  private transport(config: {
+    providerId: string;
+    ownerId: string;
+    intervalSeconds: number;
+    deferLocalPacing: boolean;
+    advanceCooldown?: boolean;
+  }): FetchTransport {
+    const {
+      providerId,
+      ownerId,
+      intervalSeconds,
+      deferLocalPacing,
+      advanceCooldown = true,
+    } = config;
     return async (url, init) => {
       const lease = await this.db.providerLease.findUniqueOrThrow({
         where: { providerId },
@@ -314,12 +331,16 @@ export class DatabaseProviderRegistry implements ProviderRegistry {
             ? {}
             : { signal: init.signal },
         );
-      const changed = await this.db.providerLease.updateMany({
-        where: { providerId, ownerId, leaseUntil: { gt: new Date() } },
-        data: { nextAllowedAt: new Date(Date.now() + intervalSeconds * 1000) },
-      });
-      if (changed.count !== 1)
-        throw new IntegrationError(providerId, "conflict");
+      if (advanceCooldown) {
+        const changed = await this.db.providerLease.updateMany({
+          where: { providerId, ownerId, leaseUntil: { gt: new Date() } },
+          data: {
+            nextAllowedAt: new Date(Date.now() + intervalSeconds * 1000),
+          },
+        });
+        if (changed.count !== 1)
+          throw new IntegrationError(providerId, "conflict");
+      }
       return this.fetchTransport(url, init);
     };
   }

@@ -106,11 +106,6 @@ function watchProtection(
     : "requester_unwatched";
 }
 
-export function extendKeep(now: number, existingUntil: number | null): number {
-  const minimum = now + RETENTION_DEFAULTS.keepMs;
-  return existingUntil === null ? minimum : Math.max(existingUntil, minimum);
-}
-
 export function evaluateQuarantinePurge(input: {
   now: number;
   quarantinedAt: number | null;

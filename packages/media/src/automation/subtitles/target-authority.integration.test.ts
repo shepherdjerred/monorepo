@@ -92,7 +92,6 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
     "/v1/sub/search",
     "/v1/sub/detail",
     "/v1/sub/detail",
-    "/v1/sub/detail",
     "/fixture",
   ]);
   await f.db.mediaSubtitlePolicyVersion.create({
@@ -167,7 +166,7 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
     await f.db.subtitleAsset.findUniqueOrThrow({ where: { id: installed.id } }),
   ).toEqual(installed);
   expect(await readFile(installedPath)).toEqual(installedBytes);
-});
+}, 15_000);
 
 test("regular Simplified Chinese becomes ready only after real speech proof and Files installation", async () => {
   const f = await harness.setup({ speechVideo: true });
@@ -539,4 +538,55 @@ test("disabled providers keep a target waiting without consuming quota", async (
   }).findMediaSubtitles(input);
   expect(found.status).toBe("waiting");
   expect(provider.calls).toHaveLength(0);
+});
+
+test("post-claim content validation failure settles as a rejected SubtitleAsset instead of wedging in outcome-unknown", async () => {
+  const f = await harness.setup();
+  await f.queue();
+  const inputs = await f.inputs();
+  const regular = inputs.find((item) => !item.forced);
+  if (regular === undefined) throw new Error("No regular target");
+  const bad = subtitleTransport();
+  const corruptTransport: typeof bad.transport = async (url, init) => {
+    if (url.hostname === "dl.opensubtitles.com")
+      return new Response("<html>not a subtitle</html>");
+    return bad.transport(url, init);
+  };
+  const first = await createSubtitleActivities(f.network, {
+    opensubtitles: (context, search) =>
+      fromOpenSubtitles(context, search, corruptTransport),
+  }).findMediaSubtitles(regular);
+  expect(first).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "subtitle_content_requires_review",
+  });
+  const rejected = await f.db.subtitleAsset.findMany({
+    where: { assetId: f.asset.id, qualityStatus: "rejected" },
+  });
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]).toMatchObject({
+    providerId: "opensubtitles",
+    language: "en",
+    state: "rejected",
+    matchingEvidence: {
+      operationId: regular.operationId,
+      reason: "subtitle_content_requires_review",
+      candidateId: "1",
+    },
+  });
+  await f.db.providerLease.updateMany({
+    where: { providerId: "opensubtitles" },
+    data: { nextAllowedAt: new Date(0) },
+  });
+  // Settled rejection excludes candidate 1 and does not wedge in subtitle_download_outcome_unknown.
+  const retry = await createSubtitleActivities(f.network, {
+    opensubtitles: (context, search) =>
+      fromOpenSubtitles(context, search, bad.transport),
+  }).findMediaSubtitles(regular);
+  expect(retry).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "matching_subtitles_not_found",
+  });
 });

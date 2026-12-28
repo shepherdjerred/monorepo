@@ -6,6 +6,7 @@ import { validateSubtitle } from "#integrations/subtitle-validation.ts";
 import {
   fromAssrt,
   fromOpenSubtitles,
+  SubtitleCandidateRejectedError,
   type AssrtSubtitleSearch,
 } from "#automation/subtitle-sources.ts";
 import type {
@@ -24,8 +25,17 @@ import {
   subtitleDeferral,
   subtitleDownloadCount,
   subtitleTargetSupport,
+  tracksDailyDownloadLimit,
   type SubtitleDeferral,
 } from "./provider-admission.ts";
+
+const WAF_COOLDOWN_MS = 30 * 60_000;
+
+type ProviderRejection = {
+  rejected: true;
+  reason: string;
+  details: { filename?: string; description?: string };
+};
 
 export type SubtitleSourceLoader = (
   context: MediaAutomationContext,
@@ -39,13 +49,30 @@ export const defaultSources: Readonly<Record<string, SubtitleSourceLoader>> = {
   subf2m: fromSubf2m,
 };
 
+async function recordProviderIntegrationError(
+  context: MediaAutomationContext,
+  id: string,
+  input: SubtitleSearch,
+  error: IntegrationError,
+): Promise<number> {
+  const defaultDelaySeconds =
+    error.kind === "interaction-required" ? WAF_COOLDOWN_MS / 1000 : 60;
+  if (error.kind !== "outcome-unknown")
+    input.assrtLookupInvocation?.signal.throwIfAborted();
+  await context.db.mediaProvider.update({
+    where: { id },
+    data: { lastError: error.kind },
+  });
+  return error.retryAfterSeconds ?? defaultDelaySeconds;
+}
+
 /** Provider quotas and leases are shared by every edition and subtitle consumer. */
 export async function withProvider(
   context: MediaAutomationContext,
   id: string,
   input: SubtitleSearch,
   source: SubtitleSourceLoader,
-): Promise<SubtitleLookup | SubtitleDeferral> {
+): Promise<SubtitleLookup | SubtitleDeferral | ProviderRejection> {
   const provider = await context.db.mediaProvider.findUniqueOrThrow({
     where: { id },
   });
@@ -73,8 +100,11 @@ export async function withProvider(
     return subtitleDeferral(context, id, policy.dailyDownloadLimit);
   let delay = policy.minimumIntervalSeconds;
   try {
-    const downloads = await subtitleDownloadCount(context, id, now);
-    if (downloads >= policy.dailyDownloadLimit)
+    if (
+      tracksDailyDownloadLimit(id) &&
+      (await subtitleDownloadCount(context, id, now)) >=
+        policy.dailyDownloadLimit
+    )
       throw new IntegrationError(id, "rate-limited");
     const lookup =
       id === "assrt"
@@ -93,15 +123,13 @@ export async function withProvider(
       });
     return result;
   } catch (error) {
-    if (error instanceof IntegrationError) {
-      delay = Math.max(delay, error.retryAfterSeconds ?? 60);
-      if (error.kind !== "outcome-unknown")
-        input.assrtLookupInvocation?.signal.throwIfAborted();
-      await context.db.mediaProvider.update({
-        where: { id },
-        data: { lastError: error.kind },
-      });
-    }
+    if (error instanceof SubtitleCandidateRejectedError)
+      return { rejected: true, reason: error.reason, details: error.details };
+    if (error instanceof IntegrationError)
+      delay = Math.max(
+        delay,
+        await recordProviderIntegrationError(context, id, input, error),
+      );
     throw error;
   } finally {
     await context.db.providerLease.updateMany({
@@ -192,16 +220,91 @@ function waitingResult(
   };
 }
 
+type PersistHandler = (
+  source: SubtitleSource,
+  providerId: string,
+) => Promise<LookupResult>;
+type SearchHandlers =
+  | PersistHandler
+  | {
+      persist: PersistHandler;
+      onRejected?: (input: {
+        providerId: string;
+        reason: string;
+        filename?: string;
+        description?: string;
+      }) => Promise<void>;
+    };
+
+type ProviderStep =
+  | { kind: "done"; result: LookupResult }
+  | { kind: "defer"; deferral: SubtitleDeferral }
+  | { kind: "continue"; failure: string | null };
+
+async function runProviderStep(input: {
+  context: MediaAutomationContext;
+  id: string;
+  source: SubtitleSourceLoader;
+  query: SubtitleSearch;
+  persist: PersistHandler;
+  onRejected:
+    | ((input: {
+        providerId: string;
+        reason: string;
+        filename?: string;
+        description?: string;
+      }) => Promise<void>)
+    | undefined;
+}): Promise<ProviderStep> {
+  const { context, id, source, query, persist, onRejected } = input;
+  try {
+    const result = await withProvider(context, id, query, source);
+    if (result === null) return { kind: "continue", failure: null };
+    if ("admission" in result) return { kind: "defer", deferral: result };
+    if ("rejected" in result) {
+      await onRejected?.({
+        providerId: id,
+        reason: result.reason,
+        ...result.details,
+      });
+      return { kind: "continue", failure: result.reason };
+    }
+    const outcome = await subtitleProviderResult(
+      result,
+      (candidate, providerId) =>
+        persist(scoredSubtitleSourceV1(candidate, query), providerId),
+      id,
+    );
+    return outcome.status === "waiting" &&
+      outcome.reason !== "subtitle_browser_pending"
+      ? { kind: "continue", failure: outcome.reason }
+      : { kind: "done", result: outcome };
+  } catch (error) {
+    if (!(error instanceof IntegrationError)) throw error;
+    if (error.kind === "outcome-unknown")
+      return {
+        kind: "done",
+        result: {
+          status: "blocked",
+          subtitleId: null,
+          reason: "subtitle_download_outcome_unknown",
+        },
+      };
+    query.assrtLookupInvocation?.signal.throwIfAborted();
+    return { kind: "continue", failure: error.kind };
+  }
+}
+
 /** Shared adapters, provider ordering, quota handling and uncertain-download behavior. */
 export async function searchSubtitleProviders(
   context: MediaAutomationContext,
   query: SubtitleSearch,
   sources: Readonly<Record<string, SubtitleSourceLoader>>,
-  persist: (
-    source: SubtitleSource,
-    providerId: string,
-  ) => Promise<LookupResult>,
+  handlers: SearchHandlers,
 ): Promise<LookupResult> {
+  const persist = typeof handlers === "function" ? handlers : handlers.persist;
+  const onRejected =
+    typeof handlers === "function" ? undefined : handlers.onRejected;
   const cancellation = query.assrtLookupInvocation?.signal;
   const currentQuery = await subtitleSearchExclusionsV1(context, query);
   const providers = await context.db.mediaProvider.findMany({
@@ -218,30 +321,17 @@ export async function searchSubtitleProviders(
   cancellation?.throwIfAborted();
   for (const { id, source } of eligible) {
     cancellation?.throwIfAborted();
-    try {
-      const result = await withProvider(context, id, currentQuery, source);
-      if (result === null) continue;
-      if ("admission" in result) {
-        deferrals.push(result);
-        continue;
-      }
-      return await subtitleProviderResult(
-        result,
-        (candidate, providerId) =>
-          persist(scoredSubtitleSourceV1(candidate, currentQuery), providerId),
-        id,
-      );
-    } catch (error) {
-      if (!(error instanceof IntegrationError)) throw error;
-      if (error.kind === "outcome-unknown")
-        return {
-          status: "blocked",
-          subtitleId: null,
-          reason: "subtitle_download_outcome_unknown",
-        };
-      cancellation?.throwIfAborted();
-      failure = error.kind;
-    }
+    const step = await runProviderStep({
+      context,
+      id,
+      source,
+      query: currentQuery,
+      persist,
+      onRejected,
+    });
+    if (step.kind === "done") return step.result;
+    if (step.kind === "defer") deferrals.push(step.deferral);
+    else if (step.failure !== null) failure = step.failure;
   }
   return waitingResult(deferrals, failure, eligible.length);
 }

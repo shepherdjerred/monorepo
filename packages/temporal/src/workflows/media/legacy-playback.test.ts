@@ -72,3 +72,66 @@ test("due sweep advances over protected assets on Files and replays the receipts
     await environment.teardown();
   }
 }, 60_000);
+
+test("feed sweep sleeps politely when deferred on initial cursor or between pages and replays", async () => {
+  const environment = await TestWorkflowEnvironment.createTimeSkipping();
+  const connection = environment.nativeConnection;
+  const workflowBundle = await workflowBundleFor(
+    new URL("../index.ts", import.meta.url).pathname,
+  );
+  const seen: (string | null)[] = [];
+  const network = await Worker.create({
+    connection,
+    taskQueue: TASK_QUEUES.MEDIA_NETWORK,
+    activities: {
+      sweepMediaWork: ({ cursor }: { cursor: string | null }) => {
+        seen.push(cursor);
+        if (seen.length === 1)
+          return Promise.resolve({
+            processed: 0,
+            nextCursor: null,
+            retryAfterSeconds: 25,
+          });
+        if (seen.length === 2)
+          return Promise.resolve({
+            processed: 50,
+            nextCursor: "page-two",
+            retryAfterSeconds: 30,
+          });
+        return Promise.resolve({ processed: 10, nextCursor: null });
+      },
+    },
+  });
+  const workflow = await Worker.create({
+    connection,
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    workflowBundle,
+  });
+  const running = network.run();
+  try {
+    const handle = await environment.client.workflow.start(
+      "sweepMediaWorkflow",
+      {
+        workflowId: crypto.randomUUID(),
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+        args: [{ kind: "feeds" }],
+      },
+    );
+    expect(await workflow.runUntil(handle.result())).toEqual({ processed: 60 });
+    expect(seen).toEqual([null, null, "page-two"]);
+    const history = await handle.fetchHistory();
+    expect(
+      history.events?.flatMap((event) => {
+        const timer = event.timerStartedEventAttributes;
+        return timer
+          ? [Number(timer.startToFireTimeout?.seconds?.toString())]
+          : [];
+      }),
+    ).toEqual([25, 30]);
+    await Worker.runReplayHistory({ workflowBundle }, history);
+  } finally {
+    network.shutdown();
+    await running;
+    await environment.teardown();
+  }
+}, 60_000);

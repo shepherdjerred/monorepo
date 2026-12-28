@@ -5,7 +5,10 @@ import {
   type SubtitleTarget,
 } from "#domain/subtitle-quality.ts";
 import { snapshotHash } from "#shared/encoding/hash.ts";
-import { hasUnresolvedSubtitleClaim } from "#automation/subtitles/claims.ts";
+import {
+  hasUnresolvedSubtitleClaim,
+  hasUnsettledQuotaClaim,
+} from "#automation/subtitles/claims.ts";
 import {
   currentSubtitleUpgradeScoreV1,
   subtitleSearchDueV1,
@@ -64,15 +67,11 @@ async function unresolvedDownload(
   if (previous === null) return false;
   if (previous.status === "reconciling") return true;
   if (!DownloadClaim.safeParse(previous.result).success) return false;
-  return (
-    (await tx.subtitleAsset.count({
-      where: {
-        assetId,
-        qualityStatus: "rejected",
-        matchingEvidence: { path: ["operationId"], equals: previous.id },
-      },
-    })) === 0
-  );
+  return hasUnsettledQuotaClaim(tx, {
+    id: previous.id,
+    targetId: assetId,
+    result: previous.result,
+  });
 }
 async function wantedTargetCovered(
   tx: Prisma.TransactionClient,
@@ -82,7 +81,6 @@ async function wantedTargetCovered(
   if (currentCaptions(input).length > 0) return true;
   // Native acquisition polls independently. Its journal predates maintenance history.
   const idempotencyKey = nativeSubtitleKey(
-    "acquire_subtitles",
     work.asset.id,
     target,
     work.authority,

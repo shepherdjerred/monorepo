@@ -60,26 +60,31 @@ export function eventMediaIds(delivery: Delivery): string[] {
       : [delivery.event.mediaId];
 }
 
+function unavailable(context: Context, reason: string): null {
+  context.onUnavailable?.(reason);
+  return null;
+}
+
 export async function composeMessage(
   tx: Prisma.TransactionClient,
   context: Context,
   delivery: Delivery,
 ): Promise<Message | null> {
-  if (!(await messageBindingCurrent(tx, context, delivery))) {
-    context.onUnavailable?.("binding_not_current");
-    return null;
+  if (!(await messageBindingCurrent(tx, context, delivery)))
+    return unavailable(context, "binding_not_current");
+  if (delivery.channel === "discord_shared") {
+    if (delivery.event.kind === "interest_check")
+      return unavailable(context, "shared_channel_unsupported");
+    return (
+      (await sharedMessage(tx, context, delivery)) ??
+      unavailable(context, "shared_announcement_unavailable")
+    );
   }
-  if (delivery.channel === "discord_shared")
-    return delivery.event.kind === "interest_check"
-      ? null
-      : sharedMessage(tx, context, delivery);
   if (
     delivery.channel === "discord" &&
     (await context.personalDiscordAvailable?.()) !== true
-  ) {
-    context.onUnavailable?.("personal_discord_unavailable");
-    return null;
-  }
+  )
+    return unavailable(context, "personal_discord_unavailable");
   return composePersonalMessage(tx, context, delivery);
 }
 
@@ -89,17 +94,27 @@ async function composePersonalMessage(
   delivery: Delivery,
 ): Promise<Message | null> {
   if (delivery.event.kind === "interest_check")
-    return composeInterestCheck(tx, context.publicOrigin, delivery);
+    return (
+      (await composeInterestCheck(tx, context.publicOrigin, delivery)) ??
+      unavailable(context, "interest_check_no_longer_current")
+    );
   if (delivery.event.kind === "email_verification")
-    return verificationMessage(tx, context, delivery);
+    return (
+      (await verificationMessage(tx, context, delivery)) ??
+      unavailable(context, "email_verification_expired")
+    );
   const target = personalTarget(delivery);
-  if (target === null) {
-    context.onUnavailable?.("recipient_disabled_or_unverified");
-    return null;
-  }
-  if (SENSIBLE_EVENT_KINDS.has(delivery.event.kind)) {
-    return composeSensibleMessage(tx, context.publicOrigin, delivery, target);
-  }
+  if (target === null)
+    return unavailable(context, "recipient_disabled_or_unverified");
+  if (SENSIBLE_EVENT_KINDS.has(delivery.event.kind))
+    return (
+      (await composeSensibleMessage(
+        tx,
+        context.publicOrigin,
+        delivery,
+        target,
+      )) ?? unavailable(context, "event_no_longer_eligible")
+    );
   return delivery.event.kind === "retention_warning"
     ? warning(tx, context, delivery, target)
     : batchMessage(tx, context, delivery, target);
@@ -129,18 +144,17 @@ async function batchMessage(
   target: { channel: "email" | "discord"; recipient: string },
 ): Promise<Message | null> {
   const batch = BatchSchema.parse(delivery.event.payload);
-  if (batch.ownerOnly && delivery.user.role !== "owner") return null;
+  if (batch.ownerOnly && delivery.user.role !== "owner")
+    return unavailable(context, "recipient_not_owner");
   const eligible = await eligibleTitles(tx, delivery, { batch });
   const titles = eligible.map((entry) => entry.title);
   if (!(await interventionCurrent(tx, delivery, batch, titles.length)))
-    return null;
+    return unavailable(context, "intervention_no_longer_current");
   if (
     titles.length === 0 &&
     (!batch.ownerOnly || isReadiness(delivery.event.kind))
-  ) {
-    context.onUnavailable?.("no_eligible_ready_titles");
-    return null;
-  }
+  )
+    return unavailable(context, "no_eligible_ready_titles");
   if (delivery.event.kind === "subtitles_ready") {
     const formatted = composeSubtitleBatchMessage({
       payload: delivery.event.payload,
@@ -232,8 +246,9 @@ async function warning(
       generation,
     })
   )
-    return null;
-  if (context.binding === undefined) return null;
+    return unavailable(context, "retention_warning_not_current");
+  if (context.binding === undefined)
+    return unavailable(context, "binding_not_current");
   await assertBoundMediaCohort(tx, context.binding.cohort);
   const household = await householdRetentionState(
     tx,
@@ -247,7 +262,7 @@ async function warning(
     ) ||
     !(await allHouseholdInterestsReleased(tx, context))
   )
-    return null;
+    return unavailable(context, "retention_interest_still_active");
   const title = decision.media.title;
   return {
     ...target,

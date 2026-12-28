@@ -25,41 +25,65 @@ export async function subtitleSearchExclusionsV1(
       videoChecksum: asset.checksum,
       language: input.language,
       qualityStatus: "rejected",
-      matchingEvidence: {
-        path: ["matchScoreV1", "referenceHash"],
-        equals: referenceHash,
-      },
+      OR: [
+        {
+          matchingEvidence: {
+            path: ["matchScoreV1", "referenceHash"],
+            equals: referenceHash,
+          },
+        },
+        {
+          matchingEvidence: {
+            path: ["referenceHash"],
+            equals: referenceHash,
+          },
+        },
+      ],
     },
     orderBy: { id: "asc" },
     take: 101,
   });
   if (rejected.length > 100)
     throw new IntegrationError("subtitles", "interaction-required");
-  const operationIds = rejected.flatMap((row) => {
+  const directCandidates: { providerId: string; candidateId: string }[] = [];
+  const operationIds: string[] = [];
+  for (const row of rejected) {
     const evidence = z
-      .object({ operationId: z.uuid().optional() })
+      .object({
+        operationId: z.uuid().optional(),
+        candidateId: z.string().min(1).optional(),
+      })
       .parse(row.matchingEvidence);
-    return evidence.operationId === undefined ? [] : [evidence.operationId];
+    if (evidence.candidateId !== undefined)
+      directCandidates.push({
+        providerId: row.providerId,
+        candidateId: evidence.candidateId,
+      });
+    else if (evidence.operationId !== undefined)
+      operationIds.push(evidence.operationId);
+  }
+  const operations =
+    operationIds.length === 0
+      ? []
+      : await context.db.operation.findMany({
+          where: {
+            id: { in: operationIds },
+            targetId: asset.id,
+            kind: "acquire_subtitles",
+          },
+          take: 100,
+        });
+  const operationCandidates = operations.flatMap((operation) => {
+    const parsed = z
+      .object({
+        subtitleDownload: z.object({
+          providerId: z.string().min(1),
+          candidateId: z.string().min(1),
+        }),
+      })
+      .safeParse(operation.result);
+    return parsed.success ? [parsed.data.subtitleDownload] : [];
   });
-  const operations = await context.db.operation.findMany({
-    where: {
-      id: { in: operationIds },
-      targetId: asset.id,
-      kind: { in: ["acquire_subtitles", "acquire_movie_subtitles_v4"] },
-    },
-    take: 100,
-  });
-  const candidates = operations.map(
-    (operation) =>
-      z
-        .object({
-          subtitleDownload: z.object({
-            providerId: z.string().min(1),
-            candidateId: z.string().min(1),
-          }),
-        })
-        .parse(operation.result).subtitleDownload,
-  );
   return {
     ...input,
     excludedChecksumsV1: [
@@ -72,7 +96,8 @@ export async function subtitleSearchExclusionsV1(
     ],
     excludedCandidatesV1: [
       ...(input.excludedCandidatesV1 ?? []),
-      ...candidates.map(({ providerId, candidateId }) => ({
+      ...directCandidates,
+      ...operationCandidates.map(({ providerId, candidateId }) => ({
         providerId,
         candidateId,
       })),

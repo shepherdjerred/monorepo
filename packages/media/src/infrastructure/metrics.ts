@@ -1,13 +1,92 @@
 import { z } from "zod";
+import {
+  PLAYBACK_HOLD_REASONS,
+  PLAYBACK_HOLD_RESET_KIND,
+  parsePlaybackHoldStartedAt,
+  playbackHoldDurationSeconds,
+} from "#domain/household/playback.ts";
 import type { Database } from "./database.ts";
 import { countOwnerReviews } from "./system/owner-review.ts";
 import { visibilityMetrics } from "./visibility/metrics.ts";
 import { readCapacityView } from "./capacity/read.ts";
 import { renderCapacityMetrics } from "./capacity/metrics.ts";
 
+async function playbackHoldMetrics(
+  database: Database,
+  now: Date,
+): Promise<{ holdSeconds: number; resetLines: string }> {
+  const [collectors, resetRows] = await Promise.all([
+    database.playbackCollector.findMany({
+      where: { collectionStartedAt: { not: null } },
+      select: {
+        serverMachineId: true,
+        collectionStartedAt: true,
+        observedAt: true,
+        rejectedAt: true,
+        resumedAt: true,
+      },
+    }),
+    database.$queryRaw`
+      SELECT COALESCE(payload->>'reason', 'unknown') AS reason, COUNT(*) AS count
+      FROM "ApplicationEvent"
+      WHERE kind = ${PLAYBACK_HOLD_RESET_KIND}
+      GROUP BY 1
+    `,
+  ]);
+  const parsedResets = z
+    .array(z.object({ reason: z.string(), count: z.bigint() }))
+    .parse(resetRows);
+  const resetCounts = new Map(
+    parsedResets.map((row) => [row.reason, row.count]),
+  );
+  const resetLines =
+    "# TYPE media_playback_hold_resets_total counter\n" +
+    PLAYBACK_HOLD_REASONS.map(
+      (reason) =>
+        `media_playback_hold_resets_total{reason="${reason}"} ${String(resetCounts.get(reason) ?? 0n)}\n`,
+    ).join("");
+  if (collectors.length === 0) return { holdSeconds: 0, resetLines };
+  const latestRows = z
+    .array(
+      z.object({
+        serverMachineId: z.string().nullable(),
+        payload: z.unknown(),
+      }),
+    )
+    .parse(
+      await database.$queryRaw`
+        SELECT DISTINCT ON (payload->>'serverMachineId')
+          payload->>'serverMachineId' AS "serverMachineId",
+          payload
+        FROM "ApplicationEvent"
+        WHERE kind = ${PLAYBACK_HOLD_RESET_KIND}
+        ORDER BY payload->>'serverMachineId', "createdAt" DESC, id DESC
+      `,
+    );
+  const byServer = new Map(
+    latestRows.flatMap((row) =>
+      row.serverMachineId === null
+        ? []
+        : [[row.serverMachineId, row.payload] as const],
+    ),
+  );
+  const holdSeconds = collectors.reduce((max, collector) => {
+    const holdStartedAt = parsePlaybackHoldStartedAt(
+      byServer.get(collector.serverMachineId),
+      collector.resumedAt,
+    );
+    return Math.max(
+      max,
+      playbackHoldDurationSeconds(collector, holdStartedAt, now),
+    );
+  }, 0);
+  return { holdSeconds, resetLines };
+}
+
 export async function renderMediaMetrics(
   database: Database,
   samplingEnabled = false,
+  now = new Date(),
 ): Promise<string> {
   const pending = await database.outboxCommand.count({
     where: { dispatchedAt: null },
@@ -19,6 +98,7 @@ export async function renderMediaMetrics(
     select: { availableAt: true },
   });
   const uncertain = await countOwnerReviews(database);
+  const playbackHold = await playbackHoldMetrics(database, now);
   const rows = z
     .array(
       z.object({
@@ -48,13 +128,14 @@ export async function renderMediaMetrics(
     media_outbox_oldest_age_seconds:
       oldest === null
         ? 0
-        : Math.max(0, (Date.now() - oldest.availableAt.getTime()) / 1000),
+        : Math.max(0, (now.getTime() - oldest.availableAt.getTime()) / 1000),
     media_operations_reconciling: uncertain,
     media_watch_evidence_required: watch.required > 0n ? 1 : 0,
     media_watch_evidence_oldest_timestamp_seconds:
       watch.required !== watch.observed || watch.oldest === null
         ? 0
         : watch.oldest.getTime() / 1000,
+    media_playback_lost_interest_hold_seconds: playbackHold.holdSeconds,
   };
   return (
     Object.entries(values)
@@ -62,6 +143,7 @@ export async function renderMediaMetrics(
         ([name, value]) => `# TYPE ${name} gauge\n${name} ${String(value)}\n`,
       )
       .join("") +
+    playbackHold.resetLines +
     (await visibilityMetrics(database)) +
     renderCapacityMetrics(await readCapacityView(database, { samplingEnabled }))
   );

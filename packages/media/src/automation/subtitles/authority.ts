@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defaultIntent, assertDefaultEdition } from "#shared/editions/scope.ts";
-import { Prisma } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import { currentSubtitlePolicies } from "#infrastructure/subtitle-policy.ts";
 import { householdCaptionRequirements } from "#infrastructure/quality-guide/captions.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
@@ -32,46 +32,13 @@ export function targetKey(target: SubtitleTarget): string {
   return `${target.language}:${target.forced === undefined ? "any" : target.forced ? "forced" : "regular"}:${target.hearingImpaired ?? "any"}`;
 }
 
-function movieSubtitlePrefix(assetId: string, target: SubtitleTarget) {
-  return `movie-subtitle-v4:${assetId}:${targetKey(target)}:`;
-}
-
 /** Both native producers and maintenance must identify the same exact caption job. */
 export function nativeSubtitleKey(
-  kind: "acquire_subtitles" | "acquire_movie_subtitles_v4",
   assetId: string,
   target: SubtitleTarget,
   authority: string,
 ) {
-  return kind === "acquire_movie_subtitles_v4"
-    ? movieSubtitlePrefix(assetId, target) + authority
-    : `subtitle:${assetId}:${targetKey(target)}:${authority}`;
-}
-
-/** The generic sweep cannot derive the scoped movie authority. Match the exact
- * file and caption target, leaving unrelated languages eligible. */
-export async function scopedMovieJobPending(
-  tx: Prisma.TransactionClient,
-  asset: { id: string; coverage: readonly { media: { kind: string } }[] },
-  target: SubtitleTarget,
-) {
-  if (asset.coverage[0]?.media.kind !== "movie") return false;
-  const job = await tx.operation.findFirst({
-    where: {
-      kind: "acquire_movie_subtitles_v4",
-      targetId: asset.id,
-      idempotencyKey: { startsWith: movieSubtitlePrefix(asset.id, target) },
-      OR: [
-        { status: { in: ["queued", "running"] } },
-        {
-          status: { in: ["reconciling", "failed"] },
-          result: { path: ["subtitleDownload"], not: Prisma.AnyNull },
-        },
-      ],
-    },
-    select: { id: true },
-  });
-  return job !== null;
+  return `subtitle:${assetId}:${targetKey(target)}:${authority}`;
 }
 
 export type SubtitleWork = {
@@ -344,4 +311,52 @@ export function subtitleTargetsReady(work: SubtitleWork): boolean {
       ),
     )
   );
+}
+
+export function assetOrIntentsChanged(
+  current: {
+    version: number;
+    checksum: string | null;
+    state: string;
+    edition: string;
+    coverage: readonly { edition: string; mediaId: string }[];
+  },
+  intents: readonly {
+    mediaId: string;
+    desiredPresence: boolean;
+    generation: number;
+  }[],
+  asset: {
+    version: number;
+    checksum: string | null;
+    coverage: readonly {
+      mediaId: string;
+      media: { intents: readonly { edition: string; generation: number }[] };
+    }[];
+  },
+  ids: readonly string[],
+): "asset_changed" | "intent_changed" | null {
+  if (
+    current.version !== asset.version ||
+    current.checksum !== asset.checksum ||
+    current.state !== "published" ||
+    current.edition !== "default" ||
+    current.coverage.length !== ids.length ||
+    current.coverage.some(
+      (c) => c.edition !== "default" || !ids.includes(c.mediaId),
+    )
+  )
+    return "asset_changed";
+  const generations = Object.fromEntries(
+    asset.coverage.map((c) => [
+      c.mediaId,
+      defaultIntent(c.media.intents)?.generation,
+    ]),
+  );
+  return intents.length !== ids.length ||
+    intents.some(
+      (i) => !i.desiredPresence || i.generation !== generations[i.mediaId],
+    )
+    ? "intent_changed"
+    : null;
 }

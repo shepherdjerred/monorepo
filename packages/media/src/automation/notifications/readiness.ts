@@ -25,12 +25,16 @@ export const ItemSchema = z.object({
 });
 
 /** Video publication notifications fire before sidecar subtitles finish
- * downloading; subtitles_ready delivers separately once sidecars install. */
+ * downloading; subtitles_ready delivers separately once sidecars install.
+ * Proven Plex publication is sufficient for `media_available` even when probe
+ * metadata is still `"unverified"`. */
 export function playbackReadyForNotification(
   kind: string,
   playback: Awaited<ReturnType<typeof managedRequestPlayback>>,
 ): boolean {
   if (playback === null || playback.ready) return true;
+  if (kind === "media_available" && playback.status === "unverified")
+    return true;
   return (
     kind !== "subtitles_ready" &&
     playback.status === "tracks_missing" &&

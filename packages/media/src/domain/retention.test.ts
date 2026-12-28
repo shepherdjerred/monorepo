@@ -3,7 +3,6 @@ import {
   DAY_MS,
   evaluateQuarantinePurge,
   evaluateRetention,
-  extendKeep,
   RETENTION_DEFAULTS,
 } from "./retention.ts";
 import type { RetentionInput, RetentionRequester } from "./retention.ts";
@@ -159,10 +158,6 @@ describe("watched retention", () => {
       evaluateRetention({ ...input, holds: [{ until: null, isPin: true }] })
         .state,
     ).toBe("protected");
-  });
-  it("extends Keep without shortening an existing extension", () => {
-    expect(extendKeep(now, null)).toBe(now + 30 * DAY_MS);
-    expect(extendKeep(now, now + 40 * DAY_MS)).toBe(now + 40 * DAY_MS);
   });
   it("enforces quarantine manifest, purgeAfter, and minimum quarantine window at purge", () => {
     const quarantinedAt = now - RETENTION_DEFAULTS.quarantineMs;

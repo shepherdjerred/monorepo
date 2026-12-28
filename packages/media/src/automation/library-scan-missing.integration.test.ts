@@ -18,6 +18,18 @@ test("a deleted file ends its title without asking for it again", async () => {
   const kept = movie("Kept");
   const deleted = movie("Deleted");
   await scan([kept, deleted]);
+  const deletedAsset = await cluster.database.libraryAsset.findUniqueOrThrow({
+    where: { path: deleted.absolutePath },
+  });
+  const wedged = await cluster.database.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: deletedAsset.id,
+      status: "reconciling",
+      payload: { assetId: deletedAsset.id, language: "en" },
+      result: { reason: "subtitle_download_outcome_unknown" },
+    },
+  });
 
   const summary = await scan([kept]);
 
@@ -29,7 +41,12 @@ test("a deleted file ends its title without asking for it again", async () => {
     intentionallyRemovedAt: expect.any(Date),
   });
   expect(await intent(kept)).toMatchObject({ availability: "available" });
-  expect(await cluster.database.operation.count()).toBe(0);
+  expect(
+    await cluster.database.operation.findUniqueOrThrow({
+      where: { id: wedged.id },
+    }),
+  ).toMatchObject({ status: "completed", result: { reason: "asset_missing" } });
+  expect(await cluster.database.operation.count()).toBe(1);
   expect(await scan([kept])).toMatchObject({ removedFiles: 0 });
 });
 

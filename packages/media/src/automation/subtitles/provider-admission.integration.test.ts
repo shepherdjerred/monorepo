@@ -252,3 +252,38 @@ test("a full daily download quota wins even during local cooldown", async () => 
   expect(await f.search({ opensubtitles })).toEqual(limited);
   expect(opensubtitles).not.toHaveBeenCalled();
 });
+
+test("non-quota subtitle providers ignore dailyDownloadLimit and WAF interaction-required applies a 30-minute cooldown", async () => {
+  const f = await fixture("subf2m", "zimuku", "assrt");
+  for (const id of ["subf2m", "zimuku", "assrt"]) {
+    await f.db.mediaProvider.update({
+      where: { id },
+      data: { configuration: { dailyDownloadLimit: 1 } },
+    });
+    await f.db.applicationEvent.create({
+      data: {
+        kind: "subtitle_download_requested",
+        payload: { providerId: id },
+      },
+    });
+  }
+  const subf2m = vi.fn(none);
+  const assrt = vi.fn(none);
+  const zimuku = vi.fn(() =>
+    Promise.reject(new IntegrationError("zimuku", "interaction-required")),
+  );
+  expect(await f.search({ subf2m, assrt, zimuku })).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "interaction-required",
+  });
+  expect(subf2m).toHaveBeenCalledOnce();
+  expect(assrt).toHaveBeenCalledOnce();
+  expect(zimuku).toHaveBeenCalledOnce();
+  const lease = await f.db.providerLease.findUniqueOrThrow({
+    where: { providerId: "zimuku" },
+  });
+  const remainingMs = lease.nextAllowedAt.getTime() - Date.now();
+  expect(remainingMs).toBeGreaterThan(29 * 60_000);
+  expect(remainingMs).toBeLessThanOrEqual(30 * 60_000 + 5000);
+});
