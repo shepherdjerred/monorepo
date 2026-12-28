@@ -46,10 +46,17 @@ Waiting batches are grouped into a Merge Train: one commit on
 `merge-train/MT-N-aM` that combines them on current main and gets one full CI
 run. By default one train verifies at a time. Only one train can land at a time.
 
-With `maxParallelTrains: 2` in `merge-train-settings`, a split gets the first
-slot. Once a worker starts assembling or verifying one half of a regular train,
-the waiting half can yield its slot once to the oldest eligible batches with
-no train history. The group takes up to half the usual batch and PR limits,
+With `maxParallelTrains: 2` and `speculativeOverlap` enabled, a regular train
+that assembles at least four batches can share the second slot before its
+first verification poll. The scheduler takes exactly two PRs from the oldest
+eligible batches with no train history. Two singles or one two-PR stack fit.
+If the next stack would overflow, it stays in line. The pair gets its own
+full CI run and the first train keeps its scheduled poll.
+
+When a train splits, a worker starts assembling or verifying one half first.
+If the train has yet to share, the waiting half can yield the second slot
+once to the oldest eligible batches with no train history. This group
+takes up to half the usual batch and PR limits,
 each rounded down and bounded between one and four. The first stack stays
 together even if it exceeds that PR limit. The scheduler takes what is ready
 immediately. If nothing qualifies, the other half starts.

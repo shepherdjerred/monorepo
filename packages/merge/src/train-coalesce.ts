@@ -14,8 +14,6 @@ import type { PersistBatchFn } from "./train-propagate.ts";
 const worker = "merge-worker";
 const MAX_TRAIN_PRS = 30;
 
-type SpareSlot = { waitingId: string | null };
-
 export type CreateTrainFn = (
   sql: SQL,
   params: {
@@ -170,14 +168,19 @@ async function maybeCoalesceRecoveryTrain(
   return null;
 }
 
+type SpareSlot =
+  | { kind: "initial"; waitingId: string }
+  | { kind: "split"; waitingId: string | null };
+
 const SlotSchema = z.object({
   total: z.int(),
   can_share: z.boolean(),
   waiting_id: z.string().nullable(),
+  assembled_id: z.string().nullable(),
 });
 
-/** A lone split can share with a single batch. Only the untouched second
- * half of a regular root may yield to a group, once, before it starts. */
+/** A regular root can share once just after assembly or while its second
+ * half is waiting. A lone split can still share with a single batch. */
 async function trainAdmission(
   sql: SQL,
   config: MergeTrainConfig,
@@ -201,17 +204,40 @@ async function trainAdmission(
         ) = 1 AS can_share,
       min(id) FILTER (
         WHERE state = 'assembling' AND claimed IS NULL AND snapshot->>'revision' = '1'
-          -- A bisect child or a spare group cannot sponsor another group.
+          -- A child, a spare group or a root that already shared cannot yield again.
           AND (SELECT event FROM merge_train_events
                WHERE train_id = active.parent_id AND revision = 1) = 'coalesce'
-      ) AS waiting_id
+          AND NOT EXISTS (SELECT 1 FROM merge_train_events
+                          WHERE train_id = active.parent_id AND event = 'yielded-slot')
+      ) AS waiting_id,
+      min(id) FILTER (
+        WHERE state = 'verifying' AND claimed IS NULL AND parent_id IS NULL
+          AND snapshot->>'incidentId' IS NULL AND snapshot->>'attempt' = '1'
+          AND (SELECT event FROM merge_train_events
+               WHERE train_id = active.id AND revision = 1) = 'coalesce'
+          -- Only before the first poll. The yield itself advances the revision.
+          AND (SELECT event FROM merge_train_events
+               WHERE train_id = active.id AND revision = (active.snapshot->>'revision')::int) = 'assembled'
+          AND (SELECT count(*) FROM merge_train_members
+               WHERE train_id = active.id AND status = 'included') >= 4
+          AND NOT EXISTS (SELECT 1 FROM merge_batches WHERE incident IS NOT NULL
+                          AND state IN ('queued', 'checking', 'ready', 'dispatching', 'reconciling', 'unknown'))
+      ) AS assembled_id
     FROM active`;
   const slot = SlotSchema.parse(row);
   if (slot.total === 0) return "regular";
-  if (config.maxParallelTrains !== 2 || !slot.can_share) return null;
-  if (slot.total === 1) return { waitingId: null };
+  if (config.maxParallelTrains !== 2) return null;
+  if (
+    slot.total === 1 &&
+    config.speculativeOverlap &&
+    slot.assembled_id !== null
+  ) {
+    return { kind: "initial", waitingId: slot.assembled_id };
+  }
+  if (!slot.can_share) return null;
+  if (slot.total === 1) return { kind: "split", waitingId: null };
   if (slot.total !== 2 || slot.waiting_id === null) return null;
-  return { waitingId: slot.waiting_id };
+  return { kind: "split", waitingId: slot.waiting_id };
 }
 
 function spareLimit(limit: number): number {
@@ -222,6 +248,9 @@ function trainLimits(
   config: MergeTrainConfig,
   admission: "regular" | SpareSlot,
 ) {
+  if (admission !== "regular" && admission.kind === "initial") {
+    return { batchLimit: 2, prLimit: 2, spareSlot: admission };
+  }
   if (admission === "regular") {
     return {
       batchLimit: config.maxBatchSize,
@@ -235,6 +264,31 @@ function trainLimits(
     prLimit: spareLimit(config.maxPrsPerTrain),
     spareSlot: admission,
   };
+}
+
+function describeAdmission(
+  slot: SpareSlot | undefined,
+  count: number,
+  baseSha: string,
+): string {
+  const base = baseSha.slice(0, 10);
+  if (slot === undefined)
+    return `Coalesced ${String(count)} batch(es) onto ${base}`;
+  if (slot.kind === "initial")
+    return `Admitted two first-time PRs alongside ${slot.waitingId} onto ${base}`;
+  return `Admitted ${String(count)} first-time batch(es) alongside a split onto ${base}`;
+}
+
+/** Ordinary groups allow a whole first stack to exceed the PR limit.
+ * The extra slot beside a root requires a complete pair instead. */
+function fitsSpareSlot(
+  slot: SpareSlot | undefined,
+  selected: readonly MergeStatus[],
+): boolean {
+  return (
+    slot?.kind !== "initial" ||
+    selected.reduce((n, b) => n + b.members.length, 0) === 2
+  );
 }
 
 export async function maybeCoalesceTrain(
@@ -262,12 +316,12 @@ export async function maybeCoalesceTrain(
   // Regular groups take the oldest batches including repairs. Reserve the
   // extra slot for batches that would otherwise wait for their first train.
   const { batchLimit, prLimit, spareSlot } = trainLimits(config, admission);
-  const splitSlot = spareSlot !== undefined;
+  const freshOnly = spareSlot !== undefined;
   const eligibleRows = await sql<unknown[]>`
     SELECT * FROM merge_queue
     WHERE incident IS NULL
       AND snapshot->>'trainId' IS NULL
-      AND (NOT ${splitSlot}::boolean OR NOT EXISTS (
+      AND (NOT ${freshOnly}::boolean OR NOT EXISTS (
         SELECT 1 FROM merge_train_members WHERE batch_id = merge_queue.id
       ))
       AND (
@@ -283,6 +337,7 @@ export async function maybeCoalesceTrain(
     eligible,
     prLimit,
   );
+  if (!fitsSpareSlot(spareSlot, selected)) return null;
   const [waitingCountRow] = await sql<unknown[]>`
     SELECT count(*)::int AS cnt FROM merge_queue
     WHERE incident IS NULL
@@ -290,7 +345,7 @@ export async function maybeCoalesceTrain(
       AND state IN ('queued', 'checking', 'ready')`;
   const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
   // Take what is ready now. Waiting to fill a group would delay the other half.
-  const capped = splitSlot || cappedByPrLimit || selected.length >= batchLimit;
+  const capped = freshOnly || cappedByPrLimit || selected.length >= batchLimit;
   if (shouldHoldCoalesce(selected, totalWaiting, config, capped)) {
     return null;
   }
@@ -306,89 +361,8 @@ export async function maybeCoalesceTrain(
       members,
       parentTrainId: null,
       spareSlot,
-      reason: splitSlot
-        ? `Admitted ${String(members.length)} first-time batch(es) alongside a split onto ${baseSha.slice(0, 10)}`
-        : `Coalesced ${String(members.length)} batch(es) onto ${baseSha.slice(0, 10)}`,
+      reason: describeAdmission(spareSlot, members.length, baseSha),
     },
     deps.persistBatch,
   );
-}
-
-/**
- * The train to work on next. Up to `maxParallelTrains` run CI at once, and only
- * one ever lands. A recovery train waits for none of the others.
- */
-export async function claimableTrain(
-  sql: SQL,
-  maxParallelTrains: number,
-): Promise<unknown> {
-  const [row] = await sql<unknown[]>`
-    SELECT snapshot, claimed, branch_cleaned FROM merge_trains
-    WHERE available_at <= clock_timestamp() AND (
-      state IN ('landing', 'reconciling', 'unknown', 'landed')
-      OR (
-        -- Main moves commit by commit while the other train lands.
-        state = 'verifying'
-        AND (
-          ${maxParallelTrains}::int = 1
-          OR NOT EXISTS (
-            SELECT 1 FROM merge_trains WHERE state IN ('landing', 'reconciling', 'unknown')
-          )
-        )
-      )
-      OR (
-        state IN ('coalescing', 'assembling')
-        AND (
-          snapshot->>'incidentId' IS NOT NULL
-          OR (
-            SELECT count(*) + count(*) FILTER (
-              -- Main is about to move, so a new branch would start out stale.
-              WHERE other.state IN ('ready', 'landing', 'reconciling', 'unknown')
-            )
-            FROM merge_trains other
-            WHERE other.id <> merge_trains.id
-              AND (
-                other.state IN ('verifying', 'ready', 'landing', 'reconciling', 'unknown')
-                OR (other.state = 'assembling' AND other.claimed = 'assemble')
-              )
-          ) < ${maxParallelTrains}
-        )
-      )
-      OR (
-        state = 'ready'
-        AND NOT EXISTS (
-          SELECT 1 FROM merge_batches WHERE state IN ('dispatching', 'reconciling', 'unknown')
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM merge_trains WHERE state IN ('landing', 'reconciling', 'unknown')
-        )
-        AND (
-          snapshot->>'incidentId' IS NOT NULL
-          OR NOT EXISTS (
-            SELECT 1 FROM merge_trains
-            WHERE snapshot->>'incidentId' IS NOT NULL
-              AND state IN ('coalescing', 'assembling', 'verifying', 'ready')
-          )
-        )
-      )
-      OR (
-        state IN ('merged', 'bisected', 'failed', 'cancelled')
-        AND branch_name IS NOT NULL
-        AND NOT branch_cleaned
-      )
-    )
-    ORDER BY
-      (state IN ('landing', 'reconciling', 'unknown')) DESC,
-      (snapshot->>'incidentId' IS NOT NULL AND state NOT IN ('merged', 'bisected', 'failed', 'cancelled')) DESC,
-      (state = 'ready') DESC,
-      (state = 'verifying') DESC,
-      (state IN ('assembling', 'coalescing')) DESC,
-      -- Give the admitted group its slot ahead of further split siblings.
-      (${maxParallelTrains}::int = 2 AND state IN ('assembling', 'coalescing')
-        AND snapshot->>'parentTrainId' IS NULL) DESC,
-      (state = 'landed') DESC,
-      available_at,
-      id
-    LIMIT 1`;
-  return row;
 }
