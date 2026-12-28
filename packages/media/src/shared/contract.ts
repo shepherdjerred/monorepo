@@ -36,7 +36,7 @@ export const MediaItemSchema = z.object({
   availability: AvailabilitySchema,
   catalogState: z.enum(["pending", "ready"]).optional(),
   seriesStatus: z
-    .enum(["continuing", "ended", "cancelled"])
+    .enum(["continuing", "ended", "cancelled", "unknown"])
     .nullable()
     .optional(),
   version: VersionSchema,

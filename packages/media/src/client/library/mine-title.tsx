@@ -244,11 +244,9 @@ function CoveredSeasons({
                         label: `${String(season.readyCount)} of ${String(season.totalCount)} episodes`,
                         tone: "progress",
                       }
-                    : season.seasonRequest?.media.availability === "wanted"
-                      ? wantedCopy(season.seasonRequest.airing)
-                      : AVAILABILITY_COPY[
-                          season.seasonRequest?.media.availability ?? "wanted"
-                        ];
+                    : season.availability === "wanted"
+                      ? wantedCopy(season.airing)
+                      : AVAILABILITY_COPY[season.availability];
               return (
                 <li className={cx("part")} key={season.seasonNumber}>
                   <div>

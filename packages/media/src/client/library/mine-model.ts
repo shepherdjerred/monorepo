@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { Availability } from "#shared/contract.ts";
 import type { RequestList } from "#shared/api.ts";
 import type { RequestInterestListSchema } from "#shared/household/interests.ts";
 import {
@@ -33,6 +34,8 @@ export type MineSeasonSummary = {
   label: string;
   readyCount: number;
   totalCount: number;
+  availability: Availability;
+  airing: Request["airing"];
   seasonRequest: Request | null;
 };
 
@@ -118,6 +121,47 @@ function diskSizeOf(asks: readonly MineAsk[], covered: readonly Request[]) {
   );
 }
 
+const SEASON_AVAILABILITY_PRIORITY: Record<Availability, number> = {
+  importing: 6,
+  validating: 5,
+  downloading: 4,
+  searching: 3,
+  quarantined: 2,
+  removed: 1,
+  wanted: 0,
+  available: -1,
+};
+
+function seasonAvailability(
+  seasonRequest: Request | null,
+  episodes: readonly Request[],
+): { availability: Availability; airing: Request["airing"] } {
+  if (episodes.length === 0) {
+    return {
+      availability: seasonRequest?.media.availability ?? "wanted",
+      airing: seasonRequest?.airing,
+    };
+  }
+  const activeEpisodes = episodes.filter((ep) => ep.active);
+  const pool = activeEpisodes.length > 0 ? activeEpisodes : episodes;
+  const incomplete = pool.filter((ep) => ep.media.availability !== "available");
+  if (incomplete.length === 0) {
+    return { availability: "available", airing: undefined };
+  }
+  const primary = incomplete.toSorted(
+    (a, b) =>
+      SEASON_AVAILABILITY_PRIORITY[b.media.availability] -
+      SEASON_AVAILABILITY_PRIORITY[a.media.availability],
+  )[0];
+  const availability = primary?.media.availability ?? "wanted";
+  const airing =
+    availability === "wanted"
+      ? (incomplete.find((ep) => ep.airing !== undefined)?.airing ??
+        seasonRequest?.airing)
+      : undefined;
+  return { availability, airing };
+}
+
 function summarizeSeasons(covered: readonly Request[]): MineSeasonSummary[] {
   const bySeason = new Map<
     number,
@@ -148,12 +192,18 @@ function summarizeSeasons(covered: readonly Request[]): MineSeasonSummary[] {
           : seasonRequest?.media.availability === "available"
             ? 1
             : 0;
+      const { availability, airing } = seasonAvailability(
+        seasonRequest,
+        episodes,
+      );
       return {
         seasonNumber,
         label:
           seasonNumber === 0 ? "Specials" : `Season ${String(seasonNumber)}`,
         readyCount: effectiveReady,
         totalCount,
+        availability,
+        airing,
         seasonRequest,
       };
     });
