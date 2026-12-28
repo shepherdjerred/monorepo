@@ -370,8 +370,11 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 | `GET /spend/daily?group_by=`        | The same per UTC day, over 30 days by default                                                                          |
 | `GET /catalog`                      | The loaded catalog, and what each model ID was used for in 30 days. `catalog_id` is `null` for an ID the catalog lacks |
 | `GET /fleet/parity`                 | Each workstation's last heartbeat, and when each of its harnesses last used a subscription                             |
-| `POST /fleet/heartbeat`             | Records a heartbeat from `toolkit`                                                                                     |
 
+- Workstations report to `POST /internal/v1/fleet/heartbeat`, which accepts only
+  `LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN`. That token opens no other route. All hosts
+  share it, so a host could report under another host's name. Names and versions are
+  1 to 200 bytes long, with at most 50 CLIs and 16 KiB per request.
 - `/sessions/{session_key}/turns` names each turn's archive with `span_id` and
   `archive_key`. `archive_key` is `null` when the turn has no archive. Both are `null`
   for turns recorded before the ledger kept the span, even if they have an archive.
@@ -703,23 +706,24 @@ The Pod gets 900 seconds for this, or about 20 seconds when its node shuts down.
 
 Configured via environment variables (`src/config.rs`):
 
-| Variable                            | Default                         | Purpose                                                  |
-| ----------------------------------- | ------------------------------- | -------------------------------------------------------- |
-| `HOST`                              | `0.0.0.0`                       | Reverse proxy / API bind address                         |
-| `PORT`                              | `7480`                          | Reverse proxy / API listen port                          |
-| `PROXY_HOST`                        | `0.0.0.0`                       | CONNECT proxy bind address                               |
-| `PROXY_PORT`                        | `8080`                          | CONNECT proxy listen port                                |
-| `CATALOG_PATH`                      | `/etc/llm-gateway/catalog.json` | Path to `llm-models` catalog JSON                        |
-| `DATABASE_URL`                      | —                               | PostgreSQL connection string for gateway persistence     |
-| `ADMIN_TOKEN`                       | —                               | Bearer token for `/admin/v1/*`                           |
-| `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` | —                               | Bearer token for batch reconciliation and price backfill |
-| `LLM_GATEWAY_BILLING_INGEST_TOKEN`  | —                               | Bearer token for provider bills                          |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`       | —                               | OTLP/HTTP collector endpoint (`alloy-gateway:4318`)      |
-| `OTEL_SERVICE_NAME`                 | `llm-gateway`                   | OpenTelemetry service name                               |
-| `SEAWEEDFS_ENDPOINT`                | —                               | SeaweedFS S3 endpoint (`seaweedfs-s3:8333`)              |
-| `SEAWEEDFS_BUCKET`                  | `llm-archive`                   | Bucket name for archived request/response payloads       |
+| Variable                            | Default                         | Purpose                                                   |
+| ----------------------------------- | ------------------------------- | --------------------------------------------------------- |
+| `HOST`                              | `0.0.0.0`                       | Reverse proxy / API bind address                          |
+| `PORT`                              | `7480`                          | Reverse proxy / API listen port                           |
+| `PROXY_HOST`                        | `0.0.0.0`                       | CONNECT proxy bind address                                |
+| `PROXY_PORT`                        | `8080`                          | CONNECT proxy listen port                                 |
+| `CATALOG_PATH`                      | `/etc/llm-gateway/catalog.json` | Path to `llm-models` catalog JSON                         |
+| `DATABASE_URL`                      | —                               | PostgreSQL connection string for gateway persistence      |
+| `ADMIN_TOKEN`                       | —                               | Bearer token for `/admin/v1/*`                            |
+| `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` | —                               | Bearer token for batch reconciliation and price backfill  |
+| `LLM_GATEWAY_BILLING_INGEST_TOKEN`  | —                               | Bearer token for provider bills                           |
+| `LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN` | —                               | Bearer token for workstation heartbeats; refused if unset |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`       | —                               | OTLP/HTTP collector endpoint (`alloy-gateway:4318`)       |
+| `OTEL_SERVICE_NAME`                 | `llm-gateway`                   | OpenTelemetry service name                                |
+| `SEAWEEDFS_ENDPOINT`                | —                               | SeaweedFS S3 endpoint (`seaweedfs-s3:8333`)               |
+| `SEAWEEDFS_BUCKET`                  | `llm-archive`                   | Bucket name for archived request/response payloads        |
 
-The gateway refuses to start if two of the three tokens are equal.
+The gateway refuses to start if any two of the tokens are equal.
 
 ## Development
 

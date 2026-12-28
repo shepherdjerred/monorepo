@@ -87,10 +87,15 @@ the `llm-gateway` Deployment mounts.
 | `ADMIN_TOKEN`                       | `llm-gateway-admin-token`          | `llm-gateway`, Hub, `agents`, `toolkit` |
 | `LLM_GATEWAY_BATCH_RECONCILE_TOKEN` | `llm-gateway-batch-reconciliation` | `llm-gateway`, Temporal                 |
 | `LLM_GATEWAY_BILLING_INGEST_TOKEN`  | `llm-gateway-billing-ingest`       | `llm-gateway`                           |
+| `LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN` | `llm-gateway-fleet-heartbeat`      | `llm-gateway`, `toolkit`                |
 
 The gateway refuses to start if two of the tokens are equal. Upstream provider
 keys come from the dedicated OpenAI, Anthropic, and Groq items
 (`packages/homelab/src/cdk8s/src/resources/llm-gateway/index.ts`).
+
+After a new `LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN`, restart the gateway. A workstation
+whose cached token gets a `401` reads the new one and retries once, so it needs no
+action.
 
 ### Rotate `ADMIN_TOKEN`
 

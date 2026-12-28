@@ -221,7 +221,6 @@ pub fn router(state: Arc<AdminState>) -> Router {
         .route("/finance/grants/{id}", delete(finance::delete_grant))
         .route("/finance/backfill", post(finance::backfill))
         .route("/budgets/totals-check", get(reports::check_budget_totals))
-        .route("/fleet/heartbeat", post(reports::heartbeat))
         .route("/fleet/parity", get(reports::fleet_parity))
         .route(
             "/traces/import",
@@ -275,6 +274,15 @@ pub fn router(state: Arc<AdminState>) -> Router {
                 state.clone(),
                 finance::require_batch_token,
             )),
+        )
+        .route(
+            "/internal/v1/fleet/heartbeat",
+            post(reports::heartbeat)
+                .layer(DefaultBodyLimit::max(reports::HEARTBEAT_BODY_LIMIT_BYTES))
+                .layer(middleware::from_fn_with_state(
+                    state.clone(),
+                    reports::require_heartbeat_token,
+                )),
         )
         .nest("/admin/v1", admin_routes)
         .with_state(state)
@@ -461,6 +469,8 @@ async fn set_priority(
 
 #[cfg(all(test, feature = "postgres-tests"))]
 mod connection_tests;
+#[cfg(test)]
+mod heartbeat_tests;
 #[cfg(test)]
 mod read_tests;
 #[cfg(test)]

@@ -66,7 +66,10 @@ async fn postgres_reports_use_their_own_connections_and_nothing_else_does() -> T
     let beat = json!({
         "host": "h", "toolkit_version": "1", "proxy_enabled": true, "installed_clis": []
     });
-    let (status, _) = admin.send("POST", "/fleet/heartbeat", beat).await?;
+    let url = "/internal/v1/fleet/heartbeat";
+    let (status, _, _) = admin
+        .request("POST", url, "test-fleet-heartbeat", beat)
+        .await?;
     assert!((200..300).contains(&status), "{status}");
     pool.close().await;
     Ok(schema.drop().await?)

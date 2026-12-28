@@ -41,6 +41,7 @@ pub struct GatewayConfig {
     pub batch_reconcile_token: Option<String>,
     /// Lets the billing worker report what providers billed, and nothing else.
     pub billing_ingest_token: Option<String>,
+    pub fleet_heartbeat_token: Option<String>,
     pub otlp_endpoint: Option<String>,
     pub seaweedfs_endpoint: Option<String>,
     pub seaweedfs_bucket: String,
@@ -61,7 +62,16 @@ impl GatewayConfig {
         let admin_token = non_empty_env("ADMIN_TOKEN");
         let batch_reconcile_token = non_empty_env("LLM_GATEWAY_BATCH_RECONCILE_TOKEN");
         let billing_ingest_token = non_empty_env("LLM_GATEWAY_BILLING_INGEST_TOKEN");
-        check_distinct([&admin_token, &batch_reconcile_token, &billing_ingest_token])?;
+        let fleet_heartbeat_token = non_empty_env("LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN");
+        if fleet_heartbeat_token.is_none() {
+            tracing::warn!("LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN not set; refusing fleet heartbeats");
+        }
+        check_distinct([
+            &admin_token,
+            &batch_reconcile_token,
+            &billing_ingest_token,
+            &fleet_heartbeat_token,
+        ])?;
 
         let catalog_path = env::var("CATALOG_PATH")
             .map(PathBuf::from)
@@ -85,6 +95,7 @@ impl GatewayConfig {
             admin_token,
             batch_reconcile_token,
             billing_ingest_token,
+            fleet_heartbeat_token,
             otlp_endpoint: non_empty_env("OTEL_EXPORTER_OTLP_ENDPOINT"),
             seaweedfs_endpoint: non_empty_env("SEAWEEDFS_ENDPOINT"),
             seaweedfs_bucket: non_empty_env("SEAWEEDFS_BUCKET")
@@ -114,6 +125,7 @@ impl GatewayConfig {
             self.admin_token.as_ref(),
             self.batch_reconcile_token.as_ref(),
             self.billing_ingest_token.as_ref(),
+            self.fleet_heartbeat_token.as_ref(),
             self.seaweedfs_access_key.as_ref(),
             self.seaweedfs_secret_key.as_ref(),
             self.upstream_keys.openai.as_ref(),
@@ -141,6 +153,7 @@ impl GatewayConfig {
             admin_token: Some(admin_token.to_owned()),
             batch_reconcile_token: None,
             billing_ingest_token: None,
+            fleet_heartbeat_token: None,
             otlp_endpoint: None,
             seaweedfs_endpoint: None,
             seaweedfs_bucket: "llm-archive".to_owned(),
@@ -162,7 +175,7 @@ impl GatewayConfig {
 }
 
 /// A shared value would give the holder of a narrow token the powers of the other one.
-fn check_distinct(tokens: [&Option<String>; 3]) -> Result<(), GatewayError> {
+fn check_distinct(tokens: [&Option<String>; 4]) -> Result<(), GatewayError> {
     let mut tokens: Vec<&str> = tokens
         .into_iter()
         .flatten()
@@ -173,7 +186,9 @@ fn check_distinct(tokens: [&Option<String>; 3]) -> Result<(), GatewayError> {
     tokens.dedup();
     if tokens.len() < configured {
         return Err(GatewayError::Config(
-            "the admin, batch reconciliation and billing ingest tokens must all differ".to_owned(),
+            "the admin, batch reconciliation, billing ingest and fleet heartbeat tokens must all \
+             differ"
+                .to_owned(),
         ));
     }
     Ok(())
@@ -211,8 +226,9 @@ mod tests {
     #[test]
     fn service_tokens_must_differ() {
         let token = |value: &str| Some(value.to_owned());
-        assert!(check_distinct([&token("a"), &token("b"), &token("c")]).is_ok());
-        assert!(check_distinct([&token("a"), &None, &None]).is_ok());
-        assert!(check_distinct([&token("a"), &token("b"), &token(" a ")]).is_err());
+        assert!(check_distinct([&token("a"), &token("b"), &token("c"), &token("d")]).is_ok());
+        assert!(check_distinct([&token("a"), &None, &None, &None]).is_ok());
+        assert!(check_distinct([&token("a"), &token("b"), &token(" a "), &None]).is_err());
+        assert!(check_distinct([&None, &None, &token("c"), &token("c")]).is_err());
     }
 }
