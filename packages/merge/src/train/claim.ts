@@ -73,7 +73,23 @@ export async function claimableTrain(
       (${maxParallelTrains}::int = 2 AND state IN ('assembling', 'coalescing')
         AND snapshot->>'parentTrainId' IS NULL) DESC,
       (state = 'landed') DESC,
-      available_at,
+      -- A changed base should not put an older split behind every child
+      -- created while it verified. Keep the lease and all work priorities.
+      COALESCE((
+        SELECT birth.recorded_at FROM merge_train_events retry
+        JOIN merge_train_events prior ON prior.train_id = retry.train_id
+          AND prior.revision = retry.revision - 1
+        JOIN merge_train_events birth ON birth.train_id = retry.train_id AND birth.revision = 1
+        WHERE ${maxParallelTrains}::int = 2 AND state = 'assembling' AND claimed IS NULL
+          AND birth.event = 'bisect-child'
+          AND merge_trains.snapshot->>'parentTrainId' IS NOT NULL
+          AND merge_trains.snapshot->>'incidentId' IS NULL
+          AND retry.train_id = merge_trains.id
+          AND retry.revision = (merge_trains.snapshot->>'revision')::int
+          AND retry.event = 'stale-base' AND prior.event IN ('claim-verify', 'claim-land')
+          AND prior.snapshot->>'baseSha' <> merge_trains.base_sha
+          AND prior.snapshot->>'infraRetries' IS NOT DISTINCT FROM retry.snapshot->>'infraRetries'
+      ), available_at),
       id
     LIMIT 1`;
   return row;
