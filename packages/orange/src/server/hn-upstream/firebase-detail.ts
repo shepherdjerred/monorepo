@@ -23,6 +23,7 @@ export const FirebaseItemSchema = z
     score: z.number().int().optional(),
     descendants: z.number().int().nonnegative().optional(),
     parent: z.number().int().positive().optional(),
+    parts: z.array(z.number().int().positive()).optional(),
     kids: z.array(z.number().int().positive()).optional(),
     dead: z.boolean().optional(),
     deleted: z.boolean().optional(),
@@ -261,6 +262,11 @@ async function fetchCommentTreeItems(
 function buildRootDetail(
   root: FirebaseItem,
   itemsById: ReadonlyMap<number, FirebaseItem>,
+  pollOptions?: readonly {
+    readonly id: number;
+    readonly text: string;
+    readonly points: number;
+  }[],
 ): UpstreamItemDetail {
   const url = nonEmptyUrl(root.url);
   const comments = assembleCommentTree(root.kids ?? [], root.id, itemsById, 0);
@@ -274,9 +280,13 @@ function buildRootDetail(
     descendants: root.descendants ?? itemsById.size,
     time: root.time ?? 0,
     itemType: toDetailItemType(root.type),
+    dead: root.dead === true,
     parentId: root.parent ?? null,
     storyId: null,
     storyTitle: null,
+    ...(pollOptions !== undefined && pollOptions.length > 0
+      ? { pollOptions }
+      : {}),
     textBlocks: parseHnHtmlToBlocks(root.text),
     comments,
     source: "firebase",
@@ -291,6 +301,16 @@ export async function loadFirebaseItemDetailFallback(
   if (root === null || root.type === "pollopt") {
     return null;
   }
-  const itemsById = await fetchCommentTreeItems(root.kids ?? [], getItem);
-  return buildRootDetail(root, itemsById);
+  const [itemsById, rawParts] = await Promise.all([
+    fetchCommentTreeItems(root.kids ?? [], getItem),
+    root.parts === undefined
+      ? Promise.resolve([])
+      : mapWithConcurrency(root.parts, MAX_CONCURRENCY, getItem),
+  ]);
+  const pollOptions = rawParts.flatMap((part) =>
+    part === null || part.deleted === true
+      ? []
+      : [{ id: part.id, text: part.text ?? "", points: part.score ?? 0 }],
+  );
+  return buildRootDetail(root, itemsById, pollOptions);
 }

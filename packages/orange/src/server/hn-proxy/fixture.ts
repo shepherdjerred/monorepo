@@ -93,6 +93,35 @@ function alwaysClosedCircuit(): boolean {
   return false;
 }
 
+function flagFixtureItem(
+  _accountKey: string,
+  cookie: string,
+  itemId: number,
+  _flagged: boolean,
+): Promise<void> {
+  requireFixtureUsername(cookie, hnItemUrl(itemId));
+  return Promise.resolve();
+}
+
+function vouchFixtureItem(
+  _accountKey: string,
+  cookie: string,
+  itemId: number,
+): Promise<void> {
+  requireFixtureUsername(cookie, hnItemUrl(itemId));
+  return Promise.resolve();
+}
+
+function editFixtureStory(
+  _accountKey: string,
+  cookie: string,
+  itemId: number,
+  _input: { readonly title: string; readonly text?: string | undefined },
+): Promise<void> {
+  requireFixtureUsername(cookie, hnItemUrl(itemId));
+  return Promise.resolve();
+}
+
 export function createFixtureHnProxy(upstream: FixtureHnUpstream): HnProxy {
   const accountStates = new Map<string, AccountListState>();
 
@@ -114,7 +143,7 @@ export function createFixtureHnProxy(upstream: FixtureHnUpstream): HnProxy {
     accountKey: string,
     cookie: string,
     itemId: number,
-    direction: "up" | "un",
+    direction: "up" | "down" | "un",
   ): Promise<void> {
     requireFixtureUsername(cookie, hnItemUrl(itemId));
     const state = getAccountState(accountKey);
@@ -227,10 +256,13 @@ export function createFixtureHnProxy(upstream: FixtureHnUpstream): HnProxy {
     loginWithPassword,
     loginWithCookie,
     vote,
+    flag: flagFixtureItem,
+    vouch: vouchFixtureItem,
     favorite,
     hide,
     reply,
     editComment,
+    editStory: editFixtureStory,
     deleteComment,
     submitStory,
     syncAccountLists,

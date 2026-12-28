@@ -11,6 +11,10 @@ import {
 } from "@shepherdjerred/orange/client/components/story-links.tsx";
 import { StoryTopics, TweetCard } from "./item-topics.tsx";
 import {
+  PollOptionsList,
+  StoryModerationActions,
+} from "./item/item-extras.tsx";
+import {
   formatExactUnix,
   formatRelativeUnix,
 } from "@shepherdjerred/orange/client/lib/time.ts";
@@ -70,9 +74,14 @@ function ItemMetaRow(props: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
+  readonly viewerKarma: number;
+  readonly flagged: boolean;
   readonly linkPrefs: StoryLinkPrefs;
   readonly onToggleBookmark: () => void;
   readonly onToggleFavorite: () => void;
+  readonly onToggleHide: () => void;
+  readonly onToggleFlag: () => void;
+  readonly onVouch: () => void;
 }) {
   const { detail } = props;
   const isJob = detail.itemType === "job";
@@ -131,6 +140,17 @@ function ItemMetaRow(props: {
           )}
         </>
       )}
+
+      <StoryModerationActions
+        detail={detail}
+        authenticated={props.authenticated}
+        writesEnabled={props.writesEnabled}
+        viewerKarma={props.viewerKarma}
+        flagged={props.flagged}
+        onToggleHide={props.onToggleHide}
+        onToggleFlag={props.onToggleFlag}
+        onVouch={props.onVouch}
+      />
 
       <ExternalStoryLinks story={detail} prefs={props.linkPrefs} hnLabel="hn" />
       <span aria-hidden="true">|</span>
@@ -214,12 +234,18 @@ export function ItemHeader(props: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
   readonly writesEnabled: boolean;
+  readonly viewerKarma: number;
+  readonly flagged: boolean;
   readonly linkPrefs: StoryLinkPrefs;
   readonly openExternalInNewTab: boolean;
   readonly replyPending: boolean;
   readonly onVoteStory: () => void;
+  readonly onVotePollOption: (optionId: number) => void;
   readonly onToggleBookmark: () => void;
   readonly onToggleFavorite: () => void;
+  readonly onToggleHide: () => void;
+  readonly onToggleFlag: () => void;
+  readonly onVouch: () => void;
   readonly onSubmitReply: (text: string, onPosted: () => void) => void;
 }) {
   const { detail } = props;
@@ -268,13 +294,25 @@ export function ItemHeader(props: {
             detail={detail}
             authenticated={props.authenticated}
             writesEnabled={props.writesEnabled}
+            viewerKarma={props.viewerKarma}
+            flagged={props.flagged}
             linkPrefs={props.linkPrefs}
             onToggleBookmark={props.onToggleBookmark}
             onToggleFavorite={props.onToggleFavorite}
+            onToggleHide={props.onToggleHide}
+            onToggleFlag={props.onToggleFlag}
+            onVouch={props.onVouch}
           />
           <StoryTopics scores={detail.categoryScores ?? []} />
         </div>
       </div>
+
+      {detail.pollOptions !== undefined && detail.pollOptions.length > 0 && (
+        <PollOptionsList
+          options={detail.pollOptions}
+          onVoteOption={props.onVotePollOption}
+        />
+      )}
 
       {detail.tweetPreview !== null && detail.tweetPreview !== undefined && (
         <TweetCard tweet={detail.tweetPreview} />
@@ -296,20 +334,5 @@ export function ItemHeader(props: {
         />
       )}
     </header>
-  );
-}
-
-/** Shown only when the thread has comments new to this reader. */
-export function ThreadToolbar(props: {
-  readonly newCommentCount: number;
-  readonly onJumpNextNew: () => void;
-}) {
-  if (props.newCommentCount === 0) return null;
-  return (
-    <div className="hn-thread-toolbar">
-      <button type="button" className="hn-btn" onClick={props.onJumpNextNew}>
-        {props.newCommentCount} new comments: next (n)
-      </button>
-    </div>
   );
 }

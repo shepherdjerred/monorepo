@@ -9,11 +9,13 @@ import {
   detectHnPageError,
   detectHnWriteRejection,
   extractFaveLink,
+  extractFlagLink,
   extractHideLink,
   extractItemIdsFromList,
   extractLoggedInUsername,
   extractUserCookieFromSetCookie,
   extractVoteLink,
+  extractVouchLink,
 } from "./html-parser.ts";
 
 const ITEM_PAGE_HTML = `
@@ -232,5 +234,26 @@ describe("list, user, error, and cookie extractors", () => {
 
     const emptyHeaders = new Headers();
     expect(extractUserCookieFromSetCookie(emptyHeaders)).toBeNull();
+  });
+
+  test("extracts downvote, flag, unflag, and vouch links", () => {
+    const modHtml = `
+      <a id="down_40002001" href="vote?id=40002001&amp;how=down&amp;auth=down-tok">down</a>
+      <a href="flag?id=40001001&amp;auth=flag-tok">flag</a>
+      <a href="flag?id=40001001&amp;how=un&amp;auth=unflag-tok">unflag</a>
+      <a href="vouch?id=40001001&amp;auth=vouch-tok">vouch</a>
+    `;
+    expect(extractVoteLink(modHtml, 40_002_001, "down")).toBe(
+      "vote?id=40002001&how=down&auth=down-tok",
+    );
+    expect(extractFlagLink(modHtml, 40_001_001, true)).toBe(
+      "flag?id=40001001&auth=flag-tok",
+    );
+    expect(extractFlagLink(modHtml, 40_001_001, false)).toBe(
+      "flag?id=40001001&how=un&auth=unflag-tok",
+    );
+    expect(extractVouchLink(modHtml, 40_001_001)).toBe(
+      "vouch?id=40001001&auth=vouch-tok",
+    );
   });
 });

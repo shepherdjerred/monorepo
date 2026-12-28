@@ -8,13 +8,15 @@ import {
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
-import type { SavedKind } from "@shepherdjerred/orange/shared/types.ts";
 import { PageTitle } from "./lib/page-title.tsx";
 import {
   parseChronoSearch,
   parseFrontSearch,
+  parseItemSearch,
   parsePageSearch,
+  parseSavedSearch,
   parseSearchRoute,
+  parseUserSearch,
 } from "./lib/search-params.ts";
 import type { HnTrpcClient } from "./lib/trpc.ts";
 import { ChronoPage } from "./pages/chrono-page.tsx";
@@ -208,48 +210,34 @@ const frontRoute = createRoute({
 const itemRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/item/$id",
+  validateSearch: parseItemSearch,
   // Also runs when a reader points at or touches a link to the thread.
   loader: ({ params, context }) => {
     context.preloadItem(Number(params.id));
   },
   component: function ItemRouteView() {
     const { id } = itemRoute.useParams();
+    const { sort } = itemRoute.useSearch();
     const viewer = useViewerState();
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId <= 0) {
       return <NotFoundPage />;
     }
-    return <ItemPage key={numericId} itemId={numericId} viewer={viewer} />;
+    return (
+      <ItemPage
+        key={numericId}
+        itemId={numericId}
+        sort={sort}
+        viewer={viewer}
+      />
+    );
   },
 });
-
-const USER_TABS = [
-  "replies",
-  "threads",
-  "comments",
-  "submissions",
-  "upvoted",
-  "hidden",
-] as const;
 
 const userRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/user/$username",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): {
-    readonly tab: (typeof USER_TABS)[number] | undefined;
-    readonly page: number;
-  } => {
-    const rawTab = search["tab"];
-    const tab = USER_TABS.find((t) => t === rawTab);
-    const parsedPage = Number(search["page"]);
-    const page =
-      Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 51
-        ? parsedPage
-        : 1;
-    return { tab, page };
-  },
+  validateSearch: parseUserSearch,
   component: function UserRouteView() {
     const { username } = userRoute.useParams();
     const { tab, page } = userRoute.useSearch();
@@ -308,14 +296,7 @@ const folderRoute = createRoute({
 const savedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/saved",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { readonly kind: SavedKind | undefined } => {
-    const raw = search["kind"];
-    const kind: SavedKind | undefined =
-      raw === "BOOKMARK" || raw === "HN_FAVORITE" ? raw : undefined;
-    return { kind };
-  },
+  validateSearch: parseSavedSearch,
   component: function SavedRouteView() {
     const { kind } = savedRoute.useSearch();
     const viewer = useViewerState();

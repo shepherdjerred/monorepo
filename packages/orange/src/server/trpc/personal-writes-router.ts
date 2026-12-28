@@ -97,13 +97,53 @@ async function executeHnWrite<T>(
   }
 }
 
+const StoryAndItemIdInput = z.object({
+  itemId: z.number().int().positive(),
+  storyId: z.number().int().positive(),
+});
+
+function createStoryMutationProcedures(deps: HnTrpcDeps) {
+  return {
+    editStory: authedProcedure
+      .input(
+        z.object({
+          itemId: z.number().int().positive(),
+          title: z.string().trim().min(1).max(80),
+          text: z.string().trim().max(16_000).optional(),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { account } = ctx.viewer;
+        await executeHnWrite(deps, account, "edit_story", (cookie) =>
+          deps.proxy.editStory(account.id, cookie, input.itemId, {
+            title: input.title,
+            text: input.text,
+          }),
+        );
+        deps.upstream.invalidateItemCache(input.itemId);
+        return { ok: true as const };
+      }),
+
+    deleteStory: authedProcedure
+      .input(z.object({ itemId: z.number().int().positive() }))
+      .mutation(async ({ ctx, input }) => {
+        const { account } = ctx.viewer;
+        await executeHnWrite(deps, account, "delete_story", (cookie) =>
+          deps.proxy.deleteComment(account.id, cookie, input.itemId),
+        );
+        deps.upstream.invalidateItemCache(input.itemId);
+        return { ok: true as const };
+      }),
+  };
+}
+
 export function createHnActionsRouter(deps: HnTrpcDeps) {
   return trpc.router({
     vote: authedProcedure
       .input(
         z.object({
           itemId: z.number().int().positive(),
-          direction: z.enum(["up", "un"]),
+          direction: z.enum(["up", "down", "un"]),
         }),
       )
       .mutation(async ({ ctx, input }) => {
@@ -116,7 +156,38 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
           input.itemId,
           input.direction === "up",
         );
-        return { upvoted: input.direction === "up" };
+        return {
+          upvoted: input.direction === "up",
+          direction: input.direction,
+        };
+      }),
+
+    flag: authedProcedure
+      .input(
+        z.object({
+          itemId: z.number().int().positive(),
+          storyId: z.number().int().positive(),
+          flagged: z.boolean(),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { account } = ctx.viewer;
+        await executeHnWrite(deps, account, "flag", (cookie) =>
+          deps.proxy.flag(account.id, cookie, input.itemId, input.flagged),
+        );
+        invalidateCommentCaches(deps, input.storyId, input.itemId);
+        return { flagged: input.flagged };
+      }),
+
+    vouch: authedProcedure
+      .input(StoryAndItemIdInput)
+      .mutation(async ({ ctx, input }) => {
+        const { account } = ctx.viewer;
+        await executeHnWrite(deps, account, "vouch", (cookie) =>
+          deps.proxy.vouch(account.id, cookie, input.itemId),
+        );
+        invalidateCommentCaches(deps, input.storyId, input.itemId);
+        return { vouched: true as const };
       }),
 
     favorite: authedProcedure
@@ -201,12 +272,7 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
       }),
 
     deleteComment: authedProcedure
-      .input(
-        z.object({
-          itemId: z.number().int().positive(),
-          storyId: z.number().int().positive(),
-        }),
-      )
+      .input(StoryAndItemIdInput)
       .mutation(async ({ ctx, input }) => {
         const { account } = ctx.viewer;
         await executeHnWrite(deps, account, "delete_comment", (cookie) =>
@@ -215,6 +281,8 @@ export function createHnActionsRouter(deps: HnTrpcDeps) {
         invalidateCommentCaches(deps, input.storyId, input.itemId);
         return { ok: true as const };
       }),
+
+    ...createStoryMutationProcedures(deps),
 
     submit: authedProcedure
       .input(

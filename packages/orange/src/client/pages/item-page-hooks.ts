@@ -69,18 +69,64 @@ export function useItemMutations(itemId: number) {
   const deleteMutation = useMutation(
     trpc.hnActions.deleteComment.mutationOptions(callbacks),
   );
+  const hideMutation = useMutation(
+    trpc.hnActions.hide.mutationOptions(callbacks),
+  );
+  const flagMutation = useMutation(
+    trpc.hnActions.flag.mutationOptions(callbacks),
+  );
+  const vouchMutation = useMutation(
+    trpc.hnActions.vouch.mutationOptions(callbacks),
+  );
+  const editStoryMutation = useMutation(
+    trpc.hnActions.editStory.mutationOptions(callbacks),
+  );
+  const deleteStoryMutation = useMutation(
+    trpc.hnActions.deleteStory.mutationOptions(callbacks),
+  );
+  const [downvotedIds, setDownvotedIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [flaggedIds, setFlaggedIds] = useState<Set<number>>(() => new Set());
+
+  const toggleDownvoted = (id: number, active: boolean) => {
+    setDownvotedIds((prev) => {
+      const next = new Set(prev);
+      if (active) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const toggleFlagged = (id: number, active: boolean) => {
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (active) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
 
   return {
     actionError,
     clearActionError: () => {
       setActionError(null);
     },
+    downvotedIds,
+    flaggedIds,
+    toggleDownvoted,
+    toggleFlagged,
     voteMutation,
     favoriteMutation,
     bookmarkMutation,
     replyMutation,
     editMutation,
     deleteMutation,
+    hideMutation,
+    flagMutation,
+    vouchMutation,
+    editStoryMutation,
+    deleteStoryMutation,
   };
 }
 
@@ -181,6 +227,7 @@ export function createCommentActions(params: {
   readonly detail: StoryDetail;
   readonly authenticated: boolean;
   readonly viewerUsername: string | null;
+  readonly viewerKarma: number | null;
   readonly writesEnabled: boolean;
   readonly nav: ThreadNavigation;
   readonly mutations: ItemMutations;
@@ -190,10 +237,13 @@ export function createCommentActions(params: {
   return {
     authenticated,
     viewerUsername: params.viewerUsername,
+    viewerKarma: params.viewerKarma,
     writesEnabled,
     storyId: detail.id,
     focusedCommentId: nav.focusedCommentId,
     collapsedIds: nav.collapsedIds,
+    downvotedIds: mutations.downvotedIds,
+    flaggedIds: mutations.flaggedIds,
     onToggleCollapse: nav.toggleCollapse,
     onVote: (comment) => {
       if (!authenticated) {
@@ -204,9 +254,58 @@ export function createCommentActions(params: {
         window.open(hnItemUrl(comment.id), "_blank", "noopener,noreferrer");
         return;
       }
-      mutations.voteMutation.mutate({
+      const wasDownvoted = mutations.downvotedIds.has(comment.id);
+      if (wasDownvoted) mutations.toggleDownvoted(comment.id, false);
+      mutations.voteMutation.mutate(
+        {
+          itemId: comment.id,
+          direction: comment.upvoted ? "un" : "up",
+        },
+        {
+          onError: () => {
+            if (wasDownvoted) mutations.toggleDownvoted(comment.id, true);
+          },
+        },
+      );
+    },
+    onDownvote: (comment) => {
+      if (!authenticated || !writesEnabled) return;
+      const next = !mutations.downvotedIds.has(comment.id);
+      mutations.toggleDownvoted(comment.id, next);
+      mutations.voteMutation.mutate(
+        {
+          itemId: comment.id,
+          direction: next ? "down" : "un",
+        },
+        {
+          onError: () => {
+            mutations.toggleDownvoted(comment.id, !next);
+          },
+        },
+      );
+    },
+    onFlag: (comment) => {
+      if (!authenticated || !writesEnabled) return;
+      const next = !mutations.flaggedIds.has(comment.id);
+      mutations.toggleFlagged(comment.id, next);
+      mutations.flagMutation.mutate(
+        {
+          itemId: comment.id,
+          storyId: detail.id,
+          flagged: next,
+        },
+        {
+          onError: () => {
+            mutations.toggleFlagged(comment.id, !next);
+          },
+        },
+      );
+    },
+    onVouch: (comment) => {
+      if (!authenticated || !writesEnabled) return;
+      mutations.vouchMutation.mutate({
         itemId: comment.id,
-        direction: comment.upvoted ? "un" : "up",
+        storyId: detail.id,
       });
     },
     onFavorite: (comment) => {

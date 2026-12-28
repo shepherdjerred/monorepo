@@ -31,6 +31,7 @@ export type AlgoliaRawItem = {
   readonly points: number | null;
   readonly parent_id: number | null;
   readonly story_id: number | null;
+  readonly options?: readonly AlgoliaRawItem[] | undefined;
   readonly children?: readonly AlgoliaRawItem[] | undefined;
 };
 
@@ -46,6 +47,7 @@ export const AlgoliaRawItemSchema: z.ZodType<AlgoliaRawItem> = z.lazy(() =>
     points: z.number().int().nullable(),
     parent_id: z.number().int().positive().nullable(),
     story_id: z.number().int().positive().nullable(),
+    options: z.array(AlgoliaRawItemSchema).optional(),
     children: z.array(AlgoliaRawItemSchema).optional(),
   }),
 );

@@ -5,7 +5,45 @@ import {
   SEARCH_SORTS,
   SEARCH_TYPES,
 } from "@shepherdjerred/orange/shared/choices.ts";
-import type { SearchQueryInput } from "@shepherdjerred/orange/shared/types.ts";
+import type {
+  SavedKind,
+  SearchQueryInput,
+} from "@shepherdjerred/orange/shared/types.ts";
+
+const USER_TABS = [
+  "replies",
+  "threads",
+  "comments",
+  "submissions",
+  "upvoted",
+  "hidden",
+] as const;
+
+export function parseItemSearch(search: Record<string, unknown>): {
+  readonly sort?: "latest" | undefined;
+} {
+  return search["sort"] === "latest" ? { sort: "latest" as const } : {};
+}
+
+export function parseUserSearch(search: Record<string, unknown>): {
+  readonly tab: (typeof USER_TABS)[number] | undefined;
+  readonly page: number;
+} {
+  const rawTab = search["tab"];
+  return {
+    tab: USER_TABS.find((t) => t === rawTab),
+    page: parseWhole(search["page"], { min: 1, max: 51 }) ?? 1,
+  };
+}
+
+export function parseSavedSearch(search: Record<string, unknown>): {
+  readonly kind: SavedKind | undefined;
+} {
+  const raw = search["kind"];
+  return {
+    kind: raw === "BOOKMARK" || raw === "HN_FAVORITE" ? raw : undefined,
+  };
+}
 
 export const DEFAULT_SEARCH_ROUTE: SearchQueryInput = {
   q: "",

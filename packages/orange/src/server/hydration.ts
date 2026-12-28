@@ -283,9 +283,13 @@ export function hydrateItemDetail(
     descendants: detail.descendants,
     time: detail.time,
     itemType: detail.itemType,
+    ...(detail.dead === undefined ? {} : { dead: detail.dead }),
     parentId: detail.parentId,
     storyId: detail.storyId,
     storyTitle: detail.storyTitle,
+    ...(detail.pollOptions === undefined
+      ? {}
+      : { pollOptions: detail.pollOptions }),
     textBlocks: detail.textBlocks,
     upvoted: overlay.upvotedIds.has(detail.id),
     bookmarked: overlay.bookmarkedIds.has(detail.id),
