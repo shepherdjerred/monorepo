@@ -85,6 +85,17 @@ type MacosLane = {
 
 const LANES: readonly MacosLane[] = [
   {
+    key: "errors-swift-native",
+    label: "errors-swift Swift tests",
+    timeoutMinutes: 15,
+    commands: ["bun --no-install run --cwd packages/errors-swift mac:verify"],
+    changed: [
+      "packages/bugsink-config/contracts/scrub-cases.json",
+      "packages/errors-swift/**",
+      "packages/swift-config/**",
+    ],
+  },
+  {
     key: "hkctl-native",
     label: "hkctl Swift tests",
     timeoutMinutes: 20,

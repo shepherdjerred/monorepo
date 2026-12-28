@@ -2,6 +2,14 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!target/**"],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "CARGO_PROFILE_DEV_DEBUG",
+        "CARGO_PROFILE_TEST_DEBUG"
+      ]
+    },
     "typecheck": {
       "inputs": ["$TURBO_DEFAULT$", "!target/**"],
       "passThroughEnv": [
@@ -19,7 +27,11 @@
       ]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "!target/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!target/**",
+        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json"
+      ],
       "passThroughEnv": [
         "MISE_DATA_DIR",
         "CARGO_PROFILE_DEV_DEBUG",
@@ -27,6 +39,11 @@
       ]
     },
     "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!target/**",
+        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json"
+      ],
       "passThroughEnv": [
         "$TURBO_EXTENDS$",
         "CARGO_PROFILE_DEV_DEBUG",

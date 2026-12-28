@@ -24,6 +24,10 @@
       Include="../../e2e/standalone/contract.json"
       LogicalName="StandaloneAcceptanceSchema.json"
     />
+    <EmbeddedResource
+      Include="../../../bugsink-config/contracts/scrub-cases.json"
+      LogicalName="ScrubCases.json"
+    />
     <Compile
       Include="../../src/TaskNotes.Windows.App/ShellPreferencesCodec.cs"
       Link="Adapters/ShellPreferencesCodec.cs"

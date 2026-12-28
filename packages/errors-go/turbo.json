@@ -9,7 +9,18 @@
       "outputs": []
     },
     "test": {
-      "inputs": ["**/*.go", "go.mod", "go.sum"]
+      "inputs": [
+        "**/*.go",
+        "go.mod",
+        "go.sum",
+        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json"
+      ]
     },
     "lint": {
       "inputs": ["**/*.go", "go.mod", "go.sum", "$TURBO_ROOT$/.golangci.yml"]

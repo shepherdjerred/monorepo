@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Storm\Forum\Service;
 
+if (!class_exists(ErrorDetails::class)) {
+    require_once __DIR__ . '/ErrorDetails.php';
+}
+
 /**
  * In-process Throwable boundary for Storm Forum add-on entrypoints.
  *
- * Captures sanitized attribution metadata for unexpected failures (including
- * failures later wrapped by external XenForo or vendor code) without ever
- * recording exception messages, trace arguments, request state, or user data,
- * then rethrows unchanged to preserve native XenForo handling.
+ * Records unexpected failures (including failures later wrapped by external
+ * XenForo or vendor code) with their messages, causes and stacks, then rethrows
+ * unchanged to preserve native XenForo handling. Credentials are removed, and
+ * trace arguments, request state and user data are never recorded.
+ *
+ * @phpstan-import-type ReportedError from ErrorDetails
  */
 final class ErrorBoundary
 {
@@ -42,7 +48,7 @@ final class ErrorBoundary
     }
 
     /**
-     * Execute a Storm Forum entrypoint inside a privacy-preserving Throwable boundary.
+     * Execute a Storm Forum entrypoint inside a recording Throwable boundary.
      *
      * @template T
      * @param callable(): T $callback
@@ -89,9 +95,9 @@ final class ErrorBoundary
     }
 
     /**
-     * Extract strictly sanitized attribution metadata from an exception chain.
+     * Describe an exception chain and the add-on code that it belongs to.
      *
-     * @return array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string}|null
+     * @return array{schema:int,id:string,occurred_at:int,filename:string,line:int,entrypoint:string,origin:string,exception_class:string,exceptions:list<ReportedError>}|null
      */
     public static function attribute(
         \Throwable $error,
@@ -158,7 +164,7 @@ final class ErrorBoundary
             : 'Throwable';
 
         return [
-            'schema' => 1,
+            'schema' => 2,
             'id' => bin2hex(random_bytes(16)),
             'occurred_at' => $now ?? time(),
             'filename' => $filename,
@@ -166,6 +172,7 @@ final class ErrorBoundary
             'entrypoint' => $safeEntrypoint,
             'origin' => $origin,
             'exception_class' => $safeClass,
+            'exceptions' => ErrorDetails::fromChain($chain),
         ];
     }
 

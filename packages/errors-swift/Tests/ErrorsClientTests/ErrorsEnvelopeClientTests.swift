@@ -25,11 +25,12 @@ struct ErrorsEnvelopeClientTests {
         #expect(request.url?.absoluteString == "https://logging.sjer.red/api/10/envelope/")
         #expect(
             request.value(forHTTPHeaderField: "Content-Type") == "application/x-sentry-envelope")
-        #expect(
-            request.value(forHTTPHeaderField: "X-Sentry-Auth")
-                == "Sentry sentry_version=7, sentry_key=af299d1967744476b01584b14d811556, sentry_client=tasknotes-macos/1.0.0"
-        )
-        let bodyText = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        let expectedAuth =
+            "Sentry sentry_version=7, sentry_key=af299d1967744476b01584b14d811556, "
+            + "sentry_client=tasknotes-macos/1.0.0"
+        #expect(request.value(forHTTPHeaderField: "X-Sentry-Auth") == expectedAuth)
+        let body = try #require(request.httpBody)
+        let bodyText = try #require(String(bytes: body, encoding: .utf8))
         #expect(bodyText.contains("{\"type\":\"event\"}\n"))
         #expect(bodyText.contains("tasknotes-macos failure in sync.pull: TimeoutError"))
     }
@@ -70,7 +71,13 @@ struct ErrorsEnvelopeClientTests {
     func queuesOfflineAndFlushesOnNextLaunch() async throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("errors-swift-queue-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
+        defer {
+            do {
+                try FileManager.default.removeItem(at: dir)
+            } catch {
+                // Best-effort temporary directory cleanup.
+            }
+        }
 
         let dsn = try ParsedErrorsDsn(
             rawValue: "https://af299d1967744476b01584b14d811556@logging.sjer.red/10"
@@ -99,7 +106,7 @@ struct ErrorsEnvelopeClientTests {
         // Next launch flushes both queued envelopes when network returns.
         let sentBodies = Mutex<[String]>([])
         let flushed = await queue.flush(client: client) { request in
-            let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            let body = String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? ""
             sentBodies.withLock { $0.append(body) }
             return 200
         }

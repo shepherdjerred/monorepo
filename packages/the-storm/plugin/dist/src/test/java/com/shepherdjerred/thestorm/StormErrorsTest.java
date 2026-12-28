@@ -29,21 +29,50 @@ import org.junit.jupiter.api.io.TempDir;
 
 class StormErrorsTest {
   @Test
-  void removesPlayerDataFromExceptionEvents() {
+  void keepsWhatExplainsAFailureAndRemovesCredentials() {
     var event = new SentryEvent();
     var exception = new SentryException();
-    exception.setValue("player secret");
+    exception.setValue("Alice could not join: password=hunter2");
     event.setExceptions(List.of(exception));
-    event.setUser(new User());
+    var user = new User();
+    user.setId("42");
+    user.setEmail("alice@example.test");
+    event.setUser(user);
     event.setRequest(new Request());
-    event.setExtras(Map.of("player", "secret"));
+    event.setExtras(Map.of("player", "Alice", "token", "abc"));
+    event.setTag("module", "towns");
+    event.setTag("api_key", "abc");
 
     StormErrors.sanitize(event);
 
-    assertThat(exception.getValue()).isEqualTo("[redacted]");
-    assertThat(event.getUser()).isNull();
+    assertThat(exception.getValue()).isEqualTo("Alice could not join: password=[REDACTED]");
+    var kept = java.util.Objects.requireNonNull(event.getUser());
+    assertThat(kept.getId()).isEqualTo("42");
+    assertThat(kept.getEmail()).isNull();
     assertThat(event.getRequest()).isNull();
-    assertThat(event.getExtras()).isNull();
+    assertThat(event.getExtras()).isEqualTo(Map.of("player", "Alice", "token", "[REDACTED]"));
+    assertThat(event.getTags()).isEqualTo(Map.of("module", "towns", "api_key", "[REDACTED]"));
+  }
+
+  @Test
+  void anExceptionCarriesWhatWasLoggedWithIt() {
+    var sent = new ArrayList<SentryEvent>();
+    var appender = appender(sent);
+    appender.append(
+        log(
+            "TheStorm",
+            Level.ERROR,
+            "Could not save plot p-1 with token=abc",
+            failure("com.shepherdjerred.thestorm.towns.Guard")));
+
+    assertThat(sent)
+        .singleElement()
+        .satisfies(event -> {
+          StormErrors.sanitize(event);
+          assertThat(java.util.Objects.requireNonNull(event.getMessage()).getFormatted())
+              .isEqualTo("Could not save plot p-1 with token=[REDACTED]");
+          assertThat(event.getTag("logger")).isEqualTo("TheStorm");
+        });
   }
 
   @Test
@@ -103,7 +132,7 @@ class StormErrorsTest {
   }
 
   @Test
-  void groupsAndTitlesByWhereOurCodeFailedWithoutTheMessage() {
+  void groupsByWhereOurCodeFailedAndKeepsTheMessages() {
     var viaBed =
         failure(
             "com.shepherdjerred.thestorm.towns.Guard",
@@ -127,16 +156,14 @@ class StormErrorsTest {
         .containsExactly("IllegalStateException", "Guard.run", "CombatListener.run");
     assertThat(sanitized(viaAnchor).getFingerprints()).isEqualTo(bed.getFingerprints());
     assertThat(sanitized(viaVehicle).getFingerprints()).isNotEqualTo(bed.getFingerprints());
-    for (var event : List.of(bed, sanitized(viaAnchor), sanitized(viaVehicle))) {
-      assertThat(java.util.Objects.requireNonNull(event.getExceptions()))
-          .isNotEmpty()
-          .allSatisfy(exception ->
-              assertThat(exception.getValue())
-                  .startsWith("at Guard.run, from ")
-                  .doesNotContain("Alice"));
-    }
-    assertThat(java.util.Objects.requireNonNull(sanitized(failure("other.Plugin")).getExceptions()))
-        .allSatisfy(exception -> assertThat(exception.getValue()).isEqualTo("[redacted]"));
+    assertThat(bed.getTag("location")).isEqualTo("Guard.run, from CombatListener.run");
+    assertThat(java.util.Objects.requireNonNull(sanitized(viaAnchor).getExceptions()))
+        .extracting(SentryException::getValue)
+        .containsExactly("private to Alice", "java.lang.IllegalStateException: private to Alice");
+    var external = sanitized(failure("other.Plugin"));
+    assertThat(external.getTag("location")).isNull();
+    assertThat(java.util.Objects.requireNonNull(external.getExceptions()))
+        .allSatisfy(exception -> assertThat(exception.getValue()).isEqualTo("private to Alice"));
   }
 
   @Test
@@ -301,7 +328,7 @@ class StormErrorsTest {
     StormErrors.sanitize(byType);
 
     assertThat(byType.getFingerprints()).containsExactly("FlagProviderUnavailableException");
-    assertThat(sentryEx.getValue()).isEqualTo("[redacted]");
+    assertThat(sentryEx.getValue()).isEqualTo("timeout talking to flags");
 
     var byThrowable =
         new SentryEvent(
@@ -311,7 +338,7 @@ class StormErrorsTest {
   }
 
   @Test
-  void buildsSafeNonPiiTagsAndFingerprintForExceptionlessErrorLogs() {
+  void keepsTheMessageAndGroupsByTemplateForErrorLogsWithoutExceptions() {
     var parameterized =
         Log4jLogEvent.newBuilder()
             .setLoggerName("com.shepherdjerred.thestorm.TheStormPlugin")
@@ -332,8 +359,8 @@ class StormErrorsTest {
     assertThat(parameterizedEvent.getFingerprints())
         .containsExactly(
             "com.shepherdjerred.thestorm.TheStormPlugin", "Could not save plot {} for {}");
-    assertThat(java.util.Objects.requireNonNull(parameterizedEvent.getTags()).values())
-        .noneMatch(value -> value.contains("Alice") || value.contains("p-1"));
+    assertThat(java.util.Objects.requireNonNull(parameterizedEvent.getMessage()).getFormatted())
+        .isEqualTo("Could not save plot p-1 for Alice");
 
     var unparameterized =
         Log4jLogEvent.newBuilder()
@@ -342,6 +369,8 @@ class StormErrorsTest {
             .setMessage(new SimpleMessage("Failed for player Alice"))
             .build();
     var unparameterizedEvent = StormErrors.buildLogEvent(unparameterized);
+    assertThat(java.util.Objects.requireNonNull(unparameterizedEvent.getMessage()).getFormatted())
+        .isEqualTo("Failed for player Alice");
     assertThat(unparameterizedEvent.getTag("template")).isEqualTo("message");
     assertThat(unparameterizedEvent.getFingerprints()).containsExactly("TheStorm", "message");
 
@@ -351,7 +380,7 @@ class StormErrorsTest {
             .setLevel(Level.ERROR)
             .setMessage(new ParameterizedMessage("x".repeat(210) + " {}", "val"))
             .build();
-    assertThat(StormErrors.safeMessageTemplate(oversized)).isEqualTo("message");
+    assertThat(StormErrors.messageTemplate(oversized)).isEqualTo("message");
   }
 
   @Test

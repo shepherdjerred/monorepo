@@ -164,6 +164,8 @@
     "packages/dotfiles",
     "packages/errors",
     "packages/errors-go",
+    "packages/errors-rust",
+    "packages/errors-swift",
     "packages/experiments",
     "packages/feature-flags",
     "packages/feeds",

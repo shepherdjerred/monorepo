@@ -167,8 +167,10 @@ public sealed class OfflineErrorsSpool
 }
 
 /// <summary>
-/// Lightweight, privacy-safe Sentry-envelope error reporter targeting
-/// <c>https://logging.sjer.red</c> for TaskNotes Windows.
+/// Lightweight Sentry-envelope error reporter targeting
+/// <c>https://logging.sjer.red</c> for TaskNotes Windows. Events keep the whole
+/// message, cause chain and stack; <see cref="ErrorScrubber"/> removes credentials.
+/// Never pass request bodies, headers or user details other than an ID as tags.
 /// </summary>
 public sealed class FirstPartyErrorsClient
 {
@@ -230,9 +232,57 @@ public sealed class FirstPartyErrorsClient
         return null;
     }
 
-    /// <summary>Constructs a payload-free Sentry envelope for an operational failure.</summary>
-    public string BuildEnvelope(string operation, string errorType, string level = "error")
+    /// <summary>Constructs a Sentry envelope for an exception and everything under it.</summary>
+    public string BuildEnvelope(
+        string operation,
+        Exception exception,
+        IReadOnlyDictionary<string, string>? tags = null,
+        string level = "error"
+    )
     {
+        ArgumentNullException.ThrowIfNull(exception);
+        var payload = BasePayload(operation, TypeName(exception), tags, level);
+        payload["message"] = $"{_service} failure in {operation}";
+        payload["exception"] = new Dictionary<string, object?>
+        {
+            ["values"] = ReportedException.Describe(exception),
+        };
+        return Envelope(payload);
+    }
+
+    /// <summary>Constructs a Sentry envelope for a failure without an exception.</summary>
+    public string BuildEnvelope(
+        string operation,
+        string errorType,
+        string level = "error",
+        string? message = null,
+        IReadOnlyDictionary<string, string>? tags = null
+    )
+    {
+        var payload = BasePayload(operation, errorType, tags, level);
+        var detail = message is null ? "" : $": {message}";
+        payload["message"] = ErrorScrubber.ScrubText(
+            $"{_service} failure in {operation}: {errorType}{detail}"
+        );
+        return Envelope(payload);
+    }
+
+    private static string TypeName(Exception exception) =>
+        exception.GetType().FullName ?? exception.GetType().Name;
+
+    private Dictionary<string, object?> BasePayload(
+        string operation,
+        string errorType,
+        IReadOnlyDictionary<string, string>? tags,
+        string level
+    )
+    {
+        var allTags = new Dictionary<string, string>(tags ?? new Dictionary<string, string>())
+        {
+            ["service"] = _service,
+            ["operation"] = operation,
+            ["error_type"] = errorType,
+        };
         var payload = new Dictionary<string, object?>
         {
             ["event_id"] = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
@@ -240,23 +290,39 @@ public sealed class FirstPartyErrorsClient
             ["platform"] = "csharp",
             ["environment"] = _environment,
             ["logger"] = _service,
-            ["message"] = $"{_service} failure in {operation}: {errorType}",
-            ["tags"] = new Dictionary<string, string>
-            {
-                ["service"] = _service,
-                ["operation"] = operation,
-                ["error_type"] = errorType,
-            },
+            ["tags"] = ErrorScrubber.ScrubTags(allTags),
         };
         if (!string.IsNullOrWhiteSpace(_release))
         {
             payload["release"] = _release;
         }
+        return payload;
+    }
+
+    private string Envelope(Dictionary<string, object?> payload)
+    {
         var eventJson = JsonSerializer.Serialize(payload);
         var dsnHeader =
             $"{{\"dsn\":\"{_dsn.Scheme}://{_dsn.PublicKey}@{_dsn.Host}/{_dsn.ProjectId}\"}}";
         return $"{dsnHeader}\n{{\"type\":\"event\"}}\n{eventJson}";
     }
+
+    /// <summary>Builds an HTTP POST request that reports an exception.</summary>
+    public HttpRequestMessage CreateRequest(
+        string operation,
+        Exception exception,
+        IReadOnlyDictionary<string, string>? tags = null,
+        string level = "error"
+    ) => CreateRequestFromEnvelope(BuildEnvelope(operation, exception, tags, level));
+
+    /// <summary>Builds an HTTP POST request that reports a failure without an exception.</summary>
+    public HttpRequestMessage CreateRequest(
+        string operation,
+        string errorType,
+        string level = "error",
+        string? message = null,
+        IReadOnlyDictionary<string, string>? tags = null
+    ) => CreateRequestFromEnvelope(BuildEnvelope(operation, errorType, level, message, tags));
 
     /// <summary>Builds an HTTP POST request from a serialized Sentry envelope.</summary>
     public HttpRequestMessage CreateRequestFromEnvelope(string envelopePayload)
@@ -276,14 +342,23 @@ public sealed class FirstPartyErrorsClient
         return request;
     }
 
-    /// <summary>Builds an HTTP POST request targeting the Sentry envelope endpoint.</summary>
-    public HttpRequestMessage CreateRequest(
+    /// <summary>Reports an exception, returning whether ingest acknowledged it.</summary>
+    public async Task<bool> ReportAsync(
         string operation,
-        string errorType,
-        string level = "error"
-    ) => CreateRequestFromEnvelope(BuildEnvelope(operation, errorType, level));
+        Exception exception,
+        IReadOnlyDictionary<string, string>? tags = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var status = await SendEnvelopeAsync(
+                BuildEnvelope(operation, exception, tags),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        return status is >= 200 and < 300;
+    }
 
-    /// <summary>Sends a sanitized error envelope, returning whether ingest acknowledged it.</summary>
+    /// <summary>Reports a failure without an exception, returning whether ingest acknowledged it.</summary>
     public async Task<bool> ReportAsync(
         string operation,
         string errorType,
@@ -326,8 +401,10 @@ public sealed class FirstPartyErrorsClient
     public void EnqueueCrash(string operation, Exception? exception, OfflineErrorsSpool queue)
     {
         ArgumentNullException.ThrowIfNull(queue);
-        var errorType = exception?.GetType().Name ?? "UnhandledException";
-        queue.Enqueue(BuildEnvelope(operation, errorType, "fatal"));
+        var envelope = exception is null
+            ? BuildEnvelope(operation, "UnhandledException", "fatal")
+            : BuildEnvelope(operation, exception, level: "fatal");
+        queue.Enqueue(envelope);
     }
 
     /// <summary>Flushes queued offline/crash envelopes in FIFO order, returning delivered count.</summary>

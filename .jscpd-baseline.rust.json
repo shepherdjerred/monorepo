@@ -10,11 +10,7 @@
     },
     "packages/charts/src/reporting.rs|packages/ci-cache/src/reporting.rs": {
       "clones": 2,
-      "tokens": 214
-    },
-    "packages/charts/src/reporting.rs|packages/llm-gateway/src/otel/reporting.rs": {
-      "clones": 2,
-      "tokens": 203
+      "tokens": 200
     },
     "packages/charts/tests/tracing_test.rs|packages/charts/tests/tracing_test.rs": {
       "clones": 1,

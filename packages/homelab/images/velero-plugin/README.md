@@ -12,10 +12,11 @@ Diagnostic fields contain byte counts and error classes, without raw cloud
 error messages or endpoints.
 
 The Velero server supplies the Errors DSN to this plugin. Snapshot and
-encrypted object-store failures report only fixed operation names and a bounded
-static error class (`timeout`, `canceled`, `decrypt`, `upstream_5xx`, `auth`,
-`not_found`, `network`, `zfs`, `panic`, or `unknown`), never provider messages,
-bucket names, object names, request data, or credentials. Expected
+encrypted object-store failures report the error with its cause chain and stack,
+the operation, and an error class (`timeout`, `canceled`, `decrypt`,
+`upstream_5xx`, `auth`, `not_found`, `network`, `zfs`, `panic`, or `unknown`).
+Provider messages, bucket names and object names are kept; `errors-go` removes
+credentials. Errors groups by operation and class. Expected
 missing-object `NotFound` / `NoSuchKey` probes on `object.get` are returned to
 Velero unchanged without emitting an Errors report. Ordinary reports are
 asynchronous and bounded; a panic gets a two-second bounded attempt before it

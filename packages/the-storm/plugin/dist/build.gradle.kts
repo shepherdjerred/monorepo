@@ -87,6 +87,11 @@ val worldMaintenanceTest =
       )
     }
 
+// ErrorScrubberTest checks the cases every language's error scrubber must pass.
+tasks.processTestResources {
+  from(rootProject.file("../../bugsink-config/contracts/scrub-cases.json"))
+}
+
 tasks.test {
   dependsOn(worldMaintenanceTest)
   // ModulesTest imports every plugin class with ArchUnit to discover module implementations.

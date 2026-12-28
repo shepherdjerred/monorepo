@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using TaskNotes.Windows.Host;
 
 namespace TaskNotes.Windows.Tests;
@@ -66,6 +67,79 @@ public sealed class FirstPartyErrorsClientTests
         );
     }
 
+    /// <summary>Verifies an event keeps the cause chain and stack without credentials.</summary>
+    [TestMethod]
+    public void ExceptionEventsKeepDetailsAndRemoveCredentials()
+    {
+        Assert.IsTrue(
+            ParsedErrorsDsn.TryParse(ParsedErrorsDsn.CanonicalTaskNotesAppDsn, out var dsn)
+        );
+        var client = new FirstPartyErrorsClient(dsn!, release: "1.2.3");
+        var envelope = client.BuildEnvelope(
+            "sync.pull",
+            ThrownSyncFailure(),
+            new Dictionary<string, string> { ["requestId"] = "r-1", ["api_key"] = "abc" }
+        );
+
+        using var document = JsonDocument.Parse(envelope.Split('\n')[2]);
+        var root = document.RootElement;
+        Assert.AreEqual(
+            "tasknotes-windows failure in sync.pull",
+            root.GetProperty("message").GetString()
+        );
+        Assert.AreEqual("production", root.GetProperty("environment").GetString());
+        Assert.AreEqual("1.2.3", root.GetProperty("release").GetString());
+        var tags = root.GetProperty("tags");
+        Assert.AreEqual("r-1", tags.GetProperty("requestId").GetString());
+        Assert.AreEqual("[REDACTED]", tags.GetProperty("api_key").GetString());
+        var values = root.GetProperty("exception").GetProperty("values");
+        Assert.AreEqual(3, values.GetArrayLength());
+        Assert.AreEqual("page 7: token=[REDACTED]", values[0].GetProperty("value").GetString());
+        Assert.AreEqual(
+            "System.InvalidOperationException",
+            values[2].GetProperty("type").GetString()
+        );
+        var frame = values[2].GetProperty("stacktrace").GetProperty("frames")[0];
+        Assert.AreEqual(nameof(ThrownSyncFailure), frame.GetProperty("function").GetString());
+        Assert.IsTrue(frame.GetProperty("in_app").GetBoolean());
+        Assert.IsFalse(envelope.Contains("abc", StringComparison.Ordinal));
+    }
+
+    private static InvalidOperationException ThrownSyncFailure()
+    {
+        try
+        {
+            throw new InvalidOperationException(
+                "Could not sync notes",
+                new AggregateException(new HttpRequestException("page 7: token=abc"))
+            );
+        }
+        catch (InvalidOperationException failure)
+        {
+            return failure;
+        }
+    }
+
+    /// <summary>Verifies a failure without an exception carries its scrubbed message.</summary>
+    [TestMethod]
+    public void MessageEventsKeepTheMessage()
+    {
+        Assert.IsTrue(
+            ParsedErrorsDsn.TryParse(ParsedErrorsDsn.CanonicalTaskNotesAppDsn, out var dsn)
+        );
+        var envelope = new FirstPartyErrorsClient(dsn!).BuildEnvelope(
+            "sync.push",
+            "Rejected",
+            message: "page 7: password=hunter2"
+        );
+        Assert.IsTrue(
+            envelope.Contains(
+                "failure in sync.push: Rejected: page 7: password=[REDACTED]",
+                StringComparison.Ordinal
+            )
+        );
+    }
+
     /// <summary>Verifies malformed or unsafe DSN strings are rejected.</summary>
     [TestMethod]
     public void RejectsMalformedDsns()
@@ -126,7 +200,8 @@ public sealed class FirstPartyErrorsClientTests
         );
         var client = new FirstPartyErrorsClient(dsn!, httpClient: httpClient);
         Assert.IsTrue(await client.ReportAsync("sync.push", "TimeoutException"));
-        Assert.AreEqual(1, sentCount);
+        Assert.IsTrue(await client.ReportAsync("sync.push", new TimeoutException("slow")));
+        Assert.AreEqual(2, sentCount);
 
         using var failingHttpClient = new HttpClient(
             new StubHandler(_ => throw new HttpRequestException("offline"))

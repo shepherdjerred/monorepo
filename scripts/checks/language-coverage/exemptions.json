@@ -363,16 +363,9 @@
     "powershell|lint": {
       "closes": "D-N7: PSScriptAnalyzer"
     },
-    "rust|format": {
-      "closes": "A4, B4: cargo fmt for every crate",
-      "files": {
-        "packages/errors-rust": 1
-      }
-    },
     "rust|lint": {
       "closes": "A4, D-R: clippy for every crate",
       "files": {
-        "packages/errors-rust": 1,
         "packages/facet-protocol": 1,
         "packages/macos-cross-compiler": 1,
         "packages/windows-cross-compiler": 2
@@ -390,7 +383,6 @@
     "swift|lint": {
       "closes": "D-S: SwiftLint for every Swift tree",
       "files": {
-        "packages/errors-swift": 3,
         "packages/macos-cross-compiler": 24,
         "packages/macos-machine-vitals": 24,
         "scripts": 2

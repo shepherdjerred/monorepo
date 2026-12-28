@@ -30,7 +30,7 @@ namespace {
     unlink($spoolPath);
     file_put_contents(
         $externalHelper,
-        "<?php\nfunction stormTestExternalThrow(string \$secretArg): void { throw new \\RuntimeException('External failure with user input: ' . \$secretArg); }\n",
+        "<?php\nfunction stormTestExternalThrow(string \$secretArg): void { throw new \\RuntimeException('External failure for player Alex' . (\$secretArg === '' ? '?' : '')); }\n",
     );
     require_once $externalHelper;
 
@@ -56,10 +56,10 @@ namespace {
         }
         $check(!is_file($spoolPath), 'Expected control-flow exceptions must not create spool entries');
 
-        // 2. Direct failure + external wrapping preserves original Throwable and strips secrets/messages.
+        // 2. Direct failure + external wrapping preserves original Throwable and keeps every message without its credentials.
         $secretToken = 'SUPER_SECRET_USER_DATA_12345';
-        $inner = new \RuntimeException('Database failed for ' . $secretToken);
-        $wrapped = new \LogicException('External wrapper: ' . $secretToken, 0, $inner);
+        $inner = new \RuntimeException('Database failed for player Steve with password=' . $secretToken);
+        $wrapped = new \LogicException('External wrapper: token=' . $secretToken, 0, $inner);
         $attribution = ErrorBoundary::attribute(
             $wrapped,
             'Storm\\Forum\\Listener::appSetup',
@@ -70,7 +70,7 @@ namespace {
         $check($attribution !== null, 'Expected attribution for wrapped exception');
         $check($attribution['entrypoint'] === 'Storm\\Forum\\Listener::appSetup', 'Entrypoint mismatch');
         $check($attribution['exception_class'] === 'LogicException', 'Exception class mismatch');
-        $check(!str_contains(json_encode($attribution, JSON_THROW_ON_ERROR), $secretToken), 'Attribution leaked exception message');
+        $check(!str_contains(json_encode($attribution, JSON_THROW_ON_ERROR), $secretToken), 'Attribution leaked a credential from a message');
 
         // 3. External dependency failure called from an addon frame attributes to trace or fallback without leaking args.
         $caughtExternal = null;
@@ -94,7 +94,8 @@ namespace {
         $check($records[0]['line'] === 28, 'Fallback line mismatch');
         $check($records[0]['origin'] === 'entrypoint', 'Expected entrypoint origin when helper is outside Storm/Forum');
         $rawSpool = file_get_contents($spoolPath);
-        $check(is_string($rawSpool) && !str_contains($rawSpool, $secretToken), 'Spool leaked user input or secret arguments');
+        $check(is_string($rawSpool) && !str_contains($rawSpool, $secretToken), 'Spool leaked a call argument');
+        $check(is_string($rawSpool) && str_contains($rawSpool, 'External failure for player Alex'), 'The spool must keep the exception message');
 
         // 4. Nested boundaries record only once via WeakMap deduplication.
         $nestedCaught = null;
@@ -154,7 +155,8 @@ namespace {
         $check(count($records) === 4, 'External HELO failure inside RequiredStartTlsTransport was not recorded');
         $check($records[3]['filename'] === 'src/addons/Storm/Forum/Mail/RequiredStartTlsTransport.php', 'Trace filename mismatch');
         $check($records[3]['origin'] === 'trace', 'Expected trace origin when external parent method throws');
-        $check(!str_contains((string) file_get_contents($spoolPath), 'pw123'), 'Spool leaked external exception message');
+        $check(!str_contains((string) file_get_contents($spoolPath), 'pw123'), 'Spool leaked a credential from a vendor message');
+        $check(str_contains((string) file_get_contents($spoolPath), 'External SMTP EHLO failure with secret=[REDACTED]'), 'A vendor message must be kept without its credential');
 
         // 6. Unrelated XF core failures in parent::actionIndex() must not trigger Storm attribution.
         $threadController = new Thread();
@@ -221,6 +223,9 @@ namespace {
                 'exception_date' => 1000,
                 'filename' => 'src/addons/Storm/Forum/Pub/Controller/Portal.php',
                 'line' => 28,
+                'exception_type' => 'TypeError',
+                'message' => 'Unknown portal for player Steve, api_key=SUPER_SECRET_USER_DATA_12345',
+                'trace_string' => "#0 src/XF/Mvc/Dispatcher.php(362): Storm\\Forum\\Pub\\Controller\\Portal->actionIndex('SUPER_SECRET_US...')\n#1 [internal function]: XF\\Mvc\\Dispatcher->dispatchClass()\n#2 {main}",
             ],
             [
                 'error_id' => 3,
@@ -231,7 +236,7 @@ namespace {
         ];
 
         $mockDb = new class ($xfRows) {
-            /** @param list<array{error_id:int,exception_date:int,filename:string,line:int}> $rows */
+            /** @param list<array{error_id:int,exception_date:int,filename:string,line:int,exception_type?:string,message?:string,trace_string?:string}> $rows */
             public function __construct(private array $rows) {}
             private function anchor(array $row): string
             {
@@ -294,6 +299,9 @@ namespace {
         $check($batch['latest'] === 3, 'Latest error_id mismatch');
         $check(count($batch['errors']) === 3, 'Expected 1 xf_error_log row + 2 non-deduplicated boundary rows');
         $check($batch['errors'][0]['source'] === 'xf_error_log' && $batch['errors'][0]['error_id'] === 2, 'First entry should be direct xf_error_log row 2');
+        $reported = json_encode($batch['errors'], JSON_THROW_ON_ERROR);
+        $check(str_contains($reported, 'Unknown portal for player Steve, api_key=[REDACTED]') && str_contains($reported, '"wrapped"'), 'Reported errors must keep their messages');
+        $check(!str_contains($reported, 'SUPER_SECRET'), 'Reported errors leaked a credential or a call argument');
         $check($batch['errors'][1]['source'] === 'addon_boundary' && $batch['errors'][1]['boundary_id'] === $spoolRecords[1]['id'], 'Second entry should be wrapped mail transport boundary row');
         $check($batch['errors'][2]['source'] === 'addon_boundary' && $batch['errors'][2]['boundary_id'] === $spoolRecords[2]['id'], 'Third entry should be second non-deduplicated Portal boundary row');
         $check($batch['boundary_latest'] === $spoolRecords[2]['id'], 'Boundary latest must stop before unsettled record');
@@ -406,7 +414,19 @@ namespace {
         $check(count($backlogBatch['errors']) === 2, 'Compaction dropped pre-cursor deduplication history and swallowed pending wrapped error');
         $check($backlogBatch['errors'][0]['boundary_id'] === $backlogRecords[206]['id'], 'Expected pending wrapped Portal error at t=1206');
 
-        // 9. Corrupt spool lines fail loudly.
+        // 9. Records written before exceptions were kept are still read, and corrupt spool lines fail loudly.
+        $older = [
+            'schema' => 1,
+            'id' => str_repeat('a', 32),
+            'occurred_at' => 3000,
+            'filename' => 'src/addons/Storm/Forum/Listener.php',
+            'line' => 15,
+            'entrypoint' => 'Storm\\Forum\\Listener::publicPage',
+            'origin' => 'entrypoint',
+            'exception_class' => 'RuntimeException',
+        ];
+        file_put_contents($spoolPath, json_encode($older, JSON_THROW_ON_ERROR) . "\n");
+        $check(stormForumReadSpool($spoolPath) === [['schema' => 2] + $older + ['exceptions' => []]], 'A record without exceptions was not read');
         file_put_contents($spoolPath, "{\"bad\":true}\n", FILE_APPEND);
         $failedOnCorrupt = false;
         try {

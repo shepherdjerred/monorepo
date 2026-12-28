@@ -5,6 +5,7 @@
   "private": true,
   "description": "Shared first-party Errors SDK for Rust services and desktop clients",
   "scripts": {
+    "build": "mise exec rust sccache -- cargo build --locked",
     "test": "mise exec rust sccache -- cargo test --all-features --locked",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "mise exec rust sccache -- cargo check --all-targets --all-features --locked",
