@@ -14,11 +14,11 @@ import type { CheckIncident } from "./batch-ops.ts";
 import { load } from "./read.ts";
 import { MergeError } from "./scheduler.ts";
 import {
-  claimableTrain,
   type CreateTrainFn,
   markIncidentRevoked,
   maybeCoalesceTrain,
 } from "./train-coalesce.ts";
+import { claimableTrain } from "./train/claim.ts";
 import {
   landingEvidence,
   openLanding,
@@ -139,8 +139,8 @@ async function persistTrain(
 const createTrainRecord: CreateTrainFn = async (sql, params, persistBatch) => {
   const waitingId = params.spareSlot?.waitingId;
   if (waitingId !== undefined && waitingId !== null) {
-    // The queue lock covers selection and creation. Advance only the untouched,
-    // unclaimed sibling, so a cancelled or failed group cannot jump it again.
+    // Under the queue lock, record this unclaimed root or sibling's one yield.
+    // Keep its poll time even if the new group immediately fails or is cancelled.
     const { status } = await loadTrain(sql, waitingId);
     await persistTrain(sql, status, {
       actor: worker,

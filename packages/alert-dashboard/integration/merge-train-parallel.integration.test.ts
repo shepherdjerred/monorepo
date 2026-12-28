@@ -1,4 +1,7 @@
-import type { MergeTrainWork } from "@shepherdjerred/ops-model/merge-train.ts";
+import {
+  type MergeTrainWork,
+  trainBranchName,
+} from "@shepherdjerred/ops-model/merge-train.ts";
 import { woodpeckerPipelineLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import { expect, test } from "vitest";
 import {
@@ -19,17 +22,22 @@ async function claim(fx: Fixture, id: string, kind: MergeTrainWork["kind"]) {
   return work;
 }
 
-async function assembled(fx: Fixture, work: MergeTrainWork) {
+async function assembled(fx: Fixture, work: MergeTrainWork, evicted?: string) {
   await fx.reportTrain(work, {
     kind: "assembled",
-    baseSha,
-    branchName: `merge-train/${work.id}-a1`,
+    baseSha: work.baseSha,
+    branchName: trainBranchName(work.id, work.attempt),
     trainSha,
-    included: work.members.map(({ batchId }) => ({
-      batchId,
-      expectedTreeSha: tree1,
-    })),
-    evicted: [],
+    included: work.members
+      .filter(({ batchId }) => batchId !== evicted)
+      .map(({ batchId }) => ({
+        batchId,
+        expectedTreeSha: tree1,
+      })),
+    evicted:
+      evicted === undefined
+        ? []
+        : [{ batchId: evicted, reason: "Conflict against main" }],
   });
 }
 
@@ -64,6 +72,19 @@ async function queueWaitingBatch(fx: Fixture, pr: number) {
   const [batch] = await queueForTrain(fx, [pr]);
   if (!batch) throw new Error("Expected a waiting batch");
   return batch.id;
+}
+
+async function queueStack(fx: Fixture, prs: readonly number[]) {
+  const stack = await fx.submitStack(prs);
+  const prep = await fx.claimBatch();
+  if (!prep) throw new Error("Expected stack preparation");
+  expect(prep.id).toBe(stack.id);
+  await fx.reportBatch(prep, {
+    kind: "needs-train",
+    baseSha,
+    reason: "Eligible",
+  });
+  return stack;
 }
 
 async function expectUnassigned(fx: Fixture, id: string) {
@@ -153,14 +174,7 @@ test.each(["assembling", "verifying"])(
       coalesceWindowSeconds: 30,
     });
     await split(fx);
-    const stack = await fx.submitStack([313, 314]);
-    const prep = await fx.claimBatch();
-    if (!prep) throw new Error("Expected stack preparation");
-    await fx.reportBatch(prep, {
-      kind: "needs-train",
-      baseSha,
-      reason: "Eligible",
-    });
+    const stack = await queueStack(fx, [313, 314]);
     const next = await queueWaitingBatch(fx, 315);
 
     const first = await claim(fx, "MT-2", "assemble");
@@ -259,6 +273,139 @@ test("a lone split can still share its idle slot with one first-time batch", asy
   const waiting = await queueForTrain(fx, [313, 314]);
   const fresh = await claim(fx, "MT-4", "assemble");
   expect(fresh.members.map((m) => m.batchId)).toEqual([waiting[0]?.id]);
+});
+
+async function assembleLargeRoot(fx: Fixture) {
+  await queueForTrain(fx, [311, 312, 313, 314]);
+  await assembled(fx, await claim(fx, "MT-1", "assemble"));
+}
+
+test("a newly assembled root shares once with the oldest fresh pair and keeps its verify slot", async () => {
+  await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+  await assembleLargeRoot(fx);
+  const returning = await queueWaitingBatch(fx, 315);
+  await fx.sql`INSERT INTO merge_train_members(train_id, batch_id, position, status)
+    VALUES ('MT-1', ${returning}, 5, 'evicted_conflict')`;
+  const fresh = await queueForTrain(fx, [316, 317, 318, 319]);
+  const slot = () => fx.sql`
+    SELECT available_at::text, claimed FROM merge_trains WHERE id = 'MT-1'`;
+  const before = await slot();
+  const pair = await claim(fx, "MT-2", "assemble");
+  expect(pair.members.map((m) => m.batchId)).toEqual(
+    fresh.slice(0, 2).map((b) => b.id),
+  );
+  expect(await slot()).toEqual(before);
+  await evictAll(fx, pair);
+  expect(await fx.claimTrain()).toBeNull();
+  await fx.expireLease("MT-1");
+  await fx.reportTrain(await claim(fx, "MT-1", "verify"), {
+    kind: "ci-failed",
+    reason: "Failed combined verification",
+  });
+  // Even after an immediate eviction, both halves get their slots before
+  // another fresh pair can run.
+  await claim(fx, "MT-3", "assemble");
+  await claim(fx, "MT-4", "assemble");
+  await expectUnassigned(fx, returning);
+  for (const batch of fresh.slice(2)) await expectUnassigned(fx, batch.id);
+});
+
+test("a newly assembled root shares with an atomic pair as a single batch", async () => {
+  await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+  await assembleLargeRoot(fx);
+  const stack = await queueStack(fx, [315, 316]);
+  const next = await queueWaitingBatch(fx, 317);
+  const pair = await claim(fx, "MT-2", "assemble");
+  expect(pair.members).toMatchObject([
+    { batchId: stack.id, members: stack.members },
+  ]);
+  await expectUnassigned(fx, next);
+});
+
+test.each(["single", "oversized", "single then pair"])(
+  "a newly assembled root leaves an incomplete FIFO pair queued (%s)",
+  async (order) => {
+    await using fx = await setup({ maxParallelTrains: 2, trainFirst: true });
+    await assembleLargeRoot(fx);
+    const first =
+      order === "oversized"
+        ? await queueStack(fx, [315, 316, 317])
+        : { id: await queueWaitingBatch(fx, 315) };
+    if (order === "single then pair") await queueStack(fx, [316, 317]);
+    if (order !== "single") await queueForTrain(fx, [318, 319]);
+    expect(await fx.claimTrain()).toBeNull();
+    await expectUnassigned(fx, first.id);
+  },
+);
+
+test.each([
+  "eviction",
+  "retry",
+  "polled",
+  "disabled overlap",
+  "one slot",
+  "incident",
+])("a large root cannot share with a fresh pair after %s", async (reason) => {
+  await using fx = await setup({
+    trainFirst: true,
+    maxParallelTrains: reason === "one slot" ? 1 : 2,
+    speculativeOverlap: reason !== "disabled overlap",
+  });
+  await queueForTrain(fx, [311, 312, 313, 314]);
+  const root = await claim(fx, "MT-1", "assemble");
+  await assembled(fx, root, reason === "eviction" ? "MB-4" : undefined);
+  if (reason === "retry" || reason === "polled") {
+    await fx.expireLease("MT-1");
+    const work = await claim(fx, "MT-1", "verify");
+    if (reason === "retry") {
+      await fx.reportTrain(work, {
+        kind: "stale-base",
+        reason: "Main advanced",
+        newBaseSha: commit1,
+      });
+      await assembled(fx, await claim(fx, "MT-1", "assemble"));
+    } else {
+      await fx.reportTrain(work, {
+        kind: "pending",
+        reason: "Still verifying",
+      });
+    }
+  }
+  if (reason === "incident") {
+    await fx.sql`UPDATE merge_trains SET snapshot = snapshot || '{"incidentId":"INC-9"}'::jsonb WHERE id = 'MT-1'`;
+  }
+  const waiting = await queueForTrain(fx, [315, 316]);
+  expect(await fx.claimTrain()).toBeNull();
+  for (const batch of waiting) await expectUnassigned(fx, batch.id);
+});
+
+test("a queued recovery keeps priority over a fresh pair even before preparation", async () => {
+  await using fx = await setup(
+    { maxParallelTrains: 2, trainFirst: true },
+    {
+      activeIncident: (id, pr) => Promise.resolve(id === "INC-9" && pr === 317),
+    },
+  );
+  await assembleLargeRoot(fx);
+  const waiting = await queueForTrain(fx, [315, 316]);
+  await fx.submitPr(317, "INC-9");
+  expect(await fx.claimTrain()).toBeNull();
+  for (const batch of waiting) await expectUnassigned(fx, batch.id);
+});
+
+test("a split's four-batch spare group cannot sponsor its own pair", async () => {
+  await using fx = await setup({ maxParallelTrains: 2, maxBatchSize: 8 });
+  await split(fx);
+  const first = await claim(fx, "MT-2", "assemble");
+  await queueForTrain(fx, [313, 314, 315, 316]);
+  const spare = await claim(fx, "MT-4", "assemble");
+  expect(spare.members).toHaveLength(4);
+  await evictAll(fx, first);
+  await evictAll(fx, await claim(fx, "MT-3", "assemble"));
+  await assembled(fx, spare);
+  const waiting = await queueForTrain(fx, [317, 318]);
+  expect(await fx.claimTrain()).toBeNull();
+  for (const batch of waiting) await expectUnassigned(fx, batch.id);
 });
 
 test("a routine root still waits for the previous root to finish", async () => {
