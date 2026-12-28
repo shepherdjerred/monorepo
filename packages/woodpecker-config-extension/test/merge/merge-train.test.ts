@@ -1001,6 +1001,7 @@ describe("Merge-Train-First PR skip mode", () => {
     for (const key of ["pr-dryrun", "scout-design-audit-docs"]) {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
+    expectPairedSites(configs);
     const complete = workflowData(configs, "ci-complete");
     expectRoutedLabels(complete, "completion", "ci-main", "ci-complete");
     expect(parse(complete ?? "")).toMatchObject({ skip_clone: true });
@@ -1061,3 +1062,14 @@ describe("Merge-Train-First PR skip mode", () => {
     expect(singleComplete).not.toContain("ci/woodpecker/push/train-gates");
   });
 });
+
+function expectPairedSites(configs: Parameters<typeof workflowData>[0]): void {
+  for (const [site, part] of [
+    ["public", "1-1"],
+    ["docs", "2-2"],
+  ] as const) {
+    const siteJob = workflowData(configs, `scout-design-audit-${site}`);
+    expect(siteJob).toContain("SCOUT_DESIGN_AUDIT_SURFACES=public,docs");
+    expect(siteJob).toContain(`SCOUT_DESIGN_AUDIT_SHARDS=${part}`);
+  }
+}

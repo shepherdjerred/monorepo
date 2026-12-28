@@ -4,6 +4,7 @@ import { buildPipelineSteps } from "#src/pipeline/steps.ts";
 import { selectSteps } from "#src/pipeline/select.ts";
 import {
   SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
+  balanceScoutSiteAudits,
   scoutDesignAuditNightlyStep,
   scoutDesignAuditPullRequestSteps,
 } from "#src/pipeline/lanes/scout-design-audit.ts";
@@ -216,6 +217,48 @@ describe("pull-request design audit", () => {
   });
 });
 
+describe("combined Scout site checks", () => {
+  const steps = scoutDesignAuditPullRequestSteps(TEST_IMAGES);
+  test("a lone site and both app shards keep their complete commands", () => {
+    for (const omitted of [
+      "scout-design-audit-public",
+      "scout-design-audit-docs",
+    ]) {
+      const selected = steps.filter((step) => step.key !== omitted);
+      expect(balanceScoutSiteAudits(selected)).toEqual(selected);
+    }
+  });
+
+  test("pairing site jobs preserves every status, resource and grant", () => {
+    const selected = [...steps].reverse();
+    const paired = balanceScoutSiteAudits(selected);
+    const stable = (step: (typeof selected)[number]) => ({
+      ...step,
+      label: undefined,
+      commands: undefined,
+    });
+    expect(paired.map((step) => stable(step))).toEqual(
+      selected.map((step) => stable(step)),
+    );
+    expect(paired.filter(({ key }) => key.includes("-app-"))).toEqual(
+      selected.filter(({ key }) => key.includes("-app-")),
+    );
+    for (const [site, part] of [
+      ["public", "1-1"],
+      ["docs", "2-2"],
+    ] as const) {
+      const command = paired
+        .find((step) => step.key === `scout-design-audit-${site}`)
+        ?.commands.find((line) => line.includes("test:e2e:ci"));
+      expect(command).toContain("SCOUT_DESIGN_AUDIT_SURFACES=public,docs ");
+      expect(command).toContain("SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true ");
+      const projects = "chromium-desktop,chromium-mobile";
+      expect(command).toContain(`SCOUT_DESIGN_AUDIT_PROJECTS=${projects} `);
+      expect(command).toContain("SCOUT_DESIGN_AUDIT_SHARD_COUNT=2 ");
+      expect(command).toContain(`SCOUT_DESIGN_AUDIT_SHARDS=${part} `);
+    }
+  });
+});
 describe("nightly design audit", () => {
   const step = scoutDesignAuditNightlyStep(TEST_IMAGES);
 

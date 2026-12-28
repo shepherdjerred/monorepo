@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-function appUrl(page: Page): URL {
-  return new URL(page.url());
+function isLoopback(url: URL): boolean {
+  return url.hostname === "127.0.0.1" || url.hostname === "localhost";
 }
 
 function requiredSecret(name: string): string {
@@ -12,25 +12,40 @@ function requiredSecret(name: string): string {
   return value;
 }
 
-export async function signInForAudit(
-  page: Page,
-  returnTo = "/app/",
-): Promise<void> {
-  const url = appUrl(page);
-
-  if (url.hostname === "127.0.0.1" || url.hostname === "localhost") {
-    const discordId =
-      process.env["SCOUT_DESIGN_AUDIT_DISCORD_ID"] ?? "000000000000000001";
-    const login = new URL("/api/dev/login", url.origin);
-    login.searchParams.set("discordId", discordId);
-    login.searchParams.set("returnTo", returnTo);
-    await page.goto(login.toString(), { waitUntil: "domcontentloaded" });
-  } else {
-    const login = new URL("/app/login", url.origin);
-    login.searchParams.set("returnTo", returnTo);
-    await page.goto(login.toString(), {
+export async function visitAuditLogin(
+  page: Pick<Page, "goto" | "url">,
+  baseUrl: string,
+  returnTo: string,
+): Promise<{ app: URL; local: boolean }> {
+  // Beta may redirect to a different app origin. The seeded local server
+  // needs no discovery visit before the browser follows the login redirect.
+  let app = new URL(baseUrl);
+  if (!isLoopback(app)) {
+    await page.goto(new URL("/app/login", app).toString(), {
       waitUntil: "domcontentloaded",
     });
+    app = new URL(page.url());
+  }
+
+  const local = isLoopback(app);
+  const login = new URL(local ? "/api/dev/login" : "/app/login", app.origin);
+  if (local) {
+    const discordId =
+      process.env["SCOUT_DESIGN_AUDIT_DISCORD_ID"] ?? "000000000000000001";
+    login.searchParams.set("discordId", discordId);
+  }
+  login.searchParams.set("returnTo", returnTo);
+  await page.goto(login.toString(), { waitUntil: "domcontentloaded" });
+  return { app, local };
+}
+
+export async function signInForAudit(
+  page: Page,
+  baseUrl: string,
+  returnTo = "/app/",
+): Promise<void> {
+  const { app: url, local } = await visitAuditLogin(page, baseUrl, returnTo);
+  if (!local) {
     const loginLink = page.getByRole("link", { name: /discord/i });
     await expect(
       loginLink,

@@ -70,13 +70,9 @@ for (const theme of themes) {
               "true",
             );
           }, discordId);
-          const baseUrl = routeBaseUrl("app");
-          await page.goto(new URL("/app/login", baseUrl).toString(), {
-            waitUntil: "domcontentloaded",
-          });
           // Establish the session on a neutral route. The audited target then
           // loads exactly once, after the scoped error listeners are active.
-          await signInForAudit(page, "/app/login");
+          await signInForAudit(page, routeBaseUrl("app"), "/app/login");
           // Authentication renders the app shell, whose background queries can
           // still be in flight when the audit leaves the neutral route. Move to
           // an inert document before listening so setup cancellations cannot be

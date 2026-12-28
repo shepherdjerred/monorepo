@@ -87,8 +87,11 @@ The Scout design audit is outside all three: `src/pipeline/lanes/scout-design-au
 runs its own servers and seeded backend from the same image. A pull request
 touching a Scout surface (or the design system, the audit, or the boot) emits
 `scout-design-audit-public`, `-docs`, and two parallel app shards (`-app-1`,
-`-app-2`) for the surfaces it reaches, each checking that surface's golden
-routes on Chromium desktop and mobile. The nightly extended request emits
+`-app-2`) for the surfaces it reaches. All selected golden routes run on
+Chromium desktop and mobile. When a trusted Merge Train selects both public
+and docs, these two jobs run complementary halves of the combined site tests.
+Check both reports for a site failure. A single selected site still runs its
+whole suite in one job. The nightly extended request emits
 `scout-design-audit-nightly`, the complete 934-case matrix in 16 shards, and
 Temporal requires it green. Neither lane writes a golden.
 
