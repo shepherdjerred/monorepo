@@ -1,22 +1,17 @@
-import type { Bootstrap } from "./config.ts";
-import {
-  flushServerErrors,
-  initServerErrorReporting,
-  reportServerError,
-  resolveErrorsDsn,
-} from "@shepherdjerred/bugsink-config/server";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import * as bugsink from "@shepherdjerred/bugsink-config/server";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { resourceFromAttributes } from "@opentelemetry/resources";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import type { Bootstrap } from "./config.ts";
 
 let financeTelemetrySdk: NodeSDK | undefined;
 
 export function initializeObservability(config: Bootstrap): void {
-  initServerErrorReporting({
-    ERRORS_DSN: resolveErrorsDsn(),
+  bugsink.initServerErrorReporting({
+    ERRORS_DSN: bugsink.resolveErrorsDsn(),
     ENVIRONMENT: config.ENVIRONMENT,
     VERSION: config.VERSION,
   });
@@ -42,11 +37,11 @@ export function initializeObservability(config: Bootstrap): void {
 }
 
 export function reportError(error: unknown): void {
-  reportServerError(error);
+  bugsink.reportServerError(error);
 }
 
 export async function shutdownObservability(): Promise<void> {
   const sdk = financeTelemetrySdk;
   financeTelemetrySdk = undefined;
-  await Promise.all([sdk?.shutdown(), flushServerErrors()]);
+  await Promise.all([sdk?.shutdown(), bugsink.flushServerErrors()]);
 }

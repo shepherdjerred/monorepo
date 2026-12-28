@@ -298,11 +298,11 @@
     "packages/feature-flags": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6462,
+        "sourceLines": 6499,
         "modules": 31,
         "transitivePairs": 151,
         "edgesPerModule": 2,
-        "exports": 397,
+        "exports": 403,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 2
@@ -326,7 +326,7 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 23397,
+        "sourceLines": 23392,
         "modules": 107,
         "transitivePairs": 1004,
         "edgesPerModule": 3.17,
