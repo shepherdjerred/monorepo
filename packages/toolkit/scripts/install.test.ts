@@ -27,8 +27,104 @@ import {
   syncTurboShimHardlink,
   windowsTurboShimPath,
 } from "./install-core.ts";
+import {
+  signedArtifactArgument,
+  verifySignedToolkit,
+} from "./install-signed.ts";
 
 const makeTempDir = useTempDirectories("toolkit-install-test-");
+
+test("signed artifact mode is explicit and Mac-only", () => {
+  expect(signedArtifactArgument([], "win32")).toBeUndefined();
+  expect(
+    signedArtifactArgument(["--from-signed-artifact", "/toolkit"], "darwin"),
+  ).toBe("/toolkit");
+  expect(() =>
+    signedArtifactArgument(["--from-signed-artifact"], "darwin"),
+  ).toThrow("Usage:");
+  expect(() =>
+    signedArtifactArgument(["--from-signed-artifact", "/toolkit"], "win32"),
+  ).toThrow("requires macOS");
+});
+
+const testStamp = {
+  commit: "full-git-commit",
+  inputDigest: "git-input-tree-digest",
+  builtAt: "2026-12-28T00:00:00Z",
+};
+
+test("verified artifact is executed only after signature and architecture checks pass", async () => {
+  const invocations: (readonly string[])[] = [];
+  await verifySignedToolkit(
+    "/staged",
+    testStamp,
+    async (argv) => {
+      invocations.push(argv);
+      return { exitCode: 0, stdout: JSON.stringify(testStamp), stderr: "" };
+    },
+    "arm64",
+  );
+  expect(invocations.map((argv) => argv[0])).toEqual([
+    "/usr/bin/codesign",
+    "/usr/bin/lipo",
+    "/staged",
+  ]);
+  expect(invocations[0]?.join(" ")).toContain('identifier "red.sjer.toolkit"');
+  expect(invocations[1]).toContain("arm64");
+  expect(invocations[2]).toEqual(["/staged", "--version", "--json"]);
+});
+
+test.each([
+  {
+    rejectCommand: "/usr/bin/codesign",
+    message: "signature verification failed",
+    calls: 1,
+  },
+  { rejectCommand: "/usr/bin/lipo", message: "must support x86_64", calls: 2 },
+  { rejectCommand: "/staged", message: "Could not read verified", calls: 3 },
+])(
+  "signed installer rejects a failed $rejectCommand check",
+  async ({ rejectCommand, message, calls }) => {
+    const invoked: string[] = [];
+    await expect(
+      verifySignedToolkit(
+        "/staged",
+        testStamp,
+        async ([command]) => {
+          invoked.push(command ?? "");
+          return {
+            exitCode: command === rejectCommand ? 1 : 0,
+            stdout: "",
+            stderr: "",
+          };
+        },
+        "x64",
+      ),
+    ).rejects.toThrow(message);
+    expect(invoked).toHaveLength(calls);
+  },
+);
+
+test.each([
+  { ...testStamp, commit: "different-commit" },
+  { ...testStamp, inputDigest: "different-tree" },
+])(
+  "signed installer rejects a build from a different checkout",
+  async (build) => {
+    await expect(
+      verifySignedToolkit(
+        "/staged",
+        testStamp,
+        async () => ({
+          exitCode: 0,
+          stdout: JSON.stringify(build),
+          stderr: "",
+        }),
+        "arm64",
+      ),
+    ).rejects.toThrow("does not match checkout");
+  },
+);
 
 test("installation remains scoped below the supplied home directory", () => {
   expect(installPaths("/home/test")).toEqual({
