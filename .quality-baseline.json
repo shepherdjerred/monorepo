@@ -1318,9 +1318,6 @@
       "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
       "off unicorn/prefer-export-from @ src/index.ts": "legacy: unreviewed"
     },
-    "packages/astro-opengraph-images/package.json": {
-      "flag lint oxlint-run --no-astro-check": "legacy: unreviewed"
-    },
     "packages/better-skill-capped/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed"
@@ -2149,8 +2146,7 @@
       "options no-restricted-imports sha256:f9e2a745af41 @ packages/temporal/**/*.ts": "legacy: unreviewed"
     },
     "packages/scout-for-lol/package.json": {
-      "flag lint oxlint-run --ignore-pattern=packages/**": "the nested Scout workspaces lint themselves with the shared Scout config",
-      "flag lint oxlint-run --no-astro-check": "legacy: unreviewed"
+      "flag lint oxlint-run --ignore-pattern=packages/**": "the nested Scout workspaces lint themselves with the shared Scout config"
     },
     "packages/security/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",

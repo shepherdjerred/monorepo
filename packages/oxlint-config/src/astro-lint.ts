@@ -1,16 +1,9 @@
 import { randomBytes } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { convertToTsx, ExtractedScriptType } from "@astrojs/astro2tsx";
 import ts from "typescript";
+import { resolveAstroFilesToLint } from "./astro-ignore.js";
 import {
   buildLineStarts,
   collectCompileDiagnostics,
@@ -21,26 +14,12 @@ import {
 import {
   createShadowOxlintConfig,
   createShadowTsconfig,
-  resolveWorkspaceConfigPath,
   runAstroTemplateEslint,
   parseAstroOxlintOutput,
   spawnOxlintProcess,
 } from "./astro-shadow.js";
 import { normalizeRelativePath, type LintDiagnostic } from "./suppressions.js";
 import { checkZodTypes } from "./zod-types.js";
-
-const ASTRO_IGNORED_DIRS = new Set([
-  "node_modules",
-  "dist",
-  "build",
-  ".astro",
-  ".cache",
-  "generated",
-  "architecture-fixtures",
-  "storybook-static",
-  "playwright-report",
-  "test-results",
-]);
 
 const LINTABLE_SCRIPT_TYPES = new Set<string>([
   ExtractedScriptType.ProcessedModule,
@@ -54,6 +33,7 @@ export type LintAstroOptions = {
   oxlintJsBin: string;
   oxlintConfigBinDir: string;
   explicitConfig?: string;
+  ignorePatterns?: readonly string[];
   runZodCheck: boolean;
 };
 
@@ -62,55 +42,6 @@ export type LintAstroResult = {
   errorCount: number;
   warningCount: number;
 };
-
-/**
- * Find `.astro` files within the given targets, skipping ignored build/cache dirs.
- */
-export function findAstroFilesInTargets(
-  cwd: string,
-  targets: readonly string[],
-): string[] {
-  const results: string[] = [];
-
-  function walk(dir: string): void {
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (ASTRO_IGNORED_DIRS.has(entry.name)) {
-        continue;
-      }
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(full);
-      } else if (entry.isFile() && entry.name.endsWith(".astro")) {
-        results.push(full);
-      }
-    }
-  }
-
-  for (const target of targets) {
-    const absTarget = path.resolve(cwd, target);
-    if (!existsSync(absTarget)) {
-      continue;
-    }
-    try {
-      const stat = statSync(absTarget);
-      if (stat.isDirectory()) {
-        walk(absTarget);
-      } else if (stat.isFile() && absTarget.endsWith(".astro")) {
-        results.push(absTarget);
-      }
-    } catch {
-      continue;
-    }
-  }
-
-  return [...new Set(results)].sort((a, b) => a.localeCompare(b));
-}
 
 type ExtractedDefineVars = {
   expression: string;
@@ -232,10 +163,16 @@ export async function lintAstroFiles(
     oxlintJsBin,
     oxlintConfigBinDir,
     explicitConfig,
+    ignorePatterns: cliIgnorePatterns = [],
     runZodCheck,
   } = options;
 
-  const astroFiles = findAstroFilesInTargets(cwd, targets);
+  const { astroFiles, workspaceConfigPath } = await resolveAstroFilesToLint(
+    cwd,
+    targets,
+    explicitConfig,
+    cliIgnorePatterns,
+  );
   if (astroFiles.length === 0) {
     return { diagnostics: [], errorCount: 0, warningCount: 0 };
   }
@@ -348,7 +285,6 @@ export async function lintAstroFiles(
       });
     }
 
-    const workspaceConfigPath = resolveWorkspaceConfigPath(cwd, explicitConfig);
     const shadowTsconfig = await createShadowTsconfig(
       cwd,
       shadowDir,

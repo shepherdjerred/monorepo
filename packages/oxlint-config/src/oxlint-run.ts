@@ -18,6 +18,8 @@ type ParsedArgs = {
   oxlintArgs: string[];
   targets: string[];
   explicitConfig?: string;
+  ignorePatterns: string[];
+  noIgnore: boolean;
   maxWarnings?: number;
   runZodCheck: boolean;
   runAstroCheck: boolean;
@@ -31,11 +33,59 @@ function parseMaxWarnings(raw: string | undefined): number | undefined {
   return Number.isNaN(parsed) ? undefined : parsed;
 }
 
+const INFO_ONLY_FLAGS = new Set(["--help", "-h", "--version", "-V", "--rules"]);
+
+const VALUE_FLAGS = new Set([
+  "-c",
+  "--config",
+  "--tsconfig",
+  "-f",
+  "--format",
+  "--max-warnings",
+  "--ignore-pattern",
+  "--ignore-path",
+]);
+
+type FlagParseState = {
+  explicitConfig: string | undefined;
+  maxWarnings: number | undefined;
+  ignorePatterns: string[];
+};
+
+function applyFlagValue(
+  flag: string,
+  value: string,
+  state: FlagParseState,
+): void {
+  switch (flag) {
+    case "-c":
+    case "--config": {
+      state.explicitConfig = value;
+      break;
+    }
+    case "--max-warnings": {
+      state.maxWarnings = parseMaxWarnings(value);
+      break;
+    }
+    case "--ignore-pattern": {
+      state.ignorePatterns.push(value);
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+}
+
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const oxlintArgs: string[] = [];
   const targets: string[] = [];
-  let explicitConfig: string | undefined;
-  let maxWarnings: number | undefined;
+  const state: FlagParseState = {
+    explicitConfig: undefined,
+    maxWarnings: undefined,
+    ignorePatterns: [],
+  };
+  let noIgnore = false;
   let runZodCheck = true;
   let runAstroCheck = true;
 
@@ -44,56 +94,34 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     if (arg === undefined) {
       continue;
     }
-
     if (arg === "--no-zod-check") {
       runZodCheck = false;
       continue;
     }
-
     if (arg === "--no-astro-check") {
       runAstroCheck = false;
       continue;
     }
-
-    if (
-      arg === "--help" ||
-      arg === "-h" ||
-      arg === "--version" ||
-      arg === "-V" ||
-      arg === "--rules" ||
-      arg.startsWith("--debug")
-    ) {
+    if (INFO_ONLY_FLAGS.has(arg) || arg.startsWith("--debug")) {
       runZodCheck = false;
       runAstroCheck = false;
     }
 
-    if (arg.startsWith("--max-warnings=")) {
-      maxWarnings = parseMaxWarnings(arg.slice("--max-warnings=".length));
-    } else if (arg.startsWith("--config=")) {
-      explicitConfig = arg.slice("--config=".length);
+    if (arg === "--no-ignore") {
+      noIgnore = true;
+    } else if (arg.includes("=")) {
+      const eqIdx = arg.indexOf("=");
+      applyFlagValue(arg.slice(0, eqIdx), arg.slice(eqIdx + 1), state);
     }
 
     oxlintArgs.push(arg);
 
     if (arg.startsWith("-")) {
-      if (
-        arg === "-c" ||
-        arg === "--config" ||
-        arg === "--tsconfig" ||
-        arg === "-f" ||
-        arg === "--format" ||
-        arg === "--max-warnings"
-      ) {
-        const next = argv[i + 1];
-        if (next !== undefined) {
-          oxlintArgs.push(next);
-          if (arg === "-c" || arg === "--config") {
-            explicitConfig = next;
-          } else if (arg === "--max-warnings") {
-            maxWarnings = parseMaxWarnings(next);
-          }
-          i += 1;
-        }
+      const next = argv[i + 1];
+      if (next !== undefined && VALUE_FLAGS.has(arg)) {
+        oxlintArgs.push(next);
+        applyFlagValue(arg, next, state);
+        i += 1;
       }
       continue;
     }
@@ -104,8 +132,14 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
   return {
     oxlintArgs,
     targets: targets.length > 0 ? targets : ["."],
-    ...(explicitConfig === undefined ? {} : { explicitConfig }),
-    ...(maxWarnings === undefined ? {} : { maxWarnings }),
+    ...(state.explicitConfig === undefined
+      ? {}
+      : { explicitConfig: state.explicitConfig }),
+    ignorePatterns: state.ignorePatterns,
+    noIgnore,
+    ...(state.maxWarnings === undefined
+      ? {}
+      : { maxWarnings: state.maxWarnings }),
     runZodCheck,
     runAstroCheck,
   };
@@ -148,6 +182,28 @@ function formatDiagnostics(diagnostics: readonly LintDiagnostic[]): string {
     .join("\n");
 }
 
+function runAstroCheckIfEnabled(
+  cwd: string,
+  parsed: ParsedArgs,
+  oxlintJsBin: string,
+  oxlintConfigBinDir: string,
+): Promise<LintAstroResult> {
+  if (!parsed.runAstroCheck) {
+    return Promise.resolve({ diagnostics: [], errorCount: 0, warningCount: 0 });
+  }
+  return lintAstroFiles({
+    cwd,
+    targets: parsed.targets,
+    oxlintJsBin,
+    oxlintConfigBinDir,
+    ...(parsed.explicitConfig === undefined
+      ? {}
+      : { explicitConfig: parsed.explicitConfig }),
+    ignorePatterns: parsed.noIgnore ? [] : parsed.ignorePatterns,
+    runZodCheck: parsed.runZodCheck,
+  });
+}
+
 async function main(): Promise<void> {
   const cwd = process.cwd();
   const parsed = parseArgs(process.argv.slice(2));
@@ -168,18 +224,12 @@ async function main(): Promise<void> {
   });
 
   // Run full type-aware `.astro` linting in parallel whenever `.astro` files exist in targets.
-  const astroPromise: Promise<LintAstroResult> = parsed.runAstroCheck
-    ? lintAstroFiles({
-        cwd,
-        targets: parsed.targets,
-        oxlintJsBin,
-        oxlintConfigBinDir,
-        ...(parsed.explicitConfig === undefined
-          ? {}
-          : { explicitConfig: parsed.explicitConfig }),
-        runZodCheck: parsed.runZodCheck,
-      })
-    : Promise.resolve({ diagnostics: [], errorCount: 0, warningCount: 0 });
+  const astroPromise = runAstroCheckIfEnabled(
+    cwd,
+    parsed,
+    oxlintJsBin,
+    oxlintConfigBinDir,
+  );
 
   const zodPromise = parsed.runZodCheck
     ? checkZodTypes({ cwd, targets: parsed.targets })
