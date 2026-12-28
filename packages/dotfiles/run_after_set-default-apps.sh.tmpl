@@ -68,9 +68,7 @@ duti -s com.freron.MailMate mailto
 # NetNewsWire — RSS
 NNW="com.ranchero.NetNewsWire-Evergreen"
 duti -s "$NNW" feed
-for ext in rss; do
-    duti -s "$NNW" ".$ext" all
-done
+duti -s "$NNW" .rss all
 
 # Ghostty — SSH
 duti -s com.mitchellh.ghostty ssh

@@ -256,7 +256,7 @@
       "closes": "A5: render chezmoi templates, then format the output"
     },
     "chezmoi-template|lint": {
-      "closes": "A5: render chezmoi templates, then lint the output"
+      "closes": "A5: shell and Python templates are linted by check-chezmoi-templates (AI-2158); PowerShell (AI-1772) and config templates remain"
     },
     "csharp|format": {
       "closes": "D-N: CSharpier for every C# project",

@@ -31,6 +31,7 @@ export const VERIFY_TASKS = [
   "shellcheck",
   "shfmt",
   "check-shell-strict-mode",
+  "check-chezmoi-templates",
   "hadolint",
   "golangci-fmt",
   "swift-format",
