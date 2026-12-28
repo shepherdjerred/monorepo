@@ -221,7 +221,9 @@ async function idleRecheck(sql: SQL, config: MergeTrainConfig) {
       ORDER BY position LIMIT ${width}
     )
     SELECT q.* FROM upcoming q CROSS JOIN verifying v
-    WHERE q.snapshot->>'mode' = 'single' AND q.snapshot->>'producer' IS NULL
+    WHERE q.snapshot->>'producer' IS NULL
+      AND (q.snapshot->>'mode' = 'single'
+        OR (q.snapshot->>'mode' = 'atomic' AND jsonb_array_length(q.snapshot->'members') = 2))
       AND q.snapshot->>'trainEligibleBaseSha' <> v.base_sha
       AND q.available_at < v.recorded_at
       AND NOT EXISTS (

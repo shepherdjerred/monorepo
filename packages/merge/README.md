@@ -100,11 +100,13 @@ refill. Recovery, spare groups, split children and retries cannot refill.
 In train-first mode the worker uses idle time during verification to recheck
 PRs waiting for the next train. After a minute without other batch activity,
 it looks at the first group of eligible batches, up to eight. It repeats
-read-only preparation for the oldest single PR that qualified on an older
-base before the current assembly. Stacks, producer submissions and recovery
-work are excluded. A changed head or a confirmed conflict can reach the owner
-before assembly. A retry still has to pin the new head. Rechecking preserves
-the original position and leaves all assembly and landing checks in place.
+read-only preparation for the oldest single PR or two-PR stack that qualified
+on an older base before the current assembly. A stack keeps both pinned heads
+in order. If main advances during preparation, the worker checks the whole
+batch again. Larger stacks, automatic groups, producer submissions and
+recovery work are excluded. A changed head or a confirmed conflict can reach
+the owner before assembly. A retry still has to pin the new head. Rechecking
+preserves the original position and leaves all assembly and landing checks in place.
 
 On the first split of a non-incident train with at least three batches, the
 worker can suggest one batch to verify separately. All other batches stay

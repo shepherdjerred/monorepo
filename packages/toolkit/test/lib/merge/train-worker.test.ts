@@ -437,6 +437,26 @@ function setupTrainFirst(stack = false) {
 }
 
 describe("merge-train-first preflight", () => {
+  test("checks the whole stack again when main advances between members", async () => {
+    const stack = setupTrainFirst(true);
+    const work = {
+      ...stack.work,
+      kind: "prepare" as const,
+      prepared: null,
+      trainFirst: true,
+    };
+    stack.second.main = { ...stack.second.main, headSha: LAST };
+    expect(await runMergeWork(work, stack.io)).toMatchObject({
+      kind: "pending",
+      affectedPr: 100,
+    });
+    stack.second.main = { ...stack.second.main, headSha: CI_BASE };
+    expect(await runMergeWork(work, stack.io)).toMatchObject({
+      kind: "needs-train",
+      baseSha: CI_BASE,
+    });
+  });
+
   test("admits without standalone PR pipeline and enforces review, opt-in failures, red main recovery, and stack linearity", async () => {
     const clean = setupTrainFirst();
     expect(
