@@ -10,6 +10,15 @@
 {{- if not (has $profile (list "workstation" "agent-host" "assistant-host")) -}}
 {{-   fail (printf "unknown DOTFILES_PROFILE %q; expected workstation, agent-host, or assistant-host" $profile) -}}
 {{- end -}}
+{{- $brokeredCredentials := get . "brokeredCredentials" | default false -}}
+{{- $brokerOverride := env "DOTFILES_BROKER_CREDENTIALS" -}}
+{{- if eq $brokerOverride "true" -}}
+{{-   $brokeredCredentials = true -}}
+{{- else if eq $brokerOverride "false" -}}
+{{-   $brokeredCredentials = false -}}
+{{- else if ne $brokerOverride "" -}}
+{{-   fail "DOTFILES_BROKER_CREDENTIALS must be true or false" -}}
+{{- end -}}
 {{- if stat $monorepoPath }}
 sourceDir = {{ $monorepoPath | quote }}
 {{- end }}
@@ -17,3 +26,4 @@ sourceDir = {{ $monorepoPath | quote }}
 [data]
     codespaces = {{ env "CODESPACES" | not | not }}
     profile = {{ $profile | quote }}
+    brokeredCredentials = {{ $brokeredCredentials }}

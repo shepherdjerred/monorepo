@@ -1,13 +1,13 @@
-{{- /* Agent hosts render no ~/.aws/credentials; the SDKs and CLI ask toolkit
+{{- /* With brokered credentials, the SDKs and CLI ask toolkit
        for each profile's keys at call time through credential_process.
-       Backblaze keys are bucket-scoped, so agent hosts get one profile per
-       key instead of the endpoint-only b2 profile. */ -}}
+       Backblaze keys are bucket-scoped, so each key gets its own profile.
+       Workstations retain the existing endpoint-only b2 profile. */ -}}
 {{- $toolkit := joinPath .chezmoi.homeDir ".local/bin/toolkit" -}}
-{{- $agentHost := eq .profile "agent-host" }}
+{{- $brokeredCredentials := eq (includeTemplate "brokered-credentials.tmpl" .) "true" }}
 [default]
 endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
 region = us-east-1
-{{- if $agentHost }}
+{{- if $brokeredCredentials }}
 {{- range list "b2-velero" "b2-postgres-wal" "b2-seaweedfs-backups" }}
 
 [profile {{ . }}]
@@ -15,7 +15,8 @@ endpoint_url = https://s3.us-west-004.backblazeb2.com
 region = us-west-004
 credential_process = {{ $toolkit }} aws credential {{ . }}
 {{- end }}
-{{- else }}
+{{- end }}
+{{- if ne .profile "agent-host" }}
 
 [profile b2]
 endpoint_url = https://s3.us-west-004.backblazeb2.com
@@ -25,14 +26,14 @@ region = us-west-004
 [profile seaweedfs]
 endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
 region = us-east-1
-{{- if $agentHost }}
+{{- if $brokeredCredentials }}
 credential_process = {{ $toolkit }} aws credential seaweedfs
 {{- end }}
 
 [profile agent-share]
 endpoint_url = https://seaweedfs-s3.tailnet-1a49.ts.net
 region = us-east-1
-{{- if $agentHost }}
+{{- if $brokeredCredentials }}
 credential_process = {{ $toolkit }} aws credential agent-share
 {{- end }}
 

@@ -38,6 +38,15 @@ gateway's Anthropic route and `ANTHROPIC_API_KEY` to the developer gateway key
 from 1Password, so the tool must honor `ANTHROPIC_BASE_URL`. It needs the
 tailnet. Coding-agent wrappers still use subscription logins.
 
+## Personal credentials in Fish
+
+On a brokered macOS workstation, use `with-home-assistant <command> [args...]`
+for a command that needs `HASS_TOKEN`, or `with-openai <command> [args...]`
+for a command that needs the personal `OPENAI_API_KEY`. The commands use the
+desktop 1Password CLI integration. Approve its prompt if requested. Each
+credential is provided to the requested process through `op run`. Routine
+model calls continue through the LLM gateway.
+
 ## Agent wrappers
 
 `~/.local/share/agent-bin` holds one POSIX `sh` wrapper per coding-agent CLI:

@@ -17,8 +17,9 @@ end
 # and use only --shims mode (~2ms, just adds PATH entry)
 set -gx MISE_FISH_AUTO_ACTIVATE 0
 mise activate fish --shims | source
-{{- if eq .profile "agent-host" }}
-# Agent hosts route credentialed CLIs (talosctl, argocd, gcx, woodpecker-cli,
+{{- $brokeredCredentials := eq (includeTemplate "brokered-credentials.tmpl" .) "true" }}
+{{- if $brokeredCredentials }}
+# Brokered hosts route credentialed CLIs (talosctl, argocd, gcx, woodpecker-cli,
 # temporal) through toolkit shims, which resolve credentials at
 # call time. They must precede mise shims and Homebrew. mise runs in --shims
 # mode, which prepends once and installs no hook-env prompt handler, so moving
@@ -74,11 +75,9 @@ set -gx ASTRO_PREVIEW_BACKGROUND 0
 # Brokered secrets (Grafana/ArgoCD/Discord/Bugsink/Cloudflare
 # tokens) resolve via `toolkit` at call time and are scrubbed from agent
 # environments (see ~/.local/share/agent-bin/agent-exec); nothing is exported
-# for them here. Only the workstation renders secrets into files: agent hosts
-# take the URL-only branch below and resolve credentials at call time through
-# toolkit or scripts/onepassword/with-service-account.sh, and assistant hosts
-# carry no homelab or provider credentials at all.
-{{ $renderSecrets := and (lookPath "op") (eq .profile "workstation") -}}
+# for them here. Workstations using legacy credentials render the keys below.
+# Brokered workstations share the URL-only configuration used by agent hosts.
+{{ $renderSecrets := and (lookPath "op") (eq .profile "workstation") (not $brokeredCredentials) -}}
 {{ if $renderSecrets -}}
 set -gx GRAFANA_URL 'https://grafana.tailnet-1a49.ts.net'
 set -gx BUGSINK_URL 'https://bugsink.sjer.red'
@@ -98,8 +97,7 @@ set -gx LOKI_ADDR 'https://loki.tailnet-1a49.ts.net'
 set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
 {{ end -}}
 {{ if not $renderSecrets -}}
-# Secrets not rendered: either 1Password CLI (op) is unavailable (install it
-# and run 'chezmoi apply') or this is an agent or assistant host
+# Public service endpoints are available without rendering credentials.
 set -gx GRAFANA_URL 'https://grafana.tailnet-1a49.ts.net'
 set -gx BUGSINK_URL 'https://bugsink.sjer.red'
 set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
