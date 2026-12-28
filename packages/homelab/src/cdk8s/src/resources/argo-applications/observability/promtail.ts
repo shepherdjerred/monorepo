@@ -1,6 +1,5 @@
 import type { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { Namespace } from "cdk8s-plus-31";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { CI_NODE_TOLERATION } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
@@ -11,6 +10,10 @@ import {
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import {
+  catalogPin,
+  chartRevision,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createPromtailNamespace(chart: Chart): void {
   new Namespace(chart, "promtail-namespcae", {
@@ -61,6 +64,9 @@ export function createPromtailApp(chart: Chart) {
   createPromtailNetworkPolicy(chart);
 
   const promtailValues: HelmValuesForChart<"promtail"> = {
+    image: {
+      tag: catalogPin("grafana/promtail"),
+    },
     config: {
       clients: [
         {
@@ -109,8 +115,8 @@ export function createPromtailApp(chart: Chart) {
     namespace: "promtail",
     chart: "promtail",
     // https://github.com/grafana/helm-charts/tree/main/charts/promtail
-    repoUrl: "https://grafana.github.io/helm-charts",
-    targetRevision: versions.promtail,
+    repoUrl: "ghcr.io/grafana/helm-charts",
+    targetRevision: chartRevision("promtail"),
     uncheckedValuesObject,
     syncPolicy: {
       automated: { enabled: true, selfHeal: true },

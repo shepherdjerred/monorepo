@@ -1,5 +1,5 @@
 {
-  "id": "nfd/prod/3",
+  "id": "nfd/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "node-feature-discovery"
       },
       "source": {
-        "repoURL": "https://kubernetes-sigs.github.io/node-feature-discovery/charts",
+        "repoURL": "registry.k8s.io/nfd/charts",
         "chart": "node-feature-discovery"
       },
       "syncOptions": ["CreateNamespace=true"],
@@ -27,7 +27,12 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:node-feature-discovery",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "image.tag": {
+        "component": "image:node-feature-discovery",
+        "format": "tag-digest"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

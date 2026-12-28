@@ -1,7 +1,7 @@
 {
-  "id": "cluster-trust-manager/prod/3",
+  "id": "cluster-trust-manager/prod/4",
   "content": {
-    "helm.valuesObject": "{\"app\":{\"metrics\":{\"service\":{\"servicemonitor\":{\"enabled\":true,\"labels\":{\"release\":\"prometheus\"}}}},\"trust\":{\"namespace\":\"cert-manager\"}},\"crds\":{\"enabled\":true,\"keep\":true},\"defaultPackage\":{\"enabled\":false},\"filterExpiredCertificates\":{\"enabled\":true},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"secretTargets\":{\"enabled\":false}}"
+    "helm.valuesObject": "{\"app\":{\"metrics\":{\"service\":{\"servicemonitor\":{\"enabled\":true,\"labels\":{\"release\":\"prometheus\"}}}},\"trust\":{\"namespace\":\"cert-manager\"}},\"crds\":{\"enabled\":true,\"keep\":true},\"defaultPackage\":{\"enabled\":false},\"filterExpiredCertificates\":{\"enabled\":true},\"image\":{\"tag\":\"v0.26.0\"},\"resources\":{\"requests\":{\"cpu\":\"10m\",\"memory\":\"64Mi\"}},\"secretTargets\":{\"enabled\":false}}"
   },
   "forwardOnly": []
 }

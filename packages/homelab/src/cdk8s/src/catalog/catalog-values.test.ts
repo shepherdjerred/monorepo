@@ -77,5 +77,6 @@ test("a Git source's Kustomize image override binds its acquired image", () => {
 
 test("cloudflare-operator runs the controller image of the release its source syncs", () => {
   const [tag] = versions["docker.io/adyanth/cloudflare-operator"].split("@");
-  expect(`v${String(tag)}`).toBe(versions["adyanth/cloudflare-operator"]);
+  const [release] = versions["adyanth/cloudflare-operator"].split("@");
+  expect(`v${String(tag)}`).toBe(release);
 });

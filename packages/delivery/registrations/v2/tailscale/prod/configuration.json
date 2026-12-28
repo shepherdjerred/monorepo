@@ -1,7 +1,7 @@
 {
-  "id": "tailscale/prod/3",
+  "id": "tailscale/prod/4",
   "content": {
-    "helm.valuesObject": "{\"operatorConfig\":{\"resources\":{\"requests\":{\"cpu\":\"50m\",\"memory\":\"128Mi\"}}},\"proxyConfig\":{\"defaultProxyClass\":\"standard\"}}"
+    "helm.valuesObject": "{\"operatorConfig\":{\"image\":{\"tag\":\"v1.106.3\"},\"resources\":{\"requests\":{\"cpu\":\"50m\",\"memory\":\"128Mi\"}}},\"proxyConfig\":{\"defaultProxyClass\":\"standard\",\"image\":{\"tag\":\"v1.106.3\"}}}"
   },
   "forwardOnly": []
 }

@@ -47,6 +47,9 @@ const REGISTRY_AUTH: Readonly<Record<string, RegistryAuthConfig>> = {
     service: "quay.io",
     apiBase: "https://quay.io",
   },
+  "registry.k8s.io": {
+    apiBase: "https://registry.k8s.io",
+  },
   "factory.talos.dev": {
     apiBase: "https://factory.talos.dev",
   },

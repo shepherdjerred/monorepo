@@ -128,8 +128,15 @@ function verified(input: AcquireUpstreamArtifact) {
   };
 }
 
-test("only the Minecraft chart is still mirrored", () => {
-  expect([...MIRRORED_CHARTS]).toEqual(["minecraft"]);
+test("non-bootstrap HTTPS charts are mirrored while bootstrap charts stay direct", () => {
+  expect([...MIRRORED_CHARTS]).toEqual([
+    "minecraft",
+    "postgres-operator",
+    "seaweedfs",
+    "velero",
+    "intel-device-plugins-operator",
+    "intel-device-plugins-gpu",
+  ]);
 });
 
 test("unchanged pins reuse original identities without credentials, upstream availability or the Delivery pipeline key", async () => {
@@ -646,7 +653,7 @@ test("the version catalog's components are exactly the charts, images and Git so
 const cloudflareSource = parseVersionCatalog(rawVersionCatalog).entries.find(
   (entry) => entry.name === "adyanth/cloudflare-operator",
 );
-const sourceCommit = "6".repeat(40);
+const sourceCommit = cloudflareSource?.value.split("@")[1] ?? "6".repeat(40);
 
 test("an independently qualified exact source can be reused before a complete version set exists", async () => {
   if (cloudflareSource === undefined) throw new Error("source entry missing");
@@ -733,10 +740,12 @@ test("acquires a GitHub source as the tarball of its tag's commit, stored by dig
       },
     },
   );
+  const cloudflareTag =
+    cloudflareSource.value.split("@")[0] ?? cloudflareSource.value;
   // Only GitHub's API is read with the token; the tarball is public.
   expect(reads).toEqual([
     {
-      url: `https://api.github.com/repos/adyanth/cloudflare-operator/commits/${cloudflareSource.value}`,
+      url: `https://api.github.com/repos/adyanth/cloudflare-operator/commits/${cloudflareTag}`,
       authorization: "Bearer fixture-token",
     },
     {
@@ -764,7 +773,7 @@ test("acquires a GitHub source as the tarball of its tag's commit, stored by dig
         kind: "upstream",
         repository: "https://github.com/adyanth/cloudflare-operator",
         name: "adyanth/cloudflare-operator",
-        version: cloudflareSource.value,
+        version: cloudflareTag,
         commit: sourceCommit,
         checksum: digest,
       },
@@ -843,7 +852,7 @@ function acquiredSourceVersion(originCommit: string) {
       kind: "upstream",
       repository: "https://github.com/adyanth/cloudflare-operator",
       name: "adyanth/cloudflare-operator",
-      version: cloudflareSource?.value,
+      version: cloudflareSource?.value.split("@")[0] ?? cloudflareSource?.value,
       commit: originCommit,
       checksum: digest,
     },
@@ -913,6 +922,32 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
   expect(stored).toEqual(requests.map((request) => request.artifact.uri));
   // The contract binds a source artifact to the commit it stored.
   expect(() => acquiredSourceVersion("8".repeat(40))).toThrow("source commit");
+});
+
+test("rejects a pinned GitHub source when the upstream tag moves to another commit", async () => {
+  if (cloudflareSource === undefined) throw new Error("source entry missing");
+  await expect(
+    componentArtifactsForPublication(
+      {
+        latestQualifiedArtifact: async () => {
+          throw new DeliveryClientError(404, "NOT_FOUND", "No original");
+        },
+        acquireUpstreamArtifact: unexpected,
+      },
+      catalog(cloudflareSource),
+      producer,
+      {
+        credentials: unexpected,
+        sourceTransport: async (url) =>
+          new Response(
+            url.startsWith("https://api.github.com/")
+              ? "1".repeat(40)
+              : "tampered tarball",
+          ),
+        publishArchive: unexpected,
+      },
+    ),
+  ).rejects.toThrow("expected pinned");
 });
 
 test("acquisition ids name the catalog component, so a Talos installer fits Delivery's identifier", () => {

@@ -185,15 +185,100 @@ export const IMAGE_PARAMETER_COMPONENTS: Readonly<Record<string, string>> = {
 export const ACQUIRED_IMAGE_PARAMETERS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
-  prometheus: {
-    "grafana.image.tag": "image:grafana",
-    "grafana.imageRenderer.image.tag": "image:grafana-image-renderer",
+  "1password": {
+    "operator.version": "image:onepassword-operator",
+  },
+  alloy: {
+    "image.tag": "image:alloy",
+  },
+  "alloy-gateway": {
+    "image.tag": "image:alloy",
+  },
+  argocd: {
+    "dex.image.tag": "image:dex",
+    "global.image.tag": "image:argocd",
+    "redis.exporter.image.tag": "image:redis_exporter",
+    "redis.image.tag": "image:redis",
+  },
+  "blackbox-exporter": {
+    "image.digest": "image:blackbox-exporter",
+  },
+  "cert-manager": {
+    "acmesolver.image.digest": "image:cert-manager-acmesolver",
+    "cainjector.image.digest": "image:cert-manager-cainjector",
+    "image.digest": "image:cert-manager-controller",
+    "startupapicheck.image.digest": "image:cert-manager-startupapicheck",
+    "webhook.image.digest": "image:cert-manager-webhook",
   },
   "cloudflare-operator": {
     "kustomize.images.controller": "image:cloudflare-operator",
   },
+  "cluster-trust-manager": {
+    "image.digest": "image:trust-manager",
+  },
+  "intel-device-plugin-operator": {
+    "manager.image.tag": "image:intel-deviceplugin-operator",
+  },
+  "intel-gpu-device-plugin": {
+    "image.tag": "image:intel-gpu-plugin",
+  },
+  kueue: {
+    "controllerManager.manager.image.tag": "image:kueue",
+  },
+  loki: {
+    "gateway.image.tag": "image:nginx-unprivileged",
+    "loki.image.tag": "image:loki",
+    "lokiCanary.image.tag": "image:loki-canary",
+    "memcached.image.tag": "image:memcached",
+    "memcachedExporter.image.tag": "image:memcached-exporter",
+    "sidecar.image.tag": "image:k8s-sidecar",
+  },
   "mc-router": { "image.tag": "image:mc-router" },
+  nfd: {
+    "image.tag": "image:node-feature-discovery",
+  },
+  openebs: {
+    "localpv-provisioner.helperPod.image.tag": "image:linux-utils",
+    "localpv-provisioner.localpv.image.tag": "image:provisioner-localpv",
+    "zfs-localpv.zfsController.provisioner.image.tag": "image:csi-provisioner",
+    "zfs-localpv.zfsController.resizer.image.tag": "image:csi-resizer",
+    "zfs-localpv.zfsController.snapshotController.image.tag":
+      "image:snapshot-controller",
+    "zfs-localpv.zfsController.snapshotter.image.tag": "image:csi-snapshotter",
+    "zfs-localpv.zfsNode.driverRegistrar.image.tag":
+      "image:csi-node-driver-registrar",
+  },
+  "postgres-operator": {
+    "configGeneral.docker_image": "image:spilo-18",
+    "image.tag": "image:postgres-operator",
+  },
+  prometheus: {
+    "grafana.image.tag": "image:grafana",
+    "grafana.imageRenderer.image.tag": "image:grafana-image-renderer",
+    "kube-state-metrics.image.sha": "image:kube-state-metrics",
+    "prometheus-node-exporter.image.digest": "image:node-exporter",
+  },
+  "prometheus-adapter": {
+    "image.tag": "image:prometheus-adapter",
+  },
+  promtail: {
+    "image.tag": "image:promtail",
+  },
+  pyroscope: {
+    "pyroscope.image.tag": "image:pyroscope",
+  },
+  seaweedfs: {
+    "image.tag": "image:seaweedfs",
+  },
+  tailscale: {
+    "operatorConfig.image.digest": "image:k8s-operator",
+    "proxyConfig.image.digest": "image:tailscale",
+  },
+  tempo: {
+    "tempo.tag": "image:tempo",
+  },
   velero: {
+    "image.digest": "image:velero",
     "initContainers[0].image": "image:velero-plugin-for-aws",
     "kubectl.image.tag": "image:kubectl",
   },

@@ -1,5 +1,5 @@
 {
-  "id": "cluster-trust-manager/prod/4",
+  "id": "cluster-trust-manager/prod/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "cert-manager"
       },
       "source": {
-        "repoURL": "https://charts.jetstack.io",
+        "repoURL": "quay.io/jetstack/charts",
         "chart": "trust-manager",
         "helm": { "releaseName": "trust-manager" }
       },
@@ -28,7 +28,9 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:trust-manager",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "image.digest": { "component": "image:trust-manager", "format": "digest" }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

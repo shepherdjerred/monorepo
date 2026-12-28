@@ -1,5 +1,5 @@
 {
-  "id": "mc-router/prod/3",
+  "id": "mc-router/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -18,7 +18,7 @@
         "namespace": "mc-router"
       },
       "source": {
-        "repoURL": "https://itzg.github.io/minecraft-server-charts/",
+        "repoURL": "ghcr.io/itzg/minecraft-server-charts",
         "chart": "mc-router"
       },
       "syncOptions": ["CreateNamespace=true"],

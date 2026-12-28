@@ -6,7 +6,6 @@ import {
   KubePersistentVolumeClaim,
   Quantity,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { NVME_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
   dnsEgressRule,
@@ -20,6 +19,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import {
+  catalogPin,
+  chartRevision,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 /**
  * Grafana Pyroscope — continuous-profiling store. Profiles are pushed by the
@@ -94,6 +97,9 @@ export function createPyroscopeApp(chart: Chart) {
   createPyroscopeResources(chart);
   const pyroscopeValues: HelmValuesForChart<"pyroscope"> = {
     pyroscope: {
+      image: {
+        tag: catalogPin("grafana/pyroscope"),
+      },
       // Default chart mode is the all-in-one "pyroscope" target — keep a single
       // replica for homelab scale.
       persistence: {
@@ -137,8 +143,8 @@ export function createPyroscopeApp(chart: Chart) {
     },
     chart: "pyroscope",
     // https://github.com/grafana/pyroscope/tree/main/operations/pyroscope/helm/pyroscope
-    repoUrl: "https://grafana.github.io/helm-charts",
-    targetRevision: versions.pyroscope,
+    repoUrl: "ghcr.io/grafana/helm-charts",
+    targetRevision: chartRevision("pyroscope"),
     valuesObject: pyroscopeValues,
     // StatefulSet volume-claim templates are immutable after creation, and
     // Kubernetes defaults fields inside the live template. Chart 2.2.1

@@ -1,11 +1,19 @@
 import type { Chart } from "cdk8s";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { BLACKBOX_MODULES } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/blackbox-modules.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import {
+  chartRevision,
+  splitImagePin,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 export function createBlackboxExporterApp(chart: Chart) {
+  const imagePin = splitImagePin("prometheus/blackbox-exporter");
   const values: HelmValuesForChart<"prometheus-blackbox-exporter"> = {
+    image: {
+      tag: imagePin.tag,
+      digest: imagePin.digest,
+    },
     serviceMonitor: { enabled: true },
     resources: {
       requests: {
@@ -22,8 +30,8 @@ export function createBlackboxExporterApp(chart: Chart) {
     name: "blackbox-exporter",
     namespace: "prometheus",
     chart: "prometheus-blackbox-exporter",
-    repoUrl: "https://prometheus-community.github.io/helm-charts",
-    targetRevision: versions["prometheus-blackbox-exporter"],
+    repoUrl: "ghcr.io/prometheus-community/charts",
+    targetRevision: chartRevision("prometheus-blackbox-exporter"),
     valuesObject: values,
     helm: {
       releaseName: "prometheus-prometheus-blackbox-exporter",

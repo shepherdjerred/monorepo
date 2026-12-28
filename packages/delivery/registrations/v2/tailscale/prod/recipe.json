@@ -1,5 +1,5 @@
 {
-  "id": "tailscale/prod/4",
+  "id": "tailscale/prod/5",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -98,7 +98,16 @@
             "lifecycle": "retain"
           },
           "chartComponent": "chart:tailscale-operator",
-          "artifactParameters": {},
+          "artifactParameters": {
+            "operatorConfig.image.digest": {
+              "component": "image:k8s-operator",
+              "format": "digest"
+            },
+            "proxyConfig.image.digest": {
+              "component": "image:tailscale",
+              "format": "digest"
+            }
+          },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [
             {

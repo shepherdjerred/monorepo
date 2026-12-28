@@ -32,13 +32,20 @@ import type {
 } from "../delivery/upstream-types.ts";
 
 /**
- * Charts still copied into Charts (`charts.tailnet-1a49.ts.net`). Nothing new
- * is mirrored (X11); the registered minecraft-tsmc pipeline pulls
- * chart:minecraft from https://charts.tailnet-1a49.ts.net until WP3
- * re-registers it against the upstream archive URL, so the Minecraft chart
- * keeps its mirror until then.
+ * Non-bootstrap HTTPS Helm charts mirrored into Charts
+ * (`charts.tailnet-1a49.ts.net`) during Delivery acquisition. Bootstrap charts
+ * (`connect`, `tailscale-operator`, `openebs`) stay off the mirror to avoid
+ * circular bootstrap dependencies; OCI charts (`argo-cd`, `kueue`, etc.) are
+ * verified directly by their OCI manifest digest.
  */
-export const MIRRORED_CHARTS: ReadonlySet<string> = new Set(["minecraft"]);
+export const MIRRORED_CHARTS: ReadonlySet<string> = new Set([
+  "minecraft",
+  "postgres-operator",
+  "seaweedfs",
+  "velero",
+  "intel-device-plugins-operator",
+  "intel-device-plugins-gpu",
+]);
 
 export type UpstreamProducer = {
   repositoryId: number;
@@ -46,11 +53,18 @@ export type UpstreamProducer = {
   sourceRevision: string;
 };
 
+type ResolvedUpstreamIntent = UpstreamIntent & {
+  /** Committed archive SHA-256 for HTTPS-only Helm charts, verified fail-closed. */
+  expectedChartDigest?: string;
+  /** Committed 40-char Git commit SHA for pinned GitHub sources (`tag@<sha>`). */
+  expectedSourceCommit?: string;
+};
+
 /** One intent per active catalog service that acquires the entry's component (S4). */
 function catalogIntents(
   entry: VersionCatalogEntry,
   core: CatalogCore,
-): UpstreamIntent[] {
+): ResolvedUpstreamIntent[] {
   const component = catalogComponentName(entry);
   const declaring = core.services.filter((service) =>
     service.components.some(
@@ -77,7 +91,7 @@ function catalogIntents(
 
 function chartIdentity(
   entry: VersionCatalogEntry,
-): Omit<UpstreamIntent, "serviceId"> {
+): Omit<ResolvedUpstreamIntent, "serviceId"> {
   if (!entry.management.managed || entry.management.registryUrl === undefined)
     throw new Error(`Component chart ${entry.name} has no registryUrl`);
   // An OCI chart is pinned and verified by its manifest digest, like an
@@ -94,6 +108,9 @@ function chartIdentity(
     name: entry.name,
     version: entry.value,
     repository: helmRepositoryUrl(entry.management.registryUrl),
+    ...(entry.digest === undefined
+      ? {}
+      : { expectedChartDigest: entry.digest }),
   };
 }
 
@@ -119,19 +136,41 @@ function registryIdentity(
   };
 }
 
-/** A GitHub source entry is its repository at the tag the catalog pins. */
+/** A GitHub source entry is its repository at the tag (and optional 40-char commit SHA) the catalog pins. */
 function sourceIdentity(
   entry: VersionCatalogEntry,
-): Omit<UpstreamIntent, "serviceId"> {
+): Omit<ResolvedUpstreamIntent, "serviceId"> {
   if (!githubSource(entry))
     throw new Error(`Component ${entry.name} is not a GitHub source`);
+  const pinned = /^([^@\s]+)@([a-f0-9]{40})$/u.exec(entry.value);
+  if (pinned === null && entry.value.includes("@"))
+    throw new Error(
+      `GitHub source ${entry.name} has invalid commit pin: ${entry.value}`,
+    );
+  const tag = pinned?.[1] ?? entry.value;
   return {
     component: catalogComponentName(entry),
     kind: "archive",
     name: entry.name,
-    version: entry.value,
+    version: tag,
     repository: `https://github.com/${entry.name}`,
+    ...(pinned?.[2] === undefined ? {} : { expectedSourceCommit: pinned[2] }),
   };
+}
+
+async function prepareVerifiedSource(
+  intent: ResolvedUpstreamIntent,
+  options: ComponentArtifactOptions,
+): Promise<Awaited<ReturnType<typeof prepareSource>>> {
+  const source = await prepareSource(intent, options);
+  if (
+    intent.expectedSourceCommit !== undefined &&
+    source.artifact.version !== intent.expectedSourceCommit
+  )
+    throw new Error(
+      `GitHub source ${intent.name}@${intent.version} resolved to ${source.artifact.version}, expected pinned ${intent.expectedSourceCommit}`,
+    );
+  return source;
 }
 
 function imageIdentity(
@@ -144,10 +183,28 @@ function imageIdentity(
   };
 }
 
+function matchesPinnedIdentity(
+  original: ArtifactVersion,
+  intent: ResolvedUpstreamIntent,
+): boolean {
+  const pinned =
+    intent.kind === "archive" && original.origin.kind === "upstream"
+      ? original.origin.version
+      : original.version;
+  const expectedDigest = intent.digest ?? intent.expectedChartDigest;
+  if (pinned !== intent.version) return false;
+  if (expectedDigest !== undefined && original.digest !== expectedDigest)
+    return false;
+  return (
+    intent.expectedSourceCommit === undefined ||
+    original.version === intent.expectedSourceCommit
+  );
+}
+
 /** Reuse the original qualified pin; upstream availability is needed only for a new acquisition. */
 async function retained(
   client: UpstreamClient,
-  intent: UpstreamIntent,
+  intent: ResolvedUpstreamIntent,
 ): Promise<ArtifactVersion | undefined> {
   let original: ArtifactVersion;
   try {
@@ -161,18 +218,7 @@ async function retained(
       return undefined;
     throw error;
   }
-  // A source's artifact version is the commit its tag named; the catalog
-  // pins the tag, which its upstream origin records. The contract already
-  // binds that commit and the stored tarball's location to the artifact.
-  const pinned =
-    intent.kind === "archive" && original.origin.kind === "upstream"
-      ? original.origin.version
-      : original.version;
-  if (
-    pinned !== intent.version ||
-    (intent.digest !== undefined && original.digest !== intent.digest)
-  )
-    return undefined;
+  if (!matchesPinnedIdentity(original, intent)) return undefined;
   if (
     original.origin.kind !== "upstream" ||
     original.origin.repository !== intent.repository ||
@@ -187,11 +233,11 @@ async function retained(
 }
 
 async function acquiredArtifact(
-  intent: UpstreamIntent,
+  intent: ResolvedUpstreamIntent,
   options: ComponentArtifactOptions,
 ): Promise<AcquireUpstreamArtifact["artifact"]> {
   if (intent.kind === "archive") {
-    const source = await prepareSource(intent, options);
+    const source = await prepareVerifiedSource(intent, options);
     await publishSource(source, options);
     return source.artifact;
   }
@@ -203,6 +249,9 @@ async function acquiredArtifact(
         name: intent.name,
         version: intent.version,
         repository: intent.repository,
+        ...(intent.expectedChartDigest === undefined
+          ? {}
+          : { expectedDigest: intent.expectedChartDigest }),
       },
       {
         mirror: MIRRORED_CHARTS.has(intent.name),
@@ -270,7 +319,7 @@ async function componentArtifacts(
   client: UpstreamClient,
   producer: UpstreamProducer,
   options: ComponentArtifactOptions,
-  intents: readonly UpstreamIntent[],
+  intents: readonly ResolvedUpstreamIntent[],
 ): Promise<ArtifactVersion[]> {
   const artifacts: ArtifactVersion[] = [];
   let acquired: AcquireUpstreamArtifact["artifact"] | undefined;
@@ -285,7 +334,7 @@ async function componentArtifacts(
       intent.kind === "archive" &&
       client.findQualifiedArtifact !== undefined
     ) {
-      source ??= await prepareSource(intent, options);
+      source ??= await prepareVerifiedSource(intent, options);
       const exact = await exactQualifiedSource(client, intent, source);
       if (exact !== undefined) {
         artifacts.push(exact);

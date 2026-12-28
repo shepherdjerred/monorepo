@@ -1,5 +1,5 @@
 {
-  "id": "postgres-operator/prod/3",
+  "id": "postgres-operator/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -41,7 +41,16 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:postgres-operator",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "configGeneral.docker_image": {
+        "component": "image:spilo-18",
+        "format": "reference"
+      },
+      "image.tag": {
+        "component": "image:postgres-operator",
+        "format": "tag-digest"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {
