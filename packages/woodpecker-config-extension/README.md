@@ -74,6 +74,12 @@ routes on Chromium desktop and mobile. The nightly extended request emits
 `scout-design-audit-nightly`, the complete 934-case matrix in 16 shards, and
 Temporal requires it green. Neither lane writes a golden.
 
+Each golden check uses a single Playwright worker and requests 2 CPUs.
+All four can fit beside two 7-CPU verifications in the 23-CPU compute
+queue. They retain the browser tier's 8-CPU limit and memory and storage
+budgets. The full nightly audit and general browser workflows still request
+3 CPUs each.
+
 The nightly extended request also emits the three browser workflows, running
 every suite of each partition and publishing no bundle.
 

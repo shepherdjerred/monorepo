@@ -19,6 +19,42 @@ import {
 } from "../../lib/ci/generated-steps.ts";
 import { z } from "zod";
 
+test("two full verifies and the four Scout golden checks fit the compute queue together", async () => {
+  const steps = z
+    .array(StepSchema)
+    .parse(
+      await readGeneratedStepJson(
+        new URL("../../../", import.meta.url).pathname,
+      ),
+    );
+  const verify = steps.find((entry) => entry.key === "verify");
+  if (verify === undefined) throw new Error("Missing verify workflow");
+  const audits = steps.filter(
+    (entry) =>
+      entry.key.startsWith("scout-design-audit-") &&
+      !entry.key.endsWith("-nightly"),
+  );
+  expect(audits).toHaveLength(4);
+  const { computeQuota } = PooledBudgetSchema.parse(rawBudget);
+  const concurrent = [verify, verify, ...audits].flatMap((entry) => [
+    entry,
+    ...(entry.services ?? []),
+  ]);
+  for (const [request, resource] of [
+    ["cpuRequest", "cpu"],
+    ["memoryRequest", "memory"],
+    ["ephemeralStorageRequest", "ephemeral-storage"],
+  ] as const) {
+    const usage = concurrent.reduce(
+      (total, entry) => total + parseQuantity(entry.resources[request]),
+      0,
+    );
+    expect(usage, resource).toBeLessThanOrEqual(
+      parseQuantity(computeQuota[resource]),
+    );
+  }
+});
+
 test("the admission graph includes bounded RAM scratch alongside ordinary workflows", async () => {
   const generated = z
     .array(StepSchema)
