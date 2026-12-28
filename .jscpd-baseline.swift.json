@@ -57,12 +57,12 @@
       "tokens": 87
     },
     "packages/tasknotes-macos/Sources/TaskNotesKit/Host/FacetWatchSyncBridge.swift|packages/tasks-for-obsidian/ios/Facet/FacetIOSWatchTransport.swift": {
-      "clones": 2,
-      "tokens": 223
+      "clones": 1,
+      "tokens": 141
     },
     "packages/tasknotes-macos/Sources/TaskNotesKit/Host/FacetWatchSyncBridge.swift|packages/tasks-for-obsidian/ios/FacetWatch/WatchTaskSyncTransport.swift": {
-      "clones": 1,
-      "tokens": 147
+      "clones": 2,
+      "tokens": 229
     },
     "packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetConformanceTests.swift|packages/tasknotes-macos/Tests/TaskNotesKitTests/FacetConformanceTests.swift": {
       "clones": 1,
