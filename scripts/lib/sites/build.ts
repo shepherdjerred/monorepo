@@ -174,10 +174,10 @@ const DEPLOY_SITES: readonly DeploySite[] = [
     url: "https://glitter-boys.com",
     buildDir: "packages/glitter-boys",
     // The glitter-boys site imports `astro-opengraph-images`, whose `dist/` is
-    // gitignored and not produced by `bun install`. Build its runtime bundle
-    // first so clean-checkout deploys resolve the integration cleanly.
+    // gitignored and not produced by `bun install`. Build its JS + declaration
+    // files first so `astro check` in clean-checkout deploys resolves its types.
     buildCmd:
-      "bun --no-install run --cwd ../astro-opengraph-images build:runtime && bun --no-install run build",
+      "bun --no-install run --cwd ../astro-opengraph-images build && bun --no-install run build",
     distDir: "packages/glitter-boys/dist",
     target: "s3",
     immutablePrefixes: ["_astro/"],
