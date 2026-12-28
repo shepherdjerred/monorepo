@@ -26,6 +26,9 @@ const Table = z
     z.union([
       z.string(),
       z.looseObject({
+        package: z.string().optional(),
+        optional: z.boolean().optional(),
+        features: z.array(z.string()).optional(),
         path: z.string().optional(),
         workspace: z.boolean().optional(),
       }),
@@ -44,12 +47,28 @@ const Tables = {
 };
 const Manifest = z.looseObject({
   ...Tables,
+  features: z.record(z.string(), z.array(z.string())).optional(),
   target: z.record(z.string(), z.looseObject(Tables)).optional(),
-  workspace: z.looseObject({ dependencies: Table }).optional(),
+  workspace: z
+    .looseObject({
+      dependencies: Table,
+      members: z.array(z.string()).optional(),
+      exclude: z.array(z.string()).optional(),
+      package: z.looseObject({ version: z.string().optional() }).optional(),
+    })
+    .optional(),
   patch: z.record(z.string(), Table).optional(),
-  package: z.looseObject({ workspace: z.string().optional() }).optional(),
+  package: z
+    .looseObject({
+      name: z.string().optional(),
+      version: z
+        .union([z.string(), z.object({ workspace: z.literal(true) })])
+        .optional(),
+      workspace: z.string().optional(),
+    })
+    .optional(),
 });
-type Manifest = z.infer<typeof Manifest>;
+export type Manifest = z.infer<typeof Manifest>;
 
 /** Manifests by repository-relative path. */
 export type Manifests = ReadonlyMap<string, Manifest>;
@@ -82,7 +101,7 @@ const inDirectoryOf = (manifest: string, relative: string) =>
   );
 
 /** The manifest whose `[workspace]` this crate is a member of, if any. */
-function workspaceRoot(
+export function workspaceRoot(
   manifests: Manifests,
   manifest: string,
 ): string | undefined {

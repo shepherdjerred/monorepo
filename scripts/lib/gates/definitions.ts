@@ -14,6 +14,10 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
   ],
   ["check-flag-usage", "bun run generate-flag-usage, then commit the result"],
   [
+    "check-cargo-path-locks",
+    "run cargo tree --depth 0 beside each named lockfile, review the diff and rerun bun run check-cargo-path-locks",
+  ],
+  [
     "check-test-standardization",
     "bun run check-test-standardization, then fix each violation it names",
   ],

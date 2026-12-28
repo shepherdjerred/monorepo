@@ -628,6 +628,19 @@
       "cache": false,
       "inputs": ["scripts/checks/rust/**", "scripts/lib/run.ts"]
     },
+    "//#check-cargo-path-locks": {
+      "inputs": [
+        "**/Cargo.toml",
+        "**/Cargo.lock",
+        "!sandbox/**",
+        "!**/node_modules/**",
+        "scripts/checks/turbo/**",
+        "scripts/ci/test-manifest-schema.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "scripts/verify-tasks.ts"
+      ]
+    },
     "//#hadolint": {
       "inputs": [
         "**/Dockerfile",
