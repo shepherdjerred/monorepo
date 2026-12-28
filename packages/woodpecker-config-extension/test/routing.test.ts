@@ -425,6 +425,11 @@ describe("RAM workspace routing", () => {
   });
 });
 
+const trainContext: RoutingContext = {
+  ...context,
+  branch: "merge-train/MT-42-a1",
+};
+
 describe("merge-train routing", () => {
   const trivy = steps.find((step) => step.key === "trivy");
   const semgrep = steps.find((step) => step.key === "semgrep");
@@ -439,12 +444,6 @@ describe("merge-train routing", () => {
     throw new Error("missing merge-train routing fixtures");
   }
   const trainSteps = [verify, trivy, semgrep, dryrun, tofu, complete];
-  const trainContext: RoutingContext = {
-    event: "pull_request",
-    branch: "merge-train/MT-42-a1",
-    defaultBranch: "main",
-    draft: false,
-  };
 
   test.each([true, false])(
     "only changes the agent pool for failure attribution (RAM enabled %s)",
@@ -473,7 +472,7 @@ describe("merge-train routing", () => {
     },
   );
 
-  test("routes trusted merge-train steps to main at ci-main and completion at ci-main", () => {
+  test("keeps the train and its reserved completion at ci-main priority", () => {
     const routed = routeSteps(
       trainSteps,
       { ...trainContext, mergeTrain: true },
@@ -481,8 +480,8 @@ describe("merge-train routing", () => {
     );
     expect(pools(routed)).toEqual({
       verify: "main",
-      trivy: "main",
-      semgrep: "main",
+      trivy: "pr-light",
+      semgrep: "pr-light",
       "pr-dryrun": "main",
       "tofu-validate": "main",
       "ci-complete": "completion",
@@ -503,8 +502,8 @@ describe("merge-train routing", () => {
     );
     expect(pools(routed)).toEqual({
       verify: "pr-ram",
-      trivy: "main",
-      semgrep: "main",
+      trivy: "pr-light",
+      semgrep: "pr-light",
       "pr-dryrun": "main",
       "tofu-validate": "main-ram",
       "ci-complete": "completion",
@@ -524,6 +523,52 @@ describe("merge-train routing", () => {
         step.key,
       ).toBe("ci-main");
     }
+  });
+
+  test.each([true, false])(
+    "only changes the worker pool for train scans and Scout app shards (RAM %s)",
+    (ramWorkspace) => {
+      const checks = [
+        trivy,
+        semgrep,
+        ...steps.filter((step) => step.key.startsWith("scout-design-audit-")),
+      ];
+      const main = routeSteps(
+        checks,
+        { ...context, event: "push", ramWorkspace },
+        image,
+      );
+      const train = routeSteps(
+        checks,
+        { ...trainContext, mergeTrain: true, ramWorkspace },
+        image,
+      );
+      expect(new Set(Object.values(pools(main)))).toEqual(new Set(["main"]));
+      const expected: Record<string, string> = {
+        trivy: "pr-light",
+        semgrep: "pr-light",
+        "scout-design-audit-app-1": "pr",
+        "scout-design-audit-app-2": "pr",
+        "scout-design-audit-public": "main",
+        "scout-design-audit-docs": "main",
+      };
+      expect(pools(train)).toEqual(expected);
+      expect(train).toEqual(
+        main.map((step) => ({
+          ...step,
+          agentLabels: { ...step.agentLabels, "ci-pool": expected[step.key] },
+        })),
+      );
+    },
+  );
+
+  test("a heavier scanner cannot consume the light reserve on a train", () => {
+    const routed = routeSteps(
+      [{ ...trivy, resources: MEDIUM_TIER }],
+      { ...trainContext, mergeTrain: true },
+      image,
+    );
+    expect(pools(routed)).toEqual({ trivy: "main" });
   });
 
   test("keeps mergeTrain: false in PR pools at ci-ready", () => {

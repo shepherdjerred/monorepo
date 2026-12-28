@@ -645,10 +645,16 @@ validation stays in `main-ram`. Both agents use the same workspace class
 and share the compute quota. With RAM workspaces disabled, train verification
 uses `main`.
 
-Trusted Merge Trains run `train-gates` on the general `pr` pool at `ci-main`
-priority so failure attribution can start while main publishes. This medium
-workflow keeps its NVMe workspace, trusted main source cache and resource
-requests in both RAM flag modes. The completion reserve stays separate.
+Trusted Merge Trains share the general `pr` pool for `train-gates` and the
+two Scout app audit shards. Two concurrent trains can use six of the eight
+general slots for these checks. The public and docs shards stay on `main`.
+Semgrep and Trivy use the four-slot `pr-light` reserve while they meet its
+service and resource limits. A scanner that outgrows those limits stays on
+`main`. This leaves main workers available to publish while trains run.
+
+These checks keep `ci-main` priority, NVMe workspaces, trusted main source
+cache and resource requests in both RAM flag modes. Main pushes and the
+completion reserve keep their existing routing.
 
 Every container of a RAM-routed workflow starts with an EXIT trap. When the
 container fails and its `/woodpecker` workspace is a `zfspv-pool-ram` dataset
