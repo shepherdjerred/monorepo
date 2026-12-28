@@ -214,6 +214,48 @@ describe("a new clone", () => {
   );
 });
 
+describe("TypeScript threshold", () => {
+  test("fails on a 65-69 token clone that passed under the 70-token threshold", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "jscpd-ts-threshold-"));
+    roots.push(root);
+    await Promise.all([
+      mkdir(path.join(root, "packages", "src"), { recursive: true }),
+      mkdir(path.join(root, "scripts"), { recursive: true }),
+    ]);
+    await Bun.write(
+      path.join(root, ".jscpd.json"),
+      Bun.file(path.join(REPO_ROOT, ".jscpd.json")),
+    );
+    const fixture = `${Array.from(
+      { length: 8 },
+      (_, index) =>
+        `const item${String(index)} = load("item${String(index)}");`,
+    ).join("\n")}\nvoid item0;\n`;
+    await Promise.all([
+      Bun.write(path.join(root, "packages", "src", "left.ts"), fixture),
+      Bun.write(path.join(root, "packages", "src", "right.ts"), fixture),
+    ]);
+
+    const tsScan = scans.find((scan) => "typescript" in scan.languages);
+    if (tsScan === undefined) {
+      throw new Error("typescript scan not found");
+    }
+    const scanned = await runScan(tsScan, root);
+    const clones = scanned.get("typescript") ?? [];
+
+    expect(clones).toHaveLength(1);
+    expect(clones[0]?.tokens).toBeGreaterThanOrEqual(65);
+    expect(clones[0]?.tokens).toBeLessThan(70);
+
+    const { failures } = evaluateBaseline(
+      clones,
+      { pairs: {} },
+      ".jscpd-baseline.json",
+    );
+    expect(failures[0]).toContain("FAIL: new duplication between");
+  });
+});
+
 /** Files that share only their imports. */
 const withImports = (
   language: string,
