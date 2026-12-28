@@ -137,6 +137,8 @@
         "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
       ]
     },
+    // This group also runs ha/, maintenance/ and photon/. Keep the root
+    // *.test.ts exclusion so media.test.ts and maintenance.test.ts stay in core.
     "test:ci:workflows-media": {
       "env": ["NODE_ENV"],
       "passThroughEnv": ["MISE_DATA_DIR"],
@@ -248,6 +250,9 @@
         "!scripts/**/*.test.ts",
         "!evals/**/*.test.ts",
         "!src/workflows/media/**/*.test.ts",
+        "!src/workflows/ha/**/*.test.ts",
+        "!src/workflows/maintenance/**/*.test.ts",
+        "!src/workflows/photon/**/*.test.ts",
         "!src/workflows/delivery/**/*.test.ts",
         "!src/workflows/delivery*.test.ts",
         "!src/workflows/ci/**/*.test.ts",

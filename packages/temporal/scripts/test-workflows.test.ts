@@ -3,6 +3,13 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { temporalWorkflowVitestNodeArgs } from "#scripts/test-workflows.ts";
 
+const mediaDirectories = [
+  "src/workflows/media/",
+  "src/workflows/ha/",
+  "src/workflows/maintenance/",
+  "src/workflows/photon/",
+];
+
 const CiTestsManifestSchema = z.object({
   steps: z.array(
     z
@@ -33,7 +40,7 @@ describe("temporalWorkflowVitestNodeArgs", () => {
       {
         name: "workflows-media",
         args: [
-          "src/workflows/media/",
+          ...mediaDirectories,
           "--exclude",
           "src/workflows/media/retention.test.ts",
         ],
@@ -46,8 +53,10 @@ describe("temporalWorkflowVitestNodeArgs", () => {
         name: "workflows-core",
         args: [
           "src/workflows",
-          "--exclude",
-          "src/workflows/media/**",
+          ...mediaDirectories.flatMap((directory) => [
+            "--exclude",
+            `${directory}**`,
+          ]),
           "--exclude",
           "src/workflows/delivery/**",
           "--exclude",
@@ -78,6 +87,43 @@ describe("temporalWorkflowVitestNodeArgs", () => {
     expect(nodeArgs).not.toContain("--no-file-parallelism");
     expect(nodeArgs).not.toContain("--exclude");
     expect(nodeArgs).not.toContain("src/workflows/agent-task.test.ts");
+  });
+
+  test("hashes each media group directory in its own shard and keeps shared source in both", async () => {
+    const task = z.object({ inputs: z.array(z.string()) });
+    const { tasks } = z
+      .object({
+        tasks: z.object({
+          "test:ci:workflows-media": task,
+          "test:ci:workflows-core": task,
+        }),
+      })
+      .parse(
+        Bun.JSONC.parse(
+          await Bun.file(
+            path.join(import.meta.dirname, "../turbo.json"),
+          ).text(),
+        ),
+      );
+    for (const [name, { inputs }] of Object.entries(tasks)) {
+      expect(inputs).toContain("$TURBO_DEFAULT$");
+      const excludes = inputs
+        .filter((input) => input.startsWith("!"))
+        .map((input) => new Bun.Glob(input.slice(1)));
+      for (const directory of mediaDirectories) {
+        for (const file of [
+          "example.test.ts",
+          "nested/example.test.ts",
+          "example.ts",
+        ]) {
+          const target = directory + file;
+          const excluded = excludes.some((glob) => glob.match(target));
+          expect(excluded, `${name} ${target}`).toBe(
+            name === "test:ci:workflows-core" && file.endsWith(".test.ts"),
+          );
+        }
+      }
+    }
   });
 
   test("replaces default src/workflows target when an explicit workflow file is passed", () => {
