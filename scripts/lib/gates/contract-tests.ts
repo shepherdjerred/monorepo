@@ -34,6 +34,7 @@ const PIN_TESTS = new Set([
 ]);
 
 const CDK = "packages/homelab/src/cdk8s";
+const SCOUT_BACKEND = "packages/scout-for-lol/packages/backend";
 export const CHART_TESTS: ReadonlySet<string> = new Set([
   `${CDK}/src/cluster-baseline.test.ts`,
   `${CDK}/src/catalog/catalog-inventory.test.ts`,
@@ -64,6 +65,13 @@ type Suite = {
   args: readonly string[];
 };
 
+function fileContract(test: string, ...inputs: string[]): Group {
+  return {
+    tests: new Set([test]),
+    affected: (file) => file === test || inputs.includes(file),
+  };
+}
+
 const SUITES: readonly Suite[] = [
   {
     cwd: "scripts",
@@ -88,8 +96,27 @@ const SUITES: readonly Suite[] = [
   },
   {
     cwd: CDK,
-    groups: [{ tests: CHART_TESTS, affected: affectsChartInventories }],
+    groups: [
+      { tests: CHART_TESTS, affected: affectsChartInventories },
+      fileContract(
+        `${CDK}/src/resources/delivery/ordinary-registrations.test.ts`,
+        `${CDK}/src/resources/delivery/workflow-worker.ts`,
+        `${CDK}/src/cdk8s-charts/platform/delivery-control-plane.ts`,
+      ),
+    ],
     // Use the package runner's hook timeout for the chart synthesis.
+    args: ["run", "test"],
+  },
+  {
+    cwd: SCOUT_BACKEND,
+    groups: [
+      fileContract(
+        `${SCOUT_BACKEND}/scripts/ci-test-groups.test.ts`,
+        `${SCOUT_BACKEND}/ci-tests.json`,
+        `${SCOUT_BACKEND}/turbo.json`,
+        `${SCOUT_BACKEND}/package.json`,
+      ),
+    ],
     args: ["run", "test"],
   },
 ];
