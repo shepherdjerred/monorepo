@@ -1122,7 +1122,12 @@
         "global.json",
         "packages/macos-cross-compiler/Dockerfile",
         "packages/windows-cross-compiler/Dockerfile",
-        "packages/temporal/Dockerfile"
+        "packages/temporal/Dockerfile",
+        "packages/charts/Dockerfile",
+        "packages/ci-cache/Dockerfile",
+        "packages/llm-gateway/Dockerfile",
+        "packages/glitter-boys-launcher/Dockerfile",
+        "scripts/misc/new-service/env.ts"
       ]
     },
     "//#large-files-scout": {

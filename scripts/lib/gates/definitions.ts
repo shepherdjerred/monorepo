@@ -14,6 +14,14 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
   ],
   ["check-flag-usage", "bun run generate-flag-usage, then commit the result"],
   [
+    "mise-lock-sync",
+    "bun run mise-lock-sync, then run the reported mise lock command for all CI platforms and commit mise.lock",
+  ],
+  [
+    "toolchain-version-sync",
+    "bun run toolchain-version-sync, then align the reported tool versions with .mise.toml",
+  ],
+  [
     "check-cargo-path-locks",
     "run cargo tree --depth 0 beside each named lockfile, review the diff and rerun bun run check-cargo-path-locks",
   ],

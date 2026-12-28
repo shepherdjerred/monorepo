@@ -7,7 +7,9 @@ import {
   GLOBAL_JSON_PATH,
   loadAndValidateToolchainSync,
   MACOS_DOCKERFILE,
+  MISE_TOML_PATH,
   MiseToolsSchema,
+  RUST_IMAGE_FILES,
   TEMPORAL_DOCKERFILE,
   validateToolchainVersionSync,
   WINDOWS_DOCKERFILE,
@@ -15,14 +17,6 @@ import {
 } from "./check-toolchain-version-sync.ts";
 
 const repoRoot = path.resolve(import.meta.dir, "../../..");
-
-const TEST_RUST_IMAGE_FILES = [
-  "packages/charts/Dockerfile",
-  "packages/ci-cache/Dockerfile",
-  "packages/llm-gateway/Dockerfile",
-  "packages/glitter-boys-launcher/Dockerfile",
-  "scripts/misc/new-service/env.ts",
-] as const;
 
 function validFixture(): ToolchainSyncInputs {
   return {
@@ -55,7 +49,7 @@ function validFixture(): ToolchainSyncInputs {
       "ARG POSTGRESQL_BINARIES_VERSION=18.7.0",
     ].join("\n"),
     rustImageFiles: Object.fromEntries(
-      TEST_RUST_IMAGE_FILES.map((file) => [
+      RUST_IMAGE_FILES.map((file) => [
         file,
         `FROM rust:1.100.0-bookworm@sha256:${"a".repeat(64)} AS rust-toolchain\n`,
       ]),
@@ -64,6 +58,26 @@ function validFixture(): ToolchainSyncInputs {
 }
 
 describe("check-toolchain-version-sync", () => {
+  test("every version source invalidates the cached gate", async () => {
+    const config: unknown = Bun.JSONC.parse(
+      await Bun.file(path.join(repoRoot, "turbo.json")).text(),
+    );
+    expect(config).toMatchObject({
+      tasks: {
+        "//#toolchain-version-sync": {
+          inputs: expect.arrayContaining([
+            MISE_TOML_PATH,
+            GLOBAL_JSON_PATH,
+            MACOS_DOCKERFILE,
+            WINDOWS_DOCKERFILE,
+            TEMPORAL_DOCKERFILE,
+            ...RUST_IMAGE_FILES,
+          ]),
+        },
+      },
+    });
+  });
+
   test("passes on the live repository files", async () => {
     const { tools, violations } = await loadAndValidateToolchainSync(repoRoot);
     expect(violations).toEqual([]);
