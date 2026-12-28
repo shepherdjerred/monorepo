@@ -41,8 +41,8 @@ export const BROWSER_WORKFLOWS = [
  * Main shares the browser suites across three parallel pods. The checked-out
  * runner assigns targets to partitions, so older revisions keep their own
  * assignments. Sites wait for all three workflows and the primary browser
- * workflow provides the tested site bundles. Vitest
- * browser-mode suites (`test:browser` targets) run in the primary one.
+ * workflow provides the tested site bundles. Each package keeps its
+ * Playwright and Vitest browser-mode suites in the same partition.
  *
  * Merge trains use the same three workflows, selected only when a member
  * changes `ci/ci-playwright/**`. A new image invalidates every cached result,

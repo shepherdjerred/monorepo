@@ -4,10 +4,8 @@ const MEDIA_PACKAGES = new Set([
   "@shepherdjerred/media",
   "@shepherdjerred/tasknotes-web",
 ]);
-const APPS_PACKAGES = new Set([
-  "@shepherdjerred/artifacts",
-  "@shepherdjerred/tracker",
-]);
+const APPS_PAIR = ["@shepherdjerred/artifacts", "@shepherdjerred/tracker"];
+const APPS_PACKAGES = new Set([...APPS_PAIR, "@shepherdjerred/console-audit"]);
 
 export type PlaywrightPartition = "all" | "primary" | "apps" | "media";
 
@@ -55,15 +53,17 @@ export function partitionPlaywrightSelection(
   };
 }
 
-// Tracker and Artifacts each use one Playwright worker, private servers and
-// separate report directories. Other partitions can start multi-worker suites.
+// Keep two slots for Tracker and Artifacts when the console audit joins
+// them. Its servers use their own ports and fixtures, and each package
+// writes a separate report. Other partitions can start multi-worker suites.
 export function browserTaskConcurrency(
   partition: PlaywrightPartition,
   packages: readonly string[],
 ): 1 | 2 {
   return partition === "apps" &&
-    packages.length === 2 &&
-    [...APPS_PACKAGES].every((name) => packages.includes(name))
+    new Set(packages).size === packages.length &&
+    packages.every((name) => APPS_PACKAGES.has(name)) &&
+    APPS_PAIR.every((name) => packages.includes(name))
     ? 2
     : 1;
 }

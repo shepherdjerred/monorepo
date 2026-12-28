@@ -182,14 +182,14 @@ describe("Playwright partition assignment", () => {
   test.each([
     {
       changed: ["packages/delivery/src/client/app.tsx"],
-      primary: ["@shepherdjerred/delivery", "@shepherdjerred/console-audit"],
-      apps: [],
+      primary: ["@shepherdjerred/delivery"],
+      apps: ["@shepherdjerred/console-audit"],
       media: [],
     },
     {
       changed: ["packages/artifacts/src/client/app.tsx"],
-      primary: ["@shepherdjerred/console-audit"],
-      apps: ["@shepherdjerred/artifacts"],
+      primary: [],
+      apps: ["@shepherdjerred/artifacts", "@shepherdjerred/console-audit"],
       media: [],
     },
     {
@@ -210,8 +210,8 @@ describe("Playwright partition assignment", () => {
         "packages/tasknotes-server/src/web-ui.ts",
         "packages/media/src/client/library/page.tsx",
       ],
-      primary: ["@shepherdjerred/delivery", "@shepherdjerred/console-audit"],
-      apps: [],
+      primary: ["@shepherdjerred/delivery"],
+      apps: ["@shepherdjerred/console-audit"],
       media: ["@shepherdjerred/tasknotes-web", "@shepherdjerred/media"],
     },
     { changed: ["README.md"], primary: [], apps: [], media: [] },
