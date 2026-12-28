@@ -163,6 +163,7 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "ci/scripts/selectors/select-image-targets-workspaces.ts",
     "ci/scripts/selection/playwright-targets.ts",
     "ci/scripts/selection/run-playwright.ts",
+    "scripts/ci/verify/toolchain.ts",
     ".mise.toml",
     "mise.lock",
     "scripts/ci/ci-reporting.ts",

@@ -18,6 +18,14 @@ Before code generation, Turbo runs this workspace's uncached
 helper and `bun.lock` so changes to unrelated root commands leave generator
 cache keys intact.
 
+Verification and browser CI use the same Turbo inputs for shared builds and
+code generation. Each invocation reads the Mise configuration and lockfile,
+checks which tasks use scoped tools and writes a private Turbo configuration.
+Browser CI loads this helper after installing the selected workspaces. The
+Playwright image remains an input to cached browser checks and to the
+`sjer.red` build that renders images in a browser. Standalone Turbo commands
+still hash the whole `.mise.toml` file.
+
 ## Merge Train verification
 
 Woodpecker sets `CI_VERIFY_FAIL_FAST=1` for every Merge Train, including

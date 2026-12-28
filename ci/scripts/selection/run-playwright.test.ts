@@ -11,9 +11,52 @@ import {
   resolveBunInstallMode,
   runPlaywrightInstall,
 } from "./playwright-install.ts";
-import { resolvePlaywrightBase, selectionForBuild } from "./run-playwright.ts";
+import { verifyToolchain } from "../../../scripts/ci/verify/toolchain.ts";
+import {
+  resolvePlaywrightBase,
+  runBrowserTurbo,
+  selectionForBuild,
+} from "./run-playwright.ts";
 
 const commit = "a".repeat(40);
+const configPath = (arg: string) => arg.slice("--root-turbo-json=".length);
+
+test("browser Turbo uses verify inputs through child exit and preserves the task arguments", async () => {
+  await using reference = await verifyToolchain(
+    path.resolve(import.meta.dir, "../../.."),
+  );
+  const args = ["test:e2e", "test:browser", "--filter=sjer.red", "--summarize"];
+  let file = "";
+  const result = await runBrowserTurbo(args, async (command, env) => {
+    const config = command.at(-1);
+    if (config === undefined) throw new Error("Missing browser config");
+    expect(command.slice(0, -1)).toEqual([
+      "bun",
+      "x",
+      "--no-install",
+      "turbo",
+      "run",
+      ...args,
+    ]);
+    expect(config).toMatch(/^--root-turbo-json=/u);
+    expect(config).not.toBe(reference.configArgument);
+    file = configPath(config);
+    for (const [key, hash] of Object.entries(reference.environment)) {
+      expect(env?.[key]).toBe(hash);
+    }
+    expect(env?.["CI_BROWSER_TEST_JUNIT_DIR"]).toBe(
+      Bun.env["CI_BROWSER_TEST_JUNIT_DIR"],
+    );
+    expect(env?.["CI_PLAYWRIGHT_IMAGE"]).toBe(Bun.env["CI_PLAYWRIGHT_IMAGE"]);
+    const expected = await Bun.file(
+      configPath(reference.configArgument),
+    ).text();
+    expect(await Bun.file(file).text()).toBe(expected);
+    return 17;
+  });
+  expect(result).toBe(17);
+  expect(await Bun.file(file).exists()).toBe(false);
+});
 
 test("only the complete Apps pair shares the worker", () => {
   const selection = allPlaywrightTargets("changed-file base unavailable");

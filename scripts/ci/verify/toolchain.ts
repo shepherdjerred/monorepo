@@ -133,8 +133,8 @@ async function checkConsumers(root: string) {
   ]);
 }
 
-/** Standalone Turbo keeps the conservative global .mise.toml input. Only
- * verify, which computes these hashes before every run, uses this config. */
+/** Verify and browser CI compute these hashes before each Turbo invocation.
+ * Standalone Turbo keeps the conservative global .mise.toml input. */
 export async function verifyToolchain(root: string) {
   const [source, toml, lockfile] = await Promise.all([
     Bun.file(path.join(root, "turbo.json")).text(),
