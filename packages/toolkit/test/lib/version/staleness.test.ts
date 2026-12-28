@@ -10,6 +10,7 @@ import {
 } from "#lib/version/build-stamp.ts";
 import {
   formatToolkitVersion,
+  toolkitVersionOutput,
   warnIfInstalledBinaryStale,
 } from "#lib/version/staleness.ts";
 
@@ -28,6 +29,16 @@ const STAMP: ToolkitBuildStamp = {
   inputDigest: computeInputTreeDigest(BASE_TREE),
   builtAt: "2026-11-08T23:19:00.000Z",
 };
+
+test("Toolkit JSON version exposes the exact build stamp without changing text output", () => {
+  expect(JSON.parse(toolkitVersionOutput("0.1.0", "--json", STAMP))).toEqual({
+    version: "0.1.0",
+    ...STAMP,
+  });
+  expect(toolkitVersionOutput("0.1.0", undefined, STAMP)).toBe(
+    formatToolkitVersion("0.1.0", STAMP),
+  );
+});
 
 type FakeGitConfig = {
   readonly repoRoot?: string | null;

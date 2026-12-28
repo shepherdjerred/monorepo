@@ -17,7 +17,7 @@ import {
   runPassthrough,
 } from "#lib/passthrough.ts";
 import {
-  formatToolkitVersion,
+  toolkitVersionOutput,
   warnIfInstalledBinaryStale,
 } from "#lib/version/staleness.ts";
 import {
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
   }
 
   if (command === "--version" || command === "version") {
-    console.log(formatToolkitVersion(TOOLKIT_VERSION));
+    console.log(toolkitVersionOutput(TOOLKIT_VERSION, args[1]));
     return;
   }
 

@@ -45,6 +45,16 @@ export function formatToolkitVersion(
   return `${prefix} (${shortSha}, built ${stamp.builtAt})`;
 }
 
+export function toolkitVersionOutput(
+  version: string,
+  option: string | undefined,
+  stamp: ToolkitBuildStamp | null = embeddedToolkitBuildStamp(),
+): string {
+  return option === "--json"
+    ? JSON.stringify({ version, ...stamp })
+    : formatToolkitVersion(version, stamp);
+}
+
 export type StalenessWarningOptions = {
   readonly stamp?: ToolkitBuildStamp | null | undefined;
   readonly cwd?: string | undefined;

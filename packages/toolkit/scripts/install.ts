@@ -16,10 +16,15 @@ import {
   windowsTurboShimPath,
 } from "./install-core.ts";
 import { restartAgentReporter } from "./install-reporter.ts";
+import {
+  signedArtifactArgument,
+  verifySignedToolkit,
+} from "./install-signed.ts";
 
 if (import.meta.main) {
   const home = os.homedir();
   const platform = installPlatform(process.platform);
+  const artifact = signedArtifactArgument(process.argv.slice(2), platform);
   const root = path.dirname(import.meta.dir);
   const paths = installPaths(home, platform);
   const stamp = resolveToolkitBuildStamp(root);
@@ -28,38 +33,44 @@ if (import.meta.main) {
       "install:local must run inside a git checkout of the monorepo",
     );
   }
-  const steps = buildSteps(home, platform, stamp);
-  // Resolve the signing identity before building so a missing certificate
-  // fails before anything is replaced.
-  const identity =
-    platform === "darwin"
-      ? developerIdIdentity(
-          await $`security find-identity -v -p codesigning`.text(),
-        )
-      : null;
-  for (const step of steps) {
-    await $`${[...step.argv]}`.cwd(root);
-  }
   await mkdir(path.dirname(paths.binary), { recursive: true });
-  for (const step of steps) {
-    await installBinary(
-      path.join(root, step.output),
-      step.destination,
-      platform,
-      {
-        sign:
-          identity === null
-            ? undefined
-            : async (stagedPath, identifierName) => {
-                await $`${codesignArgv(identity, stagedPath, identifierName)}`.cwd(
-                  root,
-                );
-              },
-      },
-    );
-    console.log(
-      `Installed ${path.basename(step.destination)} to ${step.destination}`,
-    );
+  if (artifact === undefined) {
+    const steps = buildSteps(home, platform, stamp);
+    const identity =
+      platform === "darwin"
+        ? developerIdIdentity(
+            await $`security find-identity -v -p codesigning`.text(),
+          )
+        : null;
+    for (const step of steps) {
+      await $`${[...step.argv]}`.cwd(root);
+    }
+    for (const step of steps) {
+      await installBinary(
+        path.join(root, step.output),
+        step.destination,
+        platform,
+        {
+          sign:
+            identity === null
+              ? undefined
+              : async (stagedPath, identifierName) => {
+                  await $`${codesignArgv(identity, stagedPath, identifierName)}`.cwd(
+                    root,
+                  );
+                },
+        },
+      );
+      console.log(
+        `Installed ${path.basename(step.destination)} to ${step.destination}`,
+      );
+    }
+  } else {
+    await installBinary(path.resolve(artifact), paths.binary, platform, {
+      sign: (stagedPath) =>
+        verifySignedToolkit(stagedPath, stamp, spawnCapture, process.arch),
+    });
+    console.log(`Installed verified Toolkit to ${paths.binary}`);
   }
   if (platform === "win32") {
     const turboShim = windowsTurboShimPath(home);
