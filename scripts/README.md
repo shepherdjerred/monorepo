@@ -123,9 +123,11 @@ configuration run both `select-image-targets` test files at submit time.
 These check which images a change selects and whether each image covers the
 files its Dockerfile copies.
 
-Changes to `packages/feature-flags/src/deployments.ts` or its test run
-`deployments.test.ts`. This checks the deployment count, ID order, unique
-selectors and catalog stages before the full suite runs.
+Changes to `packages/feature-flags/src/deployments.ts` run two tests.
+`deployments.test.ts` checks the deployment count, ID order, unique selectors
+and catalog stages. The CDK8s test `feature-flag-environments.test.ts` checks
+that chart consumers select the expected deployments. Editing either test
+alone runs just that test.
 
 Changes to the version catalog, `renovate.json` or the Renovate pin tests
 check that the update rules still match the catalog and that exceptions for
@@ -158,6 +160,8 @@ when `packages/dotfiles/AGENTS.md` itself is staged. Run
 personal guidance against the live home file. Resolve any drift in the intended
 direction; the check never changes home-directory instructions.
 
+The submit and train checks in `lib/gates/` run as part of root validation.
+Changing them leaves the library hash used by other workspaces intact.
 When adding an export or a local import from an exported helper, keep that
 source in the `build.inputs` patterns. An imported workspace package also needs
 its build dependency in `build.dependsOn`. The export-closure and real Turbo

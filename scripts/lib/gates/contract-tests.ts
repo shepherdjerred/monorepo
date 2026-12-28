@@ -28,7 +28,7 @@ export const SELECTOR_TESTS: ReadonlySet<string> = new Set([
 ]);
 
 const FLAGS = "packages/feature-flags";
-const DEPLOYMENTS_TEST = `${FLAGS}/src/deployments.test.ts`;
+const DEPLOYMENTS = `${FLAGS}/src/deployments.ts`;
 
 // These three tests read both the source catalog and Renovate's pin rules.
 const PIN_CONFIG = "scripts/renovate-config.test.ts";
@@ -111,19 +111,17 @@ const SUITES: readonly Suite[] = [
   },
   {
     cwd: FLAGS,
-    groups: [
-      {
-        tests: new Set([DEPLOYMENTS_TEST]),
-        affected: (file) =>
-          file === `${FLAGS}/src/deployments.ts` || file === DEPLOYMENTS_TEST,
-      },
-    ],
+    groups: [fileContract(`${FLAGS}/src/deployments.test.ts`, DEPLOYMENTS)],
     args: ["run", "test"],
   },
   {
     cwd: CDK,
     groups: [
       { tests: CHART_TESTS, affected: affectsChartInventories },
+      fileContract(
+        `${CDK}/src/resources/flags/feature-flag-environments.test.ts`,
+        DEPLOYMENTS,
+      ),
       fileContract(
         `${CDK}/src/resources/delivery/ordinary-registrations.test.ts`,
         `${CDK}/src/resources/delivery/workflow-worker.ts`,

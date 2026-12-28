@@ -299,13 +299,29 @@ describe("image selector contracts", () => {
 describe("flag deployment contract", () => {
   const source = "packages/feature-flags/src/deployments.ts";
   const contract = "packages/feature-flags/src/deployments.test.ts";
+  const cdk = "packages/homelab/src/cdk8s";
+  const environments = `${cdk}/src/resources/flags/feature-flag-environments.test.ts`;
 
-  test("checks the deployment list or its test exactly once", () => {
-    expect(contractTestsFor([source])).toEqual([contract]);
+  test("checks the deployment list and its chart consumers once each", () => {
+    expect(contractTestsFor([source])).toEqual([contract, environments]);
+    expect(
+      contractTestsFor([
+        source,
+        contract,
+        environments,
+        `${cdk}/src/setup-charts.ts`,
+      ]),
+    ).toEqual([contract, ...CHART_TESTS, environments]);
+  });
+
+  test("selects a changed test alone in its own workspace", () => {
     expect(contractTestsFor([contract])).toEqual([contract]);
-    expect(contractTestsFor([source, contract])).toEqual([contract]);
+    expect(contractTestsFor([environments])).toEqual([environments]);
     expect(contractFix(contract)).toBe(
       "cd packages/feature-flags && bun run test src/deployments.test.ts",
+    );
+    expect(contractFix(environments)).toBe(
+      `cd ${cdk} && bun run test src/resources/flags/feature-flag-environments.test.ts`,
     );
   });
 
@@ -314,6 +330,7 @@ describe("flag deployment contract", () => {
       contractTestsFor([
         "packages/feature-flags/src/managed-flag-inventory.json",
         "packages/feature-flags/src/flag-value-schemas.generated.json",
+        `${cdk}/src/resources/flags/index.ts`,
       ]),
     ).toEqual([]);
   });
