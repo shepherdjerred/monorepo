@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -16,7 +17,6 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import org.bukkit.Server;
 import org.bukkit.World;
-import org.bukkit.entity.SpawnCategory;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,32 +30,62 @@ public final class ServerHealthSampler {
   private static final long MOON_PHASES = 8L;
   private static final double NANOS_PER_MS = 1_000_000.0;
 
+  /** External read ports sampled alongside Paper's live server state. */
+  record Sources(
+      StatsPaperPorts ports,
+      IntSupplier activeRwfMatches,
+      Supplier<Optional<SimulationState.SimulationSnapshot>> simulation,
+      ServerHealthReadings readings) {
+
+    Sources {
+      Objects.requireNonNull(ports, "ports");
+      Objects.requireNonNull(activeRwfMatches, "activeRwfMatches");
+      Objects.requireNonNull(simulation, "simulation");
+      Objects.requireNonNull(readings, "readings");
+    }
+  }
+
   private final Server server;
   private final StatsPaperPorts ports;
   private final IntSupplier activeRwfMatches;
   private final Supplier<Optional<SimulationState.SimulationSnapshot>> simulation;
+  private final ServerHealthReadings readings;
   private final AtomicReference<StatsWire.@Nullable ServerHealthSnapshot> latest =
       new AtomicReference<>();
+
+  ServerHealthSampler(Server server, Sources sources) {
+    this.server = Objects.requireNonNull(server, "server");
+    Objects.requireNonNull(sources, "sources");
+    this.ports = sources.ports();
+    this.activeRwfMatches = sources.activeRwfMatches();
+    this.simulation = sources.simulation();
+    this.readings = sources.readings();
+  }
 
   public ServerHealthSampler(
       Server server,
       StatsPaperPorts ports,
       IntSupplier activeRwfMatches,
       Supplier<Optional<SimulationState.SimulationSnapshot>> simulation) {
-    this.server = server;
-    this.ports = ports;
-    this.activeRwfMatches = activeRwfMatches;
-    this.simulation = simulation;
+    this(
+        server,
+        new Sources(ports, activeRwfMatches, simulation, new PaperServerHealthReadings(server)));
   }
 
   /** Samples health and the survival simulation level, when that module published one. */
   public static ServerHealthSampler of(
       Server server, StatsPaperPorts ports, StatsSignalListener signals, Services services) {
+    var readings =
+        services
+            .find(ServerHealthReadings.class)
+            .orElseGet(() -> new PaperServerHealthReadings(server));
     return new ServerHealthSampler(
         server,
-        ports,
-        signals::activeRwfMatches,
-        () -> services.find(SimulationState.class).map(SimulationState::current));
+        new Sources(
+            ports,
+            signals::activeRwfMatches,
+            () -> services.find(SimulationState.class).map(SimulationState::current),
+            readings));
   }
 
   /** Captures a fresh main-thread health snapshot and caches it as the latest sample. */
@@ -117,36 +147,16 @@ public final class ServerHealthSampler {
   }
 
   private double[] readTps() {
-    double[] raw;
-    try {
-      raw = server.getTPS();
-    } catch (RuntimeException unsupported) {
-      // MockBukkit may not implement getTPS().
-      raw = new double[0];
+    var raw = readings.tps();
+    if (raw.length < 3) {
+      throw new IllegalStateException("getTPS returned " + raw.length + " values");
     }
-    if (raw.length >= 3) {
-      return new double[] {clampTps(raw[0]), clampTps(raw[1]), clampTps(raw[2])};
-    }
-    return new double[] {20.0, 20.0, 20.0};
-  }
-
-  private double readAverageTickTime() {
-    try {
-      return clampMs(server.getAverageTickTime());
-    } catch (RuntimeException unsupported) {
-      // MockBukkit may not implement getAverageTickTime().
-      return 0.0;
-    }
+    return new double[] {clampTps(raw[0]), clampTps(raw[1]), clampTps(raw[2])};
   }
 
   private MsptStats readMspt() {
-    double avg = readAverageTickTime();
-    try {
-      var tickTimes = server.getTickTimes();
-      return computeTickPercentiles(tickTimes, avg);
-    } catch (RuntimeException ignored) {
-      return new MsptStats(avg, avg, avg, avg);
-    }
+    double avg = clampMs(readings.averageTickTimeMs());
+    return computeTickPercentiles(readings.tickTimesNanos(), avg);
   }
 
   /** Tick times over the last 100 ticks, with the median, for the metrics endpoint. */
@@ -210,59 +220,20 @@ public final class ServerHealthSampler {
           humanPlayers++;
         }
       }
-      var load = worldLoad(world);
       list.add(
           new StatsWire.WorldHealthSnapshot(
               world.getName(),
               humanPlayers,
-              load.chunks(),
-              entityCountOf(world),
+              Math.max(0, readings.loadedChunks(world)),
+              Math.max(0, readings.entityCount(world)),
               Math.floorMod(world.getTime(), TICKS_PER_DAY),
               world.hasStorm(),
               world.isThundering(),
-              load.distance(),
-              load.monsters(),
-              load.animals()));
+              readings.simulationDistance(world),
+              readings.monsterSpawnLimit(world),
+              readings.animalSpawnLimit(world)));
     }
     return List.copyOf(list);
-  }
-
-  private record WorldLoad(
-      int chunks,
-      @Nullable Integer distance,
-      @Nullable Integer monsters,
-      @Nullable Integer animals) {}
-
-  /**
-   * Loaded chunks and Paper's simulation getters. A test server that has not implemented a later
-   * call keeps the values read before it threw.
-   */
-  private static WorldLoad worldLoad(World world) {
-    var chunks = 0;
-    Integer distance = null;
-    Integer monsters = null;
-    Integer animals = null;
-    try {
-      chunks = Math.max(0, world.getLoadedChunks().length);
-      distance = world.getSimulationDistance();
-      monsters = world.getSpawnLimit(SpawnCategory.MONSTER);
-      animals = world.getSpawnLimit(SpawnCategory.ANIMAL);
-    } catch (RuntimeException unsupported) {
-      return new WorldLoad(chunks, distance, monsters, animals);
-    }
-    return new WorldLoad(chunks, distance, monsters, animals);
-  }
-
-  private static int entityCountOf(World world) {
-    try {
-      return Math.max(0, world.getEntityCount());
-    } catch (RuntimeException ignored) {
-      try {
-        return Math.max(0, world.getEntities().size());
-      } catch (RuntimeException ignoredAgain) {
-        return 0;
-      }
-    }
   }
 
   private static double clampTps(double value) {
