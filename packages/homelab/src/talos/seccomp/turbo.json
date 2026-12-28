@@ -3,17 +3,23 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["**/*.go", "go.mod", "go.sum"],
+      "inputs": ["**/*.go", "go.mod", "go.sum", "promotion-policy.json"],
       "outputs": []
     },
     "test": {
-      "inputs": ["**/*.go", "go.mod", "go.sum"]
+      "inputs": ["**/*.go", "go.mod", "go.sum", "promotion-policy.json"]
     },
     "lint": {
-      "inputs": ["**/*.go", "go.mod", "go.sum", "$TURBO_ROOT$/.golangci.yml"]
+      "inputs": [
+        "**/*.go",
+        "go.mod",
+        "go.sum",
+        "promotion-policy.json",
+        "$TURBO_ROOT$/.golangci.yml"
+      ]
     },
     "typecheck": {
-      "inputs": ["**/*.go", "go.mod", "go.sum"]
+      "inputs": ["**/*.go", "go.mod", "go.sum", "promotion-policy.json"]
     }
   }
 }
