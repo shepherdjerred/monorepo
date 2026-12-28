@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type {
-  MergeTrainOutcome,
-  MergeTrainWork,
+import {
+  trainBranchName,
+  type MergeTrainOutcome,
+  type MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { MainStatus } from "#lib/ci/main.ts";
 import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
@@ -30,6 +31,19 @@ function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
   );
 }
 
+export function sameRun(first: WoodpeckerPipeline, next: WoodpeckerPipeline) {
+  return first.number === next.number && first.created === next.created;
+}
+
+export function pipelinePassed(pipeline: WoodpeckerPipeline) {
+  return (
+    pipeline.status === "success" &&
+    pipeline.workflows.some(
+      (w) => w.name === "ci-complete" && w.state === "success",
+    )
+  );
+}
+
 export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   const { started, finished } = pipeline;
   if (
@@ -45,7 +59,7 @@ export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   };
 }
 
-/** Both interruption paths spend the same budget, including across ejections. */
+/** All infrastructure interruptions share one budget across ejections. */
 function infraRetry(
   work: MergeTrainWork,
   pipeline: WoodpeckerPipeline,
@@ -72,6 +86,129 @@ const WORKSPACE_COLLISION =
   /^persistentvolumeclaims "wp-[0-7][0-9a-hjkmnp-tv-z]{25}-0-default" already exists$/;
 
 const PipelineWarnings = z.array(z.object({ is_warning: z.literal(true) }));
+const CompletionFailure = z.tuple([
+  z.object({
+    name: z.literal("ci-complete"),
+    type: z.literal("commands"),
+    state: z.literal("failure"),
+    exit_code: z.literal(1),
+    error: z.literal("").optional(),
+  }),
+]);
+
+type Workflow = WoodpeckerPipeline["workflows"][number];
+type Step = NonNullable<Workflow["children"]>[number];
+
+function cleanAlongsideClone(
+  workflow: Workflow,
+  step: Step,
+  killed: boolean,
+): boolean {
+  if (step.exit_code !== 0) return false;
+  if (killed && workflow.state === "killed" && step.state === "killed")
+    return step.error === "Canceled";
+  if ((step.error ?? "") !== "") return false;
+  if (workflow.state === "skipped")
+    return step.state === "skipped" || (killed && step.state === "canceled");
+  if (step.state === "success" || step.state === "skipped") return true;
+  return LIVE_WORK.has(workflow.state) && LIVE_WORK.has(step.state);
+}
+
+// ci-complete only reports required statuses. Count its downstream failure
+// as part of the checkout failure only in the exact terminal shape.
+function downstreamCompletion(workflow: Workflow, failed: Workflow): boolean {
+  return (
+    workflow.name === "ci-complete" &&
+    workflow.state === "failure" &&
+    (failed.finished ?? 0) > 0 &&
+    (workflow.started ?? 0) >= (failed.finished ?? 0) &&
+    CompletionFailure.safeParse(workflow.children).success
+  );
+}
+
+function onlyCloneFailed(
+  pipeline: WoodpeckerPipeline,
+  failed: Workflow,
+  clone: Step,
+): boolean {
+  const killed = pipeline.status === "killed";
+  return pipeline.workflows.every((workflow) => {
+    if ((workflow.error ?? "") !== "") return false;
+    if (workflow.name === "ci-complete" && workflow.state === "success")
+      return false;
+    if (pipeline.status === "failure" && downstreamCompletion(workflow, failed))
+      return true;
+    if (
+      workflow !== failed &&
+      workflow.state !== "success" &&
+      workflow.state !== "skipped" &&
+      !(killed && workflow.state === "killed") &&
+      !(pipeline.status === "running" && LIVE_WORK.has(workflow.state))
+    )
+      return false;
+    return (workflow.children ?? []).every(
+      (step) => step === clone || cleanAlongsideClone(workflow, step, killed),
+    );
+  });
+}
+
+/** Require the provider's container identity on the sole checkout failure. */
+function checkoutOomStep(pipeline: WoodpeckerPipeline): string | null {
+  const workflows = pipeline.workflows;
+  if (new Set(workflows.map((w) => w.name)).size !== workflows.length)
+    return null;
+  const failed = workflows.find(
+    (w) => w.state === "failure" && w.name !== "ci-complete",
+  );
+  const clone = failed?.children?.find((s) => s.state === "failure");
+  if (
+    failed === undefined ||
+    clone?.name !== "clone" ||
+    clone.type !== "clone" ||
+    clone.exit_code !== 137 ||
+    clone.uuid === undefined ||
+    !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u.test(clone.uuid) ||
+    clone.error !== `uuid=${clone.uuid}: received oom kill` ||
+    !onlyCloneFailed(pipeline, failed, clone)
+  )
+    return null;
+  return clone.uuid;
+}
+
+function originalTrainPush(work: MergeTrainWork, pipeline: WoodpeckerPipeline) {
+  return (
+    pipeline.event === "push" &&
+    work.branchName === trainBranchName(work.id, work.attempt) &&
+    pipeline.branch === work.branchName &&
+    pipeline.ref === `refs/heads/${work.branchName}` &&
+    pipeline.commit === work.trainSha &&
+    (pipeline.rerun_count ?? 0) === 0
+  );
+}
+
+export function checkoutOomRetry(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+  currentMain: string,
+) {
+  if (
+    work.incidentId !== undefined ||
+    !originalTrainPush(work, pipeline) ||
+    !["running", "failure", "killed"].includes(pipeline.status) ||
+    (pipeline.status === "running" && (pipeline.finished ?? 0) !== 0) ||
+    !PipelineWarnings.safeParse(pipeline.errors ?? []).success
+  )
+    return null;
+  const uuid = checkoutOomStep(pipeline);
+  if (uuid === null) return null;
+  const retry = infraRetry(
+    work,
+    pipeline,
+    currentMain,
+    "ran out of memory during checkout",
+  );
+  return retry === null ? null : { uuid, retry };
+}
 
 export function workspaceCollisionRetry(
   work: MergeTrainWork,
@@ -224,13 +361,7 @@ function cleanSiblingRun(
     pipeline.commit !== work.trainSha ||
     (pipeline.finished ?? 0) !== 0 ||
     (pipeline.rerun_count ?? 0) !== 0 ||
-    (pipeline.errors ?? []).some(
-      (e) =>
-        typeof e !== "object" ||
-        e === null ||
-        !("is_warning" in e) ||
-        e.is_warning !== true,
-    )
+    !PipelineWarnings.safeParse(pipeline.errors ?? []).success
   )
     return false;
 

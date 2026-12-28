@@ -1,11 +1,15 @@
 import type { MergeTrainWork } from "@shepherdjerred/ops-model/merge-train.ts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TrainLandIO } from "#lib/merge/train-land.ts";
+import { checkoutOomRetry } from "#lib/merge/train-verify.ts";
 import {
   runMergeTrainWork,
   trainWorkerAdapter,
 } from "#lib/merge/train-worker.ts";
-import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
+import {
+  WoodpeckerPipelineSchema,
+  type WoodpeckerPipeline,
+} from "#lib/woodpecker/ci.ts";
 
 const BASE = "a".repeat(40);
 const LANDED = "b".repeat(40);
@@ -91,6 +95,34 @@ function runs(...workflows: WoodpeckerPipeline["workflows"]): Observation {
   return { pipeline: { workflows } };
 }
 
+async function observeRun(input: Observation) {
+  const train: MergeTrainWork = { ...work, ejectEnabled: true, ...input.train };
+  const { value, cancelTrainPipeline } = io(
+    "running",
+    "pending",
+    LANDED,
+    input,
+  );
+  if (input.cancel === "missing") delete value.cancelTrainPipeline;
+  if (input.next !== undefined) {
+    const read = value.trainPipeline;
+    let first = true;
+    value.trainPipeline = async (branch, sha) => {
+      const found = await read(branch, sha);
+      if (first || found === null) {
+        first = false;
+        return found;
+      }
+      return { ...found, pipeline: { ...found.pipeline, ...input.next } };
+    };
+  }
+  if (input.cancel === "rejected")
+    cancelTrainPipeline.mockRejectedValueOnce(new Error("refused"));
+  const send = vi.fn(value.send);
+  const outcome = await runMergeTrainWork(train, { ...value, send });
+  return { outcome, cancelTrainPipeline, send, train };
+}
+
 describe("a sibling lands before the new verification has settled", () => {
   const now = 1_800_000_000;
   const step = {
@@ -127,13 +159,8 @@ describe("a sibling lands before the new verification has settled", () => {
     vi.useRealTimers();
   });
 
-  async function observe(input: Observation) {
-    const train: MergeTrainWork = {
-      ...work,
-      ejectEnabled: true,
-      ...input.train,
-    };
-    const { value, cancelTrainPipeline } = io("running", "pending", LANDED, {
+  function observe(input: Observation) {
+    return observeRun({
       ...input,
       pipeline: {
         created: now - 270,
@@ -142,24 +169,6 @@ describe("a sibling lands before the new verification has settled", () => {
         ...input.pipeline,
       },
     });
-    if (input.cancel === "missing") delete value.cancelTrainPipeline;
-    if (input.next !== undefined) {
-      const read = value.trainPipeline;
-      let first = true;
-      value.trainPipeline = async (branch, sha) => {
-        const found = await read(branch, sha);
-        if (first || found === null) {
-          first = false;
-          return found;
-        }
-        return { ...found, pipeline: { ...found.pipeline, ...input.next } };
-      };
-    }
-    if (input.cancel === "rejected")
-      cancelTrainPipeline.mockRejectedValueOnce(new Error("refused"));
-    const send = vi.fn(value.send);
-    const outcome = await runMergeTrainWork(train, { ...value, send });
-    return { outcome, cancelTrainPipeline, send, train };
   }
 
   test.each<[string, Observation]>([
@@ -241,46 +250,293 @@ describe("a sibling lands before the new verification has settled", () => {
   });
 });
 
+function checkoutFixture() {
+  const uuid = "01MAYQW4GC2KTQ258R85FE0M1X";
+  const clone = {
+    id: 2,
+    pid: 2,
+    uuid,
+    name: "clone",
+    type: "clone",
+    state: "failure",
+    exit_code: 137,
+    error: `uuid=${uuid}: received oom kill`,
+  };
+  const lane = {
+    name: "playwright-apps-e2e",
+    state: "failure",
+    finished: 500,
+    children: [clone],
+  };
+  const verify = { name: "verify", state: "running" };
+  const complete = { name: "ci-complete", state: "pending" };
+  const running = WoodpeckerPipelineSchema.parse({
+    number: 920,
+    commit: TRAIN_SHA,
+    event: "push",
+    branch: work.branchName,
+    ref: "refs/heads/merge-train/MT-3-a1",
+    status: "running",
+    errors: [{ is_warning: true }],
+    workflows: [lane, verify, complete],
+  });
+  const interrupted = {
+    name: "verify",
+    state: "killed",
+    children: [
+      {
+        id: 3,
+        pid: 3,
+        name: "verify",
+        state: "killed",
+        exit_code: 0,
+        error: "Canceled",
+      },
+    ],
+  };
+  const killed = {
+    ...running,
+    status: "killed",
+    workflows: [lane, interrupted, { ...complete, state: "skipped" }],
+  };
+  const finalStep = {
+    id: 4,
+    pid: 4,
+    name: "ci-complete",
+    type: "commands",
+    state: "failure",
+    exit_code: 1,
+  };
+  const aggregate = {
+    name: "ci-complete",
+    state: "failure",
+    started: 600,
+    children: [finalStep],
+  };
+  return {
+    uuid,
+    clone,
+    lane,
+    verify,
+    running,
+    interrupted,
+    killed,
+    finalStep,
+    aggregate,
+  };
+}
+
+describe("checkout OOM in an ordinary Merge Train", () => {
+  const {
+    uuid,
+    clone,
+    lane,
+    verify,
+    running,
+    interrupted,
+    killed,
+    finalStep,
+    aggregate,
+  } = checkoutFixture();
+
+  test("stops only the observed run on red, holds its branch, then retries after recovery", async () => {
+    const active = await observeRun({ red: true, pipeline: running });
+    expect(active.outcome).toMatchObject({
+      kind: "pending",
+      reason: expect.stringContaining("Main is red"),
+      pipelineUrl: expect.stringContaining("920"),
+    });
+    expect(active.cancelTrainPipeline.mock.calls).toEqual([
+      [work.branchName, TRAIN_SHA, 920],
+    ]);
+    expect(active.send).not.toHaveBeenCalled();
+
+    const held = await observeRun({ red: true, pipeline: killed });
+    expect(held.outcome.kind).toBe("pending");
+    expect(held.cancelTrainPipeline).not.toHaveBeenCalled();
+    expect(held.send).not.toHaveBeenCalled();
+
+    const result = await observeRun({
+      pipeline: killed,
+      train: { infraRetries: 1 },
+    });
+    expect(result.outcome).toEqual({
+      kind: "stale-base",
+      newBaseSha: LANDED,
+      infraRetry: true,
+      reason: expect.stringMatching(/checkout.*3\/3/u),
+    });
+    expect(result.cancelTrainPipeline).not.toHaveBeenCalled();
+    expect(result.send).toHaveBeenCalledOnce();
+  });
+
+  test("retries a terminal failure without canceling a later run", async () => {
+    const pipeline = {
+      ...running,
+      status: "failure",
+      workflows: [aggregate, lane],
+    };
+    const result = await observeRun({ pipeline });
+    expect(result.outcome).toMatchObject({
+      kind: "stale-base",
+      infraRetry: true,
+    });
+    expect(result.cancelTrainPipeline).not.toHaveBeenCalled();
+    const raced = await observeRun({ pipeline, next: { number: 921 } });
+    expect(raced.outcome.kind).toBe("pending");
+    expect(raced.send).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { started: 499 },
+    { error: "provider error" },
+    { children: [] },
+    { children: [finalStep, finalStep] },
+    { children: [{ ...finalStep, name: "verify" }] },
+    { children: [{ ...finalStep, type: "clone" }] },
+    { children: [{ ...finalStep, exit_code: 137 }] },
+    { children: [{ ...finalStep, error: "unrelated error" }] },
+  ])("does not ignore ambiguous completion failure %j", (change) => {
+    const pipeline = {
+      ...running,
+      status: "failure",
+      workflows: [lane, { ...aggregate, ...change }],
+    };
+    expect(checkoutOomRetry(work, pipeline, LANDED)).toBeNull();
+  });
+
+  test.each<[string, Observation]>([
+    ["a newer run", { next: { number: 921 } }],
+    ["a rerun", { next: { rerun_count: 1 } }],
+    ["a different revision", { next: { commit: BASE } }],
+    ["a replaced branch", { next: { branch: "main" } }],
+    ["a different ref", { next: { ref: "refs/heads/main" } }],
+    ["a manual event", { next: { event: "manual" } }],
+    ["a passing result", { next: { status: "success" } }],
+    [
+      "a mixed failure",
+      { next: { workflows: [lane, { ...verify, state: "failure" }] } },
+    ],
+    ["main moving", { head: BASE }],
+    ["no cancel adapter", { cancel: "missing" }],
+    ["no retry left", { train: { infraRetries: 2 } }],
+  ])("keeps CI and the branch while red with %s", async (_label, input) => {
+    const result = await observeRun({ pipeline: running, red: true, ...input });
+    expect(result.outcome.kind).toBe("pending");
+    expect(result.cancelTrainPipeline).not.toHaveBeenCalled();
+    expect(result.send).not.toHaveBeenCalled();
+  });
+
+  test("a refused cancellation leaves the branch and verdict pending", async () => {
+    const result = await observeRun({ pipeline: running, cancel: "rejected" });
+    expect(result.outcome.kind).toBe("pending");
+    expect(result.cancelTrainPipeline).toHaveBeenCalledOnce();
+    expect(result.send).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { type: "commands" },
+    { name: "verify" },
+    { state: "success" },
+    { exit_code: 1 },
+    { error: undefined },
+    { error: "received oom kill" },
+    { error: clone.error + " (other)" },
+    { uuid: undefined },
+    { uuid: uuid.replace("X", "Y") },
+    { uuid: "bad", error: "uuid=bad: received oom kill" },
+  ])("requires an exact checkout failure, rejecting %j", (change) => {
+    const workflow = { ...lane, children: [{ ...clone, ...change }] };
+    expect(
+      checkoutOomRetry(work, { ...running, workflows: [workflow] }, LANDED),
+    ).toBeNull();
+  });
+
+  test.each<[string, Partial<WoodpeckerPipeline>, Partial<MergeTrainWork>]>([
+    ["recovery", {}, { incidentId: "INC-1" }],
+    ["a rerun", { rerun_count: 1 }, {}],
+    ["a completed run", { status: "success" }, {}],
+    [
+      "a passing completion gate",
+      { workflows: [lane, { name: "ci-complete", state: "success" }] },
+      {},
+    ],
+    ["an unknown error", { errors: [null] }, {}],
+    ["a workflow error", { workflows: [{ ...lane, error: "other" }] }, {}],
+    [
+      "a sibling diagnostic",
+      { workflows: [lane, { ...verify, error: "other" }] },
+      {},
+    ],
+    [
+      "another failed step",
+      {
+        workflows: [
+          { ...lane, children: [clone, { ...clone, type: "commands" }] },
+        ],
+      },
+      {},
+    ],
+    ["unproven cancellation", { workflows: [lane, interrupted] }, {}],
+    [
+      "an exhausted legacy train",
+      { branch: "merge-train/MT-3-a3", ref: "refs/heads/merge-train/MT-3-a3" },
+      { attempt: 3, branchName: "merge-train/MT-3-a3" },
+    ],
+  ])(
+    "does not spend an infrastructure retry for %s",
+    (_label, pipeline, train) => {
+      expect(
+        checkoutOomRetry(
+          { ...work, ...train },
+          { ...running, ...pipeline },
+          LANDED,
+        ),
+      ).toBeNull();
+    },
+  );
+});
+
 describe("cancel only the observed train run", () => {
   const branch = "merge-train/MT-3-a1";
   afterEach(() => vi.unstubAllGlobals());
   test.each([
     { runs: [920], status: 204, sent: 1, accepted: true },
     { runs: [920], status: 409, sent: 1, accepted: false },
+    { runs: [920], reruns: 1, status: 204, sent: 0, accepted: false },
     { runs: [921], status: 204, sent: 0, accepted: false },
     { runs: [920, 921], status: 204, sent: 0, accepted: false },
-  ])(
-    "checks pipeline identity and HTTP status %j",
-    async ({ runs: numbers, status, sent, accepted }) => {
-      const entries = numbers.map((number) => ({
-        number,
-        event: "push",
-        branch,
-        ref: `refs/heads/${branch}`,
-        commit: TRAIN_SHA,
-        status: "running",
-      }));
-      const requests: string[] = [];
-      vi.stubGlobal("fetch", (url: URL | string, init: RequestInit) => {
-        if (init.method !== "POST")
-          return Promise.resolve(Response.json(entries));
-        requests.push(new URL(url).pathname);
-        return Promise.resolve(new Response(null, { status }));
-      });
-      const worker = trainWorkerAdapter(
-        work,
-        { MERGE_GH_TOKEN: "ghs_fixture", MERGE_WOODPECKER_TOKEN: "fixture" },
-        () => Promise.resolve(true),
-      );
-      const request = worker.cancelTrainPipeline?.(branch, TRAIN_SHA, 920);
-      await (accepted
-        ? expect(request).resolves.toBeUndefined()
-        : expect(request).rejects.toThrow());
-      expect(requests).toEqual(
-        sent === 1 ? ["/api/repos/1/pipelines/920/cancel"] : [],
-      );
-    },
-  );
+  ])("checks pipeline identity and HTTP status %j", async (scenario) => {
+    const { runs: numbers, status, sent, accepted } = scenario;
+    const entries = numbers.map((number) => ({
+      number,
+      rerun_count: "reruns" in scenario ? scenario.reruns : 0,
+      event: "push",
+      branch,
+      ref: `refs/heads/${branch}`,
+      commit: TRAIN_SHA,
+      status: "running",
+    }));
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", (url: URL | string, init: RequestInit) => {
+      if (init.method !== "POST")
+        return Promise.resolve(Response.json(entries));
+      requests.push(new URL(url).pathname);
+      return Promise.resolve(new Response(null, { status }));
+    });
+    const worker = trainWorkerAdapter(
+      work,
+      { MERGE_GH_TOKEN: "ghs_fixture", MERGE_WOODPECKER_TOKEN: "fixture" },
+      () => Promise.resolve(true),
+    );
+    const request = worker.cancelTrainPipeline?.(branch, TRAIN_SHA, 920);
+    await (accepted
+      ? expect(request).resolves.toBeUndefined()
+      : expect(request).rejects.toThrow());
+    expect(requests).toEqual(
+      sent === 1 ? ["/api/repos/1/pipelines/920/cancel"] : [],
+    );
+  });
 });
 
 test("CI keeps running after the train beside it lands", async () => {

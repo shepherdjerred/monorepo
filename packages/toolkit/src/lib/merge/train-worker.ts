@@ -53,10 +53,12 @@ async function cancelTrainPipeline(
   );
   if (
     expectedNumber !== undefined &&
-    (active.length !== 1 || active[0]?.number !== expectedNumber)
+    (active.length !== 1 ||
+      active[0]?.number !== expectedNumber ||
+      (active[0].rerun_count ?? 0) !== 0)
   ) {
     throw new Error(
-      "The observed Merge Train pipeline is no longer the only active run",
+      "The observed Merge Train pipeline is no longer the only active original run",
     );
   }
   for (const entry of active) {
