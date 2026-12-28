@@ -6,10 +6,18 @@ export type PageRenderer =
       render: RenderFunction;
       filter?: FilterFunction | undefined;
       renderMetadata?: never;
+      renderPng?: never;
     }
   | {
       /** Read only the Open Graph fields without creating a browser window. */
       renderMetadata: (details: PageDetails) => ReactNode | Promise<ReactNode>;
+      /** May reuse the PNG when all inputs to the metadata template match.
+       * Each destination page still goes through metadata and URL validation. */
+      renderPng?: (
+        details: PageDetails,
+        draw: () => Promise<Uint8Array>,
+        options: IntegrationOptions,
+      ) => Promise<Uint8Array>;
       filter?: never;
       render?: never;
     };

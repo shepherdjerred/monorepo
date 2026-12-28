@@ -200,6 +200,51 @@ test("metadata rendering decodes entities and matches the full document PNG", as
   }
 });
 
+test("a reused metadata PNG still requires the correct destination", async () => {
+  const dir = await createOutputDir("card");
+  const file = path.join(dir, "card", "index.png");
+  let draws = 0;
+  let visits = 0;
+  let rendered: Uint8Array | undefined;
+  const build = () =>
+    buildDoneHook({
+      pages: [{ pathname: "/card/" }],
+      dir: pathToFileURL(`${dir}/`),
+      assets: new Map<string, URL[]>(),
+      logger: createTestLogger(),
+      options: testOptions,
+      renderMetadata: ({ title }) => createElement("div", null, title),
+      renderPng: async ({ title }, draw, options) => {
+        visits++;
+        expect(title).toBe("Rendered page");
+        expect(options).toBe(testOptions);
+        if (rendered === undefined) {
+          draws++;
+          rendered = await draw();
+        }
+        return rendered;
+      },
+    });
+  try {
+    await build();
+    const original = await readFile(file);
+    await rm(file);
+    await build();
+    expect(await readFile(file)).toEqual(original);
+    expect(draws).toBe(1);
+    await rm(file);
+    await writeFile(
+      path.join(dir, "card", "index.html"),
+      renderedPageHtml("other"),
+    );
+    await expect(build()).rejects.toThrow("does not match the generated image");
+    expect(visits).toBe(2);
+    await expect(access(file)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+});
+
 test.each([
   ["<html></html>", "Missing required meta tags"],
   [renderedPageHtml("different"), "does not match the generated image"],

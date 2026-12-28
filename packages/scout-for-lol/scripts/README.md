@@ -2,6 +2,13 @@
 
 Automation for the Scout package.
 
+During a release, the production and beta bucket builds share a private
+temporary directory for Open Graph cards. The beta build can reuse a raw
+production PNG when the page metadata, rendering options and fonts match.
+Each build checks its own page paths and pixels and gets its own archive
+digest. Release preparation removes the directory even if a build fails.
+Standalone builds render every card locally.
+
 ## Script Index
 
 | Script                 | Purpose                                                                                   |
