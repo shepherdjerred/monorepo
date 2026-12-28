@@ -4,6 +4,7 @@ import type { OrangeProxyActionName } from "@shepherdjerred/orange/server/analyt
 import { decryptCookieForAccount } from "@shepherdjerred/orange/server/crypto.ts";
 import { HnProxyError } from "@shepherdjerred/orange/server/hn-proxy/types.ts";
 import type { AccountRecord } from "@shepherdjerred/orange/server/store-types.ts";
+import { invalidateUserThreadsCache } from "@shepherdjerred/orange/server/users/user-threads.ts";
 import {
   authedProcedure,
   runProxyCall,
@@ -53,6 +54,7 @@ function invalidateCommentCaches(
 ): void {
   deps.upstream.invalidateItemCache(storyId);
   deps.upstream.invalidateItemCache(targetId);
+  invalidateUserThreadsCache(deps.upstream);
 }
 
 async function executeHnWrite<T>(

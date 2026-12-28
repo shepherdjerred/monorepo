@@ -1,10 +1,14 @@
-import { StrictMode } from "react";
+import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/views.css";
 import "./styles/filters.css";
 import "./styles/comments.css";
+import {
+  sanitizeTimeZone,
+  TIMEZONE_COOKIE_NAME,
+} from "@shepherdjerred/orange/shared/timezone.ts";
 import { HnApp } from "./app.tsx";
 import { startAppEvents } from "./lib/app-events.ts";
 import {
@@ -12,7 +16,7 @@ import {
   startErrorReporting,
 } from "./lib/browser-errors.ts";
 import { readEmbeddedData } from "./lib/embedded-data.ts";
-import { setSsrClock } from "./lib/time.ts";
+import { setSsrClock, setSsrTimeZone } from "./lib/time.ts";
 import { createHnQueryClient, createHnTrpcClient } from "./lib/trpc.ts";
 import { createHnRouter } from "./router.tsx";
 
@@ -41,9 +45,32 @@ const services = {
 startAppEvents(services);
 readEmbeddedData(queryClient);
 
+function subscribeHydrationRelease(): () => void {
+  // React invokes useSyncExternalStore subscribe only after hydration commits,
+  // avoiding a race with concurrent React 19 hydrateRoot.
+  setSsrClock(undefined);
+  setSsrTimeZone(undefined);
+  return () => {
+    setSsrClock(undefined);
+  };
+}
+
+function getHydrationSnapshot(): null {
+  return null;
+}
+
+function ClientApp() {
+  useSyncExternalStore(
+    subscribeHydrationRelease,
+    getHydrationSnapshot,
+    getHydrationSnapshot,
+  );
+  return <HnApp services={services} />;
+}
+
 const app = (
   <StrictMode>
-    <HnApp services={services} />
+    <ClientApp />
   </StrictMode>
 );
 
@@ -55,12 +82,26 @@ if (rootElement.hasChildNodes()) {
   hydrateRoot(rootElement, app, {
     onCaughtError: reportCaughtError,
   });
-  // Release the pinned SSR timestamp once initial hydration has painted.
-  requestAnimationFrame(() => {
-    setSsrClock(undefined);
-  });
 } else {
+  setSsrClock(undefined);
+  setSsrTimeZone(undefined);
   createRoot(rootElement, {
     onCaughtError: reportCaughtError,
   }).render(app);
+}
+
+// Persist the browser's IANA timezone so future SSR requests for /chrono match.
+if ("cookieStore" in globalThis) {
+  const detectedTz = sanitizeTimeZone(
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+  if (detectedTz !== "UTC") {
+    void globalThis.cookieStore.set({
+      name: TIMEZONE_COOKIE_NAME,
+      value: encodeURIComponent(detectedTz),
+      path: "/",
+      expires: Date.now() + 365 * 86_400_000,
+      sameSite: "lax",
+    });
+  }
 }

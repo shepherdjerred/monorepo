@@ -11,6 +11,7 @@ import {
   AlgoliaRawItemSchema,
   AlgoliaSearchResponseSchema,
 } from "./algolia-schemas.ts";
+import { createSwrCache } from "./swr-cache.ts";
 import type {
   UpstreamFeedPage,
   UpstreamItemDetail,
@@ -26,6 +27,11 @@ const ITEM_FRESH_MS = 45_000;
 // while a new one loads.
 const ITEM_STALE_MS = 10 * 60_000;
 const ITEM_CACHE_MAX_ENTRIES = 1000;
+const LIST_FRESH_MS = 60_000;
+const LIST_STALE_MS = 5 * 60_000;
+const PAST_FRONT_FRESH_MS = 5 * 60_000;
+const PAST_FRONT_STALE_MS = 30 * 60_000;
+const LIST_CACHE_MAX_ENTRIES = 300;
 const USER_ACTIVITY_LIMIT = 20;
 const IDS_PER_REQUEST = 100;
 
@@ -74,11 +80,6 @@ export type AlgoliaClient = {
   readonly invalidateItem: (itemId: number) => void;
 };
 
-type CachedItemEntry = {
-  readonly value: UpstreamItemDetail | null;
-  readonly loadedAt: number;
-};
-
 async function requestAlgoliaJson(
   ctx: {
     readonly fetchImpl: typeof fetch;
@@ -119,14 +120,48 @@ async function requestAlgoliaJson(
   }
 }
 
+function createAlgoliaCaches(now: () => number) {
+  const isPastDay = (key: string) =>
+    key.slice(0, 10) < new Date(now()).toISOString().slice(0, 10);
+  const listOpts = {
+    maxEntries: LIST_CACHE_MAX_ENTRIES,
+    freshMs: LIST_FRESH_MS,
+    staleMs: LIST_STALE_MS,
+    now,
+  };
+  return {
+    itemCache: createSwrCache<UpstreamItemDetail | null>({
+      maxEntries: ITEM_CACHE_MAX_ENTRIES,
+      freshMs: ITEM_FRESH_MS,
+      staleMs: (_key, value) =>
+        value === null ? ITEM_FRESH_MS : ITEM_STALE_MS,
+      now,
+    }),
+    searchCache: createSwrCache<UpstreamSearchResult>(listOpts),
+    frontCache: createSwrCache<UpstreamFeedPage>({
+      maxEntries: 200,
+      freshMs: (key) => (isPastDay(key) ? PAST_FRONT_FRESH_MS : LIST_FRESH_MS),
+      staleMs: (key) => (isPastDay(key) ? PAST_FRONT_STALE_MS : LIST_STALE_MS),
+      now,
+    }),
+    userActivityCache: createSwrCache<AlgoliaUserActivity>(listOpts),
+    userActivityPageCache: createSwrCache<UpstreamSearchResult>(listOpts),
+  };
+}
+
 export function createAlgoliaClient(
   options: AlgoliaClientOptions = {},
 ): AlgoliaClient {
   const fetchImpl = options.fetchImpl ?? fetch;
   const onMetric = options.onMetric;
   const now = options.now ?? (() => Date.now());
-  const itemCache = new Map<number, CachedItemEntry>();
-  const itemRequests = new Map<number, Promise<UpstreamItemDetail | null>>();
+  const {
+    itemCache,
+    searchCache,
+    frontCache,
+    userActivityCache,
+    userActivityPageCache,
+  } = createAlgoliaCaches(now);
 
   function requestJson(path: string, allowNotFound = false): Promise<unknown> {
     return requestAlgoliaJson(
@@ -134,19 +169,6 @@ export function createAlgoliaClient(
       path,
       allowNotFound,
     );
-  }
-
-  function writeCachedItem(
-    itemId: number,
-    value: UpstreamItemDetail | null,
-  ): void {
-    if (itemCache.has(itemId)) {
-      itemCache.delete(itemId);
-    } else if (itemCache.size >= ITEM_CACHE_MAX_ENTRIES) {
-      const oldestKey = itemCache.keys().next().value;
-      if (oldestKey !== undefined) itemCache.delete(oldestKey);
-    }
-    itemCache.set(itemId, { value, loadedAt: now() });
   }
 
   async function requestItem(
@@ -158,86 +180,63 @@ export function createAlgoliaClient(
       : mapAlgoliaItemToDetail(AlgoliaRawItemSchema.parse(raw));
   }
 
-  /** Loads an item, sharing one request between everyone who asks for it. */
-  async function loadItem(itemId: number): Promise<UpstreamItemDetail | null> {
-    const request = itemRequests.get(itemId) ?? requestItem(itemId);
-    itemRequests.set(itemId, request);
-    // A write during the request replaces it, as its answer is out of date.
-    const isCurrent = () => itemRequests.get(itemId) === request;
-    try {
-      const detail = await request;
-      if (isCurrent()) writeCachedItem(itemId, detail);
-      return detail;
-    } finally {
-      if (isCurrent()) itemRequests.delete(itemId);
-    }
+  function refreshItem(itemId: number): Promise<void> {
+    return itemCache.refresh(String(itemId), () => requestItem(itemId));
   }
 
-  async function refreshItem(itemId: number): Promise<void> {
-    try {
-      await loadItem(itemId);
-    } catch {
-      // The metric records the failure, and the older copy is still served.
-    }
-  }
-
-  async function getItem(itemId: number): Promise<UpstreamItemDetail | null> {
-    const cached = itemCache.get(itemId);
-    if (cached === undefined) return loadItem(itemId);
-    const age = now() - cached.loadedAt;
-    // A missing item may have been posted moments ago, so ask again sooner.
-    const usableMs = cached.value === null ? ITEM_FRESH_MS : ITEM_STALE_MS;
-    if (age >= usableMs) return loadItem(itemId);
-    // Reinserting keeps the most recently read items when the cache is full.
-    itemCache.delete(itemId);
-    itemCache.set(itemId, cached);
-    if (age >= ITEM_FRESH_MS) void refreshItem(itemId);
-    return cached.value;
+  function getItem(itemId: number): Promise<UpstreamItemDetail | null> {
+    return itemCache.getOrLoad(String(itemId), () => requestItem(itemId));
   }
 
   async function search(
     input: SearchQueryInput,
   ): Promise<UpstreamSearchResult> {
     const endpoint = input.sort === "date" ? "search_by_date" : "search";
-    const params = buildSearchParams(input, Math.floor(now() / 1000));
-    const parsed = AlgoliaSearchResponseSchema.parse(
-      await requestJson(`${endpoint}?${params.toString()}`),
-    );
-    return {
-      hits: mapSearchHits(parsed.hits),
-      nbHits: parsed.nbHits,
-      page: parsed.page,
-      nbPages: parsed.nbPages,
-    };
+    const key = JSON.stringify({ endpoint, input });
+    return searchCache.getOrLoad(key, async () => {
+      const params = buildSearchParams(input, Math.floor(now() / 1000));
+      const parsed = AlgoliaSearchResponseSchema.parse(
+        await requestJson(`${endpoint}?${params.toString()}`),
+      );
+      return {
+        hits: mapSearchHits(parsed.hits),
+        nbHits: parsed.nbHits,
+        page: parsed.page,
+        nbPages: parsed.nbPages,
+      };
+    });
   }
 
   async function getFrontPageByDate(
     dayIso: string,
     page: number,
   ): Promise<UpstreamFeedPage> {
-    const { startSec, endSec } = parseUtcDayWindow(dayIso);
-    // With no query text, Algolia's `search` ranks that day's stories by points
-    // (the `front_page` tag only reflects stories currently on the live front page).
-    const params = new URLSearchParams({
-      tags: "story",
-      page: String(Math.max(0, page)),
-      hitsPerPage: String(DEFAULT_HITS_PER_PAGE),
-      numericFilters: `created_at_i>=${String(startSec)},created_at_i<${String(endSec)}`,
+    const safePage = Math.max(0, page);
+    return frontCache.getOrLoad(`${dayIso}:${String(safePage)}`, async () => {
+      const { startSec, endSec } = parseUtcDayWindow(dayIso);
+      // With no query text, Algolia's `search` ranks that day's stories by points
+      // (the `front_page` tag only reflects stories currently on the live front page).
+      const params = new URLSearchParams({
+        tags: "story",
+        page: String(safePage),
+        hitsPerPage: String(DEFAULT_HITS_PER_PAGE),
+        numericFilters: `created_at_i>=${String(startSec)},created_at_i<${String(endSec)}`,
+      });
+      const parsed = AlgoliaSearchResponseSchema.parse(
+        await requestJson(`search?${params.toString()}`),
+      );
+      const items: UpstreamStory[] = [];
+      for (const rawHit of parsed.hits) {
+        const story = mapHitToStory(rawHit);
+        if (story !== null) items.push(story);
+      }
+      return {
+        items,
+        totalIds: parsed.nbHits,
+        page: parsed.page,
+        hasMore: parsed.page + 1 < parsed.nbPages,
+      };
     });
-    const parsed = AlgoliaSearchResponseSchema.parse(
-      await requestJson(`search?${params.toString()}`),
-    );
-    const items: UpstreamStory[] = [];
-    for (const rawHit of parsed.hits) {
-      const story = mapHitToStory(rawHit);
-      if (story !== null) items.push(story);
-    }
-    return {
-      items,
-      totalIds: parsed.nbHits,
-      page: parsed.page,
-      hasMore: parsed.page + 1 < parsed.nbPages,
-    };
   }
 
   async function getTopStoriesByDay(
@@ -280,22 +279,24 @@ export function createAlgoliaClient(
   async function getUserActivity(
     username: string,
   ): Promise<AlgoliaUserActivity> {
-    const [storiesRaw, commentsRaw] = await Promise.all([
-      requestJson(
-        `search_by_date?${new URLSearchParams({ tags: `story,author_${username}`, hitsPerPage: String(USER_ACTIVITY_LIMIT) }).toString()}`,
-      ),
-      requestJson(
-        `search_by_date?${new URLSearchParams({ tags: `comment,author_${username}`, hitsPerPage: String(USER_ACTIVITY_LIMIT) }).toString()}`,
-      ),
-    ]);
-    return {
-      recentStories: mapSearchHits(
-        AlgoliaSearchResponseSchema.parse(storiesRaw).hits,
-      ),
-      recentComments: mapSearchHits(
-        AlgoliaSearchResponseSchema.parse(commentsRaw).hits,
-      ),
-    };
+    return userActivityCache.getOrLoad(username.toLowerCase(), async () => {
+      const [storiesRaw, commentsRaw] = await Promise.all([
+        requestJson(
+          `search_by_date?${new URLSearchParams({ tags: `story,author_${username}`, hitsPerPage: String(USER_ACTIVITY_LIMIT) }).toString()}`,
+        ),
+        requestJson(
+          `search_by_date?${new URLSearchParams({ tags: `comment,author_${username}`, hitsPerPage: String(USER_ACTIVITY_LIMIT) }).toString()}`,
+        ),
+      ]);
+      return {
+        recentStories: mapSearchHits(
+          AlgoliaSearchResponseSchema.parse(storiesRaw).hits,
+        ),
+        recentComments: mapSearchHits(
+          AlgoliaSearchResponseSchema.parse(commentsRaw).hits,
+        ),
+      };
+    });
   }
 
   async function getUserActivityPage(
@@ -304,19 +305,22 @@ export function createAlgoliaClient(
     page: number,
   ): Promise<UpstreamSearchResult> {
     const safePage = Math.max(0, Math.min(50, page));
-    const params = new URLSearchParams({
-      tags: `${kind},author_${username}`,
-      hitsPerPage: "30",
-      page: String(safePage),
+    const key = `${username.toLowerCase()}:${kind}:${String(safePage)}`;
+    return userActivityPageCache.getOrLoad(key, async () => {
+      const params = new URLSearchParams({
+        tags: `${kind},author_${username}`,
+        hitsPerPage: "30",
+        page: String(safePage),
+      });
+      const raw = await requestJson(`search_by_date?${params.toString()}`);
+      const parsed = AlgoliaSearchResponseSchema.parse(raw);
+      return {
+        hits: mapSearchHits(parsed.hits),
+        nbHits: parsed.nbHits,
+        page: parsed.page,
+        nbPages: parsed.nbPages,
+      };
     });
-    const raw = await requestJson(`search_by_date?${params.toString()}`);
-    const parsed = AlgoliaSearchResponseSchema.parse(raw);
-    return {
-      hits: mapSearchHits(parsed.hits),
-      nbHits: parsed.nbHits,
-      page: parsed.page,
-      nbPages: parsed.nbPages,
-    };
   }
 
   return {
@@ -329,8 +333,7 @@ export function createAlgoliaClient(
     fetchUserActivityPage: getUserActivityPage,
     refreshItem,
     invalidateItem: (itemId: number) => {
-      itemRequests.delete(itemId);
-      itemCache.delete(itemId);
+      itemCache.delete(String(itemId));
     },
   };
 }

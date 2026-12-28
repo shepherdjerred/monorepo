@@ -10,5 +10,6 @@ export type EmbeddedQuery = {
 /** Full embedded payload written into `#orange-data` for SSR hydration. */
 export type EmbeddedPayload = {
   readonly renderedAt: number;
+  readonly timeZone?: string | undefined;
   readonly queries: readonly EmbeddedQuery[];
 };

@@ -55,11 +55,14 @@ export function UserActivityTab(props: {
   const tabName: UserProfileTab =
     props.kind === "story" ? "submissions" : "comments";
   const query = useQuery(
-    trpc.users.activity.queryOptions({
-      username: props.username,
-      kind: props.kind,
-      page: Math.max(0, props.page - 1),
-    }),
+    trpc.users.activity.queryOptions(
+      {
+        username: props.username,
+        kind: props.kind,
+        page: Math.max(0, props.page - 1),
+      },
+      { staleTime: 60_000 },
+    ),
   );
 
   return (

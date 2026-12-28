@@ -828,10 +828,6 @@
       "clones": 1,
       "tokens": 69
     },
-    "packages/orange/src/client/pages/notes-page.tsx|packages/orange/src/client/pages/settings-page.tsx": {
-      "clones": 1,
-      "tokens": 69
-    },
     "packages/orange/src/server/app-surfaces.ts|packages/orange/src/server/app.ts": {
       "clones": 1,
       "tokens": 67

@@ -33,6 +33,7 @@ function PausedNotice(props: {
 
 export default function FiltersPage(props: {
   readonly viewer: ViewerState | undefined;
+  readonly embedded?: boolean | undefined;
 }) {
   const { viewer } = props;
   const filters = useFilters(viewer);
@@ -42,12 +43,16 @@ export default function FiltersPage(props: {
 
   return (
     <div className="hn-filters">
-      <PageTitle name="Filters" />
+      {props.embedded !== true && <PageTitle name="Filters" />}
       <div className="hn-block">
-        <h1>Filters</h1>
+        {props.embedded === true ? <h2>Filters</h2> : <h1>Filters</h1>}
         <p>
           Hide, dim, or tag stories by topic, everywhere on Orange. To mute a
-          site, word, or person, use <Link to="/notes">notes</Link>.
+          site, word, or person, use{" "}
+          <Link to="/settings" search={{ tab: "notes" }}>
+            notes
+          </Link>
+          .
         </p>
       </div>
       {error !== null && (

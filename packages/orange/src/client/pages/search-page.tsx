@@ -222,7 +222,9 @@ export default function SearchPage(props: {
   const trpc = useTRPC();
   const navigate = useNavigate();
 
-  const query = useQuery(trpc.search.query.queryOptions(props.search));
+  const query = useQuery(
+    trpc.search.query.queryOptions(props.search, { staleTime: 60_000 }),
+  );
   const loaded = Loaded.fromQuery(query);
 
   const updateSearch = (patch: Partial<SearchQueryInput>) => {

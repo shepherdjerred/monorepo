@@ -90,10 +90,6 @@ export function Header(props: {
         >
           search
         </Link>
-        <span className="hn-nav-sep" aria-hidden="true">
-          |
-        </span>
-        <Link to="/filters">filters</Link>
         {props.pinnedFolders.map((folder) => (
           <Fragment key={folder.id}>
             <span className="hn-nav-sep" aria-hidden="true">
@@ -127,7 +123,9 @@ export function Header(props: {
       <div className="hn-header-right">
         {account === null ? (
           <>
-            <Link to="/settings">settings</Link>
+            <Link to="/settings" search={{ tab: undefined }}>
+              settings
+            </Link>
             <span className="hn-nav-sep" aria-hidden="true">
               |
             </span>
@@ -152,11 +150,9 @@ export function Header(props: {
             <span className="hn-nav-sep" aria-hidden="true">
               |
             </span>
-            <Link to="/notes">notes</Link>
-            <span className="hn-nav-sep" aria-hidden="true">
-              |
-            </span>
-            <Link to="/settings">settings</Link>
+            <Link to="/settings" search={{ tab: undefined }}>
+              settings
+            </Link>
           </>
         )}
         <button

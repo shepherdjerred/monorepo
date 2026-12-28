@@ -45,6 +45,20 @@ export function parseSavedSearch(search: Record<string, unknown>): {
   };
 }
 
+export type SettingsTab = "general" | "filters" | "notes";
+
+export function parseSettingsSearch(search: Record<string, unknown>): {
+  readonly tab: SettingsTab | undefined;
+} {
+  const raw = search["tab"];
+  return {
+    tab:
+      raw === "general" || raw === "filters" || raw === "notes"
+        ? raw
+        : undefined,
+  };
+}
+
 export const DEFAULT_SEARCH_ROUTE: SearchQueryInput = {
   q: "",
   type: "story",

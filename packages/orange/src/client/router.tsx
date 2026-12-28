@@ -19,6 +19,7 @@ import {
   parsePageSearch,
   parseSavedSearch,
   parseSearchRoute,
+  parseSettingsSearch,
   parseUserSearch,
 } from "./lib/search-params.ts";
 import type { HnTrpcClient } from "./lib/trpc.ts";
@@ -79,6 +80,7 @@ function HomeIndexRoute() {
 }
 
 function SettingsRouteView() {
+  const { tab } = settingsRoute.useSearch();
   const viewer = useViewerState();
   // A change made before the account loads would be saved only on this device.
   if (viewer === undefined) {
@@ -88,7 +90,7 @@ function SettingsRouteView() {
       </div>
     );
   }
-  return <SettingsPage viewer={viewer} />;
+  return <SettingsPage tab={tab ?? "general"} viewer={viewer} />;
 }
 
 function NotFoundPage() {
@@ -291,6 +293,7 @@ const submitRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
+  validateSearch: parseSettingsSearch,
   component: SettingsRouteView,
 });
 

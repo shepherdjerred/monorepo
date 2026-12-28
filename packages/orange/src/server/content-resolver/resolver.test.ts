@@ -110,8 +110,8 @@ describe("article resolution", () => {
     expect(result.contentSource).toBe("hn_only");
     expect(result.mirrors.map((mirror) => mirror.kind)).toEqual([
       "archive",
-      "xcancel",
       "fxtwitter",
+      "vxtwitter",
     ]);
   });
 

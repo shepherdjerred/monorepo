@@ -15,7 +15,10 @@ import {
   useFilters,
 } from "@shepherdjerred/orange/client/lib/use-filters.ts";
 import { PageTitle } from "@shepherdjerred/orange/client/lib/page-title.tsx";
-import { formatCalendarDayLabel } from "@shepherdjerred/orange/client/lib/time.ts";
+import {
+  formatCalendarDayLabel,
+  useViewerTimeZone,
+} from "@shepherdjerred/orange/client/lib/time.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 import { useStoryActions, useStoryShortcuts } from "./feed-actions.ts";
 import { StoryActionError, StoryListItems } from "./feed-shared.tsx";
@@ -40,10 +43,11 @@ export function ChronoPage(props: {
   const prefs =
     props.viewer?.account?.preferences ?? DEFAULT_ACCOUNT_PREFERENCES;
   const activeFilter = props.filter ?? prefs.chronoFilter;
+  const timeZone = useViewerTimeZone();
 
   const query = useInfiniteQuery(
     trpc.feeds.chrono.infiniteQueryOptions(
-      { filter: activeFilter },
+      { filter: activeFilter, timeZone },
       { getNextPageParam: (lastPage) => lastPage.nextBeforeDay },
     ),
   );
@@ -100,7 +104,9 @@ export function ChronoPage(props: {
             )}
             {visibleDays.map(({ day, items: dayItems }) => (
               <section key={day}>
-                <h2 className="hn-day">{formatCalendarDayLabel(day)}</h2>
+                <h2 className="hn-day">
+                  {formatCalendarDayLabel(day, timeZone)}
+                </h2>
                 <StoryListItems
                   items={dayItems}
                   filters={filters.active}

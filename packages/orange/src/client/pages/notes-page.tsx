@@ -11,6 +11,7 @@ import { AddNoteSection, SavedNotesSection } from "./notes-sections.tsx";
 
 export default function NotesPage(props: {
   readonly viewer: ViewerState | undefined;
+  readonly embedded?: boolean | undefined;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -92,8 +93,12 @@ export default function NotesPage(props: {
   if (!authenticated) {
     return (
       <div className="hn-block">
-        <PageTitle name="Notes and mutes" />
-        <h1>User Notes &amp; Mute Filters</h1>
+        {props.embedded !== true && <PageTitle name="Notes and mutes" />}
+        {props.embedded === true ? (
+          <h2>User Notes &amp; Mute Filters</h2>
+        ) : (
+          <h1>User Notes &amp; Mute Filters</h1>
+        )}
         <p>
           <Link to="/login">Sign in with Hacker News</Link> to sync user notes,
           tags, muted accounts, and keyword/domain filters across all devices.
@@ -104,8 +109,10 @@ export default function NotesPage(props: {
 
   return (
     <div>
-      <PageTitle name="Notes and mutes" />
-      <h1 className="sr-only">User Notes &amp; Mute Filters</h1>
+      {props.embedded !== true && <PageTitle name="Notes and mutes" />}
+      {props.embedded !== true && (
+        <h1 className="sr-only">User Notes &amp; Mute Filters</h1>
+      )}
       {statusMessage !== null && (
         <div className="hn-banner" role="status">
           <span>{statusMessage}</span>
