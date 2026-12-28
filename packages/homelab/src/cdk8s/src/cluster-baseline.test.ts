@@ -140,6 +140,8 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "networking.k8s.io/v1/NetworkPolicy/openebs/openebs-netpol",
   "networking.k8s.io/v1/NetworkPolicy/1password/onepassword-connect-netpol",
   "networking.k8s.io/v1/NetworkPolicy/1password/onepassword-operator-netpol",
+  "apps/v1/Deployment/1password/onepassword-connect",
+  "v1/Service/1password/onepassword-connect",
   "networking.k8s.io/v1/NetworkPolicy/intel-device-plugin-operator/intel-device-plugin-operator-default-netpol",
   "networking.k8s.io/v1/NetworkPolicy/intel-device-plugin-operator/intel-device-plugin-controller-netpol",
   "networking.k8s.io/v1/NetworkPolicy/cert-manager/cert-manager-netpol",
