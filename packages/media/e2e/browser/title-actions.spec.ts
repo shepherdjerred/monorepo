@@ -36,7 +36,7 @@ test.describe("the primary action follows the title's state", () => {
       name: "the owner can keep for good a film that is kept just for now",
       persona: "owner",
       path: mediaPath(titleNamed("Alien").id),
-      action: "Keep for good",
+      action: "Permanent",
     },
     {
       name: "the owner is told a film is kept for good",
@@ -79,7 +79,7 @@ test.describe("the primary action follows the title's state", () => {
       name: "the owner can keep for good a series that is kept just for now",
       persona: "owner",
       path: mediaPath(titleNamed("Hacks").id),
-      action: "Keep for good",
+      action: "Permanent",
     },
     {
       name: "the owner is told a series is kept for good",

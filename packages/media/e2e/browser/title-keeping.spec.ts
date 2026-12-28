@@ -137,7 +137,7 @@ test.describe("how long the library keeps a title", () => {
     });
 
     const header = page.getByRole("main").locator("header");
-    await header.getByRole("button", { name: "Keep for good" }).click();
+    await header.getByRole("button", { name: "Permanent" }).click();
     // The confirmation uses the button's own word, and the switch now says
     // where it stands and holds the way back.
     await expect(page.getByText("Kept for good.")).toBeVisible();
@@ -149,10 +149,10 @@ test.describe("how long the library keeps a title", () => {
     );
 
     await kept.click();
-    await header.getByRole("button", { name: /^Keep just for now/u }).click();
+    await header.getByRole("button", { name: /^Temporary/u }).click();
     await expect(page.getByText("Kept just for now.")).toBeVisible();
     await expect(
-      header.getByRole("button", { name: "Keep for good" }),
+      header.getByRole("button", { name: "Permanent" }),
     ).toBeVisible();
 
     expect(sent).toEqual([
@@ -195,7 +195,7 @@ test.describe("how long the library keeps a title", () => {
       await route.fulfill(refusal("version_conflict"));
     });
 
-    const keep = page.getByRole("button", { name: "Keep for good" });
+    const keep = page.getByRole("button", { name: "Permanent" });
     await keep.click();
     await expect(
       page.getByText(
@@ -228,10 +228,7 @@ test.describe("how long the library keeps a title", () => {
     const header = page.getByRole("main").locator("header");
     await header.getByRole("button", { name: "Following" }).click();
     for (const [name, detail] of [
-      [
-        "Keep for good",
-        "The library keeps it whether or not anyone follows it.",
-      ],
+      ["Permanent", "The library keeps it whether or not anyone follows it."],
       [
         "Keep for 30 days",
         "Nothing removes it for a month. How long the library keeps it stays as it is.",
@@ -262,7 +259,7 @@ test.describe("how long the library keeps a title", () => {
       header.getByRole("button", { name: /^Keep for 30 days/u }),
     ).toBeVisible();
     await expect(
-      header.getByRole("button", { name: /for good/iu }),
+      header.getByRole("button", { name: /^Permanent/u }),
     ).toHaveCount(0);
     await expect(header.getByRole("button", { name: /^Pin/u })).toHaveCount(0);
     await expect(household(page)).not.toContainText("standing choice");
@@ -276,7 +273,7 @@ test.describe("how long the library keeps a title", () => {
       page
         .getByRole("main")
         .locator("header")
-        .getByRole("button", { name: /^Keep just for now/u }),
+        .getByRole("button", { name: /^Temporary/u }),
     ).toHaveCount(0);
   });
 });
@@ -334,7 +331,7 @@ test.describe("leaving a title the reader follows", () => {
     await expect(
       header.getByRole("button", { name: /^Cancel request/u }),
     ).toHaveCount(0);
-    const stop = header.getByRole("button", { name: /^Stop following/u });
+    const stop = header.getByRole("button", { name: /^Drop/u });
     await expect(stop).toContainText(
       "Your request stays under Mine in the Library, where you can pick it up again.",
     );
@@ -396,10 +393,10 @@ test.describe("leaving a title the reader follows", () => {
     const header = page.getByRole("main").locator("header");
     const following = header.getByRole("button", { name: "Following" });
     await following.click();
-    await header.getByRole("button", { name: /^Stop following/u }).click();
+    await header.getByRole("button", { name: /^Drop/u }).click();
     await expect(
       page.getByText(
-        "Your request changed before Media got that, so you still follow this. The page now shows the request as it stands; choose Stop following again if you still want to.",
+        "Your request changed before Media got that, so you still follow this. The page now shows the request as it stands; choose Drop again if you still want to.",
       ),
     ).toBeVisible();
     // Read again without being asked, and nothing left to acknowledge.
@@ -410,7 +407,7 @@ test.describe("leaving a title the reader follows", () => {
     await expect(following).toBeEnabled();
 
     await following.click();
-    await header.getByRole("button", { name: /^Stop following/u }).click();
+    await header.getByRole("button", { name: /^Drop/u }).click();
     await expect(page.getByText("You no longer follow this.")).toBeVisible();
     expect(z.array(RequestInterestCommandSchema).parse(sent)).toEqual([
       drop,
@@ -441,7 +438,7 @@ test.describe("leaving a title the reader follows", () => {
     const header = page.getByRole("main").locator("header");
     const following = header.getByRole("button", { name: "Following" });
     await following.click();
-    await header.getByRole("button", { name: /^Stop following/u }).click();
+    await header.getByRole("button", { name: /^Drop/u }).click();
     await expect(
       page.getByText(
         "Your request keeps this for good, so you still follow it. Only the owner can change how long it is kept.",
@@ -450,9 +447,7 @@ test.describe("leaving a title the reader follows", () => {
     // The page as read again: the way out is now the request's withdrawal,
     // and the section below says why.
     await following.click();
-    await expect(
-      header.getByRole("button", { name: /^Stop following/u }),
-    ).toHaveCount(0);
+    await expect(header.getByRole("button", { name: /^Drop/u })).toHaveCount(0);
     await expect(
       header.getByRole("button", { name: /^Cancel request/u }),
     ).toBeVisible();
@@ -491,7 +486,7 @@ test.describe("leaving a title the reader follows", () => {
     const header = page.getByRole("main").locator("header");
     const following = header.getByRole("button", { name: "Following" });
     await following.click();
-    await header.getByRole("button", { name: /^Stop following/u }).click();
+    await header.getByRole("button", { name: /^Drop/u }).click();
     await expect(
       page.getByText(/Media does not know whether that went through/u),
     ).toBeVisible();
@@ -519,7 +514,7 @@ test.describe("leaving a title the reader follows", () => {
     });
     const header = page.getByRole("main").locator("header");
     await header.getByRole("button", { name: "Following" }).click();
-    await header.getByRole("button", { name: /^Stop following/u }).click();
+    await header.getByRole("button", { name: /^Drop/u }).click();
     await expect(page.getByText(/Your request changed/u)).toBeVisible();
     expect(paths).toEqual([
       `/api/v1/request-interests/${requestId(4)}/commands`,

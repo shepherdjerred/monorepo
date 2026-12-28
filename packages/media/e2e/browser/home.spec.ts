@@ -69,8 +69,8 @@ test.describe("a member's Home", () => {
     await expect(shogun).toContainText(/Still watching\? Answer by [A-Z]/u);
     await expect(shogun.getByRole("button")).toHaveText([
       "Keep watching",
-      "I have finished it",
-      "Stop following",
+      "I'm done with this",
+      "Drop",
     ]);
     await expect(shogun.getByRole("link", { name: "Shōgun" })).toHaveAttribute(
       "href",
@@ -336,7 +336,7 @@ test.describe("answered on the page", () => {
     await allowWrites(page);
     // The fixture API refuses every write, as a server that is down would.
     const shogun = item(list(page, "Needs your answer"), "Shōgun");
-    await shogun.getByRole("button", { name: "Stop following" }).click();
+    await shogun.getByRole("button", { name: "Drop" }).click();
     await expect(shogun.getByRole("alert")).toContainText(
       "this change was not saved",
     );

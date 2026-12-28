@@ -135,18 +135,18 @@ test("Mine lists each title once, with every action a request has", async ({
     /Policy needs review|Unmarked|_pending|needs_/u,
   );
 
-  // A series request: follow, finish, stop, hold, cancel.
+  // A series request: one-click finish on temporary rows, plus full manage controls.
   const dark = entry(list, "Dark");
-  await expect(dark.getByRole("button")).toHaveCount(0);
+  await expect(dark.getByRole("button")).toHaveText(["I'm done with this"]);
   await dark.getByText("Manage this request").click();
   for (const name of [
     "Keep watching",
-    "I have finished it",
-    "Stop following",
+    "I'm done with this",
+    "Drop",
     "Keep for 30 days",
     "Cancel request",
   ]) {
-    await expect(dark.getByRole("button", { name })).toBeVisible();
+    await expect(dark.getByRole("button", { name }).first()).toBeVisible();
   }
   // A film request: cancel or hold it.
   const film = entry(list, "Blade Runner");
@@ -163,15 +163,13 @@ test("the owner changes how long a request is kept, and sees other members' requ
   await openAs(page, "owner", "/library/mine");
   await settle(page);
   await expect(
-    page.getByText(
-      "As the library owner you also see what other members asked for.",
-    ),
+    page.getByText(/As owner, this includes requests from other members\./u),
   ).toBeVisible();
   const list = page.getByRole("list", { name: "What you asked for" });
   const dark = entry(list, "Dark");
   await dark.getByText("Manage this request").click();
   await expect(
-    dark.getByRole("button", { name: "Keep for good" }),
+    dark.getByRole("button", { name: "Make permanent" }),
   ).toBeVisible();
 });
 

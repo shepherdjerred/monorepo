@@ -164,14 +164,14 @@ test("the compact list is where the owner changes how long a title is kept", asy
   });
   await expect(kept).toContainText("Kept for good");
   await expect(
-    kept.getByRole("button", { name: "Keep just for now: Dune" }),
+    kept.getByRole("button", { name: "Temporary: Dune" }),
   ).toBeVisible();
   const temporary = rows.filter({
     has: page.getByRole("link", { name: "Alien", exact: true }),
   });
   await expect(temporary).toContainText("Just for now");
   await expect(
-    temporary.getByRole("button", { name: "Keep for good: Alien" }),
+    temporary.getByRole("button", { name: "Permanent: Alien" }),
   ).toBeVisible();
   expect(await violationDetails(page)).toEqual([]);
 
@@ -192,7 +192,7 @@ test("the compact list is where the owner changes how long a title is kept", asy
       },
     });
   });
-  await temporary.getByRole("button", { name: /Keep for good/u }).click();
+  await temporary.getByRole("button", { name: /Permanent/u }).click();
   await expect(temporary.getByRole("alert")).toHaveText(
     "This title changed. Reload it.",
   );

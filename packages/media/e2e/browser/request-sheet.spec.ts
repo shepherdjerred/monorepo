@@ -133,7 +133,7 @@ for (const scheme of SCHEMES) {
       await expect(sheet.getByRole("alert")).toHaveText(
         "Choose how long to keep it.",
       );
-      await sheet.getByRole("radio", { name: /^Keep just for now/u }).check();
+      await sheet.getByRole("radio", { name: /^Temporary/u }).check();
       await expect(sheet.getByRole("alert")).toHaveCount(0);
 
       // Season choice: the whole series, or some of it.
@@ -193,7 +193,9 @@ test("a member's series request is the command the API takes", async ({
   // A member is not asked who it is for or how long to keep it.
   await expect(sheet.getByLabel("Who is it for")).toHaveCount(0);
   await expect(
-    sheet.getByText(/It stays in the library while you follow it/u),
+    sheet.getByText(
+      /Temporary: stays while you are watching it; Media asks before clearing it\./u,
+    ),
   ).toBeVisible();
   await sheet.getByRole("checkbox", { name: "Chinese (Simplified)" }).check();
   await sheet.getByRole("button", { name: "Request" }).click();
@@ -386,7 +388,7 @@ test("the owner's film request uses the unified command, and a retry is the same
   await sheet
     .getByLabel("Who is it for")
     .selectOption({ label: KIDS.displayName });
-  await sheet.getByRole("radio", { name: /^Keep for good/u }).check();
+  await sheet.getByRole("radio", { name: /^Permanent/u }).check();
   const submit = sheet.getByRole("button", { name: "Request" });
   await submit.click();
 

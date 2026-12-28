@@ -93,7 +93,7 @@ test.describe("a film the household has", () => {
       "For good, because your request asks for that",
     );
     await expect(household).toContainText(
-      "Your request keeps this for good, so Stop following is not offered. Only the owner can change how long it is kept.",
+      "Your request keeps this for good, so Drop is not offered. Only the owner can change how long it is kept.",
     );
     // A member has no keeping switch, so nothing explains one.
     await expect(household).not.toContainText("standing choice");
