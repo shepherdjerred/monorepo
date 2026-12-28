@@ -67,7 +67,7 @@ async function readTrains(
   return MergeTrainListSchema.parse(await response.json()).items;
 }
 
-async function readTitles(
+export async function readTitles(
   signal: AbortSignal,
   parseGithub: ParseGithub,
 ): Promise<Metadata | null> {
@@ -93,7 +93,7 @@ function resolveKnownTrainId(
   return trains.some((train) => train.id === trainId) ? trainId : null;
 }
 
-function useBatchOwners(
+export function useBatchOwners(
   scope: string,
   items: readonly MergeStatus[],
   pulls: Pulls,
@@ -222,7 +222,9 @@ function Queue({
         view={view}
         setFilter={setFilter}
         search={search}
-        changeView={changeView}
+        changeView={(value) => {
+          if (value === "board" || value === "list") changeView(value);
+        }}
       />
       {titles.data?.stale === true || titles.isRefetchError ? (
         <Banner severity="warning">

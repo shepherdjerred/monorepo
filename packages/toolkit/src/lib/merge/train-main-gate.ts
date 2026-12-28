@@ -1,6 +1,8 @@
+import type { MergeTrainEvidence } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { MainStatus } from "#lib/ci/main.ts";
 import { failedWorkflows } from "#lib/ci/main/pipeline.ts";
-import { workflowStatus } from "#lib/ci/status.ts";
+import { isFailure, workflowStatus } from "#lib/ci/status.ts";
+import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 
 /**
  * Default-branch post-`verify` publication and release workflows whose
@@ -31,9 +33,47 @@ function isMainPublicationWorkflow(name: string): boolean {
   return MAIN_PUBLICATION_WORKFLOWS.has(name) || name.endsWith("-refresh");
 }
 
+type GateEvidence = NonNullable<MergeTrainEvidence["landingGate"]>;
 export type MainLandingGate =
   | { readonly ready: true }
-  | { readonly ready: false; readonly reason: string };
+  | {
+      readonly ready: false;
+      readonly reason: string;
+      readonly evidence: GateEvidence;
+    };
+
+function workflowTime(seconds: number | undefined) {
+  if (seconds === undefined || seconds <= 0) return;
+  return new Date(seconds * 1000).toISOString();
+}
+
+function blocked(
+  main: MainStatus,
+  blocker: GateEvidence["blocker"],
+  reason: string,
+  workflows: WoodpeckerPipeline["workflows"],
+): MainLandingGate {
+  return {
+    ready: false,
+    reason,
+    evidence: {
+      blocker,
+      headSha: main.headSha,
+      ...(main.latest?.commit === main.headSha && main.url !== null
+        ? { pipelineUrl: main.url }
+        : {}),
+      // Keep the diagnostics inside Hub's 24 KB result limit.
+      workflows: workflows
+        .slice(0, 16)
+        .map(({ name, state, started, finished }) => ({
+          name,
+          state,
+          startedAt: workflowTime(started),
+          finishedAt: workflowTime(finished),
+        })),
+    },
+  };
+}
 
 /**
  * Allow a verified Merge Train to land as soon as `main`'s verification
@@ -45,34 +85,43 @@ export type MainLandingGate =
  */
 export function mainVerificationReady(main: MainStatus): MainLandingGate {
   if (main.state === "green") return { ready: true };
-  if (main.state !== "pending") {
-    return {
-      ready: false,
-      reason: `Main is ${main.state}. Holding Merge Train landing until main recovers.`,
-    };
-  }
   const latest = main.latest;
+  if (main.state !== "pending") {
+    return blocked(
+      main,
+      "main",
+      `Main is ${main.state}. Holding Merge Train landing until main recovers.`,
+      latest?.commit === main.headSha
+        ? latest.workflows.filter((w) => isFailure(w.state))
+        : [],
+    );
+  }
   if (latest === null || latest.commit !== main.headSha) {
-    return {
-      ready: false,
-      reason:
-        "Main verification pipeline has not started for current main head; holding Merge Train landing.",
-    };
+    return blocked(
+      main,
+      "pipeline",
+      "Main verification pipeline has not started for current main head; holding Merge Train landing.",
+      [],
+    );
   }
   if (failedWorkflows(latest)) {
-    return {
-      ready: false,
-      reason: `Main pipeline #${String(latest.number)} has a failed workflow; holding Merge Train landing.`,
-    };
+    return blocked(
+      main,
+      "main",
+      `Main pipeline #${String(latest.number)} has a failed workflow; holding Merge Train landing.`,
+      latest.workflows.filter((w) => isFailure(w.state)),
+    );
   }
   const verify = latest.workflows.find(
     (workflow) => workflow.name === "verify",
   );
   if (verify === undefined || workflowStatus(verify.state) !== "HEALTHY") {
-    return {
-      ready: false,
-      reason: `Main verify workflow is ${verify?.state ?? "pending"} (#${String(latest.number)}); holding Merge Train landing until main tests pass.`,
-    };
+    return blocked(
+      main,
+      "verification",
+      `Main verify workflow is ${verify?.state ?? "pending"} (#${String(latest.number)}); holding Merge Train landing until main tests pass.`,
+      verify === undefined ? [] : [verify],
+    );
   }
   const pendingVerification = latest.workflows.filter(
     (workflow) =>
@@ -84,11 +133,20 @@ export function mainVerificationReady(main: MainStatus): MainLandingGate {
       .map((workflow) => `${workflow.name} (${workflow.state})`)
       .slice(0, 5)
       .join(", ");
-    return {
-      ready: false,
-      reason: `Main verification is still running (${waiting}) on #${String(latest.number)}; holding Merge Train landing until main tests pass.`,
-    };
+    return blocked(
+      main,
+      "verification",
+      `Main verification is still running (${waiting}) on #${String(latest.number)}; holding Merge Train landing until main tests pass.`,
+      pendingVerification,
+    );
   }
+  return publicationGate(main, latest);
+}
+
+function publicationGate(
+  main: MainStatus,
+  latest: WoodpeckerPipeline,
+): MainLandingGate {
   const publicationWorkflows = latest.workflows.filter((workflow) =>
     isMainPublicationWorkflow(workflow.name),
   );
@@ -100,10 +158,12 @@ export function mainVerificationReady(main: MainStatus): MainLandingGate {
         STARTED_PUBLICATION_STATES.has(workflow.state.toLowerCase()),
     );
   if (!publicationStarted) {
-    return {
-      ready: false,
-      reason: `Main verification passed on #${String(latest.number)}; waiting for publication handoff before landing.`,
-    };
+    return blocked(
+      main,
+      "publication",
+      `Main verification passed on #${String(latest.number)}; waiting for publication handoff before landing.`,
+      publicationWorkflows,
+    );
   }
   return { ready: true };
 }

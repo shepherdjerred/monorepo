@@ -4,6 +4,7 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import { woodpeckerPipelineLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import type { ServerModule } from "#server/platform/module";
+import { activityFixture } from "./activity-fixture.ts";
 
 const batch = {
   mode: "single",
@@ -92,10 +93,20 @@ const fixture = MergeListSchema.parse({
 export const mergeFixtureModule: ServerModule = {
   id: "merge",
   register(app) {
-    app.get("/v1", (context) => context.json(fixture));
+    const activity = activityFixture();
+    const queue = MergeListSchema.parse({
+      items: [
+        ...fixture.items,
+        ...activity.batches.items.filter(
+          (item) => !fixture.items.some((existing) => existing.id === item.id),
+        ),
+      ],
+    });
+    app.get("/v1/activity", (context) => context.json(activity));
+    app.get("/v1", (context) => context.json(queue));
     app.get("/v1/trains", (context) => context.json({ items: [] }));
     app.get("/v1/:id/timing", (context) => {
-      const item = fixture.items.find(
+      const item = queue.items.find(
         (entry) => entry.id === context.req.param("id"),
       );
       if (!item) return context.notFound();

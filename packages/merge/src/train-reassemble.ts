@@ -24,6 +24,25 @@ function splitChild(
   };
 }
 
+/** Share the actual isolation decision with the event writer. A child hint is ignored. */
+export function acceptedIsolation(
+  parent: MergeTrainStatus,
+  members: readonly MergeTrainMember[],
+  isolateBatchId?: string,
+): MergeTrainMember | undefined {
+  if (
+    isolateBatchId === undefined ||
+    parent.parentTrainId !== null ||
+    parent.incidentId !== undefined ||
+    members.length < 3
+  )
+    return;
+  const isolated = members.filter((m) => m.batchId === isolateBatchId);
+  return isolated.length === 1 && isolated[0]?.status === "included"
+    ? isolated[0]
+    : undefined;
+}
+
 export function splitForBisect(
   parent: MergeTrainStatus,
   members: readonly MergeTrainMember[],
@@ -36,25 +55,18 @@ export function splitForBisect(
   }
   // Only the root can try a skewed split. Keep halving on subsequent failures
   // so inaccurate hints cannot turn a bisection into one run per batch.
-  if (
-    isolateBatchId !== undefined &&
-    parent.parentTrainId === null &&
-    parent.incidentId === undefined &&
-    members.length >= 3
-  ) {
-    const isolated = members.filter((m) => m.batchId === isolateBatchId);
-    if (isolated.length === 1 && isolated[0]?.status === "included") {
-      return [
-        splitChild(
-          members.filter((m) => m.batchId !== isolateBatchId),
-          `Verifying ${parent.id} without ${isolateBatchId}`,
-        ),
-        splitChild(
-          isolated,
-          `Verifying ${isolateBatchId} separately from ${parent.id}`,
-        ),
-      ];
-    }
+  const isolated = acceptedIsolation(parent, members, isolateBatchId);
+  if (isolated !== undefined) {
+    return [
+      splitChild(
+        members.filter((m) => m.batchId !== isolated.batchId),
+        `Verifying ${parent.id} without ${isolated.batchId}`,
+      ),
+      splitChild(
+        [isolated],
+        `Verifying ${isolated.batchId} separately from ${parent.id}`,
+      ),
+    ];
   }
   const mid = Math.floor(members.length / 2);
   return [

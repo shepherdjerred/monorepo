@@ -18,13 +18,13 @@ import {
 } from "./train-triage.ts";
 import {
   checkoutOomRetry,
-  pipelinePassed,
   restartAge,
   sameRun,
   pipelineCiWindow,
   resolveFailedTrainPipeline,
   workspaceCollisionRetry,
 } from "./train-verify.ts";
+import { successfulTrainVerification } from "./train-verification-result.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
   landEntry,
@@ -276,24 +276,19 @@ export async function verifyTrain(
       ? await restartYoungSibling(work, found.pipeline, io, currentMain)
       : null);
   if (restart !== null) return restart;
-  const { pipeline, url } = found;
+  const { pipeline } = found;
   if (["created", "pending", "running"].includes(pipeline.status)) {
     return handleRunningTrainPipeline(work, found, io, currentMain);
   }
-  if (pipelinePassed(pipeline)) {
-    if (siblingLanded) {
-      await cleanupStaleTrain(work, io);
-      return {
-        kind: "stale-base",
-        newBaseSha: currentMain,
-        reason: `Merge Train CI #${String(pipeline.number)} passed, but another train landed first; re-assembling onto ${currentMain.slice(0, 10)}.`,
-      };
-    }
-    return {
-      kind: "verified",
-      pipelineUrl: url,
-      ci: pipelineCiWindow(pipeline),
-    };
+  const verified = successfulTrainVerification(
+    work,
+    found,
+    currentMain,
+    siblingLanded,
+  );
+  if (verified !== null) {
+    if (verified.kind === "stale-base") await cleanupStaleTrain(work, io);
+    return verified;
   }
   return resolveFailedTrainPipeline(work, found, currentMain, {
     mainStatus: io.mainStatus,
@@ -318,7 +313,12 @@ function checkMainLandingGate(
   }
   if (work.incidentId !== undefined && main.state === "red") return null;
   const gate = mainVerificationReady(main);
-  return gate.ready ? null : { kind: "pending", reason: gate.reason };
+  if (gate.ready) return null;
+  return {
+    kind: "pending",
+    reason: gate.reason,
+    ...(work.evidenceEnabled === true ? { landingGate: gate.evidence } : {}),
+  };
 }
 
 function memberResult(

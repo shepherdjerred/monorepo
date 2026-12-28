@@ -8,6 +8,7 @@ vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
 import {
   agentOwnerWakeupEnabled,
   mergeTrainConfig,
+  hubGraphsEnabled,
   renovateGroupingEnabled,
 } from "#infrastructure/digest-flag";
 
@@ -118,6 +119,7 @@ describe("merge train flag configuration", () => {
 
 describe.each([
   { key: "agentOwnerWakeupEnabled", read: agentOwnerWakeupEnabled },
+  { key: "hubGraphsEnabled", read: hubGraphsEnabled },
   { key: "renovateGroupingEnabled", read: renovateGroupingEnabled },
 ])("$key flag configuration", ({ key: name, read }) => {
   it("defaults enabled via managed inventory on absence", async () => {

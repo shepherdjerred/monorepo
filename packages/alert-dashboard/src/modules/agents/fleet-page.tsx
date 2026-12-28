@@ -18,6 +18,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
+import { useHubGraphsEnabled } from "#client/platform/hub-graphs.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
 
 import {
@@ -33,6 +34,7 @@ import "./agents.css";
 
 const HUB_AGENT_VIEWS = [
   { to: "/agents", label: "Fleet" },
+  { to: "/agents/graph", label: "Graph" },
   { to: "/agents/archive", label: "Discover & Archive" },
   { to: "/browsers", label: "Browsers" },
   { to: "/llm", label: "LLM Console" },
@@ -47,12 +49,15 @@ export function HubAgentsShell({
   readonly tabs?: ReactNode;
   readonly children: ReactNode;
 }): React.JSX.Element {
+  const graphsEnabled = useHubGraphsEnabled();
   return (
     <main className="hub-agents-page">
       <title>{`${title} · Hub`}</title>
       <PageHeading title={title} tabs={tabs} />
       <nav aria-label="Agents views" className="hub-agents-nav">
-        {HUB_AGENT_VIEWS.map((view) => (
+        {HUB_AGENT_VIEWS.filter(
+          (view) => graphsEnabled || view.to !== "/agents/graph",
+        ).map((view) => (
           <Link
             key={view.to}
             to={view.to}

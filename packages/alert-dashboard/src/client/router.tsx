@@ -6,7 +6,7 @@ import { State } from "@shepherdjerred/console-ui";
 import { IncidentsPages } from "@shepherdjerred/incidents/hub-client";
 import { incidentListSearch } from "@shepherdjerred/incidents/hub-search";
 import { experimentsListSearch } from "@shepherdjerred/experiments/browser/search";
-import { MergePage } from "#modules/merge/client.tsx";
+import { MergeRoutePage, mergeSearch } from "#modules/merge/client.tsx";
 import {
   createRootRoute,
   createRoute,
@@ -45,11 +45,13 @@ import {
   AgentDetailPage,
   AgentsArchivePage,
   AgentsFleetPage,
+  AgentsGraphPage,
 } from "#modules/agents/client.tsx";
 import {
   agentDetailSearch,
   agentsArchiveSearch,
   agentsFleetSearch,
+  agentsGraphSearch,
 } from "#modules/agents/api.ts";
 import { createBrowserRoutes } from "#modules/browser/client.tsx";
 import {
@@ -119,6 +121,14 @@ function pageRoute<TPath extends string>(path: TPath, page: ComponentType) {
   return createRoute({ ...route(path), component: routePage(page) });
 }
 
+function rangeRoute<TPath extends string>(path: TPath, page: ComponentType) {
+  return createRoute({
+    ...route(path),
+    validateSearch: rangeSearch,
+    component: routePage(page),
+  });
+}
+
 const homeRoute = createRoute({
   ...route("/"),
   validateSearch: homeSearch,
@@ -151,21 +161,9 @@ const serviceRoute = createRoute({
     );
   },
 });
-const monorepoRoute = createRoute({
-  ...route("/monorepo"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.MonorepoPage),
-});
-const codeReviewRoute = createRoute({
-  ...route("/code-review"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.CodeReviewPage),
-});
-const flowRoute = createRoute({
-  ...route("/flow"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.FlowPage),
-});
+const monorepoRoute = rangeRoute("/monorepo", Page.MonorepoPage);
+const codeReviewRoute = rangeRoute("/code-review", Page.CodeReviewPage);
+const flowRoute = rangeRoute("/flow", Page.FlowPage);
 // Flow lived at /delivery, the name of a different app; its URL still resolves.
 const deliveryRoute = createRoute({
   ...route("/delivery"),
@@ -176,21 +174,9 @@ const renovateRoute = createRoute({
   validateSearch: renovateSearch,
   component: routePage(Page.RenovatePage),
 });
-const productRoute = createRoute({
-  ...route("/product"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.ProductPage),
-});
-const aiRoute = createRoute({
-  ...route("/ai"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.AiPage),
-});
-const maintenanceRoute = createRoute({
-  ...route("/maintenance"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.MaintenancePage),
-});
+const productRoute = rangeRoute("/product", Page.ProductPage);
+const aiRoute = rangeRoute("/ai", Page.AiPage);
+const maintenanceRoute = rangeRoute("/maintenance", Page.MaintenancePage);
 const reviewRoute = createRoute({
   ...route("/review"),
   validateSearch: reviewSearch,
@@ -248,11 +234,7 @@ const historyRoute = createRoute({
   component: routePage(Page.HistoryPage),
 });
 const systemRoute = pageRoute("/system", Page.SystemPage);
-const theStormRoute = createRoute({
-  ...route("/the-storm"),
-  validateSearch: rangeSearch,
-  component: routePage(Page.TheStormPage),
-});
+const theStormRoute = rangeRoute("/the-storm", Page.TheStormPage);
 const promotionRoute = createRoute({
   ...route("/promotion"),
   validateSearch: promotionSearch,
@@ -296,13 +278,22 @@ const incidentRoute = createRoute({
   },
 });
 
-const mergeRoute = pageRoute("/merge", MergePage);
+const mergeRoute = createRoute({
+  ...route("/merge"),
+  validateSearch: mergeSearch,
+  component: routePage(MergeRoutePage),
+});
 
 // Agents.
 const agentsRoute = createRoute({
   ...route("/agents"),
   validateSearch: agentsFleetSearch,
   component: routePage(AgentsFleetPage),
+});
+const agentsGraphRoute = createRoute({
+  ...route("/agents/graph"),
+  validateSearch: agentsGraphSearch,
+  component: routePage(AgentsGraphPage),
 });
 const agentsArchiveRoute = createRoute({
   ...route("/agents/archive"),
@@ -387,6 +378,7 @@ export const routeTree = rootRoute.addChildren([
   incidentRoute,
   mergeRoute,
   agentsRoute,
+  agentsGraphRoute,
   agentsArchiveRoute,
   agentDetailRoute,
   ...browserRoutes,

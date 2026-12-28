@@ -508,16 +508,16 @@
     "packages/merge": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6611,
-        "modules": 26,
-        "transitivePairs": 99,
-        "edgesPerModule": 2.19,
-        "exports": 118,
+        "sourceLines": 9293,
+        "modules": 38,
+        "transitivePairs": 166,
+        "edgesPerModule": 2.37,
+        "exports": 148,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "A single refill before CI must reserve replacements atomically without opening a second train. Coalescing creates a new train and would lose the existing claim and eviction history. Reuse its batch conversion, remove the inline assignment loop from train-store and share that loop between creation and refill. The extra internal exports connect the scheduler and the database transaction. Package entry points stay unchanged. The sixth workspace dependency is already on main from #7356."
+      "reason": "Hub adds a read-only activity projection, queue map, timeline and PR history. The new activity modules share the existing Merge read and inspector code. The public package entry points and dependencies remain the same."
     },
     "packages/monarch": {
       "mode": "growing",
@@ -550,16 +550,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12820,
+        "sourceLines": 12807,
         "modules": 82,
-        "transitivePairs": 142,
-        "edgesPerModule": 0.9,
-        "exports": 837,
-        "entryPoints": 20,
+        "transitivePairs": 144,
+        "edgesPerModule": 0.93,
+        "exports": 842,
+        "entryPoints": 21,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "AI-1720: add single-owner RFC 8785 canonicalJson export in src/encoding/canonical-json.ts (+1 export over pre-existing main drift at 836/836 ceiling) to replace 13 duplicate canonical JSON implementations across delivery, homelab, homelab-cdktn, temporal, alert-dashboard, scripts, and ci."
+      "reason": "The Hub activity response and optional worker evidence use shared schemas across Hub, Temporal and toolkit so they can validate the same payloads."
     },
     "packages/orange": {
       "mode": "growing",

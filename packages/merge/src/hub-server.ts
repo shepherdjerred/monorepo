@@ -30,6 +30,7 @@ import { MergeError } from "./scheduler.ts";
 import { renderMergeMetrics } from "./metrics.ts";
 import { MergeStore } from "./store.ts";
 import { readTiming } from "./timing.ts";
+import { readActivity } from "./activity/activity.ts";
 
 export type MergeServerOptions = {
   databaseUrl: string;
@@ -204,14 +205,23 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
       context.req.query("refill") === "1",
     );
     // Work and results both use strict schemas. Old workers never ask for
-    // hints, and old Hubs never grant them during a rolling upgrade.
-    if (
-      context.req.query("splitHints") === "1" &&
-      claim.work?.kind === "verify"
-    ) {
-      return context.json({ work: { ...claim.work, splitHintsEnabled: true } });
-    }
-    return context.json(claim);
+    // optional fields, and old Hubs never grant them during a rolling upgrade.
+    if (claim.work === null) return context.json(claim);
+    const { work } = claim;
+    return context.json({
+      work: {
+        ...work,
+        ...(context.req.query("splitHints") === "1" && work.kind === "verify"
+          ? { splitHintsEnabled: true }
+          : {}),
+        ...(context.req.query("evidence") === "1" &&
+        (work.kind === "verify" ||
+          work.kind === "land" ||
+          work.kind === "reconcile")
+          ? { evidenceEnabled: true }
+          : {}),
+      },
+    });
   });
   app.post("/internal/v1/train/progress", async (context) =>
     context.json(
@@ -244,6 +254,15 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
       context.req.query("needsAction"),
     );
     return context.json(await store.list(filter === "true"));
+  });
+  app.get("/v1/activity", async (context) => {
+    const actor = await operator(context);
+    if (typeof actor !== "string") return actor;
+    const batch = parse(MergeIdSchema.optional(), context.req.query("batch"));
+    const config = await options.trainConfig?.();
+    return context.json(
+      await readActivity(store.database, config?.maxParallelTrains ?? 1, batch),
+    );
   });
   app.get("/v1/trains", async (context) => {
     const actor = await operator(context);

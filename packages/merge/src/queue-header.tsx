@@ -33,12 +33,13 @@ export function QueueToolbar({
   matching: MergeStatus[];
   filter: Group;
   term: string;
-  view: QueueView;
+  view: QueueView | "map" | "timeline";
   setFilter: (group: Group) => void;
   search: (value: string) => void;
-  changeView: (view: QueueView) => void;
+  changeView: (view: QueueView | "map" | "timeline") => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const visual = view === "map" || view === "timeline";
   useSearchShortcut(field);
   return (
     <div className="mq-toolbar">
@@ -83,23 +84,23 @@ export function QueueToolbar({
         <div className="mq-switch" role="group" aria-label="Queue view">
           <button
             type="button"
-            aria-pressed={view === "board"}
+            aria-pressed={view === "board" || view === "map"}
             onClick={() => {
-              changeView("board");
+              changeView(visual ? "map" : "board");
             }}
           >
             <Columns3 aria-hidden size={14} />
-            Board
+            {visual ? "Map" : "Board"}
           </button>
           <button
             type="button"
-            aria-pressed={view === "list"}
+            aria-pressed={view === "list" || view === "timeline"}
             onClick={() => {
-              changeView("list");
+              changeView(visual ? "timeline" : "list");
             }}
           >
             <Rows3 aria-hidden size={14} />
-            List
+            {visual ? "Timeline" : "List"}
           </button>
         </div>
       </div>

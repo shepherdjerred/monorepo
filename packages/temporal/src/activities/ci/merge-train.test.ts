@@ -185,6 +185,82 @@ test("reconcile with landedAt delegates to main proof observation without spawni
   expect(recorded).toEqual({ id: "MT-1", state: "landed" });
 });
 
+test.each([true, false])(
+  "exact main workflow clocks follow the evidence capability %s",
+  async (enabled) => {
+    const work = trainWork("reconcile", {
+      ...(enabled ? { evidenceEnabled: true } : {}),
+      landedAt: new Date().toISOString(),
+      members: trainWork("reconcile").members.map((member) => ({
+        ...member,
+        status: "landed",
+        landedCommits: [landedSha],
+      })),
+    });
+    const pipeline = {
+      number: 22,
+      event: "push",
+      branch: "main",
+      ref: "refs/heads/main",
+      status: "success",
+      commit: landedSha,
+      message: "batch",
+      author: "merger[bot]",
+      created: 1,
+      started: 2,
+      finished: 6,
+      forge_url: "",
+      workflows: [
+        { pid: 1, name: "verify", state: "success", started: 2, finished: 3 },
+        { pid: 2, name: "images", state: "success", started: 3, finished: 4 },
+        {
+          pid: 3,
+          name: "delivery-publish",
+          state: "success",
+          started: 4,
+          finished: 6,
+        },
+      ],
+    };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ work }))
+      .mockResolvedValueOnce(Response.json([pipeline]))
+      .mockResolvedValueOnce(Response.json(pipeline));
+    const result = await claimAndRunMergeTrainImpl(requestId, resultId, {
+      env,
+      signal,
+      release,
+      request,
+    });
+    expect(result?.outcome).toMatchObject({
+      kind: "merged",
+      mainPipeline: { status: "success" },
+    });
+    expect(request).toHaveBeenCalledTimes(3);
+    if (!enabled) {
+      expect(result?.outcome).not.toHaveProperty("mainWorkflows");
+      return;
+    }
+    expect(result?.outcome).toMatchObject({
+      mainWorkflows: [
+        {
+          name: "verify",
+          state: "success",
+          startedAt: "1970-01-01T00:00:02.000Z",
+          finishedAt: "1970-01-01T00:00:03.000Z",
+        },
+        {
+          name: "delivery-publish",
+          state: "success",
+          startedAt: "1970-01-01T00:00:04.000Z",
+          finishedAt: "1970-01-01T00:00:06.000Z",
+        },
+      ],
+    });
+  },
+);
+
 test("propagates incidentId on claimed MergeTrainWork into execute for verify and land", async () => {
   const { mint, resolveSlug, verifyPolicy } = makeActivityMocks();
   const execute = vi.fn(async () => ({
@@ -275,7 +351,7 @@ test("stores a dispatch in Hub under the land claim's own attempt and revision",
   expect(answers).toEqual([true]);
   expect(posts).toEqual([
     {
-      path: "claim?recordsLanding=1&splitHints=1&refill=1",
+      path: "claim?recordsLanding=1&splitHints=1&refill=1&evidence=1",
       body: { requestId },
     },
     {
@@ -309,7 +385,7 @@ test("starts no dispatch that the adapter budget could cut off", async () => {
   );
   expect(answers).toEqual([false]);
   expect(posts.map((entry) => entry.path)).toEqual([
-    "claim?recordsLanding=1&splitHints=1&refill=1",
+    "claim?recordsLanding=1&splitHints=1&refill=1&evidence=1",
   ]);
 });
 

@@ -3,6 +3,7 @@ import {
   MergeTrainStatusSchema,
   MergeTrainWorkSchema,
   type MergeTrainConfig,
+  type MergeTrainEvidence,
   type MergeTrainOutcome,
   type MergeTrainResult,
   type MergeTrainStatus,
@@ -28,7 +29,7 @@ import {
   propagateTrainOutcome,
   type PersistBatchFn,
 } from "./train-propagate.ts";
-import { withoutBatch } from "./train-reassemble.ts";
+import { acceptedIsolation, withoutBatch } from "./train-reassemble.ts";
 import {
   assignMembers,
   offerRefill,
@@ -91,6 +92,7 @@ async function persistTrain(
     delaySeconds?: number;
     keepAvailableAt?: boolean;
     branchCleaned?: boolean;
+    evidence?: MergeTrainEvidence | undefined;
   },
 ): Promise<MergeTrainStatus> {
   const {
@@ -130,9 +132,10 @@ async function persistTrain(
         status = excluded.status`;
   }
   await sql`
-    INSERT INTO merge_train_events(train_id, revision, attempt, actor, event, snapshot)
+    INSERT INTO merge_train_events(train_id, revision, attempt, actor, event, snapshot, evidence)
     VALUES (${snapshot.id}, ${snapshot.revision}, ${snapshot.attempt},
-      ${actor}, ${event}, ${sql.json(snapshot)})`;
+      ${actor}, ${event}, ${sql.json(snapshot)},
+      ${options.evidence === undefined ? null : sql.json(options.evidence)})`;
   return snapshot;
 }
 
@@ -320,6 +323,27 @@ function trainOutcomeEvent(outcome: MergeTrainOutcome): string {
   return outcome.kind;
 }
 
+function eventEvidence(
+  status: MergeTrainStatus,
+  outcome: MergeTrainOutcome,
+): MergeTrainEvidence | undefined {
+  if (outcome.kind === "pending" && outcome.landingGate !== undefined)
+    return { landingGate: outcome.landingGate };
+  if (outcome.kind === "stale-base" && outcome.stalePass !== undefined)
+    return { stalePass: outcome.stalePass };
+  if (outcome.kind === "merged" && outcome.mainWorkflows !== undefined)
+    return { mainWorkflows: outcome.mainWorkflows };
+  if (outcome.kind === "ci-failed") {
+    const isolated = acceptedIsolation(
+      status,
+      includedTrainMembers(status),
+      outcome.isolateBatchId,
+    );
+    if (isolated !== undefined) return { isolateBatchId: isolated.batchId };
+  }
+  return undefined;
+}
+
 export async function finishTrainWork(
   sql: SQL,
   result: MergeTrainResult,
@@ -344,6 +368,7 @@ export async function finishTrainWork(
     {
       actor: worker,
       event: trainOutcomeEvent(result.outcome),
+      evidence: eventEvidence(status, result.outcome),
       delaySeconds: trainOutcomeBackoff(result.outcome),
       branchCleaned:
         result.outcome.kind === "cleaned" ||

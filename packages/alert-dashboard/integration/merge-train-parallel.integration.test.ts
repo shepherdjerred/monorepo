@@ -1,9 +1,14 @@
+import { MergeActivitySchema } from "@shepherdjerred/ops-model/merge-activity.ts";
 import {
   type MergeTrainWork,
   trainBranchName,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { woodpeckerPipelineLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import { expect, test } from "vitest";
+import {
+  MERGE_BASE_PATH as base,
+  MERGE_OPERATOR_HEADERS as operator,
+} from "./merge-fixture.ts";
 import {
   baseSha,
   commit1,
@@ -15,6 +20,14 @@ import {
 } from "./merge-train-fixture.ts";
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
+
+async function activity(fx: Fixture, batchId: string) {
+  const response = await fx.app.request(`${base}/activity?batch=${batchId}`, {
+    headers: operator,
+  });
+  expect(response.status).toBe(200);
+  return MergeActivitySchema.parse(await response.json());
+}
 
 async function claim(fx: Fixture, id: string, kind: MergeTrainWork["kind"]) {
   const work = await fx.claimTrain();
@@ -117,6 +130,150 @@ test("both halves of a split verify at once when two trains are allowed, and one
 
   const other = await claim(fx, "MT-3", "verify");
   expect(other.siblingLandedTip).toBe(commit1);
+  expect(other).not.toHaveProperty("evidenceEnabled");
+});
+
+test("activity keeps a stale pass with its original attempt and records a landing hold and main proof separately", async () => {
+  await using fx = await setup({ maxParallelTrains: 2 });
+  await queueForTrain(fx, [311, 312]);
+  const path = base + "/activity?batch=MB-1";
+  const denied = await fx.app.request(path);
+  expect(denied.status).toBe(403);
+  const invalid = await fx.app.request(base + "/activity?batch=bad", {
+    headers: operator,
+  });
+  expect(invalid.status).toBe(400);
+  await assembled(fx, await claim(fx, "MT-1", "assemble"));
+  const capable = async (kind: MergeTrainWork["kind"]) => {
+    await fx.expireLease("MT-1");
+    const work = await fx.claimTrain("?recordsLanding=1&evidence=1");
+    if (!work) throw new Error("Missing train work");
+    expect(work).toMatchObject({ kind, evidenceEnabled: true });
+    return work;
+  };
+  const ci = {
+    startedAt: "2026-12-18T01:12:00Z",
+    finishedAt: "2026-12-18T01:18:00Z",
+  };
+  const stalePass = { pipelineUrl: woodpeckerPipelineLink(89).url, ci };
+  const reset = await fx.reportTrain(await capable("verify"), {
+    kind: "stale-base",
+    newBaseSha: commit1,
+    reason: "Another train landed first",
+    stalePass,
+  });
+  expect(reset).not.toHaveProperty("stalePass");
+  expect(reset).not.toHaveProperty("ci");
+  await assembled(fx, await claim(fx, "MT-1", "assemble"));
+  await fx.reportTrain(await capable("verify"), verified);
+  const landingGate = {
+    blocker: "verification" as const,
+    headSha: commit1,
+    pipelineUrl: woodpeckerPipelineLink(90).url,
+    workflows: [{ name: "playwright-e2e", state: "running" }],
+  };
+  await fx.reportTrain(await capable("land"), {
+    kind: "pending",
+    reason: "Waiting for main",
+    landingGate,
+  });
+  const waiting = await activity(fx, "MB-1");
+  expect(waiting.maxParallelTrains).toBe(2);
+  expect(waiting.runs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "checks",
+        attempt: 1,
+        state: "passed",
+        previousBase: true,
+        observed: false,
+        startedAt: ci.startedAt,
+        endedAt: ci.finishedAt,
+        url: stalePass.pipelineUrl,
+      }),
+      expect.objectContaining({
+        kind: "merge",
+        attempt: 2,
+        state: "waiting",
+        blocker: "verification",
+        workflows: ["playwright-e2e"],
+        url: landingGate.pipelineUrl,
+      }),
+    ]),
+  );
+  const land = await capable("land");
+  const memberResults = land.members.map(({ batchId }) => ({
+    batchId,
+    status: "landed" as const,
+    commits: [commit1],
+  }));
+  await fx.reportTrain(land, {
+    kind: "landed",
+    reason: "Landed",
+    memberResults,
+  });
+  const firstReceipt = await activity(fx, "MB-1");
+  await fx.reportTrain(await capable("reconcile"), {
+    kind: "landed",
+    reason: "Waiting for main checks",
+    memberResults,
+    mainPipeline: { ...mainPipeline, status: "pending" },
+  });
+  const checking = await activity(fx, "MB-1");
+  expect(checking.runs.find((run) => run.kind === "main")).toMatchObject({
+    state: "running",
+    url: mainPipeline.url,
+    startedAt: firstReceipt.runs.find((run) => run.kind === "merge")?.endedAt,
+  });
+  const verify = {
+    name: "verify",
+    state: "success",
+    startedAt: "2026-12-18T02:02:00Z",
+    finishedAt: "2026-12-18T02:03:00Z",
+  };
+  const publish = {
+    name: "delivery-publish",
+    state: "success",
+    startedAt: "2026-12-18T02:04:00Z",
+    finishedAt: "2026-12-18T02:05:00Z",
+  };
+  const mainWorkflows = [verify, publish];
+  await fx.reportTrain(await capable("reconcile"), {
+    kind: "merged",
+    memberResults,
+    mainPipeline,
+    mainWorkflows,
+  });
+  const rows =
+    await fx.sql`SELECT evidence FROM merge_train_events WHERE evidence IS NOT NULL ORDER BY revision`;
+  expect([...rows]).toEqual([
+    { evidence: { stalePass } },
+    { evidence: { landingGate } },
+    { evidence: { mainWorkflows } },
+  ]);
+  const done = await activity(fx, "MB-1");
+  const wait = done.runs.find((run) => run.kind === "wait");
+  expect(wait).toMatchObject({
+    state: "passed",
+    observed: true,
+    blocker: "verification",
+    workflows: ["playwright-e2e"],
+    url: landingGate.pipelineUrl,
+  });
+  expect(wait?.endedAt).toBe(
+    done.runs.find((run) => run.kind === "merge")?.startedAt,
+  );
+  for (const [kind, workflow] of [
+    ["main", verify],
+    ["publish", publish],
+  ] as const) {
+    expect(done.runs.find((run) => run.kind === kind)).toMatchObject({
+      state: "passed",
+      observed: false,
+      startedAt: workflow.startedAt,
+      endedAt: workflow.finishedAt,
+    });
+  }
 });
 
 test("a root hint sends the other batches through CI together and verifies the named batch separately", async () => {
@@ -124,12 +281,13 @@ test("a root hint sends the other batches through CI together and verifies the n
   const batches = await queueForTrain(fx, [311, 312, 313, 314]);
   await assembled(fx, await claim(fx, "MT-1", "assemble"));
   await fx.expireLease("MT-1");
-  const work = await fx.claimTrain("?recordsLanding=1&splitHints=1");
+  const work = await fx.claimTrain("?recordsLanding=1&splitHints=1&evidence=1");
   if (!work) throw new Error("Expected root verification");
   expect(work).toMatchObject({
     id: "MT-1",
     kind: "verify",
     splitHintsEnabled: true,
+    evidenceEnabled: true,
   });
   const failed = await fx.reportTrain(work, {
     kind: "ci-failed",
@@ -137,6 +295,11 @@ test("a root hint sends the other batches through CI together and verifies the n
     isolateBatchId: "MB-2",
   });
   expect(failed.state).toBe("bisected");
+  const history = await activity(fx, "MB-2");
+  expect(history.runs.find((run) => run.trainId === "MT-1")).toMatchObject({
+    state: "failed",
+    isolated: "MB-2",
+  });
   for (const batch of batches) {
     expect(await fx.readBatch(batch.id)).toMatchObject({
       state: "queued",
@@ -162,6 +325,10 @@ test("a root hint sends the other batches through CI together and verifies the n
   });
   const left = await claim(fx, "MT-4", "assemble");
   expect(left.members.map((m) => m.batchId)).toEqual(["MB-1"]);
+  const child = await activity(fx, "MB-1");
+  expect(child.runs.find((run) => run.trainId === "MT-2")).not.toHaveProperty(
+    "isolated",
+  );
 });
 
 test.each(["assembling", "verifying"])(

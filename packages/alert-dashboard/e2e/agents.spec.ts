@@ -1,5 +1,46 @@
 import { expect, test } from "@playwright/test";
 
+test("agent graph follows a pull request through the fleet and back to the merge queue", async ({
+  page,
+}) => {
+  await page.goto("/agents");
+  await page
+    .getByRole("navigation", { name: "Agents views" })
+    .getByRole("link", { name: "Graph" })
+    .click();
+  const graph = page.getByRole("region", { name: "Agent graph" });
+  await graph
+    .getByRole("button", { name: /Pull request.*#5201/u })
+    .first()
+    .click();
+  await graph.getByRole("radio", { name: "Focus" }).click();
+  await expect(page).toHaveURL(/mode=focus/u);
+  await expect(
+    graph.getByRole("button", {
+      name: /Child session.*Agents Backend Implementer/u,
+    }),
+  ).toBeVisible();
+  await expect(
+    graph
+      .getByRole("button", { name: /Worktree.*central-agent-registry/u })
+      .first(),
+  ).toBeVisible();
+  await graph.getByRole("button", { name: "Zoom in" }).click();
+  await graph.getByRole("button", { name: "Fit graph" }).click();
+  await graph.getByRole("radio", { name: /Machines/u }).click();
+  const inspector = graph.getByRole("complementary", {
+    name: "Selected connection",
+  });
+  await expect(inspector.getByRole("link", { name: "Links" })).toHaveAttribute(
+    "href",
+    /tab=links/u,
+  );
+  await inspector
+    .getByRole("link", { name: "View #5201 in merge queue" })
+    .click();
+  await expect(page).toHaveURL(/\/merge\?.*pr=5201/u);
+});
+
 test("Hub Agents renders Herdr metadata, priorities, LLM usage, subtree totals, and canonical trace links", async ({
   page,
 }) => {

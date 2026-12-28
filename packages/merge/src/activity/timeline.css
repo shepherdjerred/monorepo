@@ -1,0 +1,298 @@
+@layer ui.app {
+  .mq-time {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .mq-time-tools,
+  .mq-time-tools > span,
+  .mq-time-name,
+  .mq-time-prs,
+  .mq-time-scroll button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mq-time-tools {
+    padding: 7px var(--ui-gutter);
+    flex-wrap: wrap;
+    column-gap: 16px;
+  }
+  .mq-time-tools h2 {
+    margin: 0;
+    font-size: var(--ui-text-lg);
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-time-tools .mq-switch {
+    margin-left: auto;
+  }
+  .mq-time-tools > span,
+  .mq-time p {
+    font-size: var(--ui-text-sm);
+    color: var(--ui-muted);
+  }
+  .mq-time p {
+    margin: 8px var(--ui-gutter);
+  }
+  .mq-time-tools i {
+    width: 18px;
+    height: 10px;
+  }
+  .mq-time-scroll {
+    max-height: 420px;
+    overflow: auto;
+    border-block: var(--mq-separator);
+  }
+  .mq-time-scroll table {
+    width: 100%;
+    min-width: 994px;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--ui-text-sm);
+  }
+  .mq-time-scroll :is(th, td) {
+    text-align: left;
+    padding: 0;
+    background: var(--ui-panel);
+    font-weight: var(--ui-weight-regular);
+    border: 0;
+    vertical-align: middle;
+  }
+  .mq-time-scroll th:first-child {
+    width: 345px;
+    padding-left: var(--ui-gutter);
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .mq-time-scroll th:nth-child(2) {
+    width: 70px;
+  }
+  .mq-time-scroll th:last-child {
+    width: 222px;
+  }
+  .mq-time-scroll thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .mq-time-scroll thead th {
+    background: var(--ui-head);
+    color: var(--ui-muted);
+    font-weight: var(--ui-weight-medium);
+    height: 34px;
+  }
+  .mq-time-scroll tbody :is(th, td) {
+    border-top: 1px solid var(--ui-line-soft);
+  }
+  .mq-time-scroll tbody tr:hover :is(th, td) {
+    background: var(--ui-hover);
+  }
+  .mq-time-scroll tr[data-selected="true"] :is(th, td) {
+    background: var(--ui-sev-ok-soft);
+  }
+  .mq-time-scroll tr[data-selected="true"] th {
+    box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
+  .mq-time-scroll tr[data-focus="true"] .mq-time-bar {
+    box-shadow: 0 0 0 1px var(--ui-accent);
+  }
+  .mq-time-scroll button {
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    min-height: var(--ui-hit);
+    cursor: pointer;
+    padding: 0;
+    scroll-margin-top: 34px;
+    text-align: left;
+  }
+  .mq-time-scroll button:disabled {
+    cursor: default;
+    color: var(--ui-faint);
+  }
+  .mq-time-scroll:focus-visible,
+  .mq-time-scroll button:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -2px;
+  }
+  .mq-time-name > button {
+    flex: none;
+    width: 127px;
+    padding-block: 4px;
+  }
+  .mq-time-name > button span {
+    display: grid;
+    min-width: 0;
+  }
+  .mq-time-name > button span > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mq-time-scroll code,
+  .mq-time-name svg,
+  .mq-time-scroll small {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .mq-time-name b {
+    font-weight: var(--ui-weight-medium);
+  }
+  .mq-time-prs {
+    flex-wrap: wrap;
+    gap: 0 3px;
+  }
+  .mq-time-prs button {
+    padding: 0 3px;
+    color: var(--ui-ink-2);
+  }
+  .mq-time-prs [aria-pressed="true"] {
+    color: var(--ui-accent);
+    font-weight: var(--ui-weight-strong);
+  }
+  .mq-time-prs button:enabled:hover {
+    text-decoration: underline;
+  }
+  .mq-time-axis,
+  .mq-time-scroll .mq-time-track {
+    display: block;
+    position: relative;
+    width: calc(100% - 80px);
+    margin-inline: 40px;
+    height: 36px;
+  }
+  .mq-time-scroll .mq-time-track {
+    background: linear-gradient(to right, var(--ui-line) 1px, transparent 1px) 0
+      0/25% 100%;
+    border-right: var(--mq-separator);
+  }
+  .mq-time-axis span,
+  .mq-time-bar {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .mq-time-axis span {
+    transform: translate(-50%, -50%);
+    font-size: var(--ui-text-xs);
+    white-space: nowrap;
+  }
+  .mq-time [data-state] {
+    --bar: var(--ui-btn-edge);
+    --tint: var(--ui-head);
+    --text: var(--ui-muted);
+  }
+  .mq-time [data-state="passed"] {
+    --bar: var(--ui-sev-ok);
+    --tint: var(--ui-sev-ok-soft);
+    --text: var(--ui-sev-ok-text);
+  }
+  .mq-time [data-state="running"] {
+    --bar: var(--ui-sev-info);
+    --tint: var(--ui-sev-info-soft);
+    --text: var(--ui-sev-info-text);
+  }
+  .mq-time [data-state="failed"] {
+    --bar: var(--ui-sev-error);
+    --tint: var(--ui-sev-error-soft);
+    --text: var(--ui-sev-error-text);
+  }
+  .mq-time-bar,
+  .mq-time-tools i {
+    border-radius: 3px;
+    background: var(--tint);
+    border: 1px solid var(--bar);
+  }
+  .mq-time-bar {
+    color: var(--text);
+    height: 18px;
+    line-height: 16px;
+    min-width: 3px;
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-medium);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .mq-time [data-stale="true"] {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--ui-panel) 0 3px,
+      var(--ui-sev-ok-soft) 3px 6px
+    );
+    border-style: dashed;
+  }
+  .mq-time-bar[data-point="true"] {
+    min-width: 10px;
+    height: 10px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border-radius: 1px;
+    background: var(--bar);
+  }
+  .mq-time-scroll .mq-time-result {
+    width: 100%;
+    color: var(--text);
+    padding-right: var(--ui-gutter);
+    font-weight: var(--ui-weight-medium);
+    flex-wrap: wrap;
+  }
+  .mq-time-result small {
+    margin-left: auto;
+  }
+  @container mq (width < 750px) {
+    .mq-time-scroll table {
+      min-width: 0;
+    }
+    .mq-time-scroll th:first-child {
+      position: static;
+      width: 35%;
+      padding-left: 8px;
+    }
+    .mq-time-scroll :is(th, td):nth-child(2) {
+      display: none;
+    }
+    .mq-time-scroll th:last-child {
+      width: 25%;
+    }
+    .mq-time-name {
+      display: block;
+    }
+    .mq-time-name > button {
+      width: 100%;
+      padding-bottom: 0;
+    }
+    .mq-time-name svg,
+    .mq-time-result svg,
+    .mq-time-axis span:not(:first-child, :last-child) {
+      display: none;
+    }
+    .mq-time-scroll .mq-time-result {
+      display: block;
+      padding: 4px;
+    }
+    .mq-time-result small {
+      display: block;
+    }
+    .mq-time-axis,
+    .mq-time-scroll .mq-time-track {
+      margin-inline: 8px;
+      width: calc(100% - 16px);
+    }
+    .mq-time-axis span {
+      max-width: 48%;
+      overflow: hidden;
+      transform: translateY(-50%);
+    }
+    .mq-time-axis span:last-child:not(:first-child) {
+      transform: translate(-100%, -50%);
+    }
+    .mq-time-bar {
+      font-size: 0;
+    }
+    .mq-time-tools > span {
+      order: 3;
+    }
+  }
+}

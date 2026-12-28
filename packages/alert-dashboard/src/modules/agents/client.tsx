@@ -18,6 +18,14 @@ export const AgentsFleetPage = queryComponent(
   },
 );
 
+export const AgentsGraphPage = queryComponent(
+  "hub-agents:AgentsGraphPage",
+  async () => {
+    const mod = await import("./graph-page.tsx");
+    return { default: mod.AgentsGraphPageView };
+  },
+);
+
 export const AgentsArchivePage = queryComponent(
   "hub-agents:AgentsArchivePage",
   async () => {

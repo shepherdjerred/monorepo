@@ -1,5 +1,6 @@
 import {
   AgentHarnessSchema,
+  AgentKeySchema,
   AgentInitiatorSchema,
   AgentStatusSchema,
   DispatchStatusResponseSchema,
@@ -13,8 +14,11 @@ import {
 } from "@shepherdjerred/agents/contract";
 import type { AppRouter } from "@shepherdjerred/agents/router";
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
+import { MergeActivitySchema } from "@shepherdjerred/ops-model/merge-activity.ts";
 import {
+  MergeIdSchema,
   MergeListSchema,
+  MergePositiveIntSchema,
   type MergeList,
 } from "@shepherdjerred/ops-model/merge.ts";
 import { queryOptions } from "@tanstack/react-query";
@@ -64,6 +68,18 @@ export const agentsFleetSearch = zodSearch({
 });
 
 export type AgentsFleetSearch = ReturnType<typeof agentsFleetSearch>;
+
+export const agentsGraphSearch = zodSearch({
+  mode: searchText.pipe(z.enum(["fleet", "focus", "machines"])),
+  agent: searchText.pipe(AgentKeySchema),
+  pr: searchText
+    .pipe(z.string().regex(/^[1-9]\d*$/u))
+    .transform(Number)
+    .pipe(MergePositiveIntSchema),
+  batch: searchText.pipe(MergeIdSchema),
+  view: searchText.pipe(z.enum(["map", "timeline"])),
+});
+export type AgentsGraphSearch = ReturnType<typeof agentsGraphSearch>;
 
 export const agentsArchiveSearch = zodSearch({
   q: searchText,
@@ -216,6 +232,24 @@ export function hubMergeBatchesQuery() {
     retry: false,
     staleTime: 15_000,
     refetchInterval: 30_000,
+  });
+}
+
+export function graphActivityQuery() {
+  return queryOptions({
+    queryKey: ["hub-agents", "mergeActivity"] as const,
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/api/merge/v1/activity", {
+        ...HUB_READ_REQUEST,
+        signal,
+      });
+      if (isGracefullyUnavailable(response.status)) return null;
+      if (!response.ok) throw new Error("Hub could not load merge activity.");
+      return MergeActivitySchema.parse(await response.json());
+    },
+    retry: false,
+    staleTime: 10_000,
+    refetchInterval: 15_000,
   });
 }
 

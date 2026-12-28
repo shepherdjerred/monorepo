@@ -36,6 +36,12 @@ const DEFINITION = {
     default: managedBooleanDefault("alert-dashboard-ci-jobs-enabled"),
     names: { flag: "alert-dashboard-ci-jobs-enabled" },
   },
+  hubGraphsEnabled: {
+    schema: z.boolean(),
+    sources: ["flag", "default"],
+    default: managedBooleanDefault("alert-dashboard-hub-graphs-enabled"),
+    names: { flag: "alert-dashboard-hub-graphs-enabled" },
+  },
   renovateGroupingEnabled: {
     schema: z.boolean(),
     sources: ["flag", "default"],
@@ -127,6 +133,7 @@ function createResolver() {
         kinds: {
           agentsConsoleHidden: "boolean",
           ciJobsEnabled: "boolean",
+          hubGraphsEnabled: "boolean",
           renovateGroupingEnabled: "boolean",
           alertEmailEnabled: "boolean",
           dailyDigestQuietClear: "boolean",
@@ -173,6 +180,10 @@ export async function hiddenConsoleIds(): Promise<readonly string[]> {
 /** Resolve per request so the dashboard can be disabled without a restart. */
 export function ciDashboardEnabled(): Promise<boolean> {
   return createResolver().value("ciJobsEnabled");
+}
+
+export function hubGraphsEnabled(): Promise<boolean> {
+  return createResolver().value("hubGraphsEnabled");
 }
 
 /** Resolve per request so the grouped Renovate queue can be turned off without a restart. */
