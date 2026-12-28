@@ -502,6 +502,7 @@ test("application rollbacks never render the separately owned control-plane role
       ).toEqual([
         "BUGSINK_DSN",
         "ENVIRONMENT",
+        "HOME",
         "TEMPORAL_ADDRESS",
         "TEMPORAL_METRICS_ADDRESS",
         "TEMPORAL_NAMESPACE",
