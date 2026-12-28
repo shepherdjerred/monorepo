@@ -122,7 +122,8 @@ to the lane's limit, while the request stays the lane's measured tier (tmpfs
 pages included): full verify (`TURBO_VERIFY_TIER`)
 requests 7 CPU / 20Gi with a 36Gi limit. Trusted pushes to the default
 branch normally reuse the train's cache, so they request 5 CPU / 16Gi
-with the same limits. Leaf-scope PR verify
+with the same limits. Nightly extended tests request 4 CPU / 12Gi.
+Nightly coverage retains the full reservation. Leaf-scope PR verify
 (`TURBO_VERIFY_LEAF_TIER`) requests 4 CPU / 10Gi with the same 36Gi limit,
 browser requests 4Gi with a 16Gi limit, and OpenTofu validation requests 2Gi
 with a 16Gi limit. `isLeafVerifyPr` (`src/pipeline/tiers.ts`)
@@ -483,9 +484,10 @@ any forge read, and a malformed request receives HTTP 400. The production
 inventory keeps the flag off until the extension image and the Temporal
 dispatcher run the same revision.
 
-An admitted request emits one `verify-extended` workflow: verify's image,
-tier, caches, remote Turbo cache and Gradle write identity in the trusted
-domain, running `bun run verify:extended` under `run-with-diagnostics.ts`
+An admitted request emits one `verify-extended` workflow. It uses verify's
+image, resource limits, caches and trusted Gradle write identity. Its lower
+CPU and memory requests leave room for train checks while extended suites
+wait for services. It runs `bun run verify:extended` under `run-with-diagnostics.ts`
 with a 90-minute bound, serialized by the `verify-extended` concurrency group,
 and routed to the PR pool at draft priority. It holds no release, publication
 or deployment credential, and `CI_CHANGED_BASE` is empty because the tier runs
