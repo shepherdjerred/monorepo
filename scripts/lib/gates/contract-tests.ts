@@ -25,6 +25,9 @@ export const SELECTOR_TESTS: ReadonlySet<string> = new Set([
   "ci/scripts/selectors/select-image-targets-dockerfiles.test.ts",
 ]);
 
+const FLAGS = "packages/feature-flags";
+const DEPLOYMENTS_TEST = `${FLAGS}/src/deployments.test.ts`;
+
 // These three tests read both the source catalog and Renovate's pin rules.
 const PIN_CONFIG = "scripts/renovate-config.test.ts";
 const PIN_TESTS = new Set([
@@ -93,6 +96,17 @@ const SUITES: readonly Suite[] = [
       "../vitest.config.ts",
       "run",
     ],
+  },
+  {
+    cwd: FLAGS,
+    groups: [
+      {
+        tests: new Set([DEPLOYMENTS_TEST]),
+        affected: (file) =>
+          file === `${FLAGS}/src/deployments.ts` || file === DEPLOYMENTS_TEST,
+      },
+    ],
+    args: ["run", "test"],
   },
   {
     cwd: CDK,
