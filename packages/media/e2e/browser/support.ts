@@ -172,8 +172,12 @@ export function watchForFailures(page: Page, origin: string): string[] {
   return failures;
 }
 
-/** Sign in as the route's persona and wait until the page has settled. */
-export async function open(page: Page, route: RouteCase, origin: string) {
+/** Sign in and wait for the requested route's own heading. */
+export async function navigateToRoute(
+  page: Page,
+  route: RouteCase,
+  origin: string,
+) {
   await page
     .context()
     .addCookies([{ name: PERSONA_COOKIE, value: route.persona, url: origin }]);
@@ -181,6 +185,11 @@ export async function open(page: Page, route: RouteCase, origin: string) {
   await expect(
     page.getByRole("heading", { level: 1, name: route.heading, exact: true }),
   ).toBeVisible();
+}
+
+/** Sign in as the route's persona and wait until the page has settled. */
+export async function open(page: Page, route: RouteCase, origin: string) {
+  await navigateToRoute(page, route, origin);
   // Secondary panels load after the heading; wait for all of them.
   await settle(page);
 }

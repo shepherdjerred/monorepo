@@ -1,13 +1,13 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
+import { openForAudit } from "./audit-route.ts";
 import { KNOWN_VIOLATIONS } from "./axe-baseline.ts";
 import { ROUTES, type RouteCase } from "./routes.ts";
 import {
   accessibilityViolations,
   canvasColor,
   computedForm,
-  open,
   test,
   watchForFailures,
 } from "./support.ts";
@@ -90,7 +90,7 @@ for (const scheme of SCHEMES) {
           throw new Error("The Playwright project has no baseURL");
         }
         const failures = watchForFailures(page, new URL(baseURL).origin);
-        await open(page, route, baseURL);
+        await openForAudit(page, route, baseURL);
 
         // The shared error notice, the error state, and the Manage pages'
         // error callout, by their own marks: `role="alert"` alone also
@@ -113,6 +113,7 @@ for (const scheme of SCHEMES) {
           .map((violation) => violation.detail)
           .join("\n");
         expect(found, detail).toEqual(knownRules(route));
+        expect(failures).toEqual([]);
       });
     }
   });
