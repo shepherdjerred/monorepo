@@ -9,7 +9,7 @@ import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import type { LinkItem, LinkKind } from "#shared/contract.ts";
 import type { Bootstrap } from "./config.ts";
@@ -98,11 +98,11 @@ export function initializeTelemetry(
     sdk = new NodeSDK({
       resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "golink" }),
       spanProcessors: [
-        new BatchSpanProcessor(
-          new OTLPTraceExporter({
+        new BatchSpanProcessor({
+          exporter: new OTLPTraceExporter({
             url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/$/u, "")}/v1/traces`,
           }),
-        ),
+        }),
       ],
       contextManager: new AsyncLocalStorageContextManager(),
     });

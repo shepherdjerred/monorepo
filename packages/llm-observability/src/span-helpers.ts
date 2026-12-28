@@ -1,7 +1,7 @@
 import {
   trace,
   SpanStatusCode,
-  type AttributeValue,
+  type AnyValue,
   type Span,
   type Tracer,
 } from "@opentelemetry/api";
@@ -117,7 +117,7 @@ export function setLlmResponseAttributes(
   span: Span,
   response: LlmResponseAttrs,
 ): void {
-  const attrs: Record<string, AttributeValue> = {};
+  const attrs: Record<string, AnyValue> = {};
   if (response.model !== undefined)
     attrs["gen_ai.response.model"] = response.model;
   if (response.id !== undefined) attrs["gen_ai.response.id"] = response.id;
@@ -158,8 +158,8 @@ function buildBaseAttributes(
   metadata: LlmCallMetadata,
   request: LlmRequestAttrs,
   operation: "chat" | "text_completion",
-): Record<string, AttributeValue> {
-  const attrs: Record<string, AttributeValue> = {
+): Record<string, AnyValue> {
+  const attrs: Record<string, AnyValue> = {
     "gen_ai.system": metadata.system,
     "gen_ai.operation.name": operation,
     "gen_ai.request.model": request.model,

@@ -1,8 +1,8 @@
 import {
   logs as logsAPI,
   SeverityNumber,
-  type LogAttributes,
-} from "@opentelemetry/api-logs";
+  type Attributes,
+} from "@opentelemetry/api";
 import { z } from "zod";
 import { serializeLogErrorFields } from "@shepherdjerred/temporal-observability/log-fields";
 import { getTraceContext } from "#observability/tracing.ts";
@@ -26,8 +26,8 @@ const LogAttrValueSchema = z.union([
   z.array(PrimitiveAttrSchema),
 ]);
 
-function toLogAttributes(meta: Record<string, unknown>): LogAttributes {
-  const out: LogAttributes = {};
+function toLogAttributes(meta: Record<string, unknown>): Attributes {
+  const out: Attributes = {};
   for (const [key, value] of Object.entries(serializeLogErrorFields(meta))) {
     if (value == null) continue;
     const parsed = LogAttrValueSchema.safeParse(value);

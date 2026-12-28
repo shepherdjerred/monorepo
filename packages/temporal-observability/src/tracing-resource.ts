@@ -11,7 +11,7 @@ import type {
   ReadableSpan,
   SpanExporter,
   SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 
 /**
  * Shared between packages/temporal's worker process and Scout backend's own

@@ -22,7 +22,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import {
   BatchSpanProcessor,
   type SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import type { Logger } from "#src/logger.ts";
 
 const DEFAULT_OTLP_ENDPOINT =
@@ -108,7 +108,8 @@ export function initializeTracing(options: InitializeTracingOptions): void {
     url: `${otlpEndpoint}/v1/traces`,
   });
 
-  const batchProcessor = new BatchSpanProcessor(exporter, {
+  const batchProcessor = new BatchSpanProcessor({
+    exporter,
     scheduledDelayMillis: 2000,
     maxExportBatchSize: 512,
     maxQueueSize: 4096,

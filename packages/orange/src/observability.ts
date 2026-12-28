@@ -8,7 +8,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 
 let sdk: NodeSDK | undefined;
@@ -19,7 +19,7 @@ function startOtlpSdk(endpoint: string): NodeSDK {
   });
   const instance = new NodeSDK({
     resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "orange" }),
-    spanProcessors: [new BatchSpanProcessor(exporter)],
+    spanProcessors: [new BatchSpanProcessor({ exporter })],
     contextManager: new AsyncLocalStorageContextManager(),
   });
   instance.start();

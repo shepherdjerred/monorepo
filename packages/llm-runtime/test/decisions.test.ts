@@ -8,7 +8,7 @@ import {
   TraceFlags,
   trace,
   type Attributes,
-  type AttributeValue,
+  type AnyValue,
   type Context,
   type ContextManager,
   type Exception,
@@ -52,7 +52,7 @@ type RecordedSpan = {
   readonly startTime: HrTime;
   readonly endTime: HrTime;
   readonly status: SpanStatus;
-  readonly attributes: Record<string, AttributeValue | undefined>;
+  readonly attributes: Record<string, AnyValue>;
   readonly links: Link[];
   readonly events: RecordedSpanEvent[];
   readonly duration: HrTime;
@@ -125,7 +125,7 @@ class TestSpan implements Span {
   readonly startTime: HrTime = [1_700_000_000, 0];
   endTime: HrTime = [1_700_000_000, 5_000_000];
   status: SpanStatus = { code: SpanStatusCode.UNSET };
-  readonly attributes: Record<string, AttributeValue | undefined> = {};
+  readonly attributes: Record<string, AnyValue> = {};
   readonly links: Link[] = [];
   readonly events: RecordedSpanEvent[] = [];
   readonly duration: HrTime = [0, 5_000_000];
@@ -171,7 +171,7 @@ class TestSpan implements Span {
     return this.sc;
   }
 
-  setAttribute(key: string, value: AttributeValue): this {
+  setAttribute(key: string, value: AnyValue): this {
     this.attributes[key] = value;
     return this;
   }

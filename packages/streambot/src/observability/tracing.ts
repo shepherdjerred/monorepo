@@ -2,6 +2,7 @@ import {
   context,
   diag,
   DiagLogLevel,
+  logs as logsApi,
   SpanStatusCode,
   trace,
   type Attributes,
@@ -10,7 +11,6 @@ import {
   type Span,
   type Tracer,
 } from "@opentelemetry/api";
-import { logs as logsApi } from "@opentelemetry/api-logs";
 import { ExportResultCode, type ExportResult } from "@opentelemetry/core";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -27,7 +27,7 @@ import {
   BatchSpanProcessor,
   type ReadableSpan,
   type SpanExporter,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
@@ -135,19 +135,17 @@ export function initializeTelemetry(config: Config["observability"]): void {
     [ATTR_SERVICE_NAME]: config.telemetry.serviceName,
     [ATTR_SERVICE_VERSION]: "0.0.1",
   });
-  spanProcessor = new BatchSpanProcessor(
-    new ObservedSpanExporter(
+  spanProcessor = new BatchSpanProcessor({
+    exporter: new ObservedSpanExporter(
       new OTLPTraceExporter({
         url: `${config.telemetry.otlpEndpoint}/v1/traces`,
       }),
     ),
-    {
-      scheduledDelayMillis: 2000,
-      maxExportBatchSize: 512,
-      maxQueueSize: 4096,
-      exportTimeoutMillis: 30_000,
-    },
-  );
+    scheduledDelayMillis: 2000,
+    maxExportBatchSize: 512,
+    maxQueueSize: 4096,
+    exportTimeoutMillis: 30_000,
+  });
   logProcessor = new BatchLogRecordProcessor({
     exporter: new ObservedLogExporter(
       new OTLPLogExporter({ url: config.telemetry.lokiOtlpEndpoint }),

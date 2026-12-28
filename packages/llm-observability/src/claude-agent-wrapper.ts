@@ -2,7 +2,7 @@ import {
   context,
   SpanStatusCode,
   trace,
-  type AttributeValue,
+  type AnyValue,
   type Span,
 } from "@opentelemetry/api";
 import type { AgentKey } from "@shepherdjerred/agent-identity/schema";
@@ -208,8 +208,8 @@ function newAccumulator(): Accumulator {
 function buildInitialAttrs(
   metadata: TraceClaudeAgentMetadata,
   resolvedAgentKey: AgentKey | undefined,
-): Record<string, AttributeValue> {
-  const initialAttrs: Record<string, AttributeValue> = {
+): Record<string, AnyValue> {
+  const initialAttrs: Record<string, AnyValue> = {
     ...activeLlmSubjectAttributes(),
     ...(resolvedAgentKey === undefined
       ? {}
@@ -236,8 +236,8 @@ function buildInitialAttrs(
 function buildResponseAttrs(
   metadata: TraceClaudeAgentMetadata,
   acc: Accumulator,
-): Record<string, AttributeValue> {
-  const responseAttrs: Record<string, AttributeValue> = {
+): Record<string, AnyValue> {
+  const responseAttrs: Record<string, AnyValue> = {
     "gen_ai.output.messages": serializeBodyAttribute(acc.assistantMessages),
   };
 
@@ -251,7 +251,7 @@ function buildResponseAttrs(
 }
 
 function applyModelAttrs(
-  attrs: Record<string, AttributeValue>,
+  attrs: Record<string, AnyValue>,
   metadata: TraceClaudeAgentMetadata,
   acc: Accumulator,
 ): void {
@@ -264,7 +264,7 @@ function applyModelAttrs(
 }
 
 function applySessionAttrs(
-  attrs: Record<string, AttributeValue>,
+  attrs: Record<string, AnyValue>,
   acc: Accumulator,
 ): void {
   if (acc.sessionId === undefined) return;
@@ -273,7 +273,7 @@ function applySessionAttrs(
 }
 
 function applyResultUsageAttrs(
-  attrs: Record<string, AttributeValue>,
+  attrs: Record<string, AnyValue>,
   acc: Accumulator,
 ): void {
   if (acc.inputTokens !== undefined) {
@@ -292,7 +292,7 @@ function applyResultUsageAttrs(
 }
 
 function applyResultMetaAttrs(
-  attrs: Record<string, AttributeValue>,
+  attrs: Record<string, AnyValue>,
   acc: Accumulator,
 ): void {
   const finishReason = acc.resultStopReason ?? acc.resultSubtype;

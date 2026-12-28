@@ -5,7 +5,7 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import {
   createTemporalClientTracingInterceptor,
   createTemporalWorkerTracing,
@@ -26,7 +26,7 @@ test("exports one real client, Workflow and Activity call graph", async () => {
   let sdk: NodeSDK | undefined;
   try {
     const exporter = new InMemorySpanExporter();
-    const processor = new SimpleSpanProcessor(exporter);
+    const processor = new SimpleSpanProcessor({ exporter });
     const resource = buildTracingResource(
       "tracing-regression",
       "test",
@@ -155,7 +155,7 @@ test("tracing replays an untraced history without changing UUIDs or exporting re
     const exporter = new InMemorySpanExporter();
     const tracing = createTemporalWorkerTracing({
       exporter: createValidatedWorkflowSpanSink(
-        new SimpleSpanProcessor(exporter),
+        new SimpleSpanProcessor({ exporter }),
         buildTracingResource("replay-test", "test", "platform", {}),
       ),
     });

@@ -4,6 +4,7 @@ import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import {
   diag,
   DiagLogLevel,
+  logs as logsAPI,
   trace,
   SpanStatusCode,
   type Attributes,
@@ -11,8 +12,7 @@ import {
   type Span,
   type Tracer,
 } from "@opentelemetry/api";
-import { logs as logsAPI } from "@opentelemetry/api-logs";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import {
   BatchLogRecordProcessor,
   LoggerProvider,
@@ -90,7 +90,8 @@ export function initializeTracing(
 
   // Explicit BatchSpanProcessor so we have a handle to forceFlush() before
   // shutdown — without it any in-flight batch is lost when the pod stops.
-  batchProcessor = new BatchSpanProcessor(exporter, {
+  batchProcessor = new BatchSpanProcessor({
+    exporter,
     scheduledDelayMillis: 2000,
     maxExportBatchSize: 512,
     maxQueueSize: 4096,

@@ -1,5 +1,11 @@
-import { context, diag, metrics, propagation, trace } from "@opentelemetry/api";
-import { logs as logsAPI } from "@opentelemetry/api-logs";
+import {
+  context,
+  diag,
+  logs as logsAPI,
+  metrics,
+  propagation,
+  trace,
+} from "@opentelemetry/api";
 
 /**
  * Unregister every OpenTelemetry global this repo's initializers install.

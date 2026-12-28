@@ -1,8 +1,12 @@
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { envDetector, resourceFromAttributes } from "@opentelemetry/resources";
+import {
+  resourceAttributesEnvDetector,
+  resourceFromAttributes,
+  serviceNameEnvDetector,
+} from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 
 export const DEFAULT_OTLP_GATEWAY_ENDPOINT =
@@ -99,16 +103,16 @@ export function initServerTracing(options: {
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: serviceName }),
     spanProcessors: [
-      new BatchSpanProcessor(
-        new OTLPTraceExporter({
+      new BatchSpanProcessor({
+        exporter: new OTLPTraceExporter({
           url: `${endpoint.replace(/\/$/u, "")}/v1/traces`,
           timeoutMillis: TRACE_EXPORT_TIMEOUT_MS,
         }),
-      ),
+      }),
     ],
     // The default detectors also record the command line, process owner,
     // executable path and host identity on every export.
-    resourceDetectors: [envDetector],
+    resourceDetectors: [resourceAttributesEnvDetector, serviceNameEnvDetector],
     contextManager: new AsyncLocalStorageContextManager(),
   });
   sdk.start();

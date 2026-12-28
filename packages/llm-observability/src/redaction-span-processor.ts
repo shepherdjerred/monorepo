@@ -1,9 +1,9 @@
-import type { AttributeValue, Context } from "@opentelemetry/api";
+import type { AnyValue, Context } from "@opentelemetry/api";
 import type {
   ReadableSpan,
   Span,
   SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { redactSecrets } from "./redact.ts";
 
 /**
@@ -58,8 +58,8 @@ function hasLlmBodyAttributes(span: ReadableSpan): boolean {
 
 function redactBodyAttributes(
   attributes: ReadableSpan["attributes"],
-): Record<string, AttributeValue> {
-  const result: Record<string, AttributeValue> = {};
+): Record<string, AnyValue> {
+  const result: Record<string, AnyValue> = {};
   for (const [key, value] of Object.entries(attributes)) {
     if (value === undefined) continue;
     if (typeof value === "string" && BODY_ATTR_SET.has(key)) {
@@ -79,7 +79,7 @@ function redactBodyAttributes(
 
 function copySpanWithAttributes(
   span: ReadableSpan,
-  attributes: Record<string, AttributeValue>,
+  attributes: Record<string, AnyValue>,
 ): ReadableSpan {
   const common = {
     name: span.name,
