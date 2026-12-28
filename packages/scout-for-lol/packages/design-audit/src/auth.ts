@@ -20,7 +20,8 @@ export async function visitAuditLogin(
   // Beta may redirect to a different app origin. The seeded local server
   // needs no discovery visit before the browser follows the login redirect.
   let app = new URL(baseUrl);
-  if (!isLoopback(app)) {
+  const seeded = isLoopback(app);
+  if (!seeded) {
     await page.goto(new URL("/app/login", app).toString(), {
       waitUntil: "domcontentloaded",
     });
@@ -35,7 +36,20 @@ export async function visitAuditLogin(
     login.searchParams.set("discordId", discordId);
   }
   login.searchParams.set("returnTo", returnTo);
-  await page.goto(login.toString(), { waitUntil: "domcontentloaded" });
+  // The seeded 302 sets the session cookie. Finish the redirected HTML
+  // response, but don't wait for the neutral SPA's module graph just to
+  // discard it at about:blank. OAuth and real targets still need the DOM.
+  if (seeded && returnTo === "/app/login") {
+    const response = await page.goto(login.toString(), { waitUntil: "commit" });
+    if (response === null || !response.ok()) {
+      throw new Error(
+        `Dev login landing failed: ${response?.status().toString() ?? "no response"}`,
+      );
+    }
+    await response.body();
+  } else {
+    await page.goto(login.toString(), { waitUntil: "domcontentloaded" });
+  }
   return { app, local };
 }
 

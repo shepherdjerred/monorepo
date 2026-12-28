@@ -153,6 +153,11 @@ for (const theme of themes) {
         const accessibility = await new AxeBuilder({ page })
           .exclude("astro-dev-toolbar")
           .exclude(".iPadShowKeyboard")
+          // Keep all rules and diagnostics. Axe can summarize repeated
+          // passing nodes, which the report below never reads.
+          .options({
+            resultTypes: ["violations", "incomplete", "inapplicable"],
+          })
           .analyze();
         expect(
           accessibility.violations.map(
