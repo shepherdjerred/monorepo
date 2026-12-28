@@ -12,6 +12,7 @@ import {
   reportScoutWorkflowWorkerFailure,
 } from "./error-reporting.ts";
 import { parseScoutWorkflowWorkerConfiguration } from "./workflow-worker-config.ts";
+import { scoutPrebuiltWorkflowOptions } from "./workflow-bundle.ts";
 
 const logger = createLogger("scout-workflow-worker");
 
@@ -54,6 +55,12 @@ async function main(): Promise<void> {
     address: config.address,
   });
   try {
+    const prebuilt = await scoutPrebuiltWorkflowOptions(undefined);
+    const workflowCodeOptions = prebuilt ?? {
+      workflowsPath: new URL(
+        import.meta.resolve("@scout-for-lol/temporal/workflows"),
+      ).pathname,
+    };
     const worker = await Worker.create({
       connection,
       namespace: config.namespace,
@@ -62,9 +69,7 @@ async function main(): Promise<void> {
         type: "simple-maximum",
         maximum: 10,
       },
-      workflowsPath: new URL(
-        import.meta.resolve("@scout-for-lol/temporal/workflows"),
-      ).pathname,
+      ...workflowCodeOptions,
       maxConcurrentWorkflowTaskExecutions: 4,
       workerDeploymentOptions: {
         version: {

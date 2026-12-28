@@ -24,6 +24,7 @@
   "scripts": {
     "start": "bun run src/worker.ts",
     "prestart": "bun --no-install run --cwd ../home-assistant build",
+    "build:workflow-bundles": "bun scripts/build-workflow-bundles.ts",
     "typecheck": "bun run scripts/homelab/ensure-ha-schema.ts && bun --no-install run tsrs --noEmit",
     "pretypecheck": "bun --no-install run --cwd ../home-assistant build",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture && bun run check:tracing-safety && bun run check:reliability-safety",

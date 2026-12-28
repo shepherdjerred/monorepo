@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/bun";
 import type { ScoutTemporalQueueClass } from "#src/configuration/runtime-role.ts";
 import { createLogger } from "#src/logger.ts";
 import { scoutActivityWorkerPlans } from "#src/temporal/activity-worker-plan.ts";
+import { scoutPrebuiltWorkflowOptions } from "#src/temporal/workflow-bundle.ts";
 import { createActivityErrorInterceptor } from "@shepherdjerred/temporal-observability/activity-errors";
 import { getTracingRuntime } from "#src/observability/tracing.ts";
 import type {
@@ -343,13 +344,26 @@ export async function createConnectedRuntime(
       ...(tracing === undefined ? {} : { sinks: tracing.sinks }),
     };
     if (queueClasses.has("workflow")) {
+      const prebuilt = await scoutPrebuiltWorkflowOptions(tracing?.sinks);
       workers.push(
-        await Worker.create({
-          ...commonOptions,
-          taskQueue: queues.workflow,
-          workflowsPath: workflowsPath(),
-          maxConcurrentWorkflowTaskExecutions: 4,
-        }),
+        await Worker.create(
+          prebuilt === undefined
+            ? {
+                ...commonOptions,
+                taskQueue: queues.workflow,
+                workflowsPath: workflowsPath(),
+                maxConcurrentWorkflowTaskExecutions: 4,
+              }
+            : {
+                connection: nativeConnection,
+                namespace: options.namespace,
+                shutdownGraceTime: 20_000,
+                shutdownForceTime: 25_000,
+                taskQueue: queues.workflow,
+                ...prebuilt,
+                maxConcurrentWorkflowTaskExecutions: 4,
+              },
+        ),
       );
     }
     // Each work queue is followed by its reserved canary probe queue, so the
