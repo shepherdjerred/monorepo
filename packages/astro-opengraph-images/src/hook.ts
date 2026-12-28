@@ -123,12 +123,7 @@ async function handlePage(input: HandlePageInput) {
   }
 }
 
-async function writeImage(
-  { options, dir, base, logger }: HandlePageInput,
-  htmlFile: string,
-  pageDetails: PageDetails,
-  reactNode: ReactNode,
-) {
+async function drawPng(reactNode: ReactNode, options: IntegrationOptions) {
   const [{ renderAsync }, { default: satori }] = await Promise.all([
     import("@resvg/resvg-js"),
     import("satori"),
@@ -144,9 +139,16 @@ async function writeImage(
     },
   });
 
-  // save the image as a PNG file. The file name is the same as the HTML file, but with a .png extension.
+  return image.asPng();
+}
+
+async function writeImage(
+  { options, dir, base, logger, renderer }: HandlePageInput,
+  htmlFile: string,
+  pageDetails: PageDetails,
+  reactNode: ReactNode,
+) {
   const pngFile = htmlFile.replace(/\.html$/, ".png");
-  await fs.writeFile(pngFile, image.asPng());
 
   // get the relative filesystem path to the PNG file from the output directory. E.g. blog/index.png
   // path.relative() returns the relative path from the first argument to the second argument.
@@ -169,6 +171,13 @@ async function writeImage(
       `The og:image property in ${htmlFile} (${imageUrl}) does not match the generated image (${expectedImageUrl}).`,
     );
   }
+
+  const draw = () => drawPng(reactNode, options);
+  const png =
+    renderer.renderPng === undefined
+      ? await draw()
+      : await renderer.renderPng(pageDetails, draw, options);
+  await fs.writeFile(pngFile, png);
 
   if (options.verbose) {
     logger.info(`Generated ${relativePngFile} for ${htmlFile}.`);

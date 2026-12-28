@@ -3,7 +3,7 @@ import {
   findGeneratedStep,
   readGeneratedSteps,
 } from "../lib/ci/generated-steps.ts";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { access, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,6 +11,7 @@ import {
   computeReleaseInputDigest,
   hashReleaseInputFiles,
   writeScoutReleaseState,
+  withReleaseCards,
   parseScoutPreparationArgs,
 } from "./scout-site-release.ts";
 import { selectScoutAnalyticsSite } from "../lib/scout/scout-analytics-config.ts";
@@ -26,6 +27,25 @@ import { hashSiteArchive } from "../lib/scout/scout-archive.ts";
 
 const DIGEST =
   "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+test("Scout keeps card scratch private to one release and cleans up failed builds", async () => {
+  await withReleaseCards(async (first) => {
+    await writeFile(path.join(first, "card"), "first");
+    let failed = "";
+    await expect(
+      withReleaseCards(async (second) => {
+        failed = second;
+        expect(second).not.toBe(first);
+        await expect(access(path.join(second, "card"))).rejects.toMatchObject({
+          code: "ENOENT",
+        });
+        throw new Error("beta failed");
+      }),
+    ).rejects.toThrow("beta failed");
+    await expect(access(failed)).rejects.toMatchObject({ code: "ENOENT" });
+    await access(path.join(first, "card"));
+  });
+});
 
 test("Scout archive preparation freezes its exact backend and dedicated scratch", () => {
   const input = [

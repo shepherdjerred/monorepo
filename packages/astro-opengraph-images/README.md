@@ -255,6 +255,12 @@ instead of `render`. It receives `title`, optional `description`, `url`,
 page and validates the same required tags and output paths. This avoids
 opening a browser window in jsdom for every page on large sites.
 
+With `renderMetadata`, an optional `renderPng(details, draw, options)`
+callback can return a previously rendered PNG for identical inputs. Invoke
+`await draw()` to render a new image. The integration validates each page's
+metadata and destination before calling the callback. The caller owns the
+identity and lifetime of any saved bytes.
+
 Use `pathFilter` with either renderer to select routes before reading HTML.
 Use `render` when you need a full document or a document-aware `filter`.
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -148,7 +149,7 @@ async function releaseSourceDigest(): Promise<string> {
 async function buildSite(
   flavor: "prod" | "beta",
   state: ScoutReleaseState,
-  dryRun: boolean,
+  cards: string | null,
 ): Promise<void> {
   const sourceCommit = await resolveGitSha();
   if (sourceCommit !== state.sourceCommit) {
@@ -188,15 +189,27 @@ async function buildSite(
     env["PUBLIC_PINTEREST_TAG_ID"] = marketing.pinterestTagId;
     env["PUBLIC_REDDIT_PIXEL_ID"] = marketing.redditPixelId;
   }
-  if (dryRun) {
+  if (cards === null) {
     console.log(`DRYRUN: would build ${flavor} site`);
     return;
   }
   await run(["bun", "--no-install", "run", "scripts/build-bucket.ts"], {
     cwd: `${repoRoot()}/${SITE_PACKAGE_DIR}`,
-    env,
+    env: { ...env, SCOUT_RELEASE_CARD_DIR: cards },
     unsetEnv: flavor === "beta" ? [...MARKETING_ENV_NAMES] : [],
   });
+}
+
+/** One private directory per archive pair, outside both stamped trees. */
+export async function withReleaseCards(
+  build: (directory: string) => Promise<void>,
+) {
+  const directory = await mkdtemp(path.join(tmpdir(), "scout-release-cards-"));
+  try {
+    await build(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 
 function requiredArg(args: string[], name: string): string {
@@ -268,24 +281,26 @@ async function prepareState(args: string[], dryRun: boolean): Promise<void> {
   });
   const releaseDir = `${repoRoot()}/${workDirectory}`;
   if (dryRun) {
-    await buildSite("prod", provisional, true);
-    await buildSite("beta", provisional, true);
+    await buildSite("prod", provisional, null);
+    await buildSite("beta", provisional, null);
     await writeScoutReleaseState(output, provisional);
     return;
   }
   await Bun.$`rm -rf ${releaseDir}`.quiet();
   await Bun.$`mkdir -p ${releaseDir}`.quiet();
-  for (const flavor of ["prod", "beta"] as const) {
-    await buildSite(flavor, provisional, false);
-    await run([
-      "cp",
-      "-R",
-      `${repoRoot()}/${DIST_DIR}`,
-      `${releaseDir}/${flavor}`,
-    ]);
-    const identity = await stampSiteRelease(`${releaseDir}/${flavor}`);
-    console.log(`Stamped ${flavor} site as ${identity}`);
-  }
+  await withReleaseCards(async (cards) => {
+    for (const flavor of ["prod", "beta"] as const) {
+      await buildSite(flavor, provisional, cards);
+      await run([
+        "cp",
+        "-R",
+        `${repoRoot()}/${DIST_DIR}`,
+        `${releaseDir}/${flavor}`,
+      ]);
+      const identity = await stampSiteRelease(`${releaseDir}/${flavor}`);
+      console.log(`Stamped ${flavor} site as ${identity}`);
+    }
+  });
   const state = ScoutReleaseStateSchema.parse({
     ...provisional,
     siteArchiveDigest: await hashSiteArchive(`${releaseDir}/prod`),
