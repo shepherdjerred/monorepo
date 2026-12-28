@@ -244,6 +244,15 @@ const CASES: Case[] = [
     added: "ignore src/**",
   },
   {
+    collector: jscpd,
+    path: ".jscpd-languages.json",
+    base: '{ "ignore": ["gen/**"], "scans": [{ "ignorePattern": ["^import .*$"], "languages": { "go": {}, "swift": {} } }] }',
+    entries: ["ignore gen/**", "ignore-pattern ^import .*$ @ go,swift"],
+    seeded:
+      '{ "scans": [{ "skipComments": true, "languages": { "java": {} } }] }',
+    added: "skip-comments @ java",
+  },
+  {
     collector: knip,
     path: "knip.json",
     base: JSON.stringify({

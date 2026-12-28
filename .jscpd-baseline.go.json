@@ -1,0 +1,248 @@
+{
+  "pairs": {
+    "packages/homelab/images/caddy-s3proxy/plugin/archive_get_object_test.go|packages/homelab/images/caddy-s3proxy/plugin/archive_get_object_test.go": {
+      "clones": 2,
+      "tokens": 160
+    },
+    "packages/homelab/images/velero-plugin/age_stream_test.go|packages/homelab/images/velero-plugin/age_stream_test.go": {
+      "clones": 1,
+      "tokens": 122
+    },
+    "packages/homelab/images/velero-plugin/age_stream_test.go|packages/homelab/images/velero-plugin/stream_test.go": {
+      "clones": 1,
+      "tokens": 99
+    },
+    "packages/homelab/images/velero-plugin/error_reporting_test.go|packages/homelab/images/velero-plugin/error_reporting_test.go": {
+      "clones": 2,
+      "tokens": 235
+    },
+    "packages/homelab/images/velero-plugin/object_store_test.go|packages/homelab/images/velero-plugin/report_snapshot_test.go": {
+      "clones": 2,
+      "tokens": 214
+    },
+    "packages/homelab/images/velero-plugin/stream_test.go|packages/homelab/images/velero-plugin/stream_test.go": {
+      "clones": 1,
+      "tokens": 110
+    },
+    "packages/terraform-provider-apple/internal/ascrunner/cloudkit.go|packages/terraform-provider-apple/internal/ascrunner/cloudkit.go": {
+      "clones": 1,
+      "tokens": 88
+    },
+    "packages/terraform-provider-apple/internal/ascrunner/official_monetization.go|packages/terraform-provider-apple/internal/ascrunner/official_monetization.go": {
+      "clones": 3,
+      "tokens": 236
+    },
+    "packages/terraform-provider-apple/internal/ascrunner/official_store.go|packages/terraform-provider-apple/internal/ascrunner/official_store.go": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/terraform-provider-apple/internal/ascrunner/portal_apps.go|packages/terraform-provider-apple/internal/ascrunner/portal_apps.go": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/terraform-provider-apple/internal/ascrunner/portal_keys.go|packages/terraform-provider-apple/internal/ascrunner/portal_keys.go": {
+      "clones": 1,
+      "tokens": 85
+    },
+    "packages/terraform-provider-apple/internal/ascrunner/portal.go|packages/terraform-provider-apple/internal/ascrunner/runner.go": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/terraform-provider-apple/internal/provider/app_metadata_resource.go|packages/terraform-provider-apple/internal/provider/app_metadata_resource.go": {
+      "clones": 1,
+      "tokens": 89
+    },
+    "packages/terraform-provider-apple/internal/provider/bundle_id_app_groups_resource.go|packages/terraform-provider-apple/internal/provider/bundle_id_app_groups_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/provider/bundle_id_app_groups_resource.go|packages/terraform-provider-apple/internal/provider/bundle_id_icloud_containers_resource.go": {
+      "clones": 2,
+      "tokens": 158
+    },
+    "packages/terraform-provider-apple/internal/provider/bundle_id_capability_resource.go|packages/terraform-provider-apple/internal/provider/portal_bundle_id_capability_resource.go": {
+      "clones": 1,
+      "tokens": 89
+    },
+    "packages/terraform-provider-apple/internal/provider/bundle_id_icloud_containers_resource.go|packages/terraform-provider-apple/internal/provider/bundle_id_icloud_containers_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/provider/cloudkit_schema_resource.go|packages/terraform-provider-apple/internal/provider/cloudkit_schema_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/provider/helpers.go|packages/terraform-provider-apple/internal/providerutil/helpers.go": {
+      "clones": 1,
+      "tokens": 106
+    },
+    "packages/terraform-provider-apple/internal/provider/official_complete_test.go|packages/terraform-provider-apple/internal/provider/portal_complete_test.go": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/terraform-provider-apple/internal/provider/portal_bundle_id_capability_resource.go|packages/terraform-provider-apple/internal/provider/portal_bundle_id_capability_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/provider/portal_complete_test.go|packages/terraform-provider-apple/internal/provider/portal_complete_test.go": {
+      "clones": 1,
+      "tokens": 123
+    },
+    "packages/terraform-provider-apple/internal/provider/portal_test.go|packages/terraform-provider-apple/internal/provider/portal_test.go": {
+      "clones": 2,
+      "tokens": 169
+    },
+    "packages/terraform-provider-apple/internal/provider/portal_test.go|packages/terraform-provider-apple/internal/provider/provider_test.go": {
+      "clones": 1,
+      "tokens": 180
+    },
+    "packages/terraform-provider-apple/internal/provider/portal_test.go|packages/terraform-provider-apple/internal/xcwebhook/client_test.go": {
+      "clones": 2,
+      "tokens": 218
+    },
+    "packages/terraform-provider-apple/internal/provider/xcode_cloud_env_var_resource.go|packages/terraform-provider-apple/internal/provider/xcode_cloud_env_var_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/provider/xcode_cloud_env_var_resource.go|packages/terraform-provider-apple/internal/providerutil/helpers.go": {
+      "clones": 1,
+      "tokens": 85
+    },
+    "packages/terraform-provider-apple/internal/provider/xcode_cloud_settings_resource.go|packages/terraform-provider-apple/internal/provider/xcode_cloud_settings_resource.go": {
+      "clones": 2,
+      "tokens": 161
+    },
+    "packages/terraform-provider-apple/internal/provider/xcode_cloud_workflow_extra_resource.go|packages/terraform-provider-apple/internal/provider/xcode_cloud_workflow_extra_resource.go": {
+      "clones": 1,
+      "tokens": 89
+    },
+    "packages/terraform-provider-apple/internal/resources/access/beta_app_review_detail_resource.go|packages/terraform-provider-apple/internal/resources/access/beta_app_review_detail_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/access/beta_license_agreement_resource.go|packages/terraform-provider-apple/internal/resources/access/beta_license_agreement_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/cloudkit/cloudkit_key_resource.go|packages/terraform-provider-apple/internal/resources/cloudkit/cloudkit_subscription_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/cloudkit/cloudkit_key_resource.go|packages/terraform-provider-apple/internal/resources/cloudkit/cloudkit_token_resource.go": {
+      "clones": 2,
+      "tokens": 193
+    },
+    "packages/terraform-provider-apple/internal/resources/portalapps/app_privacy_resource.go|packages/terraform-provider-apple/internal/resources/portalapps/app_privacy_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/portalapps/app_sandbox_entitlements_resource.go|packages/terraform-provider-apple/internal/resources/portalapps/app_sandbox_entitlements_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/portalkeys/push_key_resource.go|packages/terraform-provider-apple/internal/resources/portalkeys/sign_in_key_resource.go": {
+      "clones": 2,
+      "tokens": 170
+    },
+    "packages/terraform-provider-apple/internal/resources/store/age_rating_declaration_resource.go|packages/terraform-provider-apple/internal/resources/store/age_rating_declaration_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/store/app_availability_resource.go|packages/terraform-provider-apple/internal/resources/store/app_availability_resource.go": {
+      "clones": 1,
+      "tokens": 105
+    },
+    "packages/terraform-provider-apple/internal/resources/store/app_categories_resource.go|packages/terraform-provider-apple/internal/resources/store/app_categories_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/store/app_price_schedule_resource.go|packages/terraform-provider-apple/internal/resources/store/app_price_schedule_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-apple/internal/resources/store/subscription_grace_period_resource.go|packages/terraform-provider-apple/internal/resources/store/subscription_grace_period_resource.go": {
+      "clones": 1,
+      "tokens": 90
+    },
+    "packages/terraform-provider-asuswrt/internal/client/client_test.go|packages/terraform-provider-asuswrt/internal/client/client_test.go": {
+      "clones": 7,
+      "tokens": 624
+    },
+    "packages/terraform-provider-asuswrt/internal/client/client_test.go|packages/terraform-provider-asuswrt/internal/provider/mock_server_test.go": {
+      "clones": 1,
+      "tokens": 86
+    },
+    "packages/terraform-provider-asuswrt/internal/client/packed_test.go|packages/terraform-provider-asuswrt/internal/client/packed_test.go": {
+      "clones": 1,
+      "tokens": 134
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/admin_resource.go|packages/terraform-provider-asuswrt/internal/provider/admin_resource.go": {
+      "clones": 2,
+      "tokens": 179
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/dhcp_static_lease_resource.go|packages/terraform-provider-asuswrt/internal/provider/dhcp_static_lease_resource.go": {
+      "clones": 1,
+      "tokens": 101
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/dhcp_static_lease_resource.go|packages/terraform-provider-asuswrt/internal/provider/nvram_resource.go": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/dhcp_static_lease_resource.go|packages/terraform-provider-asuswrt/internal/provider/port_forward_resource.go": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/dhcp_static_lease_resource.go|packages/terraform-provider-asuswrt/internal/provider/system_resource.go": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/dhcp_static_lease_resource.go|packages/terraform-provider-asuswrt/internal/provider/wireless_network_resource.go": {
+      "clones": 1,
+      "tokens": 80
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/firewall_resource.go|packages/terraform-provider-asuswrt/internal/provider/firewall_resource.go": {
+      "clones": 2,
+      "tokens": 179
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/ipv6_resource.go|packages/terraform-provider-asuswrt/internal/provider/ipv6_resource.go": {
+      "clones": 2,
+      "tokens": 179
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/lan_resource.go|packages/terraform-provider-asuswrt/internal/provider/lan_resource.go": {
+      "clones": 2,
+      "tokens": 179
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/mock_server_test.go|packages/terraform-provider-asuswrt/internal/provider/mock_server_test.go": {
+      "clones": 1,
+      "tokens": 72
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/nvram_resource.go|packages/terraform-provider-asuswrt/internal/provider/nvram_resource.go": {
+      "clones": 1,
+      "tokens": 130
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/port_forward_resource.go|packages/terraform-provider-asuswrt/internal/provider/port_forward_resource.go": {
+      "clones": 2,
+      "tokens": 158
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/system_resource_test.go|packages/terraform-provider-asuswrt/internal/provider/system_resource_test.go": {
+      "clones": 1,
+      "tokens": 71
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/system_resource.go|packages/terraform-provider-asuswrt/internal/provider/system_resource.go": {
+      "clones": 1,
+      "tokens": 100
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/validators.go|packages/terraform-provider-asuswrt/internal/provider/validators.go": {
+      "clones": 1,
+      "tokens": 85
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/wan_resource.go|packages/terraform-provider-asuswrt/internal/provider/wan_resource.go": {
+      "clones": 2,
+      "tokens": 179
+    },
+    "packages/terraform-provider-asuswrt/internal/provider/wireless_network_resource.go|packages/terraform-provider-asuswrt/internal/provider/wireless_network_resource.go": {
+      "clones": 1,
+      "tokens": 104
+    }
+  }
+}

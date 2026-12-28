@@ -1,27 +1,17 @@
-#!/usr/bin/env bun
-
 /**
- * jscpd baseline ratchet — pins existing code duplication per file pair.
+ * The duplication ratchet's rules: one baseline per language, pinned per file
+ * pair.
  *
- * The old gate was a single global threshold (3% duplicated lines), which is
- * fungible: new copy-paste in one package could hide behind deletions in
- * another, and the budget quietly absorbed hundreds of new clones. This
- * check mirrors scripts/tools/quality-ratchet.ts instead: every clone pair is
- * pinned to the SORTED pair of repo-relative file paths in
- * .jscpd-baseline.json. A brand-new pair, or more clones for an existing
- * pair, fails with the offending file:line ranges. Fewer clones than the
- * baseline also fails — run `bun run jscpd --update` to tighten the
- * baseline (or hand-edit drifted pair entries when an edit re-attributes an
- * existing clone across sibling pairs without increasing repo-wide totals).
+ * A single global threshold is fungible: new copy-paste in one package hides
+ * behind deletions in another. Here every clone pair is pinned to the SORTED
+ * pair of repo-relative file paths, so moving lines inside a file changes
+ * nothing. A brand-new pair, more clones for an existing pair, or a larger
+ * clone fails with the offending file:line ranges. Fewer clones than the
+ * baseline also fails, so the headroom cannot be spent later.
  */
 
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { run } from "../lib/run.ts";
-
-export const BASELINE_FILE = ".jscpd-baseline.json";
 
 const LocSchema = z.object({ line: z.number(), column: z.number() });
 const FileRefSchema = z.object({
@@ -42,11 +32,11 @@ const ReportSchema = z.object({ duplicates: z.array(DuplicateSchema) });
  * are jscpd's own size measure, so this ratchets the thing that actually
  * matters — how much duplicated code exists — not just how many fragments.
  */
-export const PairBudgetSchema = z.object({
+const PairBudgetSchema = z.object({
   clones: z.number().int().positive(),
   tokens: z.number().int().nonnegative(),
 });
-export type PairBudget = z.infer<typeof PairBudgetSchema>;
+type PairBudget = z.infer<typeof PairBudgetSchema>;
 
 export const BaselineSchema = z.object({
   pairs: z.record(z.string(), PairBudgetSchema),
@@ -62,12 +52,12 @@ export type Clone = {
   secondRange: string;
 };
 
-export type DuplicationTotals = {
+type DuplicationTotals = {
   clones: number;
   tokens: number;
 };
 
-export type BaselineEvaluation = {
+type BaselineEvaluation = {
   failures: string[];
   baselineTotals: DuplicationTotals;
   currentTotals: DuplicationTotals;
@@ -120,7 +110,7 @@ export function countByPair(clones: Clone[]): Map<string, PairBudget> {
 }
 
 /** Sum repository-wide clone and token totals across a pair budget map. */
-export function sumBudgets(budgets: Iterable<PairBudget>): DuplicationTotals {
+function sumBudgets(budgets: Iterable<PairBudget>): DuplicationTotals {
   let clones = 0;
   let tokens = 0;
   for (const budget of budgets) {
@@ -217,10 +207,11 @@ function formatDecreasedPairFailures(
   current: Map<string, PairBudget>,
   baseline: Baseline,
   likelyReattribution: boolean,
+  baselineFile: string,
 ): string[] {
   const failures: string[] = [];
   const action = likelyReattribution
-    ? `update the drifted pair's \`clones\` and \`tokens\` entries in ${BASELINE_FILE}`
+    ? `update the drifted pair's \`clones\` and \`tokens\` entries in ${baselineFile}`
     : "run `bun run jscpd --update` to tighten the baseline";
 
   for (const [pair, allowed] of Object.entries(baseline.pairs)) {
@@ -242,12 +233,13 @@ function formatDecreasedPairFailures(
 }
 
 /**
- * Evaluate the current scan against the baseline, computing repository-wide
+ * Evaluate the current scan against the baseline, computing language-wide
  * clone/token deltas and detecting zero-net clone re-attribution across pairs.
  */
 export function evaluateBaseline(
   clones: Clone[],
   baseline: Baseline,
+  baselineFile: string,
 ): BaselineEvaluation {
   const current = countByPair(clones);
   const baselineTotals = sumBudgets(Object.values(baseline.pairs));
@@ -265,6 +257,7 @@ export function evaluateBaseline(
     current,
     baseline,
     likelyReattribution,
+    baselineFile,
   );
   const failures = [...increasedFailures, ...decreasedFailures];
 
@@ -276,11 +269,11 @@ export function evaluateBaseline(
       currentTotals.tokens - baselineTotals.tokens,
     );
     failures.push(
-      `Repository totals: ${String(currentTotals.clones)} clones (${cloneDelta} vs baseline ${String(baselineTotals.clones)}), ${String(currentTotals.tokens)} tokens (${tokenDelta} vs baseline ${String(baselineTotals.tokens)}).`,
+      `Language totals: ${String(currentTotals.clones)} clones (${cloneDelta} vs baseline ${String(baselineTotals.clones)}), ${String(currentTotals.tokens)} tokens (${tokenDelta} vs baseline ${String(baselineTotals.tokens)}).`,
     );
     if (likelyReattribution) {
       failures.push(
-        `Likely clone re-attribution (paired increases and decreases with no net duplication increase): update the drifted pair entries (\`clones\` and \`tokens\` together) in ${BASELINE_FILE} rather than extracting unrelated files or regenerating the entire baseline.`,
+        `Likely clone re-attribution (paired increases and decreases with no net duplication increase): update the drifted pair entries (\`clones\` and \`tokens\` together) in ${baselineFile} rather than extracting unrelated files or regenerating the entire baseline.`,
       );
     }
   }
@@ -296,83 +289,22 @@ export function evaluateBaseline(
 }
 
 /**
- * Compare the current scan to the baseline. Mirrors quality-ratchet.ts: new
- * pairs, more clones, or more duplicated tokens fail with locations;
- * decreases fail with an instruction to tighten (or hand-edit drifted pair
- * entries when a clone was re-attributed without increasing repo-wide totals).
+ * The baseline `--update` may write, or the reasons it may not. An update only
+ * tightens: a pair that is new or grew is refused unless `allowNewClones` says
+ * the added duplication is deliberate.
  */
-export function compareToBaseline(
+export function planUpdate(
   clones: Clone[],
   baseline: Baseline,
-): string[] {
-  return evaluateBaseline(clones, baseline).failures;
-}
-
-async function scan(repoRoot: string): Promise<Clone[]> {
-  const outputDir = await mkdtemp(path.join(tmpdir(), "jscpd-check-"));
-  try {
-    await run(
-      [
-        "bunx",
-        "--no-install",
-        "jscpd",
-        "--reporters",
-        "json",
-        "--absolute",
-        "--output",
-        outputDir,
-      ],
-      { cwd: repoRoot },
-    );
-    const reportText = await readFile(
-      path.join(outputDir, "jscpd-report.json"),
-      "utf8",
-    );
-    const parsed: unknown = JSON.parse(reportText);
-    return parseReport(parsed, repoRoot);
-  } finally {
-    await rm(outputDir, { recursive: true, force: true });
-  }
-}
-
-async function main(): Promise<void> {
-  const repoRoot = path.join(import.meta.dirname, "..", "..");
-  const update = process.argv.slice(2).includes("--update");
-  const clones = await scan(repoRoot);
-
-  const baselinePath = path.join(repoRoot, BASELINE_FILE);
-  if (update) {
-    const baseline = buildBaseline(clones);
-    await Bun.write(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
-    console.log(
-      `${BASELINE_FILE} updated: ${String(Object.keys(baseline.pairs).length)} pairs, ${String(clones.length)} clones`,
-    );
-    return;
-  }
-
-  const baselineText = await readFile(baselinePath, "utf8");
-  const baseline = BaselineSchema.parse(JSON.parse(baselineText));
-  const evaluation = evaluateBaseline(clones, baseline);
-
-  console.log(
-    `jscpd baseline: ${String(clones.length)} clones across ${String(countByPair(clones).size)} file pairs (${String(Object.keys(baseline.pairs).length)} allowed pairs)`,
+  allowNewClones: boolean,
+): { baseline: Baseline; refusals: string[] } {
+  const { failures } = collectIncreasedPairFailures(
+    clones,
+    countByPair(clones),
+    baseline,
   );
-
-  if (evaluation.failures.length > 0) {
-    for (const line of evaluation.failures) {
-      console.error(line);
-    }
-    console.error(
-      evaluation.likelyReattribution
-        ? `\njscpd baseline ratchet failed due to likely clone re-attribution (no net duplication added).\nUpdate only the drifted pair entries (\`clones\` and \`tokens\` together) in ${BASELINE_FILE} rather than extracting unrelated files or running \`bun run jscpd --update\`.`
-        : "\njscpd baseline ratchet failed. Deduplicate the new clones, or — only\nfor deliberate, reviewed duplication — run `bun run jscpd --update`.",
-    );
-    process.exit(1);
-  }
-
-  console.log("jscpd baseline ratchet passed");
-}
-
-if (import.meta.main) {
-  await main();
+  return {
+    baseline: buildBaseline(clones),
+    refusals: allowNewClones ? [] : failures,
+  };
 }

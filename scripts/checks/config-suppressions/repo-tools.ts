@@ -62,17 +62,33 @@ export const oxfmt: Collector = {
     ),
 };
 
-/** jscpd: ignored globs. */
+/**
+ * jscpd: ignored globs and, for each scan in `.jscpd-languages.json`, the code
+ * patterns and comments its languages ignore.
+ */
 export const jscpd: Collector = {
   family: "jscpd",
-  pathspecs: ["*.jscpd.json"],
-  file: /(?:^|\/)\.jscpd\.json$/u,
-  entries: (_path, text) =>
-    plain(
-      strings(field(Bun.JSONC.parse(text), "ignore")).map(
-        (glob) => `ignore ${glob}`,
-      ),
-    ),
+  pathspecs: ["*.jscpd.json", "*.jscpd-languages.json"],
+  file: /(?:^|\/)\.jscpd(?:-languages)?\.json$/u,
+  entries: (_path, text) => {
+    const config: unknown = Bun.JSONC.parse(text);
+    return plain([
+      ...strings(field(config, "ignore")).map((glob) => `ignore ${glob}`),
+      ...list(field(config, "scans")).flatMap((scan) => {
+        const languages = fields(field(scan, "languages"))
+          .map(([language]) => language)
+          .join(",");
+        return [
+          ...strings(field(scan, "ignorePattern")).map(
+            (pattern) => `ignore-pattern ${pattern} @ ${languages}`,
+          ),
+          ...(field(scan, "skipComments") === true
+            ? [`skip-comments @ ${languages}`]
+            : []),
+        ];
+      }),
+    ]);
+  },
 };
 
 function knipScopeEntries(scope: string, config: unknown): string[] {
