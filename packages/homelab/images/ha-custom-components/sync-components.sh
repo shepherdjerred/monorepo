@@ -15,7 +15,7 @@ for src in /components/custom_components/*/; do
     echo "${slug} already up to date (${expected})"
   else
     rm -rf "${target}"
-    cp -r "${src}" "${target}"
+    cp -R "${src}" "${target}"
     echo "installed custom_components/${slug} (${expected})"
   fi
 done
@@ -39,7 +39,7 @@ for src in /components/www/community/*/; do
     echo "${slug} already up to date (${expected})"
   else
     rm -rf "${target}"
-    cp -r "${src}" "${target}"
+    cp -R "${src}" "${target}"
     echo "installed www/community/${slug} (${expected})"
   fi
 done

@@ -58,7 +58,7 @@ for ((i = 0; i < count; i++)); do
 
     marker="$(compute_marker "${version}" "${sha256}" "${patch_paths[@]}")"
     target="${OUT_DIR}/custom_components/${slug}"
-    cp -r "${stage}/custom_components/${slug}" "${target}"
+    cp -R "${stage}/custom_components/${slug}" "${target}"
     printf '%s\n' "${marker}" >"${target}/.installed_version"
   elif [[ "${kind}" == "www_community" ]]; then
     marker="$(compute_marker "${version}" "${sha256}")"

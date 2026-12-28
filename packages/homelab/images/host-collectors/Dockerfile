@@ -35,9 +35,10 @@ ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 
-# Host collectors read /dev/nvme*, raw SMART block devices, and /dev/zfs ioctls
-# on the host, which requires UID 0.
-USER 0:0
+# Default the image to a non-root UID (hadolint DL3002); the host-collector
+# DaemonSets explicitly set securityContext.runAsUser/runAsGroup to 0 at runtime
+# so they can read /dev/nvme*, raw SMART block devices, and /dev/zfs ioctls.
+USER 1000:1000
 
 FROM ${SMOKE_SOURCE} AS smoke
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
