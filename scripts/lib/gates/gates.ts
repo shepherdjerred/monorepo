@@ -74,11 +74,49 @@ async function touchesShellFiles(
   return false;
 }
 
+async function browserNotes(
+  tree: string,
+  base: string,
+  files: string[],
+  browserOwners: { directory: string }[],
+): Promise<string[]> {
+  if (browserOwners.length > 2) return [];
+  const notes: string[] = [];
+  for (const { directory } of browserOwners) {
+    const paths = files.filter(
+      (p) =>
+        p.startsWith(directory + "/src/") &&
+        /^[\w./-]+\.tsx?$/u.test(p) &&
+        !/\.(?:spec|test|d)\.tsx?$/u.test(p),
+    );
+    if (paths.length === 0 || paths.length > 64) continue;
+    try {
+      const { changedActionTests } = await import("./action-tests.ts");
+      const matches = await changedActionTests(tree, {
+        base,
+        paths,
+        directory,
+      });
+      if (matches.length > 0) {
+        notes.push(
+          `gates: ${String(matches.length)} Playwright ${matches.length === 1 ? "test uses" : "tests use"} text removed from edited sources. Review these actions before landing (advisory only).\n  ${matches.slice(0, 10).join("\n  ")}`,
+        );
+      }
+    } catch {
+      notes.push(
+        "gates: could not inspect browser actions. Check affected Playwright tests before landing.",
+      );
+    }
+  }
+
+  return notes;
+}
+
 async function changedTasks(
   tree: string,
   base: string,
   platform: NodeJS.Platform,
-): Promise<string[]> {
+): Promise<{ tasks: string[]; advisories: string[] }> {
   const changed = await gitText(tree, [
     "diff",
     "--name-only",
@@ -89,6 +127,10 @@ async function changedTasks(
   ]);
   const workspaces = await loadWorkspaces(tree);
   const files = changed.split("\0").filter((file) => file !== "");
+  const browserOwners = ownersForStagedPaths(files, workspaces).filter(
+    ({ scripts }) => scripts.has("test:e2e"),
+  );
+  const advisories = await browserNotes(tree, base, files, browserOwners);
   // Split workspaces have a Turbo-only lint task. Select the TypeScript
   // script directly so a tools change does not launch the JVM build.
   const eligible = workspaces.filter(
@@ -120,7 +162,7 @@ async function changedTasks(
   ) {
     tasks.push(READER_CHECK);
   }
-  return tasks;
+  return { tasks, advisories };
 }
 
 /**
@@ -166,11 +208,17 @@ async function judge(options: GatesOptions): Promise<number> {
     subject.commit,
   );
   await options.install(tree);
+  const { tasks: changed, advisories } = await changedTasks(
+    tree,
+    subject.base,
+    options.platform,
+  );
   const tasks = [
     ...[...ROOT_GATES.keys()].map((task) => `//#${task}`),
-    ...(await changedTasks(tree, subject.base, options.platform)),
+    ...changed,
   ];
   const failed = await options.runTasks(tree, subject.base, tasks);
+  for (const note of advisories) log(note);
   if (failed.length === 0) {
     log(`gates: ${String(tasks.length)} passed`);
     return 0;
