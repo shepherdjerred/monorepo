@@ -12,14 +12,13 @@ import { isProcessAliveByKillZero } from "#lib/tend/process-probe.ts";
 import type { createBaseIo } from "./merge.ts";
 import { readSpiceBranches } from "./spice-state.ts";
 
-/**
- * Runs the gates on one branch and returns their exit code, or null when
- * `current`, asked just before they start, says the push would be refused.
- */
+type SubmitMember = { branch: string; base: string; pr: number | undefined };
+
+/** Recheck the bases under the lock. A null result refuses the push. */
 export type GatesRunner = (
   root: string,
   branch: string,
-  current: () => Promise<boolean>,
+  current: () => Promise<readonly SubmitMember[] | null>,
 ) => Promise<number | null>;
 
 /** The parts of a parsed submit that decide what git-spice will refuse. */
@@ -121,16 +120,28 @@ const runRepositoryGates: GatesRunner = async (root, branch, current) =>
       "toolkit",
       "push-gates",
     ),
-    async () =>
-      (await current())
-        ? Bun.spawn(["bun", "run", "gates", "--", "--ref", branch], {
-            cwd: root,
-            stdin: "ignore",
-            stdout: "inherit",
-            stderr: "inherit",
-            windowsHide: true,
-          })
-        : null,
+    async () => {
+      const members = await current();
+      if (members === null) return null;
+      const args =
+        members.length === 0
+          ? ["gates", "--", "--ref", branch]
+          : [
+              "gates:submit",
+              "--",
+              "--ref",
+              `refs/heads/${branch}`,
+              "--members",
+              JSON.stringify(members),
+            ];
+      return Bun.spawn(["bun", "run", ...args], {
+        cwd: root,
+        stdin: "ignore",
+        stdout: "inherit",
+        stderr: "inherit",
+        windowsHide: true,
+      });
+    },
     (line) => {
       console.error(line);
     },
@@ -178,14 +189,24 @@ async function checkBases(
   io: ReturnType<typeof createBaseIo>,
   submit: Submit,
   targets: readonly string[],
-): Promise<boolean> {
-  if (submit.fullArgs.includes("--force")) return true;
+  includeMembers: boolean,
+): Promise<SubmitMember[] | null> {
+  const force = submit.fullArgs.includes("--force");
+  const members: SubmitMember[] = [];
   const branches = await readSpiceBranches(submit.repoCwd, io.env);
   for (const branch of targets) {
     const { baseName, prNumber } = branches.get(branch) ?? {};
-    if (baseName === undefined) continue;
     // git-spice skips these instead of pushing them.
     if (prNumber === undefined && submit.updateOnly) continue;
+    if (baseName === undefined && !includeMembers) continue;
+    if (baseName === undefined) {
+      io.writeStderr(
+        `ERROR toolkit: cannot determine the git-spice base of ${branch}; nothing was pushed.`,
+      );
+      return null;
+    }
+    members.push({ branch, base: baseName, pr: prNumber });
+    if (force) continue;
     const refs = [`refs/heads/${baseName}`, `refs/heads/${branch}`];
     const args = ["merge-base", "--is-ancestor", ...refs];
     const { exitCode } = await io.runGit(args, submit.repoCwd);
@@ -194,9 +215,9 @@ async function checkBases(
     io.writeStderr(
       `ERROR toolkit: ${branch} needs to be restacked onto ${baseName}; no gates were run and nothing was pushed. Run: toolkit git-spice branch restack --branch=${branch}`,
     );
-    return false;
+    return null;
   }
-  return true;
+  return includeMembers ? members : [];
 }
 
 /** 0 when the push may go ahead. */
@@ -214,10 +235,14 @@ export async function runPushGates(
   if (!(await manifest.exists())) return 0;
   const { scripts } = ManifestSchema.parse(await manifest.json());
   if (scripts?.["gates"] === undefined) return 0;
-  const current = async () => checkBases(io, submit, targets);
-  if (!(await current())) return 1;
-  for (const branch of await tips(io, cwd, targets)) {
-    const code = await run(root, branch, current);
+  if ((await checkBases(io, submit, targets, false)) === null) return 1;
+  // The first tip checks every submitted member, including shared ancestors.
+  const branches = await tips(io, cwd, targets);
+  for (const [index, branch] of branches.entries()) {
+    const include = index === 0 && scripts["gates:submit"] !== undefined;
+    const code = await run(root, branch, () =>
+      checkBases(io, submit, targets, include),
+    );
     if (code === null) return 1;
     if (code !== 0) {
       io.writeStderr(

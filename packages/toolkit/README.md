@@ -1416,6 +1416,11 @@ In a repository whose `package.json` has a `gates` script, `git-spice` submit
 commands run `bun run gates -- --ref <branch>` on each branch tip in scope
 before anything is pushed, and push nothing when it fails. Dry runs skip it.
 
+If the repository also defines `gates:submit`, the first tip runs that entry
+point with the selected branches and their git-spice bases. In this repository,
+`check-large-change` then measures each submitted PR separately before the
+usual tip checks. Submitting a child alone uses its parent as the base.
+
 Submits on one machine run their gates one at a time; the others print that they
 are waiting. A crashed submit does not hold up the rest, and gates that outlive a
 killed submit are waited for, for up to 30 minutes. A direct `bun run gates` does

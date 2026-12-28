@@ -90,6 +90,71 @@ async function gates(
   return { code, seen };
 }
 
+describe("git-spice member sizes", () => {
+  const parent = { branch: "feature", base: "main", pr: 11 };
+  const child = { branch: "upper", base: "feature", pr: 12 };
+  async function stack(lower: number, upper: number) {
+    await put("packages/a/lower.ts", "export {};\n".repeat(lower));
+    await commit("lower");
+    await repo.git(["switch", "--quiet", "-c", child.branch]);
+    await put("packages/a/upper.ts", "export {};\n".repeat(upper));
+    await commit("upper");
+    await repo.git(["switch", "--quiet", "main"]);
+  }
+
+  const run = (members: (typeof parent)[]) =>
+    gates(
+      () => [],
+      ["--ref", "refs/heads/upper", "--members", JSON.stringify(members)],
+    );
+
+  test.each([10, 3001])(
+    "a merge conflict still checks the member's own %i added lines",
+    async (lines) => {
+      await stack(10, lines);
+      await put("packages/a/upper.ts", "export const main = 1;\n");
+      await commit("main advances");
+      await repo.git(["push", "--quiet", "origin", "main"]);
+
+      const { code, seen } = await run([parent, child]);
+      expect(code).toBe(lines > 3000 ? 1 : 0);
+      expect(seen).toHaveLength(lines > 3000 ? 0 : 1);
+    },
+  );
+
+  test("checks two small members separately with one graph on the combined tip", async () => {
+    await stack(2000, 2000);
+    const { code, seen } = await run([parent, child]);
+    expect(code).toBe(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.files).toEqual(["lower.ts", "upper.ts"]);
+  });
+
+  test("an oversized child blocks before the tip graph runs", async () => {
+    await stack(10, 3001);
+    expect(await run([child])).toEqual({ code: 1, seen: [] });
+  });
+
+  test("checks an unsubmitted parent only as the base, and catches it on stack submit", async () => {
+    await stack(3001, 10);
+    const single = await run([child]);
+    expect(single.code).toBe(0);
+    const log = vi.spyOn(console, "log");
+    try {
+      const result = await run([parent, child]);
+      expect(result).toEqual({ code: 1, seen: [] });
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("PR #11 (feature): 3001 added source lines"),
+      );
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("PR #12 (upper): 10 added source lines"),
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
 describe("browser action advisory", () => {
   const spec = "packages/a/e2e/reader.spec.ts";
   const source = "packages/a/src/copy.ts";
