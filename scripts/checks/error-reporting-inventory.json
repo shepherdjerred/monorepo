@@ -403,8 +403,9 @@
         "source": "packages/glitter-boys-launcher/crates/launcher-service/src/main.rs"
       },
       "service-failures": {
-        "kind": "unverified",
-        "reason": "Launcher service uses a scrubbed Sentry reporter; deployed behavior remains unverified."
+        "kind": "project",
+        "project": "glitter-boys-launcher",
+        "source": "packages/glitter-boys-launcher/crates/launcher-service/src/main.rs"
       },
       "forwarding-live": {
         "kind": "unverified",
@@ -524,8 +525,8 @@
         "source": "packages/woodpecker-config-extension/src/index.ts"
       },
       "pipeline-helper-images": {
-        "kind": "unverified",
-        "reason": "First-party pipeline helper images have not been audited for reporting."
+        "kind": "excluded",
+        "reason": "CI and build helper images stay out of Errors by design; CI failures are tracked via Woodpecker and Tracker."
       }
     }
   },
@@ -680,8 +681,9 @@
         "source": "packages/experiments/src/browser/report-errors.ts"
       },
       "internal-listener": {
-        "kind": "unverified",
-        "reason": "Internal listener failures have not been exercised against Errors."
+        "kind": "project",
+        "project": "experiments",
+        "source": "packages/experiments/src/index.ts"
       }
     }
   },
@@ -734,7 +736,7 @@
     "components": {
       "server": {
         "kind": "unverified",
-        "reason": "Rust Errors SDK integration is deferred until after initial gateway activation; structured JSON error logs and OTLP spans are active."
+        "reason": "Rust Errors SDK is wired in packages/llm-gateway/src/otel/reporting.rs; awaits canonical Errors project and cdk8s errorsEnv."
       }
     }
   },

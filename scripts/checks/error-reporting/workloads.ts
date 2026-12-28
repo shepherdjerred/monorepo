@@ -66,6 +66,8 @@ const STARTUP_CALL_PATTERNS: readonly RegExp[] = [
   /\bFirstPartyErrorsClient\.start\s*\(/u,
   /\bErrorsEnvelopeClient\s*\(/u,
   /\bErrorsEnvelopeClient\.start\s*\(/u,
+  /\brunCliWithErrorReporting\s*\(/u,
+  /\bTaskNotesErrorReporting\.start\s*\(/u,
 ];
 
 const ComponentSchema = z.discriminatedUnion("kind", [
