@@ -679,6 +679,11 @@ declarative release path. Routing labels prevent it from claiming new work.
 
 ## Retained task diagnostics
 
+Merge Train verification stops Turbo on the first failed task, including
+when a split has narrowed the train to one PR. A failure blocks landing.
+Owners can use a full PR run (`CI_FULL_PR_VERIFY=1`) to collect additional
+failures in one pass. Main and full PR runs continue through the task graph.
+
 Credentialed verify and browser workflows publish a sanitized JSON artifact to
 the private `ci-handoff` bucket after their commands finish, including failures.
 Retrieve it using the existing authenticated SeaweedFS AWS profile:

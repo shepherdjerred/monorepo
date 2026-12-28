@@ -201,8 +201,7 @@ export async function resolveSelectedPipelineSteps(
         : false,
     ...bases,
     verifyResources: verifyResourceTier(selectionContext.event, changedFiles),
-    verifyFailFast:
-      access.mergeTrain !== undefined && access.mergeTrain.members.length > 1,
+    verifyFailFast: access.mergeTrain !== undefined,
   }).map((step) => ({
     ...step,
     environment: { ...step.environment, CI_REPO_ID: String(repo.id) },

@@ -913,6 +913,9 @@ describe("Merge-Train-First PR skip mode", () => {
     const { configs } = ConfigResponseSchema.parse(await response.json());
     const names = configs.map((entry) => entry.name);
     expect(names).toContain(".woodpecker/verify.yaml");
+    expect(workflowData(configs, "verify")).not.toContain(
+      "CI_VERIFY_FAIL_FAST",
+    );
     expect(names).toContain(".woodpecker/semgrep.yaml");
     expect(names).toContain(".woodpecker/trivy.yaml");
     expect(names).toContain(".woodpecker/pr-dryrun.yaml");
@@ -996,8 +999,11 @@ describe("Merge-Train-First PR skip mode", () => {
     const singleVerify = VerifyEnvSchema.parse(
       parse(workflowData(singleConfigs, "verify") ?? ""),
     );
-    expect(
-      singleVerify.steps[0]?.environment?.["CI_VERIFY_FAIL_FAST"],
-    ).toBeUndefined();
+    expect(singleVerify.steps[0]?.environment?.["CI_VERIFY_FAIL_FAST"]).toBe(
+      "1",
+    );
+    expect(singleConfigs.map(({ name }) => name)).toContain(
+      ".woodpecker/ci-complete.yaml",
+    );
   });
 });
