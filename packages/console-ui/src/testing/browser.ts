@@ -58,10 +58,24 @@ export async function axeViolations(
   return results.violations;
 }
 
+/** Wait for finite running CSS transitions/animations so axe reads settled opacity and colors. */
+async function waitForSettledAnimations(context: Element): Promise<void> {
+  if (typeof context.getAnimations !== "function") return;
+  const finite = context.getAnimations({ subtree: true }).filter((anim) => {
+    if (anim.playState !== "running") return false;
+    const endTime = anim.effect?.getComputedTiming().endTime;
+    return typeof endTime === "number" && Number.isFinite(endTime);
+  });
+  if (finite.length > 0) {
+    await Promise.allSettled(finite.map((anim) => anim.finished));
+  }
+}
+
 /** Fails with a readable list when the rendered page breaks a WCAG 2.2 AA rule. */
 export async function expectNoAxeViolations(
   context: Element = document.body,
 ): Promise<void> {
+  await waitForSettledAnimations(context);
   const violations = await axeViolations(context);
   expect(violations, formatViolations(violations)).toEqual([]);
 }
