@@ -16,7 +16,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.jspecify.annotations.Nullable;
@@ -123,6 +125,7 @@ final class Contributions {
     }
     var batches = new ArrayList<SeasonalStore.TallyBatch>();
     var goals = new HashMap<ActivityRef, SeasonalRuntime.Active<? extends Activity>>();
+    var contributorsByRef = new HashMap<ActivityRef, Set<UUID>>();
     for (var entry : pending.values()) {
       var goal =
           entry.active().activity() instanceof Activity.Goal g
@@ -137,6 +140,7 @@ final class Contributions {
           new SeasonalStore.TallyBatch(
               entry.active().ref(), entry.deltas(), goal, completion, event.title()));
       goals.put(entry.active().ref(), entry.active());
+      contributorsByRef.put(entry.active().ref(), Set.copyOf(entry.deltas().keySet()));
     }
     pending.clear();
     var _ =
@@ -149,7 +153,11 @@ final class Contributions {
                     runtime.logger().error("Seasonal contributions could not be saved", failure);
                     return;
                   }
-                  outcomes.forEach(outcome -> settle(outcome, goals.get(outcome.ref())));
+                  outcomes.forEach(outcome ->
+                      settle(
+                          outcome,
+                          goals.get(outcome.ref()),
+                          contributorsByRef.getOrDefault(outcome.ref(), Set.of())));
                   for (var batch : batches) {
                     if (batch.completionContribution() > 0) {
                       batch.deltas().keySet().forEach(deliveries::deliverTitles);
@@ -161,10 +169,16 @@ final class Contributions {
 
   private void settle(
       SeasonalStore.TallyOutcome outcome,
-      SeasonalRuntime.@Nullable Active<? extends Activity> active) {
-    bars.update(outcome.ref(), outcome.after());
+      SeasonalRuntime.@Nullable Active<? extends Activity> active,
+      Set<UUID> contributors) {
+    var server = runtime.plugin().getServer();
+    if (!outcome.crossed().isEmpty()) {
+      bars.pulse(outcome.ref(), outcome.after(), server.getOnlinePlayers());
+    } else {
+      var targets = contributors.stream().map(server::getPlayer).filter(Objects::nonNull).toList();
+      bars.pulse(outcome.ref(), outcome.after(), targets);
+    }
     if (active != null && active.activity() instanceof Activity.Goal goal) {
-      var server = runtime.plugin().getServer();
       for (var tier : outcome.crossed()) {
         var milestone =
             SeasonalCopy.goalMilestone(

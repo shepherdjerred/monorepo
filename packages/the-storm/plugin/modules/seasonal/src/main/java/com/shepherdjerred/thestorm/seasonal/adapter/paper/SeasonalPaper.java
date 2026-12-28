@@ -298,6 +298,7 @@ public final class SeasonalPaper implements Listener {
   public void onQuit(PlayerQuitEvent event) {
     doors.forget(event.getPlayer());
     hunts.forget(event.getPlayer());
+    bars.forget(event.getPlayer());
   }
 
   /** Inventory restores finish after world and mode events return to their caller. */
