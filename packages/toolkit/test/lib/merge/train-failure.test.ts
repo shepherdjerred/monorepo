@@ -163,6 +163,108 @@ describe("script coverage split", () => {
   });
 });
 
+describe("workspace test split", () => {
+  const id = "@shepherdjerred/dotfiles-scripts#test:ci";
+  const dir = "packages/dotfiles";
+  const failed = "scripts/herdr-exhausted.test.ts";
+  const log = stepLog(id, dir, [
+    ` FAIL  ${failed} > agent status`,
+    " ❯ ../../../../../../tmp/agents-mod-test/runner.js:42:1",
+  ]);
+  const shared = batch(1, "bun.lock");
+  const owner = batch(2, `${dir}/mods/my-agents/main.js`);
+  const docs = batch(3, "README.md");
+  const batches = [shared, owner, docs];
+
+  test("suggests a whole stack without attributing a shared failure", () => {
+    const stack = {
+      batchId: owner.batchId,
+      members: [...owner.members, { pr: 4, files: [`${dir}/machines.js`] }],
+    };
+    expect(classify(log, shared, stack, docs)).toEqual({
+      kind: "split",
+      batchId: "MB-2",
+      evidence: `${id} failed. Only MB-2 touched ${dir}/. Another batch changed a shared input`,
+    });
+  });
+
+  test("handles a failed Cargo test without a source diagnostic", () => {
+    const cargo = stepLog(
+      "@shepherdjerred/llm-gateway#test:ci",
+      "packages/llm-gateway",
+      ["test result: FAILED. 0 passed; 2 failed; 0 ignored"],
+    );
+    expect(
+      classifyTrainFailure({
+        steps: [step(cargo, "verify", 101)],
+        batches: [
+          batch(1, "scripts/renovate-mirrored-pins.test.ts"),
+          batch(
+            2,
+            "packages/errors-rust/src/lib.rs",
+            "packages/llm-gateway/Cargo.lock",
+          ),
+          docs,
+        ],
+      }),
+    ).toMatchObject({ kind: "split", batchId: "MB-2" });
+  });
+
+  test("preserves file evidence and ordinary attribution", () => {
+    expect(classify(log, owner, docs, batch(4, "other"))).toMatchObject({
+      kind: "culprit",
+      pr: 2,
+    });
+    const named = batch(4, `${dir}/${failed}`);
+    expect(classify(log, shared, owner, named)).toMatchObject({
+      kind: "culprit",
+      pr: 4,
+    });
+    expect(
+      classify(log, shared, named, batch(5, `${dir}/${failed}`)).kind,
+    ).toBe("bisect");
+  });
+
+  test("keeps ordinary halves when the workspace evidence is ambiguous", () => {
+    for (const result of [
+      classify(log, shared, owner),
+      classify(log, shared, owner, batch(4, `${dir}/other.ts`)),
+      classify(log, shared, docs, batch(4, `${dir}-other/main.ts`)),
+      classify(log, shared, owner, { batchId: "MB-4", members: [] }),
+      classify(log, shared, owner, {
+        batchId: "MB-4",
+        members: [{ pr: 4, files: null }],
+      }),
+      classify(stepLog(id, dir, [" FAIL  ../other/a.test.ts"]), ...batches),
+      classify(
+        stepLog(id, dir, [" FAIL  ../../../../tmp/run.test.ts"]),
+        ...batches,
+      ),
+      classify(stepLog(id, dir, ["unknown test error"]), ...batches),
+      classify(
+        stepLog(id, dir, [` FAIL  ${failed} > case`, " ❯ ../other/run.ts:3:1"]),
+        ...batches,
+      ),
+      classify(stepLog(id + ":core", dir, ["failed"]), ...batches),
+      classify(stepLog("@scope/pkg#build", dir, ["failed"]), ...batches),
+      classify(stepLog("@scope/pkg#lint", dir, ["failed"]), ...batches),
+      classify(stepLog("//#test:ci", "", ["failed"]), ...batches),
+    ])
+      expect(result.kind).toBe("bisect");
+  });
+
+  test("requires a single failed verify task", () => {
+    for (const steps of [
+      [step(log, "other")],
+      [step(log, "verify", 137)],
+      [step(log, "verify", 101)],
+      [step(log), step("timeout", "playwright-e2e", 124)],
+      [step(log + stepLog("@scope/pkg#build", dir, ["failed"]))],
+    ])
+      expect(classifyTrainFailure({ steps, batches }).kind).toBe("bisect");
+  });
+});
+
 describe("culprit", () => {
   test("blames the batch that added the file lint names (#7101)", () => {
     expect(
