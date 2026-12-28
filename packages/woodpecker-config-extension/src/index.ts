@@ -15,6 +15,7 @@ import {
   lastCommitWithSuccessfulWorkflows,
   lastPipelineWithSuccessfulWorkflows,
   lastSuccessfulCommit,
+  shareBrowserProof,
 } from "#src/woodpecker-api.ts";
 import { hasExactHeadApproval } from "#src/github-approval.ts";
 import { stackSelection } from "#src/github-stack.ts";
@@ -169,7 +170,7 @@ const app = createApp({
       baseUrl: serverUrl,
       token: apiToken,
     }),
-  browserBase: (repoId, branch, before) =>
+  browserBase: shareBrowserProof((repoId, branch, before) =>
     lastCommitWithSuccessfulWorkflows(repoId, branch, BROWSER_WORKFLOWS, {
       baseUrl: serverUrl,
       token: apiToken,
@@ -179,6 +180,7 @@ const app = createApp({
       // the required release comparison even if Woodpecker is slow.
       signal: AbortSignal.timeout(2000),
     }),
+  ),
   // Retain immutable build inputs only from a fully successful producer pipeline.
   imageReleaseBase: (repoId, branch) =>
     lastPipelineWithSuccessfulWorkflows(

@@ -5,7 +5,10 @@ import type { ImageFetcher } from "#src/images.ts";
 import type { CompareChangedFiles } from "#src/github-compare.ts";
 import type { StackSelection } from "#src/github-stack.ts";
 import type { MergeTrainSelection } from "#src/merge-train.ts";
-import type { SuccessfulWorkflowPipeline } from "#src/woodpecker-api.ts";
+import type {
+  SuccessfulWorkflowPipeline,
+  shareBrowserProof,
+} from "#src/woodpecker-api.ts";
 import type { PerformanceOptions } from "#src/performance-config.ts";
 
 export type AppOptions = {
@@ -32,11 +35,7 @@ export type AppOptions = {
     repoId: number,
     branch: string,
   ) => Promise<string | undefined>;
-  readonly browserBase?: (
-    repoId: number,
-    branch: string,
-    before: number,
-  ) => Promise<string | undefined>;
+  readonly browserBase?: ReturnType<typeof shareBrowserProof>;
   /**
    * Resolves the newest pipeline with successful image and pin handoffs. Its
    * commit scopes builds; its number addresses pins not yet merged into main.

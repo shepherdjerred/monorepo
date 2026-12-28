@@ -63,6 +63,15 @@ push, with both ancestry links verified locally. Without that proof it uses
 the normal release comparison. Changes to the browser image, selector, or
 shared inputs since the browser base still select all suites.
 
+Woodpecker can request configuration twice for one push. In between, cleanup
+can cancel an older push that finished its browser checks and is waiting to
+publish images. For 20 seconds from the first lookup, the same extension
+process can use the browser result it already verified for that repository,
+branch, pipeline number, commit and creation time. It retains up to 16
+pushes. A missing result or lookup error leaves no entry. Each request still
+requires a trusted push, and a fresh lookup rejects canceled pipelines.
+The extension logs the consumer, comparison commit and reuse in `browser-proof`.
+
 The graph and release lanes keep `CI_CHANGED_BASE`. The primary workflow also
 runs the sjer.red and wiki targets whenever the cumulative release comparison
 requires their tested bundles. Sites consumes this pipeline's own artifacts.

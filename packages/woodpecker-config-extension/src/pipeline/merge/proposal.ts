@@ -205,6 +205,7 @@ async function browserProof(
       repo.id,
       repo.default_branch,
       pipeline.number,
+      { commit: pipeline.commit, created: pipeline.created },
     );
   } catch (error) {
     reportRepeatingFailure("browser_base_lookup_failed", error, {
