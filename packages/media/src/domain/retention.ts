@@ -111,22 +111,30 @@ export function extendKeep(now: number, existingUntil: number | null): number {
   return existingUntil === null ? minimum : Math.max(existingUntil, minimum);
 }
 
-export function canPurge(input: {
+export function evaluateQuarantinePurge(input: {
   now: number;
-  quarantinedAt: number;
-  generation: number;
-  decisionGeneration: number;
-  owned: boolean;
-  manifestVerified: boolean;
-  protectedByRequestOrHold: boolean;
-  activeOperation: boolean;
-}): boolean {
-  return (
-    input.owned &&
-    input.manifestVerified &&
-    !input.protectedByRequestOrHold &&
-    !input.activeOperation &&
-    input.generation === input.decisionGeneration &&
-    input.now >= input.quarantinedAt + RETENTION_DEFAULTS.quarantineMs
-  );
+  quarantinedAt: number | null;
+  purgeAfter: number | null;
+  hasManifest: boolean;
+}):
+  | { status: "missing_manifest" }
+  | {
+      status: "grace";
+      purgeAt: number;
+      reason: "retention_not_due" | "quarantine_incomplete";
+    }
+  | { status: "purge"; purgeAt: number } {
+  if (
+    input.quarantinedAt === null ||
+    input.purgeAfter === null ||
+    !input.hasManifest
+  )
+    return { status: "missing_manifest" };
+  const minimumPurgeAt = input.quarantinedAt + RETENTION_DEFAULTS.quarantineMs;
+  const purgeAt = Math.max(input.purgeAfter, minimumPurgeAt);
+  if (input.purgeAfter > input.now)
+    return { status: "grace", purgeAt, reason: "retention_not_due" };
+  if (input.now < minimumPurgeAt)
+    return { status: "grace", purgeAt, reason: "quarantine_incomplete" };
+  return { status: "purge", purgeAt };
 }

@@ -14,8 +14,8 @@ import path from "node:path";
 import { FileOperations } from "#filesystem/operations.ts";
 import type { MediaFileRoots } from "#filesystem/operations-types.ts";
 import {
-  canPurge,
   DAY_MS,
+  evaluateQuarantinePurge,
   evaluateRetention,
   RETENTION_DEFAULTS,
   type RetentionInput,
@@ -171,20 +171,32 @@ describe("quarantine, restore, purge, and upgrade-lock safety invariants", () =>
     const purgeInput = {
       now,
       quarantinedAt,
-      generation: 1,
-      decisionGeneration: 1,
-      owned: true,
-      manifestVerified: true,
-      protectedByRequestOrHold: false,
-      activeOperation: false,
+      purgeAfter: now,
+      hasManifest: true,
     };
-    expect(canPurge({ ...purgeInput, now: now - 1 })).toBe(false);
-    expect(canPurge({ ...purgeInput, manifestVerified: false })).toBe(false);
-    expect(canPurge({ ...purgeInput, protectedByRequestOrHold: true })).toBe(
-      false,
-    );
-    expect(canPurge({ ...purgeInput, activeOperation: true })).toBe(false);
-    expect(canPurge(purgeInput)).toBe(true);
+    expect(evaluateQuarantinePurge({ ...purgeInput, now: now - 1 })).toEqual({
+      status: "grace",
+      purgeAt: now,
+      reason: "retention_not_due",
+    });
+    expect(
+      evaluateQuarantinePurge({ ...purgeInput, hasManifest: false }),
+    ).toEqual({ status: "missing_manifest" });
+    expect(
+      evaluateQuarantinePurge({
+        ...purgeInput,
+        quarantinedAt: now - RETENTION_DEFAULTS.quarantineMs + 1,
+        purgeAfter: now - 1000,
+      }),
+    ).toEqual({
+      status: "grace",
+      purgeAt: now + 1,
+      reason: "quarantine_incomplete",
+    });
+    expect(evaluateQuarantinePurge(purgeInput)).toEqual({
+      status: "purge",
+      purgeAt: now,
+    });
   });
 
   it("respects upgradeLocked on either MediaIntent or current LibraryAsset without blocking initial acquisition", async () => {

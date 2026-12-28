@@ -12,7 +12,10 @@ export function storedFilePath(
     path.join(context.roots[kind][root], relative)
   );
 }
-export function workerFilePath(context: FileContext, stored: string): string {
+export function workerFilePath(
+  context: Pick<FileContext, "pathMapping">,
+  stored: string,
+): string {
   return context.pathMapping?.local(stored) ?? stored;
 }
 export function storedWorkerPath(

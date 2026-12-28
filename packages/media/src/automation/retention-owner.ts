@@ -7,7 +7,7 @@ import type {
   MediaOperation,
   MediaNetworkActivities,
 } from "#shared/automation.ts";
-import { RETENTION_DEFAULTS } from "#domain/retention.ts";
+import { evaluateQuarantinePurge } from "#domain/retention.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { serializable } from "./store.ts";
 import { legacyRecoveryEpoch } from "#shared/legacy-markers.ts";
@@ -56,20 +56,18 @@ function ownerResult(
       wakeAt: null,
       reason: "owner_confirmed_removal",
     };
-  if (
-    target.quarantinedAt === null ||
-    target.purgeAfter === null ||
-    target.manifest === null
-  )
+  const purge = evaluateQuarantinePurge({
+    now: observedAt.getTime(),
+    quarantinedAt: target.quarantinedAt?.getTime() ?? null,
+    purgeAfter: target.purgeAfter?.getTime() ?? null,
+    hasManifest: target.manifest !== null,
+  });
+  if (purge.status === "missing_manifest")
     return protectedResult("owner_quarantine_manifest_missing");
-  const purgeAt = Math.max(
-    target.purgeAfter.getTime(),
-    target.quarantinedAt.getTime() + RETENTION_DEFAULTS.quarantineMs,
-  );
   return {
-    status: observedAt.getTime() >= purgeAt ? "purge" : "grace",
+    status: purge.status,
     decisionId: target.id,
-    wakeAt: new Date(purgeAt).toISOString(),
+    wakeAt: new Date(purge.purgeAt).toISOString(),
     reason: "owner_confirmed_removal",
   };
 }

@@ -1,8 +1,12 @@
 import { z } from "zod";
-import type { Prisma, RetentionDecision } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
-import { evaluateRetention, RETENTION_DEFAULTS } from "#domain/retention.ts";
+import {
+  evaluateQuarantinePurge,
+  evaluateRetention,
+  RETENTION_DEFAULTS,
+} from "#domain/retention.ts";
 import { createWarning } from "#automation/notifications/retention-warning.ts";
 import { boundRequesterWatch, type assertBoundMediaCohort } from "./binding.ts";
 import { lineageResolved, type Media } from "./scope.ts";
@@ -30,15 +34,20 @@ const protect = (reason: string): Result => ({
   wakeAt: null,
 });
 
-function quarantineDeadline(decision: RetentionDecision): number | null {
-  return decision.quarantinedAt === null ||
-    decision.purgeAfter === null ||
-    decision.manifest === null
-    ? null
-    : Math.max(
-        decision.purgeAfter.getTime(),
-        decision.quarantinedAt.getTime() + RETENTION_DEFAULTS.quarantineMs,
-      );
+function quarantinePurgeEvaluation(
+  decision: {
+    quarantinedAt: Date | null;
+    purgeAfter: Date | null;
+    manifest: unknown;
+  },
+  policyNow: number,
+) {
+  return evaluateQuarantinePurge({
+    now: policyNow,
+    quarantinedAt: decision.quarantinedAt?.getTime() ?? null,
+    purgeAfter: decision.purgeAfter?.getTime() ?? null,
+    hasManifest: decision.manifest !== null,
+  });
 }
 
 function ownedRetentionAssets(item: Media): boolean {
@@ -157,19 +166,20 @@ export async function evaluateRetentionItem(
     evaluation.graceUntil - RETENTION_DEFAULTS.graceMs,
   );
   if (decision.state === "quarantined") {
-    const purgeAt = quarantineDeadline(decision);
-    if (purgeAt === null) return protect("quarantine_manifest_missing");
+    const purge = quarantinePurgeEvaluation(
+      decision,
+      (authority.policyTime ?? timestamp).getTime(),
+    );
+    if (purge.status === "missing_manifest")
+      return protect("quarantine_manifest_missing");
     await tx.retentionDecision.update({
       where: { id: decision.id },
       data: { evidence },
     });
     return {
-      status:
-        (authority.policyTime ?? timestamp).getTime() < purgeAt
-          ? "grace"
-          : "purge",
+      status: purge.status,
       decisionId: decision.id,
-      wakeAt: new Date(purgeAt).toISOString(),
+      wakeAt: new Date(purge.purgeAt).toISOString(),
       reason: null,
     };
   }

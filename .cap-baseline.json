@@ -192,7 +192,7 @@
     "packages/media/src/automation/publication/association/replacement-parts.ts#assertHierarchy": 16,
     "packages/media/src/automation/publication/upgrade-overlap/plan.ts#readMediaUpgradeCanonicalStateV1": 16,
     "packages/media/src/automation/reconciliation/coverage.ts#projectEpisode": 16,
-    "packages/media/src/automation/retention/evaluation.ts#evaluateRetentionItem": 18,
+    "packages/media/src/automation/retention/evaluation.ts#evaluateRetentionItem": 17,
     "packages/media/src/automation/retention/lifecycle.test-fixture.ts#prepareBoundRetention": 16,
     "packages/media/src/automation/seeding/series-pack-cohort.ts#<anonymous>": 16,
     "packages/media/src/automation/seeding/series-pack-cohort.ts#seriesPackSettledSourceCohortV1": 19,

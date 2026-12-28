@@ -3,7 +3,10 @@ import { assertPublicationUnfenced } from "#automation/publication-proof/fence.t
 import { defaultIntent, defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { z } from "zod";
-import { RETENTION_DEFAULTS } from "#domain/retention.ts";
+import {
+  evaluateQuarantinePurge,
+  RETENTION_DEFAULTS,
+} from "#domain/retention.ts";
 import {
   FileGuardError,
   GenerationsSchema,
@@ -159,10 +162,7 @@ export async function assertRetention(input: {
   assertRetentionAge(timestamp, evidence.data.authorizedAt);
   if (!(await recordsOwned(tx, { mediaIds: input.mediaIds })))
     throw new FileGuardError("record_ownership_unconfirmed");
-  const due = input.purge ? decision.purgeAfter : decision.graceUntil;
-  if (due === null || due.getTime() > timestamp)
-    throw new FileGuardError("retention_not_due");
-  if (input.purge) assertQuarantineElapsed(decision.quarantinedAt, timestamp);
+  assertRetentionDue(decision, timestamp, input.purge);
   if (input.generations[decision.mediaId] !== decision.generation)
     throw new FileGuardError("decision_obsolete");
   if (evidence.data.ownerOverride !== undefined) {
@@ -206,15 +206,35 @@ function assertRetentionAge(timestamp: number, authorizedAt: string) {
   if (age < 0 || age > 60_000) throw new FileGuardError("evidence_stale");
 }
 
-function assertQuarantineElapsed(
-  quarantinedAt: Date | null,
+function assertRetentionDue(
+  decision: {
+    graceUntil: Date | null;
+    purgeAfter: Date | null;
+    quarantinedAt: Date | null;
+  },
   timestamp: number,
+  purge: boolean,
 ): void {
-  if (
-    quarantinedAt === null ||
-    timestamp - quarantinedAt.getTime() < 7 * 86_400_000
-  )
-    throw new FileGuardError("quarantine_incomplete");
+  if (!purge) {
+    if (
+      decision.graceUntil === null ||
+      decision.graceUntil.getTime() > timestamp
+    )
+      throw new FileGuardError("retention_not_due");
+    return;
+  }
+  if (decision.purgeAfter === null || decision.purgeAfter.getTime() > timestamp)
+    throw new FileGuardError("retention_not_due");
+  const result = evaluateQuarantinePurge({
+    now: timestamp,
+    quarantinedAt: decision.quarantinedAt?.getTime() ?? null,
+    purgeAfter: decision.purgeAfter.getTime(),
+    hasManifest: true,
+  });
+  if (result.status !== "purge")
+    throw new FileGuardError(
+      result.status === "grace" ? result.reason : "quarantine_incomplete",
+    );
 }
 
 async function coveredWarning(input: {
