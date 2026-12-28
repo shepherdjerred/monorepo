@@ -459,6 +459,17 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(verify).toContain("GRADLE_BUILD_CACHE_USERNAME: ci-main");
     expect(verify).toContain("woodpecker-source-main:/woodpecker/source-cache");
     expectRoutedLabels(verify, "main", "ci-main", "verify");
+    expect(parse(verify ?? "")).toMatchObject({
+      steps: [
+        {
+          backend_options: {
+            kubernetes: {
+              resources: { requests: { cpu: "7", memory: "20Gi" } },
+            },
+          },
+        },
+      ],
+    });
     expect(workflowData(configs, "train-gates")).toContain(
       "scripts/ci/train-gates/index.ts",
     );
@@ -601,6 +612,17 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     ] as const) {
       const workflow = workflowData(configs, key);
       expect(workflow, key).toContain(`--partition ${partition}`);
+      expect(parse(workflow ?? ""), key).toMatchObject({
+        steps: [
+          {
+            backend_options: {
+              kubernetes: {
+                resources: { requests: { cpu: "3", memory: "4Gi" } },
+              },
+            },
+          },
+        ],
+      });
       expect(workflow, key).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
       expect(complete, key).toContain(`ci/woodpecker/push/${key}`);
     }

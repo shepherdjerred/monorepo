@@ -23,7 +23,7 @@ import { grantSccacheWebdav } from "#src/pipeline/sccache-webdav.ts";
 import { isWorkEvent, selectSteps } from "#src/pipeline/select.ts";
 import { cacheSourceSteps } from "#src/pipeline/source-cache.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
-import { verifyResourceTier } from "#src/pipeline/tiers.ts";
+import { mainPushResources, verifyResourceTier } from "#src/pipeline/tiers.ts";
 import { signRemoteCacheSteps } from "#src/pipeline/turbo-cache.ts";
 import { isExtendedRequest } from "#src/pipeline/extended.ts";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
@@ -189,6 +189,12 @@ export async function resolveSelectedPipelineSteps(
     publishDelivery,
   } = input;
   const { trustDomain, credentialless, mergeTrain } = access;
+  const mainPush =
+    pipeline.event === "push" &&
+    pipeline.branch === repo.default_branch &&
+    mergeTrain === undefined &&
+    !credentialless &&
+    trustDomain === "trusted";
   const { changedFiles, unknownStackDiff, bases } = await pipelineComparison(
     pipeline,
     repo,
@@ -208,6 +214,7 @@ export async function resolveSelectedPipelineSteps(
       mergeTrain?.members.length === 1,
   }).map((step) => ({
     ...step,
+    resources: mainPush ? mainPushResources(step) : step.resources,
     environment: { ...step.environment, CI_REPO_ID: String(repo.id) },
   }));
   const selected = selectSteps(

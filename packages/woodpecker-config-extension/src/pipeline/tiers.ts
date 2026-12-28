@@ -1,4 +1,4 @@
-import type { ResourceTier } from "#src/pipeline/model.ts";
+import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 
 /**
  * Resource requests govern Kueue admission on the CI node. Limits still bound
@@ -64,6 +64,25 @@ export const TURBO_VERIFY_TIER: ResourceTier = {
   cpuRequest: "7",
   memoryRequest: "20Gi",
 };
+
+/**
+ * Main pushes usually reuse the train's cache. Across 81 pushes the median
+ * lifetime average was 2.5 CPU and p90 was 4.2, versus 6.9 and 9.7 on trains.
+ * Keep room for a cold graph, including all hard limits and tmpfs headroom.
+ * Primary and Apps averaged a median 1.9 and 1.3 CPU. Media stays at 3.
+ */
+export function mainPushResources({
+  key,
+  resources,
+}: Pick<CiStep, "key" | "resources">): ResourceTier {
+  if (key === "verify") {
+    return { ...resources, cpuRequest: "5", memoryRequest: "16Gi" };
+  }
+  if (key === "playwright-e2e" || key === "playwright-apps-e2e") {
+    return { ...resources, cpuRequest: "2500m" };
+  }
+  return resources;
+}
 
 /**
  * Leaf-scope PR verify tier: a pull request touching at most two small leaf

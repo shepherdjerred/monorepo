@@ -59,6 +59,7 @@ async function postVerifyWorkflow(
   options: {
     readonly scratch?: boolean;
     readonly approved?: boolean;
+    readonly workflow?: string;
   } = {},
 ) {
   const perf: PerformanceOptions = {
@@ -117,13 +118,12 @@ async function postVerifyWorkflow(
       configs: z.array(z.object({ name: z.string(), data: z.string() })),
     })
     .parse(await res.json());
-  const verify = envelope.configs.find(
-    (entry) => entry.name === ".woodpecker/verify.yaml",
-  );
-  if (verify === undefined) {
-    throw new Error("Missing .woodpecker/verify.yaml");
+  const name = `.woodpecker/${options.workflow ?? "verify"}.yaml`;
+  const config = envelope.configs.find((entry) => entry.name === name);
+  if (config === undefined) {
+    throw new Error(`Missing ${name}`);
   }
-  return WorkflowSchema.parse(parse(verify.data));
+  return WorkflowSchema.parse(parse(config.data));
 }
 
 describe("TURBO_VERIFY_LEAF_TIER", () => {
@@ -346,7 +346,46 @@ describe("app verify tier wiring", () => {
     });
   });
 
-  test("main push, main manual, empty diff, root file, and heavy package PRs always use TURBO_VERIFY_TIER", async () => {
+  test.each([true, false])(
+    "trusted main pushes keep full limits with scratch %s",
+    async (scratch) => {
+      const emitted = await postVerifyWorkflow(
+        {
+          event: "push",
+          branch: "main",
+          changed_files: ["packages/golink/src/index.ts"],
+        },
+        { scratch },
+      );
+      expect(emitted.steps[0]?.backend_options.kubernetes.resources).toEqual({
+        requests: { cpu: "5", memory: "16Gi", "ephemeral-storage": "2Gi" },
+        limits: {
+          cpu: "12",
+          memory: scratch ? "36Gi" : "24Gi",
+          "ephemeral-storage": "40Gi",
+        },
+      });
+    },
+  );
+
+  test.each([
+    ["push", "playwright-e2e", "2500m"],
+    ["push", "playwright-apps-e2e", "2500m"],
+    ["push", "playwright-media-e2e", "3"],
+    ["manual", "playwright-e2e", "3"],
+    ["manual", "playwright-apps-e2e", "3"],
+  ] as const)("%s %s keeps browser limits", async (event, workflow, cpu) => {
+    const emitted = await postVerifyWorkflow(
+      { event, branch: "main", changed_files: ["package.json"] },
+      { workflow },
+    );
+    expect(emitted.steps[0]?.backend_options.kubernetes.resources).toEqual({
+      requests: { cpu, memory: "4Gi", "ephemeral-storage": "2Gi" },
+      limits: { cpu: "8", memory: "12Gi", "ephemeral-storage": "20Gi" },
+    });
+  });
+
+  test("main manual, empty diff, root file, and heavy package PRs always use TURBO_VERIFY_TIER", async () => {
     const fullRequests = {
       cpu: "7",
       memory: "20Gi",
@@ -354,14 +393,6 @@ describe("app verify tier wiring", () => {
     };
 
     const cases: { name: string; overrides: Record<string, unknown> }[] = [
-      {
-        name: "main push touching single leaf file",
-        overrides: {
-          event: "push",
-          branch: "main",
-          changed_files: ["packages/golink/src/index.ts"],
-        },
-      },
       {
         name: "main manual touching single leaf file",
         overrides: {
