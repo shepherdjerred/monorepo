@@ -288,6 +288,21 @@ its step and nothing reads back the commit graph and pack index that automatic
 maintenance writes; setting them in the golden means every clone has them before
 its own first fetch.
 
+Both pools keep the most recent 100 commits in a separate pack inside
+the full repository. The publisher fetches that pack from its local
+checkout, checks its complete contents and tree, and excludes those
+objects from the rest of the repository during garbage collection. It
+checks the full repository again before publishing. The golden marker
+records the pack and its shallow boundaries.
+
+On a trusted Merge Train, `verify` takes that pack by rename in its private
+clone and retains the named main ref for negotiation. The exact checkout
+still runs strict full object verification, and the build still refreshes
+main, fetches the train parent and asserts its SHA. This checkout never
+publishes a shared source snapshot. Older goldens without a train pack use
+full history. The attribution step, `train-gates`, uses full history to
+find where each branch diverged.
+
 The NVMe publisher also builds a self-contained depth-one store in
 `.git/ci-compact` from the same verified local commit. After checking the
 objects and tree, it sets `compact: true` in the marker. The RAM publisher
@@ -302,7 +317,7 @@ full object check and verifies the requested commit and tree. The checkout
 diagnostic reports `compact: true`, the fetched bytes and timings. These
 jobs trade an extra fetch on a cache hit for checking fewer objects, and
 neither wait for a shared snapshot writer nor read or publish its objects.
-Jobs that need history keep the full checkout. A damaged marked store
+Other jobs keep the full checkout. A damaged marked store
 fails checkout.
 
 The golden's own `git gc` writes a commit graph of its complete history. Every

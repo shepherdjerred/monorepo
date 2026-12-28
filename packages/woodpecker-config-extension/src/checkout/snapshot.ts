@@ -53,7 +53,7 @@ export type CheckoutInput = {
   readonly readOnlyCache?: boolean;
   readonly seedCache?: string;
   readonly incremental?: boolean;
-  readonly compact?: boolean;
+  readonly compact?: boolean | "train";
   readonly gradle?: { root: string; image: string };
   readonly prepared?: {
     root: string;
@@ -280,30 +280,28 @@ async function fetchSnapshot(
   }
 }
 
-/** Keep the seed's shallow boundary private. No shared cache lookup or write. */
-async function fetchCompact(
-  input: CheckoutInput,
-  base: string,
-  commit: string,
-) {
-  input.releaseCommitLock?.();
-  await useCompactGolden(input.workspace, input.repository, base);
-  const { initialBytes } = await goldenObjects(input.workspace);
-  await git(input.workspace, ["update-ref", "--no-deref", "HEAD", base]);
-  // A detached HEAD alone is not a named negotiation tip.
-  await git(input.workspace, ["update-ref", "refs/heads/cache-seed", base]);
-  const result = await fetchExact(input.workspace, commit, initialBytes);
-  await git(input.workspace, ["update-ref", "-d", "refs/heads/cache-seed"]);
-  return result;
-}
-
 async function sourceObjects(
   input: CheckoutInput,
   commit: string,
   golden: GoldenMarker | undefined,
 ) {
-  if (input.compact === true && golden?.compact === true) {
-    const fetched = await fetchCompact(input, golden.commit, commit);
+  const train = input.compact === "train" ? golden?.trainPack : undefined;
+  if (
+    golden !== undefined &&
+    (train !== undefined || (input.compact === true && golden.compact === true))
+  ) {
+    // Keep the shallow boundary private. No shared cache lookup or write.
+    input.releaseCommitLock?.();
+    const { workspace, repository } = input;
+    const clearTip = await useCompactGolden(
+      workspace,
+      repository,
+      golden.commit,
+      train,
+    );
+    const seed = await goldenObjects(workspace);
+    const fetched = await fetchExact(workspace, commit, seed.initialBytes);
+    await clearTip?.();
     return {
       ...fetched,
       compact: true,

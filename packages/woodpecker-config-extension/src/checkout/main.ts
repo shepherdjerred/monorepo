@@ -20,6 +20,10 @@ const tier = SourceCacheTierSchema.parse(
   Bun.env["CI_SOURCE_CACHE_TIER"] ?? "proposal",
 );
 const cold = Bun.env["CI_SOURCE_CACHE_COLD"] === "true";
+const compact = z
+  .enum(["true", "false", "train"])
+  .optional()
+  .parse(Bun.env["CI_SOURCE_COMPACT"]);
 const result = await checkoutSource({
   cache: cold
     ? path.join(process.cwd(), ".git", "ci-cold-source-cache")
@@ -32,9 +36,7 @@ const result = await checkoutSource({
   workspace: process.cwd(),
   repository: "https://github.com/shepherdjerred/monorepo.git",
   incremental: Bun.env["CI_SOURCE_INCREMENTAL"] === "true",
-  compact:
-    z.enum(["true", "false"]).optional().parse(Bun.env["CI_SOURCE_COMPACT"]) ===
-    "true",
+  compact: compact === "train" ? compact : compact === "true",
   ...(Bun.env["CI_GRADLE_SEED_IMAGE"] === undefined
     ? {}
     : {

@@ -11,6 +11,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { draftPreflightStep } from "#src/pipeline/draft.ts";
+import { checkoutSource } from "#src/checkout/snapshot.ts";
+import { packTrainHistory } from "#src/checkout/train-pack.ts";
+import { GOLDEN_MARKER } from "#src/checkout/golden.ts";
 import {
   GIT_MAINTENANCE_OFF,
   goldenHistoryCommands,
@@ -74,7 +77,7 @@ test("the golden refresh fetches full history by commit, names it, and compacts 
     fetches[0],
     'git update-ref "refs/remotes/origin/$CI_REPO_DEFAULT_BRANCH" HEAD',
     "git reflog expire --expire=now --all",
-    "git gc --prune=now --quiet",
+    "if [ ! -f packages/woodpecker-config-extension/src/checkout/train-pack.ts ]; then git gc --prune=now --quiet; fi",
   ]);
 });
 
@@ -89,10 +92,16 @@ const env = {
   GIT_COMMITTER_EMAIL: "ci@example.invalid",
 };
 
-function run(args: string[], cwd: string, extra: Record<string, string> = {}) {
+function run(
+  args: string[],
+  cwd: string,
+  extra: Record<string, string> = {},
+  input?: Uint8Array,
+) {
   const child = Bun.spawnSync(args, {
     cwd,
     env: { ...env, HOME: cwd, ...extra },
+    ...(input === undefined ? {} : { stdin: input }),
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
@@ -137,6 +146,36 @@ async function origin(root: string) {
   return { repository, commit };
 }
 
+// Build long histories in a single Git process. Keep each commit's unique
+// file and random payload, including the bytes behind the shallow boundary.
+function extendHistory(repository: string, prefix: string, count: number) {
+  const chunks: Uint8Array[] = [];
+  for (let i = 1; i <= count; i++) {
+    const name = `${prefix}-${i.toString()}`;
+    const parent = i === 1 ? "from refs/heads/main^0\n" : "";
+    const data = `data ${name.length.toString()}\n${name}\n`;
+    chunks.push(
+      Buffer.from(
+        "commit refs/heads/main\ncommitter CI fixture <ci@example.invalid> now\n" +
+          data +
+          parent +
+          `M 100644 inline ${name}.txt\n` +
+          data +
+          "M 100644 inline payload.bin\ndata 4096\n",
+      ),
+      crypto.getRandomValues(new Uint8Array(4096)),
+      Buffer.from("\n\n"),
+    );
+  }
+  run(
+    ["git", "fast-import", "--date-format=now", "--quiet"],
+    repository,
+    {},
+    Buffer.concat(chunks),
+  );
+  run(["git", "read-tree", "--reset", "-u", "main"], repository);
+}
+
 /** The golden is built the way checkout/snapshot.ts builds it, then refreshed. */
 function buildGolden(
   root: string,
@@ -167,7 +206,9 @@ function buildGolden(
     run(
       ["bash", "-euo", "pipefail", "-c", goldenHistoryCommands().join("\n")],
       workspace,
-      { CI_REPO_DEFAULT_BRANCH: "main" },
+      {
+        CI_REPO_DEFAULT_BRANCH: "main",
+      },
     );
     // Every clone inherits this before its own first fetch.
     expect(run(["git", "config", "--get", "gc.auto"], workspace)).toBe("0");
@@ -177,6 +218,92 @@ function buildGolden(
   }
   return workspace;
 }
+
+test("a train reuses only its recent pack and leaves the complete golden usable", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "train-pack-"));
+  roots.push(root);
+  const { repository, commit } = await origin(root);
+  const old = await commit("history", 4096);
+  extendHistory(repository, "old", SHALLOW_HISTORY_DEPTH - 1);
+  const seed = await commit("golden", 4096);
+  const golden = buildGolden(root, repository, seed, "history");
+  const trainPack = await packTrainHistory(golden, seed);
+  const g = (...args: string[]) => run(["git", ...args], golden);
+  expect(g("rev-parse", "origin/main")).toBe(seed);
+  expect(g("rev-parse", `HEAD~${SHALLOW_HISTORY_DEPTH.toString()}`)).toBe(old);
+  expect(g("count-objects", "-v")).toContain("packs: 2\n");
+  const objects = g("rev-list", "--objects", "--no-object-names", "HEAD").split(
+    "\n",
+  );
+  expect(g("count-objects", "-v")).toContain(
+    `in-pack: ${objects.length.toString()}\n`,
+  );
+  const workspace = path.join(root, "clone");
+  run(["cp", "-a", golden, workspace], root);
+  await writeFile(
+    path.join(workspace, GOLDEN_MARKER),
+    JSON.stringify({ version: 1, commit: seed, trainPack }),
+  );
+  const base = await commit("main", 4096);
+  run(["git", "checkout", "-b", "merge-train/example"], repository);
+  const head = await commit("train", 4096);
+  const input = {
+    workspace,
+    repository: pathToFileURL(repository).href,
+    commit: head,
+    tier: "proposal" as const,
+    compact: "train" as const,
+    cache: path.join(root, "cache"),
+    readOnlyCache: true,
+  };
+  const result = await checkoutSource(input);
+  const git = (...args: string[]) => run(["git", ...args], workspace);
+  expect(result).toMatchObject({
+    compact: true,
+    published: false,
+    sourceSha: head,
+  });
+  expect(git("rev-parse", "origin/main")).toBe(seed);
+  expect(git("rev-list", "--count", "origin/main")).toBe(
+    SHALLOW_HISTORY_DEPTH.toString(),
+  );
+  expect(() => git("cat-file", "-e", old)).toThrow();
+  const before = await objectBytes(path.join(workspace, ".git", "objects"));
+  const commands = verifyCommands({
+    remoteCache: false,
+    publishHandoff: false,
+    mergeTrainBase: base,
+  });
+  const start = commands.indexOf(GIT_MAINTENANCE_OFF[0]);
+  const end = commands.findIndex((command) =>
+    command.startsWith("export TURBO_CACHE="),
+  );
+  const output = run(
+    [
+      "bash",
+      "-euo",
+      "pipefail",
+      "-c",
+      [
+        ...commands.slice(start, end),
+        String.raw`printf "%s\n" "$CI_CHANGED_BASE" "$TURBO_SCM_BASE" "$TASKNOTES_COVERAGE_BASE"`,
+      ].join("\n"),
+    ],
+    workspace,
+    { CI_REPO_DEFAULT_BRANCH: "main", CI_COMMIT_SHA: head },
+  );
+  const written =
+    (await objectBytes(path.join(workspace, ".git", "objects"))) - before;
+  expect(output.split("\n")).toEqual([base, base, base]);
+  expect(written).toBeLessThan(64 * 1024);
+  expect(git("rev-parse", "HEAD^")).toBe(base);
+  expect(git("rev-parse", "origin/main")).toBe(base);
+  expect(git("diff", "--name-only", base, "HEAD")).toBe(
+    "payload.bin\ntrain.txt",
+  );
+  git("fsck", "--strict", "--full", "--no-reflogs", head);
+  g("fsck", "--strict", "--full", "--no-reflogs", seed);
+}, 60_000);
 
 type ScenarioOptions = {
   readonly golden: "history" | "depth-one";
@@ -197,8 +324,11 @@ async function scenario(options: ScenarioOptions) {
   const workspace = buildGolden(root, repository, goldenCommit, golden);
   // Main advances past the golden. A pull request branched from main two
   // commits before its tip, which is the golden itself when main moved twice.
-  for (let index = 1; index <= mainAhead; index++)
-    await commit(`main-${index.toString()}`, mainAhead > 10 ? 4096 : undefined);
+  if (mainAhead > 10) extendHistory(repository, "main", mainAhead);
+  else {
+    for (let index = 1; index <= mainAhead; index++)
+      await commit(`main-${index.toString()}`);
+  }
   const target = run(["git", "rev-parse", "main"], repository);
   let head = goldenCommit;
   if (checkout === "pull-request") {
@@ -402,8 +532,8 @@ test("the golden refresh keeps full history whether the golden arrives shallow o
     const root = await mkdtemp(path.join(tmpdir(), "git-history-"));
     roots.push(root);
     const { repository, commit } = await origin(root);
-    for (let index = 0; index < 150; index++)
-      await commit(`old-${index.toString()}`, 4096);
+    await commit("old-0", 4096);
+    extendHistory(repository, "old", 149);
     const goldenCommit = await commit("golden");
     const workspace = path.join(root, "workspace");
     const url = pathToFileURL(repository).href;
@@ -433,7 +563,9 @@ test("the golden refresh keeps full history whether the golden arrives shallow o
     run(
       ["bash", "-euo", "pipefail", "-c", goldenHistoryCommands().join("\n")],
       workspace,
-      { CI_REPO_DEFAULT_BRANCH: "main" },
+      {
+        CI_REPO_DEFAULT_BRANCH: "main",
+      },
     );
     // Complete: no shallow file, every commit up to the golden's, and no object
     // pruned by the gc that follows the fetch.

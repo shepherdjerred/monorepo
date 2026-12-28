@@ -176,6 +176,51 @@ test("a published snapshot without its manifest counts in full instead of failin
   });
 });
 
+test.each([
+  { marked: true, prepared: false, writer: false },
+  { marked: false, prepared: false, writer: true },
+  { marked: true, prepared: true, writer: true },
+])(
+  "train checkout writer lock with marker $marked and prepared seed $prepared",
+  async ({ marked, prepared, writer: needsWriter }) => {
+    const root = await scratch();
+    const commit = commitId(1);
+    const marker = {
+      version: 1,
+      commit,
+      ...(marked
+        ? { trainPack: { pack: commitId(2), shallow: [commitId(3)] } }
+        : {}),
+    };
+    await Bun.write(join(root, ".ci-golden"), JSON.stringify(marker));
+    const script = join(import.meta.dirname, "../../src/checkout/checkout.sh");
+    // Report which path reaches the helper without needing Linux flock or
+    // invoking the real network checkout. Exercise the actual shell branches.
+    const run = Bun.spawnSync(
+      [
+        "bash",
+        "-c",
+        'flock() { :; }; exec() { if [[ $# == 0 ]]; then return 0; fi; echo "${CI_SOURCE_COMMIT_LOCK_FD:-read}"; exit 0; }; source "$0"',
+        script,
+        root,
+        root,
+        commit,
+      ],
+      {
+        cwd: root,
+        env: {
+          PATH: Bun.env["PATH"],
+          CI_SOURCE_COMPACT: "train",
+          CI_PREPARED_PROFILE: prepared ? "verify" : "",
+        },
+        windowsHide: true,
+      },
+    );
+    expect(run.exitCode, run.stderr.toString()).toBe(0);
+    expect(run.stdout.toString().trim()).toBe(needsWriter ? "9" : "read");
+  },
+);
+
 // checkout.sh's lock protocol is util-linux flock(1), which the CI image and
 // the extension image install; macOS ships no flock command.
 test.runIf(process.platform === "linux")(

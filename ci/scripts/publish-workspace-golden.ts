@@ -9,6 +9,7 @@ import {
 } from "../../packages/woodpecker-config-extension/src/checkout/golden.ts";
 import { git } from "../../packages/woodpecker-config-extension/src/checkout/git.ts";
 import { publishCompactGolden } from "../../packages/woodpecker-config-extension/src/checkout/compact-golden.ts";
+import { packTrainHistory } from "../../packages/woodpecker-config-extension/src/checkout/train-pack.ts";
 import { cloneTree } from "../../packages/woodpecker-config-extension/src/checkout/clone-tree.ts";
 
 // Copies this freshly installed main checkout into the golden claim at the
@@ -26,7 +27,13 @@ if (
   ""
 )
   throw new Error("Golden workspace source has modified tracked files");
-const marker = GoldenMarkerSchema.parse({ version: 1, commit, compact: true });
+const trainPack = await packTrainHistory(workspace, commit);
+const marker = GoldenMarkerSchema.parse({
+  version: 1,
+  commit,
+  compact: true,
+  trainPack,
+});
 const target = path.join(GOLDEN_ROOT, relative);
 // The new tree is built beside the target and swapped in complete, so a
 // snapshot taken during publication never holds a partial checkout.
