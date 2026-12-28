@@ -4,12 +4,12 @@
  * goes through the returned {@link Logger}.
  */
 
-import { trace } from "@opentelemetry/api";
 import {
   logs as logsApi,
   SeverityNumber,
-  type LogAttributes,
-} from "@opentelemetry/api-logs";
+  trace,
+  type Attributes,
+} from "@opentelemetry/api";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -62,8 +62,8 @@ function sanitizeMeta(meta?: LogMeta): LogMeta {
   return sanitized;
 }
 
-function toLogAttributes(meta: LogMeta): LogAttributes {
-  const attributes: LogAttributes = {};
+function toLogAttributes(meta: LogMeta): Attributes {
+  const attributes: Attributes = {};
   for (const [key, value] of Object.entries(meta)) {
     switch (typeof value) {
       case "string":

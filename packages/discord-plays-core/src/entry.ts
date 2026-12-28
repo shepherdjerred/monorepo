@@ -3,7 +3,7 @@ import {
   reportingServerOptions,
   type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
-import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
+import type { SpanProcessor } from "@opentelemetry/sdk-trace";
 import { createGameBot } from "@shepherdjerred/discord-stream-lifecycle/lifecycle/game-bot";
 import type {
   CreateGameBotOptions,

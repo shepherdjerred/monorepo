@@ -4,7 +4,7 @@ import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import {
   createValidatedWorkflowSpanSink,
   forwardValidatedWorkflowSpans,
@@ -49,14 +49,17 @@ function span(
     droppedLinksCount: 0,
     droppedEventsCount: 0,
     instrumentationScope: { name: "temporal-workflow", version: "1.24.0" },
-  } satisfies SerializableSpan;
+  } satisfies Omit<SerializableSpan, "kind" | "status"> & {
+    kind: SpanKind;
+    status: { code: SpanStatusCode; message?: string };
+  };
   return { ...valid, ...overrides };
 }
 
 describe("createValidatedWorkflowSpanSink", () => {
   test("preserves trace identity and forwards workflow context", () => {
     const exporter = new InMemorySpanExporter();
-    const processor = new SimpleSpanProcessor(exporter);
+    const processor = new SimpleSpanProcessor({ exporter });
     const resource = resourceFromAttributes({ "service.name": "test" });
     const sink = createValidatedWorkflowSpanSink(processor, resource);
 
@@ -88,7 +91,7 @@ describe("createValidatedWorkflowSpanSink", () => {
 
   test("rejects malformed trace identity", () => {
     const exporter = new InMemorySpanExporter();
-    const processor = new SimpleSpanProcessor(exporter);
+    const processor = new SimpleSpanProcessor({ exporter });
     const resource = resourceFromAttributes({});
 
     expect(() => {
@@ -101,7 +104,7 @@ describe("createValidatedWorkflowSpanSink", () => {
 
   test("rejects the obsolete SDK wire fields instead of losing parentage", () => {
     const exporter = new InMemorySpanExporter();
-    const processor = new SimpleSpanProcessor(exporter);
+    const processor = new SimpleSpanProcessor({ exporter });
     expect(() =>
       forwardValidatedWorkflowSpans(
         processor,

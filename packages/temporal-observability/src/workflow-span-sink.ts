@@ -1,17 +1,17 @@
 import {
-  createTraceState,
   type Attributes,
   type Link,
   type SpanContext,
   SpanKind,
   SpanStatusCode,
 } from "@opentelemetry/api";
+import { TraceState } from "@opentelemetry/core";
 import type { Resource } from "@opentelemetry/resources";
 import type {
   ReadableSpan,
   SpanProcessor,
   TimedEvent,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import type { InjectedSink } from "@temporalio/worker";
 import type { WorkflowInfo } from "@temporalio/workflow";
 import { z } from "zod";
@@ -90,7 +90,7 @@ function toSpanContext(
     traceFlags: value.traceFlags,
     ...(value.traceState === undefined
       ? {}
-      : { traceState: createTraceState(value.traceState) }),
+      : { traceState: new TraceState(value.traceState) }),
     ...(value.isRemote === undefined ? {} : { isRemote: value.isRemote }),
   };
 }

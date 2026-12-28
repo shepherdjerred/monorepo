@@ -4,7 +4,7 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { musicSource } from "@shepherdjerred/streambot/music/service.ts";
 import { AnalyticsIdentityStore } from "@shepherdjerred/streambot/observability/analytics-identity.ts";
 import {
@@ -150,7 +150,9 @@ export function disablePreviewUsageAnalytics(): void {
 /** Records spans in memory so API responses carry `x-trace-id`, as they do in production. */
 export function startPreviewTracing(): void {
   new NodeSDK({
-    spanProcessors: [new SimpleSpanProcessor(new InMemorySpanExporter())],
+    spanProcessors: [
+      new SimpleSpanProcessor({ exporter: new InMemorySpanExporter() }),
+    ],
   }).start();
 }
 

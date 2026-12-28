@@ -25,12 +25,12 @@ export function observabilityDependencies({
       : {}),
     ...(otel
       ? {
-          "@opentelemetry/context-async-hooks": "^2.12.0",
-          "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
-          "@opentelemetry/resources": "^2.12.0",
-          "@opentelemetry/sdk-node": "^0.223.2",
-          "@opentelemetry/sdk-trace-base": "^2.12.0",
-          "@opentelemetry/semantic-conventions": "^1.40.0",
+          "@opentelemetry/context-async-hooks": "^3.1.1",
+          "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+          "@opentelemetry/resources": "^3.1.1",
+          "@opentelemetry/sdk-node": "^0.301.2",
+          "@opentelemetry/sdk-trace": "^3.1.1",
+          "@opentelemetry/semantic-conventions": "^1.45.0",
         }
       : {}),
   };
@@ -122,7 +122,7 @@ export function observabilitySource(
       'import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";',
       'import { resourceFromAttributes } from "@opentelemetry/resources";',
       'import { NodeSDK } from "@opentelemetry/sdk-node";',
-      'import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";',
+      'import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";',
       'import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";',
     );
   }
@@ -140,11 +140,11 @@ export function observabilitySource(
     sdk = new NodeSDK({
       resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "${name}" }),
       spanProcessors: [
-        new BatchSpanProcessor(
-          new OTLPTraceExporter({
+        new BatchSpanProcessor({
+          exporter: new OTLPTraceExporter({
             url: \`\${config.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\\/$/u, "")}/v1/traces\`,
           }),
-        ),
+        }),
       ],
       contextManager: new AsyncLocalStorageContextManager(),
     });

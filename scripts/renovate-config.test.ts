@@ -1414,35 +1414,6 @@ test("holds auditok, vec3, the learning Python bound and the seccomp containerd 
   expect(containerd?.description).toContain("main.go");
 });
 
-test("holds the OpenTelemetry 2.x SDK line below API 1.10 until the v3 migration", async () => {
-  const config = await loadRenovateConfig();
-  const only = onlyRuleNamed(config);
-
-  // The 2.x SDK line peers on @opentelemetry/api <1.10.0 (Tracker AI-872).
-  const otelApi = only("@opentelemetry/api");
-  const otelApiRange = (version: string) =>
-    Bun.semver.satisfies(version, String(otelApi?.allowedVersions));
-  expect(otelApi?.description).toContain("AI-872");
-  expect(otelApiRange("1.9.1")).toBe(true);
-  expect(otelApiRange("1.10.0")).toBe(false);
-  const otelExporters = config.packageRules.filter((rule) =>
-    rule.matchPackageNames?.includes("@opentelemetry/sdk-node"),
-  );
-  expect(otelExporters).toHaveLength(1);
-  expect(otelExporters[0]?.matchPackageNames).toEqual([
-    "@opentelemetry/sdk-node",
-    "@opentelemetry/exporter-trace-otlp-http",
-    "@opentelemetry/exporter-logs-otlp-http",
-    "@opentelemetry/exporter-metrics-otlp-http",
-  ]);
-  expect(
-    Bun.semver.satisfies("0.223.2", String(otelExporters[0]?.allowedVersions)),
-  ).toBe(true);
-  expect(
-    Bun.semver.satisfies("0.302.0", String(otelExporters[0]?.allowedVersions)),
-  ).toBe(false);
-});
-
 test("follows Debian image dates with their publication times", async () => {
   const config = z
     .object({

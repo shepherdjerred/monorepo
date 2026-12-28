@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { context, metrics, propagation, trace } from "@opentelemetry/api";
-import { logs as logsApi } from "@opentelemetry/api-logs";
+import {
+  context,
+  logs as logsApi,
+  metrics,
+  propagation,
+  trace,
+} from "@opentelemetry/api";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import {
   initializeTelemetry,

@@ -80,8 +80,9 @@ test("traceClaudeAgent accumulates assistant messages and result usage", async (
   // one trace, but it is a subscription-equivalent API price rather than cash.
   expect(span.attributes["llm.cost_usd"]).toBe(0.0012);
   expect(span.attributes["llm.claude_code.num_turns"]).toBe(2);
+  const rawOutputs = span.attributes["gen_ai.output.messages"];
   const outputs = JSON.parse(
-    String(span.attributes["gen_ai.output.messages"] ?? "[]"),
+    typeof rawOutputs === "string" ? rawOutputs : "[]",
   );
   expect(outputs.length).toBe(2);
 

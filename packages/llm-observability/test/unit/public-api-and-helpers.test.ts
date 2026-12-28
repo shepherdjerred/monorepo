@@ -1,10 +1,10 @@
 import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import {
-  BasicTracerProvider,
+  TracerProvider,
   type ReadableSpan,
   type Span,
   type SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { describe, expect, test } from "vitest";
 import {
   AGENT_KEY_ATTRIBUTE,
@@ -265,7 +265,7 @@ describe("LlmRedactionSpanProcessor lifecycle", () => {
       LlmRedactionSpanProcessor,
     );
 
-    const provider = new BasicTracerProvider({ spanProcessors: [processor] });
+    const provider = new TracerProvider({ spanProcessors: [processor] });
     const startedSpan = provider.getTracer("t").startSpan("s");
     startedSpan.end();
     expect(started).toHaveLength(1);

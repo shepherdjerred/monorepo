@@ -18,13 +18,15 @@
 
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
-import { trace, context, SpanStatusCode } from "@opentelemetry/api";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { logs as logsAPI, SeverityNumber } from "@opentelemetry/api-logs";
 import {
-  BasicTracerProvider,
-  BatchSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+  trace,
+  context,
+  logs as logsAPI,
+  SeverityNumber,
+  SpanStatusCode,
+} from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { BatchSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
 import {
   BatchLogRecordProcessor,
   LoggerProvider,
@@ -69,17 +71,18 @@ logsAPI.setGlobalLoggerProvider(loggerProvider);
 const traceExporter = new OTLPTraceExporter({
   url: "http://127.0.0.1:4318/v1/traces",
 });
-const spanProcessor = new BatchSpanProcessor(traceExporter, {
+const spanProcessor = new BatchSpanProcessor({
+  exporter: traceExporter,
   scheduledDelayMillis: 200,
 });
-const tracerProvider = new BasicTracerProvider({
+const tracerProvider = new TracerProvider({
   resource,
   spanProcessors: [spanProcessor],
 });
 trace.setGlobalTracerProvider(tracerProvider);
 // Context manager — required for `tracer.startActiveSpan(...)` to actually
 // make the span "active" so that `logsAPI.getLogger().emit()` can read it
-// and attach trace_id/span_id to the LogRecord. Without this, BasicTracerProvider
+// and attach trace_id/span_id to the LogRecord. Without this, TracerProvider
 // runs callbacks but no global context propagation happens, and emitted
 // log records have no trace context.
 const contextManager = new AsyncLocalStorageContextManager();

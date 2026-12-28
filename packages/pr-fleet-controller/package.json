@@ -36,10 +36,10 @@
     "lint": "oxlint-run . --disable-nested-config --max-warnings=0 && check-architecture"
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/context-async-hooks": "^2.12.0",
-    "@opentelemetry/resources": "^2.12.0",
-    "@opentelemetry/sdk-trace-base": "^2.12.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.1.1",
+    "@opentelemetry/resources": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/code-review": "workspace:*",
     "@shepherdjerred/llm-observability": "workspace:*",
@@ -55,9 +55,9 @@
     "@tsconfig/recommended": "^1.0.13",
     "@tsconfig/strictest": "^2.0.8",
     "@types/bun": "1.4.5",
+    "@vitest/coverage-istanbul": "5.1.2",
     "tsrs": "catalog:",
     "typescript": "^6.0.3",
-    "vitest": "5.1.2",
-    "@vitest/coverage-istanbul": "5.1.2"
+    "vitest": "5.1.2"
   }
 }

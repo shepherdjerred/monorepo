@@ -11,7 +11,7 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
 import {
   webRequestDurationSeconds,
@@ -63,7 +63,7 @@ const SLOT = (number: number) => PlaybackChannelNumberSchema.parse(number);
 const exporter = new InMemorySpanExporter();
 const sdk = new NodeSDK({
   autoDetectResources: false,
-  spanProcessors: [new SimpleSpanProcessor(exporter)],
+  spanProcessors: [new SimpleSpanProcessor({ exporter })],
 });
 let fixture: ReturnType<typeof webFixture>;
 let lines: string[] = [];

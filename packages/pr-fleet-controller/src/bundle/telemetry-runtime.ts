@@ -1,7 +1,7 @@
 import { context, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { resourceFromAttributes } from "@opentelemetry/resources";
-import { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
+import { TracerProvider } from "@opentelemetry/sdk-trace";
 import type { RunRecorder } from "./run-recorder.ts";
 import { SpanJsonlProcessor } from "./span-jsonl-processor.ts";
 
@@ -21,7 +21,7 @@ export async function createFleetTelemetryRuntime(
   const processor = new SpanJsonlProcessor(recorder.paths.spans, (value) =>
     recorder.redact(value),
   );
-  const provider = new BasicTracerProvider({
+  const provider = new TracerProvider({
     resource: resourceFromAttributes({
       "service.name": "pr-fleet-controller",
       "service.version": recorder.manifest.controllerVersion,

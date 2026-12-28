@@ -797,21 +797,6 @@
       "allowedVersions": "<4"
     },
     {
-      "description": "Hold the OpenTelemetry JS 2.x / 0.223 SDK line below API 1.10 (Tracker AI-872). Every 2.x package (sdk-trace-base, core, resources, sdk-node and the rest) declares the peer range @opentelemetry/api >=1.0.0 <1.10.0, and API 1.10 breaks it in practice: with API 1.10.0 the streambot web-telemetry suite records no spans and returns an empty x-trace-id. The 3.x line requires API >=1.10.0 <1.11.0, so API 1.10 moves only with the whole SDK to v3 (AI-872), never alone.",
-      "matchPackageNames": ["@opentelemetry/api"],
-      "allowedVersions": "<1.10.0"
-    },
-    {
-      "description": "Hold the OTLP exporters and sdk-node on 0.2xx (Tracker AI-872). The 0.300+ releases depend on @opentelemetry/core, resources and sdk-trace 3.x, which need @opentelemetry/api >=1.10.0 and replace sdk-trace-base, so they move only with the whole SDK to v3 (AI-872).",
-      "matchPackageNames": [
-        "@opentelemetry/sdk-node",
-        "@opentelemetry/exporter-trace-otlp-http",
-        "@opentelemetry/exporter-logs-otlp-http",
-        "@opentelemetry/exporter-metrics-otlp-http"
-      ],
-      "allowedVersions": "<0.300.0"
-    },
-    {
       "description": "Hold vec3 on 0.1.x. mineflayer and the prismarine packages depend on vec3 0.1.10, which lacks the angleTo method that the 0.2 Vec3 type requires, so the-storm fails to compile (TS2741) when its own vec3 is 0.2 and the two Vec3 types meet. Lift the hold when mineflayer and the prismarine packages move to vec3 0.2.",
       "matchPackageNames": ["vec3"],
       "allowedVersions": "<0.2.0"

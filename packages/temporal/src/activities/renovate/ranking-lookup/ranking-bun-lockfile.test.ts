@@ -259,20 +259,20 @@ describe("Bun lockfile updates", () => {
     expect(found.map(({ target }) => target.targetVersion)).toEqual(expected);
   });
 
-  test("holds @opentelemetry/api below 1.10 under the repository rules", async () => {
+  test("holds sherpa-onnx below 1.13.2 under the repository rules", async () => {
     const config: unknown = await Bun.file(
       new URL("../../../../../../renovate.json", import.meta.url),
     ).json();
     const result = await addBunLockfileUpdates(
-      bunReport(dependency("@opentelemetry/api")),
+      bunReport(dependency("sherpa-onnx")),
       config,
       {
-        resolveInstalledVersion: resolver({ "@opentelemetry/api": "1.0.0" }),
+        resolveInstalledVersion: resolver({ "sherpa-onnx": "1.13.0" }),
         now,
-        fetchImpl: registry(packument({ "1.9.1": aged, "1.10.0": aged })),
+        fetchImpl: registry(packument({ "1.13.1": aged, "1.13.2": aged })),
       },
     );
-    expect(JSON.stringify(result.report)).toContain('"newVersion":"1.9.1"');
+    expect(JSON.stringify(result.report)).toContain('"newVersion":"1.13.1"');
   });
 });
 

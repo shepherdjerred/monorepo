@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SpanKind, SpanStatusCode, type Attributes } from "@opentelemetry/api";
-import type {
-  ReadableSpan,
-  SpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+import type { ReadableSpan, SpanProcessor } from "@opentelemetry/sdk-trace";
 import {
   buildRedactionSpanProcessor,
   LlmRedactionSpanProcessor,

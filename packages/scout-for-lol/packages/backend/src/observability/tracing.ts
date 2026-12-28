@@ -8,7 +8,7 @@ import {
   type Tracer,
 } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { buildRedactionSpanProcessor } from "@shepherdjerred/llm-observability";
 import {
   buildTracingInitializationFields,
@@ -99,7 +99,8 @@ export function initializeTracing(
     jsonLog,
   );
 
-  batchProcessor = new BatchSpanProcessor(exporter, {
+  batchProcessor = new BatchSpanProcessor({
+    exporter,
     scheduledDelayMillis: 2000,
     maxExportBatchSize: 512,
     maxQueueSize: 4096,

@@ -15,10 +15,10 @@
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { trace } from "@opentelemetry/api";
 import type { GameSnapshot } from "#src/game/events/types.ts";
 import { GoalManager } from "./goal-manager.ts";
@@ -48,8 +48,8 @@ const FINAL_REPORT =
   "Advanced past dialog. Player in overworld. Goal complete.";
 
 const exporter = new InMemorySpanExporter();
-const provider = new BasicTracerProvider({
-  spanProcessors: [new SimpleSpanProcessor(exporter)],
+const provider = new TracerProvider({
+  spanProcessors: [new SimpleSpanProcessor({ exporter })],
 });
 
 const originalCodexAccessToken = Bun.env.CODEX_ACCESS_TOKEN;
