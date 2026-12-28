@@ -5,6 +5,7 @@ export const WOODPECKER_URL = "https://woodpecker.sjer.red";
 
 const StepSchema = z.object({
   id: z.number().int().positive(),
+  uuid: z.string().optional(),
   pid: z.number().int(),
   name: z.string(),
   state: z.string(),

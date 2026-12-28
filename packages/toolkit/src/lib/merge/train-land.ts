@@ -17,7 +17,10 @@ import {
   type TrainTriageIO,
 } from "./train-triage.ts";
 import {
+  checkoutOomRetry,
+  pipelinePassed,
   restartAge,
+  sameRun,
   pipelineCiWindow,
   resolveFailedTrainPipeline,
   workspaceCollisionRetry,
@@ -102,12 +105,7 @@ async function restartYoungSibling(
   if (main.state === "red" || main.headSha !== currentMain) return null;
   // A failure, completion or provider rerun may arrive while checking main.
   const fresh = await io.trainPipeline(branchName, trainSha);
-  if (
-    fresh === null ||
-    fresh.pipeline.number !== pipeline.number ||
-    fresh.pipeline.created !== pipeline.created
-  )
-    return null;
+  if (fresh === null || !sameRun(pipeline, fresh.pipeline)) return null;
   const age = restartAge(work, fresh.pipeline);
   if (age === null) return null;
   try {
@@ -123,6 +121,57 @@ async function restartYoungSibling(
     newBaseSha: currentMain,
     reason: `Restarting Merge Train CI #${String(pipeline.number)} after ${String(age)}s because a sibling landed on ${currentMain.slice(0, 10)}.`,
   };
+}
+
+/** Keep the branch until Woodpecker confirms the failure and main recovers.
+ * Cancellation stops the remaining work. It never authorizes reassembly. */
+async function handleCheckoutOom(
+  work: MergeTrainWork,
+  found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
+  io: TrainLandIO,
+  currentMain: string,
+): Promise<MergeTrainOutcome | null> {
+  const { branchName } = work;
+  const { pipeline, url } = found;
+  const proof = checkoutOomRetry(work, pipeline, currentMain);
+  if (proof === null || branchName === null) return null;
+  const main = await io.mainStatus();
+  const hold: MergeTrainOutcome = {
+    kind: "pending",
+    reason:
+      main.state === "red"
+        ? "Main is red. Holding the train after a checkout OOM."
+        : "Waiting for Woodpecker to confirm the checkout OOM.",
+    pipelineUrl: url,
+  };
+  const running = pipeline.status === "running";
+  if (main.headSha !== currentMain || (!running && main.state === "red"))
+    return hold;
+
+  // A new run, a changed verdict or a second failure can arrive while
+  // checking main. Never cancel by branch alone or discard that evidence.
+  const fresh = await io.trainPipeline(branchName, pipeline.commit);
+  if (
+    fresh === null ||
+    !sameRun(pipeline, fresh.pipeline) ||
+    fresh.pipeline.status !== pipeline.status ||
+    checkoutOomRetry(work, fresh.pipeline, currentMain)?.uuid !== proof.uuid
+  )
+    return hold;
+  if (running) {
+    try {
+      await io.cancelTrainPipeline?.(
+        branchName,
+        pipeline.commit,
+        pipeline.number,
+      );
+    } catch {
+      // A lost race or a rejected request leaves this train under observation.
+    }
+    return hold;
+  }
+  await bestEffortDeleteTrainBranch(work, io);
+  return proof.retry;
 }
 
 async function handleRunningTrainPipeline(
@@ -221,19 +270,17 @@ export async function verifyTrain(
     if (eject.kind === "eject") await cleanupStaleTrain(work, io);
     return eject;
   }
-  const restart = siblingLanded
-    ? await restartYoungSibling(work, found.pipeline, io, currentMain)
-    : null;
+  const restart =
+    (await handleCheckoutOom(work, found, io, currentMain)) ??
+    (siblingLanded
+      ? await restartYoungSibling(work, found.pipeline, io, currentMain)
+      : null);
   if (restart !== null) return restart;
   const { pipeline, url } = found;
   if (["created", "pending", "running"].includes(pipeline.status)) {
     return handleRunningTrainPipeline(work, found, io, currentMain);
   }
-  const complete = pipeline.workflows.some(
-    (workflow) =>
-      workflow.name === "ci-complete" && workflow.state === "success",
-  );
-  if (complete && pipeline.status === "success") {
+  if (pipelinePassed(pipeline)) {
     if (siblingLanded) {
       await cleanupStaleTrain(work, io);
       return {

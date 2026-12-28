@@ -133,6 +133,7 @@ evidence, and all further splits use ordinary bisection.
 | Main moved                                         | The train assembles again on the new main.                                    |
 | `train-gates` named a PR                           | That batch becomes `needs-action`. The rest assemble again as the same train. |
 | Woodpecker could not recreate its workspace claim  | Retry the group within the existing infrastructure retry budget.              |
+| Woodpecker confirms a single checkout OOM          | Stop remaining work on that run and retry the group after main recovers.      |
 | Failed with a valid split hint                     | Verify the remaining group and the suggested batch separately.                |
 | Failed another way, two or more batches            | The train splits in half and each half verifies on its own.                   |
 | Failed another way, one batch                      | The batch becomes `needs-action`.                                             |
@@ -142,6 +143,13 @@ An agent restart can leave a default workspace claim behind. A retry requires
 Woodpecker's exact claim collision error and no separate step or pipeline failure.
 Canceled siblings alone do not qualify. Infrastructure interruptions share two
 retries before normal failure handling resumes. Each retry requires fresh CI.
+
+For an ordinary train, a checkout memory failure requires exit 137 on the
+`clone` step, a matching container UUID in Woodpecker's OOM report and no
+independent failures. Merge rechecks the run before requesting cancellation.
+It keeps the branch while main is red or CI is still running. Once the failed
+run is terminal and main is clear, it can use the same infrastructure retry
+budget. A memory failure inside a build or test follows normal failure handling.
 
 The transitions are in [`train-scheduler.ts`](src/train-scheduler.ts), and the
 worker's decisions are in toolkit's `src/lib/merge`. The wiki explains
