@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
+import { openForAudit } from "#e2e/browser/audit-route.ts";
 import { ROUTES } from "#e2e/browser/routes.ts";
-import { open, test } from "#e2e/browser/support.ts";
+import { test } from "#e2e/browser/support.ts";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -27,7 +28,7 @@ for (const route of ROUTES) {
     baseURL,
   }) => {
     if (baseURL === undefined) throw new Error("The project has no baseURL");
-    await open(page, route, baseURL);
+    await openForAudit(page, route, baseURL);
     await page.addStyleTag({ content: SPACING });
     const clipped = await page.evaluate(() => {
       const found: string[] = [];

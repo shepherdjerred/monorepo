@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
+import { openForAudit } from "#e2e/browser/audit-route.ts";
 import { ROUTES } from "#e2e/browser/routes.ts";
-import { horizontalOverflow, open, test } from "#e2e/browser/support.ts";
+import { horizontalOverflow, test } from "#e2e/browser/support.ts";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -22,7 +23,7 @@ for (const width of [320, 720]) {
         if (baseURL === undefined) {
           throw new Error("The project has no baseURL");
         }
-        await open(page, route, baseURL);
+        await openForAudit(page, route, baseURL);
         expect(await horizontalOverflow(page)).toBe(0);
       });
     }
