@@ -526,7 +526,7 @@ describe("merge-train routing", () => {
   });
 
   test.each([true, false])(
-    "only changes the worker pool for train scans and Scout app shards (RAM %s)",
+    "only changes the worker pool for train scans and Scout app and public audits (RAM %s)",
     (ramWorkspace) => {
       const checks = [
         trivy,
@@ -549,7 +549,7 @@ describe("merge-train routing", () => {
         semgrep: "pr-light",
         "scout-design-audit-app-1": "pr",
         "scout-design-audit-app-2": "pr",
-        "scout-design-audit-public": "main",
+        "scout-design-audit-public": "pr",
         "scout-design-audit-docs": "main",
       };
       expect(pools(train)).toEqual(expected);

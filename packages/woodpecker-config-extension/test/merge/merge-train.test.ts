@@ -973,14 +973,11 @@ describe("Merge-Train-First PR skip mode", () => {
     for (const key of [
       "scout-design-audit-app-1",
       "scout-design-audit-app-2",
+      "scout-design-audit-public",
     ]) {
       expectRoutedLabels(workflowData(configs, key), "pr", "ci-main", key);
     }
-    for (const key of [
-      "pr-dryrun",
-      "scout-design-audit-docs",
-      "scout-design-audit-public",
-    ]) {
+    for (const key of ["pr-dryrun", "scout-design-audit-docs"]) {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
     const complete = workflowData(configs, "ci-complete");
