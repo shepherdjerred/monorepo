@@ -8,7 +8,7 @@
     "**/*.d.ts",
     "**/archive/**"
   ],
-  "minTokens": 70,
+  "minTokens": 65,
   "gitignore": true,
   "silent": true
 }
