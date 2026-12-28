@@ -28,24 +28,23 @@ COPY --parents tsconfig.base.json \
   packages/the-storm/contracts/player-settings.json ./
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-RUN cd packages/storm-account && bun run build
+RUN cd packages/storm-account && bun run build:client \
+  && bun build --compile --aot --outfile=/out/storm-account src/server/index.ts
 
-FROM base AS runtime
-COPY --from=build /app/packages/storm-account/dist/ ./packages/storm-account/dist/
-COPY --from=build /app/packages/the-storm/contracts/player-settings.json ./packages/the-storm/contracts/player-settings.json
-WORKDIR /app/packages/storm-account
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/storm-account /usr/local/bin/storm-account
+COPY --from=build /app/packages/storm-account/dist/client/ /usr/share/storm-account/client/
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
+ENV VERSION=${VERSION} \
+    STORM_ACCOUNT_CLIENT_ROOT=/usr/share/storm-account/client \
+    NODE_ENV=production \
+    HOME=/tmp
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7424 7425 9464
 USER 1000:1000
-CMD ["bun", "dist/server/index.js"]
+CMD ["/usr/local/bin/storm-account"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=storm-account
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/storm-account --smoke
 
 FROM runtime AS image

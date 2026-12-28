@@ -284,6 +284,7 @@ describe("selectImageTargets", () => {
       ).toEqual(["infra", "temporal-worker"]);
     }
     expect(await select(["packages/the-storm/package.json"])).toEqual([
+      "storm-account",
       "storm-forum",
       "temporal-worker",
     ]);

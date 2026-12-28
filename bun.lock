@@ -2915,6 +2915,7 @@
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@shepherdjerred/storm-theme": "workspace:*",
+        "@shepherdjerred/the-storm": "workspace:*",
         "@tanstack/react-query": "catalog:",
         "@trpc/client": "catalog:",
         "@trpc/server": "catalog:",
