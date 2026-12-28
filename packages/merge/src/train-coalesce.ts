@@ -188,7 +188,7 @@ async function trainAdmission(
 ): Promise<"regular" | SpareSlot | null> {
   const [row] = await sql<unknown[]>`
     WITH active AS (
-      SELECT id, state, claimed, snapshot, snapshot->>'parentTrainId' AS parent_id
+      SELECT id, state, claimed, snapshot, base_sha, snapshot->>'parentTrainId' AS parent_id
       FROM merge_trains
       WHERE state IN ('coalescing', 'assembling', 'verifying', 'ready', 'landing', 'reconciling', 'unknown')
          OR (state = 'landed' AND NOT ${config.speculativeOverlap}::boolean)
@@ -202,7 +202,17 @@ async function trainAdmission(
       ) AND count(DISTINCT parent_id) = 1
         AND count(*) FILTER (
           WHERE state = 'verifying' OR (state = 'assembling' AND claimed = 'assemble')
-        ) = 1 AS can_share,
+        ) = 1
+        -- A lone split can already need a retry before its next verify poll.
+        AND (count(*) <> 1 OR NOT EXISTS (
+          SELECT 1 FROM active child
+          JOIN merge_trains sibling ON sibling.base_sha = child.base_sha
+          CROSS JOIN LATERAL jsonb_array_elements(sibling.snapshot->'members') member
+          WHERE child.parent_id IS NOT NULL AND child.state = 'verifying'
+            AND sibling.state IN ('landed', 'merged')
+            AND member->>'status' = 'landed'
+            AND member->'landedCommits'->>-1 <> child.base_sha
+        )) AS can_share,
       min(id) FILTER (
         WHERE state = 'assembling' AND claimed IS NULL AND snapshot->>'revision' = '1'
           -- A child, a spare group or a root that already shared cannot yield again.

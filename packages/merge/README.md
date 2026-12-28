@@ -81,9 +81,16 @@ immediately. If nothing qualifies, the other half starts.
 
 Further splits, including a split of that new group, cannot admit another
 group. When just one half remains active, a single first-time batch can
-still use the idle slot. While a split needs another attempt, the scheduler
-pauses fresh admissions. Regular groups still take the oldest eligible
-batches, including repairs.
+still use the idle slot. If another train has already landed a commit on
+the same base, the scheduler lets the remaining check finish before it
+admits fresh work. This protects a necessary retry from being overtaken
+again. Regular groups still take the oldest eligible batches, including
+repairs.
+
+With two slots, a split that needs a new base during verification or
+landing keeps its original place among waiting splits. A newer split can
+still use the other slot. The retry must pass again on the new base.
+The order of incident work and admitted first-time groups stays the same.
 
 When one train lands, a pass on the old main requires fresh verification.
 On the first two attempts, the worker can restart a run up to 270 seconds old
