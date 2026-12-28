@@ -71,7 +71,7 @@
     "@shepherdjerred/test-postgres": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/pg": "8.23.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

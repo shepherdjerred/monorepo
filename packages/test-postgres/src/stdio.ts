@@ -1,5 +1,6 @@
 export type RunResult = {
-  readonly exitCode: number;
+  /** Null when a signal ended the process. */
+  readonly exitCode: number | null;
   readonly stdout: string;
   readonly stderr: string;
 };

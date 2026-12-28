@@ -2,7 +2,7 @@ import path from "node:path";
 import { toolchainVersions } from "./toolchain.ts";
 
 export type ProbeOutput = {
-  readonly exitCode: number;
+  readonly exitCode: number | null;
   readonly stdout: string;
 };
 

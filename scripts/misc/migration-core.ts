@@ -56,7 +56,7 @@ export function packageFiles(name: string): Readonly<Record<string, string>> {
         },
         devDependencies: {
           "@shepherdjerred/oxlint-config": "workspace:*",
-          "@types/bun": "1.4.5",
+          "@types/bun": "1.5.0",
           "@vitest/coverage-istanbul": "5.1.2",
           tsrs: "catalog:",
           typescript: "^6.0.3",

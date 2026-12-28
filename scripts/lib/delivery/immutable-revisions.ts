@@ -13,7 +13,7 @@ export type ImmutableRevisionFinding = { subject: string; item: string };
 type ParsedRevisionId = { prefix: string; num: number };
 type SplitRevision = { id: string | undefined; payloadKey: string };
 type GitRunner = (args: readonly string[]) => {
-  exitCode: number;
+  exitCode: number | null;
   stdout: string;
 };
 

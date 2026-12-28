@@ -41,7 +41,7 @@ function stopClusterIfRunning(
   ]);
   if (stopped.exitCode !== 0) {
     throw new Error(
-      `pg_ctl stop failed for ${dataDir} (exit ${stopped.exitCode.toString()}): ${stopped.stderr}`,
+      `pg_ctl stop failed for ${dataDir} (exit ${String(stopped.exitCode)}): ${stopped.stderr}`,
     );
   }
 }

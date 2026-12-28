@@ -21,12 +21,12 @@ export type ToolkitBuildStamp = {
 export type GitSyncRunner = (
   args: readonly string[],
   cwd?: string,
-) => { readonly exitCode: number; readonly stdout: string };
+) => { readonly exitCode: number | null; readonly stdout: string };
 
 export function defaultGitSyncRunner(
   args: readonly string[],
   cwd?: string,
-): { readonly exitCode: number; readonly stdout: string } {
+): { readonly exitCode: number | null; readonly stdout: string } {
   try {
     const proc = Bun.spawnSync(["git", ...args], {
       ...(cwd === undefined ? {} : { cwd }),
