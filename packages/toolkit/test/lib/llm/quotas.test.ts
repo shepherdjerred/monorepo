@@ -4,12 +4,12 @@ import {
   DEFAULT_GATEWAY_ADMIN_URL,
   enableGatewayProxy,
   resolveGatewayProxyPaths,
+  trustedGatewayOrigin,
 } from "#lib/llm/proxy-env.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { listQuotas, pushGrokUsage } from "@shepherdjerred/llm-policy/quotas";
-import { trustedGatewayOrigin } from "#lib/llm/gateway-origin.ts";
 
 const usage = JSON.stringify({
   status: "ok",

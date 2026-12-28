@@ -34,7 +34,9 @@ async function makeHome(): Promise<string> {
 
 /** Lets the report that a tick started run to its end. */
 async function settle(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 }
 
 describe("createFleetHeartbeatSchedule", () => {

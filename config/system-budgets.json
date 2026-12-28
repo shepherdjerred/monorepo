@@ -872,16 +872,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 105884,
-        "modules": 514,
-        "transitivePairs": 7862,
-        "edgesPerModule": 2.93,
-        "exports": 2788,
+        "sourceLines": 106245,
+        "modules": 515,
+        "transitivePairs": 7749,
+        "edgesPerModule": 2.95,
+        "exports": 2791,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 25
       },
-      "reason": "Requirement: add `toolkit llm keys` plan/reconcile commands to manage gateway virtual keys and budgets declaratively. Reuse: imports @shepherdjerred/llm-policy so CLI and Hub share one desired-state planner, gateway admin client, and 1Password secret-vault writer, and reuses quotaPaths/adminToken in llm-quotas.ts. Deleted in exchange: deleted packages/toolkit/src/lib/llm/quotas.ts (moving gateway quota admin HTTP calls into @shepherdjerred/llm-policy/quotas) and kept the keys runner and secret-vault writer out of toolkit, reducing toolkit modules (515 -> 514) and transitivePairs."
+      "reason": "Requirement: send hourly workstation fleet heartbeats to llm-gateway POST /internal/v1/fleet/heartbeat using LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN so Hub /llm/fleet tracks proxy/CA/CLI parity across devices. Reuse: runs on the existing agent daemon loop and reuses proxy-env and credential resolution rather than spawning a separate daemon. Deleted in exchange: deleted packages/toolkit/src/lib/llm/gateway-origin.ts (merged into proxy-env.ts) and packages/toolkit/src/lib/credentials/run.ts (inlined into credentials), cutting toolkit transitivePairs from 7862 to 7749 (-113)."
     },
     "packages/tracker": {
       "mode": "growing",
