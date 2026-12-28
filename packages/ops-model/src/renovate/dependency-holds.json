@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "holds": [
+    {
+      "packageName": "github:php/frankenphp",
+      "aliases": ["php/frankenphp", "dunglas/frankenphp"],
+      "heldAt": "1.13.6",
+      "blockedTarget": "1.14.x",
+      "reason": "PHP-CS-Fixer does not yet support PHP 8.6 bundled in FrankenPHP 1.14.x.",
+      "reevaluateWhen": "PHP-CS-Fixer ships PHP 8.6 support.",
+      "owner": "jerred",
+      "lastReviewedAt": "2026-12-27"
+    },
+    {
+      "packageName": "glitter-boys-launcher",
+      "aliases": ["packages/glitter-boys-launcher/catalog.json"],
+      "heldAt": "current-catalog",
+      "reason": "Rebuilding game archives requires Steam BlackOps3.exe/iw4mp.exe binaries on Windows.",
+      "reevaluateWhen": "Windows build host with Steam game binaries is available for archive rebuilds.",
+      "trackerIssue": "AI-2395",
+      "owner": "jerred",
+      "lastReviewedAt": "2026-12-27"
+    },
+    {
+      "packageName": "ghcr.io/recyclarr/recyclarr",
+      "aliases": ["recyclarr/recyclarr"],
+      "heldAt": "8.x",
+      "blockedTarget": "9.3.0",
+      "reason": "Recyclarr 9.x rewrites cron execution to a long-running server and is under the 30-day cutoff.",
+      "reevaluateWhen": "Recyclarr 9.x passes 30 days of release age and migration to server mode is planned.",
+      "owner": "jerred",
+      "lastReviewedAt": "2026-12-27"
+    },
+    {
+      "packageName": "hono",
+      "aliases": [],
+      "heldAt": "4.13.23",
+      "blockedTarget": "5.0.0",
+      "reason": "Hono 4.13.23 already carries all applicable security fixes; the remaining advisory affects AWS Lambda adapter only (not used in this repo).",
+      "reevaluateWhen": "Hono 5.0.0 passes 30 days of release age or a new applicable security advisory requires 5.x.",
+      "inapplicableAdvisories": ["GHSA-p6xx-57qc-3wxr"],
+      "owner": "jerred",
+      "lastReviewedAt": "2026-12-27"
+    },
+    {
+      "packageName": "android-toolchain",
+      "aliases": ["com.android.tools.build:gradle", "gradle/android"],
+      "heldAt": "current",
+      "reason": "Android upgrades are intentionally held pending dedicated mobile build verification.",
+      "reevaluateWhen": "Android build/test environment is prioritized for a dedicated upgrade.",
+      "owner": "jerred",
+      "lastReviewedAt": "2026-12-27"
+    }
+  ]
+}
