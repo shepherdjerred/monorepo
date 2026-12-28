@@ -75,7 +75,8 @@ process.exit(1);
   );
   vi.stubEnv("EXPECTED_READER_BASE", commit("reader fixture"));
   vi.stubEnv("CI_CHANGED_BASE", "wrong");
-  return train([4, 5, 6], new Map([[6, "packages/a/package.json"]]));
+  // Exercise the reader-only path. A workspace manifest also selects Vitest.
+  return train([4, 5, 6], new Map([[6, "packages/a/turbo.json"]]));
 }
 
 function captureLogs() {
@@ -314,6 +315,42 @@ describe("judgeTrain", () => {
     expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys(), ...SELECTOR_TESTS]);
   });
 
+  test("checks Playwright pins for workspaces registered on the train, even off HEAD", async () => {
+    const file = "ci/scripts/images/update-ci-image-pin.test.ts";
+    await fixture.put(
+      "package.json",
+      JSON.stringify({ workspaces: ["packages/a"] }),
+    );
+    fixture.commit("register a");
+    const sha = await train([1, 2], new Map([[2, "packages/a/package.json"]]));
+    fixture.git("switch", "--quiet", "main");
+    await fixture.put("package.json", JSON.stringify({ workspaces: [] }));
+    fixture.commit("unregister a on current branch");
+    const { runs, verdict } = await judge(
+      sha,
+      (gate, files) => gate === file && files.includes("pr-2.txt"),
+    );
+    expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys(), file, READER_CHECK]);
+    expect(runs.find((run) => run.branch === "main")?.gates).toEqual([file]);
+    expect(verdict?.culprits.map(({ pr, gate }) => ({ pr, gate }))).toEqual([
+      { pr: 2, gate: file },
+    ]);
+  });
+
+  test("ignores nested package fixtures when checking Playwright pins", async () => {
+    await fixture.put(
+      "package.json",
+      JSON.stringify({ workspaces: ["packages/a"] }),
+    );
+    fixture.commit("register a");
+    const sha = await train(
+      [1, 2],
+      new Map([[1, "packages/a/fixtures/package.json"]]),
+    );
+    const { runs } = await judge(sha, () => false);
+    expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys()]);
+  });
+
   test("rechecks the same failing contract on main before naming a member", async () => {
     const sha = await train([1, 2], new Map([[2, "ci/Dockerfile"]]));
     const file = "ci/scripts/selectors/select-image-targets.test.ts";
@@ -367,6 +404,7 @@ describe("judgeTrain", () => {
     "check-image-workspace-copies",
     "mise-lock-sync",
     "toolchain-version-sync",
+    "check-patched-deps",
   ])("isolates a %s failure to its pull request", async (name) => {
     const { code, verdict } = await judge(
       await train([1, 2, 3]),

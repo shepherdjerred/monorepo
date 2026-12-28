@@ -91,6 +91,11 @@ lockfile is current. The check reads tracked manifests and lockfiles offline.
 It runs before push, in `train-gates` for attribution, and in verification.
 Cargo still validates the full resolution with `--locked` during the build.
 
+`bun run check-patched-deps` checks that the root patches cover every
+resolved version of a patched dependency. Submission and `train-gates` use
+the same cached check as verification. A new workspace can bring back an
+unpatched version even when the frozen install succeeds.
+
 `bun run check-image-workspace-copies` follows imports from each application
 image's build and runtime entrypoints, including imports through other
 workspaces. When a dependency is missing, the report names its Dockerfile
@@ -107,6 +112,11 @@ The advisory compares literal text in edited TypeScript sources under
 It skips dynamic selectors, assertions and helpers. It inspects at most
 two browser workspaces, 64 source paths and 3 MiB of blobs per workspace.
 It never starts a browser. Main still runs the affected suites.
+
+`update-ci-image-pin.test.ts` checks that every exact Playwright client pin
+matches the image version and is registered for promotion. It runs when the
+root or a registered workspace's `package.json` changes, and when the image
+version, promotion targets or test itself change.
 
 Changes to a Dockerfile, the image selector, its target registry or the Bake
 configuration run both `select-image-targets` test files at submit time.

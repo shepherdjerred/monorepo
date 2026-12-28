@@ -4,6 +4,8 @@ import path from "node:path";
 import { z } from "zod";
 import { runAllowExit } from "../run.ts";
 
+const PLAYWRIGHT_PINS = "ci/scripts/images/update-ci-image-pin.test.ts";
+
 // Only changes to selector policy or Dockerfile inputs need the live contracts.
 // In particular, changing a dependency in bun.lock does not select these tests.
 export function affectsImageSelectors(file: string): boolean {
@@ -59,7 +61,7 @@ function affectsChartInventories(file: string): boolean {
 
 type Group = {
   tests: ReadonlySet<string>;
-  affected: (file: string) => boolean;
+  affected: (file: string, workspaces: ReadonlySet<string>) => boolean;
 };
 
 type Suite = {
@@ -80,6 +82,16 @@ const SUITES: readonly Suite[] = [
     cwd: "scripts",
     groups: [
       { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      {
+        tests: new Set([PLAYWRIGHT_PINS]),
+        affected: (file, workspaces) =>
+          file === PLAYWRIGHT_PINS ||
+          file === "ci/scripts/images/update-ci-image-pin-core.ts" ||
+          file === "ci/ci-playwright/PACKAGE_VERSION" ||
+          file === "package.json" ||
+          (file.endsWith("/package.json") &&
+            workspaces.has(path.posix.dirname(file))),
+      },
       {
         tests: PIN_TESTS,
         affected: (file) =>
@@ -140,9 +152,12 @@ export const CONTRACT_TESTS: ReadonlySet<string> = new Set(
   GROUPS.flatMap(({ tests }) => [...tests]),
 );
 
-export function contractTestsFor(files: readonly string[]): string[] {
+export function contractTestsFor(
+  files: readonly string[],
+  workspaces: ReadonlySet<string> = new Set(),
+): string[] {
   return GROUPS.flatMap(({ tests, affected }) =>
-    files.some((file) => affected(file)) ? [...tests] : [],
+    files.some((file) => affected(file, workspaces)) ? [...tests] : [],
   );
 }
 
