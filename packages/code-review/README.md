@@ -29,6 +29,9 @@ A `ReviewProvider` (see `src/types.ts`) declares everything consumers need:
     also accepts its completed clean comment: trusted bot identity, a fresh
     timestamp, an explicit no-actionable-comments result, and final coverage
     metadata whose source and covered SHAs both equal the head are required.
+    CodeRabbit can put that result in the original `recent_review` section
+    or in a separate `recent_review_status` section. The latter must contain
+    only the clean result and may precede a separate review information panel.
     Walkthrough text and rewritten commit links alone never count. Inline and
     review-body findings still pass through the existing severity gate.
   - `issue-comment`: the provider maintains findings in a persistent issue
