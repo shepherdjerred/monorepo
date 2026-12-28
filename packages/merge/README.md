@@ -82,8 +82,12 @@ still use the idle slot. While a split needs another attempt, the scheduler
 pauses fresh admissions. Regular groups still take the oldest eligible
 batches, including repairs.
 
-When one train lands, the other finishes its CI. A failure counts at once,
-and a pass assembles again on the new main. Incident recovery keeps priority.
+When one train lands, a pass on the old main requires fresh verification.
+On the first two attempts, the worker can restart a run up to 270 seconds old
+as soon as it confirms the other train landed. Verification must still be in
+progress with no error and the attribution check must have passed if required.
+The worker checks the run again before canceling it. Older runs keep going so
+their failures can guide repairs. Incident recovery keeps priority.
 
 With `trainFirst`, a regular train that loses some batches during initial
 assembly can refill once before creating the CI branch. Hub examines the

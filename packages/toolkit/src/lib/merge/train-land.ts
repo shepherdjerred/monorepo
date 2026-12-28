@@ -17,6 +17,7 @@ import {
   type TrainTriageIO,
 } from "./train-triage.ts";
 import {
+  restartAge,
   pipelineCiWindow,
   resolveFailedTrainPipeline,
   workspaceCollisionRetry,
@@ -37,7 +38,11 @@ export type TrainLandIO = Omit<EntryLandIO, "sleep" | "readMergedCommits"> & {
     branch: string,
     sha: string,
   ) => Promise<{ pipeline: WoodpeckerPipeline; url: string } | null>;
-  cancelTrainPipeline?: (branch: string, sha: string) => Promise<void>;
+  cancelTrainPipeline?: (
+    branch: string,
+    sha: string,
+    number?: number,
+  ) => Promise<void>;
   failingStepSummary?: (pipeline: WoodpeckerPipeline) => Promise<string | null>;
   failedStepLogs?: TrainTriageIO["failedStepLogs"];
   sleep?: (ms: number) => Promise<void>;
@@ -77,6 +82,47 @@ async function cleanupStaleTrain(
     }
   }
   await bestEffortDeleteTrainBranch(work, io);
+}
+
+async function restartYoungSibling(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+  io: TrainLandIO,
+  currentMain: string,
+): Promise<MergeTrainOutcome | null> {
+  const { branchName, trainSha } = work;
+  if (
+    branchName === null ||
+    trainSha === null ||
+    io.cancelTrainPipeline === undefined ||
+    restartAge(work, pipeline) === null
+  )
+    return null;
+  const main = await io.mainStatus();
+  if (main.state === "red" || main.headSha !== currentMain) return null;
+  // A failure, completion or provider rerun may arrive while checking main.
+  const fresh = await io.trainPipeline(branchName, trainSha);
+  if (
+    fresh === null ||
+    fresh.pipeline.number !== pipeline.number ||
+    fresh.pipeline.created !== pipeline.created
+  )
+    return null;
+  const age = restartAge(work, fresh.pipeline);
+  if (age === null) return null;
+  try {
+    await io.cancelTrainPipeline(branchName, trainSha, pipeline.number);
+  } catch {
+    // The run can finish between observation and cancellation. Keep its
+    // branch and inspect the actual result on the next verification poll.
+    return null;
+  }
+  await bestEffortDeleteTrainBranch(work, io);
+  return {
+    kind: "stale-base",
+    newBaseSha: currentMain,
+    reason: `Restarting Merge Train CI #${String(pipeline.number)} after ${String(age)}s because a sibling landed on ${currentMain.slice(0, 10)}.`,
+  };
 }
 
 async function handleRunningTrainPipeline(
@@ -145,7 +191,7 @@ export async function verifyTrain(
   io: TrainLandIO,
 ): Promise<MergeTrainOutcome> {
   const currentMain = await io.main();
-  // CI that ran while a sibling landed still finds failures, so let it finish.
+  // A known sibling lets us preserve failures and late results on the old base.
   const siblingLanded =
     currentMain !== work.baseSha && currentMain === work.siblingLandedTip;
   if (!siblingLanded && currentMain !== work.baseSha) {
@@ -175,6 +221,10 @@ export async function verifyTrain(
     if (eject.kind === "eject") await cleanupStaleTrain(work, io);
     return eject;
   }
+  const restart = siblingLanded
+    ? await restartYoungSibling(work, found.pipeline, io, currentMain)
+    : null;
+  if (restart !== null) return restart;
   const { pipeline, url } = found;
   if (["created", "pending", "running"].includes(pipeline.status)) {
     return handleRunningTrainPipeline(work, found, io, currentMain);
@@ -183,15 +233,15 @@ export async function verifyTrain(
     (workflow) =>
       workflow.name === "ci-complete" && workflow.state === "success",
   );
-  if (siblingLanded && complete && pipeline.status === "success") {
-    await cleanupStaleTrain(work, io);
-    return {
-      kind: "stale-base",
-      newBaseSha: currentMain,
-      reason: `Merge Train CI #${String(pipeline.number)} passed, but another train landed first; re-assembling onto ${currentMain.slice(0, 10)}.`,
-    };
-  }
   if (complete && pipeline.status === "success") {
+    if (siblingLanded) {
+      await cleanupStaleTrain(work, io);
+      return {
+        kind: "stale-base",
+        newBaseSha: currentMain,
+        reason: `Merge Train CI #${String(pipeline.number)} passed, but another train landed first; re-assembling onto ${currentMain.slice(0, 10)}.`,
+      };
+    }
     return {
       kind: "verified",
       pipelineUrl: url,

@@ -42,16 +42,25 @@ async function cancelTrainPipeline(
   config: WoodpeckerConfig,
   branch: string,
   sha: string,
+  expectedNumber?: number,
 ): Promise<void> {
-  if (config.token === "") return;
+  if (config.token === "") throw new Error("No Woodpecker cancellation token");
   const listed = await listPipelines(config, { event: "push", branch });
   const active = listed.filter(
     (entry) =>
       entry.commit === sha &&
       ["created", "pending", "running"].includes(entry.status),
   );
+  if (
+    expectedNumber !== undefined &&
+    (active.length !== 1 || active[0]?.number !== expectedNumber)
+  ) {
+    throw new Error(
+      "The observed Merge Train pipeline is no longer the only active run",
+    );
+  }
   for (const entry of active) {
-    await fetch(
+    const response = await fetch(
       `${config.baseUrl}/api/repos/${String(config.repoId)}/pipelines/${String(entry.number)}/cancel`,
       {
         method: "POST",
@@ -60,6 +69,11 @@ async function cancelTrainPipeline(
         signal: AbortSignal.timeout(10_000),
       },
     );
+    if (expectedNumber !== undefined && !response.ok) {
+      throw new Error(
+        `Woodpecker cancellation failed (${String(response.status)})`,
+      );
+    }
   }
 }
 
@@ -128,8 +142,8 @@ export function trainWorkerAdapter(
     record,
     trainPipeline: (branch, sha) =>
       readTrainPipeline(woodpeckerConfig, branch, sha),
-    cancelTrainPipeline: (branch, sha) =>
-      cancelTrainPipeline(woodpeckerConfig, branch, sha),
+    cancelTrainPipeline: (branch, sha, number) =>
+      cancelTrainPipeline(woodpeckerConfig, branch, sha, number),
     failingStepSummary: (pipeline) =>
       fetchFailingStepSummary(pipeline, woodpeckerConfig),
     failedStepLogs: (pipeline) =>

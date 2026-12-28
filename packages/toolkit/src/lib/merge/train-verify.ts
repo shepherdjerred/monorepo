@@ -200,3 +200,84 @@ export async function resolveFailedTrainPipeline(
     ...(isConfigError(pipeline) ? { configError: true } : {}),
   };
 }
+
+// Older runs have usually done enough work that the failure evidence is
+// worth keeping. Only restart during the first two attempts, even if main
+// advances on every run. The age includes time waiting for a worker.
+const EARLY_RESTART_SECONDS = 270;
+const LIVE_WORK = new Set(["created", "pending", "running"]);
+
+function attributionReady(work: MergeTrainWork, pipeline: WoodpeckerPipeline) {
+  const gate = pipeline.workflows.find((w) => w.name === "train-gates");
+  if (gate !== undefined) return gate.state === "success";
+  // Only a single PR can intentionally omit the attribution workflow.
+  const included = work.members.filter((m) => m.status === "included");
+  return included.length === 1 && included[0]?.members.length === 1;
+}
+
+function cleanSiblingRun(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+): boolean {
+  if (
+    !LIVE_WORK.has(pipeline.status) ||
+    pipeline.commit !== work.trainSha ||
+    (pipeline.finished ?? 0) !== 0 ||
+    (pipeline.rerun_count ?? 0) !== 0 ||
+    (pipeline.errors ?? []).some(
+      (e) =>
+        typeof e !== "object" ||
+        e === null ||
+        !("is_warning" in e) ||
+        e.is_warning !== true,
+    )
+  )
+    return false;
+
+  const workflows = pipeline.workflows;
+  if (new Set(workflows.map((w) => w.name)).size !== workflows.length)
+    return false;
+  const verify = workflows.find((w) => w.name === "verify");
+  const complete = workflows.find((w) => w.name === "ci-complete");
+  if (
+    verify === undefined ||
+    complete?.state !== "pending" ||
+    !LIVE_WORK.has(verify.state)
+  )
+    return false;
+  if (!attributionReady(work, pipeline)) return false;
+
+  const clean = (item: { state: string; error?: string | undefined }) =>
+    (item.error ?? "") === "" &&
+    (LIVE_WORK.has(item.state) || item.state === "success");
+  return workflows.every(
+    (w) =>
+      clean(w) &&
+      (w.children ?? []).every((s) => clean(s) && s.exit_code === 0),
+  );
+}
+
+export function restartAge(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+): number | null {
+  const { created } = pipeline;
+  if (
+    created === undefined ||
+    created <= 0 ||
+    work.attempt > 2 ||
+    work.ejectEnabled !== true ||
+    work.incidentId !== undefined ||
+    work.flakeRetries !== 0 ||
+    (work.infraRetries ?? 0) !== 0 ||
+    !Number.isSafeInteger(created)
+  )
+    return null;
+
+  const age = Math.floor(Date.now() / 1000) - created;
+  return age >= 0 &&
+    age <= EARLY_RESTART_SECONDS &&
+    cleanSiblingRun(work, pipeline)
+    ? age
+    : null;
+}
