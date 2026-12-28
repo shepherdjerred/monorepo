@@ -391,7 +391,7 @@
         "versionedIds": 0,
         "workspaceDeps": 2
       },
-      "reason": "Added fail-closed HTTPS Helm chart archive SHA-256 verification and unit tests in chart-fetcher"
+      "reason": "Requirement: fail-closed SHA-256 verification of HTTPS-only Helm chart archives during Helm type generation (Wave 4a supply-chain hardening). Existing module: chart-fetcher.ts is the existing Helm chart fetcher in the standalone @shepherdjerred/helm-types package; scripts/lib/ci/delivery-upstream-artifacts.ts handles CI mirror pulls and cannot be imported into the published helm-types package. Deleted in exchange: nothing is deleted because chart-fetcher.ts previously fetched HTTPS chart tarballs without checksum verification; this adds the missing integrity boundary and unit tests."
     },
     "packages/incidents": {
       "mode": "growing",
