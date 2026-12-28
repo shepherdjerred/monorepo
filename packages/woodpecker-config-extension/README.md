@@ -344,6 +344,14 @@ Published snapshots therefore never carry one. A kept graph lists real parents
 for commits the shallow file cuts off, which `git fsck` reports as
 "commit-graph parent list for commit … is too long" (main pipeline #21686).
 
+Concurrent checkouts can each map several GiB of packed history. The helper
+asks Git to map 64 MiB windows and retire unused windows at 512 MiB per
+process. These settings apply only to pack mappings in helper commands.
+Total memory can exceed this limit. Each `CI_FSCK_DIAGNOSTIC` reports
+the integrity check's elapsed milliseconds, peak resident bytes when available
+and exit code. The helper still runs `git fsck --strict --full --no-reflogs`
+and checks the requested commit and tree.
+
 Only steps whose workspace is a golden clone benefit: source-cache checkouts of
 work events (`woodpecker-source-cache-enabled`). Credentialless automation
 pipelines, non-work events and prepared-seed steps (performance pipelines) clear

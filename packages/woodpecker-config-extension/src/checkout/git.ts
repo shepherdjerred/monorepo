@@ -14,6 +14,7 @@ export async function git(
   cwd: string,
   args: readonly string[],
 ): Promise<string> {
+  const started = performance.now();
   const child = Bun.spawn(
     [
       "git",
@@ -23,6 +24,12 @@ export async function git(
       "gc.auto=0",
       "-c",
       "maintenance.auto=false",
+      // Concurrent clones scan separate multi-GiB packs. Let Git retire
+      // old windows while it still checks every object in each pack.
+      "-c",
+      "core.packedGitWindowSize=64m",
+      "-c",
+      "core.packedGitLimit=512m",
       ...args,
     ],
     {
@@ -45,6 +52,17 @@ export async function git(
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  if (args[0] === "fsck") {
+    const diagnostic = {
+      elapsedMs: Math.round(performance.now() - started),
+      maxRssBytes: child.resourceUsage()?.maxRSS,
+      exitCode: code,
+    };
+    await Bun.write(
+      Bun.stdout,
+      `CI_FSCK_DIAGNOSTIC ${JSON.stringify(diagnostic)}\n`,
+    );
+  }
   if (code !== 0)
     throw new Error(
       `Source checkout git ${args[0] ?? ""} failed (${String(code)}): ${stderr.slice(-2000)}`,

@@ -286,7 +286,7 @@
     },
     "packages/dotfiles/bin/herdr-worker-cli-args.ts|packages/woodpecker-config-extension/src/checkout/git.ts": {
       "clones": 1,
-      "tokens": 69
+      "tokens": 65
     },
     "packages/dotfiles/scripts/herdr-exhausted.test.ts|packages/dotfiles/scripts/herdr-exhausted.test.ts": {
       "clones": 3,
