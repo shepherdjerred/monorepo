@@ -171,6 +171,12 @@ test("all expected deployment lanes are modeled", () => {
   );
 });
 
+test("the shared toolchain selects the browser lane", () => {
+  expect(selectorPathsForLane("playwright")).toContain(
+    "scripts/ci/verify/toolchain.ts",
+  );
+});
+
 test("native lanes separate product changes and share infrastructure changes", () => {
   const hkctlPaths = selectorPathsForLane("hkctl-native");
   const vitalsPaths = selectorPathsForLane("machine-vitals-native");

@@ -14,6 +14,8 @@
       "dependsOn": ["typecheck", "lint", "^build"],
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"],
       "outputs": ["dist/**"],
+      // The Open Graph renderer launches the browser shipped in this image.
+      "env": ["CI_PLAYWRIGHT_IMAGE"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     // The Playwright CI container sets PLAYWRIGHT_BROWSERS_PATH; without the

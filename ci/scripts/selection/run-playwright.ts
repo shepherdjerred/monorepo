@@ -42,6 +42,29 @@ async function run(
   return child.exited;
 }
 
+/** The selector runs in an empty checkout. Load Zod and the toolchain only
+ * once the selected install has made the root scripts available. */
+export async function runBrowserTurbo(
+  args: readonly string[],
+  execute: typeof run = run,
+): Promise<number> {
+  const { verifyToolchain } =
+    await import("../../../scripts/ci/verify/toolchain.ts");
+  await using toolchain = await verifyToolchain(REPO_ROOT);
+  return await execute(
+    [
+      "bun",
+      "x",
+      "--no-install",
+      "turbo",
+      "run",
+      ...args,
+      toolchain.configArgument,
+    ],
+    { ...Bun.env, ...toolchain.environment },
+  );
+}
+
 async function executeGit(
   command: readonly string[],
 ): Promise<{ readonly exitCode: number; readonly stdout: string }> {
@@ -337,12 +360,7 @@ async function main(args: readonly string[]): Promise<number> {
   }
 
   if (selectedPackages.includes("sjer.red")) {
-    const sjerStatus = await run([
-      "bun",
-      "x",
-      "--no-install",
-      "turbo",
-      "run",
+    const sjerStatus = await runBrowserTurbo([
       "build",
       "lint",
       "test",
@@ -363,12 +381,7 @@ async function main(args: readonly string[]): Promise<number> {
   );
   // One Turbo run covers both tasks; packages with both (e.g. alert-dashboard)
   // write separate playwright.xml and vitest-browser.xml reports.
-  const e2eStatus = await run([
-    "bun",
-    "x",
-    "--no-install",
-    "turbo",
-    "run",
+  const e2eStatus = await runBrowserTurbo([
     "test:e2e",
     "test:browser",
     ...selectedPackages.map((name) => `--filter=${name}`),
