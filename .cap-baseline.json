@@ -1626,7 +1626,7 @@
     "packages/toolkit/src/commands/pr/land.ts": 439,
     "packages/toolkit/src/commands/security/records.ts": 496,
     "packages/toolkit/src/commands/security/surface.ts": 476,
-    "packages/toolkit/src/commands/tend/tend.ts": 440,
+    "packages/toolkit/src/commands/tend/tend.ts": 403,
     "packages/toolkit/src/handlers/analytics/index.ts": 495,
     "packages/toolkit/src/handlers/errors/index.ts": 438,
     "packages/toolkit/src/handlers/mc.ts": 490,
