@@ -23,7 +23,6 @@
 
 import path from "node:path";
 import {
-  CAP_IGNORE_PATTERNS,
   CAP_LINT_TARGETS,
   oxlintBinary,
   runProbe,
@@ -51,7 +50,7 @@ export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
  * dialog or search box) and media with no caption source, so existing uses are
  * counted rather than removed. The preset still errors on both in `.astro`.
  */
-const NON_TEST_PROBATION_RULES: readonly string[] = [
+export const PROBATION_RULES: readonly string[] = [
   "custom-rules/no-re-exports",
   "custom-rules/no-render-phase-updates",
   "custom-rules/no-use-effect",
@@ -61,32 +60,6 @@ const NON_TEST_PROBATION_RULES: readonly string[] = [
   "react/purity",
   "react/refs",
   "react/set-state-in-effect",
-];
-
-const TEST_PROBATION_RULES: readonly string[] = ["vitest/expect-expect"];
-
-const TEST_RULE_SET = new Set<string>(TEST_PROBATION_RULES);
-
-const TEST_FILE_PATTERNS: readonly string[] = ["**/*.test.ts", "**/*.test.tsx"];
-
-const TEST_IGNORE_PATTERNS: readonly string[] = CAP_IGNORE_PATTERNS.filter(
-  (pattern) => !TEST_FILE_PATTERNS.includes(pattern),
-);
-
-const VITEST_ASSERT_FUNCTION_NAMES: readonly string[] = [
-  "expect",
-  "expect*",
-  "expect.*",
-  "assert",
-  "assert*",
-  "assert.*",
-  "verify*",
-  "check*",
-];
-
-export const PROBATION_RULES: readonly string[] = [
-  ...NON_TEST_PROBATION_RULES,
-  ...TEST_PROBATION_RULES,
 ];
 
 export const LINT_RATCHET_SPEC: RatchetSpec = {
@@ -110,10 +83,10 @@ const RULE_SOURCES = [
   "scripts/tools/lint-ratchet.ts",
 ];
 
-/** A standalone oxlint config with only the non-test probation rules enabled. */
+/** A standalone oxlint config with only the probation rules enabled. */
 export function lintProbeConfig(
   pluginPath: string,
-  rules: readonly string[] = NON_TEST_PROBATION_RULES,
+  rules: readonly string[] = PROBATION_RULES,
 ): ProbeConfig {
   return {
     // The native `react/*` and `jsx-a11y/*` rules load only with their plugin
@@ -122,32 +95,6 @@ export function lintProbeConfig(
     jsPlugins: [{ name: "custom-rules", specifier: pluginPath }],
     categories: categoriesOff(),
     rules: Object.fromEntries(rules.map((rule) => [rule, ["error"]])),
-  };
-}
-
-/** A standalone oxlint config for test-file probation rules (`vitest/*`). */
-export function testLintProbeConfig(
-  rules: readonly string[] = TEST_PROBATION_RULES,
-): ProbeConfig {
-  return {
-    plugins: [],
-    categories: categoriesOff(),
-    rules: {},
-    overrides: [
-      {
-        files: [...TEST_FILE_PATTERNS],
-        plugins: ["vitest"],
-        rules: Object.fromEntries(
-          rules.map((rule) => [
-            rule,
-            [
-              "error",
-              { assertFunctionNames: [...VITEST_ASSERT_FUNCTION_NAMES] },
-            ],
-          ]),
-        ),
-      },
-    ],
   };
 }
 
@@ -199,31 +146,12 @@ export async function measureCounts(
   },
 ): Promise<RatchetValues> {
   const rules = options.rules ?? PROBATION_RULES;
-  const nonTestRules = rules.filter((rule) => !TEST_RULE_SET.has(rule));
-  const testRules = rules.filter((rule) => TEST_RULE_SET.has(rule));
-  const probes: Promise<{ diagnostics: readonly Diagnostic[] }>[] = [];
-  if (nonTestRules.length > 0) {
-    probes.push(
-      runProbe({
-        ...options,
-        name: LINT_RATCHET_SPEC.name,
-        config: lintProbeConfig(options.pluginPath, nonTestRules),
-      }),
-    );
-  }
-  if (testRules.length > 0) {
-    probes.push(
-      runProbe({
-        ...options,
-        name: LINT_RATCHET_SPEC.name,
-        config: testLintProbeConfig(testRules),
-        ignorePatterns: options.ignorePatterns ?? TEST_IGNORE_PATTERNS,
-      }),
-    );
-  }
-  const reports = await Promise.all(probes);
-  const diagnostics = reports.flatMap((report) => report.diagnostics);
-  return buildCountValues(diagnostics, options.tracked, rules);
+  const report = await runProbe({
+    ...options,
+    name: LINT_RATCHET_SPEC.name,
+    config: lintProbeConfig(options.pluginPath, rules),
+  });
+  return buildCountValues(report.diagnostics, options.tracked, rules);
 }
 
 /** Whether a change touches what the rules report, not just where. */

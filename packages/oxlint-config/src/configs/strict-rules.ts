@@ -1,8 +1,6 @@
 import type { DummyRuleMap, OxlintOverride } from "oxlint";
 
-/**
- * Native Oxlint `oxc` correctness & bug-catcher rules.
- */
+/** Native Oxlint `oxc` correctness & bug-catcher rules. */
 export const oxcRules: DummyRuleMap = {
   "oxc/approx-constant": "error",
   "oxc/bad-bitwise-operator": "error",
@@ -11,9 +9,7 @@ export const oxcRules: DummyRuleMap = {
   "oxc/no-const-enum": "error",
 };
 
-/**
- * Native Oxlint `promise` correctness rules.
- */
+/** Native Oxlint `promise` correctness rules. */
 export const promiseRules: DummyRuleMap = {
   "promise/no-callback-in-promise": "error",
   "promise/no-multiple-resolved": "error",
@@ -24,9 +20,10 @@ export const promiseRules: DummyRuleMap = {
   "promise/valid-params": "error",
 };
 
-/**
- * Native Oxlint `vitest` test hygiene rules for test files.
- */
+const ASSERT_FNS =
+  "expect,expect*,expect.*,assert,assert*,assert.*,verify*,check*".split(",");
+
+/** Native Oxlint `vitest` test hygiene rules for test files. */
 export function vitestOverride(): OxlintOverride {
   return {
     files: [
@@ -38,6 +35,7 @@ export function vitestOverride(): OxlintOverride {
     ],
     plugins: ["vitest"],
     rules: {
+      "vitest/expect-expect": ["error", { assertFunctionNames: ASSERT_FNS }],
       "vitest/hoisted-apis-on-top": "error",
       "vitest/no-disabled-tests": "error",
       "vitest/no-duplicate-hooks": "error",

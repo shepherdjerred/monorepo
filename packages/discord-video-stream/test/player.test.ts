@@ -229,11 +229,12 @@ describe("createSeekablePlayer", () => {
     f.segments[0]?.resolve(); // drain; ffmpeg still pending
     await Promise.resolve();
     player.stop();
-    await player.finished;
+    await expect(player.finished).resolves.toBeUndefined();
 
     // A late ffmpeg rejection after stop must not surface anywhere.
     f.ffmpeg[0]?.reject(new Error("late crash"));
-    await player.finished;
+    await expect(player.finished).resolves.toBeUndefined();
+    expect(streamer.calls.stopStream).toBe(1);
   });
 
   test("a superseded segment's ffmpeg crash after a seek does not reject finished", async () => {
@@ -249,7 +250,8 @@ describe("createSeekablePlayer", () => {
     // The live segment ends cleanly.
     f.segments[1]?.resolve();
     f.ffmpeg[1]?.resolve();
-    await player.finished;
+    await expect(player.finished).resolves.toBeUndefined();
+    expect(streamer.calls.stopStream).toBe(1);
   });
 
   test("a demuxer error (pipeline done rejection) rejects finished", async () => {
