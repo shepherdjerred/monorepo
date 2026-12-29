@@ -57,7 +57,7 @@ const DeploymentSchema = z.object({
   }),
   spec: z.object({
     replicas: z.number(),
-    strategy: z.object({ type: z.string() }),
+    strategy: z.object({ type: z.string() }).loose(),
     template: z.object({
       metadata: z.object({ labels: z.record(z.string(), z.string()) }),
       spec: z.object({
@@ -494,8 +494,9 @@ describe("Temporal domain worker isolation", () => {
     }
   });
 
-  it("isolates gateway, home, and reports identities and credentials", async () => {
-    const deployments = parseDeployments(await synthesizeApp());
+  it("keeps the webhook gateway available and isolates gateway, home, and reports credentials", async () => {
+    const yaml = await synthesizeApp();
+    const deployments = parseDeployments(yaml);
     const gateway = requireDeployment(deployments, "temporal-temporal-gateway");
     const home = requireDeployment(
       deployments,
@@ -509,27 +510,31 @@ describe("Temporal domain worker isolation", () => {
       {
         deployment: gateway,
         component: "gateway",
+        strategy: {
+          type: "RollingUpdate",
+          rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+        },
         serviceAccountName: "temporal-gateway",
         resources: { requests: { cpu: "100m", memory: "256Mi" } },
       },
       {
         deployment: home,
         component: "home-worker",
+        strategy: { type: "Recreate" },
         serviceAccountName: "temporal-home-worker",
         resources: { requests: { cpu: "100m", memory: "288Mi" } },
       },
       {
         deployment: reports,
         component: "reports-worker",
+        strategy: { type: "Recreate" },
         serviceAccountName: "temporal-reports-worker",
         resources: { requests: { cpu: "100m", memory: "352Mi" } },
       },
     ];
     for (const definition of definitions) {
-      expect(definition.deployment.spec).toMatchObject({
-        replicas: 1,
-        strategy: { type: "Recreate" },
-      });
+      expect(definition.deployment.spec.replicas).toBe(1);
+      expect(definition.deployment.spec.strategy).toEqual(definition.strategy);
       expect(definition.deployment.spec.template.spec).toMatchObject({
         automountServiceAccountToken: false,
         serviceAccountName: definition.serviceAccountName,
@@ -541,6 +546,16 @@ describe("Temporal domain worker isolation", () => {
         definition.deployment.spec.template.spec.containers[0]?.resources,
       ).toEqual(definition.resources);
     }
+
+    const webhook = requireResource(
+      parseResources(yaml),
+      "Service",
+      "temporal-worker-gh-webhook",
+    );
+    expect(webhook.spec).toMatchObject({
+      selector: { component: "gateway" },
+      ports: [{ port: 9466, targetPort: 9466 }],
+    });
 
     const gatewayEnv = envNames(gateway);
     const homeEnv = envNames(home);

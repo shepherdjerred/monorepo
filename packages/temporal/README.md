@@ -391,12 +391,19 @@ keeps the SDK runtime referenced, so the process must close it to exit.
 `POST_DRAIN_EXIT_MS` (10 s) bounds that cleanup: a process still alive that
 long after its drain completed logs a warning and exits 1. The bound starts
 only when the drain has completed, so it never shortens one. This matters to a
-rollout because worker Deployments use `Recreate`: the new pod is not created
-until the old one is gone, and the sync readback (10 minutes) and the
+rollout because most workers use `Recreate`. The replacement waits for the old
+pod to exit. The sync readback (10 minutes) and the
 Deployment progress deadline (600 s) are both shorter than the promotion
 worker's 18-minute grace. An idle worker that idled out its grace would fail
 its own rollout; a worker that is still running a promotion legitimately may,
 and that sync is retried by recovery rather than by shortening the grace.
+
+The stateless gateway uses a rolling update with one extra pod during replacement
+and zero unavailable replicas. GitHub webhooks reach the old pod while its
+replacement reconciles schedules and opens its listeners. The new pod must pass
+the health probe on port 9465 before Kubernetes retires the old one. Keep this
+overlap in mind before adding a shared volume or a singleton subscription to the
+gateway.
 
 A model recipe's `worker-rollout` step runs the same Jobs. Its apply-safety
 step first proves every retained image's Build ID and the served routes, and
