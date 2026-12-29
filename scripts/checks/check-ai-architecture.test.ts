@@ -179,7 +179,7 @@ describe("AI architecture guard", () => {
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/homelab/src/cdk8s/src/resources/storm-brain/index.ts",
+          path: "packages/homelab/src/cdk8s/src/misc/llm-provider-credentials.ts",
           contents: "ANTHROPIC_API_KEY: EnvValue.fromSecretValue(secret)",
         },
       ]).map(({ rule }) => rule),
@@ -395,7 +395,7 @@ describe("AI architecture compatibility exceptions", () => {
 });
 
 describe("AI architecture guard exceptions", () => {
-  test("allows the Storm brain deployment to wire its dedicated provider key", () => {
+  test("blocks the Storm brain deployment from wiring a direct provider key", () => {
     expect(
       findAiArchitectureViolations([
         {
@@ -403,8 +403,8 @@ describe("AI architecture guard exceptions", () => {
           contents:
             '// dedicated secret\nOPENAI_API_KEY: EnvValue.fromSecretValue(secret)\nkey: "OPENAI_API_KEY",',
         },
-      ]),
-    ).toEqual([]);
+      ]).map(({ rule }) => rule),
+    ).toEqual(["provider-api-key", "provider-api-key"]);
 
     expect(
       findAiArchitectureViolations([
