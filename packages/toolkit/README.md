@@ -562,8 +562,9 @@ toolkit support watch SUP-429 --once --json
 ```
 
 Set the base URL through `--url` or `SUPPORT_URL`. The default is
-`https://support.tailnet-1a49.ts.net`. Supply the scoped
-`SUPPORT_AGENT_TOKEN` through the calling process's environment.
+`https://support.tailnet-1a49.ts.net`, where Toolkit can load the scoped
+agent credential from 1Password. A `SUPPORT_AGENT_TOKEN` environment variable
+overrides the managed credential and is required for a custom URL.
 Case changes use the native harness session for attribution. Runners with a
 stable identity may set `AGENT_KEY` and `AGENT_KIND=runner`.
 

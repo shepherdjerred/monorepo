@@ -32,6 +32,10 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
+import {
+  SUPPORT_ACTIVE,
+  SUPPORT_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
 import { mergeCiIngress } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
 import type { hubMergeResources } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/hub.ts";
 import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
@@ -41,6 +45,12 @@ export type AlertDashboardDatabases = {
   readonly incidents: SingleAppDatabase;
   readonly security: SingleAppDatabase;
 };
+
+function supportEgress(active: boolean = SUPPORT_ACTIVE) {
+  return active
+    ? [{ to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] }]
+    : [];
+}
 
 /** Builds the app-tier NetworkPolicy spec for Hub's Deployment pods. */
 export function buildAlertDashboardNetworkPolicy(
@@ -140,6 +150,7 @@ export function buildAlertDashboardNetworkPolicy(
             },
           ]
         : []),
+      ...supportEgress(),
       ...(agentsEnabled
         ? [
             {

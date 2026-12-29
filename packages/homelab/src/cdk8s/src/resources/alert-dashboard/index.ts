@@ -50,6 +50,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import {
+  SUPPORT_ACTIVE,
+  supportHubToken,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
+import {
   BROWSER_ACTIVE,
   BROWSER_VAULT_ITEM,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
@@ -57,6 +61,13 @@ import { llmGatewayToken } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gate
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
 const HUB_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
+
+function supportEnv(
+  chart: Chart,
+  active: boolean = SUPPORT_ACTIVE,
+): Record<string, EnvValue> {
+  return active ? { SUPPORT_HUB_TOKEN: supportHubToken(chart) } : {};
+}
 
 function experimentsEnv(chart: Chart): Record<string, EnvValue> {
   if (!experimentsHubConfig.active) return {};
@@ -267,6 +278,7 @@ function buildHubContainers(
         ...otelEnv("alert-dashboard"),
         TELEMETRY_ENABLED: EnvValue.fromValue("true"),
         ...experimentsEnv(chart),
+        ...supportEnv(chart),
         ...llmGatewayEnv(chart),
         ...browserHubEnv(chart, browserEnabled),
         ...(agentsEnabled

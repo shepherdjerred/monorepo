@@ -1,5 +1,5 @@
 import type { Chart } from "cdk8s";
-import { EnvValue } from "cdk8s-plus-31";
+import { EnvValue, Secret } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
 import {
@@ -26,6 +26,7 @@ import {
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -44,6 +45,19 @@ export const SUPPORT_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {
+  const item = onePasswordSecret(chart, name, itemId);
+  return EnvValue.fromSecretValue({
+    secret: Secret.fromSecretName(chart, `${name}-secret`, item.name),
+    key: "password",
+  });
+}
+
+/** The same counts-only credential is projected separately into Support and Hub. */
+export function supportHubToken(chart: Chart): EnvValue {
+  return supportPassword(chart, "support-hub", "jddrtotkmqtc3kaavdgs4drtni");
+}
+
 export function createSupportDeployment(chart: Chart) {
   const database = singleAppDatabase(chart, {
     app: "support",
@@ -60,6 +74,7 @@ export function createSupportDeployment(chart: Chart) {
     },
     deployment: {
       automountServiceAccountToken: false,
+      securityContext: { fsGroup: 1000 },
       dns: { options: [{ name: "ndots", value: "2" }] },
     },
     containers: () => ({
@@ -79,6 +94,12 @@ export function createSupportDeployment(chart: Chart) {
           ...bunServerEnv(7486),
           ENVIRONMENT: EnvValue.fromValue("production"),
           SUPPORT_INGRESS_IDENTITY_DIR: EnvValue.fromValue(ingressIdentityDir),
+          SUPPORT_AGENT_TOKEN: supportPassword(
+            chart,
+            "support-toolkit",
+            "suu3ajzokypztrvdrhd5knlpwy",
+          ),
+          SUPPORT_HUB_TOKEN: supportHubToken(chart),
           ...flagsEnv({ deployment: "support/prod" }),
           ...telemetryEnv({ serviceName: "support" }),
           ...errorsEnv({
@@ -111,7 +132,14 @@ export function createSupportDeployment(chart: Chart) {
         selects: "app",
         ingress: [
           {
-            from: [nsPeer("tailscale"), nsPeer("prometheus")],
+            from: [
+              nsPeer("tailscale"),
+              nsPeer("prometheus"),
+              {
+                ...nsPeer("alert-dashboard"),
+                podSelector: { matchLabels: { app: "alert-dashboard" } },
+              },
+            ],
             ports: [tcp(SUPPORT_ENDPOINT.port)],
           },
         ],

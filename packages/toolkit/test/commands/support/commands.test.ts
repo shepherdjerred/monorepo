@@ -34,10 +34,15 @@ function refusal(code: string, httpStatus: number): Response {
   );
 }
 
-async function run(args: string[], url: URL, agent = true) {
+async function run(
+  args: string[],
+  url: URL,
+  agent = true,
+  token: string | null = fixtureToken,
+) {
   const environment = {
     ...Bun.env,
-    SUPPORT_AGENT_TOKEN: fixtureToken,
+    SUPPORT_AGENT_TOKEN: token ?? undefined,
     AGENT_KEY: undefined,
     AGENT_KIND: undefined,
     AGENT_HARNESS: undefined,
@@ -71,6 +76,28 @@ async function run(args: string[], url: URL, agent = true) {
 }
 
 describe("toolkit support", () => {
+  test("requires an explicit token for a custom Support URL", async () => {
+    let requested = false;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch() {
+        requested = true;
+        return reply({});
+      },
+    });
+    try {
+      const result = await run(["whoami", "--json"], server.url, false, null);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "Set SUPPORT_AGENT_TOKEN for a custom Support URL.",
+      );
+      expect(requested).toBe(false);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
   test("forwards list filters and watch cursor and returns JSON with no native session", async () => {
     const calls: {
       procedure: string;

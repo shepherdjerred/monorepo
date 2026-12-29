@@ -17,8 +17,10 @@ import {
   supportClient,
   withSupportReviewUrl,
 } from "@shepherdjerred/ops-clients/support/client.ts";
-import { optionalEnv, requireEnv } from "#lib/config.ts";
+import { optionalEnv } from "#lib/config.ts";
+import { resolveCredentialValues } from "#lib/credentials.ts";
 
+const SUPPORT_AGENT_TOKEN = "SUPPORT_AGENT_TOKEN";
 const WRITE_OPTIONS = ["expected-revision", "request-id"];
 const COMMAND_OPTIONS = {
   whoami: [],
@@ -262,6 +264,24 @@ watch <SUP-ID> --once              Read one page of case events with --cursor <l
 All case changes require --expected-revision, --request-id, and a native
 agent or runner identity. All commands accept --json and --url.`;
 
+async function supportAgentToken(baseUrl: string): Promise<string> {
+  const configured = optionalEnv(SUPPORT_AGENT_TOKEN);
+  if (configured !== undefined) return configured;
+  if (baseUrl !== supportBaseUrl()) {
+    throw new Error(`Set ${SUPPORT_AGENT_TOKEN} for a custom Support URL.`);
+  }
+  const credentials = await resolveCredentialValues([
+    SUPPORT_AGENT_TOKEN,
+  ]).catch(() => {
+    throw new Error("Could not load the Support agent credential.");
+  });
+  const token = credentials[SUPPORT_AGENT_TOKEN];
+  if (token === undefined || token.length === 0) {
+    throw new Error("The broker returned no Support agent credential.");
+  }
+  return token;
+}
+
 export async function handleSupportCommand(
   command: string | undefined,
   args: string[],
@@ -287,7 +307,7 @@ export async function handleSupportCommand(
   const client = supportClient({
     baseUrl,
     write,
-    token: requireEnv("SUPPORT_AGENT_TOKEN", "Support agent API credential"),
+    token: await supportAgentToken(baseUrl),
     env: Bun.env,
   });
   try {
