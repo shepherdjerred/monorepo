@@ -929,7 +929,7 @@
     "packages/agents/src/client/ui.tsx": 474,
     "packages/agents/src/infrastructure/in-memory-repository.ts": 472,
     "packages/agents/src/infrastructure/prisma-repository.ts": 421,
-    "packages/alert-dashboard/e2e/kit-overlays.spec.ts": 446,
+    "packages/alert-dashboard/e2e/kit-overlays.spec.ts": 445,
     "packages/alert-dashboard/e2e/ops.spec.ts": 490,
     "packages/alert-dashboard/e2e/shell.spec.ts": 417,
     "packages/alert-dashboard/src/application/ops-digest-service.ts": 461,

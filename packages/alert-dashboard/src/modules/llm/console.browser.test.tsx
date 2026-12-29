@@ -269,27 +269,33 @@ describe("long pages and names", () => {
 
 describe("a busy gateway", () => {
   it("keeps one panel loading, then fills it, and leaves the rest alone", async () => {
+    // The totals can take longer than a retry. Keep the sessions endpoint
+    // busy until we observe both panels, then let the real retry succeed.
+    let busy = true;
     let refusals = 0;
     const { container } = await mount("/llm/traces", {
       intercept: ({ path }) => {
-        if (!path.startsWith("/sessions?") || refusals > 0) return null;
+        if (!busy || !path.startsWith("/sessions?")) return null;
         refusals += 1;
         return Response.json(
           { error: { code: "busy", message: "too many reports" } },
-          { status: 429, headers: { "retry-after": "2" } },
+          { status: 429, headers: { "retry-after": "1" } },
         );
       },
     });
     await vi.waitFor(
       () => {
+        expect(refusals).toBeGreaterThan(0);
         expect(container.textContent).toContain("Loading sessions…");
         expect(container.textContent).toContain("Error rate");
       },
       { timeout: 10_000 },
     );
+    busy = false;
     await vi.waitFor(
       () => {
         expect(container.textContent).toContain(SESSION);
+        expect(container.textContent).toContain("Error rate");
       },
       { timeout: 10_000 },
     );

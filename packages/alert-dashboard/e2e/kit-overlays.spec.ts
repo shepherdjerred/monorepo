@@ -370,72 +370,68 @@ test.describe("command palette steps", () => {
   });
 });
 
-/** Opens each overlay in turn and runs `check` with it on screen. */
-async function eachOverlay(
+const overlays = [
+  "menu",
+  "popover",
+  "select listbox",
+  "combobox listbox",
+  "sheet",
+  "toast",
+] as const;
+type Overlay = (typeof overlays)[number];
+
+async function openOverlay(page: Page, name: Overlay): Promise<Locator> {
+  switch (name) {
+    case "menu":
+      await page.getByRole("button", { name: "Actions" }).click();
+      return actionsMenu(page);
+    case "popover":
+      await page.getByRole("button", { name: "Display" }).click();
+      return page.getByRole("dialog", { name: "Display" });
+    case "select listbox":
+      // A modal Select keeps Base UI's focus guards out of the accessibility tree.
+      await page.getByRole("combobox", { name: "Status", exact: true }).click();
+      return page.getByRole("listbox");
+    case "combobox listbox":
+      await page.getByRole("combobox", { name: "Owner" }).first().click();
+      return page.getByRole("listbox");
+    case "sheet":
+      await page.getByRole("button", { name: "Side panel" }).click();
+      return page.getByRole("dialog", { name: "go/ha" });
+    case "toast":
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      return page
+        .getByRole("group")
+        .filter({ hasText: "Acknowledged 4 alerts" });
+  }
+}
+
+async function checkOverlay(
   page: Page,
-  check: (name: string) => Promise<void>,
+  name: Overlay,
+  check: () => Promise<void>,
 ): Promise<void> {
-  await page.getByRole("button", { name: "Actions" }).click();
-  await settled(actionsMenu(page));
-  await check("menu");
-  await page.keyboard.press("Escape");
-  await expect(actionsMenu(page)).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Display" }).click();
-  const popover = page.getByRole("dialog", { name: "Display" });
-  await settled(popover);
-  await check("popover");
-  await page.keyboard.press("Escape");
-  await expect(popover).toHaveCount(0);
-
-  // A modal Select keeps Base UI's focus guards out of the accessibility tree.
-  await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  const options = page.getByRole("listbox");
-  await settled(options);
-  await check("select listbox");
-  await page.keyboard.press("Escape");
-  await expect(options).toHaveCount(0);
-
-  await page.getByRole("combobox", { name: "Owner" }).first().click();
-  const listbox = page.getByRole("listbox");
-  await settled(listbox);
-  await check("combobox listbox");
-  await page.keyboard.press("Escape");
-  await expect(listbox).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Side panel" }).click();
-  const sheet = page.getByRole("dialog", { name: "go/ha" });
-  await expect(sheet).toHaveCSS("transform", "none");
-  await check("sheet");
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await settled(
-    page.getByRole("group").filter({ hasText: "Acknowledged 4 alerts" }),
-  );
-  await check("toast");
+  const popup = await openOverlay(page, name);
+  await (name === "sheet"
+    ? expect(popup).toHaveCSS("transform", "none")
+    : settled(popup));
+  await check();
+  if (name !== "toast") {
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
+  }
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
-  for (const overlay of [
-    "menu",
-    "popover",
-    "select listbox",
-    "combobox listbox",
-    "sheet",
-    "toast",
-  ] as const) {
+  for (const overlay of overlays) {
     test(`the ${overlay} has zero axe violations in ${colorScheme} mode`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize(DESKTOP);
       await openGallery(page);
-      await eachOverlay(page, async (name) => {
-        if (name === overlay) {
-          expect(await violations(legacyAxe(page)), name).toEqual([]);
-        }
+      await checkOverlay(page, overlay, async () => {
+        expect(await violations(legacyAxe(page)), overlay).toEqual([]);
       });
     });
   }
@@ -447,10 +443,12 @@ for (const viewport of [PHONE, DESKTOP]) {
   }) => {
     await page.setViewportSize(viewport);
     await openGallery(page);
-    await eachOverlay(page, async (name) => {
-      const overflow = await horizontalOverflow(page);
-      expect(overflow.document, name).toBeLessThanOrEqual(0);
-    });
+    for (const overlay of overlays) {
+      await checkOverlay(page, overlay, async () => {
+        const overflow = await horizontalOverflow(page);
+        expect(overflow.document, overlay).toBeLessThanOrEqual(0);
+      });
+    }
   });
 }
 
