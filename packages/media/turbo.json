@@ -5,7 +5,7 @@
     // Temporal's CI groups use Media source and generated clients. The
     // system sandbox serves dist/ and keeps the full build on its own path.
     "build:library": {
-      "dependsOn": ["generate", "^build"]
+      "dependsOn": ["generate", "^generate", "^build:library"]
     },
     "generate": {
       "inputs": [

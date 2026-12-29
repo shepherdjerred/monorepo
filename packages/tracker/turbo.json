@@ -2,6 +2,20 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // Temporal uses source and generated types. Keep the full client in
+    // the application build and out of the generator and library keys.
+    "build:library": {
+      "dependsOn": ["generate", "^generate", "^build:library"]
+    },
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!Dockerfile",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts"
+      ]
+    },
     "build": {
       "dependsOn": ["generate", "^build"]
     },

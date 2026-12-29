@@ -31,8 +31,8 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/config/analytics-sites.json",
-        // Cross-console links depend on the Delivery route and its imports.
-        "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
+        // Follow both consoles' route declarations and their client imports.
+        "$TURBO_ROOT$/packages/tracker/src/client/**",
         "$TURBO_ROOT$/packages/delivery/src/client/**"
       ]
     },
@@ -40,8 +40,8 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/config/analytics-sites.json",
-        // Cross-console links depend on the Delivery route and its imports.
-        "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
+        // Follow both consoles' route declarations and their client imports.
+        "$TURBO_ROOT$/packages/tracker/src/client/**",
         "$TURBO_ROOT$/packages/delivery/src/client/**"
       ]
     },

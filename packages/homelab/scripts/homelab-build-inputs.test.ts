@@ -25,6 +25,21 @@ async function taskInputs(root: string) {
   ).tasks;
 }
 
+async function cdkTasks() {
+  const config = z.object({
+    tasks: z.object({
+      build: TaskSchema,
+      typecheck: TaskSchema,
+      test: TaskSchema,
+      "test:ci:argo-applications": TaskSchema,
+      "test:ci:resources": TaskSchema,
+      "test:ci:core": TaskSchema,
+    }),
+  });
+  const file = path.join(packageRoot, nestedWorkspace, "turbo.json");
+  return config.parse(Bun.JSONC.parse(await Bun.file(file).text())).tasks;
+}
+
 function matchesInputs(inputs: readonly string[]) {
   const included: Bun.Glob[] = [];
   const excluded: Bun.Glob[] = [];
@@ -38,6 +53,15 @@ function matchesInputs(inputs: readonly string[]) {
   return (file: string) =>
     included.some((glob) => glob.match(file)) &&
     !excluded.some((glob) => glob.match(file));
+}
+
+async function generateInputs(inputs: readonly string[]) {
+  const root = await taskInputs(repositoryRoot);
+  return matchesInputs(
+    inputs.flatMap((pattern) =>
+      pattern === "$TURBO_EXTENDS$" ? root.generate.inputs : [pattern],
+    ),
+  );
 }
 
 function homelabPath(specifier: string): string | undefined {
@@ -120,6 +144,12 @@ function directImports(file: string, text: string): string[] {
   const fromCdk = relativeToPackage(file).startsWith(nestedWorkspace);
   return specifiers(text).flatMap((specifier) => {
     if (!specifier.includes("homelab/")) return [];
+    if (specifier.startsWith(".")) {
+      const target = path.resolve(path.dirname(file), specifier);
+      return !fromCdk && relativeToPackage(target).startsWith(nestedWorkspace)
+        ? [target]
+        : [];
+    }
     const local = homelabPath(specifier);
     // CDK8s already hashes its own modules.
     if (local === undefined || (fromCdk && local.startsWith(nestedWorkspace)))
@@ -156,7 +186,17 @@ async function importedModules(
 async function moduleImports(module: string): Promise<string[]> {
   if (!/\.tsx?$/u.test(module)) return [];
   const imports: string[] = [];
-  for (const specifier of specifiers(await Bun.file(module).text())) {
+  const text = await Bun.file(module).text();
+  // Also follow assets opened with a URL relative to a chart module.
+  if (relativeToPackage(module).startsWith(nestedWorkspace)) {
+    for (const [, file] of text.matchAll(
+      /new URL\(\s*["']([^"']+)["'],\s*import\.meta\.url\s*(?:,\s*)?\)/gu,
+    )) {
+      if (file !== undefined)
+        imports.push(await resolve(path.resolve(path.dirname(module), file)));
+    }
+  }
+  for (const specifier of specifiers(text)) {
     const local = homelabPath(specifier);
     if (specifier.startsWith(".")) {
       imports.push(
@@ -179,26 +219,23 @@ describe("homelab build inputs", () => {
   });
 
   it("hashes the Go files that the Velero chart test reads by path", async () => {
-    const config = z
-      .object({
-        tasks: z.object({
-          test: TaskSchema,
-          "test:ci:argo-applications": TaskSchema,
-        }),
-      })
-      .parse(
-        Bun.JSONC.parse(
-          await Bun.file(
-            path.join(packageRoot, nestedWorkspace, "turbo.json"),
-          ).text(),
-        ),
-      );
-    for (const task of Object.values(config.tasks)) {
+    const tasks = await cdkTasks();
+    for (const task of [tasks.test, tasks["test:ci:argo-applications"]]) {
       for (const file of ["object_store.go", "age_stream.go"]) {
         expect(task.inputs).toContain(
           `$TURBO_ROOT$/packages/homelab/images/velero-plugin/${file}`,
         );
       }
+    }
+  });
+
+  it("follows literal dynamic imports into CDK8s across workspace boundaries", () => {
+    const from = path.join(repositoryRoot, "packages/temporal/src/example.ts");
+    const module = "src/cdk8s/src/resources/scout/workflow-worker.ts";
+    for (const prefix of ["homelab/", "../../homelab/"]) {
+      expect(directImports(from, `await import("${prefix}${module}")`)).toEqual(
+        [path.join(packageRoot, module)],
+      );
     }
   });
 
@@ -214,21 +251,10 @@ describe("homelab build inputs", () => {
         nestedWorkspace,
         "src/cdk8s-charts/platform/temporal.ts",
       ),
-      // The chart reads this file directly in llm-gateway/public-ca.ts.
-      path.join(
-        packageRoot,
-        nestedWorkspace,
-        "src/resources/llm-gateway/public-ca.pem",
-      ),
     );
     const { build, generate } = await taskInputs(packageRoot);
-    const root = await taskInputs(repositoryRoot);
     const insideBuild = matchesInputs(build.inputs);
-    const insideGenerate = matchesInputs(
-      generate.inputs.flatMap((pattern) =>
-        pattern === "$TURBO_EXTENDS$" ? root.generate.inputs : [pattern],
-      ),
-    );
+    const insideGenerate = await generateInputs(generate.inputs);
 
     const visited = new Set<string>();
     const outside = new Set<string>();
@@ -248,5 +274,49 @@ describe("homelab build inputs", () => {
       pending.push(...(await moduleImports(module)));
     }
     expect([...outside]).toEqual([]);
+    expect([...visited].map((file) => relativeToPackage(file))).toEqual(
+      expect.arrayContaining([
+        "src/cdk8s/scripts/onepassword/audit-consumption.ts",
+        "src/cdk8s/src/resources/scout/topology.ts",
+        "src/cdk8s/src/resources/llm-gateway/public-ca.pem",
+      ]),
+    );
+  });
+
+  it("keeps isolated role definitions in CDK8s without invalidating Temporal", async () => {
+    const { generate } = await taskInputs(packageRoot);
+    const transit = await generateInputs(generate.inputs);
+    const cdk = await cdkTasks();
+    const chartInputs = [
+      cdk.build,
+      cdk.typecheck,
+      cdk["test:ci:argo-applications"],
+      cdk["test:ci:resources"],
+      cdk["test:ci:core"],
+    ].map((task) => matchesInputs(task.inputs));
+    for (const resource of [
+      "scout/activity-worker.ts",
+      "scout/gateway.ts",
+      "scout/index.ts",
+      "scout/workflow-worker.ts",
+      "media/application/api.ts",
+      "media/application/index.ts",
+      "media/application/network-policy.ts",
+      "media/application/workers.ts",
+    ]) {
+      const file = `src/resources/${resource}`;
+      expect(transit(nestedWorkspace + file), file).toBe(false);
+      for (const matches of chartInputs) expect(matches(file), file).toBe(true);
+    }
+    for (const adjacent of [
+      "scout/probes.ts",
+      "media/application/environment.ts",
+      "scout/config.json",
+    ]) {
+      expect(
+        transit(`${nestedWorkspace}src/resources/${adjacent}`),
+        adjacent,
+      ).toBe(true);
+    }
   });
 });
