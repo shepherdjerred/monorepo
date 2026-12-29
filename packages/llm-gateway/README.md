@@ -36,7 +36,10 @@ unread. Each such connection is logged and counted in
   `{"host": "api2.cursor.sh", "reason": "..."}` applies to the next connection
   and needs no deploy. While PostgreSQL is unreachable, each replica keeps the
   last list it read. The first read is at startup, before the proxy port opens,
-  and the gateway exits if it fails.
+  and the gateway exits if it fails. A migration lists `api2.cursor.sh`, so a
+  new CA that permits it does not start interception. Remove the entry with
+  `DELETE /admin/v1/connect-passthrough/api2.cursor.sh` once every workstation
+  has run `toolkit llm proxy sync-ca` and restarted its coding CLIs.
 - `ca_not_permitted`: the CA's name constraints leave the host out, so clients
   would refuse its certificates.
 

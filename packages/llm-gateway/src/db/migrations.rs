@@ -160,6 +160,11 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "spend_estimates",
                     include_str!("../../migrations/0023_spend_estimates.sql"),
                 ),
+                (
+                    24,
+                    "grok_build_passthrough",
+                    include_str!("../../migrations/0024_grok_build_passthrough.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {
