@@ -3,9 +3,12 @@ import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-const GENERATED_NATIVE_BIN = fileURLToPath(
+const RESOLVED_NATIVE_BIN = fileURLToPath(
   new URL("../../generated/native-tools/bin", import.meta.url),
 );
+const GENERATED_NATIVE_BIN = RESOLVED_NATIVE_BIN.startsWith("/$bunfs/")
+  ? "/app/packages/media/generated/native-tools/bin"
+  : RESOLVED_NATIVE_BIN;
 const MEDIA_TOOL_PATH = [
   GENERATED_NATIVE_BIN,
   ...(process.platform === "win32"

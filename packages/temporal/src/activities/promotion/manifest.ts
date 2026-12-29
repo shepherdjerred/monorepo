@@ -53,10 +53,12 @@ async function redditTitle(
 export async function promotionContent(
   target: PromotionTarget,
 ): Promise<string> {
-  const root = new URL(
-    ".",
-    import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
-  );
+  const root = import.meta.url.startsWith("file:///$bunfs/")
+    ? new URL("file:///app/packages/the-storm/promotion/")
+    : new URL(
+        ".",
+        import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
+      );
   const directory = target.content === "directory";
   const title = directory ? target.title : await redditTitle(target, root);
   const files = directory
@@ -84,10 +86,12 @@ export async function promotionContent(
 
 /** Inventory reference for locating placements; scheduling belongs to the caller. */
 export async function promotionMaintenanceContext(): Promise<string> {
-  const inventory = new URL(
-    "manifest.md",
-    import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
-  );
+  const inventory = import.meta.url.startsWith("file:///$bunfs/")
+    ? new URL("file:///app/packages/the-storm/promotion/manifest.md")
+    : new URL(
+        "manifest.md",
+        import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
+      );
   const text = await Bun.file(inventory).text();
   const end = text.indexOf("## Accounts");
   if (end === -1)

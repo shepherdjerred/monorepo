@@ -36,8 +36,9 @@ export async function createQueueWorker(
       definition,
       {
         ...options,
-        deliveryWorkflowsPath: new URL("workflows/delivery.ts", import.meta.url)
-          .pathname,
+        deliveryWorkflowsPath: import.meta.url.startsWith("file:///$bunfs/")
+          ? "/app/packages/temporal/src/workflows/delivery.ts"
+          : new URL("workflows/delivery.ts", import.meta.url).pathname,
       },
       namespace,
     );

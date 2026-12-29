@@ -112,19 +112,27 @@ export async function runGuardedArgoCommand(
 ) {
   const context = Context.current();
   const signal = effectSignal();
-  const bundled = new URL("../../../dist/delivery-argocd.js", import.meta.url)
-    .pathname;
+  const isBunfs = import.meta.url.startsWith("file:///$bunfs/");
+  const bundled = isBunfs
+    ? "/app/packages/temporal/dist/delivery-argocd.js"
+    : new URL("../../../dist/delivery-argocd.js", import.meta.url).pathname;
   const command =
     Bun.env["ENVIRONMENT"] === "production"
       ? bundled
-      : new URL("../../../../homelab/scripts/argocd/argocd.ts", import.meta.url)
-          .pathname;
+      : isBunfs
+        ? "/app/packages/homelab/scripts/argocd/argocd.ts"
+        : new URL(
+            "../../../../homelab/scripts/argocd/argocd.ts",
+            import.meta.url,
+          ).pathname;
   if (!(await Bun.file(command).exists()))
     throw new Error(
       "Required guarded Argo command is missing from the worker image",
     );
   const process = Bun.spawn(["bun", command, ...args], {
-    cwd: new URL("../../../../../", import.meta.url).pathname,
+    cwd: isBunfs
+      ? "/app"
+      : new URL("../../../../../", import.meta.url).pathname,
     stdin: "ignore",
     stdout: "ignore",
     stderr: "pipe",

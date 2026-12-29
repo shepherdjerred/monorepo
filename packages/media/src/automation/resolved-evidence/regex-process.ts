@@ -6,9 +6,12 @@ import protocol from "./regex-protocol.schema.json" with { type: "json" };
 import { RegexObservationsSchema } from "./regex-evidence.ts";
 import { readRegexSchema } from "./regex-schema.ts";
 
-const GENERATED_NATIVE_BIN = fileURLToPath(
+const RESOLVED_NATIVE_BIN = fileURLToPath(
   new URL("../../../generated/native-tools/bin", import.meta.url),
 );
+const GENERATED_NATIVE_BIN = RESOLVED_NATIVE_BIN.startsWith("/$bunfs/")
+  ? "/app/packages/media/generated/native-tools/bin"
+  : RESOLVED_NATIVE_BIN;
 
 const requestValidator = z.fromJSONSchema(
   readRegexSchema(protocol.$defs.request),

@@ -2,8 +2,7 @@ import "./lib/worker-environment/start.ts";
 import "@shepherdjerred/llm-runtime/take-workload-keys";
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
-import { NativeConnection } from "@temporalio/worker";
-import type { Worker } from "@temporalio/worker";
+import { NativeConnection, Runtime, Worker } from "@temporalio/worker";
 import { registerSchedules } from "./schedules/register-schedules.ts";
 import { reconcileSchedulesWhenReady } from "./schedules/reconciliation/retry-schedule-startup.ts";
 import {
@@ -100,10 +99,6 @@ type StartRoleServicesOptions = {
   readonly roleContract: ReturnType<typeof getWorkerRoleContract>;
 };
 
-function shouldReconcileSchedules(options: StartRoleServicesOptions): boolean {
-  return options.scheduleReconciliation !== "disabled";
-}
-
 async function registerGatewaySchedules(
   options: StartRoleServicesOptions,
   connection: Connection,
@@ -147,9 +142,8 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
   if (
     !options.roleContract.runsGateway &&
     !options.roleContract.runsEventBridge
-  ) {
+  )
     return {};
-  }
   const grpcRetry = createShutdownSafeGrpcRetryInterceptor();
   const clientConnection = await connectTemporalWhenReady({
     target: "client",
@@ -172,7 +166,7 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
       ],
     },
   });
-  const shouldReconcile = shouldReconcileSchedules(options);
+  const shouldReconcile = options.scheduleReconciliation !== "disabled";
   let httpServers: EventBridgeHandle | undefined;
   if (shouldReconcile && options.roleContract.runsGateway) {
     await registerGatewaySchedules(options, clientConnection);
@@ -195,10 +189,51 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
   };
 }
 
-// Local development and a manual `docker build` without --build-arg GIT_SHA
-// can leave ENVIRONMENT/GIT_SHA unset or "unknown"; fall back to local defaults
-// because Kubernetes deployments always set both explicitly.
+function runSmoke(): void {
+  if (
+    typeof Client !== "function" ||
+    typeof Worker.create !== "function" ||
+    typeof NativeConnection.connect !== "function" ||
+    typeof Runtime.install !== "function" ||
+    typeof Connection.connect !== "function"
+  )
+    throw new TypeError("Temporal worker SDK bindings failed to load");
+  const control = getWorkerRoleContract("control").workers.length;
+  const total = getWorkerRoleContract("all").workers.length;
+  if (control === 0 || total === 0)
+    throw new Error("Temporal worker role contracts failed to initialize");
+  jsonLog("info", "Temporal worker AOT smoke passed", {
+    controlWorkers: control,
+    totalWorkers: total,
+  });
+}
+
+function resolveWorkflowPaths() {
+  if (import.meta.url.startsWith("file:///$bunfs/"))
+    return {
+      workflowsPath: "/app/packages/temporal/src/workflows/index.ts",
+      workflowUiInterceptorPath:
+        "/app/packages/scout-for-lol/packages/temporal/src/workflow-ui-interceptor.ts",
+      domainTaggingInterceptorPath:
+        "/app/packages/temporal/src/lib/workflow-domain-interceptor.ts",
+    };
+  return {
+    workflowsPath: new URL("workflows/index.ts", import.meta.url).pathname,
+    workflowUiInterceptorPath: new URL(
+      import.meta.resolve("@scout-for-lol/temporal/workflow-ui-interceptor"),
+    ).pathname,
+    domainTaggingInterceptorPath: new URL(
+      "lib/workflow-domain-interceptor.ts",
+      import.meta.url,
+    ).pathname,
+  };
+}
+
 async function main(): Promise<void> {
+  if (process.argv.includes("--smoke")) {
+    runSmoke();
+    return;
+  }
   initializeErrorReporting();
   const role = parseWorkerRole(Bun.env["TEMPORAL_WORKER_ROLE"]);
   const removed = await cleanupOrphanedBotCloneTempDirs();
@@ -228,11 +263,7 @@ async function main(): Promise<void> {
     namespace,
     bootstrapMetadata,
   );
-  // Boot-time-only, resolved once here rather than re-queried per call:
-  // client.ts's createTemporalClient() (used by Activities that start other
-  // workflows, e.g. deliverAgentTaskReport) reads this so its client carries
-  // the same tracing interceptor decision as this process's own Worker,
-  // instead of silently never tracing the workflows it starts.
+  // Resolved once at boot so client.ts shares this process's tracing decision.
   Bun.env["TEMPORAL_CALL_GRAPH_TRACING"] = callGraphTracing ? "true" : "false";
 
   const address = Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_ADDRESS;
@@ -252,19 +283,9 @@ async function main(): Promise<void> {
     connect: () => NativeConnection.connect({ address }),
   });
 
-  const workflowsPath = new URL("workflows/index.ts", import.meta.url).pathname;
-  const workflowUiInterceptorPath = new URL(
-    import.meta.resolve("@scout-for-lol/temporal/workflow-ui-interceptor"),
-  ).pathname;
-  const domainTaggingInterceptorPath = new URL(
-    "lib/workflow-domain-interceptor.ts",
-    import.meta.url,
-  ).pathname;
   const workerOptions = {
     connection,
-    workflowsPath,
-    workflowUiInterceptorPath,
-    domainTaggingInterceptorPath,
+    ...resolveWorkflowPaths(),
     bootstrap,
     temporalTracing,
     slotWatchdog,
@@ -359,9 +380,8 @@ async function main(): Promise<void> {
   if (roleContract.restoresDiscordArchiveMetrics) {
     void restoreDiscordArchiveMetricsAfterWorkerStart(() => shutdownStarted);
   }
-  if (workerRuns.length === 0) {
-    await controlLifecycle.promise;
-  } else {
+  if (workerRuns.length === 0) await controlLifecycle.promise;
+  else {
     try {
       await Promise.all(workerRuns);
     } finally {

@@ -70,10 +70,12 @@ export async function approvedDiscordCopy(
   target: PromotionTarget,
 ): Promise<string[]> {
   if (target.discord?.slash !== undefined) return [];
-  const root = new URL(
-    "copy/",
-    import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
-  );
+  const root = import.meta.url.startsWith("file:///$bunfs/")
+    ? new URL("file:///app/packages/the-storm/promotion/copy/")
+    : new URL(
+        "copy/",
+        import.meta.resolve("@shepherdjerred/the-storm/promotion/targets.json"),
+      );
   const fullText = await Bun.file(
     new URL("directory-description.txt", root),
   ).text();

@@ -14,10 +14,12 @@ import {
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 
-export const SCANNER_CLI_PATH = nodePath.resolve(
-  import.meta.dirname,
-  "../../../../llm-models/scripts/model-version-scanner/cli.ts",
-);
+export const SCANNER_CLI_PATH = import.meta.url.startsWith("file:///$bunfs/")
+  ? "/app/packages/llm-models/scripts/model-version-scanner/cli.ts"
+  : nodePath.resolve(
+      import.meta.dirname,
+      "../../../../llm-models/scripts/model-version-scanner/cli.ts",
+    );
 const MONOREPO = "shepherdjerred/monorepo";
 const CATALOG_FILE = "packages/llm-models/src/catalog.json";
 const REVIEW_FILE = "model-version-scan-review.json";

@@ -50,6 +50,10 @@ const CLI_CHECKS: readonly { name: string; args: readonly string[] }[] = [
     name: "temporal-workflow-worker",
     args: ["/usr/local/bin/temporal-workflow-worker", "--smoke"],
   },
+  {
+    name: "temporal-worker",
+    args: ["/usr/local/bin/temporal-worker", "--smoke"],
+  },
   { name: "toolkit", args: ["toolkit", "--version"] },
   { name: "toolkit gh", args: ["toolkit", "gh", "--version"] },
   {

@@ -1,26 +1,9 @@
 # syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
-# temporal-worker image. Build context is the REPO ROOT (single Bun workspace,
-# one root bun.lock, isolated linker). Built via `bun run docker:build` in this
-# package (which passes `-f Dockerfile ../..`).
-#
-# This image bakes in the operator CLIs the worker's scheduled workflows shell
-# out to: gh (pr-agent PR review/summary + PR creation),
-# kubectl (bugsink-housekeeping / zfs-maintenance `kubectl exec`),
-# talosctl / tofu / argocd / velero / woodpecker-cli / temporal / gcx / toolkit (homelab-audit-daily runbook + preflight —
-# see src/activities/homelab/homelab-audit-preflight.ts REQUIRED_AUDIT_BINARIES),
-# and the direct maintenance runtimes Kometa, uv, and Trivy.
-# scripts/smoke.ts asserts every one of these boots + is on PATH.
-#
-# Multi-stage: deps does a full (dev-inclusive) install to feed shared-package
-# and toolkit builds; prod-deps installs the production-only worker closure;
-# runtime carries the CLI zoo plus COPY-only app layers — it never runs
-# `bun install`. Dev dependencies and the rest of the monorepo source never
-# reach the final image, and the source layer only invalidates when a closure
-# package changes — not on every repo commit.
-#
-# Arch: the production cluster is amd64; local builds are arm64. Every download
-# is arch-guarded (`dpkg --print-architecture`) so both build with native
-# binaries — no QEMU fallback needed.
+# temporal-worker image. Build context is REPO ROOT (`bun run docker:build`).
+# Bakes in operator CLIs (gh, kubectl, talosctl, tofu, argocd, velero,
+# woodpecker-cli, temporal, gcx, toolkit) and Kometa, uv, Trivy (verified by
+# scripts/smoke.ts). Multi-stage: deps (dev-inclusive) -> prod-deps -> runtime
+# (COPY-only app layers). Every download is arch-guarded for amd64 and arm64.
 FROM public.ecr.aws/aws-cli/aws-cli:2.43.6@sha256:79f6b42c51f4a3666db5f387a68c997e68910d2f1224183381cf6f39e947bbb9 AS aws-cli
 FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS renovate-node
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS base
@@ -121,6 +104,14 @@ COPY --parents packages/media ./
 RUN cd packages/media \
     && XDG_CACHE_HOME=/out/renovate-cache bun run generate \
     && test -n "$(find /out/renovate-cache/prisma -type f -name schema-engine.sha256 -print -quit)"
+
+# ── worker-aot: AOT-compiled binary for activity workers and gateway ────────
+FROM workflow-bundles AS worker-aot
+COPY --from=media-generate /app/packages/media/generated packages/media/generated
+COPY --parents packages/alert-dashboard/src/shared/trpc-contract.ts packages/feeds/src/shared/trpc-contract.ts packages/flags/src/trpc-contract.ts packages/tracker/src/shared/contract.ts ./
+RUN cd /app && mkdir -p /out \
+    && bun build --compile --aot --outfile=/out/temporal-worker packages/temporal/src/worker.ts \
+    && chmod +x /out/temporal-worker
 # ── toolkit-build: the compiled CLI, keyed on its source closure ────────────
 # Workspace manifests are in deps. Keep the bundle independent of Temporal
 # sources. ffmpeg-static is a native shim and stays external.
@@ -552,6 +543,7 @@ COPY --parents \
   packages/console-server/src packages/mail/src/sender packages/mail/src/shared ./
 COPY --from=workflow-bundles /app/packages/temporal/dist/workflows-bundle.js /app/packages/temporal/dist/delivery-workflows-bundle.js packages/temporal/dist/
 COPY --from=workflow-bundles /out/temporal-workflow-worker /usr/local/bin/temporal-workflow-worker
+COPY --from=worker-aot /out/temporal-worker /usr/local/bin/temporal-worker
 
 # Verify the copied toolkit binary boots, then ensure the HA schema: the worker
 # imports `#generated/ha-schema.ts` (type-only, but keep the file present so
@@ -606,7 +598,8 @@ RUN bun -e 'const pin = Bun.TOML.parse(await Bun.file("/tmp/temporal-smoke.mise.
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "SELECT current_setting('data_checksums')")" = "on" ] \
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "CREATE TABLE smoke (value integer); INSERT INTO smoke VALUES (42); SELECT value FROM smoke;" | tail -1)" = "42" ]
 RUN cd /app/packages/media && bun scripts/smoke-poster.ts \
-    && /usr/local/bin/temporal-workflow-worker --smoke
+    && /usr/local/bin/temporal-workflow-worker --smoke \
+    && /usr/local/bin/temporal-worker --smoke
 RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image

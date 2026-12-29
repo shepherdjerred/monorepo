@@ -52,7 +52,12 @@ async function withLockHelper<T>(
   paths: readonly string[],
   action: (assertHeld: () => void) => Promise<T>,
 ): Promise<T> {
-  const helper = fileURLToPath(new URL("lock-helper.py", import.meta.url));
+  const resolvedHelper = fileURLToPath(
+    new URL("lock-helper.py", import.meta.url),
+  );
+  const helper = resolvedHelper.startsWith("/$bunfs/")
+    ? "/app/packages/media/src/filesystem/lock-helper.py"
+    : resolvedHelper;
   const first = paths[0];
   if (first === undefined) throw new FileLockError("unavailable");
   const batch = paths.length > 1;

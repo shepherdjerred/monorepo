@@ -17,10 +17,20 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
 
+const IS_BUNFS = import.meta.url.startsWith("file:///$bunfs/");
+
+function bunExecutable(): string {
+  return IS_BUNFS
+    ? (Bun.which("bun") ?? "/usr/local/bin/bun")
+    : process.execPath;
+}
+
 export function codexLauncherPath(): string {
   const sdkEntry = Bun.resolveSync(
     "@openai/codex-sdk",
-    path.dirname(fileURLToPath(import.meta.url)),
+    IS_BUNFS
+      ? "/app/packages/temporal"
+      : path.dirname(fileURLToPath(import.meta.url)),
   );
   const sdkPackageDirectory = path.dirname(path.dirname(sdkEntry));
   return path.join(
@@ -54,15 +64,17 @@ async function materializeProviderWrapper(
     const wrappedCommand = providerSubprocessCommand(command, environment)
       .map((part) => shellQuote(part))
       .join(" ");
-    const schemaHelper = fileURLToPath(
-      new URL("codex-permissions/output-schema.ts", import.meta.url),
-    );
+    const schemaHelper = IS_BUNFS
+      ? "/app/packages/temporal/src/lib/agent-runner/codex-permissions/output-schema.ts"
+      : fileURLToPath(
+          new URL("codex-permissions/output-schema.ts", import.meta.url),
+        );
     const prepareSchema = [
       "/usr/bin/env",
       "-i",
       `HOME=${directory}`,
       `XDG_CONFIG_HOME=${directory}`,
-      process.execPath,
+      bunExecutable(),
       "--no-env-file",
       "--no-install",
       "--no-macros",
@@ -135,7 +147,7 @@ export async function providerPathOverride(
     };
   const command =
     input.codexPathOverride === undefined
-      ? [process.execPath, codexLauncherPath()]
+      ? [bunExecutable(), codexLauncherPath()]
       : [input.codexPathOverride];
   const wrapper = await materializeProviderWrapper(
     command,

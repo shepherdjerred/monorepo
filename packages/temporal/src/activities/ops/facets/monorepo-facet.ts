@@ -158,18 +158,18 @@ function catalogFallbackPackages(): PackageInventoryItem[] {
 }
 
 async function loadWorkspaceInventory(services: ServiceIndex) {
-  if (cachedWorkspaceInventory !== undefined) {
-    return cachedWorkspaceInventory;
-  }
-  const repoRootUrl = new URL("../../../../../", import.meta.url);
+  if (cachedWorkspaceInventory !== undefined) return cachedWorkspaceInventory;
+  const isBunfs = import.meta.url.startsWith("file:///$bunfs/");
+  const repoRootUrl = new URL(
+    isBunfs ? "file:///app/" : "../../../../../",
+    import.meta.url,
+  );
   const catalogPinsCount = await readCatalogPinsCount(repoRootUrl);
   const serviceByPkg = new Map<string, { id: string; kind: string }>();
   for (const svc of services.services) {
-    if (svc.package !== undefined && !serviceByPkg.has(svc.package)) {
+    if (svc.package !== undefined && !serviceByPkg.has(svc.package))
       serviceByPkg.set(svc.package, { id: svc.id, kind: svc.kind });
-    }
   }
-
   let packages: PackageInventoryItem[] = [];
   try {
     const rootPkgFile = Bun.file(new URL("package.json", repoRootUrl));
@@ -188,10 +188,7 @@ async function loadWorkspaceInventory(services: ServiceIndex) {
   } catch {
     packages = [];
   }
-
-  if (packages.length === 0) {
-    packages = catalogFallbackPackages();
-  }
+  if (packages.length === 0) packages = catalogFallbackPackages();
   packages.sort((a, b) => a.path.localeCompare(b.path));
   cachedWorkspaceInventory = { packages, catalogPinsCount };
   return cachedWorkspaceInventory;
