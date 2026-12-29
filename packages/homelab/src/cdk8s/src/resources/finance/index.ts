@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { EnvValue, Secret } from "cdk8s-plus-31";
 import {
   defineEndpoint,
   ERRORS_INGEST_ENDPOINT,
@@ -9,9 +10,11 @@ import {
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
+  externalHttpsEgressRule,
   flagsEgress,
   otlpEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 
 /**
@@ -29,6 +32,18 @@ export const FINANCE_ENDPOINT = defineEndpoint({
 });
 
 export function createFinanceDeployment(chart: Chart) {
+  const credentialsItem = onePasswordSecret(
+    chart,
+    "finance-credentials",
+    "Finances-Automation",
+    { name: "finance-credentials" },
+  );
+  const credentialsSecret = Secret.fromSecretName(
+    chart,
+    "finance-credentials-secret",
+    credentialsItem.name,
+  );
+
   return createPreparedPrismaWebService(chart, {
     app: "finance",
     endpoint: FINANCE_ENDPOINT,
@@ -37,8 +52,20 @@ export function createFinanceDeployment(chart: Chart) {
     extraEnv: {
       ...flagsEnv({ deployment: "finance/prod" }),
       ...telemetryEnv({ serviceName: "finance" }),
+      WALLETFEED_HMAC_SECRET: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "WALLETFEED_HMAC_SECRET",
+      }),
+      FINANCE_INTERNAL_TOKEN: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "FINANCE_INTERNAL_TOKEN",
+      }),
+      SIMPLEFIN_ACCESS_URL: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "SIMPLEFIN_ACCESS_URL",
+      }),
     },
-    extraEgress: [flagsEgress(), otlpEgress()],
+    extraEgress: [flagsEgress(), otlpEgress(), externalHttpsEgressRule()],
     extraIngressPeers: [
       { podSelector: { matchLabels: { app: "finance-collector" } } },
     ],

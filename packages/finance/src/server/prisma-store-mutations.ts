@@ -252,31 +252,53 @@ export async function approveHighConfidenceOp(
   return { approvedIds: targetIds, count: targetIds.length };
 }
 
+async function resolveWalletFeedAccount(
+  tx: FinancePrismaTx,
+  accountRef: string | undefined,
+) {
+  if (accountRef === undefined) {
+    const defaultCard = await tx.account.findFirst({
+      where: { name: "Apple Card" },
+    });
+    if (defaultCard !== null) return defaultCard;
+  } else {
+    const byId = await tx.account.findFirst({ where: { id: accountRef } });
+    if (byId !== null) return byId;
+    const byName = await tx.account.findFirst({ where: { name: accountRef } });
+    if (byName !== null) return byName;
+  }
+
+  const accountName = accountRef ?? "Apple Card";
+  const lower = accountName.toLowerCase();
+  const isCashOrSavings = lower.includes("cash") || lower.includes("saving");
+  const accountType = lower.includes("saving")
+    ? "savings"
+    : lower.includes("cash")
+      ? "checking"
+      : "credit_card";
+  return tx.account.create({
+    data: {
+      name: accountName,
+      type: accountType,
+      isAsset: isCashOrSavings,
+      externalRefs: {
+        connector: "WalletFeed HMAC",
+        tier: "Tier 1",
+        cred: "Class 0",
+        rescued: true,
+        tag: "WF",
+      },
+    },
+  });
+}
+
 export async function ingestWalletFeedTx(
   tx: FinancePrismaTx,
   event: WalletFeedEvent,
   dedupHash: string,
   now: Date,
 ): Promise<string> {
-  const targetAccount =
-    (event.accountId === undefined
-      ? null
-      : await tx.account.findFirst({ where: { id: event.accountId } })) ??
-    (await tx.account.findFirst({ where: { name: "Apple Card" } })) ??
-    (await tx.account.create({
-      data: {
-        name: event.accountId ?? "Apple Card",
-        type: "credit_card",
-        isAsset: false,
-        externalRefs: {
-          connector: "WalletFeed HMAC",
-          tier: "Tier 1",
-          cred: "Class 0",
-          rescued: true,
-          tag: "WF",
-        },
-      },
-    }));
+  const targetAccount = await resolveWalletFeedAccount(tx, event.accountId);
 
   let categoryId: string | null = null;
   if (event.category !== undefined) {

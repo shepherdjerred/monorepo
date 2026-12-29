@@ -7,6 +7,8 @@ import {
   runCliPrismaMigrations,
 } from "@shepherdjerred/prisma-migrator";
 import { loadBootstrap } from "./config.ts";
+import { SimpleFinAdapter } from "./connectors/adapters/simplefin.ts";
+import { ConnectorRegistry } from "./connectors/ports/registry.ts";
 import {
   initializeObservability,
   shutdownObservability,
@@ -55,11 +57,19 @@ async function runFinanceMain(): Promise<void> {
       config.DATABASE_URL === undefined
         ? undefined
         : createPrismaFinanceStore(config.DATABASE_URL);
+    const connectorRegistry = new ConnectorRegistry();
+    const simpleFinAccessUrl = Bun.env["SIMPLEFIN_ACCESS_URL"]?.trim();
+    if (simpleFinAccessUrl !== undefined && simpleFinAccessUrl.length > 0) {
+      connectorRegistry.registerSyncProvider(
+        new SimpleFinAdapter({ accessUrl: simpleFinAccessUrl }),
+      );
+    }
     const server = startServer(config.PORT, config.HOST, {
       ...(prismaStore === undefined ? {} : { store: prismaStore }),
       ...(clientRoot !== undefined && clientRoot.length > 0
         ? { clientRoot }
         : {}),
+      connectorRegistry,
     });
     const shutdown = () => {
       void (async () => {
