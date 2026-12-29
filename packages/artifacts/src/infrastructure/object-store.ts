@@ -1,6 +1,6 @@
 import { S3Client } from "bun";
 import type { Metrics } from "./metrics.ts";
-import type { Bootstrap } from "./config.ts";
+import type { Bootstrap } from "./bootstrap.ts";
 
 export const PART_SIZE = 8 * 1024 * 1024;
 export const QUEUE_SIZE = 2;

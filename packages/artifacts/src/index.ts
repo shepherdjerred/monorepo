@@ -2,7 +2,8 @@ import {
   initFeatureFlags,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
-import { BootstrapSchema, behaviorConfig } from "#infrastructure/config.ts";
+import { BootstrapSchema } from "#infrastructure/bootstrap.ts";
+import { behaviorConfig } from "#infrastructure/config.ts";
 import { createChangeHub } from "#infrastructure/change-hub.ts";
 import { createDatabase } from "#infrastructure/database.ts";
 import { logEvent } from "#infrastructure/log.ts";

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
-import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/config.ts";
+import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/bootstrap.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 import { renderBakeConfig } from "./bake/config.ts";
 import { parseDockerfileStages } from "./guards/dockerfile-stage-entrypoints.ts";

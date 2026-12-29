@@ -1,13 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, WrapTextIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   displayLanguageLabel,
-  highlightCode,
   normalizeLanguage,
   plainCodeLines,
   type HighlightedLine,
-} from "./shiki-highlighter.ts";
+} from "./code/shiki-highlighter.ts";
+import { highlightCodeInWorker } from "./code/shiki-worker-client.ts";
 
 export type CodeBlockProps = {
   readonly code: string;
@@ -104,17 +104,15 @@ function CodeBlockLines({
         <code>
           {lines.map((line) => (
             <span key={line.lineNumber} className="ar-code-line">
-              {line.spans.length === 0
-                ? "\n"
-                : line.spans.map((span) =>
-                    span.tokenClass === undefined ? (
-                      span.content
-                    ) : (
-                      <span key={span.key} className={span.tokenClass}>
-                        {span.content}
-                      </span>
-                    ),
-                  )}
+              {line.spans.map((span) =>
+                span.tokenClass === undefined ? (
+                  span.content
+                ) : (
+                  <span key={span.key} className={span.tokenClass}>
+                    {span.content}
+                  </span>
+                ),
+              )}
               {line.lineNumber < lines.length ? "\n" : null}
             </span>
           ))}
@@ -146,8 +144,11 @@ export function CodeBlock({
 
   const highlighted = useQuery({
     queryKey: ["artifacts:shiki", canonical ?? "text", code],
-    queryFn: () => highlightCode(code, canonical ?? undefined),
-    enabled: !trimmedEmpty && canonical !== null,
+    queryFn:
+      canonical === null
+        ? skipToken
+        : ({ signal }) => highlightCodeInWorker(code, canonical, signal),
+    enabled: !trimmedEmpty,
     staleTime: Infinity,
   });
 

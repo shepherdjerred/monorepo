@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type {
   FeedbackClaimResponse,
   LiveMessage,
@@ -434,24 +434,35 @@ test("a stream that never answers does not hold the first claim back", async () 
 });
 
 test("the heartbeat reports elapsed time and the connection state", async () => {
-  const beats: { connected: boolean }[] = [];
+  vi.useFakeTimers();
+  const beats: { elapsedMs: number; connected: boolean }[] = [];
   const h = harness({
     claims: [EMPTY],
     onConnect: (conn) => {
       conn.open();
     },
   });
-  await waitForFeedback(
-    {
-      ...h.deps,
-      heartbeat: (info) => {
-        beats.push(info);
+  try {
+    const running = waitForFeedback(
+      {
+        ...h.deps,
+        heartbeat: (info) => {
+          beats.push(info);
+        },
       },
-    },
-    { ...FAST, heartbeatMs: 20, timeoutMs: 110 },
-  );
-  expect(beats.length).toBeGreaterThanOrEqual(3);
-  expect(beats.every((beat) => beat.connected)).toBe(true);
+      { ...FAST, heartbeatMs: 20, timeoutMs: 110 },
+    );
+    await vi.advanceTimersByTimeAsync(110);
+    await expect(running).resolves.toEqual({ outcome: "timeout" });
+    expect(beats).toEqual(
+      [20, 40, 60, 80, 100].map((elapsedMs) => ({
+        elapsedMs,
+        connected: true,
+      })),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("backoff doubles from the base, caps, and jitters between 50 and 100 percent", () => {
