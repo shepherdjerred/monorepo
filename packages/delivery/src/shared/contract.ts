@@ -1,199 +1,218 @@
 import { z } from "zod";
-import * as staticSites from "./static-site-contract.ts";
-import * as platform from "./platform-contract.ts";
-import * as workers from "./worker-contract.ts";
-import * as artifacts from "./artifact-contract.ts";
-import * as recovery from "./worker-recovery-contract.ts";
-import * as evidenceContracts from "./evidence-contract.ts";
-import * as controlPlane from "./control-plane-contract.ts";
-import * as deploymentRequests from "./deployment-request-contract.ts";
-import * as contentRecovery from "./content-recovery-contract.ts";
-import * as rollout from "./worker-rollout-contract.ts";
-import * as forum from "./forum-contract.ts";
-import * as platformRecovery from "./platform-recovery-contract.ts";
-import * as pipelines from "./pipeline-contract.ts";
-import * as ownership from "./ownership-contract.ts";
+import {
+  ApprovalPolicySchema,
+  EnvironmentRoleSchema,
+  LifecycleSchema,
+} from "@shepherdjerred/ops-model/catalog-document-shape.ts";
+import {
+  ArtifactVersionSchema,
+  BuildSummarySchema,
+  IdentifierSchema,
+  type PublishBuildSchema,
+} from "./artifact-contract.ts";
+import {
+  ContentRecoveryIntentSchema,
+  ContentSettlementFingerprintsSchema,
+} from "./content-recovery-contract.ts";
+import type { CreateDeploymentSchema } from "./deployment-request-contract.ts";
+import { EvidenceInputSchema, EvidenceSchema } from "./evidence-contract.ts";
+import {
+  ForumBaselineIntentSchema,
+  ForumRecoveredRuntimeSchema,
+} from "./forum-contract.ts";
 import { ApprovalV2Schema } from "./model/approval-contract.ts";
-import * as monitors from "./model/monitor-contract.ts";
-import * as records from "./model/record-contract.ts";
-import * as deployments from "#shared/model/deployment-contract.ts";
-export const ConfigurationRevisionSchema = records.ConfigurationRevisionSchema;
-export const ExecutorIdentitySchema = records.ExecutorIdentitySchema;
-export type ConfigurationRevision = records.ConfigurationRevision;
-export type ExecutorIdentity = records.ExecutorIdentity;
-import * as catalogShape from "@shepherdjerred/ops-model/catalog-document-shape.ts";
-export const RequestContentRecoverySchema =
-  contentRecovery.RequestContentRecoverySchema;
-export const ContentRecoveryIntentSchema =
-  contentRecovery.ContentRecoveryIntentSchema;
-export const ContentRecoveryNativeReceiptSchema =
-  contentRecovery.ContentRecoveryNativeReceiptSchema;
-export const ContentRecoveryOwnershipSchema =
-  contentRecovery.ContentRecoveryOwnershipSchema;
-export const AdmitContentRecoveryRepairSchema =
-  contentRecovery.AdmitContentRecoveryRepairSchema;
-export const CompleteContentRecoverySchema =
-  contentRecovery.CompleteContentRecoverySchema;
-export const ContentBarrierRestorationSchema =
-  contentRecovery.ContentBarrierRestorationSchema;
-export const DispatchBarrierSchema = contentRecovery.DispatchBarrierSchema;
-export type RequestContentRecovery = contentRecovery.RequestContentRecovery;
-export type ContentRecoveryIntent = contentRecovery.ContentRecoveryIntent;
-export type ContentRecoveryNativeReceipt =
-  contentRecovery.ContentRecoveryNativeReceipt;
-export type ContentRecoveryOwnership = contentRecovery.ContentRecoveryOwnership;
-export type AdmitContentRecoveryRepair =
-  contentRecovery.AdmitContentRecoveryRepair;
-export type CompleteContentRecovery = contentRecovery.CompleteContentRecovery;
-export type ContentBarrierRestoration =
-  contentRecovery.ContentBarrierRestoration;
-export type DispatchBarrier = contentRecovery.DispatchBarrier;
-export const OwnershipHandoverContextSchema =
-  ownership.OwnershipHandoverContextSchema;
-export const OwnershipHandoverTargetSchema =
-  ownership.OwnershipHandoverTargetSchema;
-export type OwnershipHandoverContext = ownership.OwnershipHandoverContext;
-export type OwnershipHandoverTarget = ownership.OwnershipHandoverTarget;
-export const RequestPlatformRecoverySchema =
-  platformRecovery.RequestPlatformRecoverySchema;
-export const PlatformRecoveryIntentSchema =
-  platformRecovery.PlatformRecoveryIntentSchema;
-export const CompletePlatformRecoverySchema =
-  platformRecovery.CompletePlatformRecoverySchema;
-export const FailPlatformRecoverySchema =
-  platformRecovery.FailPlatformRecoverySchema;
-export const PlatformRecoveryPlanReceiptSchema =
-  platformRecovery.PlatformRecoveryPlanReceiptSchema;
-export const RecordPlatformRecoveryPlanSchema =
-  platformRecovery.RecordPlatformRecoveryPlanSchema;
-export const PlatformRecoveryNativeReceiptSchema =
-  platformRecovery.PlatformRecoveryNativeReceiptSchema;
-export const ApprovePlatformRecoveryPlanSchema =
-  platformRecovery.ApprovePlatformRecoveryPlanSchema;
-export const AdmitPlatformRecoveryApplySchema =
-  platformRecovery.AdmitPlatformRecoveryApplySchema;
-export type PlatformRecoveryPlanReceipt =
-  platformRecovery.PlatformRecoveryPlanReceipt;
-export type RecordPlatformRecoveryPlan =
-  platformRecovery.RecordPlatformRecoveryPlan;
-export type PlatformRecoveryNativeReceipt =
-  platformRecovery.PlatformRecoveryNativeReceipt;
-export type ApprovePlatformRecoveryPlan =
-  platformRecovery.ApprovePlatformRecoveryPlan;
-export type AdmitPlatformRecoveryApply =
-  platformRecovery.AdmitPlatformRecoveryApply;
-export type RequestPlatformRecovery = platformRecovery.RequestPlatformRecovery;
-export type PlatformRecoveryIntent = platformRecovery.PlatformRecoveryIntent;
-export type CompletePlatformRecovery =
-  platformRecovery.CompletePlatformRecovery;
-export const PublishForumBundleSchema = forum.PublishForumBundleSchema;
-export const QualifiedForumBundleQuerySchema =
-  forum.QualifiedForumBundleQuerySchema;
-export type QualifiedForumBundleQuery = forum.QualifiedForumBundleQuery;
-export const ForumRuntimeStatusSchema = forum.ForumRuntimeStatusSchema;
-export const ForumBaselineProofSchema = forum.ForumBaselineProofSchema;
-export const RequestForumBaselineSchema = forum.RequestForumBaselineSchema;
-export const ForumBaselineIntentSchema = forum.ForumBaselineIntentSchema;
-export const ForumBaselineSnapshotSchema = forum.ForumBaselineSnapshotSchema;
-export const ForumRecoveredRuntimeSchema = forum.ForumRecoveredRuntimeSchema;
-export const CompleteForumBaselineSchema = forum.CompleteForumBaselineSchema;
-export const FailForumBaselineSchema = forum.FailForumBaselineSchema;
-export type PublishForumBundle = forum.PublishForumBundle;
-export type ForumBaselineProof = forum.ForumBaselineProof;
-export type RequestForumBaseline = forum.RequestForumBaseline;
-export type ForumBaselineIntent = forum.ForumBaselineIntent;
-export type ForumBaselineSnapshot = forum.ForumBaselineSnapshot;
-export type ForumRecoveredRuntime = forum.ForumRecoveredRuntime;
-export type CompleteForumBaseline = forum.CompleteForumBaseline;
-export const RequestControlPlaneUpgradeSchema =
-  controlPlane.RequestControlPlaneUpgradeSchema;
-export const ControlPlaneUpgradeSnapshotSchema =
-  controlPlane.ControlPlaneUpgradeSnapshotSchema;
-export const ControlPlaneAcceptanceSchema =
-  controlPlane.ControlPlaneAcceptanceSchema;
-export type RequestControlPlaneUpgrade =
-  controlPlane.RequestControlPlaneUpgrade;
-export type ControlPlaneUpgradeSnapshot =
-  controlPlane.ControlPlaneUpgradeSnapshot;
-export const RequestWorkerRecoverySchema = recovery.RequestWorkerRecoverySchema;
-export const WorkerRecoveryIntentSchema = recovery.WorkerRecoveryIntentSchema;
-export const CompleteWorkerRecoverySchema =
-  recovery.CompleteWorkerRecoverySchema;
-export const WorkerRecoveryObservationSchema =
-  recovery.WorkerRecoveryObservationSchema;
-export const WORKER_RECOVERY_OBSERVATION_BOUNDS =
-  recovery.WORKER_RECOVERY_OBSERVATION_BOUNDS;
-export type WorkerRecoveryObservation = recovery.WorkerRecoveryObservation;
-export const FailWorkerRecoverySchema = recovery.FailWorkerRecoverySchema;
-export type RequestWorkerRecovery = recovery.RequestWorkerRecovery;
-export type WorkerRecoveryIntent = recovery.WorkerRecoveryIntent;
-export type CompleteWorkerRecovery = recovery.CompleteWorkerRecovery;
-export const WorkerPoolTargetSchema = workers.WorkerPoolTargetSchema;
-export const WorkerHostSpecificationSchema =
-  workers.WorkerHostSpecificationSchema;
-export const WorkerVersionSchema = workers.WorkerVersionSchema;
-export const WorkerPoolStateSchema = workers.WorkerPoolStateSchema;
-export const WorkerPoolSnapshotSchema = workers.WorkerPoolSnapshotSchema;
-export const RegisterWorkerVersionSchema = workers.RegisterWorkerVersionSchema;
-export const RetireWorkerVersionSchema = workers.RetireWorkerVersionSchema;
-export const WorkerRetirementClaimSchema = workers.WorkerRetirementClaimSchema;
-export const BatchWorkerRetirementClaimSchema =
-  workers.BatchWorkerRetirementClaimSchema;
-export type WorkerRetirementClaimEntry = workers.WorkerRetirementClaimEntry;
-export type BatchWorkerRetirementClaim = workers.BatchWorkerRetirementClaim;
-export type AnyWorkerRetirementClaim = workers.AnyWorkerRetirementClaim;
-export const BATCH_WORKER_RETIREMENT_LIMIT =
-  workers.BATCH_WORKER_RETIREMENT_LIMIT;
-export function retiringWorkerIdsOf(
-  snapshot: Parameters<typeof workers.retiringWorkerIdsOf>[0],
-) {
-  return workers.retiringWorkerIdsOf(snapshot);
-}
-export type WorkerPoolTarget = workers.WorkerPoolTarget;
-export type WorkerHostSpecification = workers.WorkerHostSpecification;
-export type WorkerVersion = workers.WorkerVersion;
-export type WorkerPoolSnapshot = workers.WorkerPoolSnapshot;
-export type RegisterWorkerVersion = workers.RegisterWorkerVersion;
-export type RetireWorkerVersion = workers.RetireWorkerVersion;
-export type WorkerRetirementClaim = workers.WorkerRetirementClaim;
-export function workerHostSpecification(target: WorkerPoolTarget) {
-  return workers.workerHostSpecification(target);
-}
-export const IdentifierSchema = artifacts.IdentifierSchema;
-export const ArtifactOriginSchema = artifacts.ArtifactOriginSchema;
-export const PlatformChangesSchema = artifacts.PlatformChangesSchema;
-export const PlatformReleaseSnapshotSchema =
-  platform.PlatformReleaseSnapshotSchema;
-export const CreatePlatformDeploymentSchema =
-  platform.CreatePlatformDeploymentSchema;
-export const TofuPlanReceiptSchema = platform.TofuPlanReceiptSchema;
-export const RecordTofuPlanSchema = platform.RecordTofuPlanSchema;
-export const EncryptedTofuPlanSchema = platform.EncryptedTofuPlanSchema;
-export type PlatformReleaseSnapshot = platform.PlatformReleaseSnapshot;
-export type CreatePlatformDeployment = platform.CreatePlatformDeployment;
-export type TofuPlanReceipt = platform.TofuPlanReceipt;
-export type RecordTofuPlan = platform.RecordTofuPlan;
-export type ArtifactOrigin = artifacts.ArtifactOrigin;
-export const FindQualifiedArtifactSchema =
-  artifacts.FindQualifiedArtifactSchema;
-export type FindQualifiedArtifact = artifacts.FindQualifiedArtifact;
-export const AcquireUpstreamArtifactSchema =
-  artifacts.AcquireUpstreamArtifactSchema;
-export const ArtifactAcquisitionSchema = artifacts.ArtifactAcquisitionSchema;
-export type AcquireUpstreamArtifact = artifacts.AcquireUpstreamArtifact;
+import {
+  ConfigurationRevisionSchema,
+  ExecutorIdentitySchema,
+  PipelineRevisionSchema,
+} from "./model/record-contract.ts";
+import type { PipelineDefinitionSchema } from "./pipeline-contract.ts";
+import {
+  PlatformRecoveryIntentSchema,
+  platformRecoveryContextSchema,
+} from "./platform-recovery-contract.ts";
+import {
+  WorkerPoolSnapshotSchema,
+  WorkerPoolStateSchema,
+} from "./worker-contract.ts";
+import { WorkerRecoveryIntentSchema } from "./worker-recovery-contract.ts";
+import type {
+  WorkerRolloutActionSchema,
+  WorkerRolloutPlanSchema,
+} from "./worker-rollout-contract.ts";
+import {
+  DeploymentSchema,
+  executionFacts,
+} from "#shared/model/deployment-contract.ts";
+
+export {
+  ApprovalPolicySchema,
+  EnvironmentRoleSchema,
+  LifecycleSchema,
+} from "@shepherdjerred/ops-model/catalog-document-shape.ts";
+export {
+  AcquireUpstreamArtifactSchema,
+  ArtifactAcquisitionSchema,
+  ArtifactInputSchema,
+  ArtifactOriginSchema,
+  ArtifactVersionSchema,
+  BuildSummarySchema,
+  FindQualifiedArtifactSchema,
+  IdentifierSchema,
+  LatestQualifiedArtifactQuerySchema,
+  LatestRetainableArtifactQuerySchema,
+  PlatformChangesSchema,
+  PublishBuildSchema,
+  type AcquireUpstreamArtifact,
+  type ArtifactOrigin,
+  type FindQualifiedArtifact,
+  type LatestQualifiedArtifactQuery,
+  type LatestRetainableArtifactQuery,
+} from "./artifact-contract.ts";
+export {
+  AdmitContentRecoveryRepairSchema,
+  CompleteContentRecoverySchema,
+  ContentBarrierRestorationSchema,
+  ContentRecoveryIntentSchema,
+  ContentRecoveryNativeReceiptSchema,
+  ContentRecoveryOwnershipSchema,
+  DispatchBarrierSchema,
+  RequestContentRecoverySchema,
+  type AdmitContentRecoveryRepair,
+  type CompleteContentRecovery,
+  type ContentBarrierRestoration,
+  type ContentRecoveryIntent,
+  type ContentRecoveryNativeReceipt,
+  type ContentRecoveryOwnership,
+  type DispatchBarrier,
+  type RequestContentRecovery,
+} from "./content-recovery-contract.ts";
+export {
+  ControlPlaneAcceptanceSchema,
+  ControlPlaneUpgradeSnapshotSchema,
+  RequestControlPlaneUpgradeSchema,
+  type ControlPlaneUpgradeSnapshot,
+  type RequestControlPlaneUpgrade,
+} from "./control-plane-contract.ts";
+export { CreateDeploymentSchema } from "./deployment-request-contract.ts";
+export { EvidenceInputSchema, EvidenceSchema } from "./evidence-contract.ts";
+export {
+  CompleteForumBaselineSchema,
+  FailForumBaselineSchema,
+  ForumBaselineIntentSchema,
+  ForumBaselineProofSchema,
+  ForumBaselineSnapshotSchema,
+  ForumRecoveredRuntimeSchema,
+  ForumRuntimeStatusSchema,
+  PublishForumBundleSchema,
+  QualifiedForumBundleQuerySchema,
+  RequestForumBaselineSchema,
+  type CompleteForumBaseline,
+  type ForumBaselineIntent,
+  type ForumBaselineProof,
+  type ForumBaselineSnapshot,
+  type ForumRecoveredRuntime,
+  type PublishForumBundle,
+  type QualifiedForumBundleQuery,
+  type RequestForumBaseline,
+} from "./forum-contract.ts";
+export { MonitorStateSchema } from "./model/monitor-contract.ts";
+export {
+  ConfigurationRevisionSchema,
+  ExecutorIdentitySchema,
+  LegacyPipelineRevisionSchema,
+  PipelineRevisionSchema,
+  type ConfigurationRevision,
+  type ExecutorIdentity,
+  type StoredRecipeDefinition,
+} from "./model/record-contract.ts";
+export {
+  OwnershipHandoverContextSchema,
+  OwnershipHandoverTargetSchema,
+  type OwnershipHandoverContext,
+  type OwnershipHandoverTarget,
+} from "./ownership-contract.ts";
+export { PipelineDefinitionSchema } from "./pipeline-contract.ts";
+export {
+  CreatePlatformDeploymentSchema,
+  EncryptedTofuPlanSchema,
+  PlatformReleaseSnapshotSchema,
+  RecordTofuPlanSchema,
+  TofuPlanReceiptSchema,
+  type CreatePlatformDeployment,
+  type PlatformReleaseSnapshot,
+  type RecordTofuPlan,
+  type TofuPlanReceipt,
+} from "./platform-contract.ts";
+export {
+  AdmitPlatformRecoveryApplySchema,
+  ApprovePlatformRecoveryPlanSchema,
+  CompletePlatformRecoverySchema,
+  FailPlatformRecoverySchema,
+  PlatformRecoveryIntentSchema,
+  PlatformRecoveryNativeReceiptSchema,
+  PlatformRecoveryPlanReceiptSchema,
+  RecordPlatformRecoveryPlanSchema,
+  RequestPlatformRecoverySchema,
+  type AdmitPlatformRecoveryApply,
+  type ApprovePlatformRecoveryPlan,
+  type CompletePlatformRecovery,
+  type PlatformRecoveryIntent,
+  type PlatformRecoveryNativeReceipt,
+  type PlatformRecoveryPlanReceipt,
+  type RecordPlatformRecoveryPlan,
+  type RequestPlatformRecovery,
+} from "./platform-recovery-contract.ts";
+export {
+  StaticSitePolicySchema,
+  type StaticSitePolicy,
+} from "./static-site-contract.ts";
+export {
+  BATCH_WORKER_RETIREMENT_LIMIT,
+  BatchWorkerRetirementClaimSchema,
+  RegisterWorkerVersionSchema,
+  RetireWorkerVersionSchema,
+  WorkerHostSpecificationSchema,
+  WorkerPoolSnapshotSchema,
+  WorkerPoolStateSchema,
+  WorkerPoolTargetSchema,
+  WorkerRetirementClaimSchema,
+  WorkerVersionSchema,
+  retiringWorkerIdsOf,
+  workerHostSpecification,
+  type AnyWorkerRetirementClaim,
+  type BatchWorkerRetirementClaim,
+  type RegisterWorkerVersion,
+  type RetireWorkerVersion,
+  type WorkerHostSpecification,
+  type WorkerPoolSnapshot,
+  type WorkerPoolTarget,
+  type WorkerRetirementClaim,
+  type WorkerRetirementClaimEntry,
+  type WorkerVersion,
+} from "./worker-contract.ts";
+export {
+  CompleteWorkerRecoverySchema,
+  FailWorkerRecoverySchema,
+  RequestWorkerRecoverySchema,
+  WORKER_RECOVERY_OBSERVATION_BOUNDS,
+  WorkerRecoveryIntentSchema,
+  WorkerRecoveryObservationSchema,
+  type CompleteWorkerRecovery,
+  type RequestWorkerRecovery,
+  type WorkerRecoveryIntent,
+  type WorkerRecoveryObservation,
+} from "./worker-recovery-contract.ts";
+export {
+  WorkerRolloutActionSchema,
+  WorkerRolloutPlanSchema,
+} from "./worker-rollout-contract.ts";
+export {
+  DeploymentSchema,
+  DeploymentStatusSchema,
+} from "#shared/model/deployment-contract.ts";
+
 const TimestampSchema = z.iso.datetime();
-export const ArtifactInputSchema = artifacts.ArtifactInputSchema;
-export const PublishBuildSchema = artifacts.PublishBuildSchema;
-export const ArtifactVersionSchema = artifacts.ArtifactVersionSchema;
-export const LatestQualifiedArtifactQuerySchema =
-  artifacts.LatestQualifiedArtifactQuerySchema;
-export type LatestQualifiedArtifactQuery =
-  artifacts.LatestQualifiedArtifactQuery;
-export const LatestRetainableArtifactQuerySchema =
-  artifacts.LatestRetainableArtifactQuerySchema;
-export type LatestRetainableArtifactQuery =
-  artifacts.LatestRetainableArtifactQuery;
-export const BuildSummarySchema = artifacts.BuildSummarySchema;
 export const ComposeVersionSetSchema = z
   .object({
     requestId: IdentifierSchema,
@@ -220,15 +239,6 @@ export const VersionSetRevisionSchema = z.object({
   components: z.record(z.string(), ArtifactVersionSchema),
   createdAt: TimestampSchema,
 });
-export const StaticSitePolicySchema = staticSites.StaticSitePolicySchema;
-export type StaticSitePolicy = staticSites.StaticSitePolicy;
-export const PipelineDefinitionSchema = pipelines.PipelineDefinitionSchema;
-export const PipelineRevisionSchema = records.PipelineRevisionSchema;
-export const LegacyPipelineRevisionSchema =
-  records.LegacyPipelineRevisionSchema;
-export const EnvironmentRoleSchema = catalogShape.EnvironmentRoleSchema;
-export const LifecycleSchema = catalogShape.LifecycleSchema;
-export const ApprovalPolicySchema = catalogShape.ApprovalPolicySchema;
 export const RegisterEnvironmentSchema = z
   .object({
     id: IdentifierSchema,
@@ -267,12 +277,6 @@ export const EnvironmentSchema = z.object({
   activeDeploymentId: IdentifierSchema.nullable(),
   createdAt: TimestampSchema,
 });
-export const MonitorStateSchema = monitors.MonitorStateSchema;
-export const DeploymentStatusSchema = deployments.DeploymentStatusSchema;
-export const CreateDeploymentSchema = deploymentRequests.CreateDeploymentSchema;
-export const DeploymentSchema = deployments.DeploymentSchema;
-export const EvidenceInputSchema = evidenceContracts.EvidenceInputSchema;
-export const EvidenceSchema = evidenceContracts.EvidenceSchema;
 export const RecoverDeploymentSchema = z
   .object({ operationId: z.uuid(), reason: z.string().min(20).max(4000) })
   .strict();
@@ -314,7 +318,7 @@ export const FinishDeploymentSchema = z
 export const DeploymentDetailSchema = z.object({
   forumRecoveredRuntime: ForumRecoveredRuntimeSchema.nullable().default(null),
   deployment: DeploymentSchema,
-  ...deployments.executionFacts,
+  ...executionFacts,
   environment: EnvironmentSchema,
   versionSet: VersionSetRevisionSchema,
   previousAcceptedVersionSet: VersionSetRevisionSchema.nullable().default(null),
@@ -331,16 +335,14 @@ export const DeploymentDetailSchema = z.object({
   /** Whether the adapter enables self-heal on this selection once accepted (T4). */
   selfHeals: z.boolean().default(false),
   platformRecoveries: z.array(PlatformRecoveryIntentSchema).default([]),
-  contentRecoveries: z
-    .array(contentRecovery.ContentRecoveryIntentSchema)
-    .default([]),
+  contentRecoveries: z.array(ContentRecoveryIntentSchema).default([]),
 });
 export const ContentRecoveryContextSchema = z.object({
-  intent: contentRecovery.ContentRecoveryIntentSchema,
+  intent: ContentRecoveryIntentSchema,
   deployment: DeploymentDetailSchema,
   priorDeployment: DeploymentDetailSchema.nullable(),
-  expectedSettlements: contentRecovery.ContentSettlementFingerprintsSchema,
-  recoveryHistory: z.array(contentRecovery.ContentRecoveryIntentSchema),
+  expectedSettlements: ContentSettlementFingerprintsSchema,
+  recoveryHistory: z.array(ContentRecoveryIntentSchema),
 });
 export type ContentRecoveryContext = z.infer<
   typeof ContentRecoveryContextSchema
@@ -358,8 +360,9 @@ export const ForumBaselineContextSchema = z.object({
   bundle: ArtifactVersionSchema,
 });
 export type ForumBaselineContext = z.infer<typeof ForumBaselineContextSchema>;
-export const PlatformRecoveryContextSchema =
-  platformRecovery.platformRecoveryContextSchema(DeploymentDetailSchema);
+export const PlatformRecoveryContextSchema = platformRecoveryContextSchema(
+  DeploymentDetailSchema,
+);
 export type PlatformRecoveryContext = z.infer<
   typeof PlatformRecoveryContextSchema
 >;
@@ -404,7 +407,6 @@ export type DeploymentDetail = z.infer<typeof DeploymentDetailSchema>;
 export type Overview = z.infer<typeof OverviewSchema>;
 export type PipelineRevision = z.infer<typeof PipelineRevisionSchema>;
 export type PipelineDefinition = z.infer<typeof PipelineDefinitionSchema>;
-export type StoredRecipeDefinition = records.StoredRecipeDefinition;
 export type Principal = z.infer<typeof PrincipalSchema>;
 export type EvidenceInput = z.infer<typeof EvidenceInputSchema>;
 export type PublishBuild = z.input<typeof PublishBuildSchema>;
@@ -423,9 +425,7 @@ export function deliveryWorkflowId(deploymentId: string) {
 export function deliverySuccessorWorkflowId(deploymentId: string) {
   return `delivery/${deploymentId}/successor`;
 }
-export const WorkerRolloutPlanSchema = rollout.WorkerRolloutPlanSchema;
 export type WorkerRolloutPlan = z.infer<typeof WorkerRolloutPlanSchema>;
-export const WorkerRolloutActionSchema = rollout.WorkerRolloutActionSchema;
 export type WorkerRolloutAction = z.infer<typeof WorkerRolloutActionSchema>;
 export const WorkerRolloutSnapshotSchema = z.object({
   deployment: z.object({

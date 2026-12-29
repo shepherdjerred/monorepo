@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { canonicalJson as canonicalJsonFromOpsModel } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import {
   catalogDocumentShape,
   environmentService,
@@ -274,11 +274,6 @@ export function serviceLineage(
   componentNames: readonly string[],
 ): Promise<string> {
   return sha256Hex([...componentNames].toSorted().join("\n"));
-}
-
-/** JSON with object keys sorted at every depth, so equal documents serialise identically. */
-export function canonicalJson(value: unknown): string {
-  return canonicalJsonFromOpsModel(value);
 }
 
 /**

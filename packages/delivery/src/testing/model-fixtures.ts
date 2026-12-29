@@ -15,7 +15,16 @@ import {
 } from "#shared/model/route-contract.ts";
 import { RollbackCandidatesSchema } from "#shared/model/selection-contract.ts";
 import { catalogDocument as document } from "./catalog-fixture.ts";
-import * as records from "./model-records.ts";
+import {
+  BETA,
+  at,
+  deploymentDetail as buildDeploymentDetail,
+  deployments as recordDeployments,
+  digest,
+  selection,
+  service,
+  sha,
+} from "./model-records.ts";
 
 /**
  * Contract-validated responses of the model routes for one monitored
@@ -24,30 +33,23 @@ import * as records from "./model-records.ts";
  * contract change that these fixtures no longer satisfy fails loudly.
  */
 
-const { at, digest, selection, service, sha } = records;
-export const PROD = records.PROD;
-export const BETA = records.BETA;
-export const operator = records.operator;
-export const versionSets = records.versionSets;
-export const environments = records.environments;
-export const deployments = records.deployments;
-export const approvals = records.approvals;
-export const approvalQueue = records.approvalQueue;
-export const recoveryIntents = records.recoveryIntents;
-export const deploymentDetails = records.deploymentDetails;
-export const environmentDetails = records.environmentDetails;
-export const overview = records.overview;
-export const runtime = records.runtime;
-export function recordedDeployment(
-  ...input: Parameters<typeof records.deployment>
-) {
-  return records.deployment(...input);
-}
-export function deploymentDetail(
-  ...input: Parameters<typeof records.deploymentDetail>
-) {
-  return records.deploymentDetail(...input);
-}
+export {
+  BETA,
+  PROD,
+  approvalQueue,
+  approvals,
+  deploymentDetail,
+  deploymentDetails,
+  deployments,
+  environmentDetails,
+  environments,
+  operator,
+  overview,
+  recoveryIntents,
+  runtime,
+  versionSets,
+  deployment as recordedDeployment,
+} from "./model-records.ts";
 
 export const selections = {
   prod: EnvironmentSelectionSchema.parse({
@@ -296,9 +298,9 @@ const planStage = (key: string, status: "running" | "succeeded") =>
 
 /** A model tofu deployment whose approve step waits for a human (section 5). */
 export const planWaiting = DeploymentDetailV2Schema.parse({
-  ...records.deploymentDetail(records.deployments.settled41),
+  ...buildDeploymentDetail(recordDeployments.settled41),
   deployment: {
-    ...records.deployments.settled41,
+    ...recordDeployments.settled41,
     id: "tofu-cloudflare-prod-7",
     environmentId: "tofu-cloudflare/prod",
     serviceId: "tofu-cloudflare",

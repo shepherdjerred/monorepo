@@ -10,11 +10,6 @@ import { required, wire } from "./delivery-records.ts";
 import { version, type Transaction } from "./delivery-data.ts";
 import { recordedByStage } from "#shared/evidence/scope.ts";
 
-/** Same deterministic identity used by the source-owned execution adapters. */
-export function specializedOperationId(identity: string) {
-  return deliveryOperationId(identity);
-}
-
 /** v1 tags Scout's combined frontend; a model static-site step tags its kind. */
 const SiteAcceptanceSchema = z
   .object({
@@ -65,7 +60,7 @@ export async function validateSpecializedSuccess(
   const selected = await version(tx, deployment.versionSetRevisionId);
   const archive = selected.components[site.archiveComponent];
   const key = specializedStageKey(pipeline, "static-site");
-  const expectedOperation = specializedOperationId(`${deployment.id}:${key}`);
+  const expectedOperation = deliveryOperationId(`${deployment.id}:${key}`);
   const completed = stages.some(
     (stage) =>
       stage.key === key &&

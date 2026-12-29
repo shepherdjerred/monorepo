@@ -172,16 +172,16 @@
     "packages/delivery": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 66262,
-        "modules": 379,
-        "transitivePairs": 25513,
-        "edgesPerModule": 5.56,
-        "exports": 2140,
+        "sourceLines": 66370,
+        "modules": 382,
+        "transitivePairs": 25735,
+        "edgesPerModule": 5.53,
+        "exports": 2151,
         "entryPoints": 10,
         "versionedIds": 18,
         "workspaceDeps": 13
       },
-      "reason": "Requesting a failed reversible release once more adds one module, selection/rerequest.ts, and exports the reversible-recipe check from argo-recovery/quiet.ts so both use one list."
+      "reason": "Replacing namespace/wrapper re-export aliases with explicit exports tightened edgesPerModule (5.56 -> 5.53) below the floor; re-snapshotting captures prior in-tolerance drift on main."
     },
     "packages/discord-plays-core": {
       "mode": "growing",
