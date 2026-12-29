@@ -5,15 +5,9 @@
  * origin allowed beyond 'self'.
  */
 import { expect, test } from "@playwright/test";
-import { resetAndSeed } from "./review-setup.ts";
-import type { SeededBoards } from "./seed.ts";
+import { useSeededViewers, type ViewerRoute } from "./viewer-ready.ts";
 
-let seeded: SeededBoards;
-
-test.beforeAll(async ({ baseURL }) => {
-  test.setTimeout(120_000);
-  seeded = await resetAndSeed(baseURL);
-});
+const openViewer = useSeededViewers();
 
 test("the app sends the policy", async ({ request }) => {
   const response = await request.get("/");
@@ -27,8 +21,6 @@ test("the app sends the policy", async ({ request }) => {
 });
 
 test("no route or viewer violates it", async ({ page }) => {
-  // Twelve full page loads, each followed by a fixed 1.2s settle, plus the two
-  // lazy viewers: about 15s of waiting and 32s under load, over the 30s default.
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     const seen: string[] = [];
@@ -37,35 +29,24 @@ test("no route or viewer violates it", async ({ page }) => {
       seen.push(`${event.violatedDirective} ${event.blockedURI}`);
     });
   });
-  const routes = [
-    "/",
-    "/b/demo",
-    "/b/demo/outline",
-    ...(
-      [
-        "htmlV2",
-        "site",
-        "png",
-        "pdf",
-        "mp4",
-        "markdown",
-        "cast",
-        "mermaid",
-        "bin",
-      ] as const
-    ).map((name) => `/a/${seeded.demo[name].artifactId}`),
+  const routes: readonly ViewerRoute[] = [
+    "inbox",
+    "board",
+    "outline",
+    "htmlV2",
+    "site",
+    "png",
+    "pdf",
+    "mp4",
+    "markdown",
+    "cast",
+    "mermaid",
+    "bin",
   ];
   for (const route of routes) {
-    await page.goto(route);
-    await expect(page.getByRole("main")).toBeVisible();
-    await page.waitForTimeout(1200);
+    await openViewer(page, route);
+    // The next navigation replaces the document and its violation log.
+    const violations = await page.evaluate("globalThis.__violations");
+    expect(violations, `CSP violations on ${route}`).toEqual([]);
   }
-  // pdf.js text layer and the cast player load lazily; give them their turn.
-  await page.goto(`/a/${seeded.demo.pdf.artifactId}`);
-  await expect(page.locator(".textLayer").first()).toContainText("Page one");
-  await page.goto(`/a/${seeded.demo.cast.artifactId}`);
-  await expect(page.getByTestId("cast-player")).toBeVisible();
-  await page.waitForTimeout(1500);
-  const violations = await page.evaluate("globalThis.__violations");
-  expect(violations).toEqual([]);
 });
