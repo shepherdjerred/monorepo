@@ -20,18 +20,18 @@ COPY --parents \
   packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
-  '@shepherdjerred/orange'
+  '@shepherdjerred/orange' '@shepherdjerred/llm-models'
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --filter '@shepherdjerred/orange'
+RUN bun install --frozen-lockfile --filter '@shepherdjerred/orange' --filter '@shepherdjerred/llm-models'
 
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/orange packages/agent-identity packages/analytics-client packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/prisma-migrator packages/s3-signed-request ./
-RUN cd packages/orange && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN (cd packages/llm-models && bun run build) && (cd packages/orange && CHECKPOINT_DISABLE=1 bun run generate && bun run build)
 RUN bun build --compile --aot --outfile=/out/orange packages/orange/src/index.ts
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
