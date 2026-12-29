@@ -10,13 +10,23 @@ final class StaffStats
     private const BASE = 'http://storm-stats-admin.storm-stats.svc.cluster.local:7421';
     private const OWNER_BASE = 'http://storm-stats-owner.storm-stats.svc.cluster.local:7423';
 
-    /** @return array{status: 200, data: array<array-key, mixed>}|array{status: 404|503} */
-    public static function fetchSocial(string $linkedUuid): array
+    public static function ownerPath(string $resource, string $linkedUuid): ?string
     {
-        if (preg_match('/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/D', $linkedUuid) !== 1) {
-            throw new \InvalidArgumentException('Invalid linked player UUID');
+        if (!in_array($resource, ['social', 'connection'], true)
+            || preg_match('/\A[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\z/D', $linkedUuid) !== 1) {
+            return null;
         }
-        return self::getJson(self::OWNER_BASE . '/api/owner/social/' . strtolower($linkedUuid));
+        return '/api/owner/' . $resource . '/' . strtolower($linkedUuid);
+    }
+
+    /** @return array{status: 200, data: array<array-key, mixed>}|array{status: 404|503} */
+    public static function fetchOwner(string $resource, string $linkedUuid): array
+    {
+        $path = self::ownerPath($resource, $linkedUuid);
+        if ($path === null) {
+            throw new \InvalidArgumentException('Invalid owner stats request');
+        }
+        return self::getJson(self::OWNER_BASE . $path);
     }
 
     public static function playerPath(string $player): ?string

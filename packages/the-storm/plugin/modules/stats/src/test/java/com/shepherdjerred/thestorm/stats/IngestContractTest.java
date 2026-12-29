@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.core.world.TravelRoute;
+import com.shepherdjerred.thestorm.stats.app.ConnectionWire;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
@@ -22,7 +23,6 @@ import com.shepherdjerred.thestorm.stats.domain.WorldChangeAnomaly;
 import com.shepherdjerred.thestorm.stats.domain.WorldChangeCause;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -424,6 +424,7 @@ final class IngestContractTest {
             ended.type(),
             combat.type(),
             bounce.type(),
+            ConnectionWire.TYPE,
             rwfMatch.type(),
             arenaRun.type(),
             shardUpgrade.type(),
@@ -683,9 +684,7 @@ final class IngestContractTest {
 
   private static void assertJsonKeysMatch(JsonNode expectedNode, Object instance) {
     var tree = JSON.readTree(JSON.writeValueAsString(instance));
-    var keys = new ArrayList<String>();
-    tree.propertyNames().forEach(keys::add);
-    assertThat(keys).containsExactlyInAnyOrderElementsOf(stringArray(expectedNode));
+    assertThat(tree.propertyNames()).containsExactlyInAnyOrderElementsOf(stringArray(expectedNode));
   }
 
   private static List<String> stringArray(JsonNode arrayNode) {

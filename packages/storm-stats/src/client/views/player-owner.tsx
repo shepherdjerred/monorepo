@@ -1,5 +1,5 @@
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { fetchForum } from "@shepherdjerred/storm-stats/client/api.ts";
@@ -17,6 +17,11 @@ import {
   type OwnerSocialResponse,
 } from "@shepherdjerred/storm-stats/shared/player-history.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import {
+  OwnerConnectionResponseSchema,
+  type OwnerConnectionResponse,
+} from "@shepherdjerred/storm-stats/shared/owner-connection.ts";
+import { ConnectionHistory } from "./player-connection.tsx";
 import { useForumViewer } from "./moderation-view.tsx";
 import { row, TablePanel } from "./player-profile-panels.tsx";
 
@@ -53,6 +58,12 @@ export function FindMyPlayer() {
         >
           My friends
         </SpaLink>
+        <SpaLink
+          className="btn"
+          href={playerProfilePath(player.uuid, "connection")}
+        >
+          My connection
+        </SpaLink>
       </div>
     );
   }
@@ -78,7 +89,7 @@ export function FindMyPlayer() {
         <a href="https://ts-mc.net/">forums</a> and choose{" "}
         <strong>Link Minecraft</strong> in your account menu. Redeem the code in
         game with <code>/forum link &lt;code&gt;</code> to see your profile and
-        private friends list here.
+        private friends list and connection history here.
       </p>
     </details>
   );
@@ -86,8 +97,18 @@ export function FindMyPlayer() {
 
 type SocialSnapshot = OwnerSocialResponse & { readonly expiresAt: number };
 
+const privateQueryDefaults = {
+  gcTime: 0,
+  networkMode: "always",
+  staleTime: 0,
+  retry: false,
+  refetchOnWindowFocus: true,
+  refetchInterval: 60_000,
+} as const;
+
 export function ownerQueryOptions(viewerId: number, uuid: string) {
   return {
+    ...privateQueryDefaults,
     queryKey: ["storm-owner-social", viewerId, uuid],
     queryFn: async ({
       signal,
@@ -131,12 +152,41 @@ export function ownerQueryOptions(viewerId: number, uuid: string) {
         error: new Error("Your linked account changed. Refresh this page."),
       };
     },
-    gcTime: 0,
-    networkMode: "always" as const,
-    staleTime: 0,
-    retry: false,
-    refetchOnWindowFocus: true,
-    refetchInterval: 60_000,
+  };
+}
+
+export function connectionQueryOptions(viewerId: number, uuid: string) {
+  return {
+    ...privateQueryDefaults,
+    queryKey: ["storm-owner-connection", viewerId, uuid],
+    queryFn: async ({
+      signal,
+    }: {
+      readonly signal: AbortSignal;
+    }): Promise<QueryOutcome<OwnerConnectionResponse>> => {
+      try {
+        const { connection } = await fetchForum(
+          "connection",
+          z.object({
+            viewerId: z.literal(viewerId),
+            connection: OwnerConnectionResponseSchema.extend({
+              uuid: z.literal(uuid),
+            }),
+          }),
+          signal,
+        );
+        return { kind: "data", value: connection };
+      } catch {
+        // Authorization and history are checked together. A failed refresh
+        // cannot establish ownership, so retire the previous result.
+        return {
+          kind: "unavailable",
+          error: new Error(
+            "Could not verify your connection history. Check your forum account and try again.",
+          ),
+        };
+      }
+    },
   };
 }
 
@@ -231,14 +281,58 @@ function MyFriends({
   );
 }
 
-export function PlayerFriends({
+function MyConnection({
+  viewerId,
+  uuid,
+  selected,
+  onSelect,
+}: {
+  readonly viewerId: number;
+  readonly uuid: string;
+  readonly selected: string | null;
+  readonly onSelect: (id: string) => void;
+}) {
+  const query = useQuery(connectionQueryOptions(viewerId, uuid));
+  if (query.isFetching || query.isPaused)
+    return <p role="status">Verifying your connection history…</p>;
+  return renderQueryGate(
+    {
+      state: Loaded.strict(Loaded.fromQueryOutcome(query)),
+      refetch: () => {
+        void query.refetch();
+      },
+    },
+    "Checking connection history…",
+    (data) => (
+      <ConnectionHistory data={data} selected={selected} onSelect={onSelect} />
+    ),
+  );
+}
+
+function subscribeVisibility(notify: () => void) {
+  document.addEventListener("visibilitychange", notify);
+  return () => {
+    document.removeEventListener("visibilitychange", notify);
+  };
+}
+
+export function PlayerOwnerPanel({
   forum,
   uuid,
+  tab,
 }: {
   readonly forum: ForumViewer;
   readonly uuid: string;
+  readonly tab: "friends" | "connection";
 }) {
-  if (forum.isFetching)
+  // Preserve only the already-public visit ID while the forum link is rechecked.
+  const [selected, select] = useState<string | null>(null);
+  const visible = useSyncExternalStore(
+    subscribeVisibility,
+    () => !document.hidden,
+    () => false,
+  );
+  if (!visible || forum.isFetching)
     return <p role="status">Verifying your forum account…</p>;
   const viewer = forum.data?.viewer;
   if (
@@ -248,10 +342,21 @@ export function PlayerFriends({
   ) {
     return (
       <p>
-        Only players signed in to their own linked accounts can see friends and
-        time together. <SpaLink href="/players">Find my profile</SpaLink>
+        Sign in to your linked forum account to view your own{" "}
+        {tab === "friends" ? "friends and time together" : "connection history"}
+        . <SpaLink href="/players">Find my profile</SpaLink>
       </p>
     );
   }
-  return <MyFriends key={viewer.id} viewerId={viewer.id} uuid={uuid} />;
+  return tab === "friends" ? (
+    <MyFriends key={viewer.id} viewerId={viewer.id} uuid={uuid} />
+  ) : (
+    <MyConnection
+      key={viewer.id}
+      viewerId={viewer.id}
+      uuid={uuid}
+      selected={selected}
+      onSelect={select}
+    />
+  );
 }

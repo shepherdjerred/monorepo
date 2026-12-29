@@ -47,6 +47,8 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/v1/livemap-presence",
   "/api/v1/livemap/locate-me",
   "/api/staff/network",
+  "/api/staff/connection-reports/recent",
+  "/api/staff/connection-reports/lookup",
   "/api/staff/bounces",
   "/api/staff/query",
   STAFF_UNEXPECTED_WORLD_CHANGES_API_PATH,

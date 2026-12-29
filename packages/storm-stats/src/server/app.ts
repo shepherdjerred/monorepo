@@ -1,5 +1,9 @@
 import { registerDomainReads } from "./read/domain-routes.ts";
 import { Hono } from "hono";
+import {
+  registerConnectionReportReads,
+  registerIngestCapabilities,
+} from "./connection/routes.ts";
 import type {
   ViewerInfo,
   ViewerRole,
@@ -279,6 +283,8 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
     c.json(deps.store.getStaffNetwork(nowFn()), 200),
   );
 
+  registerConnectionReportReads(app, deps.store, nowFn);
+
   app.get("/api/staff/bounces", (c) =>
     c.json(deps.store.getStaffBounces(nowFn()), 200),
   );
@@ -347,18 +353,7 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     now: nowFn,
   });
 
-  app.get("/api/v1/ingest/capabilities", (c) => {
-    if (!verifyBearerToken(c.req.header("authorization"), deps.ingestToken)) {
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-    return c.json(
-      { staffEvidence: true, staffStanding: true, insights: true },
-      200,
-      {
-        "Cache-Control": "no-store",
-      },
-    );
-  });
+  registerIngestCapabilities(app, deps.ingestToken);
 
   app.post("/api/v1/ingest", async (c) => {
     const authorized = verifyBearerToken(

@@ -29,6 +29,7 @@ import {
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { HealthTimeline } from "./server-health-timeline.tsx";
+import { ConnectionTimeline } from "./server-connection-timeline.tsx";
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { KpiCard } from "./domain-shared.tsx";
 import { formatOptionalInt } from "./server-health-worlds.tsx";
@@ -78,9 +79,8 @@ export function ServerHealthView({
             Server Health &amp; Telemetry
           </h1>
           <p className="page-subtitle">
-            Paper tick rate (TPS/MSPT), the survival simulation level, JVM heap,
-            loaded chunks, entities, active bots, per-world status, Windmill
-            Altar weather, world travel, and protection refusals.
+            Compare player timeouts and ping with tick rate, memory use and
+            world activity.
           </p>
         </div>
 
@@ -241,6 +241,7 @@ function ServerHealthContent({
         </>
       )}
 
+      <ConnectionTimeline key={`connections-${data.window}`} data={data} />
       <HealthTimeline
         key={data.window}
         data={data}

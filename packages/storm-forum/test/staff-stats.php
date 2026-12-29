@@ -20,16 +20,23 @@ foreach (['-1', '01', '9007199254740992', '0/../../raw'] as $chunk) {
 foreach (['../raw', 'foo%2Fraw', 'https://example.com/', 'x?next=raw', '00112233-4455-6677-8899-aabbccddeezz'] as $input) {
     $check(StaffStats::playerPath($input) === null, 'Unsafe player identifier accepted');
 }
-foreach (['Jerred', '../raw', '00112233-4455-6677-8899-aabbccddeeff?other=1', '------------------------------------'] as $input) {
-    $rejected = false;
-    try {
-        StaffStats::fetchSocial($input);
-    } catch (InvalidArgumentException $e) {
-        $rejected = true;
+$linkedUuid = '00112233-4455-6677-8899-aabbccddeeff';
+foreach (['social', 'connection'] as $resource) {
+    $check(StaffStats::ownerPath($resource, strtoupper($linkedUuid)) === '/api/owner/' . $resource . '/' . $linkedUuid, 'Valid linked player rejected');
+    foreach (['Jerred', '../raw', $linkedUuid . '?other=1', '------------------------------------', '00112233-4455-6677-aabbccddeeff'] as $input) {
+        $rejected = false;
+        try {
+            StaffStats::fetchOwner($resource, $input);
+        } catch (InvalidArgumentException $e) {
+            $rejected = true;
+        }
+        $check($rejected, 'Invalid linked UUID accepted');
     }
-    $check($rejected, 'Invalid linked UUID accepted');
 }
-foreach (['/api/owner/social/00112233-4455-6677-8899-aabbccddeeff', '/api/staff/players/x/raw', 'http://example.com/', '/api/staff/moderation?admin=1', '/api/staff/players/------------------------------------/moderation'] as $path) {
+foreach (['../staff', 'connection?uuid=other', 'network', ''] as $resource) {
+    $check(StaffStats::ownerPath($resource, $linkedUuid) === null, 'Unapproved owner resource accepted');
+}
+foreach (['/api/owner/social/' . $linkedUuid, '/api/owner/connection/' . $linkedUuid, '/api/staff/players/x/raw', 'http://example.com/', '/api/staff/moderation?admin=1', '/api/staff/players/------------------------------------/moderation'] as $path) {
     $rejected = false;
     try {
         StaffStats::fetch($path);

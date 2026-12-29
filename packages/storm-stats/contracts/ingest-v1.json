@@ -1,6 +1,17 @@
 {
   "schemaVersion": 3,
   "maxEventsPerBatch": 200,
+  "maxConnectionDiagnosticSamples": 90,
+  "connectionDiagnosticSampleFields": [
+    "ageSeconds",
+    "keepalivesSent",
+    "replies",
+    "lastRttMs",
+    "oldestPendingMs",
+    "chunksSent",
+    "outboundBytes",
+    "inboundBytes"
+  ],
   "maxPlayerSnapshotsPerBatch": 100,
   "platforms": ["java", "bedrock"],
   "modes": ["survival", "creative", "arena", "rwf"],
@@ -152,6 +163,7 @@
     "session_ended",
     "combat_event",
     "connection_bounce",
+    "connection_diagnostic",
     "rwf_match_completed",
     "arena_run_completed",
     "shard_upgrade",
@@ -182,6 +194,16 @@
     "domainSnapshots"
   ],
   "eventFields": {
+    "connection_diagnostic": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "sessionId",
+      "playerUuid",
+      "playerName",
+      "reason",
+      "samples"
+    ],
     "session_started": [
       "type",
       "eventId",

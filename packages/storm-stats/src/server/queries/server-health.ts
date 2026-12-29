@@ -2,7 +2,9 @@ import type { Database } from "bun:sqlite";
 import type { ServerHealthLatest } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   HEALTH_IMPACT_MINUTES,
+  HEALTH_WINDOW_SETTINGS,
   HIGH_LATENCY_MS,
+  type ConnectionHistory,
   type ServerHealthSample,
   type ServerHealthDetail,
 } from "@shepherdjerred/storm-stats/shared/health-sample.ts";
@@ -19,17 +21,6 @@ import {
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
-
-function windowDurationMs(window: ServerHealthWindow): number {
-  switch (window) {
-    case "24h":
-      return DAY_MS;
-    case "7d":
-      return 7 * DAY_MS;
-    case "30d":
-      return 30 * DAY_MS;
-  }
-}
 
 function rowToSamplePoint(row: ServerHealthSampleRow): ServerHealthSamplePoint {
   return {
@@ -104,8 +95,8 @@ export function queryServerHealthSample(
     Date.parse(at) - HEALTH_IMPACT_MINUTES * 60_000,
   ).toISOString();
   const sessions = db
-    .query<{ ping: number | null }, [string, string]>(
-      `SELECT AVG(ping_ms) AS ping FROM session_intervals
+    .query<{ ping: number | null; peak: number | null }, [string, string]>(
+      `SELECT AVG(ping_ms) AS ping, MAX(ping_ms) AS peak FROM session_intervals
      WHERE started_at >= ? AND ended_at <= ? AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
      GROUP BY session_id ORDER BY ping`,
     )
@@ -117,17 +108,22 @@ export function queryServerHealthSample(
     const nearestRank = ping[Math.ceil(p * ping.length) - 1];
     return nearestRank === undefined ? null : Math.round(nearestRank);
   }
-  const endings = db
-    .query<ServerHealthSample["endings"], [string, string]>(
+  const totals = db
+    .query<
+      ServerHealthSample["endings"] & { timedOutPlayers: number },
+      [string, string]
+    >(
       `SELECT COUNT(*) FILTER (WHERE end_reason = 'disconnect') AS disconnected,
             COUNT(*) FILTER (WHERE end_reason = 'timeout') AS timedOut,
+            COUNT(DISTINCT player_uuid) FILTER (WHERE end_reason = 'timeout') AS timedOutPlayers,
             COUNT(*) FILTER (WHERE end_reason IN ('shutdown','interrupted')) AS shutdown,
             COUNT(*) FILTER (WHERE end_reason IS NULL OR end_reason NOT IN ('disconnect','timeout','shutdown','interrupted')) AS other
      FROM sessions WHERE ended_at > ? AND ended_at <= ? AND ongoing = 0
        AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})`,
     )
     .get(since, at);
-  if (endings === null) throw new Error("Missing session endings aggregate");
+  if (totals === null) throw new Error("Missing session endings aggregate");
+  const { timedOutPlayers, ...endings } = totals;
   return {
     sample: rowToHealthDetail(row),
     onlinePlayers: row.online_players,
@@ -137,6 +133,11 @@ export function queryServerHealthSample(
     pingP50: percentile(0.5),
     pingP95: percentile(0.95),
     pingP99: percentile(0.99),
+    pingMax: sessions.reduce<number | null>(
+      (max, { peak }) => (peak === null ? max : Math.max(max ?? 0, peak)),
+      null,
+    ),
+    timedOutPlayers,
     endings,
   };
 }
@@ -205,13 +206,144 @@ export function loadLatestServerHealthSummary(
   };
 }
 
+type ConnectionBucket = ConnectionHistory["buckets"][number];
+
+type PlayerInterval = {
+  bin: number;
+  player_uuid: string;
+  ping: number | null;
+  peak: number | null;
+  timeouts: number;
+  latestTimeout: string | null;
+};
+
+/** Each player contributes once per bin, even if they repeatedly reconnect. */
+function connectionHistory(
+  db: Database,
+  window: ServerHealthWindow,
+  { since, now }: { since: string; now: string },
+  health: readonly ServerHealthSampleRow[],
+): ConnectionHistory {
+  const { bucketMinutes } = HEALTH_WINDOW_SETTINGS[window];
+  const width = bucketMinutes * 60_000;
+  // Endings can arrive without intervals. Combine the two streams without
+  // counting one ending for every interval in its session. Bins are (start, end].
+  const players = db
+    .query<PlayerInterval, [string, string, string, string, string, number]>(
+      `WITH activity AS (
+       SELECT ended_at, player_uuid,
+              CASE WHEN connected_ms > 0 AND ended_at > started_at AND ping_ms > 0 THEN ping_ms END AS ping_ms,
+              0 AS timed_out
+       FROM session_intervals WHERE started_at >= ? AND ended_at <= ? AND ended_at > ?
+       UNION ALL
+       SELECT ended_at, player_uuid, NULL, CASE WHEN end_reason = 'timeout' THEN 1 ELSE 0 END
+       FROM sessions WHERE ended_at > ? AND ended_at <= ? AND ongoing = 0
+     )
+     SELECT CAST(ROUND(unixepoch(ended_at, 'subsec') * 1000) - 1 AS INTEGER) / ? AS bin,
+            player_uuid, AVG(ping_ms) AS ping, MAX(ping_ms) AS peak,
+            SUM(timed_out) AS timeouts, MAX(ended_at) FILTER (WHERE timed_out) AS latestTimeout
+     FROM activity WHERE player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
+     GROUP BY bin, player_uuid ORDER BY bin, ping`,
+    )
+    .all(since, now, since, since, now, width);
+  const affected = new Set<string>();
+  let timeouts = 0;
+  const bins = new Map<number, PlayerInterval[]>();
+  for (const player of players) {
+    const group = bins.get(player.bin);
+    if (group === undefined) bins.set(player.bin, [player]);
+    else group.push(player);
+    if (player.timeouts > 0) affected.add(player.player_uuid);
+    timeouts += player.timeouts;
+  }
+
+  const buckets: ConnectionBucket[] = [];
+  let index = 0;
+  function advanceThrough(at: string) {
+    let sample = health[index];
+    while (sample !== undefined && sample.captured_at <= at) {
+      index++;
+      sample = health[index];
+    }
+  }
+  for (const [bin, group] of bins) {
+    const start = new Date(
+      Math.max(bin * width, Date.parse(since)),
+    ).toISOString();
+    const end = new Date(
+      Math.min((bin + 1) * width, Date.parse(now)),
+    ).toISOString();
+    advanceThrough(start);
+    const from = index;
+    advanceThrough(end);
+    buckets.push(
+      summarizeConnections(
+        group,
+        { startedAt: start, endedAt: end },
+        health.slice(from, index),
+        health[index],
+      ),
+    );
+  }
+  return { bucketMinutes, timeouts, timedOutPlayers: affected.size, buckets };
+}
+
+function summarizeConnections(
+  group: readonly PlayerInterval[],
+  { startedAt, endedAt }: Pick<ConnectionBucket, "startedAt" | "endedAt">,
+  samples: readonly ServerHealthSampleRow[],
+  next: ServerHealthSampleRow | undefined,
+): ConnectionBucket {
+  const pings = group.flatMap(({ ping }) => (ping === null ? [] : [ping]));
+  const median = pings[Math.ceil(pings.length / 2) - 1];
+  const p95 = pings[Math.ceil(pings.length * 0.95) - 1];
+  const affected = group.filter(({ timeouts }) => timeouts > 0);
+  const latest = affected.reduce<string | null>(
+    (max, { latestTimeout }) =>
+      latestTimeout !== null && (max === null || latestTimeout > max)
+        ? latestTimeout
+        : max,
+    null,
+  );
+  let inspectAt = samples.at(-1)?.captured_at ?? null;
+  if (latest != null) {
+    const following = samples.find((row) => row.captured_at >= latest) ?? next;
+    // Only link a pin when its trailing five minutes contain the timeout.
+    inspectAt =
+      following !== undefined &&
+      Date.parse(following.captured_at) - Date.parse(latest) <
+        HEALTH_IMPACT_MINUTES * 60_000
+        ? following.captured_at
+        : null;
+  }
+  return {
+    startedAt,
+    endedAt,
+    players: group.length,
+    measuredPlayers: pings.length,
+    pingP50: median === undefined ? null : Math.round(median),
+    pingP95: p95 === undefined ? null : Math.round(p95),
+    pingMax: group.reduce<number | null>(
+      (max, { peak }) => (peak === null ? max : Math.max(max ?? 0, peak)),
+      null,
+    ),
+    timeouts: affected.reduce((sum, player) => sum + player.timeouts, 0),
+    timedOutPlayers: affected.length,
+    minTps: samples.reduce<number | null>(
+      (min, row) => Math.min(min ?? row.tps_1m, row.tps_1m),
+      null,
+    ),
+    inspectAt,
+  };
+}
+
 export function queryServerHealth(
   db: Database,
   window: ServerHealthWindow,
   nowIso: string,
 ): ServerHealthResponse {
   const sinceIso = new Date(
-    Date.parse(nowIso) - windowDurationMs(window),
+    Date.parse(nowIso) - HEALTH_WINDOW_SETTINGS[window].days * DAY_MS,
   ).toISOString();
 
   const rows = db
@@ -239,6 +371,12 @@ export function queryServerHealth(
     generatedAt: nowIso,
     window,
     latest,
+    connections: connectionHistory(
+      db,
+      window,
+      { since: sinceIso, now: nowIso },
+      rows,
+    ),
     series: rows.map((row) => rowToSamplePoint(row)),
   };
 }

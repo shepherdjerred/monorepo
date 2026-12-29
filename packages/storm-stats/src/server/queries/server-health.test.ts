@@ -1,15 +1,23 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "vitest";
-import { ServerHealthSampleSchema } from "@shepherdjerred/storm-stats/shared/health-sample.ts";
+import { ServerHealthResponseSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import {
+  ConnectionHistorySchema,
+  ServerHealthSampleSchema,
+} from "@shepherdjerred/storm-stats/shared/health-sample.ts";
 import { buildDemoHealthSnapshot } from "@shepherdjerred/storm-stats/server/demo/domains-world.ts";
 import { applyServerHealthSample } from "@shepherdjerred/storm-stats/server/ingest/health-samples.ts";
 import { initializeSchema } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { OWNER_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { createPublicApp } from "@shepherdjerred/storm-stats/server/app.ts";
+import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
+import { DAY_MS, HOUR_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import {
+  createTestSkinTextures,
   openSeededTestApps,
   requestJson,
 } from "@shepherdjerred/storm-stats/server/test-harness.ts";
-import { queryServerHealthSample } from "./server-health.ts";
+import { queryServerHealth, queryServerHealthSample } from "./server-health.ts";
 
 const time = "2026-11-22T20:00:00.000Z";
 const start = "2026-11-22T19:59:00.000Z";
@@ -22,7 +30,7 @@ function addSession(
 ) {
   const id = crypto.randomUUID();
   db.run(
-    "INSERT INTO players (uuid,name,name_lower,first_seen_at,last_seen_at) VALUES (?, 'Sky', 'sky', ?, ?)",
+    "INSERT OR IGNORE INTO players (uuid,name,name_lower,first_seen_at,last_seen_at) VALUES (?, 'Sky', 'sky', ?, ?)",
     [uuid, start, time],
   );
   db.run(
@@ -70,11 +78,173 @@ test("pin detail is exact, public, weighted by measured session and isolated fro
       pingP50: 50,
       pingP95: 200,
       pingP99: 200,
+      pingMax: 200,
+      timedOutPlayers: 1,
       endings: { disconnected: 1, timedOut: 1, shutdown: 0, other: 1 },
     });
     expect(JSON.stringify(result)).not.toMatch(/Sky|kick|uuid|session_id/u);
   } finally {
     db.close();
+  }
+});
+
+test("connection periods count repeated timeouts once per player and include unmeasured endings", () => {
+  const db = new Database(":memory:");
+  try {
+    initializeSchema(db);
+    const affected = crypto.randomUUID();
+    expect(queryServerHealth(db, "30d", time).connections).toEqual({
+      bucketMinutes: 120,
+      timeouts: 0,
+      timedOutPlayers: 0,
+      buckets: [],
+    });
+    addSession(db, [300, 900], "timeout", affected);
+    addSession(db, [300], "timeout", affected);
+    addSession(db, [null, 0, 8100], "erroneous_state");
+    db.run(
+      "UPDATE session_intervals SET connected_ms = 0 WHERE ping_ms = 8100",
+    );
+    addSession(db, [100], "disconnect");
+    addSession(db, [], "timeout");
+    addSession(db, [5000], "timeout", OWNER_PLAYER_UUID);
+    const health = buildDemoHealthSnapshot(
+      Date.parse(time),
+      4,
+      () => 0.5,
+      true,
+    );
+    applyServerHealthSample(db, start, 4, { ...health, tps1m: 18 });
+    const next = "2026-11-22T20:01:00.000Z";
+    applyServerHealthSample(db, next, 4, health);
+    const result = ConnectionHistorySchema.parse(
+      queryServerHealth(db, "24h", next).connections,
+    );
+    expect(result).toEqual({
+      bucketMinutes: 5,
+      timeouts: 3,
+      timedOutPlayers: 2,
+      buckets: [
+        {
+          startedAt: "2026-11-22T19:55:00.000Z",
+          endedAt: time,
+          players: 4,
+          measuredPlayers: 2,
+          pingP50: 100,
+          pingP95: 500,
+          pingMax: 900,
+          minTps: 18,
+          timeouts: 3,
+          timedOutPlayers: 2,
+          inspectAt: next,
+        },
+      ],
+    });
+    expect(queryServerHealthSample(db, next)).toMatchObject({
+      timedOutPlayers: 2,
+      endings: { timedOut: 3 },
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("adjacent periods share affected players without duplicating totals or inventing missing samples", () => {
+  const db = new Database(":memory:");
+  try {
+    initializeSchema(db);
+    const affected = crypto.randomUUID();
+    addSession(db, [], "timeout", affected);
+    db.run("UPDATE sessions SET ended_at = ?", ["2026-11-22T20:00:00.001Z"]);
+    addSession(db, [], "timeout", affected);
+    const later = "2026-11-22T20:10:00.000Z";
+    applyServerHealthSample(
+      db,
+      later,
+      0,
+      buildDemoHealthSnapshot(Date.parse(later), 0, () => 0.5, true),
+    );
+    const { connections } = queryServerHealth(db, "7d", later);
+    expect(connections).toMatchObject({
+      bucketMinutes: 30,
+      timeouts: 2,
+      timedOutPlayers: 1,
+      buckets: [
+        { endedAt: time, timeouts: 1, timedOutPlayers: 1, minTps: null },
+        { startedAt: time, endedAt: later, timeouts: 1, timedOutPlayers: 1 },
+      ],
+    });
+    for (const bucket of connections.buckets) {
+      expect(bucket).toMatchObject({
+        inspectAt: null,
+        players: 1,
+        measuredPlayers: 0,
+        pingP50: null,
+        pingP95: null,
+        pingMax: null,
+      });
+    }
+  } finally {
+    db.close();
+  }
+});
+
+test("a full rolling 30-day response includes both partial two-hour periods", async () => {
+  const now = new Date("2026-11-22T21:00:00.000Z");
+  const since = now.getTime() - 30 * DAY_MS;
+  const store = StormStatsStore.open(":memory:");
+  try {
+    const publicApp = createPublicApp({
+      store,
+      skinTextures: createTestSkinTextures(store),
+      publicEnabled: () => Promise.resolve(true),
+      now: () => now,
+    });
+    const playerUuid = crypto.randomUUID();
+    for (let day = since; day < now.getTime(); day += DAY_MS) {
+      store.ingestBatch({
+        schemaVersion: 3,
+        batchId: crypto.randomUUID(),
+        serverName: "Test",
+        sentAt: new Date(day + DAY_MS).toISOString(),
+        events: Array.from({ length: 24 }, (_, hour) => {
+          const ended = day + (hour + 1) * HOUR_MS;
+          return {
+            type: "session_ended",
+            eventId: crypto.randomUUID(),
+            sessionId: crypto.randomUUID(),
+            playerUuid,
+            playerName: "Sky",
+            startedAt: new Date(ended - 60_000).toISOString(),
+            occurredAt: new Date(ended).toISOString(),
+            connectedMs: 60_000,
+            activeMs: 60_000,
+            endReason: "timeout",
+            pingMinMs: null,
+            pingAvgMs: null,
+            pingMaxMs: null,
+          };
+        }),
+        playerSnapshots: [],
+        serverSnapshot: null,
+        domainSnapshots: null,
+      });
+    }
+    const { connections } = ServerHealthResponseSchema.parse(
+      await requestJson(publicApp, "/api/v1/server-health?window=30d"),
+    );
+    expect(connections.bucketMinutes).toBe(120);
+    expect(connections.buckets).toHaveLength(361);
+    expect(connections.buckets[0]).toMatchObject({
+      startedAt: new Date(since).toISOString(),
+      timeouts: 1,
+    });
+    expect(connections.buckets.at(-1)).toMatchObject({
+      endedAt: now.toISOString(),
+      timeouts: 1,
+    });
+  } finally {
+    store.close();
   }
 });
 

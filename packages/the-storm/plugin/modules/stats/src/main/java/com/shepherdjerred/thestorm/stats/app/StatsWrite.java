@@ -51,6 +51,59 @@ public record StatsWrite(
     }
   }
 
+  static OutboxDraft toDraft(SessionLedger.LedgerEvent event) {
+    return switch (event) {
+      case SessionLedger.LedgerEvent.Started started ->
+          new OutboxDraft.SessionStartNeedsFirstSeen(
+              started.eventId(),
+              started.occurredAt(),
+              started.sessionId(),
+              started.playerUuid(),
+              started.playerName(),
+              started.platform().wire(),
+              started.clientVersion(),
+              started.clientBrand(),
+              started.joinAddress(),
+              started.countryCode(),
+              started.countryName());
+      case SessionLedger.LedgerEvent.Interval interval ->
+          new OutboxDraft.Ready(
+              interval.eventId(),
+              interval.occurredAt(),
+              new StatsWire.SessionIntervalEvent(
+                  "session_interval",
+                  interval.eventId().toString(),
+                  interval.occurredAt().toString(),
+                  interval.intervalEnd().toString(),
+                  interval.sessionId().toString(),
+                  interval.playerUuid().toString(),
+                  interval.playerName(),
+                  interval.world().wire(),
+                  interval.mode().wire(),
+                  interval.connectedMs(),
+                  interval.activeMs(),
+                  interval.pingMs()));
+      case SessionLedger.LedgerEvent.Ended ended ->
+          new OutboxDraft.Ready(
+              ended.eventId(),
+              ended.occurredAt(),
+              new StatsWire.SessionEndedEvent(
+                  "session_ended",
+                  ended.eventId().toString(),
+                  ended.occurredAt().toString(),
+                  ended.sessionId().toString(),
+                  ended.playerUuid().toString(),
+                  ended.playerName(),
+                  ended.startedAt().toString(),
+                  ended.connectedMs(),
+                  ended.activeMs(),
+                  ended.endReason().wire(),
+                  ended.pingMinMs(),
+                  ended.pingAvgMs(),
+                  ended.pingMaxMs()));
+    };
+  }
+
   public sealed interface OutboxDraft {
     UUID eventId();
 

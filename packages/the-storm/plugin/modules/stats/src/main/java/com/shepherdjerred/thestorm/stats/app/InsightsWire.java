@@ -11,11 +11,13 @@ public final class InsightsWire {
 
   private InsightsWire() {}
 
+  public sealed interface Event extends StatsWire.ExtensionEvent {}
+
   public record Interaction(String playerUuid, String feature, String action) {}
 
   public record FeatureActionEvent(
       String type, String eventId, String occurredAt, @JsonUnwrapped Interaction interaction)
-      implements StatsWire.InsightEvent {}
+      implements Event {}
 
   public record FriendPair(String playerLow, String playerHigh, String since) {}
 
@@ -37,5 +39,5 @@ public final class InsightsWire {
 
   public record InsightsSnapshotEvent(
       String type, String eventId, String occurredAt, @JsonUnwrapped Snapshot snapshot)
-      implements StatsWire.InsightEvent {}
+      implements Event {}
 }

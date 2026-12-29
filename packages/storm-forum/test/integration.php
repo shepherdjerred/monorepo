@@ -97,6 +97,8 @@ foreach ([$guest, $author, $staff] as $visitor) {
     $check(is_array($payload) && array_key_exists('linkedPlayer', $payload) && $payload['linkedPlayer'] === null, 'Unexpected linked player');
     $denied = XF::asVisitor($visitor, fn() => $statsController->actionSocial());
     $check($denied->getResponseCode() === 403, 'Unlinked viewer could read private social data');
+    $denied = XF::asVisitor($visitor, fn() => $statsController->actionConnection());
+    $check($denied->getResponseCode() === 403, 'Unlinked viewer could read private connection data');
 }
 $viewer = XF::asVisitor($staff, fn() => $statsController->actionViewer());
 $check($viewer->getParam('data')['canView'] && $viewer->getParam('data')['viewer']['id'] === $staff->user_id, 'Staff viewer lost native identity or permission');

@@ -38,8 +38,8 @@ public final class StatsWire {
     String occurredAt();
   }
 
-  public sealed interface InsightEvent extends IngestEvent
-      permits InsightsWire.FeatureActionEvent, InsightsWire.InsightsSnapshotEvent {}
+  public sealed interface ExtensionEvent extends IngestEvent
+      permits InsightsWire.Event, ConnectionWire.Event {}
 
   public record StaffEvidenceEvent(
       String type,

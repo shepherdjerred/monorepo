@@ -1,0 +1,58 @@
+.connection-reports,
+.connection-report-details {
+  display: grid;
+  gap: 12px;
+}
+
+.connection-report-search {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.connection-reports :is(select, input[type="range"]) {
+  max-inline-size: 100%;
+}
+
+.connection-report-details {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 12px;
+}
+
+.connection-report-details :is(p, h3, dd, dl) {
+  margin: 0;
+}
+
+.connection-report-details label {
+  display: grid;
+  gap: 4px;
+}
+
+.connection-report-details input[type="range"] {
+  inline-size: min(100%, 36rem);
+  min-block-size: 28px;
+  margin: 0;
+}
+
+.connection-report-reading {
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.connection-report-reading dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 10px;
+  margin-block-start: 8px;
+}
+
+.connection-report-reading dt {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.connection-report-reading dd {
+  font-weight: bold;
+}

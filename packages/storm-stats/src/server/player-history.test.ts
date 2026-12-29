@@ -8,10 +8,11 @@ import {
 import { ensureInsightSchema } from "./ingest/insights.ts";
 import { MONITOR_BOT_UUIDS } from "./hygiene.ts";
 import {
-  registerOwnerSocial,
+  registerOwnerReads,
   registerPlayerHistory,
 } from "./read/player-history.ts";
 import { queryOwnerSocial } from "./queries/player-history-social.ts";
+import { queryOwnerConnection } from "./queries/owner-connection.ts";
 import { queryPlayerHistory } from "./queries/player-history.ts";
 import { initializeSchema } from "./schema.ts";
 import { loadServerState } from "./player-activity.ts";
@@ -206,11 +207,12 @@ test("dates match Pacific session starts across DST and both filters must match 
 
 test("forum-only data requires a fresh snapshot and clips overlapping visits to the friendship", async () => {
   const path = `/api/owner/social/${owner}`;
-  registerOwnerSocial(
+  registerOwnerReads(
     app,
     {
       getOwnerSocial: (uuid, date) =>
         queryOwnerSocial(db, uuid, date.toISOString()),
+      getOwnerConnection: (uuid, date) => queryOwnerConnection(db, uuid, date),
     },
     () => now,
   );
@@ -285,13 +287,16 @@ test("demo roster and live recent sessions agree exactly", () => {
   }
 });
 
-test("neither user-facing listener serves social data and the public pause covers histories", async () => {
+test("neither user-facing listener serves owner data and the public pause covers histories", async () => {
   const { store, publicApp, staffApp, setPublicEnabled } =
     openSeededTestApps(now);
   try {
     for (const listener of [publicApp, staffApp]) {
       expect(
         await listener.request(`/api/owner/social/${owner}`),
+      ).toMatchObject({ status: 404 });
+      expect(
+        await listener.request(`/api/owner/connection/${owner}`),
       ).toMatchObject({ status: 404 });
       const data = PlayerHistoryResponseSchema.parse(
         await requestJson(

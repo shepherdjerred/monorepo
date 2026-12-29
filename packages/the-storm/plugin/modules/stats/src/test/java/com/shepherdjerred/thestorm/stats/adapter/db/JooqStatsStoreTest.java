@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.stats.adapter.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -9,6 +11,7 @@ import com.shepherdjerred.thestorm.stats.app.StatsAnalyticsPorts;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsStore;
+import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWrite;
 import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
@@ -110,6 +113,54 @@ final class JooqStatsStoreTest {
                     .getFirst())
             .join();
     assertThat(reset.get("source_sequence", Long.class)).isEqualTo(1L);
+  }
+
+  @Test
+  void queuesTimeoutEvidenceWithTheMatchingSessionEnd() {
+    var clock = new AtomicReference<>(Instant.parse("2026-12-28T19:00:00Z"));
+    var store = new JooqStatsStore(database);
+    var transport = mock(StatsTransport.class);
+    when(transport.supportsConnectionDiagnostics())
+        .thenReturn(CompletableFuture.completedFuture(true));
+    try (var service =
+        new StatsService(
+            new StatsService.Dependencies(
+                CONFIG, store, transport, () -> CompletableFuture.completedFuture(true)),
+            new StatsService.Clocks(
+                clock::get, UUID::randomUUID, LoggerFactory.getLogger(JooqStatsStoreTest.class)))) {
+      var connections = service.enableConnectionDiagnostics();
+      service.negotiateConnectionDiagnostics();
+      service.playerJoined(
+          new SessionLedger.JoinInput(
+              ALICE,
+              "Alice",
+              clock.get(),
+              Platform.JAVA,
+              "26.3",
+              "vanilla",
+              null,
+              WorldBucket.FRONTIER,
+              GameModeBucket.SURVIVAL,
+              false,
+              null,
+              null));
+      var trace = java.util.Objects.requireNonNull(connections.trace(ALICE));
+      trace.sent(8, false, 42L);
+      clock.set(clock.get().plusSeconds(30));
+      service.playerLeft(ALICE, EndReason.TIMEOUT, null);
+      var events =
+          store.pendingEvents(20).join().stream()
+              .map(row -> JSON.readTree(row.eventJson()))
+              .toList();
+      var report = events.getLast();
+      assertThat(report.required("type").asString()).isEqualTo("connection_diagnostic");
+      var ended = events.get(events.size() - 2);
+      assertThat(ended.required("type").asString()).isEqualTo("session_ended");
+      assertThat(report.required("sessionId")).isEqualTo(ended.required("sessionId"));
+      var last = report.required("samples").required(30);
+      assertThat(last.required("oldestPendingMs").asLong()).isEqualTo(30_000);
+      assertThat(last.required("lastRttMs").isNull()).isTrue();
+    }
   }
 
   @Test

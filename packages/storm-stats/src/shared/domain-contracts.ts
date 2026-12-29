@@ -21,7 +21,10 @@ import {
   StargateNetworkSnapshotSchema,
   TownSummarySnapshotSchema,
 } from "./ingest-domain-schemas.ts";
-import { ServerHealthDetailSchema } from "./health-sample.ts";
+import {
+  ConnectionHistorySchema,
+  ServerHealthDetailSchema,
+} from "./health-sample.ts";
 import { simulationSampleFields } from "./simulation-sample-fields.ts";
 import {
   AdvancementFeedItemSchema,
@@ -393,6 +396,7 @@ export const ServerHealthResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
   window: ServerHealthWindowSchema,
   latest: ServerHealthDetailSchema.nullable(),
+  connections: ConnectionHistorySchema,
   series: z.array(ServerHealthSamplePointSchema),
 });
 export type ServerHealthResponse = z.infer<typeof ServerHealthResponseSchema>;

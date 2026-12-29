@@ -36,6 +36,7 @@ public final class StatsService implements AutoCloseable {
   private final Supplier<UUID> ids;
   private final Logger logger;
   private final SessionLedger ledger;
+  private @Nullable ConnectionDiagnostics connections;
 
   private static final int MAX_PENDING_PLAYER_SNAPSHOTS = 2_000;
 
@@ -96,7 +97,21 @@ public final class StatsService implements AutoCloseable {
     if (stopped) {
       return;
     }
-    ledger.join(input).ifPresent(this::persistTransition);
+    ledger
+        .join(input)
+        .ifPresent(transition -> {
+          if (connections != null) connections.start(input);
+          persistTransition(transition);
+        });
+  }
+
+  public ConnectionDiagnostics enableConnectionDiagnostics() {
+    connections = new ConnectionDiagnostics(time);
+    return connections;
+  }
+
+  public void negotiateConnectionDiagnostics() {
+    if (!stopped && transport != null && connections != null) connections.negotiate(transport);
   }
 
   public synchronized void syncState(UUID playerUuid, SessionLedger.StateSample sample) {
@@ -333,6 +348,7 @@ public final class StatsService implements AutoCloseable {
   public CompletableFuture<Void> resetPlayer(UUID playerUuid) {
     synchronized (this) {
       ledger.forget(playerUuid);
+      if (connections != null) connections.forget(playerUuid);
     }
     pendingPlayerSnapshots.remove(playerUuid);
     return store.resetPlayer(playerUuid, now());
@@ -500,63 +516,16 @@ public final class StatsService implements AutoCloseable {
         transition.openSession() == null
             ? null
             : StatsWrite.OpenSessionRow.fromView(transition.openSession());
-    var drafts = transition.events().stream().map(StatsService::toDraft).toList();
+    var drafts = new ArrayList<StatsWrite.OutboxDraft>();
+    for (var event : transition.events()) {
+      drafts.add(StatsWrite.toDraft(event));
+      if (connections != null && event instanceof SessionLedger.LedgerEvent.Ended end) {
+        connections.finish(end, ids).ifPresent(drafts::add);
+      }
+    }
     observe(
         store.save(new StatsWrite(List.of(delta), openRow, transition.closedSessionId(), drafts)),
         "save session transition");
-  }
-
-  private static StatsWrite.OutboxDraft toDraft(SessionLedger.LedgerEvent event) {
-    return switch (event) {
-      case SessionLedger.LedgerEvent.Started started ->
-          new StatsWrite.OutboxDraft.SessionStartNeedsFirstSeen(
-              started.eventId(),
-              started.occurredAt(),
-              started.sessionId(),
-              started.playerUuid(),
-              started.playerName(),
-              started.platform().wire(),
-              started.clientVersion(),
-              started.clientBrand(),
-              started.joinAddress(),
-              started.countryCode(),
-              started.countryName());
-      case SessionLedger.LedgerEvent.Interval interval ->
-          new StatsWrite.OutboxDraft.Ready(
-              interval.eventId(),
-              interval.occurredAt(),
-              new StatsWire.SessionIntervalEvent(
-                  "session_interval",
-                  interval.eventId().toString(),
-                  interval.occurredAt().toString(),
-                  interval.intervalEnd().toString(),
-                  interval.sessionId().toString(),
-                  interval.playerUuid().toString(),
-                  interval.playerName(),
-                  interval.world().wire(),
-                  interval.mode().wire(),
-                  interval.connectedMs(),
-                  interval.activeMs(),
-                  interval.pingMs()));
-      case SessionLedger.LedgerEvent.Ended ended ->
-          new StatsWrite.OutboxDraft.Ready(
-              ended.eventId(),
-              ended.occurredAt(),
-              new StatsWire.SessionEndedEvent(
-                  "session_ended",
-                  ended.eventId().toString(),
-                  ended.occurredAt().toString(),
-                  ended.sessionId().toString(),
-                  ended.playerUuid().toString(),
-                  ended.playerName(),
-                  ended.startedAt().toString(),
-                  ended.connectedMs(),
-                  ended.activeMs(),
-                  ended.endReason().wire(),
-                  ended.pingMinMs(),
-                  ended.pingAvgMs(),
-                  ended.pingMaxMs()));
-    };
   }
 
   private static List<StatsWrite.PlayerDelta> combatDeltas(

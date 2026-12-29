@@ -17,6 +17,15 @@ import { DEFAULT_STAFF_QUERY_FILTERS } from "./router-staff-query.ts";
 import { formatDocumentTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 describe("client router and API URL builders", () => {
+  test("the private connection tab URL contains no visit or report selector", () => {
+    const tab = playerProfilePath("Sky", "connection");
+    expect(tab).toBe("/player/Sky?tab=connection");
+    expect(
+      buildRouteHref(
+        parseRoute("/player/Sky", "?tab=connection&session=ignored"),
+      ),
+    ).toBe(tab);
+  });
   test("preserves shared overview filters without changing the default route", () => {
     const search = "?range=30d&platform=bedrock";
     const overview = parseRoute("/", search);

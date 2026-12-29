@@ -462,6 +462,26 @@ function buildHealthFixture(overrides?: {
   return {
     generatedAt: TIMESTAMP,
     window: "24h",
+    connections: {
+      bucketMinutes: 5,
+      timeouts: 3,
+      timedOutPlayers: 1,
+      buckets: [
+        {
+          startedAt: "2026-12-01T16:55:00.000Z",
+          endedAt: "2026-12-01T17:00:00.000Z",
+          players: 8,
+          measuredPlayers: 6,
+          pingP50: 123,
+          pingP95: 260,
+          pingMax: 2700,
+          timeouts: 3,
+          timedOutPlayers: 1,
+          minTps: 19.9,
+          inspectAt: "2026-12-01T17:00:00.000Z",
+        },
+      ],
+    },
     latest: {
       capturedAt: TIMESTAMP,
       tps1m: 19.95,
@@ -637,6 +657,11 @@ describe("domain views", () => {
     expect(rainingHtml).toContain("Hearthland (Spawn)");
     expect(rainingHtml).toContain("TPS &amp; MSPT (24 Hours)");
     expect(rainingHtml).toContain("Chunks, Entities &amp; Heap (24 Hours)");
+    expect(rainingHtml).toContain("3 timeouts across 1 player");
+    expect(rainingHtml).toContain("3 timeouts across 1 player, inspect sample");
+    expect(rainingHtml).toContain("Period ending (PT) · oldest first");
+    expect(rainingHtml).toContain("2700 ms");
+    expect(rainingHtml).toContain("Ping coverage");
 
     const stormHtml = renderWithQueryCache(
       "/api/v1/server-health?window=24h",

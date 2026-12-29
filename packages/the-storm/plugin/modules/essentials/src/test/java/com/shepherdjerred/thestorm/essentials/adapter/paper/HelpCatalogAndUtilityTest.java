@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.commands.CommandAudience;
 import com.shepherdjerred.thestorm.core.commands.CommandCatalog;
 import com.shepherdjerred.thestorm.core.commands.CommandEntry;
+import com.shepherdjerred.thestorm.essentials.app.ConnectionLatency;
 import java.util.List;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
@@ -100,6 +101,21 @@ final class HelpCatalogAndUtilityTest {
         .asString()
         .startsWith("[Help]: /kick — ");
     assertThat(HelpCatalog.topics(catalog, staff)).contains("staff", "fly", "setwarp");
+  }
+
+  @Test
+  void pingDistinguishesWaitingFreshAndOldRepliesAndShowsTheRecentTimeoutCode() {
+    assertThat(PlayerUtilityCommands.pingDetail(new ConnectionLatency.Reading(null, null)))
+        .isEqualTo("Waiting for the first reply");
+    assertThat(
+            PlayerUtilityCommands.pingDetail(
+                new ConnectionLatency.Reading(new ConnectionLatency.Reply(111, 250), null)))
+        .isEqualTo("111 ms · reply 250 ms ago");
+    assertThat(
+            PlayerUtilityCommands.pingDetail(
+                new ConnectionLatency.Reading(
+                    new ConnectionLatency.Reply(111, 3_000), "012345ABCDEF")))
+        .isEqualTo("Last reply 3s ago · then 111 ms · Recent timeout report 012345ABCDEF");
   }
 
   @Test
