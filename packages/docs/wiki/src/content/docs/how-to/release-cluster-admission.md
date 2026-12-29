@@ -57,6 +57,35 @@ OPERATOR_RUN_TOKEN='op://v64ocnykdqju4ui6j6pua56xw4/delivery-argocd-operator-run
 `CHART_VERSION` must print as a chart version such as `2.0.0-1012345`; stop if
 it is empty.
 
+### Run the ArgoCD stages from Windows
+
+Enroll the existing operator-run token in the Windows CurrentUser DPAPI store
+once, from an authorized interactive PowerShell session. The same workstation
+credential can be enrolled on macOS using
+`scripts/onepassword/enroll-workstation-secret.swift` with `--service` and `--ref`.
+
+```powershell
+pwsh scripts/onepassword/enroll-workstation-secret.ps1 -Service monorepo-workstation-argocd-operator-run-token -Ref 'op://v64ocnykdqju4ui6j6pua56xw4/delivery-argocd-operator-run-token/tokens/ARGOCD_TOKEN'
+```
+
+Use these commands in the order of the stages below, with the chart version
+from the deployment. Attest `apply-safety` only after the first command
+succeeds, then run the revision update and guarded sync. Attest `sync` only
+after the last command succeeds. The wrapper passes the operator token to the
+child through its environment and invokes the same ArgoCD commands as the
+POSIX examples below.
+
+```powershell
+$DeploymentId = '<DEPLOYMENT_ID>'
+$ChartVersion = (toolkit deploy status $DeploymentId --json | ConvertFrom-Json).versionSet.components.'chart:cluster-admission'.version
+if ([string]::IsNullOrWhiteSpace($ChartVersion)) { throw 'Deployment has no cluster-admission chart version' }
+toolkit run --env ARGOCD_OPERATOR_RUN_TOKEN -- bun packages/homelab/scripts/argocd/operator-run.ts assert-apply-safe cluster-admission $ChartVersion
+# Record the apply-safety attestation before continuing.
+toolkit run --env ARGOCD_OPERATOR_RUN_TOKEN -- bun packages/homelab/scripts/argocd/operator-run.ts set-revision cluster-admission $ChartVersion
+$RequestId = [guid]::NewGuid().ToString()
+toolkit run --env ARGOCD_OPERATOR_RUN_TOKEN -- bun packages/homelab/scripts/argocd/operator-run.ts sync-managed cluster-admission $ChartVersion $RequestId
+```
+
 :::note
 Delivery records stage attestations only after `delivery-dispatch` claims
 `cluster-admission/prod` and moves the deployment to `running`. `toolkit deploy attest`
