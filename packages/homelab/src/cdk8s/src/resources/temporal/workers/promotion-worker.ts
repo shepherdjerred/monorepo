@@ -24,6 +24,7 @@ import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/sr
 import {
   codexApiKeyEnvVars,
   llmGatewayEnvVars,
+  llmWorkloadKeyEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalAgentWorker } from "./agent-worker.ts";
 import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
@@ -105,6 +106,10 @@ export function createTemporalPromotionWorker(
       NODE_EXTRA_CA_CERTS: EnvValue.fromValue("/etc/kubernetes/ca.crt"),
       ...codexApiKeyEnvVars(props.temporalSecret),
       ...llmGatewayEnvVars(props.temporalSecret, "temporal-promotion-worker"),
+      ...llmWorkloadKeyEnvVars(chart, [
+        "temporal-reddit-outreach",
+        "temporal-storm-promotion",
+      ]),
       ...temporalWorkloadOpenAiEnv(props.temporalSecret, [
         "reddit-outreach",
         "storm-promotion",

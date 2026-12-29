@@ -9,6 +9,7 @@ import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party
 import {
   codexApiKeyEnvVars,
   llmGatewayEnvVars,
+  llmWorkloadKeyEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   dnsEgressRule,
@@ -61,6 +62,7 @@ export function createTemporalRenovateProposalWorker(
         props.temporalSecret,
         "temporal-renovate-proposal-worker",
       ),
+      ...llmWorkloadKeyEnvVars(chart, ["temporal-renovate-proposal"]),
       ...temporalWorkloadOpenAiEnv(props.temporalSecret, ["renovate-proposal"]),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("renovate-proposal"),

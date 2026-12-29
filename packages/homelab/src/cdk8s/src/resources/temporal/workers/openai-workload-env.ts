@@ -1,4 +1,11 @@
+import type { Chart } from "cdk8s";
 import { EnvValue, type ISecret } from "cdk8s-plus-31";
+import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
+import {
+  codexApiKeyEnvVars,
+  llmGatewayEnvVars,
+  llmWorkloadKeyEnvVars,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import openAiDesiredState from "homelab/src/tofu/openai/desired-state.json" with { type: "json" };
 
 export const TEMPORAL_WORKER_VAULT_ITEM_ID = "mjgnqqh37jxyzseqrddde2jgaq";
@@ -52,4 +59,37 @@ export function temporalWorkloadOpenAiEnv(
     });
   }
   return environment;
+}
+
+type TemporalSuffix<T> = T extends `temporal-${infer Workload}`
+  ? Workload
+  : never;
+type TemporalGatewayWorkload = Extract<
+  OpenAiWorkload,
+  TemporalSuffix<GatewayWorkload>
+>;
+
+/** Wire both the Temporal worker's shared gateway key and its per-workload keys. */
+export function temporalWorkerGatewayEnv(
+  chart: Chart,
+  secret: ISecret,
+  options: {
+    caller: string;
+    workloads: readonly TemporalGatewayWorkload[];
+    batchReconciliation?: boolean;
+  },
+): Record<string, EnvValue> {
+  const gatewayWorkloads: GatewayWorkload[] = options.workloads.map(
+    (workload): GatewayWorkload => `temporal-${workload}`,
+  );
+  return {
+    ...codexApiKeyEnvVars(secret),
+    ...llmGatewayEnvVars(
+      secret,
+      options.caller,
+      options.batchReconciliation === true ? chart : undefined,
+    ),
+    ...llmWorkloadKeyEnvVars(chart, gatewayWorkloads),
+    ...temporalWorkloadOpenAiEnv(secret, options.workloads),
+  };
 }

@@ -2,10 +2,6 @@ import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/res
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
-import {
-  codexApiKeyEnvVars,
-  llmGatewayEnvVars,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { EnvValue, Secret, ServiceAccount, Volume } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { CI_TEST_ENGINE_INGEST_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
@@ -30,7 +26,7 @@ import {
 } from "./operations-workers.ts";
 import {
   TEMPORAL_WORKER_VAULT_ITEM_ID,
-  temporalWorkloadOpenAiEnv,
+  temporalWorkerGatewayEnv,
 } from "./openai-workload-env.ts";
 import { createTemporalWorkflowWorkers } from "./workflow-worker.ts";
 import {
@@ -73,18 +69,13 @@ export function createTemporalWorkerDeployment(
     "temporal-worker-secret",
     onePasswordItem.name,
   );
-  const promotionDeployment = createTemporalPromotionWorker(chart, {
+  const workerProps = {
     serverServiceName: props.serverServiceName,
     temporalSecret: secret,
-  });
-  createTemporalRenovateProposalWorker(chart, {
-    serverServiceName: props.serverServiceName,
-    temporalSecret: secret,
-  });
-  const monarchDeployment = createTemporalMonarchWorker(chart, {
-    serverServiceName: props.serverServiceName,
-    temporalSecret: secret,
-  });
+  };
+  const promotionDeployment = createTemporalPromotionWorker(chart, workerProps);
+  createTemporalRenovateProposalWorker(chart, workerProps);
+  const monarchDeployment = createTemporalMonarchWorker(chart, workerProps);
   const flagsAuthItem = onePasswordSecret(
     chart,
     "temporal-flags-auth-1p",
@@ -267,10 +258,10 @@ export function createTemporalWorkerDeployment(
       NODE_EXTRA_CA_CERTS: EnvValue.fromValue(
         "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
       ),
-      // Retained worker images still read the shared key during cutover.
-      ...codexApiKeyEnvVars(secret),
-      ...llmGatewayEnvVars(secret, "temporal-agent-worker"),
-      ...temporalWorkloadOpenAiEnv(secret, ["agent-task"]),
+      ...temporalWorkerGatewayEnv(chart, secret, {
+        caller: "temporal-agent-worker",
+        workloads: ["agent-task"],
+      }),
       CLAUDE_CODE_OAUTH_TOKEN: EnvValue.fromSecretValue({
         secret,
         key: "CLAUDE_CODE_OAUTH_TOKEN",
@@ -339,22 +330,17 @@ export function createTemporalWorkerDeployment(
         TELEMETRY_SERVICE_NAME: EnvValue.fromValue(
           "temporal-glitter-context-worker",
         ),
-        ...codexApiKeyEnvVars(secret),
-        ...llmGatewayEnvVars(secret, "temporal-glitter-context-worker"),
-        ...temporalWorkloadOpenAiEnv(secret, ["glitter-context"]),
+        ...temporalWorkerGatewayEnv(chart, secret, {
+          caller: "temporal-glitter-context-worker",
+          workloads: ["glitter-context"],
+        }),
         ...githubEnv(secret),
         ...glitterContextEnv(secret),
       },
     },
   );
 
-  // Project the talosconfig YAML from 1Password into a file at
-  // /etc/talos/config. The homelab-audit-daily workflow's §1 commands
-  // (`talosctl health`, `talosctl get members`, `talosctl dmesg`) need it —
-  // kubectl-derived signal covers Ready/kernel but misses ZFS / OOM event
-  // detail. The 1P field is `TALOSCONFIG_YAML` (one string holding the full
-  // YAML). Required — the secret must carry this key (a missing TALOSCONFIG_YAML
-  // crash-loops the pod rather than silently dropping talosctl coverage).
+  // Project talosconfig YAML from 1Password for homelab-audit-daily (fail-fast if missing).
   const talosConfigVolume = Volume.fromSecret(
     chart,
     "temporal-worker-talosconfig",
