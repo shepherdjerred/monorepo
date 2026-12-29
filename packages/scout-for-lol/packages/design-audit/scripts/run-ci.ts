@@ -4,6 +4,7 @@ import { parseCiShardPlan } from "#src/ci-shards.ts";
 import { CHAMPION_META_FIXTURE_INDEX } from "#src/constants.ts";
 import {
   auditCiBackendArgs,
+  auditCiWorkerArgs,
   CI_APP_ORIGIN,
   parseAuditSelection,
 } from "#src/selection.ts";
@@ -212,6 +213,7 @@ async function runAudit(): Promise<number> {
           "playwright",
           "test",
           `--shard=${shard.toString()}/${shards.count.toString()}`,
+          ...auditCiWorkerArgs(selection, shards.count, Bun.env),
         ],
         {
           cwd: designAuditRoot,

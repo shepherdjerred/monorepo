@@ -78,6 +78,26 @@ export function selectedAuditRoutes(
   );
 }
 
+/** Public goldens read anonymous session state and share no signed-in fixture. */
+export function auditCiWorkerArgs(
+  selection: AuditSelection,
+  shardCount: number,
+  environment: Environment,
+): string[] {
+  const updates = environment["SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS"] ?? "";
+  if (updates !== "" || environment["CI"] !== "true") return [];
+  const { surfaces, goldenOnly, projects } = selection;
+  return shardCount === 1 &&
+    goldenOnly &&
+    surfaces.length === 1 &&
+    surfaces[0] === "public" &&
+    projects.length === 2 &&
+    projects.includes("chromium-desktop") &&
+    projects.includes("chromium-mobile")
+    ? ["--workers=2"]
+    : [];
+}
+
 const CI_APP_PORT = "5180";
 export const CI_APP_ORIGIN = `http://localhost:${CI_APP_PORT}`;
 
