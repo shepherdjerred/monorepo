@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-import type { PrismaClient } from "#generated/prisma/client/index.js";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import { PrismaOpsRepository } from "#infrastructure/prisma-ops-repository";
 import { PrismaAlertLedgerRepository } from "#infrastructure/prisma-repository";
 import { PrismaReportRepository } from "#infrastructure/reports/prisma-report-repository";

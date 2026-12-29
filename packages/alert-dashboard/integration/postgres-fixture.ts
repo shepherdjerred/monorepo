@@ -10,7 +10,7 @@ import {
 } from "@shepherdjerred/test-postgres";
 import { z } from "zod";
 
-import type { PrismaClient } from "#generated/prisma/client/index.js";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import type { IngestWebhookInput } from "#application/ports";
 import { createPrismaClient } from "#infrastructure/prisma-client";
 import { PrismaOpsRepository } from "#infrastructure/prisma-ops-repository";

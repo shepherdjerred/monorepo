@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import type {
   PrismaClient,
   SqliteCutoverState,
-} from "#generated/prisma/client/index.js";
+} from "#generated/prisma/client.ts";
 import {
   mapAlertEventRow,
   mapAlertOccurrenceLabelRow,

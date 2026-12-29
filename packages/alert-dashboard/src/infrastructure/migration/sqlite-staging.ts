@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
-import { Prisma } from "#generated/prisma/client/index.js";
+import { Prisma } from "#generated/prisma/client.ts";
 
 const LEDGER_TABLES = [
   "AlertOccurrence",

@@ -31,58 +31,47 @@ ARG VERSION=dev
 ARG VITE_ERRORS_DSN=""
 ENV VITE_RELEASE=${VERSION}
 ENV VITE_ERRORS_DSN=${VITE_ERRORS_DSN}
-COPY --parents tsconfig.base.json packages/media packages/bugsink-config packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
-RUN cd packages/media && bun run generate && bun run build
-
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/media'
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/media /app/packages/media
 # Notifications send through the mail client (`@shepherdjerred/mail/sender`) and
 # variant matching calls `@shepherdjerred/llm-runtime` through `llm-gateway`.
-COPY --parents packages/config packages/feature-flags packages/console-server/src packages/bugsink-config packages/mail/src/sender packages/mail/src/shared packages/llm-policy packages/llm-runtime packages/llm-models packages/llm-observability packages/agent-identity packages/s3-signed-request ./
-WORKDIR /app/packages/media
-RUN bunx --no-install --trust prisma generate \
-    && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
+COPY --parents \
+  tsconfig.base.json \
+  packages/media \
+  packages/config \
+  packages/feature-flags \
+  packages/oxlint-config \
+  packages/loaded \
+  packages/console-server/src \
+  packages/bugsink-config \
+  packages/mail/src/sender \
+  packages/mail/src/shared \
+  packages/llm-policy \
+  packages/llm-runtime \
+  packages/llm-models \
+  packages/llm-observability \
+  packages/agent-identity \
+  packages/prisma-migrator \
+  packages/s3-signed-request \
+  ./
+RUN cd packages/media && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/media packages/media/src/server/index.ts
+
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/media /usr/local/bin/media
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/media/dist/ /usr/share/media/client/
+COPY --from=build /app/packages/media/prisma/migrations/ /usr/share/media/prisma/migrations/
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-# The Prisma CLI runs at container start (migrations); keep its update-check
-# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    MEDIA_CLIENT_ROOT=/usr/share/media/client \
+    MEDIA_MIGRATIONS_DIR=/usr/share/media/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7352
 USER 1000:1000
-CMD ["bun", "src/server/index.ts"]
+CMD ["/usr/local/bin/media"]
 
-# The smoke stage boots the real API against a disposable migrated PostgreSQL
-# cluster. These database tools never enter the final application image.
 FROM runtime AS smoke
-USER 0:0
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# The application runtime is inherited unchanged; the database tools exist only
-# in this test stage.
-# hadolint ignore=DL3008
-RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
-    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libxml2 && rm -rf /var/lib/apt/lists/*
-# renovate: datasource=github-releases depName=theseus-rs/postgresql-binaries
-ARG POSTGRESQL_BINARIES_VERSION=18.7.0
-RUN --mount=type=bind,source=mise.lock,target=/tmp/tools.lock \
-    --mount=type=bind,source=ci/scripts/images/tools/fetch-mise-locked-tool.ts,target=/tmp/fetch-mise-locked-tool.ts \
-    set -eu; \
-    bun /tmp/fetch-mise-locked-tool.ts github:theseus-rs/postgresql-binaries /tmp/postgresql.tar.gz \
-      --expected-version "${POSTGRESQL_BINARIES_VERSION}"; \
-    mkdir -p /opt/postgresql; \
-    tar -xzf /tmp/postgresql.tar.gz -C /opt/postgresql --strip-components=1; \
-    rm /tmp/postgresql.tar.gz
-ENV PATH="/opt/postgresql/bin:${PATH}"
-USER 1000:1000
-RUN bun scripts/image-smoke.ts
+RUN /usr/local/bin/media --smoke
 
 FROM runtime AS image

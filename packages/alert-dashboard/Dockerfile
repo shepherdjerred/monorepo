@@ -36,7 +36,8 @@ ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 # The workspace packages below export TypeScript source. Vite follows their
 # export maps and bundles console-client and console-ui into the browser app.
-# The bundle includes Incidents pages, so generate its Prisma client here.
+# The bundle includes Incidents and Security pages, so generate their Prisma
+# clients here before compiling the server AOT binary.
 COPY --parents \
   tsconfig.base.json \
   packages/agent-identity \
@@ -48,6 +49,8 @@ COPY --parents \
   packages/bugsink-config \
   packages/console-ui \
   packages/incidents \
+  packages/mail/src/sender \
+  packages/mail/src/shared \
   packages/merge \
   packages/security \
   packages/oxlint-config \
@@ -56,98 +59,41 @@ COPY --parents \
   packages/loaded \
   packages/ops-model \
   packages/ops-clients \
+  packages/prisma-migrator \
   packages/llm-observability \
   packages/llm-models \
   packages/s3-signed-request \
   packages/config \
   packages/feature-flags \
-  packages/flags \
   ./
-RUN cd packages/incidents && bun run generate
-RUN cd packages/security && bun run generate
-RUN cd packages/alert-dashboard && bun run generate && bun run build
+RUN cd packages/incidents && CHECKPOINT_DISABLE=1 bun run generate
+RUN cd packages/security && CHECKPOINT_DISABLE=1 bun run generate
+RUN cd packages/alert-dashboard && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/alert-dashboard packages/alert-dashboard/src/server/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/alert-dashboard'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-# Preserve the production install's isolated-linker symlinks. The development
-# install can use different peer-context hashes, so copying its node_modules
-# over this tree would point at packages that do not exist in prod-deps.
-COPY --from=build --exclude=node_modules /app/packages/alert-dashboard /app/packages/alert-dashboard
-# These are production dependencies, so the prod install symlinks them; without
-# the source here those symlinks dangle in the runtime image. The LLM module
-# hydrates archived payloads through llm-observability, which in turn imports
-# llm-models and s3-signed-request from source.
-# Hub's Agents and LLM modules use operator authentication, which imports
-# console-server, and federated search routes import shared schemas from
-# console-client.
-# Prisma loads packages/incidents/prisma.config.ts with that package's
-# tsconfig, which extends the root base config; `prisma migrate deploy` in the
-# init container needs it too.
-COPY --parents \
-  tsconfig.base.json \
-  packages/agent-identity \
-  packages/console-client \
-  packages/console-server \
-  packages/bugsink-config \
-  packages/loaded \
-  packages/experiments/src \
-  packages/flags \
-  packages/mail/src/sender \
-  packages/mail/src/shared \
-  packages/ops-model \
-  packages/ops-clients \
-  packages/llm-observability \
-  packages/llm-models \
-  packages/s3-signed-request \
-  packages/config \
-  packages/feature-flags \
-  packages/flags \
-  packages/incidents \
-  packages/merge \
-  packages/security \
-  ./
-# Bake Prisma's migration engines into the production dependency tree. Bun's
-# production install omits lifecycle scripts, so the CLI would otherwise
-# download engines on first use. Runtime executes as uid 1000 over root-owned
-# node_modules, which correctly prevents that startup write. Generating once as
-# root here keeps `prisma migrate deploy` read-only at runtime.
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-# The incidents client is generated the same way: Hub's server imports it, and
-# its init container runs `prisma migrate deploy` from packages/incidents.
-RUN cd packages/alert-dashboard && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && cd ../incidents && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && cd ../security && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/alert-dashboard
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/alert-dashboard /usr/local/bin/alert-dashboard
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/alert-dashboard/dist/client/ /usr/share/alert-dashboard/client/
+COPY --from=build /app/packages/alert-dashboard/prisma/migrations/ /usr/share/alert-dashboard/prisma/migrations/
+COPY --from=build /app/packages/incidents/prisma/migrations/ /usr/share/alert-dashboard/incidents/prisma/migrations/
+COPY --from=build /app/packages/security/prisma/migrations/ /usr/share/alert-dashboard/security/prisma/migrations/
+COPY --from=build /app/packages/merge/src/*.sql /usr/share/alert-dashboard/merge/migrations/
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-# The Prisma CLI runs at container start (migrations); keep its update-check
-# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    ALERT_DASHBOARD_CLIENT_ROOT=/usr/share/alert-dashboard/client \
+    ALERT_DASHBOARD_MIGRATIONS_DIR=/usr/share/alert-dashboard/prisma/migrations \
+    INCIDENTS_MIGRATIONS_DIR=/usr/share/alert-dashboard/incidents/prisma/migrations \
+    SECURITY_MIGRATIONS_DIR=/usr/share/alert-dashboard/security/prisma/migrations \
+    MERGE_MIGRATIONS_DIR=/usr/share/alert-dashboard/merge/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7341
 USER 1000:1000
-CMD ["bun", "src/server/index.ts"]
+CMD ["/usr/local/bin/alert-dashboard"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=alert-dashboard
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-# Exercise Prisma as the deployed non-root user so a missing baked engine fails
-# the image gate instead of crash-looping the migration init container.
-RUN cd /app/packages/alert-dashboard && bunx --no-install prisma --version
-RUN cd /app/packages/incidents && bunx --no-install prisma --version
-RUN cd /app/packages/security && bunx --no-install prisma --version
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/alert-dashboard --smoke
 
 FROM runtime AS image

@@ -795,12 +795,6 @@ const HINTED_PINS: [
     "plain",
   ],
   [
-    "packages/media/Dockerfile",
-    "github-releases",
-    "theseus-rs/postgresql-binaries",
-    "plain",
-  ],
-  [
     "packages/streambot/Dockerfile",
     "github-releases",
     "yt-dlp/yt-dlp",
@@ -1130,7 +1124,6 @@ test("moves pins that must stay equal in one Renovate branch", async () => {
     "postgresql-binaries": [
       misePostgres,
       extracted(temporal, "theseus-rs/postgresql-binaries"),
-      extracted("packages/media/Dockerfile", "theseus-rs/postgresql-binaries"),
     ],
     "Talos and Kubernetes": [
       extracted(temporal, "siderolabs/talos"),

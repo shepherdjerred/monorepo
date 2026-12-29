@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Prisma, PrismaClient } from "#generated/prisma/client/index.js";
+import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
 import type { OpenAlertCounts } from "#application/ports";
 import {
   accumulateSummaryCounts,

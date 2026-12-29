@@ -5,7 +5,7 @@ import {
 } from "@shepherdjerred/ops-model/facets.ts";
 import { parseSnapshot } from "@shepherdjerred/ops-model/snapshot.ts";
 import { z } from "zod";
-import type { PrismaClient } from "#generated/prisma/client/index.js";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import type {
   AlertChangeQuery,
   ChangeQuery,

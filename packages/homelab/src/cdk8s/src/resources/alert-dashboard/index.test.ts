@@ -179,13 +179,7 @@ test("Merge provisions only its module database and auth field, with migration b
     (container) => container.name === "merge-migrate",
   );
   expect(init).toMatchObject({
-    command: [
-      "bun",
-      "run",
-      "--cwd",
-      "/app/packages/alert-dashboard",
-      "migrate:merge",
-    ],
+    command: ["/usr/local/bin/alert-dashboard", "--migrate-merge"],
   });
   expect(init?.env?.map((entry) => entry.name)).toEqual([
     "TZ",
@@ -421,11 +415,13 @@ test("retains the legacy SQLite PVC read-only on sqlite-import and connects Hub 
   expectHubDatabaseEnv(sqliteImport);
   expectHubDatabaseEnv(server);
 
-  expect(prismaMigrate?.args).toEqual([
-    "cd /app/packages/alert-dashboard && bunx --no-install prisma migrate deploy",
+  expect(prismaMigrate?.["command"]).toEqual([
+    "/usr/local/bin/alert-dashboard",
+    "--migrate",
   ]);
-  expect(sqliteImport?.args).toEqual([
-    "cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts",
+  expect(sqliteImport?.["command"]).toEqual([
+    "/usr/local/bin/alert-dashboard",
+    "--import-sqlite",
   ]);
   expect(
     sqliteImport?.env?.find((entry) => entry.name === "LEGACY_SQLITE_PATH")
@@ -474,8 +470,9 @@ describe("Alert Dashboard deployment", () => {
       "security-prisma-migrate",
       "merge-migrate",
     ]);
-    expect(migrate?.args).toEqual([
-      "cd /app/packages/incidents && bunx --no-install prisma migrate deploy",
+    expect(migrate?.["command"]).toEqual([
+      "/usr/local/bin/alert-dashboard",
+      "--migrate-incidents",
     ]);
     const credentials =
       "incidents.incidents-postgresql.credentials.postgresql.acid.zalan.do";
@@ -672,8 +669,9 @@ test("migrates and connects Security to its own PostgreSQL without colliding wit
       "Missing security-prisma-migrate or alert-dashboard container",
     );
   }
-  expect(migrate.args).toEqual([
-    "cd /app/packages/security && bunx --no-install prisma migrate deploy",
+  expect(migrate["command"]).toEqual([
+    "/usr/local/bin/alert-dashboard",
+    "--migrate-security",
   ]);
   expectSecurityDatabaseEnv(migrate);
   expectSecurityDatabaseEnv(server);

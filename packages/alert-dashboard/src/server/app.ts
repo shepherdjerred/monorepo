@@ -5,6 +5,7 @@ import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { matchedRoutes } from "hono/route";
+import nodePath from "node:path";
 import { serveStatic } from "@hono/bun";
 import { z } from "zod";
 
@@ -75,9 +76,17 @@ type AppOptions = {
   onWebhookIngested?: () => void;
   /** Modules mounted under `/api/<id>` beside the built-in core routes. */
   modules?: readonly ServerModule[];
+  /** Override the built client asset root (defaults to `ALERT_DASHBOARD_CLIENT_ROOT` or `dist/client`). */
+  clientRoot?: string;
 };
 
-const clientRoot = `${import.meta.dir}/../../dist/client`;
+function resolveClientRoot(override?: string): string {
+  const configured = override ?? Bun.env["ALERT_DASHBOARD_CLIENT_ROOT"]?.trim();
+  if (configured !== undefined && configured.length > 0) {
+    return nodePath.resolve(configured);
+  }
+  return nodePath.resolve(import.meta.dir, "../../dist/client");
+}
 const TRPC_MAX_BYTES = 8 * 1024 * 1024;
 
 function apiNotFound(context: Context): Response | Promise<Response> {
@@ -252,6 +261,7 @@ export function createApp(options: AppOptions): Hono {
   app.all("/internal", apiNotFound);
   app.all("/internal/*", apiNotFound);
 
+  const clientRoot = resolveClientRoot(options.clientRoot);
   app.use("/assets/*", serveStatic({ root: clientRoot }));
   const serveClient = serveStatic({ root: clientRoot, path: "index.html" });
   const experimentsEnabled = options.modules?.some(

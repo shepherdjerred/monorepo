@@ -82,12 +82,13 @@ export async function importMailSqliteIntoPostgres(options: {
   }
 }
 
-function readCliConfig(): {
+function readCliConfig(args?: readonly string[]): {
   readonly from: string;
   readonly databaseUrl: string;
   readonly cutover: boolean;
 } {
   const parsed = parseArgs({
+    ...(args === undefined ? {} : { args: [...args] }),
     strict: true,
     options: {
       from: { type: "string" },
@@ -98,16 +99,22 @@ function readCliConfig(): {
   const from = parsed.values.from?.trim() ?? "";
   if (databaseUrl.length === 0 || from.length === 0) {
     throw new Error(
-      "Usage: DATABASE_URL=... bun src/migration/import-sqlite.ts --from <mail.sqlite> [--cutover]",
+      "Usage: DATABASE_URL=... mail --import-sqlite --from <mail.sqlite> [--cutover]",
     );
   }
   return { from, databaseUrl, cutover: parsed.values.cutover };
 }
 
-if (import.meta.main) {
+export async function runMailSqliteImportCli(
+  args?: readonly string[],
+): Promise<void> {
   await cleanupStaleMailSnapshotDirs();
-  const result = await importMailSqliteIntoPostgres(readCliConfig());
+  const result = await importMailSqliteIntoPostgres(readCliConfig(args));
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   const isFailure = result.status === "failed" || result.status === "refused";
   if (isFailure) process.exitCode = 1;
+}
+
+if (import.meta.main) {
+  await runMailSqliteImportCli();
 }

@@ -74,8 +74,8 @@ function buildMailSqliteImportContainer(
     name: "sqlite-import",
     image: firstPartyImageRecipe("mail"),
     command: [
-      "bun",
-      "src/migration/import-sqlite.ts",
+      "/usr/local/bin/mail",
+      "--import-sqlite",
       "--from",
       MAIL_SQLITE_PATH,
       "--cutover",
@@ -133,6 +133,7 @@ export function createMailDeployment(
             image: firstPartyImageRecipe("mail"),
             securityContext: restrictedContainer(1000),
             dbEnv: database.env,
+            command: ["/usr/local/bin/mail", "--migrate"],
           }),
           buildMailSqliteImportContainer(database.env),
         ],

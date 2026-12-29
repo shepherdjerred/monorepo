@@ -3,6 +3,10 @@ import type { Hono } from "hono";
 
 /** Built client next to this package, which is where the image copies `dist`. */
 export function webRootPath(): string {
+  const configured = Bun.env["TASKNOTES_CLIENT_ROOT"]?.trim();
+  if (configured !== undefined && configured.length > 0) {
+    return path.resolve(configured);
+  }
   return path.join(import.meta.dir, "../../tasknotes-web/dist");
 }
 

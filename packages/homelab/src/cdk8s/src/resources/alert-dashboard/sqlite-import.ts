@@ -8,20 +8,20 @@ import type { FirstPartyInitContainer } from "@shepherdjerred/homelab/cdk8s/src/
 const LEGACY_DATA_PATH = "/data";
 const LEGACY_SQLITE_PATH = `${LEGACY_DATA_PATH}/alert-dashboard.db`;
 
-/** Builds one Prisma `migrate deploy` init container for a Hub database module. */
+/** Builds one Prisma migration init container for a Hub database module. */
 export function prismaMigrateContainer(options: {
   readonly image: string;
   readonly name: string;
-  readonly packageDir: string;
+  readonly migrateFlag:
+    | "--migrate"
+    | "--migrate-incidents"
+    | "--migrate-security";
   readonly env: Record<string, EnvValue>;
 }): FirstPartyInitContainer {
   return {
     name: options.name,
     image: options.image,
-    command: ["/bin/sh", "-c"],
-    args: [
-      `cd /app/packages/${options.packageDir} && bunx --no-install prisma migrate deploy`,
-    ],
+    command: ["/usr/local/bin/alert-dashboard", options.migrateFlag],
     resources: {
       cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
       memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
@@ -43,10 +43,7 @@ export function sqliteImportContainer(
   return {
     name: "sqlite-import",
     image,
-    command: ["/bin/sh", "-c"],
-    args: [
-      "cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts",
-    ],
+    command: ["/usr/local/bin/alert-dashboard", "--import-sqlite"],
     resources: {
       cpu: { request: Cpu.millis(100), limit: Cpu.millis(2000) },
       memory: { request: Size.mebibytes(256), limit: Size.gibibytes(2) },

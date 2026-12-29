@@ -169,30 +169,26 @@ function buildHubContainers(
       prismaMigrateContainer({
         image: IMAGE,
         name: "prisma-migrate",
-        packageDir: "alert-dashboard",
+        migrateFlag: "--migrate",
         env: hubDatabase.env,
       }),
       sqliteImportContainer(IMAGE, hubDatabase.env),
       prismaMigrateContainer({
         image: IMAGE,
         name: "incidents-prisma-migrate",
-        packageDir: "incidents",
+        migrateFlag: "--migrate-incidents",
         env: incidentsDatabase.env,
       }),
       prismaMigrateContainer({
         image: IMAGE,
         name: "security-prisma-migrate",
-        packageDir: "security",
+        migrateFlag: "--migrate-security",
         env: securityDatabase.env,
       }),
       ...merge.init,
     ],
     server: {
       image: IMAGE,
-      command: ["/bin/sh", "-c"],
-      args: [
-        "cd /app/packages/alert-dashboard && exec bun src/server/index.ts",
-      ],
       resources: {
         // Steady-state CPU reached ~328m against the old 500m limit
         // (25m post-overcommit request), throttling /healthz and /readyz

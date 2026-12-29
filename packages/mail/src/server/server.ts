@@ -31,6 +31,17 @@ import { TlsCertificateLoader } from "./tls-loader.ts";
 
 const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../../dist/client");
 
+function resolveMailClientRoot(
+  override: string | undefined,
+  env: EnvMap,
+): string {
+  if (override !== undefined) return override;
+  const configured = env["MAIL_CLIENT_ROOT"]?.trim();
+  return configured !== undefined && configured.length > 0
+    ? path.resolve(configured)
+    : DEFAULT_CLIENT_ROOT;
+}
+
 export type StartMailServerOptions = {
   readonly env?: EnvMap;
   readonly clientRoot?: string;
@@ -244,7 +255,7 @@ export async function startMailServer(
       httpServers.push(apiServer.server);
     }
 
-    const candidateClientRoot = options.clientRoot ?? DEFAULT_CLIENT_ROOT;
+    const candidateClientRoot = resolveMailClientRoot(options.clientRoot, env);
     const clientReady = await Bun.file(
       path.join(candidateClientRoot, "index.html"),
     ).exists();

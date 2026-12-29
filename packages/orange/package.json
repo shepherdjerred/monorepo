@@ -45,6 +45,7 @@
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@trpc/client": "catalog:",

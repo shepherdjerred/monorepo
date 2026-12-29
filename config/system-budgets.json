@@ -466,16 +466,16 @@
     "packages/mail": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9816,
-        "modules": 55,
-        "transitivePairs": 451,
-        "edgesPerModule": 2.95,
-        "exports": 287,
+        "sourceLines": 9711,
+        "modules": 56,
+        "transitivePairs": 459,
+        "edgesPerModule": 2.96,
+        "exports": 290,
         "entryPoints": 3,
         "versionedIds": 0,
-        "workspaceDeps": 9
+        "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "Requirement: compile packages/mail into a Bun 1.5 AOT single-file binary with built-in --migrate and --smoke subcommands (AI-2423). Existing modules: reuses the shared @shepherdjerred/prisma-migrator package (adding 1 workspaceDep over the 10-dep growing ceiling) and @shepherdjerred/console-server's verifyConsoleSpaSmoke instead of duplicating Prisma migration or SPA smoke logic. Deleted in exchange: removes the runtime Bun/node_modules and prisma CLI image layers and the external bun -e smoke script from ci/scripts/images/smoke-app-in-image.ts; sourceLines decreased from 9816 to 9711."
     },
     "packages/mailbox": {
       "mode": "growing",
@@ -522,16 +522,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 154879,
-        "modules": 1116,
-        "transitivePairs": 65616,
+        "sourceLines": 155029,
+        "modules": 1119,
+        "transitivePairs": 66208,
         "edgesPerModule": 5.02,
-        "exports": 3626,
+        "exports": 3630,
         "entryPoints": 18,
         "versionedIds": 310,
-        "workspaceDeps": 10
+        "workspaceDeps": 11
       },
-      "reason": "Phase 3 Errors coverage (AI-2400) wires Media server and browser reporting to first-party Errors by reusing shared @shepherdjerred/bugsink-config (workspaceDeps 9 -> 10) instead of duplicating envelope/scrubber logic; explicitly authorized by Jerred in the Errors stragglers plan. Prior wave deletions: retired superseded JS calendar projector projectCanonicalMovieReleases/projectSingleMovie, dead Bazarr subtitle translator translateSubtitlePolicy + SubtitleSourceProfileSchema, unused formatMovieEditionName, OperationResultSchema, and CAPACITY_INTERVAL_MS."
+      "reason": "Requirement: compile packages/media into a Bun 1.5 AOT single-file binary with built-in --migrate and --smoke subcommands (AI-2423). Existing modules: reuses the shared @shepherdjerred/prisma-migrator package (adding 1 workspaceDep over the frozen 10-dep baseline from AI-2400) and splits server/index.ts into server/main.ts, server/bootstrap-core.ts, and server/smoke.ts so --migrate and --smoke avoid eagerly loading server bootstrap. Deleted in exchange: removes the runtime Bun/node_modules and prisma CLI layers from packages/media/Dockerfile and the external bun -e smoke probe from ci/scripts/images/smoke-app-in-image.ts (cannot drop an existing workspaceDep without removing an active media integration)."
     },
     "packages/merge": {
       "mode": "growing",

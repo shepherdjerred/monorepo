@@ -536,12 +536,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       containers:
-        - args:
-            - cd /app/packages/alert-dashboard && exec bun src/server/index.ts
-          command:
-            - /bin/sh
-            - -c
-          env:
+        - env:
             - name: TZ
               value: America/Los_Angeles
             - name: DB_USER
@@ -844,11 +839,9 @@ spec:
       imagePullSecrets:
         - name: dockerhub-pull-alert-dashboard
       initContainers:
-        - args:
-            - cd /app/packages/alert-dashboard && bunx --no-install prisma migrate deploy
-          command:
-            - /bin/sh
-            - -c
+        - command:
+            - /usr/local/bin/alert-dashboard
+            - --migrate
           env:
             - name: TZ
               value: America/Los_Angeles
@@ -891,11 +884,9 @@ spec:
           volumeMounts:
             - mountPath: /tmp
               name: tmp
-        - args:
-            - cd /app/packages/alert-dashboard && bun src/infrastructure/migration/sqlite-import.ts
-          command:
-            - /bin/sh
-            - -c
+        - command:
+            - /usr/local/bin/alert-dashboard
+            - --import-sqlite
           env:
             - name: TZ
               value: America/Los_Angeles
@@ -943,11 +934,9 @@ spec:
             - mountPath: /data
               name: pvc-alert-dashboard-data
               readOnly: true
-        - args:
-            - cd /app/packages/incidents && bunx --no-install prisma migrate deploy
-          command:
-            - /bin/sh
-            - -c
+        - command:
+            - /usr/local/bin/alert-dashboard
+            - --migrate-incidents
           env:
             - name: TZ
               value: America/Los_Angeles
@@ -990,11 +979,9 @@ spec:
           volumeMounts:
             - mountPath: /tmp
               name: tmp
-        - args:
-            - cd /app/packages/security && bunx --no-install prisma migrate deploy
-          command:
-            - /bin/sh
-            - -c
+        - command:
+            - /usr/local/bin/alert-dashboard
+            - --migrate-security
           env:
             - name: TZ
               value: America/Los_Angeles
@@ -1038,11 +1025,8 @@ spec:
             - mountPath: /tmp
               name: tmp
         - command:
-            - bun
-            - run
-            - --cwd
-            - /app/packages/alert-dashboard
-            - migrate:merge
+            - /usr/local/bin/alert-dashboard
+            - --migrate-merge
           env:
             - name: TZ
               value: America/Los_Angeles

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Prisma } from "#generated/prisma/client/index.js";
+import type { Prisma } from "#generated/prisma/client.ts";
 import { AlertOccurrenceIdSchema } from "#shared/schema";
 import { EMAIL_SEND_CLAIM_LEASE_NS } from "#infrastructure/prisma-email-claim";
 
