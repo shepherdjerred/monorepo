@@ -13,16 +13,19 @@ const Hash = z
   .string()
   .regex(/^[a-f\d]+$/u)
   .max(128);
+// Turbo repeats paths across tasks. Scan for ASCII controls without
+// allocating an array of all characters for each occurrence.
 const InputPath = z
   .string()
   .min(1)
   .max(2048)
-  .refine(
-    (value) =>
-      !Array.from(value, (character) => character.codePointAt(0) ?? 0).some(
-        (code) => code < 32 || code === 127,
-      ) && !path.isAbsolute(value),
-  );
+  .refine((value) => {
+    for (let i = 0; i < value.length; i++) {
+      const code = value.codePointAt(i) ?? 0;
+      if (code === 127 || code < 32) return false;
+    }
+    return !path.isAbsolute(value);
+  });
 const InputHashes = z.record(InputPath, Hash);
 const VariableName = z.string().regex(/^[A-Z_][A-Z\d_]*$/u);
 const RawHashes = z.record(z.string(), z.unknown());
@@ -180,10 +183,17 @@ export function sanitizeSccacheStats(raw: unknown): Record<string, unknown> {
   return out;
 }
 
-/** Read hashes and declared variable names, never environment values. */
-export function sanitizeTurboInputs(raw: unknown): unknown {
+// The two file-backed fields are validated on read. Re-parsing the entire
+// envelope would copy and validate hundreds of thousands of hashes again.
+const ReportMetadata = TaskDiagnosticsSchema.omit({
+  turbo: true,
+  browserSelection: true,
+});
+
+/** Filter private paths before validating every retained path and hash. */
+export function sanitizeTurboInputs(raw: unknown) {
   const summary = RawSummary.parse(raw);
-  return {
+  return TurboDiagnosticSchema.parse({
     ...summary,
     ...(summary.globalCacheInputs?.files === undefined
       ? {}
@@ -201,19 +211,19 @@ export function sanitizeTurboInputs(raw: unknown): unknown {
             ),
           }),
     })),
-  };
+  });
 }
 
 function sanitizeHashes(inputs: Record<string, unknown>) {
-  const hashes: Record<string, string> = {};
-  for (const [name, hash] of Object.entries(inputs)) {
+  const hashes: Record<string, unknown> = {};
+  for (const name of Object.keys(inputs)) {
     if (
       /(?:^|\/)\.env(?:\.|$)|(?:^|\/)(?:credentials|secrets)(?:\.|\/|$)/iu.test(
         name,
       )
     )
       continue;
-    hashes[InputPath.parse(name)] = Hash.parse(hash);
+    hashes[name] = inputs[name];
   }
   return hashes;
 }
@@ -275,13 +285,10 @@ export async function collectTaskDiagnostics(
       .filter((name) => !previousSummaries.has(name))
       .sort()
       .map(async (name) =>
-        TurboDiagnosticSchema.parse(
-          sanitizeTurboInputs(
-            // Full-repository summaries repeat each task's input hashes.
-            await readBoundedJson(
-              path.join(root, ".turbo/runs", name),
-              TURBO_SUMMARY_MAX_BYTES,
-            ),
+        sanitizeTurboInputs(
+          await readBoundedJson(
+            path.join(root, ".turbo/runs", name),
+            TURBO_SUMMARY_MAX_BYTES,
           ),
         ),
       ),
@@ -296,10 +303,9 @@ export async function collectTaskDiagnostics(
     isBrowserWorkflow && (await selectionFile.exists())
       ? BrowserSelectionSchema.parse(await readBoundedJson(selectionPath))
       : undefined;
-  return TaskDiagnosticsSchema.parse({
-    ...identity,
-    collectionFailed: false,
+  return {
+    ...ReportMetadata.parse({ ...identity, collectionFailed: false }),
     turbo,
     browserSelection,
-  });
+  };
 }
