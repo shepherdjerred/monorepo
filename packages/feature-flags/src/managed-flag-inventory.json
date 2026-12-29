@@ -3121,6 +3121,50 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-emergency-simulation-distance-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-simulation-governor",
+      "purpose": "Trial an eight-chunk survival simulation distance during sustained overload at the normal governor floor.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "The TSMC capacity trial needs live baseline telemetry before tuning begins.",
+          "issue": "AI-2628",
+          "enableWhen": "Verify the new telemetry on minecraft/tsmc, capture the baseline profile at the normal floor, and start a Hub Experiment for the simulation distance trial.",
+          "reviewBy": "2027-01-05"
+        }
+      ]
+    },
+    {
+      "key": "the-storm-emergency-monster-cap-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-simulation-governor",
+      "purpose": "Trial a 50-monster survival spawn cap during sustained overload at the normal governor floor.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "The TSMC capacity trial needs live baseline telemetry before tuning begins.",
+          "issue": "AI-2628",
+          "enableWhen": "Verify the new telemetry on minecraft/tsmc, capture the baseline profile at the normal floor, and start a Hub Experiment for the monster cap trial.",
+          "reviewBy": "2027-01-05"
+        }
+      ]
+    },
+    {
       "key": "the-storm-shop-rentals-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",

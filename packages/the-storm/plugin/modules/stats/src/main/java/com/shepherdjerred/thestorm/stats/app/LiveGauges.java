@@ -27,18 +27,23 @@ public record LiveGauges(
     @Nullable Integer monsterCap,
     @Nullable Integer animalCap,
     int voiceConnectedPlayers,
-    int voiceActiveGroups) {
+    int voiceActiveGroups,
+    TickDurationHistogram.Snapshot tickDuration,
+    @Nullable Long mainThreadCpuNanos) {
 
   public LiveGauges {
     worlds = Map.copyOf(worlds);
   }
 
-  /** Humans, loaded chunks and entities in one world bucket. */
-  public record WorldLoad(int players, int loadedChunks, int entities) {
+  /** Humans, loaded chunks, entities and tickable block entities in one world bucket. */
+  public record WorldLoad(int players, int loadedChunks, int entities, int tickableBlockEntities) {
 
     public WorldLoad plus(WorldLoad other) {
       return new WorldLoad(
-          players + other.players, loadedChunks + other.loadedChunks, entities + other.entities);
+          players + other.players,
+          loadedChunks + other.loadedChunks,
+          entities + other.entities,
+          tickableBlockEntities + other.tickableBlockEntities);
     }
   }
 }

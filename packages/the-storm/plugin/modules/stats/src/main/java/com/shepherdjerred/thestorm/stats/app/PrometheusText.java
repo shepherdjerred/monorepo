@@ -15,8 +15,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Renders the plugin's metrics in the Prometheus text exposition format (version 0.0.4): the latest
- * main-thread {@link LiveGauges}, the ping histogram, JVM memory, GC and threads, and every counter
- * registered in core's {@link GameMetrics}. Safe to call from any thread.
+ * main-thread {@link LiveGauges}, tick and ping histograms, JVM memory, GC and threads, and every
+ * counter registered in core's {@link GameMetrics}. Safe to call from any thread.
  */
 public final class PrometheusText {
 
@@ -93,6 +93,18 @@ public final class PrometheusText {
       worldSamples("thestorm_world_loaded_chunks", worlds, LiveGauges.WorldLoad::loadedChunks);
       header("thestorm_world_entities", "gauge", "Entities per world.");
       worldSamples("thestorm_world_entities", worlds, LiveGauges.WorldLoad::entities);
+      header(
+          "thestorm_world_tickable_block_entities", "gauge", "Tickable block entities per world.");
+      worldSamples(
+          "thestorm_world_tickable_block_entities",
+          worlds,
+          LiveGauges.WorldLoad::tickableBlockEntities);
+      tickDurations(gauges.tickDuration());
+      if (gauges.mainThreadCpuNanos() != null) {
+        var cpu = "thestorm_main_thread_cpu_seconds_total";
+        header(cpu, "counter", "CPU seconds used by the server main thread.");
+        sample(cpu, Labels.NONE, gauges.mainThreadCpuNanos().longValue() / 1_000_000_000.0);
+      }
       if (gauges.simulationLevel() != null
           && gauges.simulationDistance() != null
           && gauges.monsterCap() != null
@@ -136,6 +148,18 @@ public final class PrometheusText {
       sample(name + "_bucket", Labels.of("le", "+Inf"), pings.count());
       sample(name + "_sum", Labels.NONE, pings.sum());
       sample(name + "_count", Labels.NONE, pings.count());
+    }
+
+    private void tickDurations(TickDurationHistogram.Snapshot ticks) {
+      var name = "thestorm_tick_duration_seconds";
+      header(name, "histogram", "Duration of completed Paper ticks in seconds.");
+      for (int i = 0; i < TickDurationHistogram.BOUNDS_MS.size(); i++) {
+        var ceiling = Double.toString(TickDurationHistogram.BOUNDS_MS.get(i) / 1_000.0);
+        sample(name + "_bucket", Labels.of("le", ceiling), ticks.cumulative().get(i));
+      }
+      sample(name + "_bucket", Labels.of("le", "+Inf"), ticks.count());
+      sample(name + "_sum", Labels.NONE, ticks.sumSeconds());
+      sample(name + "_count", Labels.NONE, ticks.count());
     }
 
     void jvm() {

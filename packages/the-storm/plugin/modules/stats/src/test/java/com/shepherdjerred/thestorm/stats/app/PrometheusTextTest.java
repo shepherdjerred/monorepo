@@ -22,6 +22,10 @@ final class PrometheusTextTest {
     var pings = new PingHistogram();
     pings.observe(40);
     pings.observe(15_000);
+    var ticks = new TickDurationHistogram();
+    ticks.observe(50);
+    ticks.observe(100);
+    ticks.observe(1_100);
     var gauges =
         new LiveGauges(
             AT,
@@ -36,13 +40,16 @@ final class PrometheusTextTest {
             1,
             20,
             15_000,
-            Map.of("frontier", new LiveGauges.WorldLoad(2, 900, 1500)),
+            Map.of("frontier", new LiveGauges.WorldLoad(2, 900, 1500, 20)),
             2,
             12,
             122,
             26,
             2,
-            1);
+            1,
+            ticks.snapshot(),
+            2_500_000_000L);
+    ticks.observe(10);
 
     var body =
         PrometheusText.render(
@@ -58,6 +65,16 @@ final class PrometheusTextTest {
             "thestorm_voice_connected_players 2",
             "thestorm_voice_active_groups 1",
             "thestorm_world_loaded_chunks{world=\"frontier\"} 900",
+            "thestorm_world_tickable_block_entities{world=\"frontier\"} 20",
+            "# TYPE thestorm_tick_duration_seconds histogram",
+            "thestorm_tick_duration_seconds_bucket{le=\"0.025\"} 0",
+            "thestorm_tick_duration_seconds_bucket{le=\"0.05\"} 1",
+            "thestorm_tick_duration_seconds_bucket{le=\"0.1\"} 2",
+            "thestorm_tick_duration_seconds_bucket{le=\"+Inf\"} 3",
+            "thestorm_tick_duration_seconds_count 3",
+            "thestorm_tick_duration_seconds_sum 1.25",
+            "# TYPE thestorm_main_thread_cpu_seconds_total counter",
+            "thestorm_main_thread_cpu_seconds_total 2.5",
             "thestorm_simulation_level 2",
             "thestorm_simulation_distance 12",
             "thestorm_monster_spawn_limit 122",

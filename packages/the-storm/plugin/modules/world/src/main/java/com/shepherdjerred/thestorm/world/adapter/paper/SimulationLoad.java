@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.world.adapter.remote.FlagsSimulationGate;
 import com.shepherdjerred.thestorm.world.app.SimulationState;
 import com.shepherdjerred.thestorm.world.domain.SimulationGovernor;
+import com.shepherdjerred.thestorm.world.domain.SimulationGovernor.EmergencySettings;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.List;
@@ -62,7 +63,8 @@ public final class SimulationLoad implements SimulationState, AutoCloseable {
     if (flags != null && !flags.enabled()) {
       governor.restoreCeiling();
     } else {
-      governor.observe(now, meanTick(), humansPresent());
+      var emergency = flags == null ? EmergencySettings.OFF : flags.emergencySettings();
+      governor.observe(now, meanTick(), humansPresent(), emergency);
     }
     apply(governor.limits());
   }

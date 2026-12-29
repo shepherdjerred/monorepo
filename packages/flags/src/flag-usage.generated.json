@@ -2713,6 +2713,22 @@
         "count": 1
       }
     ],
+    "the-storm-emergency-monster-cap-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/world/src/main/java/com/shepherdjerred/thestorm/world/adapter/remote/FlagsSimulationGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
+    "the-storm-emergency-simulation-distance-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/world/src/main/java/com/shepherdjerred/thestorm/world/adapter/remote/FlagsSimulationGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-game-announcements-enabled": [
       {
         "package": "@shepherdjerred/the-storm",

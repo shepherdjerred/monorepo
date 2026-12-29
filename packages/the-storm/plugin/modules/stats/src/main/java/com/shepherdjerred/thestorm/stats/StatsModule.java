@@ -16,13 +16,13 @@ import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublish
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.MetricsServer;
 import com.shepherdjerred.thestorm.stats.adapter.http.MojangSkinResolver;
+import com.shepherdjerred.thestorm.stats.adapter.http.PrometheusEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import com.shepherdjerred.thestorm.stats.adapter.paper.KickCounter;
 import com.shepherdjerred.thestorm.stats.adapter.paper.KickEvidenceTracker;
 import com.shepherdjerred.thestorm.stats.adapter.paper.KickExemptionListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.LiveMapPrivacy;
-import com.shepherdjerred.thestorm.stats.adapter.paper.MetricsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.MiningSignals;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
@@ -38,9 +38,7 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.WorldChangeListener;
 import com.shepherdjerred.thestorm.stats.app.DenialWindows;
 import com.shepherdjerred.thestorm.stats.app.MainThreadStalls;
 import com.shepherdjerred.thestorm.stats.app.MonitoredStatsTransport;
-import com.shepherdjerred.thestorm.stats.app.PingHistogram;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
-import com.shepherdjerred.thestorm.stats.app.PrometheusText;
 import com.shepherdjerred.thestorm.stats.app.SkinBackfill;
 import com.shepherdjerred.thestorm.stats.app.StatsBackfillCoordinator;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
@@ -79,7 +77,6 @@ public final class StatsModule implements StormModule {
   private static final Duration DOMAIN_INTERVAL = Duration.ofMinutes(5);
   private static final Duration BACKFILL_STARTUP_DELAY = Duration.ofSeconds(30);
   private static final Duration BACKFILL_INTERVAL = Duration.ofHours(6);
-  private static final Duration METRICS_INTERVAL = Duration.ofSeconds(15);
   private static final Duration DENIAL_WINDOW = Duration.ofMinutes(5);
 
   private final Function<String, Optional<String>> environment;
@@ -403,10 +400,10 @@ public final class StatsModule implements StormModule {
   }
 
   /**
-   * Gameplay telemetry: world changes and kicks as they happen; a health and ping sample every
-   * {@link #METRICS_INTERVAL}; the protection refusals other modules count, sent to storm-stats
-   * once per {@link #DENIAL_WINDOW}; and, when {@link MetricsServer#BIND_ENV} is set, the
-   * Prometheus endpoint that reads them all.
+   * Gameplay telemetry: world changes and kicks as they happen, regular health and ping samples,
+   * and the protection refusals other modules count, sent to storm-stats once per {@link
+   * #DENIAL_WINDOW}; and, when {@link MetricsServer#BIND_ENV} is set, the Prometheus endpoint that
+   * reads them all.
    */
   private static TelemetryHandle startTelemetry(
       Bootstrap bootstrap, ServerHealthSampler healthSampler) {
@@ -427,11 +424,6 @@ public final class StatsModule implements StormModule {
     server.getPluginManager().registerEvents(worldChanges, context.plugin());
     server.getPluginManager().registerEvents(kicks, context.plugin());
 
-    var pings = new PingHistogram();
-    var sampler = MetricsSampler.create(context, healthSampler, pings);
-    sampler.sample();
-    var sampleTask =
-        context.scheduler().repeatOnMainThread(METRICS_INTERVAL, METRICS_INTERVAL, sampler::sample);
     var stallTask = MainThreadStalls.watch(context.scheduler(), metrics);
     var windows = new DenialWindows(context.time().instant());
     var denialTask =
@@ -447,25 +439,10 @@ public final class StatsModule implements StormModule {
                       .close(now, denials.totals(), eventId)
                       .ifPresent(event -> service.recordEvent(eventId, now, event));
                 });
-    var endpoint =
-        bootstrap
-            .metricsBind()
-            .map(address -> {
-              var started =
-                  MetricsServer.start(
-                      address,
-                      PrometheusText.CONTENT_TYPE,
-                      () ->
-                          PrometheusText.render(
-                              new PrometheusText.Sources(
-                                  sampler.latest(), pings.snapshot(), metrics),
-                              context.time().instant()));
-              context.logger().info("Prometheus metrics served on {}", address);
-              return started;
-            });
+    var prometheus =
+        PrometheusEndpoint.start(context, healthSampler, metrics, bootstrap.metricsBind());
     return new TelemetryHandle(() -> {
-      endpoint.ifPresent(MetricsServer::close);
-      sampleTask.cancel();
+      prometheus.run();
       stallTask.cancel();
       denialTask.cancel();
       HandlerList.unregisterAll(worldChanges);

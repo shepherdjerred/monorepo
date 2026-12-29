@@ -44,6 +44,11 @@ final class PaperServerHealthReadings implements ServerHealthReadings {
   }
 
   @Override
+  public int tickableBlockEntities(World world) {
+    return world.getTickableTileEntityCount();
+  }
+
+  @Override
   public @Nullable Integer simulationDistance(World world) {
     return world.getSimulationDistance();
   }

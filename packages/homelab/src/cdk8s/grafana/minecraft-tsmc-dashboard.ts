@@ -1,6 +1,7 @@
 import * as common from "@grafana/grafana-foundation-sdk/common";
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
 import { exportDashboardWithHelmEscaping } from "./dashboard-export.ts";
+import { addCapacityRow } from "./minecraft-tsmc-capacity-panels.ts";
 import { addVoiceChatRow } from "./minecraft-tsmc-voice-panels.ts";
 import {
   createStatPanel,
@@ -373,6 +374,7 @@ export function createMinecraftTsmcDashboard() {
   addDisconnectsRow(builder);
   addWorldLoadRow(builder);
   addRuntimeRow(builder);
+  addCapacityRow(builder, SCOPE, POD);
   return builder.build();
 }
 

@@ -5,7 +5,7 @@ import {
 } from "../lib/analytics-sites-targets.ts";
 import { parseAnalyticsRegistry } from "../lib/scout/scout-analytics-config.ts";
 
-const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
+const root = `${import.meta.dirname}/../..`;
 const RETIRED_POSTHOG_MARKERS = [
   "us.i.posthog.com",
   "us-assets.i.posthog.com",

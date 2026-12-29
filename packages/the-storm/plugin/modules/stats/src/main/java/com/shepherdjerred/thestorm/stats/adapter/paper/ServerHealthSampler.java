@@ -164,6 +164,11 @@ public final class ServerHealthSampler {
     return readMspt();
   }
 
+  /** Reads the number of ticking block entities in a world already sampled on the main thread. */
+  int tickableBlockEntities(World world) {
+    return readings.tickableBlockEntities(world);
+  }
+
   static MsptStats computeTickPercentiles(long[] tickTimesNanos, double avgMs) {
     double[] positiveMs = new double[tickTimesNanos.length];
     int count = 0;

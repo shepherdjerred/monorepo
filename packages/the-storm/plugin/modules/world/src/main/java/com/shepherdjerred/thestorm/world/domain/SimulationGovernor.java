@@ -29,6 +29,15 @@ public final class SimulationGovernor {
   /** Simulation distance and the per-player monster and animal caps for one level. */
   public record Limits(int simulationDistance, int monsters, int animals) {}
 
+  /** Independent trial switches, both off unless the operator enables them. */
+  public record EmergencySettings(boolean simulationDistance, boolean monsterCap) {
+    public static final EmergencySettings OFF = new EmergencySettings(false, false);
+  }
+
+  private static final double EMERGENCY_HOT_MILLISECONDS = 50;
+  private static final int EMERGENCY_SIMULATION_DISTANCE = 8;
+  private static final int EMERGENCY_MONSTER_CAP = 50;
+
   private static final Limits[] LEVELS = {
     new Limits(10, 70, 10),
     new Limits(11, 96, 18),
@@ -42,13 +51,22 @@ public final class SimulationGovernor {
   private @Nullable Instant hotSince;
   private @Nullable Instant coolSince;
   private @Nullable Instant lastStep;
+  private final EmergencyTrial emergencyDistance = new EmergencyTrial();
+  private final EmergencyTrial emergencyMonsters = new EmergencyTrial();
 
   public int level() {
     return level;
   }
 
   public Limits limits() {
-    return limits(level);
+    var normal = limits(level);
+    if (!emergencyDistance.active && !emergencyMonsters.active) {
+      return normal;
+    }
+    return new Limits(
+        emergencyDistance.active ? EMERGENCY_SIMULATION_DISTANCE : normal.simulationDistance(),
+        emergencyMonsters.active ? EMERGENCY_MONSTER_CAP : normal.monsters(),
+        normal.animals());
   }
 
   public static Limits limits(int index) {
@@ -64,6 +82,8 @@ public final class SimulationGovernor {
     hotSince = null;
     coolSince = null;
     lastStep = null;
+    emergencyDistance.clear();
+    emergencyMonsters.clear();
   }
 
   /**
@@ -71,8 +91,29 @@ public final class SimulationGovernor {
    * the sample. Inside the band, the level holds and both streaks clear.
    */
   public int observe(Instant now, double meanTickMilliseconds, boolean humans) {
+    return observe(now, meanTickMilliseconds, humans, EmergencySettings.OFF);
+  }
+
+  /**
+   * Run the normal governor unless an emergency trial is holding the floor. The sample that reaches
+   * the floor is the earliest possible start of an emergency hot streak.
+   */
+  public int observe(
+      Instant now, double meanTickMilliseconds, boolean humans, EmergencySettings settings) {
+    if (!emergencyDistance.active && !emergencyMonsters.active) {
+      observeNormal(now, meanTickMilliseconds, humans);
+    }
+    var atOccupiedFloor = level == FLOOR && humans;
+    emergencyDistance.observe(
+        now, meanTickMilliseconds, atOccupiedFloor && settings.simulationDistance());
+    emergencyMonsters.observe(now, meanTickMilliseconds, atOccupiedFloor && settings.monsterCap());
+    return level;
+  }
+
+  private void observeNormal(Instant now, double meanTickMilliseconds, boolean humans) {
     if (!humans) {
-      return observeEmpty(now);
+      observeEmpty(now);
+      return;
     }
     if (meanTickMilliseconds > HOT_MILLISECONDS) {
       coolSince = null;
@@ -82,7 +123,7 @@ public final class SimulationGovernor {
       if (level > FLOOR && held(hotSince, now, HOT_FOR) && gapElapsed(now)) {
         step(-1, now);
       }
-      return level;
+      return;
     }
     if (meanTickMilliseconds < COOL_MILLISECONDS) {
       hotSince = null;
@@ -92,21 +133,19 @@ public final class SimulationGovernor {
       if (level < CEILING && held(coolSince, now, COOL_FOR) && gapElapsed(now)) {
         step(1, now);
       }
-      return level;
+      return;
     }
     hotSince = null;
     coolSince = null;
-    return level;
   }
 
   /** Nobody is on a governed world, so tick time does not matter. */
-  private int observeEmpty(Instant now) {
+  private void observeEmpty(Instant now) {
     hotSince = null;
     coolSince = null;
     if (level < CEILING && gapElapsed(now)) {
       step(1, now);
     }
-    return level;
   }
 
   private static boolean held(Instant since, Instant now, Duration dwell) {
@@ -120,5 +159,45 @@ public final class SimulationGovernor {
   private void step(int delta, Instant now) {
     level += delta;
     lastStep = now;
+  }
+
+  private static final class EmergencyTrial {
+    private boolean active;
+    private @Nullable Instant hotSince;
+    private @Nullable Instant coolSince;
+
+    void observe(Instant now, double meanTickMilliseconds, boolean eligible) {
+      if (!eligible) {
+        clear();
+      } else if (active) {
+        observeRecovery(now, meanTickMilliseconds);
+      } else if (meanTickMilliseconds > EMERGENCY_HOT_MILLISECONDS) {
+        if (hotSince == null) {
+          hotSince = now;
+        }
+        active = held(hotSince, now, HOT_FOR);
+      } else {
+        hotSince = null;
+      }
+    }
+
+    private void observeRecovery(Instant now, double meanTickMilliseconds) {
+      if (meanTickMilliseconds < COOL_MILLISECONDS) {
+        if (coolSince == null) {
+          coolSince = now;
+        }
+        if (held(coolSince, now, COOL_FOR)) {
+          clear();
+        }
+      } else {
+        coolSince = null;
+      }
+    }
+
+    void clear() {
+      active = false;
+      hotSince = null;
+      coolSince = null;
+    }
   }
 }

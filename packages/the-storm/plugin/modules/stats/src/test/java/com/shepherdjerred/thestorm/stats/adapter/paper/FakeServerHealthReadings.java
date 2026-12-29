@@ -54,6 +54,11 @@ final class FakeServerHealthReadings implements ServerHealthReadings {
   }
 
   @Override
+  public int tickableBlockEntities(World world) {
+    return 0;
+  }
+
+  @Override
   public @Nullable Integer simulationDistance(World world) {
     return null;
   }
