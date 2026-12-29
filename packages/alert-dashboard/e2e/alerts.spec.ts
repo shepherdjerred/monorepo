@@ -43,7 +43,12 @@ test("URL-backed filters survive navigation, history, and reload", async ({
   await expect(
     page.getByText("All clear — no operational alerts match these filters."),
   ).toBeVisible();
-  await page.getByRole("link", { name: "History" }).click();
+  await page.getByRole("button", { name: "Search and commands" }).click();
+  const palette = page.getByRole("dialog", { name: "Search and commands" });
+  await expect(palette).toBeVisible();
+  await palette.getByRole("combobox").fill("hist");
+  await expect(palette.getByRole("option").first()).toHaveText("Go to History");
+  await page.keyboard.press("Enter");
   await expect(page).toHaveTitle("History · Hub");
   await page.goBack();
   await expect(page).toHaveURL(/severity=critical/u);
