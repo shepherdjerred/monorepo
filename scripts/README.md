@@ -7,8 +7,9 @@ that other workspaces can import.
 
 The `build` task in `turbo.json` has no command or generated artifacts. It gives
 Turbo a dependency hash for those exported source helpers, their declarations
-and their workspace dependencies. Consumers therefore invalidate when a helper
-changes without inheriting unrelated release catalog and pin-state changes.
+and their workspace dependencies. It also covers `lib/e2e/e2e-port.ts`, which
+Playwright configurations import by path. Private helpers such as the site
+publisher and the CI diagnostics writer stay out of this dependency hash.
 The root scripts' own tests, lint and typecheck retain their complete inputs
 and dependency graph.
 

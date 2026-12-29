@@ -12,14 +12,36 @@
         "@shepherdjerred/ops-model#build",
         "@shepherdjerred/version-catalog#build"
       ],
-      // Tests and submission gates are private. root-library-inputs.test.ts
-      // checks that no exported helper imports an excluded module.
+      // Hash the export map's source files and their imports. The graph test
+      // in ci/root-library-inputs.test.ts checks this list against both.
       "inputs": [
         "package.json",
         "types/**",
-        "lib/**",
-        "!lib/**/*.test.ts",
-        "!lib/gates/**",
+        "lib/artifacts/immutable-archive.ts",
+        "lib/ci/admission-budget.ts",
+        "lib/ci/ci-environment.ts",
+        "lib/ci/ci-handoff.ts",
+        "lib/ci/ci-object-store-retry.ts",
+        "lib/ci/test-engine-eval-upload.ts",
+        "lib/ci/test-engine-s3.ts",
+        "lib/ci/test-engine/failure.ts",
+        "lib/delivery/retry-fetch.ts",
+        "lib/github-auth.ts",
+        "lib/image-pin-catalog.ts",
+        "lib/json.ts",
+        "lib/merge/producer.ts",
+        "lib/run.ts",
+        "lib/s3-static-site-readback.ts",
+        "lib/s3-static-site.ts",
+        "lib/seaweedfs.ts",
+        "lib/sites/indexnow.ts",
+        "lib/static-site-archive.ts",
+        "lib/static-site-publication.ts",
+        "lib/test-git.ts",
+        "lib/transient-error.ts",
+        "lib/transient.ts",
+        // Playwright configurations load this helper by relative path.
+        "lib/e2e/e2e-port.ts",
         // The native publisher is exported too. Its relative imports cross
         // workspace boundaries without going through the package entrypoints.
         "release/publish-launcher.ts",
