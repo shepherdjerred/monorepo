@@ -121,7 +121,7 @@ export function billingWindows(start: number, end: number) {
       const from = start + index * windowSeconds;
       return {
         startDate: new Date(from * 1000),
-        tomorrow: new Date(Math.min(from + windowSeconds, end) * 1000),
+        endDate: new Date(Math.min(from + windowSeconds, end) * 1000),
       };
     },
   );

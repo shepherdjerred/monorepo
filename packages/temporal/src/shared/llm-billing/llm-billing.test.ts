@@ -805,3 +805,58 @@ describe("Anthropic billed cost", () => {
     ).rejects.toThrow("non-numeric amount");
   });
 });
+
+test("replays two paginated windows of closed Anthropic cost days", async () => {
+  const { fetcher, seen } = router({
+    "/v1/organizations/workspaces": emptyPage,
+    "/v1/organizations/api_keys": emptyPage,
+    "/v1/organizations/usage_report/messages": emptyPage,
+    "/v1/organizations/cost_report": (url) => {
+      const start = url.searchParams.get("starting_at");
+      const page = url.searchParams.get("page");
+      return {
+        data: [
+          {
+            starting_at: start,
+            results: [
+              { amount: page === null ? "100" : "25", currency: "USD" },
+            ],
+          },
+        ],
+        has_more: page === null,
+        next_page: page === null ? start : null,
+      };
+    },
+  });
+
+  const result = await fetchAnthropicBilling({
+    adminKey: "k",
+    now: NOW,
+    lookbackDays: 62,
+    fetcher,
+  });
+  const windows = [
+    ["2026-07-24T00:00:00.000Z", "2026-08-24T00:00:00.000Z"],
+    ["2026-08-24T00:00:00.000Z", "2026-09-24T00:00:00.000Z"],
+  ] as const;
+  const requests = seen.filter((url) => url.pathname.endsWith("/cost_report"));
+  expect(requests).toHaveLength(4);
+  for (const [start, end] of windows) {
+    const pages = requests.filter(
+      (url) => url.searchParams.get("starting_at") === start,
+    );
+    expect(
+      pages.map(({ searchParams }) => [
+        searchParams.get("ending_at"),
+        searchParams.get("page"),
+      ]),
+    ).toEqual([
+      [end, null],
+      [end, start],
+    ]);
+  }
+  expect(result.daily.map((row) => [row.day, row.billed_usd])).toEqual([
+    ["2026-07-24", 1.25],
+    ["2026-08-24", 1.25],
+  ]);
+});

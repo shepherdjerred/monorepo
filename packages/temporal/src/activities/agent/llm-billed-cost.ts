@@ -107,6 +107,22 @@ function errorForProvider(provider: BillingProvider, error: unknown): Error {
   });
 }
 
+function assertBillingComplete(errors: Error[]): void {
+  const permanentError = errors.find(
+    (error) =>
+      error instanceof ApplicationFailure && error.nonRetryable === true,
+  );
+  if (permanentError !== undefined) throw permanentError;
+  if (errors.length > 0) {
+    // Temporal serializes the aggregate's message without its child errors.
+    const stages = errors.map((error) => error.message).join(", ");
+    throw new AggregateError(
+      errors,
+      `LLM billing reconciliation incomplete (${stages})`,
+    );
+  }
+}
+
 async function ingestProviderReports(
   signal: AbortSignal,
   openai: PromiseSettledResult<{ daily: readonly BilledDailyCost[] }>,
@@ -252,7 +268,9 @@ export const llmBilledCostActivities = {
 
     if (anthropicResult.status === "fulfilled") {
       const anthropic = anthropicResult.value;
-      publishCosts("anthropic", anthropic.costs);
+      // The replay leaves the hourly cost gauges in place.
+      if (lookbackDays === undefined)
+        publishCosts("anthropic", anthropic.costs);
       costs.push(...anthropic.costs);
       keyCosts = anthropic.keyCosts;
       keyTokens = anthropic.keyTokens;
@@ -303,14 +321,7 @@ export const llmBilledCostActivities = {
         googleResult,
       )),
     );
-    const permanentError = errors.find(
-      (error) =>
-        error instanceof ApplicationFailure && error.nonRetryable === true,
-    );
-    if (permanentError !== undefined) throw permanentError;
-    if (errors.length > 0) {
-      throw new AggregateError(errors, "LLM billing reconciliation incomplete");
-    }
+    assertBillingComplete(errors);
 
     return {
       observedAt: now.toISOString(),

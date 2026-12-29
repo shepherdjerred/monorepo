@@ -180,7 +180,7 @@ describe("reconcileLlmBilledCost", () => {
 
     await expect(
       llmBilledCostActivities.reconcileLlmBilledCost(),
-    ).rejects.toThrow("LLM billing reconciliation incomplete");
+    ).rejects.toThrow("openai billing reconciliation failed");
 
     const anthropicLastSuccess = await providerLastSuccess("anthropic");
     expect(anthropicLastSuccess).toBeGreaterThan(0);
@@ -270,7 +270,7 @@ describe("reconcileLlmBilledCost", () => {
 
     await expect(
       llmBilledCostActivities.reconcileLlmBilledCost(),
-    ).rejects.toThrow("LLM billing reconciliation incomplete");
+    ).rejects.toThrow("anthropic billing reconciliation failed");
 
     expect(await providerLastSuccess("openai")).toBeGreaterThan(0);
     expect(await providerLastSuccess("anthropic")).toBe(anthropicLastSuccess);
