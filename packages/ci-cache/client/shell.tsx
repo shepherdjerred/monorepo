@@ -4,20 +4,27 @@ import {
   CpuIcon,
   DatabaseIcon,
   GitPullRequestIcon,
+  KeyboardIcon,
   LayersIcon,
   PackageCheckIcon,
-  type LucideIcon,
+  RefreshCwIcon,
+  TerminalIcon,
 } from "lucide-react";
 import {
+  Button,
   Chip,
   ConsoleCommandPalette,
   ConsoleShell,
   createCommandPaletteStore,
   HeaderBar,
+  IconButton,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  RelativeTime,
   SearchField,
   SidebarGroup,
   SidebarItem,
-  type PaletteSections,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -29,7 +36,19 @@ import {
   CONSOLE_LINKS,
   PLATFORM_SURFACES,
 } from "@shepherdjerred/ops-model/tool-links.ts";
-import type { NamespaceCounts, NamespaceFilter } from "./types.ts";
+import {
+  cliLogsCommand,
+  cliMetricsCommand,
+  cliSummaryCommand,
+  cliTurboDryCommand,
+  copyText,
+} from "./helpers.ts";
+import { buildCachePaletteSections, type NamespaceOption } from "./palette.ts";
+import type {
+  NamespaceCounts,
+  NamespaceFilter,
+  SummaryEntry,
+} from "./types.ts";
 
 export const SWITCHER_CURRENT = { label: "CI cache", mark: "cc" } as const;
 const PALETTE_LABEL = "Search CI cache and platform";
@@ -40,17 +59,28 @@ export const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   group,
 }));
 
-export const NAMESPACE_OPTIONS: readonly {
-  readonly value: NamespaceFilter;
-  readonly label: string;
-  readonly icon: LucideIcon;
-}[] = [
-  { value: "overview", label: "Overview", icon: LayersIcon },
-  { value: "turbo-main", label: "Turbo (main)", icon: PackageCheckIcon },
-  { value: "turbo-pr", label: "Turbo (PR)", icon: GitPullRequestIcon },
-  { value: "gradle", label: "Gradle", icon: BoxesIcon },
-  { value: "sccache-main", label: "sccache (main)", icon: CpuIcon },
-  { value: "sccache-pr", label: "sccache (PR)", icon: DatabaseIcon },
+export const NAMESPACE_OPTIONS: readonly NamespaceOption[] = [
+  { value: "overview", label: "Overview", hint: "1", icon: LayersIcon },
+  {
+    value: "turbo-main",
+    label: "Turbo (main)",
+    hint: "2",
+    icon: PackageCheckIcon,
+  },
+  {
+    value: "turbo-pr",
+    label: "Turbo (PR)",
+    hint: "3",
+    icon: GitPullRequestIcon,
+  },
+  { value: "gradle", label: "Gradle", hint: "4", icon: BoxesIcon },
+  {
+    value: "sccache-main",
+    label: "sccache (main)",
+    hint: "5",
+    icon: CpuIcon,
+  },
+  { value: "sccache-pr", label: "sccache (PR)", hint: "6", icon: DatabaseIcon },
 ];
 
 export function namespaceFilterLabel(filter: NamespaceFilter): string {
@@ -61,15 +91,59 @@ export function namespaceFilterLabel(filter: NamespaceFilter): string {
 
 export function CacheHeader({
   selected,
+  generatedAt,
+  isFetching = false,
+  onRefresh,
+  onOpenShortcuts,
 }: {
   selected: NamespaceFilter;
+  generatedAt?: number | undefined;
+  isFetching?: boolean | undefined;
+  onRefresh?: (() => void) | undefined;
+  onOpenShortcuts?: (() => void) | undefined;
 }): ReactNode {
   const scopeLabel = namespaceFilterLabel(selected);
+  const metaText =
+    selected === "overview" ? "Turbo · Gradle · sccache" : scopeLabel;
+
   return (
     <HeaderBar
       title="CI cache"
-      meta={selected === "overview" ? "Turbo · Gradle · sccache" : scopeLabel}
-      actions={<Chip>Read-only</Chip>}
+      meta={
+        generatedAt === undefined ? (
+          metaText
+        ) : (
+          <span className="ci-cache-inline">
+            <span>{metaText}</span>
+            <span>·</span>
+            <span>
+              Updated <RelativeTime value={generatedAt} />
+            </span>
+          </span>
+        )
+      }
+      actions={
+        <div className="ci-cache-header-actions">
+          <Chip>Read-only</Chip>
+          {onRefresh === undefined ? null : (
+            <Button
+              disabled={isFetching}
+              onClick={onRefresh}
+              aria-label="Refresh cache telemetry"
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              {isFetching ? "Refreshing…" : "Refresh"}
+            </Button>
+          )}
+          {onOpenShortcuts === undefined ? null : (
+            <IconButton
+              icon={KeyboardIcon}
+              label="Keyboard shortcuts (?)"
+              onClick={onOpenShortcuts}
+            />
+          )}
+        </div>
+      }
     />
   );
 }
@@ -77,30 +151,99 @@ export function CacheHeader({
 /** Filters the namespace and blob tables; `/` focuses it. */
 export function CacheFilterBar({
   query,
+  selected,
+  namespaceCount,
+  entryCount,
   searchInputRef,
   onQueryChange,
+  onResetFilters,
 }: {
   query: string;
+  selected: NamespaceFilter;
+  namespaceCount?: number | undefined;
+  entryCount?: number | undefined;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onQueryChange: (next: string) => void;
+  onResetFilters?: (() => void) | undefined;
 }): ReactNode {
+  const hasFilters = query.trim() !== "" || selected !== "overview";
   return (
-    <div className="ui-toolbar">
-      <SearchField
-        ref={searchInputRef}
-        label="Filter cache namespaces and keys"
-        name="q"
-        value={query}
-        placeholder="Key, hash or namespace (/)"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        enterKeyHint="search"
-        onChange={(event) => {
-          onQueryChange(event.target.value);
-        }}
-      />
+    <div className="ci-cache-filter-row">
+      <div className="ci-cache-filter-controls">
+        <SearchField
+          ref={searchInputRef}
+          label="Filter cache namespaces and keys"
+          name="q"
+          value={query}
+          placeholder="Key, hash or namespace (/)"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
+          onChange={(event) => {
+            onQueryChange(event.target.value);
+          }}
+        />
+        {hasFilters && onResetFilters !== undefined ? (
+          <Button onClick={onResetFilters}>Clear filters</Button>
+        ) : null}
+      </div>
+      <div className="ci-cache-filter-meta">
+        {namespaceCount !== undefined && entryCount !== undefined ? (
+          <span className="ui-muted">
+            {String(namespaceCount)} namespaces · {String(entryCount)} blobs
+          </span>
+        ) : null}
+        <Menu
+          label="Copy CLI inspection commands"
+          align="end"
+          trigger={
+            <Button>
+              <TerminalIcon aria-hidden="true" />
+              Copy CLI
+            </Button>
+          }
+        >
+          <MenuItem
+            icon={TerminalIcon}
+            description="Fetch /api/summary via curl + jq"
+            onSelect={() => {
+              copyText(cliSummaryCommand(), "summary CLI command");
+            }}
+          >
+            Copy summary jq command
+          </MenuItem>
+          <MenuItem
+            icon={TerminalIcon}
+            description="Inspect Prometheus cache gauges"
+            onSelect={() => {
+              copyText(cliMetricsCommand(), "metrics CLI command");
+            }}
+          >
+            Copy metrics curl command
+          </MenuItem>
+          <MenuItem
+            icon={TerminalIcon}
+            description="Tail live ci-cache pod logs"
+            onSelect={() => {
+              copyText(cliLogsCommand(), "kubectl logs command");
+            }}
+          >
+            Copy pod logs command
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            icon={PackageCheckIcon}
+            description="Inspect brokered Turborepo cache via toolkit"
+            onSelect={() => {
+              copyText(cliTurboDryCommand(), "toolkit turbo command");
+            }}
+          >
+            Copy toolkit turbo dry-run
+          </MenuItem>
+        </Menu>
+      </div>
     </div>
   );
 }
@@ -180,30 +323,36 @@ export function CacheShell({
   selected,
   theme,
   onSelect,
+  entries = [],
+  onInspectEntry,
+  onRefresh,
+  onToggleTab,
+  onOpenShortcuts,
   children,
 }: {
   counts: NamespaceCounts;
   selected: NamespaceFilter;
   theme: ThemeStore;
   onSelect: (next: NamespaceFilter) => void;
+  entries?: readonly SummaryEntry[] | undefined;
+  onInspectEntry?: ((entry: SummaryEntry) => void) | undefined;
+  onRefresh?: (() => void) | undefined;
+  onToggleTab?: (() => void) | undefined;
+  onOpenShortcuts?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const railStatus = useHubRailStatus();
-  const localSections = useMemo<PaletteSections<undefined>>(
-    () => [
-      {
-        heading: "Namespaces",
-        items: NAMESPACE_OPTIONS.map((option) => ({
-          id: `ci-cache:ns:${option.value}`,
-          label: option.label,
-          icon: option.icon,
-          run: () => {
-            onSelect(option.value);
-          },
-        })),
-      },
-    ],
-    [onSelect],
+  const localSections = useMemo(
+    () =>
+      buildCachePaletteSections({
+        namespaceOptions: NAMESPACE_OPTIONS,
+        entries,
+        onSelectNamespace: onSelect,
+        onInspectEntry,
+        onRefresh,
+        onToggleTab,
+      }),
+    [entries, onInspectEntry, onRefresh, onSelect, onToggleTab],
   );
   return (
     <>
@@ -214,6 +363,7 @@ export function CacheShell({
         theme={theme}
         localSections={localSections}
         fetchSearch={hubFederatedSearch}
+        {...(onOpenShortcuts === undefined ? {} : { onOpenShortcuts })}
         label={PALETTE_LABEL}
       />
       <ConsoleShell

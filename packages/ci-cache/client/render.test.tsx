@@ -70,12 +70,18 @@ test("renders full CI cache console shell, headline figures, watermark meter, an
   expect(html).toContain("850 GiB watermark / 1 TiB quota");
   expect(html).toContain('role="meter"');
 
-  // Search field (`?q=`) + ui-table rows
+  // Search field (`?q=`) + ui-table rows + polish affordances
   expect(html).toContain('name="q"');
   expect(html).toContain("ui-table");
   expect(html).toContain("turbo:monorepo");
   expect(html).toContain("sccache:trusted");
   expect(html).toContain("Signed");
+  expect(html).toContain("Overview · CI cache");
+  expect(html).toContain("Refresh");
+  expect(html).toContain("Copy CLI");
+  expect(html).toContain("Storage by protocol");
+  expect(html).toContain("Evicted (24h)");
+  expect(html).toContain("Build time");
 });
 
 test("labels failed refreshes while retaining the cache summary", async () => {

@@ -68,4 +68,5 @@ export type NamespaceFilter = z.infer<typeof NamespaceFilterSchema>;
 
 export type NamespaceCounts = Readonly<Record<NamespaceFilter, number>>;
 
-export type EntryViewTab = "largest" | "recent";
+export const EntryViewTabSchema = z.enum(["largest", "recent"]);
+export type EntryViewTab = z.infer<typeof EntryViewTabSchema>;
