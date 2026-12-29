@@ -325,6 +325,44 @@ describe("extended verification step", () => {
 describe("extended verification routing", () => {
   const { steps, step } = extendedFixture();
 
+  test("leaves four general PR slots free while running all ten nightly workflows", () => {
+    const totals = new Map<string, number>();
+    const routed = routeSteps(steps, {
+      event: "manual",
+      branch: "main",
+      defaultBranch: "main",
+      draft: false,
+      extended: true,
+    });
+    expect(routed).toHaveLength(10);
+    for (const workflow of routed) {
+      const group = workflow.concurrency?.group;
+      if (group === undefined)
+        throw new Error(`Missing group for ${workflow.key}`);
+      const emitted: unknown = parse(
+        emitWorkflow(workflow, {
+          ...TEST_IDENTITY,
+          event: "manual",
+        }),
+      );
+      expect(emitted).toMatchObject({
+        concurrency: { group, limit: 1 },
+        labels: {
+          "ci-pool": "pr",
+          "kueue.x-k8s.io/priority-class": "ci-draft",
+        },
+      });
+      expect(emitted).not.toHaveProperty("depends_on");
+      totals.set(group, (totals.get(group) ?? 0) + workflow.timeoutMinutes);
+    }
+    expect(Object.fromEntries(totals)).toEqual({
+      "paper-e2e-nightly": 210,
+      "paper-smoke-nightly": 220,
+      "scout-design-audit-nightly": 120,
+      "verify-extended": 195,
+    });
+  });
+
   test("routes to the PR pool at the lowest priority on the default branch", () => {
     const [routed] = routeSteps(steps, {
       event: "manual",
@@ -411,7 +449,10 @@ describe("nightly Paper trial", () => {
     ({ key, script, deadline }) => {
       const step = suite(key);
       expect(step.allowFailure).toBe(true);
-      expect(step.concurrency).toEqual({ limit: 1, group: key });
+      expect(step.concurrency).toEqual({
+        limit: 1,
+        group: "paper-e2e-nightly",
+      });
       expect(step.dependsOn).toEqual([]);
       const command = step.commands.join("\n");
       expect(command).toContain(`run-with-diagnostics.ts ${key} --`);
@@ -468,7 +509,11 @@ describe("nightly browser suites", () => {
     // Only main's own run may supply the bundles `sites` ships.
     expect(script).not.toContain("ci-artifact.ts put");
     expect(suite?.dependsOn).toEqual([]);
-    expect(suite?.concurrency).toEqual({ limit: 1, group: `${key}-nightly` });
+    expect(suite?.concurrency).toEqual({
+      limit: 1,
+      group:
+        key === "playwright-e2e" ? "verify-extended" : "paper-smoke-nightly",
+    });
   });
 });
 
@@ -482,7 +527,7 @@ describe("nightly coverage steps", () => {
     expect(coverage.dependsOn).toEqual([]);
     expect(coverage.concurrency).toEqual({
       limit: 1,
-      group: COVERAGE_STEP_KEY,
+      group: "paper-smoke-nightly",
     });
     expect(coverage.commands[1]).toContain(
       `run-with-diagnostics.ts ${COVERAGE_STEP_KEY} --`,
@@ -507,7 +552,7 @@ describe("nightly coverage steps", () => {
     expect(browserCoverage.dependsOn).toEqual([]);
     expect(browserCoverage.concurrency).toEqual({
       limit: 1,
-      group: BROWSER_COVERAGE_STEP_KEY,
+      group: "verify-extended",
     });
     expect(browserCoverage.commands[1]).toContain(
       `run-with-diagnostics.ts ${BROWSER_COVERAGE_STEP_KEY} --`,

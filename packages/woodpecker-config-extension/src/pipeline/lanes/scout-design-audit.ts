@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { nightlyConcurrency } from "#src/pipeline/lanes/nightly-concurrency.ts";
 import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
 import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
@@ -241,8 +242,8 @@ export function scoutDesignAuditNightlyStep(images: CiImages): CiStep {
     ),
     environment: TEST_ENGINE_INGEST_ENVIRONMENT,
     timeoutMinutes: 120,
-    // One nightly request runs at a time, like the other nightly workflows.
-    concurrency: { limit: 1, group: SCOUT_DESIGN_AUDIT_NIGHTLY_KEY },
+    // The longest nightly check gets its own serial group.
+    concurrency: nightlyConcurrency(SCOUT_DESIGN_AUDIT_NIGHTLY_KEY),
     resources: NIGHTLY_TIER,
     volumes: AUDIT_VOLUMES,
     secrets: [...AUDIT_SECRETS, TEST_ENGINE_INGEST_TOKEN, ...HANDOFF_KEYS],

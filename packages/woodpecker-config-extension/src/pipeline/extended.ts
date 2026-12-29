@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Pipeline } from "#src/schemas.ts";
 import type { CiImages } from "#src/images.ts";
+import { nightlyConcurrency } from "#src/pipeline/lanes/nightly-concurrency.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import {
   BUN_CACHE,
@@ -165,7 +166,7 @@ function buildNightlyBaseStep(options: {
       ...HANDOFF_KEYS,
     ],
     volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
-    concurrency: { limit: 1, group: options.key },
+    concurrency: nightlyConcurrency(options.key),
   };
 }
 
@@ -173,12 +174,11 @@ function buildNightlyBaseStep(options: {
  * Generates the nightly extended-tier verification and 3-scope coverage
  * workflow steps in verify's trust domain. Diagnostics publish to the
  * build-scoped handoff bucket and Test Engine so per-suite timings and
- * coverage are retained for every nightly run. The concurrency groups
- * serialize nightly runs; the caller routes them at the lowest admission
- * priority so they never delay a main push or a ready pull request.
+ * coverage are retained for every nightly run. Four groups bound the number
+ * of general PR slots in use before pod admission at the lowest priority.
  *
  * The Paper smoke is a separate workflow with its own services and
- * concurrency group, so a game-server failure names itself in the receipt
+ * group distinct from extended verification. A failure names itself in the receipt
  * (`paper-smoke-nightly=failure`) without waiting on the 90-minute tier. The
  * gameplay and all-module Paper suites beside it are a report-only trial. The
  * Scout design audit (`lanes/scout-design-audit.ts`) is the same: a third
@@ -241,7 +241,7 @@ export function extendedSteps(
       ...HANDOFF_KEYS,
     ],
     volumes: [BUN_CACHE, BUN_CACHE_CONTROL],
-    concurrency: { limit: 1, group: BROWSER_COVERAGE_STEP_KEY },
+    concurrency: nightlyConcurrency(BROWSER_COVERAGE_STEP_KEY),
   };
   const verify = grantSccacheWebdav(
     grantGradleBuildCache(
