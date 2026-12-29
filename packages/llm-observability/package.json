@@ -22,8 +22,7 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/unit",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage test/unit",
-    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
-    "test:e2e:ci": "bun -e \"console.log('docker-e2e retired; awaiting woodpecker-config-extension rollout')\""
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.183",

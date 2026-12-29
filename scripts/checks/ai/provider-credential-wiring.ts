@@ -3,21 +3,14 @@
 // production, so these hold OpenAI and Gemini keys only.
 export const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
   "ci/scripts/images/smoke-app-in-image.ts",
-  // The Storm brain has one manually provisioned OpenAI key in its dedicated
-  // 1Password item; this is deployment wiring, not application inference.
-  "packages/homelab/src/cdk8s/src/resources/storm-brain/index.ts",
   // Wires the per-workload Gemini key and Anthropic federation identifiers
   // that the operator-applied OpenTofu stacks write to 1Password.
   "packages/homelab/src/cdk8s/src/misc/llm-provider-credentials.ts",
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts",
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
 ]);
 
 // Deployment binds scoped names to the old Secret field through key handoff.
 // Local jobs may read the operator key. Inference still uses llm-runtime.
 const TEMPORAL_OPENAI_CREDENTIAL_LINES: Readonly<Record<string, string>> = {
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/openai-workload-env.ts":
-    ': "OPENAI_API_KEY",',
   "packages/temporal/src/shared/agent/openai-workload-credentials.ts":
     'const local = env["OPENAI_API_KEY"]?.trim();',
   "packages/temporal/src/activities/agent/synthesis-runtime.ts":

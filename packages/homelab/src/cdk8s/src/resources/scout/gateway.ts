@@ -82,20 +82,6 @@ export type ScoutGatewayDeploymentOptions = {
    * onto the same node as. See {@link createScoutGatewayDeployment}.
    */
   readonly colocateWith: Deployment;
-  /**
-   * Hey Scout's OpenAI credential mount, when the stage has one.
-   *
-   * Voice belongs to this role: the capability table gives `voiceAssistant` and
-   * `voiceStateAccess` to `combined` and `gateway` only, because the subsystem
-   * reads an active voice connection's audio. This is the pod that runs
-   * `/scout join`, so it is the pod that needs the credential — carrying it on
-   * the application pod instead would leave `VOICE_OPENAI_API_KEY_FILE` pointing at a
-   * path that does not exist here.
-   */
-  readonly voiceSecretMount?: {
-    readonly path: string;
-    readonly volume: Volume;
-  };
 };
 
 /**
@@ -258,9 +244,6 @@ export function createScoutGatewayDeployment(
             { sizeLimit: SCOUT_DUCKDB_SCRATCH.sizeLimit },
           ),
         },
-        ...(options.voiceSecretMount === undefined
-          ? []
-          : [options.voiceSecretMount]),
       ],
       envVariables: {
         ...options.envVariables,

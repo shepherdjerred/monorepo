@@ -18,10 +18,7 @@ import { createBrowserFreshnessAccess } from "./browser-freshness.ts";
 import { codexCloneWorker } from "./clone-scratch.ts";
 import { createStormStaffRetentionAccess } from "./storm-staff-retention.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
-import {
-  temporalWorkerGatewayEnv,
-  temporalWorkloadOpenAiEnv,
-} from "./openai-workload-env.ts";
+import { temporalWorkerGatewayEnv } from "./openai-workload-env.ts";
 import {
   deliveryReadEnv,
   repoWorkerServiceEnv,
@@ -123,10 +120,6 @@ function producerEnvironment(
     ...temporalProducerEnv(chart, component),
     ...s3Env(props.secret),
     ...githubEnv(props.secret),
-    OPENAI_API_KEY: EnvValue.fromSecretValue({
-      secret: props.secret,
-      key: "OPENAI_API_KEY",
-    }),
     ...llmGatewayEnvVars(props.secret, name),
   };
 }
@@ -329,11 +322,6 @@ export function createTemporalOperationsWorkers(
         ),
         key: ".dockerconfigjson",
       }),
-      ...temporalWorkloadOpenAiEnv(props.secret, [
-        "deps-summary",
-        "link-rot-remediation",
-        "main-vuln-remediation",
-      ]),
       ...seaweedfsS3.bucketEnv("REPORT_RECEIPT_BUCKET", "temporal"),
       ...seaweedfsS3.bucketEnv("S3_BUCKET_NAME", "temporal"),
       S3_KEY: EnvValue.fromValue("data/manifest.json"),
@@ -387,10 +375,6 @@ export function createTemporalOperationsWorkers(
     envVariables: {
       ...producerEnvironment(chart, props, "scout"),
       DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
-      ...temporalWorkloadOpenAiEnv(props.secret, [
-        "scout-queue-windows",
-        "scout-season-refresh",
-      ]),
       TEST_ENGINE_INGEST_URL: EnvValue.fromValue(TEST_ENGINE_ENDPOINT.url),
       TEST_ENGINE_INGEST_TOKEN: EnvValue.fromSecretValue({
         secret: props.testEngineIngestSecret,

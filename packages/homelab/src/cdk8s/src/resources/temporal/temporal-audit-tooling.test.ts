@@ -484,7 +484,7 @@ describe("Temporal domain worker isolation", () => {
       expect(contextEnv).not.toContain(retired);
     }
     for (const required of [
-      "OPENAI_API_KEY",
+      "LLM_GATEWAY_API_KEY",
       "GITHUB_APP_ID",
       "GITHUB_APP_INSTALLATION_ID",
       "GITHUB_APP_PRIVATE_KEY",
@@ -661,9 +661,11 @@ describe("Temporal operations worker isolation", () => {
     expect(repoEnv).toContain("FEEDS_MACHINE_TOKEN");
     expect(repoEnv).not.toContain("FRESHRSS_API_PASSWORD_FILE");
     expect(repoEnv).toContain("WOODPECKER_TOKEN");
-    expect(repoEnv).toContain("OPENAI_API_KEY");
+    expect(repoEnv).toContain("LLM_GATEWAY_API_KEY");
+    expect(repoEnv).not.toContain("OPENAI_API_KEY");
     expect(repoEnv).toContain("GITHUB_REVIEW_TOKEN");
-    expect(scoutEnv).toContain("OPENAI_API_KEY");
+    expect(scoutEnv).toContain("LLM_GATEWAY_API_KEY");
+    expect(scoutEnv).not.toContain("OPENAI_API_KEY");
 
     const reviewToken = repo.spec.template.spec.containers[0]?.env.find(
       (entry) => entry.name === "GITHUB_REVIEW_TOKEN",
@@ -807,7 +809,7 @@ describe("temporal homelab audit tooling access boundaries", () => {
       "S3_ENDPOINT",
       "AWS_ACCESS_KEY_ID",
       "AWS_SECRET_ACCESS_KEY",
-      "OPENAI_API_KEY",
+      "LLM_GATEWAY_API_KEY",
       "PROMETHEUS_URL",
       "ALERT_DASHBOARD_URL",
     ]) {

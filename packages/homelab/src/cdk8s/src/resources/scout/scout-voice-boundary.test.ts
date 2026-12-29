@@ -120,24 +120,6 @@ function voiceEnv(stage: "beta" | "prod") {
   return containerOf(voiceDeployment(stage), voiceWorkloadName(stage)).env;
 }
 
-function expectVoiceSecretVolume(
-  deployment: z.infer<typeof DeploymentSpecSchema>,
-  container: ReturnType<typeof containerOf>,
-  optional: boolean,
-) {
-  const mount = container.volumeMounts.find(
-    (candidate) => candidate.mountPath === "/run/secrets/scout-openai",
-  );
-  expect(mount).toBeDefined();
-  const volume = deployment.template.spec.volumes.find(
-    (candidate) => candidate.name === mount?.name,
-  );
-  expect(volume?.secret).toEqual(
-    expect.objectContaining({ secretName: "scout-openai", optional }),
-  );
-  return volume;
-}
-
 describe("Hey Scout voice deployment boundary", () => {
   test("both stages place the shard on their gateway", () => {
     expect(voiceWorkloadName("beta")).toBe("scout-beta-scout-gateway");
@@ -147,7 +129,7 @@ describe("Hey Scout voice deployment boundary", () => {
     expect(voiceEgressPolicyName()).toBe("scout-gateway-netpol");
   });
 
-  test("beta carries the credential and bootstrap surface only", () => {
+  test("beta carries the voice bootstrap surface without direct OpenAI keys", () => {
     const env = voiceEnv("beta");
     expect(env).toEqual(
       expect.arrayContaining([
@@ -158,10 +140,6 @@ describe("Hey Scout voice deployment boundary", () => {
           value: "/opt/scout/voice",
         }),
         expect.objectContaining({ name: "VOICE_KWS_RUNTIME", value: "auto" }),
-        expect.objectContaining({
-          name: "VOICE_OPENAI_API_KEY_FILE",
-          value: "/run/secrets/scout-openai/OPENAI_API_KEY",
-        }),
       ]),
     );
   });
@@ -178,80 +156,36 @@ describe("Hey Scout voice deployment boundary", () => {
     }
   });
 
-  /**
-   * Both the Scout application pods and the beta gateway mount `scout-openai`
-   * as a required (`optional: false`) Secret volume, matching the fail-fast
-   * secrets rule (`check-1password-items.ts` rejects all optional secret refs).
-   */
-  test("the beta OpenAI key is an updateable required Secret volume", () => {
-    const deployment = voiceDeployment("beta");
-    const container = containerOf(deployment, voiceWorkloadName("beta"));
-    // The inline OPENAI_API_KEY is the text-inference project key; voice must
-    // never read it as a literal.
-    expect(
-      container.env.some((entry) => entry.name === "VOICE_OPENAI_API_KEY"),
-    ).toBe(false);
-
-    const volume = expectVoiceSecretVolume(deployment, container, false);
-    expect(volume?.secret?.optional).toBe(false);
-  });
-
-  /**
-   * Decision: the Discord-voice OpenAI key is reused by the Scout Desktop
-   * voice-turn route on the application pod rather than a new scoped key. The
-   * allowance is exactly this key on exactly the application pod, and only its
-   * credential path: the voice assets and wake-word runtime stay on the
-   * gateway.
-   */
-  test("both stages mount the voice key on the application pod only as a credential", () => {
+  test("no Scout workload mounts legacy direct OpenAI keys or scout-openai", () => {
     for (const stage of ["beta", "prod"] as const) {
-      const deployment = backendDeployment(stage);
-      const container = containerOf(deployment, `scout-${stage}-scout-backend`);
+      const resources = scoutResources(stage);
       expect(
-        container.env.find(
-          (entry) => entry.name === "VOICE_OPENAI_API_KEY_FILE",
-        )?.value,
-      ).toBe("/run/secrets/scout-openai/OPENAI_API_KEY");
-      for (const name of [
-        "VOICE_OPENAI_API_KEY",
-        "VOICE_ASSETS_DIR",
-        "VOICE_KWS_RUNTIME",
-      ]) {
-        expect(container.env.some((entry) => entry.name === name)).toBe(false);
-      }
-      expectVoiceSecretVolume(deployment, container, false);
-    }
-  });
-
-  // The key is allowed nowhere else: not on the activity worker, and not on the
-  // production gateway (Discord voice stays beta-only).
-  test("no other Scout workload carries the voice key", () => {
-    const allowed = new Set([
-      "scout-beta-scout-backend",
-      "scout-prod-scout-backend",
-      "scout-beta-scout-gateway",
-    ]);
-    for (const stage of ["beta", "prod"] as const) {
-      const deployments = scoutResources(stage).filter(
+        resources.some(
+          (resource) =>
+            resource.kind === "OnePasswordItem" &&
+            resource.metadata.name === "scout-openai",
+        ),
+      ).toBe(false);
+      const deployments = resources.filter(
         (resource) => resource.kind === "Deployment",
       );
       expect(deployments.length).toBeGreaterThan(2);
       for (const resource of deployments) {
-        if (allowed.has(resource.metadata.name)) continue;
         const text = JSON.stringify(resource.spec);
         expect(text).not.toContain("scout-openai");
         expect(text).not.toContain("VOICE_OPENAI_API_KEY");
+        expect(text).not.toContain('"OPENAI_API_KEY"');
+      }
+      const backendContainer = containerOf(
+        backendDeployment(stage),
+        `scout-${stage}-scout-backend`,
+      );
+      for (const name of ["VOICE_ASSETS_DIR", "VOICE_KWS_RUNTIME"]) {
+        expect(backendContainer.env.some((entry) => entry.name === name)).toBe(
+          false,
+        );
       }
     }
-  });
-
-  test("beta references the dedicated scout-openai rotation unit", () => {
-    const item = findResource(
-      scoutResources("beta"),
-      "OnePasswordItem",
-      "scout-openai",
-    );
-    expect(JSON.stringify(item.spec)).toContain("scout-openai");
   });
 
   test("the production gateway sets no voice variable", () => {
@@ -259,22 +193,6 @@ describe("Hey Scout voice deployment boundary", () => {
     for (const name of VOICE_ENV_NAMES) {
       expect(names.has(name)).toBe(false);
     }
-  });
-
-  // One shared vault item, deliberately: the key is reused, not duplicated per
-  // stage, so production references the same rotation unit as beta.
-  test("production references the same scout-openai rotation unit", () => {
-    const item = findResource(
-      scoutResources("prod"),
-      "OnePasswordItem",
-      "scout-openai",
-    );
-    expect(JSON.stringify(item.spec)).toBe(
-      JSON.stringify(
-        findResource(scoutResources("beta"), "OnePasswordItem", "scout-openai")
-          .spec,
-      ),
-    );
   });
 
   // A blocked media path is invisible: the voice websocket rides TCP/443 and

@@ -55,7 +55,8 @@ test("synthesizes stateless authenticated brain, Flags, and monitoring wiring", 
   const manifests = JSON.stringify(synthesized);
 
   expect(manifests).toContain("STORM_BRAIN_BEARER_TOKEN");
-  expect(manifests).toContain("OPENAI_API_KEY");
+  expect(manifests).toContain("LLM_GATEWAY_API_KEY");
+  expect(manifests).not.toContain('"OPENAI_API_KEY"');
   expect(manifests).toContain("flags.flags.svc.cluster.local:7361");
   expect(manifests).toContain("ServiceMonitor");
   expect(manifests).toContain('"readOnlyRootFilesystem":true');
