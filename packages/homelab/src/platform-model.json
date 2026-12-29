@@ -632,6 +632,14 @@
         "resource": "onepassword_item.backup"
       },
       "namespace": "temporal"
+    },
+    {
+      "itemTitle": "backblaze-inventory",
+      "writer": {
+        "stack": "backblaze",
+        "resource": "onepassword_item.inventory_item"
+      },
+      "namespace": "temporal"
     }
   ],
   "googleBillingExport": {

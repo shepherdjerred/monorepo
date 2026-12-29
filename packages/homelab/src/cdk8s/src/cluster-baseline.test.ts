@@ -203,6 +203,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["media", "streambot"],
   ["arcade", "arcade-goal"],
   ["prometheus", "llm"],
+  ["prometheus", "object-storage-cost"],
   ["prometheus", "ops-snapshot"],
   ["prometheus", "storm-brain"],
   ["prometheus", "minecraft-tsmc"],

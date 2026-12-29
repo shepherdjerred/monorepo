@@ -547,6 +547,9 @@ describe("Helm Escaping - E2E Content Verification (dist/)", () => {
       const result = await helmTemplateChart("apps");
       expect(result.stdout).toContain("{{ $value }}");
       expect(result.stdout).toContain("{{ $labels.");
+      expect(result.stdout).toContain(
+        "Backblaze bucket {{ $labels.bucket }} lost substantial stored data",
+      );
     },
     HELM_TEMPLATE_TIMEOUT_MS,
   );

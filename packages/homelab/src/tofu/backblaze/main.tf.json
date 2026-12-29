@@ -80,6 +80,16 @@
           }
         },
         "key_name": "${each.value.title}"
+      },
+      "inventory": {
+        "bucket_ids": [
+          "${b2_bucket.seaweedfs_backups.bucket_id}",
+          "${b2_bucket.velero.bucket_id}",
+          "${b2_bucket.postgres_wal.bucket_id}",
+          "${b2_bucket.etcd_snapshots.bucket_id}"
+        ],
+        "capabilities": ["listFiles"],
+        "key_name": "backblaze-inventory"
       }
     },
     "b2_bucket": {
@@ -226,6 +236,28 @@
           }
         ],
         "title": "${each.value.title}",
+        "vault": "v64ocnykdqju4ui6j6pua56xw4"
+      },
+      "inventory_item": {
+        "category": "secure_note",
+        "section": [
+          {
+            "field": [
+              {
+                "label": "B2_ACCESS_KEY_ID",
+                "type": "CONCEALED",
+                "value": "${b2_application_key.inventory.application_key_id}"
+              },
+              {
+                "label": "B2_SECRET_ACCESS_KEY",
+                "type": "CONCEALED",
+                "value": "${b2_application_key.inventory.application_key}"
+              }
+            ],
+            "label": "credentials"
+          }
+        ],
+        "title": "backblaze-inventory",
         "vault": "v64ocnykdqju4ui6j6pua56xw4"
       }
     }

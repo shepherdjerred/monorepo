@@ -139,10 +139,22 @@ export function createWebInsightsWorkerSecrets(chart: Chart) {
     "temporal-cloudflare-web-insights-secret",
     cloudflareWebInsightsItem.name,
   );
+  const inventoryItem = onePasswordSecret(
+    chart,
+    "temporal-backblaze-inventory-1p",
+    "backblaze-inventory",
+    { name: "temporal-backblaze-inventory" },
+  );
+  const backblazeInventorySecret = Secret.fromSecretName(
+    chart,
+    "temporal-backblaze-inventory-secret",
+    inventoryItem.name,
+  );
   return {
     googleWebInsightsSecret,
     bingWebmasterSecret,
     cloudflareWebInsightsSecret,
+    backblazeInventorySecret,
   };
 }
 
@@ -150,8 +162,17 @@ export function webInsightsWorkerEnv(props: {
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;
   cloudflareWebInsightsSecret: ISecret;
+  backblazeInventorySecret: ISecret;
 }): Record<string, EnvValue> {
   return {
+    BACKBLAZE_INVENTORY_KEY_ID: EnvValue.fromSecretValue({
+      secret: props.backblazeInventorySecret,
+      key: "B2_ACCESS_KEY_ID",
+    }),
+    BACKBLAZE_INVENTORY_KEY: EnvValue.fromSecretValue({
+      secret: props.backblazeInventorySecret,
+      key: "B2_SECRET_ACCESS_KEY",
+    }),
     GSC_SERVICE_ACCOUNT_JSON: EnvValue.fromSecretValue({
       secret: props.googleWebInsightsSecret,
       key: "GSC_SERVICE_ACCOUNT_JSON",

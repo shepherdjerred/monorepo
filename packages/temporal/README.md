@@ -1218,6 +1218,16 @@ Web Insights token. `cloudflare_r2_storage_bytes` reports storage from the lates
 requests by class. The account-level estimate uses R2 Standard pricing,
 Class A and B requests, and the shared account allowances.
 
+The same worker collects completed Backblaze B2 versions for the two large
+backup buckets daily and the two smaller buckets every six hours. Each
+activity processes at most 64 pages and yields after a 12-second scan
+budget plus the in-flight request. The workflow carries the cursor and
+totals between batches so other jobs can use the queue. Activities publish
+bytes, version counts, and a success timestamp after the last page.
+Prometheus combines the B2 storage run rate with the R2 estimate only while
+both providers have complete, recent data. The B2 estimate excludes unfinished
+uploads, overage on downloads, and other bill adjustments.
+
 Temporal namespaces are environment-scoped: local servers use `dev`, Scout
 beta uses `beta`, and production plus shared control-plane jobs use `prod`.
 The shared cluster contains only the active `beta` and `prod` namespaces plus

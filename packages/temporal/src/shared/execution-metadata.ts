@@ -146,6 +146,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runAppleAscAudit: "infra",
   runWebInsightsMonitor: "infra",
   runCloudflareR2Usage: "infra",
+  runBackblazeInventory: "infra",
   runArtifactsCleanup: "infra",
   runOpsSnapshot: "infra",
   runOpsCiDashboard: "infra",

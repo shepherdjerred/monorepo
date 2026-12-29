@@ -100,11 +100,7 @@ export function createTemporalWorkerDeployment(
     "temporal-analytics-internal-auth-secret",
     analyticsAuthItem.name,
   );
-  const {
-    googleWebInsightsSecret,
-    bingWebmasterSecret,
-    cloudflareWebInsightsSecret,
-  } = createWebInsightsWorkerSecrets(chart);
+  const webInsightsSecrets = createWebInsightsWorkerSecrets(chart);
   const appleAscItem = onePasswordSecret(
     chart,
     "temporal-apple-asc-1p",
@@ -374,9 +370,7 @@ export function createTemporalWorkerDeployment(
     feedsAuthSecret,
     orangeAuthSecret,
     analyticsAuthSecret,
-    googleWebInsightsSecret,
-    bingWebmasterSecret,
-    cloudflareWebInsightsSecret,
+    ...webInsightsSecrets,
     appleAscSecret,
     stormDiscordSecret,
     ciGithubSecret,

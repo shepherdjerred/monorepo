@@ -34,8 +34,14 @@ test("backblaze keeps the bucket, key and item addresses of its state", () => {
     "onepassword_item",
   ]);
   expect(Object.keys(resource["b2_bucket"] ?? {}).toSorted()).toEqual(KEYS);
-  expect(Object.keys(resource["b2_application_key"] ?? {})).toEqual(["backup"]);
-  expect(Object.keys(resource["onepassword_item"] ?? {})).toEqual(["backup"]);
+  expect(Object.keys(resource["b2_application_key"] ?? {}).toSorted()).toEqual([
+    "backup",
+    "inventory",
+  ]);
+  expect(Object.keys(resource["onepassword_item"] ?? {}).toSorted()).toEqual([
+    "backup",
+    "inventory_item",
+  ]);
   expect(Object.keys(output).toSorted()).toEqual([
     "bucket_names",
     "region",
@@ -45,6 +51,23 @@ test("backblaze keeps the bucket, key and item addresses of its state", () => {
     bucket_ids: Object.fromEntries(
       KEYS.map((key) => [key, `\${b2_bucket.${key}.bucket_id}`]),
     ),
+  });
+});
+
+test("the inventory key can list versions only in the four backup buckets", () => {
+  const { resource } = backblaze();
+  const key = z
+    .object({ bucket_ids: z.array(z.string()) })
+    .parse(resource["b2_application_key"]?.["inventory"]);
+  expect(resource["b2_application_key"]?.["inventory"]).toMatchObject({
+    key_name: "backblaze-inventory",
+    capabilities: ["listFiles"],
+  });
+  expect(key.bucket_ids.toSorted()).toEqual(
+    KEYS.map((bucket) => `\${b2_bucket.${bucket}.bucket_id}`),
+  );
+  expect(resource["onepassword_item"]?.["inventory_item"]).toMatchObject({
+    title: "backblaze-inventory",
   });
 });
 
