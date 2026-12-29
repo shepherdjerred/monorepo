@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.Collection;
@@ -12,7 +13,6 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
 /** Small helpers shared by the Brigadier commands. */
@@ -51,9 +51,8 @@ final class Cmd {
     };
   }
 
-  /** Suggests online players' names. */
-  static SuggestionProvider<CommandSourceStack> onlinePlayers(Server server) {
-    return suggest(() -> server.getOnlinePlayers().stream().map(Player::getName).toList());
+  static SuggestionProvider<CommandSourceStack> onlinePlayers() {
+    return PlayerNameSuggestions::online;
   }
 
   /** Adds each of {@code options} that starts with the typed text. */

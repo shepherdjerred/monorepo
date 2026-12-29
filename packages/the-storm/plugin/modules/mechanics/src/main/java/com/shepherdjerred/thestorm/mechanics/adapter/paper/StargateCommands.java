@@ -8,6 +8,7 @@ import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
@@ -66,15 +67,7 @@ final class StargateCommands {
                   Commands.argument("network", string())
                       .then(
                           Commands.argument("player", word())
-                              .suggests((call, builder) -> {
-                                var prefix = builder.getRemainingLowerCase();
-                                call.getSource().getSender().getServer().getOnlinePlayers().stream()
-                                    .map(Player::getName)
-                                    .filter(name ->
-                                        name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
-                                    .forEach(builder::suggest);
-                                return builder.buildFuture();
-                              })
+                              .suggests(PlayerNameSuggestions::online)
                               .executes(call ->
                                   invite(
                                       call.getSource().getSender(),

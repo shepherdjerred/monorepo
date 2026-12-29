@@ -118,7 +118,7 @@ final class TpaCommands {
                             .append(TeleportInfoCommands.help(TeleportKind.TPA)))))
         .then(
             argument(PLAYER, word())
-                .suggests(Cmd.onlinePlayers(runtime.server()))
+                .suggests(Cmd.onlinePlayers())
                 .executes(context ->
                     Cmd.asPlayer(
                         context, player -> send(player, Cmd.string(context, PLAYER), direction))));
@@ -131,7 +131,7 @@ final class TpaCommands {
             context -> Cmd.asPlayer(context, player -> answer(player, Optional.empty(), accept)))
         .then(
             argument(PLAYER, word())
-                .suggests(Cmd.onlinePlayers(runtime.server()))
+                .suggests(Cmd.onlinePlayers())
                 .executes(context ->
                     Cmd.asPlayer(
                         context,

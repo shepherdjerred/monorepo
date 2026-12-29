@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
@@ -32,7 +33,6 @@ import com.shepherdjerred.thestorm.economy.domain.MoneyFormat;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -148,7 +148,7 @@ final class EconomyCommands {
   }
 
   private RequiredArgumentBuilder<CommandSourceStack, String> playerArgument() {
-    return Commands.argument(PLAYER, word()).suggests((context, builder) -> suggest(builder));
+    return Commands.argument(PLAYER, word()).suggests(PlayerNameSuggestions::online);
   }
 
   private RequiredArgumentBuilder<CommandSourceStack, String> currencyArgument() {
@@ -195,17 +195,6 @@ final class EconomyCommands {
     return Arrays.stream(CurrencyId.values())
         .map(CurrencyId::key)
         .collect(Collectors.joining(", "));
-  }
-
-  /** Suggests online player names starting with what has been typed, ignoring case. */
-  private CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder) {
-    var prefix = builder.getRemainingLowerCase();
-    for (var player : paper.server().getOnlinePlayers()) {
-      if (player.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
-        builder.suggest(player.getName());
-      }
-    }
-    return builder.buildFuture();
   }
 
   private static CompletableFuture<Suggestions> suggestCurrencies(SuggestionsBuilder builder) {

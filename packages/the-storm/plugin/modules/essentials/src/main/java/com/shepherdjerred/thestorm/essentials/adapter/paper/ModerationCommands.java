@@ -15,7 +15,9 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
 import com.shepherdjerred.thestorm.essentials.app.PlayerDirectory;
@@ -95,7 +97,7 @@ final class ModerationCommands {
             .requires(Cmd.permission(EssentialsPermissions.KICK))
             .then(
                 argument(PLAYER, word())
-                    .suggests(Cmd.onlinePlayers(runtime.server()))
+                    .suggests(Cmd.onlinePlayers())
                     .executes(context -> kick(context, NO_REASON))
                     .then(
                         argument(REASON, greedyString())
@@ -173,7 +175,7 @@ final class ModerationCommands {
       return 0;
     }
     var name = Cmd.string(context, PLAYER);
-    var player = online(name);
+    var player = online(name).filter(target -> PlayerVisibility.visibleTo(sender, target));
     if (player.isEmpty()) {
       Say.error(sender, Say.MODERATION, EssentialsCopy.adminModerationPlayerNotOnline(name));
       return 0;
@@ -457,7 +459,7 @@ final class ModerationCommands {
 
   /** A player by name (online, then last-known) or by UUID. Tells the sender if unknown. */
   private Optional<Target> resolve(CommandSender sender, String input) {
-    var id = parseUuid(input);
+    var id = PlayerIdText.parse(input);
     if (id.isPresent()) {
       var uuid = id.orElseThrow();
       var player = Optional.ofNullable(runtime.server().getPlayer(uuid));
@@ -465,23 +467,21 @@ final class ModerationCommands {
           player.map(Player::getName).or(() -> players.name(uuid)).orElse(PlayerNames.UNKNOWN);
       return Optional.of(new Target(uuid, name, player));
     }
-    var online = PlayerHandles.online(runtime.server(), services.find(Nicknames.class), input);
-    if (online.isPresent()) {
-      return online.map(this::target);
-    }
-    var nick = services.find(Nicknames.class).flatMap(names -> names.named(input));
-    if (nick.isPresent()) {
-      var uuid = nick.orElseThrow();
-      var name = players.name(uuid).orElse(input);
-      return Optional.of(new Target(uuid, name, Optional.empty()));
-    }
+    var exact = runtime.server().getPlayerExact(input);
+    if (exact != null) return Optional.of(target(exact));
     var known = players.find(input);
     if (known.isEmpty()) {
+      var online = online(input);
+      if (online.isPresent()) return online.map(this::target);
       Say.error(sender, Say.MODERATION, EssentialsCopy.adminModerationUnknownPlayer(input));
       return Optional.empty();
     }
     var player = known.orElseThrow();
-    return Optional.of(new Target(player.uuid(), player.name(), Optional.empty()));
+    return Optional.of(
+        new Target(
+            player.uuid(),
+            player.name(),
+            Optional.ofNullable(runtime.server().getPlayer(player.uuid()))));
   }
 
   private Target target(Player player) {
@@ -503,17 +503,6 @@ final class ModerationCommands {
     var refusal = Exemption.refusal(who, state);
     refusal.ifPresent(message -> Say.error(sender, Say.MODERATION, message));
     return refusal.isPresent();
-  }
-
-  private static Optional<UUID> parseUuid(String input) {
-    if (input.length() != 36) {
-      return Optional.empty();
-    }
-    try {
-      return Optional.of(UUID.fromString(input));
-    } catch (IllegalArgumentException e) {
-      return Optional.empty();
-    }
   }
 
   private static boolean tooLong(CommandSender sender, String reason) {
@@ -539,12 +528,14 @@ final class ModerationCommands {
   }
 
   private SuggestionProvider<CommandSourceStack> knownPlayers() {
-    return Cmd.suggest(() ->
-        Stream.concat(
-                runtime.server().getOnlinePlayers().stream().map(Player::getName),
-                players.names().stream())
-            .distinct()
-            .toList());
+    return (context, builder) -> {
+      var sender = context.getSource().getSender();
+      var offline =
+          players.names().stream().filter(name -> runtime.server().getPlayerExact(name) == null);
+      Cmd.addMatching(
+          builder, Stream.concat(PlayerHandles.visibleNames(sender), offline).distinct().toList());
+      return builder.buildFuture();
+    };
   }
 
   private static Actor actor(CommandSender sender) {

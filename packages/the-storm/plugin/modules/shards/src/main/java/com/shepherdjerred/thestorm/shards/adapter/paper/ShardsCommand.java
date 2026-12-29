@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.shards.domain.Bonuses;
 import com.shepherdjerred.thestorm.shards.domain.Opponent;
 import com.shepherdjerred.thestorm.shards.domain.ShardsCopy;
@@ -14,7 +15,6 @@ import com.shepherdjerred.thestorm.shards.domain.Upgrades;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
 
@@ -93,11 +93,7 @@ final class ShardsCommand {
   }
 
   private int give(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-    var target =
-        context
-            .getArgument("player", PlayerSelectorArgumentResolver.class)
-            .resolve(context.getSource())
-            .getFirst();
+    var target = PlayerHandles.resolve(context, "player").getFirst();
     var amount = IntegerArgumentType.getInteger(context, "amount");
     kit.shards().give(target, amount);
     var messages = kit.text().messages();

@@ -10,6 +10,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
@@ -20,7 +21,6 @@ import com.shepherdjerred.thestorm.quests.domain.view.Journal;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -378,10 +378,7 @@ final class QuestCommands {
       CommandContext<CommandSourceStack> context, Function<UUID, Result<String, String>> action)
       throws CommandSyntaxException {
     var sender = context.getSource().getSender();
-    var targets =
-        context
-            .getArgument(PLAYER, PlayerSelectorArgumentResolver.class)
-            .resolve(context.getSource());
+    var targets = PlayerHandles.resolve(context, PLAYER);
     for (var target : targets) {
       switch (action.apply(target.getUniqueId())) {
         case Result.Ok<String, String>(var message) ->

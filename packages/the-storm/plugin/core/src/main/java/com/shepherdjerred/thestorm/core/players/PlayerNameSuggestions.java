@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.core.players;
 
 import com.mojang.brigadier.LiteralMessage;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.StringRange;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -48,6 +49,16 @@ public final class PlayerNameSuggestions {
   private final Server server;
   private final Optional<Friends> friends;
   private final Optional<PlayerDirectory> directory;
+
+  /** For commands that allow targeting yourself and any visible online player. */
+  public static CompletableFuture<Suggestions> online(
+      CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    var prefix = builder.getRemainingLowerCase();
+    PlayerHandles.visibleNames(context.getSource().getSender())
+        .filter(name -> startsWith(name, prefix))
+        .forEach(builder::suggest);
+    return builder.buildFuture();
+  }
 
   /**
    * @param friends the friends port, or empty when the friends module is off (completion then lists
@@ -127,8 +138,9 @@ public final class PlayerNameSuggestions {
         continue;
       }
       shown.add(online.getUniqueId());
-      if (startsWith(online.getName(), typed)) {
-        (friendIds.contains(online.getUniqueId()) ? onlineFriends : others).add(online.getName());
+      var group = friendIds.contains(online.getUniqueId()) ? onlineFriends : others;
+      for (var name : PlayerHandles.names(online)) {
+        if (startsWith(name, typed)) group.add(name);
       }
     }
     var result = new ArrayList<Candidate>();

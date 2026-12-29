@@ -6,6 +6,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.snd.domain.SndCopy;
@@ -398,10 +399,13 @@ final class Spectating implements Listener {
     if (!watching(player.getUniqueId())) {
       return Optional.of(SndCopy.spectateGotoWatchingOnly());
     }
+    var fighters = visibleFighters(player);
+    // Citizens fighters can be absent from the server's online player list.
     var target =
-        visibleFighters(player).stream()
-            .filter(p -> p.getName().equalsIgnoreCase(name))
-            .findFirst();
+        fighters.stream()
+            .filter(fighter -> fighter.getName().equalsIgnoreCase(name))
+            .findFirst()
+            .or(() -> PlayerHandles.online(player.getServer(), name).filter(fighters::contains));
     if (target.isEmpty()) {
       return Optional.of(SndCopy.spectateGotoNotFound(name));
     }
@@ -415,24 +419,8 @@ final class Spectating implements Listener {
     runner.move(player, Places.at(target)).setSpectatorTarget(target);
   }
 
-  /** The living fighters {@code viewer} may jump to: every one but enemy stealth kits. */
   private List<Player> visibleFighters(Player viewer) {
-    var own = runner.memberOf(viewer.getUniqueId()).flatMap(m -> m.team());
-    var anyone = viewer.hasPermission(SndPermissions.SPECTATE_ANYONE);
-    var out = new ArrayList<Player>();
-    for (var member : runner.match().members()) {
-      if (!member.alive()) {
-        continue;
-      }
-      var hidden =
-          member.kit().filter(KitBook.HIDDEN_FROM_SPECTATORS::contains).isPresent()
-              && !own.equals(member.team())
-              && !anyone;
-      if (!hidden) {
-        runner.entity(member.id()).ifPresent(out::add);
-      }
-    }
-    return out;
+    return MatchTargets.visibleFighters(runner, viewer);
   }
 
   /** The ghost let go of whoever they followed: back to flying over the map with the compass. */

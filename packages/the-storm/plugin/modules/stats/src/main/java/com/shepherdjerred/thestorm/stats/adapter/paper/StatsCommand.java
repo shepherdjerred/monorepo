@@ -7,6 +7,8 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.Nicknames;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.text.MiniCopy;
@@ -20,6 +22,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -136,9 +141,15 @@ public final class StatsCommand {
   }
 
   private int inspectTarget(CommandSender sender, String target) {
+    var nicknames = server.getServicesManager().load(Nicknames.class);
+    var nicknameOwner = nicknames == null ? Optional.<UUID>empty() : nicknames.named(target);
     var _ =
         store
             .findPlayer(target)
+            .thenCompose(found ->
+                found.isEmpty() && nicknameOwner.isPresent()
+                    ? store.findPlayer(nicknameOwner.orElseThrow().toString())
+                    : CompletableFuture.completedFuture(found))
             .whenCompleteAsync(
                 (found, failure) -> {
                   if (!isSenderActive(sender)) {
@@ -220,10 +231,10 @@ public final class StatsCommand {
     var sender = context.getSource().getSender();
     var remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
     for (var online : server.getOnlinePlayers()) {
-      if (Humans.isHuman(online)
-          && PlayerVisibility.visibleTo(sender, online)
-          && online.getName().toLowerCase(Locale.ROOT).startsWith(remaining)) {
-        builder.suggest(online.getName());
+      if (Humans.isHuman(online) && PlayerVisibility.visibleTo(sender, online)) {
+        PlayerHandles.names(online).stream()
+            .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(remaining))
+            .forEach(builder::suggest);
       }
     }
     return builder.buildFuture();

@@ -14,10 +14,10 @@ final class NickDirectoryTest {
 
   @Test
   void anAccountNameWinsOverANickname() {
-    var steve = new KnownPlayer(UUID.randomUUID(), "Steve", Instant.EPOCH);
+    var steve = new KnownPlayer(UUID.randomUUID(), "Kawaii", Instant.EPOCH);
     var directory = new NickDirectory(accounts(steve), services(UUID.randomUUID()));
 
-    assertThat(directory.byName("steve").join()).contains(steve);
+    assertThat(directory.byName("kawaiI").join()).contains(steve);
   }
 
   @Test
@@ -27,6 +27,9 @@ final class NickDirectoryTest {
     var directory = new NickDirectory(accounts(linc), services(owner));
 
     assertThat(directory.byName("kawaii").join()).contains(linc);
+    assertThat(directory.byName(owner.toString()).join()).contains(linc);
+    assertThat(directory.byName("kawai").join()).isEmpty();
+    assertThat(directory.byName(UUID.randomUUID().toString()).join()).isEmpty();
   }
 
   private static PlayerDirectory accounts(KnownPlayer player) {

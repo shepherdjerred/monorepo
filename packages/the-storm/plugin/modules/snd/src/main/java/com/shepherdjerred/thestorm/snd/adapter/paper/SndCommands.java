@@ -69,6 +69,7 @@ final class SndCommands {
   private final Bots bots;
   private final Stats stats;
   private final Spectating spectating;
+  private final MatchTargets targets;
   private final TeamChat teamChat;
   private final MatchRestarts restarts;
   private final ExperienceCommands experience;
@@ -117,6 +118,7 @@ final class SndCommands {
     this.bots = parts.bots();
     this.stats = parts.stats();
     this.spectating = parts.spectating();
+    this.targets = new MatchTargets(runner);
     this.teamChat = parts.teamChat();
     this.restarts = parts.restarts();
     this.experience = new ExperienceCommands(runner, kits);
@@ -218,7 +220,7 @@ final class SndCommands {
                 .requires(permission(SndPermissions.SPECTATE))
                 .then(
                     Commands.argument("player", StringArgumentType.word())
-                        .suggests(suggest(this::followableNames))
+                        .suggests(targets::suggestFighters)
                         .executes(ctx ->
                             asPlayer(
                                 ctx,
@@ -578,7 +580,7 @@ final class SndCommands {
             run("team")
                 .then(
                     Commands.argument("player", StringArgumentType.word())
-                        .suggests(suggest(this::memberNames))
+                        .suggests(targets::suggestMembers)
                         .then(
                             Commands.argument("team", StringArgumentType.word())
                                 .suggests(suggest(SndCommands::teamNames))
@@ -591,7 +593,7 @@ final class SndCommands {
             run("forcekit")
                 .then(
                     Commands.argument("player", StringArgumentType.word())
-                        .suggests(suggest(this::memberNames))
+                        .suggests(targets::suggestMembers)
                         .then(
                             Commands.argument("kit", StringArgumentType.word())
                                 .suggests(suggest(kits::kitIds))
@@ -1119,7 +1121,7 @@ final class SndCommands {
       Texts.error(sender, SndCopy.adminTeamUnknown(teamName));
       return OK;
     }
-    var member = runner.match().members().stream().filter(m -> m.name().equals(name)).findFirst();
+    var member = targets.namedMember(sender, name);
     if (member.isEmpty()) {
       Texts.error(sender, Texts.describe(MatchError.NOT_A_MEMBER));
       return OK;
@@ -1135,7 +1137,7 @@ final class SndCommands {
   }
 
   private int forceKit(CommandSender sender, String name, String kit) {
-    var member = runner.match().members().stream().filter(m -> m.name().equals(name)).findFirst();
+    var member = targets.namedMember(sender, name);
     if (member.isEmpty()) {
       Texts.error(sender, Texts.describe(MatchError.NOT_A_MEMBER));
       return OK;
@@ -1193,14 +1195,6 @@ final class SndCommands {
 
   private Collection<String> mapIds() {
     return runner.rotation().playable().stream().map(MapWorld::id).toList();
-  }
-
-  private Collection<String> memberNames() {
-    return runner.match().members().stream().map(m -> m.name()).toList();
-  }
-
-  private Collection<String> followableNames() {
-    return runner.followable().stream().map(Player::getName).toList();
   }
 
   private static Collection<String> teamNames() {

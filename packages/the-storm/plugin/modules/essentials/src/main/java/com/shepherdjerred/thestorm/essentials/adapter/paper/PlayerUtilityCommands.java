@@ -12,6 +12,8 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.Nicknames;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -255,14 +257,10 @@ final class PlayerUtilityCommands {
   }
 
   private @Nullable Player findVisiblePlayer(CommandSender viewer, String name) {
-    for (var online : server.getOnlinePlayers()) {
-      if (Humans.isHuman(online)
-          && PlayerVisibility.visibleTo(viewer, online)
-          && online.getName().equalsIgnoreCase(name)) {
-        return online;
-      }
-    }
-    return null;
+    return PlayerHandles.online(server, services.find(Nicknames.class), name)
+        .filter(Humans::isHuman)
+        .filter(player -> PlayerVisibility.visibleTo(viewer, player))
+        .orElse(null);
   }
 
   private CompletableFuture<Suggestions> suggestVisibleHumans(
@@ -271,7 +269,7 @@ final class PlayerUtilityCommands {
     var prefix = builder.getRemainingLowerCase();
     server.getOnlinePlayers().stream()
         .filter(player -> Humans.isHuman(player) && PlayerVisibility.visibleTo(viewer, player))
-        .map(Player::getName)
+        .flatMap(player -> PlayerHandles.names(player).stream())
         .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
         .sorted(String.CASE_INSENSITIVE_ORDER)
         .forEach(builder::suggest);

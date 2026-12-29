@@ -20,6 +20,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
@@ -28,6 +29,7 @@ import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import net.kyori.adventure.text.Component;
@@ -292,13 +294,22 @@ public final class ChatCommands {
   }
 
   private int unignore(Player player, String name) {
-    var target = service.profile(player.getUniqueId()).ignoredNamed(name);
+    var profile = service.profile(player.getUniqueId());
+    var target =
+        profile
+            .ignoredNamed(name)
+            .or(() -> PlayerIdText.parse(name))
+            .or(() -> PlayerHandles.cachedId(directory.server(), name))
+            .filter(profile::ignores);
     if (target.isEmpty()) {
       player.sendMessage(Feedback.error(ChatCopy.ignoreNotFound(name)));
       return Command.SINGLE_SUCCESS;
     }
     reply(
-        player, service.unignore(player.getUniqueId(), target.get()), ChatCopy.ignoreRemoved(name));
+        player,
+        service.unignore(player.getUniqueId(), target.get()),
+        ChatCopy.ignoreRemoved(
+            java.util.Objects.requireNonNull(profile.ignored().get(target.get()))));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -370,7 +381,13 @@ public final class ChatCommands {
   private CompletableFuture<Suggestions> suggestIgnored(
       CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
     if (context.getSource().getSender() instanceof Player player) {
-      service.profile(player.getUniqueId()).ignored().values().stream()
+      service.profile(player.getUniqueId()).ignored().entrySet().stream()
+          .flatMap(entry ->
+              Optional.ofNullable(directory.server().getPlayer(entry.getKey()))
+                  .filter(online -> PlayerVisibility.visibleTo(player, online))
+                  .map(PlayerHandles::names)
+                  .orElseGet(() -> List.of(entry.getValue()))
+                  .stream())
           .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(builder.getRemainingLowerCase()))
           .forEach(builder::suggest);
     }
@@ -381,13 +398,11 @@ public final class ChatCommands {
       CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
     var sender = context.getSource().getSender();
     for (var online : directory.server().getOnlinePlayers()) {
-      if (!online.equals(sender)
-          && PlayerVisibility.visibleTo(sender, online)
-          && online
-              .getName()
-              .toLowerCase(Locale.ROOT)
-              .startsWith(builder.getRemainingLowerCase())) {
-        builder.suggest(online.getName());
+      if (!online.equals(sender) && PlayerVisibility.visibleTo(sender, online)) {
+        PlayerHandles.names(online).stream()
+            .filter(
+                name -> name.toLowerCase(Locale.ROOT).startsWith(builder.getRemainingLowerCase()))
+            .forEach(builder::suggest);
       }
     }
     return builder.buildFuture();

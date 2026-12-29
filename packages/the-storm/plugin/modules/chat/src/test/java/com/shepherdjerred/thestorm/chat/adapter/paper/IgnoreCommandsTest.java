@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.chat.app.ChatService;
+import com.shepherdjerred.thestorm.chat.app.IdentityService;
+import com.shepherdjerred.thestorm.chat.app.IdentityStore;
 import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.plugin.PluginDescriptionFile;
@@ -120,6 +123,26 @@ final class IgnoreCommandsTest {
                 .require(IgnoreLookup.class)
                 .ignores(alice.getUniqueId(), bob.getUniqueId()))
         .isTrue();
+  }
+
+  @Test
+  void blockAndUnblockUseTheSameNicknameOwner() throws Exception {
+    var alice = join("Alice");
+    var bob = join("Bob");
+    var identities = plugin.services.require(IdentityService.class);
+    tickUntil(identities::ready);
+    var id = bob.getUniqueId();
+    identities
+        .change(
+            id,
+            identity -> identity.named(Optional.of("Maple")),
+            new IdentityStore.Audit(id, Instant.EPOCH, "nick"))
+        .get(10, TimeUnit.SECONDS);
+    alice.performCommand("block mApLe");
+    assertThat(awaitLine(alice, "no longer see"))
+        .contains("[Chat]: You no longer see messages or requests from Bob.");
+    alice.performCommand("unblock Maple");
+    assertThat(awaitLine(alice, "again")).contains("[Chat]: You see messages from Bob again.");
   }
 
   @Test

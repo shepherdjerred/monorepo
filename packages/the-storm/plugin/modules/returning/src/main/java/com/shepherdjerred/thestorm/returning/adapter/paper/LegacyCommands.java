@@ -7,13 +7,12 @@ import static java.time.ZoneOffset.UTC;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.returning.app.LegacyRegistry;
 import com.shepherdjerred.thestorm.returning.domain.LegacyGrant;
@@ -21,7 +20,6 @@ import com.shepherdjerred.thestorm.returning.domain.ReturningCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -92,17 +90,7 @@ public final class LegacyCommands {
   }
 
   private RequiredArgumentBuilder<CommandSourceStack, String> player() {
-    return Commands.argument(PLAYER, word()).suggests((command, builder) -> suggest(builder));
-  }
-
-  private CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder) {
-    var prefix = builder.getRemainingLowerCase();
-    for (var online : context.plugin().getServer().getOnlinePlayers()) {
-      if (online.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
-        builder.suggest(online.getName());
-      }
-    }
-    return builder.buildFuture();
+    return Commands.argument(PLAYER, word()).suggests(PlayerNameSuggestions::online);
   }
 
   private static int usage(CommandSender actor) {

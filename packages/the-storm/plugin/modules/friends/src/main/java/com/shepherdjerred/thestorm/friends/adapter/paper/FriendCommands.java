@@ -307,7 +307,12 @@ public final class FriendCommands {
       if (command.getSource().getSender() instanceof Player actor) {
         var typed = builder.getRemainingLowerCase();
         players.apply(actor.getUniqueId()).stream()
-            .map(player -> FriendText.name(book, player))
+            .flatMap(id ->
+                online(id)
+                    .filter(player -> PlayerVisibility.visibleTo(actor, player))
+                    .map(PlayerHandles::names)
+                    .orElseGet(() -> List.of(FriendText.name(book, id)))
+                    .stream())
             .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(typed))
             .sorted(String.CASE_INSENSITIVE_ORDER)
             .forEach(builder::suggest);

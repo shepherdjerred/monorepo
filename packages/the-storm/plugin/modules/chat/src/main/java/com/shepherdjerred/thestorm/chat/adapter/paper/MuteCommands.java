@@ -3,23 +3,18 @@ package com.shepherdjerred.thestorm.chat.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.Durations;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
 import org.bukkit.command.CommandSender;
 
@@ -49,7 +44,7 @@ public final class MuteCommands {
         .requires(source -> service.ready() && source.getSender().hasPermission(Speakers.MUTE))
         .then(
             Commands.argument(PLAYER, StringArgumentType.word())
-                .suggests(this::suggestOnline)
+                .suggests(PlayerNameSuggestions::online)
                 .then(
                     Commands.argument(DURATION, StringArgumentType.word())
                         .then(
@@ -63,7 +58,7 @@ public final class MuteCommands {
         .requires(source -> service.ready() && source.getSender().hasPermission(Speakers.MUTE))
         .then(
             Commands.argument(PLAYER, StringArgumentType.word())
-                .suggests(this::suggestOnline)
+                .suggests(PlayerNameSuggestions::online)
                 .executes(this::unmute))
         .build();
   }
@@ -71,7 +66,7 @@ public final class MuteCommands {
   private int mute(CommandContext<CommandSourceStack> context) {
     var sender = context.getSource().getSender();
     var name = StringArgumentType.getString(context, PLAYER);
-    var target = known(name);
+    var target = PlayerHandles.cachedId(server, name);
     if (target.isEmpty()) {
       sender.sendMessage(Feedback.error(ChatCopy.adminMuteUnknownPlayer(name)));
       return Command.SINGLE_SUCCESS;
@@ -95,7 +90,7 @@ public final class MuteCommands {
   private int unmute(CommandContext<CommandSourceStack> context) {
     var sender = context.getSource().getSender();
     var name = StringArgumentType.getString(context, PLAYER);
-    var target = known(name);
+    var target = PlayerHandles.cachedId(server, name);
     if (target.isEmpty() || !service.unmute(target.get(), sender.getName())) {
       sender.sendMessage(Feedback.error(ChatCopy.adminUnmuteNotMuted(name)));
       return Command.SINGLE_SUCCESS;
@@ -108,25 +103,6 @@ public final class MuteCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  /** The player called {@code name}, by account name or nickname, online or seen before. */
-  private Optional<UUID> known(String name) {
-    var online = com.shepherdjerred.thestorm.core.players.PlayerHandles.online(server, name);
-    if (online.isPresent()) {
-      return Optional.of(online.orElseThrow().getUniqueId());
-    }
-    var nick =
-        Optional.ofNullable(
-                server
-                    .getServicesManager()
-                    .load(com.shepherdjerred.thestorm.core.players.Nicknames.class))
-            .flatMap(names -> names.named(name));
-    if (nick.isPresent()) {
-      return nick;
-    }
-    return Optional.ofNullable(server.getOfflinePlayerIfCached(name))
-        .map(OfflinePlayer::getUniqueId);
-  }
-
   private void tellStaff(CommandSender sender, String message) {
     Component line = Feedback.info(message);
     sender.sendMessage(line);
@@ -135,16 +111,5 @@ public final class MuteCommands {
         player.sendMessage(line);
       }
     }
-  }
-
-  private CompletableFuture<Suggestions> suggestOnline(
-      CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-    var typed = builder.getRemainingLowerCase();
-    for (var player : server.getOnlinePlayers()) {
-      if (player.getName().toLowerCase(Locale.ROOT).startsWith(typed)) {
-        builder.suggest(player.getName());
-      }
-    }
-    return builder.buildFuture();
   }
 }
