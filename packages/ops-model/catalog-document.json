@@ -319,19 +319,22 @@
       "id": "antispam",
       "title": "Antispam",
       "kind": "product",
-      "package": "antispam"
+      "package": "antispam",
+      "aliases": []
     },
     {
       "id": "finance",
       "title": "Finance",
       "kind": "product",
-      "package": "finance"
+      "package": "finance",
+      "aliases": []
     },
     {
       "id": "mailbox",
       "title": "Mailbox",
       "kind": "product",
-      "package": "mailbox"
+      "package": "mailbox",
+      "aliases": []
     }
   ],
   "services": [
@@ -3643,8 +3646,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["antispam"],
-        "bugsinkProjects": ["antispam"]
+        "argoApps": [],
+        "bugsinkProjects": ["antispam"],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -3672,14 +3679,21 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["finance"],
-        "bugsinkProjects": ["finance"]
+        "argoApps": ["finance"],
+        "bugsinkProjects": ["finance"],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "finance": "inactive"
-        },
-        "charts": ["finance"]
+        "deploy": [
+          {
+            "name": "prod",
+            "versionKey": "shepherdjerred/finance",
+            "argoApp": "finance"
+          }
+        ]
       }
     },
     {
@@ -3701,8 +3715,12 @@
       ],
       "ops": {
         "kind": "product",
+        "aliases": [],
         "namespaces": ["mailbox"],
-        "bugsinkProjects": ["mailbox"]
+        "argoApps": [],
+        "bugsinkProjects": ["mailbox"],
+        "analyticsSites": [],
+        "grafanaDashboards": []
       },
       "legacy": {
         "rootReleaseExclusions": {
@@ -4245,7 +4263,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/5",
-      "configurationRevisionId": "argocd/prod/47"
+      "configurationRevisionId": "argocd/prod/48"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4705,6 +4723,15 @@
       "automatic": true,
       "recipeRevisionId": "browser/prod/2",
       "configurationRevisionId": "browser/prod/1"
+    },
+    {
+      "id": "finance/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "finance/prod/2",
+      "configurationRevisionId": "finance/prod/1"
     }
   ],
   "edges": [
@@ -5345,6 +5372,41 @@
     },
     {
       "dependent": "feeds/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "finance/prod",
       "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
@@ -6899,6 +6961,7 @@
       "errors": "errors/prod",
       "experiments": "experiments/prod",
       "feeds": "feeds/prod",
+      "finance": "finance/prod",
       "flags": "flags/prod",
       "glitter-boys-launcher": "glitter-boys-launcher/prod",
       "golink": "golink/prod",

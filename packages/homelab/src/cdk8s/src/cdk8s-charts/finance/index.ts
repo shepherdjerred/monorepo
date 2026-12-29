@@ -6,10 +6,17 @@ import {
   FINANCE_ACTIVE,
   createFinanceDeployment,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/finance/index.ts";
-import { createFinanceCollector } from "@shepherdjerred/homelab/cdk8s/src/resources/finance/collector.ts";
+import {
+  FINANCE_COLLECTOR_ACTIVE,
+  createFinanceCollector,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/finance/collector.ts";
 
 /** Prepared service: the chart is published inactive until its gate opens. */
-export function createFinanceChart(app: App, active = FINANCE_ACTIVE) {
+export function createFinanceChart(
+  app: App,
+  active = FINANCE_ACTIVE,
+  collectorActive = FINANCE_COLLECTOR_ACTIVE,
+) {
   const chart = new Chart(app, "finance", {
     namespace: "finance",
     disableResourceNameHashes: true,
@@ -17,6 +24,6 @@ export function createFinanceChart(app: App, active = FINANCE_ACTIVE) {
   if (!active) return closeActivationGate(chart);
   new Namespace(chart, "finance-namespace", { metadata: { name: "finance" } });
   createFinanceDeployment(chart);
-  createFinanceCollector(chart);
+  if (collectorActive) createFinanceCollector(chart);
   return chart;
 }

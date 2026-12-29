@@ -92,6 +92,7 @@ const CONSUMER_NAMESPACES = [
   "orange",
   "browser",
   "charts",
+  "finance",
 ] as const;
 
 /**

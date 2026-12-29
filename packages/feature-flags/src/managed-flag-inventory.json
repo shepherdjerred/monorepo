@@ -4353,8 +4353,16 @@
       "namespace": "finance",
       "source": "code",
       "purpose": "Enable scheduled institution and mailbox enrichment syncs in Finance.",
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "parked",
+          "reason": "Finance is deployed in UI-preview mode with finance-collector gated off until dedicated institution credentials are provisioned.",
+          "enableWhen": "Finances-Automation credentials are provisioned, finance-collector is activated, and a dry-run connector sync is verified."
+        }
+      ],
       "type": "boolean",
-      "default": true,
+      "default": false,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -4365,8 +4373,16 @@
       "namespace": "mailbox",
       "source": "code",
       "purpose": "Enable scheduled IMAP/JMAP inbound mail sync in Mailbox.",
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "no_deployed_consumer",
+          "reason": "Mailbox remains inactive (MAILBOX_ACTIVE = false) while Finance runs in UI-preview mode.",
+          "enableWhen": "Mailbox is activated with Mailbox-Automation credentials and an inbound sync dry-run succeeds."
+        }
+      ],
       "type": "boolean",
-      "default": true,
+      "default": false,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

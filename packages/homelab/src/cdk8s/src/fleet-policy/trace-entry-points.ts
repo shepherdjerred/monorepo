@@ -23,6 +23,7 @@ export const TRACE_ENTRY_POINTS: ReadonlyMap<string, string> = new Map([
   ["delivery-control-plane", "packages/temporal/src/worker.ts"],
   ["errors", "packages/errors/src/index.ts"],
   ["experiments", "packages/experiments/src/index.ts"],
+  ["finance", "packages/finance/src/index.ts"],
   ["flags", "packages/flags/src/index.ts"],
   ["golink src/server/index.ts", "packages/golink/src/server/index.ts"],
   ["llm-gateway", "packages/llm-gateway/src/main.rs"],

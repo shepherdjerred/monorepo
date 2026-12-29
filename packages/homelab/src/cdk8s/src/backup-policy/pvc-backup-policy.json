@@ -759,5 +759,11 @@
     "name": "pgdata-orange-postgresql-0",
     "backup": "enabled",
     "reason": "Orange PostgreSQL database (accounts, encrypted HN sessions, author notes, mute filters, saved items, and chronological front-page rank snapshots)"
+  },
+  {
+    "namespace": "finance",
+    "name": "pgdata-finance-postgresql-0",
+    "backup": "enabled",
+    "reason": "Finance PostgreSQL database (accounts, transactions, net worth history, budgets, and financial planning state)"
   }
 ]
