@@ -470,6 +470,7 @@ describe("root script test inputs", () => {
 
 const HOMELAB_VITEST_ARGS = [
   "scripts/argocd/argocd-delivery.test.ts",
+  "scripts/argocd/operator-run.test.ts",
   "scripts/argocd/argocd-manifest-overrides.test.ts",
   "scripts/argocd/argocd-ignored-differences.test.ts",
   "scripts/scripts-typecheck.test.ts",
@@ -620,8 +621,7 @@ describe("CI reporting manifest", () => {
         args: [...HOMELAB_VITEST_ARGS],
       },
     ]);
-    // The three parallel Temporal workflow groups share the CI tier.
-    // The media retention suite runs only in the extended tier.
+    // Three parallel Temporal workflow groups share CI; media retention is extended-only.
     const temporalRuntimeReason =
       "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.";
     expect(
