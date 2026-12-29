@@ -21,8 +21,8 @@ import {
   resolveRuntimeEntrypoint,
   stageBuildEntries,
   stageCopiedPaths,
-  type DockerfileStage,
 } from "./dockerfile-stage-entrypoints.ts";
+import type { DockerfileStage } from "./dockerfile-commands.ts";
 import {
   owningWorkspace,
   traceReachableWorkspaceImports,

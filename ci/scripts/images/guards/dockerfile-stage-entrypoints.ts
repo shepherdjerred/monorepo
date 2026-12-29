@@ -5,11 +5,11 @@ import {
   type WorkspaceGraph,
 } from "./workspace-import-graph.ts";
 
-export type DockerfileStage = {
-  readonly name: string;
-  readonly base: string;
-  readonly lines: readonly string[];
-};
+import {
+  type DockerfileStage,
+  runCommands,
+  stageCommands,
+} from "./dockerfile-commands.ts";
 
 const WORKSPACE_MANIFESTS_MARKER = "workspace-manifests.ts /workspace /closure";
 const IGNORED_COPY_SOURCES = new Set(["prod-deps", "manifests"]);
@@ -99,17 +99,6 @@ export function parseStageInstallFilters(stage: DockerfileStage): string[] {
 const PRISMA_GENERATE =
   /^(?:\w+=\S+\s+)*(?:bunx\s+(?:--\S+\s+)*)?prisma\s+generate\b/u;
 
-function* runCommands(line: string, workdir: string) {
-  let cwd = workdir;
-  const run = line.slice(4).trim();
-  for (const command of run.split(/\s*&&\s*/u)) {
-    const cd = /^cd\s+(\S+)$/u.exec(command)?.[1];
-    if (cd === undefined)
-      yield { command, dir: nodePath.posix.relative("/app", cwd) };
-    else cwd = nodePath.posix.resolve(cwd, cd);
-  }
-}
-
 /** One RUN can visit several workspaces to generate their clients. */
 export function prismaWorkspaces(line: string, workdir: string): string[] {
   return [...runCommands(line, workdir)]
@@ -158,27 +147,34 @@ function collectCopyLinePaths(line: string, paths: Set<string>): void {
   }
 }
 
+export function stageLineage(
+  stage: DockerfileStage,
+  stagesByName: ReadonlyMap<string, DockerfileStage>,
+  includeBaseStages: boolean,
+): DockerfileStage[] {
+  const lineage = new Map<string, DockerfileStage>();
+  let current = stage;
+  while (!lineage.has(current.name)) {
+    lineage.set(current.name, current);
+    const parent = stagesByName.get(current.base);
+    if (
+      parent === undefined ||
+      (!includeBaseStages && NON_SOURCE_PARENT_STAGES.has(parent.name))
+    )
+      break;
+    current = parent;
+  }
+  return [...lineage.values()].reverse();
+}
+
 export function stageCopiedPaths(
   stage: DockerfileStage,
   stagesByName: ReadonlyMap<string, DockerfileStage>,
   includeBaseStages = false,
 ): string[] {
   const paths = new Set<string>();
-  const visited = new Set<string>();
-  let current = stage;
-  while (!visited.has(current.name)) {
-    visited.add(current.name);
-    for (const line of current.lines) {
-      collectCopyLinePaths(line, paths);
-    }
-    const parent = stagesByName.get(current.base);
-    if (
-      parent === undefined ||
-      (!includeBaseStages && NON_SOURCE_PARENT_STAGES.has(parent.name))
-    ) {
-      break;
-    }
-    current = parent;
+  for (const current of stageLineage(stage, stagesByName, includeBaseStages)) {
+    for (const line of current.lines) collectCopyLinePaths(line, paths);
   }
   return [...paths];
 }
@@ -304,7 +300,7 @@ async function bunBuildCommandEntries(
   return entries;
 }
 
-async function commandBuildEntries(
+export async function commandBuildEntries(
   command: string,
   cwdRel: string,
   graph: WorkspaceGraph,
@@ -341,18 +337,11 @@ async function commandBuildEntries(
 export async function stageBuildEntries(
   stage: DockerfileStage,
   graph: WorkspaceGraph,
-  mode: "all" | "aot" = "all",
 ): Promise<string[]> {
   const entries = new Set<string>();
-  for (const line of stage.lines) {
-    if (!/^RUN\s/i.test(line)) continue;
-    for (const { command, dir } of runCommands(line, "/app")) {
-      if (mode === "aot" && !/\bbun\s+build\b.*\s--aot(?:\s|$)/u.test(command))
-        continue;
-      for (const entry of await commandBuildEntries(command, dir, graph)) {
-        entries.add(entry);
-      }
-    }
+  for (const { command, dir } of stageCommands([stage])) {
+    for (const entry of await commandBuildEntries(command, dir, graph))
+      entries.add(entry);
   }
   return [...entries];
 }

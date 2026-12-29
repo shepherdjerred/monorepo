@@ -1,29 +1,76 @@
 import path from "node:path";
+import { isRecord } from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import { aotTypeImports } from "../../../../scripts/checks/ci/aot-type-imports.ts";
 import {
-  stageBuildEntries,
+  commandBuildEntries,
+  stageLineage,
   stageCopiedPaths,
-  type DockerfileStage,
 } from "./dockerfile-stage-entrypoints.ts";
+import { type DockerfileStage, stageCommands } from "./dockerfile-commands.ts";
 import {
+  workspaceExport,
+  owningWorkspace,
   resolveWorkspaceSpecifier,
   traceReachableWorkspaceImports,
   type WorkspaceGraph,
 } from "./workspace-import-graph.ts";
 
+// Runtime resolution prefers "bun". TypeScript may need a separate artifact,
+// which is excluded by .dockerignore even on a developer machine with dist/.
+function generatedDeclaration(specifier: string, graph: WorkspaceGraph) {
+  const match = workspaceExport(specifier, graph);
+  if (match === undefined) return;
+  const { workspace, subpath } = match;
+  const table = workspace.exportsField;
+  if (!isRecord(table)) return;
+  const target = table[subpath];
+  if (!isRecord(target)) return;
+  const types = target["types"];
+  if (typeof types !== "string" || !/^\.\/dist\/.+\.d\.[cm]?ts$/u.test(types))
+    return;
+  return {
+    dir: workspace.dir,
+    file: path.posix.join(workspace.dir, types),
+  };
+}
+
+function* missingDeclarations(
+  imports: readonly string[],
+  graph: WorkspaceGraph,
+  built: ReadonlySet<string>,
+  from: string,
+) {
+  for (const spec of imports) {
+    if (spec.startsWith(".") || spec.startsWith("#")) continue;
+    const target = generatedDeclaration(spec, graph);
+    if (target !== undefined && !built.has(target.dir)) {
+      yield `build ${target.dir} before Bun AOT for ${target.file}, imported by ${from} via "${spec}"`;
+    }
+  }
+}
+
 async function missingTypes(
   entries: readonly string[],
   graph: WorkspaceGraph,
   copied: readonly string[],
+  built: ReadonlySet<string>,
 ): Promise<string[]> {
   // An isolated scan records precisely the runtime sources of this command.
   // Type targets need to exist, but their own imports do not extend that walk.
   const importCache = new Map<string, readonly string[]>();
   await traceReachableWorkspaceImports(entries, { ...graph, importCache });
-  const missing = new Set<string>();
+  const missing: string[] = [];
+  const apps = new Set(entries.map((entry) => owningWorkspace(entry, graph)));
   for (const [file, runtime] of importCache) {
     if (!/\.[cm]?tsx?$/u.test(file)) continue;
     const specs = aotTypeImports(file, await Bun.file(file).text(), runtime);
+    const from = path.relative(graph.repoRoot, file).replaceAll("\\", "/");
+    // Only the app's own files need the declarations of direct imports.
+    if (apps.has(owningWorkspace(file, graph))) {
+      missing.push(
+        ...missingDeclarations([...runtime, ...specs], graph, built, from),
+      );
+    }
     for (const spec of specs) {
       const resolved = await resolveWorkspaceSpecifier(spec, graph);
       if (resolved?.absPath === undefined) continue;
@@ -36,13 +83,28 @@ async function missingTypes(
         )
       )
         continue;
-      const from = path.relative(graph.repoRoot, file).replaceAll("\\", "/");
-      missing.add(
+      missing.push(
         `missing COPY for ${target} before Bun AOT, imported by ${from} via "${spec}"`,
       );
     }
   }
-  return [...missing];
+  return [...new Set(missing)];
+}
+
+function* aotCommands(
+  stage: DockerfileStage,
+  stages: ReadonlyMap<string, DockerfileStage>,
+) {
+  if (!stage.lines.some((line) => line.includes("--aot"))) return;
+  const built = new Set<string>();
+  for (const { owner, index, dir, command } of stageCommands(
+    stageLineage(stage, stages, true),
+  )) {
+    if (/^bun(?:\s+--no-install)?\s+run\s+build$/u.test(command))
+      built.add(dir);
+    if (owner === stage && /\bbun\s+build\b.*\s--aot(?:\s|$)/u.test(command))
+      yield { index, command, dir, built };
+  }
 }
 
 export async function checkAotCopies(
@@ -52,17 +114,12 @@ export async function checkAotCopies(
   graph: WorkspaceGraph,
 ): Promise<string[]> {
   const violations: string[] = [];
-  for (const [index, line] of stage.lines.entries()) {
-    if (!line.includes("--aot")) continue;
-    const entries = await stageBuildEntries(
-      { ...stage, lines: [line] },
-      graph,
-      "aot",
-    );
+  for (const { index, command, dir, built } of aotCommands(stage, stages)) {
+    const entries = await commandBuildEntries(command, dir, graph);
     if (entries.length === 0) continue;
     const before = { ...stage, lines: stage.lines.slice(0, index) };
     const copied = stageCopiedPaths(before, stages, true);
-    for (const message of await missingTypes(entries, graph, copied)) {
+    for (const message of await missingTypes(entries, graph, copied, built)) {
       violations.push(`${dockerfile} [stage ${stage.name}]: ${message}`);
     }
   }

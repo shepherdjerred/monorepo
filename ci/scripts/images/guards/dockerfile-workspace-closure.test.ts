@@ -209,6 +209,69 @@ async function writeWorkspaces(root: string) {
 }
 
 describe("static Dockerfile workspace-copy guard (synthetic fixtures)", () => {
+  test("AOT needs a direct import's declarations built before compilation", async () => {
+    const root = await mkdtemp(nodePath.join(tmpdir(), "aot-exports-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const put = await writeWorkspaces(root);
+    await put(
+      "packages/lib/package.json",
+      JSON.stringify({
+        name: "@demo/lib",
+        scripts: { build: "tsc -p tsconfig.build.json" },
+        exports: {
+          ".": {
+            bun: "./src/index.ts",
+            types: "./dist/index.d.ts",
+            default: "./dist/index.js",
+          },
+        },
+      }),
+    );
+    const dependency =
+      'import { greeting } from "@demo/lib"; console.log(greeting);';
+    await put("packages/svc/src/index.ts", 'import "./worker.ts";');
+    await put("packages/svc/src/worker.ts", dependency);
+    await put("packages/svc/src/other.ts", 'import "@demo/dev-only";');
+    await put("packages/dev-only/src/index.ts", dependency);
+    const graph = await loadWorkspaceGraph(root);
+    const check = async (...lines: string[]) => {
+      const report = await checkDockerfileWorkspaceCopies({
+        graph,
+        dockerfilePath: "packages/svc/Dockerfile",
+        dockerfileText: [
+          "FROM oven/bun AS base",
+          "WORKDIR /app",
+          "FROM base AS manifests",
+          "RUN bun workspace-manifests.ts /workspace /closure @demo/svc",
+          "FROM base AS deps",
+          "RUN bun install --filter @demo/svc",
+          "FROM deps AS sources",
+          "COPY --parents packages/svc packages/lib packages/dev-only ./",
+          ...lines,
+        ].join("\n"),
+      });
+      return report.violations;
+    };
+    const build = "cd packages/lib && bun run build";
+    const compile = "bun build --compile --aot packages/svc/src/index.ts";
+    const run = `RUN ${compile}`;
+    const child = "FROM sources AS build";
+    const missing = expect.stringContaining("packages/lib/dist/index.d.ts");
+    expect(await check(run)).toContainEqual(missing);
+    expect(await check(run, `RUN ${build}`)).toContainEqual(missing);
+    expect(await check(`${run} && ${build}`)).toContainEqual(missing);
+    expect(await check(`RUN ${build}`, child, run)).toEqual([]);
+    expect(
+      await check("FROM sources AS sibling", `RUN ${build}`, child, run),
+    ).toContainEqual(missing);
+    expect(await check(`RUN ${build} && cd /app && ${compile}`)).toEqual([]);
+    expect(
+      await check(`RUN (${build}) && (cd packages/svc && bun run build)`, run),
+    ).toEqual([]);
+    expect(await check(run.replace(" --aot", ""))).toEqual([]);
+    expect(await check(run.replace("index.ts", "other.ts"))).toEqual([]);
+  });
+
   test.each(["type { Id }", "{ type Id }"])(
     "AOT needs %s at the compile step, without tracing types recursively",
     async (binding) => {

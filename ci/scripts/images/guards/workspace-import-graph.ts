@@ -277,39 +277,35 @@ async function resolveWorkspaceTarget(
   return undefined;
 }
 
-export async function resolveWorkspaceSpecifier(
-  specifier: string,
-  graph: WorkspaceGraph,
-): Promise<
-  | { readonly workspace: WorkspaceNode; readonly absPath: string | undefined }
-  | undefined
-> {
+export function workspaceExport(specifier: string, graph: WorkspaceGraph) {
   const pkgName = graph.sortedNames.find(
     (name) => specifier === name || specifier.startsWith(`${name}/`),
   );
-  if (pkgName === undefined) return undefined;
+  if (pkgName === undefined) return;
   const workspace = graph.byName.get(pkgName);
-  if (workspace === undefined) return undefined;
-  const subpath =
-    specifier === pkgName ? "." : `./${specifier.slice(pkgName.length + 1)}`;
-  const exportTarget = resolveExportPath(workspace, subpath);
-  if (exportTarget !== undefined) {
-    return {
+  if (workspace === undefined) return;
+  return { workspace, subpath: `.${specifier.slice(pkgName.length)}` };
+}
+
+export async function resolveWorkspaceSpecifier(
+  specifier: string,
+  graph: WorkspaceGraph,
+) {
+  const match = workspaceExport(specifier, graph);
+  if (match === undefined) return;
+  const { workspace, subpath } = match;
+  const declared = resolveExportPath(workspace, subpath);
+  const entry =
+    declared ??
+    (subpath === "." ? (workspace.mainField ?? "src/index.ts") : subpath);
+  let absPath = await resolveWorkspaceTarget(workspace, entry, graph);
+  if (declared === undefined && subpath !== "." && absPath === undefined) {
+    absPath = await resolveWorkspaceTarget(
       workspace,
-      absPath: await resolveWorkspaceTarget(workspace, exportTarget, graph),
-    };
+      `src/${subpath.slice(2)}`,
+      graph,
+    );
   }
-  const fallback =
-    subpath === "." ? (workspace.mainField ?? "src/index.ts") : subpath;
-  const absPath =
-    (await resolveWorkspaceTarget(workspace, fallback, graph)) ??
-    (subpath === "."
-      ? undefined
-      : await resolveWorkspaceTarget(
-          workspace,
-          `src/${subpath.slice(2)}`,
-          graph,
-        ));
   return { workspace, absPath };
 }
 

@@ -183,6 +183,11 @@ For `bun build --aot`, copy the source of each directly imported workspace
 type before the build command. Bun resolves those imports in the files it
 compiles, even when the runtime bundle drops them. The check stops at the
 type definition unless runtime code also imports it.
+If an app imports a workspace whose `types` export points into `dist/`,
+build that workspace first with `cd packages/<name> && bun run build` in
+the same stage or a parent. For example, Orange builds `llm-models`
+before compiling its server. Copying the sources alone leaves out the
+declarations because the build context excludes `dist/`.
 Submission and `train-gates` run the same check so the train can test which
 member introduced the missing copy.
 
