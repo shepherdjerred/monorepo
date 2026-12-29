@@ -229,8 +229,12 @@ async function trainAdmission(
           -- Only before the first poll. The yield itself advances the revision.
           AND (SELECT event FROM merge_train_events
                WHERE train_id = active.id AND revision = (active.snapshot->>'revision')::int) = 'assembled'
-          AND (SELECT count(*) FROM merge_train_members
-               WHERE train_id = active.id AND status = 'included') >= 4
+          -- Count surviving PRs, but never let a single atomic stack share.
+          AND EXISTS (
+            SELECT 1 FROM jsonb_array_elements(active.snapshot->'members') member
+            WHERE member->>'status' = 'included'
+            HAVING count(*) >= 2 AND sum(jsonb_array_length(member->'members')) >= 4
+          )
           AND NOT EXISTS (SELECT 1 FROM merge_batches WHERE incident IS NOT NULL
                           AND state IN ('queued', 'checking', 'ready', 'dispatching', 'reconciling', 'unknown'))
       ) AS assembled_id
