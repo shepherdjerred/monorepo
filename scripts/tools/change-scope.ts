@@ -1,7 +1,6 @@
 /**
- * What a change touches, for diff-scoped ratchets: the files that differ
- * between the working tree and its merge base, and the ratchet's baseline as
- * committed at that base.
+ * Resolve a change base, list the files that changed and read their prior
+ * contents. Each caller owns the interpretation of those files.
  *
  * The base is Woodpecker's `CI_CHANGED_BASE` (a PR's merge base with its
  * target branch, or on main the last verified commit), else `origin/main` --
@@ -12,11 +11,6 @@
  */
 
 import { run, runAllowExit } from "../lib/run.ts";
-import {
-  parseBaseline,
-  type Baseline,
-  type ChangeScope,
-} from "./value-ratchet.ts";
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -109,43 +103,4 @@ export async function textAt(
   return listed.trim() === ""
     ? undefined
     : gitOutput(repoRoot, ["show", `${commit}:${file}`]);
-}
-
-/** The baseline committed at `base`, or undefined when `base` predates it. */
-async function baselineAt(
-  repoRoot: string,
-  base: string,
-  baselineFile: string,
-): Promise<Baseline | undefined> {
-  const text = await textAt(repoRoot, base, baselineFile);
-  return text === undefined ? undefined : parseBaseline(JSON.parse(text));
-}
-
-type ChangeScopeOptions = {
-  /** Ratchet name, for error messages. */
-  name: string;
-  repoRoot: string;
-  env: Environment;
-  /** Baseline path relative to `repoRoot`. */
-  baselineFile: string;
-};
-
-/** What the working tree changes relative to its merge base. */
-export async function resolveChangeScope(
-  options: ChangeScopeOptions,
-): Promise<ChangeScope> {
-  const base = await resolveChangeBase(
-    options.name,
-    options.repoRoot,
-    options.env,
-  );
-  return {
-    base,
-    groups: await changedFiles(options.repoRoot, base),
-    baseBaseline: await baselineAt(
-      options.repoRoot,
-      base,
-      options.baselineFile,
-    ),
-  };
 }

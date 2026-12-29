@@ -11,7 +11,7 @@
 
 import { resolveChangeBase } from "../../tools/change-scope.ts";
 import { loadSelection } from "./selection.ts";
-import { REPOSITORY } from "./turbo-cli.ts";
+import { dryRun, REPOSITORY } from "./turbo-cli.ts";
 import {
   findUndeclaredReads,
   KNOWN_READS_FILE,
@@ -21,12 +21,10 @@ import {
 } from "./undeclared-readers.ts";
 
 /** The list at the change base; undefined where it does not exist yet. */
-async function knownAtBase(root: string): Promise<KnownRead[] | undefined> {
-  const base = await resolveChangeBase(
-    "check-undeclared-readers",
-    root,
-    Bun.env,
-  );
+async function knownAtBase(
+  root: string,
+  base: string,
+): Promise<KnownRead[] | undefined> {
   const result = await Bun.$`git show ${`${base}:${KNOWN_READS_FILE}`}`
     .cwd(root)
     .quiet()
@@ -42,16 +40,49 @@ async function knownAtBase(root: string): Promise<KnownRead[] | undefined> {
 
 if (import.meta.main) {
   const root = REPOSITORY;
-  const model = loadSelection();
+  const base = await resolveChangeBase(
+    "check-undeclared-readers",
+    root,
+    Bun.env,
+  );
+  const dry = dryRun(["--filter=!//"]);
+  const model = loadSelection(dry);
   const reads = findUndeclaredReads(model);
   const known = parseKnownReads(
     await Bun.file(`${root}/${KNOWN_READS_FILE}`).text(),
   );
-  const errors = undeclaredReadErrors(reads, known, await knownAtBase(root));
+  const errors = undeclaredReadErrors(
+    reads,
+    known,
+    await knownAtBase(root, base),
+  );
+  if (process.argv.includes("--check-test-inputs")) {
+    const { newTestReads } = await import("./direct-test-reads.ts");
+    const changed =
+      await Bun.$`git diff --name-only -z --no-renames ${base} HEAD --`
+        .cwd(root)
+        .quiet()
+        .text();
+    const added = await newTestReads(
+      changed.split("\0"),
+      () => model.workspaces.map((w) => w.directory),
+      { tree: root, base, head: "HEAD" },
+    );
+    if (added.size > 0) {
+      const { directTestErrors } = await import("./unhashed-reads.ts");
+      const { loadSources, withInventory } = await import("./repository.ts");
+      errors.push(
+        ...directTestErrors(
+          withInventory(await loadSources(Bun.env, new Set(added.keys())), dry),
+          added,
+        ),
+      );
+    }
+  }
   for (const error of errors) console.error(error);
   if (errors.length > 0) {
     console.error(
-      `\ncheck-undeclared-readers: FAIL (${String(errors.length)}). To fix a read, do one of: stop hashing the file (move the rule to a root check, which every run includes); declare the workspace that owns it as a dependency (a file outside every workspace has none); or list the reader in UNDECLARED_READERS in scripts/ci/undeclared-readers.ts.`,
+      `\ncheck-undeclared-readers: FAIL (${String(errors.length)}). For an unhashed test read, add the missing task input shown above. For an undeclared reader, stop hashing the file (move the rule to a root check, which every run includes); declare the workspace that owns it as a dependency (a file outside every workspace has none); or list the reader in UNDECLARED_READERS in scripts/ci/undeclared-readers.ts.`,
     );
     process.exit(1);
   }

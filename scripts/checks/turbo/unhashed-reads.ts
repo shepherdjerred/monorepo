@@ -20,6 +20,7 @@
  */
 
 import {
+  buildImportGraph,
   CATALOG,
   FLAG_USAGE,
   type ImportGraph,
@@ -306,4 +307,49 @@ function rawUnhashedReads(
       left.taskId.localeCompare(right.taskId) ||
       left.file.localeCompare(right.file),
   );
+}
+
+/** Only use direct runtime edges from edited tests. A cold workspace import
+ * can resolve differently once its build has run. Keep the real exemptions,
+ * dependency hashes and group membership, excluding local-only test tasks. */
+export function directTestErrors(
+  model: RepositoryModel,
+  added: ReadonlyMap<string, ReadonlySet<string>>,
+): string[] {
+  const graph = buildImportGraph(model);
+  const mentions = new Map<string, string[]>();
+  const mentioned = new Set(graph.mentioned);
+  const ids = new Set<string>();
+  const byId = new Map(model.tasks.map((task) => [task.taskId, task]));
+  for (const [source, files] of added) {
+    const targets = (graph.mentions.get(source) ?? []).filter((file) =>
+      files.has(file),
+    );
+    if (targets.length === 0) continue;
+    mentions.set(source, targets);
+    // Path reads need a hash even without an edge to the target's build.
+    for (const target of targets) mentioned.add(target);
+    const owner = ownerOf(model.workspaces, source);
+    for (const id of dependencyClosure(byId, owner + "#test:ci")) {
+      if (id === owner + "#test:ci" || id.startsWith(owner + "#test:ci:"))
+        ids.add(id);
+    }
+  }
+  const { findings } = findUnhashedReads(model, {
+    ...graph,
+    imports: new Map(),
+    mentions,
+    mentioned,
+  });
+  return findings
+    .filter((f) => ids.has(f.taskId) && f.chain.length === 2)
+    .map(
+      (f) =>
+        f.taskId +
+        " reads " +
+        f.file +
+        " without hashing it via " +
+        f.chain.join(" -> ") +
+        ". Run bun run check-unhashed-reads and add the input to the owning task.",
+    );
 }

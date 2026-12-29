@@ -47,7 +47,8 @@ import {
 function fixFor(taskId: string): string {
   const fix = fileLintFix(taskId) ?? contractFix(taskId);
   if (fix !== undefined) return fix;
-  if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
+  if (taskId === READER_CHECK)
+    return "bun run check-undeclared-readers --check-test-inputs";
   const target = fileTarget(taskId);
   if (target !== undefined)
     return `bunx --no-install knip ${fileArgs([target.directory]).join(" ")} (check ${target.file})`;
@@ -212,8 +213,10 @@ async function changedTasks(
       tasks.push("knip:" + JSON.stringify(directories));
   }
   if (
-    await needsReaderCheck(files, () =>
-      workspaces.map(({ directory }) => directory),
+    await needsReaderCheck(
+      files,
+      () => workspaces.map(({ directory }) => directory),
+      { tree, base, head: "HEAD" },
     )
   ) {
     tasks.push(READER_CHECK);

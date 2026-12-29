@@ -158,7 +158,10 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
       : undefined;
   const gates = [...TRAIN_GATES.keys(), ...contractTestsFor(files, roots)];
   gates.push(...fileLintTasks(files));
-  if (await needsReaderCheck(files, workspaces)) gates.push(READER_CHECK);
+  if (
+    await needsReaderCheck(files, workspaces, { tree: root, base, head: train })
+  )
+    gates.push(READER_CHECK);
   const whole = await options.runGates(train, { base, gates, branch });
   if (whole.failed.length === 0) {
     log(`train-gates: ${String(gates.length)} passed`);
@@ -213,7 +216,7 @@ export async function judgeTrain(options: TrainGatesOptions): Promise<number> {
     error: gateError(gate, output),
     fix:
       gate === READER_CHECK
-        ? "bun run check-undeclared-readers, then remove stale entries from scripts/checks/turbo/known-undeclared-reads.json or declare missing dependencies"
+        ? "bun run check-undeclared-readers --check-test-inputs, then hash missing test inputs, remove stale entries from scripts/checks/turbo/known-undeclared-reads.json or declare missing dependencies"
         : (fileLintFix(gate) ??
           contractFix(gate) ??
           TRAIN_GATES.get(gate) ??

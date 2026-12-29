@@ -22,8 +22,7 @@ import {
   trackedFiles,
   type Diagnostic,
 } from "./cap-ratchet.ts";
-import { resolveChangeScope } from "./change-scope.ts";
-import { runRatchet } from "./ratchet-run.ts";
+import { resolveChangeScope, runRatchet } from "./ratchet-run.ts";
 import {
   compareToBaseline,
   parseBaseline,

@@ -8,7 +8,6 @@ import { z } from "zod";
 import { undeclaredReaderFilters } from "../../ci/undeclared-readers.ts";
 import { rootScriptsInputsChanged } from "../../verify.ts";
 import {
-  dryRun,
   fromDirectory,
   output,
   packageTasks,
@@ -95,8 +94,7 @@ export function loadPackageGraph(): Pick<
  * What `check-undeclared-readers` needs: the package graph, and every task's
  * declared inputs with the files they match.
  */
-export function loadSelection(): SelectionModel {
-  const dry = dryRun(["--filter=!//"]);
+export function loadSelection(dry: TurboRun): SelectionModel {
   return {
     ...loadPackageGraph(),
     tasks: packageTasks(dry).map((task) => ({
