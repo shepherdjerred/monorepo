@@ -22,7 +22,7 @@ import {
   unknownFilters,
 } from "./catalog-filter.ts";
 import { kindPanels, overviewFigures } from "./overview-model.ts";
-import { PipelineSearchSchema, mergePipelineSearch } from "./search-schemas.ts";
+import { PipelineSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
 function OverviewPage() {
@@ -80,8 +80,8 @@ function OverviewContent({ data }: { data: HubGrid }) {
         />
         <div className="overview-filter">
           <SearchStatusFilterBar
-            searchValue={search.q ?? ""}
-            statusValue={search.status ?? ""}
+            search={search}
+            navigate={navigate}
             searchLabel="Filter services"
             searchPlaceholder="Filter services… (/)"
             statusLabelText="Newest deployment"
@@ -92,15 +92,6 @@ function OverviewContent({ data }: { data: HubGrid }) {
             total={total}
             noun={{ one: "service", other: "services" }}
             showCount={problems.length === 0}
-            onUpdate={(patch) => {
-              void navigate({
-                search: mergePipelineSearch(search, patch),
-                replace: true,
-              });
-            }}
-            onClear={() => {
-              void navigate({ search: {}, replace: true });
-            }}
           />
         </div>
         {problems.length > 0 ? (

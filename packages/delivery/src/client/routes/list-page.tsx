@@ -11,6 +11,7 @@ import {
   type PickerOption,
 } from "@shepherdjerred/console-ui";
 import type { CatalogService } from "./catalog-filter.ts";
+import { mergePipelineSearch, type PipelineSearch } from "./search-schemas.ts";
 
 /** DOM id placed on the active page's primary filter input or picker so `/` focuses it. */
 export const FILTER_SEARCH_ID = "delivery-filter-search";
@@ -94,8 +95,8 @@ export function FilterCombobox({
 
 /** Shared instant `FilterBar` with `/` search + status select + count + clear. */
 export function SearchStatusFilterBar({
-  searchValue,
-  statusValue,
+  search,
+  navigate,
   searchLabel,
   searchPlaceholder,
   statusLabelText,
@@ -104,11 +105,9 @@ export function SearchStatusFilterBar({
   total,
   noun,
   showCount,
-  onUpdate,
-  onClear,
 }: {
-  searchValue: string;
-  statusValue: string;
+  search: PipelineSearch;
+  navigate: (options: { search: PipelineSearch; replace: true }) => unknown;
   searchLabel: string;
   searchPlaceholder: string;
   statusLabelText: string;
@@ -117,16 +116,22 @@ export function SearchStatusFilterBar({
   total: number;
   noun: CountNoun;
   showCount: boolean;
-  onUpdate: (patch: { q?: string; status?: string }) => void;
-  onClear: () => void;
 }) {
+  const searchValue = search.q ?? "";
+  const statusValue = search.status ?? "";
+  const update = (patch: { q?: string; status?: string }) => {
+    void navigate({
+      search: mergePipelineSearch(search, patch),
+      replace: true,
+    });
+  };
   return (
     <FilterBar
       search={{
         id: FILTER_SEARCH_ID,
         value: searchValue,
         onChange: (q) => {
-          onUpdate({ q });
+          update({ q });
         },
         label: searchLabel,
         placeholder: searchPlaceholder,
@@ -137,7 +142,7 @@ export function SearchStatusFilterBar({
           name="status"
           value={statusValue}
           onChange={(event) => {
-            onUpdate({ status: event.currentTarget.value });
+            update({ status: event.currentTarget.value });
           }}
         >
           <option value="">Any status</option>
@@ -153,7 +158,9 @@ export function SearchStatusFilterBar({
         search: searchValue,
         filters: [{ value: statusValue, defaultValue: "" }],
       })}
-      onClear={onClear}
+      onClear={() => {
+        void navigate({ search: {}, replace: true });
+      }}
     />
   );
 }

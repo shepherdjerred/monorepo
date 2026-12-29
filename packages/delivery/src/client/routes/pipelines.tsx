@@ -29,7 +29,7 @@ import {
   unknownFilters,
 } from "./catalog-filter.ts";
 import { FilterProblems, SearchStatusFilterBar } from "./list-page.tsx";
-import { PipelineSearchSchema, mergePipelineSearch } from "./search-schemas.ts";
+import { PipelineSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
 /**
@@ -222,8 +222,8 @@ function PipelinesContent({ data }: { data: HubOverview }) {
           }`}
         >
           <SearchStatusFilterBar
-            searchValue={search.q ?? ""}
-            statusValue={search.status ?? ""}
+            search={search}
+            navigate={navigate}
             searchLabel="Filter pipelines"
             searchPlaceholder="Filter pipelines… (/)"
             statusLabelText="Stage status"
@@ -235,15 +235,6 @@ function PipelinesContent({ data }: { data: HubOverview }) {
             total={data.services.length}
             noun={{ one: "pipeline", other: "pipelines" }}
             showCount={problems.length === 0}
-            onUpdate={(patch) => {
-              void navigate({
-                search: mergePipelineSearch(search, patch),
-                replace: true,
-              });
-            }}
-            onClear={() => {
-              void navigate({ search: {}, replace: true });
-            }}
           />
           {problems.length > 0 ? (
             <FilterProblems problems={problems} clearTo="/pipelines" />
