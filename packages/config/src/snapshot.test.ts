@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { defineConfig } from "@shepherdjerred/config/index.ts";
 import { createConfigSnapshot } from "@shepherdjerred/config/snapshot.ts";
@@ -114,13 +114,22 @@ describe("config snapshot", () => {
   });
 
   test("start is idempotent and stop clears the timer", () => {
-    const resolver = defineConfig({ definition: DEFINITION, sources: {} });
-    const snapshot = track(
-      createConfigSnapshot({ resolver, seed: { allowlist: [] } }),
-    );
-    snapshot.start(60_000);
-    snapshot.start(60_000);
-    snapshot.stop();
-    snapshot.stop();
+    const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
+    const clearIntervalSpy = vi.spyOn(globalThis, "clearInterval");
+    try {
+      const resolver = defineConfig({ definition: DEFINITION, sources: {} });
+      const snapshot = track(
+        createConfigSnapshot({ resolver, seed: { allowlist: [] } }),
+      );
+      snapshot.start(60_000);
+      snapshot.start(60_000);
+      expect(setIntervalSpy).toHaveBeenCalledTimes(1);
+      snapshot.stop();
+      snapshot.stop();
+      expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      setIntervalSpy.mockRestore();
+      clearIntervalSpy.mockRestore();
+    }
   });
 });

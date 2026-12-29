@@ -52,7 +52,9 @@ describe("workerDeploymentCanaryWorkflow", () => {
     const environment = await TestWorkflowEnvironment.createTimeSkipping();
     const worker = await createCanaryWorker(environment);
     try {
-      await worker.runUntil(executeCanary(environment));
+      await expect(
+        worker.runUntil(executeCanary(environment)),
+      ).resolves.toBeUndefined();
     } finally {
       await environment.teardown();
     }

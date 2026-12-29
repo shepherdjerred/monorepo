@@ -314,7 +314,8 @@ describe.skipIf(process.platform === "win32")("kernel lock (POSIX)", () => {
     await utimes(lockFile, legacyMtime, legacyMtime);
 
     const release = await acquireKernelLock(lockFile);
-    await release();
+    expect(await Bun.file(lockFile).exists()).toBe(true);
+    await expect(release()).resolves.toBeUndefined();
   });
 
   test("a second acquirer waits until the holder releases", async () => {

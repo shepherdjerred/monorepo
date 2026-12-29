@@ -718,6 +718,8 @@ describe("SessionManager channel moves", () => {
         !(await Bun.file(oldFile).exists()) &&
         !(await Bun.file(newFile).exists()),
     );
+    expect(await Bun.file(oldFile).exists()).toBe(false);
+    expect(await Bun.file(newFile).exists()).toBe(false);
 
     await manager.destroyAll();
   });

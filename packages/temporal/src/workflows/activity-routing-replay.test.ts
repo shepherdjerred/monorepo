@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Worker } from "@temporalio/worker";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 describe("central Activity routing replay compatibility", () => {
@@ -45,14 +45,16 @@ describe("central Activity routing replay compatibility", () => {
       .getHandle(workflowId)
       .fetchHistory();
 
-    await Worker.runReplayHistory(
-      {
-        workflowBundle: await workflowBundleFor(
-          new URL("replay-fixtures/activity-queue-after.ts", import.meta.url)
-            .pathname,
-        ),
-      },
-      history,
-    );
+    await expect(
+      Worker.runReplayHistory(
+        {
+          workflowBundle: await workflowBundleFor(
+            new URL("replay-fixtures/activity-queue-after.ts", import.meta.url)
+              .pathname,
+          ),
+        },
+        history,
+      ),
+    ).resolves.toBeUndefined();
   }, 60_000);
 });

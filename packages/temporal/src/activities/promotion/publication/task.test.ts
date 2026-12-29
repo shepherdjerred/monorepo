@@ -414,10 +414,16 @@ describe("preview evidence provenance", () => {
         snapshot: { nodes: [{ name: 'Owner says "Ready"\nToday' }] },
       }),
     });
-    await test.journal.finish({
-      ...result,
-      evidence: [{ url: test.target.url, quote: 'Owner says "Ready"\nToday' }],
-    });
+    await expect(
+      test.journal.finish({
+        ...result,
+        evidence: [
+          { url: test.target.url, quote: 'Owner says "Ready"\nToday' },
+        ],
+      }),
+    ).resolves.toBeUndefined();
+    const state = await test.state();
+    expect(state.attempts).toEqual([]);
   });
   it("constrains the provider's preview schema to results without effects", () => {
     expect(PromotionPreviewResultSchema.safeParse(result).success).toBe(true);

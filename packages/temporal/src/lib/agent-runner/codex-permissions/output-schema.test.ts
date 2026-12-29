@@ -28,7 +28,7 @@ async function schema() {
 const prepare = (args: string[]) => prepareCodexOutputSchema(args, 1001, root);
 
 test("does nothing when the SDK has no structured output schema", async () => {
-  await prepare(["exec", "--json"]);
+  await expect(prepare(["exec", "--json"])).resolves.toBeUndefined();
 });
 test("rejects paths outside the SDK-owned temporary directory", async () => {
   const { file } = await schema();

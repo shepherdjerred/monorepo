@@ -190,7 +190,7 @@ async function assertConcurrentUpdateIsPreserved(
   }
 }
 
-async function publishOperatorChangeAndExpectRefusal({
+async function assertOperatorChangeRefused({
   repoDir,
   branch,
   bot,
@@ -363,7 +363,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
       "human adjudication",
     );
     // The bot re-fetches and regenerates, as the next scheduled run would.
-    await publishOperatorChangeAndExpectRefusal({
+    await assertOperatorChangeRefused({
       repoDir,
       branch: BRANCH,
       bot: BOT,
@@ -387,7 +387,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
       "human adjudication",
     );
     await commitAs(operatorClone, BOT, "catalog.json", "later bot commit");
-    await publishOperatorChangeAndExpectRefusal({
+    await assertOperatorChangeRefused({
       repoDir,
       branch: BRANCH,
       bot: BOT,
@@ -442,7 +442,7 @@ describe("assertRemoteBranchIsOurs (real remote)", () => {
       { cwd: operatorClone },
     );
     expect(author).toBe(BOT);
-    await publishOperatorChangeAndExpectRefusal({
+    await assertOperatorChangeRefused({
       repoDir,
       branch: BRANCH,
       bot: BOT,

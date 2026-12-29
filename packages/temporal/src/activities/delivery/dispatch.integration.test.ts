@@ -162,7 +162,7 @@ function resetDescribe() {
  * D8: a handed-off self-hosted deployment gets its one successor instead of
  * an orphan repair, and once the successor owns it the monitor watches it.
  */
-async function successorDispatchCase(input: Fixture) {
+async function assertSuccessorDispatchCase(input: Fixture) {
   const { store, database } = input;
   const { handed, outgoing, serviceId, successor } = await handedOffDeployment(
     input,
@@ -233,7 +233,7 @@ async function successorDispatchCase(input: Fixture) {
  * the applied self-hosted change unverified. The deployment ends
  * recovery-required, keeping its target locks and its environment.
  */
-async function closedSuccessorCase(input: Fixture, claimed: boolean) {
+async function assertClosedSuccessorCase(input: Fixture, claimed: boolean) {
   const { store, database } = input;
   const { handed, serviceId, successor } = await handedOffDeployment(
     input,
@@ -422,7 +422,7 @@ describe("Delivery outbox dispatch over real PostgreSQL and HTTP", () => {
   }, 60_000);
   it("starts the one successor of a handed-off self-hosted deployment instead of orphaning it (D8)", async () => {
     writesEnabled = false;
-    await successorDispatchCase({
+    await assertSuccessorDispatchCase({
       store,
       database: cluster.database,
       environmentId,
@@ -432,14 +432,14 @@ describe("Delivery outbox dispatch over real PostgreSQL and HTTP", () => {
   // Before the worker recovery case, whose quarantine holds the dispatch barrier.
   it("a successor that closes before claiming its handoff leaves the deployment recovery-required with ownership held (D8)", async () => {
     writesEnabled = false;
-    await closedSuccessorCase(
+    await assertClosedSuccessorCase(
       { store, database: cluster.database, environmentId, versionId },
       false,
     );
   }, 60_000);
   it("a successor that claims and closes before acceptance never releases ownership (D8)", async () => {
     writesEnabled = false;
-    await closedSuccessorCase(
+    await assertClosedSuccessorCase(
       { store, database: cluster.database, environmentId, versionId },
       true,
     );

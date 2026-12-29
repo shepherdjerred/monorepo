@@ -31,17 +31,22 @@ describe("ReactionOperationQueue", () => {
     const queue = new ReactionOperationQueue();
     const finishFirst = Promise.withResolvers<undefined>();
     const secondFinished = Promise.withResolvers<undefined>();
+    const events: string[] = [];
 
     const first = queue.run("first-message", async () => {
       await finishFirst.promise;
+      events.push("first-finished");
     });
     const second = queue.run("second-message", async () => {
+      events.push("second-finished");
       secondFinished.resolve(undefined);
     });
 
     await secondFinished.promise;
+    expect(events).toEqual(["second-finished"]);
     finishFirst.resolve(undefined);
     await Promise.all([first, second]);
+    expect(events).toEqual(["second-finished", "first-finished"]);
   });
 
   test("continues the queue after an operation fails", async () => {

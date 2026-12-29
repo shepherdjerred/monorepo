@@ -150,14 +150,22 @@ describe("createStreamObserver", () => {
 
   test("dispose stops the progress-age timer so stale segments don't race on the gauge", async () => {
     let wall = 1000;
-    const { observer, dispose } = createStreamObserver(true, () => wall);
+    const stalls: (number | undefined)[] = [];
+    const { observer, dispose } = createStreamObserver(
+      true,
+      () => wall,
+      (lastMediaSeconds) => stalls.push(lastMediaSeconds),
+      { progressTickMs: 2 },
+    );
     observer.onCommand?.("ffmpeg -i in.mkv out");
     // Advance wall time well past the stall threshold.
     wall += 10_000;
     // dispose before the interval fires.
     dispose();
     // A second call to dispose must be safe (idempotent).
-    dispose();
+    expect(() => dispose()).not.toThrow();
+    await tick();
+    expect(stalls).toEqual([]);
   });
 });
 

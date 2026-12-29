@@ -563,7 +563,8 @@ test("a watched beta still retires a drained host (D3)", async () => {
     where: { id: promotion.workerB.introducedByDeploymentId },
     data: { monitorState: "watching", monitorSettledAt: null },
   });
-  await claimScoutBetaRetirement(promotion);
+  const retirement = await claimScoutBetaRetirement(promotion);
+  expect(retirement.kind).toBe("retire-worker");
 });
 
 test("a claimed same-set beta host retirement leaves Scout prod eligible", async () => {

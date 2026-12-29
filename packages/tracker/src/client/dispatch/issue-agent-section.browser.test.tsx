@@ -594,13 +594,14 @@ test("IssueAgentSection shows quiet unavailable note when agents backend fails",
   const unmount = await mountSection();
   try {
     // The loading note has the same class, so wait for the failure's own text.
-    await waitFor(
+    const note = await waitFor(
       () =>
-        [...document.querySelectorAll(".dispatch-note")].find((note) =>
-          note.textContent.includes("unavailable"),
+        [...document.querySelectorAll(".dispatch-note")].find((element) =>
+          element.textContent.includes("unavailable"),
         ),
       "unavailable note",
     );
+    expect(note.textContent).toContain("unavailable");
   } finally {
     await unmount();
   }
