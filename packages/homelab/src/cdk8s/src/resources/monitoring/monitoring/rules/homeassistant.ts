@@ -13,6 +13,7 @@ export const TEMPORAL_AUTOMATION_ENTITY_IDS = [
   "climate.bedroom",
   "climate.master_bathroom",
   "climate.living_room",
+  "climate.office",
   "sensor.master_bathroom_temperature",
   "zone.home",
   "lock.front_door",
@@ -172,7 +173,6 @@ function feederRules(
  */
 export const HOME_ASSISTANT_ALERT_CATEGORY = "household";
 export const HOME_ASSISTANT_KEEP_FIRING_FOR = "15m";
-
 export const HOME_ASSISTANT_OPS_ALERT_NAMES: ReadonlySet<string> = new Set([
   "HomeAssistantAutomationDependencyUnavailable",
   "PetCareEntityUnavailable",
