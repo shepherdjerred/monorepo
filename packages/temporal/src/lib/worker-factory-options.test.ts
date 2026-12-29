@@ -4,10 +4,8 @@ import path from "node:path";
 import { NativeConnection } from "@temporalio/worker";
 import { expect, it, vi } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import {
-  createQueueWorker,
-  resolvePrebuiltWorkflowBundlePath,
-} from "#worker-factory";
+import { createQueueWorker } from "#worker-factory";
+import { resolvePrebuiltWorkflowBundlePath } from "#lib/worker-runtime/workflow-worker-factory.ts";
 
 const { create } = vi.hoisted(() => ({
   create: vi.fn(async (options: unknown) => options),

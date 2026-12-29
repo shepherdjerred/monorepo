@@ -273,6 +273,11 @@
       "reason": "Checksum-pinned native Apple tool bootstrap runs before Bun is available in fresh Xcode Cloud checkout; isolates pinned tools and verifies both macOS architectures."
     },
     {
+      "source": "packages/temporal/scripts/docker-entrypoint.sh",
+      "disposition": "retain",
+      "reason": "Minimal POSIX container entrypoint shim under tini that execs the AOT workflow-worker binary for workflow-only roles without spawning Bun first."
+    },
+    {
       "source": "packages/the-storm/server/boot-check.sh",
       "disposition": "retain",
       "reason": "Docker boot verification uses the host shell and Docker CLI"

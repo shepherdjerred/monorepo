@@ -19,7 +19,8 @@
     "#event-bridge/*": "./src/event-bridge/*",
     "#worker": "./src/worker.ts",
     "#worker-config": "./src/worker-config.ts",
-    "#worker-factory": "./src/worker-factory.ts"
+    "#worker-factory": "./src/worker-factory.ts",
+    "#workflow-worker-aot": "./src/workflow-worker-aot.ts"
   },
   "scripts": {
     "start": "bun run src/worker.ts",
