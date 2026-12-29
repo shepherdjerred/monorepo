@@ -219,6 +219,22 @@ function augmentTsPaths(
   return augmented;
 }
 
+const JSONC_COMMENT_OR_STRING =
+  /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
+const JSONC_TRAILING_COMMA_OR_STRING = /"(?:\\.|[^"\\])*"|,(\s*[}\]])/gu;
+
+function parseJsonc(raw: string): unknown {
+  const withoutComments = raw.replaceAll(JSONC_COMMENT_OR_STRING, (match) =>
+    match.startsWith('"') ? match : "",
+  );
+  const normalized = withoutComments.replaceAll(
+    JSONC_TRAILING_COMMA_OR_STRING,
+    (match, closing: string | undefined) =>
+      match.startsWith('"') ? match : (closing ?? ""),
+  );
+  return JSON.parse(normalized);
+}
+
 async function stageTsConfig(
   packageRoot: string,
   stageRoot: string,
@@ -238,7 +254,7 @@ async function stageTsConfig(
   await mkdir(path.dirname(destPath), { recursive: true });
   let json: unknown;
   try {
-    json = Bun.JSONC.parse(raw);
+    json = parseJsonc(raw);
   } catch {
     await writeFile(destPath, raw, "utf8");
     return;
