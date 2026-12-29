@@ -13,6 +13,7 @@ import type { Audit, Caller, Deps } from "./types.ts";
 import {
   commitLocked,
   missingDigests,
+  type WorkbookCommit,
   type SessionRow,
 } from "./upload-commit.ts";
 
@@ -112,6 +113,11 @@ async function checkArtifact(
   });
   if (artifact === null)
     throw new ArtifactsError("NOT_FOUND", "Artifact not found on that board");
+  if (artifact.kind === "workbook" && request.kind !== "workbook")
+    throw new ArtifactsError(
+      "FORBIDDEN",
+      "Use the workbook procedures to edit workbooks",
+    );
   if (artifact.currentVersionId !== request.expectedCurrentVersionId)
     throw new ArtifactsError("CONFLICT", "The artifact has a newer version", {
       currentVersionId: artifact.currentVersionId,
@@ -202,7 +208,21 @@ export function createUploads(deps: Deps) {
       request: CreateUploadRequest,
       actor: Caller,
       requestId: string,
+      source?: "workbook",
     ): Promise<CreateUploadResponse> {
+      if ((request.kind === "workbook") !== (source === "workbook"))
+        throw new ArtifactsError(
+          "FORBIDDEN",
+          "Use the workbook procedures to edit workbooks",
+        );
+      if (
+        request.idempotencyKey.startsWith("workbook-") !==
+        (source === "workbook")
+      )
+        throw new ArtifactsError(
+          "BAD_REQUEST",
+          "Reserved upload idempotency key",
+        );
       await assertWritable(deps);
       await assertLimits(deps, request);
       const digest = await requestDigest(request);
@@ -238,6 +258,11 @@ export function createUploads(deps: Deps) {
       });
       if (session === null)
         throw new ArtifactsError("NOT_FOUND", "Upload not found");
+      if (session.idempotencyKey.startsWith("workbook-"))
+        throw new ArtifactsError(
+          "FORBIDDEN",
+          "Use the workbook procedures to edit workbooks",
+        );
       if (session.committedVersionId !== null)
         throw new ArtifactsError(
           "CONFLICT",
@@ -278,10 +303,11 @@ export function createUploads(deps: Deps) {
       uploadId: string,
       actor: Caller,
       requestId: string,
+      workbook?: WorkbookCommit,
     ): Promise<CommitUploadResponse> {
       await assertWritable(deps);
       const committed = await transact(db, async (tx) =>
-        commitLocked(tx, deps, uploadId, { actor, requestId }),
+        commitLocked(tx, deps, uploadId, { actor, requestId, workbook }),
       );
       if (committed.published !== undefined) {
         deps.agents?.recordArtifactPublished(actor, committed.published);

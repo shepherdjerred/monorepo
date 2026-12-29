@@ -16,6 +16,7 @@ import {
   upsertActor,
 } from "#application/actors.ts";
 import type { Services } from "#application/services.ts";
+import { MAX_WORKBOOK_SNAPSHOT_BYTES } from "#application/workbook/storage.ts";
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
 import { reportError } from "#infrastructure/log.ts";
 import type { Metrics } from "#infrastructure/metrics.ts";
@@ -53,6 +54,10 @@ export type AppHostOptions = {
 
 const BUILT_CLIENT = new URL("../../dist/client", import.meta.url).pathname;
 const TRPC_BODY_LIMIT = 1024 * 1024;
+const workbookPayload = bodyLimit({
+  maxSize: MAX_WORKBOOK_SNAPSHOT_BYTES + TRPC_BODY_LIMIT,
+});
+const standardPayload = bodyLimit({ maxSize: TRPC_BODY_LIMIT });
 
 function routeName(path: string): string {
   if (path.startsWith("/trpc")) return "trpc";
@@ -153,8 +158,17 @@ export function appHostOptions(
       return next();
     });
 
-    // JSON procedures never need a large body; blobs have their own route.
-    app.use("/trpc/*", bodyLimit({ maxSize: TRPC_BODY_LIMIT }));
+    // Workbooks accept a bounded typed snapshot. Other file bytes use upload routes.
+    app.use(
+      "/trpc/*",
+      createMiddleware<ConsoleEnv>((c, next) => {
+        const path = c.req.path;
+        return path === "/trpc/workbooks.create" ||
+          path === "/trpc/workbooks.applyOps"
+          ? workbookPayload(c, next)
+          : standardPayload(c, next);
+      }),
+    );
     // Maintenance is the internal host's; its procedures also refuse here.
     app.all("/trpc/maintenance.*", (c) => c.json({ error: "Not found" }, 404));
   }

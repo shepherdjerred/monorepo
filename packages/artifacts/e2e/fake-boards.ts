@@ -43,6 +43,7 @@ const DEFAULT_SIZE: Record<ArtifactKind, { w: number; h: number }> = {
   cast: { w: 560, h: 340 },
   mermaid: { w: 480, h: 360 },
   file: { w: 240, h: 120 },
+  workbook: { w: 1200, h: 800 },
 };
 
 export function defaultFrameSize(kind: ArtifactKind): { w: number; h: number } {

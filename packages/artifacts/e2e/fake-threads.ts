@@ -1,6 +1,6 @@
-/** Threads, comments and the feedback delivery state machine. */
 import { TRPCError } from "@trpc/server";
 import type { z } from "zod";
+import { feedbackAnchor } from "#shared/workbook-anchors.ts";
 import type { Actor, FeedbackItem, FeedbackScope } from "#shared/contract.ts";
 import type {
   CommentEditInputSchema,
@@ -37,10 +37,7 @@ type ThreadView = z.input<typeof ThreadViewSchema>;
 
 // ── Serializers ─────────────────────────────────────────────────────────────
 
-function viewComment(
-  store: Store,
-  comment: CommentRec,
-): ThreadView["comments"][number] {
+function viewComment(store: Store, comment: CommentRec) {
   const { delivery } = comment;
   return {
     id: comment.id,
@@ -139,7 +136,7 @@ function markHandled(store: Store, thread: ThreadRec, actor: Actor): void {
   }
 }
 
-const ARTIFACT_ANCHORS = new Set(["frame", "doc", "page", "time"]);
+const ARTIFACT_ANCHORS = new Set(["frame", "doc", "page", "time", "cell"]);
 
 export function createThread(
   store: Store,
@@ -374,7 +371,7 @@ function feedbackItem(
     attempt,
     thread: {
       id: thread.id,
-      anchor: thread.anchor,
+      anchor: feedbackAnchor(thread.anchor),
       state: thread.state,
       priorComments: thread.comments
         .slice(0, thread.comments.indexOf(comment))

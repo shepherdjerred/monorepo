@@ -5,6 +5,7 @@ import {
   FilmIcon,
   GlobeIcon,
   ImageIcon,
+  SheetIcon,
   TerminalIcon,
   WorkflowIcon,
   type LucideIcon,
@@ -22,6 +23,7 @@ const KIND_ICON: Readonly<Record<ArtifactKind, LucideIcon>> = {
   markdown: FileTextIcon,
   cast: TerminalIcon,
   file: FileIcon,
+  workbook: SheetIcon,
 };
 
 export const KIND_LABEL: Readonly<Record<ArtifactKind, string>> = {
@@ -34,6 +36,7 @@ export const KIND_LABEL: Readonly<Record<ArtifactKind, string>> = {
   markdown: "Markdown",
   cast: "Terminal recording",
   file: "File",
+  workbook: "Workbook",
 };
 
 const LOAD_BUTTON_SIZE = 30;

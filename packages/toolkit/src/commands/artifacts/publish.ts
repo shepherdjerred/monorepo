@@ -101,6 +101,10 @@ async function prepare(
     plan.versionOf === undefined
       ? null
       : await loadCurrent(runtime, client, plan.versionOf);
+  if (current?.kind === "workbook")
+    throw usageError(
+      "Use `toolkit artifacts workbook apply` to revise native workbooks.",
+    );
   if (
     current !== null &&
     plan.board !== undefined &&

@@ -25,6 +25,7 @@ enum ArtifactKind {
   cast
   mermaid
   file
+  workbook
 }
 
 enum ThreadState {
@@ -91,53 +92,77 @@ model BoardRevision {
 }
 
 model Artifact {
-  id               String          @id @default(uuid())
+  id               String                 @id @default(uuid())
   boardId          String
-  board            Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  board            Board                  @relation(fields: [boardId], references: [id], onDelete: Cascade)
   title            String
   kind             ArtifactKind
   /// The publisher's `<hostname>:<worktree>`; scopes a bare `wait`.
   ownerKey         String
-  versionCounter   Int             @default(0)
-  currentVersionId String?         @unique
-  currentVersion   Version?        @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
-  createdAt        DateTime        @default(now())
+  versionCounter   Int                    @default(0)
+  currentVersionId String?                @unique
+  currentVersion   Version?               @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  createdAt        DateTime               @default(now())
   deletedAt        DateTime?
-  versions         Version[]       @relation("ArtifactVersions")
+  versions         Version[]              @relation("ArtifactVersions")
   threads          Thread[]
   uploads          UploadSession[]
   state            ArtifactState?
+  workbookInputs   WorkbookInputRequest[]
 
   @@index([boardId, deletedAt])
   @@index([ownerKey])
 }
 
+/// Agent-granted range and the immutable revisions the reviewer saved and submitted.
+model WorkbookInputRequest {
+  id                String   @id
+  artifactId        String
+  artifact          Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  range             Json
+  prompt            String
+  baseRevision      Int
+  savedRevision     Int
+  submittedRevision Int?
+  createdAt         DateTime @default(now())
+
+  @@index([artifactId, createdAt])
+}
+
 /// Immutable once committed.
 model Version {
-  id             String          @id @default(uuid())
+  id             String            @id @default(uuid())
   artifactId     String
-  artifact       Artifact        @relation("ArtifactVersions", fields: [artifactId], references: [id], onDelete: Cascade)
+  artifact       Artifact          @relation("ArtifactVersions", fields: [artifactId], references: [id], onDelete: Cascade)
   number         Int
   /// 24 random bytes, base64url, minted at commit and rotatable. Never in events, logs, metrics or traces.
-  contentToken   String          @unique
+  contentToken   String            @unique
   entryPath      String
   totalBytes     BigInt
-  note           String          @default("")
+  note           String            @default("")
   viewport       Json?
   posterSha256   String?
   publisherId    String
-  publisher      Actor           @relation(fields: [publisherId], references: [id])
-  uploadId       String          @unique
-  upload         UploadSession   @relation("UploadVersion", fields: [uploadId], references: [id])
-  createdAt      DateTime        @default(now())
+  publisher      Actor             @relation(fields: [publisherId], references: [id])
+  uploadId       String            @unique
+  upload         UploadSession     @relation("UploadVersion", fields: [uploadId], references: [id])
+  createdAt      DateTime          @default(now())
   /// Set when the cleanup workflow deletes the version's content; the row stays for threads.
   purgedAt       DateTime?
-  currentOf      Artifact?       @relation("CurrentVersion")
+  currentOf      Artifact?         @relation("CurrentVersion")
   files          VersionFile[]
   threads        Thread[]
   artifactStates ArtifactState[]
+  workbook       WorkbookSnapshot?
 
   @@unique([artifactId, number])
+}
+
+/// Typed native workbook data, separate from the downloadable content file.
+model WorkbookSnapshot {
+  versionId String  @id
+  version   Version @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  document  Json
 }
 
 model VersionFile {

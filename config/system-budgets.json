@@ -102,16 +102,16 @@
     "packages/artifacts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 31737,
-        "modules": 198,
-        "transitivePairs": 7569,
-        "edgesPerModule": 3.48,
-        "exports": 890,
-        "entryPoints": 3,
+        "sourceLines": 33800,
+        "modules": 215,
+        "transitivePairs": 9376,
+        "edgesPerModule": 3.5,
+        "exports": 970,
+        "entryPoints": 7,
         "versionedIds": 0,
         "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "Native workbooks need immutable snapshots, formula calculation, and range-scoped input requests. The implementation uses existing artifact versions and feedback delivery and shares workbook contracts with Toolkit. It removes the upload route's private blob persistence implementation in favor of the shared path for regular uploads and workbook snapshots."
     },
     "packages/better-skill-capped": {
       "mode": "growing",

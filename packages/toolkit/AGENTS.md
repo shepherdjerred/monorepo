@@ -26,7 +26,7 @@ reference.
 - `artifacts wait` claims over the service's tRPC, subscribes to its event
   stream first, re-claims on every wake and reconnect, and acknowledges only
   after stdout is flushed; a dropped stream never ends it. The CLI imports only
-  `@shepherdjerred/artifacts/contract` and `/procedures`, never server code,
+  `@shepherdjerred/artifacts/contract`, `/procedures`, and `/workbook-anchors` for anchor labels, never server code,
   sends no token (the Tailscale login is the credential), and redacts content
   tokens from everything it prints.
 - `incident wait` holds one change stream and arms one timer for the next

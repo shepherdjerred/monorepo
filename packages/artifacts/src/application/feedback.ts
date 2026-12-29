@@ -5,6 +5,7 @@ import {
   type FeedbackItem,
   type FeedbackScope,
 } from "#shared/contract.ts";
+import { feedbackAnchor } from "#shared/workbook-anchors.ts";
 import { claimDecision, deliverableAt } from "#domain/claim.ts";
 import { transact, type Tx } from "#infrastructure/database.ts";
 import { ArtifactsError } from "./errors.ts";
@@ -109,14 +110,11 @@ type CommentLike = {
 };
 
 function commentView(comment: CommentLike) {
+  const { key, kind, name } = comment.author;
   return {
     id: comment.id,
     body: comment.body,
-    author: {
-      key: comment.author.key,
-      kind: comment.author.kind,
-      name: comment.author.name,
-    },
+    author: { key, kind, name },
     createdAt: iso(comment.createdAt),
   };
 }
@@ -200,7 +198,7 @@ export function createFeedback(deps: Deps) {
         attempt: attempts.get(comment.id) ?? 1,
         thread: {
           id: thread.id,
-          anchor: AnchorSchema.parse(thread.anchor),
+          anchor: feedbackAnchor(AnchorSchema.parse(thread.anchor)),
           state: thread.state,
           priorComments: thread.comments
             .filter(

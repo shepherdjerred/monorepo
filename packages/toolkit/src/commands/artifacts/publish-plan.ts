@@ -39,6 +39,7 @@ const DEFAULT_SIZE: Readonly<Record<ArtifactKind, { w: number; h: number }>> = {
   markdown: { w: 800, h: 1000 },
   cast: { w: 960, h: 540 },
   mermaid: { w: 960, h: 600 },
+  workbook: { w: 1040, h: 680 },
   file: { w: 360, h: 220 },
 };
 

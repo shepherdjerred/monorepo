@@ -46,8 +46,17 @@ export async function requestDigest(
   const target = {
     board: request.board,
     artifactId: request.artifactId ?? null,
-    title: request.title,
+    title:
+      request.kind === "workbook" && request.artifactId !== undefined
+        ? null
+        : request.title,
     kind: request.kind ?? null,
+    ...(request.kind === "workbook"
+      ? {
+          expectedCurrentVersionId: request.expectedCurrentVersionId,
+          note: request.note,
+        }
+      : {}),
     entryPath: request.entryPath,
     files,
   };
