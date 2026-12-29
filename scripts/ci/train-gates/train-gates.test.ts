@@ -324,6 +324,18 @@ async function judge(
   };
 }
 
+async function checkSecondMember(sha: string, file: string) {
+  const { runs, verdict } = await judge(
+    sha,
+    (gate, files) => gate === file && files.includes("pr-2.txt"),
+  );
+  expect(runs.find((run) => run.branch === "main")?.gates).toEqual([file]);
+  expect(verdict?.culprits.map(({ pr, gate }) => ({ pr, gate }))).toEqual([
+    { pr: 2, gate: file },
+  ]);
+  return runs;
+}
+
 describe("judgeTrain", () => {
   test("runs the gates once and prints no verdict when they pass", async () => {
     const { code, runs, verdict } = await judge(
@@ -413,15 +425,8 @@ describe("judgeTrain", () => {
     fixture.git("switch", "--quiet", "main");
     await fixture.put("package.json", JSON.stringify({ workspaces: [] }));
     fixture.commit("unregister a on current branch");
-    const { runs, verdict } = await judge(
-      sha,
-      (gate, files) => gate === file && files.includes("pr-2.txt"),
-    );
+    const runs = await checkSecondMember(sha, file);
     expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys(), file, READER_CHECK]);
-    expect(runs.find((run) => run.branch === "main")?.gates).toEqual([file]);
-    expect(verdict?.culprits.map(({ pr, gate }) => ({ pr, gate }))).toEqual([
-      { pr: 2, gate: file },
-    ]);
   });
 
   test("ignores nested package fixtures when checking Playwright pins", async () => {
@@ -436,6 +441,17 @@ describe("judgeTrain", () => {
     );
     const { runs } = await judge(sha, () => false);
     expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys()]);
+  });
+
+  test.each([
+    "scripts/renovate-config.test.ts",
+    "ci/scripts/images/application-image-inputs.test.ts",
+  ])("attributes %s to the member changing the image recipe", async (file) => {
+    const sha = await train(
+      [1, 2],
+      new Map([[2, "packages/media/Dockerfile"]]),
+    );
+    await checkSecondMember(sha, file);
   });
 
   test("rechecks the same failing contract on main before naming a member", async () => {

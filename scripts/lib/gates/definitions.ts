@@ -74,3 +74,26 @@ export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([
     "bun run shfmt, then use shfmt -i 2 -ci -bn -w <file> or fish --no-config -c 'fish_indent -w -- $argv' <file>",
   ],
 ]);
+
+// Keep task IDs stable across the integrated tree, main and train prefixes.
+// Only register resource entrypoints with a matching chart contract.
+export const RESOURCE_CHARTS: readonly string[] = [
+  "agents",
+  "analytics",
+  "antispam",
+  "artifacts",
+  "browser/index",
+  "charts",
+  "ci-cache",
+  "errors",
+  "experiments",
+  "feeds",
+  "finance/index",
+  "flags",
+  "llm-gateway",
+  "mail",
+  "mailbox/index",
+  "storm-account",
+  "storm-stats",
+  "test-engine",
+];
