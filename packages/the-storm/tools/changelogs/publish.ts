@@ -1,3 +1,4 @@
+import path from "node:path";
 import { loadUpdatesCatalog } from "./schema.ts";
 import { checkRelease } from "./check.ts";
 import { renderDiscordUpdate, renderForumAnnouncement } from "./render.ts";
@@ -10,11 +11,18 @@ function writeLine(line = ""): void {
   process.stdout.write(`${line}\n`);
 }
 
+const REPO_ROOT = path.resolve(import.meta.dir, "../../../..");
+
 function runOrThrow(
   cmd: string[],
-  options: { env?: Record<string, string | undefined>; stdin?: string } = {},
+  options: {
+    cwd?: string;
+    env?: Record<string, string | undefined>;
+    stdin?: string;
+  } = {},
 ): string {
   const proc = Bun.spawnSync(cmd, {
+    cwd: options.cwd ?? REPO_ROOT,
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,
@@ -37,21 +45,15 @@ function runOrThrow(
 function publishToDiscord(content: string): void {
   const payload = JSON.stringify({ content });
   const script = [
-    "curl",
-    "-fsS",
-    "-X",
-    "POST",
-    "-H",
-    "Authorization: Bot $DISCORD_BOT_TOKEN",
-    "-H",
-    "Content-Type: application/json",
-    "--data-binary",
-    "@-",
-    `https://discord.com/api/v10/channels/${DISCORD_UPDATES_CHANNEL_ID}/messages`,
+    "curl -fsS -X POST",
+    '-H "Authorization: Bot $DISCORD_BOT_TOKEN"',
+    '-H "Content-Type: application/json"',
+    "--data-binary @-",
+    `"https://discord.com/api/v10/channels/${DISCORD_UPDATES_CHANNEL_ID}/messages"`,
   ].join(" ");
   const output = runOrThrow(
     [
-      "scripts/onepassword/with-service-account.sh",
+      path.join(REPO_ROOT, "scripts/onepassword/with-service-account.sh"),
       "op",
       "run",
       "--",
@@ -60,6 +62,7 @@ function publishToDiscord(content: string): void {
       script,
     ],
     {
+      cwd: REPO_ROOT,
       env: { ...Bun.env, DISCORD_BOT_TOKEN: DISCORD_SECRET_REF },
       stdin: payload,
     },
