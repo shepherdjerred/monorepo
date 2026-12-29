@@ -165,8 +165,8 @@ export type CiStep = {
     readonly claim: string;
     /** Default-branch work may fill more of the claim than a proposal. */
     readonly tier: "main" | "proposal";
-    /** Current tree only, or recent history for Merge Train verification. */
-    readonly compact?: true | "train";
+    /** Current tree, recent history, or recent history with exact page dates. */
+    readonly compact?: true | "train" | "pages";
     readonly incremental?: boolean;
     readonly cold?: boolean;
     readonly gradle?: { readonly image: string };

@@ -970,16 +970,16 @@
     "packages/woodpecker-config-extension": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 13057,
-        "modules": 87,
-        "transitivePairs": 1032,
-        "edgesPerModule": 4.32,
-        "exports": 330,
+        "sourceLines": 14455,
+        "modules": 98,
+        "transitivePairs": 1017,
+        "edgesPerModule": 4.27,
+        "exports": 349,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 7
       },
-      "reason": null
+      "reason": "The checkout separates Starlight history from private object verification so trusted page builders can discard old packs safely. The two new helpers preserve per-site Git dates and strict object checks without new dependencies or entry points."
     },
     "scripts": {
       "mode": "growing",

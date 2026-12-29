@@ -20,7 +20,7 @@ private_checkout() {
   [[ -f .ci-golden && ! -L .ci-golden && -z "${CI_PREPARED_PROFILE:-}" ]] || return 1
   case "${CI_SOURCE_COMPACT:-}" in
     true) [[ -d .git/ci-compact ]] ;;
-    train) [[ $(<.ci-golden) == *'"trainPack"'* ]] ;;
+    train | pages) [[ $(<.ci-golden) == *'"trainPack"'* ]] ;;
     *) return 1 ;;
   esac
 }

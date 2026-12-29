@@ -509,7 +509,8 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
     expect(verify).toContain("TURBO_TEAM: monorepo");
     expect(verify).toContain("GRADLE_BUILD_CACHE_USERNAME: ci-main");
     expect(verify).toContain("woodpecker-source-main:/woodpecker/source-cache");
-    for (const name of ["verify", "train-gates", "pr-dryrun", "semgrep"]) {
+    expect(verify).toContain("CI_SOURCE_COMPACT: pages");
+    for (const name of ["train-gates", "pr-dryrun", "semgrep"]) {
       expect(workflowData(configs, name), name).toContain(
         "CI_SOURCE_COMPACT: train",
       );
@@ -677,8 +678,10 @@ describe("Woodpecker merge-train HTTP verification mode", () => {
       });
       expect(workflow, key).toContain(`export CI_CHANGED_BASE=${BASE_SHA}`);
       expect(complete, key).toContain(`ci/woodpecker/push/${key}`);
-      expect(workflow?.includes("CI_SOURCE_COMPACT: train"), key).toBe(
-        partition !== "primary",
+      expect(workflow, key).toContain(
+        partition === "primary"
+          ? "CI_SOURCE_COMPACT: pages"
+          : "CI_SOURCE_COMPACT: train",
       );
     }
   });

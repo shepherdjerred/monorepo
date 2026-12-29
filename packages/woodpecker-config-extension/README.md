@@ -332,12 +332,27 @@ objects from the rest of the repository during garbage collection. It
 checks the full repository again before publishing. The golden marker
 records the pack and its shallow boundaries.
 
-On a trusted Merge Train, verification, attribution, the release rehearsal,
-Semgrep, OpenTofu validation and the Apps and Media browser checks take
-the recent pack by rename in their private clones. Each retains the named
-main ref for negotiation and runs strict full object verification.
-The primary browser workflow needs older page history and keeps the full
-checkout. Older goldens without a train pack also keep full history.
+On a trusted Merge Train, attribution, the release rehearsal, Semgrep,
+OpenTofu validation and the Apps and Media browser checks take the recent
+pack by rename in their private clones. Each retains the named main ref for
+negotiation and runs strict full object verification.
+
+Verify and the primary browser job on trusted trains and main pushes, plus
+Scout archives on main pushes, use the recent pack after reading page history.
+The helper fetches the exact commit into the complete golden clone and reads
+Wiki and Scout dates with Starlight's Git log rules. It links the recent pack
+into a fresh object store, fetches the target locally, verifies the entire
+result, and retires the old store. The publisher's golden stays intact.
+
+The helper records the revision and dates in `.git/ci-page-dates.json`.
+Verify and browser builds check that revision against HEAD and the pipeline.
+Each site's Turbo build hashes only its own map, `WIKI_PAGE_DATES` or
+`SCOUT_PAGE_DATES`. Scout release builds also read the Scout map. An
+incomplete golden, a mismatched receipt or a missing page date fails the job.
+Earlier revisions without a reader and goldens without a recent pack keep the
+full store. A page checkout requires a golden clone, including when restoring
+a prepared workspace. The diagnostic includes object writes from both the
+origin fetch and the local fetch.
 
 `verify` and `train-gates` fetch the train with the same history depth as
 main and check its exact parent. A two-commit fetch would make that parent
@@ -373,10 +388,8 @@ Catalog reconciliation, the SQLite check, the resume, npm and OpenTofu
 archives and Delivery registration use the current tree. CI image
 registration, OS scans and Helm publication also use that tree. They
 read published digests, pipeline handoffs and Delivery records to identify
-the artifacts and previous releases they need. The primary browser
-workflow, Scout archives and verification keep their existing checkout
-because wiki and Scout pages can include dates from Git history.
-Manual runs keep their existing checkout too.
+the artifacts and previous releases they need. Manual runs keep their
+existing checkout.
 
 On main, Scout skips a source rebuild when its only matching paths are
 `package.json` or `turbo.json` and the two revisions differ only in

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import {
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -237,10 +238,13 @@ function buildGolden(
   return workspace;
 }
 
-async function recentPackFixture() {
+async function recentPackFixture(
+  prepare?: (repository: string) => Promise<void>,
+) {
   const root = await mkdtemp(path.join(tmpdir(), "train-pack-"));
   roots.push(root);
   const { repository, commit } = await origin(root);
+  await prepare?.(repository);
   const old = await commit("history", 4096);
   extendHistory(repository, "old", SHALLOW_HISTORY_DEPTH - 1);
   const seed = await commit("golden", 4096);
@@ -262,6 +266,125 @@ async function recentPackFixture() {
   const git = (...args: string[]) => run(["git", ...args], workspace);
   return { repository, commit, old, seed, golden, input, git };
 }
+
+const wikiPages = "packages/docs/wiki/src/content/docs";
+const scoutPages = "packages/scout-for-lol/packages/docs-site/src/content/docs";
+const originalDate = "2001-01-01T00:00:00Z";
+const revisedDate = "2002-02-02T00:00:00Z";
+
+function commitPages(repository: string, date: string) {
+  run(["git", "add", "-A"], repository);
+  run(["git", "commit", "-m", date], repository, { GIT_COMMITTER_DATE: date });
+}
+
+async function pageHistoryFixture() {
+  const fixture = await recentPackFixture(async (repository) => {
+    for (const directory of [wikiPages, scoutPages]) {
+      await mkdir(path.join(repository, directory), { recursive: true });
+      await writeFile(path.join(repository, directory, "x.md"), "original");
+    }
+    await writeFile(path.join(repository, wikiPages, "old.mdx"), "retained");
+    await writeFile(path.join(repository, scoutPages, "gone.md"), "removed");
+    commitPages(repository, originalDate);
+  });
+  const { repository, commit } = fixture;
+  await writeFile(path.join(repository, wikiPages, "x.md"), "revised");
+  await rm(path.join(repository, scoutPages, "gone.md"));
+  commitPages(repository, revisedDate);
+  const reader = path.join(repository, "scripts/ci/verify/page-dates.ts");
+  await mkdir(path.dirname(reader), { recursive: true });
+  await writeFile(reader, "export {};");
+  const head = await commit("push", 4096);
+  // The default branch can advance after Woodpecker selects its commit.
+  await writeFile(path.join(repository, scoutPages, "later.md"), "later");
+  await commit("later", 4096);
+  return { ...fixture, head };
+}
+
+test("page dates come from the exact push and survive dropping older history", async () => {
+  const { input, git, old, head } = await pageHistoryFixture();
+  const result = await checkoutSource({
+    ...input,
+    compact: "pages",
+    tier: "main",
+    commit: head,
+  });
+  expect(result).toMatchObject({
+    compact: true,
+    published: false,
+    sourceSha: head,
+  });
+  expect(git("rev-parse", "HEAD")).toBe(head);
+  expect(git("write-tree")).toBe(result.tree);
+  expect(() => git("cat-file", "-e", old)).toThrow();
+  git("fsck", "--strict", "--full", "--no-reflogs", head);
+  const receipt = path.join(input.workspace, ".git", "ci-page-dates.json");
+  expect(await Bun.file(receipt).json()).toEqual({
+    version: 1,
+    commit: head,
+    wiki: {
+      "src/content/docs/x.md": Date.parse(revisedDate),
+      "src/content/docs/old.mdx": Date.parse(originalDate),
+    },
+    scout: { "src/content/docs/x.md": Date.parse(originalDate) },
+  });
+}, 60_000);
+
+test("page checkout keeps exact dates with prepared inputs and an older golden", async () => {
+  const { input, seed, head, git, old } = await pageHistoryFixture();
+  await writeFile(
+    path.join(input.workspace, GOLDEN_MARKER),
+    JSON.stringify({ version: 1, commit: seed }),
+  );
+  const result = await checkoutSource({
+    ...input,
+    compact: "pages",
+    tier: "main",
+    commit: head,
+    prepared: { root: input.cache, image: "test", profile: "browser" },
+  });
+  expect(result.compact).toBe(false);
+  expect(git("cat-file", "-t", old)).toBe("commit");
+  expect(
+    await Bun.file(
+      path.join(input.workspace, ".git", "ci-page-dates.json"),
+    ).json(),
+  ).toMatchObject({
+    commit: head,
+    wiki: { "src/content/docs/old.mdx": Date.parse(originalDate) },
+  });
+}, 60_000);
+
+test("page checkout rejects a cold workspace before a shallow snapshot can mask missing history", async () => {
+  const { input, head } = await pageHistoryFixture();
+  await rm(path.join(input.workspace, GOLDEN_MARKER));
+  await expect(
+    checkoutSource({ ...input, compact: "pages", tier: "main", commit: head }),
+  ).rejects.toThrow("Page checkout requires complete golden history");
+}, 60_000);
+
+test("page checkout rejects an incomplete golden even if the old objects exist", async () => {
+  const { input, seed, head } = await pageHistoryFixture();
+  await writeFile(path.join(input.workspace, ".git", "shallow"), `${seed}\n`);
+  await expect(
+    checkoutSource({ ...input, compact: "pages", tier: "main", commit: head }),
+  ).rejects.toThrow("Golden history is incomplete");
+}, 60_000);
+
+test("a replay without the page date reader keeps its full golden history", async () => {
+  const { input, git, old, commit } = await recentPackFixture();
+  const head = await commit("historical", 4096);
+  await checkoutSource({
+    ...input,
+    compact: "pages",
+    tier: "main",
+    commit: head,
+  });
+  expect(git("rev-parse", "HEAD")).toBe(head);
+  expect(git("cat-file", "-t", old)).toBe("commit");
+  const receipt = path.join(input.workspace, ".git", "ci-page-dates.json");
+  expect(await Bun.file(receipt).exists()).toBe(false);
+}, 60_000);
 
 test("a train reuses only its recent pack and leaves the complete golden usable", async () => {
   const { repository, commit, old, seed, golden, input, git } =

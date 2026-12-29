@@ -1330,15 +1330,15 @@ test.each(["push", "manual"])(
       if (mode === "false") full.push(key);
       else compact[key] = mode;
     }
-    expect(full).toContain("verify");
     if (event === "manual") {
+      expect(full).toContain("verify");
       expect(compact).toEqual({});
       return;
     }
-    expect(full).toEqual(
-      expect.arrayContaining(["playwright-e2e", "scout-site-archives"]),
-    );
     expect(compact).toEqual({
+      "playwright-e2e": "pages",
+      "scout-site-archives": "pages",
+      verify: "pages",
       "alert-dashboard-sqlite": "true",
       "catalog-reconcile": "true",
       "ci-images-register": "true",
