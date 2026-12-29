@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { RouterLink } from "@shepherdjerred/console-client";
+import { RichText, RouterLink } from "@shepherdjerred/console-client";
 import { Banner, Chip, Section, State } from "@shepherdjerred/console-ui";
 import { ExternalLink } from "lucide-react";
 import { useTRPC } from "#client/data/api.ts";
@@ -46,7 +46,11 @@ function BacklinkRow({ item }: { readonly item: BacklinkItem }) {
         ))}
       </span>
       {item.snippet !== null && (
-        <span className="ui-muted">{item.snippet}</span>
+        <RichText
+          className="ui-muted"
+          text={item.snippet}
+          currentApp="tracker"
+        />
       )}
     </li>
   );

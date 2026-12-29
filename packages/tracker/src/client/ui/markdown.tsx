@@ -1,4 +1,13 @@
+import {
+  MentionTextarea,
+  fetchHubFederatedSearch,
+  type EntityOption,
+} from "@shepherdjerred/console-client";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import {
+  findEntityRefs,
+  parseEntityRef,
+} from "@shepherdjerred/ops-model/entity-refs.ts";
 import { useMutation } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
@@ -50,6 +59,32 @@ async function uploadAttachment(file: File) {
   if (!response.ok)
     throw new Error(`Upload failed (${String(response.status)})`);
   return UploadedSchema.parse(await response.json());
+}
+
+async function searchMentionEntities(
+  query: string,
+  signal: AbortSignal,
+): Promise<readonly EntityOption[]> {
+  try {
+    const response = await fetchHubFederatedSearch(query, { signal });
+    const options: EntityOption[] = [];
+    const seen = new Set<string>();
+    for (const item of response.results) {
+      const ref =
+        parseEntityRef(item.id) ?? findEntityRefs(item.label)[0]?.ref ?? null;
+      if (ref === null || seen.has(ref.id)) continue;
+      seen.add(ref.id);
+      const detail = item.detail ?? item.category;
+      options.push({
+        id: ref.id,
+        title: item.label,
+        ...(detail === "" ? {} : { detail }),
+      });
+    }
+    return options;
+  } catch {
+    return [];
+  }
 }
 
 export function MarkdownEditor({
@@ -141,16 +176,15 @@ export function MarkdownEditor({
         {preview ? (
           <Markdown body={value || "Nothing to preview yet."} />
         ) : (
-          <textarea
+          <MentionTextarea
             ref={text}
             id={id}
             required={required}
             value={value}
             placeholder={placeholder}
             aria-label={label}
-            onChange={(e) => {
-              onChange(e.target.value);
-            }}
+            onValueChange={onChange}
+            search={searchMentionEntities}
             onPaste={(e) => {
               const files = [...e.clipboardData.files];
               if (files.length > 0) {
