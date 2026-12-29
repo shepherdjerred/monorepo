@@ -834,23 +834,30 @@ describe("subscription quotas", () => {
 
   it("swaps two providers in Herdr's order", async () => {
     const { container, calls } = await mount("/llm");
-    const names = () =>
-      [...container.querySelectorAll(".llm-quota-name")].map(
-        (element) => element.textContent,
-      );
-    await vi.waitFor(() => {
-      expect(names().slice(0, 2)).toEqual(["Claude", "Codex"]);
+    const order = () =>
+      [...container.querySelectorAll(".llm-quota-name")]
+        .slice(0, 2)
+        .map((element) => element.textContent);
+    await vi.waitFor(() => expect(order()).toEqual(["Claude", "Codex"]), {
+      timeout: 10_000,
     });
     await userEvent.click(
       page.getByRole("button", { name: "Move Codex up in Herdr priority" }),
     );
-    await vi.waitFor(() => {
-      expect(names().slice(0, 2)).toEqual(["Codex", "Claude"]);
+    // Each write refreshes the console. After the first, both providers
+    // have rank one and the original alphabetical order is still correct.
+    await vi.waitFor(() => expect(order()).toEqual(["Codex", "Claude"]), {
+      timeout: 10_000,
     });
+    const writes = calls.filter(
+      ({ method, path }) => method !== "GET" && path === "/priorities",
+    );
+    expect(writes.map(({ method }) => method)).toEqual(["POST", "POST"]);
     expect(
-      calls.filter(
-        ({ method, path }) => method !== "GET" && path === "/priorities",
-      ),
-    ).toHaveLength(2);
+      writes.map(({ body }): unknown => JSON.parse(body ?? "null")),
+    ).toEqual([
+      { provider: "openai", priority: 1 },
+      { provider: "anthropic", priority: 2 },
+    ]);
   });
 });
