@@ -1,17 +1,23 @@
-import { z } from "zod";
 import {
   trainBranchName,
   type MergeTrainOutcome,
   type MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { MainStatus } from "#lib/ci/main.ts";
-import type { GitHubRead } from "#lib/git-spice/merge-stack.ts";
+import { z } from "zod";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
-import {
-  disjointLaneFlakeRetryReason,
-  enrichSingleBatchFailureReason,
-} from "./train-diagnostics.ts";
-import { triageFailedTrain, type TrainTriageIO } from "./train-triage.ts";
+import { publicationOnlyFailure } from "./train-main-gate.ts";
+
+const PipelineWarnings = z.array(z.object({ is_warning: z.literal(true) }));
+const CompletionFailure = z.tuple([
+  z.object({
+    name: z.literal("ci-complete"),
+    type: z.literal("commands"),
+    state: z.literal("failure"),
+    exit_code: z.literal(1),
+    error: z.literal("").optional(),
+  }),
+]);
 
 const MAX_INFRA_RETRY_ATTEMPTS = 3;
 
@@ -19,35 +25,27 @@ function isConfigError(pipeline: WoodpeckerPipeline): boolean {
   return pipeline.status === "error" && pipeline.workflows.length === 0;
 }
 
-function isTransientTrainInfraFailure(pipeline: WoodpeckerPipeline): boolean {
-  const hasWorkflowFailure = pipeline.workflows.some(
-    (workflow) => workflow.state === "failure" || workflow.state === "error",
-  );
-  if (hasWorkflowFailure) return false;
-  return (
-    pipeline.status === "killed" ||
-    pipeline.status === "canceled" ||
-    isConfigError(pipeline)
-  );
-}
-
-export function sameRun(first: WoodpeckerPipeline, next: WoodpeckerPipeline) {
-  return first.number === next.number && first.created === next.created;
-}
-
-export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
-  const { started, finished } = pipeline;
-  if (
-    started === undefined ||
-    finished === undefined ||
-    started <= 0 ||
-    finished < started
-  )
-    return;
-  return {
-    startedAt: new Date(started * 1000).toISOString(),
-    finishedAt: new Date(finished * 1000).toISOString(),
-  };
+export function interruptedTrain(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+  currentMain: string,
+) {
+  const configError = isConfigError(pipeline);
+  const interrupted =
+    ["killed", "canceled"].includes(pipeline.status) &&
+    !pipeline.workflows.some(
+      (w) => w.state === "failure" || w.state === "error",
+    );
+  const retry =
+    configError || interrupted
+      ? infraRetry(
+          work,
+          pipeline,
+          currentMain,
+          `ended with transient status ${pipeline.status} before any workflow failed`,
+        )
+      : null;
+  return { retry, configError };
 }
 
 /** All infrastructure interruptions share one budget across ejections. */
@@ -76,17 +74,6 @@ function infraRetry(
 const WORKSPACE_COLLISION =
   /^persistentvolumeclaims "wp-[0-7][0-9a-hjkmnp-tv-z]{25}-0-default" already exists$/;
 
-const PipelineWarnings = z.array(z.object({ is_warning: z.literal(true) }));
-const CompletionFailure = z.tuple([
-  z.object({
-    name: z.literal("ci-complete"),
-    type: z.literal("commands"),
-    state: z.literal("failure"),
-    exit_code: z.literal(1),
-    error: z.literal("").optional(),
-  }),
-]);
-
 type Workflow = WoodpeckerPipeline["workflows"][number];
 type Step = NonNullable<Workflow["children"]>[number];
 
@@ -105,18 +92,6 @@ function cleanAlongsideClone(
   return LIVE_WORK.has(workflow.state) && LIVE_WORK.has(step.state);
 }
 
-// ci-complete only reports required statuses. Count its downstream failure
-// as part of the checkout failure only in the exact terminal shape.
-function downstreamCompletion(workflow: Workflow, failed: Workflow): boolean {
-  return (
-    workflow.name === "ci-complete" &&
-    workflow.state === "failure" &&
-    (failed.finished ?? 0) > 0 &&
-    (workflow.started ?? 0) >= (failed.finished ?? 0) &&
-    CompletionFailure.safeParse(workflow.children).success
-  );
-}
-
 function onlyCloneFailed(
   pipeline: WoodpeckerPipeline,
   failed: Workflow,
@@ -124,7 +99,6 @@ function onlyCloneFailed(
 ): boolean {
   const killed = pipeline.status === "killed";
   return pipeline.workflows.every((workflow) => {
-    if ((workflow.error ?? "") !== "") return false;
     if (workflow.name === "ci-complete" && workflow.state === "success")
       return false;
     if (pipeline.status === "failure" && downstreamCompletion(workflow, failed))
@@ -145,10 +119,7 @@ function onlyCloneFailed(
 
 /** Require the provider's container identity on the sole checkout failure. */
 function checkoutOomStep(pipeline: WoodpeckerPipeline): string | null {
-  const workflows = pipeline.workflows;
-  if (new Set(workflows.map((w) => w.name)).size !== workflows.length)
-    return null;
-  const failed = workflows.find(
+  const failed = pipeline.workflows.find(
     (w) => w.state === "failure" && w.name !== "ci-complete",
   );
   const clone = failed?.children?.find((s) => s.state === "failure");
@@ -173,7 +144,7 @@ function originalTrainPush(work: MergeTrainWork, pipeline: WoodpeckerPipeline) {
     pipeline.branch === work.branchName &&
     pipeline.ref === `refs/heads/${work.branchName}` &&
     pipeline.commit === work.trainSha &&
-    (pipeline.rerun_count ?? 0) === 0
+    unambiguousRun(pipeline)
   );
 }
 
@@ -186,8 +157,7 @@ export function checkoutOomRetry(
     work.incidentId !== undefined ||
     !originalTrainPush(work, pipeline) ||
     !["running", "failure", "killed"].includes(pipeline.status) ||
-    (pipeline.status === "running" && (pipeline.finished ?? 0) !== 0) ||
-    !PipelineWarnings.safeParse(pipeline.errors ?? []).success
+    (pipeline.status === "running" && (pipeline.finished ?? 0) !== 0)
   )
     return null;
   const uuid = checkoutOomStep(pipeline);
@@ -245,95 +215,17 @@ export function workspaceCollisionRetry(
     : null;
 }
 
-export async function resolveFailedTrainPipeline(
-  work: MergeTrainWork,
-  found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
-  currentMain: string,
-  deps: {
-    readonly mainStatus: () => Promise<MainStatus>;
-    readonly read: GitHubRead;
-    readonly cleanupStale: () => Promise<void>;
-    readonly deleteTrainBranch: () => Promise<void>;
-    readonly failingStepSummary?:
-      | ((pipeline: WoodpeckerPipeline) => Promise<string | null>)
-      | undefined;
-    readonly failedStepLogs?: TrainTriageIO["failedStepLogs"];
-  },
-): Promise<MergeTrainOutcome> {
-  const { pipeline, url } = found;
-  const ci = pipelineCiWindow(pipeline);
-  const retry = isTransientTrainInfraFailure(pipeline)
-    ? infraRetry(
-        work,
-        pipeline,
-        currentMain,
-        `ended with transient status ${pipeline.status} before any workflow failed`,
-      )
-    : null;
-  if (retry !== null) {
-    await deps.cleanupStale();
-    return retry;
-  }
-  const main = await deps.mainStatus();
-  if (main.state === "red" && work.incidentId === undefined) {
-    return {
-      kind: "pending",
-      reason:
-        "Main is red; holding train verification instead of bisecting clean PRs.",
-      pipelineUrl: url,
-    };
-  }
-  const collision = workspaceCollisionRetry(work, pipeline, currentMain);
-  if (collision !== null) {
-    await deps.cleanupStale();
-    return collision;
-  }
-  const triage = await triageFailedTrain(work, pipeline, deps);
-  const flakeRetryReason =
-    triage.kind === "retry"
-      ? triage.reason
-      : await disjointLaneFlakeRetryReason(work, pipeline, deps.read);
-  if (flakeRetryReason !== null) {
-    await deps.cleanupStale();
-    return {
-      kind: "stale-base",
-      newBaseSha: currentMain,
-      flakeRetry: true,
-      reason: flakeRetryReason,
-    };
-  }
-  const failedNames = pipeline.workflows
-    .filter((workflow) => workflow.state !== "success")
-    .map((workflow) => workflow.name)
-    .slice(0, 5);
-  const summary =
-    failedNames.length > 0
-      ? failedNames.join(", ")
-      : `status ${pipeline.status}`;
-  const baseReason = `Merge Train CI #${String(pipeline.number)} failed (${summary})`;
-  await deps.deleteTrainBranch();
-  return {
-    kind: "ci-failed",
-    ...(triage.kind === "proceed" && triage.isolateBatchId !== undefined
-      ? { isolateBatchId: triage.isolateBatchId }
-      : {}),
-    reason: await enrichSingleBatchFailureReason(
-      work,
-      `${baseReason}${triage.kind === "proceed" ? triage.note : ""}`,
-      pipeline,
-      deps.failingStepSummary,
-    ),
-    pipelineUrl: url,
-    ci,
-    ...(isConfigError(pipeline) ? { configError: true } : {}),
-  };
+// ci-complete only reports required statuses. Count its downstream failure
+// as part of another failure only in the exact terminal shape.
+function downstreamCompletion(workflow: Workflow, failed: Workflow): boolean {
+  return (
+    workflow.name === "ci-complete" &&
+    workflow.state === "failure" &&
+    (failed.finished ?? 0) > 0 &&
+    (workflow.started ?? 0) >= (failed.finished ?? 0) &&
+    CompletionFailure.safeParse(workflow.children).success
+  );
 }
-
-// Older runs have usually done enough work that the failure evidence is
-// worth keeping. Only restart during the first two attempts, even if main
-// advances on every run. The age includes time waiting for a worker.
-const EARLY_RESTART_SECONDS = 270;
-const LIVE_WORK = new Set(["created", "pending", "running"]);
 
 function attributionReady(work: MergeTrainWork, pipeline: WoodpeckerPipeline) {
   const gate = pipeline.workflows.find((w) => w.name === "train-gates");
@@ -343,6 +235,78 @@ function attributionReady(work: MergeTrainWork, pipeline: WoodpeckerPipeline) {
   return included.length === 1 && included[0]?.members.length === 1;
 }
 
+function unambiguousRun(pipeline: WoodpeckerPipeline): boolean {
+  const { workflows } = pipeline;
+  return (
+    (pipeline.rerun_count ?? 0) === 0 &&
+    PipelineWarnings.safeParse(pipeline.errors ?? []).success &&
+    new Set(workflows.map((w) => w.name)).size === workflows.length &&
+    workflows.every((w) => (w.error ?? "") === "")
+  );
+}
+
+function failedVerifyCommand(workflow: Workflow): boolean {
+  const failed = workflow.children?.filter(
+    (s) => s.state !== "success" || s.exit_code !== 0 || (s.error ?? "") !== "",
+  );
+  const step = failed?.[0];
+  return (
+    workflow.state === "failure" &&
+    failed?.length === 1 &&
+    step?.name === "verify" &&
+    step.type === "commands" &&
+    step.state === "failure" &&
+    (step.error ?? "") === "" &&
+    (step.exit_code === 1 || step.exit_code === 2)
+  );
+}
+
+/** Preserve the hold for interrupted, partial, or mixed results. */
+function failedVerifyOnly(
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+): boolean {
+  const { workflows } = pipeline;
+  const verify = workflows.find((w) => w.name === "verify");
+  const complete = workflows.find((w) => w.name === "ci-complete");
+  return (
+    pipeline.status === "failure" &&
+    originalTrainPush(work, pipeline) &&
+    attributionReady(work, pipeline) &&
+    verify !== undefined &&
+    failedVerifyCommand(verify) &&
+    complete !== undefined &&
+    downstreamCompletion(complete, verify) &&
+    workflows.every(
+      (w) => w === verify || w === complete || w.state === "success",
+    )
+  );
+}
+
+/** Only for diagnosing a terminal failure. A red main still blocks landing. */
+export function canDiagnoseDuringPublication(
+  main: MainStatus,
+  currentMain: string,
+  work: MergeTrainWork,
+  pipeline: WoodpeckerPipeline,
+): boolean {
+  return (
+    currentMain === work.baseSha &&
+    main.latest?.event === "push" &&
+    main.lastVerdict?.event === "push" &&
+    unambiguousRun(main.latest) &&
+    unambiguousRun(main.lastVerdict) &&
+    publicationOnlyFailure(main, currentMain) &&
+    failedVerifyOnly(work, pipeline)
+  );
+}
+
+// Older runs have usually done enough work that the failure evidence is
+// worth keeping. Only restart during the first two attempts, even if main
+// advances on every run. The age includes time waiting for a worker.
+const EARLY_RESTART_SECONDS = 270;
+const LIVE_WORK = new Set(["created", "pending", "running"]);
+
 function cleanSiblingRun(
   work: MergeTrainWork,
   pipeline: WoodpeckerPipeline,
@@ -351,14 +315,11 @@ function cleanSiblingRun(
     !LIVE_WORK.has(pipeline.status) ||
     pipeline.commit !== work.trainSha ||
     (pipeline.finished ?? 0) !== 0 ||
-    (pipeline.rerun_count ?? 0) !== 0 ||
-    !PipelineWarnings.safeParse(pipeline.errors ?? []).success
+    !unambiguousRun(pipeline)
   )
     return false;
 
   const workflows = pipeline.workflows;
-  if (new Set(workflows.map((w) => w.name)).size !== workflows.length)
-    return false;
   const verify = workflows.find((w) => w.name === "verify");
   const complete = workflows.find((w) => w.name === "ci-complete");
   if (
