@@ -29,7 +29,7 @@ func TestRestoreIdleTimeoutPreservesReceiveArguments(t *testing.T) {
 	}
 }
 
-func TestBackupIdleTimeoutPreservesSendArguments(t *testing.T) {
+func TestBackupSendArgumentsUseCompression(t *testing.T) {
 	backup := &apis.ZFSBackup{Spec: apis.ZFSBackupSpec{BackupDest: "127.0.0.1:9011", SnapName: "snapshot"}}
 	volume := &apis.ZFSVolume{Spec: apis.VolumeInfo{PoolName: "pool"}}
 	volume.Name = "original"
@@ -39,9 +39,9 @@ func TestBackupIdleTimeoutPreservesSendArguments(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"send", "pool/original@snapshot"}
+		want := []string{"send", "-c", "pool/original@snapshot"}
 		if previous != "" {
-			want = []string{"send", "-i", "pool/original@previous", "pool/original@snapshot"}
+			want = []string{"send", "-c", "-i", "pool/original@previous", "pool/original@snapshot"}
 		}
 		if !reflect.DeepEqual(send, want) {
 			t.Fatalf("send arguments = %v, want %v", send, want)

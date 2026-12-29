@@ -1,0 +1,12 @@
+diff --git a/pkg/zfs/zfs_util.go b/pkg/zfs/zfs_util.go
+--- a/pkg/zfs/zfs_util.go
++++ b/pkg/zfs/zfs_util.go
+@@ -427,7 +427,7 @@ func buildVolumeBackupArgs(bkp *apis.ZFSBackup, vol *apis.ZFSVolume) (sendArgs [
+ 
+ 	curSnap := vol.Spec.PoolName + "/" + vol.Name + "@" + bkp.Spec.SnapName
+ 
+-	sendArgs = []string{ZFSSendArg}
++	sendArgs = []string{ZFSSendArg, "-c"}
+ 	if len(bkp.Spec.PrevSnapName) > 0 {
+ 		prevSnap := vol.Spec.PoolName + "/" + vol.Name + "@" + bkp.Spec.PrevSnapName
+ 		// do incremental send
