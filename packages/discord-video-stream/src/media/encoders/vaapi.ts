@@ -1,4 +1,4 @@
-import type { EncoderSettingsGetter } from "./index.js";
+import type { EncoderSettingsGetter } from "./types.js";
 import { buildVaapiVideoGraph } from "../videoGraph.js";
 
 type VaapiSettings = {

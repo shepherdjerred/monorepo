@@ -897,6 +897,10 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },
+    "packages/discord-video-stream": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/release-tools": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

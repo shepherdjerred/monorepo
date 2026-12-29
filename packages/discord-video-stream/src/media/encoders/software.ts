@@ -1,4 +1,4 @@
-import type { EncoderSettingsGetter } from "./index.js";
+import type { EncoderSettingsGetter } from "./types.js";
 
 type DeepPartial<T> = T extends unknown[]
   ? T

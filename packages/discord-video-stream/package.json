@@ -21,6 +21,7 @@
   "scripts": {
     "build": "bunx --no-install @typescript/native -p tsconfig.build.json",
     "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
@@ -36,6 +37,7 @@
     "zeromq": "^6.5.0"
   },
   "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
     "@types/bun": "1.5.0",
     "@types/node": "^26.1.1",
     "typescript": "^6.0.3",

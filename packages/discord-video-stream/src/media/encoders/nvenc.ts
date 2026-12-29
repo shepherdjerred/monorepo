@@ -1,4 +1,4 @@
-import type { EncoderSettingsGetter } from "./index.js";
+import type { EncoderSettingsGetter } from "./types.js";
 
 type NvencPreset = "p1" | "p2" | "p3" | "p4" | "p5" | "p6" | "p7";
 

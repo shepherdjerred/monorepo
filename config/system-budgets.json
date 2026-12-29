@@ -242,16 +242,16 @@
     "packages/discord-video-stream": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 8440,
-        "modules": 40,
-        "transitivePairs": 345,
-        "edgesPerModule": 2.4,
-        "exports": 169,
+        "sourceLines": 8493,
+        "modules": 42,
+        "transitivePairs": 312,
+        "edgesPerModule": 2.33,
+        "exports": 179,
         "entryPoints": 2,
         "versionedIds": 0,
-        "workspaceDeps": 0
+        "workspaceDeps": 2
       },
-      "reason": null
+      "reason": "AI-1940: added @shepherdjerred/architecture devDependency to opt into check-architecture (and refreshed stale workspaceDeps baseline alongside @shepherdjerred/discord-user-gateway); breaking all 9 import cycles via 2 leaf type modules tightened transitivePairs 345->312 and edgesPerModule 2.4->2.33."
     },
     "packages/dotfiles": {
       "mode": "growing",

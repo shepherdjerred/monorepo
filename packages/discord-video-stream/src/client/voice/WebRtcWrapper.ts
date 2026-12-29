@@ -23,7 +23,7 @@ import {
   startCode3,
 } from "../processing/AnnexBHelper.js";
 import { rewriteSPSVUI } from "../processing/SPSVUIRewriter.js";
-import type { BaseMediaConnection } from "./BaseMediaConnection.js";
+import type { MediaConnectionHost } from "./MediaConnectionHost.js";
 import type { AudioSendDropReason } from "../../media/AudioSink.js";
 import { parseVideoFeedback, type VideoFeedback, type VideoSubmission } from "./VideoFeedback.js";
 
@@ -106,7 +106,7 @@ export function advanceRtpTimestamp(
 }
 
 export class WebRtcConnWrapper {
-  private _mediaConn: BaseMediaConnection;
+  private _mediaConn: MediaConnectionHost;
 
   private _webRtcConn?: PeerConnection;
   private _audioDef?: Audio;
@@ -123,7 +123,7 @@ export class WebRtcConnWrapper {
   private readonly _videoFeedbackListeners = new Set<(event: VideoFeedback) => void>();
   private readonly _videoSubmissionListeners = new Set<(event: VideoSubmission) => void>();
 
-  constructor(mediaConn: BaseMediaConnection) {
+  constructor(mediaConn: MediaConnectionHost) {
     this._mediaConn = mediaConn;
   }
 

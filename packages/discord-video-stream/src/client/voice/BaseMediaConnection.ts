@@ -5,16 +5,24 @@ import { randomUUID } from "node:crypto";
 import { CodecPayloadType } from "./CodecPayloadType.js";
 import { WebRtcConnWrapper } from "./WebRtcWrapper.js";
 import { VoiceOpCodes, VoiceOpCodesBinary } from "./VoiceOpCodes.js";
-import {
-  STREAMS_SIMULCAST,
-  type SupportedEncryptionModes,
-} from "../../utils.js";
+import { STREAMS_SIMULCAST } from "../../utils.js";
 import type {
   Message,
   GatewayRequest,
   GatewayResponse,
 } from "./VoiceMessageTypes.js";
-import type { Streamer } from "../Streamer.js";
+import type {
+  MediaConnectionHost,
+  StreamerHost,
+  VideoAttributes,
+  WebRtcParameters,
+} from "./MediaConnectionHost.js";
+export type {
+  MediaConnectionHost,
+  StreamerHost,
+  VideoAttributes,
+  WebRtcParameters,
+} from "./MediaConnectionHost.js";
 import type {
   VoiceDaveObservation,
   VoiceReceiveObserver,
@@ -33,26 +41,11 @@ type VoiceConnectionStatus = {
   resuming: boolean;
 };
 
-type WebRtcParameters = {
-  address: string;
-  port: number;
-  audioSsrc: number;
-  videoSsrc: number;
-  rtxSsrc: number;
-  supportedEncryptionModes: SupportedEncryptionModes[];
-};
-
 type ValueOf<T> = T extends (infer U)[]
   ? U
   : T extends Record<string, infer U>
     ? U
     : never;
-
-export type VideoAttributes = {
-  width: number;
-  height: number;
-  fps: number;
-};
 
 /**
  * Payload of the `close` event, emitted when the voice gateway websocket closes and the
@@ -135,7 +128,10 @@ export type VoiceGatewaySocket = Pick<
   "binaryType" | "readyState" | "send" | "close" | "addEventListener"
 >;
 
-export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEvents> {
+export abstract class BaseMediaConnection
+  extends EventEmitter<MediaConnectionEvents>
+  implements MediaConnectionHost
+{
   private interval: NodeJS.Timeout | null = null;
   public guildId: string | null = null;
   public channelId: string;
@@ -152,7 +148,7 @@ export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEv
   private _deliberateCloseEmitted = false;
   public ready: (conn: WebRtcConnWrapper) => void;
 
-  private _streamer: Streamer;
+  private _streamer: StreamerHost;
   private _sequenceNumber = -1;
 
   private _daveSession: Davey.DaveSession | undefined;
@@ -172,7 +168,7 @@ export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEv
   private _logger = new Log("conn");
   private _loggerDave = new Log("conn:dave");
   constructor(
-    streamer: Streamer,
+    streamer: StreamerHost,
     guildId: string | null,
     botId: string,
     channelId: string,
