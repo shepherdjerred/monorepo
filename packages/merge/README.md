@@ -135,21 +135,26 @@ On the first split of a non-incident train with at least three batches, the
 worker can suggest one batch to verify separately. All other batches stay
 together in their original order. Both groups run full CI. The hint comes
 from agreement across diagnostics, a root coverage failure when only one
-batch changed script sources, or a Knip report of unused files or exported
-types when one batch alone changed all named files. When the root scripts
-runner reports one complete Vitest exception, the worker can suggest the
-only batch that touched a file in its trace. To retry a failed test as
-transient, the worker needs a matching error after the last test name in
-each failure block. Earlier output and messages about retries in progress
-do not qualify. If one package's
-`test:ci` fails in Vitest or Cargo and another batch changed shared inputs,
-the worker can suggest the only batch that touched the failing workspace.
-It leaves the cause open until the two groups run. A diagnostic in another
-workspace rules out this suggestion. If the installer fails
-before `train-gates` can run, all failed steps including `train-gates` must
-report the same frozen lockfile error. The worker can then suggest the only
-batch that changed Bun manifests, configuration, patches, the lockfile or the
-install script. If exactly two batches changed these inputs and halving
+batch changed script sources, or a complete Knip report of unused files,
+exported types or package subpaths when one batch alone changed every named
+file. When the root scripts runner reports one complete Vitest exception,
+the worker can suggest the only batch that touched a file in its trace.
+To retry a failed test as transient, the worker needs a matching error after
+the last test name in each failure block. Earlier output and messages about retries in progress
+do not qualify.
+
+If one package's `test:ci` fails in Vitest or Cargo and another batch changed
+shared inputs, the worker can suggest the only batch that touched the failing
+workspace. For `test:ci:<group>`, it requires a complete Vitest report with
+each failed test inside that workspace. A stack frame from the enclosing
+package's `scripts/` directory is allowed for a grouped test only if no other
+batch changed that package. The worker leaves the cause open until the two
+groups run.
+
+If the installer fails before `train-gates` can run, all failed steps including
+`train-gates` must report the same frozen lockfile error. The worker can then
+suggest the only batch that changed Bun manifests, configuration, patches,
+the lockfile or the install script. If exactly two batches changed these inputs and halving
 would keep them together, the worker suggests testing the later batch
 separately. A hint never rejects a batch. The worker and Hub
 negotiate support on the claim request. Older versions, missing or ambiguous
