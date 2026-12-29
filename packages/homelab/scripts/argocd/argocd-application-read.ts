@@ -13,6 +13,7 @@
  * one answer the read finally returns.
  */
 
+import { requireEnv } from "@shepherdjerred/root-scripts/lib/run.ts";
 import { z } from "zod";
 
 const DEFAULT_SERVER_URL = "https://argocd.sjer.red";
@@ -261,3 +262,186 @@ async function fetchApplicationManifests(
   const body: unknown = await response.json();
   return ManifestResponseSchema.parse(body).manifests;
 }
+
+/** List every Application visible to `token`. */
+async function getApplications(token: string): Promise<unknown> {
+  const url = `${serverUrl()}/api/v1/applications`;
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    const body = text.slice(0, 1024);
+    throw new Error(
+      `ERROR: ${url} returned HTTP ${response.status.toString()}\n${body}`,
+    );
+  }
+  return response.json();
+}
+
+const LIFECYCLE_POLL_INTERVAL_MS = 10_000;
+
+async function deleteApplication(
+  appName: string,
+  project: string,
+  timeoutSeconds: number,
+  dryRun: boolean,
+): Promise<void> {
+  console.log(
+    `--- argocd delete-application: ${project}/${appName}${dryRun ? " (dry run)" : ""}`,
+  );
+  if (dryRun) {
+    console.log(
+      `DRYRUN: would foreground-cascade delete ArgoCD app ${project}/${appName}`,
+    );
+    return;
+  }
+  const token = requireEnv("ARGOCD_TOKEN");
+  const url = new URL(
+    `/api/v1/applications/${encodeURIComponent(appName)}`,
+    serverUrl(),
+  );
+  url.searchParams.set("cascade", "true");
+  url.searchParams.set("propagationPolicy", "foreground");
+  url.searchParams.set("project", project);
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+  if (res.status !== 404 && !res.ok) {
+    const text = await res.text();
+    throw new Error(
+      `Application deletion failed: HTTP ${res.status.toString()} ${res.statusText}\n${text.slice(0, 1024)}`,
+    );
+  }
+  if (res.status === 404) {
+    console.log(`already deleted: ${appName}`);
+    return;
+  }
+  const getUrl = new URL(
+    `/api/v1/applications/${encodeURIComponent(appName)}`,
+    serverUrl(),
+  );
+  getUrl.searchParams.set("project", project);
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  let elapsed = 0;
+  while (Date.now() < deadline) {
+    const getRes = await fetch(getUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: "follow",
+    });
+    if (getRes.status === 404) {
+      console.log(`deleted: ${appName}`);
+      return;
+    }
+    if (getRes.status !== 200) {
+      const text = await getRes.text();
+      throw new Error(
+        `ERROR: ${getUrl.href} returned HTTP ${getRes.status.toString()}\n` +
+          `Response body (first 1KB): ${text.slice(0, 1024)}`,
+      );
+    }
+    console.log(
+      `${appName}: deletion pending (${elapsed.toString()}/${timeoutSeconds.toString()}s)`,
+    );
+    await Bun.sleep(LIFECYCLE_POLL_INTERVAL_MS);
+    elapsed += LIFECYCLE_POLL_INTERVAL_MS / 1000;
+  }
+  throw new Error(
+    `Timeout: ${appName} was not deleted within ${timeoutSeconds.toString()}s`,
+  );
+}
+
+async function waitDeletion(opts: {
+  appName: string;
+  group: string;
+  version: string;
+  kind: string;
+  namespace: string;
+  timeoutSeconds: number;
+  dryRun: boolean;
+}): Promise<void> {
+  const { appName, group, version, kind, namespace, timeoutSeconds, dryRun } =
+    opts;
+  const label = `${kind} (group=${group}, ns=${namespace})`;
+  console.log(
+    `--- argocd wait-deletion: ${label} in ${appName}${dryRun ? " (dry run)" : ""}`,
+  );
+  if (dryRun) {
+    console.log(
+      `DRYRUN: would wait for all ${label} to be deleted from app ${appName}`,
+    );
+    return;
+  }
+  const token = requireEnv("ARGOCD_TOKEN");
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  let elapsed = 0;
+  while (Date.now() < deadline) {
+    const app = await getApplicationWithin(appName, token, deadline);
+    const status = ApplicationBodySchema.safeParse(app["status"]);
+    const resources =
+      status.success && Array.isArray(status.data["resources"])
+        ? status.data["resources"]
+        : [];
+    const remaining = resources.filter((entry: unknown) => {
+      const resource = ApplicationBodySchema.safeParse(entry);
+      return (
+        resource.success &&
+        resource.data["group"] === group &&
+        resource.data["version"] === version &&
+        resource.data["kind"] === kind &&
+        resource.data["namespace"] === namespace
+      );
+    }).length;
+    console.log(
+      `${label}: ${remaining.toString()} remaining (${elapsed.toString()}/${timeoutSeconds.toString()}s)`,
+    );
+    if (remaining === 0) {
+      console.log(`${label} is fully deleted.`);
+      return;
+    }
+    await Bun.sleep(LIFECYCLE_POLL_INTERVAL_MS);
+    elapsed += LIFECYCLE_POLL_INTERVAL_MS / 1000;
+  }
+  throw new Error(
+    `Timeout: ${label} was not fully deleted within ${timeoutSeconds.toString()}s`,
+  );
+}
+
+type TerminationRequest =
+  | { readonly ok: true }
+  | { readonly detail: string; readonly ok: false };
+
+async function requestOperationTermination(
+  appName: string,
+  token: string,
+): Promise<TerminationRequest> {
+  const url = new URL(
+    `/api/v1/applications/${encodeURIComponent(appName)}/operation`,
+    serverUrl(),
+  );
+  const response = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+  if (response.ok) return { ok: true };
+  const text = await response.text();
+  return {
+    detail: `HTTP ${response.status.toString()} ${response.statusText}\n${text.slice(0, 1024)}`,
+    ok: false,
+  };
+}
+
+export const applicationLifecycle = {
+  getApplications,
+  deleteApplication,
+  waitDeletion,
+  requestOperationTermination,
+} as const;

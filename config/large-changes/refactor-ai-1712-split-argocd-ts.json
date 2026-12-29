@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "Splits the 4,442-line monolith packages/homelab/scripts/argocd/argocd.ts into 7 cohesive domain modules under scripts/argocd/release/ and removes all 15 temporary oxlint.config.ts overrides in one atomic refactor (5,288 added vs 4,431 deleted lines). Splitting across sequential PRs would require retaining temporary oxlint overrides and intermediate cap-ratchet baselines until the final extraction, while the modules form a tightly coupled release/sync pipeline that must stay acyclic and within the homelab system budget.",
+  "addedSourceLines": 5288,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "notRun": "Focused local checks ran instead per AGENTS.md: bunx turbo run build typecheck lint --filter=homelab (0 warnings/errors, 1289 architecture modules clean), 151/151 unit tests in packages/homelab/scripts/argocd/, 166/166 passed (10 skipped) cdk8s argocd-*.test.ts tests, cap-ratchet, check-config-suppressions, check-system-budgets, jscpd, quality-ratchet, knip, lefthook pre-commit, and bun build bundle smoke check; Merge Train runs full ci tier."
+    },
+    "bun run verify:extended": {
+      "notRun": "Pure internal refactor of homelab ArgoCD scripts with zero behavioral, schema, or infrastructure changes; the nightly extended tier on main covers heavy suites."
+    },
+    "bun run e2e:affected": {
+      "notRun": "Touches only CLI scripts under packages/homelab/scripts/argocd/ and packages/temporal/Dockerfile with no frontend or browser surfaces."
+    }
+  }
+}

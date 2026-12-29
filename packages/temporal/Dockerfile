@@ -520,7 +520,7 @@ RUN --mount=type=bind,source=packages/media/scripts/regex-oracle/self-check.ts,t
     ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle && bun /tmp/regex-self-check.ts
 
 # Every guarded Argo module, so a new import of argocd.ts ships with it.
-COPY --parents --exclude=**/*.test.ts packages/homelab/scripts/argocd/*.ts ./
+COPY --parents --exclude=**/*.test.ts packages/homelab/scripts/argocd/*.ts packages/homelab/scripts/argocd/release/*.ts ./
 # Scoped source closure (toolkit ships only as the compiled binary below).
 COPY --parents \
   tsconfig.base.json packages/temporal packages/media scripts/lib \

@@ -3,6 +3,7 @@
   "type": "module",
   "private": true,
   "imports": {
+    "#application-release-contract": "./src/application-release-contract.ts",
     "#delivery-ownership": "./src/delivery-ownership.ts",
     "#delivery-platform-grants": "./src/delivery-platform-grants.ts",
     "#platform-model": "./src/platform-model.ts",
