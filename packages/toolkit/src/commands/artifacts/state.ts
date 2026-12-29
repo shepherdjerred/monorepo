@@ -3,7 +3,7 @@ import { EXIT, redactTokens } from "#lib/artifacts/errors.ts";
 import { onlyPositional, parseCommandArgs, parseId } from "./options.ts";
 import type { Runtime } from "./runtime.ts";
 
-export const STATE_HELP = `toolkit artifacts state <artifactId> [--json]
+const STATE_HELP = `toolkit artifacts state <artifactId> [--json]
   Read the reviewer's persisted form/decision state for an artifact.
 
 Options:

@@ -928,16 +928,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 106245,
-        "modules": 515,
-        "transitivePairs": 7749,
-        "edgesPerModule": 2.95,
-        "exports": 2791,
+        "sourceLines": 107557,
+        "modules": 520,
+        "transitivePairs": 7800,
+        "edgesPerModule": 2.94,
+        "exports": 2816,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 25
       },
-      "reason": "Requirement: send hourly workstation fleet heartbeats to llm-gateway POST /internal/v1/fleet/heartbeat using LLM_GATEWAY_FLEET_HEARTBEAT_TOKEN so Hub /llm/fleet tracks proxy/CA/CLI parity across devices. Reuse: runs on the existing agent daemon loop and reuses proxy-env and credential resolution rather than spawning a separate daemon. Deleted in exchange: deleted packages/toolkit/src/lib/llm/gateway-origin.ts (merged into proxy-env.ts) and packages/toolkit/src/lib/credentials/run.ts (inlined into credentials), cutting toolkit transitivePairs from 7862 to 7749 (-113)."
+      "reason": "Agents need workbook creation, exact-revision reads and updates, input requests, and CSV/XLSX interchange. Commands reuse the existing Artifacts client and error handling and keep workbook validation and file encoders in Artifacts. The duplicate help-command registry and its public constants are removed. Unknown-command diagnostics now use the actual dispatch registry."
     },
     "packages/tracker": {
       "mode": "growing",

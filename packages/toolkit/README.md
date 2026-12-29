@@ -621,6 +621,15 @@ toolkit artifacts boards
 toolkit artifacts guide [publishing]                              # the service's agent guide and references
 ```
 
+**Native workbooks.** Use `workbook create` for an empty workbook or a native
+JSON file, and `workbook import` for CSV or XLSX. `workbook read --json` gives
+the workbook revision, sheet IDs, cell inputs and values, and input requests.
+`workbook apply` and `workbook request-input` require `--expected-revision`.
+Reviewers edit requested ranges and submit a revision through the usual
+feedback loop. `workbook export` writes CSV or XLSX, and `workbook embed`
+prints a Markdown directive for either the latest or a pinned revision.
+Run `toolkit artifacts guide workbooks` for command and payload examples.
+
 **The loop.** Publish, then hold one `wait`. When it returns comments, hand
 each to a subagent, publish the result as a new version with `publish <path>
 --version-of <artifactId>`, answer the thread with `reply <threadId> --body-file

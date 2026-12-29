@@ -15,7 +15,7 @@ import {
 import type { Runtime } from "./runtime.ts";
 import { BoardSlugSchema } from "@shepherdjerred/artifacts/contract";
 
-export const READ_HELP = `toolkit artifacts list [--board <slug>] [--json]
+const READ_HELP = `toolkit artifacts list [--board <slug>] [--json]
   Published artifacts, newest activity first.
 toolkit artifacts show <artifactId> [--json]
   One artifact: versions, threads with their anchors and delivery state, and

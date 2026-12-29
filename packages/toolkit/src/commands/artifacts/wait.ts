@@ -17,7 +17,7 @@ import {
 import { parseCommandArgs, noPositionals, parseId } from "./options.ts";
 import type { Runtime } from "./runtime.ts";
 
-export const WAIT_HELP = `toolkit artifacts wait [OPTIONS]
+const WAIT_HELP = `toolkit artifacts wait [OPTIONS]
 
 Block until the reviewer comments, print each comment as a markdown digest,
 acknowledge it, and exit. Hand each item to a subagent, publish a new version,

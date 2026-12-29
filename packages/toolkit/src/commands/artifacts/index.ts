@@ -3,18 +3,18 @@ import {
   EXIT,
   redactTokens,
 } from "#lib/artifacts/errors.ts";
-import { publishCommand, PUBLISH_HELP } from "./publish.ts";
+import { publishCommand } from "./publish.ts";
 import {
   boardsCommand,
   guideCommand,
   listCommand,
-  READ_HELP,
   showCommand,
 } from "./read.ts";
-import { replyCommand, resolveCommand, REPLY_HELP } from "./reply.ts";
+import { replyCommand, resolveCommand } from "./reply.ts";
 import type { Runtime } from "./runtime.ts";
-import { stateCommand, STATE_HELP } from "./state.ts";
-import { waitCommand, WAIT_HELP } from "./wait.ts";
+import { stateCommand } from "./state.ts";
+import { waitCommand } from "./wait.ts";
+import { workbookCommand } from "./workbook.ts";
 
 export const ARTIFACTS_HELP = `toolkit artifacts - publish for review, wait for comments, reply
 
@@ -23,6 +23,7 @@ export const ARTIFACTS_HELP = `toolkit artifacts - publish for review, wait for 
   reply <threadId>         Answer a thread (--body-file F [--resolve])
   resolve <threadId>       Close a thread
   state <artifactId>       Read persisted reviewer form/decision state
+  workbook <command>       Create, edit, exchange, and embed native workbooks
   list | show <id> | boards | guide [<name>]
 
 The loop: publish, then hold one \`wait\`. Hand each comment to a subagent,
@@ -35,18 +36,6 @@ each command's options. An "Unknown command" from this binary means it is stale:
 run \`bun run --cwd packages/toolkit install:local\`.
 `;
 
-const HELP_BY_COMMAND: Readonly<Record<string, string>> = {
-  publish: PUBLISH_HELP,
-  wait: WAIT_HELP,
-  reply: REPLY_HELP,
-  resolve: REPLY_HELP,
-  state: STATE_HELP,
-  list: READ_HELP,
-  show: READ_HELP,
-  boards: READ_HELP,
-  guide: READ_HELP,
-};
-
 type CommandRunner = (args: string[], runtime: Runtime) => Promise<number>;
 
 const COMMANDS: Readonly<Record<string, CommandRunner>> = {
@@ -55,6 +44,7 @@ const COMMANDS: Readonly<Record<string, CommandRunner>> = {
   reply: replyCommand,
   resolve: resolveCommand,
   state: stateCommand,
+  workbook: workbookCommand,
   list: listCommand,
   show: showCommand,
   boards: boardsCommand,
@@ -82,7 +72,7 @@ export async function artifactsCommand(
   const run = COMMANDS[subcommand];
   if (run === undefined) {
     runtime.io.stderr(
-      `Unknown artifacts command: ${subcommand}. Commands: ${Object.keys(HELP_BY_COMMAND).join(", ")}. If the command exists in the README, this binary is stale: run \`bun run --cwd packages/toolkit install:local\`.`,
+      `Unknown artifacts command: ${subcommand}. Commands: ${Object.keys(COMMANDS).join(", ")}. If the command exists in the README, this binary is stale: run \`bun run --cwd packages/toolkit install:local\`.`,
     );
     return EXIT.error;
   }
