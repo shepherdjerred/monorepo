@@ -1,3 +1,9 @@
+import {
+  CDK,
+  CLUSTER_BASELINE,
+  MONITORING,
+  affectsChartInventory,
+} from "./chart-inventories.ts";
 import path from "node:path";
 import { RENDERED_INPUTS, RESOURCE_CHARTS } from "./definitions.ts";
 import { z } from "zod";
@@ -51,7 +57,6 @@ const PIN_TESTS = new Set([
 ]);
 
 export const TOOLCHAIN_TEST = "scripts/ci/verify/toolchain.test.ts";
-const CDK = "packages/homelab/src/cdk8s";
 const SCOUT_BACKEND = "packages/scout-for-lol/packages/backend";
 const OPS_MODEL = "packages/ops-model";
 const CATALOG_DOCUMENT = `${OPS_MODEL}/catalog-document.json`;
@@ -63,10 +68,10 @@ const IMAGE_OWNERSHIP_INPUTS = [
   "scripts/checks/service-registration-exemptions.json",
 ];
 export const CHART_TESTS: ReadonlySet<string> = new Set([
-  `${CDK}/src/cluster-baseline.test.ts`,
+  CLUSTER_BASELINE,
   `${CDK}/src/catalog/catalog-inventory.test.ts`,
 ]);
-const HA_RULES = `${CDK}/src/resources/monitoring/monitoring/rules/homeassistant`;
+const HA_RULES = `${MONITORING}monitoring/rules/homeassistant`;
 const PLATFORM_TEST = `${CDK}/src/platform-model/rendered-on-both-sides.test.ts`;
 const TOFU_STACK = /^packages\/homelab\/src\/tofu\/[^/]+\/main\.tf\.json$/u;
 const ACTIVATION_TESTS = [
@@ -74,20 +79,6 @@ const ACTIVATION_TESTS = [
   `${CDK}/src/fleet-policy/fleet-policy.test.ts`,
   `${CDK}/src/backup-policy/pvc-backup-policy.test.ts`,
 ];
-
-function affectsChartInventories(file: string): boolean {
-  return (
-    CHART_TESTS.has(file) ||
-    file === `${CDK}/src/setup-charts.ts` ||
-    file === `${CDK}/src/release-configuration.ts` ||
-    file.startsWith(`${CDK}/src/catalog/`) ||
-    file.startsWith(`${CDK}/src/resources/argo-applications/`) ||
-    file.startsWith(`${CDK}/src/resources/cluster-baseline/`) ||
-    file === CATALOG_DOCUMENT ||
-    file === SERVICES ||
-    file.startsWith("packages/delivery/registrations/v2/")
-  );
-}
 
 type Group = {
   tests: ReadonlySet<string>;
@@ -251,7 +242,14 @@ const SUITES: readonly Suite[] = [
   {
     cwd: CDK,
     groups: [
-      { tests: CHART_TESTS, affected: affectsChartInventories },
+      ...Array.from(CHART_TESTS, (test): Group => ({
+        tests: new Set([test]),
+        affected: (file) =>
+          CHART_TESTS.has(file) ||
+          file === CATALOG_DOCUMENT ||
+          file === SERVICES ||
+          affectsChartInventory(test, file),
+      })),
       fileContract(
         `${CDK}/src/testing/first-party-snapshots.test.ts`,
         ...RENDERED_INPUTS.map((file) => `${CDK}/src/${file}`),
