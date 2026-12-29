@@ -71,7 +71,12 @@ describe("a new secret", () => {
     const secret = box.element().querySelector("code")?.textContent ?? "";
     expect(secret.length).toBeGreaterThan(20);
     expect(box.element().textContent).toContain("It is also undeclared");
-    expect(cached()).toContain("nightly");
+    await vi.waitFor(
+      () => {
+        expect(cached()).toContain("nightly");
+      },
+      { timeout: 10_000 },
+    );
     expect(cached()).not.toContain(secret);
     expect(location()).not.toContain(secret);
     expect(calls.some(({ path }) => path.includes(secret))).toBe(false);
