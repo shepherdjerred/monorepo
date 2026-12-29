@@ -1,6 +1,7 @@
 import type { RecurringCadence as PrismaRecurringCadence } from "#generated/prisma/client.ts";
 import { absCents, type Cents } from "@shepherdjerred/finance/engine/money.ts";
 import {
+  asJsonRecord,
   centsToDollars,
   formatMonthKey,
   formatRelativeSync,
@@ -9,13 +10,13 @@ import {
   mapConnectorClass,
   mapFlexBucket,
   mapTransaction,
-  matchesTransactionSearch,
-  matchesTransactionStatus,
 } from "./prisma-store-mappers.ts";
 import {
   TX_INCLUDE,
   type FinancePrismaClient,
   type PrismaRecurringWithRelations,
+  type PrismaTransactionWhereInput,
+  type PrismaTransactionWithRelations,
 } from "./prisma-store-types.ts";
 import type {
   BudgetCategory,
@@ -139,12 +140,10 @@ export async function queryBudgets(
   readonly daysInMonth: number;
 }> {
   const month = formatMonthKey(now);
-  const monthStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
-  );
-  const monthEnd = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999),
-  );
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  const monthStart = new Date(Date.UTC(y, m, 1));
+  const monthEnd = new Date(Date.UTC(y, m + 1, 0, 23, 59, 59, 999));
 
   const [categories, monthTxs] = await Promise.all([
     prisma.category.findMany({
@@ -190,9 +189,7 @@ export async function queryBudgets(
     };
   });
 
-  const daysInMonth = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0),
-  ).getUTCDate();
+  const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return {
     categories: budgetCategories,
     totalSpent: centsToDollars(totalSpentCents),
@@ -297,6 +294,71 @@ export async function querySyncStatus(prisma: FinancePrismaClient): Promise<{
   };
 }
 
+const STATUS_WHERE: Record<
+  NonNullable<TransactionListFilter["status"]>,
+  PrismaTransactionWhereInput
+> = {
+  all: {},
+  review: { needsReview: true },
+  auto: { needsReview: false },
+  approved: { needsReview: false, reviewedAt: { not: null } },
+  splits: { isSplitParent: true },
+  enriched: {
+    OR: [
+      { enrichments: { some: {} } },
+      { externalRefs: { path: ["sourceTruth"], equals: true } },
+    ],
+  },
+};
+
+function resolveRowConfidence(row: PrismaTransactionWithRelations): number {
+  const bps = row.enrichments?.[0]?.confidenceBps;
+  if (bps !== null && bps !== undefined) return bps / 10_000;
+  const val = asJsonRecord(row.externalRefs)["confidence"];
+  return typeof val === "number" && Number.isFinite(val) ? val : 0.9;
+}
+
+function buildCategoryWhere(
+  category: string | undefined,
+): PrismaTransactionWhereInput {
+  if (category === undefined || category === "all") return {};
+  return category === "Uncategorized"
+    ? { categoryId: null }
+    : { category: { name: category } };
+}
+
+function buildSearchWhere(search: string): PrismaTransactionWhereInput | null {
+  if (search.length === 0) return null;
+  const ci = { contains: search, mode: "insensitive" } as const;
+  return {
+    OR: [
+      { merchantName: ci },
+      { originalStatement: ci },
+      { notes: ci },
+      { category: { name: ci } },
+      { account: { name: ci } },
+    ],
+  };
+}
+
+function buildTransactionListWhere(
+  filter?: TransactionListFilter,
+): PrismaTransactionWhereInput {
+  const statusClause = STATUS_WHERE[filter?.status ?? "all"];
+  const searchClause = buildSearchWhere(filter?.search?.trim() ?? "");
+  const acct = filter?.accountId;
+  const andClauses: PrismaTransactionWhereInput[] = [];
+  if (Object.keys(statusClause).length > 0) andClauses.push(statusClause);
+  if (searchClause !== null) andClauses.push(searchClause);
+  return {
+    isHidden: false,
+    parentTransactionId: null,
+    ...(acct !== undefined && acct !== "all" ? { accountId: acct } : {}),
+    ...buildCategoryWhere(filter?.category),
+    ...(andClauses.length > 0 ? { AND: andClauses } : {}),
+  };
+}
+
 export async function queryTransactionsList(
   prisma: FinancePrismaClient,
   canUndo: boolean,
@@ -308,50 +370,30 @@ export async function queryTransactionsList(
   readonly categories: readonly string[];
   readonly canUndo: boolean;
 }> {
-  const rows = await prisma.transaction.findMany({
-    where: { isHidden: false, parentTransactionId: null },
-    include: TX_INCLUDE,
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-  });
-
-  const accountNames = new Map<string, string>();
-  const allTransactions = rows.map((row) => {
-    if (row.account !== null && row.account !== undefined) {
-      accountNames.set(row.accountId, row.account.name);
-    }
-    return mapTransaction(row);
-  });
-
-  const status = filter?.status ?? "all";
-  const search = filter?.search?.trim().toLowerCase() ?? "";
-  const acctFilter = filter?.accountId;
-  const catFilter = filter?.category;
-
-  const filtered = allTransactions.filter((tx) => {
-    const acctOk =
-      acctFilter === undefined ||
-      acctFilter === "all" ||
-      tx.accountId === acctFilter;
-    const catOk =
-      catFilter === undefined ||
-      catFilter === "all" ||
-      tx.category === catFilter;
-    return (
-      acctOk &&
-      catOk &&
-      matchesTransactionStatus(tx, status) &&
-      matchesTransactionSearch(tx, accountNames.get(tx.accountId) ?? "", search)
-    );
-  });
-
+  const take = Math.min(Math.max(filter?.limit ?? 200, 1), 500);
+  const [rows, pendingRows, categoryRows] = await Promise.all([
+    prisma.transaction.findMany({
+      where: buildTransactionListWhere(filter),
+      include: TX_INCLUDE,
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take,
+    }),
+    prisma.transaction.findMany({
+      where: { isHidden: false, parentTransactionId: null, needsReview: true },
+      include: { enrichments: true },
+    }),
+    prisma.category.findMany({
+      where: { isHidden: false },
+      orderBy: { sortOrder: "asc" },
+    }),
+  ]);
   return {
-    transactions: filtered,
-    pendingReviewCount: allTransactions.filter((t) => t.status === "review")
-      .length,
-    highConfidencePendingCount: allTransactions.filter(
-      (t) => t.status === "review" && t.confidence >= 0.95,
+    transactions: rows.map((row) => mapTransaction(row)),
+    pendingReviewCount: pendingRows.length,
+    highConfidencePendingCount: pendingRows.filter(
+      (r) => resolveRowConfidence(r) >= 0.95,
     ).length,
-    categories: [...new Set(allTransactions.map((t) => t.category))].toSorted(),
+    categories: [...new Set(categoryRows.map((c) => c.name))].toSorted(),
     canUndo,
   };
 }

@@ -260,8 +260,12 @@ export function createDemoFinanceStore(): FinanceStore {
           matchesTransactionSearch(tx, getAccountName(tx.accountId), search)
         );
       });
+      const limited =
+        filter?.limit === undefined
+          ? filtered
+          : filtered.slice(0, filter.limit);
       return {
-        transactions: filtered,
+        transactions: limited,
         pendingReviewCount: pendingCount(),
         highConfidencePendingCount: txState.transactions.filter(
           (t) => t.status === "review" && t.confidence >= 0.95,
