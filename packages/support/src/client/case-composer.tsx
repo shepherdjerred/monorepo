@@ -7,7 +7,10 @@ import {
 } from "react";
 import { BotIcon, LockIcon, SendIcon } from "lucide-react";
 import { Button, Chip, Field, State, Tabs } from "@shepherdjerred/console-ui";
-import { BodySchema, type CaseDetail } from "@shepherdjerred/support/contract";
+import {
+  BodySchema,
+  type CaseDetail,
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import type { CaseActions } from "./case-actions.ts";
 
 type ReplyReview = {

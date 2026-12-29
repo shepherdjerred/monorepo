@@ -35,7 +35,7 @@ import type {
   CaseCounts,
   Principal,
   WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { CaseDetail } from "./case-detail.tsx";
 import { NewCase } from "./case-form.tsx";
 import { CaseQueue, useQueue } from "./case-queue.tsx";

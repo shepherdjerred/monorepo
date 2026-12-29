@@ -8,7 +8,7 @@ import {
   ProductSchema,
   type AdapterScope,
   type Principal,
-} from "./shared/contract.ts";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 
 export const agentScope = "support:agent";
 export const hubScope = "support:counts";

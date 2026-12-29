@@ -31,7 +31,7 @@ import {
   TriageSchema,
   WatchSchema,
   WriteCaseSchema,
-} from "./shared/contract.ts";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import type { SupportStore } from "./store/index.ts";
 import { SupportStoreError } from "./store/primitives.ts";
 

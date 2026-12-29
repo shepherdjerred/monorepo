@@ -830,12 +830,12 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4448,
-        "modules": 27,
-        "transitivePairs": 196,
-        "edgesPerModule": 2.74,
-        "exports": 73,
-        "entryPoints": 2,
+        "sourceLines": 4453,
+        "modules": 26,
+        "transitivePairs": 172,
+        "edgesPerModule": 2.08,
+        "exports": 72,
+        "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 13
       },

@@ -22,7 +22,7 @@ import {
   CreateSchema,
   type CaseDetail,
   type Principal,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { createAppRouter } from "./routes.tsx";
 import { TRPCProvider } from "./trpc.ts";
 

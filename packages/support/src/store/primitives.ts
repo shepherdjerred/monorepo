@@ -7,7 +7,7 @@ import {
   type CaseEventType,
   type Principal,
   type WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { caseScope } from "./case-records.ts";
 
 type FailureCode = "NOT_FOUND" | "CONFLICT" | "FORBIDDEN" | "BAD_REQUEST";

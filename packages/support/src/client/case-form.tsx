@@ -7,7 +7,7 @@ import {
   ProductSchema,
   type Product,
   type WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { PRODUCTS, PRODUCT_IDS } from "./inbox-model.ts";
 import { useRequestId, writeFailed } from "./inbox-data.ts";
 import { useTRPC } from "./trpc.ts";

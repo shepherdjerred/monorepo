@@ -7,7 +7,7 @@ import {
   type IngressResult,
   type RequesterHistorySchema,
   type RequesterCase,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
 import { caseHistorySelect, requesterHistory } from "./case-records.ts";
 import {

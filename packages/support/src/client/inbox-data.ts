@@ -1,7 +1,7 @@
 import { trpcErrorCode } from "@shepherdjerred/console-client";
 import type { QueryOutcome } from "@shepherdjerred/loaded";
 import { useRef } from "react";
-import type { CaseCounts } from "@shepherdjerred/support/contract";
+import type { CaseCounts } from "@shepherdjerred/ops-model/support/contract.ts";
 import type { InboxView } from "./inbox-model.ts";
 
 export function viewCount(

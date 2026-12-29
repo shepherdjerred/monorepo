@@ -3,7 +3,7 @@ import {
   InboundSchema,
   type Environment,
   type Inbound,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 
 const REPOSITORY = "shepherdjerred/monorepo";
 export const SCOUT_SUPPORT_LABEL = "scout-support";

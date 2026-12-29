@@ -8,7 +8,7 @@ import {
   InboundSchema,
   type Inbound,
   type IngressResult,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 
 const ReportSchema = z.object({
   requestId: z.uuid(),

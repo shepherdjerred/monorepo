@@ -15,7 +15,7 @@ import {
   StateSchema,
   type CasePage,
   type CaseSummary,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { loadFailed, protectedResult } from "./inbox-data.ts";
 import { inboxHref, PRODUCTS, VIEWS, type InboxSearch } from "./inbox-model.ts";
 import { useTRPCClient } from "./trpc.ts";

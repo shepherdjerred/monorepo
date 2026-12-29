@@ -3,13 +3,6 @@ import { defineArchitecture } from "@shepherdjerred/architecture";
 export default defineArchitecture({
   boundaries: [
     {
-      name: "contract-is-independent",
-      comment:
-        "Product adapters and Toolkit can load the case contract without loading the service.",
-      from: "shared",
-      to: ["client", "adapters", "store", "server", "router", "index"],
-    },
-    {
       name: "store-is-independent",
       comment: "Case transactions run independently of the HTTP server and UI.",
       from: "store",

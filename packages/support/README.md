@@ -2,6 +2,8 @@
 
 Support stores product cases, private notes, agent drafts, approved replies and their delivery records in PostgreSQL. The operator console listens on port 7486 behind Tailscale. Its tRPC API serves the console, Toolkit and authenticated product adapters.
 
+The API schemas and wire types live in `@shepherdjerred/ops-model/support/contract.ts` so callers can validate requests independently of the service runtime. Toolkit uses the typed client in `@shepherdjerred/ops-clients/support/client.ts`.
+
 ## Work a case
 
 Open the queue by product or by the next action. An agent can claim, classify and draft from Toolkit. Inspect the source revision and edit the reply before approving it. A Support case ID can link to an existing Tracker issue. Agent suggestions wait for an operator to confirm the link.

@@ -3,7 +3,10 @@ import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-sou
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 import { adapterScope, agentScope, hubScope } from "./access.ts";
-import { AdapterScopeSchema, ProductSchema } from "./shared/contract.ts";
+import {
+  AdapterScopeSchema,
+  ProductSchema,
+} from "@shepherdjerred/ops-model/support/contract.ts";
 
 function emptyStringToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;

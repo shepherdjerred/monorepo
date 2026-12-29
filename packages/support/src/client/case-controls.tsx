@@ -8,7 +8,7 @@ import {
   StateSchema,
   TrackerIdSchema,
   type CaseDetail,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { KIND_LABELS, ReadableOptions } from "./case-form.tsx";
 import { STATES, VIEWS } from "./inbox-model.ts";
 import type { CaseActions } from "./case-actions.ts";

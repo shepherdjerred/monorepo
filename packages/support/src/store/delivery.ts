@@ -6,7 +6,7 @@ import {
   type DeliveryWork,
   type DeliveryUpdateSchema,
   type WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
 import {
   lockCase,

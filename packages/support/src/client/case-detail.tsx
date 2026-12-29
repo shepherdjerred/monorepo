@@ -20,7 +20,7 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
   CaseDetail as CaseRecord,
   DeliveryState,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { useCaseActions } from "./case-actions.ts";
 import { CaseComposer } from "./case-composer.tsx";
 import { CaseControls } from "./case-controls.tsx";

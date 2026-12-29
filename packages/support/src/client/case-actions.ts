@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { trpcErrorCode } from "@shepherdjerred/console-client";
 import type { z } from "zod";
-import type { TriageSchema } from "@shepherdjerred/support/contract";
+import type { TriageSchema } from "@shepherdjerred/ops-model/support/contract.ts";
 import { useRequestId, writeFailed } from "./inbox-data.ts";
 import { useTRPCClient } from "./trpc.ts";
 

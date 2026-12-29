@@ -15,7 +15,7 @@ import {
   type Principal,
   type IngressResult,
   type WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { SupportStore } from "./index.ts";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");

@@ -14,7 +14,7 @@ import {
   type CaseSummary,
   type Principal,
   type RequesterCase,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 
 export const caseSummarySelect = {
   number: true,

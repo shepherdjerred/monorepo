@@ -16,7 +16,7 @@ import {
   type Principal,
   type RequesterHistorySchema,
   type WatchSchema,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
 import {
   agentSummarySelect,

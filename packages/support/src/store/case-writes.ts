@@ -12,7 +12,7 @@ import type {
   WriteCaseSchema,
   Principal,
   WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
 import {
   once,
@@ -21,7 +21,7 @@ import {
   SupportStoreError,
   writeCase,
 } from "./primitives.ts";
-import { caseNumber } from "@shepherdjerred/support/contract";
+import { caseNumber } from "@shepherdjerred/ops-model/support/contract.ts";
 
 export class CaseWrites {
   constructor(protected readonly db: PrismaClient) {}

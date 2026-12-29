@@ -143,18 +143,15 @@ test("service catalog changes rebuild only the images that copy the catalog", as
   ]) {
     expect(catalogTargets, consumer).toContain(consumer);
   }
-  // Media, Scout and Streambot install the transitive manifest through their
-  // adapters. They consume the transport and Support contract source without
-  // copying the Ops Model catalog into their images.
+  // Media and Streambot install the transitive manifest without copying the
+  // Ops Model catalog into their images.
   const manifest = await select(["packages/ops-model/package.json"]);
   const source = await select(["packages/ops-model/src/catalog.ts"]);
   expect(catalogTargets).toEqual(
     source.filter((target) => target !== "storm-forum"),
   );
   expect(source).not.toContain("media");
-  expect(manifest).toEqual(
-    [...source, "media", "scout-for-lol", "streambot"].sort(),
-  );
+  expect(manifest).toEqual([...source, "media", "streambot"].sort());
   for (const target of ["arcade", "storm-brain"]) {
     expect(manifest).not.toContain(target);
     expect(catalogTargets).not.toContain(target);

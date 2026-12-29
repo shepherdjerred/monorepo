@@ -19,7 +19,7 @@ import {
   ProductSchema,
   QueueFilterSchema,
   StateSchema,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 
 export const PRODUCT_IDS = ProductSchema.options;
 
