@@ -33,14 +33,10 @@ const SPACES = `${DOTFILES}/private_dot_config/herdr-app/mods/my-spaces`;
 
 // The Storm Stats and Dotfiles test scripts already name a directory. Calling
 // Vitest directly keeps that directory out of the file filter.
-const PACKAGE_VITEST = [
-  "--no-install",
-  "--bun",
-  "vitest",
-  "--config",
-  "../../vitest.config.ts",
-  "run",
-];
+function vitestArgs(config: string): string[] {
+  return ["--no-install", "--bun", "vitest", "--config", config, "run"];
+}
+const PACKAGE_VITEST = vitestArgs("../../vitest.config.ts");
 
 // These three tests read both the source catalog and Renovate's pin rules.
 const PIN_CONFIG = "scripts/renovate-config.test.ts";
@@ -88,11 +84,14 @@ export const CHART_TESTS: ReadonlySet<string> = new Set([
   `${CDK}/src/cluster-baseline.test.ts`,
   `${CDK}/src/catalog/catalog-inventory.test.ts`,
 ]);
-const ACTIVATION_TESTS = new Set([
-  `${CDK}/src/platform-model/rendered-on-both-sides.test.ts`,
+const HA_RULES = `${CDK}/src/resources/monitoring/monitoring/rules/homeassistant`;
+const PLATFORM_TEST = `${CDK}/src/platform-model/rendered-on-both-sides.test.ts`;
+const TOFU_STACK = /^packages\/homelab\/src\/tofu\/[^/]+\/main\.tf\.json$/u;
+const ACTIVATION_TESTS = [
+  PLATFORM_TEST,
   `${CDK}/src/fleet-policy/fleet-policy.test.ts`,
   `${CDK}/src/backup-policy/pvc-backup-policy.test.ts`,
-]);
+];
 
 function affectsChartInventories(file: string): boolean {
   return (
@@ -212,14 +211,7 @@ const SUITES: readonly Suite[] = [
           PIN_TESTS.has(file),
       },
     ],
-    args: [
-      "--no-install",
-      "--bun",
-      "vitest",
-      "--config",
-      "../vitest.config.ts",
-      "run",
-    ],
+    args: vitestArgs("../vitest.config.ts"),
   },
   {
     cwd: FLAGS,
@@ -264,14 +256,24 @@ const SUITES: readonly Suite[] = [
     groups: [
       { tests: CHART_TESTS, affected: affectsChartInventories },
       {
-        tests: ACTIVATION_TESTS,
+        tests: new Set([`${HA_RULES}.test.ts`]),
+        affected: (file) =>
+          file === `${HA_RULES}.test.ts` ||
+          file === `${HA_RULES}.ts` ||
+          file === `${CDK}/config/homeassistant/configuration.yaml` ||
+          (/^packages\/temporal\/src\/workflows\/ha\/[^/]+\.ts$/u.test(file) &&
+            !file.endsWith(".test.ts")),
+      },
+      ...ACTIVATION_TESTS.map((test): Group => ({
+        tests: new Set([test]),
         // The activator writes an ordinary environment for every service kind.
         affected: (file) =>
-          ACTIVATION_TESTS.has(file) ||
+          ACTIVATION_TESTS.includes(file) ||
+          (test === PLATFORM_TEST && TOFU_STACK.test(file)) ||
           /^packages\/delivery\/registrations\/ordinary\/[^/]+\/environment\.json$/u.test(
             file,
           ),
-      },
+      })),
       fileContract(
         `${CDK}/src/resources/flags/feature-flag-environments.test.ts`,
         DEPLOYMENTS,

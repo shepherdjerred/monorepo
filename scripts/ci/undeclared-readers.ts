@@ -58,6 +58,11 @@ export const UNDECLARED_READERS: readonly {
     readers: ["homelab"],
   },
   {
+    // Home Assistant monitoring must cover every entity used by an automation.
+    input: "packages/temporal/src/workflows/ha/*.ts",
+    readers: ["@homelab/cdk8s"],
+  },
+  {
     // The gateway's dashboard and alert tests compare every metric and label
     // they query with the names this Rust source emits.
     input: "packages/llm-gateway/src/metrics.rs",

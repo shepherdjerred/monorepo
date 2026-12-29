@@ -117,6 +117,7 @@ describe("affected verification filters", () => {
       "@shepherdjerred/console-ui",
     ],
     ["packages/scout-for-lol/oxlint.config.ts", "@scout-for-lol/app"],
+    ["packages/temporal/src/workflows/ha/climate-apply.ts", "@homelab/cdk8s"],
     ["packages/llm-gateway/src/metrics.rs", "@homelab/cdk8s"],
     ["packages/llm-gateway/src/types/rejection.rs", "@homelab/cdk8s"],
   ])("selects the readers of %s", async (file, reader) => {
