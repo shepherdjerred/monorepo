@@ -71,6 +71,47 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
     GUARD_TIMEOUT_MS,
   );
 
+  test.each(["finance", "mailbox"])(
+    "requires the shared tsconfig before %s generates its runtime client",
+    async (name) => {
+      const graph = await repoGraphPromise;
+      const dockerfilePath = `packages/${name}/Dockerfile`;
+      const original = await Bun.file(
+        nodePath.join(REPO_ROOT, dockerfilePath),
+      ).text();
+      const check = async (dockerfileText: string) => {
+        const { violations } = await checkDockerfileWorkspaceCopies({
+          dockerfilePath,
+          dockerfileText,
+          graph,
+        });
+        return violations;
+      };
+      // Keep the build-stage copy. A sibling stage cannot supply runtime files.
+      const broken = original.replace(
+        /(FROM base AS runtime.*?)tsconfig\.base\.json /su,
+        "$1",
+      );
+      expect(broken).not.toBe(original);
+      const missing = [
+        `${dockerfilePath} [stage runtime]: missing COPY for tsconfig.base.json extended by packages/${name}/tsconfig.json before prisma generate`,
+      ];
+      expect(await check(broken)).toEqual(missing);
+      const copy = "COPY --parents tsconfig.base.json ./";
+      expect(
+        await check(
+          broken.replace(
+            "FROM runtime AS smoke",
+            `${copy}\nFROM runtime AS smoke`,
+          ),
+        ),
+      ).toEqual(missing);
+      expect(
+        await check(broken.replace("WORKDIR /app", `WORKDIR /app\n${copy}`)),
+      ).toEqual([]);
+    },
+  );
+
   test.each([
     {
       name: "INC-4 storm-stats missing packages/loaded in build",

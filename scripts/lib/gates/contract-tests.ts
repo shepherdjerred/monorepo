@@ -102,6 +102,48 @@ function fileContract(test: string, ...inputs: string[]): Group {
   };
 }
 
+const TEMPORAL = "packages/temporal";
+const SCHEDULES = `${TEMPORAL}/src/schedules`;
+const HUB = "packages/alert-dashboard";
+
+function packageContract(
+  cwd: string,
+  test: string,
+  affects: (file: string) => boolean,
+): Suite {
+  return {
+    cwd,
+    groups: [
+      {
+        tests: new Set([test]),
+        // Source-only trains can omit the workspace inventory.
+        affected: (file, workspaces) =>
+          (workspaces.size === 0 || workspaces.has(cwd)) &&
+          (file === test || affects(file)),
+      },
+    ],
+    args: PACKAGE_VITEST,
+  };
+}
+
+// Match the roots and exclusions of console-ui's conformanceProblems scan.
+const HUB_ROOTS = ["client", "modules", "styles"].map(
+  (dir) => `${HUB}/src/${dir}/`,
+);
+const HUB_SKIPPED =
+  /\/(?:node_modules|dist|generated|e2e|fixtures|test-fixtures)\//u;
+function affectsHubConformance(file: string): boolean {
+  return (
+    file === `${HUB}/index.html` ||
+    file === `${HUB}/src/client/conformance-allowlist.json` ||
+    (HUB_ROOTS.some((root) => file.startsWith(root)) &&
+      /\.(?:css|tsx?)$/u.test(file) &&
+      !/\.(?:test|spec)\.tsx?$/u.test(file) &&
+      !file.endsWith(".d.ts") &&
+      !HUB_SKIPPED.test(file))
+  );
+}
+
 const SUITES: readonly Suite[] = [
   {
     cwd: "scripts",
@@ -121,6 +163,12 @@ const SUITES: readonly Suite[] = [
         ".mise.toml",
         "mise.lock",
         "scripts/ci/verify/toolchain.ts",
+      ),
+      // A valid smoke command can still be invisible to the catalog reader.
+      fileContract(
+        "scripts/checks/service-registration.test.ts",
+        "ci/scripts/images/smoke-app-in-image.ts",
+        "scripts/checks/service-registration/inputs.ts",
       ),
       {
         tests: new Set([PLAYWRIGHT_PINS]),
@@ -231,6 +279,19 @@ const SUITES: readonly Suite[] = [
     ],
     args: ["run", "test"],
   },
+  packageContract(
+    TEMPORAL,
+    `${SCHEDULES}/timeouts/schedule-timeouts.test.ts`,
+    (file) =>
+      file.startsWith(`${SCHEDULES}/`) &&
+      file.endsWith(".ts") &&
+      !/\.(?:test|spec|d)\.ts$/u.test(file),
+  ),
+  packageContract(
+    HUB,
+    `${HUB}/src/client/conformance.test.ts`,
+    affectsHubConformance,
+  ),
 ];
 
 const GROUPS = SUITES.flatMap(({ groups }) => groups);

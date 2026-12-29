@@ -40,7 +40,7 @@ export async function runVacuumIfNotHome(): Promise<void> {
 
   // Verify the started units concurrently. A sequential 3× verify (~18 min of
   // sleep) would exceed the schedules' 15-minute workflowExecutionTimeout and
-  // break register-schedules.test.ts (WORKFLOW_MAX_SLEEP_MS = 7m); running them
+  // break schedule-timeouts.test.ts (WORKFLOW_MAX_SLEEP_MS = 7m); running them
   // in parallel keeps the total sleep budget at ~one unit's worth (~6 min).
   const options = {
     delaySeconds: 3 * 60,

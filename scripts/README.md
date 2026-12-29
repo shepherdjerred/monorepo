@@ -132,8 +132,11 @@ unpatched version even when the frozen install succeeds.
 `bun run check-image-workspace-copies` follows imports from each application
 image's build and runtime entrypoints, including imports through other
 workspaces. When a dependency is missing, the report names its Dockerfile
-stage and the importing source file. Submission and `train-gates` run the
-same check so the train can test which member introduced the missing copy.
+stage and the importing source file. A stage running `prisma generate` for
+a workspace that extends `tsconfig.base.json` needs the root config before
+generation. A copy in an unrelated build stage does not supply it.
+Submission and `train-gates` run the same check so the train can test which
+member introduced the missing copy.
 
 When a label changes, submit can point to Playwright tests that still click
 or check a role by the old text. Review the reported `file:line` locations
@@ -155,6 +158,19 @@ Changes to a Dockerfile, the image selector, its target registry or the Bake
 configuration run both `select-image-targets` test files at submit time.
 These check which images a change selects and whether each image covers the
 files its Dockerfile copies.
+
+Changes to the in-image smoke command table or its registration reader run
+`service-registration.test.ts`. When you change how a command is declared,
+check that the reader still finds it in the table.
+
+Changes to Temporal schedule sources run `schedule-timeouts.test.ts`. When
+adding a workflow to the registry, record its longest total sleep or list it
+among the workflows without long sleeps. This check imports the schedule
+definitions without loading the worker or generated clients.
+
+Changes to Hub's client, module or style sources, its root HTML or its
+conformance allowlist run `src/client/conformance.test.ts`. The test checks
+all three source directories together, including CSS in feature modules.
 
 Changes to `packages/feature-flags/src/deployments.ts` run two tests.
 `deployments.test.ts` checks the deployment count, ID order, unique selectors
