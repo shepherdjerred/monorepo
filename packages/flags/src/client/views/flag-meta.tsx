@@ -10,6 +10,7 @@ import {
   useFlagMetadata,
   type FlagMetadata,
 } from "@shepherdjerred/flags/client/management-api.ts";
+import { FlagsPolish } from "@shepherdjerred/flags/client/polish.tsx";
 import { actorLabel, addedText } from "./history-model.ts";
 import {
   EXCEPTION_STATUS_LABEL,
@@ -64,7 +65,7 @@ function exceptionItems(exception: FlagsExceptionMetadata): DescriptionItem[] {
     },
     {
       label: "Reason",
-      value: exception.reason,
+      value: <FlagsPolish.IssueLinkedText text={exception.reason} />,
       wide: true,
     },
   ];
@@ -86,7 +87,7 @@ function exceptionItems(exception: FlagsExceptionMetadata): DescriptionItem[] {
   if (exception.enableWhen !== undefined) {
     items.push({
       label: "Enable when",
-      value: exception.enableWhen,
+      value: <FlagsPolish.IssueLinkedText text={exception.enableWhen} />,
       wide: true,
     });
   }
@@ -137,7 +138,11 @@ function inventoryItems(
 ): DescriptionItem[] {
   const items: DescriptionItem[] = [];
   if (meta.purpose !== undefined) {
-    items.push({ label: "Description", value: meta.purpose, wide: true });
+    items.push({
+      label: "Description",
+      value: <FlagsPolish.IssueLinkedText text={meta.purpose} />,
+      wide: true,
+    });
   }
   if (meta.exception !== undefined) {
     items.push(...exceptionItems(meta.exception));

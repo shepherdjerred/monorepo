@@ -38,6 +38,7 @@ import {
   type ReviewCounts,
   type ReviewStatusFilter,
 } from "./review-model.ts";
+import { FlagsPolish } from "@shepherdjerred/flags/client/polish.tsx";
 import { ReviewTable } from "./review-table.tsx";
 
 function reviewFigures(counts: ReviewCounts): Figure[] {
@@ -142,9 +143,29 @@ function ReviewContents({
     );
   }
 
+  const cliCommands = [
+    { label: "Drift check", command: "toolkit flags diff" },
+    ...(deployment === "all"
+      ? []
+      : [
+          {
+            label: "Inspect deployment",
+            command: `toolkit flags get ${deployment} --json`,
+          },
+        ]),
+    {
+      label: "Apply reviewed batch",
+      command: "toolkit flags apply --file reviewed.json",
+    },
+  ];
+
   return (
     <>
       <FigureStrip label="Exception summary" figures={reviewFigures(counts)} />
+      <FlagsPolish.CliCommandStrip
+        label="Review CLI commands"
+        commands={cliCommands}
+      />
       <Section title="Flag exceptions">
         <FilterBar
           search={{

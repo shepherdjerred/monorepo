@@ -340,16 +340,16 @@
     "packages/flags": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 13470,
-        "modules": 71,
-        "transitivePairs": 871,
-        "edgesPerModule": 3.01,
-        "exports": 381,
+        "sourceLines": 14733,
+        "modules": 78,
+        "transitivePairs": 980,
+        "edgesPerModule": 3.03,
+        "exports": 402,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 10
+        "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "Requirement: Plan v5 item F34d (FM-1125) Flags console polish adding keyboard-first navigation (j/k split-pane flag stepping, / filter focus, Mod+S save review, ? shortcut sheet), row context menus on FlagTable and ReviewTable, clickable inline AI-*/SJ-* Tracker issue links in inventory prose, and copyable toolkit flags CLI command strips on DriftPage and ReviewPage. Existing modules: reuses @shepherdjerred/console-ui primitives (createShortcutRegistry, ShortcutSheet, ContextMenu, CopyButton, ToastProvider/toast, Dialog, Button); no shared module handles Flags-specific split-pane stepping, managed-flag-inventory prose issue-ref parsing, or toolkit flags command formatting. Deleted in exchange: nothing is deleted because Flags previously had no keyboard shortcuts, row context menus, inline issue links, or CLI command strip, while packages/flags/src/client/editor.tsx#Editor was tightened from 271 to 265 lines in .cap-baseline.json."
     },
     "packages/golink": {
       "mode": "growing",

@@ -288,6 +288,49 @@
   margin: 0;
 }
 
+.fl-cli-strip {
+  display: grid;
+  gap: var(--ui-space-2);
+  border-top: 1px solid var(--ui-line);
+}
+
+.fl-cli-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.fl-cli-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-panel);
+  font-size: var(--ui-text-sm);
+}
+
+.fl-cli-label {
+  white-space: nowrap;
+}
+
+.fl-cli-cmd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fl-cli-note {
+  font-size: var(--ui-text-sm);
+}
+
+.fl-issue-link {
+  color: var(--ui-accent);
+  text-decoration: none;
+}
+
 .fl-drift-category {
   padding-bottom: var(--ui-space-2);
 }
@@ -430,7 +473,8 @@
   .fl-drift-key:hover,
   .fl-clean a:hover,
   .fl-review-key:hover,
-  .fl-review-line a:hover {
+  .fl-review-line a:hover,
+  .fl-issue-link:hover {
     text-decoration: underline;
   }
 }
