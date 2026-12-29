@@ -22,12 +22,12 @@ COPY --parents \
   packages/ops-model/src/images/image-selection-lockfile.ts \
   /tools/
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
-  '@shepherdjerred/storm-brain'
+  '@shepherdjerred/storm-brain' '@shepherdjerred/llm-models'
 
 FROM base AS build
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-brain'
+RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-brain' --filter '@shepherdjerred/llm-models'
 COPY --parents \
   tsconfig.base.json \
   packages/llm-models \
@@ -41,9 +41,9 @@ COPY --parents \
   packages/feature-flags \
   packages/storm-brain \
   ./
-# llm-runtime imports the catalog package whose runtime export points at
-# gitignored dist files, so compile that production dependency before bundling.
-RUN cd packages/llm-models && bun run build:runtime \
+# llm-models exports gitignored dist/index.js and dist/index.d.ts; bun build
+# --compile --aot typechecks against those declarations, so build it first.
+RUN cd packages/llm-models && bun run build \
   && cd /app && bun build --compile --aot --outfile=/out/storm-brain packages/storm-brain/src/index.ts
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
