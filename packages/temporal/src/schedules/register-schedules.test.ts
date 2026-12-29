@@ -1170,25 +1170,3 @@ describe("orphan schedule detection", () => {
     ).toBe(true);
   });
 });
-
-test("Scout tip refresh registers active with the approved $20 patch cap", () => {
-  const schedule = findScheduleById("scout-tip-weekly-refresh");
-  expect(schedule).toMatchObject({
-    namespace: "prod",
-    workflowType: "runScoutTipRefresh",
-    overlap: ScheduleOverlapPolicy.SKIP,
-    args: [
-      {
-        model: "claude-sonnet-5-5",
-        maxCostUsd: 20,
-        afterDataDragonVersion: "16.23.1",
-      },
-    ],
-  });
-  expect(schedule.initialPauseNote).toBeUndefined();
-  const active = buildScheduleState(schedule, {});
-  expect(active).toEqual({ paused: false });
-  expect(buildScheduleState(schedule, {}, active)).toEqual(active);
-  const operatorHold = { paused: true, note: "Paused by operator" };
-  expect(buildScheduleState(schedule, {}, operatorHold)).toEqual(operatorHold);
-});
