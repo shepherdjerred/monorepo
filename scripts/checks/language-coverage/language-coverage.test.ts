@@ -6,7 +6,6 @@ import {
   type ExemptionsFile,
   ExemptionsFileSchema,
   shrink,
-  type Tooled,
 } from "./allowlist.ts";
 import { fileTypeOf, needsShebang } from "../../tools/quality-ratchet-files.ts";
 import {
@@ -24,7 +23,6 @@ import {
   staleComputedIgnores,
 } from "./oxlint.ts";
 import {
-  isTooled,
   type ReachContext,
   toolsReaching,
   unwiredRootTools,
@@ -59,12 +57,6 @@ const BASE: ExemptionsFile = {
   },
 };
 
-/** Treats every type and aspect as having a tool, so every gap is counted. */
-const TOOLED: Tooled = () => true;
-/** No tool exists for PHP formatting; everything else has one. */
-const PHP_FORMAT_UNTOOLED: Tooled = (type, aspect) =>
-  !(type === "php" && aspect === "format");
-
 const TODAY: ClassifiedFile[] = [
   file("packages/app/logo.png", undefined),
   file("packages/app/data.json", "json", { format: ["oxfmt"] }),
@@ -78,14 +70,13 @@ const TODAY: ClassifiedFile[] = [
 
 describe("evaluate", () => {
   test("passes when every hole is exempt or allowlisted at its exact count", () => {
-    expect(evaluate(TODAY, BASE, TOOLED).errors).toEqual([]);
+    expect(evaluate(TODAY, BASE).errors).toEqual([]);
   });
 
   test("fails on a new file type with no tool and no exemption", () => {
     const errors = evaluate(
       [...TODAY, file("packages/app/model.weird", undefined)],
       BASE,
-      TOOLED,
     ).errors;
     expect(errors).toHaveLength(2);
     expect(errors[0]).toContain(
@@ -98,7 +89,6 @@ describe("evaluate", () => {
     const errors = evaluate(
       [...TODAY, file("packages/app/c.php", "php", { lint: ["phpstan"] })],
       BASE,
-      TOOLED,
     ).errors;
     expect(errors).toEqual([
       expect.stringContaining(
@@ -119,7 +109,6 @@ describe("evaluate", () => {
         ),
       ],
       BASE,
-      TOOLED,
     ).errors;
     expect(errors).toEqual([
       expect.stringContaining(
@@ -139,14 +128,14 @@ describe("evaluate", () => {
           )
         : item,
     );
-    expect(evaluate(fixed, BASE, TOOLED).errors).toEqual([
+    expect(evaluate(fixed, BASE).errors).toEqual([
       expect.stringContaining("1 files remain; lower the allowlist from 2"),
     ]);
   });
 
   test("fails on an allowlisted group with no hole left", () => {
     const fixed = TODAY.filter((item) => item.type !== "php");
-    expect(evaluate(fixed, BASE, TOOLED).errors).toEqual([
+    expect(evaluate(fixed, BASE).errors).toEqual([
       "php|format: no hole remains; remove the entry (bun run check-language-coverage --shrink)",
     ]);
   });
@@ -155,7 +144,6 @@ describe("evaluate", () => {
     const errors = evaluate(
       TODAY.filter((item) => item.type !== undefined),
       BASE,
-      TOOLED,
     ).errors;
     expect(errors).toEqual([
       'exemption "**/*.png" (both) matches no file that lacks a tool; remove it',
@@ -167,123 +155,75 @@ describe("evaluate", () => {
       ...BASE,
       exemptions: [...BASE.exemptions, BASE.exemptions[0]!],
     };
-    expect(evaluate(TODAY, duplicated, TOOLED).errors).toContain(
+    expect(evaluate(TODAY, duplicated).errors).toContain(
       "duplicate exemption: **/*.png|both",
     );
   });
 });
 
-describe("report mode", () => {
-  const UNCOUNTED: ExemptionsFile = {
-    ...BASE,
-    gaps: { "php|format": { closes: "D-X" } },
-  };
-  const grown = [
-    ...TODAY,
-    file(
-      "packages/forum/c.php",
-      "php",
-      { lint: ["phpstan"] },
-      "packages/forum",
-    ),
-    file("packages/app/d.php", "php", { lint: ["phpstan"] }),
-  ];
-
-  test("a pair no tool exists for may grow, fall or spread without failing", () => {
-    const evaluation = evaluate(grown, UNCOUNTED, PHP_FORMAT_UNTOOLED);
-    expect(evaluation.errors).toEqual([]);
-    expect(evaluation.uncounted).toEqual(new Map([["php|format", 4]]));
-    expect(
-      evaluate(TODAY.slice(0, 4), UNCOUNTED, PHP_FORMAT_UNTOOLED).errors,
-    ).toEqual([]);
-  });
-
-  test("a pair a tool exists for still fails when a group grows", () => {
-    const errors = evaluate(grown, BASE, TOOLED).errors;
-    expect(errors).toEqual([
-      expect.stringContaining(
-        "php|format|packages/forum: 3 files have no format tool; the allowlist records 2",
-      ),
-      expect.stringContaining(
-        "1 php file(s) in packages/app have no format tool and no exemption",
-      ),
-    ]);
-    // The real tool table: oxlint lints TypeScript, so its gaps are counted.
-    const typescript: ExemptionsFile = {
+describe("enforce mode", () => {
+  test("fails when a new unowned file is added for a type with no tool yet", () => {
+    const allowlist: ExemptionsFile = {
       ...BASE,
       gaps: {
-        "typescript|lint": { closes: "A2", files: { "packages/app": 1 } },
+        ...BASE.gaps,
+        "yaml|lint": { closes: "D-H5", files: { "packages/app": 1 } },
       },
     };
-    const unlinted = [
-      ...TODAY.filter((item) => item.type !== "php"),
-      file("packages/app/scripts/a.ts", "typescript", { format: ["oxfmt"] }),
-      file("packages/app/scripts/b.ts", "typescript", { format: ["oxfmt"] }),
+    const baseline = [
+      ...TODAY,
+      file("packages/app/config.yaml", "yaml", { format: ["oxfmt"] }),
     ];
-    expect(evaluate(unlinted, typescript).errors).toEqual([
+    expect(evaluate(baseline, allowlist).errors).toEqual([]);
+
+    const withNewInSameGroup = [
+      ...baseline,
+      file("packages/app/extra.yaml", "yaml", { format: ["oxfmt"] }),
+    ];
+    expect(evaluate(withNewInSameGroup, allowlist).errors).toEqual([
       expect.stringContaining(
-        "typescript|lint|packages/app: 2 files have no lint tool; the allowlist records 1",
+        "yaml|lint|packages/app: 2 files have no lint tool; the allowlist records 1 (it only shrinks)",
+      ),
+    ]);
+
+    const withNewInOtherGroup = [
+      ...baseline,
+      file(
+        "packages/other/new.yaml",
+        "yaml",
+        { format: ["oxfmt"] },
+        "packages/other",
+      ),
+    ];
+    expect(evaluate(withNewInOtherGroup, allowlist).errors).toEqual([
+      expect.stringContaining(
+        "1 yaml file(s) in packages/other have no lint tool and no exemption",
       ),
     ]);
   });
 
-  test("an uncounted pair still needs an entry, and a stale one still fails", () => {
-    expect(
-      evaluate(grown, { ...BASE, gaps: {} }, PHP_FORMAT_UNTOOLED).errors,
-    ).toEqual([
+  test("fails when a new unowned file of an unallowlisted type is added", () => {
+    const errors = evaluate(
+      [...TODAY, file("packages/app/script.ps1", "powershell")],
+      BASE,
+    ).errors;
+    expect(errors).toEqual([
       expect.stringContaining(
-        "3 php file(s) in packages/forum have no format tool and no exemption",
+        "1 powershell file(s) in packages/app have no format tool and no exemption",
       ),
       expect.stringContaining(
-        "1 php file(s) in packages/app have no format tool and no exemption",
+        "1 powershell file(s) in packages/app have no lint tool and no exemption",
       ),
     ]);
-    expect(
-      evaluate(
-        TODAY.filter((item) => item.type !== "php"),
-        UNCOUNTED,
-        PHP_FORMAT_UNTOOLED,
-      ).errors,
-    ).toEqual([
-      "php|format: no hole remains; remove the entry (bun run check-language-coverage --shrink)",
-    ]);
   });
 
-  test("an entry's shape must match whether a tool exists", () => {
-    expect(evaluate(TODAY, BASE, PHP_FORMAT_UNTOOLED).errors).toEqual([
-      'php|format: no format tool for php exists, so its holes are not counted; drop "files" (bun run check-language-coverage --shrink)',
-    ]);
-    expect(evaluate(TODAY, UNCOUNTED, TOOLED).errors).toEqual([
-      "php|format: a format tool for php exists now, so its holes are counted per workspace; record them (bun run check-language-coverage --shrink)",
-    ]);
-  });
-
-  test("shrink drops counts with no tool and records them once a tool lands", () => {
-    expect(
-      shrink(
-        BASE,
-        evaluate(grown, BASE, PHP_FORMAT_UNTOOLED),
-        PHP_FORMAT_UNTOOLED,
-      ).gaps,
-    ).toEqual(UNCOUNTED.gaps);
-    expect(
-      shrink(UNCOUNTED, evaluate(grown, UNCOUNTED, TOOLED), TOOLED).gaps,
-    ).toEqual({
-      "php|format": {
-        closes: "D-X",
-        files: { "packages/app": 1, "packages/forum": 3 },
-      },
-    });
-  });
-
-  test("a pair is untooled only when no tool in TOOLS covers it", () => {
-    expect(isTooled("sql", "lint")).toBe(false);
-    expect(isTooled("yaml", "lint")).toBe(false);
-    expect(isTooled("php", "lint")).toBe(true);
-    expect(isTooled("php", "format")).toBe(true);
-    expect(isTooled("typescript", "lint")).toBe(true);
-    expect(isTooled("toml", "format")).toBe(true);
-    expect(isTooled("kotlin", "format")).toBe(true);
+  test("rejects uncounted gap entries without a files map", () => {
+    expect(() =>
+      ExemptionsFileSchema.parse({
+        ...BASE,
+        gaps: { "yaml|lint": { closes: "D-H5" } },
+      }),
+    ).toThrow();
   });
 });
 
@@ -293,11 +233,9 @@ describe("shrink", () => {
       ...TODAY,
       file("packages/forum/c.php", "php", {}, "packages/forum"),
     ];
-    expect(shrink(BASE, evaluate(grown, BASE, TOOLED), TOOLED).gaps).toEqual(
-      BASE.gaps,
-    );
+    expect(shrink(BASE, evaluate(grown, BASE)).gaps).toEqual(BASE.gaps);
     const fixed = TODAY.filter((item) => item.path !== "packages/forum/b.php");
-    expect(shrink(BASE, evaluate(fixed, BASE, TOOLED), TOOLED).gaps).toEqual({
+    expect(shrink(BASE, evaluate(fixed, BASE)).gaps).toEqual({
       "php|format": { closes: "D-X", files: { "packages/forum": 1 } },
     });
     expect(
@@ -306,9 +244,7 @@ describe("shrink", () => {
         evaluate(
           TODAY.filter((item) => item.type !== "php"),
           BASE,
-          TOOLED,
         ),
-        TOOLED,
       ).gaps,
     ).toEqual({});
   });

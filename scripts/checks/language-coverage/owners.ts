@@ -5,10 +5,9 @@
  * `VERIFY_TASKS`; their reach comes from the same predicates and ignore files
  * the tools use. Workspace tools reach a file when a command CI runs in the
  * file's own workspace (see `workspaces.ts`) invokes them; Gradle tools also
- * need the run's build root to contain the file (see `gradle.ts`). A file type
- * and aspect no tool here covers is untooled, and its gaps are not counted
- * (see `allowlist.ts`). Each rule is the
- * plan's "Owner map for A1", read from the repository instead of written down.
+ * need the run's build root to contain the file (see `gradle.ts`). Each rule
+ * is the plan's "Owner map for A1", read from the repository instead of
+ * written down.
  */
 
 import { isHadolintCandidate } from "../../tools/hadolint.ts";
@@ -359,13 +358,6 @@ export function toolsReaching(
       tool.types.includes(type) &&
       tool.reaches(path, context, firstLine),
   ).map((tool) => tool.name);
-}
-
-/** True when some tool exists for `type` and `aspect`, wherever it runs. */
-export function isTooled(type: FileType, aspect: Aspect): boolean {
-  return TOOLS.some(
-    (tool) => tool.aspect === aspect && tool.types.includes(type),
-  );
 }
 
 /** Root tools whose script is missing from `package.json` or from `VERIFY_TASKS`. */
