@@ -66,6 +66,11 @@ const FindingDetailPage = queryComponent(
   },
 );
 
+const FindingRefPage = queryComponent("security:FindingRefPage", async () => {
+  const module = await import("#client/finding-ref-page.tsx");
+  return { default: module.FindingRefPage };
+});
+
 const ProjectScansPage = queryComponent(
   "security:ProjectScansPage",
   async () => {
@@ -96,6 +101,7 @@ export const SecurityPages = {
   ProjectSurfacePage,
   ProjectFindingsPage,
   FindingDetailPage,
+  FindingRefPage,
   ProjectScansPage,
   ProjectLearningsPage,
   ProjectSettingsPage,

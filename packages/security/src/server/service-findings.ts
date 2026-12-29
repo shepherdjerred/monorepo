@@ -9,6 +9,7 @@ import {
   type UpdateFindingInputSchema,
   type UpsertFindingInputSchema,
 } from "#shared/contract.ts";
+import type { ResolveFindingRefResult } from "#shared/finding-ref.ts";
 import {
   NotFoundError,
   ValidationError,
@@ -39,6 +40,7 @@ export type FindingsService = {
     input: ListFindingsParsed,
   ) => Promise<FindingSummary[]>;
   readonly getFinding: (ref: string) => Promise<FindingDetail>;
+  readonly resolveFindingRef: (ref: string) => Promise<ResolveFindingRefResult>;
   readonly upsertFinding: (
     input: UpsertFindingParsed,
   ) => Promise<FindingDetail>;
@@ -162,6 +164,18 @@ export function createFindingsService(deps: ServiceDeps): FindingsService {
     getFinding: async (ref) => {
       const finding = await requireFindingByRef(repository, ref);
       return hydrateFindingDetail(repository, finding);
+    },
+
+    resolveFindingRef: async (ref) => {
+      const finding = await requireFindingByRef(repository, ref);
+      const project = await requireProjectById(repository, finding.projectId);
+      const identifier = findingIdentifier(finding.number);
+      return {
+        findingId: finding.id,
+        identifier,
+        projectSlug: project.slug,
+        path: `/security/${encodeURIComponent(project.slug)}/findings/${encodeURIComponent(identifier)}`,
+      };
     },
 
     upsertFinding: async (input) => {

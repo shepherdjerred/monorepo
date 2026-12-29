@@ -39,6 +39,7 @@ import {
   type Pulls,
   type ReadBatchOwners,
 } from "./queue-model.ts";
+import { mergeSelection } from "./client/selection.ts";
 import "./queue.css";
 
 type Metadata = { pulls: Pulls; stale: boolean };
@@ -132,9 +133,9 @@ function Queue({
   stale: boolean;
   scope: string;
 }) {
-  const [selected, select] = useState(() => defaultBatch(items));
+  const { selected, selectedTrainId, selectBatch, selectTrain } =
+    mergeSelection.use(items, defaultBatch(items));
   const [expanded, expand] = useState<string | null>(null);
-  const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
   const [filterTrainId, setFilterTrainId] = useState<string | null>(null);
   const [view, setView] = useState<QueueView>("board");
   const [filter, setFilter] = useState<Group>("all");
@@ -168,7 +169,7 @@ function Queue({
       : null;
 
   function details(id: string | null) {
-    if (id !== null) select(id);
+    if (id !== null) selectBatch(id);
     expand(id);
   }
   function changeView(next: QueueView) {
@@ -184,7 +185,7 @@ function Queue({
     });
   }
   function focusBatchFromTrain(batchId: string) {
-    select(batchId);
+    selectBatch(batchId);
     if (view === "list") expand(batchId);
     requestAnimationFrame(() => {
       const prefix = view === "list" ? "#mq-list-" : "#mq-board-";
@@ -211,7 +212,7 @@ function Queue({
         selectedTrainId={activeSelectedTrain}
         filterTrainId={activeFilterTrain}
         pulls={pulls}
-        onSelectTrain={setSelectedTrainId}
+        onSelectTrain={selectTrain}
         onToggleFilterTrain={toggleFilterTrain}
         onSelectBatch={focusBatchFromTrain}
       />
@@ -242,9 +243,9 @@ function Queue({
         owners={owners}
         scope={scope}
         stale={stale}
-        onSelect={select}
+        onSelect={selectBatch}
         onSelectTrain={(id) => {
-          setSelectedTrainId((current) => (current === id ? null : id));
+          selectTrain(activeSelectedTrain === id ? null : id);
         }}
         onDetails={openDetails}
         onExpand={details}

@@ -41,6 +41,7 @@ import {
   UpsertSubmoduleInputSchema,
   type ActorInput,
 } from "#shared/contract.ts";
+import { ResolveFindingRefResultSchema } from "#shared/finding-ref.ts";
 import {
   ConflictError,
   NotFoundError,
@@ -178,6 +179,10 @@ export const securityRouter = t.router({
     .input(GetFindingInputSchema)
     .output(FindingDetailSchema)
     .query(({ ctx, input }) => ctx.service.getFinding(input.ref)),
+  resolveFindingRef: procedure
+    .input(GetFindingInputSchema)
+    .output(ResolveFindingRefResultSchema)
+    .query(({ ctx, input }) => ctx.service.resolveFindingRef(input.ref)),
   upsertFinding: procedure
     .input(UpsertFindingInputSchema)
     .output(FindingDetailSchema)

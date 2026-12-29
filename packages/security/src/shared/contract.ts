@@ -462,7 +462,7 @@ export type SecurityStreamFrame = z.infer<typeof SecurityStreamFrameSchema>;
 // ---------------------------------------------------------------------------
 
 const UuidSchema = z.uuid();
-const FindingRefSchema = z.string().min(1).max(64);
+export const FindingRefSchema = z.string().min(1).max(64);
 const CommitSchema = z.string().min(4).max(64);
 const JsonInputSchema = z.record(z.string(), z.json());
 

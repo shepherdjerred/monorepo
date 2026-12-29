@@ -216,7 +216,7 @@ export function timestamp(instant: string) {
   return timeFormat.format(Date.parse(instant));
 }
 
-export type TrainTone = "ok" | "active" | "warn" | "bad" | "muted";
+type TrainTone = "ok" | "active" | "warn" | "bad" | "muted";
 
 export function trainStateTone(state: MergeTrainState): TrainTone {
   if (state === "merged") return "ok";
@@ -285,7 +285,7 @@ export function trainChildrenByParent(
   return byParent;
 }
 
-export type TrainBatchGroup =
+type TrainBatchGroup =
   | {
       readonly kind: "train";
       readonly trainId: string;

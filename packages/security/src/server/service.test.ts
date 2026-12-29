@@ -287,6 +287,20 @@ describe("SecurityService findings, scans, learnings, and surface map", () => {
     expect(byNumber.id).toBe(f1.id);
     expect(byUuid.identifier).toBe("SEC-1");
 
+    // Project-agnostic ref resolution (SEC-N, sec-n, numeric, UUID)
+    const resolvedById = await service.resolveFindingRef("sec-1");
+    expect(resolvedById).toEqual({
+      findingId: f1.id,
+      identifier: "SEC-1",
+      projectSlug: "monorepo",
+      path: "/security/monorepo/findings/SEC-1",
+    });
+    const resolvedByUuid = await service.resolveFindingRef(f1.id);
+    expect(resolvedByUuid.identifier).toBe("SEC-1");
+    await expect(service.resolveFindingRef("SEC-999")).rejects.toThrow(
+      /not found/iu,
+    );
+
     // focusMode returns only open/in_progress critical/high
     const focused = await service.listFindings({
       projectSlug: "monorepo",
