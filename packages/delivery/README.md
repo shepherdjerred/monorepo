@@ -23,6 +23,12 @@ bun run build
 bun run test:e2e
 ```
 
+From the repository root, run
+`bunx turbo run test:e2e:filters --filter=@shepherdjerred/delivery`
+to check six filter flows in desktop Chromium across deployments, pipelines,
+the overview, and activity. This local check uses one worker and the release
+harness. Main still runs the full browser suite.
+
 Turbo builds the web client with `build`. Workspaces that import the shared
 contracts, fixtures or `@shepherdjerred/delivery/client` can depend on
 `build:library`. That dependency includes Prisma generation, shared source

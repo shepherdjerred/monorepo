@@ -314,71 +314,69 @@ test("a row links its service and each environment", async ({ page }) => {
   await expect(page.locator("#main-heading")).toBeFocused();
 });
 
-test("the overview filters through the URL", async ({ page }) => {
-  await openOverview(page);
-  const grid = await api(page, "/api/v1/hub/grid", HubGridSchema);
-  const total = grid.groups.reduce(
-    (sum, group) => sum + group.services.length,
-    0,
-  );
-  const rows = page.getByRole("main").locator("tbody tr");
-  await expect(rows).toHaveCount(total);
-  const filters = page.getByRole("search", { name: "Filter services" });
-  const searchInput = filters.getByRole("searchbox", {
-    name: "Filter services",
-  });
-  await searchInput.fill("nfd");
-  await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(searchInput).toBeFocused();
-  await expect(rows).toHaveCount(1);
-  await expect(page.getByRole("main")).toContainText(
-    `1 of ${String(total)} services`,
-  );
-  // The matching service keeps its group heading; the other kinds are gone.
-  await expect(
-    page.getByRole("region", { name: "Platform services" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Products", exact: true }),
-  ).toHaveCount(0);
+test(
+  "the overview filters through the URL",
+  { tag: "@delivery-filters" },
+  async ({ page }) => {
+    await openOverview(page);
+    const grid = await api(page, "/api/v1/hub/grid", HubGridSchema);
+    const total = grid.groups.reduce(
+      (sum, group) => sum + group.services.length,
+      0,
+    );
+    const main = page.getByRole("main");
+    const rows = main.locator("tbody tr");
+    await expect(rows).toHaveCount(total);
+    const filters = page.getByRole("search", { name: "Filter services" });
+    const searchInput = filters.getByRole("searchbox", {
+      name: "Filter services",
+    });
+    await searchInput.fill("nfd");
+    await expect(page).toHaveURL(/\/\?q=nfd$/u);
+    await expect(searchInput).toBeFocused();
+    await expect(rows).toHaveCount(1);
+    await expect(main).toContainText(`1 of ${String(total)} services`);
+    // The matching service keeps its group heading; the other kinds are gone.
+    await expect(
+      page.getByRole("region", { name: "Platform services" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Products", exact: true }),
+    ).toHaveCount(0);
 
-  await filters.getByLabel("Newest deployment").selectOption("succeeded");
-  await expect(page).toHaveURL(/\/\?q=nfd&status=succeeded$/u);
-  await expect(page.getByRole("main")).toContainText(
-    "No services match these filters.",
-  );
-  await expect(rows).toHaveCount(0);
+    const newest = filters.getByLabel("Newest deployment");
+    await newest.selectOption("succeeded");
+    await expect(page).toHaveURL(/\/\?q=nfd&status=succeeded$/u);
+    await expect(main).toContainText("No services match these filters.");
+    await expect(rows).toHaveCount(0);
 
-  await filters.getByRole("button", { name: "Clear" }).click();
-  await expect(page).toHaveURL(/\/$/u);
-  await expect(searchInput).toHaveValue("");
-  await expect(filters.getByLabel("Newest deployment")).toHaveValue("");
-  await expect(rows).toHaveCount(total);
+    await filters.getByRole("button", { name: "Clear" }).click();
+    await expect(page).toHaveURL(/\/$/u);
+    await expect(searchInput).toHaveValue("");
+    await expect(newest).toHaveValue("");
+    await expect(rows).toHaveCount(total);
 
-  // The controls follow the URL through history.
-  await openOverview(page, "?q=nfd");
-  await expect(rows).toHaveCount(1);
-  await expect(searchInput).toHaveValue("nfd");
-  await openOverview(page, "?q=nfd&status=succeeded");
-  await expect(rows).toHaveCount(0);
-  await expect(filters.getByLabel("Newest deployment")).toHaveValue(
-    "succeeded",
-  );
-  await page.goBack();
-  await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(rows).toHaveCount(1);
-  await expect(searchInput).toHaveValue("nfd");
-  await expect(filters.getByLabel("Newest deployment")).toHaveValue("");
+    // The controls follow the URL through history.
+    await openOverview(page, "?q=nfd");
+    await expect(rows).toHaveCount(1);
+    await expect(searchInput).toHaveValue("nfd");
+    await openOverview(page, "?q=nfd&status=succeeded");
+    await expect(rows).toHaveCount(0);
+    await expect(newest).toHaveValue("succeeded");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/\?q=nfd$/u);
+    await expect(rows).toHaveCount(1);
+    await expect(searchInput).toHaveValue("nfd");
+    await expect(newest).toHaveValue("");
 
-  // A deep link carries the filter, and a status alone filters too.
-  await openOverview(page, "?status=not_started");
-  await expect(filters.getByLabel("Newest deployment")).toHaveValue(
-    "not_started",
-  );
-  await expect(serviceRow(page, "Node feature discovery")).toBeVisible();
-  await expect(serviceRow(page, "1Password Connect")).toHaveCount(0);
-  await expectNoHorizontalOverflow(page);
-});
+    // A deep link carries the filter, and a status alone filters too.
+    await openOverview(page, "?status=not_started");
+    await expect(newest).toHaveValue("not_started");
+    await expect(serviceRow(page, "Node feature discovery")).toBeVisible();
+    await expect(serviceRow(page, "1Password Connect")).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  },
+);
 
 test("each service row sets its name beside its environments on a desktop and stacks them on a phone", async ({
   page,

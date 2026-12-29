@@ -4,39 +4,39 @@ import {
   api,
   expectNoHorizontalOverflow,
   expectPagesAgreeOnAttention,
+  pipelineRow,
   showAllAttention,
 } from "./helpers.ts";
 import { routeProcedure } from "./trpc.ts";
 
-test("the pipelines list names the CI run and shows every stage's own state", async ({
-  page,
-}) => {
-  await page.goto("/pipelines");
-  const table = page.getByRole("table");
-  // A column header on a desktop, a cell label on a phone.
-  await expect(
-    table.locator('td[data-label="Latest CI run"]').first(),
-  ).toBeVisible();
-  await expect(table.locator("thead")).toContainText("Latest CI run");
-  const row = (title: string) =>
-    table.getByRole("row").filter({
-      has: page.getByRole("link", { name: title, exact: true }),
-    });
-  // The number is the Woodpecker run's, which every service it built shares.
-  await expect(
-    row("Arcade").getByRole("link", { name: "CI run #1", exact: true }),
-  ).toBeVisible();
-  // A passed CI run sits beside a stage that requires recovery; neither hides the other.
-  await expect(
-    row("Minecraft").getByRole("link", { name: "recovery required tsmc" }),
-  ).toHaveAttribute("href", "/environments/minecraft/tsmc");
+test(
+  "the pipelines list names the CI run and shows every stage's own state",
+  { tag: "@delivery-filters" },
+  async ({ page }) => {
+    await page.goto("/pipelines");
+    const table = page.getByRole("table");
+    // A column header on a desktop, a cell label on a phone.
+    await expect(
+      table.locator('td[data-label="Latest CI run"]').first(),
+    ).toBeVisible();
+    await expect(table.locator("thead")).toContainText("Latest CI run");
+    const row = (title: string) => pipelineRow(page, title);
+    // The number is the Woodpecker run's, which every service it built shares.
+    await expect(
+      row("Arcade").getByRole("link", { name: "CI run #1", exact: true }),
+    ).toBeVisible();
+    // A passed CI run sits beside a stage that requires recovery; neither hides the other.
+    await expect(
+      row("Minecraft").getByRole("link", { name: "recovery required tsmc" }),
+    ).toHaveAttribute("href", "/environments/minecraft/tsmc");
 
-  const filters = page.getByRole("search", { name: "Filter pipelines" });
-  await filters.getByLabel("Stage status").selectOption("failed");
-  await expect(page).toHaveURL(/\/pipelines\?status=failed$/u);
-  await expect(row("Minecraft")).toHaveCount(1);
-  await expectNoHorizontalOverflow(page);
-});
+    const filters = page.getByRole("search", { name: "Filter pipelines" });
+    await filters.getByLabel("Stage status").selectOption("failed");
+    await expect(page).toHaveURL(/\/pipelines\?status=failed$/u);
+    await expect(row("Minecraft")).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+  },
+);
 
 test("the pipelines list shows the first five attention items and the rest on request, so the table starts near the top", async ({
   page,

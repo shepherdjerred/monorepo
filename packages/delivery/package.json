@@ -34,6 +34,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:e2e": "bun scripts/run-playwright.ts",
+    "test:e2e:filters": "_DELIVERY_PLAYWRIGHT_HARNESS=release bun --no-install --bun playwright test --project=desktop --grep @delivery-filters --workers=1 --retries=0 --reporter=list",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run"
   },
   "dependencies": {

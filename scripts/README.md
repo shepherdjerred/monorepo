@@ -211,6 +211,14 @@ Reproduce them with
 `bunx turbo run test:e2e:keyboard --filter=@shepherdjerred/artifacts`.
 Main still requires the full affected browser suite.
 
+For Delivery, submit checks six filter interactions in desktop Chromium.
+It selects them for production TypeScript in `src/client/routes/`, the five
+specs that cover these flows, their shared browser harness, and shared
+FilterBar and Combobox components in Console UI. To reproduce the check, run
+`bunx turbo run test:e2e:filters --filter=@shepherdjerred/delivery`.
+One local worker uses the release harness with disposable PostgreSQL.
+Main still runs the full affected suites.
+
 `update-ci-image-pin.test.ts` checks that every exact Playwright client pin
 matches the image version and is registered for promotion. It runs when the
 root or a registered workspace's `package.json` changes, and when the image
