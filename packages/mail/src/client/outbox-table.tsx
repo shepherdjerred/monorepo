@@ -139,6 +139,7 @@ export function OutboxTable({
         rowKey={(item) => item.id}
         rowLabel={(item) => (item.subject.length > 0 ? item.subject : item.id)}
         columns={columns}
+        initialCap={Number.POSITIVE_INFINITY}
         keyboardNavigation
         onRowOpen={(item) => {
           onOpenPreview(item.id);

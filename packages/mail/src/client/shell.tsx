@@ -45,7 +45,7 @@ import {
   OUTBOX_ITEMS,
   SENDER_ITEMS,
   buildMailPaletteSections,
-  mailShortcuts,
+  createMailShortcutRegistry,
   registerMailShortcuts,
 } from "./shortcuts.ts";
 import { themeStore } from "./theme.ts";
@@ -206,6 +206,7 @@ export function MailShell({
     undefined,
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcuts] = useState(createMailShortcutRegistry);
 
   const openShortcuts = useCallback((): void => {
     setShortcutsOpen(true);
@@ -230,17 +231,17 @@ export function MailShell({
     [navigate],
   );
 
-  // React 19 ref cleanup callback wires `mailShortcuts` without `useEffect`.
+  // React 19 ref cleanup callback wires `shortcuts` without `useEffect`.
   const shortcutsRef = useCallback(
     (node: HTMLSpanElement | null) => {
       if (node === null) return;
-      return registerMailShortcuts(mailShortcuts, {
+      return registerMailShortcuts(shortcuts, {
         navigate: onPaletteNavigate,
         focusSearch: triggerSearch,
         openShortcuts,
       });
     },
-    [onPaletteNavigate, triggerSearch, openShortcuts],
+    [shortcuts, onPaletteNavigate, triggerSearch, openShortcuts],
   );
 
   // Read already-loaded outbox messages from the TanStack Query cache for local ⌘K search.
@@ -284,7 +285,7 @@ export function MailShell({
         label={PALETTE_LABEL}
       />
       <ShortcutSheet
-        registry={mailShortcuts}
+        registry={shortcuts}
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
       />

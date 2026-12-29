@@ -31,9 +31,13 @@ import {
   type StatusFilter,
 } from "./format.ts";
 
-export const mailShortcuts = createShortcutRegistry({
-  groups: ["Navigation", "Outbox", "General"],
-});
+export function createMailShortcutRegistry(): ShortcutRegistry {
+  return createShortcutRegistry({
+    groups: ["Navigation", "Outbox", "General"],
+  });
+}
+
+export const mailShortcuts = createMailShortcutRegistry();
 
 type OutboxNavSpec = {
   readonly label: string;
