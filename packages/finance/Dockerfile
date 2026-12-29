@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS base
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS base
 WORKDIR /app
 
 # ── manifests: the install closure's manifests and projected lockfile ───────
@@ -28,39 +28,28 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/finance'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/finance packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/loaded packages/console-server ./
-RUN cd packages/finance && bun run generate && bun run build
+COPY --parents tsconfig.base.json packages/finance packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/loaded packages/console-server packages/prisma-migrator ./
+RUN cd packages/finance && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/finance packages/finance/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/finance'
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/finance /app/packages/finance
-COPY --parents tsconfig.base.json packages/config packages/feature-flags packages/bugsink-config packages/loaded packages/console-server ./
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/finance && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/finance
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/finance /usr/local/bin/finance
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/finance/dist/client/ /usr/share/finance/client/
+COPY --from=build /app/packages/finance/prisma/migrations/ /usr/share/finance/prisma/migrations/
 # The Errors release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    FINANCE_CLIENT_ROOT=/usr/share/finance/client \
+    FINANCE_MIGRATIONS_DIR=/usr/share/finance/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7495
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/finance"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=finance
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bunx --no-install prisma --version && \
-    bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/finance --smoke
 
 FROM runtime AS image

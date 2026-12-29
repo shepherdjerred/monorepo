@@ -76,6 +76,7 @@ export function createPreparedPrismaWebService(
             image,
             securityContext,
             dbEnv: database.env,
+            command: [`/usr/local/bin/${app}`, "--migrate"],
           }),
         ],
         server: {

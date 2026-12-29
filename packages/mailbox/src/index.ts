@@ -1,4 +1,10 @@
+import path from "node:path";
 import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
+import {
+  assertMigrationsPresent,
+  resolveMigrationsDir,
+  runCliPrismaMigrations,
+} from "@shepherdjerred/prisma-migrator";
 import { PrismaConsumerTokenStore } from "./auth/prisma-token-store.ts";
 import { loadBootstrap } from "./config.ts";
 import {
@@ -10,6 +16,39 @@ import {
   createMailboxPrismaClient,
   PrismaMailboxStore,
 } from "./sync/prisma-store.ts";
+
+const SMOKE_DATABASE_URL = "postgresql://smoke:smoke@127.0.0.1:15432/mailbox";
+
+function resolveMailboxMigrationsDir(): string {
+  return resolveMigrationsDir(
+    "MAILBOX_MIGRATIONS_DIR",
+    path.resolve(import.meta.dir, "../prisma/migrations"),
+  );
+}
+
+async function runMailboxSmoke(migrationsDir: string): Promise<void> {
+  const migrationCount = await assertMigrationsPresent(migrationsDir);
+  const prisma = createMailboxPrismaClient(SMOKE_DATABASE_URL);
+  const store = new PrismaMailboxStore(prisma);
+  const tokenStore = new PrismaConsumerTokenStore(prisma);
+  const httpServer = startServer(0, "127.0.0.1", { store, tokenStore });
+  try {
+    const health = await fetch(
+      `http://127.0.0.1:${String(httpServer.port)}/healthz`,
+    );
+    if (!health.ok) {
+      throw new Error(
+        `Smoke /healthz failed with status ${String(health.status)}`,
+      );
+    }
+  } finally {
+    await httpServer.stop();
+    await store.disconnect();
+  }
+  process.stdout.write(
+    `mailbox smoke passed (${String(migrationCount)} migrations)\n`,
+  );
+}
 
 function bootMailbox(): Promise<void> {
   const cfg = loadBootstrap();
@@ -45,4 +84,13 @@ function bootMailbox(): Promise<void> {
   return Promise.resolve();
 }
 
-await runWithServerErrors(bootMailbox);
+if (process.argv.includes("--smoke")) {
+  await runMailboxSmoke(resolveMailboxMigrationsDir());
+} else if (process.argv.includes("--migrate")) {
+  await runCliPrismaMigrations({
+    serviceName: "mailbox",
+    migrationsDir: resolveMailboxMigrationsDir(),
+  });
+} else {
+  await runWithServerErrors(bootMailbox);
+}
