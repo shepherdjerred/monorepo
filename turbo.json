@@ -615,7 +615,6 @@
         "pyrightconfig.json",
         "scripts/checks/chezmoi-templates/**",
         "scripts/lib/run.ts",
-        "scripts/lib/tracked-files.ts",
         "packages/dotfiles/**",
         "packages/dotfiles-windows/**",
         "!**/node_modules/**",
