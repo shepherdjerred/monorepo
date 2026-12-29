@@ -1,13 +1,15 @@
 import type { Severity } from "@shepherdjerred/console-ui";
 import {
   DEFAULT_TRACKER_BASE_URL,
-  type EventDetail,
-  type EventListItem,
   type IssueFilterTab,
   type IssueListItem,
   type IssueState,
 } from "#shared/contract.ts";
-import type { StackFrameView } from "#shared/event-contract.ts";
+import type {
+  EventDetail,
+  EventListItem,
+  StackFrameView,
+} from "#shared/event-contract.ts";
 
 function issueRef(issue: Pick<IssueListItem, "id" | "identifier">): string {
   return issue.identifier ?? issue.id;

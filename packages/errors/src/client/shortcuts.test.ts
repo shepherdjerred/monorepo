@@ -4,11 +4,8 @@ import {
   type ShortcutEvent,
 } from "@shepherdjerred/console-ui";
 import { describe, expect, test } from "vitest";
-import type {
-  EventDetail,
-  EventListItem,
-  IssueListItem,
-} from "#shared/contract.ts";
+import type { IssueListItem } from "#shared/contract.ts";
+import type { EventDetail, EventListItem } from "#shared/event-contract.ts";
 import { issueTriage } from "./format.ts";
 import { buildLoadedIssuesSection } from "./palette-model.ts";
 import { errorsShortcuts } from "./shortcuts.ts";
@@ -80,6 +77,9 @@ const EVENT_NEWEST: EventDetail = {
   level: "error",
   transaction: "GET /api/matches/:id",
   stacktraceMd: "",
+  requestLine: null,
+  operation: null,
+  links: [],
   exceptions: [],
   breadcrumbs: [],
   tags: {},

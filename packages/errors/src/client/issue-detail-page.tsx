@@ -243,10 +243,7 @@ export function IssueDetailPage({
           queryClient.invalidateQueries({
             queryKey: trpc.issues.get.queryKey({ id: issueId }),
           }),
-          queryClient.invalidateQueries({
-            queryKey: trpc.issues.list.pathKey(),
-          }),
-          queryClient.invalidateQueries({ queryKey: trpc.overview.pathKey() }),
+          invalidateTriage(),
         ]);
       },
     }),
