@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
   alertExpression,
-  runPromtoolFixture,
+  expectPromtoolFixturePass,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import { getPinterestAdsRuleGroups } from "./pinterest-ads.ts";
 
@@ -18,7 +18,7 @@ test("uses the latest accepted Pinterest observation until 36 hours old", async 
   const infra = 'namespace="temporal",container="temporal-infra-worker"';
   const old = `${account},${infra},pod="infra-old"`;
   const latest = `${account},${infra},pod="infra-latest"`;
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1h",
     tests: [
       {

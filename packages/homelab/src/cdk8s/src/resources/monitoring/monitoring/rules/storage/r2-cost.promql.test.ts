@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { test } from "vitest";
 import {
   alertExpression,
-  evaluatePromqlAt5m,
+  expectPromqlAt5m,
   expectPromqlAtHour,
   podGauge,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
@@ -42,35 +42,31 @@ test("alerts on missing collection or a cost above the threshold independently",
   const rules = getR2CostRuleGroups().flatMap((group) => group.rules ?? []);
   const stale = alertExpression(rules, "R2UsageMetricsStale");
   const expensive = alertExpression(rules, "R2EstimatedMonthlyCostHigh");
-  await expect(
-    evaluatePromqlAt5m([], {
-      [stale]: [{ labels: "{}", value: 1 }],
-      [expensive]: [],
-    }),
-  ).resolves.toBeUndefined();
-  await expect(
-    evaluatePromqlAt5m(
-      [
+  await expectPromqlAt5m([], {
+    [stale]: [{ labels: "{}", value: 1 }],
+    [expensive]: [],
+  });
+  await expectPromqlAt5m(
+    [
+      {
+        series:
+          'r2:usage_last_success_timestamp_seconds{provider="cloudflare_r2"}',
+        values: "0+60x5",
+      },
+      {
+        series: 'r2:estimated_monthly_cost_usd{provider="cloudflare_r2"}',
+        values: "11+0x5",
+      },
+    ],
+    {
+      [stale]: [],
+      [expensive]: [
         {
-          series:
-            'r2:usage_last_success_timestamp_seconds{provider="cloudflare_r2"}',
-          values: "0+60x5",
-        },
-        {
-          series: 'r2:estimated_monthly_cost_usd{provider="cloudflare_r2"}',
-          values: "11+0x5",
+          labels:
+            '{__name__="r2:estimated_monthly_cost_usd", provider="cloudflare_r2"}',
+          value: 11,
         },
       ],
-      {
-        [stale]: [],
-        [expensive]: [
-          {
-            labels:
-              '{__name__="r2:estimated_monthly_cost_usd", provider="cloudflare_r2"}',
-            value: 11,
-          },
-        ],
-      },
-    ),
-  ).resolves.toBeUndefined();
+    },
+  );
 });
