@@ -12,6 +12,8 @@ import {
 import {
   RouterLink,
   useConsolePaletteNavigate,
+  useHubHiddenConsoles,
+  useHubRailStatus,
 } from "@shepherdjerred/console-client";
 import {
   Button,
@@ -32,11 +34,15 @@ import {
   CONSOLE_LINKS,
   PLATFORM_SURFACES,
 } from "@shepherdjerred/ops-model/tool-links.ts";
+import { Loaded } from "@shepherdjerred/loaded";
 import type {
   CategorySummary,
+  FeedHealthItem,
   SummaryResponse,
 } from "@shepherdjerred/feeds/shared/contract.ts";
+import { useFeedsList, useSummary } from "./api.ts";
 import { isSameNavTarget, type Route } from "./model.ts";
+import { buildFeedsPaletteSections, pageDocumentTitle } from "./palette.ts";
 
 const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
@@ -77,6 +83,7 @@ function countProp(value: number | undefined): { readonly count?: number } {
 
 export type FeedsShellProps = {
   readonly summary: SummaryResponse | undefined;
+  readonly feeds?: readonly FeedHealthItem[] | undefined;
   readonly route: Route | undefined;
   readonly theme: ThemeStore;
   readonly children: ReactNode;
@@ -92,92 +99,23 @@ function makeFeedsNav(
 /** The app frame: sidebar and phone drawer share one declared navigation. */
 export function FeedsShell({
   summary,
+  feeds,
   route,
   theme,
   children,
 }: FeedsShellProps): React.JSX.Element {
+  const railStatus = useHubRailStatus();
   const handleNavigate = useConsolePaletteNavigate();
   const summaryCategories = summary?.categories;
-  const localSections = useMemo<PaletteSections<undefined>>(() => {
-    const categories: readonly CategorySummary[] = summaryCategories ?? [];
-    return [
-      {
-        heading: "Views",
-        items: [
-          {
-            id: "feeds:unread",
-            label: "Unread",
-            detail: "/",
-            icon: InboxIcon,
-            href: "/",
-            run: () => {
-              handleNavigate("/");
-            },
-          },
-          {
-            id: "feeds:all",
-            label: "All entries",
-            detail: "/all",
-            icon: ListIcon,
-            href: "/all",
-            run: () => {
-              handleNavigate("/all");
-            },
-          },
-          {
-            id: "feeds:starred",
-            label: "Starred",
-            detail: "/starred",
-            icon: StarIcon,
-            href: "/starred",
-            run: () => {
-              handleNavigate("/starred");
-            },
-          },
-          {
-            id: "feeds:auto-read",
-            label: "Auto-read",
-            detail: "/auto-read",
-            icon: CheckCheckIcon,
-            href: "/auto-read",
-            run: () => {
-              handleNavigate("/auto-read");
-            },
-          },
-          {
-            id: "feeds:health",
-            label: "Feeds & Health",
-            detail: "/feeds",
-            icon: ActivityIcon,
-            href: "/feeds",
-            run: () => {
-              handleNavigate("/feeds");
-            },
-          },
-        ],
-      },
-      ...(categories.length === 0
-        ? []
-        : [
-            {
-              heading: "Categories",
-              items: categories.map((category) => {
-                const href = `/category/${encodeURIComponent(category.label)}`;
-                return {
-                  id: `feeds:cat:${String(category.id)}`,
-                  label: category.label,
-                  detail: `${String(category.unreadCount)} unread`,
-                  icon: FolderIcon,
-                  href,
-                  run: () => {
-                    handleNavigate(href);
-                  },
-                };
-              }),
-            },
-          ]),
-    ];
-  }, [summaryCategories, handleNavigate]);
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () =>
+      buildFeedsPaletteSections({
+        categories: summaryCategories ?? [],
+        feeds: feeds ?? [],
+        onNavigate: handleNavigate,
+      }),
+    [summaryCategories, feeds, handleNavigate],
+  );
   return (
     <>
       <ConsoleCommandPalette
@@ -195,6 +133,7 @@ export function FeedsShell({
         currentAppId="feeds"
         apps={APPS}
         surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
         theme={theme}
         navLabel="Feeds navigation"
         palette={{ store: paletteStore, label: PALETTE_LABEL }}
@@ -202,6 +141,36 @@ export function FeedsShell({
       >
         {children}
       </ConsoleShell>
+    </>
+  );
+}
+
+export function FeedsLayout({
+  theme,
+  route,
+  children,
+}: {
+  readonly theme: ThemeStore;
+  readonly route: Route | undefined;
+  readonly children: ReactNode;
+}): React.JSX.Element {
+  useHubHiddenConsoles();
+  const summaryData = Loaded.getOrElse(
+    Loaded.fromQuery(useSummary()),
+    undefined,
+  );
+  const loadedFeeds = useFeedsList().data?.feeds;
+  return (
+    <>
+      <title>{pageDocumentTitle(route, loadedFeeds)}</title>
+      <FeedsShell
+        summary={summaryData}
+        feeds={loadedFeeds}
+        route={route}
+        theme={theme}
+      >
+        {children}
+      </FeedsShell>
     </>
   );
 }

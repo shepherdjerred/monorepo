@@ -1,13 +1,16 @@
+import { useMemo } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 import {
   Button,
   Chip,
+  DataTable,
   Dialog,
   DialogClose,
   RelativeTime,
   Section,
   State,
   StatusGlyph,
+  type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -26,6 +29,24 @@ export type FeedsTableProps = {
   readonly onDelete: (feed: FeedHealthItem) => void;
 };
 
+function feedHealthSortRank(feed: FeedHealthItem): number {
+  if (feed.consecutiveFailures > 0) return 1000 + feed.consecutiveFailures;
+  if (feed.lastStatus === 200 || feed.lastStatus === 304) return 0;
+  return feed.lastPolledAt === null || feed.lastStatus === null ? 1 : 500;
+}
+
+function feedSearchText(feed: FeedHealthItem): string {
+  const status = feedHealthStatus(feed);
+  return [
+    feed.title,
+    feed.category,
+    feed.source,
+    status.label,
+    feed.displayUrl,
+    feed.lastError ?? "",
+  ].join(" ");
+}
+
 export function FeedsTable({
   feeds,
   nowSeconds,
@@ -33,140 +54,166 @@ export function FeedsTable({
   onEdit,
   onDelete,
 }: FeedsTableProps): React.JSX.Element {
-  const orderedFeeds = sortFeedsForHealth(feeds);
-  return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label="Configured feeds"
-      className="ui-table-scroll"
-    >
-      <table className="ui-table fd-feeds-table" data-stack>
-        <thead>
-          <tr>
-            <th scope="col">Feed</th>
-            <th scope="col">Status</th>
-            <th scope="col">Category</th>
-            <th scope="col">Source</th>
-            <th scope="col">Endpoint &amp; Rules</th>
-            <th scope="col">Last Poll</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {orderedFeeds.map((feed) => {
-            const status = feedHealthStatus(feed);
-            const feedHref = `/feed/${String(feed.id)}`;
-            const isDeleting = deletingId === feed.id;
+  const orderedFeeds = useMemo(() => sortFeedsForHealth(feeds), [feeds]);
+  const columns = useMemo<readonly DataTableColumn<FeedHealthItem>[]>(
+    () => [
+      {
+        key: "feed",
+        header: "Feed",
+        wrap: true,
+        sortValue: (feed) => feed.title,
+        render: (feed) => {
+          const feedHref = `/feed/${String(feed.id)}`;
+          return (
+            <div className="fd-feed-name">
+              <div className="fd-entry-title-row">
+                <RouterLink href={feedHref} className="fd-entry-link">
+                  {feed.title}
+                </RouterLink>
+              </div>
+              <div className="fd-chip-line">
+                {feed.unreadCount > 0 ? (
+                  <Chip label="Unread" value={feed.unreadCount} />
+                ) : null}
+                {feed.hidden ? (
+                  <Chip label="Stream" value="Hidden" severity="unknown" />
+                ) : null}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        key: "status",
+        header: "Status",
+        sortValue: feedHealthSortRank,
+        exportValue: (feed) => feedHealthStatus(feed).label,
+        render: (feed) => {
+          const status = feedHealthStatus(feed);
+          return (
+            <StatusGlyph severity={status.severity} label={status.label} />
+          );
+        },
+      },
+      {
+        key: "category",
+        header: "Category",
+        sortValue: (feed) => feed.category,
+        render: (feed) => feed.category,
+      },
+      {
+        key: "source",
+        header: "Source",
+        sortValue: (feed) => feed.source,
+        render: (feed) => (
+          <Chip {...(feed.source === "user" ? { severity: "info" } : {})}>
+            {feed.source === "code" ? "Code" : "User"}
+          </Chip>
+        ),
+      },
+      {
+        key: "endpoint",
+        header: "Endpoint & Rules",
+        exportValue: (feed) => feed.displayUrl,
+        render: (feed) => (
+          <div className="fd-endpoint-stack">
+            <span
+              className="ui-mono ui-truncate fd-url"
+              title={feed.displayUrl}
+            >
+              {feed.displayUrl}
+            </span>
+            {feed.autoRead === null ? null : (
+              <Chip
+                label="Auto-read"
+                value={formatAutoReadBadge(feed.autoRead)}
+              />
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "lastPoll",
+        header: "Last Poll",
+        wrap: true,
+        sortValue: (feed) => feed.lastPolledAt,
+        render: (feed) => (
+          <div className="fd-poll-stack">
+            <div className="fd-poll-line">
+              {feed.lastStatus === null ? null : (
+                <span className="ui-mono">HTTP {String(feed.lastStatus)}</span>
+              )}
+              {feed.lastPolledAt === null ? (
+                <span className="ui-muted">Never</span>
+              ) : (
+                <RelativeTime
+                  value={feed.lastPolledAt * 1000}
+                  {...(nowSeconds === undefined
+                    ? {}
+                    : { now: nowSeconds * 1000 })}
+                />
+              )}
+              {feed.consecutiveFailures > 0 ? (
+                <span className="fd-failure-streak">
+                  ({String(feed.consecutiveFailures)} failed)
+                </span>
+              ) : null}
+            </div>
+            {feed.lastError === null ? null : (
+              <p className="fd-feed-error">{feed.lastError}</p>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "actions",
+        header: "Actions",
+        render: (feed) => {
+          const isDeleting = deletingId === feed.id;
+          return feed.source === "user" ? (
+            <div className="fd-row-actions">
+              <Button
+                type="button"
+                onClick={() => {
+                  onEdit(feed);
+                }}
+              >
+                Edit
+              </Button>
+              <Button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => {
+                  onDelete(feed);
+                }}
+              >
+                {isDeleting ? "Deleting…" : "Delete"}
+              </Button>
+            </div>
+          ) : (
+            <span className="ui-muted">Code</span>
+          );
+        },
+      },
+    ],
+    [deletingId, nowSeconds, onDelete, onEdit],
+  );
 
-            return (
-              <tr key={feed.id}>
-                <th scope="row" className="fd-feed-name" data-wrap>
-                  <div className="fd-entry-title-row">
-                    <RouterLink href={feedHref} className="fd-entry-link">
-                      {feed.title}
-                    </RouterLink>
-                  </div>
-                  <div className="fd-chip-line">
-                    {feed.unreadCount > 0 ? (
-                      <Chip label="Unread" value={feed.unreadCount} />
-                    ) : null}
-                    {feed.hidden ? (
-                      <Chip label="Stream" value="Hidden" severity="unknown" />
-                    ) : null}
-                  </div>
-                </th>
-                <td className="fd-feed-status" data-label="Status">
-                  <StatusGlyph
-                    severity={status.severity}
-                    label={status.label}
-                  />
-                </td>
-                <td className="fd-feed-category" data-label="Category">
-                  {feed.category}
-                </td>
-                <td className="fd-feed-source" data-label="Source">
-                  <Chip
-                    {...(feed.source === "user" ? { severity: "info" } : {})}
-                  >
-                    {feed.source === "code" ? "Code" : "User"}
-                  </Chip>
-                </td>
-                <td className="fd-feed-endpoint" data-label="Endpoint">
-                  <div className="fd-endpoint-stack">
-                    <span
-                      className="ui-mono ui-truncate fd-url"
-                      title={feed.displayUrl}
-                    >
-                      {feed.displayUrl}
-                    </span>
-                    {feed.autoRead === null ? null : (
-                      <Chip
-                        label="Auto-read"
-                        value={formatAutoReadBadge(feed.autoRead)}
-                      />
-                    )}
-                  </div>
-                </td>
-                <td className="fd-feed-poll" data-label="Last poll" data-wrap>
-                  <div className="fd-poll-stack">
-                    <div className="fd-poll-line">
-                      {feed.lastStatus === null ? null : (
-                        <span className="ui-mono">
-                          HTTP {String(feed.lastStatus)}
-                        </span>
-                      )}
-                      {feed.lastPolledAt === null ? (
-                        <span className="ui-muted">Never</span>
-                      ) : (
-                        <RelativeTime
-                          value={feed.lastPolledAt * 1000}
-                          {...(nowSeconds === undefined
-                            ? {}
-                            : { now: nowSeconds * 1000 })}
-                        />
-                      )}
-                      {feed.consecutiveFailures > 0 ? (
-                        <span className="fd-failure-streak">
-                          ({String(feed.consecutiveFailures)} failed)
-                        </span>
-                      ) : null}
-                    </div>
-                    {feed.lastError === null ? null : (
-                      <p className="fd-feed-error">{feed.lastError}</p>
-                    )}
-                  </div>
-                </td>
-                <td className="fd-feed-actions" data-label="Actions">
-                  {feed.source === "user" ? (
-                    <div className="fd-row-actions">
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          onEdit(feed);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        disabled={isDeleting}
-                        onClick={() => {
-                          onDelete(feed);
-                        }}
-                      >
-                        {isDeleting ? "Deleting…" : "Delete"}
-                      </Button>
-                    </div>
-                  ) : (
-                    <span className="ui-muted">Code</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+  return (
+    <div className="fd-feeds-table">
+      <DataTable
+        caption="Configured feeds"
+        hideCaption
+        stack
+        rows={orderedFeeds}
+        rowKey={(feed) => String(feed.id)}
+        rowLabel={(feed) => feed.title}
+        columns={columns}
+        searchText={feedSearchText}
+        searchPlaceholder="Filter feeds…"
+        countNoun={{ one: "feed", other: "feeds" }}
+        emptyMessage="No feeds configured."
+      />
     </div>
   );
 }
