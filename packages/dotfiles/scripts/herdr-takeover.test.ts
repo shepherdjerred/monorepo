@@ -4,26 +4,27 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 import { z } from "zod";
+import { launch, takeOverSession } from "../bin/herdr_takeover_core.ts";
+import {
+  normalizeGitRemoteUrl,
+  parseWorktreeList,
+  sanitizeWorktreeSlug,
+} from "../bin/takeover/git-sync.ts";
 import {
   bareTerminal,
   isCrossMachine,
-  launch,
-  normalizeGitRemoteUrl,
   normPath,
   parsePreparedTakeover,
   parseRequest,
-  parseWorktreeList,
   qualifiedTerminal,
-  sanitizeWorktreeSlug,
   shortTitle,
-  takeOverSession,
   type ExecResult,
   type MachineEnv,
   type PreparedSummary,
   type Request,
   type Runtime,
   type SpaceInfo,
-} from "../bin/herdr_takeover_core.ts";
+} from "../bin/takeover/request.ts";
 
 const base: Request = {
   terminal: "t7",

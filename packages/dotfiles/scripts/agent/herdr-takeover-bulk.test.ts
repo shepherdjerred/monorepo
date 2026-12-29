@@ -17,14 +17,14 @@ import {
   ensureTrustedWorkspace,
   isTrustedRepoWorkspace,
 } from "../../dot_local/share/agy-trust-workspace.ts";
+import { takeOverSession } from "../../bin/herdr_takeover_core.ts";
 import {
   parseRequest,
-  takeOverSession,
   type ExecResult,
   type MachineEnv,
   type Request,
   type Runtime,
-} from "../../bin/herdr_takeover_core.ts";
+} from "../../bin/takeover/request.ts";
 
 const base: Request = parseRequest(
   JSON.stringify({

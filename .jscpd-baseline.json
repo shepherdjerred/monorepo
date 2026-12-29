@@ -268,14 +268,6 @@
       "clones": 1,
       "tokens": 69
     },
-    "packages/dotfiles/bin/herdr_worktree_pool_core.ts|packages/toolkit/src/lib/agent/daemon/repo-sync.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
-    "packages/dotfiles/bin/herdr_worktree_pool_core.ts|packages/toolkit/test/commands/experiments.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/dotfiles/bin/herdr-worker-cli-args.ts|packages/homelab/src/cdk8s/src/testing/argocd-rbac.ts": {
       "clones": 1,
       "tokens": 68
@@ -1611,6 +1603,10 @@
     "packages/toolkit/src/handlers/web-insights/bing.ts|packages/toolkit/src/handlers/web-insights/gsc.ts": {
       "clones": 2,
       "tokens": 133
+    },
+    "packages/toolkit/src/lib/agent/daemon/repo-sync.ts|packages/toolkit/test/commands/experiments.test.ts": {
+      "clones": 1,
+      "tokens": 65
     },
     "packages/toolkit/src/lib/agent/daemon/usage-sessions.ts|packages/toolkit/src/lib/agent/usage-types.ts": {
       "clones": 1,

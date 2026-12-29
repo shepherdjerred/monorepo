@@ -1,3 +1,8 @@
+import path from "node:path";
+
+const winPath = path.win32;
+const MSYS_ROOT = String.raw`C:\msys64`;
+
 export type Msys2Process = {
   readonly imageName: string;
   readonly pid: number;
@@ -17,6 +22,19 @@ export type Msys2CommandOutput = {
 export type Msys2CaptureCommand = (
   command: Msys2Command,
 ) => Promise<Msys2CommandOutput>;
+
+type Msys2UpdateDeps = {
+  readonly runCommand: (command: Msys2Command) => Promise<void>;
+  readonly captureCommand: Msys2CaptureCommand;
+  readonly fileExists: (filePath: string) => Promise<boolean>;
+  readonly listMsys2Processes: () => Promise<readonly Msys2Process[]>;
+  readonly log: (message: string) => void;
+};
+
+type Msys2UpdateOptions = {
+  readonly dryRun: boolean;
+  readonly allowMsys2Restart: boolean;
+};
 
 export const MSYS2_CORE_PACKAGES: readonly string[] = [
   "msys2-runtime",
@@ -187,4 +205,143 @@ export async function listHostMsys2Processes(
     // Fall back to excluding ownPid alone if CIM enumeration is unavailable.
   }
   return initial.filter((proc) => !excludedTree.has(proc.pid));
+}
+
+async function runOrLogMsys2(
+  deps: Msys2UpdateDeps,
+  options: Msys2UpdateOptions,
+  command: Msys2Command,
+): Promise<void> {
+  if (options.dryRun) {
+    deps.log(`[dry-run] ${command.executable} ${command.args.join(" ")}`);
+    return;
+  }
+  await deps.runCommand(command);
+}
+
+async function queryPendingPacmanPackages(
+  deps: Msys2UpdateDeps,
+  bashExe: string,
+): Promise<string[]> {
+  const queryResult = await deps.captureCommand({
+    executable: bashExe,
+    args: ["-lc", "pacman -Qu"],
+  });
+  const stderr = queryResult.stderr.trim();
+  if (
+    queryResult.exitCode === 1 &&
+    queryResult.stdout.trim().length === 0 &&
+    stderr.length === 0
+  ) {
+    return [];
+  }
+  if (
+    (queryResult.exitCode !== 0 && queryResult.exitCode !== 1) ||
+    (queryResult.exitCode === 1 && stderr.length > 0)
+  ) {
+    const suffix = stderr.length > 0 ? `: ${stderr}` : "";
+    throw new Error(
+      `[pacman -Qu] exited with code ${queryResult.exitCode.toString()}${suffix}`,
+    );
+  }
+  return parsePacmanQuOutput(queryResult.stdout);
+}
+
+async function shouldDeferPacmanCoreUpgrade(
+  deps: Msys2UpdateDeps,
+  options: Msys2UpdateOptions,
+  bashExe: string,
+  pendingPackages: readonly string[],
+): Promise<boolean> {
+  if (options.allowMsys2Restart) {
+    return false;
+  }
+  const pendingCore = findPendingMsys2CorePackages(pendingPackages);
+  if (pendingCore.length === 0) {
+    return false;
+  }
+  const activeProcesses = await deps.listMsys2Processes();
+  if (activeProcesses.length === 0) {
+    return false;
+  }
+  const processSummary = activeProcesses
+    .map((proc) => `${proc.imageName}:${proc.pid.toString()}`)
+    .join(", ");
+  deps.log(
+    `[pacman] Deferring MSYS2 upgrade: pending core package(s) (${pendingCore.join(", ")}) require terminating MSYS2 while unrelated MSYS2 process(es) are active (${processSummary}). Close active MSYS2 shells and run "${bashExe} -lc 'pacman -Su --noconfirm'" (or re-run update with --allow-msys2-restart).`,
+  );
+  return true;
+}
+
+async function runPacmanUpgrade(
+  deps: Msys2UpdateDeps,
+  options: Msys2UpdateOptions,
+  bashExe: string,
+): Promise<void> {
+  const syncCmd: Msys2Command = {
+    executable: bashExe,
+    args: ["-lc", "pacman -Sy --noconfirm"],
+  };
+  const upgradeCmd: Msys2Command = {
+    executable: bashExe,
+    args: ["-lc", "pacman -Su --noconfirm"],
+  };
+  if (options.dryRun) {
+    deps.log(`[dry-run] ${syncCmd.executable} ${syncCmd.args.join(" ")}`);
+    deps.log(`[dry-run] ${bashExe} -lc pacman -Qu`);
+    deps.log(`[dry-run] ${upgradeCmd.executable} ${upgradeCmd.args.join(" ")}`);
+    return;
+  }
+
+  await deps.runCommand(syncCmd);
+  const pendingPackages = await queryPendingPacmanPackages(deps, bashExe);
+  if (pendingPackages.length === 0) {
+    deps.log("[pacman] All MSYS2 packages are up to date.");
+    return;
+  }
+  if (
+    await shouldDeferPacmanCoreUpgrade(deps, options, bashExe, pendingPackages)
+  ) {
+    return;
+  }
+
+  const firstPass = await deps.captureCommand(upgradeCmd);
+  if (firstPass.stdout.trim().length > 0)
+    deps.log(`[pacman] ${firstPass.stdout.trim()}`);
+  if (firstPass.stderr.trim().length > 0)
+    deps.log(`[pacman] ${firstPass.stderr.trim()}`);
+  const needsSecondPass = isMsys2CoreRestartMessage(
+    `${firstPass.stdout}\n${firstPass.stderr}`,
+  );
+  if (!needsSecondPass && firstPass.exitCode !== 0) {
+    throw new Error(
+      `[pacman -Su] exited with code ${firstPass.exitCode.toString()}`,
+    );
+  }
+  if (needsSecondPass) await deps.runCommand(upgradeCmd);
+}
+
+export async function updateMsys2AndFish(
+  deps: Msys2UpdateDeps,
+  options: Msys2UpdateOptions,
+): Promise<void> {
+  const bashExe = winPath.join(MSYS_ROOT, "usr", "bin", "bash.exe");
+  const fishExe = winPath.join(MSYS_ROOT, "usr", "bin", "fish.exe");
+
+  if (await deps.fileExists(bashExe)) {
+    await runPacmanUpgrade(deps, options, bashExe);
+  }
+
+  if (await deps.fileExists(fishExe)) {
+    await Promise.all([
+      runOrLogMsys2(deps, options, {
+        executable: fishExe,
+        args: ["-c", "fisher update"],
+      }),
+      runOrLogMsys2(deps, options, {
+        executable: fishExe,
+        args: ["-c", "fish_update_completions"],
+      }),
+    ]);
+  }
 }

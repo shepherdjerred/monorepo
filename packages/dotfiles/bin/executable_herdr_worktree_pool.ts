@@ -8,12 +8,8 @@ import {
   startDetachedToolkit,
   type Toolkit,
 } from "./herdr_new_worktree_core.ts";
-import {
-  allocate,
-  replenish,
-  samePath,
-  type PoolLocation,
-} from "./herdr_worktree_pool_core.ts";
+import { poolSlots, type PoolLocation } from "./herdr_worktree/pool-slots.ts";
+import { allocate, replenish } from "./herdr_worktree_pool_core.ts";
 import { startMacBackground } from "./herdr_worktree_pool_launchd.ts";
 
 const home = homedir();
@@ -46,8 +42,8 @@ const codingHost =
 function pooled(location: PoolLocation): boolean {
   return (
     codingHost &&
-    samePath(location.repo, standardLocation.repo) &&
-    samePath(location.root, standardLocation.root)
+    poolSlots.samePath(location.repo, standardLocation.repo) &&
+    poolSlots.samePath(location.root, standardLocation.root)
   );
 }
 
