@@ -466,7 +466,7 @@
     "packages/mail": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10923,
+        "sourceLines": 10929,
         "modules": 62,
         "transitivePairs": 465,
         "edgesPerModule": 3,

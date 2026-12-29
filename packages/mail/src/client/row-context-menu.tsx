@@ -16,17 +16,23 @@ import {
 
 import { buildMailRetryCommand, buildMailShowCommand } from "./mail-cli.ts";
 
-async function copyToClipboard(text: string, label: string): Promise<void> {
-  if (typeof navigator === "undefined") {
-    toast.error(`Clipboard unavailable for ${label}`);
+async function copyMailValue(
+  value: string,
+  description: string,
+): Promise<void> {
+  const clipboard =
+    "clipboard" in globalThis.navigator ? globalThis.navigator.clipboard : null;
+  if (clipboard === null) {
+    toast.error(`Clipboard unavailable for ${description}`);
     return;
   }
   try {
-    await navigator.clipboard.writeText(text);
-    toast.notify(`Copied ${label}`);
+    await clipboard.writeText(value);
   } catch {
-    toast.error(`Could not copy ${label}`);
+    toast.error(`Could not copy ${description}`);
+    return;
   }
+  toast.notify(`Copied ${description}`);
 }
 
 function rowKeyFromTarget(target: Element | null): string | null {
@@ -86,7 +92,7 @@ export function OutboxRowContextMenu({
             <MenuItem
               icon={CopyIcon}
               onSelect={() => {
-                void copyToClipboard(activeRow.id, "message ID");
+                void copyMailValue(activeRow.id, "message ID");
               }}
             >
               Copy message ID
@@ -94,7 +100,7 @@ export function OutboxRowContextMenu({
             <MenuItem
               icon={TerminalIcon}
               onSelect={() => {
-                void copyToClipboard(
+                void copyMailValue(
                   buildMailShowCommand(activeRow.id),
                   "toolkit mail show command",
                 );
@@ -105,7 +111,7 @@ export function OutboxRowContextMenu({
             <MenuItem
               icon={RotateCwIcon}
               onSelect={() => {
-                void copyToClipboard(
+                void copyMailValue(
                   buildMailRetryCommand(activeRow.id),
                   "toolkit mail retry command",
                 );
