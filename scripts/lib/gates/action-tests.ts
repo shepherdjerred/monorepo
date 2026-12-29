@@ -1,8 +1,7 @@
-import { browserActions, copyLiterals } from "./action-copy.ts";
 import { type Entry, listEntries, readBlobs } from "./git.ts";
 
 /** Advisory only. A matching label could still come from another module. */
-export async function changedActionTests(
+async function changedActionTests(
   tree: string,
   {
     base,
@@ -31,6 +30,7 @@ export async function changedActionTests(
     all.reduce((n, e) => n + e.bytes, 0) > 3 * 1024 * 1024
   )
     return [];
+  const { browserActions, copyLiterals } = await import("./action-copy.ts");
   const source = await readBlobs(tree, all);
   const labels = (files: Entry[]) =>
     new Set(files.flatMap((e) => [...copyLiterals(e.path, source(e))]));
@@ -53,4 +53,41 @@ export async function changedActionTests(
     }
   }
   return [...results];
+}
+
+export async function browserNotes(
+  tree: string,
+  base: string,
+  files: string[],
+  browserOwners: { directory: string }[],
+): Promise<string[]> {
+  if (browserOwners.length > 2) return [];
+  const notes: string[] = [];
+  for (const { directory } of browserOwners) {
+    const paths = files.filter(
+      (p) =>
+        p.startsWith(directory + "/src/") &&
+        /^[\w./-]+\.tsx?$/u.test(p) &&
+        !/\.(?:spec|test|d)\.tsx?$/u.test(p),
+    );
+    if (paths.length === 0 || paths.length > 64) continue;
+    try {
+      const matches = await changedActionTests(tree, {
+        base,
+        paths,
+        directory,
+      });
+      if (matches.length > 0) {
+        notes.push(
+          `gates: ${String(matches.length)} Playwright ${matches.length === 1 ? "test uses" : "tests use"} text removed from edited sources. Review these actions before landing (advisory only).\n  ${matches.slice(0, 10).join("\n  ")}`,
+        );
+      }
+    } catch {
+      notes.push(
+        "gates: could not inspect browser actions. Check affected Playwright tests before landing.",
+      );
+    }
+  }
+
+  return notes;
 }

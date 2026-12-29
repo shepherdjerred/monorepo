@@ -1,8 +1,23 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { checkClientCss } from "./scripts/check-client-css.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "media-check-client-css",
+      apply: "build",
+      generateBundle: {
+        order: "post",
+        handler(_options, bundle) {
+          checkClientCss(
+            Object.values(bundle).filter((file) => file.type === "asset"),
+          );
+        },
+      },
+    },
+  ],
   // Lightning CSS transforms the stylesheets in development and in the
   // build. Its targets (`css.lightningcss.targets`) are left at Vite's
   // default, Baseline Widely available. The tokens are written with
@@ -17,7 +32,7 @@ export default defineConfig({
     sourcemap: true,
     // One stylesheet for the whole client, although the owner's pages are
     // separate script chunks: a browser fixes the cascade layer order at the
-    // first `@layer` it reads, and a single sheet always opens with it.
+    // first `@layer` it reads. Check the emitted order after chunking.
     cssCodeSplit: false,
     // Every asset is its own file, however small: the Content-Security-Policy
     // (`src/server/static/security-headers.ts`) allows no `data:` URL.

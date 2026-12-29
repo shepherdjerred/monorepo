@@ -160,6 +160,39 @@ describe("git-spice member sizes", () => {
   });
 });
 
+describe("Media stylesheet build", () => {
+  const task = "@shepherdjerred/media#build";
+  test.each([
+    ["src/client/main.tsx", true],
+    ["src/client/styles/index.css", true],
+    ["vite.config.ts", true],
+    ["scripts/check-client-css.ts", true],
+    ["src/server/route.test.ts", false],
+  ] as const)(
+    "selects only client build inputs for %s",
+    async (file, selected) => {
+      await put(
+        "package.json",
+        JSON.stringify({ workspaces: ["packages/a", "packages/media"] }),
+      );
+      await put(
+        "packages/media/package.json",
+        JSON.stringify({
+          name: "@shepherdjerred/media",
+          scripts: { build: "true", lint: "true" },
+        }),
+      );
+      await commit("media workspace");
+      await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+      await put(`packages/media/${file}`, "changed");
+      await commit("change media");
+      const { code, seen } = await gates(() => []);
+      expect(code).toBe(0);
+      expect(seen[0]?.tasks.includes(task)).toBe(selected);
+    },
+  );
+});
+
 describe("browser action advisory", () => {
   const spec = "packages/a/e2e/reader.spec.ts";
   const source = "packages/a/src/copy.ts";

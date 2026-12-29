@@ -18,6 +18,7 @@ import { needsShebang } from "../../tools/quality-ratchet-files.ts";
 import { isFishIndentTarget, isShfmtTarget } from "../../tools/shell-files.ts";
 import { runAllowExit } from "../run.ts";
 import { readFirstLine } from "../tracked-files.ts";
+import { browserNotes } from "./action-tests.ts";
 import {
   CONTRACT_TESTS,
   contractFix,
@@ -98,42 +99,16 @@ async function touchesShellFiles(
   return false;
 }
 
-async function browserNotes(
-  tree: string,
-  base: string,
-  files: string[],
-  browserOwners: { directory: string }[],
-): Promise<string[]> {
-  if (browserOwners.length > 2) return [];
-  const notes: string[] = [];
-  for (const { directory } of browserOwners) {
-    const paths = files.filter(
-      (p) =>
-        p.startsWith(directory + "/src/") &&
-        /^[\w./-]+\.tsx?$/u.test(p) &&
-        !/\.(?:spec|test|d)\.tsx?$/u.test(p),
-    );
-    if (paths.length === 0 || paths.length > 64) continue;
-    try {
-      const { changedActionTests } = await import("./action-tests.ts");
-      const matches = await changedActionTests(tree, {
-        base,
-        paths,
-        directory,
-      });
-      if (matches.length > 0) {
-        notes.push(
-          `gates: ${String(matches.length)} Playwright ${matches.length === 1 ? "test uses" : "tests use"} text removed from edited sources. Review these actions before landing (advisory only).\n  ${matches.slice(0, 10).join("\n  ")}`,
-        );
-      }
-    } catch {
-      notes.push(
-        "gates: could not inspect browser actions. Check affected Playwright tests before landing.",
-      );
-    }
-  }
-
-  return notes;
+function mediaClientInput(file: string): boolean {
+  return (
+    file.startsWith("packages/media/src/client/") ||
+    file.startsWith("packages/media/public/") ||
+    file === "packages/media/index.html" ||
+    file === "packages/media/package.json" ||
+    file === "packages/media/tsconfig.json" ||
+    file === "packages/media/vite.config.ts" ||
+    file === "packages/media/scripts/check-client-css.ts"
+  );
 }
 
 async function changedTasks(
@@ -170,6 +145,16 @@ async function changedTasks(
   tasks.push(...fileLintTasks(files));
   const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
   tasks.push(...contractTestsFor(files, roots));
+  // A JS-only entry change can put component CSS before the layer declaration.
+  const media = workspaces.find(
+    ({ directory }) => directory === "packages/media",
+  );
+  if (
+    media?.scripts.has("build") === true &&
+    files.some((file) => mediaClientInput(file))
+  ) {
+    tasks.push(`${media.name}#build`);
+  }
   // Match the platforms with a pinned fish release in .mise.toml.
   if (
     (platform === "linux" || platform === "darwin") &&
