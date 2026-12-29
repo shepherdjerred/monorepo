@@ -411,6 +411,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-content-safety-enabled",
   "the-storm-async-chat-moderation-enabled",
   "the-storm-anticheat-corrections-enabled",
+  "the-storm-join-movement-grace-enabled",
   "the-storm-letters-enabled",
   "the-storm-ip-enforcement-enabled",
   "the-storm-stargates-enabled",

@@ -2956,6 +2956,29 @@
       ]
     },
     {
+      "key": "the-storm-join-movement-grace-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-stats",
+      "purpose": "Allow one verified movement recovery during the first five seconds after joining.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "rollout_gated",
+          "reason": "Qualify the recovery on disposable Paper before enabling the production experiment.",
+          "issue": "AI-2686",
+          "enableWhen": "A real candidate client stays connected after each recovery and Paper still handles subsequent invalid movement.",
+          "reviewBy": "2027-01-05",
+          "experimentId": "f5172540-5c81-43bc-91d0-2e5a8b9d1c6a"
+        }
+      ]
+    },
+    {
       "key": "the-storm-letters-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
