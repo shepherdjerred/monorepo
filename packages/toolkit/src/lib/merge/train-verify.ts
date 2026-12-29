@@ -35,15 +35,6 @@ export function sameRun(first: WoodpeckerPipeline, next: WoodpeckerPipeline) {
   return first.number === next.number && first.created === next.created;
 }
 
-export function pipelinePassed(pipeline: WoodpeckerPipeline) {
-  return (
-    pipeline.status === "success" &&
-    pipeline.workflows.some(
-      (w) => w.name === "ci-complete" && w.state === "success",
-    )
-  );
-}
-
 export function pipelineCiWindow(pipeline: WoodpeckerPipeline) {
   const { started, finished } = pipeline;
   if (

@@ -1,5 +1,9 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import { GitMergeIcon } from "lucide-react";
+import { statusText } from "./queue-model.ts";
+export function mergeStatusText(...args: Parameters<typeof statusText>) {
+  return statusText(...args);
+}
 
 export const mergeHubClient = {
   id: "merge",
@@ -18,6 +22,10 @@ export const mergeHubClient = {
   ],
 };
 
+export const ActivityPage = queryComponent(
+  "merge:ActivityPage",
+  () => import("./activity/activity-page.tsx"),
+);
 export const MergePage = queryComponent(
   "merge:MergePage",
   () => import("./queue-page.tsx"),

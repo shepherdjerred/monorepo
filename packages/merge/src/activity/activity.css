@@ -1,0 +1,133 @@
+@layer ui.app {
+  .mq-story,
+  .mq-history-head,
+  .mq-run-track,
+  .mq-run-track button span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mq-story,
+  .mq-history {
+    padding: 14px var(--ui-gutter);
+    overflow-wrap: anywhere;
+  }
+  .mq-story > svg {
+    flex: none;
+    color: var(--ui-accent);
+  }
+  .mq-story h2 {
+    font-size: var(--ui-text-xl);
+    margin: 0;
+  }
+  .mq-story time,
+  .mq-history-head strong,
+  .mq-run-track small {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .mq-story time {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .mq-story p,
+  .mq-run-detail p {
+    margin: 5px 0 0;
+    line-height: 1.45;
+  }
+  .mq-history-head {
+    flex-wrap: wrap;
+  }
+  .mq-follow {
+    width: min(100%, 300px);
+    min-width: 0;
+  }
+  .mq-follow button {
+    max-width: 100%;
+  }
+  .mq-history-head strong {
+    margin-right: auto;
+  }
+  .mq-run-track {
+    overflow: auto;
+    gap: 0;
+    padding-block: 12px;
+  }
+  .mq-run-track button {
+    position: relative;
+    display: grid;
+    flex: none;
+    gap: 4px;
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--ui-line);
+    background: var(--ui-panel);
+    border-radius: var(--ui-radius-md);
+    padding: 9px 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .mq-run-track button:hover,
+  .mq-run-track button[aria-expanded="true"] {
+    background: var(--ui-head);
+    border-color: var(--ui-accent);
+  }
+  .mq-run-track button + button {
+    margin-left: 26px;
+  }
+  .mq-run-track button + button::before {
+    content: "";
+    position: absolute;
+    left: -27px;
+    top: 50%;
+    width: 26px;
+    border-top: 1px solid var(--ui-btn-edge);
+  }
+  .mq-run-track button span {
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+    gap: 6px;
+  }
+  .mq-run-track [data-state="passed"] svg {
+    color: var(--ui-sev-ok-text);
+  }
+  .mq-run-track [data-state="failed"] svg {
+    color: var(--ui-sev-error-text);
+  }
+  .mq-run-track [data-state="running"] svg {
+    color: var(--ui-sev-info-text);
+  }
+  .mq-run-detail {
+    padding: 12px;
+    background: var(--ui-head);
+    border-radius: var(--ui-radius-md);
+  }
+  .mq-run-detail a {
+    margin-top: 10px;
+  }
+  .mq-history .mq-inline {
+    padding-inline: 0;
+  }
+  .mq-dict dt {
+    font-weight: var(--ui-weight-strong);
+    margin: 14px 0 3px;
+  }
+  .mq-dict dd {
+    color: var(--ui-muted);
+    margin: 0;
+  }
+  @container mq (max-width:690px) {
+    .mq-story time {
+      display: none;
+    }
+    .mq-story {
+      align-items: flex-start;
+    }
+    .mq-tools {
+      width: 100%;
+    }
+    .mq-history-head {
+      gap: 6px;
+    }
+  }
+}

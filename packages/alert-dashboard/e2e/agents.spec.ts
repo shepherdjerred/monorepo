@@ -1,4 +1,75 @@
 import { expect, test } from "@playwright/test";
+import { activityFixture } from "#modules/merge/activity-fixture.ts";
+
+test("the dependency inspector links to the inspected PR", async ({ page }) => {
+  const activity = activityFixture();
+  const batch = activity.batches.items.find((entry) => entry.id === "MB-124");
+  if (batch === undefined) throw new Error("Missing fixture batch MB-124");
+  batch.mode = "atomic";
+  batch.members.unshift({ pr: 2081, headSha: "a".repeat(40) });
+  activity.batches.items = activity.batches.items.filter(
+    (entry) => entry.id !== "MB-121",
+  );
+  await page.route("**/api/merge/v1/activity*", (route) =>
+    route.fulfill({ json: activity }),
+  );
+  await page.goto("/agents/graph?mode=focus");
+  const graph = page.getByRole("region", { name: "Agent graph" });
+  await graph.getByRole("button", { name: /Required first.*#2081/u }).click();
+  const inspector = graph.getByRole("complementary", {
+    name: "Selected connection",
+  });
+  await expect(
+    inspector.getByRole("link", { name: "#2081", exact: true }),
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/shepherdjerred/monorepo/pull/2081",
+  );
+  await expect(
+    inspector.getByRole("link", { name: "View #2081 in merge queue" }),
+  ).toHaveAttribute("href", /[?&]pr=2081/u);
+});
+
+test("agent graph follows a pull request through the fleet and back to the merge queue", async ({
+  page,
+}) => {
+  await page.goto("/agents");
+  await page
+    .getByRole("navigation", { name: "Agents views" })
+    .getByRole("link", { name: "Graph" })
+    .click();
+  const graph = page.getByRole("region", { name: "Agent graph" });
+  await graph
+    .getByRole("button", { name: /Pull request.*#5201/u })
+    .first()
+    .click();
+  await graph.getByRole("radio", { name: "Focus" }).click();
+  await expect(page).toHaveURL(/mode=focus/u);
+  await expect(
+    graph.getByRole("button", {
+      name: /Child session.*Agents Backend Implementer/u,
+    }),
+  ).toBeVisible();
+  await expect(
+    graph
+      .getByRole("button", { name: /Worktree.*central-agent-registry/u })
+      .first(),
+  ).toBeVisible();
+  await graph.getByRole("button", { name: "Zoom in" }).click();
+  await graph.getByRole("button", { name: "Fit graph" }).click();
+  await graph.getByRole("radio", { name: /Machines/u }).click();
+  const inspector = graph.getByRole("complementary", {
+    name: "Selected connection",
+  });
+  await expect(inspector.getByRole("link", { name: "Links" })).toHaveAttribute(
+    "href",
+    /tab=links/u,
+  );
+  await inspector
+    .getByRole("link", { name: "View #5201 in merge queue" })
+    .click();
+  await expect(page).toHaveURL(/\/merge\?.*pr=5201/u);
+});
 
 test("Hub Agents renders Herdr metadata, priorities, LLM usage, subtree totals, and canonical trace links", async ({
   page,

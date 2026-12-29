@@ -953,8 +953,39 @@ describe("merge train verification-only main landing gate", () => {
       });
       const result = await runMergeTrainWork(singleWork, io);
       expect(result, testCase.label).toMatchObject({ kind: "pending" });
+      expect(result, testCase.label).not.toHaveProperty("landingGate");
       expect(io.put, testCase.label).not.toHaveBeenCalled();
     }
+  });
+
+  test("reports only workflows holding the main gate, with their observed clocks", async () => {
+    const active = { name: "playwright-e2e", state: "running", started: 60 };
+    const main = makePendingMainStatus([
+      { name: "verify", state: "success" },
+      active,
+      { name: "images", state: "pending" },
+    ]);
+    const { io } = makeTrainIO({ mainStatus: async () => main });
+    const result = await runMergeTrainWork(
+      { ...singleWork, evidenceEnabled: true },
+      io,
+    );
+    expect(result).toMatchObject({
+      kind: "pending",
+      landingGate: {
+        blocker: "verification",
+        headSha: BASE,
+        pipelineUrl: main.url,
+        workflows: [
+          {
+            name: active.name,
+            state: active.state,
+            startedAt: "1970-01-01T00:01:00.000Z",
+          },
+        ],
+      },
+    });
+    expect(io.put).not.toHaveBeenCalled();
   });
 });
 

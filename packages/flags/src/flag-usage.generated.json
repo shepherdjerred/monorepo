@@ -121,6 +121,26 @@
         "count": 1
       }
     ],
+    "alert-dashboard-hub-graphs-enabled": [
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/infrastructure/digest-flag.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/alert-dashboard",
+        "file": "packages/alert-dashboard/src/server/app.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
     "alert-dashboard-incident-email-from": [
       {
         "package": "@shepherdjerred/alert-dashboard",
@@ -3317,7 +3337,6 @@
     ]
   },
   "unreferenced": [
-    "alert-dashboard-hub-graphs-enabled",
     "analytics-console-capture-enabled",
     "finance-sync-enabled",
     "mailbox-sync-enabled",

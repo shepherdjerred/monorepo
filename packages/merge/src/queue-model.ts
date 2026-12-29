@@ -17,6 +17,8 @@ type Pull = { title: string; branch?: string | undefined; authorLogin: string };
 export type Pulls = ReadonlyMap<number, Pull>;
 
 export type BatchOwnerInfo = {
+  readonly byPr?: ReadonlyMap<number, BatchOwnerInfo>;
+  readonly confidence?: "inferred" | "claimed" | "none";
   readonly kind: "active" | "blocked" | "unowned";
   readonly label: string;
   readonly agentKey?: string | undefined;
@@ -58,7 +60,22 @@ export const labels: Record<MergeState, string> = {
   cancelled: "Cancelled",
 };
 
-export function statusText(batch: MergeStatus) {
+const activeGroupLabels: Partial<Record<MergeTrainState, string>> = {
+  ready: "Waiting to merge",
+  landing: "Merging",
+  verifying: "Checking",
+  unknown: "Unconfirmed",
+  assembling: "Grouping",
+};
+export function statusText(batch: MergeStatus, train?: MergeTrainStatus) {
+  if (train && batch.trainId === train.id) {
+    const label = activeGroupLabels[train.state];
+    if (label !== undefined) return label;
+  }
+  if (batch.state === "merged" && batch.mainPipeline?.status === "success")
+    return "Published";
+  if (batch.state === "merged" && batch.mainPipeline?.status === "superseded")
+    return "On main · superseded";
   return batch.state === "merged" && group(batch) === "attention"
     ? "Check main CI"
     : labels[batch.state];

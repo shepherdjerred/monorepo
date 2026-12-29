@@ -9,8 +9,13 @@ import {
   expectPagesFitViewport,
   gotoLoadedPage,
   horizontalOverflow,
+  routeTrpcProcedure,
   violations,
 } from "./helpers.ts";
+
+test.beforeEach(async ({ page }) => {
+  await routeTrpcProcedure(page, "ops.hubGraphs", () => false);
+});
 
 const endpoint = "/api/merge/v1";
 const refresh = (page: Page) =>

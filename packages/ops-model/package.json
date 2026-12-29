@@ -42,6 +42,7 @@
     "./image-targets.ts": "./src/images/image-targets.ts",
     "./kubernetes-volumes.ts": "./src/kubernetes/volumes.ts",
     "./merge.ts": "./src/merge/index.ts",
+    "./merge-activity.ts": "./src/merge/activity.ts",
     "./merge-producer.ts": "./src/merge/producer.ts",
     "./merge-release.ts": "./src/merge/release.ts",
     "./merge-release.testing.ts": "./src/merge/release.testing.ts",

@@ -27,6 +27,8 @@ type PullMeta = {
 };
 
 export type MergeBatchOwnerInfo = {
+  readonly byPr?: ReadonlyMap<number, MergeBatchOwnerInfo>;
+  readonly confidence?: PrOwnershipEntry["confidence"];
   readonly kind: "active" | "blocked" | "unowned";
   readonly label: string;
   readonly agentKey?: string | undefined;
@@ -151,7 +153,19 @@ export function resolveMergeBatchOwners(input: {
 
   const owners = new Map<string, MergeBatchOwnerInfo>();
   for (const batch of activeBatches) {
-    owners.set(batch.id, summarizeBatchOwner(batch, byPr));
+    const individual = new Map<number, MergeBatchOwnerInfo>();
+    for (const member of batch.members) {
+      const entry = byPr.get(member.pr);
+      if (entry)
+        individual.set(member.pr, {
+          ...summarizeBatchOwner(batch, new Map([[member.pr, entry]])),
+          confidence: entry.confidence,
+        });
+    }
+    owners.set(batch.id, {
+      ...summarizeBatchOwner(batch, byPr),
+      byPr: individual,
+    });
   }
   return owners;
 }

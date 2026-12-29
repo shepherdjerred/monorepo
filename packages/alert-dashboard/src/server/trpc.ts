@@ -164,6 +164,9 @@ export const appRouter = t.router({
     facet: publicProcedure
       .input(z.object({ key: FacetKeySchema }))
       .query(({ ctx, input }) => translate(() => ctx.ops.facet(input.key))),
+    hubGraphs: publicProcedure
+      .output(z.boolean())
+      .query(({ ctx }) => ctx.hubGraphsEnabled()),
     renovateView: publicProcedure
       .output(RenovateViewSchema)
       .query(async ({ ctx }) => ({

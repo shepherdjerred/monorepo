@@ -1,5 +1,6 @@
 import { ButtonLink, Chip, CopyButton } from "@shepherdjerred/console-ui";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
   githubCommitLink,
   githubPullRequestLink,
@@ -103,21 +104,26 @@ function Recovery({ batch, stale }: { batch: MergeStatus; stale: boolean }) {
   );
 }
 
-function evidenceHeading(batch: MergeStatus) {
+function evidenceHeading(
+  batch: MergeStatus,
+  train: MergeTrainStatus | undefined,
+) {
   if (batch.state === "unknown") return "Main is paused";
   if (batch.mainPipeline !== undefined)
     return "Main CI · " + batch.mainPipeline.status;
   if (batch.state === "needs-action" && batch.affectedPr !== undefined)
     return "Check PR #" + String(batch.affectedPr);
-  return statusText(batch);
+  return statusText(batch, train);
 }
 
 function Evidence({
   batch,
+  train,
   owner,
   stale,
 }: {
   batch: MergeStatus;
+  train: MergeTrainStatus | undefined;
   owner: BatchOwnerInfo | undefined;
   stale: boolean;
 }) {
@@ -134,7 +140,7 @@ function Evidence({
     <section className="mq-inline-evidence">
       <h3 className="mq-line">
         <Glyph size={17} aria-hidden />
-        {evidenceHeading(batch)}
+        {evidenceHeading(batch, train)}
       </h3>
       {problem ? (
         <p>Further merges are paused until GitHub confirms the outcome.</p>
@@ -244,11 +250,13 @@ function Members({ batch, pulls }: Detail) {
 
 export function Inspector({
   batch,
+  train,
   pulls,
   owner,
   scope,
   stale,
 }: Detail & {
+  train?: MergeTrainStatus | undefined;
   owner?: BatchOwnerInfo | undefined;
   scope: string;
   stale: boolean;
@@ -257,7 +265,7 @@ export function Inspector({
     <section className="mq-inline" aria-label={batch.id + " details"}>
       <h2 className="ui-sr-only">{batch.id} details</h2>
       <div className="mq-inline-body">
-        <Evidence batch={batch} owner={owner} stale={stale} />
+        <Evidence batch={batch} train={train} owner={owner} stale={stale} />
         <Members batch={batch} pulls={pulls} />
       </div>
       <AttemptTimes batch={batch} scope={scope} />

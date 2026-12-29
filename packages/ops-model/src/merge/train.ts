@@ -215,6 +215,8 @@ export const MergeTrainWorkSchema = z.strictObject({
   ejectEnabled: z.literal(true).optional(),
   /** Both Hub and the claiming worker accept advisory split hints. */
   splitHintsEnabled: z.literal(true).optional(),
+  /** Both peers can exchange diagnostics outside the scheduler snapshot. */
+  evidenceEnabled: z.literal(true).optional(),
   /** This initial assembly may return vacancies before publishing a CI ref. */
   refillEnabled: z.literal(true).optional(),
   incidentId: MergeIncidentIdSchema.optional(),
@@ -262,6 +264,34 @@ export type MergeTrainMemberLandResult = z.infer<
   typeof MergeTrainMemberLandResultSchema
 >;
 
+const workflowEvidence = z.strictObject({
+  name: z.string().min(1).max(200),
+  state: z.string().min(1).max(50),
+  startedAt: z.iso.datetime().optional(),
+  finishedAt: z.iso.datetime().optional(),
+});
+
+/** Evidence belongs to the operation that just ran, even if it reset the attempt. */
+export const MergeTrainEvidenceSchema = z.strictObject({
+  stalePass: z
+    .strictObject({
+      pipelineUrl: z.url({ protocol: /^https$/u }),
+      ci: MergeTrainStatusSchema.shape.ci,
+    })
+    .optional(),
+  landingGate: z
+    .strictObject({
+      blocker: z.enum(["main", "pipeline", "verification", "publication"]),
+      headSha: sha,
+      pipelineUrl: MergeTrainStatusSchema.shape.pipelineUrl,
+      workflows: z.array(workflowEvidence).max(100),
+    })
+    .optional(),
+  mainWorkflows: z.array(workflowEvidence).max(100).optional(),
+  isolateBatchId: MergeIdSchema.optional(),
+});
+export type MergeTrainEvidence = z.infer<typeof MergeTrainEvidenceSchema>;
+
 export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("refill"),
@@ -287,35 +317,27 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("pending"),
     reason,
+    landingGate: MergeTrainEvidenceSchema.shape.landingGate,
     pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
   }),
   z.strictObject({
     kind: z.literal("verified"),
-    pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
-    ci: z
-      .strictObject({
-        startedAt: z.iso.datetime(),
-        finishedAt: z.iso.datetime(),
-      })
-      .optional(),
+    pipelineUrl: MergeTrainStatusSchema.shape.pipelineUrl,
+    ci: MergeTrainStatusSchema.shape.ci,
   }),
   z.strictObject({
     kind: z.literal("ci-failed"),
     /** Verify this entire batch separately. A hint never rejects a PR. */
     isolateBatchId: MergeIdSchema.optional(),
     reason,
-    pipelineUrl: z.url({ protocol: /^https$/u }).optional(),
-    ci: z
-      .strictObject({
-        startedAt: z.iso.datetime(),
-        finishedAt: z.iso.datetime(),
-      })
-      .optional(),
+    pipelineUrl: MergeTrainStatusSchema.shape.pipelineUrl,
+    ci: MergeTrainStatusSchema.shape.ci,
     configError: z.boolean().optional(),
   }),
   z.strictObject({
     kind: z.literal("stale-base"),
     newBaseSha: sha,
+    stalePass: MergeTrainEvidenceSchema.shape.stalePass,
     reason,
     flakeRetry: z.boolean().optional(),
     infraRetry: z.boolean().optional(),
@@ -340,6 +362,7 @@ export const MergeTrainOutcomeSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("merged"),
+    mainWorkflows: MergeTrainEvidenceSchema.shape.mainWorkflows,
     memberResults: z
       .array(MergeTrainMemberLandResultSchema)
       .min(1)

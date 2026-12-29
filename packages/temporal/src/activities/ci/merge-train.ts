@@ -20,7 +20,7 @@ import {
 } from "#lib/github-app-token.ts";
 import { z } from "zod";
 import { log } from "#observability/log.ts";
-import { observeMergeMain } from "./merge-main.ts";
+import { observeMergeMainWithEvidence } from "./merge-main.ts";
 import { maybeAutoRebaseEvictedTrainMembers } from "./merge-bot-rebase.ts";
 import {
   MergeWorkerCredentialsSchema,
@@ -71,7 +71,7 @@ function jsonLog(
   log(level, message, { component: "merge-train", ...fields });
 }
 
-const CLAIM_TRAIN = "claim?recordsLanding=1&splitHints=1&refill=1";
+const CLAIM_TRAIN = "claim?recordsLanding=1&splitHints=1&refill=1&evidence=1";
 
 function postHubTrain(
   action: typeof CLAIM_TRAIN | "result" | "progress",
@@ -251,6 +251,74 @@ async function runTrainAdapter(
   }
 }
 
+function missingLanding(work: MergeTrainWork): MergeTrainOutcome {
+  // Hub ends such a train as failed on its own. This settles one that an
+  // older Hub left waiting for a main proof that cannot exist.
+  return {
+    kind: "landed",
+    reason: "No batch from this train landed on main.",
+    memberResults: work.members.map((member) => ({
+      batchId: member.batchId,
+      status:
+        member.status === "landed"
+          ? "landed"
+          : member.status === "needs_action"
+            ? "needs_action"
+            : "aborted",
+      commits: member.landedCommits,
+      githubRequestId: member.githubRequestId,
+      ...(member.reason === undefined ? {} : { reason: member.reason }),
+    })),
+  };
+}
+
+async function observeLandedTrain(
+  work: MergeTrainWork,
+  landedAt: string,
+  env: MergeWorkerCredentials,
+  deps: MergeTrainDeps,
+): Promise<MergeTrainOutcome> {
+  const landedMembers = work.members.filter(
+    (member) => member.status === "landed" && member.landedCommits.length > 0,
+  );
+  const commits = landedMembers.flatMap((member) => member.landedCommits);
+  if (commits.length === 0) return missingLanding(work);
+  const { outcome: proof, mainWorkflows } = await observeMergeMainWithEvidence({
+    commits,
+    landedAt,
+    token: env.MERGE_WOODPECKER_TOKEN,
+    signal: deps.signal,
+    ...(deps.request === undefined ? {} : { request: deps.request }),
+  });
+  const memberResults = landedMembers.map((member) => ({
+    batchId: member.batchId,
+    status: "landed" as const,
+    commits: member.landedCommits,
+    githubRequestId: member.githubRequestId,
+  }));
+  if (proof.kind === "merged" && proof.mainPipeline !== undefined) {
+    return {
+      kind: "merged",
+      memberResults,
+      mainPipeline: proof.mainPipeline,
+      ...(mainWorkflows !== undefined && work.evidenceEnabled === true
+        ? { mainWorkflows }
+        : {}),
+    };
+  }
+  return {
+    kind: "landed",
+    reason:
+      proof.kind === "landed"
+        ? proof.reason
+        : "Waiting for main CI proof on landed Merge Train tip.",
+    memberResults,
+    ...(proof.kind === "landed" && proof.mainPipeline !== undefined
+      ? { mainPipeline: proof.mainPipeline }
+      : {}),
+  };
+}
+
 async function consumeTrainLease(
   work: MergeTrainWork,
   env: MergeWorkerCredentials,
@@ -258,61 +326,7 @@ async function consumeTrainLease(
   release: ActiveMergeRelease,
 ): Promise<MergeTrainOutcome> {
   if (work.kind === "reconcile" && work.landedAt !== undefined) {
-    const landedMembers = work.members.filter(
-      (member) => member.status === "landed" && member.landedCommits.length > 0,
-    );
-    const commits = landedMembers.flatMap((member) => member.landedCommits);
-    if (commits.length === 0) {
-      // Hub ends such a train as failed on its own. This settles one that an
-      // older Hub left waiting for a main proof that cannot exist.
-      return {
-        kind: "landed",
-        reason: "No batch from this train landed on main.",
-        memberResults: work.members.map((member) => ({
-          batchId: member.batchId,
-          status:
-            member.status === "landed"
-              ? "landed"
-              : member.status === "needs_action"
-                ? "needs_action"
-                : "aborted",
-          commits: member.landedCommits,
-          githubRequestId: member.githubRequestId,
-          ...(member.reason === undefined ? {} : { reason: member.reason }),
-        })),
-      };
-    }
-    const proof = await observeMergeMain({
-      commits,
-      landedAt: work.landedAt,
-      token: env.MERGE_WOODPECKER_TOKEN,
-      signal: deps.signal,
-      ...(deps.request === undefined ? {} : { request: deps.request }),
-    });
-    const memberResults = landedMembers.map((member) => ({
-      batchId: member.batchId,
-      status: "landed" as const,
-      commits: member.landedCommits,
-      githubRequestId: member.githubRequestId,
-    }));
-    if (proof.kind === "merged" && proof.mainPipeline !== undefined) {
-      return {
-        kind: "merged",
-        memberResults,
-        mainPipeline: proof.mainPipeline,
-      };
-    }
-    return {
-      kind: "landed",
-      reason:
-        proof.kind === "landed"
-          ? proof.reason
-          : "Waiting for main CI proof on landed Merge Train tip.",
-      memberResults,
-      ...(proof.kind === "landed" && proof.mainPipeline !== undefined
-        ? { mainPipeline: proof.mainPipeline }
-        : {}),
-    };
+    return observeLandedTrain(work, work.landedAt, env, deps);
   }
   try {
     return await runTrainAdapter(work, env, deps, release);

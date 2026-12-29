@@ -7,6 +7,9 @@ import type {
   MergeMainPipeline,
   MergeOutcome,
 } from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeTrainEvidence } from "@shepherdjerred/ops-model/merge-train.ts";
+
+type MainTimings = Pick<MergeTrainEvidence, "mainWorkflows">;
 
 const HOUR = 3_600_000;
 const PROOF_TIMEOUT = 4 * HOUR;
@@ -130,7 +133,7 @@ async function proof(
   tip: string,
   landedAt: number,
   signal: AbortSignal,
-): Promise<MergeMainPipeline> {
+): Promise<MergeMainPipeline & MainTimings> {
   const { exact, newer, truncated } = await findRuns(
     client,
     tip,
@@ -156,6 +159,7 @@ async function proof(
   if (selected === undefined) return { ...links, ...result };
   const identity = { id: selected.number, url: selected.url };
   if (result.status !== "success") return { ...links, ...identity, ...result };
+  let mainWorkflows: MainTimings["mainWorkflows"];
   for (const run of exact) {
     const detail = await client.pipeline(run.number, signal);
     if (
@@ -171,10 +175,19 @@ async function proof(
           "Main pipeline identity or attempt changed while collecting evidence",
       };
     if (run.number === selected.number) {
+      mainWorkflows = detail.workflows
+        .filter(({ name }) => name === "verify" || name === "delivery-publish")
+        .map(({ name, state, startedAt, finishedAt }) => ({
+          name,
+          state,
+          startedAt,
+          finishedAt,
+        }));
       if (!registered(detail) || detail.finishedAt === undefined)
         return {
           ...links,
           ...identity,
+          mainWorkflows,
           status: "failed",
           reason:
             "Missing successful verify or delivery-publish workflow on the exact push",
@@ -196,7 +209,7 @@ async function proof(
       };
     }
   }
-  return { ...links, ...identity, ...result };
+  return { ...links, ...identity, ...result, mainWorkflows };
 }
 
 /** A main push cannot undo a GitHub landing. Keep its evidence independent
@@ -204,6 +217,15 @@ async function proof(
 export async function observeMergeMain(
   input: ProofRequest,
 ): Promise<MergeOutcome> {
+  const { outcome } = await observeMergeMainWithEvidence(input);
+  return outcome;
+}
+
+/** Retain workflow clocks only from the already-read exact push. Keep the
+ * strict batch and train snapshots independent of these observations. */
+export async function observeMergeMainWithEvidence(
+  input: ProofRequest,
+): Promise<{ outcome: MergeOutcome } & MainTimings> {
   const { commits, signal, token } = input;
   const tip = commits.at(-1);
   if (tip === undefined) throw new Error("Missing main tip");
@@ -215,9 +237,9 @@ export async function observeMergeMain(
     fetch: (url, init) =>
       (input.request ?? fetch)(String(url), { ...init, redirect: "error" }),
   });
-  let mainPipeline: MergeMainPipeline;
+  let observation: MergeMainPipeline & MainTimings;
   try {
-    mainPipeline = await proof(
+    observation = await proof(
       client,
       tip,
       landedAt,
@@ -225,14 +247,17 @@ export async function observeMergeMain(
     );
   } catch {
     signal.throwIfAborted();
-    mainPipeline = {
+    observation = {
       status: Date.now() - landedAt >= PROOF_TIMEOUT ? "missing" : "pending",
       reason: "Cannot read the exact main push from Woodpecker",
       urls: [],
       duplicateCount: 0,
     };
   }
-  return mainPipeline.status === "pending"
-    ? { kind: "landed", commits, reason: mainPipeline.reason, mainPipeline }
-    : { kind: "merged", commits, mainPipeline };
+  const { mainWorkflows, ...mainPipeline } = observation;
+  const outcome: MergeOutcome =
+    mainPipeline.status === "pending"
+      ? { kind: "landed", commits, reason: mainPipeline.reason, mainPipeline }
+      : { kind: "merged", commits, mainPipeline };
+  return { outcome, mainWorkflows };
 }

@@ -57,7 +57,10 @@ export function packageTasks(run: TurboRun): z.infer<typeof PackageTask>[] {
 
 /** `file`, given relative to a package directory, relative to the repository. */
 export function fromDirectory(directory: string, file: string): string {
-  return path.posix.normalize(path.posix.join(directory, file));
+  return path.posix.join(
+    directory.replaceAll("\\", "/"),
+    file.replaceAll("\\", "/"),
+  );
 }
 
 export function output(command: readonly string[]): string {

@@ -536,16 +536,16 @@
     "packages/merge": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6611,
-        "modules": 26,
-        "transitivePairs": 99,
-        "edgesPerModule": 2.19,
-        "exports": 118,
+        "sourceLines": 9334,
+        "modules": 38,
+        "transitivePairs": 166,
+        "edgesPerModule": 2.37,
+        "exports": 148,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "A single refill before CI must reserve replacements atomically without opening a second train. Coalescing creates a new train and would lose the existing claim and eviction history. Reuse its batch conversion, remove the inline assignment loop from train-store and share that loop between creation and refill. The extra internal exports connect the scheduler and the database transaction. Package entry points stay unchanged. The sixth workspace dependency is already on main from #7356."
+      "reason": "The Hub map, timeline and PR history require an activity projection across batches, trains and recorded runs. The existing list and timing readers cover current state and per-batch timings, respectively. The activity reader reuses the list readers and the UI reuses the inspector, but the existing views cannot reconstruct the shared run history. Nothing is deleted in exchange because the rollback flag must restore the existing Board and List without removing their live behavior."
     },
     "packages/monarch": {
       "mode": "growing",
@@ -578,16 +578,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12820,
-        "modules": 82,
-        "transitivePairs": 142,
-        "edgesPerModule": 0.9,
-        "exports": 837,
-        "entryPoints": 20,
+        "sourceLines": 12890,
+        "modules": 83,
+        "transitivePairs": 144,
+        "edgesPerModule": 0.92,
+        "exports": 843,
+        "entryPoints": 21,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "AI-1720: add single-owner RFC 8785 canonicalJson export in src/encoding/canonical-json.ts (+1 export over pre-existing main drift at 836/836 ceiling) to replace 13 duplicate canonical JSON implementations across delivery, homelab, homelab-cdktn, temporal, alert-dashboard, scripts, and ci."
+      "reason": "Hub, Temporal and toolkit need shared validation for the activity response and the optional evidence that records main checks and stale passes. The existing Merge list and train status schemas are reused for current state. They cannot represent cross-attempt run intervals or separately negotiated worker diagnostics. Nothing is deleted in exchange because older Hub and worker versions still exchange the existing list, claim and result payloads during rollout."
     },
     "packages/orange": {
       "mode": "growing",

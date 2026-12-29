@@ -78,7 +78,10 @@ export function loadPackageGraph(): Pick<
     ),
   ).data.packages;
   return {
-    workspaces: items.map(({ name, path: directory }) => ({ name, directory })),
+    workspaces: items.map(({ name, path: directory }) => ({
+      name,
+      directory: fromDirectory(directory, ""),
+    })),
     dependencies: new Map(
       items.map(({ name, allDependencies }) => [
         name,
@@ -99,7 +102,7 @@ export function loadSelection(): SelectionModel {
     tasks: packageTasks(dry).map((task) => ({
       taskId: task.taskId,
       package: task.package,
-      directory: task.directory,
+      directory: fromDirectory(task.directory, ""),
       command: task.command,
       declared: task.resolvedTaskDefinition.inputs
         .filter((input) => !input.startsWith("!"))

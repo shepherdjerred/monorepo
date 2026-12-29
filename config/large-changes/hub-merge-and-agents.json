@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The approved Hub change is the round trip between the selected PR in Merge and its owning agent. The Merge map, timeline, and Agents canvas share the same activity response and must preserve batch and PR identity across both routes. A split between Merge and Agents would expose one end of that navigation before the other or require a second flag and a temporary view. A separate diagnostics rollout would leave the new timeline unable to show the recorded stale passes and main checks it is intended to explain. The registry-only flag setup and the Windows baseline correction already have separate PRs.",
+  "addedSourceLines": 4255,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "result": "Ran the required pre-push gates and focused checks rather than all workspace tasks. The toolkit Merge Train tests passed 98/98. The affected Hub and Merge type checks, Hub build, and focused PostgreSQL activity tests passed."
+    },
+    "bun run verify:extended": {
+      "result": "Ran the two PostgreSQL integration cases covering stale-base evidence, a wait on main, publication and split causality. Both passed. No whole-repo extended suite was run."
+    },
+    "bun run e2e:affected": {
+      "result": "Ran the Hub Merge and Agents Playwright suites, including mobile, view selection, authorization recovery, and the agent-to-queue round trip. The focused Agents suite passed 4/4 after adding the dependency-link regression test."
+    }
+  }
+}

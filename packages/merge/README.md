@@ -12,10 +12,22 @@ UUID request ID and each member's exact head SHA. Replaying an identical
 request returns current status. Reusing the ID with different input returns 409. Concurrent submissions of the same work share one batch ID, such as
 `MB-123`. A PR cannot be reserved by two batches.
 
-In Hub, select a **Board** card to preview its progress. Choose **Details**
-to open that batch in **List**. The three indicators track PR checks, the
-GitHub merge and main CI separately. Expand a batch to inspect submitted
-revisions from base to tip, open the CI run and compare attempt timings.
+In Hub, open **Map** and select a PR. Follow the connectors from a submission
+to its group of changes (a train), through the shared merge step and into
+checks on main. Groups can run checks in parallel. Only one can merge at a
+time. When a shared check fails, Hub can split the group and test smaller
+groups. A split alone does not establish which PR caused the failure.
+
+The history below the map follows the selected PR through splits and retries.
+A pass on an earlier version of main stays visible when main changes and the
+group needs fresh checks. Select **Timeline** to compare runs on a shared
+clock or elapsed scale. Approximate intervals use Hub observations. Points
+mark individual events. **Published** means the exact main run passed and
+registered with Delivery. Each service deploys separately.
+
+Select a run for its evidence or **Details** for the submitted revisions,
+CI links and attempt timings. An agent link opens its focused graph with the
+PR selected. **Glossary** explains terms and when the next group can merge.
 
 For a failed check, repair the affected PR and publish the updated stack
 before using **Copy retry command**. Confirm the batch ID and attempt with
@@ -27,6 +39,7 @@ Investigate an unconfirmed merge or a main CI failure without retrying.
 | Operator endpoint under `/api/merge/v1` | Behavior                                                                                                                                    |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /`                                | Reserve one PR or a declared stack of 2–15 PRs.                                                                                             |
+| `GET /activity?batch=MB-123`            | Read a consistent snapshot of submissions, trains and run history. The optional batch includes its older trains outside the recent window.  |
 | `GET /?needsAction=true`                | List actionable batches. Omit the filter for the queue and recent completions. Responses include up to 200 records and indicate truncation. |
 | `GET /:id`                              | Read the latest attempt, queue position, frozen revisions and evidence.                                                                     |
 | `GET /:id?after=N`                      | Wait up to ten seconds for an actionable attempt newer than N or any terminal status. The client resumes waiting on a nonmatching snapshot. |

@@ -712,3 +712,13 @@ Operator requests use Hub's verified ingress, and the worker and each
 automated submitter use separate credentials. The server module is inactive
 when its database and worker credentials are absent. Run
 `bun run migrate:merge` before enabling a configured worker.
+
+Open **Agents → Graph** at `/agents/graph` to explore the fleet, focus on
+one agent or group sessions by machine. Select a PR and follow its queue
+link to the Merge map or timeline. The owner link in the selected PR's
+history returns to the agent. Inferred connections are labeled.
+
+The managed flag `alert-dashboard-hub-graphs-enabled` controls both views.
+Turning it off restores the previous Merge board and Agents navigation.
+Apply Merge migration 007 before serving the activity endpoint. Older
+worker events still render with the timing and evidence available to Hub.

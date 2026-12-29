@@ -58,6 +58,7 @@ type AppOptions = {
   opsIngestToken: string;
   ciDashboard?: CiDashboardOptions;
   /** The live grouping flag; the declared default applies when left out. */
+  hubGraphsEnabled?: () => Promise<boolean>;
   renovateGroupingEnabled?: () => Promise<boolean>;
   promotionStatusUrl?: string;
   promotionFetch?: PromotionFetch;
@@ -188,6 +189,12 @@ export function createApp(options: AppOptions): Hono {
         metrics: options.metrics,
         opsIngestToken: options.opsIngestToken,
         ciDashboard: ciDashboardHandlers,
+        hubGraphsEnabled:
+          options.hubGraphsEnabled ??
+          (() =>
+            Promise.resolve(
+              managedBooleanDefault("alert-dashboard-hub-graphs-enabled"),
+            )),
         renovateGroupingEnabled,
         investigate: investigateHandlers,
         promotion: promotionHandlers,

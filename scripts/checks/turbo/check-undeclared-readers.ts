@@ -11,6 +11,7 @@
 
 import { resolveChangeBase } from "../../tools/change-scope.ts";
 import { loadSelection } from "./selection.ts";
+import { REPOSITORY } from "./turbo-cli.ts";
 import {
   findUndeclaredReads,
   KNOWN_READS_FILE,
@@ -40,11 +41,11 @@ async function knownAtBase(root: string): Promise<KnownRead[] | undefined> {
 }
 
 if (import.meta.main) {
-  const root = new URL("../../../", import.meta.url).pathname;
+  const root = REPOSITORY;
   const model = loadSelection();
   const reads = findUndeclaredReads(model);
   const known = parseKnownReads(
-    await Bun.file(`${root}${KNOWN_READS_FILE}`).text(),
+    await Bun.file(`${root}/${KNOWN_READS_FILE}`).text(),
   );
   const errors = undeclaredReadErrors(reads, known, await knownAtBase(root));
   for (const error of errors) console.error(error);

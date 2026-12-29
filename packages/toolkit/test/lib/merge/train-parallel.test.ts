@@ -14,6 +14,7 @@ import {
 const BASE = "a".repeat(40);
 const LANDED = "b".repeat(40);
 const TRAIN_SHA = "8".repeat(40);
+const PIPELINE_URL = "https://woodpecker.sjer.red/repos/1/pipeline/920";
 
 const work: MergeTrainWork = {
   id: "MT-3",
@@ -67,11 +68,13 @@ function io(
     mergeCommit: () => Promise.resolve(null),
     trainPipeline: () =>
       Promise.resolve({
-        url: "https://woodpecker.sjer.red/repos/1/pipeline/920",
+        url: PIPELINE_URL,
         pipeline: {
           number: 920,
           commit: TRAIN_SHA,
           status,
+          started: 60,
+          finished: status === "running" ? 0 : 120,
           workflows: [
             {
               name: "verify",
@@ -549,10 +552,29 @@ test("CI keeps running after the train beside it lands", async () => {
 
 test("a pass on the old main assembles again instead of landing", async () => {
   const { value } = io("success", "success");
-  expect(await runMergeTrainWork(work, value)).toMatchObject({
+  const result = await runMergeTrainWork(work, value);
+  expect(result).toMatchObject({
     kind: "stale-base",
     newBaseSha: LANDED,
     reason: expect.stringContaining("passed, but another train landed first"),
+  });
+  expect(result).not.toHaveProperty("stalePass");
+});
+
+test("a negotiated stale pass retains the completed run before reassembly", async () => {
+  const { value } = io("success", "success");
+  expect(
+    await runMergeTrainWork({ ...work, evidenceEnabled: true }, value),
+  ).toMatchObject({
+    kind: "stale-base",
+    newBaseSha: LANDED,
+    stalePass: {
+      pipelineUrl: PIPELINE_URL,
+      ci: {
+        startedAt: "1970-01-01T00:01:00.000Z",
+        finishedAt: "1970-01-01T00:02:00.000Z",
+      },
+    },
   });
 });
 

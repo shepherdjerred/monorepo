@@ -31,6 +31,8 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
+import { useHubGraphsEnabled } from "#client/platform/hub-graphs.ts";
+import { DetailCanvas } from "./graph-page.tsx";
 import { formatInstant } from "#client/time.ts";
 
 import { agentOwnershipQuery, type HubAgentDetailTab } from "./api.ts";
@@ -335,6 +337,7 @@ export function HubOwnershipGraphTab({
   readonly agentKey: string;
 }): React.JSX.Element {
   const query = useQuery(agentOwnershipQuery(agentKey));
+  const enabled = useHubGraphsEnabled();
   return (
     <LoadingBlock
       values={{ ownership: Loaded.fromQuery(query, ["ownership"]) }}
@@ -351,6 +354,7 @@ export function HubOwnershipGraphTab({
       {({ ownership }, meta) => (
         <>
           <StaleNotice errors={meta.errors} label="Ownership neighborhood" />
+          {enabled ? <DetailCanvas ownership={ownership} /> : null}
           <HubOwnershipGraph ownership={ownership} />
         </>
       )}
