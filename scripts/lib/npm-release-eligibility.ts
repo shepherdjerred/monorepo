@@ -130,9 +130,8 @@ function jsonValuesEqual(left: unknown, right: unknown): boolean {
   const rightObject = JsonObjectSchema.safeParse(right);
   if (leftObject.success && rightObject.success) {
     const leftKeys = Object.keys(leftObject.data);
-    const rightKeys = Object.keys(rightObject.data);
     return (
-      leftKeys.length === rightKeys.length &&
+      leftKeys.length === Object.keys(rightObject.data).length &&
       leftKeys.every(
         (key) =>
           Object.hasOwn(rightObject.data, key) &&
