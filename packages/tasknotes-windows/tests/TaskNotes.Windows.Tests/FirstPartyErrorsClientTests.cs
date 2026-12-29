@@ -75,10 +75,13 @@ public sealed class FirstPartyErrorsClientTests
             ParsedErrorsDsn.TryParse(ParsedErrorsDsn.CanonicalTaskNotesAppDsn, out var dsn)
         );
         var client = new FirstPartyErrorsClient(dsn!, release: "1.2.3");
+        // Hexadecimal fixture values can occur by chance in the random event ID.
+        const string tagValue = "synthetic-tag";
+        const string messageValue = "synthetic-message";
         var envelope = client.BuildEnvelope(
             "sync.pull",
-            ThrownSyncFailure(),
-            new Dictionary<string, string> { ["requestId"] = "r-1", ["api_key"] = "abc" }
+            ThrownSyncFailure(messageValue),
+            new Dictionary<string, string> { ["requestId"] = "r-1", ["api_key"] = tagValue }
         );
 
         using var document = JsonDocument.Parse(envelope.Split('\n')[2]);
@@ -102,16 +105,17 @@ public sealed class FirstPartyErrorsClientTests
         var frame = values[2].GetProperty("stacktrace").GetProperty("frames")[0];
         Assert.AreEqual(nameof(ThrownSyncFailure), frame.GetProperty("function").GetString());
         Assert.IsTrue(frame.GetProperty("in_app").GetBoolean());
-        Assert.IsFalse(envelope.Contains("abc", StringComparison.Ordinal));
+        Assert.IsFalse(envelope.Contains(tagValue, StringComparison.Ordinal));
+        Assert.IsFalse(envelope.Contains(messageValue, StringComparison.Ordinal));
     }
 
-    private static InvalidOperationException ThrownSyncFailure()
+    private static InvalidOperationException ThrownSyncFailure(string messageValue)
     {
         try
         {
             throw new InvalidOperationException(
                 "Could not sync notes",
-                new AggregateException(new HttpRequestException("page 7: token=abc"))
+                new AggregateException(new HttpRequestException($"page 7: token={messageValue}"))
             );
         }
         catch (InvalidOperationException failure)
