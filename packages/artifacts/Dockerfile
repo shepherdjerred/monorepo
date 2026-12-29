@@ -32,8 +32,6 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/artifacts'
 
 FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/artifacts packages/agent-identity packages/bugsink-config packages/console-client packages/console-server packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded packages/prisma-migrator ./
 RUN cd packages/artifacts && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/artifacts packages/artifacts/src/index.ts

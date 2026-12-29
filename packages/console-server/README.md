@@ -73,6 +73,14 @@ server.start();
 | Static   | `staticDir` is served with `@hono/bun`'s `serveStatic`: `assets/*` cached `immutable` for a year (a missing one is `404`, never the shell), `index.html` `no-cache`, other root files an hour. `spaFallback` (default on) answers any other GET with `index.html`; turn it off when unknown paths mean something (Go link's redirects).                                |
 | Shutdown | `stop()` ends live tRPC subscriptions, lets in-flight requests drain, then runs `onShutdown`.                                                                                                                                                                                                                                                                          |
 
+To keep client assets identical across releases, place
+`<meta name="console-release" content="__CONSOLE_RELEASE__" />` once in the
+head of `index.html`. The server supplies the image's `VERSION` on direct
+loads and SPA reloads. A local server without `VERSION` uses `dev`. Other
+files and unmarked pages keep their original bytes. Use
+`readConsoleIndex(clientRoot)` for custom HTML responses such as Go Link's
+404 page. It returns `undefined` if the build is missing.
+
 Three options exist for an app that needs more than one console origin or a
 gate in front of everything (Artifacts, `packages/artifacts/src/server/runtime.ts`):
 

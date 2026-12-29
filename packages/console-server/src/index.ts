@@ -45,7 +45,7 @@ export {
   type ConsoleTRPCOptions,
   type ConsoleTRPCRootOptions,
 } from "./trpc.ts";
-export { cacheControlFor } from "./static.ts";
+export { cacheControlFor, readConsoleIndex } from "./static.ts";
 export { verifyConsoleSpaSmoke } from "./smoke.ts";
 export {
   consoleErrorReportingFromEnv,

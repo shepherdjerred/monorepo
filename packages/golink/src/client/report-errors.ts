@@ -1,9 +1,12 @@
 /** Imported first, so a failure while the other modules load is reported. */
-import { initConsoleBrowserErrors } from "@shepherdjerred/console-client/error-reporting";
+import {
+  consolePageRelease,
+  initConsoleBrowserErrors,
+} from "@shepherdjerred/console-client/error-reporting";
 
 initConsoleBrowserErrors({
   service: "golink",
   production: import.meta.env.PROD,
-  release: import.meta.env["VITE_RELEASE"],
+  release: consolePageRelease(import.meta.env.PROD),
   hostname: location.hostname,
 });

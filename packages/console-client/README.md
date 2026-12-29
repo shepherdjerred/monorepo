@@ -65,7 +65,14 @@ initConsoleBrowserErrors({
 });
 ```
 
-It also handles a page left open across a deploy, whose chunks no longer exist:
+For a console served by `console-server`, import `consolePageRelease` from the
+same module and pass `release: consolePageRelease(import.meta.env.PROD)` instead.
+Put `<meta name="console-release" content="__CONSOLE_RELEASE__" />` in the
+head of `index.html`. Set `VERSION` in the runtime image and leave it out of
+the Vite build. The page then identifies the serving release even when a
+later image reuses the same JavaScript. Vite development skips this lookup.
+
+The initializer also handles a page left open across a deploy, whose chunks no longer exist:
 the page is reported and reloads, once per release and tab. A page with text in
 a text area is never reloaded.
 

@@ -1,9 +1,12 @@
 /** Imported first, so a failure while the other modules load is reported. */
-import { initConsoleBrowserErrors } from "@shepherdjerred/console-client/error-reporting";
+import {
+  consolePageRelease,
+  initConsoleBrowserErrors,
+} from "@shepherdjerred/console-client/error-reporting";
 
 initConsoleBrowserErrors({
   service: "artifacts",
-  production: String(import.meta.env["PROD"]) === "true",
-  release: import.meta.env["VITE_RELEASE"],
+  production: import.meta.env.PROD,
+  release: consolePageRelease(import.meta.env.PROD),
   hostname: location.hostname,
 });

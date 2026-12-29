@@ -1,6 +1,3 @@
-// Side-effect stylesheet imports; Vite bundles them.
-declare module "*.css";
-
 // lucide-react exposes each icon's data at its subpath, but its types only declare
 // the component; the comment pin and cursor read the path from here so they cannot drift.
 declare module "lucide-react/icons/message-circle" {

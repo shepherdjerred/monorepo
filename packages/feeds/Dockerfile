@@ -32,8 +32,6 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/feeds'
 
 FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/feeds packages/feature-flags packages/bugsink-config packages/oxlint-config packages/console-client packages/console-server packages/console-ui packages/ops-model packages/loaded packages/prisma-migrator ./
 RUN cd packages/feeds && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/feeds packages/feeds/src/index.ts

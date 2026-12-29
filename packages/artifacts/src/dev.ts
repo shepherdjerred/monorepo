@@ -33,8 +33,8 @@ const config = BootstrapSchema.parse({
 const settings = behaviorConfig("development", {
   flagsDisabled: true,
   environment: {
-    ARTIFACTS_OPERATOR_LOGINS: "dev@localhost",
-    ...Bun.env,
+    ARTIFACTS_OPERATOR_LOGINS:
+      Bun.env["ARTIFACTS_OPERATOR_LOGINS"] ?? "dev@localhost",
   },
 });
 const hub = createChangeHub(config.DATABASE_URL);
