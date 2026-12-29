@@ -24,11 +24,9 @@ import {
   textAt,
   type Environment,
 } from "../../tools/change-scope.ts";
-import type { ChangeRange } from "./measure.ts";
+import type { Change } from "./measure.ts";
+import { CHECK_NAME } from "./schema.ts";
 
-export const CHECK_NAME = "check-large-change";
-
-export type Change = ChangeRange & { readonly label: string };
 export type Selection =
   | { readonly changes: readonly Change[] }
   | { readonly skipped: string };

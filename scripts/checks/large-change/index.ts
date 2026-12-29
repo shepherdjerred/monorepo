@@ -14,9 +14,9 @@
 
 import path from "node:path";
 import type { Environment } from "../../tools/change-scope.ts";
-import { CHECK_NAME, selectChanges, type Change } from "./changes.ts";
-import { describe, evaluate } from "./evaluate.ts";
-import { measureChange } from "./measure.ts";
+import { selectChanges } from "./changes.ts";
+import { judgeChanges } from "./evaluate.ts";
+import { CHECK_NAME } from "./schema.ts";
 
 export async function main(
   repoRoot: string,
@@ -29,33 +29,6 @@ export async function main(
     return 0;
   }
   return judgeChanges(repoRoot, selection.changes, options);
-}
-
-export async function judgeChanges(
-  repoRoot: string,
-  changes: readonly Change[],
-  { json, log }: { json: boolean; log: (line: string) => void },
-): Promise<number> {
-  let failed = 0;
-  for (const change of changes) {
-    const measured = await measureChange(repoRoot, change);
-    if (json) {
-      const { files, addedSourceLines, createdWorkspaces } = measured;
-      const { label } = change;
-      const summary = { label, addedSourceLines, createdWorkspaces, files };
-      log(JSON.stringify(summary, null, 2));
-      continue;
-    }
-    const violations = evaluate(measured);
-    if (violations.length === 0) {
-      log(`${CHECK_NAME}: ${change.label}: ${describe(measured)}: ok`);
-      continue;
-    }
-    failed += 1;
-    for (const violation of violations)
-      log(`${CHECK_NAME}: ${change.label}: ${violation}\n`);
-  }
-  return failed === 0 ? 0 : 1;
 }
 
 if (import.meta.main) {

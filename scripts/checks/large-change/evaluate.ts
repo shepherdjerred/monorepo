@@ -1,8 +1,18 @@
-/** The large-change rules, as a pure function of one measured change. */
+/** Judge already selected changes using the same rules for local submit and CI. */
 
 import { z } from "zod";
-import type { DeclarationFile, Measured } from "./measure.ts";
-import { DECLARATIONS_DIR, LOCAL_CHECKS, parseDeclaration } from "./schema.ts";
+import {
+  measureChange,
+  type Change,
+  type DeclarationFile,
+  type Measured,
+} from "./measure.ts";
+import {
+  CHECK_NAME,
+  DECLARATIONS_DIR,
+  LOCAL_CHECKS,
+  parseDeclaration,
+} from "./schema.ts";
 
 /** A change that adds more source lines than this needs a declaration. */
 export const LINE_THRESHOLD = 3000;
@@ -25,7 +35,7 @@ export function tolerance(measuredLines: number): number {
   return Math.max(100, Math.floor(measuredLines / 10));
 }
 
-export function describe(measured: Measured): string {
+function describe(measured: Measured): string {
   const created = measured.createdWorkspaces;
   return `${String(measured.addedSourceLines)} added source lines, ${String(created.length)} created workspace(s)${created.length === 0 ? "" : ` (${created.join(", ")})`}`;
 }
@@ -94,7 +104,7 @@ function declarationViolations(
  * Every broken rule. Only a declaration file this change adds covers it: one
  * that its parent already has was written for another change.
  */
-export function evaluate(measured: Measured): string[] {
+function evaluate(measured: Measured): string[] {
   const atBase = new Set(measured.declarationsAtBase.map(({ path }) => path));
   const added = measured.declarationsAtHead.filter(
     ({ path }) => !atBase.has(path),
@@ -113,4 +123,31 @@ export function evaluate(measured: Measured): string[] {
         `Delete ${path} in this change: it covers an earlier one, and Git history keeps it.`,
     ),
   ];
+}
+
+export async function judgeChanges(
+  repoRoot: string,
+  changes: readonly Change[],
+  { json, log }: { json: boolean; log: (line: string) => void },
+): Promise<number> {
+  let failed = 0;
+  for (const change of changes) {
+    const measured = await measureChange(repoRoot, change);
+    if (json) {
+      const { files, addedSourceLines, createdWorkspaces } = measured;
+      const { label } = change;
+      const summary = { label, addedSourceLines, createdWorkspaces, files };
+      log(JSON.stringify(summary, null, 2));
+      continue;
+    }
+    const violations = evaluate(measured);
+    if (violations.length === 0) {
+      log(`${CHECK_NAME}: ${change.label}: ${describe(measured)}: ok`);
+      continue;
+    }
+    failed += 1;
+    for (const violation of violations)
+      log(`${CHECK_NAME}: ${change.label}: ${violation}\n`);
+  }
+  return failed === 0 ? 0 : 1;
 }

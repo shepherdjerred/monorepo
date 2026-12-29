@@ -68,20 +68,45 @@ function source(file: string, include: (file: string) => boolean): boolean {
   );
 }
 
-async function deletedImports(tree: string, base: string, paths: string[]) {
+type ImportEdge = { file: string; target: string };
+type ImportChange = "added" | "removed" | "dependency";
+const relativeImport =
+  /\b(?:from\s+|import\s*(?:\(\s*)?)["'](\.\.?\/[\w./-]+\.tsx?)["']/u;
+// For top-level src files, #src/ and ./ both name a sibling.
+const siblingImport =
+  /\b(?:from\s+|import\s*(?:\(\s*)?)["'](?:#src|\.)\/([\w.-]+\.tsx?)["']/u;
+const packageSource = /^packages\/([\w-]+)\/src\/[\w.-]+\.tsx?$/u;
+const packageTest = /\.(?:test|spec)\.tsx?$/u;
+
+// Large rewrites stay with full CI. Bound the paths before invoking Git
+// and check the line count before asking it for patch text.
+const MAX_IMPORT_FILES = 64;
+const MAX_IMPORT_LINES = 4096;
+const IMPORT_DIFF = [
+  "--literal-pathspecs",
+  "diff",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-renames",
+  "--no-color",
+];
+
+async function importChanges(
+  tree: string,
+  base: string,
+  paths: string[],
+  direction: ImportChange,
+) {
+  if (paths.length === 0 || paths.length > MAX_IMPORT_FILES) return [];
   const args = [
-    "--no-ext-diff",
-    "--no-textconv",
-    "--no-renames",
-    "--no-color",
-    "--diff-filter=MD",
+    direction === "removed" ? "--diff-filter=MD" : "--diff-filter=AM",
     base,
     "HEAD",
     "--",
     ...paths,
   ];
   const diff = (...flags: string[]) =>
-    gitText(tree, ["--literal-pathspecs", "diff", ...flags, ...args]);
+    gitText(tree, [...IMPORT_DIFF, ...flags, ...args]);
   const stats = await diff("--numstat");
   let lines = 0;
   for (const row of stats.split("\n")) {
@@ -89,31 +114,127 @@ async function deletedImports(tree: string, base: string, paths: string[]) {
     if (removed !== undefined && removed !== "-")
       lines += Number(added) + Number(removed);
   }
-  if (lines === 0 || lines > 4096) return new Set<string>();
-  return removedPaths(await diff("-U0", "--src-prefix=a/", "--dst-prefix=b/"));
+  if (lines === 0 || lines > MAX_IMPORT_LINES) return [];
+  return changedImports(
+    await diff(
+      direction === "removed" ? "-U0" : "-U3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+    ),
+    direction,
+  );
 }
 
-function removedPaths(patch: string) {
-  const candidates = new Set<string>();
+// In a named import, even one value binding keeps the module at runtime.
+function runtimeBindings(clause: string, bindings: string): string {
+  const names = bindings
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return names.length > 0 &&
+    names.every((name) => /^type(?!\s+as\b)\s+\w/u.test(name))
+    ? ""
+    : clause;
+}
+
+function specifiers(block: string, side: string, direction: ImportChange) {
+  // Knip counts type references too. Keep its original single-line scan.
+  if (direction === "removed")
+    return block
+      .split("\n")
+      .filter((line) => line.startsWith(side))
+      .flatMap((line) => relativeImport.exec(line)?.slice(1) ?? []);
+
+  // Reassemble each side separately so a multiline import can span context
+  // lines, but cannot join fragments from two unrelated hunks.
+  const pattern = direction === "dependency" ? siblingImport : relativeImport;
+  const imports = new RegExp(pattern, "gu");
+  return block
+    .split(/^@@ .*$/mu)
+    .slice(1)
+    .flatMap((hunk) => {
+      const code = hunk
+        .split("\n")
+        .filter((line) => line.startsWith(side) || line.startsWith(" "))
+        .map((line) => line.slice(1))
+        .join("\n")
+        .replaceAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, " ")
+        .replaceAll(
+          /\b(?:import|export)\s+type\s+(?:\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\b/gu,
+          " ",
+        )
+        .replaceAll(
+          /\b(?:import|export)\s*\{([^{}]*)\}\s*from\b/gu,
+          runtimeBindings,
+        );
+      return [...code.matchAll(imports)].flatMap((match) => match.slice(1));
+    });
+}
+
+function changedImports(patch: string, direction: ImportChange) {
+  const candidates = new Map<string, ImportEdge>();
   const retained = new Set<string>();
-  let directory: string | undefined;
-  for (const line of patch.split("\n")) {
-    if (line.startsWith("diff --git ")) {
-      const file = /^diff --git a\/([\w./-]+) b\//u.exec(line)?.[1];
-      directory = file === undefined ? undefined : path.posix.dirname(file);
-    }
-    if (directory === undefined || !/^[+-]/u.test(line)) continue;
-    const specifier =
-      /\b(?:from\s+|import\s*(?:\(\s*)?)["'](\.\.?\/[\w./-]+\.tsx?)["']/u.exec(
-        line,
-      )?.[1];
-    if (specifier !== undefined)
-      (line.startsWith("-") ? candidates : retained).add(
-        path.posix.join(directory, specifier),
+  for (const block of patch.split(/^diff --git /mu)) {
+    const file = /^a\/([\w./-]+) b\//u.exec(block)?.[1];
+    if (file === undefined) continue;
+    const directory = path.posix.dirname(file);
+    const targets = (side: string) =>
+      specifiers(block, side, direction).map((name) =>
+        path.posix.join(directory, name),
       );
+    // A relocated import can expose code to a different test. Knip only
+    // cares whether any file still references the target.
+    const key = (target: string) =>
+      direction === "removed" ? target : file + "\0" + target;
+    for (const target of targets(direction === "removed" ? "-" : "+"))
+      candidates.set(key(target), { file, target });
+    for (const target of targets(direction === "removed" ? "+" : "-"))
+      retained.add(key(target));
   }
-  for (const file of retained) candidates.delete(file);
-  return candidates;
+  for (const key of retained) candidates.delete(key);
+  return [...candidates.values()];
+}
+
+export async function addedScriptImports(
+  tree: string,
+  base: string,
+  files: readonly string[],
+) {
+  const paths = files.filter((file) =>
+    source(
+      file,
+      (name) => name.startsWith("scripts/") || name.startsWith("ci/scripts/"),
+    ),
+  );
+  return importChanges(tree, base, paths, "added");
+}
+
+/** An existing module starts loading a newly added sibling in its workspace. */
+export async function expandedWorkspaces(
+  tree: string,
+  base: string,
+  files: readonly string[],
+): Promise<string[]> {
+  const paths = files.filter(
+    (file) => packageSource.test(file) && !packageTest.test(file),
+  );
+  if (paths.length < 2 || paths.length > MAX_IMPORT_FILES) return [];
+  const names = await gitText(tree, [
+    ...IMPORT_DIFF,
+    "--diff-filter=A",
+    "--name-only",
+    base,
+    "HEAD",
+    "--",
+    ...paths,
+  ]);
+  if (names === "") return [];
+  const added = new Set(names.split("\n"));
+  const existing = paths.filter((file) => !added.has(file));
+  const imports = await importChanges(tree, base, existing, "dependency");
+  return imports
+    .filter(({ target }) => added.has(target))
+    .map(({ file }) => file.replace(packageSource, "@shepherdjerred/$1"));
 }
 
 /** Select Knip input only. A missing literal reference does not prove a file is unused. */
@@ -130,12 +251,12 @@ export async function removedImportTargets(
   },
 ): Promise<{ directory: string; file: string }[]> {
   const paths = files.filter((file) => source(file, include));
-  // Large rewrites stay with full CI. Bound patch size and workspace scans.
-  if (paths.length === 0 || paths.length > 64) return [];
+  const removed = await importChanges(tree, base, paths, "removed");
+  if (removed.length === 0) return [];
   const changed = new Set(files);
-  const candidates = [...(await deletedImports(tree, base, paths))].filter(
-    (file) => source(file, include) && !changed.has(file),
-  );
+  const candidates = removed
+    .map(({ target }) => target)
+    .filter((file) => source(file, include) && !changed.has(file));
   if (candidates.length === 0 || candidates.length > 4) return [];
   const entries = await gitText(tree, [
     "--literal-pathspecs",

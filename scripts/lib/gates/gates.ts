@@ -24,6 +24,7 @@ import {
   contractTestsFor,
   TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
+import { scriptCoverageTasks } from "./coverage.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf, removedImportTargets } from "./git.ts";
 import { checkMembers } from "./members.ts";
@@ -165,6 +166,7 @@ async function changedTasks(
         `${name}#${scripts.has("lint") ? "lint" : "lint:ts"}`,
     )
     .sort();
+  tasks.push(...(await scriptCoverageTasks(tree, base, files, platform)));
   tasks.push(...(await prismaTasks(tree, files)));
   tasks.push(...fileLintTasks(files));
   const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);

@@ -14,8 +14,10 @@ import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import { runVerifySteps } from "../../ci/verify/steps.ts";
+import { scriptCoverageTasks } from "./coverage.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { main } from "./gates.ts";
+import { gitText } from "./git.ts";
 import {
   affectsImageSelectors,
   CHART_TESTS,
@@ -300,6 +302,195 @@ describe("image selector contracts", () => {
     const inherited = await gates(() => [existing]);
     expect(inherited.code).toBe(0);
     expect(inherited.seen[1]?.tasks).toEqual([existing]);
+  });
+});
+
+describe("script coverage at submit", () => {
+  const task = "//#script-coverage";
+  const list = "scripts/checks/script-coverage/uncovered-tests.txt";
+  const testPath = "scripts/lib/consumer.test.ts";
+  const excluded =
+    "scripts/lib/eligibility.test.ts: exercises the complete release process";
+  const load = 'import { check } from "./eligibility.ts";';
+
+  test("judges the merged imports and only blocks coverage failures introduced by the change", async () => {
+    await put(list, excluded);
+    await put("scripts/lib/eligibility.ts", "export const check = true;");
+    await commit("release classifier");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(testPath, load);
+    const first = await gates(() => [task]);
+    expect(first.seen[0]?.tasks.filter((name) => name === task)).toEqual([
+      task,
+    ]);
+    expect(first.seen[1]?.tasks).toEqual([task]);
+    expect(first.code).toBe(0);
+    let attempts = 0;
+    const regression = await gates(() => (attempts++ === 0 ? [task] : []));
+    expect(regression.code).toBe(1);
+    const windows = await gates(() => [], [], "win32");
+    expect(windows.seen[0]?.tasks).not.toContain(task);
+    await put(list, "");
+    const covered = await gates(() => []);
+    expect(covered.seen[0]?.tasks).not.toContain(task);
+  });
+
+  test("checks imports in a changed helper but ignores excluded tests and import reformatting", async () => {
+    const helper = "scripts/lib/consumer.ts";
+    const ignored = "scripts/lib/ignored.test.ts";
+    await put(
+      list,
+      excluded + "\n" + ignored + ": requires external build tools",
+    );
+    await put(helper, load);
+    await commit("existing import");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(helper, load.replace("check", "check as verify"));
+    await put(ignored, load);
+    await put(testPath, 'import "./consumer.ts";');
+    const retained = await gates(() => []);
+    expect(retained.seen[0]?.tasks).not.toContain(task);
+    await put(
+      "ci/scripts/read.ts",
+      'export { check } from "../../scripts/lib/eligibility.ts";',
+    );
+    const added = await gates(() => [], [], "darwin");
+    expect(added.seen[0]?.tasks).toContain(task);
+  });
+
+  test("judges a dynamic import moved into a covered test on the pinned tree", async () => {
+    const ignored = "scripts/lib/ignored.test.ts";
+    const dynamic = 'await import("./eligibility.ts");';
+    await put(list, excluded + "\n" + ignored + ": requires external tools");
+    await put(ignored, dynamic);
+    await commit("only the excluded test loads the classifier");
+    const base = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    await put(ignored, "export {};");
+    await put(testPath, dynamic);
+    await commit("move import into the coverage run");
+    await put(testPath, "");
+    await put(list, "");
+    expect(
+      await scriptCoverageTasks(
+        repo.directory,
+        base,
+        [ignored, testPath],
+        "linux",
+      ),
+    ).toEqual([task]);
+  });
+
+  test.each([
+    'await import(/* delayed */ "./eligibility.ts");',
+    'await import(\n  "./eligibility.ts"\n);',
+  ])("checks a commented or split dynamic import in %s", async (source) => {
+    await put(list, excluded);
+    await commit("coverage selection");
+    const base = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    await put(testPath, source);
+    await commit("load the classifier");
+    expect(
+      await scriptCoverageTasks(repo.directory, base, [testPath], "linux"),
+    ).toEqual([task]);
+  });
+
+  test.each([
+    'import type { Check } from "./eligibility.ts";',
+    'import type {\n  Check,\n} from "./eligibility.ts";',
+    'import { type Check, type Result } from "./eligibility.ts";',
+  ])("detects runtime use replacing %s", async (typeOnly) => {
+    await put(list, excluded);
+    await commit("coverage selection");
+    const base = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    const scan = (from: string) =>
+      scriptCoverageTasks(repo.directory, from, [testPath], "linux");
+    await put(testPath, typeOnly);
+    await commit("type only");
+    expect(await scan(base)).toEqual([]);
+    const types = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    await put(testPath, typeOnly.replace("type ", ""));
+    await commit("replace a type with a runtime edge");
+    expect(await scan(types)).toEqual([task]);
+  });
+
+  test("leaves broad changes to Verify", async () => {
+    await put(list, excluded);
+    await commit("coverage selection");
+    const base = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    const scan = (paths: string[]) =>
+      scriptCoverageTasks(repo.directory, base, paths, "darwin");
+    const fixture = "// fixture\n".repeat(4095) + load;
+    await put(testPath, fixture);
+    await commit("at the line limit");
+    expect(await scan([testPath])).toEqual([task]);
+    const files = Array.from(
+      { length: 64 },
+      (_, i) => `scripts/lib/${String(i)}.ts`,
+    );
+    expect(await scan([testPath, ...files])).toEqual([]);
+    await put(testPath, "// another line\n" + fixture);
+    await commit("over the line limit");
+    expect(await scan([testPath])).toEqual([]);
+  });
+
+  test("checks new sibling imports in direct scripts dependencies without a scripts edit", async () => {
+    const manifest = "scripts/package.json";
+    const dependency = { "@shepherdjerred/a": "workspace:*" };
+    const importer = "packages/a/src/measure.ts";
+    const sibling = "packages/a/src/astro.ts";
+    const paths = [importer, sibling];
+    await put(manifest, JSON.stringify({ devDependencies: dependency }));
+    await commit("declare the workspace");
+    const empty = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    await put(importer, "export {};");
+    await commit("scripts use the workspace");
+    const base = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    const scan = () =>
+      scriptCoverageTasks(repo.directory, base, paths, "linux");
+    await put(sibling, "export const measure = 1;");
+    await put(importer, 'import "#src/other.ts";');
+    await commit("unrelated sibling");
+    expect(await scan()).toEqual([]);
+    await put(importer, 'import { measure } from "#src/astro.ts";');
+    await commit("load new code through a workspace alias");
+    await put(manifest, "{}");
+    expect(await scan()).toEqual([task]);
+    // Neither file was loaded if the importer is also new.
+    expect(
+      await scriptCoverageTasks(repo.directory, empty, paths, "linux"),
+    ).toEqual([]);
+    await commit("workspace is no longer a scripts dependency");
+    expect(await scan()).toEqual([]);
+    await put(manifest, JSON.stringify({ dependencies: dependency }));
+    await put(importer, 'export { measure } from "./astro.ts";');
+    await commit("same edge via a relative import");
+    expect(await scan()).toEqual([task]);
+  });
+
+  test("checks dotted sibling names but excludes package tests", async () => {
+    await put(
+      "scripts/package.json",
+      JSON.stringify({
+        dependencies: { "@shepherdjerred/a": "workspace:*" },
+      }),
+    );
+    const importer = "packages/a/src/host.node.ts";
+    const testFile = "packages/a/src/host.test.ts";
+    const sibling = "packages/a/src/worker.generated.ts";
+    await put(importer, "export {};");
+    await put(testFile, "export {};");
+    await commit("an importer and its own test");
+    const base = await gitText(repo.directory, ["rev-parse", "HEAD"]);
+    const paths = [importer, testFile, sibling];
+    const scan = () =>
+      scriptCoverageTasks(repo.directory, base, paths, "darwin");
+    await put(sibling, "export {};");
+    await put(testFile, 'import "./worker.generated.ts";');
+    await commit("only the workspace test uses the sibling");
+    expect(await scan()).toEqual([]);
+    await put(importer, 'import "#src/worker.generated.ts";');
+    await commit("production code loads the sibling");
+    expect(await scan()).toEqual([task]);
   });
 });
 
