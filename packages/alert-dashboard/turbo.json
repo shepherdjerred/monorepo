@@ -13,6 +13,20 @@
     "lint": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/config/analytics-sites.json"]
     },
+    // Temporal imports only the server's tRPC contract. Hash its sources and
+    // Prisma client through generate, leaving browser inputs to the app build.
+    "build:library": {
+      "dependsOn": ["generate", "^generate", "^build:library"]
+    },
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!Dockerfile",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts"
+      ]
+    },
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
@@ -30,6 +44,11 @@
         "$TURBO_ROOT$/packages/tracker/src/client/router.tsx",
         "$TURBO_ROOT$/packages/delivery/src/client/**"
       ]
+    },
+    "test:e2e:home": {
+      "dependsOn": ["build", "^build", "^generate"],
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "test:e2e": {
       "dependsOn": ["build", "^build", "^generate"],

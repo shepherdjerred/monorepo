@@ -1,6 +1,45 @@
 import type { WorkspacePackage } from "../../checks/staged-package-quality.ts";
 import { isTestPath } from "../../tools/quality-ratchet-files.ts";
 
+const HOME_INPUTS = new Set([
+  "packages/alert-dashboard/src/client/home-page.tsx",
+  "packages/alert-dashboard/src/client/core-module.ts",
+  "packages/alert-dashboard/src/client/external-links.ts",
+  "packages/alert-dashboard/src/client/shell.tsx",
+  "packages/alert-dashboard/src/client/ops/home-overview.tsx",
+  "packages/alert-dashboard/src/client/ops/home-signals.ts",
+  "packages/alert-dashboard/src/client/ops/ops-ui.tsx",
+  "packages/alert-dashboard/src/client/platform/registry.tsx",
+  "packages/alert-dashboard/src/modules/tracker/client.tsx",
+  "packages/alert-dashboard/src/styles/globals.css",
+  "packages/alert-dashboard/src/styles/platform.css",
+  "packages/alert-dashboard/src/styles/primitives.css",
+  "packages/alert-dashboard/src/styles/tables.css",
+  "packages/alert-dashboard/e2e/helpers.ts",
+  "packages/alert-dashboard/e2e/home-checks.txt",
+  "packages/alert-dashboard/e2e/shell.spec.ts",
+  "packages/alert-dashboard/e2e/volume.spec.ts",
+  "packages/alert-dashboard/e2e/server.ts",
+  "packages/alert-dashboard/playwright.config.ts",
+]);
+
+function hubHomeInput(file: string): boolean {
+  return (
+    HOME_INPUTS.has(file) ||
+    (file.startsWith("packages/alert-dashboard/src/client/periodic-table/") &&
+      clientSource(file))
+  );
+}
+
+function flagsReviewInput(file: string): boolean {
+  return (
+    file === "packages/flags/src/client/views/review.browser.test.tsx" ||
+    file === "packages/flags/vitest.browser.config.ts" ||
+    (file.startsWith("packages/flags/src/client/") &&
+      (clientSource(file) || (file.endsWith(".css") && !isTestPath(file))))
+  );
+}
+
 function mediaClientInput(file: string): boolean {
   return (
     file.startsWith("packages/media/src/client/") ||
@@ -67,6 +106,18 @@ function artifactsKeyboardInput(file: string): boolean {
 }
 
 const checks = [
+  {
+    directory: "packages/alert-dashboard",
+    name: "@shepherdjerred/alert-dashboard",
+    script: "test:e2e:home",
+    matches: hubHomeInput,
+  },
+  {
+    directory: "packages/flags",
+    name: "@shepherdjerred/flags",
+    script: "test:browser:review",
+    matches: flagsReviewInput,
+  },
   // A JS-only entry change can put component CSS before the layer declaration.
   { directory: "packages/media", script: "build", matches: mediaClientInput },
   {
