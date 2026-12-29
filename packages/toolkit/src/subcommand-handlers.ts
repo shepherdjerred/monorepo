@@ -4,189 +4,103 @@ export type SubcommandHandler = (
 ) => Promise<void>;
 
 /** Workflow commands dispatched as `<command> <subcommand> [args...]`. */
-export const SUBCOMMAND_HANDLERS = new Map<
-  string,
-  () => Promise<SubcommandHandler>
->([
-  [
-    "artifacts",
-    () =>
+export const SUBCOMMAND_HANDLERS = new Map(
+  Object.entries<() => Promise<SubcommandHandler>>({
+    artifacts: () =>
       import("./commands/artifacts/handler.ts").then(
         (m) => m.handleArtifactsCommand,
       ),
-  ],
-  [
-    "browser",
-    () =>
+    browser: () =>
       import("./commands/browser/handler.ts").then(
         (m) => m.handleBrowserCommand,
       ),
-  ],
-  [
-    "forum",
-    () => import("./handlers/forum.ts").then((m) => m.handleForumCommand),
-  ],
-  [
-    "incident",
-    () =>
+    forum: () =>
+      import("./handlers/forum.ts").then((m) => m.handleForumCommand),
+    incident: () =>
       import("./handlers/incident/index.ts").then(
         (m) => m.handleIncidentCommand,
       ),
-  ],
-  [
-    "security",
-    () =>
+    security: () =>
       import("./commands/security/handler.ts").then(
         (m) => m.handleSecurityCommand,
       ),
-  ],
-  [
-    "promotion",
-    () =>
+    promotion: () =>
       import("./handlers/promotion.ts").then((m) => m.handlePromotionCommand),
-  ],
-  [
-    "tracker",
-    () => import("./handlers/tracker.ts").then((m) => m.handleTrackerCommand),
-  ],
-  [
-    "experiments",
-    () =>
+    tracker: () =>
+      import("./handlers/tracker.ts").then((m) => m.handleTrackerCommand),
+    experiments: () =>
       import("./handlers/experiments/index.ts").then(
         (m) => m.handleExperimentsCommand,
       ),
-  ],
-  [
-    "agent",
-    () => import("./commands/agent.ts").then((m) => m.handleAgentCommand),
-  ],
-  [
-    "check",
-    () => import("./handlers/check/index.ts").then((m) => m.handleCheckCommand),
-  ],
-  ["ci", () => import("./handlers/ci.ts").then((m) => m.handleCiCommand)],
-  [
-    "merge",
-    () => import("./handlers/merge.ts").then((m) => m.handleMergeCommand),
-  ],
-  [
-    "deploy",
-    () => import("./handlers/deploy.ts").then((m) => m.handleDeployCommand),
-  ],
-  [
-    "service",
-    () =>
+    agent: () =>
+      import("./commands/agent.ts").then((m) => m.handleAgentCommand),
+    check: () =>
+      import("./handlers/check/index.ts").then((m) => m.handleCheckCommand),
+    ci: () => import("./handlers/ci.ts").then((m) => m.handleCiCommand),
+    merge: () =>
+      import("./handlers/merge.ts").then((m) => m.handleMergeCommand),
+    deploy: () =>
+      import("./handlers/deploy.ts").then((m) => m.handleDeployCommand),
+    service: () =>
       import("./handlers/service/index.ts").then((m) => m.handleServiceCommand),
-  ],
-  [
-    "alerts",
-    () => import("./handlers/alerts.ts").then((m) => m.handleAlertsCommand),
-  ],
-  [
-    "mail",
-    () => import("./handlers/mail/index.ts").then((m) => m.handleMailCommand),
-  ],
-  ["ops", () => import("./handlers/ops.ts").then((m) => m.handleOpsCommand)],
-  [
-    "scout",
-    () => import("./handlers/scout.ts").then((m) => m.handleScoutCommand),
-  ],
-  [
-    "errors",
-    () =>
+    alerts: () =>
+      import("./handlers/alerts.ts").then((m) => m.handleAlertsCommand),
+    mail: () =>
+      import("./handlers/mail/index.ts").then((m) => m.handleMailCommand),
+    golink: () =>
+      import("@shepherdjerred/ops-clients/golink/cli.ts").then(
+        (m) => m.handleGolinkCommand,
+      ),
+    ops: () => import("./handlers/ops.ts").then((m) => m.handleOpsCommand),
+    scout: () =>
+      import("./handlers/scout.ts").then((m) => m.handleScoutCommand),
+    errors: () =>
       import("./handlers/errors/index.ts").then((m) => m.handleErrorsCommand),
-  ],
-  [
-    "analytics",
-    () =>
+    analytics: () =>
       import("./handlers/analytics/index.ts").then(
         (m) => m.handleAnalyticsCommand,
       ),
-  ],
-  [
-    "flags",
-    () => import("./handlers/flags/index.ts").then((m) => m.handleFlagsCommand),
-  ],
-  [
-    "discord",
-    () => import("./handlers/discord.ts").then((m) => m.handleDiscordCommand),
-  ],
-  ["mc", () => import("./handlers/mc.ts").then((m) => m.handleMcCommand)],
-  [
-    "monarch",
-    () =>
+    flags: () =>
+      import("./handlers/flags/index.ts").then((m) => m.handleFlagsCommand),
+    discord: () =>
+      import("./handlers/discord.ts").then((m) => m.handleDiscordCommand),
+    mc: () => import("./handlers/mc.ts").then((m) => m.handleMcCommand),
+    monarch: () =>
       import("./commands/monarch/handler.ts").then(
         (m) => m.handleMonarchCommand,
       ),
-  ],
-  [
-    "finance",
-    () =>
+    finance: () =>
       import("./commands/finance/index.ts").then((m) => m.handleFinanceCommand),
-  ],
-  [
-    "share",
-    () =>
+    share: () =>
       import("./commands/share/handler.ts").then((m) => m.handleShareCommand),
-  ],
-  [
-    "gsc",
-    () =>
+    gsc: () =>
       import("./handlers/web-insights/gsc.ts").then((m) => m.handleGscCommand),
-  ],
-  [
-    "pinterest",
-    () =>
+    pinterest: () =>
       import("./handlers/pinterest/index.ts").then(
         (m) => m.handlePinterestCommand,
       ),
-  ],
-  [
-    "bing",
-    () =>
+    bing: () =>
       import("./handlers/web-insights/bing.ts").then(
         (m) => m.handleBingCommand,
       ),
-  ],
-  [
-    "edge",
-    () =>
+    edge: () =>
       import("./handlers/web-insights/edge.ts").then(
         (m) => m.handleEdgeCommand,
       ),
-  ],
-  [
-    "perf",
-    () =>
+    perf: () =>
       import("./handlers/web-insights/perf.ts").then(
         (m) => m.handlePerfCommand,
       ),
-  ],
-  [
-    "seo",
-    () =>
+    seo: () =>
       import("./handlers/web-insights/seo.ts").then((m) => m.handleSeoCommand),
-  ],
-  [
-    "insights",
-    () =>
+    insights: () =>
       import("./handlers/web-insights/insights.ts").then(
         (m) => m.handleInsightsCommand,
       ),
-  ],
-  [
-    "tend",
-    async () => {
-      const mod = await import("./commands/tend/tend.ts");
-      return mod.handleTendCommand;
-    },
-  ],
-  [
-    "expose",
-    async () => {
-      const mod = await import("./commands/tend/expose.ts");
-      return mod.handleExposeCommand;
-    },
-  ],
-  ["llm", () => import("./commands/llm.ts").then((m) => m.handleLlmCommand)],
-]);
+    tend: () =>
+      import("./commands/tend/tend.ts").then((m) => m.handleTendCommand),
+    expose: () =>
+      import("./commands/tend/expose.ts").then((m) => m.handleExposeCommand),
+    llm: () => import("./commands/llm.ts").then((m) => m.handleLlmCommand),
+  }),
+);
