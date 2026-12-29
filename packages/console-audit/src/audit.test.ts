@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   CHART_LEGEND_SELECTOR,
@@ -374,6 +376,36 @@ describe("fixture port allocation and readiness", () => {
       expect(readyz.status).toBe(404);
     } finally {
       await upstream.stop();
+    }
+  });
+
+  test("serveStaticClient substitutes index.html placeholders on / and /index.html", async () => {
+    const tempDir = path.join(
+      os.tmpdir(),
+      `console-audit-static-${crypto.randomUUID()}`,
+    );
+    const indexPath = path.join(tempDir, "dist/client/index.html");
+    await Bun.write(
+      indexPath,
+      '<!doctype html><meta name="ci-cache-release" content="__CI_CACHE_RELEASE__" />',
+    );
+    const upstream = serveStaticClient(tempDir, {
+      __CI_CACHE_RELEASE__: "console-audit",
+    });
+    try {
+      const [rootResponse, indexResponse] = await Promise.all([
+        fetch(`${upstream.origin}/`),
+        fetch(`${upstream.origin}/index.html`),
+      ]);
+      for (const response of [rootResponse, indexResponse]) {
+        expect(response.status).toBe(200);
+        const body = await response.text();
+        expect(body).toContain('content="console-audit"');
+        expect(body).not.toContain("__CI_CACHE_RELEASE__");
+      }
+    } finally {
+      await upstream.stop();
+      await Bun.file(indexPath).delete();
     }
   });
 });
