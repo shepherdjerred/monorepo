@@ -174,6 +174,17 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
       principal = identity;
       await cache.invalidateQueries({ queryKey: ["support-identity"] });
     },
+    simulateDraft: async (draft: NonNullable<CaseDetail["draft"]>) => {
+      record = {
+        ...record,
+        revision: record.revision + 1,
+        draft,
+        hasDraft: true,
+      };
+      await cache.invalidateQueries({
+        queryKey: ["support", "test-operator", "detail"],
+      });
+    },
     simulateInbound: async (message?: CaseDetail["messages"][number]) => {
       record = {
         ...record,
@@ -262,7 +273,7 @@ test.each(THEMES)(
 test("reviews exact public destination and text on mobile, with no private note", async () => {
   setTheme("light");
   await setViewport(VIEWPORTS.mobile);
-  const { approvals } = await mount();
+  const { approvals, simulateDraft } = await mount();
   await page.getByLabelText("Reply text").fill("Select Edit filters.");
   await page.getByRole("button", { name: "Review public comment" }).click();
   const review = page.getByRole("dialog", { name: "Review public comment" });
@@ -289,6 +300,13 @@ test("reviews exact public destination and text on mobile, with no private note"
       body: "Select Edit filters.",
     },
   ]);
+  await expect.element(page.getByLabelText("Reply text")).toHaveValue("");
+  const draft = publicCase.draft;
+  if (draft === null) throw new Error("Expected a fixture draft");
+  await simulateDraft({ ...draft, body: "New draft after approval." });
+  await expect
+    .element(page.getByLabelText("Reply text"))
+    .toHaveValue("New draft after approval.");
 });
 
 test("requires a fresh review after the case revision changes", async () => {

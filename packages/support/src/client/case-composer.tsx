@@ -372,7 +372,7 @@ export function CaseComposer({
           actions.clearError();
         }}
         onSent={() => {
-          setReply("");
+          setReply(undefined);
           setNotice("Reply approved and queued for delivery.");
         }}
       />
