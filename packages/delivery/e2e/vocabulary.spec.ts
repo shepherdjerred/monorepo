@@ -35,7 +35,6 @@ test("activity filters to problems and a time range through the URL", async ({
   const form = page.getByRole("search", { name: "Filter activity" });
   await form.getByLabel("Show").selectOption("only");
   await form.getByLabel("Time range").selectOption("day");
-  await form.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/[?&]problems=only/u);
   await expect(page).toHaveURL(/[?&]within=day/u);
   const entries = activityRows(page);

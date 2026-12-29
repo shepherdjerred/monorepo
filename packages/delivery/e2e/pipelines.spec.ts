@@ -33,7 +33,6 @@ test("the pipelines list names the CI run and shows every stage's own state", as
 
   const filters = page.getByRole("search", { name: "Filter pipelines" });
   await filters.getByLabel("Stage status").selectOption("failed");
-  await filters.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/\/pipelines\?status=failed$/u);
   await expect(row("Minecraft")).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
