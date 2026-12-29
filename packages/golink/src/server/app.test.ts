@@ -265,7 +265,7 @@ describe("createGolinkApp client shell", () => {
     );
     await Bun.write(
       path.join(clientRoot, "index.html"),
-      '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
+      '<!doctype html><html><head><meta name="console-release" content="__CONSOLE_RELEASE__" /></head><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
       { createPath: true },
     );
     await Bun.write(
@@ -288,7 +288,11 @@ describe("createGolinkApp client shell", () => {
       headers: { Accept: "text/html,application/xhtml+xml" },
     });
     expect(browserMiss.status).toBe(404);
-    expect(await browserMiss.text()).toContain('<div id="root"></div>');
+    const html = await browserMiss.text();
+    expect(html).toContain('<div id="root"></div>');
+    expect(html).toContain(
+      `name="console-release" content="${Bun.env["VERSION"] ?? "dev"}"`,
+    );
 
     const jsonMiss = await app.request("http://go.local/new-slug", {
       headers: { Accept: "application/json" },

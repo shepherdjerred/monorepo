@@ -8,6 +8,7 @@
  */
 import path from "node:path";
 
+export const AUDIT_RELEASE = "console-audit";
 export const AUDIT_PORT_START = 20_000;
 export const AUDIT_PORT_COUNT = 12_000;
 
@@ -94,7 +95,10 @@ export async function matchesBuiltClient(
     directory,
     "dist/client/index.html",
   );
-  const expected = await Bun.file(indexPath).text();
+  // The compiled client has one release placeholder. Render the same fixed
+  // identity the harness received, then compare the complete HTML as before.
+  const template = await Bun.file(indexPath).text();
+  const expected = template.replace("__CONSOLE_RELEASE__", AUDIT_RELEASE);
   try {
     const response = await fetch(`${origin}/`, {
       ...(headers === undefined ? {} : { headers }),

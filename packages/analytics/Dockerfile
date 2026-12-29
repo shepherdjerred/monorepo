@@ -34,8 +34,6 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/analytics'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/bugsink-config packages/console-client packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config ./
 RUN cd packages/analytics-client && bun run build
 RUN cd packages/analytics && bun run generate && bun run build

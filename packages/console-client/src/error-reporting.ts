@@ -7,6 +7,22 @@ import {
   type OperatorConsoleId,
 } from "@shepherdjerred/ops-model/tool-links.ts";
 
+/** The server fills the HTML shell at request time. Vite dev uses the template. */
+export function consolePageRelease(production: boolean): string | undefined {
+  if (!production) return undefined;
+  const release = document.querySelector<HTMLMetaElement>(
+    'meta[name="console-release"]',
+  )?.content;
+  if (
+    release === undefined ||
+    release === "__CONSOLE_RELEASE__" ||
+    release.trim() === ""
+  ) {
+    throw new Error("Missing console release in the served index");
+  }
+  return release;
+}
+
 /**
  * Only production builds running on the console's own canonical tailnet host
  * send browser errors; tests, development, excluded consoles (`errors`), and

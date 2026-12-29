@@ -5,6 +5,7 @@ const sentry = vi.hoisted(() => ({ init: vi.fn(), captureException: vi.fn() }));
 vi.mock("@sentry/browser", () => sentry);
 
 import {
+  consolePageRelease,
   initConsoleBrowserErrors,
   reportCaughtConsoleError,
 } from "./error-reporting.ts";
@@ -15,6 +16,35 @@ vi.mock("@shepherdjerred/bugsink-config/browser-failures", () => ({
 }));
 
 beforeEach(() => vi.clearAllMocks());
+
+test("uses the serving release for both recovery and reporting", () => {
+  expect(consolePageRelease(false)).toBeUndefined();
+  const querySelector = vi.fn().mockReturnValue({ content: "1033072" });
+  vi.stubGlobal("document", { querySelector });
+  try {
+    initConsoleBrowserErrors({
+      service: "flags",
+      production: true,
+      hostname: "flags.tailnet-1a49.ts.net",
+      release: consolePageRelease(true),
+    });
+    expect(querySelector).toHaveBeenCalledWith('meta[name="console-release"]');
+    expect(recoverFromStalePage).toHaveBeenCalledExactlyOnceWith("1033072");
+    expect(sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ release: "1033072" }),
+    );
+    for (const meta of [
+      null,
+      { content: "" },
+      { content: "__CONSOLE_RELEASE__" },
+    ]) {
+      querySelector.mockReturnValue(meta);
+      expect(() => consolePageRelease(true)).toThrow("Missing console release");
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 test("recovers a stale page in production, even where nothing is reported", () => {
   const options = {

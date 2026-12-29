@@ -3,6 +3,7 @@ import {
   createConsoleServer,
   identityOf,
   LOOPBACK_PROXIES,
+  readConsoleIndex,
   requestIdOf,
   tailscaleIdentity,
   type ConsoleEnv,
@@ -94,11 +95,6 @@ function parseRedirectPath(rawUrl: string): {
     subpath,
     search: parsed.search,
   };
-}
-
-async function readIndexHtml(clientRoot: string): Promise<string> {
-  const indexFile = Bun.file(path.join(clientRoot, "index.html"));
-  return (await indexFile.exists()) ? indexFile.text() : FALLBACK_INDEX_HTML;
 }
 
 async function recordClickSafely(
@@ -231,7 +227,7 @@ export function createGolinkServer(deps: GolinkAppDeps): ConsoleServer {
 
     const accept = c.req.header("Accept") ?? "";
     if (accept.includes("text/html")) {
-      const html = await readIndexHtml(clientRoot);
+      const html = (await readConsoleIndex(clientRoot)) ?? FALLBACK_INDEX_HTML;
       return c.html(html, 404, { "Cache-Control": "no-store" });
     }
     return c.json({ error: "Link not found", short }, 404);

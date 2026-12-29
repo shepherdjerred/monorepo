@@ -32,8 +32,6 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/flags'
 
 FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
 COPY --parents tsconfig.base.json packages/flags packages/feature-flags packages/oxlint-config packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/llm-models packages/ops-model packages/loaded packages/prisma-migrator ./
 RUN cd packages/flags && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/flags packages/flags/src/index.ts

@@ -4,6 +4,7 @@
  * ports make different origins, which is all the sandbox needs here.
  */
 import path from "node:path";
+import { readConsoleIndex } from "@shepherdjerred/console-server";
 import { appPolicy } from "#domain/csp.ts";
 import { createFakeService, type FakeService } from "./fake-service.ts";
 import type { FakeServiceOptions } from "./fake-types.ts";
@@ -39,14 +40,16 @@ async function serveStatic(
 ): Promise<Response> {
   const root = CLIENT_DIST;
   const candidate = path.join(root, decodeURIComponent(pathname));
-  if (candidate.startsWith(root + path.sep)) {
-    const file = Bun.file(candidate);
-    if (await file.exists()) return new Response(file);
+  if (candidate !== path.join(root, "index.html")) {
+    if (candidate.startsWith(root + path.sep)) {
+      const file = Bun.file(candidate);
+      if (await file.exists()) return new Response(file);
+    }
+    if (pathname.startsWith("/assets/") || path.extname(pathname) !== "")
+      return new Response("not found", { status: 404 });
   }
-  if (pathname.startsWith("/assets/") || path.extname(pathname) !== "")
-    return new Response("not found", { status: 404 });
-  const index = Bun.file(path.join(root, "index.html"));
-  return new Response((await index.exists()) ? index : PLACEHOLDER_INDEX, {
+  const index = await readConsoleIndex(root);
+  return new Response(index ?? PLACEHOLDER_INDEX, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": appPolicy(contentOrigin),

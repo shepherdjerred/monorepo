@@ -32,8 +32,6 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/golink'
 
 FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
 # console-ui and console-client export TypeScript source the client build
 # bundles; they are devDependencies, so the runtime image never needs them.
 COPY --parents tsconfig.base.json packages/golink packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/oxlint-config packages/loaded packages/prisma-migrator packages/homelab/src/platform-model.json ./

@@ -7,7 +7,7 @@
  */
 import path from "node:path";
 import { z } from "zod";
-import { allocateLoopbackPort, waitForHarnessReady } from "./ports.ts";
+import * as ports from "./ports.ts";
 import { serveStaticClient } from "./static-client.ts";
 
 export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -59,7 +59,7 @@ function baseEnv(): Record<string, string> {
 }
 
 export function freePort(): number {
-  return allocateLoopbackPort();
+  return ports.allocateLoopbackPort();
 }
 
 const READY_TIMEOUT_MS = 240_000;
@@ -88,7 +88,7 @@ async function spawnHarness(options: SpawnOptions): Promise<Upstream> {
   const errLog = path.join(options.logs, `${options.id}.err.log`);
   const child = Bun.spawn([...options.command(port)], {
     cwd: path.join(REPOSITORY_ROOT, options.cwd),
-    env: { ...baseEnv(), ...options.env?.(port) },
+    env: { ...baseEnv(), ...options.env?.(port), VERSION: ports.AUDIT_RELEASE },
     stdout: Bun.file(log),
     stderr: Bun.file(errLog),
     windowsHide: true,
@@ -104,7 +104,7 @@ async function spawnHarness(options: SpawnOptions): Promise<Upstream> {
     clearTimeout(escalate);
   };
   try {
-    await waitForHarnessReady({
+    await ports.waitForHarnessReady({
       id: options.id,
       origin,
       readyPath: options.readyPath,
@@ -365,7 +365,7 @@ export const SERVERS: readonly ServerSpec[] = [
     start: () =>
       Promise.resolve(
         serveStaticClient("packages/ci-cache", {
-          __CI_CACHE_RELEASE__: "console-audit",
+          __CI_CACHE_RELEASE__: ports.AUDIT_RELEASE,
         }),
       ),
   },
