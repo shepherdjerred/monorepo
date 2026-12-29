@@ -995,6 +995,11 @@ memory for transport-failure classification; selectors and manifest queries
 retain their complete machine-readable output. Image digest validation,
 candidate smoke checks and immutable publication receipts still gate publication.
 
+After the manifest and visibility checks, a single read of the application
+candidate by digest supplies both the source label and its runtime fingerprint.
+A missing or invalid label blocks publication. The comparison still reads the
+qualified original separately. Infrastructure images keep their upstream labels.
+
 ## Static-site delivery
 
 Browser checks can start alongside verification. Their workflow installs and

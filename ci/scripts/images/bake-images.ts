@@ -5,7 +5,7 @@ import { setDeliveryDigestMetadata } from "../../../scripts/lib/ci/image-publica
 import {
   exactSmokeHarnessChanged,
   imageRuntimeFingerprint,
-  sourceLabelVerifier,
+  applicationCandidateFingerprint,
 } from "./application-image-runtime.ts";
 import {
   retryTransientBuildx,
@@ -297,6 +297,22 @@ async function runProductionPush(
   if (pushExitCode !== 0) throw new Error("Production image push failed");
 }
 
+function candidateReaders(
+  readers: Partial<CandidateReaders>,
+  executor: CommandExecutor,
+): CandidateReaders {
+  return {
+    getManifestDigest: readers.getManifestDigest ?? manifestDigest,
+    verifyRegistryAccess: readers.verifyRegistryAccess ?? ensureDockerHubAccess,
+    getApplicationFingerprint:
+      readers.getApplicationFingerprint ??
+      ((image) => applicationCandidateFingerprint(image, executor)),
+    getRuntimeFingerprint:
+      readers.getRuntimeFingerprint ??
+      ((image) => imageRuntimeFingerprint(image, executor)),
+  };
+}
+
 export async function pushImages(
   options: PushOptions,
   dependencies: Partial<CandidateReaders> & {
@@ -320,24 +336,13 @@ export async function pushImages(
     readonly writeText?: TextWriter;
   } = {},
 ): Promise<void> {
-  const { targets, commit, buildNumber, contractHash, exactHarnessChanged } =
-    options;
+  const { targets, commit, buildNumber, contractHash } = options;
   const candidateId = candidateIdentity(options);
   const executor = dependencies.executor ?? execute;
   const environment = dependencies.environment ?? Bun.env;
   const readOriginals =
     dependencies.readRetainableImages ??
     (() => readRetainableImages(undefined, undefined, dependencies.owners));
-  const getManifestDigest = dependencies.getManifestDigest ?? manifestDigest;
-  const verifyRegistryAccess =
-    dependencies.verifyRegistryAccess ?? ensureDockerHubAccess;
-  const verifySourceLabel = sourceLabelVerifier(
-    dependencies.verifySourceLabel,
-    executor,
-  );
-  const getRuntimeFingerprint =
-    dependencies.getRuntimeFingerprint ??
-    (async (image) => imageRuntimeFingerprint(image, executor));
   const smokeCandidate =
     dependencies.smokeCandidate ?? candidateSmoke(executor, environment);
   const writeDeliveryMetadata =
@@ -364,14 +369,9 @@ export async function pushImages(
   const inspections = await inspectCandidates(
     targetsWithPins,
     candidateId,
+    candidateReaders(dependencies, executor),
     {
-      getManifestDigest,
-      verifyRegistryAccess,
-      verifySourceLabel,
-      getRuntimeFingerprint,
-    },
-    {
-      exactHarnessChanged: exactHarnessChanged === true,
+      exactHarnessChanged: options.exactHarnessChanged === true,
       smoke: (name, reference) => smokeCandidate(name, reference, contractHash),
     },
   );

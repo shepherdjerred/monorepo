@@ -14,13 +14,6 @@ export type ImageCommandExecutor = (
   environment?: Readonly<Record<string, string | undefined>>,
 ) => Promise<BuildxCommandResult>;
 
-export function sourceLabelVerifier(
-  override: ((image: string) => Promise<void>) | undefined,
-  executor: ImageCommandExecutor,
-): (image: string) => Promise<void> {
-  return override ?? (async (image) => assertImageSourceLabel(image, executor));
-}
-
 const monorepoSource = "https://github.com/shepherdjerred/monorepo";
 const sourceLabel = "org.opencontainers.image.source";
 
@@ -149,7 +142,6 @@ const INSPECT_REFUSAL =
 
 async function inspectImage(
   image: string,
-  field: ".Image" | ".Image.Config.Labels",
   executor: ImageCommandExecutor,
 ): Promise<BuildxCommandResult> {
   const command = [
@@ -159,7 +151,7 @@ async function inspectImage(
     "inspect",
     image,
     "--format",
-    `{{json ${field}}}`,
+    "{{json .Image}}",
   ];
   return retryRegistryRead(
     () => executor(command),
@@ -175,11 +167,13 @@ async function inspectImage(
   );
 }
 
-export async function assertImageSourceLabel(
+/** Verify the candidate's effective source and fingerprint the same digest
+ * response. An original or an infrastructure image can have a different source. */
+export async function applicationCandidateFingerprint(
   image: string,
   executor: ImageCommandExecutor,
-): Promise<void> {
-  const result = await inspectImage(image, ".Image.Config.Labels", executor);
+): Promise<string> {
+  const result = await inspectImage(image, executor);
   const diagnostics = `${result.stdout}\n${result.stderr}`;
   const detail = result.stderr.trim() || result.stdout.trim();
   if (result.exitCode !== 0) {
@@ -202,13 +196,15 @@ export async function assertImageSourceLabel(
       `Invalid source-label metadata for ${image}: ${String(error)}`,
     );
   }
-  const labels = asRecord(value);
+  const config = asRecord(asRecord(value)?.["config"]);
+  const labels = asRecord(config?.["Labels"]);
   if (labels === null) {
     throw new TypeError(`Source-label metadata for ${image} must be an object`);
   }
   if (labels[sourceLabel] !== monorepoSource) {
     throw new Error(`${image} must carry ${sourceLabel}=${monorepoSource}`);
   }
+  return runtimeFingerprintFromImage(value);
 }
 
 export async function imageRuntimeFingerprint(
@@ -216,7 +212,7 @@ export async function imageRuntimeFingerprint(
   executor: ImageCommandExecutor,
   ignoredEnvPrefixes: readonly string[] = APPLICATION_IGNORED_ENV_PREFIXES,
 ): Promise<string | undefined> {
-  const result = await inspectImage(image, ".Image", executor);
+  const result = await inspectImage(image, executor);
   if (result.exitCode === 0) {
     return runtimeFingerprintFromImage(
       JSON.parse(result.stdout),
@@ -250,12 +246,12 @@ export async function runtimeOutcome(
   options: {
     readonly image: string;
     readonly candidate: string;
+    readonly candidateFingerprint: string | undefined;
     readonly original: { readonly digest: string } | undefined;
   },
   getRuntimeFingerprint: (image: string) => Promise<string | undefined>,
 ): Promise<PushOutcome["outcome"]> {
-  const { image, candidate, original } = options;
-  const candidateFingerprint = await getRuntimeFingerprint(candidate);
+  const { image, candidate, original, candidateFingerprint } = options;
   if (candidateFingerprint === undefined)
     throw new TransientError(`Candidate unavailable: ${candidate}`);
   return original === undefined
