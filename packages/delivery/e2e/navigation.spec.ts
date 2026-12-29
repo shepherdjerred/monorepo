@@ -5,6 +5,7 @@ import {
   api,
   expectNoHorizontalOverflow,
   mainNav,
+  pipelineRow,
   requestArcadeDeployment,
   usesNavDrawer,
 } from "./helpers.ts";
@@ -130,32 +131,31 @@ test("commits show their title and author, and page to older ones", async ({
   ).toBeVisible();
 });
 
-test("the pipelines list filters through the URL", async ({ page }) => {
-  await page.goto("/pipelines");
-  await expect(page).toHaveURL(/\/pipelines$/u);
-  const table = page.getByRole("table");
-  await expect(
-    table.getByRole("row").filter({
-      has: page.getByRole("link", { name: "Arcade", exact: true }),
-    }),
-  ).toContainText("CI run #1");
-  const filters = page.getByRole("search", { name: "Filter pipelines" });
-  const searchInput = filters.getByRole("searchbox");
-  await searchInput.fill("arcade");
-  await expect(page).toHaveURL(/\/pipelines\?q=arcade$/u);
-  const rows = table.locator("tbody tr");
-  await expect(rows).toHaveCount(1);
-  await expect(searchInput).toBeFocused();
-  await filters.getByRole("button", { name: "Clear" }).click();
-  await expect(searchInput).toHaveValue("");
-  await page.goto("/pipelines?q=arcade");
-  await expect(searchInput).toHaveValue("arcade");
-  await expect(rows).toHaveCount(1);
-  await page.goBack();
-  await expect(searchInput).toHaveValue("");
-  await page.goForward();
-  await expect(searchInput).toHaveValue("arcade");
-});
+test(
+  "the pipelines list filters through the URL",
+  { tag: "@delivery-filters" },
+  async ({ page }) => {
+    await page.goto("/pipelines");
+    await expect(page).toHaveURL(/\/pipelines$/u);
+    await expect(pipelineRow(page, "Arcade")).toContainText("CI run #1");
+    const filters = page.getByRole("search", { name: "Filter pipelines" });
+    const searchInput = filters.getByRole("searchbox");
+    await searchInput.fill("arcade");
+    await expect(page).toHaveURL(/\/pipelines\?q=arcade$/u);
+    const rows = page.getByRole("table").locator("tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(searchInput).toBeFocused();
+    await filters.getByRole("button", { name: "Clear" }).click();
+    await expect(searchInput).toHaveValue("");
+    await page.goto("/pipelines?q=arcade");
+    await expect(searchInput).toHaveValue("arcade");
+    await expect(rows).toHaveCount(1);
+    await page.goBack();
+    await expect(searchInput).toHaveValue("");
+    await page.goForward();
+    await expect(searchInput).toHaveValue("arcade");
+  },
+);
 
 test("links keep history: back and forward restore each page", async ({
   page,

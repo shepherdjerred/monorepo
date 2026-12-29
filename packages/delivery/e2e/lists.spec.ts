@@ -27,83 +27,80 @@ async function expectShell(page: Page) {
   await expect(page.getByRole("main")).toBeVisible();
 }
 
-test("a service filter by its display name keeps the page and filters by id", async ({
-  page,
-}) => {
-  await page.goto("/deployments?service=Scout+for+LoL");
-  await expectShell(page);
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Deployments" }),
-  ).toBeVisible();
-  const table = page.getByRole("main").getByRole("table");
-  await expect(table.locator("tbody tr").first()).toContainText(
-    "Scout for LoL prod",
-  );
-  await expect(table).not.toContainText("minecraft/tsmc");
-
-  // Typing what the overview shows, or part of it, picks the same service.
-  for (const typed of ["Scout for LoL", "scout"]) {
-    await page.goto("/deployments");
-    const filters = page.getByRole("search", { name: "Filter deployments" });
-    await filters.getByRole("combobox", { name: "Service" }).click();
-    await page.getByRole("dialog").getByRole("combobox").fill(typed);
-    await page
-      .getByRole("option", { name: /Scout for LoL/u })
-      .first()
-      .click();
-    await expect(page).toHaveURL(/\/deployments\?service=scout-for-lol$/u);
+test(
+  "a service filter by its display name keeps the page and filters by id",
+  { tag: "@delivery-filters" },
+  async ({ page }) => {
+    await page.goto("/deployments?service=Scout+for+LoL");
+    await expectShell(page);
     await expect(
-      page.getByRole("status").filter({
-        hasText:
-          /^Showing (?:all |the )?\d+ (?:newest )?deployments? that match(?:es)? these filters\./u,
-      }),
+      page.getByRole("heading", { level: 1, name: "Deployments" }),
     ).toBeVisible();
-    await expect(table.locator("tbody tr").first()).toContainText(
-      "Scout for LoL prod",
-    );
-  }
-  // The environment picker suggests catalog environments.
-  await page.goto("/deployments");
-  await page.getByRole("combobox", { name: "Environment" }).click();
-  await page.getByRole("dialog").getByRole("combobox").fill("arcade");
-  await expect(
-    page.getByRole("option", { name: /arcade\/prod/u }).first(),
-  ).toBeVisible();
-});
+    const table = page.getByRole("main").getByRole("table");
+    const firstRow = table.locator("tbody tr").first();
+    await expect(firstRow).toContainText("Scout for LoL prod");
+    await expect(table).not.toContainText("minecraft/tsmc");
 
-test("a filter the server would refuse explains itself inside the page", async ({
-  page,
-}) => {
-  await page.goto("/deployments?service=No+such+service");
-  await expectShell(page);
-  const main = page.getByRole("main");
-  await expect(main.getByRole("status")).toHaveText(
-    "No service is named “No such service”. Choose one from the list.",
-  );
-  await expect(main.getByRole("table")).toHaveCount(0);
-  await main.getByRole("link", { name: "Clear filters" }).click();
-  await expect(page).toHaveURL(/\/deployments$/u);
-  await expect(main.getByRole("table")).toBeVisible();
+    // Typing what the overview shows, or part of it, picks the same service.
+    for (const typed of ["Scout for LoL", "scout"]) {
+      await page.goto("/deployments");
+      const filters = page.getByRole("search", { name: "Filter deployments" });
+      await filters.getByRole("combobox", { name: "Service" }).click();
+      await page.getByRole("dialog").getByRole("combobox").fill(typed);
+      const scout = page.getByRole("option", { name: /Scout for LoL/u });
+      await scout.first().click();
+      await expect(page).toHaveURL(/\/deployments\?service=scout-for-lol$/u);
+      await expect(
+        page.getByRole("status").filter({
+          hasText:
+            /^Showing (?:all |the )?\d+ (?:newest )?deployments? that match(?:es)? these filters\./u,
+        }),
+      ).toBeVisible();
+      await expect(firstRow).toContainText("Scout for LoL prod");
+    }
+    // The environment picker suggests catalog environments.
+    await page.goto("/deployments");
+    await page.getByRole("combobox", { name: "Environment" }).click();
+    await page.getByRole("dialog").getByRole("combobox").fill("arcade");
+    await expect(
+      page.getByRole("option", { name: /arcade\/prod/u }).first(),
+    ).toBeVisible();
+  },
+);
 
-  // With the unfiltered list already loaded, navigating to an unknown service
-  // still shows no rows and no paging from it.
-  await page.goto("/deployments?service=No+such+service");
-  await expect(main.getByRole("status")).toHaveText(
-    "No service is named “No such service”. Choose one from the list.",
-  );
-  await expect(main.getByRole("table")).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);
-  await main.getByRole("link", { name: "Clear filters" }).click();
-  await expect(main.getByRole("table")).toBeVisible();
+test(
+  "a filter the server would refuse explains itself inside the page",
+  { tag: "@delivery-filters" },
+  async ({ page }) => {
+    await page.goto("/deployments?service=No+such+service");
+    await expectShell(page);
+    const main = page.getByRole("main");
+    const clear = main.getByRole("link", { name: "Clear filters" });
+    const status = main.getByRole("status");
+    const unknown =
+      "No service is named “No such service”. Choose one from the list.";
+    await expect(status).toHaveText(unknown);
+    await expect(main.getByRole("table")).toHaveCount(0);
+    await clear.click();
+    await expect(page).toHaveURL(/\/deployments$/u);
+    await expect(main.getByRole("table")).toBeVisible();
 
-  // A filter that matches nothing says so, live, and offers the way back.
-  await page.goto("/artifacts?service=nfd");
-  await expect(main.getByRole("status")).toHaveText(
-    "No builds match these filters.",
-  );
-  await expect(main.getByRole("link", { name: "Clear filters" })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-});
+    // With the unfiltered list already loaded, navigating to an unknown service
+    // still shows no rows and no paging from it.
+    await page.goto("/deployments?service=No+such+service");
+    await expect(status).toHaveText(unknown);
+    await expect(main.getByRole("table")).toHaveCount(0);
+    await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);
+    await clear.click();
+    await expect(main.getByRole("table")).toBeVisible();
+
+    // A filter that matches nothing says so, live, and offers the way back.
+    await page.goto("/artifacts?service=nfd");
+    await expect(status).toHaveText("No builds match these filters.");
+    await expect(clear).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  },
+);
 
 // The words the status control shows; the URL carries the underscored tokens.
 const STATUS_VALUES =

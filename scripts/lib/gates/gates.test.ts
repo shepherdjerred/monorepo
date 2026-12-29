@@ -46,6 +46,11 @@ async function commit(message: string): Promise<void> {
   await repo.git(["commit", "--quiet", "-m", message]);
 }
 
+async function commitMain(message: string): Promise<void> {
+  await commit(message);
+  await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+}
+
 beforeEach(async () => {
   repo = await createTempGitRepo("gates-repo-");
   restoreEnv = applyHermeticGitEnv(repo.directory);
@@ -159,7 +164,31 @@ describe("git-spice member sizes", () => {
 });
 
 describe("owner checks", () => {
-  const keyboard = "test:e2e:keyboard";
+  const scripts = {
+    artifacts: "test:e2e:keyboard",
+    delivery: "test:e2e:filters",
+    media: "build",
+  };
+
+  async function ownerBase(workspace: keyof typeof scripts, include = true) {
+    const root = `packages/${workspace}`;
+    const name = `@shepherdjerred/${workspace}`;
+    const script = scripts[workspace];
+    const pkg = (added: boolean) =>
+      JSON.stringify({
+        name,
+        scripts: { lint: "true", ...(added && { [script]: "true" }) },
+      });
+    const file = `${root}/package.json`;
+    await put(
+      "package.json",
+      JSON.stringify({ workspaces: ["packages/a", root] }),
+    );
+    await put(file, pkg(include));
+    await commitMain("owner workspace");
+    if (!include) await put(file, pkg(true));
+    return { name, root, task: `${name}#${script}` };
+  }
 
   test.each([
     ["media", "src/client/main.tsx", true],
@@ -169,19 +198,11 @@ describe("owner checks", () => {
     ["media", "src/server/route.test.ts", false],
     ["artifacts", "src/client/pages/focused-view.tsx", true],
     ["artifacts", "src/client/shell/shortcuts.test.ts", false],
+    ["delivery", "src/client/routes/lists.tsx", true],
+    ["delivery", "e2e/pipelines.spec.ts", true],
+    ["delivery", "src/client/routes/list-page.test.tsx", false],
   ] as const)("checks %s/%s on submit", async (workspace, file, selected) => {
-    const root = `packages/${workspace}`;
-    const name = `@shepherdjerred/${workspace}`;
-    const script = workspace === "media" ? "build" : keyboard;
-    const task = `${name}#${script}`;
-    const scripts = { lint: "true", [script]: "true" };
-    await put(
-      "package.json",
-      JSON.stringify({ workspaces: ["packages/a", root] }),
-    );
-    await put(`${root}/package.json`, JSON.stringify({ name, scripts }));
-    await commit("workspace on main");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    const { root, task } = await ownerBase(workspace);
     await put(`${root}/${file}`, "changed");
     await commit("change workspace");
     const { code, seen } = await gates(() => [task]);
@@ -190,26 +211,20 @@ describe("owner checks", () => {
     expect(seen[1]?.tasks).toEqual(selected ? [task] : undefined);
   });
 
-  test("older main can share a lint failure but never a new keyboard check", async () => {
-    const name = "@shepherdjerred/artifacts";
-    const root = "packages/artifacts";
-    const file = `${root}/package.json`;
-    const scripts = { lint: "true" };
-    await put(
-      "package.json",
-      JSON.stringify({ workspaces: ["packages/a", root] }),
-    );
-    await put(file, JSON.stringify({ name, scripts }));
-    await commit("main before keyboard check");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
-    const added = { ...scripts, [keyboard]: "true" };
-    await put(file, JSON.stringify({ name, scripts: added }));
-    await put(`${root}/src/client/app.tsx`, "export {};");
-    const lint = `${name}#lint`;
-    const { code, seen } = await gates(() => [lint, `${name}#${keyboard}`]);
-    expect(code).toBe(1);
-    expect(seen[1]?.tasks).toEqual([lint]);
-  });
+  test.each([
+    ["artifacts", "src/client/app.tsx"],
+    ["delivery", "src/client/routes/lists.tsx"],
+  ] as const)(
+    "compares lint but excludes a new %s browser task on older main",
+    async (workspace, source) => {
+      const { name, root, task } = await ownerBase(workspace, false);
+      await put(`${root}/${source}`, "export {};");
+      const lint = `${name}#lint`;
+      const { code, seen } = await gates(() => [lint, task]);
+      expect(code).toBe(1);
+      expect(seen[1]?.tasks).toEqual([lint]);
+    },
+  );
 });
 
 describe("browser action advisory", () => {
@@ -238,8 +253,7 @@ describe("browser action advisory", () => {
         "});",
       ].join("\n"),
     );
-    await commit("browser on main");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("browser on main");
   }
 
   test("names the affected test once without publishing copy or blocking a push", async () => {
@@ -338,8 +352,7 @@ describe("image selector contracts", () => {
     const added =
       "ci/scripts/selectors/select-image-targets-dockerfiles.test.ts";
     await put(existing, "base");
-    await commit("older selector tests");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("older selector tests");
     await put(added, "new");
     await put("packages/a/Dockerfile", "FROM scratch");
     const { code, seen } = await gates(() => [existing, added]);
@@ -366,8 +379,7 @@ describe("script coverage at submit", () => {
   test("judges the merged imports and only blocks coverage failures introduced by the change", async () => {
     await put(list, excluded);
     await put("scripts/lib/eligibility.ts", "export const check = true;");
-    await commit("release classifier");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("release classifier");
     await put(testPath, load);
     const first = await gates(() => [task]);
     expect(first.seen[0]?.tasks.filter((name) => name === task)).toEqual([
@@ -393,8 +405,7 @@ describe("script coverage at submit", () => {
       excluded + "\n" + ignored + ": requires external build tools",
     );
     await put(helper, load);
-    await commit("existing import");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("existing import");
     await put(helper, load.replace("check", "check as verify"));
     await put(ignored, load);
     await put(testPath, 'import "./consumer.ts";');
@@ -753,8 +764,7 @@ process.exitCode = 1;
 
   test("compares failing pin files individually on main", async () => {
     for (const file of pins) await put(file, "test");
-    await commit("catalog contracts");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("catalog contracts");
     await put(catalog, "{}");
     let first = true;
     const { code, seen } = await gates(() => {
@@ -905,8 +915,7 @@ describe("chart inventory contracts", () => {
   test("an existing chart failure does not excuse a new catalog failure", async () => {
     await put(cluster, "existing");
     await put(catalog, "new");
-    await commit("chart tests");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("chart tests");
     await put(`${cdk}/src/resources/cluster-baseline/platform.ts`, "change");
     let calls = 0;
     const { code, seen } = await gates(() =>
@@ -1018,8 +1027,7 @@ test("runs the schedule timeouts and Hub conformance contracts once per affected
 describe("schema and split lint selection", () => {
   test("blocks a new schema failure independently of one inherited from main", async () => {
     await put("packages/a/old.prisma", "base\n");
-    await commit("base schema");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("base schema");
     await put("packages/a/old.prisma", "changed\n");
     await put(" new.prisma", "added\n");
     const old = 'prisma:"packages/a/old.prisma"';
@@ -1041,8 +1049,7 @@ describe("schema and split lint selection", () => {
         scripts: { "lint:ts": "true", "lint:jvm": "true" },
       }),
     );
-    await commit("split lint");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("split lint");
     await put("packages/a/source.ts", "export {};\n");
     const { code, seen } = await gates(() => ["a#lint:ts"]);
     expect(code).toBe(0);
@@ -1069,8 +1076,7 @@ describe("schema and split lint selection", () => {
 describe("main", () => {
   test("compares ShellCheck failures by path and ignores unrelated names", async () => {
     await put("old.sh", "#!/bin/sh\ncp -r src dst\n");
-    await commit("old warning");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("old warning");
     await put("old.sh", "#!/bin/sh\ncp -r src dst2\n");
     await put("new.sh", "#!/bin/sh\ncp -r src dst\n");
     await put(".gitignore", "tmp/\n");
@@ -1119,8 +1125,7 @@ describe("main", () => {
 
   test("ignores deleted, vendored and unrelated scripts for shell formatting", async () => {
     await put("tool", "#!/bin/sh\n");
-    await commit("add tool");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("add tool");
     await rm(path.join(repo.directory, "tool"));
     await put("bin/unrelated", "#!/usr/bin/env bun\n");
     await put("packages/dotfiles/dot_agents/skills/a/run.sh", "echo hi\n");
@@ -1148,8 +1153,7 @@ describe("main", () => {
     const file = "packages/a/report.test.ts";
     const initial = 'new URL("../b/data.json", import.meta.url)';
     await put(file, initial);
-    await commit("already read by main");
-    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await commitMain("already read by main");
     await put(file, initial + '\nnew URL("./data.json", import.meta.url)');
     const { seen } = await gates(() => []);
     expect(seen[0]?.tasks).not.toContain(READER_CHECK);
@@ -1232,8 +1236,7 @@ describe("workspace input checks", () => {
       const consumer = "packages/a/consumer.ts";
       await put(file, "export const collector = 1;\n");
       await put(consumer, 'import "./collector.ts";\n');
-      await commit("use collector");
-      await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+      await commitMain("use collector");
       await put(consumer, "export {};\n");
       const task = scopedKnipTask({ directory: "packages/a", file });
       let calls = 0;

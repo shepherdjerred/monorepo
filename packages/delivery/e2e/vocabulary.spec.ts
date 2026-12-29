@@ -28,35 +28,37 @@ test("activity rows show a clock reading, plain actions and where each entity be
   await expectNoHorizontalOverflow(page);
 });
 
-test("activity filters to problems and a time range through the URL", async ({
-  page,
-}) => {
-  await page.goto("/activity");
-  const form = page.getByRole("search", { name: "Filter activity" });
-  await form.getByLabel("Show").selectOption("only");
-  await form.getByLabel("Time range").selectOption("day");
-  await expect(page).toHaveURL(/[?&]problems=only/u);
-  await expect(page).toHaveURL(/[?&]within=day/u);
-  const entries = activityRows(page);
-  await expect(entries.first()).toBeVisible();
-  // The unfiltered rows stay until the filtered page arrives, so wait for it.
-  const problem =
-    /(?:failed|recovery_required|rejected|incompatible|expired|alarmed)$/u;
-  await expect
-    .poll(async () => {
-      const titles = await entries
-        .locator('td[data-label="Action"] > span')
-        .evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute("title") ?? ""),
-        );
-      return titles.filter((title) => !problem.test(title));
-    })
-    .toEqual([]);
-  // The form shows what the URL carries after a reload.
-  await page.reload();
-  await expect(form.getByLabel("Show")).toHaveValue("only");
-  await expect(form.getByLabel("Time range")).toHaveValue("day");
-});
+test(
+  "activity filters to problems and a time range through the URL",
+  { tag: "@delivery-filters" },
+  async ({ page }) => {
+    await page.goto("/activity");
+    const form = page.getByRole("search", { name: "Filter activity" });
+    await form.getByLabel("Show").selectOption("only");
+    await form.getByLabel("Time range").selectOption("day");
+    await expect(page).toHaveURL(/[?&]problems=only/u);
+    await expect(page).toHaveURL(/[?&]within=day/u);
+    const entries = activityRows(page);
+    await expect(entries.first()).toBeVisible();
+    // The unfiltered rows stay until the filtered page arrives, so wait for it.
+    const problem =
+      /(?:failed|recovery_required|rejected|incompatible|expired|alarmed)$/u;
+    await expect
+      .poll(async () => {
+        const titles = await entries
+          .locator('td[data-label="Action"] > span')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("title") ?? ""),
+          );
+        return titles.filter((title) => !problem.test(title));
+      })
+      .toEqual([]);
+    // The form shows what the URL carries after a reload.
+    await page.reload();
+    await expect(form.getByLabel("Show")).toHaveValue("only");
+    await expect(form.getByLabel("Time range")).toHaveValue("day");
+  },
+);
 
 test("a burst of commit records folds into one counted row", async ({
   page,

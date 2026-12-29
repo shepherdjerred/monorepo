@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { ownerChecks } from "./owner-checks.ts";
+import { isOwnerBrowserTask, ownerChecks } from "./owner-checks.ts";
 
+const delivery = {
+  directory: "packages/delivery",
+  name: "@shepherdjerred/delivery",
+  scripts: new Set(["test:e2e", "test:e2e:filters"]),
+};
+const filterTask = "@shepherdjerred/delivery#test:e2e:filters";
 const artifacts = {
   directory: "packages/artifacts",
   name: "@shepherdjerred/artifacts",
@@ -8,6 +14,58 @@ const artifacts = {
 };
 const task = "@shepherdjerred/artifacts#test:e2e:keyboard";
 const app = "packages/artifacts/src/client/app.tsx";
+
+describe("Delivery filter checks", () => {
+  test.each([
+    "packages/delivery/src/client/routes/list-filters.ts",
+    "packages/delivery/src/client/routes/activity/index.tsx",
+    "packages/delivery/e2e/overview.spec.ts",
+    "packages/delivery/e2e/trpc.ts",
+    "packages/delivery/scripts/run-playwright.ts",
+    "packages/delivery/playwright.config.ts",
+    "packages/console-ui/src/components/data/filter-bar.tsx",
+    "packages/console-ui/src/components/pickers/combobox.tsx",
+  ])("checks the release harness for %s", (file) => {
+    expect(ownerChecks([file], [delivery])).toEqual([filterTask]);
+  });
+
+  test("skips unrelated files, test helpers outside the harness and declarations", () => {
+    expect(
+      ownerChecks(
+        [
+          "packages/delivery/src/client/routes/test.test.tsx",
+          "packages/delivery/src/client/routes/route.d.ts",
+          "packages/delivery/src/client/routes-old/index.tsx",
+          "packages/delivery/src/client/routes/__tests__/route.ts",
+          "packages/delivery/src/server/filters.ts",
+          "packages/delivery/e2e/lists.model.spec.ts",
+          "packages/console-ui/src/components/pickers/combobox.test.tsx",
+        ],
+        [delivery],
+      ),
+    ).toEqual([]);
+  });
+
+  test("selects both affected owners once and checks their script registrations", () => {
+    const files = [
+      app,
+      "packages/delivery/e2e/lists.spec.ts",
+      "packages/delivery/e2e/pipelines.spec.ts",
+    ];
+    expect(ownerChecks(files, [delivery, artifacts])).toEqual([
+      task,
+      filterTask,
+    ]);
+    expect(
+      ownerChecks(files, [{ ...delivery, scripts: new Set(["test:e2e"]) }]),
+    ).toEqual([]);
+    expect(ownerChecks(files, [{ ...delivery, name: "other" }])).toEqual([]);
+    expect(isOwnerBrowserTask(filterTask)).toBe(true);
+    expect(isOwnerBrowserTask(task)).toBe(true);
+    expect(isOwnerBrowserTask("other#test:e2e:filters")).toBe(false);
+    expect(isOwnerBrowserTask("@shepherdjerred/media#build")).toBe(false);
+  });
+});
 
 describe("Artifacts keyboard checks", () => {
   test.each([

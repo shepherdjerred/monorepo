@@ -330,6 +330,13 @@ export function overviewRow(page: Page, title: string) {
     .filter({ has: page.getByRole("link", { name: title, exact: true }) });
 }
 
+export function pipelineRow(page: Page, title: string) {
+  return page
+    .getByRole("table")
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: title, exact: true }) });
+}
+
 /** The rows of the activity table: one per entry or folded run. */
 export function activityRows(page: Page) {
   return page.getByRole("table", { name: "Activity" }).locator("tbody > tr");

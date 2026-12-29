@@ -36,7 +36,7 @@ import {
   scopedTarget,
 } from "./knip.ts";
 import { checkMembers } from "./members.ts";
-import { ARTIFACTS_KEYBOARD, ownerChecks } from "./owner-checks.ts";
+import { isOwnerBrowserTask, ownerChecks } from "./owner-checks.ts";
 import { prepareScratch } from "./scratch.ts";
 import { fileLinter, fileLintFix, fileLintTasks } from "./file-lint.ts";
 import {
@@ -236,7 +236,7 @@ async function failingOnMain(
     )
       return true;
     const [workspace = "", script = ""] = task.split("#");
-    if (script === "lint:ts" || task === ARTIFACTS_KEYBOARD)
+    if (script === "lint:ts" || isOwnerBrowserTask(task))
       return onMain.get(workspace)?.has(script) === true;
     return workspace === "//" || onMain.has(workspace);
   });
