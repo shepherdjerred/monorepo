@@ -1,6 +1,5 @@
 import type { HubFederatedSearchItem } from "@shepherdjerred/console-client/hub-search";
 import { EXPERIMENTS_OPERATOR_HEADER } from "@shepherdjerred/experiments/contract";
-import type { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import type { z } from "zod";
 
@@ -9,8 +8,8 @@ import {
   DeliverySearchResponseSchema,
   ErrorsIssueListSchema,
   ExperimentsListSchema,
+  IncidentSummaryItemSchema,
   IncidentsListSchema,
-  SecurityFindingsListSchema,
   TrackerForumSearchResultSchema,
   TrackerIssueSearchResultSchema,
   TrpcDataEnvelopeSchema,
@@ -19,6 +18,9 @@ import {
 export const PER_SOURCE_LIMIT = 6;
 const ERRORS_LIMIT = 8;
 const DELIVERY_LIMIT = 8;
+const INCIDENTS_LIST_LIMIT = 200;
+
+const EXACT_INCIDENT_REF_RE = /^INC-\d+$/iu;
 
 export type FetchLike = (
   input: string | URL,
@@ -28,6 +30,7 @@ export type FetchLike = (
 export type InternalRequestFn = (
   path: string,
   signal: AbortSignal,
+  headers?: Readonly<Record<string, string>>,
 ) => Promise<Response>;
 
 export type SourceRequestOptions = {
@@ -99,7 +102,7 @@ async function fetchTrpcQuery<T extends z.ZodType>(options: {
   return options.schema.parse(envelope.result.data);
 }
 
-async function fetchInternalTrpc<T extends z.ZodType>(params: {
+export async function fetchInternalTrpc<T extends z.ZodType>(params: {
   readonly internalRequest: InternalRequestFn;
   readonly path: string;
   readonly schema: T;
@@ -233,66 +236,70 @@ export async function searchDeliverySource(
   }));
 }
 
+type IncidentSummaryItem = z.infer<typeof IncidentSummaryItemSchema>;
+
+function matchesIncident(
+  incident: IncidentSummaryItem,
+  needle: string,
+): boolean {
+  return (
+    incident.identifier.toLowerCase().includes(needle) ||
+    incident.title.toLowerCase().includes(needle) ||
+    (incident.systems?.some((sys) => sys.toLowerCase().includes(needle)) ??
+      false)
+  );
+}
+
 export async function searchInternalIncidents(
   internalRequest: InternalRequestFn,
   query: string,
   signal: AbortSignal,
 ): Promise<readonly HubFederatedSearchItem[]> {
-  const input = encodeURIComponent(
-    JSON.stringify({ state: "all", limit: 100 }),
-  );
-  const incidents = await fetchInternalTrpc({
+  const trimmed = query.trim();
+  const exactRef = EXACT_INCIDENT_REF_RE.test(trimmed)
+    ? trimmed.toUpperCase()
+    : null;
+  const directPromise =
+    exactRef === null
+      ? Promise.resolve(null)
+      : fetchInternalTrpc({
+          internalRequest,
+          path: `/api/incidents/trpc/byRef?input=${encodeURIComponent(JSON.stringify({ ref: exactRef }))}`,
+          schema: IncidentSummaryItemSchema,
+          signal,
+        });
+  const listPromise = fetchInternalTrpc({
     internalRequest,
-    path: `/api/incidents/trpc/list?input=${input}`,
+    path: `/api/incidents/trpc/list?input=${encodeURIComponent(JSON.stringify({ state: "all", limit: INCIDENTS_LIST_LIMIT }))}`,
     schema: IncidentsListSchema,
     signal,
   });
-  if (incidents === null) return [];
-  const needle = query.toLowerCase();
-  return incidents
-    .filter(
-      (incident) =>
-        incident.identifier.toLowerCase().includes(needle) ||
-        incident.title.toLowerCase().includes(needle),
-    )
-    .slice(0, PER_SOURCE_LIMIT)
-    .map((incident) => ({
-      id: `incident:${incident.identifier}`,
-      category: "Incidents",
-      label: `${incident.identifier} · ${incident.title}`,
-      ...optionalDetail(incident.severity, incident.status),
-      href: absoluteHref(APP_HOSTS.hub, `/incidents/${incident.identifier}`),
-      icon: "bell-ring",
-    }));
-}
-
-export async function searchInternalSecurity(
-  internalRequest: InternalRequestFn,
-  query: string,
-  signal: AbortSignal,
-): Promise<readonly HubFederatedSearchItem[]> {
-  const input = encodeURIComponent(
-    JSON.stringify({ search: query, limit: PER_SOURCE_LIMIT }),
-  );
-  const findings = await fetchInternalTrpc({
-    internalRequest,
-    path: `/api/security/trpc/listFindings?input=${input}`,
-    schema: SecurityFindingsListSchema,
-    signal,
-  });
-  if (findings === null) return [];
-  return findings.slice(0, PER_SOURCE_LIMIT).map((finding) => ({
-    id: `security:${finding.identifier}`,
-    category: "Security",
-    label: `${finding.identifier} · ${finding.title}`,
-    detail: [finding.severity, finding.status, finding.projectSlug]
-      .filter(Boolean)
-      .join(" · "),
-    href: absoluteHref(
-      APP_HOSTS.hub,
-      `/security/${encodeURIComponent(finding.projectSlug)}/findings/${encodeURIComponent(finding.identifier)}`,
-    ),
-    icon: "shield",
+  const [directResult, listResult] = await Promise.allSettled([
+    directPromise,
+    listPromise,
+  ]);
+  const directHit =
+    directResult.status === "fulfilled" ? directResult.value : null;
+  if (directHit === null && listResult.status === "rejected") {
+    throw listResult.reason;
+  }
+  const needle = trimmed.toLowerCase();
+  const listItems =
+    listResult.status === "fulfilled" && listResult.value !== null
+      ? listResult.value.filter(
+          (i) =>
+            i.identifier !== directHit?.identifier &&
+            matchesIncident(i, needle),
+        )
+      : [];
+  const merged = directHit === null ? listItems : [directHit, ...listItems];
+  return merged.slice(0, PER_SOURCE_LIMIT).map((i) => ({
+    id: `incident:${i.identifier}`,
+    category: "Incidents",
+    label: `${i.identifier} · ${i.title}`,
+    ...optionalDetail(i.severity, i.status),
+    href: absoluteHref(APP_HOSTS.hub, `/incidents/${i.identifier}`),
+    icon: "bell-ring",
   }));
 }
 
@@ -365,31 +372,4 @@ export async function searchExperimentsSource(
     ),
     icon: "flask-conical",
   }));
-}
-
-export function searchCatalogServices(
-  services: ServiceIndex,
-  query: string,
-): readonly HubFederatedSearchItem[] {
-  const needle = query.toLowerCase();
-  return services.services
-    .filter(
-      (service) =>
-        service.id.toLowerCase().includes(needle) ||
-        service.title.toLowerCase().includes(needle) ||
-        service.namespaces.some((ns) => ns.toLowerCase().includes(needle)) ||
-        (service.package?.toLowerCase().includes(needle) ?? false),
-    )
-    .slice(0, PER_SOURCE_LIMIT)
-    .map((service) => ({
-      id: `service:${service.id}`,
-      category: "Services",
-      label: service.title,
-      detail: `${service.id} · ${service.kind}`,
-      href: absoluteHref(
-        APP_HOSTS.hub,
-        `/services/${encodeURIComponent(service.id)}`,
-      ),
-      icon: "house",
-    }));
 }

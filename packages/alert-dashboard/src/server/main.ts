@@ -301,6 +301,7 @@ export async function bootAlertDashboardServer() {
       agentsHubToken: config.AGENTS_HUB_TOKEN,
       experimentsInternalUrl: config.EXPERIMENTS_INTERNAL_URL,
       experimentsHubToken: config.EXPERIMENTS_HUB_TOKEN,
+      mergeInternalToken: config.MERGE_WORKER_TOKEN ?? config.OPS_INGEST_TOKEN,
     },
     investigate: {
       series,
