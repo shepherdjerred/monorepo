@@ -1,12 +1,6 @@
 import { proxyActivities } from "@temporalio/workflow";
-import { runExternalAccountMonitoring } from "./external-account-monitoring.ts";
 import type { financeActivities } from "#activities/finance/index.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import {
-  llmLedgerWorkflows,
-  runLlmBilledCostReconciliation,
-} from "#workflows/llm-billed-cost.ts";
-import { runMonarchExportWorkflow } from "#workflows/monarch/monarch-export-workflow.ts";
 
 type FinanceActivities = typeof financeActivities;
 const NON_RETRYABLE = ["ConnectorAuthError", "ConnectorDriftError"];
@@ -79,7 +73,7 @@ async function resolveStartCursor(explicit?: number): Promise<number> {
   return persisted.cursor;
 }
 
-async function financeDailyPipelineWorkflow(
+export async function financeDailyPipelineWorkflow(
   input: {
     readonly connectors?: NonNullable<
       Parameters<FinanceActivities["triggerConnectorSync"]>[0]
@@ -115,7 +109,7 @@ async function financeDailyPipelineWorkflow(
   };
 }
 
-async function mailboxSafetySweepWorkflow(
+export async function mailboxSafetySweepWorkflow(
   input: {
     readonly cursorEventSeq?: number;
     readonly maxBatches?: number;
@@ -149,12 +143,3 @@ async function mailboxSafetySweepWorkflow(
     enrichmentTriggered,
   };
 }
-
-export const billingAndFinanceWorkflows = {
-  runLlmBilledCostReconciliation,
-  ...llmLedgerWorkflows,
-  runExternalAccountMonitoring,
-  runMonarchExportWorkflow,
-  financeDailyPipelineWorkflow,
-  mailboxSafetySweepWorkflow,
-};

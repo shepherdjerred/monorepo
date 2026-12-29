@@ -17,9 +17,6 @@ import type {
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS } from "#shared/media-activity-budget.ts";
-import * as cleanup from "#workflows/media/cleanup.ts";
-import * as notifications from "#workflows/media/notifications.ts";
-import * as retention from "#workflows/media/retention.ts";
 
 const network = proxyActivities<MediaNetworkActivities>({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
@@ -295,8 +292,6 @@ async function acquireSubtitles(input: {
   return continueAsNew<typeof acquireMediaSubtitlesWorkflow>(input);
 }
 
-export const cleanupMediaUpgradeWorkflow = cleanup.cleanupMediaUpgradeWorkflow;
-
 function subtitleInstallResult(result: {
   status: "installed" | "obsolete" | "blocked";
   reason?: string;
@@ -333,8 +328,6 @@ export async function maintainMediaTorrentWorkflow(input: {
   return continueAsNew<typeof maintainMediaTorrentWorkflow>(input);
 }
 
-export const retainMediaWorkflow = retention.retainMediaWorkflow;
-
 export async function restoreMediaWorkflow(
   input: MediaOperation,
 ): Promise<MediaWorkflowResult> {
@@ -360,9 +353,6 @@ export async function restoreMediaWorkflow(
     reason: "plex_restore_unconfirmed",
   });
 }
-
-export const deliverMediaNotificationWorkflow =
-  notifications.deliverMediaNotificationWorkflow;
 
 export async function dispatchMediaOutboxWorkflow(): Promise<{
   dispatched: number;

@@ -14,9 +14,10 @@ import {
   activeAgentKeyAttributes as innerActiveAgentKeyAttributes,
   agentKeyAttributes as innerAgentKeyAttributes,
   setAgentKey as innerSetAgentKey,
-  withAgentKey as innerWithAgentKey,
 } from "./agent-key.ts";
 import { getLlmTracer, runSpanLifecycle } from "./span-helpers.ts";
+
+export { agentKeyAttributes, setAgentKey, withAgentKey } from "./agent-key.ts";
 
 /**
  * Who or what an LLM call was made on behalf of.
@@ -46,18 +47,6 @@ export const LLM_SUBJECT_KIND_ATTRIBUTE = "llm.subject.kind";
 export const LLM_SUBJECT_ID_ATTRIBUTE = "llm.subject.id";
 export const AGENT_KEY_ATTRIBUTE = "agent.key";
 export const GEN_AI_CONVERSATION_ID_ATTRIBUTE = "gen_ai.conversation.id";
-
-export function agentKeyAttributes(agentKey: AgentKey): Record<string, string> {
-  return innerAgentKeyAttributes(agentKey);
-}
-
-export function setAgentKey(ctx: Context, agentKey: AgentKey): Context {
-  return innerSetAgentKey(ctx, agentKey);
-}
-
-export function withAgentKey<T>(agentKey: AgentKey, fn: () => T): T {
-  return innerWithAgentKey(agentKey, fn);
-}
 
 export function activeAgentKey(): AgentKey | undefined {
   return innerActiveAgentKey() ?? activeLlmSubject()?.agentKey;

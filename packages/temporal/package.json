@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "sourceEntryPoints": [
-    "src/workflows/index.ts"
+    "src/workflows/index.ts",
+    "src/workflows/media/exports.ts"
   ],
   "imports": {
     "#architecture": "./architecture.config.ts",

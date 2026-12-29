@@ -1518,7 +1518,7 @@
     },
     "packages/temporal/src/workflows/media/core.ts|packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": {
       "clones": 6,
-      "tokens": 1383
+      "tokens": 1364
     },
     "packages/temporal/src/workflows/scout/data-dragon.test.ts|packages/temporal/src/workflows/scout/data-dragon.test.ts": {
       "clones": 1,
