@@ -1,250 +1,100 @@
-import { useMemo, useRef, useState } from "react";
-import {
-  Banner,
-  Button,
-  FigureStrip,
-  Meter,
-  SearchField,
-  State,
-  describeCount,
-  formatBytes,
-  useSearchShortcut,
-  type Figure,
-  type ThemeStore,
-} from "@shepherdjerred/console-ui";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { ShortcutRegistry, ThemeStore } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { fetchCatalogSummary } from "./api.ts";
-import { ChartsTable } from "./charts-table.tsx";
+import { CatalogWorkspace } from "./catalog-workspace.tsx";
 import {
+  DEFAULT_CHART_SORT,
   catalogSearchFor,
-  computeCatalogCounts,
+  chartsDocumentTitle,
   expandedNamesOf,
   filterCharts,
-  latestBuildSummary,
-  quotaMeterState,
-  type CatalogCounts,
+  nextChartSort,
+  sortCharts,
   type CatalogFilter,
   type CatalogSearch,
-  type CatalogSummary,
+  type ChartSort,
+  type ChartSortKey,
   type ChartSummaryItem,
 } from "./model.ts";
-import { ChartsHeader, ChartsShell } from "./shell.tsx";
+import {
+  createChartsShortcutRegistry,
+  registerChartsShortcuts,
+} from "./shortcuts.ts";
 
-function buildFigures(
-  summary: CatalogSummary | null,
-  counts: CatalogCounts,
-): readonly Figure[] {
-  if (summary === null) {
-    return [
-      { label: "Charts", value: "—" },
-      { label: "Releases", value: "—" },
-      { label: "Latest build", value: "—" },
-      { label: "Storage", value: "—" },
-    ];
-  }
-  const latestBuild = latestBuildSummary(summary.charts);
-  const quota = quotaMeterState(summary.totalBytes, summary.quotaBytes);
-  return [
-    {
-      label: "Charts",
-      value: summary.chartCount,
-      hint: `${String(counts["first-party"])} first-party · ${String(counts.upstream)} upstream`,
-    },
-    {
-      label: "Releases",
-      value: summary.releaseCount,
-      hint: "immutable archives",
-    },
-    {
-      label: "Latest build",
-      value: latestBuild.version,
-      ...(latestBuild.hint === undefined ? {} : { hint: latestBuild.hint }),
-    },
-    {
-      label: "Storage",
-      value: formatBytes(summary.totalBytes),
-      hint: `of ${formatBytes(summary.quotaBytes)}`,
-      severity: quota.severity,
-    },
-  ];
+function nextActiveChart(
+  list: readonly ChartSummaryItem[],
+  current: string | null,
+  delta: 1 | -1,
+): string | null {
+  if (list.length === 0) return null;
+  const index =
+    current === null ? -1 : list.findIndex((item) => item.name === current);
+  const nextIndex =
+    index === -1
+      ? delta > 0
+        ? 0
+        : list.length - 1
+      : Math.max(0, Math.min(list.length - 1, index + delta));
+  return list[nextIndex]?.name ?? null;
 }
 
-function CatalogBody({
-  totalCount,
-  shown,
-  query,
-  expandedNames,
-  onToggleExpand,
-}: {
-  readonly totalCount: number;
-  readonly shown: readonly ChartSummaryItem[];
-  readonly query: string;
-  readonly expandedNames: ReadonlySet<string>;
-  readonly onToggleExpand: (name: string) => void;
-}): React.JSX.Element {
-  if (totalCount === 0) {
-    return (
-      <State kind="empty">
-        No Helm charts have been published to this repository yet.
-      </State>
-    );
-  }
-  if (shown.length === 0) {
-    const trimmed = query.trim();
-    return (
-      <State kind="empty">
-        No charts match the active filter
-        {trimmed === "" ? "." : ` “${trimmed}”.`}
-      </State>
-    );
-  }
-  return (
-    <ChartsTable
-      charts={shown}
-      expandedNames={expandedNames}
-      onToggleExpand={onToggleExpand}
-    />
-  );
-}
+type ShortcutRuntime = {
+  readonly shownCharts: readonly ChartSummaryItem[];
+  readonly activeChartName: string | null;
+  readonly handleFilterChange: (next: CatalogFilter) => void;
+  readonly handleInspectChart: (name: string) => void;
+  readonly handleToggleExpand: (name: string) => void;
+  readonly handleRefresh: () => void;
+};
 
-function CatalogNotice({
-  error,
-  stale = false,
-  onRetry,
-}: {
-  error: unknown;
-  stale?: boolean;
-  onRetry: () => void;
-}) {
-  const retry = <Button onClick={onRetry}>Retry</Button>;
-  return stale ? (
-    <Banner severity="warning" role="status" actions={retry}>
-      Showing the last known catalog. Refresh failed: {Loaded.messageOf(error)}
-    </Banner>
-  ) : (
-    <State kind="error" action={retry}>
-      Unable to load chart catalog: {Loaded.messageOf(error)}
-    </State>
-  );
-}
-
-export function CatalogWorkspace({
-  catalog,
-  query,
-  filter,
-  expandedNames,
-  theme,
-  searchInputRef,
-  onQueryChange,
-  onFilterChange,
-  onToggleExpand,
-  onRetry,
-}: {
-  readonly catalog: Loaded<CatalogSummary>;
-  readonly query: string;
-  readonly filter: CatalogFilter;
-  readonly expandedNames: ReadonlySet<string>;
-  readonly theme: ThemeStore;
-  readonly searchInputRef?: React.RefObject<HTMLInputElement | null>;
-  readonly onQueryChange: (next: string) => void;
-  readonly onFilterChange: (next: CatalogFilter) => void;
-  readonly onToggleExpand: (name: string) => void;
-  readonly onRetry: () => void;
-}): React.JSX.Element {
-  const summary = Loaded.getOrElse(catalog, null);
-  const charts = useMemo(() => summary?.charts ?? [], [summary]);
-  const counts = useMemo(() => computeCatalogCounts(charts), [charts]);
-  const shown = useMemo(
-    () => filterCharts(charts, filter, query),
-    [charts, filter, query],
-  );
-  const figures = useMemo(
-    () => buildFigures(summary, counts),
-    [counts, summary],
-  );
-  const quota =
-    summary === null
-      ? null
-      : quotaMeterState(summary.totalBytes, summary.quotaBytes);
-
-  return (
-    <ChartsShell
-      counts={counts}
-      filter={filter}
-      theme={theme}
-      onFilterChange={onFilterChange}
-    >
-      <main id="main">
-        <ChartsHeader catalogRevision={summary?.catalogRevision ?? null} />
-        <FigureStrip figures={figures} label="Catalog summary" />
-
-        <div className="ui-toolbar ui-filterbar">
-          <SearchField
-            ref={searchInputRef}
-            label="Filter charts"
-            name="q"
-            value={query}
-            placeholder="Chart, version or digest (/)"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="search"
-            onChange={(event) => {
-              onQueryChange(event.target.value);
-            }}
-          />
-
-          {summary === null ? null : (
-            <span className="ui-filterbar-count" role="status">
-              {describeCount(shown.length, charts.length, {
-                one: "chart",
-                other: "charts",
-              })}
-            </span>
-          )}
-
-          {summary === null || quota === null ? null : (
-            <div className="ui-toolbar-end ch-quota">
-              <span className="ui-muted">Quota</span>
-              <Meter
-                value={summary.totalBytes}
-                max={summary.quotaBytes}
-                severity={quota.severity}
-                label="Chart storage quota"
-                text={quota.percentText}
-              />
-            </div>
-          )}
-        </div>
-
-        <LoadingBlock
-          values={{ catalog }}
-          fallback={<State kind="loading">Loading Helm chart catalog…</State>}
-          renderError={([failure]) => (
-            <CatalogNotice error={failure.error} onRetry={onRetry} />
-          )}
-        >
-          {({ catalog: data }, { errors: [failure] }) => (
-            <>
-              {failure !== undefined && (
-                <CatalogNotice error={failure.error} stale onRetry={onRetry} />
-              )}
-              <CatalogBody
-                totalCount={data.charts.length}
-                shown={shown}
-                query={query}
-                expandedNames={expandedNames}
-                onToggleExpand={onToggleExpand}
-              />
-            </>
-          )}
-        </LoadingBlock>
-      </main>
-    </ChartsShell>
-  );
+function bindCatalogShortcuts(
+  shortcuts: ShortcutRegistry,
+  deps: {
+    readonly runtime: ShortcutRuntime;
+    readonly searchInputRef: React.RefObject<HTMLInputElement | null>;
+    readonly setActiveChartName: React.Dispatch<
+      React.SetStateAction<string | null>
+    >;
+    readonly setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  },
+): () => void {
+  const { runtime, searchInputRef, setActiveChartName, setShortcutsOpen } =
+    deps;
+  return registerChartsShortcuts(shortcuts, {
+    onFilterChange: (next) => {
+      runtime.handleFilterChange(next);
+    },
+    onFocusSearch: () => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    },
+    onMoveSelection: (delta) => {
+      const target = nextActiveChart(
+        runtime.shownCharts,
+        runtime.activeChartName,
+        delta,
+      );
+      if (target !== null) setActiveChartName(target);
+    },
+    onInspectSelected: () => {
+      if (runtime.activeChartName === null) return false;
+      runtime.handleInspectChart(runtime.activeChartName);
+      return true;
+    },
+    onToggleExpandSelected: () => {
+      if (runtime.activeChartName === null) return false;
+      runtime.handleToggleExpand(runtime.activeChartName);
+      return true;
+    },
+    onRefresh: () => {
+      runtime.handleRefresh();
+    },
+    onOpenShortcuts: () => {
+      setShortcutsOpen(true);
+    },
+  });
 }
 
 /**
@@ -262,6 +112,7 @@ export function App({
 }): React.JSX.Element {
   const fixture = search.fixture ?? null;
   const filter: CatalogFilter = search.kind ?? "all";
+  const selectedChartName = search.chart ?? null;
 
   const catalog = useQuery({
     queryKey: ["chart-catalog", fixture],
@@ -276,45 +127,182 @@ export function App({
   const [expandedNames, setExpandedNames] = useState<ReadonlySet<string>>(() =>
     expandedNamesOf(search.expand),
   );
-
+  const [sort, setSort] = useState<ChartSort>(DEFAULT_CHART_SORT);
+  const [activeChartName, setActiveChartName] = useState<string | null>(null);
+  const [selectedReleaseVersion, setSelectedReleaseVersion] = useState<
+    string | undefined
+  >(undefined);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcuts] = useState(createChartsShortcutRegistry);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  useSearchShortcut(searchInputRef);
 
-  const handleQueryChange = (next: string): void => {
-    setQuery(next);
-    onSearchChange(catalogSearchFor({ query: next, filter, fixture }));
-  };
+  const shownCharts = useMemo(
+    () =>
+      sortCharts(filterCharts(catalog.data?.charts ?? [], filter, query), sort),
+    [catalog.data, filter, query, sort],
+  );
 
-  const handleFilterChange = (next: CatalogFilter): void => {
-    onSearchChange(catalogSearchFor({ query, filter: next, fixture }));
-  };
+  const updateSearch = useCallback(
+    (next: {
+      query?: string;
+      filter?: CatalogFilter;
+      chart?: string | null;
+    }): void => {
+      onSearchChange(
+        catalogSearchFor({
+          query: next.query ?? query,
+          filter: next.filter ?? filter,
+          fixture,
+          chart: next.chart === undefined ? selectedChartName : next.chart,
+        }),
+      );
+    },
+    [filter, fixture, onSearchChange, query, selectedChartName],
+  );
 
-  const handleToggleExpand = (name: string): void => {
+  const handleQueryChange = useCallback(
+    (next: string): void => {
+      setQuery(next);
+      updateSearch({ query: next });
+    },
+    [updateSearch],
+  );
+
+  const handleFilterChange = useCallback(
+    (next: CatalogFilter): void => {
+      updateSearch({ filter: next });
+    },
+    [updateSearch],
+  );
+
+  const handleClearFilters = useCallback((): void => {
+    setQuery("");
+    updateSearch({ query: "", filter: "all" });
+  }, [updateSearch]);
+
+  const handleSortChange = useCallback((key: ChartSortKey): void => {
+    setSort((prev) => nextChartSort(prev, key));
+  }, []);
+
+  const handleToggleExpand = useCallback((name: string): void => {
     setExpandedNames((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
-      } else {
-        next.add(name);
-      }
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
       return next;
     });
-  };
+  }, []);
+
+  const handleExpandAllToggle = useCallback((): void => {
+    setExpandedNames((prev) => {
+      const allOpen =
+        shownCharts.length > 0 &&
+        shownCharts.every((chart) => prev.has(chart.name));
+      return allOpen
+        ? new Set()
+        : new Set(shownCharts.map((chart) => chart.name));
+    });
+  }, [shownCharts]);
+
+  const handleInspectChart = useCallback(
+    (name: string, version?: string): void => {
+      setActiveChartName(name);
+      setSelectedReleaseVersion(version);
+      updateSearch({ chart: name });
+    },
+    [updateSearch],
+  );
+
+  const handleCloseChart = useCallback((): void => {
+    setSelectedReleaseVersion(undefined);
+    updateSearch({ chart: null });
+  }, [updateSearch]);
+
+  const handleStepChart = useCallback(
+    (delta: -1 | 1): void => {
+      if (selectedChartName === null) return;
+      const index = shownCharts.findIndex(
+        (item) => item.name === selectedChartName,
+      );
+      const next = index === -1 ? undefined : shownCharts[index + delta];
+      if (next !== undefined) handleInspectChart(next.name);
+    },
+    [handleInspectChart, selectedChartName, shownCharts],
+  );
+
+  const handleRefresh = useCallback((): void => {
+    void catalog.refetch();
+  }, [catalog]);
+
+  // React 19 ref cleanup callback registers per-shell shortcuts without useEffect.
+  const shortcutsRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node === null) return;
+      return bindCatalogShortcuts(shortcuts, {
+        runtime: {
+          shownCharts,
+          activeChartName,
+          handleFilterChange,
+          handleInspectChart,
+          handleToggleExpand,
+          handleRefresh,
+        },
+        searchInputRef,
+        setActiveChartName,
+        setShortcutsOpen,
+      });
+    },
+    [
+      activeChartName,
+      handleFilterChange,
+      handleInspectChart,
+      handleRefresh,
+      handleToggleExpand,
+      shortcuts,
+      shownCharts,
+    ],
+  );
+
+  const pageTitle = chartsDocumentTitle(filter, selectedChartName);
+  const titleRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node !== null && typeof document !== "undefined") {
+        document.title = pageTitle;
+      }
+    },
+    [pageTitle],
+  );
 
   return (
-    <CatalogWorkspace
-      catalog={Loaded.fromQuery(catalog)}
-      query={query}
-      filter={filter}
-      expandedNames={expandedNames}
-      theme={theme}
-      searchInputRef={searchInputRef}
-      onQueryChange={handleQueryChange}
-      onFilterChange={handleFilterChange}
-      onToggleExpand={handleToggleExpand}
-      onRetry={() => {
-        void catalog.refetch();
-      }}
-    />
+    <>
+      <span ref={shortcutsRef} hidden />
+      <span ref={titleRef} hidden />
+      <CatalogWorkspace
+        catalog={Loaded.fromQuery(catalog)}
+        query={query}
+        filter={filter}
+        expandedNames={expandedNames}
+        activeChartName={activeChartName}
+        selectedChartName={selectedChartName}
+        selectedReleaseVersion={selectedReleaseVersion}
+        sort={sort}
+        isFetching={catalog.isFetching}
+        theme={theme}
+        searchInputRef={searchInputRef}
+        shortcutRegistry={shortcuts}
+        shortcutsOpen={shortcutsOpen}
+        onShortcutsOpenChange={setShortcutsOpen}
+        onQueryChange={handleQueryChange}
+        onFilterChange={handleFilterChange}
+        onSortChange={handleSortChange}
+        onToggleExpand={handleToggleExpand}
+        onExpandAllToggle={handleExpandAllToggle}
+        onInspectChart={handleInspectChart}
+        onCloseChart={handleCloseChart}
+        onStepChart={handleStepChart}
+        onClearFilters={handleClearFilters}
+        onRetry={handleRefresh}
+      />
+    </>
   );
 }

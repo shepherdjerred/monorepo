@@ -1,230 +1,258 @@
-import { Fragment } from "react";
+import { useState } from "react";
 import {
-  ChevronDownIcon,
-  ChevronRightIcon,
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
   DownloadIcon,
-  GlobeIcon,
+  EyeIcon,
+  LayersIcon,
+  TerminalIcon,
 } from "lucide-react";
 import {
-  Button,
-  ExactTime,
-  StatusGlyph,
-  formatBytes,
+  ContextMenu,
+  MenuItem,
+  MenuLinkItem,
+  MenuSeparator,
+  toast,
 } from "@shepherdjerred/console-ui";
+import { ChartRowGroup } from "./charts-table-rows.tsx";
 import {
-  shortDigest,
-  shortFingerprint,
-  type ChartKind,
+  buildHelmPullCommand,
+  type ChartSort,
+  type ChartSortKey,
   type ChartSummaryItem,
 } from "./model.ts";
 
-function KindGlyph({ kind }: { readonly kind: ChartKind }): React.JSX.Element {
-  return kind === "first-party" ? (
-    <StatusGlyph severity="ok" label="First-party" />
-  ) : (
-    <StatusGlyph severity="info" label="Upstream mirror" icon={GlobeIcon} />
+function SortableHeader({
+  label,
+  sortKey,
+  sort,
+  numeric = false,
+  onSortChange,
+}: {
+  readonly label: string;
+  readonly sortKey: ChartSortKey;
+  readonly sort: ChartSort;
+  readonly numeric?: boolean;
+  readonly onSortChange: (key: ChartSortKey) => void;
+}): React.JSX.Element {
+  const active = sort.key === sortKey;
+  const ariaSort = active
+    ? sort.direction === "asc"
+      ? "ascending"
+      : "descending"
+    : "none";
+  const Icon = active
+    ? sort.direction === "asc"
+      ? ArrowUpIcon
+      : ArrowDownIcon
+    : ArrowUpDownIcon;
+
+  return (
+    <th
+      scope="col"
+      className={numeric ? "ui-num" : undefined}
+      aria-sort={ariaSort}
+    >
+      <button
+        type="button"
+        className="ch-sort-btn"
+        data-active={active ? "" : undefined}
+        onClick={() => {
+          onSortChange(sortKey);
+        }}
+      >
+        <span>{label}</span>
+        <Icon aria-hidden="true" className="ch-sort-icon" />
+      </button>
+    </th>
   );
 }
 
-function DigestCell({
-  digest,
-  contentFingerprint,
+async function copyWithToast(text: string, message: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.notify(message);
+  } catch {
+    toast.error("Copy failed");
+  }
+}
+
+function ChartContextMenuItems({
+  chart,
+  expanded,
+  onInspectChart,
+  onToggleExpand,
 }: {
-  readonly digest: string;
-  readonly contentFingerprint: string | null;
+  readonly chart: ChartSummaryItem;
+  readonly expanded: boolean;
+  readonly onInspectChart: (name: string) => void;
+  readonly onToggleExpand: (name: string) => void;
 }): React.JSX.Element {
-  const fpShort = shortFingerprint(contentFingerprint);
   return (
-    <div className="ch-identity">
-      <span className="ui-mono" title={`Archive SHA-256: ${digest}`}>
-        {shortDigest(digest)}
-      </span>
-      {fpShort === null ? (
-        <span className="ui-muted ch-sub">no fingerprint</span>
-      ) : (
-        <span
-          className="ui-mono ui-muted ch-sub"
-          title={`Content fingerprint: ${contentFingerprint ?? ""}`}
-        >
-          fp:{fpShort}
-        </span>
-      )}
-    </div>
+    <>
+      <MenuItem
+        icon={EyeIcon}
+        onSelect={() => {
+          onInspectChart(chart.name);
+        }}
+      >
+        Inspect details
+      </MenuItem>
+      <MenuItem
+        icon={LayersIcon}
+        onSelect={() => {
+          onToggleExpand(chart.name);
+        }}
+      >
+        {expanded ? "Collapse releases" : "Expand releases"}
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
+        icon={TerminalIcon}
+        onSelect={() => {
+          void copyWithToast(
+            buildHelmPullCommand(chart.name, chart.latestVersion),
+            `Copied helm pull for ${chart.name}`,
+          );
+        }}
+      >
+        Copy helm pull command
+      </MenuItem>
+      <MenuItem
+        icon={CopyIcon}
+        onSelect={() => {
+          void copyWithToast(
+            chart.latestDigest,
+            `Copied SHA-256 for ${chart.name}`,
+          );
+        }}
+      >
+        Copy archive SHA-256
+      </MenuItem>
+      <MenuSeparator />
+      <MenuLinkItem
+        icon={DownloadIcon}
+        href={`/${chart.latestUrl}`}
+        render={<a href={`/${chart.latestUrl}`} download />}
+      >
+        Download .tgz
+      </MenuLinkItem>
+    </>
   );
 }
 
 export function ChartsTable({
   charts,
   expandedNames,
+  activeChartName,
+  sort,
+  onSortChange,
   onToggleExpand,
+  onInspectChart,
 }: {
   readonly charts: readonly ChartSummaryItem[];
   readonly expandedNames: ReadonlySet<string>;
+  readonly activeChartName?: string | null | undefined;
+  readonly sort: ChartSort;
+  readonly onSortChange: (key: ChartSortKey) => void;
   readonly onToggleExpand: (name: string) => void;
+  readonly onInspectChart: (name: string, version?: string) => void;
 }): React.JSX.Element {
+  const [contextChartName, setContextChartName] = useState<string | null>(null);
+  const contextChart =
+    contextChartName === null
+      ? undefined
+      : charts.find((item) => item.name === contextChartName);
+
   return (
-    <div
-      className="ui-table-scroll"
-      tabIndex={0}
-      role="region"
-      aria-label="Helm charts catalog"
+    <ContextMenu
+      label={
+        contextChart === undefined
+          ? "Chart actions"
+          : `Actions for ${contextChart.name}`
+      }
+      targets="[data-chart-row]"
+      menu={
+        contextChart === undefined ? null : (
+          <ChartContextMenuItems
+            chart={contextChart}
+            expanded={expandedNames.has(contextChart.name)}
+            onInspectChart={onInspectChart}
+            onToggleExpand={onToggleExpand}
+          />
+        )
+      }
+      onOpenChange={(open, details) => {
+        if (!open) {
+          setContextChartName(null);
+          return;
+        }
+        const name =
+          details.target instanceof HTMLElement
+            ? (details.target.dataset["chartRow"] ?? null)
+            : null;
+        setContextChartName(name);
+      }}
     >
-      <table className="ui-table" data-stack>
-        <thead>
-          <tr>
-            <th scope="col">Chart</th>
-            <th scope="col">Latest version</th>
-            <th scope="col">Kind</th>
-            <th scope="col" className="ui-num">
-              Releases
-            </th>
-            <th scope="col" className="ui-num">
-              Total size
-            </th>
-            <th scope="col">Digest / fingerprint</th>
-            <th scope="col">Published</th>
-            <th scope="col" className="ui-num">
-              Archive
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {charts.map((chart) => {
-            const expanded = expandedNames.has(chart.name);
-            const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon;
-            return (
-              <Fragment key={chart.name}>
-                <tr data-expanded={expanded ? "" : undefined}>
-                  <th scope="row" className="ch-chart-cell">
-                    <div className="ch-chart-head">
-                      <button
-                        type="button"
-                        className="ui-twist"
-                        aria-expanded={expanded}
-                        aria-label={`${expanded ? "Collapse" : "Expand"} ${chart.name} versions`}
-                        onClick={() => {
-                          onToggleExpand(chart.name);
-                        }}
-                      >
-                        <Chevron aria-hidden="true" />
-                      </button>
-                      <div className="ch-chart-meta">
-                        <span className="ui-mono ui-strong">{chart.name}</span>
-                        {chart.description === "" ? null : (
-                          <span className="ui-muted ch-desc">
-                            {chart.description}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </th>
-                  <td data-label="Latest version" className="ui-mono">
-                    <div className="ch-identity">
-                      <span>{chart.latestVersion}</span>
-                      {chart.latestAppVersion === "" ||
-                      chart.latestAppVersion === chart.latestVersion ? null : (
-                        <span className="ui-muted ch-sub">
-                          app {chart.latestAppVersion}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td data-label="Kind">
-                    <KindGlyph kind={chart.kind} />
-                  </td>
-                  <td data-label="Releases" className="ui-num ui-mono">
-                    {String(chart.releaseCount)}
-                  </td>
-                  <td data-label="Total size" className="ui-num ui-mono">
-                    {formatBytes(chart.totalBytes)}
-                  </td>
-                  <td data-label="Digest / fingerprint">
-                    <DigestCell
-                      digest={chart.latestDigest}
-                      contentFingerprint={chart.latestContentFingerprint}
-                    />
-                  </td>
-                  <td data-label="Published" className="ui-mono ui-muted">
-                    <ExactTime value={chart.latestCreated} year />
-                  </td>
-                  <td data-label="Archive" className="ui-num">
-                    <Button
-                      nativeButton={false}
-                      render={<a href={`/${chart.latestUrl}`} download />}
-                    >
-                      <DownloadIcon aria-hidden="true" />
-                      .tgz
-                    </Button>
-                  </td>
-                </tr>
-                {expanded
-                  ? chart.releases.map((release, index) => {
-                      const archiveUrl =
-                        release.urls[0] ??
-                        `charts/${release.name}-${release.version}.tgz`;
-                      const metaUrl = `/api/charts/${encodeURIComponent(release.name)}/${encodeURIComponent(release.version)}`;
-                      return (
-                        <tr
-                          key={`${chart.name}@${release.version}`}
-                          className="ui-table-child"
-                        >
-                          <td className="ch-child-lead">
-                            <span className="ui-muted">
-                              {index === 0 ? "Latest release" : "Retained"}
-                            </span>
-                          </td>
-                          <td data-label="Latest version" className="ui-mono">
-                            <a className="ch-meta-link" href={metaUrl}>
-                              {release.version}
-                            </a>
-                          </td>
-                          <td
-                            data-label="Version info"
-                            className="ui-muted ui-mono"
-                          >
-                            {release.appVersion === ""
-                              ? `api ${release.apiVersion}`
-                              : `app ${release.appVersion}`}
-                          </td>
-                          <td data-label="Releases" className="ui-num ui-muted">
-                            1
-                          </td>
-                          <td
-                            data-label="Total size"
-                            className="ui-num ui-mono"
-                          >
-                            {formatBytes(release.sizeBytes)}
-                          </td>
-                          <td data-label="Digest / fingerprint">
-                            <DigestCell
-                              digest={release.digest}
-                              contentFingerprint={release.contentFingerprint}
-                            />
-                          </td>
-                          <td
-                            data-label="Published"
-                            className="ui-mono ui-muted"
-                          >
-                            <ExactTime value={release.created} year />
-                          </td>
-                          <td data-label="Archive" className="ui-num">
-                            <Button
-                              nativeButton={false}
-                              render={<a href={`/${archiveUrl}`} download />}
-                            >
-                              <DownloadIcon aria-hidden="true" />
-                              .tgz
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  : null}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+      <div
+        className="ui-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Helm charts catalog"
+      >
+        <table className="ui-table" data-stack>
+          <thead>
+            <tr>
+              <SortableHeader
+                label="Chart"
+                sortKey="name"
+                sort={sort}
+                onSortChange={onSortChange}
+              />
+              <th scope="col">Latest version</th>
+              <th scope="col">Kind</th>
+              <SortableHeader
+                label="Releases"
+                sortKey="releases"
+                sort={sort}
+                numeric
+                onSortChange={onSortChange}
+              />
+              <SortableHeader
+                label="Total size"
+                sortKey="size"
+                sort={sort}
+                numeric
+                onSortChange={onSortChange}
+              />
+              <th scope="col">Digest / fingerprint</th>
+              <SortableHeader
+                label="Published"
+                sortKey="published"
+                sort={sort}
+                onSortChange={onSortChange}
+              />
+              <th scope="col" className="ui-num">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {charts.map((chart) => (
+              <ChartRowGroup
+                key={chart.name}
+                chart={chart}
+                expanded={expandedNames.has(chart.name)}
+                isCurrent={activeChartName === chart.name}
+                onToggleExpand={onToggleExpand}
+                onInspectChart={onInspectChart}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </ContextMenu>
   );
 }

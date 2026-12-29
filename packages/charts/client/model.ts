@@ -1,11 +1,30 @@
 import { z } from "zod";
-import type { Severity } from "@shepherdjerred/console-ui";
+import {
+  formatBytes,
+  type Figure,
+  type Severity,
+} from "@shepherdjerred/console-ui";
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
+import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 
 export const ChartKindSchema = z.enum(["first-party", "upstream"]);
 export type ChartKind = z.infer<typeof ChartKindSchema>;
 
 export type CatalogFilter = "all" | "first-party" | "upstream";
+
+export type ChartSortKey = "name" | "releases" | "size" | "published";
+export type ChartSortDirection = "asc" | "desc";
+export type ChartSort = {
+  readonly key: ChartSortKey;
+  readonly direction: ChartSortDirection;
+};
+
+export const DEFAULT_CHART_SORT: ChartSort = {
+  key: "name",
+  direction: "asc",
+};
+
+export const CHARTS_REPO_URL = APP_HOSTS.charts;
 
 export const FixtureModeSchema = z.enum(["demo", "empty"]);
 export type FixtureMode = z.infer<typeof FixtureModeSchema>;
@@ -177,6 +196,8 @@ export const validateCatalogSearch = zodSearch({
   fixture: FixtureModeSchema,
   /** `?expand=a,b`: the charts whose release rows start open. */
   expand: searchText,
+  /** `?chart=<name>`: open the detail sheet for this chart. */
+  chart: searchText,
 });
 export type CatalogSearch = ReturnType<typeof validateCatalogSearch>;
 
@@ -191,21 +212,193 @@ export function expandedNamesOf(expand = ""): Set<string> {
 }
 
 /**
- * The search the URL keeps while the page is open: the filter and trimmed
- * query, minus their defaults, and the fixture. `expand` only seeds the first
- * render, so it is not written back.
+ * The search the URL keeps while the page is open: the filter, trimmed
+ * query, optional selected chart, minus their defaults, and the fixture.
+ * `expand` only seeds the first render, so it is not written back.
  */
 export function catalogSearchFor(input: {
   readonly query: string;
   readonly filter: CatalogFilter;
   readonly fixture: FixtureMode | null;
+  readonly chart?: string | null;
 }): CatalogSearch {
   const query = input.query.trim();
+  const chart = input.chart?.trim() ?? "";
   return {
     ...(input.fixture === null ? {} : { fixture: input.fixture }),
     ...(input.filter === "all" ? {} : { kind: input.filter }),
     ...(query === "" ? {} : { q: query }),
+    ...(chart === "" ? {} : { chart }),
   };
+}
+
+export function nextChartSort(
+  current: ChartSort,
+  key: ChartSortKey,
+): ChartSort {
+  if (current.key === key) {
+    return {
+      key,
+      direction: current.direction === "asc" ? "desc" : "asc",
+    };
+  }
+  return {
+    key,
+    direction: key === "name" ? "asc" : "desc",
+  };
+}
+
+export function sortCharts(
+  charts: readonly ChartSummaryItem[],
+  sort: ChartSort,
+): ChartSummaryItem[] {
+  const factor = sort.direction === "asc" ? 1 : -1;
+  return charts.toSorted((a, b) => {
+    let cmp = 0;
+    switch (sort.key) {
+      case "name":
+        cmp = a.name.localeCompare(b.name, undefined, { numeric: true });
+        break;
+      case "releases":
+        cmp = a.releaseCount - b.releaseCount;
+        break;
+      case "size":
+        cmp = a.totalBytes - b.totalBytes;
+        break;
+      case "published":
+        cmp = Date.parse(a.latestCreated) - Date.parse(b.latestCreated);
+        if (Number.isNaN(cmp)) {
+          cmp = a.latestCreated.localeCompare(b.latestCreated);
+        }
+        break;
+    }
+    if (cmp !== 0) {
+      return cmp * factor;
+    }
+    return a.name.localeCompare(b.name, undefined, { numeric: true });
+  });
+}
+
+export function chartsDocumentTitle(
+  filter: CatalogFilter,
+  selectedChartName?: string | null,
+): string {
+  if (
+    selectedChartName !== undefined &&
+    selectedChartName !== null &&
+    selectedChartName !== ""
+  ) {
+    return `${selectedChartName} · Charts`;
+  }
+  switch (filter) {
+    case "first-party":
+      return "First-party · Charts";
+    case "upstream":
+      return "Upstream mirrors · Charts";
+    case "all":
+      return "Catalog · Charts";
+  }
+}
+
+const SAFE_SHELL_TOKEN_RE = /^[\w.:/@+-]+$/u;
+
+function shellQuote(value: string): string {
+  if (SAFE_SHELL_TOKEN_RE.test(value)) {
+    return value;
+  }
+  return `'${value.replaceAll("'", String.raw`'\''`)}'`;
+}
+
+export function buildHelmRepoAddCommand(
+  repoUrl: string = CHARTS_REPO_URL,
+): string {
+  return `helm repo add homelab ${shellQuote(repoUrl)} && helm repo update`;
+}
+
+export function buildHelmPullCommand(
+  name: string,
+  version: string,
+  repoUrl: string = CHARTS_REPO_URL,
+): string {
+  return `helm pull ${shellQuote(name)} --repo ${shellQuote(repoUrl)} --version ${shellQuote(version)}`;
+}
+
+export function buildHelmShowValuesCommand(
+  name: string,
+  version: string,
+  repoUrl: string = CHARTS_REPO_URL,
+): string {
+  return `helm show values ${shellQuote(name)} --repo ${shellQuote(repoUrl)} --version ${shellQuote(version)}`;
+}
+
+export function buildChartMetadataCurlCommand(
+  name: string,
+  version: string,
+  repoUrl: string = CHARTS_REPO_URL,
+): string {
+  const base = repoUrl.replace(/\/+$/u, "");
+  return `curl -fsSL ${shellQuote(`${base}/api/charts/${encodeURIComponent(name)}/${encodeURIComponent(version)}`)}`;
+}
+
+export function buildChartCliCommands(
+  name: string,
+  version: string,
+  repoUrl: string = CHARTS_REPO_URL,
+): readonly { readonly label: string; readonly command: string }[] {
+  return [
+    {
+      label: "Pull archive",
+      command: buildHelmPullCommand(name, version, repoUrl),
+    },
+    {
+      label: "Show values",
+      command: buildHelmShowValuesCommand(name, version, repoUrl),
+    },
+    {
+      label: "Fetch metadata",
+      command: buildChartMetadataCurlCommand(name, version, repoUrl),
+    },
+    { label: "Add repository", command: buildHelmRepoAddCommand(repoUrl) },
+  ];
+}
+
+export function buildCatalogFigures(
+  summary: CatalogSummary | null,
+  counts: CatalogCounts,
+): readonly Figure[] {
+  if (summary === null) {
+    return [
+      { label: "Charts", value: "—" },
+      { label: "Releases", value: "—" },
+      { label: "Latest build", value: "—" },
+      { label: "Storage", value: "—" },
+    ];
+  }
+  const latestBuild = latestBuildSummary(summary.charts);
+  const quota = quotaMeterState(summary.totalBytes, summary.quotaBytes);
+  return [
+    {
+      label: "Charts",
+      value: summary.chartCount,
+      hint: `${String(counts["first-party"])} first-party · ${String(counts.upstream)} upstream`,
+    },
+    {
+      label: "Releases",
+      value: summary.releaseCount,
+      hint: "immutable archives",
+    },
+    {
+      label: "Latest build",
+      value: latestBuild.version,
+      ...(latestBuild.hint === undefined ? {} : { hint: latestBuild.hint }),
+    },
+    {
+      label: "Storage",
+      value: formatBytes(summary.totalBytes),
+      hint: `of ${formatBytes(summary.quotaBytes)}`,
+      severity: quota.severity,
+    },
+  ];
 }
 
 export function parseCatalogSummary(raw: unknown): CatalogSummary {
