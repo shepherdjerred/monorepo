@@ -595,6 +595,9 @@ describe("scaffoldService — Bun console (--kind console)", () => {
     expect(dockerfile).toContain(
       "CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate",
     );
+    expect(dockerfile.split("FROM base AS runtime")[1]).toContain(
+      "COPY --parents tsconfig.base.json ",
+    );
     expect(dockerfile).toContain("packages/console-ui");
 
     // Console stack rules check + turbo //#knip dependency.

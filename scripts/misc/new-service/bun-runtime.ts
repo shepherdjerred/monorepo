@@ -93,7 +93,7 @@ export function loadBootstrap(
 }
 
 export function createBehaviorConfig() {
-  return defineConfig({
+  return defineConfig({ sources: {},
     definition: {
       telemetryEnabled: {
         schema: z.boolean(),
@@ -402,7 +402,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/${name} /app/packages/${name}
-COPY --parents ${runtimeDirs.join(" ")} ./
+COPY --parents ${hasPrisma ? "tsconfig.base.json " : ""}${runtimeDirs.join(" ")} ./
 ${runtimePrisma}WORKDIR /app/packages/${name}
 # The Errors release; declared after the build steps so it never busts caches.
 ARG VERSION=dev

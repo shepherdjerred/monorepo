@@ -542,6 +542,42 @@ Every subcommand accepts `--url` and `--json`. `retry` re-queues a `failed` or
 `retrying` message; `cancel` transitions a `queued` or `retrying` message to
 `failed` with an operator cancellation note.
 
+## Support
+
+`toolkit support` searches Support cases and submits changes for agent workflows.
+The server returns the products, actions and case fields granted to the caller.
+`--json` prints one JSON value per command.
+
+```bash
+toolkit support whoami --json
+toolkit support list --product scout --state needs-reply --json
+toolkit support view SUP-429 --json
+toolkit support claim SUP-429 --expected-revision 7 --request-id claim-429 --json
+toolkit support triage SUP-429 --priority high --expected-revision 8 --request-id triage-429 --json
+toolkit support note SUP-429 --body-file note.md --expected-revision 9 --request-id note-429 --json
+toolkit support draft SUP-429 --body-file reply.md --topic "Split ranked and ARAM notifications" \
+  --evidence-file sources.json --expected-revision 10 --request-id draft-429 --json
+toolkit support suggest-link SUP-429 AI-2461 --expected-revision 11 --request-id link-429 --json
+toolkit support watch SUP-429 --once --json
+```
+
+Set the base URL through `--url` or `SUPPORT_URL`. The default is
+`https://support.tailnet-1a49.ts.net`. Supply the scoped
+`SUPPORT_AGENT_TOKEN` through the calling process's environment.
+Case changes use the native harness session for attribution. Runners with a
+stable identity may set `AGENT_KEY` and `AGENT_KIND=runner`.
+
+Use the latest case revision for a new change. After a timed-out mutation,
+resend the same payload with the same request ID to retrieve its result.
+If a revision conflicts, read the case and reconcile the change before
+submitting with a new request ID. For list and watch, use the returned
+`nextCursor` as `--cursor` to resume. `watch --once` reads a bounded page.
+
+Draft evidence is an optional JSON array of entries with `path`, `revision`
+and optional `summary`. Use deployed code evidence and generic topics when
+case text is restricted. The operator reviews draft text and Tracker link
+proposals in Support before any customer reply or engineering link is applied.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,

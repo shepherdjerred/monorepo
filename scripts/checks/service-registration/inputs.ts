@@ -127,9 +127,11 @@ export function parseBakeTargets(
 export function parseSmokeCommands(source: string): Set<string> {
   const table = /^const commands:.+?^\};/msu.exec(source)?.[0] ?? "";
   return new Set(
-    [...table.matchAll(/^ {2}"?([a-z0-9-]+)"?: \{$/gmu)].flatMap((m) =>
-      m[1] === undefined ? [] : [m[1]],
-    ),
+    [
+      ...table.matchAll(
+        /^ {2}"?([a-z0-9-]+)"?: (?:\{$|healthOnlySmoke\("\1", [\d_]+\),$)/gmu,
+      ),
+    ].flatMap((match) => (match[1] === undefined ? [] : [match[1]])),
   );
 }
 

@@ -308,6 +308,8 @@ describe("parseSmokeCommands", () => {
       "  },",
       '  "alert-dashboard": {',
       "  },",
+      '  mailbox: healthOnlySmoke("mailbox", 17_496),',
+      '  "wrong-app": healthOnlySmoke("mailbox", 17_496),',
       "};",
       "const after = {",
       "  alsoIgnored: {",
@@ -317,6 +319,7 @@ describe("parseSmokeCommands", () => {
     expect([...parseSmokeCommands(source)]).toEqual([
       "delivery",
       "alert-dashboard",
+      "mailbox",
     ]);
   });
 });

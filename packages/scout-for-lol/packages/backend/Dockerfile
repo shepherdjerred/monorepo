@@ -47,10 +47,13 @@ FROM deps AS build
 COPY --parents \
   tsconfig.base.json \
   packages/scout-for-lol/tsconfig.base.json \
+  packages/console-server \
   packages/llm-models \
   packages/scout-for-lol/packages/domain \
   packages/scout-for-lol/packages/data \
   packages/scout-for-lol/packages/backend \
+  packages/support/package.json \
+  packages/support/src/shared/contract.ts \
   ./
 # @shepherdjerred/llm-models' package `main`/`types` resolve to a gitignored
 # `dist/`, so any consumer (scout's data package imports it) crashes at
@@ -164,6 +167,7 @@ COPY --parents \
   packages/scout-for-lol/packages/temporal \
   packages/analytics-client \
   packages/config \
+  packages/console-server \
   packages/bugsink-config \
   packages/text \
   packages/feature-flags \
@@ -173,6 +177,8 @@ COPY --parents \
   packages/s3-signed-request \
   packages/llm-policy \
   packages/llm-runtime \
+  packages/support/package.json \
+  packages/support/src/shared/contract.ts \
   packages/temporal-observability \
   packages/voice-assistant \
   ./

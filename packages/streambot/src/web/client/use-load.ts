@@ -7,9 +7,13 @@ import { apiRequest, type ApiFailure } from "./api.ts";
  * One GET whose result a section renders. `url === null` skips the request (the section is off or
  * its server is not known yet). A new URL aborts the previous request.
  */
-export function useLoad<T>(url: string | null, schema: z.ZodType<T>) {
+export function useLoad<T>(
+  url: string | null,
+  schema: z.ZodType<T>,
+  owner?: string,
+) {
   const query = useQuery({
-    queryKey: ["streambot", url],
+    queryKey: ["streambot", url, owner],
     enabled: url !== null,
     gcTime: 0,
     retry: false,

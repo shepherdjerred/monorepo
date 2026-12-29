@@ -1,5 +1,4 @@
 import { Hono, type Context } from "hono";
-import { verify } from "@octokit/webhooks-methods";
 import type { Client } from "@temporalio/client";
 import {
   handleClosedPr,
@@ -7,10 +6,15 @@ import {
   type CancelStartFn,
 } from "./pr-closed.ts";
 import { jsonLog } from "./webhook-log.ts";
+import {
+  createSupportEventSink,
+  type SupportEventSink,
+  handleSupportEvent,
+} from "./github/support-forward.ts";
+import { verifyWebhookSignature } from "./github/signature.ts";
 import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import {
   prWebhookReceivedTotal,
-  prWebhookSignatureFailuresTotal,
   prWebhookSkippedTotal,
 } from "#observability/metrics.ts";
 import {
@@ -53,44 +57,6 @@ const noopConflictMain: ConflictCheckMainStartFn = () => Promise.resolve();
 const noopConflictPr: ConflictCheckPrStartFn = () => Promise.resolve();
 const noopCodeReviewStart: CodeReviewPrStartFn = () => Promise.resolve();
 const noopCodeReviewStop: CodeReviewPrStopFn = () => Promise.resolve();
-
-/**
- * Verify the `X-Hub-Signature-256` HMAC. Returns a `Response` to return on
- * failure, or `null` when the signature is valid. Extracted from the handler
- * to keep its cyclomatic complexity within bounds.
- */
-export async function verifyWebhookSignature(
-  secret: string,
-  payload: string,
-  signature: string,
-  deliveryId: string,
-): Promise<Response | null> {
-  if (signature.length === 0) {
-    prWebhookSignatureFailuresTotal.inc();
-    jsonLog("warning", "Missing X-Hub-Signature-256", { deliveryId });
-    return new Response("missing signature\n", { status: 401 });
-  }
-
-  let signatureOk: boolean;
-  try {
-    signatureOk = await verify(secret, payload, signature);
-  } catch (error: unknown) {
-    prWebhookSignatureFailuresTotal.inc();
-    jsonLog("warning", "Signature verify threw", {
-      deliveryId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return new Response("bad signature\n", { status: 401 });
-  }
-
-  if (!signatureOk) {
-    prWebhookSignatureFailuresTotal.inc();
-    jsonLog("warning", "Bad X-Hub-Signature-256", { deliveryId });
-    return new Response("bad signature\n", { status: 401 });
-  }
-
-  return null;
-}
 
 type PushHandlerArgs = {
   c: Context;
@@ -277,6 +243,7 @@ export type WebhookHooks = {
   startConflictCheckPr?: ConflictCheckPrStartFn;
   startCodeReviewPr?: CodeReviewPrStartFn;
   stopCodeReviewPr?: CodeReviewPrStopFn;
+  forwardSupportEvent?: SupportEventSink;
 };
 
 /**
@@ -322,6 +289,17 @@ export function buildWebhookApp(
         signature,
         deliveryId,
         startConflictCheckMain,
+      });
+    }
+
+    if (event === "issues" || event === "issue_comment") {
+      return handleSupportEvent({
+        event,
+        secret,
+        payload,
+        signature,
+        deliveryId,
+        forward: hooks.forwardSupportEvent,
       });
     }
 
@@ -406,8 +384,12 @@ export function startGithubWebhook(client: Client): WebhookHandle {
     Bun.env["GITHUB_WEBHOOK_PORT"] ?? String(DEFAULT_PORT),
     10,
   );
+  const supportToken = Bun.env["SUPPORT_GITHUB_INGEST_TOKEN"];
 
   const app = buildWebhookApp(secret, {
+    ...(supportToken === undefined
+      ? {}
+      : { forwardSupportEvent: createSupportEventSink(supportToken) }),
     startCancel: (input) => startCancelCiPipelines(client, input),
     startConflictCheckMain: (args) =>
       startCheckPrMergeConflictsForMain(client, args),

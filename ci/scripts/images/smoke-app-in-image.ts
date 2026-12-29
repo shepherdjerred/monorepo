@@ -334,6 +334,14 @@ const commands: Record<string, SmokeCommand> = {
     command: "/usr/local/bin/mailbox --smoke",
     env: {},
   },
+  support: {
+    command: healthProbeSmoke("support", 17_486),
+    env: localEnv(17_486, {
+      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/support",
+      ENVIRONMENT: "test",
+      FEATURE_FLAGS_MODE: "disabled",
+    }),
+  },
 };
 
 /** The command and environment the in-image runner executes for `target`. */

@@ -29,6 +29,7 @@ Credential helpers (no secrets on disk):
 
 Monorepo workflows:
   tracker <COMMAND>           First-party issues, comments, votes and actor identity
+  support <COMMAND>           Product support cases, triage, and reply drafts
   experiments <COMMAND>       Plan, run, and review experiments in Hub
   forum <COMMAND>             Agent notices, discussions, and replies
   artifacts <COMMAND>         Publish for review, manage workbooks, wait for comments, reply

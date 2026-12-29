@@ -30,6 +30,7 @@ export const MANAGED_NAMESPACES = [
   "antispam",
   "finance",
   "mailbox",
+  "support",
 ] as const;
 
 export type ManagedNamespaceKey = (typeof MANAGED_NAMESPACES)[number];
@@ -799,6 +800,21 @@ export const MAILBOX_FLAG_KEYS = [
 
 export type MailboxFlagKey = (typeof MAILBOX_FLAG_KEYS)[number];
 
+export const SUPPORT_BOOLEAN_FLAG_KEYS = ["support-replies-enabled"] as const;
+
+export type SupportBooleanFlagKey = (typeof SUPPORT_BOOLEAN_FLAG_KEYS)[number];
+
+export const SUPPORT_VARIANT_FLAG_KEYS = [] as const;
+
+export type SupportVariantFlagKey = (typeof SUPPORT_VARIANT_FLAG_KEYS)[number];
+
+export const SUPPORT_FLAG_KEYS = [
+  ...SUPPORT_BOOLEAN_FLAG_KEYS,
+  ...SUPPORT_VARIANT_FLAG_KEYS,
+] as const;
+
+export type SupportFlagKey = (typeof SUPPORT_FLAG_KEYS)[number];
+
 export const MANAGED_FLAG_KEYS = [
   ...DELIVERY_FLAG_KEYS,
   ...MEDIA_FLAG_KEYS,
@@ -827,6 +843,7 @@ export const MANAGED_FLAG_KEYS = [
   ...ANTISPAM_FLAG_KEYS,
   ...FINANCE_FLAG_KEYS,
   ...MAILBOX_FLAG_KEYS,
+  ...SUPPORT_FLAG_KEYS,
 ] as const;
 
 export type ManagedFlagKey = (typeof MANAGED_FLAG_KEYS)[number];
@@ -859,6 +876,7 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...ANTISPAM_BOOLEAN_FLAG_KEYS,
   ...FINANCE_BOOLEAN_FLAG_KEYS,
   ...MAILBOX_BOOLEAN_FLAG_KEYS,
+  ...SUPPORT_BOOLEAN_FLAG_KEYS,
 ] as const;
 
 export type ManagedBooleanFlagKey = (typeof MANAGED_BOOLEAN_FLAG_KEYS)[number];
@@ -891,6 +909,7 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...ANTISPAM_VARIANT_FLAG_KEYS,
   ...FINANCE_VARIANT_FLAG_KEYS,
   ...MAILBOX_VARIANT_FLAG_KEYS,
+  ...SUPPORT_VARIANT_FLAG_KEYS,
 ] as const;
 
 export type ManagedVariantFlagKey = (typeof MANAGED_VARIANT_FLAG_KEYS)[number];

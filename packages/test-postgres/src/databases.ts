@@ -16,6 +16,7 @@ import {
   psqlMaintenanceCommands,
   psqlMaintenanceCommandsAsync,
   sweepStaleTestDatabasesOnce,
+  TEST_DATABASE_PREFIXES,
   templateCloneSharedLockSql,
   templateCloneSharedUnlockSql,
   type TestDatabasePrefix,
@@ -26,8 +27,10 @@ import {
   resolveMaintenanceAndUserUrl,
 } from "./templates.ts";
 
-const OWNED_EPHEMERAL_DB_PATTERN =
-  /^(?:scout|delivery|llm_gateway|media|tracker)_(?:test|mig)_[a-z0-9_]+$/u;
+const OWNED_EPHEMERAL_DB_PATTERN = new RegExp(
+  `^(?:${TEST_DATABASE_PREFIXES.join("|")})_(?:test|mig)_[a-z0-9_]+$`,
+  "u",
+);
 
 function randomDatabaseSuffix(): string {
   return crypto.randomUUID().replaceAll("-", "");

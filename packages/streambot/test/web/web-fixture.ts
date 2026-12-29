@@ -25,7 +25,8 @@ import { createFixtureSlot } from "./web-fixture-slot.ts";
 import { WebCatalog } from "@shepherdjerred/streambot/web/server/catalog.ts";
 import { WebPlayback } from "@shepherdjerred/streambot/web/server/playback.ts";
 import { createWebHandler } from "@shepherdjerred/streambot/web/server/api.ts";
-import { roomReader } from "./web-fixture-login.ts";
+import type { WebSupport } from "@shepherdjerred/streambot/web/server/support.ts";
+import { discordFixtureFetch, roomReader } from "./web-fixture-login.ts";
 import type { BugsinkReporting } from "@shepherdjerred/streambot/observability/bugsink.ts";
 import { WebSessionStore } from "@shepherdjerred/streambot/web/server/session-store.ts";
 import type { MediaFeatureGate } from "@shepherdjerred/streambot/config/media-features.ts";
@@ -111,10 +112,8 @@ function resolved(source: Source): ResolvedSource {
 }
 
 /** Bugsink is off unless a test opts in with fake reporting. */
-function fixtureBugsink(options: {
-  bugsink?: BugsinkReporting;
-}): BugsinkReporting | null {
-  return options.bugsink ?? null;
+function fixtureBugsink(reporter: BugsinkReporting | undefined) {
+  return reporter ?? null;
 }
 
 /** Real actor, command service, catalog and auth; only Discord/media I/O is simulated. */
@@ -150,6 +149,7 @@ export function webFixture(
     schedules?: LolPlaybackSchedules;
     lol?: boolean;
     username?: string;
+    support?: WebSupport;
     bugsink?: BugsinkReporting;
   } = {},
 ) {
@@ -352,27 +352,14 @@ export function webFixture(
       clientSecret: "fixture-only",
       port: 8080,
     },
-    bugsink: fixtureBugsink(options),
+    bugsink: fixtureBugsink(options.bugsink),
     store,
     playback,
     assetsDir,
+    support: options.support,
     applicationId: () => "123456789",
     plexPostersEnabled: () => Promise.resolve(plexEnabled),
-    fetch: Object.assign(
-      (_url: string | URL | Request) => {
-        const url = _url instanceof Request ? _url.url : _url.toString();
-        if (url.endsWith("/oauth2/token"))
-          return Promise.resolve(
-            Response.json({ access_token: "fixture-only" }),
-          );
-        return url.endsWith("/users/@me/guilds")
-          ? Promise.resolve(
-              Response.json(guilds.map((guild) => ({ id: guild.id }))),
-            )
-          : Promise.resolve(Response.json({ id: USER, username }));
-      },
-      { preconnect: fetch.preconnect },
-    ),
+    fetch: discordFixtureFetch(guilds, { id: USER, username }),
   });
   const created = store.create({
     userId: USER,

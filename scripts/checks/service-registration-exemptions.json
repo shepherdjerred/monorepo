@@ -6,14 +6,13 @@
     "windows-cross-compiler": "public toolchain image, built by the CI-image pipeline",
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
-  "pendingPrivateImages": {
-    "support": "Pre-provision the private Docker Hub repository before adding the Support service image target"
-  },
+  "pendingPrivateImages": {},
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
     "charts": "self-bootstrap: charts/prod deploys charts-bootstrap from Docker Hub OCI so recovering charts never depends on charts",
     "antispam": "prepared service: ANTISPAM_ACTIVE is false, so no Application renders and no recipe exists until activation",
-    "mailbox": "prepared service: MAILBOX_ACTIVE is false, so no Application renders and no recipe exists until activation"
+    "mailbox": "prepared service: MAILBOX_ACTIVE is false, so no Application renders and no recipe exists until activation",
+    "support": "prepared service: SUPPORT_ACTIVE is false, so no Application renders and no recipe exists until activation"
   },
   "policyOnlyDelegations": {
     "storm-forum-beta": "inactive chart: policy declares storm-forum/beta ahead of the catalog environment and delegation"

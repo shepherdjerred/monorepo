@@ -219,6 +219,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     flagCatalog: "streambot",
   },
   {
+    workspace: "packages/support",
+    workloadClass: "console",
+    cdk8sSource: "resources/support",
+    flagCatalog: "support",
+  },
+  {
     workspace: "packages/tasknotes-server",
     workloadClass: "hosted-web",
     cdk8sSource: "resources/tasknotes",

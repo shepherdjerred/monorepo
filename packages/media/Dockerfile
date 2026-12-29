@@ -41,6 +41,7 @@ COPY --parents \
   packages/oxlint-config \
   packages/loaded \
   packages/console-server/src \
+  packages/support/src/shared \
   packages/bugsink-config \
   packages/mail/src/sender \
   packages/mail/src/shared \

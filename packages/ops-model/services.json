@@ -1165,6 +1165,23 @@
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": []
+    },
+    {
+      "id": "support",
+      "title": "Support",
+      "kind": "product",
+      "package": "support",
+      "aliases": [],
+      "namespaces": ["support"],
+      "argoApps": [],
+      "charts": ["support"],
+      "rootReleaseExclusions": { "support": "inactive" },
+      "images": ["support"],
+      "bootstrapImages": [],
+      "bugsinkProjects": ["support"],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": []
     }
   ]
 }

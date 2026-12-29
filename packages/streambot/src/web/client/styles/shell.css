@@ -102,6 +102,7 @@
 .nav {
   grid-area: nav;
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
   font-size: var(--text-sm);
 }

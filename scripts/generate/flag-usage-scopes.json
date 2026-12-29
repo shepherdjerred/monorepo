@@ -29,6 +29,7 @@
     "packages/storm-stats"
   ],
   "streambot": ["packages/streambot"],
+  "support": ["packages/support"],
   "tasknotes": ["packages/tasknotes-server"],
   "temporal": ["packages/temporal"],
   "test-engine": ["packages/test-engine"],

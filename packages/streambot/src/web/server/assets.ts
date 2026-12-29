@@ -8,6 +8,7 @@ const CLIENT_ROUTES = [
   "/playlists",
   "/live",
   "/history",
+  "/support",
   "/album",
   "/artist",
   // Discord's player cards and tips link here (`src/discord/web-link.ts`); the remote opens Home.

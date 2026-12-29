@@ -9,6 +9,7 @@ import { Home } from "./pages/home.tsx";
 import { HistoryPage } from "./history/history-page.tsx";
 import { LibraryPage } from "./library/library-page.tsx";
 import { LivePage } from "./live/live-page.tsx";
+import { SupportPage } from "./pages/support.tsx";
 import { BrowsePage } from "./music/browse-page.tsx";
 import { PlaylistPage } from "./playlists/playlist-page.tsx";
 import { PlaylistsPage } from "./playlists/playlists-page.tsx";
@@ -27,6 +28,7 @@ const TITLES: Readonly<Record<string, string>> = {
   "/playlists": "Playlists",
   "/live": "Live games",
   "/history": "History",
+  "/support": "Support",
   // Detail routes name their kind; the item's own title stays out of the tab title.
   "/playlists/": "Playlist",
   "/album/": "Album",
@@ -103,6 +105,9 @@ function Remote(props: { me: Me }) {
             <Route path="/playlists/:id" element={<PlaylistPage />} />
             <Route path="/live" element={<LivePage />} />
             <Route path="/history" element={<HistoryPage />} />
+            {props.me.supportAvailable === true && (
+              <Route path="/support" element={<SupportPage />} />
+            )}
             <Route path="/album/:id" element={<BrowsePage kind="album" />} />
             <Route path="/artist/:id" element={<BrowsePage kind="artist" />} />
             <Route path="*" element={<Navigate replace to="/" />} />

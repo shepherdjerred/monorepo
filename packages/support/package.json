@@ -1,0 +1,68 @@
+{
+  "name": "@shepherdjerred/support",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./contract": "./src/shared/contract.ts",
+    "./router": "./src/router.ts"
+  },
+  "imports": {
+    "#prisma/*": "./generated/prisma/*"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "vite build",
+    "dev": "bun --watch src/index.ts",
+    "dev:client": "vite",
+    "migrate:deploy": "prisma migrate deploy",
+    "start": "bun src/index.ts",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "@sentry/bun": "^11.18.0",
+    "@shepherdjerred/agent-identity": "workspace:*",
+    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
+    "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/flags": "workspace:*",
+    "@trpc/server": "catalog:",
+    "hono": "catalog:",
+    "prisma": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/console-client": "workspace:*",
+    "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@trpc/client": "catalog:",
+    "@types/bun": "1.5.0",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-istanbul": "catalog:",
+    "lucide-react": "catalog:",
+    "playwright": "1.65.2",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -372,6 +372,10 @@
       "lines": 83.6,
       "functions": 85.1
     },
+    "@shepherdjerred/support": {
+      "lines": 30.4,
+      "functions": 15.4
+    },
     "@shepherdjerred/tasknotes-web": {
       "lines": 64.6,
       "functions": 56.3

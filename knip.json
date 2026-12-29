@@ -751,6 +751,10 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },
+    "packages/support": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/feature-flags": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

@@ -135,9 +135,26 @@
       "key": "mailbox",
       "name": "Mailbox",
       "description": "Mailbox feature flags."
+    },
+    {
+      "key": "support",
+      "name": "Support",
+      "description": "Support feature flags."
     }
   ],
   "flags": [
+    {
+      "key": "support-replies-enabled",
+      "owner": "support",
+      "namespace": "support",
+      "source": "code",
+      "purpose": "Allow operators to approve replies and product adapters to claim approved delivery work.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
     {
       "key": "woodpecker-delivery-publication-enabled",
       "owner": "woodpecker",

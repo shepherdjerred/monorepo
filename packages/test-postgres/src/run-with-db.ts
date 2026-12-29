@@ -1,14 +1,9 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { createEmptyTestDatabase } from "./index.ts";
+import { TEST_DATABASE_PREFIXES } from "./sweep.ts";
 
-const PrefixSchema = z.enum([
-  "delivery",
-  "llm_gateway",
-  "media",
-  "scout",
-  "tracker",
-]);
+const PrefixSchema = z.enum(TEST_DATABASE_PREFIXES);
 
 function parseCliArgs(argv: readonly string[]): {
   readonly prefix: z.infer<typeof PrefixSchema>;
@@ -35,7 +30,7 @@ function parseCliArgs(argv: readonly string[]): {
     command.length === 0
   ) {
     throw new Error(
-      "Usage: bun run-with-db.ts --prefix <delivery|llm_gateway|media|scout|tracker> --env <ENV_VAR> -- <command...>",
+      `Usage: bun run-with-db.ts --prefix <${TEST_DATABASE_PREFIXES.join("|")}> --env <ENV_VAR> -- <command...>`,
     );
   }
   return { prefix: parsedPrefix.data, envVar: values.env, command };

@@ -1,0 +1,264 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
+import { createTRPCClient } from "@trpc/client";
+import { observable } from "@trpc/server/observable";
+import { createRoot } from "react-dom/client";
+import { page } from "vitest/browser";
+import { afterEach, expect, test } from "vitest";
+import "@shepherdjerred/console-ui/styles/index.css";
+import "./inbox.css";
+import {
+  THEMES,
+  VIEWPORTS,
+  expectNoAxeViolations,
+  expectNoHorizontalOverflow,
+  setTheme,
+  setViewport,
+} from "@shepherdjerred/console-ui/testing/browser.ts";
+import { createConsoleQueryClient } from "@shepherdjerred/console-client";
+import type { AppRouter } from "@shepherdjerred/support/router";
+import {
+  ApproveSchema,
+  CreateSchema,
+  type CaseDetail,
+} from "@shepherdjerred/support/contract";
+import { createAppRouter } from "./routes.tsx";
+import { TRPCProvider } from "./trpc.ts";
+
+const publicCase: CaseDetail = {
+  id: "SUP-23",
+  revision: 7,
+  product: "scout",
+  environment: "prod",
+  channel: "github-issue",
+  title: "Ranked and ARAM filters",
+  requester: "Demo requester",
+  state: "needs-reply",
+  priority: "normal",
+  kind: "question",
+  owner: "agent/demo",
+  trackerId: "AI-301",
+  suggestedTrackerId: null,
+  dueAt: null,
+  hasDraft: true,
+  deliveryProblem: false,
+  updatedAt: "2026-12-28T12:00:00.000Z",
+  destination: { label: "Public GitHub issue #752", public: true },
+  draft: {
+    body: "Open Subscriptions and edit the filters.",
+    author: "agent/demo",
+    topic: "Split ranked and ARAM",
+    evidence: [
+      { path: "guide.md", revision: "demo", summary: "Operator evidence." },
+    ],
+    stale: false,
+  },
+  messages: [
+    {
+      id: "msg-1",
+      kind: "inbound",
+      body: "Can I route ranked games and ARAM to different channels?",
+      author: "Demo requester",
+      createdAt: "2026-12-28T11:30:00.000Z",
+      delivery: null,
+    },
+    {
+      id: "msg-2",
+      kind: "note",
+      body: "Private operator-only note.",
+      author: "Demo operator",
+      createdAt: "2026-12-28T12:00:00.000Z",
+      delivery: null,
+    },
+  ],
+  context: { category: "Notifications" },
+};
+
+let cleanup: (() => void) | undefined;
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+});
+
+async function mount(route = "/?case=SUP-23") {
+  let record = publicCase;
+  const approvals: unknown[] = [];
+  const created: unknown[] = [];
+  const client = createTRPCClient<AppRouter>({
+    links: [
+      () =>
+        ({ op }) =>
+          observable((observer) => {
+            const data = (() => {
+              switch (op.path) {
+                case "whoami":
+                  return { id: "test-operator", role: "operator" };
+                case "counts":
+                  return {
+                    needsReply: 1,
+                    draftsToReview: 1,
+                    overdue: 0,
+                    deliveryProblems: 0,
+                    updatedAt: record.updatedAt,
+                  };
+                case "list":
+                  return { items: [record], nextCursor: null };
+                case "get":
+                  return record;
+                case "create": {
+                  const input = CreateSchema.parse(op.input);
+                  created.push(input);
+                  record = {
+                    ...record,
+                    id: "SUP-24",
+                    revision: 1,
+                    product: input.product,
+                    title: input.title,
+                    requester: input.requester,
+                    context: input.context,
+                    channel: "manual",
+                    destination: null,
+                    draft: null,
+                    hasDraft: false,
+                  };
+                  return { id: record.id, revision: record.revision };
+                }
+                case "approve": {
+                  const input = ApproveSchema.parse(op.input);
+                  approvals.push(input);
+                  record = {
+                    ...record,
+                    revision: record.revision + 1,
+                    hasDraft: false,
+                    draft: null,
+                    state: "waiting-on-customer",
+                  };
+                  return { id: record.id, revision: record.revision };
+                }
+                default:
+                  throw new Error(`Unexpected procedure ${op.path}`);
+              }
+            })();
+            observer.next({ result: { data } });
+            observer.complete();
+          }),
+    ],
+  });
+  const cache = createConsoleQueryClient();
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [route] }),
+  );
+  await router.load();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  cleanup = () => {
+    root.unmount();
+    container.remove();
+    cache.clear();
+  };
+  root.render(
+    <QueryClientProvider client={cache}>
+      <TRPCProvider trpcClient={client} queryClient={cache}>
+        <RouterProvider router={router} />
+      </TRPCProvider>
+    </QueryClientProvider>,
+  );
+  return {
+    approvals,
+    created,
+    simulateInbound: async () => {
+      record = { ...record, revision: record.revision + 1 };
+      await cache.invalidateQueries({
+        queryKey: ["support", "test-operator", "detail"],
+      });
+    },
+  };
+}
+
+test.each(THEMES)(
+  "renders a real case layout without axe violations in %s mode",
+  async (theme) => {
+    setTheme(theme);
+    await setViewport(VIEWPORTS.desktop);
+    await mount();
+    await expect
+      .element(page.getByRole("heading", { name: publicCase.title ?? "" }))
+      .toBeVisible();
+    expectNoHorizontalOverflow();
+    await expectNoAxeViolations();
+  },
+);
+
+test("reviews exact public destination and text on mobile, with no private note", async () => {
+  setTheme("light");
+  await setViewport(VIEWPORTS.mobile);
+  const { approvals } = await mount();
+  await page.getByLabelText("Reply text").fill("Select Edit filters.");
+  await page.getByRole("button", { name: "Review public comment" }).click();
+  const review = page.getByRole("dialog", { name: "Review public comment" });
+  await expect
+    .element(review.getByText("Public GitHub issue #752", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(review.getByText("Select Edit filters.", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(review.getByText("Private operator-only note."))
+    .not.toBeInTheDocument();
+  expectNoHorizontalOverflow();
+  await expectNoAxeViolations();
+  await review.getByRole("button", { name: "Approve public comment" }).click();
+  await expect
+    .element(page.getByText("Reply approved and queued for delivery."))
+    .toBeVisible();
+  expect(approvals).toEqual([
+    {
+      id: "SUP-23",
+      requestId: expect.any(String),
+      expectedRevision: 7,
+      body: "Select Edit filters.",
+    },
+  ]);
+});
+
+test("requires a fresh review after the case revision changes", async () => {
+  await setViewport(VIEWPORTS.desktop);
+  const { approvals, simulateInbound } = await mount();
+  await page.getByRole("button", { name: "Review public comment" }).click();
+  await simulateInbound();
+  const review = page.getByRole("dialog", { name: "Review public comment" });
+  await expect
+    .element(review.getByRole("button", { name: "Approve public comment" }))
+    .toBeDisabled();
+  expect(approvals).toEqual([]);
+});
+
+test("the Media wizard saves title and episode in the new case", async () => {
+  setTheme("light");
+  await setViewport(VIEWPORTS.mobile);
+  const { created } = await mount("/?view=all&product=media");
+  await page.getByRole("button", { name: "New case" }).click();
+  const wizard = page.getByRole("dialog", { name: "New case" });
+  await wizard.getByLabelText("Requester").fill("Demo member");
+  await wizard.getByLabelText("Media title").fill("Arrival");
+  await wizard.getByLabelText("Season and episode").fill("S1E2");
+  await wizard.getByLabelText("Subject").fill("Media subtitle issue");
+  await wizard.getByLabelText("Report").fill("Captions are delayed.");
+  await wizard.getByRole("button", { name: "Create case" }).click();
+  await expect
+    .element(page.getByRole("heading", { name: "Media subtitle issue" }))
+    .toBeVisible();
+  await expect.element(page.getByText("S1E2", { exact: true })).toBeVisible();
+  expect(created).toEqual([
+    {
+      product: "media",
+      requester: "Demo member",
+      title: "Media subtitle issue",
+      body: "Captions are delayed.",
+      kind: "question",
+      context: { title: "Arrival", episode: "S1E2" },
+      requestId: expect.any(String),
+    },
+  ]);
+});

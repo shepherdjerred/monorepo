@@ -11,6 +11,10 @@ the `hub`, `ops`, and `alerts` tailnet hosts. The wiki's
 [Why Hub is one app built from modules](../docs/wiki/src/content/docs/explanation/homelab/hub.md)
 explains the naming, the module model, and why Delivery stays a separate app.
 
+With the Support count credential configured, Home shows linked Support queue
+counts to verified operators. Hub reads the aggregates on demand. Case
+content stays in Support.
+
 The core module has two halves in one process:
 
 - **Ops overview.** The Temporal `ops-snapshot` workflow posts an

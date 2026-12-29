@@ -1,0 +1,74 @@
+import {
+  BellIcon,
+  BotIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  Clock3Icon,
+  CompassIcon,
+  FilmIcon,
+  GraduationCapIcon,
+  InboxIcon,
+  ListIcon,
+  Music2Icon,
+  PackageIcon,
+  SearchIcon,
+} from "lucide-react";
+import { z } from "zod";
+import {
+  CaseIdSchema,
+  ProductSchema,
+  QueueFilterSchema,
+  StateSchema,
+} from "@shepherdjerred/support/contract";
+
+export const PRODUCT_IDS = ProductSchema.options;
+
+export const PRODUCTS = {
+  scout: { label: "Scout for LoL", icon: CompassIcon },
+  media: { label: "Media", icon: FilmIcon },
+  streambot: { label: "Streambot", icon: Music2Icon },
+  tsmc: { label: "TSMC", icon: PackageIcon },
+  bsk: { label: "Better Skill Capped", icon: GraduationCapIcon },
+} as const;
+
+export const STATES = StateSchema.options;
+
+export const VIEW_IDS = [
+  ...STATES,
+  "all",
+  ...QueueFilterSchema.options,
+] as const;
+export type InboxView = (typeof VIEW_IDS)[number];
+
+export const VIEWS = {
+  "needs-reply": { label: "Needs reply", icon: InboxIcon },
+  investigating: { label: "Investigating", icon: SearchIcon },
+  "waiting-on-customer": { label: "Waiting on customer", icon: Clock3Icon },
+  resolved: { label: "Resolved", icon: CircleCheckIcon },
+  all: { label: "All cases", icon: ListIcon },
+  drafts: { label: "Drafts to review", icon: BotIcon },
+  overdue: { label: "Overdue", icon: BellIcon },
+  "delivery-problems": { label: "Delivery problems", icon: CircleAlertIcon },
+} as const;
+
+export const InboxSearchSchema = z.object({
+  view: z.enum(VIEW_IDS),
+  product: ProductSchema,
+  case: CaseIdSchema,
+  q: z.string().trim().max(120),
+});
+
+export type InboxSearch = {
+  [K in keyof z.infer<typeof InboxSearchSchema>]?:
+    | z.infer<typeof InboxSearchSchema>[K]
+    | undefined;
+};
+
+export function inboxHref(search: InboxSearch): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (value !== undefined && value !== "") params.set(key, value);
+  }
+  const query = params.toString();
+  return query === "" ? "/" : `/?${query}`;
+}

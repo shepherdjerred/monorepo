@@ -715,6 +715,7 @@
         "@shepherdjerred/antispam#generate",
         "@shepherdjerred/finance#generate",
         "@shepherdjerred/mailbox#generate",
+        "@shepherdjerred/support#generate",
         "@shepherdjerred/oxlint-config#build",
         "@shepherdjerred/security#generate",
         "@shepherdjerred/test-engine#generate",
