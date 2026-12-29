@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
+import { parseCiShardPlan } from "./ci-shards.ts";
 import { auditRoutes } from "./routes.ts";
 import {
   AUDIT_SURFACES,
   auditCiBackendArgs,
+  auditCiWorkerArgs,
   parseAuditSelection,
   selectedAuditRoutes,
 } from "./selection.ts";
@@ -63,6 +65,55 @@ describe("parseAuditSelection", () => {
     expect(() => parseAuditSelection(environment)).toThrow(
       "SCOUT_DESIGN_AUDIT",
     );
+  });
+});
+
+function workersFor(env: Record<string, string>) {
+  return auditCiWorkerArgs(
+    parseAuditSelection(env),
+    parseCiShardPlan(env).count,
+    env,
+  );
+}
+
+describe("auditCiWorkerArgs", () => {
+  const publicCheck = {
+    CI: "true",
+    SCOUT_DESIGN_AUDIT_SURFACES: "public",
+    SCOUT_DESIGN_AUDIT_GOLDEN_ONLY: "true",
+    SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop,chromium-mobile",
+    SCOUT_DESIGN_AUDIT_SHARD_COUNT: "1",
+    SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS: "",
+  };
+
+  test("pairs the read-only public goldens in one CI shard", () => {
+    expect(workersFor(publicCheck)).toEqual(["--workers=2"]);
+    const routes = selectedAuditRoutes(
+      auditRoutes(),
+      parseAuditSelection(publicCheck),
+    );
+    expect(routes).toHaveLength(9);
+    expect(routes.every((route) => !route.authenticated)).toBe(true);
+  });
+
+  test("keeps Playwright's configured worker count for the full nightly", () => {
+    expect(workersFor({ CI: "true" })).toEqual([]);
+  });
+
+  test.each([
+    { CI: "false" },
+    { SCOUT_DESIGN_AUDIT_SURFACES: "public,docs" },
+    { SCOUT_DESIGN_AUDIT_SURFACES: "docs" },
+    { SCOUT_DESIGN_AUDIT_SURFACES: "app" },
+    { SCOUT_DESIGN_AUDIT_SHARD_COUNT: "2", SCOUT_DESIGN_AUDIT_SHARDS: "1-1" },
+    { SCOUT_DESIGN_AUDIT_GOLDEN_ONLY: "" },
+    { SCOUT_DESIGN_AUDIT_PROJECTS: "" },
+    { SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop" },
+    { SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-mobile,chromium-mobile" },
+    { SCOUT_DESIGN_AUDIT_PROJECTS: "chromium-desktop,webkit-mobile" },
+    { SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS: "changed" },
+  ])("keeps configured workers with %j", (overrides) => {
+    expect(workersFor({ ...publicCheck, ...overrides })).toEqual([]);
   });
 });
 

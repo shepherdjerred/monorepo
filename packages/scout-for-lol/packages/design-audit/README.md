@@ -81,6 +81,11 @@ Woodpecker runs the audit in the pinned `ci-playwright` image
   desktop and mobile. The public and docs workflows proxy session requests to
   the seeded backend. The app workflows also start the SPA.
 
+The unsharded public-only CI check runs two Playwright workers in its existing
+pod. Its golden routes read anonymous session state and use separate browser
+contexts. Combined public and docs shards, app shards, nightly checks and
+golden updates keep their existing worker counts.
+
 `SCOUT_DESIGN_AUDIT_SURFACES`, `SCOUT_DESIGN_AUDIT_GOLDEN_ONLY`,
 `SCOUT_DESIGN_AUDIT_PROJECTS` and `SCOUT_DESIGN_AUDIT_SHARD_COUNT` narrow
 `test:e2e:ci` that way; `SCOUT_DESIGN_AUDIT_SHARDS=FIRST-LAST` runs only some of
