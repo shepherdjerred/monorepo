@@ -1,8 +1,9 @@
-import { useHubHiddenConsoles } from "@shepherdjerred/console-client";
+import { useHubRailStatus } from "@shepherdjerred/console-client";
 import {
   ButtonLink,
   ConsoleCommandPalette,
   ConsoleShell,
+  ShortcutSheet,
   createCommandPaletteStore,
   createPlatformSearchFetcher,
   SidebarGroup,
@@ -17,7 +18,13 @@ import {
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useMemo, type ReactNode } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   GitCommitHorizontalIcon,
   HistoryIcon,
@@ -31,6 +38,11 @@ import {
 import { useFeedStatus, type ChangeFeed } from "#client/change-feed.ts";
 import { awaitsDecision } from "#client/model/view.ts";
 import { queries } from "#client/queries.ts";
+import {
+  buildDeliveryPaletteSections,
+  deliveryShortcuts,
+  registerDeliveryShortcuts,
+} from "./shortcuts.ts";
 import { deliveryTheme } from "./theme.ts";
 
 type NavDestination = {
@@ -231,8 +243,17 @@ export function DeliveryShell({
   readonly children: ReactNode;
 }) {
   const router = useRouter();
-  useHubHiddenConsoles();
+  const railStatus = useHubRailStatus();
   const waitingCount = useWaitingApprovalsCount();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const grid = useQuery({ ...queries.grid(), enabled: false });
+  const hub = useQuery({ ...queries.hub(), enabled: false });
+  const loadedServices = useMemo(() => {
+    if (grid.data !== undefined)
+      return grid.data.groups.flatMap((group) => group.services);
+    if (hub.data !== undefined) return hub.data.services;
+    return [];
+  }, [grid.data, hub.data]);
   const onNavigate = useCallback(
     (href: string): void => {
       if (href.startsWith("/")) {
@@ -243,22 +264,25 @@ export function DeliveryShell({
     },
     [router],
   );
-  const localSections = useMemo<PaletteSections<undefined>>(
+  const openShortcuts = useCallback((): void => {
+    setShortcutsOpen(true);
+  }, []);
+  const subscribeShortcuts = useCallback(
     () =>
-      NAV_GROUPS.map((group) => ({
-        heading: group.label,
-        items: group.items.map((item) => ({
-          id: `delivery:${item.to}`,
-          label: item.label,
-          detail: item.to,
-          icon: item.icon,
-          href: item.to,
-          run: () => {
-            onNavigate(item.to);
-          },
-        })),
-      })),
-    [onNavigate],
+      registerDeliveryShortcuts(deliveryShortcuts, {
+        navigate: onNavigate,
+        openShortcuts,
+      }),
+    [onNavigate, openShortcuts],
+  );
+  useSyncExternalStore(
+    subscribeShortcuts,
+    () => true,
+    () => true,
+  );
+  const localSections = useMemo<PaletteSections<undefined>>(
+    () => buildDeliveryPaletteSections(NAV_GROUPS, loadedServices, onNavigate),
+    [loadedServices, onNavigate],
   );
   return (
     <>
@@ -269,14 +293,21 @@ export function DeliveryShell({
         theme={deliveryTheme}
         localSections={localSections}
         fetchSearch={hubSearch}
+        onOpenShortcuts={openShortcuts}
         onNavigate={onNavigate}
         label={PALETTE_LABEL}
+      />
+      <ShortcutSheet
+        registry={deliveryShortcuts}
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
       />
       <ConsoleShell
         app={CURRENT_APP}
         currentAppId="delivery"
         apps={SWITCHER_APPS}
         surfaces={PLATFORM_SURFACES}
+        {...(railStatus === undefined ? {} : { railStatus })}
         navLabel="Main"
         theme={deliveryTheme}
         palette={{ store: paletteStore, label: PALETTE_LABEL }}

@@ -2,6 +2,10 @@ import type { SubmitEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Section } from "@shepherdjerred/console-ui";
 import { Notice, errorMessage } from "#client/components/notices.tsx";
+import {
+  CliRecoveryCommand,
+  deliveryCli,
+} from "#client/components/copyable.tsx";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { DecisionActions, ReasonField, useReason } from "./decision.tsx";
 
@@ -13,9 +17,11 @@ export type Decision = { decision: "approve" | "reject"; reason: string };
  * the decision, and the refusal appears in place.
  */
 export function ApprovalForm({
+  deploymentId,
   override = false,
   onDecision,
 }: {
+  readonly deploymentId?: string;
   /** The frozen set revision is not eligible; the decision is recorded as an override (H4). */
   override?: boolean;
   onDecision: (decision: Decision) => Promise<void>;
@@ -80,6 +86,15 @@ export function ApprovalForm({
           </ConfirmButton>
         </DecisionActions>
       </form>
+      {deploymentId !== undefined && (
+        <div className="ui-section-body">
+          <CliRecoveryCommand
+            heading="Or approve via CLI"
+            label="Copy approval command"
+            command={deliveryCli.approve(deploymentId, override)}
+          />
+        </div>
+      )}
     </Section>
   );
 }

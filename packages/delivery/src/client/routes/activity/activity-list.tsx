@@ -7,7 +7,6 @@ import { Link } from "@tanstack/react-router";
 import { Chip, State, Disclosure } from "@shepherdjerred/console-ui";
 import { ClockTime } from "#client/components/moment.tsx";
 import { ShortSha, TargetLink } from "#client/components/links.tsx";
-import { FilterSelect } from "#client/routes/list-page.tsx";
 import {
   Identifier,
   Revision,
@@ -20,10 +19,7 @@ import {
   type CatalogNames,
 } from "#client/components/catalog-name.tsx";
 import { Status } from "#client/components/status.tsx";
-import type {
-  CatalogService,
-  ChoiceOption,
-} from "#client/routes/catalog-filter.ts";
+import type { CatalogService } from "#client/routes/catalog-filter.ts";
 import {
   DecisionActivitySchema,
   PublishedActivitySchema,
@@ -404,57 +400,6 @@ function RepeatedRun({
         </div>
       </td>
     </tr>
-  );
-}
-
-/** What the Show filter accepts besides everything: the URL token and the words its option reads. */
-export const PROBLEM_CHOICES: readonly ChoiceOption<"only">[] = [
-  { value: "only", label: "Problems only" },
-];
-
-/** What the Time range filter accepts besides any time. */
-export const WITHIN_CHOICES: readonly ChoiceOption<"hour" | "day">[] = [
-  { value: "hour", label: "Last hour" },
-  { value: "day", label: "Last 24 hours" },
-];
-
-/**
- * The activity filter's scope: everything or only problems, and how far back.
- * Each select is a search parameter, so the URL carries the choice; the same
- * options name what a wrong value could have been.
- */
-export function ActivityScope({
-  search,
-}: {
-  search: { problems?: string | undefined; within?: string | undefined };
-}) {
-  return (
-    <>
-      <FilterSelect
-        label="Show"
-        name="problems"
-        defaultValue={search.problems ?? ""}
-      >
-        <option value="">Everything</option>
-        {PROBLEM_CHOICES.map((choice) => (
-          <option key={choice.value} value={choice.value}>
-            {choice.label}
-          </option>
-        ))}
-      </FilterSelect>
-      <FilterSelect
-        label="Time range"
-        name="within"
-        defaultValue={search.within ?? ""}
-      >
-        {WITHIN_CHOICES.map((choice) => (
-          <option key={choice.value} value={choice.value}>
-            {choice.label}
-          </option>
-        ))}
-        <option value="">Any time</option>
-      </FilterSelect>
-    </>
   );
 }
 

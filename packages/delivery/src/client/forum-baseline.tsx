@@ -1,4 +1,5 @@
 import { Fact, Facts } from "#client/components/facts.tsx";
+import { CliRecoveryCommand } from "#client/components/copyable.tsx";
 import { Notice } from "#client/components/notices.tsx";
 import type {
   Environment,
@@ -35,7 +36,13 @@ export function ForumBaselinePanel({
               qualification, then request an admin baseline with exact original
               image and bundle artifact IDs.
             </p>
-            <pre className="command">{`toolkit deploy forum publish --file delivery-bundle.json --machine\ntoolkit deploy forum baseline --file original-forum-baseline.json --machine`}</pre>
+            <CliRecoveryCommand
+              label="Copy forum baseline commands"
+              command={
+                "toolkit deploy forum publish --file delivery-bundle.json --machine\n" +
+                "toolkit deploy forum baseline --file original-forum-baseline.json --machine"
+              }
+            />
             <p>
               Expected environment generation:{" "}
               <strong>{environment.generation}</strong>. The baseline request

@@ -14,12 +14,7 @@ import {
 import { OverviewPanels } from "#client/components/overview-panels.tsx";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { statusLabel } from "#client/components/status.tsx";
-import {
-  FilterForm,
-  FilterInput,
-  FilterProblems,
-  FilterSelect,
-} from "./list-page.tsx";
+import { FilterProblems, SearchStatusFilterBar } from "./list-page.tsx";
 import {
   plainChoices,
   problemsOf,
@@ -27,7 +22,7 @@ import {
   unknownFilters,
 } from "./catalog-filter.ts";
 import { kindPanels, overviewFigures } from "./overview-model.ts";
-import { PipelineSearchSchema, formSearch } from "./search-schemas.ts";
+import { PipelineSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
 function OverviewPage() {
@@ -84,38 +79,20 @@ function OverviewContent({ data }: { data: HubGrid }) {
           collapseAfter={ATTENTION_COLLAPSE_AFTER}
         />
         <div className="overview-filter">
-          <FilterForm
-            label="Filter services"
-            onSearch={(form) => {
-              void navigate({
-                search: PipelineSearchSchema.parse(formSearch(form)),
-              });
-            }}
-            end={
-              shown === total && problems.length === 0
-                ? `${String(total)} services`
-                : `${String(shown)} of ${String(total)} services`
-            }
-          >
-            <FilterInput
-              label="Service"
-              type="search"
-              name="q"
-              defaultValue={search.q ?? ""}
-            />
-            <FilterSelect
-              label="Newest deployment"
-              name="status"
-              defaultValue={search.status ?? ""}
-            >
-              <option value="">Any status</option>
-              {GridEnvironmentStatusSchema.options.map((status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status)}
-                </option>
-              ))}
-            </FilterSelect>
-          </FilterForm>
+          <SearchStatusFilterBar
+            search={search}
+            navigate={navigate}
+            searchLabel="Filter services"
+            searchPlaceholder="Filter services… (/)"
+            statusLabelText="Newest deployment"
+            statusOptions={GridEnvironmentStatusSchema.options.map(
+              (status) => ({ value: status, label: statusLabel(status) }),
+            )}
+            shown={shown}
+            total={total}
+            noun={{ one: "service", other: "services" }}
+            showCount={problems.length === 0}
+          />
         </div>
         {problems.length > 0 ? (
           <FilterProblems problems={problems} clearTo="/" />

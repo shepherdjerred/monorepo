@@ -24,6 +24,17 @@ export const PipelineSearchSchema = z.object({
 });
 export type PipelineSearch = z.infer<typeof PipelineSearchSchema>;
 
+/** Merge an instant filter patch into a `PipelineSearch` object. */
+export function mergePipelineSearch(
+  current: PipelineSearch,
+  patch: { q?: string; status?: string },
+): PipelineSearch {
+  return PipelineSearchSchema.parse({
+    q: patch.q ?? current.q,
+    status: patch.status ?? current.status,
+  });
+}
+
 export const CursorSearchSchema = z.object({ cursor: lenient(Optional) });
 
 export const DeploymentSearchSchema = z.object({

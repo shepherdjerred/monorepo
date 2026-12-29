@@ -1,4 +1,8 @@
 import { Fact, Facts } from "#client/components/facts.tsx";
+import {
+  CliRecoveryCommand,
+  deliveryCli,
+} from "#client/components/copyable.tsx";
 import type { DeploymentDetail } from "#shared/contract.ts";
 import { NativeIntentHeading } from "./native-intent-heading.tsx";
 import { Deadline } from "#client/components/moment.tsx";
@@ -38,7 +42,14 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
             Recovery preserves the failed release and accepted version. It does
             not accept a deployment or reverse a database upgrade.
           </p>
-          <pre className="command">{`toolkit deploy ${domain} recover ${detail.deployment.id} --machine --expected-generation ${String(detail.environment.generation)} --reason "Inspect and settle the exact frozen release under retained ownership"`}</pre>
+          <CliRecoveryCommand
+            label="Copy recovery command"
+            command={deliveryCli.contentRecover(
+              domain,
+              detail.deployment.id,
+              detail.environment.generation,
+            )}
+          />
         </Notice>
       )}
       <Facts>

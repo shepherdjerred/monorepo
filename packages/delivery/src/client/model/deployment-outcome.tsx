@@ -12,7 +12,10 @@ import {
   type RecoveryReading,
 } from "#shared/evidence/recovery-reading.ts";
 import { interrupted } from "#client/deployment-steps.tsx";
-import { CopyableFacts } from "#client/components/copyable.tsx";
+import {
+  CopyableFacts,
+  RecoveryLockGuidance,
+} from "#client/components/copyable.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
 import { plainCause } from "#shared/evidence/plain-cause.ts";
 import { failurePointers, sayOnce, spoken, tracesOf } from "./failure-words.ts";
@@ -392,16 +395,16 @@ function VerdictStep({
 
 function NextStep({
   story,
-  environmentId,
+  detail,
   revision,
 }: {
   story: Story;
-  environmentId: string;
+  detail: Detail;
   revision: string;
 }) {
   const environment = (
-    <Link to="/environments/$" params={{ _splat: environmentId }}>
-      {environmentId}
+    <Link to="/environments/$" params={{ _splat: detail.environment.id }}>
+      {detail.environment.id}
     </Link>
   );
   if (story.verdict !== null)
@@ -413,49 +416,24 @@ function NextStep({
       />
     );
   const fix = story.caused ? "Fix the cause," : NO_CAUSE;
-  switch (story.next) {
-    case "recover": {
-      return (
-        <>
-          <p>
-            Operator recovery is required. A change may still be running outside
-            Delivery. It must be checked before this environment unlocks.
-          </p>
-          <p>
-            {story.intent === null ? (
-              "No inspection has been requested yet: an administrator requests a recovery intent, and the lock holds until an independent reader settles it."
-            ) : (
-              <>
-                <Link
-                  to="/recovery-intents/$"
-                  params={{ _splat: story.intent.id }}
-                >
-                  Recovery intent {story.intent.sequence}
-                </Link>{" "}
-                is {story.intent.outcome.replaceAll("_", " ")}; the lock holds
-                until it is settled.
-              </>
-            )}
-          </p>
-        </>
-      );
-    }
-    case "retry": {
-      return (
-        <p>
-          {fix} then retry it as a new deployment, or request another release
-          from {environment}.
-        </p>
-      );
-    }
-    case "request": {
-      return (
-        <p>
-          {fix} then request another release from {environment}.
-        </p>
-      );
-    }
+  if (story.next === "recover") {
+    return (
+      <RecoveryLockGuidance
+        deploymentId={detail.deployment.id}
+        generation={detail.environment.generation}
+        intent={story.intent}
+      />
+    );
   }
+  return (
+    <p>
+      {fix}{" "}
+      {story.next === "retry"
+        ? "then retry it as a new deployment, or request another release"
+        : "then request another release"}{" "}
+      from {environment}.
+    </p>
+  );
 }
 
 /**
@@ -559,7 +537,7 @@ export function WhyItFailed({ detail }: { detail: Detail }) {
         <div className="ui-section-body">
           <NextStep
             story={story}
-            environmentId={detail.environment.id}
+            detail={detail}
             revision={releaseName(detail)}
           />
         </div>

@@ -1,5 +1,5 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { Section, State, RelativeTime } from "@shepherdjerred/console-ui";
+import { RelativeTime, Section, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
 import {
@@ -28,13 +28,8 @@ import {
   resolveChoice,
   unknownFilters,
 } from "./catalog-filter.ts";
-import {
-  FilterForm,
-  FilterInput,
-  FilterProblems,
-  FilterSelect,
-} from "./list-page.tsx";
-import { PipelineSearchSchema, formSearch } from "./search-schemas.ts";
+import { FilterProblems, SearchStatusFilterBar } from "./list-page.tsx";
+import { PipelineSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
 /**
@@ -226,33 +221,21 @@ function PipelinesContent({ data }: { data: HubOverview }) {
               : ` of ${String(data.services.length)}`
           }`}
         >
-          <FilterForm
-            label="Filter pipelines"
-            onSearch={(form) => {
-              void navigate({
-                search: PipelineSearchSchema.parse(formSearch(form)),
-              });
-            }}
-          >
-            <FilterInput
-              label="Name"
-              type="search"
-              name="q"
-              defaultValue={search.q ?? ""}
-            />
-            <FilterSelect
-              label="Stage status"
-              name="status"
-              defaultValue={search.status ?? ""}
-            >
-              <option value="">Any status</option>
-              {PipelineStatusSchema.options.map((status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status)}
-                </option>
-              ))}
-            </FilterSelect>
-          </FilterForm>
+          <SearchStatusFilterBar
+            search={search}
+            navigate={navigate}
+            searchLabel="Filter pipelines"
+            searchPlaceholder="Filter pipelines… (/)"
+            statusLabelText="Stage status"
+            statusOptions={PipelineStatusSchema.options.map((status) => ({
+              value: status,
+              label: statusLabel(status),
+            }))}
+            shown={pipelines.length}
+            total={data.services.length}
+            noun={{ one: "pipeline", other: "pipelines" }}
+            showCount={problems.length === 0}
+          />
           {problems.length > 0 ? (
             <FilterProblems problems={problems} clearTo="/pipelines" />
           ) : pipelines.length === 0 ? (
