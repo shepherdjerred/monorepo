@@ -51,6 +51,16 @@ const PAGES = [
   },
   { path: "/llm/policies?selected=key:", ready: "Create key" },
   { path: "/llm/policies?selected=alias:smart", ready: "Save alias" },
+  { path: "/llm/models", ready: "muse-spark-preview" },
+  {
+    path: "/llm/models?selected=model:claude-sonnet-4-5",
+    ready: "Aliases that use it",
+  },
+  { path: "/llm/fleet", ready: "Muse on desktop" },
+  {
+    path: "/llm/fleet?selected=host:macbook",
+    ready: "Quota windows read here",
+  },
 ] as const;
 
 describe("LLM Console pages", () => {
@@ -220,6 +230,20 @@ describe("a gateway that lacks a report", () => {
       expect(container.textContent).toContain("scout-for-lol");
       expect(container.textContent).toContain("o1-preview");
     });
+  });
+
+  it.each([
+    { path: "/llm/models", report: "Model catalog" },
+    { path: "/llm/fleet", report: "Fleet" },
+  ])("says so on $path", async ({ path, report }) => {
+    const { container } = await mount(
+      path,
+      notAvailable(["/catalog", "/fleet"]),
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(`${report}: not available yet`);
+    });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("names each missing report and keeps the rest of the page", async () => {
@@ -433,6 +457,48 @@ describe("the spend rollup", () => {
     await vi.waitFor(() => {
       expect(location()).toContain("model=gpt-5.4-mini");
     });
+  });
+});
+
+describe("models and hosts", () => {
+  it("opens a model from the table, then the requests behind it", async () => {
+    const { location } = await mount("/llm/models?provider=openai");
+    const catalog = page.getByRole("table", { name: "Model catalog" });
+    await expect
+      .element(catalog.getByRole("button", { name: "gpt-5.4", exact: true }))
+      .toBeVisible();
+    expect(
+      catalog.getByRole("button", { name: /^claude/u }).query(),
+    ).toBeNull();
+    const text = catalog.element().textContent;
+    expect(text).toContain("OpenAI · deprecated · price only");
+    expect(text).not.toMatch(/current|null/u);
+    await userEvent.click(
+      catalog.getByRole("button", { name: "gpt-5.4", exact: true }),
+    );
+    await vi.waitFor(() => {
+      expect(location()).toContain("selected=model");
+    });
+    await userEvent.click(page.getByRole("link", { name: "See requests" }));
+    await vi.waitFor(() => {
+      expect(location()).toContain("/llm/traces");
+      expect(location()).toContain("model=gpt-5.4");
+    });
+  });
+
+  it("lists a workstation that never reported, as unknown", async () => {
+    await mount("/llm/fleet");
+    const row = page
+      .getByRole("table", { name: "Host setup" })
+      .getByRole("row", { name: /^jobs/u });
+    await expect.element(row).toBeVisible();
+    const text = row.element().textContent;
+    expect(text).toContain("Never");
+    expect(text).toContain("Unknown");
+    await userEvent.click(row.getByRole("button", { name: "jobs" }));
+    await expect
+      .element(page.getByText(/has never reported from this host/u))
+      .toBeVisible();
   });
 });
 

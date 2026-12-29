@@ -15,6 +15,7 @@ import {
   CatalogReportSchema,
   FacetsSchema,
   FinanceSummarySchema,
+  FleetHostSchema,
   GroupedDailySpendRowSchema,
   GroupedSpendRowSchema,
   SessionRowSchema,
@@ -167,6 +168,16 @@ export function catalogQuery() {
       fetchLlmJson("/catalog", CatalogReportSchema, signal),
     retry: false,
     refetchInterval: 10 * REFRESH_MS,
+  });
+}
+
+export function fleetQuery() {
+  return queryOptions({
+    queryKey: reportKey("fleet"),
+    queryFn: ({ signal }) =>
+      fetchLlmJson("/fleet/parity", z.array(FleetHostSchema), signal),
+    retry: false,
+    refetchInterval: 2 * REFRESH_MS,
   });
 }
 

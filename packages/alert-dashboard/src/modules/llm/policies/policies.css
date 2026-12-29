@@ -12,20 +12,6 @@
   .llm-entity[data-name="key"] {
     inline-size: clamp(6.5rem, 20cqi, 20rem);
   }
-  .llm-two-lines {
-    display: grid;
-    gap: 1px;
-    padding-block: 5px;
-    justify-items: start;
-  }
-  .llm-two-lines[data-end] {
-    justify-items: end;
-  }
-  .llm-two-lines small {
-    color: var(--ui-muted);
-    font-size: var(--ui-text-xs);
-    font-weight: var(--ui-weight-regular);
-  }
 
   /* A budget's bar takes the row and its button what it needs. */
   .llm-ledger > ul > li > :first-child:not(:last-child) {
@@ -52,9 +38,6 @@
   @media (width <= 600px) {
     .llm-entity[data-name="key"] {
       inline-size: 100%;
-    }
-    .llm-two-lines[data-end] {
-      justify-items: start;
     }
   }
 

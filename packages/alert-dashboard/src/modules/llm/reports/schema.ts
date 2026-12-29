@@ -173,6 +173,7 @@ const ObservedModelSchema = z.object({
   /** Null when the catalog has no entry, so the requests cannot be priced. */
   catalog_id: NullableTextSchema,
 });
+export type ObservedModel = z.infer<typeof ObservedModelSchema>;
 
 export const CatalogReportSchema = z.object({
   models: z.array(CatalogModelSchema),

@@ -56,6 +56,8 @@ function PolicyInspector({
         />
       );
     case "credit":
+    case "host":
+    case "model":
     case "session":
     case "trace":
     case undefined:

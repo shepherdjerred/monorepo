@@ -46,6 +46,8 @@ const LENSES = [
   { path: "/llm/traces", label: "Traces" },
   { path: "/llm/spend", label: "Spend" },
   { path: "/llm/policies", label: "Keys & Routing" },
+  { path: "/llm/models", label: "Models" },
+  { path: "/llm/fleet", label: "Fleet" },
 ] as const;
 type LlmLensPath = (typeof LENSES)[number]["path"];
 

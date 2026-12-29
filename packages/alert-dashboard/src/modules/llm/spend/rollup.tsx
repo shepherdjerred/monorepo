@@ -66,7 +66,17 @@ function spendOf(row: GroupedSpendRow): number {
  * cached tokens over the whole prompt, so it gives the prompt back whatever
  * the mix.
  */
-export function tokensOf(row: GroupedSpendRow): number {
+export function tokensOf(
+  row: Pick<
+    GroupedSpendRow,
+    | "cached_input_tokens"
+    | "cache_read_tokens"
+    | "cache_write_tokens"
+    | "cache_hit_rate"
+    | "input_tokens"
+    | "output_tokens"
+  >,
+): number {
   const cached = row.cached_input_tokens + row.cache_read_tokens;
   const rate = row.cache_hit_rate ?? 0;
   const prompt =

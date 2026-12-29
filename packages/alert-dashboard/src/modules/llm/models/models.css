@@ -1,0 +1,45 @@
+/* Models: prices in cells and the full list in the inspector. */
+@layer ui.app {
+  .llm-entity[data-name="model"] {
+    inline-size: clamp(6.5rem, 21cqi, 20rem);
+  }
+  .llm-price {
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .llm-prices {
+    margin: 0;
+    padding-inline: var(--ui-gutter);
+    font-size: var(--ui-text-sm);
+  }
+  .llm-prices > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--ui-space-3);
+    padding-block: var(--ui-space-1);
+    border-block-start: 1px solid var(--ui-line-soft);
+  }
+  .llm-prices dt {
+    color: var(--ui-muted);
+    overflow-wrap: anywhere;
+  }
+  .llm-prices dd {
+    margin: 0;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @container llm-center (inline-size <= 640px) {
+    .llm-entity[data-name="model"] {
+      inline-size: 9rem;
+    }
+  }
+  @media (width <= 600px) {
+    .llm-entity[data-name="model"] {
+      inline-size: 100%;
+    }
+  }
+}

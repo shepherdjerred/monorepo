@@ -52,17 +52,16 @@ traces resolve to a single caller automatically.
 ## 2. Inspect spend by workload and billing mode in Hub `/llm/spend`
 
 1. Open `https://hub.tailnet-1a49.ts.net/llm/spend`.
-2. Review **Billing Totals** to separate **API Cash Total** (`billing_mode="api"`)
-   from **Subscription Equiv Value** (`billing_mode="subscription"`).
-   Subscription turns captured over `:8080` always display `$0.00` cash spend
-   alongside an estimated catalog-equivalent value so subscription volume never
-   inflates paid API totals.
-3. The **API Cash Spend vs. Subscription Equivalent Value** chart plots the
-   last 30 UTC days from the gateway's server-side daily rollup
-   (`GET /admin/v1/spend/daily`), so it covers every recorded request rather
-   than a sample of recent traces.
-4. Use the **Per-Workload & Billing Mode Reconciliation** table to break down
-   requests, input/output tokens, and USD totals by caller, provider, and mode.
+2. Read **API cash** and **Plan use at API prices** apart. API cash is what the
+   API providers charge after free tokens and credits. Plan use is a catalog
+   estimate for subscription turns captured over `:8080`, which nobody is billed
+   for, so the console never adds the two.
+3. The **Spend per day** charts plot the chosen range in whole UTC days from the
+   gateway's daily rollup (`GET /admin/v1/spend/daily`), so they cover every
+   recorded request rather than a sample of recent traces.
+4. In **Spend by**, choose workload, key, model, provider, host or billing mode
+   to break down requests, tokens, cost, errors and latency. Compare the result
+   with the providers' bills in **Gateway against bills**.
 5. For scripted queries against the gateway or Prometheus:
 
    ```bash
@@ -87,12 +86,12 @@ both lifetimes.
 ## 3. Inspect traces and payloads in Hub `/llm/traces`
 
 1. Open `https://hub.tailnet-1a49.ts.net/llm/traces`.
-2. Filter by billing mode (`all`, `api`, or `subscription`), provider, or search
-   by caller, model, host, session ID, or trace ID.
-3. Select a row to inspect its span latency waterfall, canonical `gen_ai.*`
-   attributes, token counts, and redacted request/response payloads hydrated
-   from Tempo and `s3://llm-archive`. Use **Open in Tempo** or **Download
-   Archive JSON** for deep debugging.
+2. Open **Filters** to narrow by billing mode, provider, host and more. Choose
+   **Grouped sessions** or **Flat traces**.
+3. Select a session or a request. The inspector shows the conversation, the cost
+   receipt, the span waterfall, and the redacted payloads hydrated from Tempo
+   and `s3://llm-archive`. Use **Open in Tempo** or **Archive JSON** for deep
+   debugging.
 4. For scripted lookups, query `GET /admin/v1/traces` with `limit`, `provider`,
    `billing_mode`, `caller`, or `session_id` parameters.
 
