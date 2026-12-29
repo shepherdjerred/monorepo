@@ -335,12 +335,27 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   support: {
-    command: healthProbeSmoke("support", 17_486),
-    env: localEnv(17_486, {
+    command: [
+      "set -eu",
+      "cd /app/packages/support",
+      "bun src/index.ts >/tmp/support-smoke.log 2>&1 &",
+      "pid=$!",
+      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
+      "for _ in $(seq 1 30); do",
+      `  if bun -e 'const health = await fetch("http://127.0.0.1:17486/healthz"); if (!health.ok) process.exit(1);'; then exit 0; fi`,
+      "  if ! kill -0 $pid; then break; fi",
+      "  sleep 1",
+      "done",
+      "cat /tmp/support-smoke.log",
+      "exit 1",
+    ].join("\n"),
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "17486",
       DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/support",
       ENVIRONMENT: "test",
       FEATURE_FLAGS_MODE: "disabled",
-    }),
+    },
   },
 };
 
