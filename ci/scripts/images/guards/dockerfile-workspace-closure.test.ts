@@ -71,6 +71,11 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
       expect(
         reports.get("temporal-worker")?.runtimeCheck?.reachableWorkspaces,
       ).toContain("@shepherdjerred/incidents");
+      expect(
+        reports.get("temporal-worker")?.buildChecks.map(({ stage }) => stage),
+      ).toEqual(
+        expect.arrayContaining(["build", "toolkit-build", "workflow-bundles"]),
+      );
     },
     GUARD_TIMEOUT_MS,
   );
@@ -142,6 +147,12 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
       expectedStage: "build",
     },
     {
+      name: "Temporal toolkit missing packages/llm-policy after a prefixed install",
+      dockerfile: "packages/temporal/Dockerfile",
+      removedPath: "packages/llm-policy",
+      expectedStage: "toolkit-build",
+    },
+    {
       name: "Nov 28 temporal-worker missing packages/incidents in runtime",
       dockerfile: "packages/temporal/Dockerfile",
       removedPath: "packages/incidents",
@@ -208,7 +219,96 @@ async function writeWorkspaces(root: string) {
   return put;
 }
 
-describe("static Dockerfile workspace-copy guard (synthetic fixtures)", () => {
+describe("Dockerfile install filters and inheritance", () => {
+  test("requires install filters in the build stage's own lineage", async () => {
+    const root = await mkdtemp(nodePath.join(tmpdir(), "inherited-install-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const put = await writeWorkspaces(root);
+    await put("packages/svc/src/index.ts", 'import "@demo/lib";');
+    const graph = await loadWorkspaceGraph(root);
+    const check = (...instructions: string[]) =>
+      checkDockerfileWorkspaceCopies({
+        graph,
+        dockerfilePath: "Dockerfile",
+        dockerfileText: [
+          "FROM oven/bun AS base",
+          "FROM base AS manifests",
+          "RUN bun workspace-manifests.ts /workspace /closure @demo/svc",
+          "FROM base AS sibling",
+          "RUN bun install --filter @demo/svc",
+          "FROM base AS deps",
+          ...instructions,
+          "FROM deps AS sources",
+          "COPY --parents packages/svc ./",
+          "WORKDIR /app/packages/svc",
+          "FROM sources AS compile",
+          "RUN bun run build",
+        ].join("\n"),
+      });
+    const install = `RUN FIRST='two words' XDG_CACHE_HOME=/out/cache bun install --filter "@demo/svc"`;
+    const broken = await check(install);
+    expect(broken.buildChecks).toEqual([
+      { stage: "compile", entryCount: 1, reachableWorkspaces: ["@demo/lib"] },
+    ]);
+    expect(broken.violations).toEqual([
+      expect.stringContaining("missing COPY for @demo/lib"),
+    ]);
+    const copy = "COPY --parents packages/lib ./";
+    const valid = await check(install, copy);
+    expect(valid.violations).toEqual([]);
+    for (const line of [
+      "RUN bun install",
+      "RUN echo bun install --filter @demo/svc",
+    ]) {
+      const unfiltered = await check(line, copy);
+      expect(unfiltered.violations).toEqual([
+        expect.stringContaining("[stage compile]: no bun install filters"),
+      ]);
+    }
+  });
+
+  test("only an earlier install or copied production install can supply a build", async () => {
+    const root = await mkdtemp(nodePath.join(tmpdir(), "copied-install-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const put = await writeWorkspaces(root);
+    await put("packages/svc/src/index.ts", 'import "@demo/dev-only";');
+    const graph = await loadWorkspaceGraph(root);
+    const check = async (...lines: string[]) => {
+      const report = await checkDockerfileWorkspaceCopies({
+        graph,
+        dockerfilePath: "Dockerfile",
+        dockerfileText: [
+          "FROM oven/bun AS base",
+          "FROM base AS manifests",
+          "RUN bun workspace-manifests.ts /workspace /closure @demo/svc",
+          "FROM base AS prod-deps",
+          "RUN bun install --production --filter @demo/svc",
+          "FROM base AS runtime",
+          "COPY --parents packages/svc packages/dev-only ./",
+          ...lines,
+        ].join("\n"),
+      });
+      return report.violations;
+    };
+    const copy = "COPY --from=prod-deps /app/ /app/";
+    const install = "RUN bun install --filter @demo/svc";
+    const build = "RUN bun packages/svc/src/index.ts";
+    const missing = [expect.stringContaining("no bun install filters")];
+    expect(await check(build, copy)).toEqual(missing);
+    expect(await check(build, install)).toEqual(missing);
+    expect(
+      await check("COPY --from=prod-deps /app/package.json ./", build),
+    ).toEqual(missing);
+    expect(await check(copy, build)).toEqual([
+      expect.stringContaining("missing from production workspace closure"),
+    ]);
+    expect(await check(`${install} && bun packages/svc/src/index.ts`)).toEqual(
+      [],
+    );
+  });
+});
+
+describe("Bun AOT workspace types", () => {
   test("AOT needs a direct import's declarations built before compilation", async () => {
     const root = await mkdtemp(nodePath.join(tmpdir(), "aot-exports-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -272,6 +372,51 @@ describe("static Dockerfile workspace-copy guard (synthetic fixtures)", () => {
     expect(await check(run.replace("index.ts", "other.ts"))).toEqual([]);
   });
 
+  test("AOT needs the relative router type behind a copied workspace contract", async () => {
+    const root = await mkdtemp(nodePath.join(tmpdir(), "aot-router-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const put = await writeWorkspaces(root);
+    const router = "packages/lib/src/router.ts";
+    await put(router, "export type Router = { version: number };");
+    await put("packages/lib/src/runtime.ts", "export const tag = 1;");
+    await put(
+      "packages/lib/src/contract.ts",
+      [
+        'import type { Router } from "./router.ts";',
+        'export { tag } from "./runtime.ts";',
+        "export type Client = Router & { readonly client?: never };",
+      ].join("\n"),
+    );
+    await put(
+      "packages/svc/src/index.ts",
+      'import type { Client } from "@demo/lib/contract"; export type App = Client;',
+    );
+    const graph = await loadWorkspaceGraph(root);
+    const check = async (...lines: string[]) => {
+      const report = await checkDockerfileWorkspaceCopies({
+        graph,
+        dockerfilePath: "Dockerfile",
+        dockerfileText: [
+          "FROM oven/bun AS manifests",
+          "RUN bun workspace-manifests.ts /workspace /closure @demo/svc",
+          "FROM oven/bun AS deps",
+          "RUN bun install --filter @demo/svc",
+          "FROM deps AS worker",
+          "COPY --parents packages/svc packages/lib/src/contract.ts ./",
+          ...lines,
+        ].join("\n"),
+      });
+      return report.violations;
+    };
+    const run = "RUN bun build --compile --aot packages/svc/src/index.ts";
+    const copy = `COPY --parents ${router} ./`;
+    expect(await check(run, copy)).toEqual([
+      `Dockerfile [stage worker]: missing COPY for ${router} before Bun AOT, imported by packages/lib/src/contract.ts via "./router.ts"`,
+    ]);
+    expect(await check(copy, run)).toEqual([]);
+    expect(await check(run.replace(" --aot", ""))).toEqual([]);
+  });
+
   test.each(["type { Id }", "{ type Id }"])(
     "AOT needs %s at the compile step, without tracing types recursively",
     async (binding) => {
@@ -321,7 +466,9 @@ export const message: Id = greeting;`,
       expect(await check(run.replace(" --aot", ""))).toEqual([]);
     },
   );
+});
 
+describe("static Dockerfile workspace-copy guard (synthetic fixtures)", () => {
   test("fails loudly on a synthetic broken Dockerfile and handles multi-line quoted filters", async () => {
     const tempRoot = await mkdtemp(
       nodePath.join(tmpdir(), "dockerfile-closure-guard-"),

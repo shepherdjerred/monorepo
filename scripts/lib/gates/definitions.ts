@@ -75,6 +75,27 @@ export const TRAIN_GATES: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
+// Only these Dockerfiles are deliberately broken by the live regression
+// fixtures. The general image copy check still runs for every submission.
+export const COPY_TEST = [
+  "ci/scripts/images/guards/dockerfile-workspace-closure.test.ts",
+  "ci/scripts/images/guards/dockerfile-stage-entrypoints.ts",
+  "ci/scripts/images/guards/dockerfile-installs.ts",
+  "ci/scripts/images/guards/dockerfile-workspace-closure.ts",
+  "ci/scripts/images/guards/dockerfile-aot.ts",
+  "ci/scripts/images/guards/workspace-import-graph.ts",
+  "scripts/checks/ci/aot-type-imports.ts",
+  ...[
+    "charts",
+    "errors",
+    "finance",
+    "flags",
+    "mailbox",
+    "storm-stats",
+    "temporal",
+  ].map((name) => `packages/${name}/Dockerfile`),
+] as const;
+
 // Keep task IDs stable across the integrated tree, main and train prefixes.
 // Only register resource entrypoints with a matching chart contract.
 export const RESOURCE_CHARTS: readonly string[] = [

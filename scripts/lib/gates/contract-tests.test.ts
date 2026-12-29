@@ -128,6 +128,35 @@ test("checks Dockerfile pins and smoke inputs once across overlapping edits", ()
   ).toEqual([]);
 });
 
+test("checks the Dockerfiles used as live negative fixtures once", () => {
+  const guard = "ci/scripts/images/guards/dockerfile-workspace-closure.test.ts";
+  const finance = "packages/finance/Dockerfile";
+  for (const file of [
+    finance,
+    "packages/mailbox/Dockerfile",
+    "packages/temporal/Dockerfile",
+    "ci/scripts/images/guards/dockerfile-stage-entrypoints.ts",
+    "scripts/checks/ci/aot-type-imports.ts",
+    guard,
+  ])
+    expect(contractTestsFor([file]), file).toContain(guard);
+  const picked = contractTestsFor([
+    finance,
+    "packages/charts/Dockerfile",
+    guard,
+  ]);
+  expect(picked.filter((file) => file === guard)).toEqual([guard]);
+  expect([...contractRuns(picked)]).toMatchObject([
+    { cwd: "scripts", files: picked },
+  ]);
+  for (const file of [
+    "packages/media/Dockerfile",
+    "packages/finance/Dockerfile.md",
+    "packages/finance/src/index.ts",
+  ])
+    expect(contractTestsFor([file]), file).not.toContain(guard);
+});
+
 test("checks the image smoke table against its registration reader", () => {
   const smoke = "ci/scripts/images/smoke-app-in-image.ts";
   const reader = "scripts/checks/service-registration/inputs.ts";

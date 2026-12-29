@@ -10,7 +10,9 @@ import { type DockerfileStage, stageCommands } from "./dockerfile-commands.ts";
 import {
   workspaceExport,
   owningWorkspace,
+  resolveFileCandidate,
   resolveWorkspaceSpecifier,
+  scanFileImports,
   traceReachableWorkspaceImports,
   type WorkspaceGraph,
 } from "./workspace-import-graph.ts";
@@ -56,10 +58,23 @@ async function missingTypes(
   built: ReadonlySet<string>,
 ): Promise<string[]> {
   // An isolated scan records precisely the runtime sources of this command.
-  // Type targets need to exist, but their own imports do not extend that walk.
   const importCache = new Map<string, readonly string[]>();
   await traceReachableWorkspaceImports(entries, { ...graph, importCache });
   const missing: string[] = [];
+  const contracts = new Set<string>();
+  function checkCopy(file: string, from: string, spec: string): boolean {
+    const target = path.relative(graph.repoRoot, file).replaceAll("\\", "/");
+    if (
+      copied.some(
+        (p) => p === "." || target === p || target.startsWith(p + "/"),
+      )
+    )
+      return true;
+    missing.push(
+      `missing COPY for ${target} before Bun AOT, imported by ${from} via "${spec}"`,
+    );
+    return false;
+  }
   const apps = new Set(entries.map((entry) => owningWorkspace(entry, graph)));
   for (const [file, runtime] of importCache) {
     if (!/\.[cm]?tsx?$/u.test(file)) continue;
@@ -74,21 +89,38 @@ async function missingTypes(
     for (const spec of specs) {
       const resolved = await resolveWorkspaceSpecifier(spec, graph);
       if (resolved?.absPath === undefined) continue;
-      const target = path
-        .relative(graph.repoRoot, resolved.absPath)
-        .replaceAll("\\", "/");
-      if (
-        copied.some(
-          (p) => p === "." || target === p || target.startsWith(p + "/"),
-        )
-      )
-        continue;
-      missing.push(
-        `missing COPY for ${target} before Bun AOT, imported by ${from} via "${spec}"`,
-      );
+      if (checkCopy(resolved.absPath, from, spec))
+        contracts.add(resolved.absPath);
     }
   }
+  await checkContractImports(contracts, graph, checkCopy);
   return [...new Set(missing)];
+}
+
+// A contract can expose a router type from a sibling file. Check that
+// one type-only hop without pulling server implementations into the image.
+async function checkContractImports(
+  contracts: ReadonlySet<string>,
+  graph: WorkspaceGraph,
+  checkCopy: (file: string, from: string, spec: string) => boolean,
+): Promise<void> {
+  for (const file of contracts) {
+    if (!/\.[cm]?tsx?$/u.test(file)) continue;
+    const runtime = await scanFileImports(file, graph.importCache);
+    const from = path.relative(graph.repoRoot, file).replaceAll("\\", "/");
+    for (const spec of aotTypeImports(
+      file,
+      await Bun.file(file).text(),
+      runtime,
+      "relative",
+    )) {
+      const local = await resolveFileCandidate(
+        path.resolve(path.dirname(file), spec),
+        graph.fileResolveCache,
+      );
+      if (local !== undefined) checkCopy(local, from, spec);
+    }
+  }
 }
 
 function* aotCommands(

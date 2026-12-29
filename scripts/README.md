@@ -176,13 +176,20 @@ unpatched version even when the frozen install succeeds.
 `bun run check-image-workspace-copies` follows imports from each application
 image's build and runtime entrypoints, including imports through other
 workspaces. When a dependency is missing, the report names its Dockerfile
-stage and the importing source file. A stage running `prisma generate` for
+stage and the importing source file. Each build entrypoint needs an install
+with workspace filters before it runs. The check follows parent stages and
+recognizes shell assignments before `bun install`. Copying a full production
+install from `prod-deps` supplies only production dependencies.
+
+A stage running `prisma generate` for
 a workspace that extends `tsconfig.base.json` needs the root config before
 generation. A copy in an unrelated build stage does not supply it.
 For `bun build --aot`, copy the source of each directly imported workspace
 type before the build command. Bun resolves those imports in the files it
-compiles, even when the runtime bundle drops them. The check stops at the
-type definition unless runtime code also imports it.
+compiles, even when the runtime bundle drops them. If the contract imports
+a type from a relative path, copy that file too. The check follows one
+relative type import from the contract. For example, the Temporal worker
+needs both the Flags contract and its router type.
 If an app imports a workspace whose `types` export points into `dist/`,
 build that workspace first with `cd packages/<name> && bun run build` in
 the same stage or a parent. For example, Orange builds `llm-models`
@@ -234,6 +241,12 @@ Editing a package Dockerfile also checks the Renovate version hints and runs
 against the smoke commands, including which images need temporary PostgreSQL.
 The same test runs for changes to those commands, the shared smoke Dockerfile
 or the Bake configuration. CI image Dockerfiles also trigger the pin check.
+
+Several live regression tests remove a required copy from an actual
+Dockerfile and check the resulting diagnostic. When changing a Dockerfile
+used by those tests, submission and train verification also run
+`dockerfile-workspace-closure.test.ts`. Keep the fixture paths in
+`COPY_TEST` in sync with the test cases.
 
 Changes to the in-image smoke command table or its registration reader run
 `service-registration.test.ts`. When you change how a command is declared,

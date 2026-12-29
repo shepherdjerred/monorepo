@@ -1,3 +1,7 @@
+import {
+  buildInstall,
+  parseStageInstallFilters,
+} from "./dockerfile-installs.ts";
 import nodePath from "node:path";
 import { checkAotCopies } from "./dockerfile-aot.ts";
 import { isRecord } from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
@@ -15,12 +19,12 @@ import {
 import { imageIdentity } from "../../../../scripts/lib/image-pin-catalog.ts";
 import {
   parseDockerfileStages,
-  parseStageInstallFilters,
   parseWorkspaceManifestFilters,
   prismaWorkspaces,
   resolveRuntimeEntrypoint,
   stageBuildEntries,
   stageCopiedPaths,
+  stageLineage,
 } from "./dockerfile-stage-entrypoints.ts";
 import type { DockerfileStage } from "./dockerfile-commands.ts";
 import {
@@ -45,13 +49,6 @@ export type DockerfileClosureReport = {
   readonly runtimeCheck: StageCheckSummary | undefined;
   readonly violations: readonly string[];
 };
-
-const INSTALL_ONLY_STAGE_NAMES = new Set([
-  "deps",
-  "prod-deps",
-  "web-deps",
-  "manifests",
-]);
 
 function isPathCovered(
   targetFile: string | undefined,
@@ -128,7 +125,7 @@ async function checkStageReachability(options: {
     closureLabel,
     graph,
   } = options;
-  const copied = stageCopiedPaths(stage, stagesByName);
+  const copied = stageCopiedPaths(stage, stagesByName, true);
   const reachable = await traceReachableWorkspaceImports(entryFiles, graph);
   const violations: string[] = [];
 
@@ -180,25 +177,24 @@ async function checkBuildStages(options: {
   const buildChecks: StageCheckSummary[] = [];
   const violations: string[] = [];
   for (const stage of stages) {
-    if (INSTALL_ONLY_STAGE_NAMES.has(stage.name)) continue;
-    const ownFilters = parseStageInstallFilters(stage);
-    const parent = stagesByName.get(stage.base);
-    const activeFilters =
-      ownFilters.length > 0
-        ? ownFilters
-        : parent === undefined
-          ? []
-          : parseStageInstallFilters(parent);
-    if (activeFilters.length === 0) continue;
-    const entries = await stageBuildEntries(stage, graph);
-    if (entries.length === 0) continue;
+    const lineage = stageLineage(stage, stagesByName, true);
+    const build = await stageBuildEntries(stage, lineage, graph);
+    if (build === undefined) continue;
+    const { filters, mode } = buildInstall(lineage, stagesByName, build.first);
+    if (filters.length === 0)
+      violations.push(
+        `${dockerfilePath} [stage ${stage.name}]: no bun install filters found for build entrypoints`,
+      );
     const result = await checkStageReachability({
       dockerfilePath,
       stage,
       stagesByName,
-      entryFiles: entries,
-      allowedClosure: workspaceDependencyClosure(activeFilters, graph, "build"),
-      closureLabel: "build",
+      entryFiles: build.entries,
+      allowedClosure:
+        filters.length === 0
+          ? undefined
+          : workspaceDependencyClosure(filters, graph, mode),
+      closureLabel: mode === "prod" ? "production" : "build",
       graph,
     });
     buildChecks.push(result.summary);

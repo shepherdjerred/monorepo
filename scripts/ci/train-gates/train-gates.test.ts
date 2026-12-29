@@ -454,6 +454,17 @@ describe("judgeTrain", () => {
     await checkSecondMember(sha, file);
   });
 
+  test("attributes a failed runtime fixture to the finance image change", async () => {
+    const sha = await train(
+      [1, 2],
+      new Map([[2, "packages/finance/Dockerfile"]]),
+    );
+    await checkSecondMember(
+      sha,
+      "ci/scripts/images/guards/dockerfile-workspace-closure.test.ts",
+    );
+  });
+
   test("rechecks the same failing contract on main before naming a member", async () => {
     const sha = await train([1, 2], new Map([[2, "ci/Dockerfile"]]));
     const file = "ci/scripts/selectors/select-image-targets.test.ts";

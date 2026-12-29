@@ -360,7 +360,7 @@ async function scanSourceImports(
   return TRANSPILERS[loader].scanImports(content).map((entry) => entry.path);
 }
 
-async function scanFileImports(
+export async function scanFileImports(
   absPath: string,
   cache: Map<string, readonly string[]>,
 ): Promise<readonly string[]> {
