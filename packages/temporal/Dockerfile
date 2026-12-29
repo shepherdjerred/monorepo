@@ -108,7 +108,7 @@ RUN cd packages/media \
 # ── worker-aot: AOT-compiled binary for activity workers and gateway ────────
 FROM workflow-bundles AS worker-aot
 COPY --from=media-generate /app/packages/media/generated packages/media/generated
-COPY --parents packages/alert-dashboard/src/shared/trpc-contract.ts packages/feeds/src/shared/trpc-contract.ts packages/flags/src/trpc-contract.ts packages/tracker/src/shared/contract.ts ./
+COPY --parents packages/alert-dashboard/src/shared/trpc-contract.ts packages/feeds/src/shared/trpc-contract.ts packages/flags/src packages/tracker/src/shared/contract.ts ./
 RUN cd /app && mkdir -p /out \
     && bun build --compile --aot --outfile=/out/temporal-worker packages/temporal/src/worker.ts \
     && chmod +x /out/temporal-worker
