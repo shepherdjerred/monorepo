@@ -252,6 +252,18 @@ Changes to Hub's client, module or style sources, its root HTML or its
 conformance allowlist run `src/client/conformance.test.ts`. The test checks
 all three source directories together, including CSS in feature modules.
 
+Hub Home, its shell, periodic table, cards, shared layout styles and
+the Home browser harness also select four local Chromium cases. They
+check accessibility, page height at desktop and phone widths and the
+placement of Areas on the first screen. To reproduce them, run
+`bunx turbo run test:e2e:home --filter=@shepherdjerred/alert-dashboard`.
+
+Flags client TypeScript or CSS, the Review browser file and the browser
+configuration select the seven Review cases. Run
+`bunx turbo run test:browser:review --filter=@shepherdjerred/flags`
+to check the count, responsive layout, links and filters.
+Both checks use local fixtures. Main keeps its full affected suites.
+
 Changes to `packages/feature-flags/src/deployments.ts` run two tests.
 `deployments.test.ts` checks the deployment count, ID order, unique selectors
 and catalog stages. The CDK8s test `feature-flag-environments.test.ts` checks

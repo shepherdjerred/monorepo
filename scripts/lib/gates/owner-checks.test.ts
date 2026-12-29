@@ -123,3 +123,84 @@ describe("Artifacts keyboard checks", () => {
     ]);
   });
 });
+
+describe("Hub Home and Flags Review", () => {
+  const hub = {
+    name: "@shepherdjerred/alert-dashboard",
+    directory: "packages/alert-dashboard",
+    scripts: new Set(["test:e2e", "test:e2e:home"]),
+  };
+  const flags = {
+    name: "@shepherdjerred/flags",
+    directory: "packages/flags",
+    scripts: new Set(["test:browser", "test:browser:review"]),
+  };
+  const home = `${hub.name}#test:e2e:home`;
+  const review = `${flags.name}#test:browser:review`;
+  const workspaces = [flags, hub];
+
+  test.each([
+    "src/client/home-page.tsx",
+    "src/client/shell.tsx",
+    "src/client/periodic-table/periodic-table-section.tsx",
+    "src/styles/primitives.css",
+    "src/modules/tracker/client.tsx",
+    "e2e/home-checks.txt",
+    "e2e/volume.spec.ts",
+  ])("checks Home for %s", (file) => {
+    expect(ownerChecks([`${hub.directory}/${file}`], workspaces)).toEqual([
+      home,
+    ]);
+  });
+
+  test.each([
+    "src/client/styles.css",
+    "src/client/app-harness.test-support.tsx",
+    "src/client/views/review-page.tsx",
+    "src/client/views/review.browser.test.tsx",
+    "vitest.browser.config.ts",
+  ])("checks Review for %s", (file) => {
+    expect(ownerChecks([`${flags.directory}/${file}`], workspaces)).toEqual([
+      review,
+    ]);
+  });
+
+  test("keeps unrelated changes out of both browser harnesses", () => {
+    expect(
+      ownerChecks(
+        [
+          "packages/alert-dashboard/src/client/periodic-table/specs.test.ts",
+          "packages/alert-dashboard/src/client/periodic-table/model.d.ts",
+          "packages/alert-dashboard/src/client/periodic-table-next/table.tsx",
+          "packages/alert-dashboard/src/client/ops/query-state.ts",
+          "packages/alert-dashboard/src/server/index.ts",
+          "packages/flags/src/client/views/usage.browser.test.tsx",
+          "packages/flags/src/client/flags.d.ts",
+          "packages/flags/src/client/views/model.test.ts",
+          "packages/flags/src/store.ts",
+          "packages/flags/src/client/README.md",
+          "packages/feature-flags/src/client/app.ts",
+        ],
+        workspaces,
+      ),
+    ).toEqual([]);
+  });
+
+  test("each browser runs once and only when its focused command exists", () => {
+    const files = [
+      "packages/alert-dashboard/src/client/home-page.tsx",
+      "packages/alert-dashboard/src/styles/tables.css",
+      "packages/flags/src/client/styles.css",
+      "packages/flags/src/client/views/review.browser.test.tsx",
+    ];
+    expect(ownerChecks(files, workspaces)).toEqual([home, review]);
+    expect(isOwnerBrowserTask(home)).toBe(true);
+    expect(isOwnerBrowserTask(review)).toBe(true);
+    expect(
+      ownerChecks(files, [
+        { ...hub, scripts: new Set(["test:e2e"]) },
+        { ...flags, scripts: new Set(["test:browser"]) },
+      ]),
+    ).toEqual([]);
+  });
+});

@@ -23,6 +23,7 @@
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:postgres": "bun run generate && bun --no-install --bun vitest --config ../../vitest.config.ts run ./integration/postgres.integration.test.ts ./integration/sqlite-import.integration.test.ts --testTimeout 60000 --hookTimeout 60000",
     "test:e2e": "bun --no-install --bun playwright test",
+    "test:e2e:home": "bun run test:e2e --test-list e2e/home-checks.txt --workers=1 --retries=0 --reporter=list",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "bun --no-install run tsrs --noEmit"

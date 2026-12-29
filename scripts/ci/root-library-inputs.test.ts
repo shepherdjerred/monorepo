@@ -504,6 +504,67 @@ test("Artifacts, Delivery, Errors and Media keep source consumers warm only for 
   }
 }, 30_000);
 
+test("Hub client changes keep Temporal suites warm while contract changes reach them", async () => {
+  const root = await fixture();
+  try {
+    for (const name of ["alert-dashboard", "temporal"]) {
+      for (const file of ["package.json", "turbo.json"]) {
+        const target = path.join("packages", name, file);
+        await Bun.write(
+          path.join(root, target),
+          Bun.file(path.join(repository, target)),
+        );
+      }
+    }
+    const hub = "@shepherdjerred/alert-dashboard#";
+    const consumers = [
+      `${hub}generate`,
+      `${hub}build:library`,
+      ...temporalTests,
+    ];
+    const full = [
+      `${hub}build`,
+      `${hub}test:ci`,
+      `${hub}test:e2e`,
+      `${hub}test:e2e:home`,
+      "@shepherdjerred/temporal#typecheck",
+      "@shepherdjerred/temporal#lint",
+    ];
+    const snapshot = () => hashes(root, [...full, ...temporalTests]);
+    let before = snapshot();
+    const browserOnly = [
+      "src/client/home-page.tsx",
+      "src/client/periodic-table/periodic-table-section.tsx",
+      "index.html",
+      "vite.config.ts",
+      "Dockerfile",
+    ];
+    for (const file of [
+      ...browserOnly,
+      "src/shared/trpc-contract.ts",
+      "src/server/trpc.ts",
+      "prisma/schema.prisma",
+    ]) {
+      await Bun.write(
+        path.join(root, "packages/alert-dashboard", file),
+        "changed\n",
+      );
+      const after = snapshot();
+      for (const key of [...full, ...consumers]) {
+        const context = `${key} after ${file}`;
+        expect(before[key], context).toBeDefined();
+        expect(after[key], context).toBeDefined();
+        if (browserOnly.includes(file) && consumers.includes(key))
+          expect(after[key], context).toBe(before[key]);
+        else expect(after[key], context).not.toBe(before[key]);
+      }
+      before = after;
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
 test.each(["scripts/ci/publish-delivery.ts"])(
   "CLI-only publication input %s preserves consumer hashes while root validation still invalidates",
   async (file) => {

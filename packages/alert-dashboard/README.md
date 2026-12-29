@@ -648,6 +648,18 @@ name, scope its locator to the relevant section. The client conformance test
 checks direct link clicks against the browser suite's registry.
 The registry rejects blank groups, duplicate targets and undeclared routes.
 
+Temporal tests consume Hub's `./trpc-contract` through `build:library`.
+Keep server code, shared types and the Prisma schema in that dependency.
+Client-only edits still invalidate the Vite build, browser checks and
+Temporal's lint and typecheck.
+
+To check Home before submitting, run
+`bunx turbo run test:e2e:home --filter=@shepherdjerred/alert-dashboard`
+from the repository root. A single Chromium worker runs the light-theme
+accessibility check, the desktop and phone height limits and the first-screen
+Areas check. Keep `e2e/home-checks.txt` in sync when renaming these tests.
+The full Hub browser suite still runs on main.
+
 At 900px and narrower the sidebar gives way to Hub's top bar (menu button,
 app switcher, search and theme) whose menu button opens the same groups in a
 modal drawer. Every page renders its own `<main>` inside the panel's content
