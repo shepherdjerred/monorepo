@@ -3,7 +3,16 @@ import type {
   MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
-import { pipelineCiWindow, pipelinePassed } from "./train-verify.ts";
+import { pipelineCiWindow } from "./train-verify.ts";
+
+function pipelinePassed(pipeline: WoodpeckerPipeline) {
+  return (
+    pipeline.status === "success" &&
+    pipeline.workflows.some(
+      (w) => w.name === "ci-complete" && w.state === "success",
+    )
+  );
+}
 
 export function successfulTrainVerification(
   work: MergeTrainWork,
