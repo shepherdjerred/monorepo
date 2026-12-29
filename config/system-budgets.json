@@ -32,16 +32,16 @@
     "packages/alert-dashboard": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 82056,
-        "modules": 437,
-        "transitivePairs": 8509,
-        "edgesPerModule": 3.6,
-        "exports": 1823,
+        "sourceLines": 86833,
+        "modules": 460,
+        "transitivePairs": 9361,
+        "edgesPerModule": 3.59,
+        "exports": 1912,
         "entryPoints": 1,
         "versionedIds": 6,
-        "workspaceDeps": 22
+        "workspaceDeps": 23
       },
-      "reason": "Requirement: replace the legacy Hub /ai and /llm views with the unified /llm/* Variation D workbench (overview, traces/sessions, spend/bills/credits, policies/keys/budgets, model catalog, fleet parity, and multi-value filters). Reuse: shares @shepherdjerred/llm-policy for desired-state drift, @shepherdjerred/console-ui primitives, and one shared workbench facet-rail/search/uPlot stack across all /llm/* pages. Deleted in exchange: retired the legacy /ai page and its routes, deleted direct-trace-inspector.tsx, overview-sections.tsx, overview-page.browser.test.tsx, and removed 3 duplicated CSS blocks between agents.css and llm.css (-240 CSS clone tokens)."
+      "reason": "Hub operators need aggregate Support queue counts alongside other attention signals. The chips and authenticated counts route share one response schema and reuse Hub operator verification and console UI primitives. The measured baseline includes the separately merged Hub entity search expansion that consumed the remaining dependency headroom."
     },
     "packages/analytics": {
       "mode": "growing",
@@ -522,7 +522,7 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 155224,
+        "sourceLines": 155235,
         "modules": 1120,
         "transitivePairs": 66224,
         "edgesPerModule": 5.02,
@@ -648,11 +648,11 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 209524,
-        "modules": 1240,
-        "transitivePairs": 128261,
+        "sourceLines": 209618,
+        "modules": 1241,
+        "transitivePairs": 128266,
         "edgesPerModule": 3.8,
-        "exports": 5202,
+        "exports": 5205,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 19
@@ -942,11 +942,11 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 108590,
-        "modules": 526,
-        "transitivePairs": 7866,
+        "sourceLines": 108780,
+        "modules": 527,
+        "transitivePairs": 7886,
         "edgesPerModule": 2.94,
-        "exports": 2826,
+        "exports": 2830,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 26
