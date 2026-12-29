@@ -3,6 +3,11 @@
   "version": 1,
   "scripts": [
     {
+      "source": "packages/homelab/scripts/postgres/wal-g-pitr-drill.sh",
+      "disposition": "retain",
+      "reason": "The isolated recovery drill runs inside PostgreSQL or Spilo images using their bundled shell and native tools without installing another runtime."
+    },
+    {
       "source": "ci/scripts/apt-https.sh",
       "disposition": "retain",
       "reason": "Image and step-pod bootstrap boundary: switches Debian and Ubuntu apt sources to HTTPS before apt runs, because Woodpecker step pods egress only on TCP 443; runs in BuildKit stages and stale images before Bun exists."
