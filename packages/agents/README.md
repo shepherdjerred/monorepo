@@ -85,16 +85,20 @@ formatters and UI helpers consumed by Hub's `/agents` module).
 
 ## Environment
 
-| Variable                              | Required          | Purpose                                                                                |
-| ------------------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
-| `AGENTS_DATABASE_URL`                 | Yes (non-fixture) | PostgreSQL connection URL (Prisma also accepts `DATABASE_URL`)                         |
-| `HOST` / `PORT`                       | No                | Listen address and port (default `0.0.0.0:7460`)                                       |
-| `HUB_PUBLIC_ORIGIN`                   | No                | Canonical Hub origin for browser redirects (default `https://hub.tailnet-1a49.ts.net`) |
-| `AGENTS_HUB_TOKEN`                    | Optional          | Hub read token                                                                         |
-| `AGENTS_DEVICE_TOKEN`                 | Optional          | Workstation CLI/Herdr token                                                            |
-| `AGENTS_SERVICE_TOKEN`                | Optional          | First-party service token (Tracker, Artifacts, Delivery)                               |
-| `AGENTS_SCHEDULER_TOKEN`              | Optional          | Temporal scheduler token                                                               |
-| `TRUSTED_PROXIES` / `OPERATOR_LOGINS` | Optional          | Tailscale proxy IP allowlist and operator login emails                                 |
+| Variable                                      | Required          | Purpose                                                                                |
+| --------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `AGENTS_DATABASE_URL`                         | Yes (non-fixture) | PostgreSQL connection URL (Prisma also accepts `DATABASE_URL`)                         |
+| `S3_ENDPOINT`                                 | Yes (non-fixture) | SeaweedFS S3 endpoint URL for plans and transcript archives                            |
+| `LLM_ARCHIVE_S3_BUCKET`                       | Yes (non-fixture) | SeaweedFS bucket name for archived plans                                               |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Yes (non-fixture) | SeaweedFS S3 credentials                                                               |
+| `AWS_REGION`                                  | No                | S3 signing region (default `us-east-1`)                                                |
+| `HOST` / `PORT`                               | No                | Listen address and port (default `0.0.0.0:7460`)                                       |
+| `HUB_PUBLIC_ORIGIN`                           | No                | Canonical Hub origin for browser redirects (default `https://hub.tailnet-1a49.ts.net`) |
+| `AGENTS_HUB_TOKEN`                            | Optional          | Hub read token                                                                         |
+| `AGENTS_DEVICE_TOKEN`                         | Optional          | Workstation CLI/Herdr token                                                            |
+| `AGENTS_SERVICE_TOKEN`                        | Optional          | First-party service token (Tracker, Artifacts, Delivery)                               |
+| `AGENTS_SCHEDULER_TOKEN`                      | Optional          | Temporal scheduler token                                                               |
+| `TRUSTED_PROXIES` / `OPERATOR_LOGINS`         | Optional          | Tailscale proxy IP allowlist and operator login emails                                 |
 
 Every configured bearer token must be distinct per scope.
 

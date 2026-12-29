@@ -34,6 +34,23 @@ export type DispatchServerConfig = {
   readonly trackerApiUrl: string | undefined;
 };
 
+export const REQUIRED_S3_ARCHIVE_ENV_VARS = [
+  "S3_ENDPOINT",
+  "LLM_ARCHIVE_S3_BUCKET",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+] as const;
+
+export class AgentsStartupConfigError extends Error {
+  readonly missingEnvVars: readonly string[];
+
+  constructor(message: string, missingEnvVars: readonly string[] = []) {
+    super(message);
+    this.name = "AgentsStartupConfigError";
+    this.missingEnvVars = missingEnvVars;
+  }
+}
+
 export const DEFAULT_HUB_PUBLIC_ORIGIN = "https://hub.tailnet-1a49.ts.net";
 
 export type AgentsServerConfig = {
@@ -150,6 +167,12 @@ function parseLlmGateway(parsed: ParsedEnv): LlmGatewayConfig | undefined {
   };
 }
 
+function missingS3ArchiveEnvVars(parsed: ParsedEnv): string[] {
+  return REQUIRED_S3_ARCHIVE_ENV_VARS.filter(
+    (name) => parsed[name] === undefined,
+  );
+}
+
 function parseS3Archive(parsed: ParsedEnv): S3ArchiveConfig | undefined {
   if (
     parsed.S3_ENDPOINT === undefined ||
@@ -197,8 +220,17 @@ export function loadAgentsConfig(
   const parsed = RawEnvSchema.parse(emptyToUndefined(rawEnv));
 
   if (!fixtureMode && parsed.AGENTS_DATABASE_URL === undefined) {
-    throw new Error(
+    throw new AgentsStartupConfigError(
       "AGENTS_DATABASE_URL is required unless started with --fixture",
+      ["AGENTS_DATABASE_URL"],
+    );
+  }
+
+  const missingS3 = missingS3ArchiveEnvVars(parsed);
+  if (!fixtureMode && missingS3.length > 0) {
+    throw new AgentsStartupConfigError(
+      `Missing required S3 archive environment variable(s) (${missingS3.join(", ")}) unless started with --fixture`,
+      missingS3,
     );
   }
 

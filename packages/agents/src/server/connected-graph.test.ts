@@ -66,13 +66,23 @@ async function trpcMutate(
 }
 
 describe("config loading for LLM Gateway and SeaweedFS S3", () => {
-  it("parses optional gateway and S3 settings and ignores incomplete S3 env", () => {
-    const partial = loadAgentsConfig({
-      AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
-      AWS_ACCESS_KEY_ID: "ambient-dev-key",
-    });
-    expect(partial.llmGateway).toBeUndefined();
-    expect(partial.s3Archive).toBeUndefined();
+  it("requires S3 settings outside --fixture, ignores partial S3 in --fixture, and parses full settings", () => {
+    expect(() =>
+      loadAgentsConfig({
+        AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+        AWS_ACCESS_KEY_ID: "ambient-dev-key",
+      }),
+    ).toThrow(/S3_ENDPOINT.*LLM_ARCHIVE_S3_BUCKET.*AWS_SECRET_ACCESS_KEY/u);
+
+    const partialFixture = loadAgentsConfig(
+      {
+        AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
+        AWS_ACCESS_KEY_ID: "ambient-dev-key",
+      },
+      { fixtureMode: true },
+    );
+    expect(partialFixture.llmGateway).toBeUndefined();
+    expect(partialFixture.s3Archive).toBeUndefined();
 
     const full = loadAgentsConfig({
       AGENTS_DATABASE_URL: "postgres://postgres@127.0.0.1:5432/agents",
