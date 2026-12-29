@@ -1,15 +1,9 @@
 /**
  * Transient-failure classification for CI scripts.
  *
- * A generated step retries only when its retry loop is configured to, and the
- * loop re-runs on any non-zero exit. Exiting with EXIT_TRANSIENT (34) is what
- * distinguishes "the network was unhappy" from "this code is wrong" in the
- * step log, so a reader can tell a flake from a real failure without guessing.
- * Scripts that talk to external services (GitHub, ArgoCD, Cloudflare, the
- * tofu state backend) use `runMain` so that failures matching a known
- * transient signature exit with EXIT_TRANSIENT (34) and get the step's
- * automatic retry, while every other failure keeps exiting 1 and fails the
- * build immediately.
+ * A generated step retries only when it has a retry loop. Those loops
+ * rerun on any nonzero exit. EXIT_TRANSIENT (34) identifies likely transport
+ * failures in the logs, including steps without a retry loop.
  *
  * The pattern deliberately mirrors TRANSIENT_HELM_ERROR_PATTERN in
  * packages/homelab/src/cdk8s/src/argocd-helm-render.test.ts: 5xx/network/TLS
@@ -52,7 +46,7 @@ const TRANSIENT_ERROR_CODES = new Set<string>([
   "EPIPE",
 ]);
 
-function hasTransientErrorCode(error: unknown): boolean {
+export function hasTransientErrorCode(error: unknown): boolean {
   if (typeof error !== "object" || error === null) {
     return false;
   }
@@ -119,7 +113,7 @@ export async function runMain(
     console.error(error);
     if (isTransientError(error)) {
       console.error(
-        `transient failure detected — exiting ${String(EXIT_TRANSIENT)} for automatic retry`,
+        `Transient failure (exit ${String(EXIT_TRANSIENT)}). Only steps configured to retry will run again.`,
       );
       exit(EXIT_TRANSIENT);
     }

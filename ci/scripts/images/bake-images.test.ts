@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
@@ -667,7 +667,14 @@ test("validates optional OCI runtime metadata", () => {
   ).toMatch(/^[a-f\d]{64}$/u);
 });
 
+function stubInspectBackoff() {
+  const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+  onTestFinished(() => sleep.mockRestore());
+  return sleep;
+}
+
 test("requires the effective candidate OCI source label", async () => {
+  const sleep = stubInspectBackoff();
   const image = `docker.io/shepherdjerred/example@sha256:${"a".repeat(64)}`;
   await expect(
     assertImageSourceLabel(image, validSourceLabelExecutor),
@@ -693,6 +700,7 @@ test("requires the effective candidate OCI source label", async () => {
       httpNotFoundInspectExecutor,
     ),
   ).rejects.not.toBeInstanceOf(TransientError);
+  expect(sleep.mock.calls).toEqual([[1000], [2000]]);
 });
 
 test("keeps build-identity env for CI images while dropping it for application images", () => {
@@ -720,6 +728,7 @@ test("keeps build-identity env for CI images while dropping it for application i
 });
 
 test("classifies inspect failures as transient, missing, or unclassified", async () => {
+  const sleep = stubInspectBackoff();
   const image = `ghcr.io/example@sha256:${"a".repeat(64)}`;
   // A transient registry/BuildKit failure must be preserved as a retryable
   // TransientError, not silently misclassified as an unresolvable image.
@@ -761,6 +770,7 @@ test("classifies inspect failures as transient, missing, or unclassified", async
   expect(caught).toBeInstanceOf(Error);
   expect(caught).not.toBeInstanceOf(TransientError);
   expect(String(caught)).toContain("Unclassified failure inspecting");
+  expect(sleep.mock.calls).toEqual([[1000], [2000]]);
 });
 
 test("creates the remote BuildKit builder only when missing", async () => {

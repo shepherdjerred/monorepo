@@ -3,6 +3,7 @@ import { asRecord, parseStringArray } from "../../../scripts/lib/json.ts";
 import { TransientError } from "../../../scripts/lib/transient-error.ts";
 import {
   bakeFailureIsTransient,
+  retryRegistryRead,
   type BuildxCommandResult,
 } from "./bake-retry.ts";
 import type { PushOutcome } from "./bake-image-push-types.ts";
@@ -139,19 +140,46 @@ export function runtimeFingerprintFromImage(
     .digest("hex");
 }
 
-export async function assertImageSourceLabel(
+// Retry only the registry read. A transient exit from the images step does
+// not rerun it, and repeating the whole step would repeat the push.
+const INSPECT_TRANSPORT =
+  /\b(?:HTTP(?:\/[\d.]+)?\s+50[0234]|status(?:\s+code)?(?:\s+|[=:]\s*)50[0234]|internal server error|bad gateway|service unavailable|gateway timeout|i\/o timeout|TLS handshake timeout|connection reset by peer|connection refused|context deadline exceeded|temporary failure in name resolution)\b/iu;
+const INSPECT_REFUSAL =
+  /\b(?:401|403|404|429|retry-after|unauthorized|forbidden|denied|auth|authorize|authorization|authentication|credentials?|token|quota|not found|too[ _-]?many[ _-]?requests|rate[ _-]?limit(?:ed)?)\b/iu;
+
+async function inspectImage(
   image: string,
+  field: ".Image" | ".Image.Config.Labels",
   executor: ImageCommandExecutor,
-): Promise<void> {
-  const result = await executor([
+): Promise<BuildxCommandResult> {
+  const command = [
     "docker",
     "buildx",
     "imagetools",
     "inspect",
     image,
     "--format",
-    "{{json .Image.Config.Labels}}",
-  ]);
+    `{{json ${field}}}`,
+  ];
+  return retryRegistryRead(
+    () => executor(command),
+    (result) => {
+      if (result.exitCode === 0) return false;
+      const diagnostics = `${result.stdout}\n${result.stderr}`;
+      return (
+        !IMAGE_ABSENT_PATTERN.test(diagnostics) &&
+        !INSPECT_REFUSAL.test(diagnostics) &&
+        INSPECT_TRANSPORT.test(diagnostics)
+      );
+    },
+  );
+}
+
+export async function assertImageSourceLabel(
+  image: string,
+  executor: ImageCommandExecutor,
+): Promise<void> {
+  const result = await inspectImage(image, ".Image.Config.Labels", executor);
   const diagnostics = `${result.stdout}\n${result.stderr}`;
   const detail = result.stderr.trim() || result.stdout.trim();
   if (result.exitCode !== 0) {
@@ -188,15 +216,7 @@ export async function imageRuntimeFingerprint(
   executor: ImageCommandExecutor,
   ignoredEnvPrefixes: readonly string[] = APPLICATION_IGNORED_ENV_PREFIXES,
 ): Promise<string | undefined> {
-  const result = await executor([
-    "docker",
-    "buildx",
-    "imagetools",
-    "inspect",
-    image,
-    "--format",
-    "{{json .Image}}",
-  ]);
+  const result = await inspectImage(image, ".Image", executor);
   if (result.exitCode === 0) {
     return runtimeFingerprintFromImage(
       JSON.parse(result.stdout),
@@ -209,8 +229,7 @@ export async function imageRuntimeFingerprint(
   // must NOT collapse to `undefined`: that would rethrow a candidate failure
   // without diagnostics (an unretryable exit 1) and misclassify a pinned-image
   // failure as `pin-unresolvable-bumped`, changing the promotion outcome on a
-  // temporary blip. Preserve the diagnostics as a TransientError so `runMain`
-  // exits EXIT_TRANSIENT for the CI retry wrapper.
+  // temporary blip. Preserve the final diagnostics and EXIT_TRANSIENT status.
   if (bakeFailureIsTransient(diagnostics)) {
     throw new TransientError(
       `Transient failure inspecting ${image}: ${detail}`,
