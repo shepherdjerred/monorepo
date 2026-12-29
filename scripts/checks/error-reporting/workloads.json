@@ -38,8 +38,9 @@
     "reason": "Build-time font patching script; no runtime process."
   },
   "packages/hkctl": {
-    "kind": "unverified",
-    "reason": "Swift HomeKit CLI Errors wiring is pending alongside native apps in PR #7357."
+    "kind": "project",
+    "project": "hub",
+    "source": "packages/hkctl/Sources/HKCTLCore/ErrorReporting.swift"
   },
   "packages/llm-gateway": {
     "kind": "unverified",
@@ -65,8 +66,9 @@
     "source": "packages/pr-fleet-controller/src/cli/error-reporting.ts"
   },
   "packages/pr-fleet-controller/packages/web": {
-    "kind": "unverified",
-    "reason": "Browser Errors wiring is in progress in PR #7356."
+    "kind": "project",
+    "project": "hub",
+    "source": "packages/pr-fleet-controller/packages/web/src/report-errors.ts"
   },
   "packages/resume": {
     "kind": "excluded",

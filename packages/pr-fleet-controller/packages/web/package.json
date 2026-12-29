@@ -15,6 +15,8 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
+    "@sentry/browser": "^11.18.0",
+    "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/pr-fleet-controller": "workspace:*",
     "@tanstack/react-query": "^5.101.2",

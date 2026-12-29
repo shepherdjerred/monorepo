@@ -2392,6 +2392,8 @@
       "name": "@shepherdjerred/pr-fleet-web",
       "version": "0.1.0",
       "dependencies": {
+        "@sentry/browser": "^11.18.0",
+        "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
         "@shepherdjerred/pr-fleet-controller": "workspace:*",
         "@tanstack/react-query": "^5.101.2",

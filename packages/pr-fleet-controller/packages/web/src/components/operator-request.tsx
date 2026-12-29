@@ -4,6 +4,17 @@ import type { OperatorInputRequest } from "@shepherdjerred/pr-fleet-controller/s
 import { z } from "zod";
 
 const ErrorBodySchema = z.object({ error: z.string() });
+
+class OperatorRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "OperatorRequestError";
+    this.status = status;
+  }
+}
+
 type Answer = {
   questionId: string;
   optionId: string | null;
@@ -33,10 +44,11 @@ export function OperatorRequest({
       if (!response.ok) {
         const body: unknown = await response.json();
         const parsed = ErrorBodySchema.safeParse(body);
-        throw new Error(
+        throw new OperatorRequestError(
           parsed.success
             ? parsed.data.error
             : `Answer failed (${String(response.status)})`,
+          response.status,
         );
       }
     },
