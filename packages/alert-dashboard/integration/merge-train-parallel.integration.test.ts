@@ -282,9 +282,12 @@ test("activity keeps a stale pass with its original attempt and records a landin
   }
 });
 
-test("a root hint sends the other batches through CI together and verifies the named batch separately", async () => {
+test.each([3, 4])("a hint halves %i child batches", async (count) => {
   await using fx = await setup({ maxParallelTrains: 2 });
-  const batches = await queueForTrain(fx, [311, 312, 313, 314]);
+  const batches = await queueForTrain(
+    fx,
+    [311, 312, 313, 314, 315].slice(0, count + 1),
+  );
   await assembled(fx, await claim(fx, "MT-1", "assemble"));
   await fx.expireLease("MT-1");
   const work = await fx.claimTrain("?recordsLanding=1&splitHints=1&evidence=1");
@@ -316,25 +319,41 @@ test("a root hint sends the other batches through CI together and verifies the n
     await assembled(fx, await claim(fx, id, "assemble"));
   }
   await fx.expireLease("MT-2");
-  const rest = await claim(fx, "MT-2", "verify");
-  expect(rest.members.map((m) => m.batchId)).toEqual(["MB-1", "MB-3", "MB-4"]);
+  const rest = await fx.claimTrain("?recordsLanding=1&splitHints=1&evidence=1");
+  if (!rest) throw new Error("Expected child verification");
+  expect(rest).toMatchObject({
+    id: "MT-2",
+    kind: "verify",
+    splitHintsEnabled: true,
+  });
+  expect(rest.members.map((m) => m.batchId)).toEqual(
+    ["MB-1", "MB-3", "MB-4", "MB-5"].slice(0, count),
+  );
   await fx.expireLease("MT-3");
   const alone = await claim(fx, "MT-3", "verify");
   expect(alone).not.toHaveProperty("splitHintsEnabled");
   expect(alone.members.map((m) => m.batchId)).toEqual(["MB-2"]);
 
-  // A second hint would leave two together. This child instead halves normally.
+  // Three allows a pair and a single. Four always splits two by two.
   await fx.reportTrain(rest, {
     kind: "ci-failed",
     reason: "Failed again",
     isolateBatchId: "MB-3",
   });
   const left = await claim(fx, "MT-4", "assemble");
-  expect(left.members.map((m) => m.batchId)).toEqual(["MB-1"]);
-  const child = await activity(fx, "MB-1");
-  expect(child.runs.find((run) => run.trainId === "MT-2")).not.toHaveProperty(
-    "isolated",
+  expect(left.members.map((m) => m.batchId)).toEqual(
+    count === 3 ? ["MB-1", "MB-4"] : ["MB-1", "MB-3"],
   );
+  for (const id of count === 3 ? ["MB-3"] : ["MB-4", "MB-5"]) {
+    expect(await fx.readBatch(id)).toMatchObject({
+      state: "queued",
+      trainId: "MT-5",
+    });
+  }
+  const child = await activity(fx, "MB-1");
+  const run = child.runs.find((entry) => entry.trainId === "MT-2");
+  if (count === 3) expect(run).toMatchObject({ isolated: "MB-3" });
+  else expect(run).not.toHaveProperty("isolated");
 });
 
 test.each(["assembling", "verifying"])(

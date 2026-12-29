@@ -24,7 +24,7 @@ function splitChild(
   };
 }
 
-/** Share the actual isolation decision with the event writer. A child hint is ignored. */
+/** Share the actual isolation decision with the event writer. */
 export function acceptedIsolation(
   parent: MergeTrainStatus,
   members: readonly MergeTrainMember[],
@@ -32,9 +32,12 @@ export function acceptedIsolation(
 ): MergeTrainMember | undefined {
   if (
     isolateBatchId === undefined ||
-    parent.parentTrainId !== null ||
     parent.incidentId !== undefined ||
-    members.length < 3
+    members.length < 3 ||
+    // Halving three batches already tests the first one alone. A hint can
+    // choose a different singleton without making either half larger.
+    (parent.parentTrainId !== null &&
+      (members.length !== 3 || members[0]?.batchId === isolateBatchId))
   )
     return;
   const isolated = members.filter((m) => m.batchId === isolateBatchId);
@@ -53,8 +56,7 @@ export function splitForBisect(
       "Cannot bisect a merge train with fewer than 2 members",
     );
   }
-  // Only the root can try a skewed split. Keep halving on subsequent failures
-  // so inaccurate hints cannot turn a bisection into one run per batch.
+  // Only the root can try a skewed split. Every child still halves.
   const isolated = acceptedIsolation(parent, members, isolateBatchId);
   if (isolated !== undefined) {
     return [
