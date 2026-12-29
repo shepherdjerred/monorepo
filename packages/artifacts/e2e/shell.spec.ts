@@ -385,7 +385,7 @@ test.describe("floating nav", () => {
         .getByTestId("floating-nav")
         .getByRole("button", { name: "Keyboard shortcuts" })
         .click();
-      await expect(page.getByRole("dialog")).toContainText("Shift+C");
+      await expect(page.getByRole("dialog")).toContainText("⇧C");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();
     },

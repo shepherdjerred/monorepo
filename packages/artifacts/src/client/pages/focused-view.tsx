@@ -1,4 +1,3 @@
-import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { Banner } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type { VersionSummary } from "@shepherdjerred/artifacts/procedures";
@@ -125,12 +124,7 @@ export function FocusedView(props: FocusedViewProps): React.JSX.Element {
   const stateSlot = buildStateSlot(props.diffMode, props.artifactState);
 
   return (
-    <main
-      className="ar-focus"
-      id="content"
-      tabIndex={-1}
-      {...pageType("workspace")}
-    >
+    <>
       <title>{`${detail.title} · Artifacts`}</title>
       <FocusedLoadedBanner errors={props.errors} />
       <FocusedStage
@@ -210,6 +204,6 @@ export function FocusedView(props: FocusedViewProps): React.JSX.Element {
         onGeneralComment={props.onGeneralComment}
       />
       <FocusedStateModal state={props.artifactState} />
-    </main>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
+import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -86,9 +87,7 @@ export function FocusedPage(): React.JSX.Element {
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [presetChoice, setPreset] = useState<PresetId | null>(null);
   const [diffMode, setDiffMode] = useState(false);
-  const [diffBaseNumber, setDiffBaseNumber] = useState<number | undefined>(
-    undefined,
-  );
+  const [diffBaseNumber, setDiffBaseNumber] = useState<number | undefined>();
   const adapterRef = useRef<AnchorAdapter | null>(null);
   const [pane, setPane] = useState<HTMLElement | null>(null);
   const create = useCreateThread();
@@ -223,82 +222,83 @@ export function FocusedPage(): React.JSX.Element {
     [create, placement, setFilter],
   );
 
-  // Keep the focused <main> element mounted while the query settles.
+  // Keep one <main> mounted across loading, error, and ready states so route focus persists.
   return (
-    <LoadingBlock
-      values={{ detail: loadedArtifact, shown: loadedShown }}
-      delayMs={0}
-      fallback={
-        <main id="content" tabIndex={-1}>
-          <FocusedStatusBody />
-        </main>
-      }
-      renderError={(errors) => (
-        <main id="content" tabIndex={-1}>
-          <FocusedStatusBody error={Loaded.messageOf(errors[0].error)} />
-        </main>
-      )}
+    <main
+      className="ar-focus"
+      id="content"
+      tabIndex={-1}
+      {...pageType("workspace")}
     >
-      {({ detail, shown: currentShown }, meta) => (
-        <FocusedView
-          detail={detail}
-          currentShown={currentShown}
-          errors={meta.errors}
-          sorted={sorted}
-          version={version}
-          all={all}
-          siblings={siblings}
-          siblingIndex={siblingIndex}
-          canDiff={canDiff}
-          diffMode={diffMode}
-          diffBaseNumber={diffBaseNumber}
-          workbookRevision={v}
-          presetChoice={presetChoice}
-          active={active}
-          commentMode={commentMode}
-          pane={pane}
-          setPane={setPane}
-          adapterRef={adapterRef}
-          artifactState={artifactState}
-          panel={panel}
-          pins={pins}
-          numbered={numbered}
-          filter={filter}
-          setFilter={setFilter}
-          selectedId={selectedId}
-          placement={placement}
-          createPending={create.isPending}
-          onSelect={select}
-          onShowVersion={showVersion}
-          onSelectSibling={selectSibling}
-          onActiveChange={setActive}
-          onCommentMode={(on) => {
-            setCommentMode(on);
-            if (on) setActive(false);
-          }}
-          onPreset={setPreset}
-          onSetDiffMode={setDiffMode}
-          onSetDiffBaseNumber={setDiffBaseNumber}
-          onPlace={(anchor, at) => {
-            setPlacement({ anchor, at });
-          }}
-          onSubmitPlacement={(body) => {
-            submitPlacement(detail, currentShown, body);
-          }}
-          onCancelPlacement={() => {
-            setPlacement(null);
-          }}
-          onGeneralComment={(body) => {
-            create.mutate({
-              board: detail.boardSlug,
-              artifactId: detail.id,
-              versionId: currentShown.id,
-              anchor: { type: "general" },
-              body,
-            });
-          }}
-        />
-      )}
-    </LoadingBlock>
+      <LoadingBlock
+        values={{ detail: loadedArtifact, shown: loadedShown }}
+        delayMs={0}
+        fallback={<FocusedStatusBody />}
+        renderError={(errors) => (
+          <FocusedStatusBody error={Loaded.messageOf(errors[0].error)} />
+        )}
+      >
+        {({ detail, shown: currentShown }, meta) => (
+          <FocusedView
+            detail={detail}
+            currentShown={currentShown}
+            errors={meta.errors}
+            sorted={sorted}
+            version={version}
+            all={all}
+            siblings={siblings}
+            siblingIndex={siblingIndex}
+            canDiff={canDiff}
+            diffMode={diffMode}
+            diffBaseNumber={diffBaseNumber}
+            workbookRevision={v}
+            presetChoice={presetChoice}
+            active={active}
+            commentMode={commentMode}
+            pane={pane}
+            setPane={setPane}
+            adapterRef={adapterRef}
+            artifactState={artifactState}
+            panel={panel}
+            pins={pins}
+            numbered={numbered}
+            filter={filter}
+            setFilter={setFilter}
+            selectedId={selectedId}
+            placement={placement}
+            createPending={create.isPending}
+            onSelect={select}
+            onShowVersion={showVersion}
+            onSelectSibling={selectSibling}
+            onActiveChange={setActive}
+            onCommentMode={(on) => {
+              setCommentMode(on);
+              if (on) setActive(false);
+            }}
+            onPreset={setPreset}
+            onSetDiffMode={setDiffMode}
+            onSetDiffBaseNumber={setDiffBaseNumber}
+            onPlace={(anchor, at) => {
+              setPlacement({ anchor, at });
+            }}
+            onSubmitPlacement={(body) => {
+              submitPlacement(detail, currentShown, body);
+            }}
+            onCancelPlacement={() => {
+              setPlacement(null);
+            }}
+            onGeneralComment={(body) => {
+              create.mutate({
+                board: detail.boardSlug,
+                artifactId: detail.id,
+                versionId: currentShown.id,
+                anchor: { type: "general" },
+                body,
+              });
+            }}
+          />
+        )}
+      </LoadingBlock>
+    </main>
   );
 }

@@ -1693,7 +1693,7 @@
     "packages/artifacts/src/application/threads.ts#createThreads": 321,
     "packages/artifacts/src/client/canvas/canvas.tsx#Canvas": 387,
     "packages/artifacts/src/client/canvas/gestures.ts#attachGestures": 246,
-    "packages/artifacts/src/client/pages/focused.tsx#FocusedPage": 219,
+    "packages/artifacts/src/client/pages/focused.tsx#FocusedPage": 218,
     "packages/artifacts/src/client/viewers/frame-viewer.tsx#FrameViewer": 224,
     "packages/artifacts/src/client/viewers/pdf-viewer.tsx#PdfViewer": 201,
     "packages/artifacts/src/server/content-host.ts#createContentHandler": 230,
