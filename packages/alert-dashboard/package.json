@@ -71,6 +71,7 @@
     "@shepherdjerred/merge": "workspace:*",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@shepherdjerred/security": "workspace:*",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",

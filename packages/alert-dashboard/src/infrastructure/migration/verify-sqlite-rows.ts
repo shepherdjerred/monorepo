@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 
-import { Prisma, type PrismaClient } from "#generated/prisma/client/index.js";
+import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
 import {
   mapAlertEventRow,
   mapAlertOccurrenceLabelRow,

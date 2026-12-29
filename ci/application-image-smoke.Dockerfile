@@ -22,14 +22,14 @@ ARG EXPECTED_CONTRACT_HASH
 
 USER 0:0
 
-# Scout, Media, and Mail images exclude PostgreSQL. Their
-# exact-digest smokes start ephemeral databases to exercise deployed
-# migrations, so install it before switching to the deployment uid.
+# The Scout image excludes PostgreSQL. Its exact-digest smoke starts an
+# ephemeral database to exercise deployed migrations, so install it before
+# switching to the deployment uid.
 # apt-snapshot.sh pins every package to one dated archive.
 # hadolint ignore=DL3008
 RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
     case "${SMOKE_TARGET}" in \
-      scout-for-lol|media|mail) \
+      scout-for-lol) \
         bash /tmp/apt-snapshot.sh && apt-get update \
         && apt-get install -y --no-install-recommends postgresql postgresql-client \
         && rm -rf /var/lib/apt/lists/* \

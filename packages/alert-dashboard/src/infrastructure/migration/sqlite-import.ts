@@ -146,9 +146,9 @@ export async function runHubSqliteCutover(
   }
 }
 
-function parseCliOptions(): HubCutoverOptions {
+function parseCliOptions(args: readonly string[]): HubCutoverOptions {
   const { values } = parseArgs({
-    args: Bun.argv.slice(2),
+    args: [...args],
     options: {
       "database-url": { type: "string" },
       "ledger-path": { type: "string" },
@@ -171,10 +171,12 @@ function parseCliOptions(): HubCutoverOptions {
   };
 }
 
-if (import.meta.main) {
+export async function runHubSqliteCutoverCli(
+  args: readonly string[] = Bun.argv.slice(2),
+): Promise<void> {
   try {
     await cleanupStaleStagingDirs();
-    const result = await runHubSqliteCutover(parseCliOptions());
+    const result = await runHubSqliteCutover(parseCliOptions(args));
     await Bun.write(
       Bun.stdout,
       `${JSON.stringify({ level: "info", message: "hub_sqlite_cutover", ...result })}\n`,
@@ -190,4 +192,8 @@ if (import.meta.main) {
     );
     process.exit(1);
   }
+}
+
+if (import.meta.main) {
+  await runHubSqliteCutoverCli();
 }

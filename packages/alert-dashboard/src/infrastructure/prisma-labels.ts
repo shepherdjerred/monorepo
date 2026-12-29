@@ -1,4 +1,4 @@
-import type { Prisma } from "#generated/prisma/client/index.js";
+import type { Prisma } from "#generated/prisma/client.ts";
 import { labelChanges } from "#domain/alert";
 
 /** Writes the indexed label rows of a newly created occurrence. */

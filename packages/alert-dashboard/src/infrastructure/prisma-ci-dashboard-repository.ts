@@ -7,7 +7,7 @@ import {
 } from "@shepherdjerred/ops-model/ci-dashboard.ts";
 import { z } from "zod";
 
-import type { PrismaClient } from "#generated/prisma/client/index.js";
+import type { PrismaClient } from "#generated/prisma/client.ts";
 import { JsonObjectSchema } from "#shared/schema";
 import { InstantTextSchema, instantTextToEpochNanoseconds } from "#shared/time";
 

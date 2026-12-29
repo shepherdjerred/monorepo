@@ -1,7 +1,13 @@
 import "./bugsink.ts";
 
+import path from "node:path";
 import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
 import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import {
+  assertMigrationsPresent,
+  resolveMigrationsDir,
+  runCliPrismaMigrations,
+} from "@shepherdjerred/prisma-migrator";
 import { createFacetApp } from "./app.ts";
 import { config, initTaskNotesBehavior, selectStore } from "./config.ts";
 import { createDatabase } from "./infrastructure/database.ts";
@@ -15,98 +21,154 @@ import { PrismaFacetStore } from "./v1/stores/prisma-store.ts";
 import { VoiceNoteProcessor } from "./v1/voice-notes/processor.ts";
 import { requireWebRoot, webIndexExists, webRootPath } from "./web-ui.ts";
 
-const storeSelection = selectStore(Bun.env, Bun.argv.slice(2));
-const database =
-  storeSelection.kind === "database"
-    ? createDatabase(storeSelection.databaseUrl)
-    : undefined;
-const v1Store =
-  database === undefined
-    ? new InMemoryFacetStore()
-    : new PrismaFacetStore(database);
+const SMOKE_DATABASE_URL = "postgresql://smoke:smoke@127.0.0.1:15432/tasknotes";
+const defaultVoiceNotesEnabled = (): Promise<boolean> => Promise.resolve(true);
 
-const webRoot = webRootPath();
-if (Bun.env.NODE_ENV === "production") {
+function resolveTaskNotesMigrationsDir(): string {
+  return resolveMigrationsDir(
+    "TASKNOTES_MIGRATIONS_DIR",
+    path.resolve(import.meta.dir, "../prisma/migrations"),
+  );
+}
+
+async function runTaskNotesSmoke(migrationsDir: string): Promise<void> {
+  const migrationCount = await assertMigrationsPresent(migrationsDir);
+  const webRoot = webRootPath();
   requireWebRoot(webRoot);
-}
 
-const voiceNoteProcessor = new VoiceNoteProcessor({
-  store: v1Store,
-  transcriber: new OpenAiAudioTranscriber(),
-  analyzer: new LlmRuntimeVoiceNoteAnalyzer(),
-});
+  // Exercise Prisma client + pg adapter wiring in the compiled binary.
+  const database = createDatabase(SMOKE_DATABASE_URL);
+  const store = new InMemoryFacetStore();
+  const app = createFacetApp({
+    store,
+    enableRequestLogging: false,
+    webRoot,
+  });
 
-let isVoiceNotesEnabled: () => Promise<boolean> = () => Promise.resolve(true);
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: app.fetch,
+  });
 
-const app = createFacetApp({
-  store: v1Store,
-  // `/readyz` reports the database down so Kubernetes stops routing to a pod
-  // whose store is unreachable. The `--fixture` twin has nothing to lose.
-  ...(database === undefined
-    ? {}
-    : {
-        readyChecks: {
-          database: async () => {
-            await database.$queryRaw`SELECT 1`;
-          },
-        },
-      }),
-  voiceNoteProcessor,
-  isVoiceNotesEnabled: () => isVoiceNotesEnabled(),
-  enableRequestLogging: true,
-  ...(webIndexExists(webRoot) ? { webRoot } : {}),
-});
-
-const startTime = Date.now();
-
-async function updateGauges(): Promise<void> {
   try {
-    const total = await v1Store.countActiveTasks();
-    tasksTotal.set(total);
-    uptimeSeconds.set(Math.round((Date.now() - startTime) / 1000));
-  } catch (error: unknown) {
-    reportRepeatingFailure("gauge_update_failed", error, {
-      operation: "update-gauges",
-    });
-  }
-}
-
-let voiceNotesRecovered = false;
-let recoveringVoiceNotes = false;
-
-async function tryRecoverPendingVoiceNotes(): Promise<void> {
-  if (voiceNotesRecovered || recoveringVoiceNotes) {
-    return;
-  }
-  recoveringVoiceNotes = true;
-  try {
-    await voiceNoteProcessor.recoverPending();
-    voiceNotesRecovered = true;
-  } catch (error: unknown) {
-    reportRepeatingFailure("voice_note_recovery_failed", error, {
-      operation: "recover-voice-notes",
-    });
+    const origin = `http://127.0.0.1:${String(server.port)}`;
+    const [health, page] = await Promise.all([
+      fetch(`${origin}/api/health`),
+      fetch(`${origin}/`),
+    ]);
+    const html = await page.text();
+    if (!health.ok || !page.ok || !html.includes('<div id="root">')) {
+      throw new Error(
+        `tasknotes-server smoke failed (health=${String(health.status)}, page=${String(page.status)})`,
+      );
+    }
+    const asset = /src="([^"]+\.js)"/u.exec(html)?.[1];
+    if (asset === undefined) {
+      throw new Error("tasknotes-server HTML shell missing JS bundle script");
+    }
+    const assetRes = await fetch(new URL(asset, origin));
+    if (!assetRes.ok) {
+      throw new Error(
+        `tasknotes-server JS bundle ${asset} returned ${String(assetRes.status)}`,
+      );
+    }
   } finally {
-    recoveringVoiceNotes = false;
+    await server.stop(true);
+    await database.$disconnect();
   }
+
+  process.stdout.write(
+    `tasknotes-server smoke passed (${String(migrationCount)} migrations)\n`,
+  );
 }
 
-const tracing = initServerTracing({ serviceName: "tasknotes-server" });
+async function startTaskNotesServer(): Promise<void> {
+  const storeSelection = selectStore(Bun.env, Bun.argv.slice(2));
+  const database =
+    storeSelection.kind === "database"
+      ? createDatabase(storeSelection.databaseUrl)
+      : undefined;
+  const v1Store =
+    database === undefined
+      ? new InMemoryFacetStore()
+      : new PrismaFacetStore(database);
 
-async function start(): Promise<void> {
+  const webRoot = webRootPath();
+  if (Bun.env.NODE_ENV === "production") {
+    requireWebRoot(webRoot);
+  }
+
+  const voiceNoteProcessor = new VoiceNoteProcessor({
+    store: v1Store,
+    transcriber: new OpenAiAudioTranscriber(),
+    analyzer: new LlmRuntimeVoiceNoteAnalyzer(),
+  });
+
+  let isVoiceNotesEnabled: () => Promise<boolean> = defaultVoiceNotesEnabled;
+
+  const app = createFacetApp({
+    store: v1Store,
+    // `/readyz` reports the database down so Kubernetes stops routing to a pod
+    // whose store is unreachable. The `--fixture` twin has nothing to lose.
+    ...(database === undefined
+      ? {}
+      : {
+          readyChecks: {
+            database: async () => {
+              await database.$queryRaw`SELECT 1`;
+            },
+          },
+        }),
+    voiceNoteProcessor,
+    isVoiceNotesEnabled: () => isVoiceNotesEnabled(),
+    enableRequestLogging: true,
+    ...(webIndexExists(webRoot) ? { webRoot } : {}),
+  });
+
+  const startTime = Date.now();
+
+  async function updateGauges(): Promise<void> {
+    try {
+      const total = await v1Store.countActiveTasks();
+      tasksTotal.set(total);
+      uptimeSeconds.set(Math.round((Date.now() - startTime) / 1000));
+    } catch (error: unknown) {
+      reportRepeatingFailure("gauge_update_failed", error, {
+        operation: "update-gauges",
+      });
+    }
+  }
+
+  let voiceNotesRecovered = false;
+  let recoveringVoiceNotes = false;
+
+  async function tryRecoverPendingVoiceNotes(): Promise<void> {
+    if (voiceNotesRecovered || recoveringVoiceNotes) {
+      return;
+    }
+    recoveringVoiceNotes = true;
+    try {
+      await voiceNoteProcessor.recoverPending();
+      voiceNotesRecovered = true;
+    } catch (error: unknown) {
+      reportRepeatingFailure("voice_note_recovery_failed", error, {
+        operation: "recover-voice-notes",
+      });
+    } finally {
+      recoveringVoiceNotes = false;
+    }
+  }
+
+  const tracing = initServerTracing({ serviceName: "tasknotes-server" });
+  const server = Bun.serve({
+    hostname: config.host,
+    port: config.port,
+    fetch: app.fetch,
+  });
+
   const { behavior, shutdown } = await initTaskNotesBehavior();
   isVoiceNotesEnabled = () => behavior.value("voiceNotesEnabled");
-  const handleShutdown = async (): Promise<void> => {
-    await Promise.allSettled([shutdown(), tracing.shutdown()]);
-    process.exit(0);
-  };
-  process.on("SIGTERM", () => void handleShutdown());
-  process.on("SIGINT", () => void handleShutdown());
-  const voiceNotesEnabled = await behavior.value("voiceNotesEnabled");
-  await updateGauges();
-  if (voiceNotesEnabled) {
-    await tryRecoverPendingVoiceNotes();
-  }
   // Process-local Prometheus gauge refresh (active task count & process uptime)
   // plus one-shot startup crash-recovery retry for in-flight voice notes.
   // Not a durable recurring business schedule (those live in packages/temporal).
@@ -122,18 +184,40 @@ async function start(): Promise<void> {
       });
     }
   };
-  setInterval(() => {
+  const refreshTimer = setInterval(() => {
     void refreshLocalState();
   }, 15_000);
+
+  const handleShutdown = async (): Promise<void> => {
+    clearInterval(refreshTimer);
+    await Promise.allSettled([
+      server.stop(),
+      shutdown(),
+      tracing.shutdown(),
+      database?.$disconnect(),
+    ]);
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => void handleShutdown());
+  process.on("SIGINT", () => void handleShutdown());
+
+  const voiceNotesEnabled = await behavior.value("voiceNotesEnabled");
+  await updateGauges();
+  if (voiceNotesEnabled) {
+    await tryRecoverPendingVoiceNotes();
+  }
   console.log(
-    `TaskNotes server listening on ${config.host}:${String(config.port)}`,
+    `TaskNotes server listening on ${config.host}:${String(server.port)}`,
   );
 }
 
-void start();
-
-export default {
-  hostname: config.host,
-  port: config.port,
-  fetch: app.fetch,
-};
+if (process.argv.includes("--smoke")) {
+  await runTaskNotesSmoke(resolveTaskNotesMigrationsDir());
+} else if (process.argv.includes("--migrate")) {
+  await runCliPrismaMigrations({
+    serviceName: "tasknotes-server",
+    migrationsDir: resolveTaskNotesMigrationsDir(),
+  });
+} else {
+  await startTaskNotesServer();
+}

@@ -19,7 +19,7 @@ import type {
   EmailOutbox as PrismaEmailOutboxRow,
   PrismaClient,
   ReportRun as PrismaReportRunRow,
-} from "#generated/prisma/client/index.js";
+} from "#generated/prisma/client.ts";
 
 import { toReportRunScalarFields } from "#application/reports/report-mappers";
 import type {

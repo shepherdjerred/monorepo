@@ -98,6 +98,7 @@ export function createOrangeDeployment(chart: Chart) {
             image: firstPartyImageRecipe("orange"),
             securityContext: restrictedContainer(1000),
             dbEnv: database.env,
+            command: ["/usr/local/bin/orange", "--migrate"],
           }),
         ],
         server: {

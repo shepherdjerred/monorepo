@@ -27,13 +27,7 @@ export function hubMergeResources(chart: Chart, release: MergeRelease) {
   const migration: FirstPartyInitContainer = {
     name: "merge-migrate",
     image: firstPartyImageRecipe("alert-dashboard"),
-    command: [
-      "bun",
-      "run",
-      "--cwd",
-      "/app/packages/alert-dashboard",
-      "migrate:merge",
-    ],
+    command: ["/usr/local/bin/alert-dashboard", "--migrate-merge"],
     resources: {
       cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
       memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },

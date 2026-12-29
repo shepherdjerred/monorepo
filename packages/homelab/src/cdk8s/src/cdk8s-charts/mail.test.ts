@@ -118,15 +118,12 @@ describe("createMailChart PostgreSQL and cutover wiring", () => {
       podSpec.template.spec.initContainers.map((container) => container.name),
     ).toEqual(["prisma-migrate", "sqlite-import"]);
     expect(podSpec.template.spec.initContainers[0]?.command).toEqual([
-      "bunx",
-      "--no-install",
-      "prisma",
-      "migrate",
-      "deploy",
+      "/usr/local/bin/mail",
+      "--migrate",
     ]);
     expect(podSpec.template.spec.initContainers[1]?.command).toEqual([
-      "bun",
-      "src/migration/import-sqlite.ts",
+      "/usr/local/bin/mail",
+      "--import-sqlite",
       "--from",
       "/var/lib/mail/mail.sqlite",
       "--cutover",

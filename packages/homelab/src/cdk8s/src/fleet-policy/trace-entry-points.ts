@@ -10,10 +10,7 @@
  */
 export const TRACE_ENTRY_POINTS: ReadonlyMap<string, string> = new Map([
   ["agents", "packages/agents/src/index.ts"],
-  [
-    "alert-dashboard src/server/index.ts",
-    "packages/alert-dashboard/src/server/index.ts",
-  ],
+  ["alert-dashboard", "packages/alert-dashboard/src/server/index.ts"],
   ["analytics", "packages/analytics/src/index.ts"],
   // Runs both `discord-plays-*` backends in its own process.
   ["arcade", "packages/arcade/packages/backend/src/index.ts"],

@@ -1,7 +1,4 @@
-import type {
-  AlertOccurrence,
-  Prisma,
-} from "#generated/prisma/client/index.js";
+import type { AlertOccurrence, Prisma } from "#generated/prisma/client.ts";
 import {
   eventId,
   isEligibleEmailAlert,

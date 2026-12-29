@@ -76,8 +76,7 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   media: {
-    command:
-      'export PATH="$(pg_config --bindir):$PATH"\ncd /app/packages/media\nbun scripts/image-smoke.ts',
+    command: "/usr/local/bin/media --smoke",
     env: {},
   },
   "storm-forum": {
@@ -101,51 +100,8 @@ const commands: Record<string, SmokeCommand> = {
     },
   },
   "alert-dashboard": {
-    command: [
-      "set -eu",
-      // The server deliberately stays in the package directory so Bun resolves
-      // the isolated-linker dependency tree for this workspace. Like delivery,
-      // golink, tracker, artifacts, and agents, the smoke boots without a live
-      // Postgres instance (the Dockerfile already verified `prisma --version`
-      // as uid 1000) and probes the built UI, stylesheet, and font assets.
-      "cd /app/packages/alert-dashboard",
-      "bun src/server/index.ts >/tmp/alert-dashboard-smoke.log 2>&1 &",
-      "pid=$!",
-      "trap 'if kill -0 $pid; then kill $pid; if wait $pid; then :; else cleanup_status=$?; [ $cleanup_status -eq 143 ] || exit $cleanup_status; fi; fi' EXIT",
-      "for _ in $(seq 1 30); do",
-      "  if grep -Fq 'alert_dashboard_started' /tmp/alert-dashboard-smoke.log; then",
-      String.raw`    bun -e 'const response = await fetch("http://127.0.0.1:17341/"); const body = await response.text(); if (!response.ok || !body.includes("<div id=\"root\"></div>")) throw new Error("alert dashboard UI was not served"); const base = "http://127.0.0.1:17341"; const sheetPaths = [...body.matchAll(/href="(\/assets\/[^"]+\.css)"/gu)].map((match) => match[1]); if (sheetPaths.length === 0) throw new Error("alert dashboard stylesheet was not linked"); const sheets = await Promise.all(sheetPaths.map(async (sheetPath) => { const sheet = await fetch(base + sheetPath); if (!sheet.ok) throw new Error("alert dashboard stylesheet was not served: " + sheetPath); return sheet.text(); })); const fontPath = sheets.map((css) => /\/assets\/BerkeleyMono-Regular-[\w-]+\.woff2/u.exec(css)?.[0]).find((match) => match !== undefined); if (fontPath === undefined) throw new Error("alert dashboard stylesheet does not reference Berkeley Mono"); const font = await fetch(base + fontPath); const bytes = new Uint8Array(await font.arrayBuffer()); if (!font.ok || !font.headers.get("content-type")?.includes("font/woff2") || String.fromCodePoint(...bytes.slice(0, 4)) !== "wOF2") throw new Error("alert dashboard font was not served")'`,
-      "    exit 0",
-      "  fi",
-      "  if ! kill -0 $pid; then cat /tmp/alert-dashboard-smoke.log; exit 1; fi",
-      "  sleep 1",
-      "done",
-      "cat /tmp/alert-dashboard-smoke.log",
-      "exit 1",
-    ].join("\n"),
-    env: localEnv(17_341, {
-      ALERTMANAGER_URL: "http://127.0.0.1:19093",
-      ALERT_DASHBOARD_WEBHOOK_TOKEN:
-        "smoke-test-token-with-at-least-32-characters",
-      // Required at boot; nothing listens there, and Hub serves its UI while
-      // /readyz reports the unreachable PostgreSQL instances.
-      DATABASE_URL:
-        "postgresql://smoke:smoke@127.0.0.1:15470/alert_dashboard_db",
-      FEATURE_FLAGS_MODE: "disabled",
-      GRAFANA_API_KEY: "smoke-viewer-token",
-      GRAFANA_URL: "http://127.0.0.1:13000",
-      // Required at boot; nothing listens there, and Hub serves its pages
-      // while /readyz/incidents reports the unreachable database.
-      INCIDENTS_DATABASE_URL:
-        "postgresql://smoke:smoke@127.0.0.1:15471/incidents",
-      // Required at boot, like incidents; /readyz/security reports it down.
-      SECURITY_DATABASE_URL:
-        "postgresql://smoke:smoke@127.0.0.1:15472/security_db",
-      OPS_INGEST_TOKEN: "smoke-ops-ingest-token-with-at-least-32-characters",
-      MAIL_API_TOKEN: "smoke-mail-api-token",
-      MAIL_API_URL: "http://127.0.0.1:17371",
-      PROMETHEUS_URL: "http://127.0.0.1:19090",
-    }),
+    command: "/usr/local/bin/alert-dashboard --smoke",
+    env: {},
   },
   tracker: {
     command: "/usr/local/bin/tracker --smoke",
@@ -224,26 +180,8 @@ const commands: Record<string, SmokeCommand> = {
     },
   },
   "tasknotes-server": {
-    command: [
-      "set -eu",
-      "cd /app",
-      "test -s packages/tasknotes-web/dist/index.html",
-      "bun packages/tasknotes-server/src/index.ts >/tmp/tasknotes-smoke.log 2>&1 &",
-      "pid=$!",
-      "trap 'if kill -0 $pid; then kill $pid; if wait $pid; then :; else cleanup_status=$?; [ $cleanup_status -eq 143 ] || exit $cleanup_status; fi; fi' EXIT",
-      "for _ in $(seq 1 30); do",
-      "  if grep -Fq 'TaskNotes server listening on 127.0.0.1:18789' /tmp/tasknotes-smoke.log; then exit 0; fi",
-      "  if ! kill -0 $pid; then cat /tmp/tasknotes-smoke.log; exit 1; fi",
-      "  sleep 1",
-      "done",
-      "cat /tmp/tasknotes-smoke.log",
-      "exit 1",
-    ].join("\n"),
-    env: {
-      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/tasknotes",
-      AUTH_TOKEN: "smoke-test-token",
-      PORT: "18789",
-    },
+    command: "/usr/local/bin/tasknotes-server --smoke",
+    env: {},
   },
   "temporal-worker": {
     command: [
@@ -360,7 +298,7 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   mail: {
-    command: "cd /app/packages/mail && bun src/smoke.ts",
+    command: "/usr/local/bin/mail --smoke",
     env: {},
   },
   feeds: {
@@ -412,7 +350,7 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   orange: {
-    command: "cd /app/packages/orange && bun src/smoke.ts",
+    command: "/usr/local/bin/orange --smoke",
     env: {},
   },
   antispam: {

@@ -79,7 +79,7 @@ export function createMediaApi(
         {
           name: "prisma-migrate",
           image: props.image,
-          command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
+          command: ["/usr/local/bin/media", "--migrate"],
           securityContext,
           envVariables: { ...database, HOME: EnvValue.fromValue("/tmp") },
           resources: {
@@ -93,7 +93,6 @@ export function createMediaApi(
       ],
       server: {
         image: props.image,
-        command: ["bun", "src/server/index.ts"],
         securityContext,
         envVariables: {
           ...database,

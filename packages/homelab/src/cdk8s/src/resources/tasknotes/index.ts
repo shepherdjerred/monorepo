@@ -99,8 +99,7 @@ export function createTasknotesDeployment(chart: Chart) {
           {
             name: "prisma-migrate",
             image: firstPartyImageRecipe("tasknotes-server"),
-            workingDir: "/app/packages/tasknotes-server",
-            command: ["bun", "scripts/migrate.ts"],
+            command: ["/usr/local/bin/tasknotes-server", "--migrate"],
             securityContext: {
               readOnlyRootFilesystem: false,
               ensureNonRoot: false,
