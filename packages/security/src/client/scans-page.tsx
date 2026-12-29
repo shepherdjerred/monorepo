@@ -30,14 +30,20 @@ import {
 } from "#client/api.ts";
 import { ConfirmDeleteDialog } from "#client/dialogs/dialogs.tsx";
 import { ScanFormDialog } from "#client/dialogs/secondary-dialogs.tsx";
-import { actorLabel, scanKindLabel, shortCommit } from "#client/format.ts";
+import {
+  actorLabel,
+  loadedFromInfiniteOutcome,
+  scanKindLabel,
+} from "#client/format.ts";
 import { SecurityProjectShell } from "#client/layout.tsx";
 import {
-  loadedFromInfiniteOutcome,
+  CommitLink,
   LoadMoreBar,
   MarkdownContent,
+  PullRequestLink,
   SecurityLoadError,
   SecurityRefreshWarning,
+  useProjectRepoUrl,
 } from "#client/ui.tsx";
 
 function formatStatValue(value: unknown): string {
@@ -50,9 +56,11 @@ function formatStatValue(value: unknown): string {
 
 export function ScansTableView({
   scans,
+  repoUrl,
   onSelectScan,
 }: {
   readonly scans: readonly ScanSummary[];
+  readonly repoUrl?: string | null | undefined;
   readonly onSelectScan: (scan: ScanSummary) => void;
 }): React.JSX.Element {
   const columns: readonly DataTableColumn<ScanSummary>[] = useMemo(
@@ -77,7 +85,7 @@ export function ScansTableView({
             <div className="sec-finding-meta">
               <Chip>{scanKindLabel(row.kind)}</Chip>
               {row.prNumber === null ? null : (
-                <Chip>PR #{String(row.prNumber)}</Chip>
+                <PullRequestLink prNumber={row.prNumber} repoUrl={repoUrl} />
               )}
               {row.findingCount > 0 ? (
                 <Chip label="Findings" value={row.findingCount} />
@@ -90,11 +98,7 @@ export function ScansTableView({
         key: "commit",
         header: "Commit",
         sortValue: (row) => row.commit ?? "",
-        render: (row) => (
-          <span className="ui-mono ui-muted">
-            {shortCommit(row.commit) ?? "—"}
-          </span>
-        ),
+        render: (row) => <CommitLink commit={row.commit} repoUrl={repoUrl} />,
       },
       {
         key: "scope",
@@ -125,7 +129,7 @@ export function ScansTableView({
         render: (row) => <RelativeTime value={row.startedAt} />,
       },
     ],
-    [onSelectScan],
+    [onSelectScan, repoUrl],
   );
 
   return (
@@ -136,6 +140,8 @@ export function ScansTableView({
       rowKey={(row) => row.id}
       rowLabel={(row) => row.title}
       columns={columns}
+      keyboardNavigation
+      exportFilename="security-scans"
       stack
       emptyMessage="No security scans logged for this project yet."
       renderExpanded={(row) => (
@@ -160,6 +166,109 @@ export function ScansTableView({
   );
 }
 
+function ScanDetailSheet({
+  scan,
+  repoUrl,
+  onClose,
+  onDelete,
+}: {
+  readonly scan: ScanSummary | null;
+  readonly repoUrl: string | null;
+  readonly onClose: () => void;
+  readonly onDelete: (scan: ScanSummary) => void;
+}): React.JSX.Element {
+  return (
+    <Sheet
+      open={scan !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      side="right"
+      size="lg"
+      title={scan?.title ?? "Scan details"}
+      {...(scan === null
+        ? {}
+        : {
+            actions: (
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => {
+                  onDelete(scan);
+                }}
+              >
+                <Trash2Icon aria-hidden="true" />
+                Delete scan
+              </Button>
+            ),
+          })}
+    >
+      {scan === null ? null : (
+        <div className="sec-stack">
+          <div className="ui-chips">
+            <Chip>{scanKindLabel(scan.kind)}</Chip>
+            {scan.prNumber === null ? null : (
+              <PullRequestLink prNumber={scan.prNumber} repoUrl={repoUrl} />
+            )}
+            <Chip label="Findings" value={scan.findingCount} />
+          </div>
+          <DescriptionList
+            layout="rail"
+            items={[
+              {
+                label: "Commit",
+                value: <CommitLink commit={scan.commit} repoUrl={repoUrl} />,
+                mono: true,
+              },
+              {
+                label: "Scope",
+                value: scan.scope.trim() === "" ? "Project-wide" : scan.scope,
+              },
+              {
+                label: "Actor",
+                value: scan.actor === null ? "—" : actorLabel(scan.actor),
+              },
+              {
+                label: "Started",
+                value: <RelativeTime value={scan.startedAt} />,
+              },
+              ...(scan.finishedAt === null
+                ? []
+                : [
+                    {
+                      label: "Finished",
+                      value: <RelativeTime value={scan.finishedAt} />,
+                    },
+                  ]),
+            ]}
+          />
+          <div className="sec-inspector-section">
+            <div className="sec-inspector-heading">Summary</div>
+            <MarkdownContent
+              content={scan.summary}
+              emptyText="No summary provided."
+            />
+          </div>
+          {scan.stats === null ||
+          Object.keys(scan.stats).length === 0 ? null : (
+            <div className="sec-inspector-section">
+              <div className="sec-inspector-heading">Stats</div>
+              <DescriptionList
+                layout="rail"
+                items={Object.entries(scan.stats).map(([key, value]) => ({
+                  label: key,
+                  value: formatStatValue(value),
+                  mono: true,
+                }))}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
 export function ProjectScansPage({
   projectSlug,
 }: {
@@ -173,6 +282,7 @@ export function ProjectScansPage({
   const query = useInfiniteQuery(scansInfiniteQuery(projectSlug, 200));
   const scans = loadedFromInfiniteOutcome(query);
   const loaded = Loaded.getOrElse(scans, null);
+  const repoUrl = useProjectRepoUrl(projectSlug);
   const viewerResult = useQuery(viewerQuery());
   const actor = actingActor(
     Loaded.getOrElse(Loaded.fromQueryOutcome(viewerResult), null),
@@ -219,6 +329,7 @@ export function ProjectScansPage({
               <SecurityRefreshWarning errors={meta.errors} />
               <ScansTableView
                 scans={rows}
+                repoUrl={repoUrl}
                 onSelectScan={(scan) => {
                   setSelectedScan(scan);
                 }}
@@ -236,102 +347,14 @@ export function ProjectScansPage({
         </LoadingBlock>
       </Section>
 
-      <Sheet
-        open={selectedScan !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedScan(null);
+      <ScanDetailSheet
+        scan={selectedScan}
+        repoUrl={repoUrl}
+        onClose={() => {
+          setSelectedScan(null);
         }}
-        side="right"
-        size="lg"
-        title={selectedScan?.title ?? "Scan details"}
-        {...(selectedScan === null
-          ? {}
-          : {
-              actions: (
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => {
-                    setDeleteTarget(selectedScan);
-                  }}
-                >
-                  <Trash2Icon aria-hidden="true" />
-                  Delete scan
-                </Button>
-              ),
-            })}
-      >
-        {selectedScan === null ? null : (
-          <div className="sec-stack">
-            <div className="ui-chips">
-              <Chip>{scanKindLabel(selectedScan.kind)}</Chip>
-              {selectedScan.prNumber === null ? null : (
-                <Chip>PR #{String(selectedScan.prNumber)}</Chip>
-              )}
-              <Chip label="Findings" value={selectedScan.findingCount} />
-            </div>
-            <DescriptionList
-              layout="rail"
-              items={[
-                {
-                  label: "Commit",
-                  value: shortCommit(selectedScan.commit) ?? "—",
-                  mono: true,
-                },
-                {
-                  label: "Scope",
-                  value:
-                    selectedScan.scope.trim() === ""
-                      ? "Project-wide"
-                      : selectedScan.scope,
-                },
-                {
-                  label: "Actor",
-                  value:
-                    selectedScan.actor === null
-                      ? "—"
-                      : actorLabel(selectedScan.actor),
-                },
-                {
-                  label: "Started",
-                  value: <RelativeTime value={selectedScan.startedAt} />,
-                },
-                ...(selectedScan.finishedAt === null
-                  ? []
-                  : [
-                      {
-                        label: "Finished",
-                        value: <RelativeTime value={selectedScan.finishedAt} />,
-                      },
-                    ]),
-              ]}
-            />
-            <div className="sec-inspector-section">
-              <div className="sec-inspector-heading">Summary</div>
-              <MarkdownContent
-                content={selectedScan.summary}
-                emptyText="No summary provided."
-              />
-            </div>
-            {selectedScan.stats === null ||
-            Object.keys(selectedScan.stats).length === 0 ? null : (
-              <div className="sec-inspector-section">
-                <div className="sec-inspector-heading">Stats</div>
-                <DescriptionList
-                  layout="rail"
-                  items={Object.entries(selectedScan.stats).map(
-                    ([key, value]) => ({
-                      label: key,
-                      value: formatStatValue(value),
-                      mono: true,
-                    }),
-                  )}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </Sheet>
+        onDelete={setDeleteTarget}
+      />
 
       <ScanFormDialog
         open={logOpen}

@@ -9,16 +9,10 @@ import {
   StatusDot,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
-import {
-  Loaded,
-  type LoadedMeta,
-  type QueryOutcome,
-} from "@shepherdjerred/loaded/index.ts";
-import {
-  useQuery,
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-} from "@tanstack/react-query";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {
@@ -35,6 +29,7 @@ import type {
 import {
   actingActor,
   pointsQuery,
+  projectQuery,
   submodulesQuery,
   viewerQuery,
 } from "#client/api.ts";
@@ -50,12 +45,14 @@ import {
   reproStatusTone,
   SEVERITY_LABEL,
   SEVERITY_TONE,
+  shortCommit,
   TILE_TONE_LABEL,
 } from "#client/format.ts";
 import {
   describeSecurityFrame,
   type SecurityStreamSnapshot,
 } from "#client/live.ts";
+import { notesDrafts, securityLinks } from "#client/paths.ts";
 
 export function SecurityLoadError({
   message,
@@ -249,60 +246,6 @@ export function useActingActor(): ActorInput {
   );
 }
 
-function mergeOutcomePages<T extends { readonly id: string }>(
-  pages: readonly QueryOutcome<T[]>[],
-): { readonly items: T[]; readonly unavailableError: unknown } {
-  const seen = new Set<string>();
-  const items: T[] = [];
-  let unavailableError: unknown = null;
-  for (const page of pages) {
-    if (page.kind === "unavailable") {
-      unavailableError = page.error;
-      continue;
-    }
-    for (const item of page.value) {
-      if (!seen.has(item.id)) {
-        seen.add(item.id);
-        items.push(item);
-      }
-    }
-  }
-  return { items, unavailableError };
-}
-
-export function loadedFromInfiniteOutcome<T extends { readonly id: string }>(
-  query: UseInfiniteQueryResult<InfiniteData<QueryOutcome<T[]>>>,
-): Loaded<T[]> {
-  if (query.data === undefined) {
-    if (query.error !== null) {
-      return {
-        status: "error",
-        fetching: query.isFetching,
-        errors: [{ path: [], error: query.error }],
-      };
-    }
-    return { status: "loading", fetching: query.isFetching };
-  }
-  const { items, unavailableError } = mergeOutcomePages(query.data.pages);
-  if (unavailableError !== null && items.length === 0) {
-    return {
-      status: "error",
-      fetching: query.isFetching,
-      errors: [{ path: [], error: unavailableError }],
-    };
-  }
-  const refreshError = query.error ?? unavailableError;
-  if (refreshError !== null) {
-    return {
-      status: "degraded",
-      fetching: query.isFetching,
-      errors: [{ path: [], error: refreshError }],
-      data: items,
-    };
-  }
-  return { status: "done", fetching: query.isFetching, data: items };
-}
-
 export function LoadMoreBar({
   hasNextPage,
   fetching,
@@ -338,4 +281,100 @@ export function useProjectAuditContext(projectSlug: string): {
     points: Loaded.getOrElse(Loaded.fromQueryOutcome(pointsResult), null) ?? [],
     actor,
   };
+}
+
+export function useProjectRepoUrl(projectSlug: string): string | null {
+  const result = useQuery(projectQuery(projectSlug));
+  return (
+    Loaded.getOrElse(Loaded.fromQueryOutcome(result), null)?.repoUrl ?? null
+  );
+}
+
+export function useNotesDraft(
+  scope: "point" | "finding",
+  id: string,
+  saved: string,
+) {
+  const key =
+    scope === "point" ? notesDrafts.pointKey(id) : notesDrafts.findingKey(id);
+  const [draft, setDraft] = useState<string | null>(() => {
+    const stored = notesDrafts.read(key);
+    return stored !== null && stored !== saved ? stored : null;
+  });
+  const value = draft ?? saved;
+  return {
+    value,
+    dirty: value !== saved,
+    onChange: (next: string): void => {
+      setDraft(next);
+      if (next === saved) notesDrafts.clear(key);
+      else notesDrafts.write(key, next);
+    },
+    reset: (): void => {
+      notesDrafts.clear(key);
+      setDraft(null);
+    },
+  };
+}
+
+export function CommitLink({
+  commit,
+  repoUrl,
+}: {
+  readonly commit: string | null | undefined;
+  readonly repoUrl?: string | null | undefined;
+}): React.JSX.Element {
+  const label = shortCommit(commit ?? null);
+  if (label === null) return <span className="ui-muted">—</span>;
+  const href = securityLinks.githubCommit(commit, repoUrl);
+  if (href === null) return <span className="ui-mono">{label}</span>;
+  return (
+    <a
+      className="sec-link ui-mono"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {label}
+    </a>
+  );
+}
+
+export function PullRequestLink({
+  prNumber,
+  repoUrl,
+}: {
+  readonly prNumber: number;
+  readonly repoUrl?: string | null | undefined;
+}): React.JSX.Element {
+  const label = `PR #${String(prNumber)}`;
+  const href = securityLinks.githubPullRequest(prNumber, repoUrl);
+  if (href === null) return <Chip>{label}</Chip>;
+  return (
+    <a
+      className="sec-link"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Chip>{label}</Chip>
+    </a>
+  );
+}
+
+export function TrackerIssueLink({
+  issueKey,
+}: {
+  readonly issueKey: string | null | undefined;
+}): React.JSX.Element {
+  const trimmed = issueKey?.trim() ?? "";
+  if (trimmed === "") return <span className="ui-muted">—</span>;
+  return (
+    <RouterLink
+      className="sec-link ui-mono"
+      href={securityLinks.trackerIssue(trimmed)}
+    >
+      {trimmed}
+    </RouterLink>
+  );
 }

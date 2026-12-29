@@ -1,3 +1,4 @@
+import { createShortcutRegistry } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { renderWithRouter } from "@shepherdjerred/console-client/testing";
@@ -9,6 +10,7 @@ import {
   projectsQuery,
   viewerQuery,
 } from "#client/api.ts";
+import { resolveContextMenuRowKey } from "#client/finding-context-menu.tsx";
 import { FindingDetailView } from "#client/finding-detail-page.tsx";
 import {
   filterFindings,
@@ -18,7 +20,9 @@ import {
 } from "#client/findings-table.tsx";
 import { SecurityHomeCardView } from "#client/home-card.tsx";
 import { securityPaletteSearch } from "#client/hub-client.tsx";
+import { registerSecurityShortcuts } from "#client/layout.tsx";
 import { filterLearnings, LearningsListView } from "#client/learnings-page.tsx";
+import { notesDrafts, securityLinks } from "#client/paths.ts";
 import { ScansTableView } from "#client/scans-page.tsx";
 import {
   securityFindingsSearch,
@@ -471,5 +475,161 @@ describe("scans, learnings, home card, search params, and palette search", () =>
     expect(parseOptionalInt("42")).toBe(42);
     expect(parseOptionalInt("12px")).toBeNull();
     expect(parseOptionalInt("1.5")).toBeNull();
+  });
+});
+
+describe("security console polish: FK links, context menu, shortcuts, and draft storage", () => {
+  it("builds clickable FK links and CLI commands safely", () => {
+    expect(securityLinks.trackerIssue("AI-401")).toBe("/issues/AI-401");
+    expect(securityLinks.findingCliCommand("SEC-12")).toBe(
+      "toolkit security findings get SEC-12",
+    );
+    expect(securityLinks.githubCommit("abcdef123456")).toBe(
+      "https://github.com/shepherdjerred/monorepo/commit/abcdef123456",
+    );
+    expect(
+      securityLinks.githubCommit(
+        "abcdef123456",
+        "https://github.com/shepherdjerred/dotfiles.git",
+      ),
+    ).toBe("https://github.com/shepherdjerred/dotfiles/commit/abcdef123456");
+    expect(securityLinks.githubPullRequest(142)).toBe(
+      "https://github.com/shepherdjerred/monorepo/pull/142",
+    );
+    expect(
+      securityLinks.githubPullRequest(
+        7,
+        "https://github.com/shepherdjerred/dotfiles/",
+      ),
+    ).toBe("https://github.com/shepherdjerred/dotfiles/pull/7");
+    expect(
+      securityLinks.githubCommit("abc", ["java", "script:alert(1)"].join("")),
+    ).toBeNull();
+    expect(
+      securityLinks.githubCommit("abc", "https://gitlab.example.com/a/b"),
+    ).toBeNull();
+    expect(securityLinks.githubPullRequest(0)).toBeNull();
+  });
+
+  it("renders clickable stored-FK links in finding detail and scans views", () => {
+    const detailHtml = render(
+      <FindingDetailView
+        finding={makeFindingDetail()}
+        projectSlug="monorepo"
+        repoUrl="https://github.com/shepherdjerred/monorepo"
+        onStatusChange={noop}
+        statusPending={false}
+        statusError={null}
+        onSaveNotes={() => Promise.resolve()}
+        onOpenEdit={noop}
+        onOpenLearning={noop}
+        onOpenDelete={noop}
+      />,
+    );
+    expect(detailHtml).toContain('href="/issues/AI-401"');
+    expect(detailHtml).toContain(
+      'href="https://github.com/shepherdjerred/monorepo/commit/abcdef123456"',
+    );
+    expect(detailHtml).toContain("Notes (Markdown)");
+
+    const scansHtml = render(
+      <ScansTableView
+        scans={[makeScan()]}
+        repoUrl="https://github.com/shepherdjerred/monorepo"
+        onSelectScan={noop}
+      />,
+    );
+    expect(scansHtml).toContain(
+      'href="https://github.com/shepherdjerred/monorepo/pull/142"',
+    );
+    expect(scansHtml).toContain(
+      'href="https://github.com/shepherdjerred/monorepo/commit/abcdef123456"',
+    );
+  });
+
+  it("resolves context menu row keys from clicked row or keyboard current row", () => {
+    const clickedRow = { dataset: { key: "finding-1" } };
+    const currentRow = { dataset: { key: "finding-2" } };
+    const container = {
+      querySelector: (selector: string) =>
+        selector === "tr[data-current][data-key]" ? currentRow : null,
+    };
+    expect(resolveContextMenuRowKey(clickedRow, container)).toBe("finding-1");
+    expect(resolveContextMenuRowKey(null, container)).toBe("finding-2");
+    expect(resolveContextMenuRowKey(null, null)).toBeNull();
+  });
+
+  it("registers and cleans up security navigation and help shortcuts", () => {
+    const registry = createShortcutRegistry({
+      target: null,
+      groups: ["Navigation", "General"],
+    });
+    const navigate = vi.fn();
+    const openShortcuts = vi.fn();
+    const focusSearch = vi.fn(() => true);
+
+    const dispose = registerSecurityShortcuts(registry, {
+      projectSlug: "monorepo",
+      navigate,
+      openShortcuts,
+      focusSearch,
+    });
+    const ids = registry
+      .sheet()
+      .flatMap((group) => group.shortcuts.map((item) => item.id));
+    expect(ids).toContain("sec-nav-surface");
+    expect(ids).toContain("sec-nav-findings");
+    expect(ids).toContain("sec-focus-search");
+    expect(ids).toContain("sec-help");
+
+    dispose();
+    expect(registry.sheet()).toEqual([]);
+  });
+
+  it("persists and clears notes drafts in sessionStorage safely", () => {
+    const backing = new Map<string, string>();
+    const fakeStorage = {
+      getItem: (key: string) => backing.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        backing.set(key, value);
+      },
+      removeItem: (key: string) => {
+        backing.delete(key);
+      },
+    };
+
+    const pointKey = notesDrafts.pointKey("pt-1");
+    const findingKey = notesDrafts.findingKey("fd-1");
+    expect(notesDrafts.read(pointKey, fakeStorage)).toBeNull();
+
+    notesDrafts.write(pointKey, "Unsaved audit draft", fakeStorage);
+    notesDrafts.write(findingKey, "Unsaved finding note", fakeStorage);
+    expect(notesDrafts.read(pointKey, fakeStorage)).toBe("Unsaved audit draft");
+    expect(notesDrafts.read(findingKey, fakeStorage)).toBe(
+      "Unsaved finding note",
+    );
+
+    notesDrafts.clear(pointKey, fakeStorage);
+    expect(notesDrafts.read(pointKey, fakeStorage)).toBeNull();
+    expect(notesDrafts.read(findingKey, fakeStorage)).toBe(
+      "Unsaved finding note",
+    );
+
+    const brokenStorage = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {
+        throw new Error("quota");
+      },
+      removeItem: () => {
+        throw new Error("denied");
+      },
+    };
+    expect(notesDrafts.read(pointKey, brokenStorage)).toBeNull();
+    expect(() => {
+      notesDrafts.write(pointKey, "x", brokenStorage);
+      notesDrafts.clear(pointKey, brokenStorage);
+    }).not.toThrow();
   });
 });

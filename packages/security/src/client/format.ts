@@ -2,6 +2,11 @@
  * Pure presentation helpers, label maps, and sorting rules for Security UI.
  */
 import type { Severity } from "@shepherdjerred/console-ui";
+import type { Loaded, QueryOutcome } from "@shepherdjerred/loaded/index.ts";
+import type {
+  InfiniteData,
+  UseInfiniteQueryResult,
+} from "@tanstack/react-query";
 import {
   isOpenFindingStatus,
   SECURITY_LANE_LABELS,
@@ -236,4 +241,58 @@ export function sortFindings(
   findings: readonly FindingSummary[],
 ): FindingSummary[] {
   return [...findings].sort(compareFindings);
+}
+
+function mergeOutcomePages<T extends { readonly id: string }>(
+  pages: readonly QueryOutcome<T[]>[],
+): { readonly items: T[]; readonly unavailableError: unknown } {
+  const seen = new Set<string>();
+  const items: T[] = [];
+  let unavailableError: unknown = null;
+  for (const page of pages) {
+    if (page.kind === "unavailable") {
+      unavailableError = page.error;
+      continue;
+    }
+    for (const item of page.value) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        items.push(item);
+      }
+    }
+  }
+  return { items, unavailableError };
+}
+
+export function loadedFromInfiniteOutcome<T extends { readonly id: string }>(
+  query: UseInfiniteQueryResult<InfiniteData<QueryOutcome<T[]>>>,
+): Loaded<T[]> {
+  if (query.data === undefined) {
+    if (query.error !== null) {
+      return {
+        status: "error",
+        fetching: query.isFetching,
+        errors: [{ path: [], error: query.error }],
+      };
+    }
+    return { status: "loading", fetching: query.isFetching };
+  }
+  const { items, unavailableError } = mergeOutcomePages(query.data.pages);
+  if (unavailableError !== null && items.length === 0) {
+    return {
+      status: "error",
+      fetching: query.isFetching,
+      errors: [{ path: [], error: unavailableError }],
+    };
+  }
+  const refreshError = query.error ?? unavailableError;
+  if (refreshError !== null) {
+    return {
+      status: "degraded",
+      fetching: query.isFetching,
+      errors: [{ path: [], error: refreshError }],
+      data: items,
+    };
+  }
+  return { status: "done", fetching: query.isFetching, data: items };
 }

@@ -29,6 +29,7 @@ import {
   SEVERITY_RANK,
   sortFindings,
 } from "#client/format.ts";
+import { FindingRowContextMenu } from "#client/finding-context-menu.tsx";
 import { findingDetailPath } from "#client/paths.ts";
 import {
   FindingSeverityGlyph,
@@ -66,21 +67,13 @@ export function filterFindings(
   const needle = filter.q.trim().toLowerCase();
 
   const matchingBase = sortFindings(findings).filter((finding) => {
-    if (filter.project !== "" && finding.projectSlug !== filter.project) {
-      return false;
-    }
-    if (filter.submodule !== "" && finding.submoduleSlug !== filter.submodule) {
-      return false;
-    }
-    if (filter.category !== "" && finding.category !== filter.category) {
-      return false;
-    }
-    if (filter.severity !== "" && finding.severity !== filter.severity) {
-      return false;
-    }
-    if (filter.status !== "" && finding.status !== filter.status) {
-      return false;
-    }
+    const mismatch =
+      (filter.project !== "" && finding.projectSlug !== filter.project) ||
+      (filter.submodule !== "" && finding.submoduleSlug !== filter.submodule) ||
+      (filter.category !== "" && finding.category !== filter.category) ||
+      (filter.severity !== "" && finding.severity !== filter.severity) ||
+      (filter.status !== "" && finding.status !== filter.status);
+    if (mismatch) return false;
     if (needle !== "") {
       const hay = [
         finding.identifier,
@@ -336,6 +329,7 @@ export function FindingsTableView({
         fill: true,
         wrap: true,
         sortValue: (row) => row.number,
+        exportValue: (row) => `${row.identifier} ${row.title}`,
         render: (row) => (
           <div className="sec-finding-cell">
             <RouterLink
@@ -373,6 +367,7 @@ export function FindingsTableView({
         key: "severity",
         header: "Severity",
         sortValue: (row) => SEVERITY_RANK[row.severity],
+        exportValue: (row) => row.severity,
         render: (row) => <FindingSeverityGlyph severity={row.severity} />,
       },
       {
@@ -443,20 +438,24 @@ export function FindingsTableView({
           {hiddenByFocus === 1 ? "finding" : "findings"}.
         </Banner>
       ) : null}
-      <DataTable
-        caption={caption}
-        hideCaption
-        rows={visible}
-        rowKey={(row) => row.id}
-        rowLabel={(row) => `${row.identifier} ${row.title}`}
-        columns={columns}
-        stack
-        emptyMessage={
-          focusActive && hiddenByFocus > 0
-            ? "No open medium, high, or critical findings match."
-            : "No findings match the current filters."
-        }
-      />
+      <FindingRowContextMenu rows={visible}>
+        <DataTable
+          caption={caption}
+          hideCaption
+          rows={visible}
+          rowKey={(row) => row.id}
+          rowLabel={(row) => `${row.identifier} ${row.title}`}
+          columns={columns}
+          keyboardNavigation
+          exportFilename="security-findings"
+          stack
+          emptyMessage={
+            focusActive && hiddenByFocus > 0
+              ? "No open medium, high, or critical findings match."
+              : "No findings match the current filters."
+          }
+        />
+      </FindingRowContextMenu>
     </>
   );
 }

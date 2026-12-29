@@ -3,17 +3,28 @@
  * HeaderBar with project title, NavTabs, live SSE StatusDot, project switcher
  * Select, "+ New project" dialog, and contextual primary action.
  */
-import { Button, HeaderBar, NavTabs, Select } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  HeaderBar,
+  NavTabs,
+  Select,
+  ShortcutSheet,
+  ToastProvider,
+  createShortcutRegistry,
+  type Shortcut,
+  type ShortcutRegistry,
+} from "@shepherdjerred/console-ui";
 import { routerHrefLink } from "@shepherdjerred/console-client";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { actingActor, projectsQuery, viewerQuery } from "#client/api.ts";
 import { ProjectFormDialog } from "#client/dialogs/dialogs.tsx";
 import { useSecurityStream } from "#client/live.ts";
 import {
+  allFindingsPath,
   projectFindingsPath,
   projectLearningsPath,
   projectScansPath,
@@ -22,6 +33,184 @@ import {
 } from "#client/paths.ts";
 import { LiveStatus } from "#client/ui.tsx";
 import "./security.css";
+
+const securityShortcuts = createShortcutRegistry({
+  groups: ["Navigation", "General"],
+});
+
+function focusSecuritySearch(
+  root: ParentNode | undefined = typeof document === "undefined"
+    ? undefined
+    : document,
+): boolean {
+  if (root === undefined) return false;
+  const input = root.querySelector<HTMLInputElement>(
+    'main input[type="search"], input[type="search"]',
+  );
+  if (input === null) return false;
+  input.focus();
+  input.select();
+  return true;
+}
+
+export function registerSecurityShortcuts(
+  registry: ShortcutRegistry,
+  handlers: {
+    readonly projectSlug?: string | undefined;
+    readonly navigate: (href: string) => void;
+    readonly openShortcuts: () => void;
+    readonly focusSearch?: () => boolean;
+  },
+): () => void {
+  const focusSearch = handlers.focusSearch ?? (() => focusSecuritySearch());
+  const navShortcuts: Shortcut[] =
+    handlers.projectSlug === undefined
+      ? [
+          {
+            id: "sec-nav-all-findings",
+            keys: "g f",
+            description: "Go to All findings",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(allFindingsPath());
+            },
+          },
+        ]
+      : [
+          {
+            id: "sec-nav-surface",
+            keys: "g s",
+            description: "Go to Attack surface",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(projectSurfacePath(handlers.projectSlug ?? ""));
+            },
+          },
+          {
+            id: "sec-nav-findings",
+            keys: "g f",
+            description: "Go to Findings",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(
+                projectFindingsPath(handlers.projectSlug ?? ""),
+              );
+            },
+          },
+          {
+            id: "sec-nav-scans",
+            keys: "g h",
+            description: "Go to Scan history",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(projectScansPath(handlers.projectSlug ?? ""));
+            },
+          },
+          {
+            id: "sec-nav-learnings",
+            keys: "g l",
+            description: "Go to Learnings",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(
+                projectLearningsPath(handlers.projectSlug ?? ""),
+              );
+            },
+          },
+          {
+            id: "sec-nav-settings",
+            keys: "g ,",
+            description: "Go to Settings",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(
+                projectSettingsPath(handlers.projectSlug ?? ""),
+              );
+            },
+          },
+          {
+            id: "sec-nav-all-findings",
+            keys: "g a",
+            description: "Go to All findings",
+            group: "Navigation",
+            run: () => {
+              handlers.navigate(allFindingsPath());
+            },
+          },
+        ];
+
+  return registry.register([
+    ...navShortcuts,
+    {
+      id: "sec-focus-search",
+      keys: "/",
+      description: "Focus search",
+      group: "General",
+      run: () => focusSearch(),
+    },
+    {
+      id: "sec-command-palette",
+      keys: "Mod+K",
+      description: "Open command palette",
+      group: "General",
+    },
+    {
+      id: "sec-help",
+      keys: "?",
+      description: "Keyboard shortcuts",
+      group: "General",
+      run: () => {
+        handlers.openShortcuts();
+      },
+    },
+  ]);
+}
+
+export function SecurityShellOverlays({
+  projectSlug,
+  children,
+}: {
+  readonly projectSlug?: string | undefined;
+  readonly children: ReactNode;
+}): React.JSX.Element {
+  const navigate = useNavigate();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const openShortcuts = useCallback((): void => {
+    setShortcutsOpen(true);
+  }, []);
+
+  const navigateHref = useCallback(
+    (href: string): void => {
+      void navigate({ href });
+    },
+    [navigate],
+  );
+
+  const shortcutsRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node === null) return;
+      return registerSecurityShortcuts(securityShortcuts, {
+        projectSlug,
+        navigate: navigateHref,
+        openShortcuts,
+      });
+    },
+    [projectSlug, navigateHref, openShortcuts],
+  );
+
+  return (
+    <ToastProvider>
+      <span ref={shortcutsRef} hidden />
+      <ShortcutSheet
+        registry={securityShortcuts}
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+      />
+      {children}
+    </ToastProvider>
+  );
+}
 
 export type ProjectTab =
   | "surface"
@@ -125,54 +314,56 @@ export function SecurityProjectShell({
   })) ?? [{ value: projectSlug, label: displayTitle }];
 
   return (
-    <main>
-      <HeaderBar
-        title={displayTitle}
-        titleId="main-heading"
-        meta={<LiveStatus snapshot={stream} />}
-        actions={
-          <div className="sec-row-center">
-            {projectOptions.length > 0 ? (
-              <Select
-                label="Switch security project"
-                value={projectSlug}
-                options={projectOptions}
-                onValueChange={(nextSlug) => {
-                  if (nextSlug !== projectSlug) {
-                    void navigate({ href: projectTabPath(nextSlug, tab) });
-                  }
+    <SecurityShellOverlays projectSlug={projectSlug}>
+      <main>
+        <HeaderBar
+          title={displayTitle}
+          titleId="main-heading"
+          meta={<LiveStatus snapshot={stream} />}
+          actions={
+            <div className="sec-row-center">
+              {projectOptions.length > 0 ? (
+                <Select
+                  label="Switch security project"
+                  value={projectSlug}
+                  options={projectOptions}
+                  onValueChange={(nextSlug) => {
+                    if (nextSlug !== projectSlug) {
+                      void navigate({ href: projectTabPath(nextSlug, tab) });
+                    }
+                  }}
+                />
+              ) : null}
+              <Button
+                type="button"
+                onClick={() => {
+                  setNewProjectOpen(true);
                 }}
-              />
-            ) : null}
-            <Button
-              type="button"
-              onClick={() => {
-                setNewProjectOpen(true);
-              }}
-            >
-              <PlusIcon aria-hidden="true" />
-              New project
-            </Button>
-            {actions}
-          </div>
-        }
-      />
-      <div className="sec-subnav">
-        <NavTabs
-          label="Security views"
-          items={navItems}
-          renderLink={routerHrefLink}
+              >
+                <PlusIcon aria-hidden="true" />
+                New project
+              </Button>
+              {actions}
+            </div>
+          }
         />
-      </div>
-      {children}
-      <ProjectFormDialog
-        open={newProjectOpen}
-        onOpenChange={setNewProjectOpen}
-        actor={actor}
-        onSaved={(created) => {
-          void navigate({ href: projectSurfacePath(created.slug) });
-        }}
-      />
-    </main>
+        <div className="sec-subnav">
+          <NavTabs
+            label="Security views"
+            items={navItems}
+            renderLink={routerHrefLink}
+          />
+        </div>
+        {children}
+        <ProjectFormDialog
+          open={newProjectOpen}
+          onOpenChange={setNewProjectOpen}
+          actor={actor}
+          onSaved={(created) => {
+            void navigate({ href: projectSurfacePath(created.slug) });
+          }}
+        />
+      </main>
+    </SecurityShellOverlays>
   );
 }

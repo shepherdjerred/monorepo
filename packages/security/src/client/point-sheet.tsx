@@ -10,7 +10,7 @@ import {
   RelativeTime,
   Sheet,
   State,
-  Textarea,
+  toast,
 } from "@shepherdjerred/console-ui";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
@@ -28,17 +28,18 @@ import {
 import { pointDetailQuery, runSecurityMutation } from "#client/api.ts";
 import { ConfirmDeleteDialog } from "#client/dialogs/dialogs.tsx";
 import { FindingFormDialog } from "#client/dialogs/finding-dialogs.tsx";
+import { AuditNotesSection } from "#client/finding-detail-sections.tsx";
 import {
   actorLabel,
   formatPointLocation,
   laneLabel,
   POINT_STATUS_LABEL,
-  shortCommit,
 } from "#client/format.ts";
 import { findingDetailPath } from "#client/paths.ts";
 import { PointConnectionsSection } from "#client/point-connections.tsx";
 import { PointFormDialog } from "#client/dialogs/point-dialog.tsx";
 import {
+  CommitLink,
   errorMessage,
   FindingSeverityGlyph,
   FindingStatusChip,
@@ -46,12 +47,15 @@ import {
   PointStatusChip,
   SecurityLoadError,
   SecurityRefreshWarning,
+  useNotesDraft,
+  useProjectRepoUrl,
 } from "#client/ui.tsx";
 
 function PointInspectorBody({
   point,
   actor,
   projectSlug,
+  repoUrl,
   allPoints,
   submodules,
   onSelectPoint,
@@ -60,6 +64,7 @@ function PointInspectorBody({
   readonly point: SecurityPointDetail;
   readonly actor: ActorInput;
   readonly projectSlug: string;
+  readonly repoUrl?: string | null | undefined;
   readonly allPoints: readonly SecurityPointSummary[];
   readonly submodules: readonly {
     readonly slug: string;
@@ -69,11 +74,9 @@ function PointInspectorBody({
   readonly onDeleted: () => void;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
-  const serverCommit = point.verifiedCommit ?? "";
   const [commitDraft, setCommitDraft] = useState<string | null>(null);
-  const [notesDraft, setNotesDraft] = useState<string | null>(null);
-  const commit = commitDraft ?? serverCommit;
-  const notes = notesDraft ?? point.notes;
+  const notes = useNotesDraft("point", point.id, point.notes);
+  const commit = commitDraft ?? point.verifiedCommit ?? "";
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -134,8 +137,9 @@ function PointInspectorBody({
     if (saving) return;
     setSavingNotes(true);
     try {
-      await updatePoint({ notes });
-      setNotesDraft(null);
+      await updatePoint({ notes: notes.value });
+      notes.reset();
+      toast.notify("Audit notes saved");
     } catch (error: unknown) {
       setActionError(errorMessage(error));
     } finally {
@@ -164,7 +168,9 @@ function PointInspectorBody({
           { label: "Location", value: location, mono: true },
           {
             label: "Verified commit",
-            value: shortCommit(point.verifiedCommit) ?? "—",
+            value: (
+              <CommitLink commit={point.verifiedCommit} repoUrl={repoUrl} />
+            ),
             mono: true,
           },
           {
@@ -222,34 +228,14 @@ function PointInspectorBody({
         </div>
       </div>
 
-      <div className="sec-inspector-section">
-        <div className="sec-inspector-heading">Audit notes</div>
-        <Field label="Notes">
-          {(control) => (
-            <Textarea
-              {...control}
-              rows={3}
-              value={notes}
-              onChange={(event) => {
-                setNotesDraft(event.currentTarget.value);
-              }}
-              placeholder="Evidence, assumptions, or follow-up checks"
-            />
-          )}
-        </Field>
-        <div className="sec-row-center">
-          <Button
-            type="button"
-            variant="primary"
-            disabled={saving || notes === point.notes}
-            onClick={() => {
-              void handleSaveNotes();
-            }}
-          >
-            {savingNotes ? "Saving…" : "Save notes"}
-          </Button>
-        </div>
-      </div>
+      <AuditNotesSection
+        notes={notes}
+        saving={saving}
+        savingNotes={savingNotes}
+        onSave={() => {
+          void handleSaveNotes();
+        }}
+      />
 
       <PointConnectionsSection
         point={point}
@@ -355,6 +341,7 @@ function PointInspectorBody({
             actor,
             id: point.id,
           });
+          notes.reset();
           onDeleted();
         }}
       />
@@ -382,6 +369,7 @@ export function PointInspectorSheet({
     readonly name: string;
   }[];
 }): React.JSX.Element {
+  const repoUrl = useProjectRepoUrl(projectSlug);
   const query = useQuery({
     ...pointDetailQuery(pointId ?? "00000000-0000-0000-0000-000000000000"),
     enabled: pointId !== null,
@@ -421,6 +409,7 @@ export function PointInspectorSheet({
                 point={point}
                 actor={actor}
                 projectSlug={projectSlug}
+                repoUrl={repoUrl}
                 allPoints={allPoints}
                 submodules={submodules}
                 onSelectPoint={onSelectPoint}
