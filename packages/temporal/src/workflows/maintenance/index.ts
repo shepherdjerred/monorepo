@@ -23,8 +23,8 @@ export const siteHealthAudit = siteHealthAuditWorkflow.runSiteHealthAudit;
 export const appleAscAudit = appleAscAuditWorkflow.runAppleAscAudit;
 export const webInsightsMonitor =
   webInsightsMonitorWorkflow.runWebInsightsMonitor;
-export const cloudflareR2Usage =
-  webInsightsMonitorWorkflow.runCloudflareR2Usage;
+export const cloudflareR2Usage = () =>
+  webInsightsMonitorWorkflow.runCloudflareR2Usage();
 export const artifactsCleanup = artifactsCleanupWorkflow.runArtifactsCleanup;
 export const scheduleReruns = scheduleRerunsWorkflow.runScheduleReruns;
 export const containerFaultWatch =

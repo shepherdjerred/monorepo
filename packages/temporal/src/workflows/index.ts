@@ -170,7 +170,8 @@ export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
 export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
 export const runWebInsightsMonitor = maintenanceWorkflows.webInsightsMonitor;
-export const runCloudflareR2Usage = maintenanceWorkflows.cloudflareR2Usage;
+export const runCloudflareR2Usage = () =>
+  maintenanceWorkflows.cloudflareR2Usage();
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runScheduleReruns = maintenanceWorkflows.scheduleReruns;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
