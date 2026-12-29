@@ -165,7 +165,7 @@ function anthropicUsageRowUsd(input: {
 async function anthropicCostRows(input: {
   readonly http: ReturnType<typeof createBillingHttp>;
   readonly startDate: Date;
-  readonly tomorrow: Date;
+  readonly endDate: Date;
 }): Promise<{ start: number; accountId: string | null; usd: number }[]> {
   const rows: Awaited<ReturnType<typeof anthropicCostRows>> = [];
   let page: string | undefined;
@@ -174,9 +174,7 @@ async function anthropicCostRows(input: {
       "https://api.anthropic.com/v1/organizations/cost_report",
     );
     url.searchParams.set("starting_at", input.startDate.toISOString());
-    // The cost report only buckets by day, so the window ends at the next UTC
-    // midnight to include today's partial bucket.
-    url.searchParams.set("ending_at", input.tomorrow.toISOString());
+    url.searchParams.set("ending_at", input.endDate.toISOString());
     url.searchParams.append("group_by[]", "workspace_id");
     if (page !== undefined) url.searchParams.set("page", page);
     const parsed = AnthropicCostPageSchema.parse(await input.http.getJson(url));
@@ -379,7 +377,6 @@ export async function fetchAnthropicBilling(input: {
   keyCosts: BilledKeyCostRow[];
   keyTokens: BilledKeyTokenRow[];
 }> {
-  const fetcher = input.fetcher ?? fetch;
   const today = utcMidnightSeconds(input.now);
   const weekStart = today - 6 * DAY_SECONDS;
   const monthStart = utcMonthStartSeconds(input.now);
@@ -390,10 +387,11 @@ export async function fetchAnthropicBilling(input: {
   );
   const weekStartDate = new Date(weekStart * 1000);
   const tomorrow = new Date((today + DAY_SECONDS) * 1000);
+  const end = input.lookbackDays === undefined ? today + DAY_SECONDS : today;
   const http = createBillingHttp({
     provider: "Anthropic",
     adminKey: input.adminKey,
-    fetcher,
+    fetcher: input.fetcher ?? fetch,
     cancellationSignal: input.cancellationSignal,
   });
   const [workspaces, keyNames, costRows, usageRows] = await Promise.all([
@@ -407,7 +405,7 @@ export async function fetchAnthropicBilling(input: {
       includeArchived: false,
     }),
     Promise.all(
-      billingWindows(costStart, today + DAY_SECONDS).map((window) =>
+      billingWindows(costStart, end).map((window) =>
         anthropicCostRows({ http, ...window }),
       ),
     ).then((parts) => parts.flat()),
