@@ -248,6 +248,64 @@ describe("unrunTestFiles", () => {
     ]);
   });
 
+  test("rejects property tests with no matching extended Vitest step", () => {
+    expect(
+      unrunTestFiles(
+        manifest([
+          workspace({
+            steps: [
+              { runner: "vitest", args: ["src"] },
+              {
+                runner: "vitest",
+                name: "integration",
+                tier: "extended",
+                args: ["--dir", "src", ".integration.test.ts"],
+              },
+            ],
+          }),
+        ]),
+        ["packages/pkg/src/parser.property.test.ts"],
+        ["packages/pkg"],
+      ),
+    ).toEqual([
+      'packages/pkg/ci-tests.json (@example/pkg): no extended Vitest step selects property test src/parser.property.test.ts; add a tier: "extended" step (e.g. name "property") so it runs 10,000 times',
+    ]);
+  });
+
+  test("accepts property tests selected by an extended Vitest step", () => {
+    const entry = workspace({
+      steps: [
+        { runner: "vitest", args: ["src"] },
+        {
+          runner: "vitest",
+          name: "property",
+          tier: "extended",
+          args: ["--dir", "src", ".property.test.ts", "--testTimeout", "60000"],
+        },
+      ],
+    });
+    expect(
+      unrunTestFiles(
+        manifest([entry]),
+        ["packages/pkg/src/parser.property.test.ts"],
+        ["packages/pkg"],
+      ),
+    ).toEqual([]);
+    // A property test outside the extended step's --dir root still fails.
+    expect(
+      unrunTestFiles(
+        manifest([entry]),
+        ["packages/pkg/test/parser.property.test.ts"],
+        ["packages/pkg"],
+      ),
+    ).toEqual([
+      expect.stringContaining("no step in either tier runs"),
+      expect.stringContaining(
+        "no extended Vitest step selects property test test/parser.property.test.ts",
+      ),
+    ]);
+  });
+
   test("rejects test files in workspaces classified as testless", () => {
     const manifestWithTestlessWorkspace: TestManifest = {
       ...manifest([]),

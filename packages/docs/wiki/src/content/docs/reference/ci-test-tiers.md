@@ -111,9 +111,10 @@ A workspace's first property test also needs a `test:extended` script (see
 }
 ```
 
-Nothing checks that the step exists; without it the property runs 100 times
-only. `packages/media/src/domain/transfer-health.property.test.ts` is an
-example.
+`check-test-standardization` fails if a workspace has a `*.property.test.ts`
+file that no `extended` Vitest step in its `ci-tests.json` selects; without the
+step the property runs 100 times only.
+`packages/media/src/domain/transfer-health.property.test.ts` is an example.
 
 ## Store contract runners
 
