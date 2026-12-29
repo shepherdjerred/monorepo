@@ -17,7 +17,7 @@ afterAll(() => {
   console.log(`Rendered analytics fixtures:\n${writtenFiles.join("\n")}`);
 });
 
-async function renderFixture(
+async function assertRenderedFixture(
   filename: string,
   props: AnalyticsChartProps,
 ): Promise<void> {
@@ -35,7 +35,7 @@ const RESULTS = [
 ];
 
 test("renders the analytics chart gallery", async () => {
-  await renderFixture("01-stacked-bar.png", {
+  await assertRenderedFixture("01-stacked-bar.png", {
     chartType: "stacked_bar",
     title: "Weekly Results",
     subtitle: "Wins and losses over the last five weeks",
@@ -45,7 +45,7 @@ test("renders the analytics chart gallery", async () => {
     labels: "value",
     legend: "bottom",
   });
-  await renderFixture("02-area-light.png", {
+  await assertRenderedFixture("02-area-light.png", {
     chartType: "area",
     title: "Server Activity",
     categories: CATEGORIES,
@@ -55,7 +55,7 @@ test("renders the analytics chart gallery", async () => {
     smooth: true,
     yAxisLabel: "Games",
   });
-  await renderFixture("03-donut.png", {
+  await assertRenderedFixture("03-donut.png", {
     chartType: "donut",
     title: "Recent Outcomes",
     items: [
@@ -65,7 +65,7 @@ test("renders the analytics chart gallery", async () => {
     palette: "team",
     labels: "percent",
   });
-  await renderFixture("04-scatter.png", {
+  await assertRenderedFixture("04-scatter.png", {
     chartType: "scatter",
     title: "Combat Efficiency",
     xAxisLabel: "Damage per game",
@@ -78,7 +78,7 @@ test("renders the analytics chart gallery", async () => {
       { name: "Dragon", x: 24_900, y: 4.4, size: 27 },
     ],
   });
-  await renderFixture("05-heatmap.png", {
+  await assertRenderedFixture("05-heatmap.png", {
     chartType: "heatmap",
     title: "Champion Position Win Rate",
     xCategories: ["Ashe", "Ahri", "Lee Sin", "Ornn"],
@@ -92,7 +92,7 @@ test("renders the analytics chart gallery", async () => {
     palette: "ranked",
     labels: "value",
   });
-  await renderFixture("06-radar.png", {
+  await assertRenderedFixture("06-radar.png", {
     chartType: "radar",
     title: "Champion Profiles",
     indicators: ["Kills", "Assists", "Damage", "Vision", "Objectives"],
@@ -104,7 +104,7 @@ test("renders the analytics chart gallery", async () => {
     legend: "right",
     palette: "categorical",
   });
-  await renderFixture("07-kpi.png", {
+  await assertRenderedFixture("07-kpi.png", {
     chartType: "kpi",
     title: "30-day Snapshot",
     theme: "minimal_dark",

@@ -28,6 +28,10 @@ function insertSql(table: string, values: Record<string, string>): string {
   return `INSERT INTO "${table}" (${columns}) VALUES (${literals})`;
 }
 
+async function expectAccepted(sql: string): Promise<void> {
+  expect(await prisma.$executeRawUnsafe(sql)).toBe(1);
+}
+
 async function expectRejected(sql: string, constraint: string): Promise<void> {
   await expect(prisma.$executeRawUnsafe(sql)).rejects.toThrow(constraint);
 }
@@ -72,11 +76,11 @@ describe("MatchObservation constraints", () => {
   };
 
   test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("MatchObservation", valid));
+    await expectAccepted(insertSql("MatchObservation", valid));
   });
 
   test("accepts the silent-backfill delivery mode", async () => {
-    await prisma.$executeRawUnsafe(
+    await expectAccepted(
       insertSql("MatchObservation", {
         ...valid,
         riotMatchId: "'NA1_12'",
@@ -200,7 +204,7 @@ describe("MatchTrackedAccount constraints", () => {
   };
 
   test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("MatchTrackedAccount", valid));
+    await expectAccepted(insertSql("MatchTrackedAccount", valid));
   });
 
   test.each([
@@ -235,7 +239,7 @@ describe("MatchProcessingReceipt constraints", () => {
   };
 
   test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("MatchProcessingReceipt", valid));
+    await expectAccepted(insertSql("MatchProcessingReceipt", valid));
   });
 
   test.each([
@@ -370,7 +374,7 @@ describe("MatchNotificationIntent constraints", () => {
   };
 
   test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("MatchNotificationIntent", valid));
+    await expectAccepted(insertSql("MatchNotificationIntent", valid));
   });
 
   // The kind CHECK mirrors the domain's closed enum in both directions: the
@@ -379,7 +383,7 @@ describe("MatchNotificationIntent constraints", () => {
   test.each(NotificationIntentKindSchema.options)(
     "accepts the %s kind",
     async (kind) => {
-      await prisma.$executeRawUnsafe(
+      await expectAccepted(
         insertSql("MatchNotificationIntent", {
           ...valid,
           intentKey: `'kind-${kind}'`,
@@ -569,7 +573,7 @@ describe("MatchNotificationIntent subject constraints", () => {
   };
 
   test("accepts a non-match subject without a Riot match id", async () => {
-    await prisma.$executeRawUnsafe(
+    await expectAccepted(
       insertSql("MatchNotificationIntent", {
         ...valid,
         intentKey: "'duel-subject'",
@@ -617,7 +621,7 @@ describe("MatchRecoveryBatch constraints", () => {
   };
 
   test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("MatchRecoveryBatch", valid));
+    await expectAccepted(insertSql("MatchRecoveryBatch", valid));
   });
 
   test.each([
@@ -720,14 +724,14 @@ describe("ScoutWorkflowStart constraints", () => {
   };
 
   test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("ScoutWorkflowStart", valid));
+    await expectAccepted(insertSql("ScoutWorkflowStart", valid));
   });
 
   test("a workflow id can be requested again once the previous request was accepted", async () => {
     // The old primary key made this a duplicate. Two rows for one workflow
     // id — one accepted, one in flight — is the whole reason for the request
     // key.
-    await prisma.$executeRawUnsafe(
+    await expectAccepted(
       insertSql(
         "ScoutWorkflowStart",
         withKey({
@@ -738,7 +742,7 @@ describe("ScoutWorkflowStart constraints", () => {
         }),
       ),
     );
-    await prisma.$executeRawUnsafe(
+    await expectAccepted(
       insertSql(
         "ScoutWorkflowStart",
         withKey({ ...valid, requestedWorkflowId: "'wf-repeat'" }),

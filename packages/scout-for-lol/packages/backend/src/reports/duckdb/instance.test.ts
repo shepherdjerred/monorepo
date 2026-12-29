@@ -56,11 +56,20 @@ describe("duckDbSpillBudgets", () => {
 
   test("DuckDB accepts both caps as settings", async () => {
     const caps = duckDbSpillBudgets(DEPLOYED_SPILL_BUDGET);
-    await withMaintenanceDuckDBConnection(async (session) => {
+    const applied = await withMaintenanceDuckDBConnection(async (session) => {
       await session.run(`SET max_temp_directory_size = '${caps.report}'`);
+      const [reportSetting] = await session.run(
+        "SELECT current_setting('max_temp_directory_size') AS value",
+      );
       await session.run(`SET max_temp_directory_size = '${caps.maintenance}'`);
-      return [];
+      const [maintenanceSetting] = await session.run(
+        "SELECT current_setting('max_temp_directory_size') AS value",
+      );
+      return { reportSetting, maintenanceSetting };
     });
+    expect(applied.reportSetting).toEqual({ value: expect.any(String) });
+    expect(applied.maintenanceSetting).toEqual({ value: expect.any(String) });
+    expect(applied.reportSetting).not.toEqual(applied.maintenanceSetting);
   });
 });
 

@@ -109,15 +109,15 @@ describe("recordSuccessfulSend", () => {
       errorType: "channel_missing",
     });
 
-    await recordSuccessfulSendAndVerifyReset();
+    await assertSuccessfulSendResetsErrors();
   });
 
   test("creates record with successful send if none exists", async () => {
-    await recordSuccessfulSendAndVerifyReset();
+    await assertSuccessfulSendResetsErrors();
   });
 });
 
-async function recordSuccessfulSendAndVerifyReset() {
+async function assertSuccessfulSendResetsErrors() {
   await recordSuccessfulSend(
     prisma,
     testGuildId("12300000000"),

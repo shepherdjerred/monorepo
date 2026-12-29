@@ -227,10 +227,17 @@ describe("revokePermission", () => {
     const userId = testAccountId("987654321098765432");
 
     // Revoke when no permission exists
-    await revokePermission(prisma, serverId, userId, "CREATE_COMPETITION");
+    await expect(
+      revokePermission(prisma, serverId, userId, "CREATE_COMPETITION"),
+    ).resolves.toBeUndefined();
 
-    // Should not throw
-    await revokePermission(prisma, serverId, userId, "CREATE_COMPETITION");
+    // Should not throw on repeated revoke and permission remains absent
+    await expect(
+      revokePermission(prisma, serverId, userId, "CREATE_COMPETITION"),
+    ).resolves.toBeUndefined();
+    expect(
+      await hasPermission(prisma, serverId, userId, "CREATE_COMPETITION"),
+    ).toBe(false);
   });
 });
 
