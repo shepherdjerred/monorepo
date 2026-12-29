@@ -334,6 +334,7 @@ describe("Playwright target selection", () => {
       "ci/scripts/selection/playwright-partition.ts",
       "ci/scripts/selection/playwright-baseline.ts",
       "ci/scripts/selection/playwright-install.ts",
+      "scripts/ci/verify/page-dates.ts",
       "scripts/ci/verify/toolchain.ts",
       "ci/scripts/selectors/site-lane-paths.ts",
       "packages/ops-model/src/images/image-selection-lockfile.ts",

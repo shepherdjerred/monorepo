@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { pageDateEnvironment } from "./page-dates.ts";
 import {
   closurePackageKeys,
   parseLockfile,
@@ -208,6 +209,7 @@ export async function verifyToolchain(root: string) {
   );
   config.globalEnv = [...(config.globalEnv ?? []), SHARED];
   const environment = toolchainHashes(toml, lockfile);
+  Object.assign(environment, await pageDateEnvironment(root));
   const setup = config.tasks[ENGINES];
   if (!setup.inputs.includes(LOCK))
     throw new Error("Standalone Prisma setup must hash bun.lock");

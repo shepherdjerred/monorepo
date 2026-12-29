@@ -172,8 +172,11 @@ test("all expected deployment lanes are modeled", () => {
 });
 
 test("the shared toolchain selects the browser lane", () => {
-  expect(selectorPathsForLane("playwright")).toContain(
-    "scripts/ci/verify/toolchain.ts",
+  expect(selectorPathsForLane("playwright")).toEqual(
+    expect.arrayContaining([
+      "scripts/ci/verify/page-dates.ts",
+      "scripts/ci/verify/toolchain.ts",
+    ]),
   );
 });
 

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { pageDateEnvironment } from "../ci/verify/page-dates.ts";
 import { optionalEnv, run } from "../lib/run.ts";
 import {
   readScoutAnalyticsSite,
@@ -43,6 +44,7 @@ const RELEASE_INPUT_PATHS = [
   "packages/llm-models",
   "packages/glitter-context",
   "scripts/package.json",
+  "scripts/ci/verify/page-dates.ts",
   "scripts/release/scout-site-release.ts",
   "scripts/lib",
   ANALYTICS_REGISTRY_PATH,
@@ -193,6 +195,12 @@ async function buildSite(
     console.log(`DRYRUN: would build ${flavor} site`);
     return;
   }
+  const { SCOUT_PAGE_DATES } = await pageDateEnvironment(
+    repoRoot(),
+    sourceCommit,
+  );
+  if (SCOUT_PAGE_DATES !== undefined)
+    env["SCOUT_PAGE_DATES"] = SCOUT_PAGE_DATES;
   await run(["bun", "--no-install", "run", "scripts/build-bucket.ts"], {
     cwd: `${repoRoot()}/${SITE_PACKAGE_DIR}`,
     env: { ...env, SCOUT_RELEASE_CARD_DIR: cards },

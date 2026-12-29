@@ -1,4 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pageDateEnvironment } from "./page-dates.ts";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { undeclaredReaderFilters } from "../undeclared-readers.ts";
@@ -33,6 +37,54 @@ function changedKeys(config: string, locks = lock) {
   const after = toolchainHashes(config, locks);
   return Object.keys(after).filter((key) => before[key] !== after[key]);
 }
+
+test("only a matching checkout can supply documentation cache inputs", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "doc-input-"));
+  try {
+    const run = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: directory,
+        encoding: "utf8",
+        windowsHide: true,
+      }).trim();
+    run("init", "--quiet", "--template=");
+    run(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "commit",
+      "--quiet",
+      "--allow-empty",
+      "-m",
+      "source",
+    );
+    const head = run("rev-parse", "HEAD");
+    const pathName = path.join(directory, ".git", "ci-page-dates.json");
+    expect(await pageDateEnvironment(directory, head)).toEqual({});
+    const wiki = { "src/content/docs/notes.md": 123_000 };
+    const input = { version: 1, commit: head, wiki, scout: {} };
+    await Bun.write(pathName, JSON.stringify(input));
+    expect(await pageDateEnvironment(directory, head)).toEqual({
+      WIKI_PAGE_DATES: JSON.stringify(wiki),
+      SCOUT_PAGE_DATES: "{}",
+    });
+    const other = "b".repeat(40);
+    await expect(pageDateEnvironment(directory, other)).rejects.toThrow(
+      /differ/u,
+    );
+    await Bun.write(pathName, JSON.stringify({ ...input, commit: other }));
+    await expect(pageDateEnvironment(directory, other)).rejects.toThrow(
+      /differ/u,
+    );
+    await Bun.write(pathName, JSON.stringify({ ...input, scout: { bad: 42 } }));
+    await expect(pageDateEnvironment(directory, head)).rejects.toThrow(
+      z.ZodError,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 describe("verify toolchain cache inputs", () => {
   test.each([

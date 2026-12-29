@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "env": ["$TURBO_EXTENDS$", "WIKI_PAGE_DATES"],
       "outputs": ["dist/**"]
     },
     /**

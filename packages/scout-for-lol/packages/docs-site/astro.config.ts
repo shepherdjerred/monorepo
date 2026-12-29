@@ -117,6 +117,9 @@ export default defineConfig({
         },
       ],
       lastUpdated: true,
+      routeMiddleware: fileURLToPath(
+        new URL("src/page-dates.ts", import.meta.url),
+      ),
       pagefind: true,
       sidebar: [
         {

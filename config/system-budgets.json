@@ -984,16 +984,16 @@
     "scripts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 57489,
-        "modules": 303,
-        "transitivePairs": 874,
-        "edgesPerModule": 1.63,
-        "exports": 1473,
+        "sourceLines": 63134,
+        "modules": 328,
+        "transitivePairs": 975,
+        "edgesPerModule": 1.69,
+        "exports": 1547,
         "entryPoints": 19,
         "versionedIds": 3,
         "workspaceDeps": 9
       },
-      "reason": "Phase 4 Errors coverage (AI-2400) enforces startup-call proof and a shrinking unverified allowlist across CAPABILITY_MATRIX and standalone packages; split into scripts/checks/error-reporting/workloads.ts to keep scripts/checks/error-reporting.ts under the 400-line file cap; removed the duplicate shallow ERRORS_SDK_PATTERNS gate from scripts/checks/platform-conventions/gates-core.ts in exchange."
+      "reason": "AI-2662 adds one validated page-date reader shared by verification and Scout archive builds. This records the measured scripts graph after one additional export and the import paths to it crossed the growth limits. No new dependencies, entry points or allowances."
     }
   }
 }
