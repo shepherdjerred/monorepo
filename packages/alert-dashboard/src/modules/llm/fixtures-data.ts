@@ -9,7 +9,7 @@ import type {
   VirtualKeyRecord,
 } from "./schema.ts";
 
-export const KEY_IDS = {
+const KEY_IDS = {
   hermes: "11111111-1111-4111-8111-111111111101",
   scoutForLol: "11111111-1111-4111-8111-111111111102",
   temporal: "11111111-1111-4111-8111-111111111103",

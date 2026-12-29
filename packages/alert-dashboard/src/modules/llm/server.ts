@@ -1,5 +1,5 @@
 import { readArchiveObject } from "@shepherdjerred/llm-observability";
-import type { Context, Hono, MiddlewareHandler } from "hono";
+import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 
@@ -15,15 +15,21 @@ import {
   AliasSlugSchema,
   BudgetsQuerySchema,
   CreateVirtualKeyInputSchema,
-  DailySpendQuerySchema,
   SetPriorityRequestSchema,
-  SpendQuerySchema,
   ToggleKeyRequestSchema,
   TracesQuerySchema,
   UpsertAliasRequestSchema,
   UpsertBudgetRequestSchema,
   UpsertKillSwitchRequestSchema,
 } from "./schema.ts";
+import { registerReportRoutes } from "./reports/routes.ts";
+import {
+  forwardGet,
+  forwardValidatedPost,
+  parseJsonText,
+  registerQueryGet,
+  registerUpsertPostPut,
+} from "./server-forward.ts";
 import {
   PRIVATE_HEADERS,
   authorizeRequest,
@@ -37,7 +43,7 @@ import {
 const WRITE_BODY_LIMIT_BYTES = 64 * 1024;
 const READY_TIMEOUT_MS = 3000;
 
-export type LlmGatewayUpstreamEnv = {
+type LlmGatewayUpstreamEnv = {
   readonly LLM_GATEWAY_URL?: string | undefined;
   readonly LLM_GATEWAY_ADMIN_TOKEN?: string | undefined;
   readonly LLM_GATEWAY_INGRESS_IDENTITY_DIR?: string | undefined;
@@ -71,63 +77,6 @@ export function createLlmGatewayOperatorCheck(options: {
   return createHubOperatorCheck(options);
 }
 
-function parseJsonText<T>(
-  context: Context,
-  rawText: string,
-  schema: z.ZodType<T>,
-):
-  | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly response: Response } {
-  let rawJson: unknown;
-  try {
-    rawJson = JSON.parse(rawText);
-  } catch {
-    return {
-      ok: false,
-      response: context.json(
-        { error: "Invalid JSON body" },
-        400,
-        PRIVATE_HEADERS,
-      ),
-    };
-  }
-  const parsed = schema.safeParse(rawJson);
-  return parsed.success
-    ? { ok: true, data: parsed.data }
-    : { ok: false, response: validationErrorResponse(context, parsed.error) };
-}
-
-async function forwardGet(
-  context: Context,
-  runtime: GatewayRuntime,
-  upstreamPath: string,
-  query?: URLSearchParams,
-): Promise<Response> {
-  const authFailure = await authorizeRequest(context, runtime);
-  return (
-    authFailure ??
-    sendUpstream(context, runtime, { method: "GET", upstreamPath, query })
-  );
-}
-
-async function forwardValidatedPost<T>(
-  context: Context,
-  runtime: GatewayRuntime,
-  upstreamPath: string,
-  schema: z.ZodType<T>,
-): Promise<Response> {
-  const authFailure = await authorizeRequest(context, runtime);
-  if (authFailure !== null) return authFailure;
-  const parsed = parseJsonText(context, await context.req.text(), schema);
-  return parsed.ok
-    ? sendUpstream(context, runtime, {
-        method: "POST",
-        upstreamPath,
-        body: JSON.stringify(parsed.data),
-      })
-    : parsed.response;
-}
-
 async function handleToggleKey(
   context: Context,
   runtime: GatewayRuntime,
@@ -149,54 +98,6 @@ async function handleToggleKey(
     upstreamPath: `/admin/v1/keys/${encodeURIComponent(parsedId.data)}/toggle`,
     body,
   });
-}
-
-function registerQueryGet(
-  routes: Hono,
-  options: {
-    readonly path: string;
-    readonly upstreamPath: string;
-    readonly schema: z.ZodType<Record<string, string | number | undefined>>;
-    readonly runtime: GatewayRuntime;
-  },
-): void {
-  routes.get(options.path, async (context) => {
-    const authFailure = await authorizeRequest(context, options.runtime);
-    if (authFailure !== null) return authFailure;
-    const parsedQuery = options.schema.safeParse(context.req.query());
-    if (!parsedQuery.success)
-      return validationErrorResponse(context, parsedQuery.error);
-    const query = new URLSearchParams();
-    for (const [key, val] of Object.entries(parsedQuery.data)) {
-      if (val !== undefined) query.set(key, String(val));
-    }
-    return sendUpstream(context, options.runtime, {
-      method: "GET",
-      upstreamPath: options.upstreamPath,
-      query,
-    });
-  });
-}
-
-function registerUpsertPostPut<T>(
-  routes: Hono,
-  options: {
-    readonly path: string;
-    readonly upstreamPath: string;
-    readonly schema: z.ZodType<T>;
-    readonly writeLimit: MiddlewareHandler;
-    readonly runtime: GatewayRuntime;
-  },
-): void {
-  const handler = (c: Context) =>
-    forwardValidatedPost(
-      c,
-      options.runtime,
-      options.upstreamPath,
-      options.schema,
-    );
-  routes.post(options.path, options.writeLimit, handler);
-  routes.put(options.path, options.writeLimit, handler);
 }
 
 export function createLlmGatewayServerModule(
@@ -316,18 +217,7 @@ export function createLlmGatewayServerModule(
       routes.get("/traces/:traceId/payload", (c) =>
         handleTracePayload(c, runtime),
       );
-      registerQueryGet(routes, {
-        path: "/spend",
-        upstreamPath: "/admin/v1/spend",
-        schema: SpendQuerySchema,
-        runtime,
-      });
-      registerQueryGet(routes, {
-        path: "/spend/daily",
-        upstreamPath: "/admin/v1/spend/daily",
-        schema: DailySpendQuerySchema,
-        runtime,
-      });
+      registerReportRoutes(routes, { runtime, writeLimit });
     },
   };
 }

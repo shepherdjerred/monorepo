@@ -30,10 +30,11 @@ import {
   type UpsertBudgetRequest,
   type UpsertKillSwitchRequest,
 } from "./schema.ts";
-
-const ApiErrorBodySchema = z.object({
-  error: z.string(),
-});
+import {
+  ApiErrorBodySchema,
+  LlmApiError,
+  UnconfirmedWriteError,
+} from "#modules/llm/reports/api-error.ts";
 
 const DeleteAliasResponseSchema = z.object({
   deleted: z.string(),
@@ -43,16 +44,6 @@ const SetPriorityResponseSchema = z.object({
   provider: ProviderSchema,
   priority: z.number().int(),
 });
-
-export class LlmApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = "LlmApiError";
-  }
-}
 
 function buildApiPath(path: string): string {
   if (path.startsWith("/api/llm")) {
@@ -83,13 +74,21 @@ export async function fetchLlmJson<T extends z.ZodType>(
   return schema.parse(body);
 }
 
+async function sendWrite(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await globalThis.fetch(buildApiPath(path), init);
+  } catch (error: unknown) {
+    throw new UnconfirmedWriteError(0, error);
+  }
+}
+
 export async function mutateLlmJson<T extends z.ZodType>(
   path: string,
   method: "POST" | "PUT" | "DELETE",
   schema: T,
   body?: unknown,
 ): Promise<z.infer<T>> {
-  const response = await globalThis.fetch(buildApiPath(path), {
+  const response = await sendWrite(path, {
     method,
     headers: {
       accept: "application/json",
@@ -100,6 +99,12 @@ export async function mutateLlmJson<T extends z.ZodType>(
   const parsedBody: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const parsedError = ApiErrorBodySchema.safeParse(parsedBody);
+    if (
+      response.status === 504 ||
+      (response.status >= 500 && !parsedError.success)
+    ) {
+      throw new UnconfirmedWriteError(response.status);
+    }
     throw new LlmApiError(
       response.status,
       parsedError.success
@@ -107,7 +112,11 @@ export async function mutateLlmJson<T extends z.ZodType>(
         : `Mutation failed with HTTP ${String(response.status)}`,
     );
   }
-  return schema.parse(parsedBody);
+  const parsed = schema.safeParse(parsedBody);
+  if (!parsed.success) {
+    throw new UnconfirmedWriteError(response.status, parsed.error);
+  }
+  return parsed.data;
 }
 
 function serializeTracesQuery(params?: TracesQuery): string {

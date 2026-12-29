@@ -10,14 +10,27 @@ import {
   buildFixtureQuotasAndPriorities,
   sha256Placeholder,
 } from "./fixtures-data.ts";
-import { buildFixtureDailySpend } from "./fixtures-daily-spend.ts";
-import { buildArchiveObject, buildTempoTraces } from "./fixtures-tempo.ts";
-import { buildFixtureTracesAndSpend } from "./fixtures-traces.ts";
 import {
-  BillingModeSchema,
+  buildFixtureDailySpend,
+  buildFixtureSpend,
+} from "./fixtures-daily-spend.ts";
+import { buildTempoTraces } from "./fixtures-tempo.ts";
+import { buildFixtureTraces } from "./fixtures-traces.ts";
+import { archiveObjectFor, tempoTraceFor } from "./reports/fixture-archive.ts";
+import {
+  buildFixtureEvents,
+  traceFromEvent,
+  type FixtureEvent,
+} from "./reports/fixture-events.ts";
+import { fixtureGrants, fixturePlans } from "./reports/fixture-finance.ts";
+import { buildFixtureLedger } from "./reports/fixture-policies.ts";
+import {
+  registerReportFixtures,
+  type ReportFixtureState,
+} from "./reports/fixture-routes.ts";
+import {
   CreateVirtualKeyInputSchema,
   DailySpendQuerySchema,
-  RecordedProviderSchema,
   SetPriorityRequestSchema,
   ToggleKeyRequestSchema,
   UpsertAliasRequestSchema,
@@ -28,8 +41,6 @@ import {
   type ModelAlias,
   type ProviderPriority,
   type QuotaSnapshot,
-  type SpendSummaryRow,
-  type TraceArchiveRow,
   type VirtualKeyRecord,
 } from "./schema.ts";
 import { createLlmGatewayServerModule } from "./server.ts";
@@ -45,15 +56,10 @@ const FIXTURE_ARCHIVE_CONFIG: ArchiveConfig = {
   forcePathStyle: true,
 };
 
-type FixtureState = {
-  readonly keys: VirtualKeyRecord[];
-  readonly budgets: BudgetPolicy[];
+type FixtureState = ReportFixtureState & {
   readonly aliases: ModelAlias[];
-  readonly killSwitches: KillSwitch[];
   readonly quotas: QuotaSnapshot[];
   readonly priorities: ProviderPriority[];
-  readonly traces: TraceArchiveRow[];
-  readonly spendRows: SpendSummaryRow[];
 };
 
 function buildInitialState(): FixtureState {
@@ -63,10 +69,13 @@ function buildInitialState(): FixtureState {
   const isoFuture = (minutesAhead: number): string =>
     now.add({ minutes: minutesAhead }).toString();
 
+  const events = buildFixtureEvents(buildFixtureTraces(iso), iso);
   return {
-    ...buildFixturePolicies(iso),
+    ...buildFixtureLedger(buildFixturePolicies(iso), events, iso),
     ...buildFixtureQuotasAndPriorities(iso, isoFuture),
-    ...buildFixtureTracesAndSpend(iso),
+    events,
+    plans: fixturePlans(iso(3 * 1440)),
+    grants: fixtureGrants(iso),
   };
 }
 
@@ -157,6 +166,8 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
       target_model: req.target_model,
       fallback_provider: req.fallback_provider ?? null,
       fallback_model: req.fallback_model ?? null,
+      fallback_chain: req.fallback_chain ?? [],
+      retry_on_statuses: req.retry_on_statuses ?? [429, 503, 529],
       enabled: req.enabled ?? true,
       updated_at: systemClock.now().toString(),
     };
@@ -207,35 +218,13 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
     else state.priorities[idx] = saved;
     return c.json({ provider: req.provider, priority: req.priority });
   });
-  app.get("/admin/v1/traces", (c) => {
-    const providerParam = c.req.query("provider");
-    const billingParam = c.req.query("billing_mode");
-    const callerParam = c.req.query("caller");
-    const sessionParam = c.req.query("session_id");
-    const limitParam = c.req.query("limit");
-    const provider =
-      providerParam === undefined
-        ? null
-        : RecordedProviderSchema.parse(providerParam);
-    const billingMode =
-      billingParam === undefined ? null : BillingModeSchema.parse(billingParam);
-    const limit =
-      limitParam === undefined
-        ? state.traces.length
-        : Math.max(1, Number(limitParam));
-    return c.json(
-      state.traces
-        .filter(
-          (row) =>
-            (provider === null || row.provider === provider) &&
-            (billingMode === null || row.billing_mode === billingMode) &&
-            (callerParam === undefined || row.caller === callerParam) &&
-            (sessionParam === undefined || row.session_id === sessionParam),
-        )
-        .slice(0, limit),
-    );
-  });
-  app.get("/admin/v1/spend", (c) => c.json(state.spendRows));
+  registerReportFixtures(app, state);
+  const traces = state.events.map((event) => traceFromEvent(event));
+  app.get("/admin/v1/spend", (c) =>
+    c.json(
+      buildFixtureSpend(traces, systemClock.now().subtract({ hours: 24 })),
+    ),
+  );
   app.get("/admin/v1/spend/daily", (c) => {
     const query = DailySpendQuerySchema.parse(c.req.query());
     const until =
@@ -246,7 +235,7 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
       query.since === undefined
         ? until.subtract({ hours: 30 * 24 })
         : Temporal.Instant.from(query.since);
-    return c.json(buildFixtureDailySpend(state.traces, since, until));
+    return c.json(buildFixtureDailySpend(traces, since, until));
   });
   return app;
 }
@@ -254,20 +243,23 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
 export function createFixtureLlmServerModule(): ServerModule {
   const state = buildInitialState();
   const tempoTraces = buildTempoTraces();
-  const archiveObjects = new Map<string, Record<string, unknown>>(
-    state.traces.map((row) => [
-      row.archive_key,
-      buildArchiveObject(
-        row,
-        state.keys.find((key) => key.name === row.caller)?.workload ??
-          "default",
-      ),
-    ]),
+  const byArchiveKey = new Map<string, FixtureEvent>(
+    state.events.map((event) => [traceFromEvent(event).archive_key, event]),
+  );
+  const byTraceId = new Map(
+    state.events.map((event) => [event.trace_id, event]),
   );
   const upstreamApp = buildFixtureUpstreamApp(state);
   const tempo: LlmTempoPort = {
-    getTrace: (traceId) =>
-      Promise.resolve(tempoTraces.get(traceId.toLowerCase()) ?? null),
+    getTrace: (traceId) => {
+      const id = traceId.toLowerCase();
+      const event = byTraceId.get(id);
+      const generated =
+        event === undefined || event.id.startsWith("seed-")
+          ? null
+          : tempoTraceFor(event);
+      return Promise.resolve(tempoTraces.get(id) ?? generated);
+    },
   };
 
   return createLlmGatewayServerModule({
@@ -276,9 +268,13 @@ export function createFixtureLlmServerModule(): ServerModule {
     authorize: () => Promise.resolve(null),
     archive: FIXTURE_ARCHIVE_CONFIG,
     archiveReader: (_config, key) => {
-      const found = archiveObjects.get(key);
+      const event = byArchiveKey.get(key);
+      if (event === undefined) return Promise.resolve(undefined);
+      const workload = state.keys.find(
+        (entry) => entry.name === event.caller,
+      )?.workload;
       return Promise.resolve(
-        found === undefined ? undefined : JSON.stringify(found),
+        JSON.stringify(archiveObjectFor(event, workload ?? "default")),
       );
     },
     tempo,

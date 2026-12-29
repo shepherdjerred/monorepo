@@ -1,6 +1,10 @@
 import { Temporal } from "@js-temporal/polyfill";
 
-import type { DailySpendRow, TraceArchiveRow } from "./schema.ts";
+import type {
+  DailySpendRow,
+  SpendSummaryRow,
+  TraceArchiveRow,
+} from "./schema.ts";
 import { recordedTraceCostUsd } from "./trace-cost.ts";
 
 /**
@@ -49,4 +53,44 @@ export function buildFixtureDailySpend(
       a.provider.localeCompare(b.provider) ||
       a.billing_mode.localeCompare(b.billing_mode),
   );
+}
+
+/** The fixture gateway's ungrouped `GET /admin/v1/spend` over the last day. */
+export function buildFixtureSpend(
+  traces: readonly TraceArchiveRow[],
+  since: Temporal.Instant,
+): SpendSummaryRow[] {
+  const recent = traces.filter(
+    (trace) =>
+      Temporal.Instant.compare(
+        Temporal.Instant.from(trace.started_at),
+        since,
+      ) >= 0,
+  );
+  const groups = Map.groupBy(recent, (trace) =>
+    JSON.stringify([trace.caller, trace.provider, trace.billing_mode]),
+  );
+  return [...groups.values()].flatMap((group) => {
+    const first = group[0];
+    if (first === undefined) return [];
+    const row: SpendSummaryRow = {
+      caller: first.caller,
+      provider: first.provider,
+      billing_mode: first.billing_mode,
+      total_cost_usd: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      request_count: group.length,
+      unpriced_request_count: 0,
+    };
+    let unpriced = 0;
+    for (const trace of group) {
+      const cost = recordedTraceCostUsd(trace);
+      row.total_cost_usd += cost ?? 0;
+      row.total_input_tokens += trace.input_tokens;
+      row.total_output_tokens += trace.output_tokens;
+      if (cost === null) unpriced += 1;
+    }
+    return { ...row, unpriced_request_count: unpriced };
+  });
 }
