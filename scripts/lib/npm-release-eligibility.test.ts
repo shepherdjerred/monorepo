@@ -34,6 +34,7 @@ describe("package JSON consumer changes", () => {
           scripts: { test: "bun test --coverage" },
           devDependencies: { typescript: "^7.0.0" },
           overrides: { zod: "^4.1.0" },
+          sourceEntryPoints: ["src/index.ts"],
         }),
         "package.json",
       ),

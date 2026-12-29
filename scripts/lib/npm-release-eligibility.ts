@@ -59,6 +59,7 @@ const IGNORED_PACKAGE_JSON_KEYS = new Set([
   "overrides",
   "packageManager",
   "scripts",
+  "sourceEntryPoints",
   "version",
   "workspaces",
 ]);
