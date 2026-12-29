@@ -12,6 +12,7 @@ import {
 } from "./media/issue-routes.ts";
 import { registerVariantRoutes } from "./media/variant-routes.ts";
 import { mediaRequestContext } from "./http/request-context.ts";
+import { registerAuthRateLimits } from "./http/rate-limit.ts";
 import { mediaRequestBodyLimit } from "./request-body-limit.ts";
 import { registerNotificationActions } from "./notification-actions.ts";
 import {
@@ -114,6 +115,7 @@ export type MediaAppDependencies = Parameters<typeof mediaRequestContext>[0] & {
   interactiveSearch?: InteractiveSearchPort;
   issues?: MediaIssuesPort;
   publicOrigin: string;
+  authRateLimitClock?: () => number;
   requestsEnabled: () => Promise<boolean>;
   downloadsEnabled: () => Promise<boolean>;
 };
@@ -121,9 +123,8 @@ export type MediaAppDependencies = Parameters<typeof mediaRequestContext>[0] & {
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** A page opens with this read, and drops what it cached when access changed. */
 const ME = "/api/v1/me";
-function registerConditionalJsonCache(
-  app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
-) {
+type MediaHono = Hono<{ Variables: { actor: MediaActor; requestId: string } }>;
+function registerConditionalJsonCache(app: MediaHono) {
   const weakEtag = etag({ weak: true });
   for (const route of [
     "/api/v1/catalog/discover",
@@ -139,9 +140,8 @@ function registerConditionalJsonCache(
     });
   }
 }
-
 function registerOptionalReadRoutes(
-  app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
+  app: MediaHono,
   dependencies: MediaAppDependencies,
 ) {
   registerConditionalJsonCache(app);
@@ -170,9 +170,7 @@ function registerOptionalReadRoutes(
 }
 
 export function createMediaApp(dependencies: MediaAppDependencies) {
-  const app = new Hono<{
-    Variables: { actor: MediaActor; requestId: string };
-  }>();
+  const app: MediaHono = new Hono();
   const origin = new URL(dependencies.publicOrigin).origin;
   const secure = origin.startsWith("https:");
   const sessionName = secure ? "__Host-media-session" : "media-session";
@@ -184,7 +182,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     sameSite: "Lax",
     path: "/",
   } satisfies Parameters<typeof setCookie>[3];
-  app.use(mediaSecurityHeaders(), canonicalMediaHtmlOrigin(origin));
+  app.use(mediaSecurityHeaders(origin), canonicalMediaHtmlOrigin(origin));
   app.use(mediaRequestBodyLimit);
   app.use(mediaRequestContext(dependencies));
   app.onError(mediaErrorResponse(dependencies.onError));
@@ -200,6 +198,8 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
       );
     await next();
   });
+  const { authRateLimitClock } = dependencies;
+  registerAuthRateLimits(app, authRateLimitClock);
   app.post("/api/v1/auth/plex/start", async (c) => {
     const login = await dependencies.auth.start();
     setCookie(c, loginName, login.browserToken, {

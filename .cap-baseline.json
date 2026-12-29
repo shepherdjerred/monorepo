@@ -1162,7 +1162,7 @@
     "packages/mc-harness/src/providers/docker/provider.ts": 431,
     "packages/mc-harness/src/providers/kubernetes/provider.ts": 409,
     "packages/mc-harness/src/sandbox/profiles.ts": 477,
-    "packages/media/e2e/browser/calendar.spec.ts": 485,
+    "packages/media/e2e/browser/calendar.spec.ts": 426,
     "packages/media/e2e/browser/discover.spec.ts": 436,
     "packages/media/e2e/browser/home.spec.ts": 429,
     "packages/media/e2e/browser/library-segments.spec.ts": 479,

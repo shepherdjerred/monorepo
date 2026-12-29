@@ -355,7 +355,7 @@ const removals: readonly FixtureEndpoint[] = [
 
 const notifications: readonly FixtureEndpoint[] = [
   endpoint({
-    path: "/activity",
+    path: "/operations",
     schema: z.union([OperationListSchema, LegacyActivityPageSchema]),
     respond: ({ persona, query }) => {
       const source = query.get("source");
@@ -373,7 +373,7 @@ const notifications: readonly FixtureEndpoint[] = [
         }),
       );
     },
-    samples: ["/activity"],
+    samples: ["/operations"],
   }),
   endpoint({
     path: "/notifications",

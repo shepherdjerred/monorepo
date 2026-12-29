@@ -140,6 +140,7 @@ export function buildCalendarCtesSql(context: CalendarSqlContext): Prisma.Sql {
   const currentYear = Number(today.slice(0, 4));
   const kindsArray = Prisma.sql`ARRAY[${Prisma.join([...context.permittedMediaKinds])}]::text[]`;
   const sectionsArray = Prisma.sql`ARRAY[${Prisma.join([...context.permittedSectionIds])}]::text[]`;
+  const includeOwned = query.includeOwned || query.status === "available";
   const rangeFilter =
     query.from !== undefined && query.to !== undefined
       ? Prisma.sql`c.date >= ${query.from} AND c.date <= ${query.to}`
@@ -151,7 +152,9 @@ export function buildCalendarCtesSql(context: CalendarSqlContext): Prisma.Sql {
       SELECT
         r.id, r."mediaId" AS media_id, r.kind, r.date,
         m.kind::text AS media_kind, m.year, m.availability::text AS availability,
-        m."seasonNumber" AS season_number, m."episodeNumber" AS episode_number,
+        m."seasonNumber" AS season_number,
+        CASE WHEN p1.kind = 'season' THEN p1."seasonNumber" ELSE NULL END AS parent_season_number,
+        m."episodeNumber" AS episode_number,
         CASE WHEN m.kind = 'movie' THEN m.id WHEN p1.kind = 'series' THEN p1.id ELSE p2.id END AS root_id,
         CASE WHEN m.kind = 'movie' THEN NULL WHEN p1.kind = 'series' THEN p1."seriesStatus" ELSE p2."seriesStatus" END AS series_status,
         (
@@ -203,7 +206,7 @@ export function buildCalendarCtesSql(context: CalendarSqlContext): Prisma.Sql {
         FROM canonical_dated c
         WHERE c.kind_rank = 1
           AND ${rangeFilter}
-          AND (${query.includeOwned}::boolean OR NOT c.is_owned)
+          AND (${includeOwned}::boolean OR NOT c.is_owned)
           AND ${statusWhereSql("c", query.status)}
       ) grouped
       GROUP BY grouped.group_key, grouped.date
@@ -217,7 +220,13 @@ export function buildCalendarCtesSql(context: CalendarSqlContext): Prisma.Sql {
           AND NOT b.is_owned
           AND ${statusWhereSql("b", query.status)}
           AND (b.year IS NULL OR b.year >= ${currentYear})
-          AND (b.media_kind <> 'episode' OR COALESCE(b.series_status, 'unknown') NOT IN ('ended', 'cancelled'))
+          AND (
+            b.media_kind <> 'episode'
+            OR (
+              COALESCE(b.series_status, 'unknown') NOT IN ('ended', 'cancelled')
+              AND COALESCE(b.season_number, b.parent_season_number, -1) <> 0
+            )
+          )
           AND NOT EXISTS (
             SELECT 1 FROM "MediaReleaseDate" known
             WHERE known."mediaId" = b.media_id AND known.date IS NOT NULL

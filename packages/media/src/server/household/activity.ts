@@ -8,7 +8,8 @@ export function registerActivityRoute(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   media: Pick<MediaApplication, "activity" | "importedActivity">,
 ): void {
-  app.get("/api/v1/activity", async (c) => {
+  // Not `/api/v1/activity`: EasyPrivacy blocks same-origin XHR matching `/api/v1/activity|`.
+  app.get("/api/v1/operations", async (c) => {
     const actor = c.get("actor");
     const source = c.req.query("source");
     return source === undefined

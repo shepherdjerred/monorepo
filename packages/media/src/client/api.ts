@@ -35,6 +35,34 @@ export const queryClient = new QueryClient({
 });
 export const sessionBoundary = new SessionBoundary(queryClient);
 
+const QUEUED_TITLE_COMMAND_WINDOW_MS = 90_000;
+const queuedTitleCommands = new Map<string, number>();
+
+/** Keep polling a title page briefly after queueing a command (e.g. grab or profile change) on an already-available item until the worker picks it up. */
+export function markTitleCommandQueued(
+  mediaId: string,
+  now = Date.now(),
+): void {
+  queuedTitleCommands.set(mediaId, now + QUEUED_TITLE_COMMAND_WINDOW_MS);
+}
+
+export function clearQueuedTitleCommand(mediaId: string): void {
+  queuedTitleCommands.delete(mediaId);
+}
+
+export function hasQueuedTitleCommand(
+  mediaId: string,
+  now = Date.now(),
+): boolean {
+  const until = queuedTitleCommands.get(mediaId);
+  if (until === undefined) return false;
+  if (until <= now) {
+    queuedTitleCommands.delete(mediaId);
+    return false;
+  }
+  return true;
+}
+
 const ErrorResponseSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });

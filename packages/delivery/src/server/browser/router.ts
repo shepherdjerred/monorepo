@@ -272,7 +272,7 @@ export function createBrowserRouter(deps: ServerHandlers) {
       list: readProcedure.query(() => approvalQueue(database)),
     }),
     activity: router({
-      /** `GET /activity` */
+      /** `GET /audit` */
       list: readProcedure
         .input(ActivityQuerySchema)
         .query(({ input }) => activityPage(database, input)),

@@ -33,6 +33,7 @@ export const BootstrapSchema = z
     TEMPORAL_NAMESPACE: z.string().min(1),
     HOST: z.string().default("0.0.0.0"),
     PORT: z.coerce.number().int().min(1).max(65_535).default(7357),
+    METRICS_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
     ENVIRONMENT: z
       .enum(["production", "beta", "development", "test"])
       .default("production"),
@@ -41,6 +42,11 @@ export const BootstrapSchema = z
     (value) =>
       (value.TMDB_TOKEN === undefined) !== (value.TMDB_API_KEY === undefined),
     { error: "Exactly one TMDB credential is required" },
+  )
+  .refine(
+    (value) =>
+      value.METRICS_PORT === undefined || value.METRICS_PORT !== value.PORT,
+    { error: "METRICS_PORT must differ from PORT" },
   );
 
 export function mediaBehaviorConfig(

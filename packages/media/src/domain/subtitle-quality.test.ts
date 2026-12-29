@@ -1,10 +1,8 @@
 import { expect, test } from "vitest";
+import type { z } from "zod";
 import { subtitleAccepted } from "./subtitle-quality.ts";
-import {
-  translateSubtitlePolicy,
-  subtitlePolicySatisfaction,
-} from "./subtitle-policy.ts";
-import { SubtitleSourceProfileSchema } from "#shared/subtitle-policy.ts";
+import { subtitlePolicySatisfaction } from "./subtitle-policy.ts";
+import { SubtitlePolicySchema } from "#shared/subtitle-policy.ts";
 
 const asset = {
   id: "video",
@@ -27,6 +25,18 @@ const subtitle = {
   streamIndex: null,
   codec: null,
 };
+
+function policy(
+  targets: z.input<typeof SubtitlePolicySchema>["targets"],
+  protectedReasons: string[] = [],
+) {
+  return SubtitlePolicySchema.parse({
+    schemaVersion: 1,
+    targets,
+    protectedReasons,
+  });
+}
+
 test("owned installed legacy files cannot satisfy quality and stale video bindings fail", () => {
   expect(subtitleAccepted({ subtitle, asset })).toBe(true);
   for (const change of [
@@ -48,23 +58,26 @@ test("owned installed legacy files cannot satisfy quality and stale video bindin
     }),
   ).toBe(false);
 });
-const source = SubtitleSourceProfileSchema.parse({
-  profileId: 7,
-  cutoff: null,
-  originalFormat: 0,
-  constraintHash: "d".repeat(64),
-  hasConstraints: false,
-  items: [false, true].map((forced, i) => ({
-    id: i + 1,
-    language: "en",
-    forced: forced ? "True" : "False",
-    hi: "False",
-    audio_exclude: "False",
-    audio_only_include: "False",
-  })),
-});
-test("Bazarr 1.6.2 normal HI=False accepts HI while forced target is independently missing", () => {
-  const rules = translateSubtitlePolicy(source, "unresolved");
+
+test("normal HI=any accepts HI while forced target is independently missing", () => {
+  const rules = policy([
+    {
+      sourceItemId: 1,
+      language: "en",
+      audioLanguage: "en",
+      forced: false,
+      hearingImpaired: "any",
+      audio: "any",
+    },
+    {
+      sourceItemId: 2,
+      language: "en",
+      audioLanguage: "en",
+      forced: true,
+      hearingImpaired: "excluded",
+      audio: "any",
+    },
+  ]);
   const input = {
     rules,
     asset,
@@ -84,45 +97,18 @@ test("Bazarr 1.6.2 normal HI=False accepts HI while forced target is independent
     }).satisfied,
   ).toBe(true);
 });
-test("generic Chinese policy requires explicit choice, not content validation by relabeling", () => {
-  const chinese = {
-    ...source,
-    items: source.items.map((item) => ({ ...item, language: "zh" })),
-  };
-  expect(
-    translateSubtitlePolicy(chinese, "unresolved").protectedReasons,
-  ).toContain("chinese_script_choice_required");
-  const rules = translateSubtitlePolicy(chinese, "require_simplified");
-  expect(rules.targets.map((target) => target.language)).toEqual([
-    "zh-Hans",
-    "zh-Hans",
-  ]);
-  expect(
-    subtitlePolicySatisfaction({
-      rules,
-      asset,
-      subtitles: [{ ...subtitle, language: "zh", qualityStatus: "unverified" }],
-      audioLanguages: [],
-    }).satisfied,
-  ).toBe(false);
-});
-test("cutoff/text/original-format semantics stay protected and unknown audio cannot become an exemption", () => {
-  expect(
-    translateSubtitlePolicy(
-      { ...source, cutoff: 1, hasConstraints: true, originalFormat: 1 },
-      "unresolved",
-    ).protectedReasons,
-  ).toHaveLength(3);
-  const rules = translateSubtitlePolicy(
+
+test("audio exclusions require audio evidence and skip when matching audio is present", () => {
+  const rules = policy([
     {
-      ...source,
-      items: source.items.map((item) => ({
-        ...item,
-        audio_exclude: "True" as const,
-      })),
+      sourceItemId: 1,
+      language: "en",
+      audioLanguage: "en",
+      forced: false,
+      hearingImpaired: "any",
+      audio: "exclude_matching",
     },
-    "unresolved",
-  );
+  ]);
   expect(
     subtitlePolicySatisfaction({
       rules,
@@ -141,32 +127,24 @@ test("cutoff/text/original-format semantics stay protected and unknown audio can
   ).toBe(true);
 });
 
-// Independently labelled from Bazarr v1.6.2 subtitles/indexer/movies.py,
-// blob 7e533d74e518c3441b5a0fe12df0a33f7666349f, lines 257–286 and 346–370.
 test.each([
-  { hi: "True", installedHi: true, satisfied: true },
-  { hi: "True", installedHi: false, satisfied: false },
-  { hi: "Excluded", installedHi: true, satisfied: false },
-  { hi: "Excluded", installedHi: false, satisfied: true },
+  { hearingImpaired: "required", installedHi: true, satisfied: true },
+  { hearingImpaired: "required", installedHi: false, satisfied: false },
+  { hearingImpaired: "excluded", installedHi: true, satisfied: false },
+  { hearingImpaired: "excluded", installedHi: false, satisfied: true },
 ] as const)(
-  "Bazarr regular HI=$hi with installed HI=$installedHi satisfies=$satisfied",
-  ({ hi, installedHi, satisfied }) => {
-    const rules = translateSubtitlePolicy(
-      SubtitleSourceProfileSchema.parse({
-        ...source,
-        items: [
-          {
-            id: 1,
-            language: "en",
-            forced: "False",
-            hi,
-            audio_exclude: "False",
-            audio_only_include: "False",
-          },
-        ],
-      }),
-      "unresolved",
-    );
+  "hearingImpaired=$hearingImpaired with installed HI=$installedHi satisfies=$satisfied",
+  ({ hearingImpaired, installedHi, satisfied }) => {
+    const rules = policy([
+      {
+        sourceItemId: 1,
+        language: "en",
+        audioLanguage: "en",
+        forced: false,
+        hearingImpaired,
+        audio: "any",
+      },
+    ]);
     const result = subtitlePolicySatisfaction({
       rules,
       asset,
@@ -191,24 +169,18 @@ test.each([
     protectedReasons: ["subtitle_audio_evidence_unknown"],
   },
 ])(
-  "Bazarr audio-only policy with audio=$audio retains exact missing requirements",
+  "only_matching audio policy with audio=$audio retains exact missing requirements",
   ({ audio, satisfied, missing, protectedReasons }) => {
-    const rules = translateSubtitlePolicy(
-      SubtitleSourceProfileSchema.parse({
-        ...source,
-        items: [
-          {
-            id: 1,
-            language: "en",
-            forced: "False",
-            hi: "False",
-            audio_exclude: "False",
-            audio_only_include: "True",
-          },
-        ],
-      }),
-      "unresolved",
-    );
+    const rules = policy([
+      {
+        sourceItemId: 1,
+        language: "en",
+        audioLanguage: "en",
+        forced: false,
+        hearingImpaired: "any",
+        audio: "only_matching",
+      },
+    ]);
     const result = subtitlePolicySatisfaction({
       rules,
       asset,
@@ -221,43 +193,20 @@ test.each([
   },
 );
 
-test.each([
-  {
-    forced: "False",
-    hi: "False",
-    audio_exclude: "True",
-    audio_only_include: "True",
-    reason: "subtitle_audio_policy_conflict",
-  },
-  {
-    forced: "True",
-    hi: "Excluded",
-    audio_exclude: "False",
-    audio_only_include: "False",
-    reason: "forced_hi_exclusion_source_semantics_require_resolution",
-  },
-] as const)(
-  "unrepresentable Bazarr policy remains protected: $reason",
-  ({ reason, ...item }) => {
-    const rules = translateSubtitlePolicy(
-      SubtitleSourceProfileSchema.parse({
-        ...source,
-        items: [{ id: 1, language: "en", ...item }],
-      }),
-      "unresolved",
-    );
-    for (const audioLanguages of [["en"], ["ja"]]) {
-      const result = subtitlePolicySatisfaction({
+test("protected policy reasons keep satisfaction false even with installed subtitles", () => {
+  const rules = policy([], ["subtitle_audio_policy_conflict"]);
+  for (const audioLanguages of [["en"], ["ja"]]) {
+    expect(
+      subtitlePolicySatisfaction({
         rules,
         asset,
         subtitles: [subtitle],
         audioLanguages,
-      });
-      expect(result).toEqual({
-        satisfied: false,
-        missing: [],
-        protectedReasons: [reason],
-      });
-    }
-  },
-);
+      }),
+    ).toEqual({
+      satisfied: false,
+      missing: [],
+      protectedReasons: ["subtitle_audio_policy_conflict"],
+    });
+  }
+});

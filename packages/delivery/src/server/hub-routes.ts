@@ -118,7 +118,8 @@ export function registerHubRoutes(
   app.get("/api/v1/approvals", async (c) =>
     c.json(await approvalQueue(database)),
   );
-  app.get("/api/v1/activity", async (c) =>
+  // Not `/api/v1/activity`: EasyPrivacy blocks same-origin XHR matching `/api/v1/activity|`.
+  app.get("/api/v1/audit", async (c) =>
     c.json(
       await activityPage(database, ActivityQuerySchema.parse(c.req.query())),
     ),

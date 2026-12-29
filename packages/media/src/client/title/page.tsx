@@ -13,7 +13,13 @@ import { Navigate, useParams } from "react-router";
 import { CatalogDetailSchema, type MediaDetail } from "#shared/api.ts";
 import type { Availability, MediaUser } from "#shared/contract.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
-import { ApiError, readApi, STALE_TIME } from "#client/api.ts";
+import {
+  ApiError,
+  clearQueuedTitleCommand,
+  hasQueuedTitleCommand,
+  readApi,
+  STALE_TIME,
+} from "#client/api.ts";
 import { Notice, PageTitle } from "#client/components.tsx";
 import { readTarget } from "#client/target-controls/api.ts";
 import { ProtectionControls } from "#client/target-controls/protection.tsx";
@@ -97,12 +103,17 @@ const IN_FLIGHT_AVAILABILITY = new Set<Availability>([
 
 function shouldPollMedia(
   outcome: QueryOutcome<MediaDetail> | undefined,
+  mediaId: string,
 ): boolean {
   if (outcome?.kind !== "data") return false;
-  return (
+  if (
     IN_FLIGHT_AVAILABILITY.has(outcome.value.availability) ||
     outcome.value.catalogState === "pending"
-  );
+  ) {
+    clearQueuedTitleCommand(mediaId);
+    return true;
+  }
+  return hasQueuedTitleCommand(mediaId);
 }
 
 function shouldPollTarget(
@@ -116,10 +127,12 @@ function shouldPollTarget(
     outcome.value.target !== null &&
     IN_FLIGHT_AVAILABILITY.has(outcome.value.target.availability)
   ) {
+    clearQueuedTitleCommand(mediaId);
     return true;
   }
   return shouldPollMedia(
     client.getQueryData<QueryOutcome<MediaDetail>>(["media", mediaId, "title"]),
+    mediaId,
   );
 }
 
@@ -146,7 +159,7 @@ function LibraryTitlePage({ user, id }: { user: MediaUser; id: string }) {
     queryKey: ["media", id, "title"],
     queryFn: () => titleOutcome(() => readMedia(id)),
     refetchInterval: (query) =>
-      shouldPollMedia(query.state.data) ? IN_FLIGHT_POLL_MS : false,
+      shouldPollMedia(query.state.data, id) ? IN_FLIGHT_POLL_MS : false,
   });
   const refresh = () => {
     void Promise.all([item.refetch(), target.refetch()]);

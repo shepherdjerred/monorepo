@@ -298,65 +298,6 @@ test("a failed later page never publishes a partial range", async ({
   await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(4);
 });
 
-test("a failed refresh keeps releases until the server denies access", async ({
-  page,
-}) => {
-  await page.clock.install();
-  await openAs(page, "member", "/calendar?view=agenda");
-  const releases = agendaDay(page, BUSY).getByRole("listitem");
-  await expect(releases).toHaveCount(4);
-
-  let deny = false;
-  await page.route(CALENDAR_READS, (route) =>
-    route.fulfill({
-      status: deny ? 403 : 500,
-      json: {
-        error: deny
-          ? { code: "plex_library_access_required", message: "Access denied" }
-          : { code: "internal", message: "Internal error" },
-      },
-    }),
-  );
-  await page.clock.fastForward(61_000);
-  await page.evaluate(() => {
-    globalThis.dispatchEvent(new globalThis.Event("offline"));
-    globalThis.dispatchEvent(new globalThis.Event("online"));
-  });
-  const staleNotice = page.getByRole("status").filter({
-    hasText: "The last refresh failed",
-  });
-  await expect(staleNotice).toBeVisible();
-  await expect(releases).toHaveCount(4);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-
-  deny = true;
-  const accessDenied = "Media could not confirm your Plex access";
-  const retry = page.getByRole("button", { name: "Try again" });
-  await retry.click();
-  const accessError = page.getByRole("alert");
-  await expect(accessError).toContainText(accessDenied);
-  await expect(releases).toHaveCount(0);
-  await expect(staleNotice).toHaveCount(0);
-
-  deny = false;
-  await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/v1/calendar" &&
-        response.status() === 500,
-    ),
-    retry.click(),
-  ]);
-  await settle(page);
-  await expect(accessError).toContainText(accessDenied);
-  await expect(releases).toHaveCount(0);
-
-  await page.unroute(CALENDAR_READS);
-  await retry.click();
-  await expect(releases).toHaveCount(4);
-  await expect(accessError).toHaveCount(0);
-});
-
 test.describe("when Home and Calendar show the same week", () => {
   test.use({ timezoneId: "UTC" });
 

@@ -46,7 +46,7 @@ const REST_TO_TRPC: Readonly<Record<string, string>> = {
   "POST /api/v1/deployments/:id/drift": "deployment.recordDrift",
   "GET /api/v1/deployments": "deployments.list",
   "GET /api/v1/approvals": "approvals.list",
-  "GET /api/v1/activity": "activity.list",
+  "GET /api/v1/audit": "activity.list",
   "GET /api/v1/builds": "builds.list",
   "POST /api/v1/builds": "builds.publish",
   "GET /api/v1/environments/:id": "environment.detail",

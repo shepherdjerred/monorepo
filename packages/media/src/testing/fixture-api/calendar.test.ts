@@ -83,6 +83,19 @@ describe("the calendar fixture", () => {
     ).toBe(true);
     expect(withOwned.events.length).toBeGreaterThan(defaultPage.events.length);
 
+    // Filtering explicitly by status=available works even with default includeOwned=false.
+    const availableOnly = read(
+      calendarReadPath(
+        { kind: "all", status: "available" },
+        visibleRange(THIS_MONTH, "agenda"),
+        null,
+      ),
+    );
+    expect(availableOnly.events.length).toBeGreaterThan(0);
+    expect(
+      availableOnly.events.every((event) => event.availability === "available"),
+    ).toBe(true);
+
     // Dedicated TBA view returns only genuinely unreleased undated items.
     const tbaPage = read("/calendar?view=tba&kind=all");
     expect(tbaPage.events.length).toBe(defaultPage.tbaCount);

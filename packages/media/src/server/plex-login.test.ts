@@ -191,3 +191,81 @@ test("a consumed login remains a conflict and cannot be replayed by the commit h
   expect(commit).toHaveBeenCalledOnce();
   expect(events).toStrictEqual([]);
 });
+
+test("start prepares the login slot before calling Plex and passes the pre-generated loginId to createPin", async () => {
+  const { dependencies } = fixture();
+  const order: string[] = [];
+  const saved: Parameters<AuthStore["saveLogin"]>[0][] = [];
+  const now = new Date("2026-12-28T12:00:00.000Z");
+  const prepareLoginSlot = vi.fn(async (at: Date) => {
+    order.push(`prepare:${at.toISOString()}`);
+  });
+  const createPin = vi.fn(async (loginId?: string) => {
+    order.push(`createPin:${loginId ?? "missing"}`);
+    return {
+      id: 99,
+      code: "PIN99",
+      authorizationUrl: `https://app.plex.tv/auth#?forwardUrl=${encodeURIComponent(`${headers.Origin}/?plex_login=${loginId ?? ""}`)}`,
+      deviceState: "private-device",
+      expiresAt: new Date(now.getTime() + 60_000),
+    };
+  });
+  const store: AuthStore = {
+    prepareLoginSlot,
+    async saveLogin(login) {
+      order.push(`saveLogin:${login.id}`);
+      saved.push(login);
+    },
+    getLogin: unexpected,
+    completeLogin: unexpected,
+    getSession: unexpected,
+    revokeSession: unexpected,
+    updateCredential: unexpected,
+    updateAccess: unexpected,
+  };
+  const plex: PlexAuthentication = {
+    createPin,
+    resolvePin: unexpected,
+    resolveServerAccess: unexpected,
+    refresh: unexpected,
+    resolveServerToken: unexpected,
+  };
+  dependencies.auth = new MediaAuth(
+    store,
+    plex,
+    new CredentialCipher(Buffer.alloc(32).toString("base64")),
+    { ownerAccountId: "owner", sessionLifetimeMs: 60_000, clock: () => now },
+  );
+  const app = createMediaApp(dependencies);
+
+  const response = await app.request("/api/v1/auth/plex/start", {
+    method: "POST",
+    headers: { Origin: headers.Origin },
+  });
+  expect(response.status).toBe(201);
+  const body = z
+    .object({ id: z.string(), authorizationUrl: z.string() })
+    .parse(await response.json());
+  expect(saved).toHaveLength(1);
+  expect(saved[0]?.id).toBe(body.id);
+  expect(createPin).toHaveBeenCalledExactlyOnceWith(body.id);
+  expect(order).toEqual([
+    `prepare:${now.toISOString()}`,
+    `createPin:${body.id}`,
+    `saveLogin:${body.id}`,
+  ]);
+  expect(body.authorizationUrl).toContain(encodeURIComponent(body.id));
+
+  // If prepareLoginSlot rejects (e.g. active-login cap), Plex is never contacted.
+  prepareLoginSlot.mockRejectedValueOnce(
+    new MediaError("too_many_logins", "Too many pending logins", 429),
+  );
+  const capped = await app.request("/api/v1/auth/plex/start", {
+    method: "POST",
+    headers: { Origin: headers.Origin },
+  });
+  expect(capped.status).toBe(429);
+  expect(capped.headers.has("set-cookie")).toBe(false);
+  expect(createPin).toHaveBeenCalledTimes(1);
+  expect(saved).toHaveLength(1);
+});

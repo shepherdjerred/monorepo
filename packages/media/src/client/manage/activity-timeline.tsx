@@ -221,7 +221,7 @@ export function ActivityTimeline({
   const media = useQuery({
     queryKey: ["activity"],
     queryFn: () =>
-      activityOutcome(() => readApi("/activity", OperationListSchema)),
+      activityOutcome(() => readApi("/operations", OperationListSchema)),
     refetchInterval: 10_000,
     enabled: showMedia,
   });
@@ -232,7 +232,7 @@ export function ActivityTimeline({
       const query = new URLSearchParams({ source: importedSource });
       if (pageParam !== "") query.set("before", pageParam);
       return activityOutcome(() =>
-        readApi(`/activity?${query.toString()}`, LegacyActivityPageSchema),
+        readApi(`/operations?${query.toString()}`, LegacyActivityPageSchema),
       );
     },
     getNextPageParam: (page) =>

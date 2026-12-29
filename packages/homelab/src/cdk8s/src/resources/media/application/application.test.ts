@@ -755,19 +755,95 @@ test("limits Media operator authentication to a credential mounted only in the A
   });
 });
 
-test("publishes only the household API port", () => {
+test("isolates Prometheus metrics onto port 7354 separate from household HTTP port 7352", () => {
   const manifests = resources();
+  const api = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "Deployment" && metadata.name === "media-media-api",
+  );
+  expect(api?.spec).toMatchObject({
+    template: {
+      spec: {
+        containers: [
+          expect.objectContaining({
+            ports: [
+              { name: "http", containerPort: 7352 },
+              { name: "metrics", containerPort: 7354 },
+            ],
+            env: expect.arrayContaining([
+              { name: "PORT", value: "7352" },
+              { name: "METRICS_PORT", value: "7354" },
+            ]),
+          }),
+        ],
+      },
+    },
+  });
   const service = manifests.find(
     ({ kind, metadata }) => kind === "Service" && metadata.name === "media-api",
   );
   expect(service?.spec).toMatchObject({
-    ports: [{ name: "http", port: 7352 }],
+    ports: [
+      { name: "http", port: 7352 },
+      { name: "metrics", port: 7354 },
+    ],
+  });
+  const monitor = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "ServiceMonitor" &&
+      metadata.name === "media-api-service-monitor",
+  );
+  expect(monitor?.spec).toMatchObject({
+    endpoints: [{ port: "metrics" }],
+  });
+  const ingress = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "Ingress" && metadata.name === "media-media-api-ingress-ingress",
+  );
+  expect(ingress?.spec).toMatchObject({
+    defaultBackend: {
+      service: { name: "media-api", port: { number: 7352 } },
+    },
   });
   const networkPolicy = manifests.find(
     ({ kind, metadata }) =>
       kind === "NetworkPolicy" && metadata.name === "media-media-api-netpol",
   );
   expect(networkPolicy?.spec).toMatchObject({
-    ingress: [{ ports: [{ protocol: "TCP", port: 7352 }] }],
+    ingress: [
+      {
+        from: [
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "tailscale" },
+            },
+          },
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+            },
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "prometheus-blackbox-exporter",
+              },
+            },
+          },
+        ],
+        ports: [{ protocol: "TCP", port: 7352 }],
+      },
+      {
+        from: [
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "prometheus" },
+            },
+            podSelector: {
+              matchLabels: { "app.kubernetes.io/name": "prometheus" },
+            },
+          },
+        ],
+        ports: [{ protocol: "TCP", port: 7354 }],
+      },
+    ],
   });
 });

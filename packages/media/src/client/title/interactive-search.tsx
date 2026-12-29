@@ -8,7 +8,7 @@ import {
   type InteractiveReleaseCandidate,
   type InteractiveSearchResponse,
 } from "#shared/interactive-search/contract.ts";
-import { queryClient, writeApi } from "#client/api.ts";
+import { markTitleCommandQueued, queryClient, writeApi } from "#client/api.ts";
 import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Callout } from "#client/ui/feedback.tsx";
@@ -105,6 +105,7 @@ function useInteractiveSearchActions(input: {
       setGrabbingId(null);
     },
     onSuccess: async () => {
+      markTitleCommandQueued(target.mediaId);
       await queryClient.invalidateQueries({
         queryKey: ["media", target.mediaId],
       });

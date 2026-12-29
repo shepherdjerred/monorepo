@@ -51,9 +51,10 @@ export class MediaAuth {
   }
 
   async start() {
-    const pin = await this.plex.createPin();
-    const browserToken = randomToken();
+    await this.store.prepareLoginSlot?.(this.now());
     const id = crypto.randomUUID();
+    const pin = await this.plex.createPin(id);
+    const browserToken = randomToken();
     await this.store.saveLogin({
       id,
       pinId: pin.id,
