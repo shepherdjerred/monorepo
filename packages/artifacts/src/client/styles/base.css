@@ -40,24 +40,10 @@
   cursor: not-allowed;
 }
 
-.ar-shortcuts {
-  display: grid;
-  gap: 6px;
-}
-
 @layer ui.app {
   .ar-link-button svg {
     width: 13px;
     height: 13px;
-  }
-  .ar-shortcuts > div {
-    display: grid;
-    grid-template-columns: 84px 1fr;
-    gap: 8px;
-    align-items: baseline;
-  }
-  .ar-shortcuts dd {
-    color: var(--ui-ink-2);
   }
 
   @media (prefers-reduced-motion: reduce) {

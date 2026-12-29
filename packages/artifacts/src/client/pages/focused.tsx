@@ -1,5 +1,6 @@
-import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
   ThreadView,
   VersionSummary,
@@ -19,12 +20,9 @@ import {
   useThreadFilter,
 } from "#client/threads/thread-panel.tsx";
 import type { AnchorAdapter, PresetId } from "#client/viewers/types.ts";
-import { FocusedComments } from "./focused-comments.tsx";
 import { useFocusedData } from "./focused-data.ts";
-import { FocusedStage } from "./focused-stage.tsx";
 import { useFocusedArtifactState } from "./focused-state.ts";
-import { ArtifactStateInline, FocusedStateModal } from "./state-bar.tsx";
-import { defaultPreset, FocusedNav, FocusedTools } from "./focused-header.tsx";
+import { FocusedView } from "./focused-view.tsx";
 import {
   NARROW_QUERY,
   usePanelInset,
@@ -34,27 +32,6 @@ import { useFocusedShortcuts } from "./focused-shortcuts.ts";
 import type { Placement } from "./placement-composer.tsx";
 
 const FRAME_KINDS = new Set(["html", "site", "mermaid"]);
-const WEB_DEMO_KINDS = new Set(["html", "site"]);
-
-function buildStateSlot(
-  diffMode: boolean,
-  artifactState: ReturnType<typeof useFocusedArtifactState>,
-): React.JSX.Element | null {
-  if (diffMode || !artifactState.showBar) return null;
-  return (
-    <ArtifactStateInline
-      revision={artifactState.revision}
-      submittedRev={artifactState.submittedRev}
-      hasSavedData={artifactState.hasSavedData}
-      trustedAutoSubmit={artifactState.trustedAutoSubmit}
-      autoSubmitSecondsLeft={artifactState.autoSubmitSecondsLeft}
-      saving={artifactState.saving}
-      submitting={artifactState.submitting}
-      error={artifactState.error}
-      onSubmit={artifactState.directSubmit}
-    />
-  );
-}
 
 function FocusedStatusBody({
   error,
@@ -72,21 +49,6 @@ function FocusedStatusBody({
       <State kind="error">{error}</State>
     </>
   );
-}
-
-function computeFocusedDisplay(options: {
-  readonly kind: string;
-  readonly canDiff: boolean;
-  readonly presetChoice: PresetId | null;
-  readonly viewport: VersionSummary["viewport"];
-  readonly onOpenDiff: (baseNumber: number) => void;
-}) {
-  return {
-    preset: options.presetChoice ?? defaultPreset(options.viewport),
-    showViewportPresets:
-      WEB_DEMO_KINDS.has(options.kind) && options.viewport !== null,
-    openDiffFrom: options.canDiff ? options.onOpenDiff : undefined,
-  };
 }
 
 function focusedPins(
@@ -108,7 +70,6 @@ function versionParam(
     ? undefined
     : String(number);
 }
-
 export function FocusedPage(): React.JSX.Element {
   const artifactId = artifactIdOf(useParams({ strict: false }));
   const navigate = useNavigate();
@@ -231,153 +192,113 @@ export function FocusedPage(): React.JSX.Element {
     resolve,
   });
 
-  // Keep the focused <main> element mounted while the query settles.
-  if (shown === undefined || artifact.data === undefined || artifact.isError) {
-    return (
-      <main id="content" tabIndex={-1}>
-        <FocusedStatusBody
-          error={artifact.isError ? artifact.error.message : undefined}
-        />
-      </main>
-    );
-  }
+  const loadedArtifact = Loaded.fromQuery(artifact);
+  const loadedShown: Loaded<VersionSummary> =
+    shown === undefined ? Loaded.loading() : Loaded.done(shown);
 
-  const detail = artifact.data;
-  const latest = sorted[0]?.number ?? shown.number;
-
-  function submitPlacement(body: string): void {
-    if (placement === null || shown === undefined) return;
-    create.mutate(
-      {
-        board: detail.boardSlug,
-        artifactId: detail.id,
-        versionId: shown.id,
-        anchor: placement.anchor,
-        body,
-      },
-      {
-        onSuccess: (thread) => {
-          setPlacement(null);
-          setSelectedId(thread.id);
-          setFilter("open");
+  const submitPlacement = useCallback(
+    (
+      detail: NonNullable<typeof artifact.data>,
+      currentShown: VersionSummary,
+      body: string,
+    ): void => {
+      if (placement === null) return;
+      create.mutate(
+        {
+          board: detail.boardSlug,
+          artifactId: detail.id,
+          versionId: currentShown.id,
+          anchor: placement.anchor,
+          body,
         },
-      },
-    );
-  }
-
-  const { preset, showViewportPresets, openDiffFrom } = computeFocusedDisplay({
-    kind: detail.kind,
-    canDiff,
-    presetChoice,
-    viewport: shown.viewport,
-    onOpenDiff: (baseNumber) => {
-      setDiffBaseNumber(baseNumber);
-      setDiffMode(true);
-    },
-  });
-
-  const stateSlot = buildStateSlot(diffMode, artifactState);
-
-  return (
-    <main
-      className="ar-focus"
-      id="content"
-      tabIndex={-1}
-      {...pageType("workspace")}
-    >
-      <title>{`${detail.title} · Artifacts`}</title>
-      <FocusedStage
-        pane={pane}
-        setPane={setPane}
-        detail={{ id: detail.id, title: detail.title, kind: detail.kind }}
-        sorted={sorted}
-        shown={shown}
-        version={version}
-        showDiff={canDiff && diffMode}
-        diffBaseNumber={diffBaseNumber}
-        onCloseDiff={() => {
-          setDiffMode(false);
-        }}
-        onOpenDiff={openDiffFrom}
-        workbookRevision={v}
-        active={active}
-        onActiveChange={setActive}
-        preset={preset}
-        adapterRef={adapterRef}
-        state={artifactState.bridge}
-        footer={
-          <FocusedTools
-            showViewportPresets={showViewportPresets}
-            preset={preset}
-            onPreset={setPreset}
-            commentMode={commentMode}
-            onCommentMode={(on) => {
-              setCommentMode(on);
-              if (on) setActive(false);
-            }}
-            siblings={siblings}
-            currentArtifactId={detail.id}
-            onSelectSibling={selectSibling}
-            stateSlot={stateSlot}
-          />
-        }
-        review={{
-          commentMode,
-          pins,
-          selectedId,
-          onSelect: select,
-          onPlace: (anchor, at) => {
-            setPlacement({ anchor, at });
+        {
+          onSuccess: (thread) => {
+            setPlacement(null);
+            setSelectedId(thread.id);
+            setFilter("open");
           },
-        }}
-        placement={placement}
-        pending={create.isPending}
-        onSubmitPlacement={submitPlacement}
-        onCancelPlacement={() => {
-          setPlacement(null);
-        }}
-      />
-      <FocusedNav
-        title={detail.title}
-        boardSlug={detail.boardSlug}
-        boardTitle={detail.boardTitle}
-        versions={sorted}
-        shown={shown}
-        version={version}
-        onVersion={showVersion}
-        canDiff={canDiff}
-        diffMode={diffMode}
-        onToggleDiff={() => {
-          setDiffMode((on) => !on);
-        }}
-        siblings={siblings}
-        siblingIndex={siblingIndex}
-        onSelectSibling={selectSibling}
-      />
-      <FocusedComments
-        panel={panel}
-        artifactId={detail.id}
-        shown={shown}
-        latest={latest}
-        all={all}
-        numbered={numbered}
-        filter={filter}
-        onFilter={setFilter}
-        selectedId={selectedId}
-        onSelect={select}
-        onViewVersion={showVersion}
-        pending={create.isPending}
-        onGeneralComment={(body) => {
-          create.mutate({
-            board: detail.boardSlug,
-            artifactId: detail.id,
-            versionId: shown.id,
-            anchor: { type: "general" },
-            body,
-          });
-        }}
-      />
-      <FocusedStateModal state={artifactState} />
-    </main>
+        },
+      );
+    },
+    [create, placement, setFilter],
+  );
+
+  // Keep the focused <main> element mounted while the query settles.
+  return (
+    <LoadingBlock
+      values={{ detail: loadedArtifact, shown: loadedShown }}
+      delayMs={0}
+      fallback={
+        <main id="content" tabIndex={-1}>
+          <FocusedStatusBody />
+        </main>
+      }
+      renderError={(errors) => (
+        <main id="content" tabIndex={-1}>
+          <FocusedStatusBody error={Loaded.messageOf(errors[0].error)} />
+        </main>
+      )}
+    >
+      {({ detail, shown: currentShown }, meta) => (
+        <FocusedView
+          detail={detail}
+          currentShown={currentShown}
+          errors={meta.errors}
+          sorted={sorted}
+          version={version}
+          all={all}
+          siblings={siblings}
+          siblingIndex={siblingIndex}
+          canDiff={canDiff}
+          diffMode={diffMode}
+          diffBaseNumber={diffBaseNumber}
+          workbookRevision={v}
+          presetChoice={presetChoice}
+          active={active}
+          commentMode={commentMode}
+          pane={pane}
+          setPane={setPane}
+          adapterRef={adapterRef}
+          artifactState={artifactState}
+          panel={panel}
+          pins={pins}
+          numbered={numbered}
+          filter={filter}
+          setFilter={setFilter}
+          selectedId={selectedId}
+          placement={placement}
+          createPending={create.isPending}
+          onSelect={select}
+          onShowVersion={showVersion}
+          onSelectSibling={selectSibling}
+          onActiveChange={setActive}
+          onCommentMode={(on) => {
+            setCommentMode(on);
+            if (on) setActive(false);
+          }}
+          onPreset={setPreset}
+          onSetDiffMode={setDiffMode}
+          onSetDiffBaseNumber={setDiffBaseNumber}
+          onPlace={(anchor, at) => {
+            setPlacement({ anchor, at });
+          }}
+          onSubmitPlacement={(body) => {
+            submitPlacement(detail, currentShown, body);
+          }}
+          onCancelPlacement={() => {
+            setPlacement(null);
+          }}
+          onGeneralComment={(body) => {
+            create.mutate({
+              board: detail.boardSlug,
+              artifactId: detail.id,
+              versionId: currentShown.id,
+              anchor: { type: "general" },
+              body,
+            });
+          }}
+        />
+      )}
+    </LoadingBlock>
   );
 }

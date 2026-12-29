@@ -4,6 +4,7 @@ import {
   ConsoleShell,
   HeaderBar,
   IconButton,
+  ShortcutSheet,
   SidebarGroup,
   SidebarItem,
   State,
@@ -45,8 +46,7 @@ import { OutlinePage } from "./pages/outline.tsx";
 import { boardSearch, focusedSearch, inboxSearch } from "./search.ts";
 import { CURRENT_APP, SWITCHER_APPS } from "./shell/app-nav.ts";
 import { ShellContext } from "./shell/shell-context.tsx";
-import { ShortcutSheet } from "./shell/shortcut-sheet.tsx";
-import { useShortcuts } from "./shell/shortcuts.ts";
+import { artifactsShortcutRegistry, useShortcuts } from "./shell/shortcuts.ts";
 import { themeStore } from "./shell/theme.ts";
 
 const PALETTE_LABEL = "Search Artifacts and platform";
@@ -276,10 +276,9 @@ function ArtifactsShell(): React.JSX.Element {
         <Outlet />
       </ConsoleShell>
       <ShortcutSheet
+        registry={artifactsShortcutRegistry}
         open={sheet}
-        onClose={() => {
-          setSheet(false);
-        }}
+        onOpenChange={setSheet}
       />
     </ShellContext>
   );
