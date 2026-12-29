@@ -229,24 +229,12 @@ describe("combined Scout site checks", () => {
     }
   });
 
-  test("resizes only the complete group and preserves all limits and storage", () => {
+  test("keeps the original resource tiers for full groups, partial groups and leaf verification", () => {
     const full = buildPipelineSteps({ images: TEST_IMAGES, changedBase: "x" });
-    const resized = balanceTrainAudits(full);
-    const needed = new Set(["verify", ...steps.map(({ key }) => key)]);
-    const changed = resized.filter(
-      (step, index) => step.resources !== full[index]?.resources,
+    expect(balanceTrainAudits(full).map((step) => step.resources)).toEqual(
+      full.map((step) => step.resources),
     );
-    expect(new Set(changed.map(({ key }) => key))).toEqual(needed);
-    for (const step of changed) {
-      const original = full.find(({ key }) => key === step.key);
-      const { cpuRequest, memoryRequest } = step.resources;
-      expect(step.resources).toEqual({
-        ...original?.resources,
-        cpuRequest,
-        memoryRequest,
-      });
-    }
-    for (const omitted of needed) {
+    for (const omitted of ["verify", ...steps.map(({ key }) => key)]) {
       const partial = full.filter(({ key }) => key !== omitted);
       expect(balanceTrainAudits(partial).map((step) => step.resources)).toEqual(
         partial.map((step) => step.resources),
