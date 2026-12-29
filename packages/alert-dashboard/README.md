@@ -635,15 +635,18 @@ Charts take their axis, grid and threshold colours from the same tokens.
 Berkeley Mono comes with console-ui's stylesheet, bundled as a hashed
 `/assets/` file like every other client asset; Hub serves no `/fonts/` path.
 
-The sidebar is grouped. Each `nav` entry is
-listed under its `group`, which defaults to the module's `title`; entries from
-different modules that name the same group share one heading, and groups
-appear in the order they are first declared. An entry's `label` is its short
-name under that heading, and its optional `title` is the full name used where
-the group is not shown: "Active" under "Alerts" is "Go to Active alerts" in
-the palette, which also matches a page by its group. The registry refuses a
-blank group, two entries with the same target, and an entry that points at no
-declared route.
+The sidebar groups visible `nav` entries by `group`, which defaults to the
+module's `title`. Modules with the same group share a heading.
+`HUB_NAV_GROUP_ORDER` orders the headings. New groups follow in declaration
+order. Within a group, `sidebarOrder` places numbered entries first. The
+optional page `title` gives its full name outside the group.
+
+A page with `sidebar: false` stays in the command palette. For example,
+open **Search and commands** to visit **History**. In a browser test, use
+that flow for a hidden page. If a page contains its own link with the same
+name, scope its locator to the relevant section. The client conformance test
+checks direct link clicks against the browser suite's registry.
+The registry rejects blank groups, duplicate targets and undeclared routes.
 
 At 900px and narrower the sidebar gives way to Hub's top bar (menu button,
 app switcher, search and theme) whose menu button opens the same groups in a
