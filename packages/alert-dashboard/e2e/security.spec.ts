@@ -9,6 +9,10 @@ import {
   violations,
 } from "./helpers.ts";
 
+// These cases edit and audit the same in-memory project. Keep them in order
+// while letting Playwright retry each failed case independently.
+test.describe.configure({ mode: "default" });
+
 // The fixture server seeds two projects via `createFixtureSecurityServerModule()`:
 // - `monorepo` (`shepherdjerred/monorepo`): 10 submodules, 120 security points,
 //   12 findings (including SEC-1 critical on `scout-api`), 4 scans, 6 learnings.

@@ -1,4 +1,4 @@
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { NowPlayingSchema } from "#shared/household/playback.ts";
 import { MEMBER } from "#testing/fixture-api/personas.ts";
 import {
@@ -20,6 +20,21 @@ import {
 const section = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
 const plays = (page: Page) => page.getByRole("list", { name: "Plays" });
+
+// The list retains its previous page until the new history read finishes.
+// The URL and the statistics are independent of that read.
+async function expectMatchingPlays(rows: Locator, text: string) {
+  await expect
+    .poll(
+      async () => {
+        const items = await rows.allTextContents();
+        return items.length > 0 && items.every((item) => item.includes(text));
+      },
+      { message: `Expected every play in a nonempty list to include ${text}` },
+    )
+    .toBe(true);
+}
+
 const tile = (page: Page, label: string) =>
   section(page, "Statistics")
     .locator("dl > div")
@@ -224,11 +239,7 @@ test("search and filters narrow the numbers and the list, and live in the addres
   await settle(page);
   const rows = plays(page).getByRole("listitem");
   await expect(rows.first()).toContainText("The Bear");
-  expect(
-    await rows.evaluateAll((items) =>
-      items.every((item) => item.textContent.includes("The Bear")),
-    ),
-  ).toBe(true);
+  await expectMatchingPlays(rows, "The Bear");
   await expect(tile(page, "Total plays")).not.toHaveText(everything);
   await expect(section(page, "Most watched").getByRole("listitem")).toHaveCount(
     1,
@@ -248,11 +259,7 @@ test("search and filters narrow the numbers and the list, and live in the addres
   await expect(section(page, "By person").getByRole("listitem")).toHaveText([
     /^Mei/u,
   ]);
-  expect(
-    await rows.evaluateAll((items) =>
-      items.every((item) => item.textContent.includes("Mei")),
-    ),
-  ).toBe(true);
+  await expectMatchingPlays(rows, "Mei");
   await search.fill("bear");
   await expect
     .poll(() => address(page))
