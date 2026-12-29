@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Bootstrap } from "#infrastructure/config.ts";
+import type { Bootstrap } from "#infrastructure/bootstrap.ts";
 import { createMetrics } from "#infrastructure/metrics.ts";
 import {
   createObjectStore,

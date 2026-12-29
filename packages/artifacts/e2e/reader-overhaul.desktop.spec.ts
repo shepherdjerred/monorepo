@@ -28,6 +28,7 @@ test.afterAll(async () => {
 
 test.describe("artifacts reader overhaul @desktop", () => {
   test("renders Mermaid <br/> labels, zoom lightbox, admonitions, Shiki code, empty blocks, and KaTeX math", async ({
+    context,
     page,
     baseURL,
   }) => {
@@ -85,15 +86,21 @@ test.describe("artifacts reader overhaul @desktop", () => {
     await expect(
       page.getByTestId("floating-nav").getByRole("heading", { level: 1 }),
     ).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    await page.goto("/b/rich-plan-single?view=canvas");
-    await expect(page).toHaveURL(/\/b\/rich-plan-single\?view=canvas$/u);
-    await expect(page.getByTestId("canvas-viewport")).toBeVisible();
-    await expect(page.getByTestId("canvas-frame").first()).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    await openFocused(page, published.artifactId);
+    // The default board URL redirects on this page. Exercise the explicit
+    // canvas entry on a separate page so WebKit cannot race the redirect.
+    const canvasPage = await context.newPage();
+    try {
+      await canvasPage.goto("/b/rich-plan-single?view=canvas");
+      await expect(canvasPage).toHaveURL(
+        /\/b\/rich-plan-single\?view=canvas$/u,
+      );
+      await expect(canvasPage.getByTestId("canvas-viewport")).toBeVisible();
+      await expect(
+        canvasPage.getByTestId("canvas-frame").first(),
+      ).toBeVisible();
+    } finally {
+      await canvasPage.close();
+    }
 
     await expect(page.getByTestId("callout-important")).toContainText(
       "Batched scoring",

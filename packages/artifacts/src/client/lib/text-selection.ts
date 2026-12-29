@@ -36,13 +36,17 @@ const BLOCK_TAGS = new Set(
     " ",
   ),
 );
-const SKIP_ANCESTOR = "script, style, noscript, [hidden], .katex-mathml";
+const SKIP_ANCESTOR =
+  "script, style, noscript, [hidden], [data-workbook-embed]";
+const MATHML = ".katex-mathml";
+const ENTITY_SOURCE = "a[data-entity-source]";
 const CONTROL_SEL = 'input, textarea, select, button, [contenteditable="true"]';
 
 type TextRun = {
   readonly node: Text;
   readonly start: number;
   readonly end: number;
+  readonly compacted: boolean;
 };
 type TextIndex = {
   readonly fullText: string;
@@ -56,7 +60,24 @@ function rangeRect(range: Range): Rect | null {
     ? null
     : { left: box.left, top: box.top, width: box.width, height: box.height };
 }
-function collectTextRuns(container: HTMLElement): TextIndex {
+function textBlock(
+  container: HTMLElement,
+  element: HTMLElement | null,
+): HTMLElement {
+  let block = element;
+  while (
+    block !== null &&
+    block !== container &&
+    !BLOCK_TAGS.has(block.tagName)
+  )
+    block = block.parentElement;
+  return block ?? container;
+}
+
+function collectTextRuns(
+  container: HTMLElement,
+  mode: "visible" | "legacy",
+): TextIndex {
   const walker = container.ownerDocument.createTreeWalker(
     container,
     NodeFilter.SHOW_TEXT,
@@ -64,26 +85,33 @@ function collectTextRuns(container: HTMLElement): TextIndex {
   const runs: TextRun[] = [];
   let fullText = "";
   let lastBlock: HTMLElement | null = null;
+  const skip =
+    mode === "legacy" ? SKIP_ANCESTOR : `${SKIP_ANCESTOR}, ${MATHML}`;
   for (let cur = walker.nextNode(); cur !== null; cur = walker.nextNode()) {
     if (
       !(cur instanceof Text) ||
       cur.data.length === 0 ||
-      cur.parentElement?.closest(SKIP_ANCESTOR) !== null
+      cur.parentElement?.closest(skip) !== null
     )
       continue;
-    let el: HTMLElement | null = cur.parentElement;
-    while (el !== null && el !== container && !BLOCK_TAGS.has(el.tagName))
-      el = el.parentElement;
-    const block = el ?? container;
+    const block = textBlock(container, cur.parentElement);
     if (lastBlock !== null && block !== lastBlock && fullText.length > 0)
       fullText += "\n";
     lastBlock = block;
+    const source =
+      mode === "legacy"
+        ? cur.parentElement.closest<HTMLElement>(ENTITY_SOURCE)?.dataset[
+            "entitySource"
+          ]
+        : undefined;
+    const text = source ?? cur.data;
     runs.push({
       node: cur,
       start: fullText.length,
-      end: fullText.length + cur.data.length,
+      end: fullText.length + text.length,
+      compacted: source !== undefined,
     });
-    fullText += cur.data;
+    fullText += text;
   }
   return { fullText, runs };
 }
@@ -97,8 +125,13 @@ function offsetsToRange(
   const eRun = runs.findLast((run) => run.start < e);
   if (sRun === undefined || eRun === undefined) return null;
   const range = doc.createRange();
-  range.setStart(sRun.node, Math.max(0, s - sRun.start));
-  range.setEnd(eRun.node, Math.min(eRun.node.data.length, e - eRun.start));
+  range.setStart(sRun.node, sRun.compacted ? 0 : Math.max(0, s - sRun.start));
+  range.setEnd(
+    eRun.node,
+    eRun.compacted
+      ? eRun.node.length
+      : Math.min(eRun.node.length, e - eRun.start),
+  );
   return range;
 }
 function inControl(node: Node, container: HTMLElement): boolean {
@@ -107,12 +140,14 @@ function inControl(node: Node, container: HTMLElement): boolean {
   return ctrl !== null && container.contains(ctrl);
 }
 
-function sliceRange(root: HTMLElement, sel: Range, before: boolean): string {
-  const r = root.ownerDocument.createRange();
-  r.selectNodeContents(root);
-  if (before) r.setEnd(sel.startContainer, sel.startOffset);
-  else r.setStart(sel.endContainer, sel.endOffset);
-  return r.toString();
+function textOffset(index: TextIndex, range: Range, atStart: boolean): number {
+  const point = range.cloneRange();
+  point.collapse(atStart);
+  for (const run of index.runs) {
+    if (point.startContainer === run.node) return run.start + point.startOffset;
+    if (point.comparePoint(run.node, 0) >= 0) return run.start;
+  }
+  return index.fullText.length;
 }
 
 export function extractSelectionAnchor(
@@ -129,14 +164,17 @@ export function extractSelectionAnchor(
     inControl(r.endContainer, container)
   )
     return null;
-  const selectedText = r.toString();
+  const index = collectTextRuns(container, "visible");
+  const start = textOffset(index, r, true);
+  const end = textOffset(index, r, false);
+  const selectedText = index.fullText.slice(start, end);
   const rect = selectedText.trim().length > 0 ? rangeRect(r) : null;
   if (rect === null) return null;
   const anchor = buildTextAnchorPayload({
     entryPath,
-    preText: sliceRange(container, r, true),
+    preText: index.fullText.slice(0, start),
     selectedText,
-    postText: sliceRange(container, r, false),
+    postText: index.fullText.slice(end),
     y: rect.top - container.getBoundingClientRect().top,
   });
   return anchor === null
@@ -174,7 +212,23 @@ export function findTextMatchRange(
   container: HTMLElement,
   anchor: Pick<TextAnchor, "quote" | "prefix" | "suffix" | "y">,
 ): Range | null {
-  return resolveRangeFromIndex(collectTextRuns(container), container, anchor);
+  return textRangeMatcher(container)(anchor);
+}
+
+function textRangeMatcher(container: HTMLElement) {
+  const index = collectTextRuns(container, "visible");
+  let sourceIndex: TextIndex | undefined;
+  return (anchor: Pick<TextAnchor, "quote" | "prefix" | "suffix" | "y">) => {
+    const rendered = resolveRangeFromIndex(index, container, anchor);
+    if (
+      rendered !== null ||
+      container.querySelector(`${ENTITY_SOURCE}, ${MATHML}`) === null
+    )
+      return rendered;
+    // Older pins may quote full URLs and KaTeX's visually hidden MathML.
+    sourceIndex ??= collectTextRuns(container, "legacy");
+    return resolveRangeFromIndex(sourceIndex, container, anchor);
+  };
 }
 export function computeThreadHighlights(
   container: HTMLElement,
@@ -186,11 +240,11 @@ export function computeThreadHighlights(
     p.anchor.type === "text" ? [{ ...p, anchor: p.anchor }] : [],
   );
   if (textPins.length === 0) return [];
-  const index = collectTextRuns(container);
+  const matchRange = textRangeMatcher(container);
   const lr = layer.getBoundingClientRect();
   const out: ThreadHighlight[] = [];
   for (const p of textPins) {
-    const range = resolveRangeFromIndex(index, container, p.anchor);
+    const range = matchRange(p.anchor);
     if (range === null) continue;
     const rects = mergeHighlightRects(
       [...range.getClientRects()].map((r) => ({

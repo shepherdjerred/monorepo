@@ -10,7 +10,8 @@
  * reaches the app host and `artifacts-content.localhost` the content host.
  */
 import { createChangeHub } from "#infrastructure/change-hub.ts";
-import { BootstrapSchema, behaviorConfig } from "#infrastructure/config.ts";
+import { BootstrapSchema } from "#infrastructure/bootstrap.ts";
+import { behaviorConfig } from "#infrastructure/config.ts";
 import { createDatabase } from "#infrastructure/database.ts";
 import { logEvent } from "#infrastructure/log.ts";
 import { startServer } from "#server/server.ts";

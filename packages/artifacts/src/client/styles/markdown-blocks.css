@@ -115,6 +115,13 @@
     overflow-x: auto;
   }
 
+  .ar-code-gutter,
+  .ar-code pre {
+    font-family: var(--ui-font-mono);
+    font-size: 0.79rem;
+    line-height: 1.56;
+  }
+
   .ar-code-gutter {
     display: flex;
     flex-direction: column;
@@ -122,9 +129,6 @@
     border-right: 1px solid var(--ui-line);
     background: var(--ui-track);
     color: var(--ui-faint);
-    font-family: var(--ui-font-mono);
-    font-size: 0.78rem;
-    line-height: 1.56;
     text-align: right;
     user-select: none;
   }
@@ -140,9 +144,6 @@
     border-radius: 0;
     background: transparent;
     color: var(--ui-ink);
-    font-family: var(--ui-font-mono);
-    font-size: 0.79rem;
-    line-height: 1.56;
     white-space: pre;
     overflow-x: visible;
   }

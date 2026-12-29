@@ -229,6 +229,7 @@ describe("range parsing", () => {
     expect(parseRange("bytes=0-1,5-9", 100)).toEqual({ type: "full" });
     expect(parseRange("bytes=-", 100)).toEqual({ type: "full" });
     expect(parseRange("bytes=9-3", 100)).toEqual({ type: "full" });
+    expect(parseRange("bytes=101-100", 100)).toEqual({ type: "full" });
   });
   it("parses closed, open-ended and suffix ranges", () => {
     expect(parseRange("bytes=0-9", 100)).toEqual({
@@ -259,6 +260,7 @@ describe("range parsing", () => {
   });
   it("is unsatisfiable past the end, for an empty suffix and for empty bodies", () => {
     expect(parseRange("bytes=100-", 100)).toEqual({ type: "unsatisfiable" });
+    expect(parseRange("bytes=101-102", 100)).toEqual({ type: "unsatisfiable" });
     expect(parseRange("bytes=-0", 100)).toEqual({ type: "unsatisfiable" });
     expect(parseRange("bytes=0-0", 0)).toEqual({ type: "unsatisfiable" });
     expect(parseRange("bytes=-5", 0)).toEqual({ type: "unsatisfiable" });

@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { formatBytes } from "#client/lib/format.ts";
 import { CodeBlock } from "./code-block.tsx";
 import { fetchMarkdownDocument } from "./markdown-diff-rows.ts";
-import { previewLanguageForFile } from "./shiki-highlighter.ts";
+import { previewLanguageForFile } from "./code/shiki-highlighter.ts";
 import { contentFileUrl, type ViewerProps } from "./types.ts";
 import { useDocAnchorAdapter } from "./use-adapter-registration.ts";
 
