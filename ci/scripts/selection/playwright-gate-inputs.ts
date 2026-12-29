@@ -3,18 +3,70 @@ import { asRecord } from "../../../scripts/lib/json.ts";
 
 // Only reviewed, standalone checks. Adding a gate requires checking its callers
 // as well as its command. Selection runs before the workspace is installed.
-const commands = new Map<string, readonly string[]>([
+type GatePolicy = ReadonlyMap<
+  string,
+  {
+    readonly commands: readonly string[];
+    readonly task?: Readonly<Record<string, unknown>>;
+  }
+>;
+
+const browserChecks: GatePolicy = new Map([
   [
     "jscpd",
-    ["bun scripts/tools/jscpd-check.ts", "bun scripts/tools/jscpd/index.ts"],
+    {
+      commands: [
+        "bun scripts/tools/jscpd-check.ts",
+        "bun scripts/tools/jscpd/index.ts",
+      ],
+      task: {},
+    },
   ],
-  ["dotnet-metrics-ratchet", ["bun scripts/checks/dotnet-metrics/index.ts"]],
+  [
+    "dotnet-metrics-ratchet",
+    {
+      commands: ["bun scripts/checks/dotnet-metrics/index.ts"],
+      task: {
+        cache: false,
+        dependsOn: ["tasknotes-windows#build"],
+        passThroughEnv: ["CI_CHANGED_BASE"],
+      },
+    },
+  ],
 ]);
-const rootTasks = new Set([...commands.keys()].map((name) => "//#" + name));
+
+// Scout builds the workspaces directly. These checks are not part of the site
+// build. Browser selection keeps its own, smaller set of reviewed checks.
+const scoutChecks: GatePolicy = new Map([
+  ...browserChecks,
+  ["gates:submit", { commands: ["bun scripts/gates.ts"] }],
+  [
+    "toolchain-version-sync",
+    {
+      commands: ["bun scripts/checks/deps/check-toolchain-version-sync.ts"],
+      task: {},
+    },
+  ],
+  [
+    "check-tool-pin-age",
+    {
+      commands: ["bun scripts/checks/tool-pin-age/index.ts"],
+      task: { cache: false, passThroughEnv: ["CI_CHANGED_BASE"] },
+    },
+  ],
+  [
+    "check-chezmoi-templates",
+    {
+      commands: ["bun scripts/checks/chezmoi-templates/index.ts"],
+      task: { env: ["VERIFY_CHEZMOI_SHA256"] },
+    },
+  ],
+]);
 
 function registrations(
   source: string,
   field: "scripts" | "tasks",
+  checks: GatePolicy,
 ): { gates: Map<string, unknown>; rest: string } | null {
   // Support the full-line comments used in turbo.json. Unfamiliar JSONC syntax
   // or a lossy parse (duplicate keys, rounded numbers, etc.) requires full CI.
@@ -34,12 +86,13 @@ function registrations(
   const entries = asRecord(root?.[field]);
   if (entries === null) return null;
   const validate = field === "tasks" ? standaloneTask : standaloneScript;
-  const allowed = field === "tasks" ? rootTasks : commands;
   const gates = new Map<string, unknown>();
   const other = new Map<string, unknown>();
   for (const [key, value] of Object.entries(entries)) {
-    if (!validate(key, value)) return null;
-    if (allowed.has(key)) gates.set(key, value);
+    const name =
+      field === "tasks" ? (key.startsWith("//#") ? key.slice(3) : "") : key;
+    if (!validate(name, value, checks)) return null;
+    if (checks.has(name)) gates.set(name, value);
     else other.set(key, value);
   }
   return {
@@ -48,11 +101,15 @@ function registrations(
   };
 }
 
-function referencesGate(value: string): boolean {
-  return [...commands.keys()].some((gate) => value.includes(gate));
+function referencesGate(value: string, checks: GatePolicy): boolean {
+  return [...checks.keys()].some((gate) => value.includes(gate));
 }
 
-function standaloneTask(key: string, value: unknown): boolean {
+function standaloneTask(
+  key: string,
+  value: unknown,
+  checks: GatePolicy,
+): boolean {
   const task = asRecord(value);
   if (task === null) return false;
   for (const refs of [task["dependsOn"], task["with"]]) {
@@ -61,13 +118,17 @@ function standaloneTask(key: string, value: unknown): boolean {
       !Array.isArray(refs) ||
       refs.some(
         (ref) =>
-          typeof ref !== "string" || ref.trim() === "" || referencesGate(ref),
+          typeof ref !== "string" ||
+          ref.trim() === "" ||
+          referencesGate(ref, checks),
       )
     ) {
       return false;
     }
   }
-  if (!rootTasks.has(key)) return true;
+  const gate = checks.get(key);
+  if (gate === undefined) return true;
+  if (gate.task === undefined) return false;
   const { inputs, ...options } = task;
   if (
     !Array.isArray(inputs) ||
@@ -76,42 +137,74 @@ function standaloneTask(key: string, value: unknown): boolean {
   ) {
     return false;
   }
-  return isDeepStrictEqual(
-    options,
-    key === "//#dotnet-metrics-ratchet"
-      ? {
-          cache: false,
-          dependsOn: ["tasknotes-windows#build"],
-          passThroughEnv: ["CI_CHANGED_BASE"],
-        }
-      : {},
-  );
+  return isDeepStrictEqual(options, gate.task);
 }
 
-function standaloneScript(key: string, value: unknown): boolean {
+function standaloneScript(
+  key: string,
+  value: unknown,
+  checks: GatePolicy,
+): boolean {
   if (typeof value !== "string" || value.trim() === "") return false;
-  const allowed = commands.get(key);
+  const allowed = checks.get(key);
   return allowed === undefined
-    ? !referencesGate(value)
-    : allowed.includes(value);
+    ? !referencesGate(value, checks)
+    : allowed.commands.includes(value);
 }
 
-/** The caller must prove both root files for the same revision pair. */
+function compare(
+  field: "scripts" | "tasks",
+  before: string,
+  after: string,
+  checks: GatePolicy,
+) {
+  try {
+    const prev = registrations(before, field, checks);
+    const next = registrations(after, field, checks);
+    if (
+      prev === null ||
+      next === null ||
+      prev.rest !== next.rest ||
+      [...prev.gates.keys()].some((key) => !next.gates.has(key))
+    )
+      return null;
+    return {
+      before: prev.gates,
+      after: next.gates,
+      changed: !isDeepStrictEqual(prev.gates, next.gates),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The browser selector requires changes to both files for the revision pair. */
 export function onlyGateChanges(
   path: "package.json" | "turbo.json",
   before: string,
   after: string,
 ): boolean {
   const field = path === "turbo.json" ? "tasks" : "scripts";
-  try {
-    const prev = registrations(before, field);
-    const next = registrations(after, field);
-    if (prev === null || next === null || prev.rest !== next.rest) return false;
-    return (
-      !isDeepStrictEqual(prev.gates, next.gates) &&
-      [...prev.gates.keys()].every((key) => next.gates.has(key))
-    );
-  } catch {
+  return compare(field, before, after, browserChecks)?.changed === true;
+}
+
+type RootConfiguration = { readonly manifest: string; readonly turbo: string };
+
+/** Even an input-only edit must have a known command and no build consumer. */
+export function onlyScoutGateChanges(
+  before: RootConfiguration,
+  after: RootConfiguration,
+): boolean {
+  const scripts = compare(
+    "scripts",
+    before.manifest,
+    after.manifest,
+    scoutChecks,
+  );
+  const tasks = compare("tasks", before.turbo, after.turbo, scoutChecks);
+  if (scripts === null || tasks === null || !(scripts.changed || tasks.changed))
     return false;
-  }
+  return (["before", "after"] as const).every((revision) =>
+    [...tasks[revision].keys()].every((name) => scripts[revision].has(name)),
+  );
 }

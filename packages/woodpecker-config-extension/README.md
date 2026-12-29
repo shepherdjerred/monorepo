@@ -375,6 +375,13 @@ workflow, Scout archives and verification keep their existing checkout
 because wiki and Scout pages can include dates from Git history.
 Manual runs keep their existing checkout too.
 
+On main, Scout skips a source rebuild when its only matching paths are
+`package.json` or `turbo.json` and the two revisions differ only in
+reviewed standalone checks. The selector reads both files at each commit
+to catch build consumers and unexpected task options. A new Scout backend
+digest always builds both site archives. Lockfile changes, other Scout
+inputs and uncertain comparisons also keep the build.
+
 The golden's own `git gc` writes a commit graph of its complete history. Every
 checkout leaves its clone shallow, and Git neither writes nor reads a commit
 graph in a shallow repository, so the checkout deletes the clone's graph, and

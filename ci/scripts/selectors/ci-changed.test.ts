@@ -252,6 +252,7 @@ test("site-scout excludes global CI inputs and uses exact release libraries", ()
   expect(paths?.filter((path) => globalPathSet.has(path))).toEqual([]);
   expect(paths).not.toContain("scripts/lib");
   expect(paths).toContain("config/analytics-sites.json");
+  expect(paths).toContain("ci/scripts/selection/playwright-gate-inputs.ts");
   expect(paths?.filter((path) => path.startsWith("scripts/lib/"))).toEqual([
     "scripts/lib/run.ts",
     "scripts/lib/scout/scout-release-entrypoints.ts",
