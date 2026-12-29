@@ -1,0 +1,10 @@
+{
+  "id": "finance/prod",
+  "serviceId": "finance",
+  "name": "prod",
+  "application": "finance",
+  "pipelineRevisionId": "finance/prod/1",
+  "configurationRevision": "finance/prod/1",
+  "configuration": {},
+  "automatic": true
+}

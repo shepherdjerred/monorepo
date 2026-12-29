@@ -28,11 +28,6 @@
     "kind": "excluded",
     "reason": "Errors cannot report to itself; independent Prometheus alerts cover availability, storage, PostgreSQL, and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/errors.ts)."
   },
-  "packages/finance": {
-    "kind": "project",
-    "project": "finance",
-    "source": "packages/finance/src/index.ts"
-  },
   "packages/fonts": {
     "kind": "excluded",
     "reason": "Build-time font patching script; no runtime process."

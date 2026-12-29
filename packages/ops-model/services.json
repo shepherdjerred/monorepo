@@ -14,6 +14,7 @@
     "errors": "errors/prod",
     "experiments": "experiments/prod",
     "feeds": "feeds/prod",
+    "finance": "finance/prod",
     "flags": "flags/prod",
     "glitter-boys-launcher": "glitter-boys-launcher/prod",
     "golink": "golink/prod",
@@ -1133,15 +1134,20 @@
       "package": "finance",
       "aliases": [],
       "namespaces": ["finance"],
-      "argoApps": [],
-      "charts": ["finance"],
-      "rootReleaseExclusions": { "finance": "inactive" },
+      "argoApps": ["finance"],
+      "charts": [],
       "images": ["finance"],
       "bootstrapImages": [],
       "bugsinkProjects": ["finance"],
       "analyticsSites": [],
       "grafanaDashboards": [],
-      "deploy": []
+      "deploy": [
+        {
+          "name": "prod",
+          "versionKey": "shepherdjerred/finance",
+          "argoApp": "finance"
+        }
+      ]
     },
     {
       "id": "mailbox",

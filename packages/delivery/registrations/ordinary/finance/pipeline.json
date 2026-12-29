@@ -1,0 +1,12 @@
+{
+  "kind": "argocd",
+  "application": "finance",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "finance",
+  "chartComponent": "chart:finance",
+  "namespace": "finance",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.finance": "image:finance"
+  }
+}

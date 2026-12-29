@@ -22,6 +22,7 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { FINANCE_ENDPOINT } from "./index.ts";
 
+export const FINANCE_COLLECTOR_ACTIVE = false;
 export const FINANCE_COLLECTOR_APP = "finance-collector";
 export const FINANCE_COLLECTOR_HEALTH_PORT = 7497;
 export const FINANCE_COLLECTOR_SECRET_ITEM = "Finances-Automation";

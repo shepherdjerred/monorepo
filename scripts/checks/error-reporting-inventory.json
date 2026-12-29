@@ -764,5 +764,15 @@
         "source": "packages/browser/src/server/cluster-entry.ts"
       }
     }
+  },
+  "finance": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "finance",
+        "source": "packages/finance/src/observability.ts"
+      }
+    }
   }
 }

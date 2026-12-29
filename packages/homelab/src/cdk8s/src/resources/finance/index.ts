@@ -18,7 +18,7 @@ import {
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate finance`.
  */
-export const FINANCE_ACTIVE = false;
+export const FINANCE_ACTIVE = true;
 
 export const FINANCE_ENDPOINT = defineEndpoint({
   namespace: "finance",

@@ -16,10 +16,54 @@ test("a prepared service renders only its activation marker", () => {
   expectActivationMarkerOnly(createFinanceChart(new App(), false).toJson());
 });
 
-test("an activated service renders its workload and isolated finance-collector", () => {
+test("an activated UI preview renders finance web/Postgres/Ingress without finance-collector or Finances-Automation", () => {
   const manifests = z
     .array(Manifest)
-    .parse(createFinanceChart(new App(), true).toJson());
+    .parse(createFinanceChart(new App()).toJson());
+  const kinds = manifests.map((manifest) => manifest.kind);
+  expect(kinds).toEqual(
+    expect.arrayContaining([
+      "Namespace",
+      "Deployment",
+      "NetworkPolicy",
+      "Service",
+      "Ingress",
+      "postgresql",
+    ]),
+  );
+
+  // Web UI Deployment renders
+  expect(
+    manifests.find(
+      (manifest) =>
+        manifest.kind === "Deployment" && manifest.metadata?.name === "finance",
+    ),
+  ).toBeDefined();
+
+  // Neither finance-collector nor Finances-Automation 1Password item renders
+  expect(
+    manifests.find(
+      (manifest) =>
+        manifest.kind === "Deployment" &&
+        manifest.metadata?.name === "finance-collector",
+    ),
+  ).toBeUndefined();
+  expect(
+    manifests.find(
+      (manifest) =>
+        manifest.kind === "ServiceAccount" &&
+        manifest.metadata?.name === "finance-collector",
+    ),
+  ).toBeUndefined();
+  expect(
+    manifests.filter((manifest) => manifest.kind === "OnePasswordItem"),
+  ).toHaveLength(0);
+});
+
+test("an activated service with collector enabled renders its workload and isolated finance-collector", () => {
+  const manifests = z
+    .array(Manifest)
+    .parse(createFinanceChart(new App(), true, true).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([
