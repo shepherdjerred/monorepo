@@ -1,7 +1,14 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { Size } from "cdk8s";
-import { Cpu, EnvValue, type ISecret, Pods } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  type ISecret,
+  PercentOrAbsolute,
+  Pods,
+} from "cdk8s-plus-31";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
 import { sleepWebhookEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/http-services.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
@@ -20,6 +27,13 @@ export function createTemporalIngressWorkers(
   const gatewayDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-gateway",
     component: "gateway",
+    // Keep accepting webhooks while the replacement reconciles schedules.
+    // Its health endpoint starts after the HTTP listeners. This worker has
+    // no shared volume or singleton event subscription.
+    strategy: DeploymentStrategy.rollingUpdate({
+      maxSurge: PercentOrAbsolute.absolute(1),
+      maxUnavailable: PercentOrAbsolute.absolute(0),
+    }),
     // The namespace initializer must create prod and beta before this control
     // worker starts. Keep the gateway with the other namespace-scoped workers
     // in wave 2, after the initializer's wave 1 hook completes.
