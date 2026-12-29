@@ -316,3 +316,65 @@ describe("Astro boundaries, fixtures, and module graph", () => {
     ]);
   });
 });
+
+describe("Astro JSONC tsconfig staging", () => {
+  it("rebases JSONC tsconfigs with comments, trailing commas, and relative extends", async () => {
+    await write(
+      "tsconfig.base.json",
+      JSON.stringify({
+        compilerOptions: {
+          module: "esnext",
+          moduleResolution: "bundler",
+          target: "esnext",
+          allowImportingTsExtensions: true,
+          noEmit: true,
+        },
+      }),
+    );
+    await write(
+      "tsconfig.json",
+      [
+        "{",
+        "  // JSONC comment",
+        '  "extends": "./tsconfig.base.json",',
+        '  "compilerOptions": {',
+        '    "paths": {',
+        '      "@/*": ["./src/*"],',
+        "    },",
+        "  },",
+        "}",
+      ].join("\n"),
+    );
+    await rm(path.join(packageRoot, "src"), { recursive: true });
+    await write("src/layouts/Layout.astro", "---\n---\n<slot />\n");
+    await write(
+      "src/pages/index.astro",
+      '---\nimport Layout from "@/layouts/Layout.astro";\n---\n<Layout />\n',
+    );
+
+    const result = await checkArchitecture({
+      packageRoot,
+      definition: {
+        boundaries: [
+          {
+            name: "pages-no-layouts",
+            comment: "test boundary through JSONC tsconfig alias",
+            from: "pages",
+            to: ["layouts"],
+          },
+          {
+            name: "layouts-no-pages",
+            comment: "layouts do not depend on pages",
+            from: "layouts",
+            to: ["pages"],
+          },
+        ],
+      },
+    });
+
+    expect(result.errorCount).toBe(1);
+    expect(result.report).toContain(
+      "pages-no-layouts: src/pages/index.astro -> src/layouts/Layout.astro",
+    );
+  });
+});

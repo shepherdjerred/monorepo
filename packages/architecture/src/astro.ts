@@ -238,7 +238,7 @@ async function stageTsConfig(
   await mkdir(path.dirname(destPath), { recursive: true });
   let json: unknown;
   try {
-    json = JSON.parse(raw);
+    json = Bun.JSONC.parse(raw);
   } catch {
     await writeFile(destPath, raw, "utf8");
     return;
