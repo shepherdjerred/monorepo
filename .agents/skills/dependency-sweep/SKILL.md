@@ -1,0 +1,106 @@
+---
+name: dependency-sweep
+description: Run a recurring or on-demand Renovate dependency, security, and cluster update sweep in this monorepo (e.g. from a weekly herdr dispatch). Use when reviewing pending Renovate updates, triaging security advisories, re-evaluating intentional holds, or executing batched dependency PRs.
+---
+
+# Dependency sweep
+
+Run a disciplined, low-noise dependency and security update sweep following the
+standing policy in root `AGENTS.md` and
+`packages/docs/wiki/src/content/docs/how-to/track-a-version-pin-with-renovate.md`.
+
+## Standing policy
+
+- **30-day normal cutoff:** Only adopt routine updates whose release age (and
+  transitive versions/digests) is `>= 30` days. Hold unknown release dates.
+- **Security acceleration (`< 30d`):** Accelerate only for applicable security
+  fixes affecting this repository, preferring the minimum patched version over
+  unnecessary breaking majors. Ignore advisories for unused adapters/features
+  (record inapplicable advisories in
+  `packages/ops-model/src/renovate/dependency-holds.json`).
+- **Talos / Kubernetes (`< 30d`):** Only accelerate when explicitly authorized,
+  and always pair the source pin PR with the live cluster upgrade and the
+  `minecraft-tsmc-0` 0-player gate. Never merge a pin-only Talos/K8s PR.
+- **Intentional holds:** Re-evaluate every hold in
+  `packages/ops-model/src/renovate/dependency-holds.json` on each sweep in case
+  upstream blockers have cleared; update `lastReviewedAt` when reviewed.
+- **Frozen archival provenance pins:** Never bump or re-render `managed: false`
+  archival pins (e.g., `bluemap/archive-cli`, `minecraft/archive-upgrader`,
+  `itzg/minecraft-server-java17-archive`).
+
+## Autonomy boundary (weekly `herdr dispatch`)
+
+- **Auto-execute and land:** Routine `>= 30d` non-breaking bumps and verified
+  `< 30d` security patches with clear evidence and green Merge Train CI.
+- **Pause and confirm with Jerred first:** Breaking major rewrites (e.g.
+  cron→server rewrites), early `< 30d` Talos/Kubernetes upgrades, or unblocking
+  an intentional hold that requires live infrastructure/manual steps.
+
+## Intake
+
+1. Check Tracker Forum (`toolkit forum list --json`, `inbox`) and open
+   incidents (`toolkit incident check --json`). Post a scoped Forum `discussion`
+   for `m`+ sweeps.
+2. Gather all three inputs before planning batches:
+   - Latest Renovate ranking snapshot from Hub / `renovate-ranking/v1/latest.json`
+     (or `bun scripts/tools/renovate-dry-run.ts` when fresh lookup is needed).
+   - Open Tracker `AI` issues matching `SEC-`, `CVE-`, `GHSA-`, or dependency
+     upgrades (`toolkit tracker issue list --team AI --limit all --json`).
+   - Current intentional holds in
+     `packages/ops-model/src/renovate/dependency-holds.json`.
+
+## Batching & PR hygiene
+
+Load `monorepo-delivery` before creating branches or PRs.
+
+- **Isolate hub-registry edits:** Keep `packages/version-catalog/src/catalog.json`
+  and shared lockfile edits in small, focused PRs so one failure does not block
+  unrelated upgrades.
+- **Isolate risky migrations:** Major upgrades (OpenTelemetry, React Router,
+  Storybook, .NET, Talos/K8s) each get their own PR with targeted verification.
+- **Submit once:** Never rebase merely because `main` advanced while queued in
+  the Merge Train; rebase only after conflict or CI eviction.
+- **Review findings:** Fix P0/P1 findings and resolve provider review threads
+  _before_ pushing the fix.
+
+## Repository gotchas
+
+- **Mise lockfile:** Always run `mise lock` (or `mise lock <tool...>`) with **no**
+  `--platform` flag so all 9 platforms stay locked and stale versions are pruned.
+  Verify with `bun run mise-lock-sync && bun run toolchain-version-sync && bun run check-tool-pin-age`.
+- **Bun `< 30d` security pins:** `bunfig.toml` enforces a 30-day minimum release
+  age. Pass `bun install --minimum-release-age=0` only when updating targeted
+  `< 30d` security pins, and inspect `git diff bun.lock` to verify no unrelated
+  packages moved.
+- **Dockerfile CLI checksums:** `packages/temporal/Dockerfile`,
+  `packages/delivery/Dockerfile`, and Rust `sccache` Dockerfiles verify per-arch
+  `*_SHA256_AMD64`/`ARM64` ARGs. Update both digests alongside version bumps,
+  and check `ci/scripts/images/application-image-inputs.test.ts` for pinned
+  version assertions.
+- **Helm charts in `catalog.json`:** Check whether the entry uses `datasource: "helm"`
+  (version only) or `datasource: "docker"` (OCI `version@sha256:...`), and
+  regenerate `packages/homelab/src/cdk8s/generated/helm/*.types.ts` when chart
+  schemas change.
+- **`tasknotes-windows` NuGet updates:** Refresh all `packages.lock.json` files
+  and update `scripts/license-texts/provenance.json` (`packageSha512` matches
+  `packages.lock.json` `contentHash`).
+- **Talos / Kubernetes upgrades:** Follow `packages/homelab/README.md`:
+  1. Check `kubectl --request-timeout=10s -n minecraft-tsmc exec minecraft-tsmc-0 -- rcon-cli list`
+     and wait for `0` players online before rebooting `torvalds`.
+  2. Declare a Hub maintenance window (`toolkit incident declare --kind maintenance --system cluster ... --take`).
+  3. Upgrade `liskov` → `torvalds` (digest-only installer refs, `--drain=false`)
+     → preload K8s images → `upgrade-k8s --pre-pull-images=false --upgrade-kubelet=false`
+     (if a static pod stalls >60s on config-version mismatch, run
+     `toolkit talosctl --nodes torvalds.tailnet-1a49.ts.net service kubelet restart`
+     while `upgrade-k8s` stays running) → verify `tailnet-1a49.ts.net:53` CoreDNS
+     Corefile self-healed → pull & patch `kubelet` (`--mode no-reboot`) on both
+     nodes → run `bun run --cwd packages/homelab talos:promotion-sandbox`.
+
+## Close out
+
+1. Verify live rollouts for critical hosted workloads (Grafana, Home Assistant,
+   Syncthing, Maintainerr, ArgoCD, Talos/K8s) and report acceptance layers
+   separately.
+2. Close completed `AI` / `SEC-*` Tracker issues with PR + live pod evidence,
+   update `dependency-holds.json` `lastReviewedAt` if holds were reviewed, and
+   resolve the Forum discussion thread.
