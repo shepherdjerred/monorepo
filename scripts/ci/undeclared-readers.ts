@@ -144,6 +144,11 @@ export const UNDECLARED_READERS: readonly {
     readers: [EVERY_WORKSPACE],
   },
   {
+    // Release metadata checks use the published package list to select manifests.
+    input: "release-please-config.json",
+    readers: ["@shepherdjerred/root-scripts"],
+  },
+  {
     // Root tsconfig shim used by tsgolint when linting root vitest.config.ts.
     input: "tsconfig.json",
     readers: ["@shepherdjerred/root-scripts"],
