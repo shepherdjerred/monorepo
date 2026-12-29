@@ -522,16 +522,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 155235,
-        "modules": 1120,
-        "transitivePairs": 66224,
+        "sourceLines": 155029,
+        "modules": 1119,
+        "transitivePairs": 66208,
         "edgesPerModule": 5.02,
-        "exports": 3631,
+        "exports": 3630,
         "entryPoints": 18,
         "versionedIds": 310,
-        "workspaceDeps": 13
+        "workspaceDeps": 11
       },
-      "reason": "Requirement: prepare authenticated Media intake and requester history for the shared Support service. Reuse: import the Support contract and console client rather than making a second transport or duplicating requester schemas. The compiled Media image retains its migrator and in-binary smoke. Existing integrations remain needed while the legacy writer is live."
+      "reason": "Requirement: compile packages/media into a Bun 1.5 AOT single-file binary with built-in --migrate and --smoke subcommands (AI-2423). Existing modules: reuses the shared @shepherdjerred/prisma-migrator package (adding 1 workspaceDep over the frozen 10-dep baseline from AI-2400) and splits server/index.ts into server/main.ts, server/bootstrap-core.ts, and server/smoke.ts so --migrate and --smoke avoid eagerly loading server bootstrap. Deleted in exchange: removes the runtime Bun/node_modules and prisma CLI layers from packages/media/Dockerfile and the external bun -e smoke probe from ci/scripts/images/smoke-app-in-image.ts (cannot drop an existing workspaceDep without removing an active media integration)."
     },
     "packages/merge": {
       "mode": "growing",
@@ -648,16 +648,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 209618,
-        "modules": 1241,
-        "transitivePairs": 128266,
-        "edgesPerModule": 3.8,
-        "exports": 5205,
+        "sourceLines": 208763,
+        "modules": 1236,
+        "transitivePairs": 127965,
+        "edgesPerModule": 3.81,
+        "exports": 5187,
         "entryPoints": 3,
         "versionedIds": 16,
-        "workspaceDeps": 19
+        "workspaceDeps": 17
       },
-      "reason": "The Scout adapter depends on the shared Support contracts and console transport for authenticated Discord and web intake, and keeps legacy history export within Scout's data boundary."
+      "reason": "AI-1842: lowered versionedIds 18 -> 16 by deleting legacy-completion; check-system-budgets --write re-measured pre-existing main drift on other metrics"
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",
