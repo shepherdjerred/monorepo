@@ -23,7 +23,6 @@ import {
   CONTRACT_TESTS,
   contractFix,
   contractTestsFor,
-  failedContractTests,
 } from "../../lib/gates/contract-tests.ts";
 import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import { prepareScratch } from "../../lib/gates/scratch.ts";
@@ -34,6 +33,7 @@ import {
   fileLintTasks,
 } from "../../lib/gates/file-lint.ts";
 import {
+  failedContractTests,
   install,
   needsReaderCheck,
   READER_CHECK,

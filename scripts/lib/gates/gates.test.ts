@@ -22,11 +22,15 @@ import {
   CONTRACT_TESTS,
   contractFix,
   contractTestsFor,
-  failedContractTests,
   SELECTOR_TESTS,
   TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
-import { fileTask, failedTasks, READER_CHECK } from "./turbo.ts";
+import {
+  failedContractTests,
+  fileTask,
+  failedTasks,
+  READER_CHECK,
+} from "./turbo.ts";
 
 let repo: TempGitRepo;
 let origin: string;
@@ -344,7 +348,40 @@ describe("flag deployment contract", () => {
       contractTestsFor([
         "packages/feature-flags/src/managed-flag-inventory.schema.json",
         "packages/feature-flags/src/flag-value-schemas.generated.json",
-        `${cdk}/src/resources/flags/index.ts`,
+        `${cdk}/src/resources/flags/ingress.ts`,
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("resource chart contracts", () => {
+  const cdk = "packages/homelab/src/cdk8s";
+  test("checks only the matching flat or nested chart for each entrypoint", () => {
+    const charts = `${cdk}/src/cdk8s-charts`;
+    const resources = `${cdk}/src/resources`;
+    const flags = `${charts}/flags.test.ts`;
+    const finance = `${charts}/finance/index.test.ts`;
+    expect(contractTestsFor([`${resources}/flags/index.ts`])).toEqual([flags]);
+    expect(contractTestsFor([`${resources}/finance/index.ts`])).toEqual([
+      finance,
+    ]);
+    expect(contractTestsFor([flags])).toEqual([flags]);
+    expect(
+      contractTestsFor([
+        `${resources}/flags/index.ts`,
+        `${resources}/finance/index.ts`,
+        finance,
+        `${cdk}/src/setup-charts.ts`,
+      ]),
+    ).toEqual([...CHART_TESTS, finance, flags]);
+    expect(contractFix(flags)).toBe(
+      `cd ${cdk} && bun run test src/cdk8s-charts/flags.test.ts`,
+    );
+    expect(
+      contractTestsFor([
+        `${resources}/finance/collector.ts`,
+        `${resources}/other/flags/index.ts`,
+        `${resources}/unmatched/index.ts`,
       ]),
     ).toEqual([]);
   });
@@ -548,6 +585,39 @@ describe("chart inventory contracts", () => {
   const cdk = "packages/homelab/src/cdk8s";
   const cluster = `${cdk}/src/cluster-baseline.test.ts`;
   const catalog = `${cdk}/src/catalog/catalog-inventory.test.ts`;
+
+  test("checks service activation policies once alongside the inventories", () => {
+    const registrations = "packages/delivery/registrations";
+    const environment = `${registrations}/ordinary/finance/environment.json`;
+    const fleet = `${cdk}/src/fleet-policy/fleet-policy.test.ts`;
+    const policies = [
+      `${cdk}/src/platform-model/rendered-on-both-sides.test.ts`,
+      fleet,
+      `${cdk}/src/backup-policy/pvc-backup-policy.test.ts`,
+    ];
+    expect(contractTestsFor([environment])).toEqual(policies);
+    expect(
+      contractTestsFor([
+        environment,
+        `${registrations}/ordinary/another-service/environment.json`,
+        `${registrations}/v2/argocd/prod/configuration.json`,
+        fleet,
+      ]),
+    ).toEqual([cluster, catalog, ...policies]);
+    expect(contractFix(fleet)).toBe(
+      `cd ${cdk} && bun run test src/fleet-policy/fleet-policy.test.ts`,
+    );
+  });
+
+  test("ignores unrelated pipeline and nested environment files", () => {
+    const ordinary = "packages/delivery/registrations/ordinary";
+    expect(
+      contractTestsFor([
+        `${ordinary}/finance/pipeline.json`,
+        `${ordinary}/finance/fixtures/environment.json`,
+      ]),
+    ).toEqual([]);
+  });
 
   test.each([
     `${cdk}/src/setup-charts.ts`,
