@@ -1669,9 +1669,10 @@ In Cloud Billing, enable the standard usage cost export into the dataset
 named by the stack's `billing_export_dataset` output. After the export table
 appears, refresh the committed 1Password vault snapshot and set the fully
 qualified `table` and the gateway's Gemini project ID as `geminiProject` in
-the Temporal `google-billing-export-bootstrap.json` connection. Deploy the
-billing worker, then read back the gateway's
-Google rows and compare them with the same Gemini project in BigQuery.
+the `googleBillingExport.connection` field of
+`packages/homelab/src/platform-model.json`. Deploy the billing worker, then
+read back the gateway's Google rows and compare them with the same Gemini
+project in BigQuery.
 The Cloud Billing export reports usage and applied credits. A verified
 remaining credit balance still needs a separate balance observation.
 

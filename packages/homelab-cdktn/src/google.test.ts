@@ -221,6 +221,42 @@ describe("google", () => {
   });
 });
 
+test("limits the billing reader to running jobs and reading the export dataset", () => {
+  const { resource } = google();
+  const member =
+    "serviceAccount:${google_service_account.billing_export_reader.email}";
+  expect(
+    resource["google_project_iam_member"]?.["billing_export_query"],
+  ).toMatchObject({
+    role: "roles/bigquery.jobUser",
+    member,
+  });
+  expect(
+    resource["google_bigquery_dataset_iam_member"]?.["billing_export_read"],
+  ).toMatchObject({
+    role: "roles/bigquery.dataViewer",
+    member,
+    dataset_id: "${google_bigquery_dataset.billing_export.dataset_id}",
+  });
+  expect(
+    resource["onepassword_item"]?.["billing_export_reader_item"],
+  ).toMatchObject({
+    section: [
+      {
+        label: "credentials",
+        field: [
+          {
+            label: "GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON",
+            type: "CONCEALED",
+            value:
+              "${base64decode(google_service_account_key.billing_export_reader_key.private_key)}",
+          },
+        ],
+      },
+    ],
+  });
+});
+
 describe("google web insights", () => {
   test("keys every Web Insights resource off the optional singleton map", () => {
     const { resource, locals } = google();

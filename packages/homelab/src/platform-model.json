@@ -629,6 +629,18 @@
       "namespace": "temporal"
     }
   ],
+  "googleBillingExport": {
+    "reader": {
+      "itemTitle": "llm-google-billing-export-reader",
+      "writer": {
+        "stack": "google",
+        "resource": "onepassword_item.billing_export_reader_item"
+      },
+      "namespace": "temporal"
+    },
+    "field": "GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON",
+    "connection": null
+  },
   "bucketConsumers": [
     {
       "bucket": "artifacts-blobs",

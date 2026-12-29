@@ -442,6 +442,70 @@ describe("rendered-on-both-sides rules", () => {
     expect(violations(withExternal)).toEqual({});
   });
 
+  test("the billing export reader is scoped to Temporal after bootstrap", () => {
+    const reader = {
+      itemTitle: "llm-google-billing-export-reader",
+      writer: {
+        stack: "google",
+        resource: "onepassword_item.billing_export_reader_item",
+      },
+      namespace: "temporal",
+    } as const;
+    const mirror = {
+      namespace: reader.namespace,
+      item: reader.itemTitle,
+      vaultId: model.onePassword.vaultId,
+    };
+    const connection = {
+      table: "billing-project.llm_cloud_billing.export",
+      geminiProject: "gemini-project",
+    };
+    const check = (
+      bootstrap: typeof connection | null,
+      mirrors: typeof kubernetes.onePasswordItems,
+    ) =>
+      violations({
+        ...agreed,
+        definitions: {
+          ...definitions,
+          model: {
+            ...model,
+            googleBillingExport: {
+              reader,
+              field: "GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON",
+              connection: bootstrap,
+            },
+          },
+          scopedCredentials: [...definitions.scopedCredentials, reader],
+        },
+        openTofu: {
+          ...openTofu,
+          onePasswordItems: [
+            ...openTofu.onePasswordItems,
+            {
+              ...reader.writer,
+              title: reader.itemTitle,
+              vault: mirror.vaultId,
+            },
+          ],
+        },
+        kubernetes: {
+          ...kubernetes,
+          onePasswordItems: [...kubernetes.onePasswordItems, ...mirrors],
+        },
+      });
+    expect(check(null, [])).toEqual({});
+    expect(check(connection, [mirror])).toEqual({});
+    const violation = {
+      scopedCredentialsWithoutKubernetesReference: [reader.itemTitle],
+    };
+    expect(check(null, [mirror])).toEqual(violation);
+    expect(check(connection, [])).toEqual(violation);
+    expect(check(connection, [{ ...mirror, namespace: "other" }])).toEqual(
+      violation,
+    );
+  });
+
   test.each(DISAGREEMENTS)("%s", (_name, sides, expected) => {
     expect(violations(sides)).toEqual(expected);
   });

@@ -1,28 +1,19 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret } from "cdk8s-plus-31";
-import { z } from "zod";
+import { googleBillingExport } from "homelab/src/platform-model.ts";
 import { LLM_GATEWAY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { llmGatewayToken } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import googleBillingExportBootstrap from "./google-billing-export-bootstrap.json" with { type: "json" };
 
 function googleBillingExportEnv(chart: Chart): Record<string, EnvValue> {
-  const { connection } = z
-    .strictObject({
-      connection: z
-        .strictObject({
-          table: z.string().regex(/^[a-z][a-z0-9-]{4,29}\.\w+\.\w+$/u),
-          geminiProject: z.string().regex(/^[a-z][a-z0-9-]{4,29}$/u),
-        })
-        .nullable(),
-    })
-    .parse(googleBillingExportBootstrap);
+  const { connection, reader, field } = googleBillingExport();
   if (connection === null) return {};
   const item = onePasswordSecret(
     chart,
     "temporal-google-billing-export-reader-1p",
-    "llm-google-billing-export-reader",
+    reader.itemTitle,
+    { namespace: reader.namespace },
   );
   const secret = Secret.fromSecretName(
     chart,
@@ -32,9 +23,9 @@ function googleBillingExportEnv(chart: Chart): Record<string, EnvValue> {
   return {
     GOOGLE_LLM_BILLING_EXPORT_TABLE: EnvValue.fromValue(connection.table),
     GOOGLE_LLM_BILLING_PROJECT: EnvValue.fromValue(connection.geminiProject),
-    GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON: EnvValue.fromSecretValue({
+    [field]: EnvValue.fromSecretValue({
       secret,
-      key: "GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON",
+      key: field,
     }),
   };
 }

@@ -5,6 +5,7 @@ import {
   tunnelCnameTarget,
   type PlatformDefinitions,
 } from "homelab/src/platform-model.ts";
+import { mismatchedCredentialReaders } from "./credential-rules.ts";
 import type { KubernetesSide } from "./kubernetes-side.ts";
 import type { OpenTofuSide } from "./opentofu-side.ts";
 
@@ -310,20 +311,9 @@ export const RULES: readonly Rule[] = [
   },
   {
     id: "scopedCredentialsWithoutKubernetesReference",
-    name: "every scoped credential is read by a OnePasswordItem naming its title",
+    name: "each scoped credential has the expected Kubernetes reader",
     violations: ({ definitions, kubernetes }) =>
-      definitions.scopedCredentials
-        .filter(
-          (credential) =>
-            credential.consumer !== "external" &&
-            !kubernetes.onePasswordItems.some(
-              (item) =>
-                item.item === credential.itemTitle &&
-                (credential.namespace === undefined ||
-                  credential.namespace === item.namespace),
-            ),
-        )
-        .map((credential) => credential.itemTitle),
+      mismatchedCredentialReaders(definitions, kubernetes.onePasswordItems),
   },
   {
     id: "bucketConsumersNotRendered",

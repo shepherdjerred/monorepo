@@ -8,11 +8,13 @@ import { ProjectService } from "#generated/providers/google/project-service/inde
 import { ServiceAccount } from "#generated/providers/google/service-account/index.ts";
 import { ServiceAccountKey } from "#generated/providers/google/service-account-key/index.ts";
 import { onePasswordWrite } from "#src/onepassword.ts";
+import { googleBillingExport } from "homelab/src/platform-model.ts";
 
 export function createGoogleBillingExport(
   scope: Construct,
   project: string,
 ): void {
+  const { reader: credential, field } = googleBillingExport();
   new GoogleProvider(scope, "google", {
     billingProject: project,
     userProjectOverride: true,
@@ -52,11 +54,11 @@ export function createGoogleBillingExport(
     serviceAccountId: reader.name,
   });
   onePasswordWrite(scope, "billing_export_reader_item", {
-    title: "llm-google-billing-export-reader",
+    title: credential.itemTitle,
     category: "secure_note",
     section: "credentials",
     fields: {
-      GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON:
+      [field]:
         "${base64decode(google_service_account_key.billing_export_reader_key.private_key)}",
     },
   });
