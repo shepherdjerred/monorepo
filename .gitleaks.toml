@@ -20,10 +20,16 @@ regexes = [
   # The artifacts image's Docker Hub repository, the `versionKey` of its
   # service registration; its entropy trips generic-api-key.
   '''^shepherdjerred/artifacts$''',
+  # Environment variable name string for Discord Archive S3 access key ID;
+  # its 32-char length after "DISCORD_" trips discord-client-secret.
+  '''^DISCORD_ARCHIVE_S3_ACCESS_KEY_ID$''',
+  # Riot Games' public browser Datadog RUM clientToken embedded in archived
+  # leagueoflegends.com patch-notes HTML fixtures.
+  '''^pub67468e871465eb66e36052a4f5c9fc7c$''',
 ]
 paths = [
-  # Archive projects — legacy code, not deployed
-  '''archive/''',
+  # Archive projects — legacy code under sandbox/archive/, not deployed
+  '''^sandbox/archive/''',
   # Worktrees from Claude Code agents
   '''\.claude/worktrees/''',
   # Lock files — contain hashes, not secrets
@@ -31,8 +37,6 @@ paths = [
   # CocoaPods build output (gitignored, never committed) — Apple code-signature
   # hash manifests inside the RN 0.85 prebuilt xcframeworks flag as generic-api-key
   '''ios/Pods/''',
-  '''Podfile\.lock$''',
-  '''Manifest\.lock$''',
   # Generated/vendored code
   '''generated/imports/''',
   '''packages/homelab-cdktn/generated/''',
@@ -55,7 +59,10 @@ paths = [
   # Local build/cache output (gitignored; never committed). The old CI scanned a
   # source mount that excluded these; the local working-tree scan sees them.
   '''node_modules/''',
-  '''/dist/''',
+  # Package build output (gitignored; never committed). Scoped to workspace
+  # dist/ directories so tracked source under packages/the-storm/plugin/dist/
+  # is still scanned.
+  '''^packages/([^/]+|[^/]+/packages/[^/]+|docs/wiki)/dist/''',
   '''/target/''',
   '''\.turbo/''',
   '''\.venv/''',

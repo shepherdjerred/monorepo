@@ -1019,16 +1019,14 @@
   },
   "config-suppressions": {
     ".gitleaks.toml": {
-      "allowlist path /dist/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
       "allowlist path /target/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
-      "allowlist path Manifest\\.lock$": "CocoaPods output: Apple code-signature hashes in the React Native prebuilt xcframeworks flag as generic-api-key",
-      "allowlist path Podfile\\.lock$": "CocoaPods output: Apple code-signature hashes in the React Native prebuilt xcframeworks flag as generic-api-key",
       "allowlist path \\.build/checkouts/": "generated or vendored code",
       "allowlist path \\.claude/worktrees/": "other agents' worktree checkouts, scanned in their own runs",
       "allowlist path \\.lock$": "lock files hold hashes, not secrets",
       "allowlist path \\.turbo/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
       "allowlist path \\.venv/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
-      "allowlist path archive/": "archived projects, not deployed",
+      "allowlist path ^packages/([^/]+|[^/]+/packages/[^/]+|docs/wiki)/dist/": "workspace build output (gitignored, never committed) scoped to avoid exempting packages/the-storm/plugin/dist/",
+      "allowlist path ^sandbox/archive/": "archived legacy projects under sandbox/archive/, not deployed",
       "allowlist path debug/index/store/": "generated or vendored code",
       "allowlist path generated/imports/": "generated or vendored code",
       "allowlist path ios/Pods/": "CocoaPods output: Apple code-signature hashes in the React Native prebuilt xcframeworks flag as generic-api-key",
@@ -1047,6 +1045,8 @@
       "allowlist regex ^160509172704739328$": "The Storm owner's public Discord user snowflake, the recipient of ticket DMs",
       "allowlist regex ^456226577798135808$": "Discord's public Deleted User placeholder account ID",
       "allowlist regex ^7uhnbkvtk7kexnzmci4da4uke4$": "public 1Password item reference for Hub Merge worker auth (merge-auth)",
+      "allowlist regex ^DISCORD_ARCHIVE_S3_ACCESS_KEY_ID$": "env var name string whose 32-char length after DISCORD_ trips discord-client-secret",
+      "allowlist regex ^pub67468e871465eb66e36052a4f5c9fc7c$": "Riot Games public browser Datadog RUM clientToken embedded in archived patch-notes HTML",
       "allowlist regex ^shepherdjerred/artifacts$": "the artifacts image's Docker Hub repository; its entropy trips generic-api-key",
       "allowlist regex ^sjw_[A-Za-z0-9]+$": "public first-party browser write tokens embedded in static HTML",
       "allowlist regex ^xdstbl5gobpao35rjprlp3hzgi$": "public 1Password item reference for the Storm production release"
