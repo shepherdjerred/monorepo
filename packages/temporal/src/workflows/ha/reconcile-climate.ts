@@ -9,7 +9,7 @@ import { applyHomeClimate } from "./climate-apply.ts";
 export const presenceChanged = defineSignal("presenceChanged");
 
 /**
- * Singleton reconciler for living-room and bedroom heat. Same shape as
+ * Singleton reconciler for living-room, bedroom, and office heat. Same shape as
  * reconcileLock: one workflow id, a 90s quiet window, then a decision from
  * live state rather than from the triggering edge.
  */

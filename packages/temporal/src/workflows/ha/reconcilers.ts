@@ -8,7 +8,7 @@ export const reconcileLock = (): Promise<void> => lock.reconcileLock();
 export const reconcileClimate = (): Promise<void> => climate.reconcileClimate();
 export const reconcileChristmasTree = (): Promise<void> =>
   christmasTree.reconcileChristmasTree();
-export const applyClimateSchedule = (): Promise<void> =>
-  applyClimate.applyClimateSchedule();
+export const applyClimateSchedule = (room?: "office"): Promise<void> =>
+  applyClimate.applyClimateSchedule(room);
 export const reconcileRoborock = (): Promise<void> =>
   roborock.reconcileRoborock();

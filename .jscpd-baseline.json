@@ -1530,11 +1530,7 @@
     },
     "packages/temporal/src/workflows/ha/christmas-tree-control.test.ts|packages/temporal/src/workflows/ha/climate-control.test.ts": {
       "clones": 1,
-      "tokens": 66
-    },
-    "packages/temporal/src/workflows/ha/climate-control.test.ts|packages/temporal/src/workflows/ha/good-morning.test.ts": {
-      "clones": 1,
-      "tokens": 66
+      "tokens": 65
     },
     "packages/temporal/src/workflows/ha/good-morning.test.ts|packages/temporal/src/workflows/ha/sleep.test.ts": {
       "clones": 1,

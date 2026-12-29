@@ -221,7 +221,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // At most 20 page Activities per run, then return or continue-as-new. No
   // Workflow timers; continue-as-new retains the chain execution timeout.
   "sweepMediaWorkflow",
-  // Reads presence, weather, and two climate entities, then returns.
+  // Reads presence and scheduled rooms, with weather for whole-home runs.
   // Weather and Home Assistant retries stay inside activity budgets.
   "applyClimateSchedule",
   // Awaits one bounded HA + Whisker LR5 poll Activity on temporal-home-worker;
