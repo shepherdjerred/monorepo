@@ -225,6 +225,8 @@ describe("raw Go-Live retries and teardown", () => {
       (s) => s.matches("idle") && s.context.lastError === null,
       { timeout: 2000 },
     );
+    expect(actor.getSnapshot().value).toBe("idle");
+    expect(actor.getSnapshot().context.lastError).toBeNull();
     actor.stop();
   });
 

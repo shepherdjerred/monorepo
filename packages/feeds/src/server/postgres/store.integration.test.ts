@@ -52,7 +52,7 @@ afterAll(async () => {
 
 describe("PostgreSQL FeedsStore contract", () => {
   test.each(FEEDS_STORE_CONTRACT)("$name", async (contractCase) => {
-    await contractCase.run(openPostgresStore);
+    await expect(contractCase.run(openPostgresStore)).resolves.toBeUndefined();
   });
 });
 

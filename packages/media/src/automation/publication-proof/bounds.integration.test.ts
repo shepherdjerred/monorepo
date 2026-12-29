@@ -92,6 +92,7 @@ describe(
   () => {
     test("publishes the entire staged season with exact canonical bytes and journals", async () => {
       published = await publishSeason();
+      expect(published.outcome.entries).toHaveLength(26);
     });
 
     test("a fresh Activity retries the committed season without rewriting any raw proof", async () => {

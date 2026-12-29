@@ -145,14 +145,16 @@ describe("promotion report delivery keys", () => {
       },
     });
 
-    await Worker.runReplayHistory(
-      {
-        workflowBundle: await workflowBundleFor(
-          new URL("index.ts", import.meta.url).pathname,
-        ),
-      },
-      history,
-    );
+    await expect(
+      Worker.runReplayHistory(
+        {
+          workflowBundle: await workflowBundleFor(
+            new URL("index.ts", import.meta.url).pathname,
+          ),
+        },
+        history,
+      ),
+    ).resolves.toBeUndefined();
   }, 60_000);
 });
 

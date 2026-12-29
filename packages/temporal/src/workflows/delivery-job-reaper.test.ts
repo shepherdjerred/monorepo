@@ -74,45 +74,44 @@ describe("Delivery settled Job reaper", () => {
     }
   }, 60_000);
 
-  it("replays a dispatch tick recorded before settled-Job reaping existed", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
-    try {
-      await replayFixture(environment, {
-        fixture: new URL(
-          "replay-fixtures/delivery-dispatch-before-job-reaper.ts",
-          import.meta.url,
-        ),
-        workflowType: "deliveryDispatchWorkflow",
-        workflowId: `dispatch-before-job-reaper-${crypto.randomUUID()}`,
-        activities: {
-          ...quietDispatchActivities(),
-          qualifyDeliveryBuilds: () => Promise.resolve(),
-          dispatchPendingDeliveries: () => ({ submitted: 0 }),
-        },
-      });
-    } finally {
-      await environment.teardown();
-    }
-  }, 60_000);
-
-  it("replays a pre-split dispatch tick that ran observations, retirement, and Job reaping inline", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
-    try {
-      await replayFixture(environment, {
-        fixture: new URL(
-          "replay-fixtures/delivery-dispatch-before-housekeeping-split.ts",
-          import.meta.url,
-        ),
-        workflowType: "deliveryDispatchWorkflow",
-        workflowId: `dispatch-before-housekeeping-split-${crypto.randomUUID()}`,
-        activities: {
-          ...quietDispatchActivities(),
-          qualifyDeliveryBuilds: () => Promise.resolve(),
-          dispatchPendingDeliveries: () => ({ submitted: 0 }),
-        },
-      });
-    } finally {
-      await environment.teardown();
-    }
-  }, 60_000);
+  it.each([
+    {
+      name: "replays a dispatch tick recorded before settled-Job reaping existed",
+      fixture: new URL(
+        "replay-fixtures/delivery-dispatch-before-job-reaper.ts",
+        import.meta.url,
+      ),
+      prefix: "dispatch-before-job-reaper",
+    },
+    {
+      name: "replays a pre-split dispatch tick that ran observations, retirement, and Job reaping inline",
+      fixture: new URL(
+        "replay-fixtures/delivery-dispatch-before-housekeeping-split.ts",
+        import.meta.url,
+      ),
+      prefix: "dispatch-before-housekeeping-split",
+    },
+  ])(
+    "$name",
+    async ({ fixture, prefix }) => {
+      const environment = await TestWorkflowEnvironment.createTimeSkipping();
+      try {
+        await expect(
+          replayFixture(environment, {
+            fixture,
+            workflowType: "deliveryDispatchWorkflow",
+            workflowId: `${prefix}-${crypto.randomUUID()}`,
+            activities: {
+              ...quietDispatchActivities(),
+              qualifyDeliveryBuilds: () => Promise.resolve(),
+              dispatchPendingDeliveries: () => ({ submitted: 0 }),
+            },
+          }),
+        ).resolves.toBeUndefined();
+      } finally {
+        await environment.teardown();
+      }
+    },
+    60_000,
+  );
 });

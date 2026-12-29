@@ -37,10 +37,10 @@ import {
 import { registerOpsRepositoryCases } from "./ops-repository-cases.ts";
 import { registerWriteEfficiencyCases } from "./write-efficiency-cases.ts";
 import {
-  ignoresZeroDurationResolvedWithoutOpenOccurrence,
-  keepsStaleResolutionOnPriorOccurrence,
-  matchesRefreshedResolution,
-  resolvesOpenOccurrenceOnZeroDurationHeartbeat,
+  ignoresZeroDurationResolvedWithoutOpenOccurrence as assertIgnoresZeroDurationResolvedWithoutOpenOccurrence,
+  keepsStaleResolutionOnPriorOccurrence as assertKeepsStaleResolutionOnPriorOccurrence,
+  matchesRefreshedResolution as assertMatchesRefreshedResolution,
+  resolvesOpenOccurrenceOnZeroDurationHeartbeat as assertResolvesOpenOccurrenceOnZeroDurationHeartbeat,
 } from "./webhook-authority-cases.ts";
 
 async function expectNormalizedIndexes(): Promise<void> {
@@ -927,22 +927,18 @@ describe("PostgreSQL queries and outbox", () => {
   });
 });
 describe("PostgreSQL webhook authority", () => {
-  it(
-    "matches a refreshed-start resolution to its reconciled occurrence",
-    matchesRefreshedResolution,
-  );
-  it(
-    "keeps a stale resolution on the prior same-fingerprint occurrence",
-    keepsStaleResolutionOnPriorOccurrence,
-  );
-  it(
-    "ignores zero-duration and orphan resolved heartbeats when no open occurrence exists",
-    ignoresZeroDurationResolvedWithoutOpenOccurrence,
-  );
-  it(
-    "closes an open occurrence on a zero-duration resolved heartbeat without later phantom rows",
-    resolvesOpenOccurrenceOnZeroDurationHeartbeat,
-  );
+  it("matches a refreshed-start resolution to its reconciled occurrence", async () => {
+    await assertMatchesRefreshedResolution();
+  });
+  it("keeps a stale resolution on the prior same-fingerprint occurrence", async () => {
+    await assertKeepsStaleResolutionOnPriorOccurrence();
+  });
+  it("ignores zero-duration and orphan resolved heartbeats when no open occurrence exists", async () => {
+    await assertIgnoresZeroDurationResolvedWithoutOpenOccurrence();
+  });
+  it("closes an open occurrence on a zero-duration resolved heartbeat without later phantom rows", async () => {
+    await assertResolvesOpenOccurrenceOnZeroDurationHeartbeat();
+  });
 });
 
 function customWebhook(options: {

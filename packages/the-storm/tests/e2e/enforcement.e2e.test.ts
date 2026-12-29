@@ -185,13 +185,17 @@ describe.skipIf(external)("active enforcement", () => {
         ),
       );
       longBot.chat(`/g ${"a detailed explanation ".repeat(25).trimEnd()}`);
-      await reviewed;
+      const matched = await reviewed;
+      expect(matched[0]).toContain("allow");
       const delivered = waitForMessage(
         longBot,
         /a long message leaves chat available/,
       );
       longBot.chat("a long message leaves chat available");
-      await delivered;
+      const deliveredMatch = await delivered;
+      expect(deliveredMatch[0]).toContain(
+        "a long message leaves chat available",
+      );
     } finally {
       await setBrainMode(brain.port, "ok");
       await disconnectBot(longBot);

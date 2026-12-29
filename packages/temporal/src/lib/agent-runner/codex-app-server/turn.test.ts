@@ -128,12 +128,17 @@ describe("subscription App Server protocol", () => {
 
   test("submits the turn before a start-event observer can fail", async () => {
     await withProvider("success", async ({ events, home }) => {
+      let sawTurnStarted = false;
       for await (const event of events) {
         if (event.type !== "turn.started") continue;
+        sawTurnStarted = true;
         // Flush proves pipe submission; allow the child to process it before inspection.
-        await waitForFile(path.join(home, "turn-submitted"));
+        const submittedPath = path.join(home, "turn-submitted");
+        await waitForFile(submittedPath);
+        expect(await Bun.file(submittedPath).exists()).toBe(true);
         break;
       }
+      expect(sawTurnStarted).toBe(true);
     });
   });
   test.each(["tool-steps", "turns"] as const)(

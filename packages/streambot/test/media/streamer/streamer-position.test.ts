@@ -483,6 +483,6 @@ describe("StreambotStreamer failure position tracking", () => {
 
     clock.ms = 7_190_000; // within 30s of the end
     segments[0]?.resolve();
-    await run; // resolves — no ended-short misclassification
+    await expect(run).resolves.toBeUndefined(); // resolves — no ended-short misclassification
   });
 });

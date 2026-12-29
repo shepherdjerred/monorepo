@@ -230,9 +230,14 @@ describe("playback machine", () => {
         s.context.current.source.title === "b",
       WAIT,
     );
+    expect(actor.getSnapshot().context.current?.source).toEqual(
+      fileSource("b"),
+    );
 
     actor.send({ type: "SKIP" });
     await waitFor(actor, (s) => s.matches("idle"), WAIT);
+    expect(actor.getSnapshot().value).toBe("idle");
+    expect(actor.getSnapshot().context.queue).toHaveLength(0);
   });
 
   test("STOP clears the queue and leaves", async () => {
