@@ -872,16 +872,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 204490,
-        "modules": 1293,
-        "transitivePairs": 19636,
-        "edgesPerModule": 3.08,
-        "exports": 5796,
+        "sourceLines": 204276,
+        "modules": 1290,
+        "transitivePairs": 19420,
+        "edgesPerModule": 3.07,
+        "exports": 5851,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 37
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 4 T2) compiles workflow-only Temporal roles (workflows, delivery-workflows) into a standalone binary without importing activity dependencies. 2. Reuse: extracted shared runtime install, workflow-worker creation, definitions, and signal-drain lifecycle helpers (src/lib/worker-runtime/*, src/shared/infra/workflow-worker-definitions.ts) used by both worker.ts and workflow-worker-aot.ts. 3. Deleted in exchange: deleted the duplicated inline runtime install, workflow-worker creation, role definitions, and shutdown-lifecycle code from worker.ts and worker-factory.ts (tightening worker.ts cap in .cap-baseline.json); worker.ts itself cannot be deleted yet because activity and scheduler roles still run on Bun JIT until activity-side dynamic loaders (@openai/codex-sdk, @discordjs/ws, lock-helper.py) are migrated."
+      "reason": "1. Requirement: D-T2b no-re-exports burn-down (AI-1828) replaces destructured bag re-exports (`export const { ... } = { ... }`) and alias/wrapper dodges in `src/workflows/index.ts` and `src/workflows/media/exports.ts` with explicit `export { ... } from` specifiers while keeping all 182 workflow export names identical. 2. Reuse: deleted 5 intermediate workflow barrel files (`agent-chat/entrypoints.ts`, `ha/reconcilers.ts`, `maintenance/index.ts`, `homelab/storm-exports.ts`, `infra/exports.ts`) and 2 bag objects (`billingAndFinanceWorkflows`, `llmLedgerWorkflows`), reducing `sourceLines` (-214), `modules` (-3), `transitivePairs` (-216), and `edgesPerModule` (3.08 -> 3.07). 3. Accounting: `exports` (5796 -> 5851) reflects `measure.ts` counting each explicit `export { ... } from` specifier individually rather than counting a multi-name `export const { ... } = { ... }` destructuring statement as 1; actual exported workflow surface is unchanged."
     },
     "packages/test-engine": {
       "mode": "growing",

@@ -44,7 +44,7 @@ const { reconcileAnthropicBatches } = proxyActivities<LlmLedgerActivities>({
   },
 });
 
-async function runAnthropicBatchReconciliation() {
+export async function runAnthropicBatchReconciliation() {
   const result = await reconcileAnthropicBatches();
   if (result.failed.length > 0 || result.unresolved_submissions > 0) {
     log.warn("Anthropic batch reconciliation needs attention", result);
@@ -59,7 +59,7 @@ const { checkLlmBudgetTotals } = proxyActivities<LlmLedgerActivities>({
   retry: { initialInterval: "10 seconds", maximumAttempts: 5 },
 });
 
-async function runLlmBudgetTotalsCheck() {
+export async function runLlmBudgetTotalsCheck() {
   const result = await checkLlmBudgetTotals();
   if (result.different > 0) {
     log.warn("LLM budget totals do not match the recorded turns", result);
@@ -84,7 +84,7 @@ export type LlmPriceBackfillResult = {
   readonly complete: boolean;
 };
 
-async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
+export async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
   let scanned = 0;
   let priced = 0;
   let apiUsd = 0;
@@ -110,9 +110,3 @@ async function runLlmPriceBackfill(): Promise<LlmPriceBackfillResult> {
   if (!complete) log.warn("LLM price backfill reached its page limit", result);
   return result;
 }
-
-export const llmLedgerWorkflows = {
-  runAnthropicBatchReconciliation,
-  runLlmBudgetTotalsCheck,
-  runLlmPriceBackfill,
-};

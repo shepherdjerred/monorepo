@@ -8,13 +8,14 @@ import {
 } from "#activities/finance/index.ts";
 import { FINANCE_SCHEDULES } from "#schedules/monarch-export-schedule.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { billingAndFinanceWorkflows } from "#workflows/billing/exports.ts";
+import {
+  financeDailyPipelineWorkflow,
+  mailboxSafetySweepWorkflow,
+} from "#workflows/billing/exports.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const { CONNECTOR_AUTH_ERROR_TYPE, CONNECTOR_DRIFT_ERROR_TYPE } =
   financeActivityInternals;
-const { financeDailyPipelineWorkflow, mailboxSafetySweepWorkflow } =
-  billingAndFinanceWorkflows;
 type FinanceActivities = typeof financeActivities;
 type TriggerConnectorSyncResult = Awaited<
   ReturnType<FinanceActivities["triggerConnectorSync"]>

@@ -1,407 +1,255 @@
-import * as promotion from "./promotion/index.ts";
-import * as stormNews from "./promotion/news.ts";
-import * as redditOutreach from "./promotion/reddit-outreach.ts";
-import { stormHomelabWorkflows } from "./homelab/storm-exports.ts";
-export const {
-  runStormRedditOutreach,
-  reconcileStormRedditReply,
-  runStormPromotion,
-  dispatchStormPromotion,
-  manageStormPromotion,
-  restoreStormRedditAccount,
-  resolveStormPromotionAbsence,
-  allocateStormPromotionAi,
-  reportStormPromotion,
-  reportStormPromotionAcceptance,
-  runStormPlotReconciliationWorkflow,
-  runStormFountainReconciliationWorkflow,
-  runStormSeasonalWorldReconciliationWorkflow,
-  stormSeasonalCalendar,
-  runRwfRecordingArchiveWorkflow,
-} = { ...promotion, ...redditOutreach, ...stormHomelabWorkflows };
-export const scanStormWeeklyNews = stormNews.scanStormWeeklyNews;
-export const publishStormWeeklyNews = stormNews.publishStormWeeklyNews;
-import * as canary from "./notification-canary.ts";
-export const runDailyNotificationCanary = canary.runDailyNotificationCanary;
-import * as stormForum from "./homelab/storm-forum.ts";
-export const maintainStormForumWorkflow = stormForum.maintainStormForumWorkflow;
-import { runWoodpeckerLogRetention as _runWoodpeckerLogRetention } from "./ci/woodpecker-retention.ts";
-import * as ciJobs from "./ci/maintenance.ts";
-import * as merge from "./ci/merge.ts";
-import * as extended from "./ci/extended-verify.ts";
-export const runMergeTick = merge.runMergeTick;
-export const runCiMaintenanceTick = ciJobs.runCiMaintenanceTick;
-export const runCiMaintenanceCoordinator = ciJobs.runCiMaintenanceCoordinator;
-export const runCiExtendedVerifyWorkflow = extended.runCiExtendedVerifyWorkflow;
-import { fetchSkillCappedManifest as _fetchSkillCappedManifest } from "./homelab/fetcher.ts";
-export const runWoodpeckerLogRetention = (
-  input: Parameters<typeof _runWoodpeckerLogRetention>[0] = {},
-) => _runWoodpeckerLogRetention(input);
-import { generateDependencySummary as _generateDependencySummary } from "./deps-summary.ts";
-import { runDnsAudit as _runDnsAudit } from "./homelab/dns-audit.ts";
-import { runGitBackupWorkflow as _runGitBackupWorkflow } from "./repo/git-backup-workflow.ts";
-import {
-  goodMorningGetUp as _goodMorningGetUp,
-  goodMorningPreheat as _goodMorningPreheat,
-  goodMorningWakeUp as _goodMorningWakeUp,
-} from "./ha/good-morning.ts";
-import { goodNight as _goodNight } from "./ha/good-night.ts";
-import { welcomeHome as _welcomeHome } from "./ha/welcome-home.ts";
-import { leavingHome as _leavingHome } from "./ha/leaving-home.ts";
-import * as haReconcilers from "./ha/reconcilers.ts";
-import {
-  petCareAlerts as _petCareAlerts,
-  type PetCareAlertsState,
-} from "./ha/pet-care-alerts.ts";
-import { runLitterRobotMetricsPoll as _runLitterRobotMetricsPoll } from "./ha/litter-robot-metrics.ts";
-import { runVacuumIfNotHome as _runVacuumIfNotHome } from "./ha/run-vacuum-if-not-home.ts";
-import { motionLight as _motionLight } from "./ha/motion-light.ts";
-import { sleepAc as _sleepAc, sleepMusic as _sleepMusic } from "./ha/sleep.ts";
-import type { MotionLightRoom } from "#shared/infra/motion-light.ts";
-import type {
-  SleepAutomationInput,
-  CancelCiPipelinesInput,
-  CheckPrMergeConflictsInput,
-} from "#shared/schemas.ts";
-import { runZfsMaintenanceWorkflow as _runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
-import { runBugsinkHousekeepingWorkflow as _runBugsinkHousekeepingWorkflow } from "./bugsink.ts";
-import { runScoutImageGcWorkflow as _runScoutImageGcWorkflow } from "./scout/scout-image-gc.ts";
-import type {
-  ScoutImageGcInput,
-  ScoutImageGcResult,
-} from "#activities/scout/scout-image-gc.ts";
-import { runVeleroOrphanAuditWorkflow as _runVeleroOrphanAuditWorkflow } from "./homelab/velero-orphan-audit.ts";
-import { runScoutDataDragonUpdate as _runScoutDataDragonUpdate } from "./scout/data-dragon.ts";
-import { runScoutLanePriorsWeeklyRefresh as _runScoutLanePriorsWeeklyRefresh } from "./scout/lane-prior-refresh.ts";
 import type { DataDragonUpdateResult } from "#shared/data-dragon-types.ts";
-import type {
-  LanePriorRefreshResult,
-  LanePriorWorkflowInput,
-} from "#activities/lane-prior-refresh.ts";
-import { runLlmCatalogRefresh as _runLlmCatalogRefresh } from "./llm-catalog-refresh.ts";
-import type { LlmCatalogRefreshResult } from "#activities/agent/llm-catalog-refresh.ts";
-import { runHomelabCrdImportsRefresh as _runHomelabCrdImportsRefresh } from "./homelab/homelab-crd-imports-refresh.ts";
-import type { HomelabCrdImportsRefreshResult } from "#activities/homelab/homelab-crd-imports-refresh.ts";
-import { runPokeemeraldDataRefresh as _runPokeemeraldDataRefresh } from "./dpp-pokeemerald-data-refresh.ts";
-import type { PokeemeraldDataRefreshResult } from "#activities/dpp-pokeemerald-data-refresh.ts";
-import { runScoutChampionMetaRefresh as _runScoutChampionMetaRefresh } from "./scout/champion-meta-refresh.ts";
-import * as scoutTipRefresh from "./scout/tip-refresh.ts";
-import type {
-  ChampionMetaRefreshResult,
-  ChampionMetaWorkflowInput,
-} from "#activities/scout/champion-meta-refresh.ts";
-import { runScoutShowcaseRefresh as _runScoutShowcaseRefresh } from "./scout/scout-showcase-refresh.ts";
-import { runScoutQueueWindowsWatch as _runScoutQueueWindowsWatch } from "./scout/scout-queue-windows.ts";
-import type { ScoutQueueWindowsResult } from "#activities/scout/scout-queue-windows.ts";
-import type { ScoutShowcaseRefreshResult } from "#activities/scout/scout-showcase-refresh.ts";
-import { runScoutSeasonRefreshWorkflow as _runScoutSeasonRefreshWorkflow } from "./scout/scout-season-refresh.ts";
-import type {
-  ScoutSeasonRefreshInput,
-  ScoutSeasonRefreshResult,
-} from "#activities/scout/scout-season-refresh.ts";
-import { runHomelabAuditWorkflow as _runHomelabAuditWorkflow } from "./homelab/homelab-audit.ts";
-import * as maintenanceWorkflows from "./maintenance/index.ts";
-import { monitorReportFreshness as _monitorReportFreshness } from "./scout/report-freshness.ts";
-import { deliverReportWorkflow as _deliverReportWorkflow } from "./scout/report-delivery.ts";
-import type { ReportDeliveryResult } from "#activities/reports/report-delivery.ts";
-import type { ReportEnvelopeV1 } from "#shared/reports/report.ts";
-import type { RunHomelabAuditWorkflowInput } from "./homelab/homelab-audit.ts";
-import { agentTaskWorkflow as _agentTaskWorkflow } from "./agent-task.ts";
-import { cancelCiPipelinesWorkflow as _cancelCiPipelinesWorkflow } from "./ci/cancel-ci-pipelines.ts";
-import { checkPrMergeConflictsWorkflow as _checkPrMergeConflictsWorkflow } from "./ci/check-pr-merge-conflicts.ts";
-import * as failed from "./workflow-failure-watch.ts";
-import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
-import * as discordArchive from "./discord-archive/discord-archive.ts";
-import * as discordArchivePublishStats from "./discord-archive/discord-archive-publish-stats.ts";
-import * as glitterRefresh from "./glitter/glitter-context-refresh.ts";
-import * as glitterAudit from "./glitter/glitter-context-audit.ts";
-import * as vulnScan from "./ci/main-vuln-scan.ts";
-import * as linkRotScan from "./link-rot-scan.ts";
-import * as scheduleRehearsal from "./schedule-rehearsal.ts";
-import * as legacyMaintenance from "./maintenance.ts";
-import * as freshRss from "./homelab/freshrss.ts";
-import * as feedsRefresh from "./homelab/feeds-refresh.ts";
-import * as orangeRankSnapshot from "./homelab/orange-rank-snapshot.ts";
-import * as flagInventorySync from "./flag-inventory-sync.ts";
+import { runScoutDataDragonUpdate as _runScoutDataDragonUpdate } from "./scout/data-dragon.ts";
 import {
   workerDeploymentCanaryWorkflow as workerDeploymentCanaryWorkflowImplementation,
   type WorkerDeploymentCanaryInput,
 } from "./worker-deployment-canary.ts";
-import { billingAndFinanceWorkflows } from "./billing/exports.ts";
-import * as opsSnapshot from "./ops-snapshot.ts";
-import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
-import * as agentsDispatch from "./agents-dispatch.ts";
-import * as opsCiDashboard from "./ops/ci-dashboard.ts";
-import * as ciBudgetAudit from "./ops/ci-budget-audit.ts";
-import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
-import * as renovate from "./ops/renovate-automation.ts";
-import * as agentChat from "./agent-chat/entrypoints.ts";
-import * as photonMessage from "./photon/message.ts";
-import * as photonConversation from "./photon/conversation.ts";
-export const { photonConversationWorkflow, photonAgentChatWorkflow } = {
-  ...photonConversation,
-  ...photonMessage,
-};
+
+// Promotion & Storm workflows
+export {
+  dispatchStormPromotion,
+  manageStormPromotion,
+  reportStormPromotion,
+  reportStormPromotionAcceptance,
+  restoreStormRedditAccount,
+  runStormPromotion,
+} from "./promotion/index.ts";
+export { resolveStormPromotionAbsence } from "./promotion/absence-resolution.ts";
+export { allocateStormPromotionAi } from "./promotion/ai-allocation.ts";
+export {
+  reconcileStormRedditReply,
+  runStormRedditOutreach,
+} from "./promotion/reddit-outreach.ts";
+export {
+  publishStormWeeklyNews,
+  scanStormWeeklyNews,
+} from "./promotion/news.ts";
+export { runRwfRecordingArchiveWorkflow } from "./homelab/rwf-recording-archive.ts";
+export { runStormPlotReconciliationWorkflow } from "./homelab/storm-plots.ts";
+export { stormSeasonalCalendar } from "./homelab/storm-seasonal-calendar.ts";
+export { runStormFountainReconciliationWorkflow } from "./homelab/storm-seasonal-fountain.ts";
+export { runStormSeasonalWorldReconciliationWorkflow } from "./homelab/storm-seasonal-world.ts";
+export { maintainStormForumWorkflow } from "./homelab/storm-forum.ts";
+
+// Notification & CI workflows
+export { runDailyNotificationCanary } from "./notification-canary.ts";
+export { runWoodpeckerLogRetention } from "./ci/woodpecker-retention.ts";
+export {
+  runCiMaintenanceCoordinator,
+  runCiMaintenanceTick,
+} from "./ci/maintenance.ts";
+export { runMergeTick } from "./ci/merge.ts";
+export { runCiExtendedVerifyWorkflow } from "./ci/extended-verify.ts";
+export { runMainVulnScanWorkflow } from "./ci/main-vuln-scan.ts";
+export { runCiWorkspaceReaperWorkflow } from "./ci/ci-workspace-reaper.ts";
+export { cancelCiPipelinesWorkflow } from "./ci/cancel-ci-pipelines.ts";
+export { checkPrMergeConflictsWorkflow } from "./ci/check-pr-merge-conflicts.ts";
+export { codeReviewCoordinatorWorkflow } from "./ci/code-review-coordinator.ts";
+export { prCodeReviewWorkflow } from "./ci/pr-code-review.ts";
+
+// Homelab, Repo & Maintenance workflows
+export { fetchSkillCappedManifest } from "./homelab/fetcher.ts";
+export { generateDependencySummary } from "./deps-summary.ts";
+export { runDnsAudit } from "./homelab/dns-audit.ts";
+export { runGitBackupWorkflow } from "./repo/git-backup-workflow.ts";
+export { runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
+export { runBugsinkHousekeepingWorkflow } from "./bugsink.ts";
+export { runVeleroOrphanAuditWorkflow } from "./homelab/velero-orphan-audit.ts";
+export { runLlmCatalogRefresh } from "./llm-catalog-refresh.ts";
+export { runHomelabCrdImportsRefresh } from "./homelab/homelab-crd-imports-refresh.ts";
+export { runPokeemeraldDataRefresh } from "./dpp-pokeemerald-data-refresh.ts";
+export { runHomelabAuditWorkflow } from "./homelab/homelab-audit.ts";
+export { runLinkRotScanWorkflow } from "./link-rot-scan.ts";
+export { runScheduleRehearsalWorkflow } from "./schedule-rehearsal.ts";
+export {
+  runBunCacheGcWorkflow,
+  runKometaWorkflow,
+  runTrivyDbRefreshWorkflow,
+  runTurboCacheCleanWorkflow,
+  runUvCachePruneWorkflow,
+} from "./maintenance.ts";
+export { runPqKeyExchangeProbe } from "./homelab/pq-key-exchange-probe.ts";
+export { runSiteHealthAudit } from "./homelab/site-health-audit.ts";
+export { runAppleAscAudit } from "./apple/apple-asc-audit.ts";
+export {
+  runCloudflareR2Usage,
+  runWebInsightsMonitor,
+} from "./homelab/web-insights-monitor.ts";
+export { runBackblazeInventory } from "./homelab/backblaze-inventory.ts";
+export { runSeaweedfsLifecycleEnforcer } from "./maintenance/seaweedfs-lifecycle.ts";
+export { runDeliveryArtifactRetention } from "./maintenance/delivery-artifact-retention.ts";
+export { runArtifactsCleanup } from "./maintenance/artifacts-cleanup.ts";
+export { runContainerFaultWatch } from "./maintenance/container-fault-watch.ts";
+export { runHubRetentionPurge } from "./maintenance/hub-retention.ts";
+export { runStormStaffRetention } from "./maintenance/storm-staff-retention.ts";
+export { runBrowserFreshnessCheck } from "./maintenance/browser-freshness.ts";
+export { runScheduleReruns } from "./maintenance/schedule-reruns.ts";
+export { runStarlightKarmaRecap } from "./maintenance/starlight-karma-recap.ts";
+export { runTestEngineBackfill } from "./maintenance/test-engine-backfill.ts";
+export { runTrackerAttachmentCleanup } from "./maintenance/tracker-attachments.ts";
+export { runFreshRssSyncWorkflow } from "./homelab/freshrss.ts";
+export { runFeedsRefreshWorkflow } from "./homelab/feeds-refresh.ts";
+export { runOrangeRankSnapshotWorkflow } from "./homelab/orange-rank-snapshot.ts";
+export { runFlagInventorySync } from "./flag-inventory-sync.ts";
+
+// Home Assistant workflows
+export {
+  goodMorningGetUp,
+  goodMorningPreheat,
+  goodMorningWakeUp,
+} from "./ha/good-morning.ts";
+export { goodNight } from "./ha/good-night.ts";
+export { welcomeHome } from "./ha/welcome-home.ts";
+export { leavingHome } from "./ha/leaving-home.ts";
+export { reconcileLock } from "./ha/reconcile-lock.ts";
+export { reconcileClimate } from "./ha/reconcile-climate.ts";
+export { reconcileChristmasTree } from "./ha/reconcile-christmas-tree.ts";
+export { applyClimateSchedule } from "./ha/apply-climate-schedule.ts";
+export { reconcileRoborock } from "./ha/reconcile-roborock.ts";
+export { petCareAlerts } from "./ha/pet-care-alerts.ts";
+export { runLitterRobotMetricsPoll } from "./ha/litter-robot-metrics.ts";
+export { runVacuumIfNotHome } from "./ha/run-vacuum-if-not-home.ts";
+export { motionLight } from "./ha/motion-light.ts";
+export { sleepAc, sleepMusic } from "./ha/sleep.ts";
+
+// Scout & Report workflows
+export { runScoutImageGcWorkflow } from "./scout/scout-image-gc.ts";
+export { runScoutLanePriorsWeeklyRefresh } from "./scout/lane-prior-refresh.ts";
+export { runScoutChampionMetaRefresh } from "./scout/champion-meta-refresh.ts";
+export { runScoutTipPatch, runScoutTipRefresh } from "./scout/tip-refresh.ts";
+export { runScoutShowcaseRefresh } from "./scout/scout-showcase-refresh.ts";
+export { runScoutQueueWindowsWatch } from "./scout/scout-queue-windows.ts";
+export { runScoutSeasonRefreshWorkflow } from "./scout/scout-season-refresh.ts";
+export { monitorReportFreshness } from "./scout/report-freshness.ts";
+export { deliverReportWorkflow } from "./scout/report-delivery.ts";
+
+export async function runScoutDataDragonVersionCheck(
+  reportTaskQueue?: string,
+): Promise<DataDragonUpdateResult | undefined> {
+  return _runScoutDataDragonUpdate("version-check", reportTaskQueue);
+}
+
+export async function runScoutDataDragonWeeklyRefresh(
+  reportTaskQueue?: string,
+): Promise<DataDragonUpdateResult | undefined> {
+  return _runScoutDataDragonUpdate("weekly-refresh", reportTaskQueue);
+}
+
+// Agent, Chat, Photon & Discord workflows
+export { agentTaskWorkflow } from "./agent-task.ts";
+export { agentChatWorkflow } from "./agent-chat.ts";
+export { agentChatTurnReceiptWorkflow } from "./agent-chat-turn-receipt.ts";
+export { agentChatCatalogWorkflow } from "./agent-chat-catalog.ts";
+export { scheduledAgentChatTurnWorkflow } from "./scheduled-agent-chat-turn.ts";
+export { discordAgentChatWorkflow } from "./discord-agent-chat.ts";
+export { httpAgentChatWorkflow } from "./http-agent-chat.ts";
+export { photonConversationWorkflow } from "./photon/conversation.ts";
+export { photonAgentChatWorkflow } from "./photon/message.ts";
+export {
+  runDiscordArchiveBackfill,
+  runDiscordArchiveChannelBackfill,
+  runDiscordArchiveChannelOverlap,
+  runDiscordArchiveDaily,
+  runDiscordArchiveInventory,
+} from "./discord-archive/discord-archive.ts";
+export { runDiscordArchivePublishStats } from "./discord-archive/discord-archive-publish-stats.ts";
+export { runGlitterContextRefresh } from "./glitter/glitter-context-refresh.ts";
+export { runGlitterContextAudit } from "./glitter/glitter-context-audit.ts";
+
+// Billing, Finance & Ops workflows
+export {
+  runAnthropicBatchReconciliation,
+  runLlmBilledCostReconciliation,
+  runLlmBudgetTotalsCheck,
+  runLlmPriceBackfill,
+} from "./llm-billed-cost.ts";
+export { runExternalAccountMonitoring } from "./billing/external-account-monitoring.ts";
+export { runMonarchExportWorkflow } from "./monarch/monarch-export-workflow.ts";
+export {
+  financeDailyPipelineWorkflow,
+  mailboxSafetySweepWorkflow,
+} from "./billing/exports.ts";
+export { runOpsDigest, runOpsSnapshot } from "./ops-snapshot.ts";
+export { runAgentDeliverySync } from "./ops/agent-delivery-sync.ts";
+export { runAgentsDispatchTickWorkflow } from "./agents-dispatch.ts";
+export {
+  runOpsCiDashboard,
+  runOpsCiDashboardTimings,
+} from "./ops/ci-dashboard.ts";
+export { runCiBudgetAuditWorkflow } from "./ops/ci-budget-audit.ts";
+export { runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
+export {
+  runDailyRenovateRanking,
+  runRenovateBundleDispatch,
+  runRenovateProposalCanary,
+  runWeeklyRenovateSweepReminder,
+} from "./ops/renovate-automation.ts";
+export { pollWorkflowFailuresWorkflow } from "./workflow-failure-watch.ts";
+
 export const workerDeploymentCanaryWorkflow = (
   input: WorkerDeploymentCanaryInput,
 ): Promise<void> => {
   workerDeploymentCanaryWorkflowImplementation(input);
   return Promise.resolve();
 };
-export const fetchSkillCappedManifest = () => _fetchSkillCappedManifest();
-export const runKometaWorkflow = () => legacyMaintenance.runKometaWorkflow();
-export const runMainVulnScanWorkflow = vulnScan.runMainVulnScanWorkflow;
-export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
-export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
-export const runContainerFaultWatch = maintenanceWorkflows.containerFaultWatch;
-export const runHubRetentionPurge = maintenanceWorkflows.hubRetentionPurge;
-export const runStormStaffRetention = maintenanceWorkflows.stormStaffRetention;
-export const runBrowserFreshnessCheck = maintenanceWorkflows.browserFreshness;
-export const runStarlightKarmaRecap = maintenanceWorkflows.starlightKarmaRecap;
-export const runTestEngineBackfill = maintenanceWorkflows.testEngine;
-export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
-export const runDeliveryArtifactRetention = maintenanceWorkflows.retention;
-export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
-export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
-export const runAppleAscAudit = maintenanceWorkflows.appleAscAudit;
-export const runWebInsightsMonitor = maintenanceWorkflows.webInsightsMonitor;
-export const runCloudflareR2Usage = () =>
-  maintenanceWorkflows.cloudflareR2Usage();
-export const runBackblazeInventory = (
-  group: Parameters<typeof maintenanceWorkflows.backblazeInventory>[0],
-) => maintenanceWorkflows.backblazeInventory(group);
-export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
-export const runScheduleReruns = maintenanceWorkflows.scheduleReruns;
-export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
-export const runScheduleRehearsalWorkflow =
-  scheduleRehearsal.runScheduleRehearsalWorkflow;
-export const runBunCacheGcWorkflow = (): Promise<void> =>
-  legacyMaintenance.runBunCacheGcWorkflow();
-export const runUvCachePruneWorkflow = maintenanceWorkflows.uvCachePrune;
-export const runTrivyDbRefreshWorkflow = (): Promise<void> =>
-  legacyMaintenance.runTrivyDbRefreshWorkflow();
-export const runTurboCacheCleanWorkflow = (): Promise<void> =>
-  legacyMaintenance.runTurboCacheCleanWorkflow();
-export const runFreshRssSyncWorkflow = freshRss.runFreshRssSyncWorkflow;
-export const runFeedsRefreshWorkflow = feedsRefresh.runFeedsRefreshWorkflow;
-export const runOrangeRankSnapshotWorkflow =
-  orangeRankSnapshot.runOrangeRankSnapshotWorkflow;
-export const runFlagInventorySync = flagInventorySync.runFlagInventorySync;
-export const generateDependencySummary = (
-  daysBack = 7,
-  reportTaskQueue?: string,
-): Promise<void> => _generateDependencySummary(daysBack, reportTaskQueue);
-export const runDnsAudit = (): Promise<void> => _runDnsAudit();
-export const runGitBackupWorkflow = (reportTaskQueue?: string) =>
-  _runGitBackupWorkflow(reportTaskQueue);
-export const goodMorningPreheat = (): Promise<void> => _goodMorningPreheat();
-export const goodMorningWakeUp = (): Promise<void> => _goodMorningWakeUp();
-export const goodMorningGetUp = (): Promise<void> => _goodMorningGetUp();
-export const goodNight = (): Promise<void> => _goodNight();
-export const welcomeHome = (firstArrival = true): Promise<void> =>
-  _welcomeHome(firstArrival);
-export const leavingHome = (): Promise<void> => _leavingHome();
-export const reconcileLock = haReconcilers.reconcileLock;
-export const reconcileClimate = haReconcilers.reconcileClimate;
-export const reconcileChristmasTree = haReconcilers.reconcileChristmasTree;
-export const applyClimateSchedule = haReconcilers.applyClimateSchedule;
-export const reconcileRoborock = haReconcilers.reconcileRoborock;
-export const petCareAlerts = (s: PetCareAlertsState = {}) => _petCareAlerts(s);
-export const runLitterRobotMetricsPoll = () => _runLitterRobotMetricsPoll();
-export const runVacuumIfNotHome = (): Promise<void> => _runVacuumIfNotHome();
-export const motionLight = (room: MotionLightRoom): Promise<void> =>
-  _motionLight(room);
-export const sleepMusic = (input?: SleepAutomationInput): Promise<void> =>
-  _sleepMusic(input);
-export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
-  return _sleepAc(input);
-}
-export const runZfsMaintenanceWorkflow = () => _runZfsMaintenanceWorkflow();
-export async function runBugsinkHousekeepingWorkflow(): Promise<void> {
-  return _runBugsinkHousekeepingWorkflow();
-}
-export async function runScoutImageGcWorkflow(
-  input: ScoutImageGcInput = {},
-): Promise<ScoutImageGcResult> {
-  return _runScoutImageGcWorkflow(input);
-}
-export const runVeleroOrphanAuditWorkflow = () =>
-  _runVeleroOrphanAuditWorkflow();
-export async function runScoutDataDragonVersionCheck(
-  reportTaskQueue?: string,
-): Promise<DataDragonUpdateResult | undefined> {
-  return _runScoutDataDragonUpdate("version-check", reportTaskQueue);
-}
-export async function runScoutDataDragonWeeklyRefresh(
-  reportTaskQueue?: string,
-): Promise<DataDragonUpdateResult | undefined> {
-  return _runScoutDataDragonUpdate("weekly-refresh", reportTaskQueue);
-}
-export async function runScoutLanePriorsWeeklyRefresh(
-  input: LanePriorWorkflowInput,
-  reportTaskQueue?: string,
-): Promise<LanePriorRefreshResult> {
-  return _runScoutLanePriorsWeeklyRefresh(input, reportTaskQueue);
-}
-export async function runScoutChampionMetaRefresh(
-  input: ChampionMetaWorkflowInput,
-): Promise<ChampionMetaRefreshResult> {
-  return _runScoutChampionMetaRefresh(input);
-}
-export const { runScoutTipRefresh, runScoutTipPatch } = { ...scoutTipRefresh };
-export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
-  return _runLlmCatalogRefresh();
-}
-export async function runHomelabCrdImportsRefresh(): Promise<HomelabCrdImportsRefreshResult> {
-  return _runHomelabCrdImportsRefresh();
-}
-export async function runPokeemeraldDataRefresh(): Promise<PokeemeraldDataRefreshResult> {
-  return _runPokeemeraldDataRefresh();
-}
-export async function runScoutShowcaseRefresh(): Promise<ScoutShowcaseRefreshResult> {
-  return _runScoutShowcaseRefresh();
-}
-export async function runScoutQueueWindowsWatch(): Promise<ScoutQueueWindowsResult> {
-  return _runScoutQueueWindowsWatch();
-}
-export async function runScoutSeasonRefreshWorkflow(
-  input: ScoutSeasonRefreshInput = {},
-): Promise<ScoutSeasonRefreshResult> {
-  return _runScoutSeasonRefreshWorkflow(input);
-}
 
-export async function runHomelabAuditWorkflow(
-  input: RunHomelabAuditWorkflowInput = {},
-  reportTaskQueue?: string,
-): Promise<void> {
-  return _runHomelabAuditWorkflow(input, reportTaskQueue);
-}
-
-export async function monitorReportFreshness(): Promise<void> {
-  return _monitorReportFreshness();
-}
-
-export async function deliverReportWorkflow(
-  report: ReportEnvelopeV1,
-): Promise<ReportDeliveryResult> {
-  return _deliverReportWorkflow(report);
-}
-
-export async function agentTaskWorkflow(input: AgentTaskInput): Promise<void> {
-  return _agentTaskWorkflow(input);
-}
-
-export async function cancelCiPipelinesWorkflow(
-  input: CancelCiPipelinesInput,
-): Promise<void> {
-  return _cancelCiPipelinesWorkflow(input);
-}
-
-export async function checkPrMergeConflictsWorkflow(
-  input: CheckPrMergeConflictsInput,
-): Promise<void> {
-  return _checkPrMergeConflictsWorkflow(input);
-}
-
-export const pollWorkflowFailuresWorkflow = failed.pollWorkflowFailuresWorkflow;
-
-export const {
-  runDiscordArchiveInventory,
-  runDiscordArchiveBackfill,
-  runDiscordArchiveChannelBackfill,
-  runDiscordArchiveChannelOverlap,
-  runDiscordArchiveDaily,
-} = { ...discordArchive };
-export const runDiscordArchivePublishStats =
-  discordArchivePublishStats.runDiscordArchivePublishStats;
-
-export const runGlitterContextRefresh = glitterRefresh.runGlitterContextRefresh;
-export const runGlitterContextAudit = glitterAudit.runGlitterContextAudit;
-
-export const {
-  runLlmBilledCostReconciliation,
-  runAnthropicBatchReconciliation,
-  runLlmBudgetTotalsCheck,
-  runLlmPriceBackfill,
-  runExternalAccountMonitoring,
-  runMonarchExportWorkflow,
-  financeDailyPipelineWorkflow,
-  mailboxSafetySweepWorkflow,
-} = { ...billingAndFinanceWorkflows };
-export const { runOpsSnapshot, runOpsDigest } = { ...opsSnapshot };
-export const runAgentDeliverySync = agentDeliverySync.runAgentDeliverySync;
-export const runAgentsDispatchTickWorkflow =
-  agentsDispatch.runAgentsDispatchTickWorkflow;
-export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
-export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
-export const runCiBudgetAuditWorkflow = ciBudgetAudit.runCiBudgetAuditWorkflow;
-export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
-export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
-export { runWeeklyRenovateSweepReminder } from "./ops/renovate-automation.ts";
-export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
-export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
-export const agentChatWorkflow = agentChat.agentChatWorkflow;
-export const agentChatTurnReceiptWorkflow =
-  agentChat.agentChatTurnReceiptWorkflow;
-export const agentChatCatalogWorkflow = agentChat.agentChatCatalogWorkflow;
-export const scheduledAgentChatTurnWorkflow =
-  agentChat.scheduledAgentChatTurnWorkflow;
-export const discordAgentChatWorkflow = agentChat.discordAgentChatWorkflow;
-export const httpAgentChatWorkflow = agentChat.httpAgentChatWorkflow;
-import * as codeReviewCoordinator from "./ci/code-review-coordinator.ts";
-import * as prCodeReview from "./ci/pr-code-review.ts";
-import * as delivery from "./delivery.ts";
-export const {
-  codeReviewCoordinatorWorkflow,
-  prCodeReviewWorkflow,
+// Delivery workflows
+export {
   deliveryDeploymentWorkflow,
   deliveryDispatchWorkflow,
-  deliveryHousekeepingWorkflow,
-  deliveryWorkerRecoveryWorkflow,
   deliveryForumBaselineWorkflow,
-  deliveryPlatformRecoveryWorkflow,
   deliveryHandoffWorkflow,
-} = { ...codeReviewCoordinator, ...prCodeReview, ...delivery };
-import { infraWorkflows } from "./infra/exports.ts";
-import * as streambot from "./streambot/streambot.ts";
-import * as mediaWorkflows from "./media/exports.ts";
-export const {
-  runAnalyticsPinterestSyncWorkflow,
+  deliveryHousekeepingWorkflow,
+  deliveryPlatformRecoveryWorkflow,
+  deliveryWorkerRecoveryWorkflow,
+} from "./delivery.ts";
+
+// Infra & Streambot workflows
+export {
   runAnalyticsMaintenanceWorkflow,
+  runAnalyticsPinterestSyncWorkflow,
   runStormDiscordInvitesSyncWorkflow,
-  runAntispamReconcileWorkflow,
-  runAntispamDailyMaintenanceWorkflow,
+} from "./infra/analytics.ts";
+export {
   antispamShadowBackfillWorkflow,
+  runAntispamDailyMaintenanceWorkflow,
+  runAntispamReconcileWorkflow,
+} from "./infra/antispam.ts";
+export { runDdnsSyncWorkflow } from "./infra/ddns-workflow.ts";
+export { runEtcdSnapshotWorkflow } from "./infra/etcd-snapshot.ts";
+export {
   reconcileStreambotPlaybackWorkflow,
   refreshStreambotSportsListingsWorkflow,
-  runDdnsSyncWorkflow,
-  runEtcdSnapshotWorkflow,
-  reconcileMediaPlaybackWorkflow,
-  refreshMediaQualityGuidesWorkflow,
-  compareMediaPlexPresentationWorkflow,
-  syncMediaPlexPresentationWorkflow,
-  maintainMediaSubtitlesV1Workflow,
-  maintainMediaSubtitleJobV1Workflow,
-  matchProviderFeedSourceWorkflow,
-  matchSeriesPackFeedSourceWorkflow,
-  reconcileMediaWorkflow,
+} from "./streambot/streambot.ts";
+
+// Media workflows
+export {
   acquireMediaReleaseWorkflow,
   acquireMediaSubtitlesWorkflow,
-  installMediaSubtitleWorkflow,
+  checkMediaLinksWorkflow,
   cleanupMediaUpgradeWorkflow,
-  maintainMediaTorrentWorkflow,
-  retainMediaWorkflow,
-  restoreMediaWorkflow,
+  collectMediaLibraryDiskFilesWorkflow,
+  compareMediaPlexPresentationWorkflow,
   deliverMediaNotificationWorkflow,
   dispatchMediaOutboxWorkflow,
-  sweepMediaWorkflow,
-  expandMediaRequestWorkflow,
-  refreshMediaCatalogWorkflow,
   expandCatalogRequestsWorkflow,
-  observeMediaCapacityWorkflow,
-  collectMediaLibraryDiskFilesWorkflow,
-  scanMediaLibraryWorkflow,
+  expandMediaRequestWorkflow,
   handOverLegacyTitlesWorkflow,
-  checkMediaLinksWorkflow,
+  installMediaSubtitleWorkflow,
+  maintainMediaSubtitleJobV1Workflow,
+  maintainMediaSubtitlesV1Workflow,
+  maintainMediaTorrentWorkflow,
+  matchProviderFeedSourceWorkflow,
+  matchSeriesPackFeedSourceWorkflow,
+  observeMediaCapacityWorkflow,
   observePlexEventHintWorkflow,
-} = { ...infraWorkflows, ...streambot, ...mediaWorkflows };
+  reconcileMediaPlaybackWorkflow,
+  reconcileMediaWorkflow,
+  refreshMediaCatalogWorkflow,
+  refreshMediaQualityGuidesWorkflow,
+  restoreMediaWorkflow,
+  retainMediaWorkflow,
+  scanMediaLibraryWorkflow,
+  sweepMediaWorkflow,
+  syncMediaPlexPresentationWorkflow,
+} from "./media/exports.ts";

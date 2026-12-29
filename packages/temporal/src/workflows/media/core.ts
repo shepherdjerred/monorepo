@@ -22,16 +22,11 @@ import {
   reason,
   writes,
 } from "./acquisition/activities.ts";
-import * as cleanup from "./cleanup.ts";
-import * as notifications from "./notifications.ts";
-import * as retention from "./retention.ts";
-import * as torrentCleanup from "./torrent-cleanup.ts";
 import { stageAcquisition } from "./acquisition/staging.ts";
 import { publishAcquisitionFiles } from "./series-pack/publication-flow.ts";
 import { rollbackPublishedSeriesPack } from "./series-pack/bounded-publication.ts";
 import { waitForEpisodeProviders } from "./provider-search.ts";
 import { findWithSubtitleLease } from "./subtitle-provider.ts";
-import * as catalog from "./catalog-refresh.ts";
 import { verifyCanonicalAndRetireAlias } from "./acquisition/overlap.ts";
 import {
   prepareAndInstallSubtitle,
@@ -316,7 +311,6 @@ async function acquireSubtitles(
   return continueAsNew<typeof acquireMediaSubtitlesWorkflow>(input);
 }
 
-export const cleanupMediaUpgradeWorkflow = cleanup.cleanupMediaUpgradeWorkflow;
 function subtitleInstallResult(result: {
   status: "installed" | "obsolete" | "blocked";
   reason?: string;
@@ -333,9 +327,6 @@ export async function installMediaSubtitleWorkflow(input: {
   const result = await files.installMediaSubtitles(input);
   return finish(input.operationId, subtitleInstallResult(result));
 }
-export const maintainMediaTorrentWorkflow =
-  torrentCleanup.maintainMediaTorrentWorkflow;
-export const retainMediaWorkflow = retention.retainMediaWorkflow;
 export async function restoreMediaWorkflow(
   input: MediaOperation,
 ): Promise<MediaWorkflowResult> {
@@ -362,8 +353,6 @@ export async function restoreMediaWorkflow(
   });
 }
 
-export const deliverMediaNotificationWorkflow =
-  notifications.deliverMediaNotificationWorkflow;
 export async function dispatchMediaOutboxWorkflow(): Promise<{
   dispatched: number;
   deferred: number;
@@ -432,7 +421,3 @@ export async function expandMediaRequestWorkflow(
   }
   return continueAsNew<typeof expandMediaRequestWorkflow>({ ...input, cursor });
 }
-
-export const refreshMediaCatalogWorkflow = catalog.refreshMediaCatalogWorkflow;
-export const expandCatalogRequestsWorkflow =
-  catalog.expandCatalogRequestsWorkflow;
