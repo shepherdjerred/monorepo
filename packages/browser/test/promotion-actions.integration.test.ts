@@ -318,8 +318,11 @@ describe("checked actions: keyboard, entry, and pointer", () => {
     const track = async (humanize: boolean) => {
       let moves: [number, number][] = [];
       await onPage(harness(), "/controls", async (tab) => {
+        // Chromium coalesces rapid mousemove events per animation frame under
+        // CI load, so read getCoalescedEvents() on pointermove to see every
+        // dispatched trajectory step.
         await tab.evaluate(
-          "(window.track = [], addEventListener('mousemove', (e) => window.track.push([e.clientX, e.clientY])), true)",
+          "(window.track = [], addEventListener('pointermove', (e) => { const list = e.getCoalescedEvents?.() ?? []; for (const p of list.length ? list : [e]) window.track.push([p.clientX, p.clientY]); }), true)",
         );
         await tab.act({ kind: "hover", selector: "#plain", humanize });
         moves = TrackSchema.parse(await tab.evaluate("window.track"));
