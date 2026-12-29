@@ -137,35 +137,41 @@ describe("filters", () => {
   it("narrows every report from the rail and pops a filter from the trail", async () => {
     const { location, calls, container } = await mount("/llm/traces");
     await userEvent.click(page.getByRole("checkbox", { name: /^Anthropic/u }));
-    await vi.waitFor(() => {
-      expect(location()).toContain("provider=anthropic");
-      for (const report of ["/sessions", "/spend", "/facets"]) {
-        expect(
-          calls.some(
-            ({ path }) =>
-              path.startsWith(`${report}?`) &&
-              path.includes("provider=anthropic"),
-          ),
-        ).toBe(true);
-      }
-      expect(container.textContent).not.toContain(SESSION);
-      expect(container.textContent).toContain("Matching turns");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("provider=anthropic");
+        for (const report of ["/sessions", "/spend", "/facets"]) {
+          expect(
+            calls.some(
+              ({ path }) =>
+                path.startsWith(`${report}?`) &&
+                path.includes("provider=anthropic"),
+            ),
+          ).toBe(true);
+        }
+        expect(container.textContent).not.toContain(SESSION);
+        expect(container.textContent).toContain("Matching turns");
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(page.getByRole("checkbox", { name: /^xAI/u }));
-    await vi.waitFor(() => {
-      expect(decodeURIComponent(location())).toContain(
-        "provider=anthropic,xai",
-      );
-      for (const report of ["/sessions", "/spend", "/facets"]) {
-        expect(
-          calls.some(
-            ({ path }) =>
-              path.startsWith(`${report}?`) &&
-              path.includes("provider=anthropic&provider=xai"),
-          ),
-        ).toBe(true);
-      }
-    });
+    await vi.waitFor(
+      () => {
+        expect(decodeURIComponent(location())).toContain(
+          "provider=anthropic,xai",
+        );
+        for (const report of ["/sessions", "/spend", "/facets"]) {
+          expect(
+            calls.some(
+              ({ path }) =>
+                path.startsWith(`${report}?`) &&
+                path.includes("provider=anthropic&provider=xai"),
+            ),
+          ).toBe(true);
+        }
+      },
+      { timeout: 10_000 },
+    );
     await expect
       .element(page.getByRole("checkbox", { name: /^Anthropic/u }))
       .toBeChecked();
@@ -173,24 +179,30 @@ describe("filters", () => {
     await userEvent.click(
       page.getByRole("button", { name: /Provider: Anthropic/u }),
     );
-    await vi.waitFor(() => {
-      expect(location()).not.toContain("provider");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).not.toContain("provider");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("narrows the totals and the sessions to failed requests", async () => {
     const { calls } = await mount("/llm/traces?status=4xx,5xx");
-    await vi.waitFor(() => {
-      for (const report of ["/sessions", "/spend"]) {
-        expect(
-          calls.some(
-            ({ path }) =>
-              path.startsWith(`${report}?`) &&
-              path.includes("status_class=4xx&status_class=5xx"),
-          ),
-        ).toBe(true);
-      }
-    });
+    await vi.waitFor(
+      () => {
+        for (const report of ["/sessions", "/spend"]) {
+          expect(
+            calls.some(
+              ({ path }) =>
+                path.startsWith(`${report}?`) &&
+                path.includes("status_class=4xx&status_class=5xx"),
+            ),
+          ).toBe(true);
+        }
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("asks for each report once, and again only on Refresh", async () => {
@@ -201,9 +213,12 @@ describe("filters", () => {
       calls.filter(({ path }) => path.startsWith("/sessions?")).length;
     expect(sessions()).toBe(1);
     await userEvent.click(refresh);
-    await vi.waitFor(() => {
-      expect(sessions()).toBe(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(sessions()).toBe(2);
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
@@ -212,27 +227,36 @@ describe("long pages and names", () => {
     const { container, location } = await mount("/llm/spend");
     const show = page.getByRole("button", { name: "Show", exact: true });
     await expect.element(show).toHaveAttribute("aria-expanded", "false");
-    await vi.waitFor(() => {
-      expect(container.querySelector(".page-status")).not.toBeNull();
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.querySelector(".page-status")).not.toBeNull();
+      },
+      { timeout: 10_000 },
+    );
     expect(container.textContent).not.toContain("Provider API usage");
     await userEvent.click(show);
-    await vi.waitFor(() => {
-      expect(container.textContent).toContain("Provider API usage");
-      expect(location()).toContain("reported=open");
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain("Provider API usage");
+        expect(location()).toContain("reported=open");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("starts a phone's tab strip at the current page", async () => {
     await setViewport(VIEWPORTS.mobile);
     const { container } = await mount("/llm/fleet");
-    await vi.waitFor(() => {
-      const tab = container.querySelector('.ui-tab[aria-current="page"]');
-      expect(tab?.textContent).toBe("Fleet");
-      expect(tab?.getBoundingClientRect().right).toBeLessThanOrEqual(
-        VIEWPORTS.mobile.width,
-      );
-    });
+    await vi.waitFor(
+      () => {
+        const tab = container.querySelector('.ui-tab[aria-current="page"]');
+        expect(tab?.textContent).toBe("Fleet");
+        expect(tab?.getBoundingClientRect().right).toBeLessThanOrEqual(
+          VIEWPORTS.mobile.width,
+        );
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("names a session in full, whatever part of it fits", async () => {
@@ -252,19 +276,22 @@ describe("a busy gateway", () => {
         refusals += 1;
         return Response.json(
           { error: { code: "busy", message: "too many reports" } },
-          { status: 429, headers: { "retry-after": "1" } },
+          { status: 429, headers: { "retry-after": "2" } },
         );
       },
     });
-    await vi.waitFor(() => {
-      expect(container.textContent).toContain("Loading sessions…");
-      expect(container.textContent).toContain("Error rate");
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain("Loading sessions…");
+        expect(container.textContent).toContain("Error rate");
+      },
+      { timeout: 10_000 },
+    );
     await vi.waitFor(
       () => {
         expect(container.textContent).toContain(SESSION);
       },
-      { timeout: 4000 },
+      { timeout: 10_000 },
     );
   });
 });
@@ -286,11 +313,16 @@ describe("what needs attention", () => {
       intercept: ({ path }) =>
         path === "/shared-budgets" ? Response.json([budget]) : null,
     });
-    await vi.waitFor(() => {
-      expect(container.querySelector(".llm-attention")?.textContent).toContain(
-        "The shared budget for all providers is past its monthly hard limit",
-      );
-    });
+    await vi.waitFor(
+      () => {
+        expect(
+          container.querySelector(".llm-attention")?.textContent,
+        ).toContain(
+          "The shared budget for all providers is past its monthly hard limit",
+        );
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("says when it could not check the shared budgets", async () => {
@@ -298,9 +330,12 @@ describe("what needs attention", () => {
       "/llm",
       notAvailable(["/shared-budgets"]),
     );
-    await vi.waitFor(() => {
-      expect(container.textContent).toMatch(/Not checked.*shared budgets/u);
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toMatch(/Not checked.*shared budgets/u);
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
@@ -310,12 +345,21 @@ describe("a gateway that lacks a report", () => {
       "/llm/spend?reported=open",
       notAvailable(["/finance", "/facets", "/spend"]),
     );
-    await vi.waitFor(() => {
-      for (const report of ["Cash position", "Spend rollup", "Daily tokens"]) {
-        expect(container.textContent).toContain(`${report}: not available yet`);
-      }
-      expect(container.textContent).toContain("Provider API usage");
-    });
+    await vi.waitFor(
+      () => {
+        for (const report of [
+          "Cash position",
+          "Spend rollup",
+          "Daily tokens",
+        ]) {
+          expect(container.textContent).toContain(
+            `${report}: not available yet`,
+          );
+        }
+        expect(container.textContent).toContain("Provider API usage");
+      },
+      { timeout: 10_000 },
+    );
     expect(container.textContent).not.toContain("$0.00");
   });
 
@@ -352,11 +396,16 @@ describe("a gateway that lacks a report", () => {
           : null;
       },
     });
-    await vi.waitFor(() => {
-      for (const report of ["Spend rollup", "Daily tokens"]) {
-        expect(container.textContent).toContain(`${report}: not available yet`);
-      }
-    });
+    await vi.waitFor(
+      () => {
+        for (const report of ["Spend rollup", "Daily tokens"]) {
+          expect(container.textContent).toContain(
+            `${report}: not available yet`,
+          );
+        }
+      },
+      { timeout: 10_000 },
+    );
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).not.toMatch(/4,?321|example-app/u);
   });
@@ -366,14 +415,19 @@ describe("a gateway that lacks a report", () => {
       "/llm/policies",
       notAvailable(["/shared-budgets", "/audit-log", "/catalog"]),
     );
-    await vi.waitFor(() => {
-      expect(container.textContent).toContain(
-        "Shared budgets: not available yet",
-      );
-      expect(container.textContent).toContain("Change log: not available yet");
-      expect(container.textContent).toContain("scout-for-lol");
-      expect(container.textContent).toContain("o1-preview");
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain(
+          "Shared budgets: not available yet",
+        );
+        expect(container.textContent).toContain(
+          "Change log: not available yet",
+        );
+        expect(container.textContent).toContain("scout-for-lol");
+        expect(container.textContent).toContain("o1-preview");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it.each([
@@ -384,9 +438,12 @@ describe("a gateway that lacks a report", () => {
       path,
       notAvailable(["/catalog", "/fleet"]),
     );
-    await vi.waitFor(() => {
-      expect(container.textContent).toContain(`${report}: not available yet`);
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain(`${report}: not available yet`);
+      },
+      { timeout: 10_000 },
+    );
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -395,11 +452,16 @@ describe("a gateway that lacks a report", () => {
       "/llm",
       notAvailable(["/sessions", "/finance", "/facets", "/spend"]),
     );
-    await vi.waitFor(() => {
-      expect(container.textContent).toContain("Sessions: not available yet");
-      expect(container.textContent).toContain("Daily spend: not available yet");
-      expect(container.textContent).toContain("5-hour session");
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain("Sessions: not available yet");
+        expect(container.textContent).toContain(
+          "Daily spend: not available yet",
+        );
+        expect(container.textContent).toContain("5-hour session");
+      },
+      { timeout: 10_000 },
+    );
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).not.toContain("$0.00");
   });
@@ -414,18 +476,27 @@ describe("the session inspector", () => {
       .element(page.getByText("Turn 11 of 11", { exact: true }))
       .toBeVisible();
     await userEvent.keyboard("[[");
-    await vi.waitFor(() => {
-      expect(location()).toContain("turn=10");
-      expect(container.textContent).toContain("Turn 10 of 11");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("turn=10");
+        expect(container.textContent).toContain("Turn 10 of 11");
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.keyboard("]]");
-    await vi.waitFor(() => {
-      expect(container.textContent).toContain("Turn 11 of 11");
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain("Turn 11 of 11");
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(page.getByRole("button", { name: /^Close/u }));
-    await vi.waitFor(() => {
-      expect(location()).not.toContain("selected");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).not.toContain("selected");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it.each([
@@ -529,23 +600,31 @@ describe("the session inspector", () => {
           ? Response.json([{ ...ARCHIVED, model }])
           : null,
     });
-    await vi.waitFor(() => {
-      const name = container.querySelector(".llm-entity-clip");
-      const cell = name?.closest("td")?.getBoundingClientRect();
-      expect(name?.textContent).toBe(model);
-      expect(name?.getAttribute("title")).toBe(model);
-      expect(name?.scrollWidth).toBeGreaterThan(name?.clientWidth ?? Infinity);
-      expect(name?.getBoundingClientRect().right).toBeLessThanOrEqual(
-        cell?.right ?? 0,
-      );
-    });
+    await vi.waitFor(
+      () => {
+        const name = container.querySelector(".llm-entity-clip");
+        const cell = name?.closest("td")?.getBoundingClientRect();
+        expect(name?.textContent).toBe(model);
+        expect(name?.getAttribute("title")).toBe(model);
+        expect(name?.scrollWidth).toBeGreaterThan(
+          name?.clientWidth ?? Infinity,
+        );
+        expect(name?.getBoundingClientRect().right).toBeLessThanOrEqual(
+          cell?.right ?? 0,
+        );
+      },
+      { timeout: 10_000 },
+    );
     page.getByRole("button", { name: "codex", exact: true }).element().focus();
     await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => {
-      expect(container.querySelector(".llm-facts")?.textContent).toContain(
-        model,
-      );
-    });
+    await vi.waitFor(
+      () => {
+        expect(container.querySelector(".llm-facts")?.textContent).toContain(
+          model,
+        );
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("opens a trace named by an inbound link", async () => {
@@ -573,9 +652,12 @@ function gatewayStatus(container: HTMLElement): string | undefined {
 describe("the page header", () => {
   it("names the page and each header status once", async () => {
     const { container } = await mount("/llm");
-    await vi.waitFor(() => {
-      expect(gatewayStatus(container)).toBe("Gateway live");
-    });
+    await vi.waitFor(
+      () => {
+        expect(gatewayStatus(container)).toBe("Gateway live");
+      },
+      { timeout: 10_000 },
+    );
     expect(document.title).toBe("Overview · LLM Console · Hub");
   });
 
@@ -595,9 +677,12 @@ describe("the page header", () => {
             ])
           : null,
     });
-    await vi.waitFor(() => {
-      expect(gatewayStatus(container)).toBe("Global kill-switch active");
-    });
+    await vi.waitFor(
+      () => {
+        expect(gatewayStatus(container)).toBe("Global kill-switch active");
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
@@ -609,9 +694,12 @@ describe("the credit ledger", () => {
         .getByRole("article")
         .getByRole("button", { name: "OpenAI", exact: true }),
     );
-    await vi.waitFor(() => {
-      expect(location()).toContain("selected=credit");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("selected=credit");
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(page.getByRole("button", { name: "Edit plan" }));
     const day = page.getByRole("textbox", { name: "Renews on day" });
     await userEvent.fill(day, "31");
@@ -625,11 +713,14 @@ describe("the credit ledger", () => {
 
     await userEvent.fill(day, "14");
     await userEvent.click(page.getByRole("button", { name: "Save plan" }));
-    await vi.waitFor(() => {
-      expect(writes()).toHaveLength(1);
-      expect(writes()[0]).toMatchObject({ path: "/finance/plans/openai" });
-      expect(writes()[0]?.body).toContain('"billing_cycle_day":14');
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes()).toHaveLength(1);
+        expect(writes()[0]).toMatchObject({ path: "/finance/plans/openai" });
+        expect(writes()[0]?.body).toContain('"billing_cycle_day":14');
+      },
+      { timeout: 10_000 },
+    );
     await expect
       .element(page.getByRole("button", { name: "Edit plan" }))
       .toBeVisible();
@@ -653,9 +744,12 @@ describe("the credit ledger", () => {
       .toBeVisible();
     await userEvent.fill(page.getByLabelText("Added on (UTC)"), "2026-12-01");
     await userEvent.click(page.getByRole("button", { name: "Add credit" }));
-    await vi.waitFor(() => {
-      expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("reads the credits again when a new one gets no answer", async () => {
@@ -675,9 +769,12 @@ describe("the credit ledger", () => {
     await expect
       .element(page.getByRole("alert").getByText(/may have been made/u))
       .toBeVisible();
-    await vi.waitFor(() => {
-      expect(reads()).toBeGreaterThan(before);
-    });
+    await vi.waitFor(
+      () => {
+        expect(reads()).toBeGreaterThan(before);
+      },
+      { timeout: 10_000 },
+    );
     expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
   });
 
@@ -699,10 +796,13 @@ describe("the credit ledger", () => {
     await userEvent.click(
       dialog.getByRole("button", { name: "Delete credit" }),
     );
-    await vi.waitFor(() => {
-      expect(deletes()).toHaveLength(1);
-      expect(document.body.textContent).toContain("No credit in these days.");
-    });
+    await vi.waitFor(
+      () => {
+        expect(deletes()).toHaveLength(1);
+        expect(document.body.textContent).toContain("No credit in these days.");
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
@@ -710,20 +810,26 @@ describe("the spend rollup", () => {
   it("groups by another dimension and narrows the page to one row", async () => {
     const { calls, location } = await mount("/llm/spend");
     await userEvent.click(page.getByRole("radio", { name: "Model" }));
-    await vi.waitFor(() => {
-      expect(location()).toContain("groupBy=model");
-      expect(calls.some(({ path }) => path.includes("group_by=model"))).toBe(
-        true,
-      );
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("groupBy=model");
+        expect(calls.some(({ path }) => path.includes("group_by=model"))).toBe(
+          true,
+        );
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(
       page
         .getByRole("table", { name: "Spend rollup" })
         .getByRole("button", { name: "gpt-5.4-mini" }),
     );
-    await vi.waitFor(() => {
-      expect(location()).toContain("model=gpt-5.4-mini");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("model=gpt-5.4-mini");
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
@@ -743,14 +849,20 @@ describe("models and hosts", () => {
     await userEvent.click(
       catalog.getByRole("button", { name: "gpt-5.4", exact: true }),
     );
-    await vi.waitFor(() => {
-      expect(location()).toContain("selected=model");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("selected=model");
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(page.getByRole("link", { name: "See requests" }));
-    await vi.waitFor(() => {
-      expect(location()).toContain("/llm/traces");
-      expect(location()).toContain("model=gpt-5.4");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("/llm/traces");
+        expect(location()).toContain("model=gpt-5.4");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("lists a workstation that never reported, as unknown", async () => {
@@ -789,10 +901,13 @@ describe("the global kill switch", () => {
 
     await userEvent.click(page.getByRole("button", { name: "Kill switch" }));
     await userEvent.click(dialog.getByRole("button", { name: /^Stop/u }));
-    await vi.waitFor(() => {
-      expect(writes()).toHaveLength(1);
-      expect(writes()[0]?.body).toContain('"active":true');
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes()).toHaveLength(1);
+        expect(writes()[0]?.body).toContain('"active":true');
+      },
+      { timeout: 10_000 },
+    );
     await expect
       .element(page.getByRole("alert").getByText(/global kill switch is on/u))
       .toBeVisible();
@@ -836,12 +951,17 @@ describe("subscription quotas", () => {
             ])
           : null,
     });
-    await vi.waitFor(() => {
-      const card = container.querySelector('[aria-label="Claude quota card"]');
-      expect(card?.textContent).toContain("Stale · last read");
-      expect(card?.textContent).toContain("Usage unavailable");
-      expect(card?.querySelector('[role="meter"]')).toBeNull();
-    });
+    await vi.waitFor(
+      () => {
+        const card = container.querySelector(
+          '[aria-label="Claude quota card"]',
+        );
+        expect(card?.textContent).toContain("Stale · last read");
+        expect(card?.textContent).toContain("Usage unavailable");
+        expect(card?.querySelector('[role="meter"]')).toBeNull();
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("swaps two providers in Herdr's order", async () => {

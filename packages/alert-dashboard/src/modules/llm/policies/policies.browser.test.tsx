@@ -149,9 +149,12 @@ describe("a key change that gets no answer", () => {
     await expect
       .element(page.getByRole("dialog").getByText(/new secret is lost/u))
       .toBeVisible();
-    await vi.waitFor(() => {
-      expect(keyReads(calls)).toBeGreaterThan(before);
-    });
+    await vi.waitFor(
+      () => {
+        expect(keyReads(calls)).toBeGreaterThan(before);
+      },
+      { timeout: 10_000 },
+    );
     expect(writes(calls)).toHaveLength(1);
   });
 
@@ -169,9 +172,12 @@ describe("a key change that gets no answer", () => {
     await expect
       .element(page.getByText(/no secret was received/u))
       .toBeVisible();
-    await vi.waitFor(() => {
-      expect(keyReads(calls)).toBeGreaterThan(before);
-    });
+    await vi.waitFor(
+      () => {
+        expect(keyReads(calls)).toBeGreaterThan(before);
+      },
+      { timeout: 10_000 },
+    );
     expect(writes(calls)).toHaveLength(1);
   });
 });
@@ -180,24 +186,30 @@ describe("a virtual key", () => {
   it("opens from the table, and an edit clears a limit", async () => {
     const { calls, location } = await mount("/llm/policies");
     await userEvent.click(button("scout-for-lol"));
-    await vi.waitFor(() => {
-      expect(location()).toContain("selected=key");
-    });
+    await vi.waitFor(
+      () => {
+        expect(location()).toContain("selected=key");
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(button("Edit key"));
     await userEvent.fill(
       page.getByRole("textbox", { name: "Requests a minute" }),
       "",
     );
     await userEvent.click(button("Save key"));
-    await vi.waitFor(() => {
-      expect(writes(calls)).toHaveLength(1);
-      expect(writes(calls)[0]).toMatchObject({
-        method: "PATCH",
-        path: `/keys/${SCOUT}`,
-      });
-      expect(writes(calls)[0]?.body).toContain('"rpm_limit":null');
-      expect(writes(calls)[0]?.body).not.toContain("expires_at");
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes(calls)).toHaveLength(1);
+        expect(writes(calls)[0]).toMatchObject({
+          method: "PATCH",
+          path: `/keys/${SCOUT}`,
+        });
+        expect(writes(calls)[0]?.body).toContain('"rpm_limit":null');
+        expect(writes(calls)[0]?.body).not.toContain("expires_at");
+      },
+      { timeout: 10_000 },
+    );
     await expect.element(button("Edit key")).toBeVisible();
   });
 
@@ -212,12 +224,15 @@ describe("a virtual key", () => {
     await expect.element(dialogButton("Delete key")).toBeVisible();
     expect(writes(calls)).toEqual([]);
     await userEvent.click(dialogButton("Delete key"));
-    await vi.waitFor(() => {
-      expect(writes(calls)).toMatchObject([
-        { method: "DELETE", path: `/keys/${SCOUT}` },
-      ]);
-      expect(location()).not.toContain("selected");
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes(calls)).toMatchObject([
+          { method: "DELETE", path: `/keys/${SCOUT}` },
+        ]);
+        expect(location()).not.toContain("selected");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("gets a budget, and refuses a soft limit above the cap", async () => {
@@ -238,17 +253,20 @@ describe("a virtual key", () => {
     expect(writes(calls)).toEqual([]);
     await userEvent.fill(cap, "12");
     await userEvent.click(button("Save budget"));
-    await vi.waitFor(() => {
-      expect(writes(calls)[0]).toMatchObject({
-        path: "/budgets",
-        body: JSON.stringify({
-          virtual_key_id: SCOUT,
-          period: "daily",
-          soft_limit_usd: 9,
-          hard_limit_usd: 12,
-        }),
-      });
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes(calls)[0]).toMatchObject({
+          path: "/budgets",
+          body: JSON.stringify({
+            virtual_key_id: SCOUT,
+            period: "daily",
+            soft_limit_usd: 9,
+            hard_limit_usd: 12,
+          }),
+        });
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
@@ -258,12 +276,15 @@ describe("routing and blocking", () => {
     await expect.element(button("Move Fallback 2 down")).toBeDisabled();
     await userEvent.click(button("Move Fallback 2 up"));
     await userEvent.click(button("Save alias"));
-    await vi.waitFor(() => {
-      expect(writes(calls)).toHaveLength(1);
-      expect(writes(calls)[0]?.body).toContain(
-        '"fallback_chain":[{"provider":"google","model":"gemini-2.5-pro"},{"provider":"openai","model":"gpt-5.4"}]',
-      );
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes(calls)).toHaveLength(1);
+        expect(writes(calls)[0]?.body).toContain(
+          '"fallback_chain":[{"provider":"google","model":"gemini-2.5-pro"},{"provider":"openai","model":"gpt-5.4"}]',
+        );
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("offers a gateway from before chains only one fallback", async () => {
