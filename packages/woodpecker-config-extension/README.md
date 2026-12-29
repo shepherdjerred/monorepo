@@ -69,6 +69,12 @@ push, with both ancestry links verified locally. Without that proof it uses
 the normal release comparison. Changes to the browser image, selector, or
 shared inputs since the browser base still select all suites.
 
+If publication fails after the browser checks pass, both Woodpecker's list
+and detail must report failure and the Verify workflow and command must also
+have succeeded. The next push can then use that commit for browser selection
+only. The release stays blocked, and artifacts still require a successful
+producer pipeline. Canceled pushes remain ineligible for a fresh lookup.
+
 Woodpecker can request configuration twice for one push. In between, cleanup
 can cancel an older push that finished its browser checks and is waiting to
 publish images. For 20 seconds from the first lookup, the same extension

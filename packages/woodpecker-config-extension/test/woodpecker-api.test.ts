@@ -202,6 +202,14 @@ const options = {
   token: "t",
 };
 
+function successfulWorkflow(name: string) {
+  return {
+    name,
+    state: "success",
+    children: [{ name, type: "commands", state: "success" }],
+  };
+}
+
 describe("browser verification on a prior push", () => {
   const push = {
     number: 18,
@@ -211,28 +219,88 @@ describe("browser verification on a prior push", () => {
     commit: "a".repeat(40),
     status: "running",
   };
-  const workflows = BROWSER_WORKFLOWS.map((name) => ({
-    name,
-    state: "success",
-    children: [{ name, type: "commands", state: "success" }],
-  }));
-  function proof(detail: Record<string, unknown>, before = 19) {
+  const workflows = BROWSER_WORKFLOWS.map((name) => successfulWorkflow(name));
+  function proof(
+    detail: Record<string, unknown>,
+    before = 19,
+    listed: Record<string, unknown> = {},
+  ) {
     return lastCommitWithSuccessfulWorkflows(7, "main", BROWSER_WORKFLOWS, {
       ...options,
       verifiedPushBefore: before,
       fetchImpl: async (input) => {
         const url = new URL(input instanceof Request ? input.url : input);
-        if (url.pathname.endsWith("/18"))
+        if (url.pathname === "/api/repos/7/pipelines/18")
           return jsonResponse({ ...push, workflows, ...detail });
+        expect(url.pathname).toBe("/api/repos/7/pipelines");
         expect(url.searchParams.get("event")).toBe("push");
-        return jsonResponse([push]);
+        return jsonResponse([{ ...push, ...listed }]);
       },
     });
   }
   test("can use a browser-green push while publication is still running", async () => {
     await expect(proof({})).resolves.toBe(push.commit);
+    const green = { status: "success" };
+    await expect(proof(green, 19, green)).resolves.toBe(push.commit);
     await expect(proof({}, 18)).resolves.toBeUndefined();
   });
+
+  const failed = { status: "failure" };
+  const passed = [...workflows, successfulWorkflow("verify")];
+  function failedProof(
+    detail: Record<string, unknown> = {},
+    listed: Record<string, unknown> = {},
+  ) {
+    return proof({ ...failed, workflows: passed, ...detail }, 19, {
+      ...failed,
+      ...listed,
+    });
+  }
+  test("retains verified browser results after an unrelated image failure", async () => {
+    const images = { name: "images", state: "failure", children: [] };
+    await expect(failedProof({ workflows: [...passed, images] })).resolves.toBe(
+      push.commit,
+    );
+  });
+  test.each([
+    { status: "running" },
+    { status: "success" },
+    { status: "canceled" },
+    { status: "killed" },
+    { from_fork: true },
+    { event: "manual" },
+    { branch: "other" },
+    { ref: "refs/heads/other" },
+    { commit: "invalid" },
+    { commit: "b".repeat(40) },
+  ])("rejects inconsistent failed push identity %#", async (invalid) => {
+    await expect(failedProof(invalid)).resolves.toBeUndefined();
+    await expect(failedProof({}, invalid)).resolves.toBeUndefined();
+  });
+  test.each(["verify", ...BROWSER_WORKFLOWS])(
+    "requires one successful %s workflow and command on a failed push",
+    async (name) => {
+      const others = passed.filter((item) => item.name !== name);
+      const workflow = successfulWorkflow(name);
+      const command = { name, type: "commands", state: "success" };
+      for (const invalid of [
+        [],
+        [workflow, workflow],
+        [{ ...workflow, state: "failure" }],
+        [{ ...workflow, state: "skipped" }],
+        [{ ...workflow, children: [] }],
+        [{ ...workflow, children: [command, command] }],
+        [{ ...workflow, children: [{ ...command, name: "other" }] }],
+        [{ ...workflow, children: [{ ...command, type: "clone" }] }],
+        [{ ...workflow, children: [{ ...command, state: "failure" }] }],
+        [{ ...workflow, children: [{ ...command, state: "skipped" }] }],
+      ]) {
+        await expect(
+          failedProof({ workflows: [...others, ...invalid] }),
+        ).resolves.toBeUndefined();
+      }
+    },
+  );
   test("repeated configuration keeps the first proof after image-waiter cleanup", async () => {
     const consumer = { commit: "b".repeat(40), created: 123 };
     let clock = 0;
