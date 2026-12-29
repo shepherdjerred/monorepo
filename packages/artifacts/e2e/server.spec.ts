@@ -68,6 +68,25 @@ async function contentUrlOf(
   return version.contentUrl;
 }
 
+test("serves the released client on direct and fallback routes without masking missing assets", async ({
+  baseURL,
+}) => {
+  const root = appUrl(baseURL);
+  const release = Bun.env["VERSION"] ?? "dev";
+  for (const route of ["/", "/index.html", "/b/example"]) {
+    const response = await fetch(root + route);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain(
+      "default-src",
+    );
+    expect(response.headers.get("content-type")).toContain("text/html");
+    const html = await response.text();
+    expect(html).toContain(`name="console-release" content="${release}"`);
+    expect(html).not.toContain("__CONSOLE_RELEASE__");
+  }
+  expect(await statusOf(root + "/assets/does-not-exist.js")).toBe(404);
+});
+
 test("serves published HTML from an isolated content origin with the bridge injected", async ({
   baseURL,
 }) => {

@@ -52,6 +52,11 @@ every other check, but not the header-bar placement or the 212px sidebar.
 | Test engine                      | `test-engine/src/fixture-server.ts`, the sample runs      |
 | Analytics                        | `analytics/src/server/dev.ts --fixture --no-vite`         |
 
+The audit starts each fixture process with `VERSION=console-audit`.
+Readiness compares its HTML with the built index after substituting that
+release for the console marker. A raw placeholder, another version or a
+different client fails the check.
+
 Each server sits behind a small proxy (`src/proxy.ts`) that removes
 `X-Frame-Options` and any CSP `frame-ancestors`, adds the fixture operator
 identity Flags and Feeds require, and serves axe-core on the console's own
