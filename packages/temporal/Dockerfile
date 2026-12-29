@@ -91,6 +91,25 @@ RUN cd packages/llm-models && bun run build
 RUN cd packages/glitter-context && bun run build
 RUN bun build packages/homelab/scripts/argocd/argocd.ts --target=bun --outfile=packages/temporal/dist/delivery-argocd.js
 
+# ── workflow-bundles: prebuilt Temporal workflow webpack bundles ────────────
+FROM build AS workflow-bundles
+COPY --parents \
+  packages/temporal packages/media packages/temporal-observability packages/better-skill-capped-manifest \
+  packages/the-storm/package.json packages/the-storm/promotion/ \
+  packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
+  packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
+  packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
+  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
+  packages/delivery/src/shared packages/delivery/src/domain/error.ts \
+  packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts \
+  packages/config packages/bugsink-config packages/text packages/feature-flags packages/code-review \
+  packages/llm-observability packages/agent-identity packages/s3-signed-request \
+  packages/llm-policy packages/llm-runtime packages/ops-clients \
+  packages/scout-for-lol/packages/domain packages/scout-for-lol/packages/temporal \
+  packages/analytics/src/shared packages/incidents/src/shared packages/console-server/src \
+  packages/mail/src/sender packages/mail/src/shared ./
+RUN cd packages/temporal && bun run scripts/homelab/ensure-ha-schema.ts && bun run build:workflow-bundles
+
 # ── media-generate: the Prisma client and sealed verifier engine cache ───────
 FROM deps AS media-generate
 COPY --parents packages/media ./
@@ -501,64 +520,34 @@ RUN --mount=type=bind,source=packages/media/scripts/regex-oracle/self-check.ts,t
 COPY --parents --exclude=**/*.test.ts packages/homelab/scripts/argocd/*.ts ./
 # Scoped source closure (toolkit ships only as the compiled binary below).
 COPY --parents \
-  tsconfig.base.json \
-  packages/temporal \
-  packages/the-storm/package.json \
-  packages/the-storm/promotion/ \
-  packages/delivery/src/shared \
-  packages/delivery/src/domain/error.ts \
+  tsconfig.base.json packages/temporal packages/media scripts/lib \
+  packages/the-storm/package.json packages/the-storm/promotion/ \
+  packages/delivery/src/shared packages/delivery/src/domain/error.ts \
   packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts \
-  scripts/lib \
-  packages/homelab/scripts/helm/helm-release-core.ts \
-  packages/homelab/src/application-release-contract.ts \
+  packages/homelab/scripts/helm/helm-release-core.ts packages/homelab/src/application-release-contract.ts \
   packages/homelab/src/cdk8s/scripts/delivery/worker-pool-template.ts \
   packages/homelab/src/cdk8s/scripts/onepassword/audit-consumption.ts \
   packages/homelab/src/cdk8s/src/argocd-application-readiness.ts \
-  packages/homelab/src/cdk8s/src/scout-release-budgets.ts \
-  packages/homelab/src/cdk8s/src/temporal-release-budgets.ts \
-  packages/homelab/src/delivery-ownership.ts \
-  packages/homelab/src/delivery-target-policy.ts \
-  packages/homelab/src/static-site-delivery-ownership.ts \
-  packages/homelab/src/delivery-platform-grants.ts \
+  packages/homelab/src/cdk8s/src/scout-release-budgets.ts packages/homelab/src/cdk8s/src/temporal-release-budgets.ts \
+  packages/homelab/src/delivery-ownership.ts packages/homelab/src/delivery-target-policy.ts \
+  packages/homelab/src/static-site-delivery-ownership.ts packages/homelab/src/delivery-platform-grants.ts \
   packages/homelab/src/delivery-stage-admission.ts \
   packages/homelab/src/renovate-verification-policy.ts \
-  packages/homelab/scripts/tofu/tofu-stack-manifest.ts \
-  packages/homelab/src/minecraft-delivery-receipt.schema.json \
+  packages/homelab/scripts/tofu/tofu-stack-manifest.ts packages/homelab/src/minecraft-delivery-receipt.schema.json \
   packages/homelab/scripts/canonical-json.ts \
-  packages/media \
-  packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
-  packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
+  packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
   packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
-  packages/homelab/src/apple-apps.ts \
-  packages/homelab/src/apple-apps-schemas.ts \
-  packages/homelab/src/apple-apps.json \
-  packages/homelab/src/domain-registry.ts \
-  packages/homelab/src/domain-registry.json \
-  packages/homelab/src/node-addresses.ts \
+  packages/homelab/src/apple-apps.ts packages/homelab/src/apple-apps-schemas.ts packages/homelab/src/apple-apps.json \
+  packages/homelab/src/domain-registry.ts packages/homelab/src/domain-registry.json packages/homelab/src/node-addresses.ts \
   packages/temporal-observability packages/better-skill-capped-manifest \
-  packages/config \
-  packages/bugsink-config \
-  packages/text \
-  packages/feature-flags \
-  packages/code-review \
-  packages/glitter-context \
-  packages/home-assistant \
-  packages/llm-models \
-  packages/llm-observability \
-  packages/agent-identity \
-  packages/s3-signed-request \
-  packages/llm-policy packages/llm-runtime \
-  packages/scout-for-lol/packages/domain \
-  packages/scout-for-lol/packages/temporal \
-  packages/ops-model \
-  packages/ops-clients \
-  packages/analytics/src/shared \
-  packages/incidents/src/shared \
-  packages/console-server/src \
-  packages/mail/src/sender \
-  packages/mail/src/shared \
-  ./
+  packages/config packages/bugsink-config packages/text packages/feature-flags packages/code-review \
+  packages/glitter-context packages/home-assistant packages/llm-models packages/llm-observability \
+  packages/agent-identity packages/s3-signed-request packages/llm-policy packages/llm-runtime \
+  packages/scout-for-lol/packages/domain packages/scout-for-lol/packages/temporal \
+  packages/ops-model packages/ops-clients packages/analytics/src/shared packages/incidents/src/shared \
+  packages/console-server/src packages/mail/src/sender packages/mail/src/shared ./
+COPY --from=workflow-bundles /app/packages/temporal/dist/workflows-bundle.js /app/packages/temporal/dist/delivery-workflows-bundle.js packages/temporal/dist/
 
 # Verify the copied toolkit binary boots, then ensure the HA schema: the worker
 # imports `#generated/ha-schema.ts` (type-only, but keep the file present so
@@ -567,6 +556,8 @@ COPY --parents \
 # runs here because it writes into the source tree.
 RUN toolkit --version \
     && bun packages/temporal/scripts/homelab/ensure-ha-schema.ts \
+    && test -s packages/temporal/dist/workflows-bundle.js \
+    && test -s packages/temporal/dist/delivery-workflows-bundle.js \
     && git-lfs --version >/dev/null \
     && ffprobe -version >/dev/null \
     && ffmpeg -version >/dev/null \

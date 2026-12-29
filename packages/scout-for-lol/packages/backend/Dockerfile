@@ -63,6 +63,14 @@ RUN cd packages/llm-models && bun run build
 # brand-types + prettier + a test-template DB build, which are dev/test-only.
 RUN cd packages/scout-for-lol/packages/backend && bunx --no-install --trust prisma generate
 
+# ── workflow-bundles: prebuilt Scout Temporal workflow webpack bundle ───────
+FROM build AS workflow-bundles
+COPY --parents \
+  packages/scout-for-lol/packages/temporal \
+  packages/temporal-observability \
+  ./
+RUN cd packages/scout-for-lol/packages/backend && bun run build:workflow-bundles
+
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
@@ -178,6 +186,7 @@ RUN cd packages/scout-for-lol/packages/backend && CHECKPOINT_DISABLE=1 bunx --no
 # Built artifacts from the build stage.
 COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist
 COPY --from=build /app/packages/scout-for-lol/packages/backend/generated packages/scout-for-lol/packages/backend/generated
+COPY --from=workflow-bundles /app/packages/scout-for-lol/packages/backend/dist/workflows-bundle.js packages/scout-for-lol/packages/backend/dist/workflows-bundle.js
 # Pinned voice assets. Present in every image, loaded only when
 # VOICE_ASSISTANT_ENABLED is set — baking them unconditionally keeps the
 # published digest identical between a voice-enabled and voice-disabled
