@@ -6,6 +6,9 @@ import { spawnCapture } from "#lib/spawn-capture.ts";
 
 type EnvMap = Readonly<Record<string, string | undefined>>;
 
+export const safeOrigin =
+  /^(?:git@github\.com:|ssh:\/\/git@github\.com\/|https:\/\/github\.com\/)shepherdjerred\/monorepo(?:\.git)?$/u;
+
 export function gitExecutable(env: EnvMap): string {
   return lookupExecutable("git", env["PATH"], env["HOME"]) ?? "git";
 }

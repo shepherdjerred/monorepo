@@ -14,7 +14,8 @@ import {
 } from "#commands/merge.ts";
 import { sanitizeText } from "#lib/ci/redaction.ts";
 import { MergeClient } from "#lib/merge/client.ts";
-import { submitMembers } from "#lib/git-spice/merge-stack.ts";
+import { submissionReader } from "#lib/git-spice/merge-stack.ts";
+import { budgetProbe, BudgetDriftError } from "#lib/git-spice/budget-drift.ts";
 import { loadToolkitConfig } from "#lib/toolkit-config.ts";
 
 const HELP = `toolkit merge <COMMAND> [--json] [--hub-url URL]
@@ -224,7 +225,8 @@ function failureReceipt(
 ) {
   const { json, batch, requestId } = request;
   const message = failure(error, timedOut);
-  const resume = recoveryHint(request);
+  const resume =
+    error instanceof BudgetDriftError ? undefined : recoveryHint(request);
   if (json)
     console.log(
       JSON.stringify({
@@ -301,15 +303,16 @@ export async function handleMergeCommand(
       options.timeout === undefined
         ? undefined
         : AbortSignal.timeout(options.timeout);
+    const signal = deadline ?? new AbortController().signal;
     const result = await runMerge(options, {
       client: new MergeClient(base),
-      members: submitMembers,
+      members: submissionReader(budgetProbe(options, signal)),
       refresh: async (...params) => {
         const { refreshMembers } =
           await import("#lib/git-spice/merge-refresh.ts");
         return refreshMembers(...params);
       },
-      signal: deadline ?? new AbortController().signal,
+      signal,
       accepted: (item) => {
         batch = item.id;
         console.error(

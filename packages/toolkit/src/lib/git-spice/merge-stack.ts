@@ -145,25 +145,35 @@ export function validateSpiceStack(
   }
 }
 
+type LocalChecks = {
+  stack?: (native: MergeStack) => Promise<void>;
+  single?: ((pull: LandingPull) => Promise<void>) | undefined;
+};
+
+function singleOnMain(pull: LandingPull, pr: number): boolean {
+  return (
+    pull.number === pr &&
+    !pull.merged &&
+    pull.state === "open" &&
+    pull.base.ref === "main" &&
+    pull.stack == null
+  );
+}
+
 export async function resolveMembers(
   pr: number,
   stack: boolean,
   read: GitHubRead,
-  local?: (native: MergeStack) => Promise<void>,
+  checks: LocalChecks = {},
 ): Promise<MergeMember[]> {
   if (!stack) {
     const pull = LandingPullSchema.parse(await read(pullPath(pr)));
-    if (
-      pull.number !== pr ||
-      pull.merged ||
-      pull.state !== "open" ||
-      pull.base.ref !== "main" ||
-      pull.stack != null
-    ) {
+    if (!singleOnMain(pull, pr)) {
       throw new Error(
         "Submit a single open PR against main or use --stack --atomic at the registered top",
       );
     }
+    await checks.single?.(pull);
     return [{ pr, headSha: pull.head.sha }];
   }
   const native = await readMergeStack(pr, read);
@@ -177,7 +187,7 @@ export async function resolveMembers(
       "Expected the top of a registered stack of 2–15 open PRs targeting main",
     );
   }
-  await local?.(native);
+  await checks.stack?.(native);
   return native.members.map(({ pr: number, headSha }) => ({
     pr: number,
     headSha,
@@ -205,25 +215,29 @@ export async function membershipReader(
   };
 }
 
-export async function submitMembers(
+export type SubmitMembers = (
   target: string | undefined,
   stack: boolean,
   signal: AbortSignal,
-  retry = false,
-): Promise<MergeMember[]> {
-  const pr = await resolvePrNumber(target);
-  return resolveMembers(
-    pr,
-    stack,
-    await membershipReader(signal),
-    retry
-      ? undefined
-      : async (native) => {
-          const cwd = process.cwd();
-          const config = await readSpiceRepoConfig(cwd);
-          if (config?.trunk !== "main")
-            throw new Error("Expected a git-spice worktree tracking main");
-          validateSpiceStack(native, await readSpiceBranches(cwd));
-        },
-  );
+  retry?: boolean,
+) => Promise<MergeMember[]>;
+
+async function inspectStack(native: MergeStack) {
+  const cwd = process.cwd();
+  const config = await readSpiceRepoConfig(cwd);
+  if (config?.trunk !== "main")
+    throw new Error("Expected a git-spice worktree tracking main");
+  validateSpiceStack(native, await readSpiceBranches(cwd));
+}
+
+export function submissionReader(single: LocalChecks["single"]): SubmitMembers {
+  return async (target, stack, signal, retry = false) => {
+    const pr = await resolvePrNumber(target);
+    return resolveMembers(
+      pr,
+      stack,
+      await membershipReader(signal),
+      retry ? {} : { stack: inspectStack, single },
+    );
+  };
 }

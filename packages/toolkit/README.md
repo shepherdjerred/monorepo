@@ -1497,6 +1497,20 @@ toolkit merge timing MB-123 --service agents --json
 toolkit merge timing MB-123 --service agents --component image:agents --json
 ```
 
+For a fresh single PR, `pr land` and `merge submit` check for budget drift
+when main has changed the same workspace since the branch forked. This runs
+only in the clean git-spice checkout registered to that PR, with both commits
+available locally. The change must stay under one `packages/<name>/src/`
+tree apart from the optional file-length baseline. The local checker must
+match the version on main.
+
+If that workspace passes on main but exceeds its budget in a clean merge,
+the command reports the numbers before reserving a place. Restack with
+git-spice, run `bun run check-system-budgets` and address the excess before
+submitting again. Stacks, retries, incident repairs, receipt replays and
+unsupported workspaces use the normal queue path. The train still runs the
+complete check.
+
 Multiple clients can wait independently. A wait reads snapshots until landing,
 cancellation, or an actionable failure in an attempt newer than `--after`
 (default 0). Interrupting a wait or reaching `--timeout 30m` leaves the batch
