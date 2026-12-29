@@ -44,6 +44,24 @@ async function assertLoginAllowed(
   }
 }
 
+async function persistSyncedAccountLists(
+  deps: HnTrpcDeps,
+  account: AccountRecord,
+  lists: {
+    readonly upvotedIds: readonly number[];
+    readonly favoritedIds: readonly number[];
+    readonly hiddenIds: readonly number[];
+    readonly karma: number | null;
+  },
+): Promise<void> {
+  await Promise.all([
+    deps.store.mergeSyncedUpvotes(account.id, lists.upvotedIds),
+    deps.store.mergeSyncedFavorites(account.id, lists.favoritedIds),
+    deps.store.mergeSyncedHidden(account.id, lists.hiddenIds),
+  ]);
+  await deps.store.markHnSynced(account.id, lists.karma ?? account.hnKarma);
+}
+
 async function syncAccountListsBestEffort(
   deps: HnTrpcDeps,
   account: AccountRecord,
@@ -55,12 +73,7 @@ async function syncAccountListsBestEffort(
       cookie,
       account.hnUsername,
     );
-    await Promise.all([
-      deps.store.mergeSyncedUpvotes(account.id, lists.upvotedIds),
-      deps.store.mergeSyncedFavorites(account.id, lists.favoritedIds),
-      deps.store.mergeSyncedHidden(account.id, lists.hiddenIds),
-    ]);
-    await deps.store.markHnSynced(account.id, lists.karma ?? account.hnKarma);
+    await persistSyncedAccountLists(deps, account, lists);
   } catch (error) {
     reportRepeatingFailure("best_effort_hn_sync_failed", error, {
       operation: "sync-account-lists",
@@ -102,11 +115,30 @@ async function finalizeLogin(
   return buildViewerState(account, deps.behavior);
 }
 
+async function backfillKarmaIfMissing(
+  deps: HnTrpcDeps,
+  account: AccountRecord | null,
+): Promise<AccountRecord | null> {
+  if (account?.hnKarma !== null) return account;
+  try {
+    const profile = await deps.upstream.getUserProfile(account.hnUsername);
+    if (profile === null) return account;
+    await deps.store.markHnSynced(account.id, profile.karma);
+    return { ...account, hnKarma: profile.karma };
+  } catch {
+    return account;
+  }
+}
+
 export function createAuthRouter(deps: HnTrpcDeps) {
   return trpc.router({
-    me: publicProcedure.query(({ ctx }) =>
-      buildViewerState(ctx.viewer?.account ?? null, deps.behavior),
-    ),
+    me: publicProcedure.query(async ({ ctx }) => {
+      const account = await backfillKarmaIfMissing(
+        deps,
+        ctx.viewer?.account ?? null,
+      );
+      return buildViewerState(account, deps.behavior);
+    }),
 
     loginWithPassword: publicProcedure
       .input(
@@ -184,11 +216,7 @@ export function createAuthRouter(deps: HnTrpcDeps) {
       const lists = await runProxyCall(deps, account.id, () =>
         deps.proxy.syncAccountLists(account.id, cookie, account.hnUsername),
       );
-      await Promise.all([
-        deps.store.mergeSyncedUpvotes(account.id, lists.upvotedIds),
-        deps.store.mergeSyncedFavorites(account.id, lists.favoritedIds),
-      ]);
-      await deps.store.markHnSynced(account.id, account.hnKarma);
+      await persistSyncedAccountLists(deps, account, lists);
       return {
         upvotedCount: lists.upvotedIds.length,
         favoritedCount: lists.favoritedIds.length,
