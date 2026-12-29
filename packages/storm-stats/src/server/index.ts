@@ -13,7 +13,6 @@ import {
 import { initStormStatsFlags, shutdownStormStatsFlags } from "./flags.ts";
 import { LiveMapPresenceCache } from "./livemap-presence.ts";
 import { createStormStatsMetrics, type StormStatsMetrics } from "./metrics.ts";
-import { DEFAULT_CLIENT_ROOT } from "./static.ts";
 import {
   SkinTextureService,
   createMojangSkinTexturePort,
@@ -63,7 +62,7 @@ export async function startStormStatsServer(
   const bootstrap = loadStormStatsBootstrap(env);
   const port = options.port ?? bootstrap.port;
   const hostname = options.hostname ?? bootstrap.host;
-  const clientRoot = options.clientRoot ?? DEFAULT_CLIENT_ROOT;
+  const clientRoot = options.clientRoot ?? bootstrap.clientRoot;
 
   const metrics = createStormStatsMetrics();
   const flagsInitialized = await initStormStatsFlags({

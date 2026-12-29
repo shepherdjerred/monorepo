@@ -12,8 +12,13 @@ import type { FlagMetricsRecorder } from "@shepherdjerred/feature-flags/observab
 export async function initBrainFlags(
   onInitializationFailure: (message: string) => void,
   metrics: FlagMetricsRecorder,
+  environment?: Readonly<Record<string, string | undefined>>,
 ): Promise<void> {
-  await initFeatureFlags({ onInitializationFailure, metrics });
+  await initFeatureFlags({
+    onInitializationFailure,
+    metrics,
+    ...(environment === undefined ? {} : { environment }),
+  });
 }
 
 export async function shutdownBrainFlags(): Promise<void> {
