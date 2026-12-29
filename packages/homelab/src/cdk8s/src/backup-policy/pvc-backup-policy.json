@@ -609,7 +609,12 @@
     "namespace": "temporal",
     "name": "pgdata-temporal-postgresql-0",
     "backup": "enabled",
-    "reason": "Temporal PostgreSQL database"
+    "reason": "Temporal PostgreSQL database retains six-hourly, daily and weekly snapshots",
+    "monthlySnapshotExclusionLabels": {
+      "application": "spilo",
+      "cluster-name": "temporal-postgresql",
+      "team": "homelab"
+    }
   },
   {
     "namespace": "temporal",

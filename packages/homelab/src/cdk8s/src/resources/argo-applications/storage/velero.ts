@@ -6,7 +6,9 @@ import { Size } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import type { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { Schedule } from "@shepherdjerred/homelab/cdk8s/generated/imports/velero.io.ts";
-import { Namespace } from "cdk8s-plus-31";
+import { ConfigMap, Namespace } from "cdk8s-plus-31";
+import { stringify } from "yaml";
+import { PVC_BACKUP_POLICY } from "@shepherdjerred/homelab/cdk8s/src/backup-policy/pvc-backup-policy.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { VELERO_SCHEDULES } from "@shepherdjerred/homelab/cdk8s/src/resources/velero/velero-schedules.ts";
@@ -182,7 +184,30 @@ function zfsSnapshotLocation(
  * upstream Application.
  */
 export function createVeleroSchedules(chart: Chart): void {
+  const volumePolicies = PVC_BACKUP_POLICY.flatMap(
+    ({ monthlySnapshotExclusionLabels: pvcLabels }) =>
+      pvcLabels === undefined
+        ? []
+        : [{ conditions: { pvcLabels }, action: { type: "skip" } }],
+  );
+  // Velero checks the bound PVC labels before calling the snapshot plugin.
+  // This keeps the PVC and workload metadata in the catalog and skips only
+  // the volume data, even when Velero collects the PV via a related resource.
+  const monthlyPolicy =
+    volumePolicies.length === 0
+      ? undefined
+      : new ConfigMap(chart, "velero-monthly-volume-policy", {
+          metadata: {
+            name: "velero-monthly-volume-policy",
+            namespace: "velero",
+          },
+          data: { "policy.yaml": stringify({ version: "v1", volumePolicies }) },
+        });
   for (const scheduleConfig of VELERO_SCHEDULES) {
+    const resourcePolicy =
+      monthlyPolicy !== undefined && scheduleConfig.backupType === "monthly"
+        ? { kind: "ConfigMap", name: monthlyPolicy.name }
+        : undefined;
     new Schedule(chart, `${scheduleConfig.id}-v2`, {
       metadata: {
         name: scheduleConfig.name,
@@ -193,6 +218,9 @@ export function createVeleroSchedules(chart: Chart): void {
         // decisions/2026-05-05_velero-orphan-snapshot-prevention.md, Option 2).
         annotations: {
           "argocd.argoproj.io/sync-options": "Prune=false",
+          ...(resourcePolicy === undefined
+            ? {}
+            : { "argocd.argoproj.io/sync-wave": "1" }),
           ...backupMonitoringAnnotations(scheduleConfig.monitoring),
         },
       },
@@ -200,6 +228,7 @@ export function createVeleroSchedules(chart: Chart): void {
         schedule: scheduleConfig.cronSchedule,
         template: {
           snapshotVolumes: true,
+          ...(resourcePolicy === undefined ? {} : { resourcePolicy }),
           labelSelector: {
             matchLabels: {
               "velero.io/backup": "enabled",

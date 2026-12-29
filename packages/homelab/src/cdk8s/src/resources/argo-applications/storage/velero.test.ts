@@ -1,6 +1,6 @@
 import { App, Chart, Size } from "cdk8s";
 import path from "node:path";
-import { parseAllDocuments } from "yaml";
+import { parseAllDocuments, parseDocument } from "yaml";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { ContainerEnvSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/container-env-schema.ts";
@@ -9,6 +9,7 @@ import {
   AGE_OBJECT_STORE_PROVIDER,
   AGE_PASSPHRASE_ENV,
   createVeleroApp,
+  createVeleroSchedules,
   LEGACY_VELERO_STORAGE_LOCATION,
   MULTIPART_UPLOAD_MAX_PARTS,
   VELERO_OBJECT_STORE,
@@ -25,6 +26,7 @@ const ResourceSchema = z.object({
   kind: z.string(),
   metadata: z.object({ name: z.string() }).loose(),
   spec: z.unknown().optional(),
+  data: z.record(z.string(), z.string()).optional(),
 });
 
 const ObjectStoreConfigSchema = z
@@ -80,6 +82,53 @@ function synthesize(create: (chart: Chart) => unknown) {
     ResourceSchema.parse(document.toJSON()),
   );
 }
+
+test("only the monthly schedule skips snapshots of the Temporal PostgreSQL claim", () => {
+  const manifests = synthesize(createVeleroSchedules);
+  const policy = manifests.find((resource) => resource.kind === "ConfigMap");
+  expect(policy?.metadata.name).toBe("velero-monthly-volume-policy");
+  expect(policy?.metadata["namespace"]).toBe("velero");
+  expect(parseDocument(policy?.data?.["policy.yaml"] ?? "").toJSON()).toEqual({
+    version: "v1",
+    volumePolicies: [
+      {
+        conditions: {
+          pvcLabels: {
+            application: "spilo",
+            "cluster-name": "temporal-postgresql",
+            team: "homelab",
+          },
+        },
+        action: { type: "skip" },
+      },
+    ],
+  });
+
+  const scheduleTemplate = z.object({
+    template: z.object({
+      snapshotVolumes: z.literal(true),
+      labelSelector: z.object({
+        matchLabels: z.object({ "velero.io/backup": z.literal("enabled") }),
+      }),
+      resourcePolicy: z
+        .object({ kind: z.literal("ConfigMap"), name: z.string() })
+        .optional(),
+    }),
+  });
+  const schedules = manifests.filter(
+    (resource) => resource.kind === "Schedule",
+  );
+  expect(schedules).toHaveLength(4);
+  for (const schedule of schedules) {
+    expect(
+      scheduleTemplate.parse(schedule.spec).template.resourcePolicy,
+    ).toEqual(
+      schedule.metadata.name === "monthly-backup-v2"
+        ? { kind: "ConfigMap", name: policy?.metadata.name }
+        : undefined,
+    );
+  }
+});
 
 describe("Velero object store", () => {
   // The plugin's expiry sweep refuses to delete when any storage location's
