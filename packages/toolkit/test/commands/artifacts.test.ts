@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { WorkbookCreateInputSchema } from "@shepherdjerred/artifacts/workbook-procedures";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
@@ -65,6 +66,260 @@ const committed = (number = 1) => ({
   reviewUrl: `${BASE}/a/${IDS.artifact}?v=${String(number)}`,
   boardUrl: `${BASE}/b/concept-a`,
   deduplicated: false,
+});
+
+const SHEET_ID = "77777777-7777-4777-8777-777777777777";
+const WRITE_ID = "88888888-8888-4888-8888-888888888888";
+
+function workbookView(revision: number) {
+  return {
+    artifactId: IDS.artifact,
+    versionId: IDS.version,
+    boardSlug: "estimates",
+    title: "Estimates",
+    revision,
+    workbook: {
+      sheets: [
+        { id: SHEET_ID, name: "Sheet1", rows: [1], columns: [1], cells: [] },
+      ],
+    },
+    reviewUrl: `${BASE}/a/${IDS.artifact}?v=${String(revision)}`,
+    inputRequests: [],
+  };
+}
+
+test("workbook create prints the review URL and retries an empty sheet with identical IDs", async () => {
+  const service = fakeService({
+    trpc: { "workbooks.create": () => workbookView(1) },
+  });
+  const { runtime, out } = runtimeFor(service);
+  const args = [
+    "create",
+    "--title",
+    "Estimates",
+    "--idempotency-key",
+    WRITE_ID,
+  ];
+  expect(await artifactsCommand("workbook", args, runtime)).toBe(0);
+  expect(await artifactsCommand("workbook", args, runtime)).toBe(0);
+  expect(out[0]?.split("\n")[0]).toBe(`Review: ${BASE}/a/${IDS.artifact}?v=1`);
+  expect(service.calls.map(({ procedure }) => procedure)).toEqual([
+    "workbooks.create",
+    "workbooks.create",
+  ]);
+  const inputs = service.calls.map(({ input }) =>
+    WorkbookCreateInputSchema.parse(input),
+  );
+  expect(inputs[0]).toEqual(inputs[1]);
+  expect(inputs[0]).toMatchObject({
+    board: "estimates",
+    title: "Estimates",
+    idempotencyKey: WRITE_ID,
+  });
+});
+
+test("workbook read and apply forward exact revisions and redact service output", async () => {
+  const ops = [
+    {
+      op: "set-cells",
+      sheetId: SHEET_ID,
+      cells: [{ row: 1, column: 1, input: 5 }],
+    },
+  ];
+  const service = fakeService({
+    trpc: {
+      "workbooks.read": () => ({
+        ...workbookView(2),
+        title: "Unexpected /_t/content-token-secret",
+      }),
+      "workbooks.applyOps": () => {
+        throw new TrpcFailure(
+          "CONFLICT",
+          409,
+          "Workbook advanced to revision 3. /_t/content-token-secret",
+        );
+      },
+    },
+  });
+  const { runtime, out, err } = runtimeFor(service, {
+    stdin: () => Promise.resolve(JSON.stringify(ops)),
+  });
+  expect(
+    await artifactsCommand(
+      "workbook",
+      ["read", IDS.artifact, "--revision", "2", "--json"],
+      runtime,
+    ),
+  ).toBe(0);
+  expect(out.join("")).toContain("/_t/[redacted]");
+  expect(out.join("")).not.toContain("content-token-secret");
+  expect(
+    await artifactsCommand(
+      "workbook",
+      [
+        "apply",
+        IDS.artifact,
+        "-",
+        "--expected-revision",
+        "2",
+        "--idempotency-key",
+        WRITE_ID,
+      ],
+      runtime,
+    ),
+  ).toBe(2);
+  expect(err.join("")).toContain(
+    "Workbook advanced to revision 3. /_t/[redacted]",
+  );
+  expect(
+    service.calls.map(({ procedure, input }) => [procedure, input]),
+  ).toEqual([
+    ["workbooks.read", { artifactId: IDS.artifact, revision: 2 }],
+    [
+      "workbooks.applyOps",
+      {
+        artifactId: IDS.artifact,
+        expectedRevision: 2,
+        idempotencyKey: WRITE_ID,
+        ops,
+      },
+    ],
+  ]);
+});
+
+test("workbook request-input forwards an inclusive range based on the given revision", async () => {
+  const range = {
+    sheetId: SHEET_ID,
+    startRow: 2,
+    endRow: 8,
+    startColumn: 2,
+    endColumn: 2,
+  };
+  const prompt = "Fill in the approved estimates.";
+  const response = {
+    id: IDS.thread,
+    range,
+    prompt,
+    baseRevision: 2,
+    savedRevision: 2,
+    submittedRevision: null,
+  };
+  const service = fakeService({
+    trpc: { "workbooks.requestInput": () => response },
+  });
+  const { runtime, out, err } = runtimeFor(service, {
+    stdin: () => Promise.resolve(JSON.stringify({ range, prompt })),
+  });
+  expect(
+    await artifactsCommand(
+      "workbook",
+      ["request-input", IDS.artifact, "-"],
+      runtime,
+    ),
+  ).toBe(2);
+  expect(err.join("")).toContain(
+    "--expected-revision must be a positive revision number",
+  );
+  expect(service.calls).toHaveLength(0);
+  expect(
+    await artifactsCommand(
+      "workbook",
+      [
+        "request-input",
+        IDS.artifact,
+        "-",
+        "--expected-revision",
+        "2",
+        "--json",
+      ],
+      runtime,
+    ),
+  ).toBe(0);
+  expect(service.calls[0]?.input).toMatchObject({
+    artifactId: IDS.artifact,
+    expectedRevision: 2,
+    range,
+    prompt,
+  });
+  expect(out.join("")).toContain(`"id": "${IDS.thread}"`);
+});
+
+test("workbook embed generates a quoted Markdown directive without contacting Artifacts", async () => {
+  const service = fakeService();
+  const { runtime, out, err } = runtimeFor(service);
+  expect(
+    await artifactsCommand(
+      "workbook",
+      [
+        "embed",
+        IDS.artifact,
+        "--sheet",
+        'Late "review"',
+        "--range",
+        "a1:d8",
+        "--revision",
+        "2",
+        "--label",
+        "Costs [USD]",
+      ],
+      runtime,
+    ),
+  ).toBe(0);
+  expect(out.join("")).toBe(
+    `::workbook[Costs &#91;USD&#93;]{artifact="${IDS.artifact}" sheet="Late &#34;review&#34;" range="A1:D8" revision="2"}\n`,
+  );
+  expect(
+    await artifactsCommand(
+      "workbook",
+      ["embed", IDS.artifact, "--sheet", "Sheet1", "--range", "D8:A1"],
+      runtime,
+    ),
+  ).toBe(2);
+  expect(err.join("")).toContain("ordered --range");
+  expect(service.calls).toHaveLength(0);
+});
+
+test("workbook import and export exchange CSV using a pinned revision", async () => {
+  const directory = await tempDirectory();
+  const source = path.join(directory, "source.csv");
+  const dest = path.join(directory, "export.csv");
+  await writeFile(source, 'Item,Note\r\nOne,"two, three"');
+  const service = fakeService({
+    trpc: { "workbooks.create": () => workbookView(1) },
+  });
+  const cli = runtimeFor(service);
+  expect(
+    await artifactsCommand("workbook", ["import", source], cli.runtime),
+  ).toBe(0);
+  const imported = WorkbookCreateInputSchema.parse(service.calls[0]?.input);
+  expect(imported.workbook.sheets[0]?.cells).toContainEqual(
+    expect.objectContaining({ row: 2, column: 2, input: "two, three" }),
+  );
+
+  const reader = fakeService({
+    trpc: {
+      "workbooks.read": () => ({
+        ...workbookView(3),
+        workbook: imported.workbook,
+      }),
+    },
+  });
+  const exportCli = runtimeFor(reader);
+  const exportArgs = ["export", IDS.artifact, dest, "--revision", "3"];
+  expect(
+    await artifactsCommand("workbook", exportArgs, exportCli.runtime),
+  ).toBe(0);
+  expect(reader.calls[0]?.input).toEqual({
+    artifactId: IDS.artifact,
+    revision: 3,
+  });
+  expect(await Bun.file(dest).text()).toBe(
+    '"Item","Note"\r\n"One","two, three"',
+  );
+  expect(
+    await artifactsCommand("workbook", exportArgs, exportCli.runtime),
+  ).toBe(2);
+  expect(await Bun.file(dest).text()).toContain("two, three");
 });
 
 const UploadBodySchema = z.looseObject({

@@ -181,6 +181,9 @@ test("the digest is stable, order independent, and sensitive to content and entr
 
 test("media types extend the shared upload map", () => {
   expect(mediaTypeFor("x.md")).toBe("text/markdown; charset=utf-8");
+  expect(mediaTypeFor("x.xlsx")).toBe(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
   expect(mediaTypeFor("x.mp4")).toBe("video/mp4");
   expect(mediaTypeFor("x.unknown")).toBe("application/octet-stream");
 });

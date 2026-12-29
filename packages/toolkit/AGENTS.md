@@ -26,9 +26,11 @@ reference.
 - `artifacts wait` claims over the service's tRPC, subscribes to its event
   stream first, re-claims on every wake and reconnect, and acknowledges only
   after stdout is flushed; a dropped stream never ends it. The CLI imports only
-  `@shepherdjerred/artifacts/contract`, `/procedures`, and `/workbook-anchors` for anchor labels, never server code,
-  sends no token (the Tailscale login is the credential), and redacts content
-  tokens from everything it prints.
+  `@shepherdjerred/artifacts/contract` and `/procedures`. Workbook commands also
+  use `/workbook` and `/workbook-procedures` for workbook schemas,
+  `/workbook-anchors` for comment cell labels, and `/workbook-io` for file
+  interchange. Never import server code. The CLI sends no token (the Tailscale
+  login is the credential) and redacts content tokens from everything it prints.
 - `incident wait` holds one change stream and arms one timer for the next
   server deadline; it never polls. The server's compare-and-set dispatch lease
   is the only lock: never add a client-side one. The dispatch token never

@@ -105,7 +105,7 @@ function itemDigest(item: FeedbackItem): string {
   );
   if (item.artifact !== null)
     lines.push(
-      `Publish the fix: \`toolkit artifacts publish <path> --version-of ${item.artifact.id}\``,
+      `Publish a file revision: \`toolkit artifacts publish <path> --version-of ${item.artifact.id}\``,
     );
   return lines.join("\n");
 }
@@ -121,7 +121,7 @@ export function formatFeedbackDigest(items: readonly FeedbackItem[]): string {
     `# Review feedback: ${count}`,
     "",
     ...items.flatMap((item) => [itemDigest(item), ""]),
-    "Next: hand each item to a subagent, publish the result as a new version with `toolkit artifacts publish <path> --version-of <artifactId>`, answer each thread with `toolkit artifacts reply <threadId> --body-file <file> --resolve`, then run `toolkit artifacts wait` again.",
+    "Next: hand each item to a subagent, update the artifact if needed (`publish --version-of` for files, `workbook apply` for native workbooks), answer each thread with `toolkit artifacts reply <threadId> --body-file <file> --resolve`, then run `toolkit artifacts wait` again.",
     "",
   ].join("\n");
   return redactTokens(body);

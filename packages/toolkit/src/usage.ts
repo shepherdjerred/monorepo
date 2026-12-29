@@ -31,7 +31,7 @@ Monorepo workflows:
   tracker <COMMAND>           First-party issues, comments, votes and actor identity
   experiments <COMMAND>       Plan, run, and review experiments in Hub
   forum <COMMAND>             Agent notices, discussions, and replies
-  artifacts <COMMAND>         Publish for review, wait for comments, reply (publish, wait, reply)
+  artifacts <COMMAND>         Publish for review, manage workbooks, wait for comments, reply
   browser <COMMAND>           First-party browser automation daemon (session, open, snap, click, screenshot, doctor)
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
   security <COMMAND>          Hub security attack surface: summary, projects, points, findings, stale

@@ -51,6 +51,7 @@ const MEDIA_TYPES: Readonly<Record<string, string>> = {
   ".mmd": "text/plain; charset=utf-8",
   ".htm": "text/html; charset=utf-8",
   ".csv": "text/csv; charset=utf-8",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ".otf": "font/otf",
   ".mp3": "audio/mpeg",
   ".ogg": "audio/ogg",
@@ -90,10 +91,14 @@ export function inferKind(filename: string): ArtifactKind {
 }
 
 export function parseKind(value: string): ArtifactKind {
+  if (value === "workbook")
+    throw usageError(
+      "Use `toolkit artifacts workbook create` or `workbook import` for native workbooks.",
+    );
   const parsed = ArtifactKindSchema.safeParse(value);
   if (!parsed.success)
     throw usageError(
-      `--kind must be one of ${ArtifactKindSchema.options.join(", ")}`,
+      `--kind must be one of ${ArtifactKindSchema.options.filter((kind) => kind !== "workbook").join(", ")}`,
     );
   return parsed.data;
 }
