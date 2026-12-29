@@ -1,7 +1,13 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  PercentOrAbsolute,
+  Secret,
+} from "cdk8s-plus-31";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
@@ -54,12 +60,17 @@ export function createTrackerDeployment(
     },
     deployment: {
       metadata: { labels: { app: "tracker" } },
-      strategy: DeploymentStrategy.recreate(),
+      strategy: DeploymentStrategy.rollingUpdate({
+        maxSurge: PercentOrAbsolute.absolute(1),
+        maxUnavailable: PercentOrAbsolute.absolute(0),
+      }),
       securityContext: { fsGroup: 1000 },
     },
     containers: () => ({
       init: [
         {
+          // This migration runs while the previous Tracker revision is serving.
+          // Schema changes must support both revisions during the rollout.
           name: "prisma-migrate",
           image,
           command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],

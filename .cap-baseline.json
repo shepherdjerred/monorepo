@@ -1883,7 +1883,7 @@
     "packages/storm-theme/src/browser.ts#startStormTheme": 252,
     "packages/storm-theme/src/effects.ts#createEffectsController": 285,
     "packages/streambot/scripts/voice-harness.ts#main": 269,
-    "packages/streambot/src/index.ts#main": 272,
+    "packages/streambot/src/index.ts#main": 266,
     "packages/streambot/src/machine/playback-machine.ts#createPlaybackMachine": 392,
     "packages/streambot/src/voice/voice-tools.ts#createStreambotVoiceTools": 278,
     "packages/streambot/src/web/client/room/queue-list.tsx#QueueList": 245,

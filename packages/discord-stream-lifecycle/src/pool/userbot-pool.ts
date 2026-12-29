@@ -58,9 +58,10 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
 
   /**
    * Log every userbot in (in parallel) and snapshot guild membership. Tokens that fail
-   * are skipped with a warning; only an all-fail outcome throws (the bot can't serve anyone).
+   * are skipped with a warning. An all-fail outcome throws unless the caller explicitly
+   * accepts every rejection as a reason to start with an empty pool.
    */
-  async start(): Promise<void> {
+  async start(allowEmptyOn?: (error: unknown) => boolean): Promise<void> {
     const results = await Promise.allSettled(
       this.tokens.map(async (token) => {
         const userbot = this.factory(token);
@@ -85,6 +86,16 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
     }
 
     if (this.entries.length === 0) {
+      if (
+        allowEmptyOn !== undefined &&
+        results.length > 0 &&
+        results.every(
+          (result) =>
+            result.status === "rejected" && allowEmptyOn(result.reason),
+        )
+      ) {
+        return;
+      }
       const firstFailure = results.find((r) => r.status === "rejected");
       const cause =
         firstFailure?.status === "rejected"

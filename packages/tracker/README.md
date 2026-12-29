@@ -39,6 +39,12 @@ returns `index.html` with `no-cache` so a deploy is picked up on the next
 navigation. Migrations run with
 `prisma migrate deploy`; never use `db push` against a deployed database.
 
+The production rollout keeps the current pod serving while the replacement
+runs its Prisma migration and passes database readiness. Use expand-and-contract
+migrations so the current and replacement revisions both work with the migrated
+schema. Remove old columns or tables in a later release after the serving
+revision no longer uses them and the previous rollback target is compatible.
+
 Operational behavior comes from the typed configuration package and the
 `tracker/prod` Flags deployment (`FLAGS_TRANSPORT=trpc`).
 `tracker-attachment-max-bytes` defaults to 26214400 (25 MiB) and is bounded at

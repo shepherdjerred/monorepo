@@ -71,6 +71,12 @@ test("preregisters a hardened service and migration with operator-owned PostgreS
   const deployment = resources.find(
     (resource) => resource.kind === "Deployment",
   );
+  expect(deployment?.spec).toMatchObject({
+    strategy: {
+      type: "RollingUpdate",
+      rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+    },
+  });
   const spec = z
     .object({
       template: z.object({

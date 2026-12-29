@@ -32,11 +32,12 @@ export const REQUEST_OVERCOMMIT_ANNOTATION =
  * peaked at 77.6 Gi (p99 73.1) under the 99.4 Gi kubepods ceiling, and
  * ProductionWakeCapacityInsufficient fired for 340 of 720 hours. Scaled
  * linearly to a full ledger, 0.85 puts that peak near 92 Gi, 7 Gi under the
- * ceiling; 0.8 would leave 3 Gi. 0.85 is the floor while the node has no
- * swap to absorb coinciding peaks.
+ * ceiling; 0.8 would leave 3 Gi under that historical model. The 0.8 trial
+ * measures actual pressure and scheduling headroom as normal pod turnover
+ * adopts the lower requests. The node has no swap.
  */
 export const CPU_REQUEST_FACTOR = 0.5;
-export const MEMORY_REQUEST_FACTOR = 0.85;
+export const MEMORY_REQUEST_FACTOR = 0.8;
 const MEMORY_PRESERVED_PRIORITIES = [
   BURST_SERVICE_PRIORITY,
   INFRASTRUCTURE_PRIORITY,
