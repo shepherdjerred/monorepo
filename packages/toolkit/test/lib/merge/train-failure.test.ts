@@ -78,6 +78,33 @@ describe("Knip split", () => {
     }
   });
 
+  test("suggests a whole batch for unused exports with or without a parent", () => {
+    const entry = `runWeeklyRenovateSweepReminder  renovate  function  ${file}:128:23`;
+    const single = knipLog("Unused exports (1)", entry);
+    for (const input of [
+      single,
+      knipLog("Unused exports (2)", entry, `client  variable  ${second}:2:1`),
+    ]) {
+      expect(classify(input, docs, stack, other)).toMatchObject({
+        kind: "split",
+        batchId: stack.batchId,
+      });
+    }
+    expect(classify(single, docs, stack, batch(4, file)).kind).toBe("bisect");
+    for (const input of [
+      knipLog("Unused exports (2)", entry),
+      knipLog("Unused exports (1)", entry, "Unused files (1)", second),
+      knipLog("Unused exports (1)", `client  unknown  ${file}:1:2`),
+      knipLog("Unused exports (1)", `client  variable  ${file}:1`),
+      knipLog(
+        "Unused exports (2)",
+        entry,
+        "other  class  packages/media/src/index.ts:3:2",
+      ),
+    ])
+      expect(classify(input, docs, stack, other).kind).toBe("bisect");
+  });
+
   test("uses a complete subpath report only when one batch owns every manifest", () => {
     const a = "packages/finance/package.json";
     const b = "packages/mailbox/package.json";
