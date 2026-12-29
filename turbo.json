@@ -607,6 +607,20 @@
         "scripts/lib/tracked-files.ts"
       ]
     },
+    "//#check-chezmoi-templates": {
+      "env": ["VERIFY_CHEZMOI_SHA256"],
+      "inputs": [
+        ".shellcheckrc",
+        "ruff.toml",
+        "pyrightconfig.json",
+        "scripts/checks/chezmoi-templates/**",
+        "scripts/lib/run.ts",
+        "packages/dotfiles/**",
+        "packages/dotfiles-windows/**",
+        "!**/node_modules/**",
+        "!**/.venv/**"
+      ]
+    },
     "//#golangci-fmt": {
       "inputs": [
         "**/*.go",

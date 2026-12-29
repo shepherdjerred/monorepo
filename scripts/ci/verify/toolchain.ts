@@ -127,10 +127,28 @@ export function toolchainHashes(toml: string, lockfile: string) {
   return environment;
 }
 
+const EXTRA_CONSUMERS = [
+  {
+    workspace: "packages/homelab/src/cdk8s",
+    task: "test:ci:argo-applications",
+    env: "VERIFY_GRADLE_SHA256",
+  },
+  {
+    workspace: ".",
+    task: "//#check-chezmoi-templates",
+    env: "VERIFY_CHEZMOI_SHA256",
+  },
+] as const;
+
 /** Refuse new direct consumers until their Turbo inputs have been reviewed. */
 export function checkToolCommands(directory: string, commands: string): void {
   for (const { workspace, command, env } of SCOPED) {
-    if (directory !== workspace && command.test(commands))
+    const allowed =
+      directory === workspace ||
+      EXTRA_CONSUMERS.some(
+        (consumer) => consumer.env === env && consumer.workspace === directory,
+      );
+    if (!allowed && command.test(commands))
       throw new Error(
         `${directory} uses a scoped mise tool. Review its ${env} input in scripts/ci/verify/toolchain.ts.`,
       );
@@ -148,14 +166,7 @@ async function checkConsumers(root: string) {
   const manifest = z
     .object({ workspaces: z.array(z.string()) })
     .parse(await Bun.file(path.join(root, "package.json")).json());
-  const consumers = [
-    ...SCOPED,
-    {
-      workspace: "packages/homelab/src/cdk8s",
-      task: "test:ci:argo-applications",
-      env: "VERIFY_GRADLE_SHA256",
-    },
-  ];
+  const consumers = [...SCOPED, ...EXTRA_CONSUMERS];
   await Promise.all([
     ...consumers.map(async ({ workspace, task, env }) => {
       const source = await Bun.file(

@@ -95,6 +95,12 @@ describe("verify toolchain cache inputs", () => {
       expect(() => checkToolCommands("other", command)).toThrow(
         /scoped mise tool/u,
       );
+    expect(() =>
+      checkToolCommands(".", "bun scripts/checks/chezmoi-templates/index.ts"),
+    ).not.toThrow();
+    expect(() => checkToolCommands(".", "gradle test")).toThrow(
+      /scoped mise tool/u,
+    );
   });
 
   test("uses an isolated config for each run and leaves standalone Turbo intact", async () => {

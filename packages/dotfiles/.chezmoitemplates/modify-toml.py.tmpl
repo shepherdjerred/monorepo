@@ -1,39 +1,57 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import json
 import os
 import re
 import subprocess
 import sys
+from typing import Any
 
-TOP_LEVEL = json.loads({{ .topLevel | toJson | quote }})
-SECTIONS = json.loads({{ .sections | toJson | quote }})
-REMOVE = json.loads({{ .remove | toJson | quote }})
+TOP_LEVEL: dict[str, str] = json.loads(
+{{- range (regexFindAll ".{1,80}" (.topLevel | toJson) -1) }}
+    {{ quote . }}
+{{- end }}
+)
+SECTIONS: dict[str, dict[str, str]] = json.loads(
+{{- range (regexFindAll ".{1,80}" (.sections | toJson) -1) }}
+    {{ quote . }}
+{{- end }}
+)
+REMOVE: list[dict[str, str]] = json.loads(
+{{- range (regexFindAll ".{1,80}" (.remove | toJson) -1) }}
+    {{ quote . }}
+{{- end }}
+)
 
 ANY_HEADER_RE = re.compile(r"^\s*\[.+\]\s*(#.*)?$")
 
 
-def parse_toml(value):
+def parse_toml(value: str) -> dict[str, Any]:
     # Chezmoi already runs this modifier and provides the TOML parser; unlike
     # Python's tomllib, it is also available with macOS's older system Python.
     env = os.environ.copy()
     env["CHEZMOI_AGENT_TOML_INPUT"] = value
     result = subprocess.run(
         ["chezmoi", "execute-template", '{{ `{{` }} env "CHEZMOI_AGENT_TOML_INPUT" | fromToml | toJson {{ `}}` }}'],
-        env=env, capture_output=True, text=True, check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if result.returncode != 0:
         raise ValueError("invalid TOML")
     return json.loads(result.stdout)
 
 
-def active_lines(lines):
+def active_lines(lines: list[str]) -> list[bool]:
     """Mark lines outside multiline strings; their contents are not TOML syntax."""
-    active = []
-    delimiter = None
+    active: list[bool] = []
+    delimiter: str | None = None
     for line in lines:
         active.append(delimiter is None)
         index = 0
-        quote = None
+        quote: str | None = None
         while index < len(line):
             if delimiter:
                 end = line.find(delimiter, index)
@@ -70,7 +88,7 @@ def active_lines(lines):
     return active
 
 
-def strip_inline_comment(value_str):
+def strip_inline_comment(value_str: str) -> str:
     in_single = False
     in_double = False
     escaped = False
@@ -96,7 +114,7 @@ def strip_inline_comment(value_str):
     return value_str.strip()
 
 
-def split_lines(text):
+def split_lines(text: str) -> tuple[list[str], str]:
     if text == "":
         return [], "\n"
     newline = "\r\n" if "\r\n" in text else "\n"
@@ -106,18 +124,18 @@ def split_lines(text):
     return lines, newline
 
 
-def section_pattern(section):
+def section_pattern(section: str) -> str:
     components = [re.escape(name) for name in section.split(".")]
     return r"\s*\.\s*".join(rf"""(?:{name}|"{name}"|'{name}')""" for name in components)
 
 
-def section_node(root, section, create=False):
+def section_node(root: dict[str, Any], section: str, create: bool = False) -> dict[str, Any]:
     for name in section.split(".") if section else ():
         root = root.setdefault(name, {}) if create else root.get(name, {})
     return root
 
 
-def find_section_bounds(lines, section):
+def find_section_bounds(lines: list[str], section: str) -> tuple[int, int, bool]:
     active = active_lines(lines)
     if section == "":
         end = len(lines)
@@ -142,7 +160,7 @@ def find_section_bounds(lines, section):
     return start + 1, end, True
 
 
-def edit_inline_table(lines, section, key, value):
+def edit_inline_table(lines: list[str], section: str, key: str, value: str | None) -> bool | None:
     """Edit an existing single-line inline table while retaining sibling text."""
     if not section:
         return None
@@ -158,9 +176,9 @@ def edit_inline_table(lines, section, key, value):
         if not match:
             continue
         inner = match.group(2)
-        entries = []
+        entries: list[str] = []
         start = 0
-        quote = None
+        quote: str | None = None
         escaped = False
         depth = 0
         for pos, char in enumerate(inner):
@@ -188,7 +206,9 @@ def edit_inline_table(lines, section, key, value):
                 entries.pop(position)
             else:
                 old = entries[position]
-                old_value = old[key_re.match(old).end():].strip()
+                old_match = key_re.match(old)
+                assert old_match is not None
+                old_value = old[old_match.end():].strip()
                 current = parse_toml("value = " + old_value)["value"]
                 desired = parse_toml("value = " + value)["value"]
                 if type(current) is type(desired) and current == desired:
@@ -205,7 +225,8 @@ def edit_inline_table(lines, section, key, value):
         return True
     return None
 
-def set_key(lines, section, key, value):
+
+def set_key(lines: list[str], section: str, key: str, value: str) -> bool:
     inline = edit_inline_table(lines, section, key, value)
     if inline is not None:
         return inline
@@ -233,10 +254,10 @@ def set_key(lines, section, key, value):
                 try:
                     current = parse_toml("value = " + current_val)["value"]
                     break
-                except ValueError:
+                except ValueError as err:
                     last += 1
                     if last >= body_end:
-                        raise ValueError("could not locate complete TOML value")
+                        raise ValueError("could not locate complete TOML value") from err
                     current_val += "\n" + lines[last]
             desired = parse_toml("value = " + value)["value"]
             if type(current) is type(desired) and current == desired:
@@ -255,7 +276,7 @@ def set_key(lines, section, key, value):
     return True
 
 
-def remove_key(lines, section, key):
+def remove_key(lines: list[str], section: str, key: str) -> bool:
     inline = edit_inline_table(lines, section, key, None)
     if inline is not None:
         return inline
@@ -284,7 +305,12 @@ changed = False
 {{ if hasKey . "hookDefaults" -}}
 # Append missing Codex commands without moving existing hooks. Their array
 # indices are part of the user's trust records, even for unrelated hooks.
-for event, defaults in json.loads({{ .hookDefaults | toJson | quote }}).items():
+HOOK_DEFAULTS: dict[str, Any] = json.loads(
+{{- range (regexFindAll ".{1,80}" (.hookDefaults | toJson) -1) }}
+    {{ quote . }}
+{{- end }}
+)
+for event, defaults in HOOK_DEFAULTS.items():
     groups = before.setdefault("hooks", {}).setdefault(event, [])
     installed = {hook.get("command") for group in groups for hook in group.get("hooks", [])}
     for group in defaults:

@@ -40,6 +40,7 @@
     "shellcheck": "bun scripts/tools/shellcheck.ts",
     "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
+    "check-chezmoi-templates": "bun scripts/checks/chezmoi-templates/index.ts",
     "hadolint": "bun scripts/tools/hadolint.ts",
     "check-rust-lints": "bun scripts/checks/rust/check-rust-lints.ts",
     "check-cargo-path-locks": "bun scripts/checks/turbo/check-cargo-path-locks.ts",
