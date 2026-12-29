@@ -68,7 +68,7 @@ def snapshot_state(repository: Path) -> tuple[dict[str, str], dict[str, str], di
             oid, name, target = line.split("\0")
             refs[name] = oid
             if target:
-                symbolic[name] = target
+                symbolic[name] = git(repository, "symbolic-ref", "--no-recurse", name).stdout.rstrip("\n")
     head = git(repository, "symbolic-ref", "-q", "--no-recurse", "HEAD", check=False)
     if head.returncode == 0:
         return refs, symbolic, {"ref": head.stdout.rstrip("\n")}
@@ -163,9 +163,9 @@ def create_bundle(source: Path, temporary: Path, manifest: Manifest, parent_mani
     objects = git(source, "rev-parse", "--path-format=absolute", "--git-path", "objects").stdout.rstrip("\n")
     (indexed / "objects" / "info" / "alternates").write_text(objects + "\n", encoding="utf-8")
     install_snapshot(indexed, manifest)
-    revisions = "--all\n" + "".join(f"^{oid}\n" for oid in sorted(parent_commits(indexed, parent_manifest)))
+    revisions = "".join(f"^{oid}\n" for oid in sorted(parent_commits(indexed, parent_manifest)))
     bundle = temporary / "generation" / "objects.bundle"
-    result = git(indexed, "bundle", "create", bundle, "--stdin", input_text=revisions, check=False)
+    result = git(indexed, "bundle", "create", bundle, "--all", "--stdin", input_text=revisions, check=False)
     if result.returncode:
         if result.stderr.strip() == "fatal: Refusing to create empty bundle.":
             return None

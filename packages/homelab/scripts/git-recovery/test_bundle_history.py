@@ -88,6 +88,7 @@ class BundleHistoryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing generation"):
             history.restore(self.store, delta, destination)
         self.assertFalse(destination.exists())
+
         disconnected.rename(parent)
 
         path = self.store / delta / "objects.bundle"
@@ -96,6 +97,14 @@ class BundleHistoryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing or damaged Git bundle"):
             history.restore(self.store, delta, destination)
         self.assertFalse(destination.exists())
+
+    def test_preserves_immediate_targets_of_chained_symbolic_refs(self) -> None:
+        self.git("symbolic-ref", "refs/aliases/first", "refs/heads/main")
+        self.git("symbolic-ref", "refs/aliases/second", "refs/aliases/first")
+        generation = self.capture()
+        destination = self.assert_latest_restores(generation, "aliases.git")
+        immediate = history.git(destination, "symbolic-ref", "--no-recurse", "refs/aliases/second")
+        self.assertEqual(immediate.stdout.strip(), "refs/aliases/first")
 
     def test_git_rejects_incremental_bundle_without_its_prerequisite(self) -> None:
         base = self.capture()
