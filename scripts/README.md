@@ -289,6 +289,10 @@ catalog sources or v2 registrations run the cluster and catalog inventory
 tests in the integrated checkout. They compare the rendered resources
 and Delivery revisions with their committed inventories.
 
+Monitoring resource definitions and the Prometheus rule registry also run
+`cluster-baseline.test.ts`. When adding or renaming a PrometheusRule, update
+its entry in the cluster observability inventory in the same change.
+
 When `toolkit service activate` writes an ordinary Delivery registration's
 `environment.json`, the same CDK8s run checks the rendered platform model,
 fleet policies and PVC backups. Fix missing tailnet declarations, network
