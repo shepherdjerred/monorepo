@@ -76,13 +76,10 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
   );
 
   test.each(["finance", "mailbox"])(
-    "requires the shared tsconfig before %s generates its runtime client",
+    "requires the shared tsconfig before %s generates a Prisma client in a runtime stage",
     async (name) => {
       const graph = await repoGraphPromise;
       const dockerfilePath = `packages/${name}/Dockerfile`;
-      const original = await Bun.file(
-        nodePath.join(REPO_ROOT, dockerfilePath),
-      ).text();
       const check = async (dockerfileText: string) => {
         const { violations } = await checkDockerfileWorkspaceCopies({
           dockerfilePath,
@@ -91,12 +88,19 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
         });
         return violations;
       };
-      // Keep the build-stage copy. A sibling stage cannot supply runtime files.
-      const broken = original.replace(
-        /(FROM base AS runtime.*?)tsconfig\.base\.json /su,
-        "$1",
-      );
-      expect(broken).not.toBe(original);
+      const broken = [
+        "FROM oven/bun:1.5.0 AS base",
+        "WORKDIR /app",
+        "FROM base AS manifests",
+        `RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure '@shepherdjerred/${name}'`,
+        "FROM base AS build",
+        `COPY --parents tsconfig.base.json packages/${name} ./`,
+        "FROM base AS runtime",
+        `COPY --parents packages/${name} ./`,
+        `RUN cd packages/${name} && bunx --no-install --trust prisma generate`,
+        "FROM runtime AS smoke",
+        `RUN /usr/local/bin/${name} --smoke`,
+      ].join("\n");
       const missing = [
         `${dockerfilePath} [stage runtime]: missing COPY for tsconfig.base.json extended by packages/${name}/tsconfig.json before prisma generate`,
       ];

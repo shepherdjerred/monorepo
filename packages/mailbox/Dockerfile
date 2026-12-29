@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS base
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS base
 WORKDIR /app
 
 # ── manifests: the install closure's manifests and projected lockfile ───────
@@ -28,39 +28,26 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/mailbox'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/mailbox packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config ./
-RUN cd packages/mailbox && bun run generate && bun run build
+COPY --parents tsconfig.base.json packages/mailbox packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/prisma-migrator ./
+RUN cd packages/mailbox && CHECKPOINT_DISABLE=1 bun run generate
+RUN bun build --compile --aot --outfile=/out/mailbox packages/mailbox/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/mailbox'
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/mailbox /app/packages/mailbox
-COPY --parents tsconfig.base.json packages/config packages/feature-flags packages/bugsink-config ./
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/mailbox && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/mailbox
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/mailbox /usr/local/bin/mailbox
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/mailbox/prisma/migrations/ /usr/share/mailbox/prisma/migrations/
 # The Errors release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    MAILBOX_MIGRATIONS_DIR=/usr/share/mailbox/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7496
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/mailbox"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=mailbox
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bunx --no-install prisma --version && \
-    bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/mailbox --smoke
 
 FROM runtime AS image

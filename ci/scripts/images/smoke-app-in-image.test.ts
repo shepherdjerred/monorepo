@@ -44,6 +44,20 @@ test("agents in-image smoke runs the compiled AOT binary", () => {
   });
 });
 
+test("finance in-image smoke runs the compiled AOT binary", () => {
+  expect(imageSmokeCommand("finance")).toEqual({
+    command: "/usr/local/bin/finance --smoke",
+    env: {},
+  });
+});
+
+test("mailbox in-image smoke runs the compiled AOT binary", () => {
+  expect(imageSmokeCommand("mailbox")).toEqual({
+    command: "/usr/local/bin/mailbox --smoke",
+    env: {},
+  });
+});
+
 test("storm-stats in-image smoke ingest payload satisfies IngestBatchSchema", () => {
   const parsed = IngestBatchSchema.parse(SMOKE_INGEST_BATCH);
   expect(parsed.schemaVersion).toBe(3);

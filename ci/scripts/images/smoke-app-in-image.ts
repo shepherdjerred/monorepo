@@ -35,37 +35,6 @@ async function runShell(
 const discordAuthPattern =
   "TokenInvalid|401|Unauthorized|Invalid token|An invalid token was provided|code 4004";
 
-function backgroundProbeSmoke(
-  packageDir: string,
-  entry: string,
-  probeScript: string,
-): string {
-  const logFile = `/tmp/${packageDir}-smoke.log`;
-  return [
-    "set -eu",
-    `cd /app/packages/${packageDir}`,
-    `bun ${entry} >${logFile} 2>&1 &`,
-    "pid=$!",
-    "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
-    "for _ in $(seq 1 30); do",
-    `  if bun -e '${probeScript}'; then exit 0; fi`,
-    `  if ! kill -0 $pid; then cat ${logFile}; exit 1; fi`,
-    "  sleep 1",
-    "done",
-    `cat ${logFile}`,
-    "exit 1",
-  ].join("\n");
-}
-
-function localEnv(port: number, extra?: Record<string, string>) {
-  return { HOST: "127.0.0.1", PORT: String(port), ...extra };
-}
-
-function healthProbeSmoke(packageDir: string, port: number): string {
-  const probe = `const health = await fetch("http://127.0.0.1:${String(port)}/healthz"); if (!health.ok) process.exit(1);`;
-  return backgroundProbeSmoke(packageDir, "src/index.ts", probe);
-}
-
 const commands: Record<string, SmokeCommand> = {
   delivery: {
     command: "/usr/local/bin/delivery --smoke",
@@ -358,12 +327,12 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   finance: {
-    command: healthProbeSmoke("finance", 17_495),
-    env: localEnv(17_495),
+    command: "/usr/local/bin/finance --smoke",
+    env: {},
   },
   mailbox: {
-    command: healthProbeSmoke("mailbox", 17_496),
-    env: localEnv(17_496),
+    command: "/usr/local/bin/mailbox --smoke",
+    env: {},
   },
 };
 
