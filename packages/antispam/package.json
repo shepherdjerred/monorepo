@@ -38,6 +38,7 @@
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@trpc/server": "catalog:",
     "prisma": "catalog:",
     "react": "catalog:",

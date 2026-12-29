@@ -35,6 +35,7 @@
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@trpc/server": "catalog:",
     "hono": "catalog:",
     "pg": "8.23.1",

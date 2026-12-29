@@ -46,16 +46,16 @@
     "packages/analytics": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 17553,
-        "modules": 81,
-        "transitivePairs": 921,
-        "edgesPerModule": 3.15,
-        "exports": 442,
+        "sourceLines": 18281,
+        "modules": 88,
+        "transitivePairs": 1048,
+        "edgesPerModule": 3.23,
+        "exports": 460,
         "entryPoints": 3,
         "versionedIds": 0,
-        "workspaceDeps": 10
+        "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/analytics into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) rather than duplicating migration logic; src/server/smoke.ts only wires analytics-specific dual-port (/healthz + /t.js) probes that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/analytics/Dockerfile, the inline analytics probe script in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
     },
     "packages/antispam": {
       "mode": "growing",
@@ -172,16 +172,16 @@
     "packages/delivery": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 66370,
-        "modules": 382,
-        "transitivePairs": 25735,
+        "sourceLines": 66461,
+        "modules": 383,
+        "transitivePairs": 25985,
         "edgesPerModule": 5.53,
-        "exports": 2151,
+        "exports": 2153,
         "entryPoints": 10,
         "versionedIds": 18,
-        "workspaceDeps": 13
+        "workspaceDeps": 14
       },
-      "reason": "Replacing namespace/wrapper re-export aliases with explicit exports tightened edgesPerModule (5.56 -> 5.53) below the floor; re-snapshotting captures prior in-tolerance drift on main."
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/delivery into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke); src/server/smoke/index.ts only wires delivery-specific bootstrap and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/delivery/Dockerfile, the spaProbeSmoke helper and delivery inline probe in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
     },
     "packages/discord-plays-core": {
       "mode": "growing",
@@ -886,16 +886,16 @@
     "packages/test-engine": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10167,
-        "modules": 40,
-        "transitivePairs": 227,
-        "edgesPerModule": 3.05,
-        "exports": 235,
+        "sourceLines": 10588,
+        "modules": 45,
+        "transitivePairs": 266,
+        "edgesPerModule": 2.98,
+        "exports": 248,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 10
+        "workspaceDeps": 11
       },
-      "reason": "Uploads now keep summary tables of stored results, so pages can stop reading every result. The upload file was split into test lookup, summaries and storage."
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/test-engine into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) rather than duplicating migration logic; src/smoke.ts only wires test-engine-specific bootstrap and /healthz probing that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/test-engine/Dockerfile, the test-engine inline probe in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
     },
     "packages/test-postgres": {
       "mode": "growing",
@@ -942,16 +942,16 @@
     "packages/tracker": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 35654,
-        "modules": 197,
-        "transitivePairs": 7561,
-        "edgesPerModule": 4.48,
-        "exports": 920,
+        "sourceLines": 36591,
+        "modules": 203,
+        "transitivePairs": 8002,
+        "edgesPerModule": 4.52,
+        "exports": 961,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 11
+        "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/tracker into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke); src/server/smoke.ts only wires tracker-specific /issues/AI-1 SPA probing and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/tracker/Dockerfile, the tracker inline probe in ci/scripts/images/smoke-app-in-image.ts, and the inline bunx prisma migrate deploy init block in homelab cdk8s."
     },
     "packages/voice-assistant": {
       "mode": "growing",

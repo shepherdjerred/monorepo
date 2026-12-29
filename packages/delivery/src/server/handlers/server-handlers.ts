@@ -83,6 +83,8 @@ import {
 } from "#server/ownership-route.ts";
 
 export type AppOptions = {
+  /** Built browser client directory; defaults to this package's `dist/client`. */
+  clientRoot?: string;
   reportError?: (error: Error) => void;
   sourceRevision?: string;
   delivery: Delivery;

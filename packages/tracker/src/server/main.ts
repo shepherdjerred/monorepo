@@ -22,6 +22,7 @@ import {
 import { createApp } from "./app.ts";
 
 const config = BootstrapSchema.parse(Bun.env);
+const clientRoot = Bun.env["TRACKER_CLIENT_ROOT"]?.trim();
 await initFeatureFlags({
   onInitializationFailure: (message) => {
     console.warn(message);
@@ -47,6 +48,7 @@ const dispatch = createTrackerDispatchClient({
   token: config.AGENTS_SERVICE_TOKEN,
 });
 const app = createApp({
+  ...(clientRoot !== undefined && clientRoot.length > 0 ? { clientRoot } : {}),
   forum: new Forum(database, unit, agents),
   forumEnabled: () => behavior.value("forumEnabled"),
   issues: new Issues(database, unit, agents),

@@ -62,13 +62,7 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
               initContainers: [
                 expect.objectContaining({
                   name: "prisma-migrate",
-                  command: [
-                    "bunx",
-                    "--no-install",
-                    "prisma",
-                    "migrate",
-                    "deploy",
-                  ],
+                  command: ["/usr/local/bin/agents", "--migrate"],
                   securityContext: expect.objectContaining({
                     readOnlyRootFilesystem: true,
                   }),

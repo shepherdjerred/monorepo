@@ -1,3 +1,4 @@
+import path from "node:path";
 import { reportServerError } from "@shepherdjerred/bugsink-config/server";
 import {
   createConsoleServer,
@@ -134,8 +135,12 @@ export function startServer(
     return true;
   };
 
+  const envClientRoot = Bun.env["TEST_ENGINE_CLIENT_ROOT"]?.trim();
   const consoleServer = createTestEngineServer({
-    clientRoot: "./dist/client",
+    clientRoot:
+      envClientRoot !== undefined && envClientRoot.length > 0
+        ? envClientRoot
+        : path.resolve(import.meta.dir, "../dist/client"),
     repository,
     ready,
     ingestToken: bootstrap.TEST_ENGINE_INGEST_TOKEN,

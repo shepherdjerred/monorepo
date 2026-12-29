@@ -49,6 +49,7 @@
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

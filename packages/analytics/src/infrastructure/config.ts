@@ -46,6 +46,7 @@ export const BootstrapSchema = z.object({
   ),
   ANALYTICS_INTERNAL_TOKEN: optionalNonEmptyString,
   ANALYTICS_INGEST_TOKEN: optionalNonEmptyString,
+  ANALYTICS_CLIENT_ROOT: optionalNonEmptyString,
   ANALYTICS_SITES_CONFIG_PATH: optionalNonEmptyString,
   ANALYTICS_TRACKER_BUNDLE_PATH: optionalNonEmptyString,
   PUBLIC_INGEST_ORIGIN: z

@@ -2,6 +2,25 @@
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS base
 WORKDIR /app
 
+FROM base AS native-tools
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG TARGETARCH
+RUN --mount=type=bind,source=packages/version-catalog/src/catalog.json,target=/tmp/catalog.json \
+    set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) hc_arch="x86_64" ;; \
+      arm64) hc_arch="aarch64" ;; \
+      *) echo "Unsupported TARGETARCH: ${TARGETARCH:-unknown}" >&2; exit 1 ;; \
+    esac; \
+    read -r hc_version hc_sha < <(bun -e 'const arch = process.argv[1]; const catalog = await Bun.file("/tmp/catalog.json").json(); const entry = catalog.entries.find((c) => c.name === "herdr/herdr-core-linux-" + arch); const match = entry && typeof entry.value === "string" ? /^([^@\s]+)@sha256:([a-f0-9]{64})$/.exec(entry.value) : null; if (!match) throw new Error("Missing or invalid herdr-core catalog entry for " + arch); console.log(match[1] + " " + match[2]);' "${hc_arch}"); \
+    bun -e 'const [version, arch] = process.argv.slice(1); const res = await fetch("https://releases.herdr.dev/core/" + version + "/herdr-core-linux-" + arch + ".tar.gz"); if (!res.ok) throw new Error("herdr-core download failed: HTTP " + res.status); await Bun.write("/tmp/herdr-core.tar.gz", new Uint8Array(await res.arrayBuffer()));' "${hc_version}" "${hc_arch}"; \
+    printf '%s  /tmp/herdr-core.tar.gz\n' "${hc_sha}" | sha256sum -c -; \
+    tar -xzf /tmp/herdr-core.tar.gz -C /tmp herdr-core; \
+    mv /tmp/herdr-core /usr/local/bin/hc; \
+    chmod 0755 /usr/local/bin/hc; \
+    rm -f /tmp/herdr-core.tar.gz; \
+    hc --version
+
 # ── manifests: the install closure's manifests and projected lockfile ───────
 # Every manifest, bun.lock and patch reaches this cheap stage; installs copy only
 # its output (the closure's manifests plus root package.json, bun.lock and
@@ -26,40 +45,12 @@ COPY --parents \
 RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
   '@shepherdjerred/agents'
 
-FROM base AS prod-deps
+FROM base AS deps
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/agents'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
+RUN bun install --frozen-lockfile --filter '@shepherdjerred/agents'
 
-FROM base AS runtime
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# apt-snapshot.sh pins every package to one dated archive.
-# hadolint ignore=DL3008
-RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
-    bash /tmp/apt-snapshot.sh && apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends ca-certificates curl netcat-openbsd openssh-client \
- && rm -rf /var/lib/apt/lists/*
-ARG TARGETARCH
-RUN --mount=type=bind,source=packages/version-catalog/src/catalog.json,target=/tmp/catalog.json \
-    set -eu; \
-    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      amd64) hc_arch="x86_64" ;; \
-      arm64) hc_arch="aarch64" ;; \
-      *) echo "Unsupported TARGETARCH: ${TARGETARCH:-unknown}" >&2; exit 1 ;; \
-    esac; \
-    read -r hc_version hc_sha < <(bun -e 'const arch = process.argv[1]; const catalog = await Bun.file("/tmp/catalog.json").json(); const entry = catalog.entries.find((c) => c.name === "herdr/herdr-core-linux-" + arch); const match = entry && typeof entry.value === "string" ? /^([^@\s]+)@sha256:([a-f0-9]{64})$/.exec(entry.value) : null; if (!match) throw new Error("Missing or invalid herdr-core catalog entry for " + arch); console.log(match[1] + " " + match[2]);' "${hc_arch}"); \
-    curl -fsSL "https://releases.herdr.dev/core/${hc_version}/herdr-core-linux-${hc_arch}.tar.gz" -o /tmp/herdr-core.tar.gz; \
-    printf '%s  /tmp/herdr-core.tar.gz\n' "${hc_sha}" | sha256sum -c -; \
-    tar -xzf /tmp/herdr-core.tar.gz -C /tmp herdr-core; \
-    mv /tmp/herdr-core /usr/local/bin/hc; \
-    chmod 0755 /usr/local/bin/hc; \
-    rm -f /tmp/herdr-core.tar.gz; \
-    hc --version
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
+FROM deps AS build
 COPY --parents \
   tsconfig.base.json \
   packages/agents \
@@ -68,29 +59,35 @@ COPY --parents \
   packages/console-server \
   packages/bugsink-config \
   packages/feature-flags \
+  packages/prisma-migrator \
   packages/s3-signed-request \
   ./
-# Bake Prisma's migration engines into the production tree as root so uid 1000
-# only reads them at runtime. Keep CLI per-run state out of the layer.
-RUN cd packages/agents && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/agents
+RUN cd packages/agents && CHECKPOINT_DISABLE=1 bun run generate
+RUN bun build --compile --aot --outfile=/out/agents packages/agents/src/index.ts
+
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+# apt-snapshot.sh pins every package to one dated archive.
+# hadolint ignore=DL3008
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends ca-certificates curl netcat-openbsd openssh-client \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=native-tools /usr/local/bin/hc /usr/local/bin/hc
+COPY --from=build /out/agents /usr/local/bin/agents
+COPY --from=build /app/packages/agents/prisma/migrations/ /usr/share/agents/prisma/migrations/
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-# The Prisma CLI runs at container start (migrations); keep its update-check
-# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    AGENTS_MIGRATIONS_DIR=/usr/share/agents/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7460
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/agents"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=agents
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN hc --version && bunx --no-install prisma --version && bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN hc --version && /usr/local/bin/agents --smoke
 
 FROM runtime AS image

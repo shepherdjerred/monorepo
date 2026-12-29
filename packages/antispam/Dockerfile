@@ -30,39 +30,28 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/antispam'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/antispam packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/console-ui packages/console-client packages/console-server packages/ops-model packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity ./
-RUN cd packages/antispam && bun run generate && bun run build
+COPY --parents tsconfig.base.json packages/antispam packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/console-ui packages/console-client packages/console-server packages/ops-model packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity packages/prisma-migrator ./
+RUN cd packages/antispam && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/antispam packages/antispam/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/antispam'
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/antispam /app/packages/antispam
-COPY --parents tsconfig.base.json packages/config packages/feature-flags packages/bugsink-config packages/console-server packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity ./
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/antispam && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/antispam
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/antispam /usr/local/bin/antispam
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/antispam/dist/client/ /usr/share/antispam/client/
+COPY --from=build /app/packages/antispam/prisma/migrations/ /usr/share/antispam/prisma/migrations/
 # The Errors release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    ANTISPAM_CLIENT_ROOT=/usr/share/antispam/client \
+    ANTISPAM_MIGRATIONS_DIR=/usr/share/antispam/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7470
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/antispam"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=antispam
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bunx --no-install prisma --version && \
-    bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/antispam --smoke
 
 FROM runtime AS image

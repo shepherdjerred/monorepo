@@ -145,11 +145,11 @@ export function createApp(options: AppOptions = {}): ConsoleServer {
 export function startServer(
   port: number,
   hostname: string,
-  options: Omit<AppOptions, "port" | "hostname" | "clientRoot"> = {},
+  options: Omit<AppOptions, "port" | "hostname"> = {},
 ) {
   const server = createApp({
     ...options,
-    clientRoot: DEFAULT_CLIENT_ROOT,
+    clientRoot: options.clientRoot ?? DEFAULT_CLIENT_ROOT,
     port,
     hostname,
   });

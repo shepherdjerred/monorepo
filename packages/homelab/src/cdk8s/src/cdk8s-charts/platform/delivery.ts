@@ -127,7 +127,7 @@ export function createDeliveryChart(
     withCommonProps({
       name: "migrate",
       image: selectedImage,
-      command: ["bun", "run", "migrate:deploy"],
+      command: ["/usr/local/bin/delivery", "--migrate"],
       envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
       securityContext,
       volumeMounts: mounts,
@@ -141,7 +141,6 @@ export function createDeliveryChart(
     withCommonProps({
       name: "delivery",
       image: selectedImage,
-      command: ["bun", "src/server/index.ts"],
       securityContext,
       volumeMounts: mounts,
       ports: [

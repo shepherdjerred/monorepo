@@ -61,7 +61,8 @@ export function createApp(options: AppOptions) {
   const app = new Hono<{
     Variables: { principal: Principal; requestId: string };
   }>();
-  const clientRoot = `${import.meta.dir}/../../dist/client`;
+  const clientRoot =
+    options.clientRoot ?? `${import.meta.dir}/../../dist/client`;
   app.use(secureHeaders());
   app.use((c, next) =>
     bodyLimit({

@@ -31,45 +31,34 @@ COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/analytics'
 
-# Add each workspace dependency's directory to this COPY and to the runtime
-# stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/bugsink-config packages/console-client packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config ./
+COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/bugsink-config packages/console-client packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/prisma-migrator ./
 RUN cd packages/analytics-client && bun run build
-RUN cd packages/analytics && bun run generate && bun run build
+RUN cd packages/analytics && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/analytics packages/analytics/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/analytics'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/analytics /app/packages/analytics
-COPY --from=build --exclude=node_modules /app/packages/analytics-client /app/packages/analytics-client
-COPY --parents tsconfig.base.json config/analytics-sites.json packages/console-server packages/bugsink-config packages/ops-model packages/config packages/feature-flags ./
-RUN cd packages/analytics && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/analytics
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/analytics /usr/local/bin/analytics
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/analytics/dist/client/ /usr/share/analytics/client/
+COPY --from=build /app/packages/analytics/prisma/migrations/ /usr/share/analytics/prisma/migrations/
+COPY --from=build /app/config/analytics-sites.json /usr/share/analytics/analytics-sites.json
+COPY --from=build /app/packages/analytics-client/dist/t.js /usr/share/analytics/t.js
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    ANALYTICS_CLIENT_ROOT=/usr/share/analytics/client \
+    ANALYTICS_MIGRATIONS_DIR=/usr/share/analytics/prisma/migrations \
+    ANALYTICS_SITES_CONFIG_PATH=/usr/share/analytics/analytics-sites.json \
+    ANALYTICS_TRACKER_BUNDLE_PATH=/usr/share/analytics/t.js
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7460 7461
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/analytics"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=analytics
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bunx --no-install prisma --version && \
-    bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/analytics --smoke
 
 FROM runtime AS image

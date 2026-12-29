@@ -19,7 +19,7 @@ export const TRACE_ENTRY_POINTS: ReadonlyMap<string, string> = new Map([
   ["arcade", "packages/arcade/packages/backend/src/index.ts"],
   ["charts", "packages/charts/src/main.rs"],
   ["ci-cache", "packages/ci-cache/src/main.rs"],
-  ["delivery src/server/index.ts", "packages/delivery/src/server/index.ts"],
+  ["delivery", "packages/delivery/src/server/index.ts"],
   ["delivery-control-plane", "packages/temporal/src/worker.ts"],
   ["errors", "packages/errors/src/index.ts"],
   ["experiments", "packages/experiments/src/index.ts"],
@@ -38,7 +38,7 @@ export const TRACE_ENTRY_POINTS: ReadonlyMap<string, string> = new Map([
   ["tasknotes-server", "packages/tasknotes-server/src/index.ts"],
   ["temporal-worker", "packages/temporal/src/worker.ts"],
   ["test-engine", "packages/test-engine/src/index.ts"],
-  ["tracker src/server/index.ts", "packages/tracker/src/server/index.ts"],
+  ["tracker", "packages/tracker/src/server/index.ts"],
   [
     "woodpecker-config-extension",
     "packages/woodpecker-config-extension/src/index.ts",
