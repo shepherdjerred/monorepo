@@ -652,19 +652,11 @@ function configuredEnvironment(
   ]);
 }
 
-// ---------------------------------------------------------------------------
-// Maximum total sleep time per workflow type, in milliseconds.
-//
-// Update this map whenever a workflow's `await sleep(...)` durations change.
-// The test below asserts each schedule's `workflowExecutionTimeout` exceeds
-// this number plus a slack budget — preventing the regression where
-// goodMorningEarly's 30m timeout was less than its 60m bathroom-heat sleep
-// (incident: 2026-05-08).
-//
-// Every scheduled workflow must be listed either here or in
-// WORKFLOWS_WITHOUT_LONG_SLEEPS below. New schedules should make that
-// classification explicit so this test cannot silently skip them.
-// ---------------------------------------------------------------------------
+// List every scheduled workflow in WORKFLOW_MAX_SLEEP_MS or
+// WORKFLOWS_WITHOUT_LONG_SLEEPS. Update the maximum total sleep in milliseconds
+// whenever a Workflow sleep changes. The execution timeout must cover that sum
+// plus slack. On 2026-05-08 goodMorningEarly timed out after 30 minutes during
+// a 60-minute bathroom heat sleep.
 const ONE_MINUTE = 60 * 1000;
 const ONE_HOUR = 60 * ONE_MINUTE;
 
@@ -894,6 +886,9 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runAppleAscAudit",
   // Single monarch-queue Activity fetching Monarch Money exports and persisting them to SeaweedFS S3.
   "runMonarchExportWorkflow",
+  // Both Finance schedules page through the mailbox using Activities without Workflow sleeps.
+  "financeDailyPipelineWorkflow",
+  "mailboxSafetySweepWorkflow",
   // One capture Activity, then one prune Activity; no Workflow-level sleeps.
   "runEtcdSnapshotWorkflow",
 ]);
