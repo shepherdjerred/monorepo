@@ -13,6 +13,18 @@ Data Dragon URL getters can run in browsers. Cached-image validation and base64
 helpers require Bun and load Node's file-URL conversion when reading local
 assets, so importing the shared module does not initialize server-only code.
 
+## Build dependencies
+
+Scout imports this package as source. Its Turbo `build` task passes dependency
+hashes to consumers without running a command. Only maintenance scripts use
+`llm-models` and `llm-runtime`, so those dependencies stay on lint, typecheck
+and test tasks. An edit to a model client leaves the site build cached.
+Changing committed data still invalidates the site.
+
+If an export, the public `./riot-patch` helper or a local generator starts using
+either client, restore its build dependency in `turbo.json` and update
+`scripts/build-dependencies.test.ts` in the same change.
+
 ## Raw Riot captures and ability icons
 
 Raw match, spectator and timeline schemas validate known fields while retaining

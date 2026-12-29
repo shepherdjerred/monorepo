@@ -2,6 +2,16 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // No build command. Consumers import source, including ./riot-patch.
+    // LLM dependencies belong to refresh scripts. Tests, lint and typecheck
+    // keep ^build and ^generate for those scripts.
+    "build": {
+      "dependsOn": [
+        "@scout-for-lol/domain#build",
+        "@shepherdjerred/architecture#build",
+        "@shepherdjerred/oxlint-config#build"
+      ]
+    },
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
