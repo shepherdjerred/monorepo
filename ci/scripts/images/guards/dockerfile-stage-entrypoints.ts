@@ -99,17 +99,22 @@ export function parseStageInstallFilters(stage: DockerfileStage): string[] {
 const PRISMA_GENERATE =
   /^(?:\w+=\S+\s+)*(?:bunx\s+(?:--\S+\s+)*)?prisma\s+generate\b/u;
 
+function* runCommands(line: string, workdir: string) {
+  let cwd = workdir;
+  const run = line.slice(4).trim();
+  for (const command of run.split(/\s*&&\s*/u)) {
+    const cd = /^cd\s+(\S+)$/u.exec(command)?.[1];
+    if (cd === undefined)
+      yield { command, dir: nodePath.posix.relative("/app", cwd) };
+    else cwd = nodePath.posix.resolve(cwd, cd);
+  }
+}
+
 /** One RUN can visit several workspaces to generate their clients. */
 export function prismaWorkspaces(line: string, workdir: string): string[] {
-  let cwd = workdir;
-  const dirs: string[] = [];
-  for (const command of line.slice(4).split(/\s*&&\s*/u)) {
-    const cd = /^cd\s+(\S+)$/u.exec(command)?.[1];
-    if (cd !== undefined) cwd = nodePath.posix.resolve(cwd, cd);
-    if (PRISMA_GENERATE.test(command))
-      dirs.push(nodePath.posix.relative("/app", cwd));
-  }
-  return dirs;
+  return [...runCommands(line, workdir)]
+    .filter(({ command }) => PRISMA_GENERATE.test(command))
+    .map(({ dir }) => dir);
 }
 
 function normalizeCopyPath(rawPath: string): string {
@@ -336,22 +341,15 @@ async function commandBuildEntries(
 export async function stageBuildEntries(
   stage: DockerfileStage,
   graph: WorkspaceGraph,
+  mode: "all" | "aot" = "all",
 ): Promise<string[]> {
   const entries = new Set<string>();
   for (const line of stage.lines) {
     if (!/^RUN\s/i.test(line)) continue;
-    let cwdRel = "";
-    for (const part of line.slice(4).split(/\s*&&\s*/)) {
-      const trimmed = part.trim();
-      const cdMatch = /^cd\s+(\S+)$/.exec(trimmed);
-      if (cdMatch?.[1] !== undefined) {
-        const dest = cdMatch[1];
-        cwdRel = dest.startsWith("/app/")
-          ? dest.slice("/app/".length)
-          : nodePath.normalize(nodePath.join(cwdRel, dest));
+    for (const { command, dir } of runCommands(line, "/app")) {
+      if (mode === "aot" && !/\bbun\s+build\b.*\s--aot(?:\s|$)/u.test(command))
         continue;
-      }
-      for (const entry of await commandBuildEntries(trimmed, cwdRel, graph)) {
+      for (const entry of await commandBuildEntries(command, dir, graph)) {
         entries.add(entry);
       }
     }

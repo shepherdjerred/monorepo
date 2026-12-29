@@ -1,4 +1,5 @@
 import nodePath from "node:path";
+import { checkAotCopies } from "./dockerfile-aot.ts";
 import { isRecord } from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   CATALOG_CORE,
@@ -315,6 +316,9 @@ export async function checkDockerfileWorkspaceCopies(options: {
   }
   const violations: string[] = [];
   for (const stage of stages) {
+    violations.push(
+      ...(await checkAotCopies(dockerfilePath, stage, stagesByName, graph)),
+    );
     for (const config of await checkPrismaConfigs(stage, stagesByName, graph)) {
       violations.push(
         `${dockerfilePath} [stage ${stage.name}]: missing COPY for tsconfig.base.json extended by ${config} before prisma generate`,

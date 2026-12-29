@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { CATALOG_CORE } from "../../../../packages/ops-model/src/delivery-catalog/core.ts";
 import { SERVICE_CATALOG } from "../../../../packages/ops-model/src/catalog.ts";
 import { publicationOwners } from "../../../../packages/ops-model/src/delivery-catalog/publication-owners.ts";
@@ -175,63 +175,98 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
   );
 });
 
+async function writeWorkspaces(root: string) {
+  const put = (file: string, content: string) =>
+    Bun.write(nodePath.join(root, file), content);
+  const json = (file: string, value: unknown) =>
+    put(file, JSON.stringify(value));
+  await json("package.json", {
+    name: "synthetic-monorepo",
+    private: true,
+    workspaces: ["packages/svc", "packages/lib", "packages/dev-only"],
+  });
+  await json("packages/lib/package.json", {
+    name: "@demo/lib",
+    exports: { ".": "./src/index.ts", "./contract": "./src/contract.ts" },
+    devDependencies: { "@demo/dev-only": "workspace:*" },
+  });
+  await json("packages/dev-only/package.json", {
+    name: "@demo/dev-only",
+    exports: { ".": "./src/index.ts" },
+  });
+  await put("packages/lib/src/index.ts", "export const greeting = 'hello';\n");
+  await put(
+    "packages/dev-only/src/index.ts",
+    "export const devFlag = true;\nexport type Id = string;\n",
+  );
+  await json("packages/svc/package.json", {
+    name: "@demo/svc",
+    scripts: { build: "bun build src/index.ts --outdir dist" },
+    dependencies: { "@demo/lib": "workspace:*" },
+    devDependencies: { "@demo/dev-only": "workspace:*" },
+  });
+  return put;
+}
+
 describe("static Dockerfile workspace-copy guard (synthetic fixtures)", () => {
+  test.each(["type { Id }", "{ type Id }"])(
+    "AOT needs %s at the compile step, without tracing types recursively",
+    async (binding) => {
+      const root = await mkdtemp(nodePath.join(tmpdir(), "aot-copies-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      const put = await writeWorkspaces(root);
+      const contract = "packages/lib/src/contract.ts";
+      await put(contract, 'export type { Id } from "@demo/dev-only";');
+      await put("packages/svc/src/index.ts", 'await import("./worker.ts");');
+      await put(
+        "packages/svc/src/worker.ts",
+        `import { greeting } from "@demo/lib";
+import ${binding} from "@demo/lib/contract";
+export const message: Id = greeting;`,
+      );
+      const graph = await loadWorkspaceGraph(root);
+      const copy = `COPY --parents ${contract} ./`;
+      const run =
+        "RUN cd packages/svc && cd /app && bun build --compile --aot --outfile=/out/svc packages/svc/src/index.ts";
+      const check = async (...lines: string[]) => {
+        const dockerfileText = [
+          "FROM oven/bun:1.5.0 AS base",
+          "WORKDIR /app",
+          "FROM base AS manifests",
+          "RUN bun workspace-manifests.ts /workspace /closure @demo/svc",
+          "FROM base AS sibling",
+          copy,
+          "FROM base AS deps",
+          "RUN bun install --filter @demo/svc",
+          "FROM deps AS build",
+          "COPY --parents packages/svc packages/lib/package.json packages/lib/src/index.ts ./",
+          ...lines,
+        ].join("\n");
+        const report = await checkDockerfileWorkspaceCopies({
+          dockerfilePath: "packages/svc/Dockerfile",
+          dockerfileText,
+          graph,
+        });
+        return report.violations;
+      };
+      const plain = run.replace("cd packages/svc && cd /app && ", "");
+      const missing = expect.stringContaining(contract);
+      expect(await check(plain)).toContainEqual(missing);
+      expect(await check(run)).toContainEqual(missing);
+      expect(await check(run, copy)).toContainEqual(missing);
+      expect(await check(copy, run)).toEqual([]);
+      expect(await check(run.replace(" --aot", ""))).toEqual([]);
+    },
+  );
+
   test("fails loudly on a synthetic broken Dockerfile and handles multi-line quoted filters", async () => {
     const tempRoot = await mkdtemp(
       nodePath.join(tmpdir(), "dockerfile-closure-guard-"),
     );
     try {
-      await mkdir(nodePath.join(tempRoot, "packages/svc/src"), {
-        recursive: true,
-      });
-      await mkdir(nodePath.join(tempRoot, "packages/lib/src"), {
-        recursive: true,
-      });
-      await mkdir(nodePath.join(tempRoot, "packages/dev-only/src"), {
-        recursive: true,
-      });
-
-      await Bun.write(
-        nodePath.join(tempRoot, "package.json"),
-        JSON.stringify({
-          name: "synthetic-monorepo",
-          private: true,
-          workspaces: ["packages/svc", "packages/lib", "packages/dev-only"],
-        }),
-      );
-      await Bun.write(
-        nodePath.join(tempRoot, "packages/lib/package.json"),
-        JSON.stringify({
-          name: "@demo/lib",
-          exports: { ".": "./src/index.ts" },
-        }),
-      );
-      await Bun.write(
-        nodePath.join(tempRoot, "packages/lib/src/index.ts"),
-        "export const greeting = 'hello';\n",
-      );
-      await Bun.write(
-        nodePath.join(tempRoot, "packages/dev-only/package.json"),
-        JSON.stringify({
-          name: "@demo/dev-only",
-          exports: { ".": "./src/index.ts" },
-        }),
-      );
-      await Bun.write(
-        nodePath.join(tempRoot, "packages/dev-only/src/index.ts"),
-        "export const devFlag = true;\n",
-      );
-      await Bun.write(
-        nodePath.join(tempRoot, "packages/svc/package.json"),
-        JSON.stringify({
-          name: "@demo/svc",
-          scripts: { build: "bun build src/index.ts --outdir dist" },
-          dependencies: { "@demo/lib": "workspace:*" },
-          devDependencies: { "@demo/dev-only": "workspace:*" },
-        }),
-      );
-      await Bun.write(
-        nodePath.join(tempRoot, "packages/svc/src/index.ts"),
+      const put = await writeWorkspaces(tempRoot);
+      await put(
+        "packages/svc/src/index.ts",
         'import { greeting } from "@demo/lib";\nconsole.log(greeting);\n',
       );
 
