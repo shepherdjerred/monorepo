@@ -28,15 +28,17 @@ import {
 import { scriptCoverageTasks } from "./coverage.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
 import { gitText, subjectOf, removedImportTargets } from "./git.ts";
+import {
+  addedDependencyTargets,
+  isKnipTask,
+  knipFix,
+  scopedKnipTask,
+  scopedTarget,
+} from "./knip.ts";
 import { checkMembers } from "./members.ts";
 import { prepareScratch } from "./scratch.ts";
 import { fileLinter, fileLintFix, fileLintTasks } from "./file-lint.ts";
 import {
-  fileArgs,
-  fileTarget,
-  fileTask,
-  isKnipTask,
-  knipArgs,
   install,
   isPrismaTask,
   needsReaderCheck,
@@ -47,15 +49,10 @@ import {
 
 /** The command that reproduces and explains one failed gate. */
 function fixFor(taskId: string): string {
-  const fix = fileLintFix(taskId) ?? contractFix(taskId);
+  const fix = fileLintFix(taskId) ?? contractFix(taskId) ?? knipFix(taskId);
   if (fix !== undefined) return fix;
   if (taskId === READER_CHECK)
     return "bun run check-undeclared-readers --check-test-inputs";
-  const target = fileTarget(taskId);
-  if (target !== undefined)
-    return `bunx --no-install knip ${fileArgs([target.directory]).join(" ")} (check ${target.file})`;
-  if (isKnipTask(taskId))
-    return `bunx --no-install knip ${knipArgs(taskId).join(" ")}`;
   if (isPrismaTask(taskId))
     return "bun run check-prisma-schemas, then run prisma format in the owning package and fix validation errors";
   const [workspace = "", task = ""] = taskId.split("#", 2);
@@ -177,7 +174,15 @@ async function changedTasks(
     workspaces,
     include: isQualityPath,
   });
-  tasks.push(...targets.map((target) => fileTask(target)));
+  const dependencies = await addedDependencyTargets(
+    tree,
+    base,
+    files,
+    workspaces,
+  );
+  tasks.push(
+    ...[...targets, ...dependencies].map((target) => scopedKnipTask(target)),
+  );
   // New packages have no baseline. Check their files and manifest entries together.
   if (files.includes("package.json")) {
     const additions = await gitText(tree, [
@@ -240,7 +245,7 @@ async function failingOnMain(
   }
   const comparable = failed.filter((task) => {
     if (isKnipTask(task)) return false;
-    const target = fileTarget(task);
+    const target = scopedTarget(task);
     if (target !== undefined)
       return workspaces.some((w) => w.directory === target.directory);
     if (CONTRACT_TESTS.has(task)) return onMainTests.has(task);

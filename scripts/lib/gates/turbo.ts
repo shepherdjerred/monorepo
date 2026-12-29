@@ -10,7 +10,7 @@ import {
   trackedPrismaSchemas,
 } from "../../checks/prisma/check-prisma-schemas.ts";
 import { newTestReads } from "../../checks/turbo/direct-test-reads.ts";
-import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
+import { KNOWN_READS_FILE } from "../../checks/turbo/workspaces.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
 import {
@@ -19,6 +19,12 @@ import {
   contractRuns,
 } from "./contract-tests.ts";
 import { fileLinter, fileLintFailures } from "./file-lint.ts";
+import {
+  isKnipTask,
+  knipArgs,
+  scopedTarget,
+  scopedKnipFailures,
+} from "./knip.ts";
 
 const SummarySchema = z.object({
   tasks: z.array(
@@ -173,99 +179,6 @@ export async function readerCheckFailed(
   );
 }
 
-export function isKnipTask(task: string): boolean {
-  return task.startsWith("knip:");
-}
-
-function workspaceArgs(directories: string[]): string[] {
-  return directories.flatMap((directory) => {
-    // Knip interprets workspace selectors as globs. Only pass literal paths.
-    if (
-      !/^[\w.-]+(?:\/[\w.-]+)*$/u.test(directory) ||
-      directory.split("/").some((part) => part === ".." || part === ".")
-    ) {
-      throw new Error(
-        `Expected a literal workspace directory for ${directory}`,
-      );
-    }
-    return ["--workspace", `./${directory}`];
-  });
-}
-
-export function knipArgs(task: string): string[] {
-  const directories = z
-    .array(z.string())
-    .min(1)
-    .parse(JSON.parse(task.slice("knip:".length)));
-  return [
-    ...workspaceArgs(directories),
-    "--include",
-    "files,dependencies,devDependencies,subpaths",
-    "--no-config-hints",
-  ];
-}
-
-const KNIP_FILE = "knip-file:";
-const Target = z.object({ directory: z.string(), file: z.string() });
-type Target = z.infer<typeof Target>;
-
-export function fileTask(target: Target): string {
-  return KNIP_FILE + JSON.stringify(target);
-}
-
-export function fileTarget(task: string): Target | undefined {
-  if (!task.startsWith(KNIP_FILE)) return undefined;
-  return Target.parse(JSON.parse(task.slice(KNIP_FILE.length)));
-}
-
-export function fileArgs(directories: string[]): string[] {
-  return [
-    ...workspaceArgs(directories),
-    "--include",
-    "files",
-    "--no-config-hints",
-  ];
-}
-
-const Report = z.object({
-  issues: z.array(
-    z.object({ file: z.string().min(1), files: z.array(z.object({})).min(1) }),
-  ),
-});
-
-/** One workspace scan, but compare each newly unused file separately on main. */
-async function unusedFileFailures(
-  tree: string,
-  tasks: readonly string[],
-): Promise<string[]> {
-  const targets = tasks.flatMap((task) => fileTarget(task) ?? []);
-  if (targets.length === 0) return [];
-  const directories = [...new Set(targets.map((t) => t.directory))];
-  const { exitCode, stdout } = await runAllowExit(
-    [
-      process.execPath,
-      "x",
-      "--no-install",
-      "knip",
-      ...fileArgs(directories),
-      "--reporter",
-      "json",
-    ],
-    { cwd: tree, capture: true, echoCapturedStdout: false },
-  );
-  if (exitCode !== 0 && exitCode !== 1)
-    throw new Error(`Knip failed with exit code ${String(exitCode)}`);
-  const { issues } = Report.parse(JSON.parse(stdout));
-  if (exitCode !== (issues.length === 0 ? 0 : 1))
-    throw new Error(
-      `Knip exit ${String(exitCode)} does not match its unused file report`,
-    );
-  const unused = new Set(issues.map((issue) => issue.file));
-  return targets
-    .filter((target) => unused.has(target.file))
-    .map((target) => fileTask(target));
-}
-
 // One task per schema so a failure on main cannot excuse a different schema.
 const PRISMA_PREFIX = "prisma:";
 
@@ -324,7 +237,7 @@ export async function runTasks(
     (task) =>
       task !== READER_CHECK &&
       !isKnipTask(task) &&
-      fileTarget(task) === undefined &&
+      scopedTarget(task) === undefined &&
       !isPrismaTask(task) &&
       fileLinter(task) === undefined &&
       !CONTRACT_TESTS.has(task),
@@ -346,7 +259,7 @@ export async function runTasks(
     );
     if (result.exitCode !== 0) failed.push(task);
   }
-  failed.push(...(await unusedFileFailures(tree, tasks)));
+  failed.push(...(await scopedKnipFailures(tree, tasks)));
   failed.push(...(await failedContractTests(tree, base, tasks)));
   return failed;
 }

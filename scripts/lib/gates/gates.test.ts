@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { scopedKnipTask } from "./knip.ts";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
@@ -27,12 +28,7 @@ import {
   SELECTOR_TESTS,
   TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
-import {
-  failedContractTests,
-  fileTask,
-  failedTasks,
-  READER_CHECK,
-} from "./turbo.ts";
+import { failedContractTests, failedTasks, READER_CHECK } from "./turbo.ts";
 
 let repo: TempGitRepo;
 let origin: string;
@@ -1235,7 +1231,7 @@ describe("workspace input checks", () => {
       await commit("use collector");
       await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
       await put(consumer, "export {};\n");
-      const task = fileTask({ directory: "packages/a", file });
+      const task = scopedKnipTask({ directory: "packages/a", file });
       let calls = 0;
       const { code, seen } = await gates(() =>
         inherited || ++calls === 1 ? [task] : [],
@@ -1245,6 +1241,29 @@ describe("workspace input checks", () => {
       expect(code).toBe(inherited ? 0 : 1);
     },
   );
+
+  test("checks a newly declared dependency against its own finding on main", async () => {
+    await put(
+      "packages/a/package.json",
+      JSON.stringify({
+        name: "a",
+        dependencies: {
+          "@sentry/browser": "^11.18.0",
+          "@sentry/bun": "^11.18.0",
+        },
+      }),
+    );
+    await put("packages/a/usage.ts", 'import "@sentry/bun";\n');
+    const task =
+      'knip-dependency:{"directory":"packages/a","name":"@sentry/browser"}';
+    let calls = 0;
+    const { code, seen } = await gates(() => (++calls === 1 ? [task] : []));
+    expect(
+      seen[0]?.tasks.filter((id) => id.startsWith("knip-dependency:")),
+    ).toEqual([task]);
+    expect(seen[1]?.tasks).toEqual([task]);
+    expect(code).toBe(1);
+  });
 
   test("only checks newly registered manifests and never runs them against main", async () => {
     await put(

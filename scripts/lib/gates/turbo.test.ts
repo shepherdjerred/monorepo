@@ -2,17 +2,12 @@ import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as runner from "../run.ts";
+import { scopedKnipTask } from "./knip.ts";
 import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { CHART_TESTS, SELECTOR_TESTS } from "./contract-tests.ts";
 import { fileLintTasks } from "./file-lint.ts";
-import {
-  fileTask,
-  install,
-  prismaTasks,
-  READER_CHECK,
-  runTasks,
-} from "./turbo.ts";
+import { install, prismaTasks, READER_CHECK, runTasks } from "./turbo.ts";
 
 let repo: TempGitRepo;
 let restoreEnv: () => void;
@@ -171,9 +166,9 @@ test("one Knip scan attributes only unsuppressed findings on selected files", as
     }),
     stderr: "",
   });
-  const tasks = [fileTask(kept), fileTask(dropped)];
+  const tasks = [scopedKnipTask(kept), scopedKnipTask(dropped)];
   expect(await runTasks(repo.directory, await head(), tasks)).toEqual([
-    fileTask(dropped),
+    scopedKnipTask(dropped),
   ]);
   expect(run).toHaveBeenCalledOnce();
   expect(run.mock.calls[0]?.[0]).toEqual([
@@ -204,10 +199,89 @@ test.each([
       stdout,
       stderr: "",
     });
-    const task = fileTask({
+    const task = scopedKnipTask({
       directory: "packages/a",
       file: "packages/a/file.ts",
     });
+    await expect(
+      runTasks(repo.directory, await head(), [task]),
+    ).rejects.toThrow();
+  },
+);
+
+test("matches only reported new dependencies in the right workspace", async () => {
+  const tasks = [
+    'knip-dependency:{"directory":"packages/a","name":"@sentry/browser"}',
+    'knip-dependency:{"directory":"packages/a","name":"@sentry/bun"}',
+    'knip-dependency:{"directory":"packages/b","name":"tool"}',
+  ];
+  const media = {
+    file: "packages/a/package.json",
+    dependencies: [{ name: "@sentry/browser" }, { name: "older" }],
+    devDependencies: [{ name: "tool" }],
+  };
+  const run = vi.spyOn(runner, "runAllowExit").mockResolvedValue({
+    exitCode: 1,
+    stdout: JSON.stringify({
+      issues: [
+        media,
+        {
+          file: "packages/b/package.json",
+          dependencies: [{ name: "@sentry/bun" }],
+          devDependencies: [{ name: "tool" }],
+        },
+      ],
+      suppressed: [{ ...media, dependencies: [{ name: "@sentry/bun" }] }],
+    }),
+    stderr: "",
+  });
+  expect(await runTasks(repo.directory, await head(), tasks)).toEqual([
+    tasks[0],
+    tasks[2],
+  ]);
+  expect(run).toHaveBeenCalledOnce();
+  expect(run.mock.calls[0]?.[0]).toEqual([
+    process.execPath,
+    "x",
+    "--no-install",
+    "knip",
+    "--workspace",
+    "./packages/a",
+    "--workspace",
+    "./packages/b",
+    "--include",
+    "dependencies,devDependencies",
+    "--no-config-hints",
+    "--reporter",
+    "json",
+  ]);
+  run.mockResolvedValue({ exitCode: 0, stdout: '{"issues":[]}', stderr: "" });
+  expect(await runTasks(repo.directory, await head(), tasks)).toEqual([]);
+});
+
+test.each([
+  [
+    1,
+    '{"issues":[{"file":"packages/a/package.json","dependencies":[{}],"devDependencies":[]}]}',
+  ],
+  [
+    1,
+    '{"issues":[{"file":"packages/a/package.json","dependencies":[],"devDependencies":[]}]}',
+  ],
+  [
+    0,
+    '{"issues":[{"file":"packages/a/package.json","dependencies":[{"name":"pkg"}],"devDependencies":[]}]}',
+  ],
+  [2, '{"issues":[]}'],
+] as const)(
+  "rejects a broken dependency scan (%s, %s)",
+  async (exitCode, stdout) => {
+    vi.spyOn(runner, "runAllowExit").mockResolvedValue({
+      exitCode,
+      stdout,
+      stderr: "",
+    });
+    const task = 'knip-dependency:{"directory":"packages/a","name":"pkg"}';
     await expect(
       runTasks(repo.directory, await head(), [task]),
     ).rejects.toThrow();
