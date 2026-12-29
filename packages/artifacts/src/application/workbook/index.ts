@@ -52,10 +52,10 @@ export function createWorkbooks(
   deps: Deps,
   uploads: ReturnType<typeof createUploads>,
 ) {
-  async function read({
-    artifactId,
-    revision,
-  }: WorkbookReadInput): Promise<WorkbookView> {
+  async function read(
+    { artifactId, revision }: WorkbookReadInput,
+    live = revision === undefined,
+  ): Promise<WorkbookView> {
     const artifact = await findWorkbook(deps.db, artifactId);
     const number = revision ?? artifact.currentVersion?.number;
     if (number === undefined)
@@ -68,6 +68,7 @@ export function createWorkbooks(
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
     ]);
+    const versionQuery = live ? "" : `?v=${String(version.number)}`;
     return {
       artifactId,
       versionId: version.id,
@@ -76,7 +77,7 @@ export function createWorkbooks(
       title: artifact.title,
       workbook,
       inputRequests: inputs.map((input) => presentWorkbookInput(input)),
-      reviewUrl: `${deps.origins.app}/a/${artifactId}?v=${String(version.number)}`,
+      reviewUrl: `${deps.origins.app}/a/${artifactId}${versionQuery}`,
     };
   }
 
@@ -133,10 +134,10 @@ export function createWorkbooks(
         workbook: calculateWorkbook(input.workbook),
         audit,
       });
-      return read({
-        artifactId: committed.artifactId,
-        revision: committed.number,
-      });
+      return read(
+        { artifactId: committed.artifactId, revision: committed.number },
+        true,
+      );
     },
 
     async applyOps(

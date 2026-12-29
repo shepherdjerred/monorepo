@@ -56,6 +56,7 @@ it("publishes immutable snapshots, constrains reviewer edits and submits exact i
     await agent.mutate("workbooks.create", payload),
   );
   const { artifactId, versionId } = created;
+  expect(new URL(created.reviewUrl).search).toBe("");
   expect(await agent.mutate("workbooks.create", payload)).toMatchObject({
     artifactId,
     versionId,
@@ -117,9 +118,15 @@ it("publishes immutable snapshots, constrains reviewer edits and submits exact i
       idempotencyKey: crypto.randomUUID(),
     }),
   ).rejects.toMatchObject({ status: 409 });
-  expect(
+  const pinned = WorkbookViewSchema.parse(
     await human.query("workbooks.read", { artifactId, revision: 1 }),
-  ).toMatchObject({ revision: 1, workbook: created.workbook });
+  );
+  expect(pinned).toMatchObject({ revision: 1, workbook: created.workbook });
+  expect(new URL(pinned.reviewUrl).searchParams.get("v")).toBe("1");
+  expect(await human.query("workbooks.read", { artifactId })).toMatchObject({
+    revision: 2,
+    reviewUrl: created.reviewUrl,
+  });
 
   const submit = { artifactId, inputRequestId: request.id, revision: 2 };
   await expect(

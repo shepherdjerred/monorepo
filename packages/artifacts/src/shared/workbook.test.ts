@@ -60,3 +60,23 @@ test("round-trips XLSX cells and keeps formula-looking CSV input literal", async
     new TextDecoder().decode(await exportWorkbook(csv.workbook, "csv")),
   ).toBe('"\'=2+2"');
 });
+
+test("exports calculated blanks as empty CSV values and preserves XLSX formulas", async () => {
+  const workbook = newWorkbook();
+  const sheet = workbook.sheets[0]!;
+  const edited = applyWorkbookOps(workbook, [
+    {
+      op: "set-cells",
+      sheetId: sheet.id,
+      cells: [{ row: 1, column: 2, input: "=A1" }],
+    },
+  ]);
+  expect(edited.sheets[0]?.cells[0]?.value).toBeNull();
+  const csv = new TextDecoder().decode(await exportWorkbook(edited, "csv"));
+  expect(csv.split("\r\n")[0]?.split(",").slice(0, 2)).toEqual(['""', '""']);
+  const xlsx = await importWorkbook(
+    await exportWorkbook(edited, "xlsx"),
+    "xlsx",
+  );
+  expect(xlsx.workbook.sheets[0]?.cells).toEqual(edited.sheets[0]?.cells);
+});

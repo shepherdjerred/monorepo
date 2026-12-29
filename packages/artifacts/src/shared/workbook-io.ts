@@ -170,11 +170,30 @@ export async function importWorkbook(
   };
 }
 
+function exportedValue(
+  cell: WorkbookSheet["cells"][number],
+): WorkbookCellValue {
+  return cell.value === undefined ? cell.input : cell.value;
+}
+
 function csvCell(value: WorkbookCellValue): string {
   const text = value === null ? "" : String(value);
   const safe =
     typeof value === "string" && /^\s*[=+@-]/u.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function xlsxCell(cell: WorkbookSheet["cells"][number]): ExcelJS.CellValue {
+  const value = exportedValue(cell);
+  if (typeof cell.input !== "string" || !cell.input.startsWith("="))
+    return value;
+  const formula = cell.input.slice(1);
+  if (
+    !supportedWorkbookFormula(formula) ||
+    (typeof value === "string" && value.startsWith("#"))
+  )
+    return value;
+  return value === null ? { formula } : { formula, result: value };
 }
 
 export async function exportWorkbook(
@@ -191,7 +210,7 @@ export async function exportWorkbook(
     const values = new Map(
       sheet.cells.map((cell) => [
         `${String(cell.row)}:${String(cell.column)}`,
-        cell.value ?? cell.input,
+        exportedValue(cell),
       ]),
     );
     return strToU8(
@@ -210,16 +229,7 @@ export async function exportWorkbook(
   for (const sheet of workbook.sheets) {
     const output = book.addWorksheet(sheet.name);
     for (const cell of sheet.cells) {
-      const value = cell.value ?? cell.input;
-      const target = output.getCell(cell.row, cell.column);
-      target.value =
-        value !== null &&
-        typeof cell.input === "string" &&
-        cell.input.startsWith("=") &&
-        supportedWorkbookFormula(cell.input.slice(1)) &&
-        !(typeof value === "string" && value.startsWith("#"))
-          ? { formula: cell.input.slice(1), result: value }
-          : value;
+      output.getCell(cell.row, cell.column).value = xlsxCell(cell);
     }
   }
   return new Uint8Array(await book.xlsx.writeBuffer());
