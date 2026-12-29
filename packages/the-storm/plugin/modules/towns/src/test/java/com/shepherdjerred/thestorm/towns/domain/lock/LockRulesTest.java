@@ -357,7 +357,7 @@ final class LockRulesTest {
     var theirPlaced = LockAccess.TransferEnd.placedBy(NOMAD);
     var mineShared = LockAccess.TransferEnd.lockedSharedWith(OWNER, TOWN_A);
     var matesShared = LockAccess.TransferEnd.lockedSharedWith(MEMBER, TOWN_A);
-    var matePlaced = LockAccess.TransferEnd.placedBy(MEMBER);
+    var matePlaced = LockAccess.TransferEnd.placedBy(MEMBER, Optional.of(TOWN_A));
     var strangerShared = LockAccess.TransferEnd.lockedSharedWith(NOMAD, TOWN_B);
     return Stream.of(
         Arguments.of("unlocked to unlocked", List.of(open, open), true),
@@ -388,7 +388,7 @@ final class LockRulesTest {
             false),
         Arguments.of("shared locks of two towns", List.of(mineShared, strangerShared), false),
         Arguments.of(
-            "one owner's shared lock to a mate's hopper", List.of(mineShared, matePlaced), false));
+            "one owner's shared lock to a mate's hopper", List.of(mineShared, matePlaced), true));
   }
 
   @ParameterizedTest(name = "{0}")

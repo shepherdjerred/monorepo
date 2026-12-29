@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -144,6 +145,17 @@ abstract class AegisServer {
 
   boolean breakAllowed(PlayerMock player, Block block) {
     return !call(new BlockBreakEvent(block, player)).isCancelled();
+  }
+
+  /**
+   * Series values currently recorded on the registered {@code GameMetrics} counter {@code name}.
+   */
+  Map<List<String>, Long> counterValues(String name) {
+    return plugin.metrics.counters().stream()
+        .filter(counter -> counter.name().equals(name))
+        .findFirst()
+        .orElseThrow()
+        .values();
   }
 
   /** Has MockBukkit fire the damage event for {@code attacker} hitting {@code victim}. */

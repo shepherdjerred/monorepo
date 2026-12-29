@@ -554,10 +554,14 @@ Gathering and Fishing gain a capped extra-drop chance, combat skills gain a
 capped bonus against eligible mobs, and Acrobatics reduces fall damage.
 Right-click an iron block with a damaged tool in the main hand and its repair
 material in the offhand to use Repair. Spawner-created, scripted quest and
-arena mobs and non-mob entities do not give combat XP. Player-placed gathering
-blocks, fertilized flowers and grass, and logs grown from player-planted
-saplings stay ineligible across restarts through the `skills_placed_block`
-table. Block markers follow pistons, falling blocks, and Enderman movement.
+arena mobs and non-mob entities do not give combat XP. Mature player-planted
+crops, harvested berry bushes and cave vines, naturally grown stalks, melons,
+pumpkins, and other farmable plants, and trees grown from player-planted
+saplings earn XP and trigger passives and active abilities (tree growth clears
+stale markers at generated coordinates). Directly placed logs, ores, excavation
+blocks, flowers, and farmable plants, as well as fertilized flowers and grass,
+stay ineligible across restarts through the `skills_placed_block` table. Block
+markers follow pistons, falling blocks, and Enderman movement.
 The module is enabled alongside retirement of the old mcMMO plugin.
 
 ## Titles

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,6 +52,10 @@ final class EssentialsConfigTest {
 
     assertThat(config.teleports().warmup()).isEqualTo(Duration.ofSeconds(3));
     assertThat(config.teleports().pricing().rtpFreeFor()).isEqualTo(Duration.ofDays(7));
+    var freeSpawn = config.teleports().pricing().freeSpawn();
+    assertThat(freeSpawn.perDay()).isEqualTo(1);
+    assertThat(freeSpawn.dailyResetZone()).isEqualTo("America/Los_Angeles");
+    assertThat(freeSpawn.zone()).isEqualTo(ZoneId.of("America/Los_Angeles"));
     var ramp = config.teleports().pricing().ramp();
     assertThat(ramp.resetAfter()).isEqualTo(Duration.ofMinutes(20));
     assertThat(ramp.crystalsPerTrip()).isEqualTo(10);
@@ -191,5 +196,19 @@ final class EssentialsConfigTest {
     assertThat(problems(shipped().replace("afkTimeout: PT15M", "afkTimeout: PT0S"))).hasSize(1);
     assertThat(problems(shipped().replace("tpaTimeout: PT1M", "tpaTimeout: PT0S"))).hasSize(1);
     assertThat(problems(shipped().replace("warmup: PT3S", "warmup: PT-1S"))).hasSize(1);
+    assertThat(problems(shipped().replace("perDay: 1", "perDay: -1"))).hasSize(1);
+    var badZone =
+        shipped().replace("dailyResetZone: America/Los_Angeles", "dailyResetZone: Mars/Olympus");
+    assertThat(problems(badZone)).hasSize(1);
+    var missingFreeSpawn =
+        shipped()
+            .replace(
+                """
+                    freeSpawn:
+                      perDay: 1
+                      dailyResetZone: America/Los_Angeles
+                """,
+                "");
+    assertThat(problems(missingFreeSpawn)).hasSize(1);
   }
 }

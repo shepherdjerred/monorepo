@@ -3,23 +3,16 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import static com.shepherdjerred.thestorm.essentials.testing.PaperHarness.messages;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqBackStore;
-import com.shepherdjerred.thestorm.essentials.adapter.db.JooqTeleportAttemptStore;
-import com.shepherdjerred.thestorm.essentials.adapter.db.JooqTeleportUsageStore;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
-import com.shepherdjerred.thestorm.essentials.domain.config.EssentialsConfig;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
-import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import com.shepherdjerred.thestorm.essentials.testing.AllowAllProtection;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
 import com.shepherdjerred.thestorm.essentials.testing.PaperHarness;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,30 +45,8 @@ final class SharedTravelTest {
     alice.setOp(false);
     wallets.deposit(new AccountId.Player(alice.getUniqueId()), 2000);
     messages(alice);
-    var plugin = harness.server.getPluginManager().getPlugin("TheStorm");
-    runtime =
-        new PaperRuntime(
-            harness.server,
-            new PaperScheduler(plugin),
-            harness.clock,
-            plugin.getComponentLogger(),
-            com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled());
-    var path = Path.of("../../../server/owned/plugins/TheStorm/essentials.yml");
-    var config =
-        StrictYaml.parse(path.toString(), Files.readString(path), EssentialsConfig.class)
-            .fold(
-                value -> value,
-                error -> {
-                  throw new AssertionError(error);
-                });
-    payments =
-        new TeleportPayments(
-            new TeleportPricer(config.teleports().pricing()),
-            new TeleportPayments.Stores(
-                new JooqTeleportUsageStore(harness.database),
-                new JooqTeleportAttemptStore(harness.database)),
-            wallets,
-            harness.clock);
+    runtime = TravelTestSupport.runtime(harness);
+    payments = TravelTestSupport.payments(harness, wallets, TravelTestSupport.productionPricing());
     firstSeen = harness.clock.instant().minus(Duration.ofDays(8));
     flow = build(CompletableFuture.completedFuture(null));
   }
@@ -84,23 +55,7 @@ final class SharedTravelTest {
     var shared =
         new TeleportFlow(
             runtime,
-            new TeleportFlow.Services(
-                payments,
-                new GuardRegistry(),
-                new AllowAllProtection(),
-                new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
-                harness.sealed,
-                harness.exits,
-                nowhere(),
-                new com.shepherdjerred.thestorm.essentials.domain.place.Position(
-                    "unused", 0, 64, 0, 0, 0),
-                new com.shepherdjerred.thestorm.essentials.domain.place.Position(
-                    "unused", 0, 64, 0, 0, 0),
-                new com.shepherdjerred.thestorm.core.players.VisitPasses(),
-                new com.shepherdjerred.thestorm.core.world.TravelIntents(
-                    java.time.InstantSource.system()),
-                new com.shepherdjerred.thestorm.economy.app.EarningTips(
-                    java.time.InstantSource.system())),
+            TravelTestSupport.openServices(runtime, harness, payments, nowhere()),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
     shared.configureRtp(player -> CompletableFuture.completedFuture(firstSeen), recovery);
@@ -110,23 +65,7 @@ final class SharedTravelTest {
   private TeleportFlow buildWithoutRtp() {
     return new TeleportFlow(
         runtime,
-        new TeleportFlow.Services(
-            payments,
-            new GuardRegistry(),
-            new AllowAllProtection(),
-            new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
-            harness.sealed,
-            harness.exits,
-            nowhere(),
-            new com.shepherdjerred.thestorm.essentials.domain.place.Position(
-                "unused", 0, 64, 0, 0, 0),
-            new com.shepherdjerred.thestorm.essentials.domain.place.Position(
-                "unused", 0, 64, 0, 0, 0),
-            new com.shepherdjerred.thestorm.core.players.VisitPasses(),
-            new com.shepherdjerred.thestorm.core.world.TravelIntents(
-                java.time.InstantSource.system()),
-            new com.shepherdjerred.thestorm.economy.app.EarningTips(
-                java.time.InstantSource.system())),
+        TravelTestSupport.openServices(runtime, harness, payments, nowhere()),
         Duration.ofSeconds(3),
         (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
   }
@@ -381,7 +320,8 @@ final class SharedTravelTest {
     assertThat(status.quote(TeleportKind.TPA).cost()).isZero();
     assertThat(status.quote(TeleportKind.BACK).cost()).isZero();
     assertThat(status.quote(TeleportKind.WARP).cost()).isZero();
-    assertThat(status.quote(TeleportKind.SPAWN).cost()).isEqualTo(10);
+    assertThat(status.quote(TeleportKind.SPAWN).cost()).isZero();
+    assertThat(status.quote(TeleportKind.SPAWN).dailyFreeSpawn()).isFalse();
 
     spawnFlow.start(Ticket.self(alice, TeleportKind.HOME, Destination.fixed(landing(), "home")));
     harness.until(() -> !spawnFlow.isBusy(alice.getUniqueId()));
@@ -391,9 +331,12 @@ final class SharedTravelTest {
     var history = payments.history(alice.getUniqueId()).join();
     assertThat(history.paidArrivals()).isEmpty();
     assertThat(history.until(TeleportKind.HOME)).isAfter(harness.clock.instant());
-    // Once Alice is away from spawn, the next trip out is paid again.
+    // Once Alice is away from spawn, the next trip out is paid again, and her first /spawn is free.
     alice.teleport(new Location(alice.getWorld(), 100.5, 64, 100.5));
-    assertThat(spawnFlow.status(alice).join().quote(TeleportKind.HOME).cost()).isEqualTo(25);
+    var away = spawnFlow.status(alice).join();
+    assertThat(away.quote(TeleportKind.HOME).cost()).isEqualTo(25);
+    assertThat(away.quote(TeleportKind.SPAWN).cost()).isZero();
+    assertThat(away.quote(TeleportKind.SPAWN).dailyFreeSpawn()).isTrue();
   }
 
   private static com.shepherdjerred.thestorm.core.world.SpawnArrivals nowhere() {

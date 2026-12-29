@@ -89,6 +89,7 @@ describe("shared player travel on native Paper", () => {
     await command(secondBot, "/tpdeny", /Request denied/u);
     await command(bot, "/tpinfo home", /25 crystals, 1m, ready/u);
     await command(bot, "/spawn", /Teleported to spawn/u);
-    await command(bot, "/balance", /90.*crystals/iu);
+    await command(bot, "/balance", /100.*crystals/iu);
+    await command(bot, "/cr", /100.*crystals/iu);
   });
 });

@@ -5,7 +5,7 @@
       "$put": {
         "path": "$.spawn-limits",
         "key": "monsters",
-        "value": 200
+        "value": 90
       }
     },
     {

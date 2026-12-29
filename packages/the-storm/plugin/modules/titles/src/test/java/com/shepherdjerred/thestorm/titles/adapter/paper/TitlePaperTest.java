@@ -992,9 +992,8 @@ final class TitlePaperTest {
     }
 
     @Override
-    public CompletableFuture<Boolean> growPlacedTree(
-        List<BlockPosition> starters, List<BlockPosition> generated) {
-      return CompletableFuture.completedFuture(false);
+    public CompletableFuture<Integer> clearPlaced(List<BlockPosition> positions) {
+      return CompletableFuture.completedFuture(0);
     }
 
     @Override

@@ -20,6 +20,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricing;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -72,11 +73,10 @@ public final class TeleportPayments {
   /** What a teleport would cost now, with a cooldown check. */
   public CompletableFuture<Result<Quote, TeleportRefusal>> quote(
       UUID payer, TeleportKind kind, Exemptions exemptions) {
-    return history(payer)
+    var now = time.instant();
+    return history(payer, now)
         .thenApply(history ->
-            pricer
-                .quote(kind, history, exemptions, time.instant())
-                .mapError(TeleportRefusal.Cooldown::new));
+            pricer.quote(kind, history, exemptions, now).mapError(TeleportRefusal.Cooldown::new));
   }
 
   /** Records the final quoted price, then takes crystals. Records no usage. */
@@ -84,17 +84,22 @@ public final class TeleportPayments {
     return loaded.thenCompose(ready -> take(payer, quote));
   }
 
-  /** The player arrived: records the cooldown and any paid arrival and clears the charge. */
+  /** The player arrived: records the cooldown and any paid or daily-free arrival. */
   public CompletableFuture<Void> confirm(UUID payer, Charge charged) {
     var quote = charged.quote();
     var now = time.instant();
+    var freeSpawnDay =
+        quote.dailyFreeSpawn()
+            ? Optional.of(pricer.freeSpawnDay(now))
+            : Optional.<LocalDate>empty();
     return usage.confirm(
         new Confirmation(
             payer,
             charged.id(),
             quote.kind(),
             now.plus(quote.cooldown()),
-            charged.attempt().map(attempt -> now)));
+            charged.attempt().map(attempt -> now),
+            freeSpawnDay));
   }
 
   public TeleportPricing pricing() {
@@ -102,8 +107,13 @@ public final class TeleportPayments {
   }
 
   public CompletableFuture<TeleportUsage> history(UUID player) {
+    return history(player, time.instant());
+  }
+
+  public CompletableFuture<TeleportUsage> history(UUID player, Instant at) {
     return loaded
-        .thenCompose(ready -> usage.find(player, pricing().ramp().historyLimit()))
+        .thenCompose(
+            ready -> usage.find(player, pricing().ramp().historyLimit(), pricer.freeSpawnDay(at)))
         .thenApply(found -> found.orElse(TeleportUsage.EMPTY));
   }
 

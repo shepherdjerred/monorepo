@@ -62,6 +62,17 @@ final class BlockKinds {
   private static final Set<Material> REDSTONE_DRIVEN =
       Set.of(Material.DROPPER, Material.DISPENSER, Material.CRAFTER);
 
+  /**
+   * Containers hoppers and droppers transfer items through that {@code /lock} does not lock, so
+   * placing one still records its placer for the lock transfer rule.
+   */
+  private static final Set<Material> NON_LOCKABLE_TRANSFER_CONTAINERS =
+      Set.of(
+          Material.COMPOSTER,
+          Material.JUKEBOX,
+          Material.CHISELED_BOOKSHELF,
+          Material.DECORATED_POT);
+
   private static final List<Material> REDSTONE =
       List.of(
           Material.REPEATER,
@@ -257,6 +268,22 @@ final class BlockKinds {
   /** True for blocks {@code /lock} protects: containers, doors, trapdoors, gates and signs. */
   boolean isLockable(Material type) {
     return lockable.contains(type);
+  }
+
+  /**
+   * True for containers that participate in hopper or dropper transfers without being lockable:
+   * composters, jukeboxes, chiseled bookshelves and decorated pots.
+   */
+  boolean isNonLockableTransferContainer(Material type) {
+    return NON_LOCKABLE_TRANSFER_CONTAINERS.contains(type);
+  }
+
+  /**
+   * True for blocks whose placer is remembered: every lockable block and non-lockable transfer
+   * container.
+   */
+  boolean tracksPlacer(Material type) {
+    return isLockable(type) || isNonLockableTransferContainer(type);
   }
 
   /** Which auto-lock switch governs a placed block of {@code type}: doors, gates or containers. */

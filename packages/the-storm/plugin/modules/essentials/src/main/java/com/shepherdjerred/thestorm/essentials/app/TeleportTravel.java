@@ -79,7 +79,8 @@ public interface TeleportTravel {
       TeleportUsage history,
       Map<TeleportKind, Quote> quotes,
       Instant now,
-      Instant rtpFreeUntil) {
+      Instant rtpFreeUntil,
+      boolean freeExempt) {
     public Status {
       quotes = Map.copyOf(quotes);
       if (!quotes.keySet().equals(java.util.EnumSet.allOf(TeleportKind.class))) {

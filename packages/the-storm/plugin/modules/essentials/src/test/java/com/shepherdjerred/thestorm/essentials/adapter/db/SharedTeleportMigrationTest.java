@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -52,12 +53,15 @@ final class SharedTeleportMigrationTest {
       apply(database, "V5__staff.sql");
       apply(database, "V6__flat_teleport_cooldowns.sql");
       apply(database, "V10__paid_teleport_arrivals.sql");
+      apply(database, "V13__free_spawn_day.sql");
 
-      var usage = new JooqTeleportUsageStore(database).find(player, 5).join().orElseThrow();
+      var day = LocalDate.of(2026, 9, 25);
+      var usage = new JooqTeleportUsageStore(database).find(player, 5, day).join().orElseThrow();
       for (var kind : TeleportKind.values()) {
         assertThat(usage.until(kind)).isEqualTo(t0.plusSeconds(120));
       }
       assertThat(usage.paidArrivals()).isEmpty();
+      assertThat(usage.freeSpawnsOn(day)).isZero();
       assertThat(attempts.pending().join()).containsExactly(pending);
       var rtp = new TeleportAttempt(UUID.randomUUID(), player, TeleportKind.RTP, 25);
       attempts.insert(rtp).join();

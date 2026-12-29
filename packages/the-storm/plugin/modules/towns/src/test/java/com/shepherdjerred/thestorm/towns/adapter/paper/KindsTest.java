@@ -176,6 +176,23 @@ final class KindsTest {
   }
 
   @Test
+  void nonLockableTransferContainersTrackPlacerWithoutLocking() {
+    for (var container :
+        new Material[] {
+          Material.COMPOSTER, Material.JUKEBOX, Material.CHISELED_BOOKSHELF, Material.DECORATED_POT,
+        }) {
+      assertThat(kinds.isNonLockableTransferContainer(container)).as("%s", container).isTrue();
+      assertThat(kinds.tracksPlacer(container)).as("%s", container).isTrue();
+      assertThat(kinds.isLockable(container)).as("%s", container).isFalse();
+      assertThat(kinds.registersOnPlace(container)).as("%s", container).isFalse();
+    }
+    assertThat(kinds.isNonLockableTransferContainer(Material.CHEST)).isFalse();
+    assertThat(kinds.tracksPlacer(Material.CHEST)).isTrue();
+    assertThat(kinds.tracksPlacer(Material.ENDER_CHEST)).isFalse();
+    assertThat(kinds.tracksPlacer(Material.STONE)).isFalse();
+  }
+
+  @Test
   void aBeaconIsAMachineNotAContainerAndTheCreakingHeartHasItsOwnSubject() {
     assertThat(kinds.use(Material.BEACON)).contains(new Act(Action.INTERACT, Subject.BLOCK));
     assertThat(kinds.subject(Material.CREAKING_HEART)).isEqualTo(Subject.CREAKING_HEART);

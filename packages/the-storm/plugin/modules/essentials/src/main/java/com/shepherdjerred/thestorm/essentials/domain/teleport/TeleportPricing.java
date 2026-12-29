@@ -2,8 +2,9 @@ package com.shepherdjerred.thestorm.essentials.domain.teleport;
 
 import java.time.Duration;
 
-/** Base price and cooldown by command, with a shared surcharge for repeat trips. */
-public record TeleportPricing(TeleportPrices prices, Duration rtpFreeFor, TeleportRamp ramp) {
+/** Base price and cooldown by command, with a daily free spawn and a repeat-trip surcharge. */
+public record TeleportPricing(
+    TeleportPrices prices, Duration rtpFreeFor, DailyFreeSpawn freeSpawn, TeleportRamp ramp) {
 
   public TeleportPricing {
     if (rtpFreeFor.isNegative()) {

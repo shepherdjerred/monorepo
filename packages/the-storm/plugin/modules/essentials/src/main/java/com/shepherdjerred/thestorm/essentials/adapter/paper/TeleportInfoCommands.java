@@ -88,12 +88,33 @@ final class TeleportInfoCommands {
         line(player, status, kind);
       }
     }
+    describeFreeSpawn(player, status, selected);
     if (status.now().isBefore(status.rtpFreeUntil())) {
       Say.info(
           player,
           Say.TELEPORT,
           EssentialsCopy.tpinfoRtpFreeRemaining(
               DurationText.format(Duration.between(status.now(), status.rtpFreeUntil()))));
+    }
+  }
+
+  private static void describeFreeSpawn(
+      Player player, TeleportTravel.Status status, Optional<TeleportKind> selected) {
+    var freeSpawn = status.rules().freeSpawn();
+    if (status.freeExempt()
+        || freeSpawn.perDay() == 0
+        || (selected.isPresent() && selected.orElseThrow() != TeleportKind.SPAWN)) {
+      return;
+    }
+    var used = status.history().freeSpawnsOn(freeSpawn.dayOf(status.now()));
+    if (used < freeSpawn.perDay()) {
+      Say.info(player, Say.TELEPORT, EssentialsCopy.tpinfoSpawnFreeAvailable());
+    } else {
+      Say.info(
+          player,
+          Say.TELEPORT,
+          EssentialsCopy.tpinfoSpawnFreeReset(
+              DurationText.format(freeSpawn.timeUntilReset(status.now()))));
     }
   }
 

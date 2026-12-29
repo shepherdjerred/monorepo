@@ -417,16 +417,12 @@
       "tokens": 280
     },
     "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/AcceptedTpaProtectionTest.java|packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/HomeVisitTest.java": {
-      "clones": 2,
-      "tokens": 322
-    },
-    "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/AcceptedTpaProtectionTest.java|packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/SharedTravelTest.java": {
       "clones": 1,
-      "tokens": 91
+      "tokens": 128
     },
     "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/AcceptedTpaProtectionTest.java|packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/TeleportFlowArrivalTest.java": {
-      "clones": 2,
-      "tokens": 231
+      "clones": 1,
+      "tokens": 70
     },
     "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/AcceptedTpaProtectionTest.java|packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/QuestAndEconomyBridgeTest.java": {
       "clones": 1,
@@ -441,12 +437,12 @@
       "tokens": 104
     },
     "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/SharedTravelTest.java|packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/SharedTravelTest.java": {
-      "clones": 5,
-      "tokens": 584
+      "clones": 1,
+      "tokens": 90
     },
     "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/SharedTravelTest.java|packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/adapter/paper/TeleportFlowArrivalTest.java": {
-      "clones": 2,
-      "tokens": 247
+      "clones": 1,
+      "tokens": 71
     },
     "packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/domain/place/SafeSpotsTest.java|packages/the-storm/plugin/modules/essentials/src/test/java/com/shepherdjerred/thestorm/essentials/domain/place/SafeSpotsTest.java": {
       "clones": 1,
@@ -674,11 +670,11 @@
     },
     "packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/IntegrationsTestHarness.java|packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/paper/SkillsTestHarness.java": {
       "clones": 4,
-      "tokens": 730
+      "tokens": 612
     },
     "packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/IntegrationsTestHarness.java|packages/the-storm/plugin/modules/titles/src/test/java/com/shepherdjerred/thestorm/titles/adapter/paper/TitlePaperTest.java": {
       "clones": 1,
-      "tokens": 176
+      "tokens": 170
     },
     "packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/paper/AbilityManagerTest.java|packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/paper/AbilityManagerTest.java": {
       "clones": 1,

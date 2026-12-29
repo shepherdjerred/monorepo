@@ -368,19 +368,19 @@ final class EssentialsPaperTest {
   void aFailedPaymentReleasesTheTeleportLock() {
     var wallets = new BrokenWallets();
     harness = PaperHarness.start(directory, wallets);
+    var world = harness.server.getWorld("world");
+    world.loadChunk(0, 0);
     var walker = harness.server.addPlayer("Walker");
-    // Spawn chunks stay loaded on a real server; MockBukkit cannot load chunks asynchronously.
-    harness.server.getWorld("world").loadChunk(0, 0);
+    walker.performCommand("sethome base");
+    harness.awaitMessage(walker, "Home base");
+    walker.teleport(new Location(world, 100.5, 5, 100.5));
     messages(walker);
-
-    walker.performCommand("spawn");
-    var first = harness.awaitMessage(walker, "Something went wrong");
-    walker.performCommand("spawn");
-    var second = harness.awaitMessage(walker, "Something went wrong");
-
+    for (var attempt = 0; attempt < 2; attempt++) {
+      walker.performCommand("home base");
+      assertThat(harness.awaitMessage(walker, "Something went wrong"))
+          .noneMatch(m -> m.contains("already under way"));
+    }
     assertThat(wallets.attempts).hasValue(2);
-    assertThat(first).noneMatch(m -> m.contains("already under way"));
-    assertThat(second).noneMatch(m -> m.contains("already under way"));
   }
 
   @Test

@@ -223,23 +223,23 @@ final class TeleportFlow implements TeleportTravel {
   public CompletableFuture<Status> status(Player player) {
     var permissions = exemptions(player);
     var leavingSpawn = atSpawn(player);
+    var now = runtime.time().instant();
     var firstSeen = rtpFirstSeen;
     var seen =
         firstSeen == null
             ? CompletableFuture.completedFuture(Instant.EPOCH)
             : legacyRecovery.thenCompose(ready -> firstSeen.apply(player.getUniqueId()));
     return seen.thenCombine(
-        services.payments().history(player.getUniqueId()),
+        services.payments().history(player.getUniqueId(), now),
         (rtpSeen, history) -> {
           var rules = services.payments().pricing();
           var freeUntil = firstSeen == null ? Instant.EPOCH : rtpSeen.plus(rules.rtpFreeFor());
-          var now = runtime.time().instant();
           var quotes = new EnumMap<TeleportKind, Quote>(TeleportKind.class);
           for (var kind : TeleportKind.values()) {
             var free =
                 permissions.free()
                     || (kind == TeleportKind.RTP && now.isBefore(freeUntil))
-                    || (kind != TeleportKind.SPAWN && leavingSpawn);
+                    || leavingSpawn;
             quotes.put(
                 kind,
                 services
@@ -247,7 +247,7 @@ final class TeleportFlow implements TeleportTravel {
                     .preview(
                         kind, history, new Exemptions(free, permissions.ignoresCooldown()), now));
           }
-          return new Status(rules, history, quotes, now, freeUntil);
+          return new Status(rules, history, quotes, now, freeUntil, permissions.free());
         });
   }
 
@@ -269,19 +269,14 @@ final class TeleportFlow implements TeleportTravel {
                 permissions.ignoresCooldown()));
   }
 
-  /**
-   * Leaving spawn is free: any teleport whose moving player stands at spawn costs nothing, except
-   * {@code /spawn} itself. Getting back to spawn still takes a paid trip, so the free leg cannot
-   * chain. The check runs again for the final price, so a mover who left spawn in the meantime is
-   * quoted the paid price and the trip stops on the price change instead of charging silently.
-   */
-  private boolean freeDeparture(Player mover, TeleportKind kind) {
-    return kind != TeleportKind.SPAWN && atSpawn(mover);
+  /** Departing from or standing at spawn is free; re-checked on final quote before charging. */
+  private boolean freeDeparture(Player mover) {
+    return atSpawn(mover);
   }
 
   private CompletableFuture<Result<Quote, TeleportRefusal>> check(
       Player payer, Player mover, TeleportKind kind) {
-    var free = freeDeparture(mover, kind);
+    var free = freeDeparture(mover);
     return exemptionsFor(payer, kind)
         .thenApply(
             exemptions -> free ? new Exemptions(true, exemptions.ignoresCooldown()) : exemptions)
@@ -459,7 +454,11 @@ final class TeleportFlow implements TeleportTravel {
     displayed.put(ticket.mover().getUniqueId(), quote);
     var mover = ticket.mover();
     if (quote.cost() == 0 || ticket.paidByOther()) {
-      Say.info(mover, Say.TELEPORT, EssentialsCopy.teleportStartingFree());
+      var line =
+          quote.dailyFreeSpawn()
+              ? EssentialsCopy.teleportStartingFreeSpawn()
+              : EssentialsCopy.teleportStartingFree();
+      Say.info(mover, Say.TELEPORT, line);
     }
     if (quote.cost() > 0) {
       var again =

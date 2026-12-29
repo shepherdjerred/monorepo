@@ -357,20 +357,21 @@ final class LockListener implements Listener {
       }
       service.release(position);
     }
-    if (!kinds.isLockable(block.getType())) {
+    if (!kinds.tracksPlacer(block.getType())) {
       return;
     }
     if (!placers.record(block, event.getPlayer().getUniqueId())) {
-      returnContainer(event.getPlayer(), block, position, "tile-update-failed");
+      if (kinds.isLockable(block.getType())) {
+        returnContainer(event.getPlayer(), block, position, "tile-update-failed");
+      } else {
+        logger.info(LockTrace.kept(placed(event.getPlayer(), block), "tile-update-failed"));
+      }
       return;
     }
-    if (extendJoinedChest(event.getPlayer(), block, position)) {
-      return;
-    }
-    if (extendDoorHalf(event.getPlayer(), block, position)) {
-      return;
-    }
-    if (!kinds.registersOnPlace(block.getType())
+    if (!kinds.isLockable(block.getType())
+        || extendJoinedChest(event.getPlayer(), block, position)
+        || extendDoorHalf(event.getPlayer(), block, position)
+        || !kinds.registersOnPlace(block.getType())
         || !willLock(event.getPlayer(), kinds.lockKind(block.getType()))) {
       return;
     }
@@ -605,15 +606,14 @@ final class LockListener implements Listener {
       return;
     }
     event.setCancelled(true);
-    locks.counts().lockMoveRefused(site, refusal.orElseThrow());
-    var reason = LockTrace.reason(refusal.orElseThrow());
-    var line =
-        LockTrace.move(
-            spot(source) + " " + material(source),
-            spot(destination) + " " + material(destination),
-            reason);
+    var why = refusal.orElseThrow();
+    var from = material(source);
+    var to = material(destination);
+    locks.counts().lockMoveRefused(site, why, from, to);
+    var reason = LockTrace.reason(why);
+    var line = LockTrace.move(spot(source) + " " + from, spot(destination) + " " + to, reason);
     trace.moveOnce(site, line, reason).ifPresent(logger::info);
-    tellStopped(source, destination, site, refusal.orElseThrow());
+    tellStopped(source, destination, site, why);
   }
 
   /**
