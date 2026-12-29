@@ -298,6 +298,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-2);
+  min-width: 0;
 }
 
 .fl-cli-item {
@@ -305,6 +306,7 @@
   align-items: center;
   gap: var(--ui-space-2);
   min-width: 0;
+  max-width: 100%;
   padding: var(--ui-space-1) var(--ui-space-2);
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius-md);
@@ -317,6 +319,7 @@
 }
 
 .fl-cli-cmd {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

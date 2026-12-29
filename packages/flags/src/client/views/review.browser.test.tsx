@@ -390,9 +390,9 @@ test("/review renders summary figures, sidebar badge, actionable rows, links, an
     "merge-train-enabled",
     "scout_operations_console_enabled",
   ]);
-  expect(page.query('main [role="status"]').textContent).toBe(
-    "3 of 6 exceptions",
-  );
+  expect(
+    page.query('main .ui-filterbar-count[role="status"]').textContent,
+  ).toBe("3 of 6 exceptions");
 
   // Voice assistant row: overdue implementing, beta state On, external issue + experiment links.
   const voiceRow = rows[0];
