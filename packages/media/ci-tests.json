@@ -6,6 +6,7 @@
       "runner": "vitest",
       "args": [
         "src",
+        "scripts/check-client-css.test.ts",
         "scripts/ensure-native-tools.test.ts",
         "--testTimeout",
         "60000",

@@ -529,8 +529,12 @@ topic under `/manage`:
 Each Manage page is a lazy route, so its code is a separate chunk that a member
 never downloads; a member who opens a Manage address is sent to Home, as is
 anyone who opens an address that does not exist.
-The whole client still ships one stylesheet (`build.cssCodeSplit` is off),
-because the cascade layer order is fixed by the first `@layer` a browser reads.
+The client ships one stylesheet (`build.cssCodeSplit` is off). Keep
+`./styles/index.css` first in `src/client/main.tsx`. Even a JavaScript import
+can change the order in which Vite emits styles. The first `@layer` a browser
+reads fixes the cascade order. `bun run build` checks that the emitted CSS
+starts its layers with `reset`, contains no external URLs and has no remaining
+`light-dark()` calls. The browser smoke test also checks the shipped file.
 
 The Library is one page with four views, each a route beneath `/library`:
 

@@ -208,6 +208,10 @@ adding a workflow to the registry, record its longest total sleep or list it
 among the workflows without long sleeps. This check imports the schedule
 definitions without loading the worker or generated clients.
 
+Changes to the Media client, public assets, HTML, build configuration or CSS
+check run the Media build on submit. It checks the emitted stylesheet without
+starting a browser. Verify runs the same build on the combined change.
+
 Changes to Hub's client, module or style sources, its root HTML or its
 conformance allowlist run `src/client/conformance.test.ts`. The test checks
 all three source directories together, including CSS in feature modules.
