@@ -4,7 +4,7 @@ import {
   type IAvailableTranspiler,
 } from "dependency-cruiser";
 import { z } from "zod";
-import { withAstroWorkspace } from "#src/astro.ts";
+import { withAstroWorkspace } from "#src/astro-workspace.ts";
 import { resolveArchitecture, sourceRootsOf } from "#src/definition.ts";
 import {
   baseOptions,

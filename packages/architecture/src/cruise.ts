@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { cruise } from "dependency-cruiser";
-import { withAstroWorkspace } from "#src/astro.ts";
+import { withAstroWorkspace } from "#src/astro-workspace.ts";
 import {
   DEFAULT_FIXTURE_ROOT,
   resolveArchitecture,

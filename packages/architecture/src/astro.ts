@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { type CruiseWorkspace, SKIPPED_DIRS } from "#src/astro-workspace.ts";
 
 const FRONTMATTER_OPEN = /^\u{FEFF}?(?:[ \t]*\r?\n)*---[ \t]*(?:\r?\n|$)/u;
 const FRONTMATTER_CLOSE = /^---[ \t]*(?:\r?\n|$)/mu;
@@ -21,9 +22,6 @@ const SCRIPT_OPEN_TAG = /<script\b((?:[^>"']|"[^"]*"|'[^']*')*)>/giu;
 const SCRIPT_CLOSE_TAG = /<\/script\s*>/iu;
 const SCRIPT_INLINE_ATTR = /\b(?:is:inline|define:vars|src\s*=)/iu;
 const SCRIPT_TYPE_ATTR = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s/>]+))/iu;
-
-/** Directories never walked when scanning or staging source roots. */
-const SKIPPED_DIRS = new Set(["node_modules", ".venv"]);
 
 /** Files whose contents dependency-cruiser parses, copied so realpaths stay inside the staging dir. */
 const COPIED_FILE = /\.(?:[cm]?[jt]sx?|json)$/iu;
@@ -107,31 +105,6 @@ export function extractAstroScript(source: string): string {
 
   parts.push(...extractTemplateScripts(template));
   return parts.join("\n;\n");
-}
-
-async function hasAstroFilesInDir(directory: string): Promise<boolean> {
-  const entries = await readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (SKIPPED_DIRS.has(entry.name)) continue;
-      if (await hasAstroFilesInDir(path.join(directory, entry.name))) {
-        return true;
-      }
-    } else if (entry.name.endsWith(".astro")) {
-      return true;
-    }
-  }
-  return false;
-}
-
-async function hasAstroFiles(
-  packageRoot: string,
-  roots: readonly string[],
-): Promise<boolean> {
-  for (const root of roots) {
-    if (await hasAstroFilesInDir(path.join(packageRoot, root))) return true;
-  }
-  return false;
 }
 
 function augmentImportTarget(target: unknown): unknown {
@@ -338,25 +311,12 @@ async function stageDirectory(options: {
   }
 }
 
-export type CruiseWorkspace = {
-  /** Base directory to pass to dependency-cruiser (`packageRoot` when no `.astro` files exist). */
-  baseDir: string;
-  /** True when `.astro` files were staged into a temporary workspace. */
-  staged: boolean;
-  /** Map any synthetic `.astro.ts` path back to its real `.astro` path. */
-  restorePath: (modulePath: string) => string;
-};
-
 /**
- * Run a dependency-cruiser operation with `.astro` file support.
- *
- * When the roots contain no `.astro` files, runs directly against `packageRoot`
- * with zero overhead. When `.astro` files are present, stages the roots into a
- * temporary directory where each `foo.astro` is written as `foo.astro.ts`
- * containing its extracted frontmatter and bundled `<script>` blocks, then maps
- * synthetic paths back to `.astro` after the cruise.
+ * Stage source roots containing `.astro` files into a temporary directory where
+ * each `foo.astro` is written as `foo.astro.ts`, run `run` against it, and map
+ * synthetic paths back to `.astro`.
  */
-export async function withAstroWorkspace<T>(
+export async function stageAstroWorkspace<T>(
   options: {
     packageRoot: string;
     roots: readonly string[];
@@ -365,14 +325,6 @@ export async function withAstroWorkspace<T>(
   run: (workspace: CruiseWorkspace) => Promise<T>,
 ): Promise<T> {
   const { packageRoot, roots, tsConfigFileName } = options;
-  if (!(await hasAstroFiles(packageRoot, roots))) {
-    return run({
-      baseDir: packageRoot,
-      staged: false,
-      restorePath: (modulePath) => modulePath,
-    });
-  }
-
   const stageRoot = await realpath(
     await mkdtemp(path.join(tmpdir(), "architecture-astro-")),
   );
