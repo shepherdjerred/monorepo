@@ -521,6 +521,23 @@ any forge read, and a malformed request receives HTTP 400. The production
 inventory keeps the flag off until the extension image and the Temporal
 dispatcher run the same revision.
 
+The ten nightly workflows share four one-slot concurrency groups on the
+eight-slot general PR agent. Woodpecker assigns a slot before Kueue admits
+the first pod, so the nightly run can hold at most four slots while a train
+waits. Group members run independently. An earlier failure does not cancel
+later checks in its group, and two copies of the same workflow cannot overlap.
+
+| Group                        | Workflows                                               | Combined step timeouts |
+| ---------------------------- | ------------------------------------------------------- | ---------------------: |
+| `paper-e2e-nightly`          | Paper gameplay and all-module trials                    |                210 min |
+| `paper-smoke-nightly`        | Paper smoke, Playwright apps and media, CI coverage     |                220 min |
+| `scout-design-audit-nightly` | Full Scout audit                                        |                120 min |
+| `verify-extended`            | Extended tests, primary Playwright and browser coverage |                195 min |
+
+Keep each group's total below the dispatcher's five-hour deadline. The
+remaining time covers checkout and queueing. Inspect workflow start times
+separately from pod scheduling when diagnosing a delay.
+
 An admitted request emits one `verify-extended` workflow. It uses verify's
 image, resource limits, caches and trusted Gradle write identity. Its lower
 CPU and memory requests leave room for train checks while extended suites
@@ -537,9 +554,8 @@ step's environment.
 The request emits a second, independent workflow, `paper-smoke-nightly`: the
 Paper and fake-brain services and the ten-minute smoke from
 `lanes/storm-e2e.ts`, which left the pull-request graph with the Playwright
-lane (`playwright-e2e` is `defaultBranchOnly`, with a `pullRequestInclude` exception for `ci/ci-playwright/**` so an image promotion PR still runs it before auto-merge). It has its own concurrency
-group, holds only the checkout download grant, and shares the request's
-draft-priority PR-pool routing. The dispatcher treats the pipeline as green only
+lane (`playwright-e2e` is `defaultBranchOnly`, with a `pullRequestInclude` exception for `ci/ci-playwright/**` so an image promotion PR still runs it before auto-merge). It runs in a different group
+from `verify-extended` and shares the request's draft-priority PR-pool routing. The dispatcher treats the pipeline as green only
 when both required workflows are present and succeed, so a red or missing `paper-smoke-nightly` fails the night.
 Two more Paper workflows, `paper-e2e-nightly` and `paper-full-nightly`, set `allowFailure`: their test failures reach Test Engine but leave the night green.
 

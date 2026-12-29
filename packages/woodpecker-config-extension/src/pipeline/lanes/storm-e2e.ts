@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { nightlyConcurrency } from "#src/pipeline/lanes/nightly-concurrency.ts";
 import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
 import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
@@ -73,8 +74,8 @@ function paperStartCommand(dataDir: string, pluginDir: string): string {
 }
 
 export const PAPER_SMOKE_STEP_KEY = "paper-smoke-nightly";
-export const PAPER_E2E_STEP_KEY = "paper-e2e-nightly";
-export const PAPER_FULL_STEP_KEY = "paper-full-nightly";
+const PAPER_E2E_STEP_KEY = "paper-e2e-nightly";
+const PAPER_FULL_STEP_KEY = "paper-full-nightly";
 
 /** One `packages/the-storm` test script against its own Paper server. */
 type PaperSuite = {
@@ -227,9 +228,8 @@ function paperStep(images: CiImages, suite: PaperSuite): CiStep {
     },
     timeoutMinutes: suite.timeoutMinutes,
     ...(suite.reportOnly ? { allowFailure: true } : {}),
-    // The Paper and brain services hold admission quota before their test
-    // step starts. One nightly request runs at a time.
-    concurrency: { limit: 1, group: suite.key },
+    // Serialize the two trials' services while keeping the required smoke independent.
+    concurrency: nightlyConcurrency(suite.key),
     resources: STORM_SUITE_TIER,
     secrets: [GITHUB_DOWNLOAD, TEST_ENGINE_INGEST_TOKEN, ...HANDOFF_KEYS],
     services: [

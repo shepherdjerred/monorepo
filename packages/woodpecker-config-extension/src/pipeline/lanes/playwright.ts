@@ -1,4 +1,5 @@
 import type { CiImages } from "#src/images.ts";
+import { nightlyConcurrency } from "#src/pipeline/lanes/nightly-concurrency.ts";
 import {
   stackBaseCommands,
   type StackVerification,
@@ -99,7 +100,7 @@ export function nightlyPlaywrightSteps(images: CiImages): CiStep[] {
     }),
     dependsOn: [],
     timeoutMinutes: 60,
-    concurrency: { limit: 1, group: `${key}-nightly` },
+    concurrency: nightlyConcurrency(key),
   }));
 }
 
