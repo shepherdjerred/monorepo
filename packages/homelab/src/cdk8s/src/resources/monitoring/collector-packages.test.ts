@@ -32,7 +32,16 @@ const DaemonSetSchema = z.looseObject({
 const NetworkPolicySchema = z.looseObject({
   kind: z.literal("NetworkPolicy"),
   spec: z.looseObject({
-    egress: z.array(z.unknown()),
+    egress: z.array(
+      z.looseObject({
+        ports: z.array(
+          z.looseObject({
+            port: z.number(),
+            protocol: z.string(),
+          }),
+        ),
+      }),
+    ),
   }),
 });
 
@@ -95,7 +104,7 @@ describe("collector pod-start installs", () => {
     },
   );
 
-  test("host collector NetworkPolicies deny all egress", async () => {
+  test("host collector NetworkPolicies allow only cluster DNS egress", async () => {
     const chart = new Chart(new App(), "test-netpol");
     const { smartctlDaemonSet } = await createSmartctlMonitoring(chart);
     createHostCollectorNetworkPolicies(chart, [smartctlDaemonSet]);
@@ -104,6 +113,10 @@ describe("collector pod-start installs", () => {
       .filter((manifest: { kind: string }) => manifest.kind === "NetworkPolicy")
       .map((manifest: unknown) => NetworkPolicySchema.parse(manifest));
     expect(policies).toHaveLength(1);
-    expect(policies[0]?.spec.egress).toEqual([]);
+    expect(policies[0]?.spec.egress).toHaveLength(1);
+    expect(policies[0]?.spec.egress[0]?.ports).toEqual([
+      { port: 53, protocol: "UDP" },
+      { port: 53, protocol: "TCP" },
+    ]);
   });
 });
