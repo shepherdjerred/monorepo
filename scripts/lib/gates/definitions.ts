@@ -82,6 +82,9 @@ export const COPY_TEST = [
   "ci/scripts/images/guards/dockerfile-stage-entrypoints.ts",
   "ci/scripts/images/guards/dockerfile-installs.ts",
   "ci/scripts/images/guards/dockerfile-workspace-closure.ts",
+  "ci/scripts/images/guards/dockerfile-aot.ts",
+  "ci/scripts/images/guards/workspace-import-graph.ts",
+  "scripts/checks/ci/aot-type-imports.ts",
   ...[
     "charts",
     "errors",

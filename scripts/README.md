@@ -186,8 +186,10 @@ a workspace that extends `tsconfig.base.json` needs the root config before
 generation. A copy in an unrelated build stage does not supply it.
 For `bun build --aot`, copy the source of each directly imported workspace
 type before the build command. Bun resolves those imports in the files it
-compiles, even when the runtime bundle drops them. The check stops at the
-type definition unless runtime code also imports it.
+compiles, even when the runtime bundle drops them. If the contract imports
+a type from a relative path, copy that file too. The check follows one
+relative type import from the contract. For example, the Temporal worker
+needs both the Flags contract and its router type.
 If an app imports a workspace whose `types` export points into `dist/`,
 build that workspace first with `cd packages/<name> && bun run build` in
 the same stage or a parent. For example, Orange builds `llm-models`

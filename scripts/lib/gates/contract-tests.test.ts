@@ -106,6 +106,7 @@ test("checks the Dockerfiles used as live negative fixtures once", () => {
     "packages/mailbox/Dockerfile",
     "packages/temporal/Dockerfile",
     "ci/scripts/images/guards/dockerfile-stage-entrypoints.ts",
+    "scripts/checks/ci/aot-type-imports.ts",
     guard,
   ])
     expect(contractTestsFor([file]), file).toContain(guard);

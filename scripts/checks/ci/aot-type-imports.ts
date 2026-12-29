@@ -6,6 +6,7 @@ export function aotTypeImports(
   file: string,
   text: string,
   runtime: readonly string[],
+  scope: "workspace" | "relative" = "workspace",
 ): string[] {
   const imports = new Set<string>();
   function visit(node: ts.Node): void {
@@ -23,6 +24,8 @@ export function aotTypeImports(
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
   return [...imports].filter(
     (key) =>
-      !key.startsWith(".") && !key.startsWith("#") && !runtime.includes(key),
+      !key.startsWith("#") &&
+      key.startsWith(".") === (scope === "relative") &&
+      !runtime.includes(key),
   );
 }
