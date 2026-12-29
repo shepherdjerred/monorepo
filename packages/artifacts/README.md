@@ -280,6 +280,11 @@ content-host isolation headers, so the sandbox, the bridge and the viewers are
 exercised end to end; swapping in the PostgreSQL-backed server only changes
 `e2e/start.ts`. Playwright's bundled Firefox does not launch on macOS 27.
 
+In CI two projects can run at once. Each project has one worker and its own
+app and content listeners because seeding a spec resets the whole fake service.
+Local runs share one server and run in sequence. `ARTIFACTS_E2E_PORT` still
+selects the local server port.
+
 ## Contract
 
 `@shepherdjerred/artifacts/contract` (`src/shared/contract.ts`) is the
