@@ -9,9 +9,15 @@ import {
   WatchSchema,
   WriteCaseSchema,
   type WriteReceipt,
-} from "@shepherdjerred/support/contract";
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { z } from "zod";
-import type { supportClient } from "#lib/support-client.ts";
+import {
+  supportApiError,
+  supportBaseUrl,
+  supportClient,
+  withSupportReviewUrl,
+} from "@shepherdjerred/ops-clients/support/client.ts";
+import { optionalEnv, requireEnv } from "#lib/config.ts";
 
 const WRITE_OPTIONS = ["expected-revision", "request-id"];
 const COMMAND_OPTIONS = {
@@ -56,11 +62,11 @@ const OPTIONS = {
 
 type Command = keyof typeof COMMAND_OPTIONS;
 
-export const SupportCommandSchema = z.custom<Command>(
+const SupportCommandSchema = z.custom<Command>(
   (value) => typeof value === "string" && Object.hasOwn(COMMAND_OPTIONS, value),
 );
 
-export function parseSupportArgs(command: Command, args: string[]) {
+function parseSupportArgs(command: Command, args: string[]) {
   const parsed = parseArgs({
     args,
     options: OPTIONS,
@@ -153,17 +159,16 @@ async function prepareWrite(
       });
       return async (client) => client.triage.mutate(triage);
     }
-    case "note": {
-      const note = NoteSchema.parse({
-        ...input,
-        body: await readFile(values["body-file"], "body"),
-      });
-      return async (client) => client.note.mutate(note);
-    }
+    case "note":
     case "draft": {
+      const body = await readFile(values["body-file"], "body");
+      if (command === "note") {
+        const note = NoteSchema.parse({ ...input, body });
+        return async (client) => client.note.mutate(note);
+      }
       const draft = DraftSchema.parse({
         ...input,
-        body: await readFile(values["body-file"], "body"),
+        body,
         topic: values.topic,
         evidence: await readEvidence(values["evidence-file"]),
       });
@@ -179,16 +184,7 @@ async function prepareWrite(
   }
 }
 
-function withReviewUrl<T extends { id: string }>(
-  record: T,
-  baseUrl: string,
-): T & { reviewUrl: string } {
-  const url = new URL(`${baseUrl}/`);
-  url.searchParams.set("case", record.id);
-  return { ...record, reviewUrl: url.href };
-}
-
-export async function prepareSupportCall(
+async function prepareSupportCall(
   command: Command,
   args: SupportArgs,
 ): Promise<PreparedCall> {
@@ -214,7 +210,9 @@ export async function prepareSupportCall(
           const page = await client.list.query(input);
           return {
             ...page,
-            items: page.items.map((item) => withReviewUrl(item, baseUrl)),
+            items: page.items.map((item) =>
+              withSupportReviewUrl(item, baseUrl),
+            ),
           };
         },
       };
@@ -224,7 +222,7 @@ export async function prepareSupportCall(
       return {
         write: false,
         call: async (client, baseUrl) =>
-          withReviewUrl(await client.get.query(input), baseUrl),
+          withSupportReviewUrl(await client.get.query(input), baseUrl),
       };
     }
     case "watch": {
@@ -243,8 +241,59 @@ export async function prepareSupportCall(
       return {
         write: true,
         call: async (client, baseUrl) =>
-          withReviewUrl(await write(client), baseUrl),
+          withSupportReviewUrl(await write(client), baseUrl),
       };
     }
+  }
+}
+
+const HELP = `toolkit support <COMMAND> [OPTIONS]
+
+whoami                             Show the server-granted identity and scope
+list                               Filter by --product, --environment, --state, --filter, --search, --limit, --cursor
+view <SUP-ID>                      Read a case and its current revision
+claim <SUP-ID>                     Assign a case to this agent
+triage <SUP-ID>                    --priority, --kind, --state, --due-at <ISO UTC timestamp|none>
+note <SUP-ID>                      --body-file <path>
+draft <SUP-ID>                     --body-file <path>, --topic <generic question>, --evidence-file <JSON array>
+suggest-link <SUP-ID> <TRACKER-ID> Propose a link to an existing Tracker issue
+watch <SUP-ID> --once              Read one page of case events with --cursor <last nextCursor>
+
+All case changes require --expected-revision, --request-id, and a native
+agent or runner identity. All commands accept --json and --url.`;
+
+export async function handleSupportCommand(
+  command: string | undefined,
+  args: string[],
+): Promise<void> {
+  if (
+    command === undefined ||
+    command === "--help" ||
+    command === "-h" ||
+    args.includes("--help")
+  ) {
+    console.log(HELP);
+    return;
+  }
+  const known = SupportCommandSchema.safeParse(command);
+  if (!known.success) {
+    throw new Error("Unknown Support command. See toolkit support --help.");
+  }
+  const parsed = parseSupportArgs(known.data, args);
+  const { write, call } = await prepareSupportCall(known.data, parsed);
+  const baseUrl = supportBaseUrl(
+    parsed.values.url ?? optionalEnv("SUPPORT_URL"),
+  );
+  const client = supportClient({
+    baseUrl,
+    write,
+    token: requireEnv("SUPPORT_AGENT_TOKEN", "Support agent API credential"),
+    env: Bun.env,
+  });
+  try {
+    const result = await call(client, baseUrl);
+    console.log(JSON.stringify(result, null, parsed.values.json ? 0 : 2));
+  } catch (error) {
+    throw supportApiError(error);
   }
 }

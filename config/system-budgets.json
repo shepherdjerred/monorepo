@@ -564,30 +564,30 @@
     "packages/ops-clients": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 11492,
-        "modules": 44,
-        "transitivePairs": 56,
-        "edgesPerModule": 1.18,
-        "exports": 432,
+        "sourceLines": 12211,
+        "modules": 51,
+        "transitivePairs": 72,
+        "edgesPerModule": 1.2,
+        "exports": 451,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 5
+        "workspaceDeps": 8
       },
-      "reason": null
+      "reason": "Toolkit operators and agents need an authenticated Support client. Like the existing Tracker SDK, it reuses the service router's types via a development dependency. The runtime reuses the shared console client and agent identity libraries to preserve timeouts, bearer authentication, and attribution. This replaces the standalone Support transport in Toolkit."
     },
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12890,
-        "modules": 83,
-        "transitivePairs": 144,
-        "edgesPerModule": 0.92,
-        "exports": 843,
-        "entryPoints": 21,
+        "sourceLines": 14264,
+        "modules": 90,
+        "transitivePairs": 166,
+        "edgesPerModule": 0.97,
+        "exports": 928,
+        "entryPoints": 22,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "Hub, Temporal and toolkit need shared validation for the activity response and the optional evidence that records main checks and stale passes. The existing Merge list and train status schemas are reused for current state. They cannot represent cross-attempt run intervals or separately negotiated worker diagnostics. Nothing is deleted in exchange because older Hub and worker versions still exchange the existing list, claim and result payloads during rollout."
+      "reason": "Support, its product adapters, and Toolkit need one case API contract without Toolkit depending on the hosted implementation. The existing service catalog identifies Support but cannot define its request and response shapes. The Support workspace's former standalone schema implementation is replaced by a re-export of this shared contract."
     },
     "packages/orange": {
       "mode": "growing",
@@ -830,11 +830,11 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4807,
+        "sourceLines": 4448,
         "modules": 27,
         "transitivePairs": 196,
         "edgesPerModule": 2.74,
-        "exports": 132,
+        "exports": 73,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 13
@@ -942,16 +942,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 108780,
-        "modules": 527,
-        "transitivePairs": 7886,
+        "sourceLines": 107557,
+        "modules": 520,
+        "transitivePairs": 7800,
         "edgesPerModule": 2.94,
-        "exports": 2830,
+        "exports": 2816,
         "entryPoints": 1,
         "versionedIds": 2,
-        "workspaceDeps": 26
+        "workspaceDeps": 25
       },
-      "reason": "Support commands use the shared Support workspace contract so the CLI does not duplicate accepted input schemas or response shapes."
+      "reason": "Agents need workbook creation, exact-revision reads and updates, input requests, and CSV/XLSX interchange. Commands reuse the existing Artifacts client and error handling and keep workbook validation and file encoders in Artifacts. The duplicate help-command registry and its public constants are removed. Unknown-command diagnostics now use the actual dispatch registry."
     },
     "packages/tracker": {
       "mode": "growing",

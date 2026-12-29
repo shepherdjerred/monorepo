@@ -51,7 +51,7 @@ export const SUBCOMMAND_HANDLERS = new Map<
   ],
   [
     "support",
-    () => import("./handlers/support.ts").then((m) => m.handleSupportCommand),
+    () => import("./commands/support.ts").then((m) => m.handleSupportCommand),
   ],
   [
     "experiments",

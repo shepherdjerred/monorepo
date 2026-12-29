@@ -11,14 +11,12 @@ import { createConsoleClient } from "@shepherdjerred/console-server/caller";
 import type { AppRouter } from "@shepherdjerred/support/router";
 import { isTRPCClientError, type TRPCClient } from "@trpc/client";
 import { z } from "zod";
-import { optionalEnv, requireEnv } from "./config.ts";
 
-const SUPPORT_AGENT_TOKEN = "SUPPORT_AGENT_TOKEN";
 const DEFAULT_URL = "https://support.tailnet-1a49.ts.net";
 const FailureSchema = z.object({ code: z.string(), httpStatus: z.number() });
 
 export function supportBaseUrl(override?: string): string {
-  const url = URL.parse(override ?? optionalEnv("SUPPORT_URL") ?? DEFAULT_URL);
+  const url = URL.parse(override ?? DEFAULT_URL);
   if (
     url === null ||
     !["http:", "https:"].includes(url.protocol) ||
@@ -34,9 +32,18 @@ export function supportBaseUrl(override?: string): string {
   return url.href.replace(/\/+$/u, "");
 }
 
-function attribution(required: boolean): string | undefined {
-  const native = detectNativeSession(Bun.env);
-  const kind = optionalEnv("AGENT_KIND") ?? optionalEnv("TRACKER_ACTOR_KIND");
+type SupportEnvironment = Readonly<Record<string, string | undefined>>;
+
+function attribution(
+  required: boolean,
+  env: SupportEnvironment,
+): string | undefined {
+  const native = detectNativeSession(env);
+  const configuredKind = env["AGENT_KIND"];
+  const kind =
+    configuredKind === "" || configuredKind === undefined
+      ? env["TRACKER_ACTOR_KIND"]
+      : configuredKind;
   if (native === null && kind !== "agent" && kind !== "runner") {
     if (!required) return undefined;
     throw new Error(
@@ -49,7 +56,7 @@ function attribution(required: boolean): string | undefined {
     name,
     metadata,
   } = buildAgentEnvelope({
-    env: Bun.env,
+    env,
     context: {
       interactive: false,
       name: "Support Toolkit",
@@ -88,14 +95,23 @@ async function fetchSupport(url: string | Request | URL, init?: RequestInit) {
   }
 }
 
-export function supportClient(
-  baseUrl: string,
-  write: boolean,
-): TRPCClient<AppRouter> {
-  const actor = attribution(write);
+type SupportClientOptions = {
+  readonly baseUrl: string;
+  readonly token: string;
+  readonly write: boolean;
+  readonly env: SupportEnvironment;
+};
+
+export function supportClient({
+  baseUrl,
+  token,
+  write,
+  env,
+}: SupportClientOptions): TRPCClient<AppRouter> {
+  const actor = attribution(write, env);
   return createConsoleClient<AppRouter>({
     url: baseUrl,
-    token: requireEnv(SUPPORT_AGENT_TOKEN, "Support agent API credential"),
+    token,
     fetch: async (input, init) => {
       const headers = new Headers(init?.headers);
       if (actor !== undefined) headers.set(AGENT_IDENTITY_HEADER, actor);
@@ -135,4 +151,13 @@ export function supportApiError(error: unknown): Error {
         `Support API request failed (HTTP ${String(failure.httpStatus)}).`,
       );
   }
+}
+
+export function withSupportReviewUrl<T extends { id: string }>(
+  record: T,
+  baseUrl: string,
+): T & { reviewUrl: string } {
+  const url = new URL(`${baseUrl}/`);
+  url.searchParams.set("case", record.id);
+  return { ...record, reviewUrl: url.href };
 }

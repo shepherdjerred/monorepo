@@ -69,7 +69,6 @@
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/security": "workspace:*",
-    "@shepherdjerred/support": "workspace:*",
     "@shepherdjerred/tracker": "workspace:*",
     "@shepherdjerred/unix-socket-daemon": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",

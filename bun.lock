@@ -2259,7 +2259,9 @@
       "name": "@shepherdjerred/ops-clients",
       "version": "0.1.0",
       "dependencies": {
+        "@shepherdjerred/agent-identity": "workspace:*",
         "@shepherdjerred/analytics": "workspace:*",
+        "@shepherdjerred/console-server": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/tracker": "workspace:*",
         "@trpc/client": "^11.17.0",
@@ -2268,6 +2270,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/support": "workspace:*",
         "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
@@ -3746,7 +3749,6 @@
         "@shepherdjerred/ops-clients": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/security": "workspace:*",
-        "@shepherdjerred/support": "workspace:*",
         "@shepherdjerred/tracker": "workspace:*",
         "@shepherdjerred/unix-socket-daemon": "workspace:*",
         "@shepherdjerred/version-catalog": "workspace:*",
