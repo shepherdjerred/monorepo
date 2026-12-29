@@ -12,7 +12,6 @@ import { CloudQuotasQuotaPreference } from "#generated/providers/google/cloud-qu
 import { DataGoogleBillingAccount } from "#generated/providers/google/data-google-billing-account/index.ts";
 import { Project } from "#generated/providers/google/project/index.ts";
 import { ProjectService } from "#generated/providers/google/project-service/index.ts";
-import { GoogleProvider } from "#generated/providers/google/provider/index.ts";
 import { ServiceAccount } from "#generated/providers/google/service-account/index.ts";
 import { ServiceAccountKey } from "#generated/providers/google/service-account-key/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
@@ -20,6 +19,7 @@ import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { onePasswordWrite } from "#src/onepassword.ts";
 import { retire } from "#src/state-migrations.ts";
+import { createGoogleBillingExport } from "./google/billing-export.ts";
 
 const GEMINI_API = "generativelanguage.googleapis.com";
 const GEMINI_BILLING_SERVICE = "services/AEFD-7695-64FA";
@@ -190,10 +190,7 @@ export class GoogleStack extends HomelabStack {
     // user credentials that have no quota project, which is what
     // `billing_project` provides: an existing project the operator
     // designates once, see the credential rotation how-to.
-    new GoogleProvider(this, "google", {
-      billingProject: quotaProject.stringValue,
-      userProjectOverride: true,
-    });
+    createGoogleBillingExport(this, quotaProject.stringValue);
 
     // Writes each minted key into its own 1Password item. Authenticates
     // through the 1Password desktop app for the account named by OP_ACCOUNT,

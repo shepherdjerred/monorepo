@@ -57,6 +57,18 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
       "Awaiting 100% candidate traffic for runLlmBilledCostReconciliation; stable workers do not register this Workflow",
   },
   {
+    id: "llm-billed-cost-weekly",
+    workflowType: "runLlmBilledCostReconciliation",
+    args: ["weekly"],
+    timing: { kind: "cron", expression: "0 9 * * 1", timezone: "UTC" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "10 minutes",
+    memo: "Replay the preceding 62 UTC days of provider billing to reconcile late corrections",
+    initialPauseNote:
+      "Awaiting a compatible billing worker and verification of hourly gateway ledger ingestion",
+  },
+  {
     id: "external-account-monitoring",
     workflowType: "runExternalAccountMonitoring",
     args: [],

@@ -2,26 +2,26 @@ import { getPricing } from "@shepherdjerred/llm-models";
 import type { TextPricing } from "@shepherdjerred/llm-models/pricing-schema";
 import { z } from "zod";
 import {
-  accountInfo,
+  createBillingHttp,
+  type BillingFetch,
+} from "@shepherdjerred/ops-clients/llm-billing/http.ts";
+import {
+  accountCosts,
   accountKey,
   accountName,
-  accountNames,
   addCost,
+  dailyCosts,
+  billingWindows,
   DAY_SECONDS,
-  getJson,
-  listAccounts,
-  nextCursor,
   UNATTRIBUTED_API_KEY,
   utcMidnightSeconds,
   utcMonthStartSeconds,
   type AccountTotals,
   type BilledAccountCost,
+  type BilledDailyCost,
   type BilledKeyCostRow,
   type BilledKeyTokenRow,
-  type BillingFetch,
 } from "./shared.ts";
-
-const ANTHROPIC_VERSION = "2023-06-01";
 
 const AnthropicCostPageSchema = z
   .object({
@@ -98,10 +98,6 @@ const AnthropicUsagePageSchema = z
   })
   .loose();
 
-function anthropicHeaders(adminKey: string): Record<string, string> {
-  return { "x-api-key": adminKey, "anthropic-version": ANTHROPIC_VERSION };
-}
-
 function centsToUsd(amount: string): number {
   const cents = Number(amount);
   if (!Number.isFinite(cents)) {
@@ -167,19 +163,11 @@ function anthropicUsageRowUsd(input: {
 }
 
 async function anthropicCostRows(input: {
-  readonly adminKey: string;
+  readonly http: ReturnType<typeof createBillingHttp>;
   readonly startDate: Date;
   readonly tomorrow: Date;
-  readonly fetcher: BillingFetch;
-  readonly cancellationSignal: AbortSignal | undefined;
-}): Promise<
-  { startingAt: string; workspaceId: string | null; amount: string }[]
-> {
-  const rows: {
-    startingAt: string;
-    workspaceId: string | null;
-    amount: string;
-  }[] = [];
+}): Promise<{ start: number; accountId: string | null; usd: number }[]> {
+  const rows: Awaited<ReturnType<typeof anthropicCostRows>> = [];
   let page: string | undefined;
   do {
     const url = new URL(
@@ -191,25 +179,17 @@ async function anthropicCostRows(input: {
     url.searchParams.set("ending_at", input.tomorrow.toISOString());
     url.searchParams.append("group_by[]", "workspace_id");
     if (page !== undefined) url.searchParams.set("page", page);
-    const parsed = AnthropicCostPageSchema.parse(
-      await getJson({
-        url,
-        headers: anthropicHeaders(input.adminKey),
-        fetcher: input.fetcher,
-        cancellationSignal: input.cancellationSignal,
-        provider: "Anthropic",
-      }),
-    );
+    const parsed = AnthropicCostPageSchema.parse(await input.http.getJson(url));
     rows.push(
       ...parsed.data.flatMap((bucket) =>
         bucket.results.map((result) => ({
-          startingAt: bucket.starting_at,
-          workspaceId: result.workspace_id ?? null,
-          amount: result.amount,
+          start: Date.parse(bucket.starting_at) / 1000,
+          accountId: result.workspace_id ?? null,
+          usd: centsToUsd(result.amount),
         })),
       ),
     );
-    page = nextCursor("Anthropic", parsed.has_more, parsed.next_page);
+    page = input.http.nextCursor(parsed.has_more, parsed.next_page);
   } while (page !== undefined);
   return rows;
 }
@@ -229,11 +209,9 @@ type RawAnthropicUsageRow = {
 };
 
 async function anthropicUsageRows(input: {
-  readonly adminKey: string;
+  readonly http: ReturnType<typeof createBillingHttp>;
   readonly weekStart: Date;
   readonly tomorrow: Date;
-  readonly fetcher: BillingFetch;
-  readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<RawAnthropicUsageRow[]> {
   const rows: RawAnthropicUsageRow[] = [];
   let page: string | undefined;
@@ -255,13 +233,7 @@ async function anthropicUsageRows(input: {
     }
     if (page !== undefined) url.searchParams.set("page", page);
     const parsed = AnthropicUsagePageSchema.parse(
-      await getJson({
-        url,
-        headers: anthropicHeaders(input.adminKey),
-        fetcher: input.fetcher,
-        cancellationSignal: input.cancellationSignal,
-        provider: "Anthropic",
-      }),
+      await input.http.getJson(url),
     );
     for (const bucket of parsed.data) {
       for (const result of bucket.results) {
@@ -293,7 +265,7 @@ async function anthropicUsageRows(input: {
         });
       }
     }
-    page = nextCursor("Anthropic", parsed.has_more, parsed.next_page);
+    page = input.http.nextCursor(parsed.has_more, parsed.next_page);
   } while (page !== undefined);
   return rows;
 }
@@ -398,10 +370,12 @@ function accumulateKeyUsage(input: {
 export async function fetchAnthropicBilling(input: {
   readonly adminKey: string;
   readonly now: Date;
+  readonly lookbackDays?: number;
   readonly fetcher?: BillingFetch;
   readonly cancellationSignal?: AbortSignal;
 }): Promise<{
   costs: BilledAccountCost[];
+  daily: BilledDailyCost[];
   keyCosts: BilledKeyCostRow[];
   keyTokens: BilledKeyTokenRow[];
 }> {
@@ -409,50 +383,44 @@ export async function fetchAnthropicBilling(input: {
   const today = utcMidnightSeconds(input.now);
   const weekStart = today - 6 * DAY_SECONDS;
   const monthStart = utcMonthStartSeconds(input.now);
-  const costStartDate = new Date(Math.min(weekStart, monthStart) * 1000);
+  const costStart = Math.min(
+    weekStart,
+    monthStart,
+    today - (input.lookbackDays ?? 0) * DAY_SECONDS,
+  );
   const weekStartDate = new Date(weekStart * 1000);
   const tomorrow = new Date((today + DAY_SECONDS) * 1000);
-  const common = {
+  const http = createBillingHttp({
+    provider: "Anthropic",
     adminKey: input.adminKey,
     fetcher,
     cancellationSignal: input.cancellationSignal,
-  };
-  const headers = anthropicHeaders(input.adminKey);
+  });
   const [workspaces, keyNames, costRows, usageRows] = await Promise.all([
-    listAccounts({
+    http.listAccounts({
       url: "https://api.anthropic.com/v1/organizations/workspaces",
       cursorParam: "after_id",
-      headers,
-      provider: "Anthropic",
-      fetcher,
-      cancellationSignal: input.cancellationSignal,
     }),
-    accountNames({
+    http.accountNames({
       url: "https://api.anthropic.com/v1/organizations/api_keys",
       cursorParam: "after_id",
-      headers,
-      provider: "Anthropic",
-      fetcher,
-      cancellationSignal: input.cancellationSignal,
       includeArchived: false,
     }),
-    anthropicCostRows({ ...common, startDate: costStartDate, tomorrow }),
-    anthropicUsageRows({ ...common, weekStart: weekStartDate, tomorrow }),
+    Promise.all(
+      billingWindows(costStart, today + DAY_SECONDS).map((window) =>
+        anthropicCostRows({ http, ...window }),
+      ),
+    ).then((parts) => parts.flat()),
+    anthropicUsageRows({ http, weekStart: weekStartDate, tomorrow }),
   ]);
 
   const byWorkspaceId: AccountTotals = new Map();
   for (const row of costRows) {
-    const startSec = Math.floor(Date.parse(row.startingAt) / 1000);
-    addCost(
-      byWorkspaceId,
-      accountKey(row.workspaceId),
-      centsToUsd(row.amount),
-      {
-        isToday: startSec >= today,
-        isWeek: startSec >= weekStart,
-        isMtd: startSec >= monthStart,
-      },
-    );
+    addCost(byWorkspaceId, accountKey(row.accountId), row.usd, {
+      isToday: row.start >= today,
+      isWeek: row.start >= weekStart,
+      isMtd: row.start >= monthStart,
+    });
   }
 
   const workspaceNames = new Map(
@@ -466,21 +434,8 @@ export async function fetchAnthropicBilling(input: {
   });
 
   return {
-    costs: [...byWorkspaceId].map(([key, totals]) => {
-      const info = accountInfo(
-        workspaces,
-        key === accountKey(null) ? null : key,
-      );
-      return {
-        provider: "anthropic",
-        accountId: info.accountId,
-        account: info.account,
-        archived: info.archived,
-        todayUsd: totals.today,
-        trailingSevenDaysUsd: totals.week,
-        monthToDateUsd: totals.mtd,
-      };
-    }),
+    daily: dailyCosts(workspaces, costRows),
+    costs: accountCosts("anthropic", workspaces, byWorkspaceId),
     keyCosts,
     keyTokens,
   };

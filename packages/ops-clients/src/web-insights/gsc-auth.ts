@@ -28,6 +28,7 @@ export type GscAccessToken = {
 export type ExchangeTokenOptions = {
   readonly fetchImpl?: typeof fetch | undefined;
   readonly now?: Date | undefined;
+  readonly scope?: string | undefined;
 };
 
 const PEM_BLOCK_PATTERN =
@@ -142,6 +143,7 @@ export function parseServiceAccountKey(
 export async function createServiceAccountJwt(
   key: ServiceAccountKey,
   now: Date = new Date(),
+  scope = GSC_READONLY_SCOPE,
 ): Promise<string> {
   const der = pemToPkcs8Der(key.private_key);
   let cryptoKey: CryptoKey | undefined;
@@ -168,7 +170,7 @@ export async function createServiceAccountJwt(
   const header = { alg: "RS256", typ: "JWT" };
   const payload = {
     iss: key.client_email,
-    scope: GSC_READONLY_SCOPE,
+    scope,
     aud: key.token_uri,
     iat: issuedAt,
     exp: issuedAt + 3600,
@@ -190,7 +192,7 @@ export async function exchangeServiceAccountToken(
   const key = parseServiceAccountKey(keyJsonOrParsed);
   const now = options.now ?? new Date();
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const assertion = await createServiceAccountJwt(key, now);
+  const assertion = await createServiceAccountJwt(key, now, options.scope);
   const secrets = [key.private_key, assertion];
 
   const formBody = new URLSearchParams({

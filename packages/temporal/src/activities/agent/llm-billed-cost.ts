@@ -1,5 +1,8 @@
 import { Context } from "@temporalio/activity";
+import { ApplicationFailure } from "@temporalio/common";
+import { readGoogleBilling } from "@shepherdjerred/ops-clients/google-billing/daily-cost.ts";
 import { Gauge } from "prom-client";
+import { ingestBilling, reviewBalances } from "./billing/gateway-ledger.ts";
 import {
   llmBilledCostUsd,
   llmBilledProjectCapUsd,
@@ -14,9 +17,12 @@ import {
   fetchOpenAiProjectCaps,
 } from "#shared/llm-billing/openai.ts";
 import { fetchAnthropicBilling } from "#shared/llm-billing/anthropic.ts";
-import type {
-  BilledInputSplitRow,
-  LlmBillingSnapshot,
+import {
+  DAY_SECONDS,
+  utcMidnightSeconds,
+  type BilledInputSplitRow,
+  type BilledDailyCost,
+  type LlmBillingSnapshot,
 } from "#shared/llm-billing/shared.ts";
 
 // Separate from llm_billed_tokens, because these tokens are already part of its
@@ -101,6 +107,65 @@ function errorForProvider(provider: BillingProvider, error: unknown): Error {
   });
 }
 
+async function ingestProviderReports(
+  signal: AbortSignal,
+  openai: PromiseSettledResult<{ daily: readonly BilledDailyCost[] }>,
+  anthropic: PromiseSettledResult<{ daily: readonly BilledDailyCost[] }>,
+  google: PromiseSettledResult<readonly BilledDailyCost[]>,
+): Promise<Error[]> {
+  const ingestion = await Promise.allSettled([
+    openai.status === "fulfilled"
+      ? ingestBilling("openai", openai.value.daily, signal)
+      : Promise.resolve(),
+    anthropic.status === "fulfilled"
+      ? ingestBilling("anthropic", anthropic.value.daily, signal)
+      : Promise.resolve(),
+    google.status === "fulfilled"
+      ? ingestBilling("google", google.value, signal)
+      : Promise.reject(
+          new Error("Google billing report failed", { cause: google.reason }),
+        ),
+  ]);
+  return ingestion.flatMap((result) =>
+    result.status === "rejected"
+      ? [
+          result.reason instanceof ApplicationFailure
+            ? result.reason
+            : new Error("Gateway billing ingestion failed", {
+                cause: result.reason,
+              }),
+        ]
+      : [],
+  );
+}
+
+function publishProjectCaps(
+  result: PromiseSettledResult<
+    Awaited<ReturnType<typeof fetchOpenAiProjectCaps>>
+  >,
+): Error[] {
+  llmBilledProjectCapUsd.reset();
+  if (result.status === "rejected") {
+    return [
+      new Error("OpenAI project cap reconciliation failed", {
+        cause: result.reason,
+      }),
+    ];
+  }
+  for (const cap of result.value) {
+    llmBilledProjectCapUsd.set(
+      {
+        provider: "openai",
+        account_id: cap.projectId,
+        account: cap.account,
+        cap_status: "api-managed",
+      },
+      cap.capUsd,
+    );
+  }
+  return [];
+}
+
 export type LlmBilledCostActivities = typeof llmBilledCostActivities;
 
 export const llmBilledCostActivities = {
@@ -113,16 +178,18 @@ export const llmBilledCostActivities = {
    * down must not blank the other's gauges, and each gets its own freshness
    * timestamp so a stale feed is visible per provider.
    */
-  async reconcileLlmBilledCost(): Promise<LlmBillingSnapshot> {
+  async reconcileLlmBilledCost(lookbackDays?: 62): Promise<LlmBillingSnapshot> {
     const now = new Date();
     const signal = Context.current().cancellationSignal;
     const observed = Math.floor(now.getTime() / 1000);
-    const [openAiResult, anthropicResult, projectCapResult] =
+    const backfillOptions = lookbackDays === undefined ? {} : { lookbackDays };
+    const [openAiResult, anthropicResult, projectCapResult, googleResult] =
       await Promise.allSettled([
         Promise.resolve().then(() =>
           fetchOpenAiBilling({
             adminKey: requiredEnvironment("OPENAI_ADMIN_KEY"),
             now,
+            ...backfillOptions,
             cancellationSignal: signal,
           }),
         ),
@@ -130,6 +197,7 @@ export const llmBilledCostActivities = {
           fetchAnthropicBilling({
             adminKey: requiredEnvironment("ANTHROPIC_ADMIN_API_KEY"),
             now,
+            ...backfillOptions,
             cancellationSignal: signal,
           }),
         ),
@@ -139,34 +207,21 @@ export const llmBilledCostActivities = {
             cancellationSignal: signal,
           }),
         ),
+        readGoogleBilling(
+          Bun.env,
+          new Date(
+            (utcMidnightSeconds(now) - (lookbackDays ?? 31) * DAY_SECONDS) *
+              1000,
+          ),
+          signal,
+        ),
       ]);
 
-    const errors: Error[] = [];
+    const errors = publishProjectCaps(projectCapResult);
     const costs: LlmBillingSnapshot["costs"][number][] = [];
     let tokens: LlmBillingSnapshot["tokens"] = [];
     let keyCosts: LlmBillingSnapshot["keyCosts"] = [];
     let keyTokens: LlmBillingSnapshot["keyTokens"] = [];
-
-    llmBilledProjectCapUsd.reset();
-    if (projectCapResult.status === "fulfilled") {
-      for (const cap of projectCapResult.value) {
-        llmBilledProjectCapUsd.set(
-          {
-            provider: "openai",
-            account_id: cap.projectId,
-            account: cap.account,
-            cap_status: "api-managed",
-          },
-          cap.capUsd,
-        );
-      }
-    } else {
-      errors.push(
-        new Error("OpenAI project cap reconciliation failed", {
-          cause: projectCapResult.reason,
-        }),
-      );
-    }
 
     if (openAiResult.status === "fulfilled") {
       const openAi = openAiResult.value;
@@ -240,6 +295,19 @@ export const llmBilledCostActivities = {
       errors.push(errorForProvider("anthropic", anthropicResult.reason));
     }
 
+    errors.push(
+      ...(await ingestProviderReports(
+        signal,
+        openAiResult,
+        anthropicResult,
+        googleResult,
+      )),
+    );
+    const permanentError = errors.find(
+      (error) =>
+        error instanceof ApplicationFailure && error.nonRetryable === true,
+    );
+    if (permanentError !== undefined) throw permanentError;
     if (errors.length > 0) {
       throw new AggregateError(errors, "LLM billing reconciliation incomplete");
     }
@@ -250,6 +318,9 @@ export const llmBilledCostActivities = {
       tokens,
       keyCosts,
       keyTokens,
+      ...(lookbackDays === undefined
+        ? {}
+        : { balances: await reviewBalances(signal) }),
     };
   },
 };

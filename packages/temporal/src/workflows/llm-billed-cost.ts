@@ -19,7 +19,19 @@ const { reconcileLlmBilledCost } = proxyActivities<LlmBilledCostActivities>({
   },
 });
 
-export async function runLlmBilledCostReconciliation(): Promise<LlmBillingSnapshot> {
+export async function runLlmBilledCostReconciliation(
+  cadence?: "weekly",
+): Promise<LlmBillingSnapshot> {
+  if (cadence === "weekly") {
+    const result = await reconcileLlmBilledCost(62);
+    if (result.balances && result.balances.discrepant > 0) {
+      log.warn(
+        "Verified provider balances differ from the gateway ledger",
+        result.balances,
+      );
+    }
+    return result;
+  }
   return await reconcileLlmBilledCost();
 }
 

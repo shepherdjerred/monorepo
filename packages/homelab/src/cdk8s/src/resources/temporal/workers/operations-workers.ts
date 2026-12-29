@@ -13,6 +13,7 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import { billingLedgerEnv } from "./billing-ledger-env.ts";
 import { createBrowserFreshnessAccess } from "./browser-freshness.ts";
 import { codexCloneWorker } from "./clone-scratch.ts";
 import { createStormStaffRetentionAccess } from "./storm-staff-retention.ts";
@@ -30,7 +31,6 @@ import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/
 import { opsSnapshotEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ops-snapshot-env.ts";
 import { rwfArchiveEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/rwf-archive-env.ts";
 import {
-  telemetryEnv,
   seaweedfsS3,
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -282,7 +282,7 @@ export function createTemporalOperationsWorkers(
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("billing"),
       FEATURE_FLAGS_MODE: EnvValue.fromValue("disabled"),
       ENVIRONMENT: EnvValue.fromValue("production"),
-      ...telemetryEnv({ serviceName: "temporal-billing-worker" }),
+      ...billingLedgerEnv(chart),
       OPENAI_ADMIN_KEY: EnvValue.fromSecretValue({
         secret: props.billingSecret,
         key: "OPENAI_ADMIN_KEY",

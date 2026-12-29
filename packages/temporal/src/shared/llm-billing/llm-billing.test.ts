@@ -5,7 +5,8 @@ import {
   openAiBillingUrl,
 } from "./openai.ts";
 import { fetchAnthropicBilling } from "./anthropic.ts";
-import { DEFAULT_ACCOUNT, type BillingFetch } from "./shared.ts";
+import type { BillingFetch } from "@shepherdjerred/ops-clients/llm-billing/http.ts";
+import { DEFAULT_ACCOUNT } from "./shared.ts";
 
 // 2026-09-24T15:00:00Z; the UTC day starts at 2026-09-24T00:00:00Z.
 const NOW = new Date("2026-09-24T15:00:00Z");

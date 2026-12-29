@@ -37,15 +37,22 @@ describe("google", () => {
     ).toEqual([
       "google_apikeys_key.gemini",
       "google_apikeys_key.web_insights",
+      "google_bigquery_dataset.billing_export",
+      "google_bigquery_dataset_iam_member.billing_export_read",
       "google_billing_budget.workload",
       "google_cloud_quotas_quota_preference.gemini",
       "google_project.web_insights",
       "google_project.workload",
+      "google_project_iam_member.billing_export_query",
+      "google_project_service.billing_export_api",
       "google_project_service.web_insights",
       "google_project_service.workload",
+      "google_service_account.billing_export_reader",
       "google_service_account.gemini_key",
       "google_service_account.gsc_reader",
+      "google_service_account_key.billing_export_reader_key",
       "google_service_account_key.gsc_reader",
+      "onepassword_item.billing_export_reader_item",
       "onepassword_item.gemini",
       "onepassword_item.web_insights",
     ]);
@@ -62,6 +69,7 @@ describe("google", () => {
       "tofu_state_encryption_passphrase",
     ]);
     expect(Object.keys(output).toSorted()).toEqual([
+      "billing_export_dataset",
       "google_gemini_spend_caps",
       "google_web_insights_service_account_email",
     ]);
@@ -210,6 +218,42 @@ describe("google", () => {
       state: { method: "method.aes_gcm.encrypted", enforced: true },
       plan: { method: "method.aes_gcm.encrypted", enforced: true },
     });
+  });
+});
+
+test("limits the billing reader to running jobs and reading the export dataset", () => {
+  const { resource } = google();
+  const member =
+    "serviceAccount:${google_service_account.billing_export_reader.email}";
+  expect(
+    resource["google_project_iam_member"]?.["billing_export_query"],
+  ).toMatchObject({
+    role: "roles/bigquery.jobUser",
+    member,
+  });
+  expect(
+    resource["google_bigquery_dataset_iam_member"]?.["billing_export_read"],
+  ).toMatchObject({
+    role: "roles/bigquery.dataViewer",
+    member,
+    dataset_id: "${google_bigquery_dataset.billing_export.dataset_id}",
+  });
+  expect(
+    resource["onepassword_item"]?.["billing_export_reader_item"],
+  ).toMatchObject({
+    section: [
+      {
+        label: "credentials",
+        field: [
+          {
+            label: "GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON",
+            type: "CONCEALED",
+            value:
+              "${base64decode(google_service_account_key.billing_export_reader_key.private_key)}",
+          },
+        ],
+      },
+    ],
   });
 });
 

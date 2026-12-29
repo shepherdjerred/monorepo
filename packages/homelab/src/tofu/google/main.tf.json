@@ -19,6 +19,10 @@
     }
   ],
   "output": {
+    "billing_export_dataset": {
+      "description": "Select this dataset for the standard Cloud Billing export in Google Cloud Console",
+      "value": "${var.google_quota_project_id}.${google_bigquery_dataset.billing_export.dataset_id}"
+    },
     "google_gemini_spend_caps": {
       "description": "Per-workload project and the AI Studio spend cap to set by hand",
       "value": "${{ for key, project in google_project.workload : key => { project_id = project.project_id, ai_studio_spend_cap_usd = var.google_workloads[key].ai_studio_spend_cap_usd, onepassword_item_title = onepassword_item.gemini[key].title } }}"
@@ -70,6 +74,24 @@
             { "service": "chromeuxreport.googleapis.com" }
           ]
         }
+      }
+    },
+    "google_bigquery_dataset": {
+      "billing_export": {
+        "dataset_id": "llm_cloud_billing",
+        "depends_on": ["google_project_service.billing_export_api"],
+        "description": "Standard Cloud Billing export for LLM billing reconciliation",
+        "lifecycle": { "prevent_destroy": true },
+        "location": "US",
+        "project": "${var.google_quota_project_id}"
+      }
+    },
+    "google_bigquery_dataset_iam_member": {
+      "billing_export_read": {
+        "dataset_id": "${google_bigquery_dataset.billing_export.dataset_id}",
+        "member": "serviceAccount:${google_service_account.billing_export_reader.email}",
+        "project": "${var.google_quota_project_id}",
+        "role": "roles/bigquery.dataViewer"
       }
     },
     "google_billing_budget": {
@@ -127,7 +149,20 @@
         "project_id": "${each.value.project_id}"
       }
     },
+    "google_project_iam_member": {
+      "billing_export_query": {
+        "depends_on": ["google_project_service.billing_export_api"],
+        "member": "serviceAccount:${google_service_account.billing_export_reader.email}",
+        "project": "${var.google_quota_project_id}",
+        "role": "roles/bigquery.jobUser"
+      }
+    },
     "google_project_service": {
+      "billing_export_api": {
+        "disable_on_destroy": false,
+        "project": "${var.google_quota_project_id}",
+        "service": "bigquery.googleapis.com"
+      },
       "web_insights": {
         "disable_on_destroy": false,
         "for_each": "${local.web_insights_project_services}",
@@ -142,6 +177,11 @@
       }
     },
     "google_service_account": {
+      "billing_export_reader": {
+        "account_id": "llm-billing-reader",
+        "display_name": "Read-only LLM Cloud Billing export reader",
+        "project": "${var.google_quota_project_id}"
+      },
       "gemini_key": {
         "account_id": "gemini-auth-key",
         "depends_on": ["google_project_service.workload"],
@@ -158,6 +198,9 @@
       }
     },
     "google_service_account_key": {
+      "billing_export_reader_key": {
+        "service_account_id": "${google_service_account.billing_export_reader.name}"
+      },
       "gsc_reader": {
         "for_each": "${local.web_insights_instances}",
         "keepers": {
@@ -167,6 +210,23 @@
       }
     },
     "onepassword_item": {
+      "billing_export_reader_item": {
+        "category": "secure_note",
+        "section": [
+          {
+            "field": [
+              {
+                "label": "GOOGLE_LLM_BILLING_SERVICE_ACCOUNT_JSON",
+                "type": "CONCEALED",
+                "value": "${base64decode(google_service_account_key.billing_export_reader_key.private_key)}"
+              }
+            ],
+            "label": "credentials"
+          }
+        ],
+        "title": "llm-google-billing-export-reader",
+        "vault": "v64ocnykdqju4ui6j6pua56xw4"
+      },
       "gemini": {
         "category": "secure_note",
         "for_each": "${var.google_workloads}",
