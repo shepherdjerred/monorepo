@@ -136,6 +136,26 @@
             "days_from_hiding_to_deleting": 30,
             "days_from_starting_to_canceling_unfinished_large_files": 7,
             "file_name_prefix": ""
+          },
+          {
+            "days_from_hiding_to_deleting": 1,
+            "file_name_prefix": "crypt/delivery-artifacts/sites/scout-frontend/.rclone_temp_multipart_"
+          },
+          {
+            "days_from_hiding_to_deleting": 1,
+            "file_name_prefix": "crypt/delivery-artifacts/sites/scout-frontend-beta/.rclone_temp_multipart_"
+          },
+          {
+            "days_from_hiding_to_deleting": 1,
+            "file_name_prefix": "crypt/delivery-artifacts/sites/scout-design-system/.rclone_temp_multipart_"
+          },
+          {
+            "days_from_hiding_to_deleting": 1,
+            "file_name_prefix": "crypt/delivery-artifacts/sites/ts-mc-docs/.rclone_temp_multipart_"
+          },
+          {
+            "days_from_hiding_to_deleting": 1,
+            "file_name_prefix": "crypt/git-backups/shepherdjerred/monorepo/snapshots/.rclone_temp_multipart_"
           }
         ]
       },

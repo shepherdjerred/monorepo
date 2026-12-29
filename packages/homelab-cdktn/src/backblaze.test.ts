@@ -81,16 +81,18 @@ test("every bucket is private, protected and expires only hidden versions", () =
     postgres_wal: 1,
   };
   for (const key of KEYS) {
+    const defaultRule = {
+      file_name_prefix: "",
+      days_from_starting_to_canceling_unfinished_large_files: 7,
+      days_from_hiding_to_deleting: hiddenDaysByBucket[key],
+    };
     expect(buckets[key], key).toMatchObject({
       bucket_type: "allPrivate",
       lifecycle: { prevent_destroy: true },
-      lifecycle_rules: [
-        {
-          file_name_prefix: "",
-          days_from_starting_to_canceling_unfinished_large_files: 7,
-          days_from_hiding_to_deleting: hiddenDaysByBucket[key],
-        },
-      ],
+      lifecycle_rules:
+        key === "seaweedfs_backups"
+          ? expect.arrayContaining([defaultRule])
+          : [defaultRule],
     });
   }
   // The SeaweedFS lock has no default retention, so gc/ stays deletable.
@@ -109,6 +111,32 @@ test("every bucket is private, protected and expires only hidden versions", () =
   ]);
   expect(buckets["velero"]).not.toHaveProperty("file_lock_configuration");
   expect(buckets["postgres_wal"]).not.toHaveProperty("file_lock_configuration");
+});
+
+test("shortens retention only for hidden versions of the reviewed staging paths", () => {
+  const { resource } = backblaze();
+  const bucket = z
+    .object({
+      lifecycle_rules: z.array(z.looseObject({ file_name_prefix: z.string() })),
+    })
+    .parse(resource["b2_bucket"]?.["seaweedfs_backups"]);
+  expect(bucket.lifecycle_rules).toHaveLength(6);
+  const scoped = bucket.lifecycle_rules.filter(
+    (rule) => rule.file_name_prefix !== "",
+  );
+  expect(scoped.map((rule) => rule.file_name_prefix).toSorted()).toEqual([
+    "crypt/delivery-artifacts/sites/scout-design-system/.rclone_temp_multipart_",
+    "crypt/delivery-artifacts/sites/scout-frontend-beta/.rclone_temp_multipart_",
+    "crypt/delivery-artifacts/sites/scout-frontend/.rclone_temp_multipart_",
+    "crypt/delivery-artifacts/sites/ts-mc-docs/.rclone_temp_multipart_",
+    "crypt/git-backups/shepherdjerred/monorepo/snapshots/.rclone_temp_multipart_",
+  ]);
+  for (const rule of scoped) {
+    expect(rule).toEqual({
+      file_name_prefix: rule.file_name_prefix,
+      days_from_hiding_to_deleting: 1,
+    });
+  }
 });
 
 test("each scoped key is written to its own item, with Velero's credentials file after the key fields", () => {
