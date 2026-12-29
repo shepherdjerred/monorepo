@@ -1,0 +1,7 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // Operator identity imports the Flags server's auth and ingress sources.
+    "build": { "dependsOn": ["^build:library"] }
+  }
+}

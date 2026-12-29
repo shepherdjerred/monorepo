@@ -415,6 +415,18 @@ elsewhere. The file is frozen evidence: it was generated once with
 regenerated in CI. Keys added later get a recorded `create` row instead. It is
 Zod-validated when it is imported.
 
+## Checking Review
+
+From the repository root, run
+`bunx turbo run test:browser:review --filter=@shepherdjerred/flags` for
+the seven Review cases in Chromium. They exercise the result count, filters,
+deployment links, accessibility and mobile layout against a local stub.
+Main still runs the full affected browser suite.
+
+A client edit rebuilds Flags. Temporal and Toolkit read the server and tRPC
+source directly. Their library checks depend on those sources and the Prisma
+schema, without depending on the browser bundle.
+
 ## Operator
 
 The browser UI is served by this process and uses the shared console look from
