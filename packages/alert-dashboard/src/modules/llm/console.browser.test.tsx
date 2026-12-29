@@ -6,13 +6,12 @@ import {
   setTheme,
   setViewport,
 } from "@shepherdjerred/console-ui/testing/browser.ts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { fixedClock } from "#shared/time";
-
 import {
-  mountLlmConsole,
+  setupConsoleTests,
+  TEST_NOW as NOW,
   type ConsoleOptions,
 } from "./workbench/browser-harness.tsx";
 
@@ -25,32 +24,14 @@ vi.mock("#server/platform/upstream-proxy", () => ({
   resolveHubUpstreamConfig: vi.fn(),
 }));
 
-const NOW = "2026-12-16T18:00:00Z";
 const SESSION = "sess-codex-karpathy-0022";
-const cleanups: (() => void)[] = [];
-
-async function mount(path: string, options?: ConsoleOptions) {
-  const mounted = await mountLlmConsole(path, options);
-  cleanups.push(mounted.unmount);
-  return mounted;
-}
+const mount = setupConsoleTests();
 
 const notAvailable = (paths: readonly string[]): ConsoleOptions => ({
   intercept: ({ path }) =>
     paths.some((prefix) => path.startsWith(prefix))
       ? Response.json({ error: "not available" }, { status: 501 })
       : null,
-});
-
-beforeEach(async () => {
-  vi.setSystemTime(fixedClock(NOW).now().epochMilliseconds);
-  localStorage.clear();
-  await setViewport(VIEWPORTS.desktop);
-});
-
-afterEach(() => {
-  for (const unmount of cleanups.splice(0)) unmount();
-  vi.useRealTimers();
 });
 
 const PAGES = [
@@ -63,6 +44,13 @@ const PAGES = [
   },
   { path: "/llm/spend", ready: "Provider API usage" },
   { path: "/llm/spend?selected=credit:xai", ready: "Monthly plan credit" },
+  { path: "/llm/policies", ready: "Rotated key temporal" },
+  {
+    path: "/llm/policies?selected=key:11111111-1111-4111-8111-111111111102",
+    ready: "Use this key",
+  },
+  { path: "/llm/policies?selected=key:", ready: "Create key" },
+  { path: "/llm/policies?selected=alias:smart", ready: "Save alias" },
 ] as const;
 
 describe("LLM Console pages", () => {
@@ -127,6 +115,41 @@ describe("filters", () => {
   });
 });
 
+describe("what needs attention", () => {
+  it("names a shared budget at its cap, which refuses every key", async () => {
+    const budget = {
+      id: "66666666-6666-4666-8666-666666666601",
+      provider: null,
+      period: "monthly",
+      soft_limit_usd: null,
+      hard_limit_usd: 40,
+      created_at: "2026-12-01T00:00:00Z",
+      updated_at: "2026-12-01T00:00:00Z",
+      utilization_ratio: 1,
+      soft_exceeded: false,
+    };
+    const { container } = await mount("/llm", {
+      intercept: ({ path }) =>
+        path === "/shared-budgets" ? Response.json([budget]) : null,
+    });
+    await vi.waitFor(() => {
+      expect(container.querySelector(".llm-attention")?.textContent).toContain(
+        "The shared budget for all providers is past its monthly hard limit",
+      );
+    });
+  });
+
+  it("says when it could not check the shared budgets", async () => {
+    const { container } = await mount(
+      "/llm",
+      notAvailable(["/shared-budgets"]),
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toMatch(/Not checked.*shared budgets/u);
+    });
+  });
+});
+
 describe("a gateway that lacks a report", () => {
   it("shows no money on Spend, yet keeps what providers reported", async () => {
     const { container } = await mount(
@@ -182,6 +205,21 @@ describe("a gateway that lacks a report", () => {
     });
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).not.toMatch(/4,?321|example-app/u);
+  });
+
+  it("keeps the older policies when shared budgets and the log are missing", async () => {
+    const { container } = await mount(
+      "/llm/policies",
+      notAvailable(["/shared-budgets", "/audit-log", "/catalog"]),
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Shared budgets: not available yet",
+      );
+      expect(container.textContent).toContain("Change log: not available yet");
+      expect(container.textContent).toContain("scout-for-lol");
+      expect(container.textContent).toContain("o1-preview");
+    });
   });
 
   it("names each missing report and keeps the rest of the page", async () => {
@@ -408,6 +446,10 @@ describe("the global kill switch", () => {
     await userEvent.click(page.getByRole("button", { name: "Kill switch" }));
     const dialog = page.getByRole("dialog");
     await expect.element(dialog).toBeVisible();
+    expect(dialog.element().textContent).toMatch(
+      /every API request, from all \d+ enabled virtual keys/u,
+    );
+    expect(dialog.element().textContent).toContain("are not stopped");
     await expectNoAxeViolations();
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     expect(writes()).toEqual([]);
@@ -418,6 +460,12 @@ describe("the global kill switch", () => {
       expect(writes()).toHaveLength(1);
       expect(writes()[0]?.body).toContain('"active":true');
     });
+    await expect
+      .element(page.getByRole("alert").getByText(/global kill switch is on/u))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Resume API traffic" }))
+      .toBeVisible();
   });
 });
 

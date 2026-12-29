@@ -144,6 +144,7 @@ function buildFixtureUpstreamApp(state: FixtureState): Hono {
       period: req.period,
       soft_limit_usd: req.soft_limit_usd ?? null,
       hard_limit_usd: req.hard_limit_usd,
+      spent_usd: existing?.spent_usd ?? 0,
       created_at: existing?.created_at ?? ts,
       updated_at: ts,
     };

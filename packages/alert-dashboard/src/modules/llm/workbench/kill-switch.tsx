@@ -9,17 +9,30 @@ import { useQuery } from "@tanstack/react-query";
 import { PowerIcon } from "lucide-react";
 import { useState } from "react";
 
-import { llmKillSwitchesQuery, useUpsertKillSwitch } from "#modules/llm/api.ts";
-import { hasGlobalKillSwitch } from "#modules/llm/presentation.ts";
+import {
+  llmKeysQuery,
+  llmKillSwitchesQuery,
+  useUpsertKillSwitch,
+} from "#modules/llm/api.ts";
+import { formatInt, hasGlobalKillSwitch } from "#modules/llm/presentation.ts";
 
-/** Stops, or resumes, every request through the gateway, after a confirmation. */
+/**
+ * Stops, or resumes, every API request, after a confirmation. The gateway does
+ * not check switches for subscription traffic, so that keeps running.
+ */
 export function GlobalKillSwitch(): React.JSX.Element {
   const switches = useQuery(llmKillSwitchesQuery());
+  const keys = useQuery(llmKeysQuery());
   const upsert = useUpsertKillSwitch();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const stopped = hasGlobalKillSwitch(switches.data ?? []);
-  const action = stopped ? "Resume all traffic" : "Stop all traffic";
+  const action = stopped ? "Resume all API traffic" : "Stop all API traffic";
+  const enabled = keys.data?.filter((key) => key.enabled).length;
+  const callers =
+    enabled === undefined
+      ? "every virtual key"
+      : `all ${formatInt(enabled)} enabled virtual keys`;
 
   async function confirm(): Promise<void> {
     try {
@@ -53,14 +66,14 @@ export function GlobalKillSwitch(): React.JSX.Element {
           disabled={switches.data === undefined}
         >
           <PowerIcon aria-hidden="true" />
-          {stopped ? "Resume traffic" : "Kill switch"}
+          {stopped ? "Resume API traffic" : "Kill switch"}
         </Button>
       }
       title={`${action}?`}
       description={
         stopped
-          ? "Every caller can reach its provider through the gateway again."
-          : "The gateway refuses every request from every key and harness until you resume it."
+          ? `Requests from ${callers} reach their provider again, unless another switch or budget stops them.`
+          : `The gateway refuses every API request, from ${callers}, until you resume it. Subscription harnesses such as Claude Code and Codex are not stopped.`
       }
       actions={
         <>

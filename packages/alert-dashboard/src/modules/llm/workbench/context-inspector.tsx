@@ -23,7 +23,13 @@ export function ContextInspector({
       className="llm-inspector"
       aria-labelledby={headingId}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) onClose();
+        // A dialog opened from here is a React child but not a DOM one.
+        const inside =
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target);
+        if (inside && event.key === "Escape" && !event.defaultPrevented) {
+          onClose();
+        }
       }}
     >
       <div className="llm-inspector-sticky">

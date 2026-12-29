@@ -126,6 +126,14 @@ function Requests({
   );
 }
 
+/** Another lens's selection, such as a key, means nothing here. */
+function trafficSelection(search: Parameters<typeof parseSelection>[0]) {
+  const selected = parseSelection(search);
+  return selected?.kind === "session" || selected?.kind === "trace"
+    ? selected
+    : null;
+}
+
 export function LlmTracesPage(): React.JSX.Element {
   const [live, setLive] = useState(false);
   const { search, update } = useWorkbench();
@@ -140,8 +148,7 @@ export function LlmTracesPage(): React.JSX.Element {
         ? OLD_TRACE_FILTERS
         : TRACE_FILTERS;
   const filters = applicableFilters(search, supported);
-  const selected = parseSelection(search);
-  const selection = selected?.kind === "credit" ? null : selected;
+  const selection = trafficSelection(search);
   const close = (): void => {
     update({ selected: undefined, turn: undefined, traceId: undefined });
   };

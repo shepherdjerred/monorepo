@@ -246,7 +246,8 @@ export function LlmConsoleShell({
       </PageHeading>
       {hasGlobalKillSwitch(killSwitches.data ?? []) ? (
         <Banner severity="error" role="alert">
-          The global kill switch is on. The gateway refuses every request.
+          The global kill switch is on. The gateway refuses every API request.
+          Subscription traffic is not stopped.
         </Banner>
       ) : null}
       <div className="llm-context">

@@ -2,12 +2,12 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  type QueryKey,
 } from "@tanstack/react-query";
 import { z } from "zod";
 
 import {
   BudgetPolicySchema,
-  CreateVirtualKeyResponseSchema,
   KillSwitchSchema,
   ModelAliasSchema,
   ProviderPrioritySchema,
@@ -16,7 +16,6 @@ import {
   ToggleKeyResponseSchema,
   TracePayloadHydrationSchema,
   VirtualKeyRecordSchema,
-  type CreateVirtualKeyInput,
   type SetPriorityRequest,
   type ToggleKeyRequest,
   type UpsertAliasRequest,
@@ -230,98 +229,72 @@ export function llmTracePayloadQuery(traceId: string, archiveKey?: string) {
   });
 }
 
-export function useCreateVirtualKey() {
+/** A policy change also shows in the change log, so each write refreshes all. */
+export function useRefreshLlm(
+  queryKey: QueryKey = llmQueryKeys.all,
+): () => Promise<void> {
   const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey });
+}
+
+/** A failed write refreshes too: it may have been made without an answer. */
+export function useLlmMutation<TInput, TResult>(
+  mutationFn: (input: TInput) => Promise<TResult>,
+  queryKey?: QueryKey,
+) {
+  const refresh = useRefreshLlm(queryKey);
   return useMutation({
-    mutationFn: (input: CreateVirtualKeyInput) =>
-      mutateLlmJson("/keys", "POST", CreateVirtualKeyResponseSchema, input),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: llmQueryKeys.keys() }),
-        queryClient.invalidateQueries({ queryKey: llmQueryKeys.budgets() }),
-      ]);
+    mutationFn,
+    onSuccess: refresh,
+    onError: () => {
+      // The reason shows at once; the lists may take a while.
+      void refresh();
     },
   });
 }
 
 export function useToggleVirtualKey() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: {
-      readonly id: string;
-      readonly body?: ToggleKeyRequest;
-    }) =>
+  return useLlmMutation(
+    (input: { readonly id: string; readonly body?: ToggleKeyRequest }) =>
       mutateLlmJson(
         `/keys/${encodeURIComponent(input.id)}/toggle`,
         "POST",
         ToggleKeyResponseSchema,
         input.body,
       ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: llmQueryKeys.keys() });
-    },
-  });
+  );
 }
 
 export function useUpsertBudget() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: UpsertBudgetRequest) =>
-      mutateLlmJson("/budgets", "POST", BudgetPolicySchema, input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: llmQueryKeys.budgets() });
-    },
-  });
+  return useLlmMutation((input: UpsertBudgetRequest) =>
+    mutateLlmJson("/budgets", "POST", BudgetPolicySchema, input),
+  );
 }
 
 export function useUpsertAlias() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: UpsertAliasRequest) =>
-      mutateLlmJson("/aliases", "POST", ModelAliasSchema, input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: llmQueryKeys.aliases() });
-    },
-  });
+  return useLlmMutation((input: UpsertAliasRequest) =>
+    mutateLlmJson("/aliases", "POST", ModelAliasSchema, input),
+  );
 }
 
 export function useDeleteAlias() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (alias: string) =>
-      mutateLlmJson(
-        `/aliases/${encodeURIComponent(alias)}`,
-        "DELETE",
-        DeleteAliasResponseSchema,
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: llmQueryKeys.aliases() });
-    },
-  });
+  return useLlmMutation((alias: string) =>
+    mutateLlmJson(
+      `/aliases/${encodeURIComponent(alias)}`,
+      "DELETE",
+      DeleteAliasResponseSchema,
+    ),
+  );
 }
 
 export function useUpsertKillSwitch() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: UpsertKillSwitchRequest) =>
-      mutateLlmJson("/kill-switches", "POST", KillSwitchSchema, input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: llmQueryKeys.killSwitches(),
-      });
-    },
-  });
+  return useLlmMutation((input: UpsertKillSwitchRequest) =>
+    mutateLlmJson("/kill-switches", "POST", KillSwitchSchema, input),
+  );
 }
 
 export function useSetPriority() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: SetPriorityRequest) =>
-      mutateLlmJson("/priorities", "POST", SetPriorityResponseSchema, input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: llmQueryKeys.priorities(),
-      });
-    },
-  });
+  return useLlmMutation((input: SetPriorityRequest) =>
+    mutateLlmJson("/priorities", "POST", SetPriorityResponseSchema, input),
+  );
 }

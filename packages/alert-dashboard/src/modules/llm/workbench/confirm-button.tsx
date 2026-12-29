@@ -13,6 +13,7 @@ export function ConfirmButton({
   title,
   description,
   confirm,
+  tone = "danger",
   onConfirm,
 }: {
   readonly label: string;
@@ -21,6 +22,8 @@ export function ConfirmButton({
   readonly description: ReactNode;
   /** The confirming button, e.g. "Delete grant". */
   readonly confirm: string;
+  /** `primary` for a change that restores something. */
+  readonly tone?: "danger" | "primary";
   readonly onConfirm: () => Promise<unknown>;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
@@ -49,7 +52,7 @@ export function ConfirmButton({
       }}
       size="sm"
       trigger={
-        <Button variant="danger">
+        <Button variant={tone === "danger" ? "danger" : "default"}>
           {icon}
           {label}
         </Button>
@@ -60,7 +63,7 @@ export function ConfirmButton({
         <>
           <DialogClose render={<Button>Cancel</Button>} />
           <Button
-            variant="danger"
+            variant={tone}
             disabled={pending}
             onClick={() => {
               void run();
