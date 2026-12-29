@@ -1,3 +1,4 @@
+import type { BuildStart } from "./dockerfile-installs.ts";
 import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 import {
@@ -79,21 +80,6 @@ export function parseWorkspaceManifestFilters(
     }
   }
   return undefined;
-}
-
-/** Parse `--filter <pattern>` values from `RUN bun install ...` instructions in a stage. */
-export function parseStageInstallFilters(stage: DockerfileStage): string[] {
-  const filters: string[] = [];
-  for (const line of stage.lines) {
-    if (!/^RUN\s+bun\s+install\b/i.test(line)) continue;
-    for (const match of line.matchAll(
-      /--filter\s+(?:'([^']+)'|"([^"]+)"|(\S+))/g,
-    )) {
-      const value = match[1] ?? match[2] ?? match[3];
-      if (value !== undefined) filters.push(value);
-    }
-  }
-  return filters;
 }
 
 const PRISMA_GENERATE =
@@ -336,14 +322,23 @@ export async function commandBuildEntries(
 
 export async function stageBuildEntries(
   stage: DockerfileStage,
+  lineage: readonly DockerfileStage[],
   graph: WorkspaceGraph,
-): Promise<string[]> {
+) {
   const entries = new Set<string>();
-  for (const { command, dir } of stageCommands([stage])) {
-    for (const entry of await commandBuildEntries(command, dir, graph))
+  let first: BuildStart | undefined;
+  for (const run of stageCommands(lineage)) {
+    if (run.owner !== stage) continue;
+    for (const entry of await commandBuildEntries(
+      run.command,
+      run.dir,
+      graph,
+    )) {
+      first ??= run;
       entries.add(entry);
+    }
   }
-  return [...entries];
+  return first === undefined ? undefined : { first, entries: [...entries] };
 }
 
 export async function resolveRuntimeEntrypoint(

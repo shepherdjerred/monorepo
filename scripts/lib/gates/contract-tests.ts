@@ -1,5 +1,5 @@
 import path from "node:path";
-import { RENDERED_INPUTS, RESOURCE_CHARTS } from "./definitions.ts";
+import { COPY_TEST, RENDERED_INPUTS, RESOURCE_CHARTS } from "./definitions.ts";
 import { z } from "zod";
 import releaseConfig from "../../../release-please-config.json";
 
@@ -204,6 +204,7 @@ const SUITES: readonly Suite[] = [
             (file.startsWith("ci/ci-") || file.startsWith("packages/")) &&
             file.endsWith("/Dockerfile")),
       })),
+      fileContract(...COPY_TEST),
       {
         tests: new Set([IMAGE_INPUTS]),
         affected: (file) =>
