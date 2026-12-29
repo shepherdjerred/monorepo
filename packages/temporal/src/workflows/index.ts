@@ -258,15 +258,12 @@ export async function runHomelabCrdImportsRefresh(): Promise<HomelabCrdImportsRe
 export async function runPokeemeraldDataRefresh(): Promise<PokeemeraldDataRefreshResult> {
   return _runPokeemeraldDataRefresh();
 }
-
 export async function runScoutShowcaseRefresh(): Promise<ScoutShowcaseRefreshResult> {
   return _runScoutShowcaseRefresh();
 }
-
 export async function runScoutQueueWindowsWatch(): Promise<ScoutQueueWindowsResult> {
   return _runScoutQueueWindowsWatch();
 }
-
 export async function runScoutSeasonRefreshWorkflow(
   input: ScoutSeasonRefreshInput = {},
 ): Promise<ScoutSeasonRefreshResult> {
