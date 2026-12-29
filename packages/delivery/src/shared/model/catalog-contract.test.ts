@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   CatalogDocumentSchema,
-  canonicalJson,
   catalogRevision,
   serviceLineage,
 } from "./catalog-contract.ts";
+import { canonicalJson } from "./contract.ts";
 import { catalogDocument as document } from "#testing/catalog-fixture.ts";
 
 function issues(value: unknown): string {

@@ -1,19 +1,13 @@
 import { z } from "zod";
-import * as errors from "./client-error.ts";
-export const DeliveryClientError = errors.DeliveryClientError;
-export type DeliveryClientError = InstanceType<
-  typeof errors.DeliveryClientError
->;
 import { createRequester, query, type RequestOptions } from "./http-request.ts";
 
+export { DeliveryClientError } from "./client-error.ts";
 /**
  * A validated GET/POST requester whose response schema the caller supplies.
  * For consumers that read a server one contract behind and validate only the
  * fields they use, through the same authenticated transport.
  */
-export function createNarrowReader(options: RequestOptions) {
-  return createRequester(options);
-}
+export { createRequester as createNarrowReader } from "./http-request.ts";
 import {
   ArtifactVersionSchema,
   LatestQualifiedArtifactQuerySchema,

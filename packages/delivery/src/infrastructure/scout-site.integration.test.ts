@@ -8,7 +8,7 @@ import {
 } from "#shared/contract.ts";
 import { recipeFromPipeline } from "#shared/model/recipe-adapter.ts";
 import { publishCiRunner } from "#testing/model-fixture.ts";
-import { specializedOperationId } from "./specialized-success.ts";
+import { deliveryOperationId } from "#shared/operation-id.ts";
 
 const context = useDeliveryFixture();
 async function policy(stage: "beta" | "prod" = "beta") {
@@ -104,7 +104,7 @@ async function selectedRelease(options: { model?: boolean } = {}) {
     },
   });
   await context.delivery.claim(deployment.id, testExecutor);
-  const operationId = specializedOperationId(`${deployment.id}:scout-site`);
+  const operationId = deliveryOperationId(`${deployment.id}:scout-site`);
   const acceptance = {
     kind: "acceptance" as const,
     operationId,
@@ -310,7 +310,7 @@ test("a model recipe's site step settles only under its own step key with its mo
     model: true,
   });
   const key = "step-static-site";
-  const operationId = specializedOperationId(`${deployment.id}:${key}`);
+  const operationId = deliveryOperationId(`${deployment.id}:${key}`);
   const summary = {
     adapter: "static-site",
     archiveArtifactId: "scout/archive/model",
@@ -319,7 +319,7 @@ test("a model recipe's site step settles only under its own step key with its mo
     bucket: pipeline.scoutSite.bucket,
   };
   // The v1 stage key and v1 archive no longer prove a model recipe's step.
-  const legacyOperation = specializedOperationId(`${deployment.id}:scout-site`);
+  const legacyOperation = deliveryOperationId(`${deployment.id}:scout-site`);
   await context.delivery.stage(
     deployment.id,
     {
