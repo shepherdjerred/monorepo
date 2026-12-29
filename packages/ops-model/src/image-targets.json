@@ -39,6 +39,8 @@
     "buildkitd",
     "caddy-s3proxy",
     "glitter-boys-launcher",
+    "ha-custom-components",
+    "host-collectors",
     "redlib",
     "the-storm-server",
     "velero-plugin",

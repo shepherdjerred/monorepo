@@ -3,9 +3,29 @@
   "version": 1,
   "scripts": [
     {
-      "source": "packages/woodpecker-config-extension/src/checkout/checkout.sh",
+      "source": "ci/scripts/apt-https.sh",
       "disposition": "retain",
-      "reason": "Linux clone-container entrypoint owns inherited flock descriptors across exec; Git validation and checkout logic live in the typed Bun helper."
+      "reason": "Image and step-pod bootstrap boundary: switches Debian and Ubuntu apt sources to HTTPS before apt runs, because Woodpecker step pods egress only on TCP 443; runs in BuildKit stages and stale images before Bun exists."
+    },
+    {
+      "source": "ci/scripts/apt-https.test.sh",
+      "disposition": "retain",
+      "reason": "Isolated shell contract test for the HTTPS apt switch over fixture source trees, plus ordering checks for every CI apt path, without network access."
+    },
+    {
+      "source": "ci/scripts/apt-snapshot.sh",
+      "disposition": "retain",
+      "reason": "Image build bootstrap boundary: points Debian and Ubuntu apt sources at one dated archive before the first apt step; runs in BuildKit stages before Bun exists."
+    },
+    {
+      "source": "ci/scripts/apt-snapshot.test.sh",
+      "disposition": "retain",
+      "reason": "Isolated shell contract test for the dated apt archive switch over fixture source trees, without network access."
+    },
+    {
+      "source": "ci/scripts/bun-install.sh",
+      "disposition": "retain",
+      "reason": "Must acquire a Linux flock file descriptor before invoking Bun"
     },
     {
       "source": "ci/scripts/macos-native-env.sh",
@@ -13,9 +33,59 @@
       "reason": "Sourced native macOS job environment must export host-local tool and cache settings before Bun is invoked"
     },
     {
-      "source": "ci/scripts/bun-install.sh",
+      "source": "ci/scripts/ram-workspace-enospc.sh",
       "disposition": "retain",
-      "reason": "Must acquire a Linux flock file descriptor before invoking Bun"
+      "reason": "Step-exit boundary: runs from the EXIT trap of Woodpecker's own sh step script after the step's toolchain shell has gone, so it needs only POSIX sh, df and timeout; it explains a RAM workspace out of space without ever changing the step's status."
+    },
+    {
+      "source": "ci/scripts/swiftlint/bootstrap.sh",
+      "disposition": "retain",
+      "reason": "Repairs stale Linux CI images through the existing remote BuildKit producer before the root Bun install; preserves full SourceKit-capable SwiftLint validation."
+    },
+    {
+      "source": "ci/scripts/swiftlint/extract-source.test.sh",
+      "disposition": "retain",
+      "reason": "Exercises pinned upstream link preservation and rejects absolute/escaping/chained links, cycles, link ancestors, hardlinks and duplicate source entries before any extraction."
+    },
+    {
+      "source": "ci/scripts/swiftlint/install-runtime.test.sh",
+      "disposition": "retain",
+      "reason": "Exercises actual native-runtime archive confinement, identity, file hashes, licensing, ELF checks and existing-installation integrity with synthetic private archives and no network or native execution."
+    },
+    {
+      "source": "ci/scripts/swiftlint/runtime.sh",
+      "disposition": "retain",
+      "reason": "Private native tool launcher scopes SourceKit and Swift shared-library discovery to its own runtime, without requiring Bun in the minimal export image."
+    },
+    {
+      "source": "ci/scripts/swiftlint/verify-capabilities.sh",
+      "disposition": "retain",
+      "reason": "Minimal Linux runtime image gate exercises the actual linter, every configured semantic custom rule and SourceKit-dependent statement check before Bun is installed."
+    },
+    {
+      "source": "ci/scripts/swiftlint/verify-capabilities.test.sh",
+      "disposition": "retain",
+      "reason": "Fast isolated boundary controls reject wrong versions, tool crashes, skipped rules and unknown-rule acceptance without building containers or launching apps."
+    },
+    {
+      "source": "ci/scripts/swiftlint/verify-runtime-libraries.test.sh",
+      "disposition": "retain",
+      "reason": "Fast isolated controls with a synthetic readelf prove the producer rejects a linked-but-unshipped Swift toolchain library, directly or transitively, without building containers."
+    },
+    {
+      "source": "ci/scripts/swiftlint/verify-swift-format.sh",
+      "disposition": "retain",
+      "reason": "Minimal Linux runtime image gate proves swift-format is the pinned version and rejects unformatted Swift before Bun is installed."
+    },
+    {
+      "source": "ci/scripts/swiftlint/verify-swift-format.test.sh",
+      "disposition": "retain",
+      "reason": "Fast isolated controls reject a wrong version, a formatter that accepts or rejects everything and one that fails without a finding, without building containers."
+    },
+    {
+      "source": "ci/scripts/toolchain-mise-claim.test.sh",
+      "disposition": "retain",
+      "reason": "Run by toolchain.test.sh to prove the shell bootstrap serializes mise mutations of the shared install claim with flock"
     },
     {
       "source": "ci/scripts/toolchain.sh",
@@ -28,14 +98,14 @@
       "reason": "Thirty-three-line test directly validates the shell bootstrap contract"
     },
     {
-      "source": "ci/scripts/toolchain-mise-claim.test.sh",
-      "disposition": "retain",
-      "reason": "Run by toolchain.test.sh to prove the shell bootstrap serializes mise mutations of the shared install claim with flock"
-    },
-    {
       "source": "packages/discord-plays-pokemon/packages/backend/src/goal/control/pokemonctl-entrypoint.sh",
       "disposition": "retain",
       "reason": "Minimal executable image shim delegates directly to the installed Bun CLI module"
+    },
+    {
+      "source": "packages/dotfiles/.chezmoitemplates/launchagent-reload.sh",
+      "disposition": "retain",
+      "reason": "Shared shell fragment is included in the chezmoi macOS bootstrap hook before user runtimes are guaranteed"
     },
     {
       "source": "packages/dotfiles/bin/executable_chezmoi_watchman.sh",
@@ -48,11 +118,6 @@
       "reason": "Eleven-line command shim does not justify a runtime dependency"
     },
     {
-      "source": "packages/dotfiles/.chezmoitemplates/launchagent-reload.sh",
-      "disposition": "retain",
-      "reason": "Shared shell fragment is included in the chezmoi macOS bootstrap hook before user runtimes are guaranteed"
-    },
-    {
       "source": "packages/dotfiles/claude-managed/install-managed-settings.sh",
       "disposition": "retain",
       "reason": "Small sudo installer does not justify a runtime dependency"
@@ -63,14 +128,14 @@
       "reason": "Terraform and jq helper is intentionally distributed as a shell script for use from initialized Terraform directories"
     },
     {
-      "source": "packages/dotfiles/install.sh",
-      "disposition": "retain",
-      "reason": "Bootstrap installs the toolchain including Bun"
-    },
-    {
       "source": "packages/dotfiles/install_macos.sh",
       "disposition": "retain",
       "reason": "Platform bootstrap precedes Bun"
+    },
+    {
+      "source": "packages/dotfiles/install.sh",
+      "disposition": "retain",
+      "reason": "Bootstrap installs the toolchain including Bun"
     },
     {
       "source": "packages/dotfiles/macos-file-limits/apply.sh",
@@ -81,6 +146,26 @@
       "source": "packages/dotfiles/macos-file-limits/install.sh",
       "disposition": "retain",
       "reason": "System bootstrap installs the launch daemon before Bun is guaranteed"
+    },
+    {
+      "source": "packages/hkctl/ci/verify-launch.sh",
+      "disposition": "retain",
+      "reason": "Small developer-local macOS smoke harness coordinates Xcode, LaunchServices, and signed HomeKit entitlement verification"
+    },
+    {
+      "source": "packages/home-assistant/demos/record-codegen-demo.sh",
+      "disposition": "retain",
+      "reason": "Terminal narration for asciinema capture: emits raw ANSI cursor/clear sequences and human-paced sleeps to drive a live tty recording, not automation logic"
+    },
+    {
+      "source": "packages/homelab/images/ha-custom-components/build.sh",
+      "disposition": "retain",
+      "reason": "Runs inside debian:trixie-slim Docker build stage (without Bun) to download, SHA-256 verify, extract, and patch Home Assistant custom components."
+    },
+    {
+      "source": "packages/homelab/images/ha-custom-components/sync-components.sh",
+      "disposition": "retain",
+      "reason": "Runs as the offline ENTRYPOINT inside the minimal debian:trixie-slim ha-custom-components init container (without Bun)."
     },
     {
       "source": "packages/homelab/mac-ci/bootstrap.sh",
@@ -96,16 +181,6 @@
       "source": "packages/homelab/mac-ci/restore-power.sh",
       "disposition": "retain",
       "reason": "Reverts bootstrap.sh's pmset power profile via sudo on the Mac Mini, before Bun is guaranteed"
-    },
-    {
-      "source": "packages/hkctl/ci/verify-launch.sh",
-      "disposition": "retain",
-      "reason": "Small developer-local macOS smoke harness coordinates Xcode, LaunchServices, and signed HomeKit entitlement verification"
-    },
-    {
-      "source": "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",
-      "disposition": "retain",
-      "reason": "ConfigMap-mounted maintenance entrypoint coordinates Linux filesystem utilities under flock"
     },
     {
       "source": "packages/homelab/src/cdk8s/src/resources/configs/qbittorrent/check-config-drift.sh",
@@ -128,19 +203,19 @@
       "reason": "Upstream-derived script embedded in a minimal collector image"
     },
     {
-      "source": "packages/the-storm/server/boot-check.sh",
+      "source": "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",
       "disposition": "retain",
-      "reason": "Docker boot verification uses the host shell and Docker CLI"
+      "reason": "ConfigMap-mounted maintenance entrypoint coordinates Linux filesystem utilities under flock"
     },
     {
-      "source": "packages/the-storm/server/fetch.sh",
+      "source": "packages/homelab/src/helm-types/demos/record-cli-demo.sh",
       "disposition": "retain",
-      "reason": "Container image build downloads pinned server artifacts before Bun is available"
+      "reason": "Terminal narration for asciinema capture: emits raw ANSI cursor/clear sequences and human-paced sleeps to drive a live tty recording, not automation logic"
     },
     {
-      "source": "packages/the-storm/server/storm-entrypoint.sh",
+      "source": "packages/homelab/src/tofu/asuswrt/import.sh",
       "disposition": "retain",
-      "reason": "Container startup runs with shell utilities before the Paper server starts"
+      "reason": "Operator-run OpenTofu import bootstrap invoked manually via op run; drives the tofu CLI with a shell heredoc and is not part of the Bun runtime"
     },
     {
       "source": "packages/macos-cross-compiler/macros/check-against-xcode.sh",
@@ -178,29 +253,44 @@
       "reason": "Portable shell guard enforces Swift package invariants in the Linux lint lane without requiring a Swift toolchain"
     },
     {
+      "source": "packages/tasknotes-windows/scripts/cross-build.sh",
+      "disposition": "retain",
+      "reason": "Runs inside the windows-cross-compiler-winui image, which ships no Bun; it only sequences locked dotnet restores and builds"
+    },
+    {
       "source": "packages/tasks-for-obsidian/ios/ci_scripts/ci_post_clone.sh",
       "disposition": "retain",
       "reason": "Required Xcode Cloud shell entrypoint runs the pinned Bun, Rust, and XcodeGen native producer"
     },
     {
-      "source": "scripts/onepassword/with-service-account.sh",
+      "source": "packages/tasks-for-obsidian/ios/ci_scripts/ci_pre_xcodebuild.sh",
       "disposition": "retain",
-      "reason": "Small credential bootstrap reads the macOS Keychain token and execs the requested command with process-local service-account authentication"
+      "reason": "Xcode Cloud hook contract requires a shell ci_pre_xcodebuild.sh script to stamp CURRENT_PROJECT_VERSION dynamically via agvtool before archiving."
     },
     {
-      "source": "packages/homelab/src/tofu/asuswrt/import.sh",
+      "source": "packages/tasks-for-obsidian/ios/ci_scripts/mise-native.sh",
       "disposition": "retain",
-      "reason": "Operator-run OpenTofu import bootstrap invoked manually via op run; drives the tofu CLI with a shell heredoc and is not part of the Bun runtime"
+      "reason": "Checksum-pinned native Apple tool bootstrap runs before Bun is available in fresh Xcode Cloud checkout; isolates pinned tools and verifies both macOS architectures."
     },
     {
-      "source": "packages/home-assistant/demos/record-codegen-demo.sh",
+      "source": "packages/the-storm/server/boot-check.sh",
       "disposition": "retain",
-      "reason": "Terminal narration for asciinema capture: emits raw ANSI cursor/clear sequences and human-paced sleeps to drive a live tty recording, not automation logic"
+      "reason": "Docker boot verification uses the host shell and Docker CLI"
     },
     {
-      "source": "packages/homelab/src/helm-types/demos/record-cli-demo.sh",
+      "source": "packages/the-storm/server/build-livemap.sh",
       "disposition": "retain",
-      "reason": "Terminal narration for asciinema capture: emits raw ANSI cursor/clear sequences and human-paced sleeps to drive a live tty recording, not automation logic"
+      "reason": "Runs during the server image build with Bash and image-native archive tools; Bun is unavailable in this stage"
+    },
+    {
+      "source": "packages/the-storm/server/fetch.sh",
+      "disposition": "retain",
+      "reason": "Container image build downloads pinned server artifacts before Bun is available"
+    },
+    {
+      "source": "packages/the-storm/server/storm-entrypoint.sh",
+      "disposition": "retain",
+      "reason": "Container startup runs with shell utilities before the Paper server starts"
     },
     {
       "source": "packages/windows-cross-compiler/test/selftest-base.sh",
@@ -213,94 +303,14 @@
       "reason": "Runs inside the windows-cross-compiler image, which ships no Bun; it drives the Windows SDK, cargo-xwin, and dotnet toolchains the image provides"
     },
     {
-      "source": "packages/tasknotes-windows/scripts/cross-build.sh",
+      "source": "packages/woodpecker-config-extension/src/checkout/checkout.sh",
       "disposition": "retain",
-      "reason": "Runs inside the windows-cross-compiler-winui image, which ships no Bun; it only sequences locked dotnet restores and builds"
+      "reason": "Linux clone-container entrypoint owns inherited flock descriptors across exec; Git validation and checkout logic live in the typed Bun helper."
     },
     {
-      "source": "packages/the-storm/server/build-livemap.sh",
+      "source": "scripts/onepassword/with-service-account.sh",
       "disposition": "retain",
-      "reason": "Runs during the server image build with Bash and image-native archive tools; Bun is unavailable in this stage"
-    },
-    {
-      "source": "ci/scripts/apt-https.sh",
-      "disposition": "retain",
-      "reason": "Image and step-pod bootstrap boundary: switches Debian and Ubuntu apt sources to HTTPS before apt runs, because Woodpecker step pods egress only on TCP 443; runs in BuildKit stages and stale images before Bun exists."
-    },
-    {
-      "source": "ci/scripts/apt-snapshot.sh",
-      "disposition": "retain",
-      "reason": "Image build bootstrap boundary: points Debian and Ubuntu apt sources at one dated archive before the first apt step; runs in BuildKit stages before Bun exists."
-    },
-    {
-      "source": "ci/scripts/apt-snapshot.test.sh",
-      "disposition": "retain",
-      "reason": "Isolated shell contract test for the dated apt archive switch over fixture source trees, without network access."
-    },
-    {
-      "source": "ci/scripts/apt-https.test.sh",
-      "disposition": "retain",
-      "reason": "Isolated shell contract test for the HTTPS apt switch over fixture source trees, plus ordering checks for every CI apt path, without network access."
-    },
-    {
-      "source": "ci/scripts/ram-workspace-enospc.sh",
-      "disposition": "retain",
-      "reason": "Step-exit boundary: runs from the EXIT trap of Woodpecker's own sh step script after the step's toolchain shell has gone, so it needs only POSIX sh, df and timeout; it explains a RAM workspace out of space without ever changing the step's status."
-    },
-    {
-      "source": "ci/scripts/swiftlint/bootstrap.sh",
-      "disposition": "retain",
-      "reason": "Repairs stale Linux CI images through the existing remote BuildKit producer before the root Bun install; preserves full SourceKit-capable SwiftLint validation."
-    },
-    {
-      "source": "ci/scripts/swiftlint/runtime.sh",
-      "disposition": "retain",
-      "reason": "Private native tool launcher scopes SourceKit and Swift shared-library discovery to its own runtime, without requiring Bun in the minimal export image."
-    },
-    {
-      "source": "ci/scripts/swiftlint/verify-capabilities.sh",
-      "disposition": "retain",
-      "reason": "Minimal Linux runtime image gate exercises the actual linter, every configured semantic custom rule and SourceKit-dependent statement check before Bun is installed."
-    },
-    {
-      "source": "ci/scripts/swiftlint/verify-capabilities.test.sh",
-      "disposition": "retain",
-      "reason": "Fast isolated boundary controls reject wrong versions, tool crashes, skipped rules and unknown-rule acceptance without building containers or launching apps."
-    },
-    {
-      "source": "ci/scripts/swiftlint/verify-runtime-libraries.test.sh",
-      "disposition": "retain",
-      "reason": "Fast isolated controls with a synthetic readelf prove the producer rejects a linked-but-unshipped Swift toolchain library, directly or transitively, without building containers."
-    },
-    {
-      "source": "ci/scripts/swiftlint/verify-swift-format.sh",
-      "disposition": "retain",
-      "reason": "Minimal Linux runtime image gate proves swift-format is the pinned version and rejects unformatted Swift before Bun is installed."
-    },
-    {
-      "source": "ci/scripts/swiftlint/verify-swift-format.test.sh",
-      "disposition": "retain",
-      "reason": "Fast isolated controls reject a wrong version, a formatter that accepts or rejects everything and one that fails without a finding, without building containers."
-    },
-    {
-      "source": "ci/scripts/swiftlint/extract-source.test.sh",
-      "disposition": "retain",
-      "reason": "Exercises pinned upstream link preservation and rejects absolute/escaping/chained links, cycles, link ancestors, hardlinks and duplicate source entries before any extraction."
-    },
-    {
-      "source": "ci/scripts/swiftlint/install-runtime.test.sh",
-      "disposition": "retain",
-      "reason": "Exercises actual native-runtime archive confinement, identity, file hashes, licensing, ELF checks and existing-installation integrity with synthetic private archives and no network or native execution."
-    },
-    {
-      "source": "packages/tasks-for-obsidian/ios/ci_scripts/mise-native.sh",
-      "disposition": "retain",
-      "reason": "Checksum-pinned native Apple tool bootstrap runs before Bun is available in fresh Xcode Cloud checkout; isolates pinned tools and verifies both macOS architectures."
-    },
-    {
-      "source": "packages/tasks-for-obsidian/ios/ci_scripts/ci_pre_xcodebuild.sh",
-      "disposition": "retain",
-      "reason": "Xcode Cloud hook contract requires a shell ci_pre_xcodebuild.sh script to stamp CURRENT_PROJECT_VERSION dynamically via agvtool before archiving."
+      "reason": "Small credential bootstrap reads the macOS Keychain token and execs the requested command with process-local service-account authentication"
     }
   ]
 }

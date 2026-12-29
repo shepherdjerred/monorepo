@@ -10,6 +10,22 @@ import { TRACE_ENTRY_POINTS } from "./trace-entry-points.ts";
 export const THIRD_PARTY_CONTAINERS: ReadonlyMap<string, string> = new Map([
   ["arcade/arcade-edge/caddy", "Caddy"],
   ["buildkitd/buildkitd/buildkitd", "BuildKit"],
+  [
+    "prometheus/nvme-metrics-collector/nvme-metrics-collector",
+    "nvme-cli shell textfile collector",
+  ],
+  [
+    "prometheus/smartctl-collector/smartctl-collector",
+    "smartmontools shell textfile collector",
+  ],
+  [
+    "prometheus/zfs-snapshots-collector/zfs-snapshots-collector",
+    "zfsutils-linux shell textfile collector",
+  ],
+  [
+    "prometheus/zfs-zpool-collector/zfs-zpool-collector",
+    "zfsutils-linux shell textfile collector",
+  ],
   ["redlib/redlib/main", "Redlib"],
   ["s3-static-sites/s3-static-sites/caddy", "Caddy"],
   ["s3-static-sites/s3-static-sites-private/caddy", "Caddy"],

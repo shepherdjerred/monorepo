@@ -1342,6 +1342,10 @@
       "group": "cluster-observability",
       "components": [
         {
+          "name": "image:host-collectors",
+          "producer": "first-party"
+        },
+        {
           "name": "chart:cluster-observability",
           "producer": "first-party"
         }
@@ -1507,6 +1511,10 @@
       "selfHosted": false,
       "group": "home",
       "components": [
+        {
+          "name": "image:ha-custom-components",
+          "producer": "first-party"
+        },
         {
           "name": "chart:home",
           "producer": "first-party"
@@ -4136,7 +4144,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "cluster-observability/prod/2",
+      "recipeRevisionId": "cluster-observability/prod/3",
       "configurationRevisionId": "cluster-observability/prod/1"
     },
     {
@@ -4190,7 +4198,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "home/prod/3",
+      "recipeRevisionId": "home/prod/4",
       "configurationRevisionId": "home/prod/1"
     },
     {

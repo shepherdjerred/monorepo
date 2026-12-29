@@ -21,11 +21,7 @@ import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zf
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import {
-  createHaCustomComponentInitContainer,
-  createPruneStaleComponentsInitContainer,
-  HA_CUSTOM_COMPONENTS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/home/ha-custom-components.ts";
+import { createHaCustomComponentsInitContainer } from "@shepherdjerred/homelab/cdk8s/src/resources/home/ha-custom-components.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
 import { Glob } from "bun";
 
@@ -92,18 +88,13 @@ export async function createHomeAssistantDeployment(chart: Chart) {
     configHasher.digest("hex").slice(0, 12),
   );
 
-  // Every HA custom_components/www-community entry on this PVC is pinned in
-  // git (see ha-custom-components.ts) — nothing installs or updates through
-  // HACS anymore. The prune container removes HACS itself and anything not
-  // in HA_CUSTOM_COMPONENTS, so undeclared state can't silently persist.
-  for (const spec of HA_CUSTOM_COMPONENTS) {
-    deployment.addInitContainer({
-      ...(await createHaCustomComponentInitContainer(spec)),
-      volumeMounts: [{ path: "/config", volume }],
-    });
-  }
+  // Every HA custom_components/www-community entry on this PVC is pre-baked
+  // into the first-party `ha-custom-components` image (see
+  // ha-custom-components.ts) — nothing installs or updates at pod startup or
+  // through HACS anymore. This single offline init container syncs the baked
+  // components into `/config` and prunes anything undeclared (including HACS).
   deployment.addInitContainer({
-    ...createPruneStaleComponentsInitContainer(HA_CUSTOM_COMPONENTS),
+    ...createHaCustomComponentsInitContainer(),
     volumeMounts: [{ path: "/config", volume }],
   });
 

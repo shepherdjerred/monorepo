@@ -1,5 +1,5 @@
 {
-  "id": "home/prod/3",
+  "id": "home/prod/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -27,7 +27,12 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:home",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "delivery.dependencies.ha-custom-components": {
+        "component": "image:ha-custom-components",
+        "format": "reference"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {

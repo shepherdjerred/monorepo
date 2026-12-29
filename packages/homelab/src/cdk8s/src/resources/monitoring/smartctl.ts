@@ -1,5 +1,5 @@
 import type { Chart } from "cdk8s";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createHostTextfileCollector } from "./textfile-collector.ts";
 
 export async function createSmartctlMonitoring(chart: Chart) {
@@ -22,14 +22,9 @@ export async function createSmartctlMonitoring(chart: Chart) {
         "Required when privileged is true",
       "ignore-check.kube-linter.io/run-as-non-root":
         "Required for disk access as root",
-      "ignore-check.kube-linter.io/no-read-only-root-fs":
-        "Required to install smartmontools at runtime",
     },
-    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
+    image: firstPartyImageRecipe("host-collectors"),
     shellScript: `
-      # Install smartmontools and bash - exit on failure to trigger pod restart
-      apk add --no-cache smartmontools bash || exit 1
-
       # Create textfile collector directory
       mkdir -p /host/var/lib/node_exporter/textfile_collector
 

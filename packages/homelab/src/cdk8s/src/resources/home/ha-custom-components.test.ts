@@ -1,44 +1,36 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  HA_CUSTOM_COMPONENTS,
-  buildHaCustomComponentInstallScript,
-} from "./ha-custom-components.ts";
+import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { createHaCustomComponentsInitContainer } from "./ha-custom-components.ts";
 
-function componentByRepo(repo: string) {
-  const component = HA_CUSTOM_COMPONENTS.find(
-    (candidate) => candidate.repo === repo,
-  );
-  if (component === undefined) {
-    throw new Error(`Missing test component ${repo}`);
-  }
-  return component;
-}
+const IMAGE_DIR = path.resolve(
+  import.meta.dir,
+  "../../../../../images/ha-custom-components",
+);
 
-describe("buildHaCustomComponentInstallScript", () => {
-  it.each(["basnijholt/adaptive-lighting", "elax46/custom-brand-icons"])(
-    "hardens the generated download for %s",
-    async (repo) => {
-      const script = await buildHaCustomComponentInstallScript(
-        componentByRepo(repo),
-      );
+describe("ha-custom-components offline init container", () => {
+  it("uses the pre-baked first-party image with readOnlyRootFilesystem and zero runtime installs", () => {
+    const container = createHaCustomComponentsInitContainer();
+    expect(container.name).toBe("sync-ha-custom-components");
+    expect(container.image).toBe(firstPartyImageRecipe("ha-custom-components"));
+    expect(container.securityContext?.readOnlyRootFilesystem).toBe(true);
+    expect(container.securityContext?.privileged).toBe(false);
+    expect(container.securityContext?.allowPrivilegeEscalation).toBe(false);
+    expect(container.command).toBeUndefined();
+    expect(container.args).toBeUndefined();
+  });
 
-      expect(script).toContain(
-        `https://codeload.github.com/${repo}/tar.gz/refs/tags/$VERSION`,
-      );
-      expect(script).toContain(
-        "curl -fSL --connect-timeout 15 --max-time 30 --retry 3",
-      );
-      expect(script).toContain(
-        "--retry-all-errors --retry-delay 2 --retry-max-time 90",
-      );
-      expect(script).not.toContain("github.com/" + repo + "/archive/");
+  it("verifies SHA-256 checksums before extracting archives in build.sh", async () => {
+    const script = await Bun.file(path.join(IMAGE_DIR, "build.sh")).text();
+    expect(script).toContain("https://codeload.github.com/${repo}/tar.gz/");
+    expect(script).toContain("curl -fSL --connect-timeout 15");
+    expect(script).toContain("--retry-all-errors --retry-delay 2");
 
-      const downloadIndex = script.indexOf("curl -fSL");
-      const checksumIndex = script.indexOf("sha256sum -c -");
-      const extractionIndex = script.indexOf("tar -xz");
-      expect(downloadIndex).toBeGreaterThan(-1);
-      expect(checksumIndex).toBeGreaterThan(downloadIndex);
-      expect(extractionIndex).toBeGreaterThan(checksumIndex);
-    },
-  );
+    const downloadIndex = script.indexOf("curl -fSL");
+    const checksumIndex = script.indexOf("sha256sum -c -");
+    const extractionIndex = script.indexOf("tar -xz");
+    expect(downloadIndex).toBeGreaterThan(-1);
+    expect(checksumIndex).toBeGreaterThan(downloadIndex);
+    expect(extractionIndex).toBeGreaterThan(checksumIndex);
+  });
 });

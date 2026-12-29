@@ -1,5 +1,5 @@
 import type { Chart } from "cdk8s";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { createHostTextfileCollector } from "./textfile-collector.ts";
 
 export async function createZfsZpoolMonitoring(chart: Chart) {
@@ -22,15 +22,10 @@ export async function createZfsZpoolMonitoring(chart: Chart) {
         "Required when privileged is true",
       "ignore-check.kube-linter.io/run-as-non-root":
         "Required for ZFS access as root",
-      "ignore-check.kube-linter.io/no-read-only-root-fs":
-        "Required to install zfs tools at runtime",
     },
     podLabels: { app: "zfs-zpool-collector" },
-    image: `docker.io/library/alpine:${versions["library/alpine"]}`,
+    image: firstPartyImageRecipe("host-collectors"),
     shellScript: `
-      # Install dependencies - exit on failure to trigger pod restart
-      apk add --no-cache zfs bash || exit 1
-
       # Create textfile collector directory
       mkdir -p /host/var/lib/node_exporter/textfile_collector
 

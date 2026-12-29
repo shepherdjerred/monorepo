@@ -48,6 +48,8 @@
         "buildkitd",
         "caddy-s3proxy",
         "glitter-boys-launcher",
+        "ha-custom-components",
+        "host-collectors",
         "redlib",
         "the-storm-server",
         "velero-plugin",
@@ -556,6 +558,35 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/glitter-boys-launcher:buildcache"
+      ],
+      "cache-to": []
+    },
+    "ha-custom-components": {
+      "context": "packages/homelab/images/ha-custom-components",
+      "target": "image",
+      "contexts": {
+        "apt-snapshot": "ci/scripts",
+        "ha-patches": "packages/homelab/src/cdk8s/patches"
+      },
+      "tags": [
+        "ha-custom-components:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/ha-custom-components:buildcache"
+      ],
+      "cache-to": []
+    },
+    "host-collectors": {
+      "context": "packages/homelab/images/host-collectors",
+      "target": "image",
+      "contexts": {
+        "apt-snapshot": "ci/scripts"
+      },
+      "tags": [
+        "host-collectors:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/host-collectors:buildcache"
       ],
       "cache-to": []
     },

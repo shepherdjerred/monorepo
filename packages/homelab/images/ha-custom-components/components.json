@@ -1,0 +1,102 @@
+[
+  {
+    "repo": "basnijholt/adaptive-lighting",
+    "version": "v1.34.1",
+    "sha256": "8e3183c652a6bce859ee8962375cc54c8483d0c2006a88ee6f3535866448eca4",
+    "install": {
+      "kind": "custom_components",
+      "slug": "adaptive_lighting"
+    }
+  },
+  {
+    "repo": "audiconnect/audi_connect_ha",
+    "version": "v2.5.2",
+    "sha256": "f65523c96b1979cebfca415c5354984bacfeb14f147d588348098aa67496e69a",
+    "install": {
+      "kind": "custom_components",
+      "slug": "audiconnect",
+      "patches": ["0001-pair-and-sign-remote-start.patch"]
+    }
+  },
+  {
+    "repo": "JeffSteinbok/hass-dreo",
+    "version": "v1.12.0",
+    "sha256": "48cd2226ec7ce682ccba87a1d8d76d8312ac5bd02a3f1a15be5d4d0080c3b5dd",
+    "install": {
+      "kind": "custom_components",
+      "slug": "dreo"
+    }
+  },
+  {
+    "repo": "magico13/ha-emporia-vue",
+    "version": "v0.13.1",
+    "sha256": "a61b8501ff02845bf5a23d28dbf90ffd8c5a0e85282458c1cfa168783ef1ceba",
+    "install": {
+      "kind": "custom_components",
+      "slug": "emporia_vue"
+    }
+  },
+  {
+    "repo": "dlarrick/hass-kumo",
+    "version": "v0.4.8",
+    "sha256": "e47bc5899f582c5edb9b3aed32ee698994145e016833a8c7866c2d42ee5d0ae1",
+    "install": {
+      "kind": "custom_components",
+      "slug": "kumo"
+    }
+  },
+  {
+    "repo": "kgelinas/Mysa_HA",
+    "version": "v0.9.2",
+    "sha256": "9d8120570bec8f1befedac4b20d67d1fb726da8fdf249305e21fae0213d1a0d9",
+    "install": {
+      "kind": "custom_components",
+      "slug": "mysa",
+      "patches": [
+        "0001-expose-device-setpoint-limits.patch",
+        "0002-recover-uninitialized-session.patch"
+      ]
+    }
+  },
+  {
+    "repo": "jjjonesjr33/petlibro",
+    "version": "v1.4",
+    "sha256": "ff0f247771826b6226a625923d21e4e472f21c45045c90b9bcecbd4f48eaa8dc",
+    "install": {
+      "kind": "custom_components",
+      "slug": "petlibro"
+    }
+  },
+  {
+    "repo": "AlexxIT/SonoffLAN",
+    "version": "v3.13.3",
+    "sha256": "9ba430f7871a330698d04207dcbb738f3da410dda4c84e17480e516e0e537485",
+    "install": {
+      "kind": "custom_components",
+      "slug": "sonoff"
+    }
+  },
+  {
+    "repo": "fuatakgun/eufy_security",
+    "version": "v8.2.5",
+    "sha256": "b581e07c34c2cb6c2c19bbc7f4b733f19ad4d5703aea91d0c5d4cd1a29b9a98c",
+    "install": {
+      "kind": "custom_components",
+      "slug": "eufy_security",
+      "patches": [
+        "0001-check-message-type-before-json.patch",
+        "0002-dismiss-notification-on-reconnect.patch"
+      ]
+    }
+  },
+  {
+    "repo": "elax46/custom-brand-icons",
+    "version": "2026.12.0",
+    "sha256": "00c1464d83c6224318b3935b433a4bd743a07cce8b3995e3e52c3c7aba94f91f",
+    "install": {
+      "kind": "www_community",
+      "slug": "custom-brand-icons",
+      "files": ["dist/custom-brand-icons.js"]
+    }
+  }
+]

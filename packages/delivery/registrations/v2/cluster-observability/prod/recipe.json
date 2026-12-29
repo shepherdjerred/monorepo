@@ -1,5 +1,5 @@
 {
-  "id": "cluster-observability/prod/2",
+  "id": "cluster-observability/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -45,7 +45,12 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:cluster-observability",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "delivery.dependencies.host-collectors": {
+        "component": "image:host-collectors",
+        "format": "reference"
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {
