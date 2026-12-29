@@ -10,6 +10,7 @@ import type { WebInsightsRunReport } from "#shared/web-insights/types.ts";
 const { collectWebInsights } = proxyActivities<WebInsightsActivities>({
   taskQueue: TASK_QUEUES.INFRA,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "3 minutes",
   retry: {
     maximumAttempts: 2,
     initialInterval: "30 seconds",

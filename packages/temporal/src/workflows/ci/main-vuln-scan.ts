@@ -30,6 +30,7 @@ const RETRY = {
 const { listRunningClusterImages } = proxyActivities<ClusterImageActivities>({
   taskQueue: TASK_QUEUES.INFRA,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: RETRY,
 });
 
@@ -69,6 +70,7 @@ const deliveryActivities = proxyActivities<ReportDeliveryActivities>({
 const alertActivities = proxyActivities<MainVulnScanAlertActivities>({
   taskQueue: TASK_QUEUES.REPORTS,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: RETRY,
 });
 

@@ -21,6 +21,7 @@ const control = proxyActivities<typeof stormNewsControlActivities>({
 const agent = proxyActivities<typeof stormNewsAgentActivities>({
   taskQueue: TASK_QUEUES.PROMOTION,
   startToCloseTimeout: "25 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: { maximumAttempts: 1 },
 });
 

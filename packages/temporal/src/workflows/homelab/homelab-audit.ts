@@ -30,6 +30,7 @@ const { collectHomelabAuditEvidence } =
   proxyActivities<HomelabAuditCollectorActivities>({
     taskQueue: TASK_QUEUES.INFRA,
     startToCloseTimeout: "8 minutes",
+    heartbeatTimeout: "2 minutes",
     retry: RETRY,
   });
 export type RunHomelabAuditWorkflowInput = {

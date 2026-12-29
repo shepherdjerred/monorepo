@@ -115,7 +115,11 @@ export const etcdSnapshotActivities = {
       { stage: "start" },
     ),
   pruneEtcdSnapshots: () =>
-    pruneSnapshots(Context.current().cancellationSignal),
+    withActivityHeartbeat(
+      Context.current(),
+      ({ signal }) => pruneSnapshots(signal),
+      { stage: "prune-etcd-snapshots" },
+    ),
 };
 
 export type EtcdSnapshotActivities = typeof etcdSnapshotActivities;

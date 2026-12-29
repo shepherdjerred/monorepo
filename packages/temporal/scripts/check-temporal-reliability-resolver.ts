@@ -33,6 +33,9 @@ function resolveModulePath(
   if (specifier.startsWith("#workflows/")) {
     return path.resolve(workflowsRoot, specifier.slice("#workflows/".length));
   }
+  if (specifier.startsWith("#")) {
+    return path.resolve(workflowsRoot, "..", specifier.slice(1));
+  }
   return undefined;
 }
 

@@ -63,6 +63,7 @@ const writes = proxyActivities<CiExtendedVerifyActivities>({
 const evidence = proxyActivities<CiExtendedVerifyEvidenceActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: { maximumAttempts: 3, initialInterval: "30 seconds" },
 });
 // Only infra workers reach Tracker. Every write carries the pipeline's

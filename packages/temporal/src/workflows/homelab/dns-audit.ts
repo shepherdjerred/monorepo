@@ -7,6 +7,11 @@ const { getDomains, checkDomain, logAuditResults } =
   proxyActivities<DnsAuditActivities>({
     taskQueue: TASK_QUEUES.INFRA,
     startToCloseTimeout: "1 minute",
+    retry: {
+      maximumAttempts: 3,
+      initialInterval: "10 seconds",
+      maximumInterval: "1 minute",
+    },
   });
 
 export async function runDnsAudit(): Promise<void> {

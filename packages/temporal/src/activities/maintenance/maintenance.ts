@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import {
   maintenanceLastSuccessTimestampSeconds,
   maintenanceRunsTotal,
@@ -372,6 +373,10 @@ export const maintenanceActivities = {
     await executeMaintenance("ci-trivy-db-refresh");
   },
   async runTurboCacheClean(): Promise<TurboCacheCleanResult> {
-    return cleanTurboCache();
+    return await withActivityHeartbeat(
+      Context.current(),
+      ({ signal }) => cleanTurboCache(fetch, signal),
+      { stage: "turbo-cache-clean" },
+    );
   },
 };

@@ -1,4 +1,6 @@
+import { Context } from "@temporalio/activity";
 import { PinterestSyncResultSchema } from "@shepherdjerred/analytics/shared/ingest-contract.ts";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { log } from "#observability/log.ts";
 import {
   recordAnalyticsJobOutcome,
@@ -235,5 +237,9 @@ export async function syncAnalyticsPinterestWithDeps(
 }
 
 export async function syncAnalyticsPinterest(): Promise<AnalyticsPinterestSyncResult> {
-  return syncAnalyticsPinterestWithDeps();
+  return await withActivityHeartbeat(
+    Context.current(),
+    () => syncAnalyticsPinterestWithDeps(),
+    { stage: "pinterest-sync" },
+  );
 }

@@ -8,6 +8,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 const { syncAnalyticsPinterest } = proxyActivities<AnalyticsActivities>({
   taskQueue: TASK_QUEUES.INFRA,
   startToCloseTimeout: "10 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: {
     maximumAttempts: 3,
     initialInterval: "30 seconds",
@@ -20,6 +21,7 @@ const { runAnalyticsMaintenance, syncStormDiscordInvites } =
   proxyActivities<AnalyticsActivities>({
     taskQueue: TASK_QUEUES.INFRA,
     startToCloseTimeout: "5 minutes",
+    heartbeatTimeout: "2 minutes",
     retry: {
       maximumAttempts: 3,
       initialInterval: "30 seconds",

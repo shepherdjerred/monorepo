@@ -6,6 +6,11 @@ const { getFirestoreManifestUrl, fetchAndUploadManifest } =
   proxyActivities<FetcherActivities>({
     taskQueue: TASK_QUEUES.REPO_AUTOMATION,
     startToCloseTimeout: "2 minutes",
+    retry: {
+      maximumAttempts: 3,
+      initialInterval: "15 seconds",
+      maximumInterval: "2 minutes",
+    },
   });
 
 export async function fetchSkillCappedManifest(): Promise<void> {

@@ -6,6 +6,7 @@ import { FIRST_PARTY_OUTAGE_RETRY } from "#workflows/infra/first-party-retry.ts"
 const { inspectReportFreshness } = proxyActivities<ReportFreshnessActivities>({
   taskQueue: TASK_QUEUES.REPORTS,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
   // Below the 15-minute cadence, so a slow inspection never skips a tick.
   scheduleToCloseTimeout: "10 minutes",
   // Reads, gauges and an etag-guarded backfill checkpoint: safe to repeat.

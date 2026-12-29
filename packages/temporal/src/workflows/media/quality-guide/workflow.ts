@@ -7,6 +7,7 @@ const guide = proxyActivities<QualityGuideActivities>({
   scheduleToStartTimeout: "2 minutes",
   startToCloseTimeout: "15 minutes",
   scheduleToCloseTimeout: "20 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: { maximumAttempts: 1 },
 });
 

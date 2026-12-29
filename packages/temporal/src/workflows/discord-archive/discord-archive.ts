@@ -13,7 +13,7 @@ import {
 } from "#shared/discord-archive/guild-profiles.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
-  discordArchiveActivityRetry,
+  discordArchiveActivityOptions,
   discordArchiveFinalizerActivityOptions,
 } from "./discord-archive-activity-options.ts";
 import * as archiveFailures from "./discord-archive-failures.ts";
@@ -51,11 +51,9 @@ const {
   verifyDiscordArchiveChannel,
   applyDiscordArchiveOverlap,
   loadDiscordArchiveDailyBaseline,
-} = proxyActivities<typeof discordArchiveActivities>({
-  taskQueue: TASK_QUEUES.DISCORD_ARCHIVE,
-  startToCloseTimeout: "1 hour",
-  retry: discordArchiveActivityRetry,
-});
+} = proxyActivities<typeof discordArchiveActivities>(
+  discordArchiveActivityOptions,
+);
 
 const { finalizeDiscordArchiveSnapshot } = proxyActivities<
   typeof discordArchiveActivities

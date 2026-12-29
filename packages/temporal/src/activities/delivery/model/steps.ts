@@ -1,5 +1,6 @@
-import { ApplicationFailure } from "@temporalio/activity";
+import { ApplicationFailure, Context } from "@temporalio/activity";
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import type { EvidenceInput } from "@shepherdjerred/delivery/contract";
 import type { RecipeDefinition } from "@shepherdjerred/delivery/model-contract";
 import { deliveryRequest } from "#lib/delivery/client.ts";
@@ -207,12 +208,18 @@ async function runOwnedStep(
 export async function acceptDeliveryModel(
   id: string,
 ): Promise<EvidenceInput[]> {
-  const current = await requireOwned(id);
-  const recipe = requireModelRecipe(current);
-  return await oracleEvidence(
-    current,
-    deploymentSteps(current).map((step) => step.key),
-    oracleProbes(recipe),
+  return await withActivityHeartbeat(
+    Context.current(),
+    async () => {
+      const current = await requireOwned(id);
+      const recipe = requireModelRecipe(current);
+      return await oracleEvidence(
+        current,
+        deploymentSteps(current).map((step) => step.key),
+        oracleProbes(recipe),
+      );
+    },
+    { stage: "accept-delivery-model" },
   );
 }
 

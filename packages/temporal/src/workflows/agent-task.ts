@@ -21,6 +21,7 @@ const BOUNDED_AGENT_RETRY = {
 const workdirActivities = proxyActivities<AgentTaskActivities>({
   taskQueue: TASK_QUEUES.AGENT_TASK,
   startToCloseTimeout: "10 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: RETRY,
 });
 

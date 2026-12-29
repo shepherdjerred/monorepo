@@ -1,3 +1,4 @@
+import path from "node:path";
 import ts from "typescript";
 import { msToNumber } from "@temporalio/common/time";
 import type { ScheduleDefinition } from "#schedules/schedule-types.ts";
@@ -8,9 +9,24 @@ import {
 } from "./check-temporal-reliability-resolver.ts";
 import {
   durationOptionMs,
+  expressionHasBoundedRetry,
   extractDurationLiteral,
+  flattenObjectProperties,
+  resolveIdentifierObject,
   retryBackoffMs,
+  type SourceRef,
 } from "./check-temporal-reliability-retries.ts";
+
+const HEARTBEAT_REQUIRED_MIN_MS = 5 * 60_000;
+const EXEMPT_WORKFLOW_RE =
+  /\.test\.ts$|test-support\.ts|(?:^|\/)(?:testing|replay-fixtures|fixtures)\//u;
+
+export type ProxyReliabilityViolation = {
+  readonly file: string;
+  readonly line: number;
+  readonly rule: "proxy-missing-heartbeat-timeout" | "proxy-unbounded-retry";
+  readonly detail: string;
+};
 
 export type ScheduleTimeoutViolation = {
   readonly file: string;
@@ -238,6 +254,90 @@ export async function findScheduleTimeoutViolations(input: {
     violations.push(
       ...(await checkScheduleTimeout(schedule, input.workflowsIndexFile, ctx)),
     );
+  }
+  return violations;
+}
+
+async function checkProxyCall(
+  call: ts.CallExpression,
+  ref: SourceRef,
+  ctx: ResolverContext,
+): Promise<ProxyReliabilityViolation[]> {
+  const options = call.arguments[0];
+  if (options === undefined) return [];
+  const resolved = ts.isObjectLiteralExpression(options)
+    ? { obj: options, ...ref }
+    : ts.isIdentifier(options)
+      ? await resolveIdentifierObject(options, ref, ctx)
+      : undefined;
+  if (resolved === undefined) return [];
+  const line =
+    ref.sf.getLineAndCharacterOfPosition(call.getStart(ref.sf)).line + 1;
+  const props = await flattenObjectProperties(resolved.obj, resolved, ctx);
+  const violations: ProxyReliabilityViolation[] = [];
+  const stc = props.get("startToCloseTimeout");
+  const stcDuration =
+    stc === undefined ? undefined : extractDurationLiteral(stc.expr);
+  if (
+    stcDuration !== undefined &&
+    stcDuration.ms >= HEARTBEAT_REQUIRED_MIN_MS &&
+    !props.has("heartbeatTimeout")
+  ) {
+    violations.push({
+      file: ref.file,
+      line,
+      rule: "proxy-missing-heartbeat-timeout",
+      detail: `proxyActivities() with startToCloseTimeout=${String(stcDuration.raw)} (>= 5 minutes) must declare heartbeatTimeout`,
+    });
+  }
+  const retryProp = props.get("retry");
+  const bounded =
+    retryProp !== undefined &&
+    (await expressionHasBoundedRetry(retryProp, ctx));
+  if (!bounded && !props.has("scheduleToCloseTimeout")) {
+    violations.push({
+      file: ref.file,
+      line,
+      rule: "proxy-unbounded-retry",
+      detail:
+        "proxyActivities() must bound retries with retry.maximumAttempts > 0 or scheduleToCloseTimeout",
+    });
+  }
+  return violations;
+}
+
+export async function findWorkflowProxyViolations(
+  workflowsRoot: string,
+): Promise<ProxyReliabilityViolation[]> {
+  const ctx: ResolverContext = {
+    workflowsRoot,
+    sourceCache: new Map<string, ts.SourceFile>(),
+  };
+  const violations: ProxyReliabilityViolation[] = [];
+  const glob = new Bun.Glob("**/*.ts");
+  for await (const relativePath of glob.scan({
+    cwd: workflowsRoot,
+    onlyFiles: true,
+  })) {
+    if (EXEMPT_WORKFLOW_RE.test(relativePath.replaceAll("\\", "/"))) continue;
+    const file = path.join(workflowsRoot, relativePath);
+    const sf = await loadSourceFile(file, ctx.sourceCache);
+    if (sf === undefined) continue;
+    const calls: ts.CallExpression[] = [];
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "proxyActivities"
+      ) {
+        calls.push(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    for (const call of calls) {
+      violations.push(...(await checkProxyCall(call, { file, sf }, ctx)));
+    }
   }
   return violations;
 }

@@ -1506,7 +1506,7 @@
     },
     "packages/temporal/src/workflows/media/cleanup.ts|packages/temporal/src/workflows/media/fixtures/cleanup-before-input.ts": {
       "clones": 2,
-      "tokens": 364
+      "tokens": 235
     },
     "packages/temporal/src/workflows/media/cleanup.ts|packages/temporal/src/workflows/media/fixtures/cleanup-before-observation.ts": {
       "clones": 1,
