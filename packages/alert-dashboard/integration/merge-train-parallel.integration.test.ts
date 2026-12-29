@@ -571,6 +571,62 @@ test.each([
 );
 
 test.each([
+  { sizes: [5, 1, 1, 4], take: [1, 2] },
+  { sizes: [4, 1, 1, 1], take: [1, 2] },
+  { sizes: [1, 4, 1, 1], take: [0, 2] },
+  { sizes: [1, 3, 5, 1], take: [0, 3] },
+  { sizes: [1, 3, 2, 1], take: [0, 2] },
+  { sizes: [4, 2, 1, 1], take: [1] }, // A skipped stack leaves room for one pair.
+  { sizes: [2, 2, 1, 1], take: [0] }, // Keep an already usable FIFO prefix.
+  { sizes: [5, 1, 1], take: [] }, // Require two full windows.
+  { sizes: [1, 3, 5, 3, 1], take: [] }, // Never reach for the fifth batch.
+])(
+  "an initial spare looks ahead at most two windows for $sizes",
+  async ({ sizes, take }) => {
+    await using fx = await setup({
+      maxParallelTrains: 2,
+      trainFirst: true,
+      maxBatchSize: 4,
+      maxPrsPerTrain: 8,
+    });
+    await assembleLargeRoot(fx);
+    const batches: { id: string; prs: number[] }[] = [];
+    let first = 315;
+    for (const size of sizes) {
+      const prs = Array.from({ length: size }, (_, i) => first + i);
+      const batch =
+        size === 1
+          ? { id: await queueWaitingBatch(fx, first) }
+          : await queueStack(fx, prs);
+      batches.push({ id: batch.id, prs });
+      first += size;
+    }
+    const spare = await fx.claimTrain();
+    expect(spare?.members.map((m) => m.members.map((p) => p.pr))).toEqual(
+      take.length === 0 ? undefined : take.map((i) => batches[i]?.prs),
+    );
+    const waiting = batches.filter((_, i) => !take.includes(i));
+    for (const batch of waiting) await expectUnassigned(fx, batch.id);
+    if (!spare) return;
+
+    const passed = batches
+      .filter((_, i) => !take.includes(i) && i < Math.max(...take))
+      .map((batch) => batch.id);
+    const [event] = await fx.sql<{ reason: string }[]>`
+      SELECT snapshot->>'reason' AS reason FROM merge_train_events
+      WHERE train_id = ${spare.id} AND revision = 1`;
+    for (const batch of passed) expect(event?.reason).toContain(batch);
+    if (passed.length === 0) expect(event?.reason).not.toContain("Kept");
+
+    // Release both slots. A bypassed stack still leads the next regular train.
+    await fx.sql`UPDATE merge_trains SET snapshot = snapshot || '{"state":"cancelled"}'::jsonb
+    WHERE id IN ('MT-1', 'MT-2')`;
+    const next = await claim(fx, "MT-3", "assemble");
+    expect(next.members[0]?.batchId).toBe(waiting[0]?.id);
+  },
+);
+
+test.each([
   "eviction",
   "retry",
   "polled",

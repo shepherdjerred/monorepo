@@ -80,9 +80,16 @@ that assembles at least four batches can share the second slot before its
 first verification poll. The scheduler takes two or three PRs from the oldest
 eligible batches with no train history. A third PR requires a normal PR limit
 of at least six. A third batch also requires a batch limit of at least six.
-The scheduler stops at the first stack that would overflow either limit.
-If fewer than two PRs fit, the slot stays free. The group gets its own full
-CI run and the first train keeps its scheduled poll.
+The scheduler takes the oldest whole batches that fit. If this gives it
+at least two PRs, it stops at the first stack that would overflow a limit.
+
+If a stack would leave the slot idle and two full groups of fresh batches
+are waiting, the scheduler looks ahead by one group. It skips only stacks
+that cannot fit and stops once it has at least two PRs. For example, with
+room for two batches and three PRs, a queue of one, four, one and one PRs
+gives the slot the first and third batches. The four-PR stack keeps its
+place in the regular queue. If fewer than two PRs fit, the slot stays free.
+The group gets its own full CI run and the first train keeps its scheduled poll.
 
 When a train splits, a worker starts assembling or verifying one half first.
 If the train has yet to share, the waiting half can yield the second slot
