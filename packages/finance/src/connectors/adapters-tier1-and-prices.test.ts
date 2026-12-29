@@ -110,6 +110,48 @@ describe("Tier-1 adapters & Yahoo EOD price provider", () => {
     expect(partialResult.driftSignals[0]?.kind).toBe("needs_auth");
   });
 
+  it("rejects unsafe SimpleFIN claim and access URLs before calling fetch", async () => {
+    const blockedUrls = [
+      "http://bridge.simplefin.org/simplefin/claim/abc",
+      "file:///etc/passwd",
+      ["javascript", "alert(1)"].join(":"),
+      "https://localhost/claim",
+      "https://127.0.0.1/claim",
+      "https://[::1]/claim",
+      "https://[::ffff:127.0.0.1]/claim",
+      "https://10.0.0.1/claim",
+      "https://172.16.0.5/claim",
+      "https://192.168.1.1/claim",
+      "https://100.64.0.1/claim",
+      "https://169.254.169.254/latest/meta-data/",
+      "https://kubernetes.default.svc.cluster.local/api",
+      "https://metadata.google.internal/computeMetadata/v1/",
+    ];
+
+    for (const unsafeUrl of blockedUrls) {
+      let fetchCalled = false;
+      const neverFetch: FetchLike = async () => {
+        fetchCalled = true;
+        return new Response("unexpected");
+      };
+
+      const setupToken = Buffer.from(unsafeUrl, "utf8").toString("base64");
+      await expect(claimSetupToken(setupToken, neverFetch)).rejects.toThrow(
+        ConnectorAuthError,
+      );
+      expect(fetchCalled).toBe(false);
+
+      const accessUrl = unsafeUrl.startsWith("https://")
+        ? unsafeUrl.replace("https://", "https://user:pass@")
+        : unsafeUrl.replace("http://", "http://user:pass@");
+      const adapter = new SimpleFinAdapter({ accessUrl, fetch: neverFetch });
+      await expect(adapter.syncAccountsAndTransactions()).rejects.toThrow(
+        ConnectorAuthError,
+      );
+      expect(fetchCalled).toBe(false);
+    }
+  });
+
   it("syncs brokerage holdings and activities from SnapTradeAdapter", async () => {
     const adapter = new SnapTradeAdapter({
       clientId: "cid",

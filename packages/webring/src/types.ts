@@ -1,10 +1,23 @@
 import { z } from "zod/v3";
 
+export function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+const HttpUrlSchema = z
+  .string()
+  .refine(isHttpUrl, { message: "URL must use http:// or https:// scheme" });
+
 export type Source = z.infer<typeof SourceSchema>;
 /** An RSS source */
-const SourceSchema = z.object({
+export const SourceSchema = z.object({
   /** The URL of an RSS feed */
-  url: z.string(),
+  url: HttpUrlSchema,
   /** A title to describe the feed */
   title: z.string().describe("A title for the feed"),
   /** Takes a entry preview and returns whether or not it should be displayed */
@@ -48,7 +61,7 @@ const ResultEntrySchema = z.object({
   /** The title of the entry */
   title: z.string(),
   /** A direct link to the entry */
-  url: z.string(),
+  url: HttpUrlSchema,
   /** The date of the entry */
   date: z.coerce.date(),
   /** The source the entry is from */
@@ -78,7 +91,7 @@ export const CacheSchema = z.record(CacheEntrySchema);
 export const FeedEntrySchema = z
   .object({
     title: z.string(),
-    link: z.string(),
+    link: HttpUrlSchema,
     isoDate: z.coerce.date().optional(),
     pubDate: z.coerce.date().optional(),
     content: z.string().optional(),
