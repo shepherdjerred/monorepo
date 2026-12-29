@@ -354,6 +354,8 @@ pub struct SpendEventDetails {
     pub fallback_count: u16,
     /// With the trace ID, names the turn's archive.
     pub span_id: Option<String>,
+    /// What the turn may have cost. Budgets count it while the real cost is unknown.
+    pub estimated_cost_usd: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

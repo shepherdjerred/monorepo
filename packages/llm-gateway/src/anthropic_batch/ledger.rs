@@ -366,7 +366,7 @@ macro_rules! sums_every_turn {
     };
 }
 
-/// All spend of one key since the UTC day that `since` starts, plus its unsettled batches.
+/// All spend of one key, with estimates where the cost is unknown, since the UTC day that `since` starts, plus its unsettled batches.
 pub(crate) async fn budget_debit_since<'a>(
     executor: impl Executor<'a, Database = Postgres>,
     key: Uuid,
@@ -374,10 +374,10 @@ pub(crate) async fn budget_debit_since<'a>(
 ) -> Result<f64, GatewayError> {
     sqlx::query_scalar(
         concat!("SELECT (COALESCE(", sums_every_turn!(), "
-             (SELECT SUM(cost_usd::numeric) FROM spend_events
+             (SELECT SUM(cost_usd::numeric + open_estimate_usd(cost_basis, estimated_cost_usd)) FROM spend_events
               WHERE virtual_key_id = $1 AND created_at >= $2)
            ELSE
-             (SELECT SUM(cost_usd) FROM spend_daily_totals
+             (SELECT SUM(cost_usd + estimated_usd) FROM spend_daily_totals
               WHERE virtual_key_id = $1 AND day >= ($2 AT TIME ZONE 'UTC')::date)
            END, 0) +
            COALESCE((SELECT SUM(item.reserved_cost_usd) FROM anthropic_batch_items item
@@ -403,11 +403,11 @@ pub(crate) async fn shared_debit_since<'a>(
         "SELECT (COALESCE(",
         sums_every_turn!(),
         "
-             (SELECT SUM(cost_usd::numeric) FROM counted_spend
+             (SELECT SUM(cost_usd::numeric + open_estimate_usd(cost_basis, estimated_cost_usd)) FROM counted_spend
               WHERE billing_mode = 'api' AND created_at >= $2
                 AND ($1::text IS NULL OR provider = $1))
            ELSE
-             (SELECT SUM(cost_usd) FROM spend_daily_totals
+             (SELECT SUM(cost_usd + estimated_usd) FROM spend_daily_totals
               WHERE billing_mode = 'api' AND day >= ($2 AT TIME ZONE 'UTC')::date
                 AND ($1::text IS NULL OR provider = $1))
            END, 0) +
@@ -424,8 +424,7 @@ pub(crate) async fn shared_debit_since<'a>(
     .map_err(db_error)
 }
 
-/// Authoritative closed-day costs replace local costs for the same account and day.
-/// On other days only recorded provider prices and unsettled reservations count.
+/// Closed-day provider bills plus unbilled provider-reported calls and open reservations.
 pub(crate) async fn provider_budget_debit_since<'a>(
     executor: impl Executor<'a, Database = Postgres>,
     provider: Provider,
@@ -451,6 +450,23 @@ pub(crate) async fn provider_budget_debit_since<'a>(
     .fetch_one(executor)
     .await
     .map_err(db_error)
+}
+
+/// Estimated part of a budget's debit from daily totals (explains debit without blocking).
+pub(crate) async fn estimated_since(
+    pool: &PgPool,
+    key: Option<Uuid>,
+    provider: Option<Provider>,
+    since: DateTime<Utc>,
+) -> Result<f64, GatewayError> {
+    const SQL: &str = "SELECT COALESCE(SUM(estimated_usd), 0)::DOUBLE PRECISION FROM spend_daily_totals WHERE CASE WHEN $1::uuid IS NULL THEN billing_mode = 'api' ELSE virtual_key_id = $1 END AND ($2::text IS NULL OR provider = $2) AND day >= ($3 AT TIME ZONE 'UTC')::date";
+    sqlx::query_scalar(SQL)
+        .bind(key)
+        .bind(provider.map(Provider::as_str))
+        .bind(since)
+        .fetch_one(pool)
+        .await
+        .map_err(db_error)
 }
 
 /// What batches admitted but not settled may still cost, for one key or for all of them.

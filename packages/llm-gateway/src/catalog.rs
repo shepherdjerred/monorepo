@@ -95,6 +95,7 @@ pub struct ModelEntry {
     #[serde(default)]
     pub api_equivalent_model: Option<String>,
     pub pricing_aliases: Option<Vec<String>>,
+    pub context_window: Option<u64>,
     pub pricing: ModelPricing,
     #[serde(default)]
     pub pricing_periods: Option<Vec<PricingPeriod>>,

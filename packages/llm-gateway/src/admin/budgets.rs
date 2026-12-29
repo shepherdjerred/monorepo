@@ -41,9 +41,9 @@ async fn standing(
     limits: (Option<f64>, f64),
 ) -> Result<BudgetStanding, GatewayError> {
     let since = period_start_utc(period, Utc::now());
-    let (spent, reserved) = state.ledger.budget_spend(owner, since).await?;
+    let spend = state.ledger.budget_spend(owner, since).await?;
     let resets_at = period_end_utc(period, since);
-    Ok(BudgetStanding::new(spent, reserved, limits, resets_at))
+    Ok(BudgetStanding::new(spend, limits, resets_at))
 }
 
 async fn key_budgets(
@@ -74,17 +74,18 @@ async fn shared_budgets(
             Utc::now(),
             budget.enforcement.billing_cycle_day,
         );
-        let (mut spent, reserved) = state.ledger.budget_spend(owner, since).await?;
+        let mut spend = state.ledger.budget_spend(owner, since).await?;
         if let (Some(provider), Some(account)) = (
             budget.provider,
             budget.enforcement.billing_account_id.as_deref(),
         ) {
-            spent = (state
+            spend.spent_usd = (state
                 .store
                 .provider_budget_debit_since(provider, account, since)
                 .await?
-                - reserved)
+                - spend.reserved_usd)
                 .max(0.0);
+            spend.estimated_usd = 0.0;
         }
         let resets_at = budget.enforcement.billing_cycle_day.map_or_else(
             || period_end_utc(budget.period, since),
@@ -95,7 +96,7 @@ async fn shared_budgets(
                 )
             },
         );
-        let standing = BudgetStanding::new(spent, reserved, limits, resets_at);
+        let standing = BudgetStanding::new(spend, limits, resets_at);
         budgets.push(WithStanding { budget, standing });
     }
     Ok(budgets)

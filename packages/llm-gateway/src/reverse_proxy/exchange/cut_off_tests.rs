@@ -83,6 +83,9 @@ async fn a_connection_that_breaks_after_sending_leaves_an_unpriced_event() -> Te
     let spend = gw.spend().await?;
     assert_eq!(spend.cost_basis, Some(CostBasis::Unknown));
     assert_eq!(spend.model, "gpt-6-luna");
+    // Budgets count what it may have cost, and spend does not.
+    assert_eq!(spend.cost_usd, 0.0);
+    assert!(spend.details.estimated_cost_usd > Some(0.0));
     assert_eq!(gw.turn().await?.status_code, 502);
     Ok(())
 }

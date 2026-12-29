@@ -696,7 +696,7 @@ impl GatewayStore for MemoryStore {
             .spend_events
             .iter()
             .filter(|e| e.virtual_key_id == Some(key_id) && e.created_at >= since)
-            .map(|e| e.cost_usd)
+            .map(SpendEventRecord::budget_usd)
             .sum();
         Ok(total)
     }

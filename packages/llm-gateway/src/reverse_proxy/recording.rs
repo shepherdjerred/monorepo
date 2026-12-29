@@ -1,5 +1,7 @@
 //! Turns a finished request into a priced trace and spend event.
 
+mod estimate;
+
 use super::capture::TeeCapture;
 use super::operation::Operation;
 use crate::catalog::ModelCatalog;
@@ -15,6 +17,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::{OwnedSemaphorePermit, oneshot};
+
+pub(super) use estimate::{estimated_cost_usd, estimated_response, estimated_usage};
 
 pub(super) struct FinalizeContext {
     pub(super) store: Arc<dyn GatewayStore>,
@@ -105,13 +109,25 @@ pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture
         .price_usage(model_for_cost, &billed, ended_at)
         .or_else(|| ctx.catalog.price_usage(&ctx.model, &billed, ended_at))
         .filter(|_| ctx.runs_model);
-    let failed = refused && !usage.has_priceable_usage();
+    let has_usage = usage.has_priceable_usage();
+    let failed = refused && !has_usage;
     let unpriced_basis = if failed || !ctx.runs_model {
         CostBasis::NotApplicable
     } else {
         CostBasis::Unknown
     };
     let (request_body, request_memory) = ctx.request;
+    let estimate = if price.is_none() && unpriced_basis == CostBasis::Unknown && !has_usage {
+        let models = [model_for_cost, ctx.model.as_str()];
+        let window = models
+            .into_iter()
+            .find_map(|model| ctx.catalog.pricing_entry(model)?.context_window);
+        let seen = capture.facts.streamed_tokens;
+        estimated_usage(ctx.operation, &request_body, seen, window)
+            .and_then(|usage| estimated_cost_usd(&ctx.catalog, models, &usage, ended_at))
+    } else {
+        None
+    };
     let mut turn = CapturedTurn {
         trace_id: ctx.trace_id,
         span_id: ctx.span_id,
@@ -144,17 +160,21 @@ pub(super) async fn finalize_http_turn(ctx: FinalizeContext, capture: TeeCapture
     if let Some(price) = price {
         turn.apply_price(price);
     }
-    record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn).await;
+    record_api_turn(ctx.store.as_ref(), ctx.telemetry.as_ref(), turn, estimate).await;
     drop(request_memory);
 }
 
+/// Record a turn. `estimate` is what it may have cost, in USD, for one without a price.
 pub(super) async fn record_api_turn(
     store: &dyn GatewayStore,
     telemetry: &dyn TelemetrySink,
     turn: CapturedTurn,
+    estimate: Option<f64>,
 ) {
     let model = turn.response_model.as_deref().unwrap_or(&turn.model);
-    if let Err(err) = store.record_spend(turn.spend_event(model)).await {
+    let mut event = turn.spend_event(model);
+    event.details.estimated_cost_usd = estimate;
+    if let Err(err) = store.record_spend(event).await {
         tracing::error!(error = %err, operation = %turn.operation, "failed to record spend event");
     }
     telemetry.record_turn(turn).await;

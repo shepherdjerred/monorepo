@@ -1,5 +1,6 @@
 //! The Realtime WebSocket bridge. Each response of a session is a recorded turn of its own.
 
+use super::recording::{estimated_cost_usd, estimated_response};
 use super::{
     RejectionRecorder, ReverseProxyState, error_response, random_hex_16, record_api_turn,
     resolve_upstream_key, sanitize_headers_for_capture,
@@ -44,6 +45,8 @@ struct RealtimeSession {
     /// The provider is working on a response, which it charges for.
     responding: bool,
     has_recorded: bool,
+    /// What the last response used.
+    last_usage: Option<NormalizedUsage>,
 }
 
 pub(super) async fn handle_realtime_ws(
@@ -139,6 +142,7 @@ pub(super) async fn handle_realtime_ws(
         response_model: None,
         responding: false,
         has_recorded: false,
+        last_usage: None,
     };
 
     ws_upgrade.on_upgrade(move |client_ws| async move {
@@ -243,6 +247,15 @@ impl RealtimeSession {
         let price = catalog
             .price_usage(model_for_cost, &usage, ended_at)
             .or_else(|| catalog.price_usage(&self.model, &usage, ended_at));
+        let estimate = if ran && price.is_none() && !usage.has_priceable_usage() {
+            let usage = estimated_response(self.last_usage.as_ref());
+            estimated_cost_usd(catalog, [model_for_cost, &self.model], &usage, ended_at)
+        } else {
+            None
+        };
+        if usage.has_priceable_usage() {
+            self.last_usage = Some(usage.clone());
+        }
         let span_id = if self.has_recorded {
             random_hex_16()
         } else {
@@ -289,6 +302,7 @@ impl RealtimeSession {
             self.state.store.as_ref(),
             self.state.telemetry.as_ref(),
             turn,
+            estimate,
         )
         .await;
     }

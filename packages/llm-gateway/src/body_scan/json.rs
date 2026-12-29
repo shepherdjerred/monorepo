@@ -55,6 +55,8 @@ pub(crate) struct Document {
     message: Map<String, Value>,
     request: Map<String, Value>,
     generated_content: bool,
+    /// Length of the generated text.
+    generated_bytes: usize,
     images: u64,
     image_urls: u64,
     pub(crate) in_chunk_array: bool,
@@ -70,6 +72,11 @@ impl Document {
         self.kind().map_or(self.generated_content, |kind| {
             kind.ends_with(".delta") || kind == "content_block_delta"
         })
+    }
+
+    /// About how many tokens of output this event carries.
+    pub(crate) fn output_tokens(&self) -> u64 {
+        u64::try_from(self.generated_bytes.div_ceil(4).max(1)).unwrap_or(u64::MAX)
     }
 
     /// Finished images, by inline data or, for the images API, by link.
@@ -121,7 +128,7 @@ pub(crate) struct JsonScanner {
     key: Vec<u8>,
     in_scalar: bool,
     /// The current string is generated content if it turns out not to be empty.
-    awaiting_content: bool,
+    reading_content: bool,
     capture: Option<Capture>,
     /// Nesting passed `MAX_DEPTH`; ignore input until the next reset.
     abandoned: bool,
@@ -176,9 +183,10 @@ impl JsonScanner {
             memchr2(b'"', b'\\', input).map_or(input.len(), |at| at + 1)
         };
         let (segment, rest) = input.split_at_checked(length).unwrap_or((input, &[]));
-        if self.awaiting_content {
-            self.awaiting_content = false;
-            self.document.generated_content |= segment != b"\"";
+        if self.reading_content {
+            let text = segment.strip_suffix(b"\"").unwrap_or(segment);
+            self.document.generated_content |= !text.is_empty();
+            self.document.generated_bytes += text.len();
         }
         self.keep(segment);
         if self.escaped {
@@ -195,6 +203,7 @@ impl JsonScanner {
 
     fn end_string(&mut self) {
         self.in_string = false;
+        self.reading_content = false;
         if self.reading_key {
             self.reading_key = false;
             let key = known_key(self.key.strip_suffix(b"\"").unwrap_or(&self.key));
@@ -309,8 +318,9 @@ impl JsonScanner {
             "url" if first == b'"' => {
                 self.document.image_urls = self.document.image_urls.saturating_add(1);
             }
-            "content" | "text" | "reasoning" | "reasoning_content" | "arguments" | "refusal" => {
-                self.awaiting_content = first == b'"';
+            "content" | "text" | "reasoning" | "reasoning_content" | "arguments" | "refusal"
+            | "delta" => {
+                self.reading_content = first == b'"';
             }
             _ => {}
         }
@@ -421,6 +431,7 @@ fn known_key(raw: &[u8]) -> Option<&'static str> {
         "reasoning_content",
         "arguments",
         "refusal",
+        "delta",
     ]
     .into_iter()
     .find(|known| known.as_bytes() == raw)
