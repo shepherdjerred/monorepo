@@ -7,13 +7,13 @@
  * a type from its name or shebang (`fileTypeOf` in
  * `scripts/tools/quality-ratchet-files.ts`, which the quality ratchet shares),
  * and each aspect (format, lint) gets the tools that reach it (`owners.ts`).
- * A file aspect with no tool must match an exemption or a gap in
- * `exemptions.json` (`allowlist.ts`). The check runs in report mode: today's
- * holes are listed as gaps. Where a tool exists for the type and aspect the
- * gap is counted per workspace and only shrinks; where none exists yet it is
- * reported with its total but not counted.
+ * A file aspect with no tool must match an exemption or a counted gap in
+ * `exemptions.json` (`allowlist.ts`). The check runs in enforce mode: every
+ * gap is counted per workspace and only shrinks. Adding a new unowned file of
+ * any type (even one without a tool yet) fails the check unless a tool reaches
+ * it or it matches a recorded exemption.
  *
- *   bun run check-language-coverage           # report and check
+ *   bun run check-language-coverage           # enforce coverage
  *   bun run check-language-coverage --shrink  # lower gap counts after a fix
  */
 
@@ -282,25 +282,14 @@ export function report(
     (sum, count) => sum + count,
     0,
   );
-  const counted = Object.values(allowlist.gaps).filter(
-    (gap) => gap.files !== undefined,
-  );
-  const groups = counted.flatMap((gap) => Object.values(gap.files ?? {}));
+  const gaps = Object.values(allowlist.gaps);
+  const groups = gaps.flatMap((gap) => Object.values(gap.files));
   const gapFiles = groups.reduce((sum, count) => sum + count, 0);
-  const uncounted = [...evaluation.uncounted].toSorted(([a], [b]) =>
-    a.localeCompare(b),
-  );
-  const uncountedFiles = uncounted.reduce((sum, [, count]) => sum + count, 0);
   lines.push(
     "",
     `${coverage.files.length.toString()} tracked files outside sandbox/ (plus ${coverage.symlinks.toString()} symlinks, whose targets are checked where they live).`,
     `Exemptions: ${allowlist.exemptions.length.toString()} entries covering ${exemptFiles.toString()} file aspects.`,
-    `Counted gaps (a tool exists but does not reach the files; they only shrink): ${counted.length.toString()} type and aspect pairs in ${groups.length.toString()} groups, covering ${gapFiles.toString()} file aspects.`,
-    `Uncounted gaps (no tool exists for the type and aspect yet; reported, not compared): ${uncounted.length.toString()} pairs covering ${uncountedFiles.toString()} file aspects:`,
-    ...uncounted.map(
-      ([pair, count]) =>
-        `  ${pair} ${count.toString()} (${allowlist.gaps[pair]?.closes ?? ""})`,
-    ),
+    `Enforced gaps (counted per workspace; shrink-only): ${gaps.length.toString()} type and aspect pairs in ${groups.length.toString()} groups, covering ${gapFiles.toString()} file aspects.`,
   );
   return lines.join("\n");
 }
@@ -329,7 +318,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 1;
   }
   console.log(
-    "\nlanguage coverage: every tracked file has a tool, an exemption or an allowlisted gap",
+    "\nlanguage coverage (enforce mode): every tracked file has a tool, an exemption or a counted shrink-only gap",
   );
   return 0;
 }
