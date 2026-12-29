@@ -23,7 +23,6 @@ const CaseFieldsSchema = z.object({
 
 const FlakyCaseRowSchema = z.object({
   testCaseId: z.string(),
-  flakyExecutions: z.coerce.number().int(),
 });
 
 const FlakyRowSchema = CaseFieldsSchema.extend({
@@ -73,11 +72,10 @@ function caseFilterSql(filter: CaseFilter): Prisma.Sql {
   return Prisma.sql`${workspace} ${runner}`;
 }
 
-/** Every case that flaked since `cutoff`, with how often. */
+/** Candidate cases that flaked since `cutoff`. */
 export type FlakyCases = {
   readonly cutoff: Date;
   readonly testCaseIds: readonly string[];
-  readonly flakyExecutions: readonly number[];
 };
 
 /** Filters before grouping: flaky rows are a small share of all executions. */
@@ -92,24 +90,24 @@ export async function queryFlakyCases(
       : Prisma.sql`JOIN test_runs tr ON tr.id = te.run_id AND tr.trigger = ${trigger}`;
   const rows = z.array(FlakyCaseRowSchema).parse(
     await db.$queryRaw(Prisma.sql`
-      SELECT te.test_case_id AS "testCaseId", COUNT(*)::int AS "flakyExecutions"
+      SELECT DISTINCT te.test_case_id AS "testCaseId"
       FROM test_executions te
       ${triggerJoin}
       WHERE te.created_at >= ${cutoff} AND ${FLAKY_EXECUTION}
-      GROUP BY te.test_case_id
     `),
   );
   return {
     cutoff,
     testCaseIds: rows.map((row) => row.testCaseId),
-    flakyExecutions: rows.map((row) => row.flakyExecutions),
   };
 }
 
 /**
  * Ranks known flaky cases. The LATERAL lookups go through the
  * `(test_case_id, created_at)` index, so only flaky cases are read, and only
- * the `limit` best-ranked ones have their rows fetched.
+ * the `limit` best-ranked ones have their rows fetched. Both `flaky` and
+ * `total` are computed in the same snapshot so concurrent run replacements
+ * cannot skew counts or produce flake rates above 100%.
  */
 export async function queryFlakyTests(
   db: ReadDb,
@@ -122,21 +120,22 @@ export async function queryFlakyTests(
   const { cutoff } = cases;
   const rawRows: unknown = await db.$queryRaw(Prisma.sql`
     WITH top_flaky AS (
-      SELECT f.id, f.flaky, totals.total
+      SELECT f.id, totals.flaky, totals.total
       FROM unnest(
-        ${[...cases.testCaseIds]}::text[],
-        ${[...cases.flakyExecutions]}::int[]
-      ) AS f(id, flaky)
+        ${[...cases.testCaseIds]}::text[]
+      ) AS f(id)
       JOIN test_cases tc ON tc.id = f.id
       CROSS JOIN LATERAL (
-        SELECT COUNT(*)::int AS total
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE ${FLAKY_EXECUTION})::int AS flaky
         FROM test_executions te
         WHERE te.test_case_id = f.id AND te.created_at >= ${cutoff}
       ) totals
-      WHERE totals.total > 0 ${caseFilterSql({ ...filter, cutoff })}
+      WHERE totals.flaky > 0 AND totals.total > 0 ${caseFilterSql({ ...filter, cutoff })}
       ORDER BY
-        f.flaky::double precision / totals.total DESC,
-        f.flaky DESC,
+        totals.flaky::double precision / totals.total DESC,
+        totals.flaky DESC,
         totals.total DESC
       LIMIT ${filter.limit}
     )
