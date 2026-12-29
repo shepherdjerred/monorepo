@@ -160,6 +160,12 @@ catalog sources or v2 registrations run the cluster and catalog inventory
 tests in the integrated checkout. They compare the rendered resources
 and Delivery revisions with their committed inventories.
 
+Changes to `services.json` in ops-model, the image registry or
+`scripts/checks/service-registration-exemptions.json` run both image ownership
+tests in ops-model. When an image gains a service owner, remove its pending
+registration exemption in the same change. The Delivery view test also reads
+`catalog-document.json` and runs when that document changes.
+
 The Delivery workflow worker and its control plane chart select the ordinary
 registration test. It checks the rendered worker environment. Changes to the
 Scout backend's package, CI test groups or Turbo configuration check that

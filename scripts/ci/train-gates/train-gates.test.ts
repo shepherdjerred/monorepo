@@ -234,7 +234,7 @@ process.exitCode = testResults.some(t => t.status === "failed") ? 1 : 0;
     commit("inventory fixture");
     // A later member triggers selection. The earlier failing prefix alone
     // does not change an inventory input, but must still run the failing file.
-    return train([4, 5, 6], new Map([[6, "packages/ops-model/services.json"]]));
+    return train([4, 5, 6], new Map([[6, `${cdk}/src/setup-charts.ts`]]));
   }
 
   test("probes the failed inventory file even on unrelated prefixes", async () => {
@@ -334,6 +334,32 @@ describe("judgeTrain", () => {
     expect(runs).toHaveLength(1);
     expect(runs[0]?.gates).toEqual([...TRAIN_GATES.keys()]);
     expect(verdict).toBeNull();
+  });
+
+  test("attributes both stale exemption failures to one service owner change", async () => {
+    const file = "packages/ops-model/services.json";
+    const catalog = "packages/ops-model/src/catalog.test.ts";
+    const view = "packages/ops-model/src/delivery-catalog/ops-view.test.ts";
+    const sha = await train([1, 2, 3], new Map([[2, file]]));
+    const { runs, verdict } = await judge(
+      sha,
+      (gate, files) =>
+        (gate === catalog || gate === view) && files.includes("pr-2.txt"),
+    );
+    expect(runs[0]?.gates).toEqual([
+      ...TRAIN_GATES.keys(),
+      ...CHART_TESTS,
+      catalog,
+      view,
+    ]);
+    expect(verdict?.culprits).toEqual([
+      {
+        pr: 2,
+        gate: catalog,
+        error: `Vitest failed in ${catalog}`,
+        fix: "cd packages/ops-model && bun run test src/catalog.test.ts",
+      },
+    ]);
   });
 
   test("selects from the pinned train diff with embedded newlines, even off HEAD", async () => {

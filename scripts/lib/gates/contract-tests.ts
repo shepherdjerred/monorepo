@@ -41,6 +41,15 @@ const PIN_TESTS = new Set([
 export const TOOLCHAIN_TEST = "scripts/ci/verify/toolchain.test.ts";
 const CDK = "packages/homelab/src/cdk8s";
 const SCOUT_BACKEND = "packages/scout-for-lol/packages/backend";
+const OPS_MODEL = "packages/ops-model";
+const CATALOG_DOCUMENT = `${OPS_MODEL}/catalog-document.json`;
+const SERVICES = `${OPS_MODEL}/services.json`;
+// An image that gains an owner can no longer be exempt from registration.
+const IMAGE_OWNERSHIP_INPUTS = [
+  SERVICES,
+  "packages/version-catalog/src/image-registry.json",
+  "scripts/checks/service-registration-exemptions.json",
+];
 export const CHART_TESTS: ReadonlySet<string> = new Set([
   `${CDK}/src/cluster-baseline.test.ts`,
   `${CDK}/src/catalog/catalog-inventory.test.ts`,
@@ -54,8 +63,8 @@ function affectsChartInventories(file: string): boolean {
     file.startsWith(`${CDK}/src/catalog/`) ||
     file.startsWith(`${CDK}/src/resources/argo-applications/`) ||
     file.startsWith(`${CDK}/src/resources/cluster-baseline/`) ||
-    file === "packages/ops-model/catalog-document.json" ||
-    file === "packages/ops-model/services.json" ||
+    file === CATALOG_DOCUMENT ||
+    file === SERVICES ||
     file.startsWith("packages/delivery/registrations/v2/")
   );
 }
@@ -139,6 +148,21 @@ const SUITES: readonly Suite[] = [
       ),
     ],
     // Use the package runner's hook timeout for the chart synthesis.
+    args: ["run", "test"],
+  },
+  {
+    cwd: OPS_MODEL,
+    groups: [
+      fileContract(
+        `${OPS_MODEL}/src/catalog.test.ts`,
+        ...IMAGE_OWNERSHIP_INPUTS,
+      ),
+      fileContract(
+        `${OPS_MODEL}/src/delivery-catalog/ops-view.test.ts`,
+        ...IMAGE_OWNERSHIP_INPUTS,
+        CATALOG_DOCUMENT,
+      ),
+    ],
     args: ["run", "test"],
   },
   {

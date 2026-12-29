@@ -414,6 +414,44 @@ process.exitCode = 1;
   });
 });
 
+describe("image ownership contracts", () => {
+  const catalog = "packages/ops-model/src/catalog.test.ts";
+  const view = "packages/ops-model/src/delivery-catalog/ops-view.test.ts";
+  const services = "packages/ops-model/services.json";
+  const document = "packages/ops-model/catalog-document.json";
+  const registry = "packages/version-catalog/src/image-registry.json";
+  const exemptions = "scripts/checks/service-registration-exemptions.json";
+
+  test("checks the readers of each catalog alongside chart inventories", () => {
+    expect(contractTestsFor([services])).toEqual([
+      ...CHART_TESTS,
+      catalog,
+      view,
+    ]);
+    expect(contractTestsFor([document])).toEqual([...CHART_TESTS, view]);
+    expect(
+      contractTestsFor([services, document, registry, exemptions]),
+    ).toEqual([...CHART_TESTS, catalog, view]);
+  });
+
+  test.each([registry, exemptions])("checks both owners for %s", (file) => {
+    expect(contractTestsFor([file])).toEqual([catalog, view]);
+  });
+
+  test("runs each contract independently without selecting adjacent files", () => {
+    expect(contractTestsFor([catalog])).toEqual([catalog]);
+    expect(contractTestsFor([view])).toEqual([view]);
+    expect(
+      contractTestsFor([
+        "packages/ops-model/services.schema.json",
+        "packages/ops-model/src/image-targets.json",
+        "scripts/checks/service-registration.ts",
+        "packages/other/services.json",
+      ]),
+    ).toEqual([...SELECTOR_TESTS]);
+  });
+});
+
 describe("chart inventory contracts", () => {
   const cdk = "packages/homelab/src/cdk8s";
   const cluster = `${cdk}/src/cluster-baseline.test.ts`;
@@ -426,8 +464,6 @@ describe("chart inventory contracts", () => {
     `${cdk}/src/resources/argo-applications/games/minecraft-tsmc.ts`,
     `${cdk}/src/resources/cluster-baseline/platform.ts`,
     "packages/delivery/registrations/v2/example/recipe.json",
-    "packages/ops-model/catalog-document.json",
-    "packages/ops-model/services.json",
     cluster,
     catalog,
   ])("selects exactly the two inventory tests for %s", (file) => {
