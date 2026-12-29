@@ -619,6 +619,18 @@ describe("CI reporting manifest", () => {
     ]);
     expect(homelab?.steps).toEqual([
       {
+        runner: "command",
+        name: "git-recovery-python",
+        command: [
+          "python3",
+          "../../scripts/ci/junit/python-unittest-junit.py",
+          "--start-directory",
+          "scripts/git-recovery",
+          "--suite-name",
+          "git-recovery",
+        ],
+      },
+      {
         runner: "vitest",
         args: [...HOMELAB_VITEST_ARGS],
       },
@@ -736,7 +748,9 @@ describe("CI reporting manifest", () => {
       }
     }
   });
+});
 
+describe("CI test caching and build dependencies", () => {
   test("keeps script coverage cached and serializes CDK8s test reports after build", async () => {
     const { tasks } = await readRootTurbo();
     const coverage = tasks["//#script-coverage"];
