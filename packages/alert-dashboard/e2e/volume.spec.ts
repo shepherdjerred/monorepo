@@ -27,6 +27,14 @@ type PageBudget = {
   readonly readySelector?: string;
   /** Upper bounds on `scrollHeight`, in px. */
   readonly maxHeight: Record<ViewportName, number>;
+  /**
+   * Optional upper bound on `scrollHeight` excluding a named landmark region,
+   * preserving the prior budget for pre-existing content alongside `maxHeight`.
+   */
+  readonly maxHeightWithoutRegion?: {
+    readonly name: string;
+    readonly limit: Record<ViewportName, number>;
+  };
   /** Upper bounds on how far down the Trends charts start, in px. */
   readonly maxTrendsTop?: Record<ViewportName, number>;
 };
@@ -94,6 +102,10 @@ const PAGES: readonly PageBudget[] = [
     path: "/",
     heading: "Home",
     maxHeight: { desktop: 3900, phone: 6500 },
+    maxHeightWithoutRegion: {
+      name: "Homelab Periodic Table",
+      limit: { desktop: 2850, phone: 5000 },
+    },
   },
   {
     path: "/flow",
@@ -183,6 +195,15 @@ for (const variant of VARIANTS) {
           expect(size.scrollHeight).toBeLessThan(
             budget.maxHeight[viewportName],
           );
+          if (budget.maxHeightWithoutRegion !== undefined) {
+            const region = await page
+              .getByRole("region", { name: budget.maxHeightWithoutRegion.name })
+              .boundingBox();
+            expect(region).not.toBeNull();
+            expect(size.scrollHeight - (region?.height ?? 0)).toBeLessThan(
+              budget.maxHeightWithoutRegion.limit[viewportName],
+            );
+          }
           expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
           if (budget.maxTrendsTop !== undefined) {
             const trends = await page
