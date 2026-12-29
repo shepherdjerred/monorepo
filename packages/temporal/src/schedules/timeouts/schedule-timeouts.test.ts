@@ -61,6 +61,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // queue. No workflow-level sleeps.
   "runRenovateDeltaEnrichment",
   "runDailyRenovateRanking",
+  "runWeeklyRenovateSweepReminder",
   "runRenovateBundleDispatch",
   "runAnthropicBatchReconciliation",
   // At most 100 sequential page Activities; no Workflow-level sleeps.

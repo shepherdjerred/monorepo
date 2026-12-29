@@ -342,6 +342,7 @@ export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
 export const runCiBudgetAuditWorkflow = ciBudgetAudit.runCiBudgetAuditWorkflow;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
+export { runWeeklyRenovateSweepReminder } from "./ops/renovate-automation.ts";
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
 export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
 export const agentChatWorkflow = agentChat.agentChatWorkflow;

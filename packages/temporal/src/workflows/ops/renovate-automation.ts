@@ -37,6 +37,13 @@ const {
   heartbeatTimeout: "1 minute",
   retry: { maximumAttempts: 2 },
 });
+const { buildWeeklyRenovateSweepReminder } = proxyActivities<
+  Pick<typeof renovateAutomationActivities, "buildWeeklyRenovateSweepReminder">
+>({
+  taskQueue: TASK_QUEUES.REPO_AUTOMATION,
+  startToCloseTimeout: "2 minutes",
+  retry: { maximumAttempts: 3 },
+});
 const { deliverActivityReport } = proxyActivities<
   Pick<ReportDeliveryActivities, "deliverActivityReport">
 >({
@@ -116,6 +123,17 @@ export async function runDailyRenovateRanking() {
     }
   }
   return result;
+}
+
+export async function runWeeklyRenovateSweepReminder() {
+  const startedAt = new Date().toISOString();
+  const report = await buildWeeklyRenovateSweepReminder(startedAt);
+  await deliverActivityReport(report);
+  return {
+    verdict: report.verdict,
+    findings: report.findings.length,
+    title: report.title,
+  };
 }
 
 export async function runRenovateBundleDispatch(
