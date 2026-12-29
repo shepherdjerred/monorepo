@@ -107,6 +107,11 @@ are one-shot and each command starts a new saved conversation.
 - Temporal schedules handle recurring maintenance (queue-window drift
   detection, marketing showcase refresh, image GC, champion-meta snapshot
   refresh)
+- The frontend writes one Open Graph image per page. It keeps the original
+  PNG unless a smaller encoding decodes to exactly the same pixels. Within a
+  release, beta can reuse the verified production image when the rendering
+  inputs match. It checks the stored bytes and the original pixel digest.
+  The archive builder removes this private directory after both builds.
 - The public champion pages (`/champions/`, `/champions/<slug>/`,
   `/champions/<slug>/<role>/`, `/champions/<slug>/<role>/vs/<opponent>/`) are
   static, built from the committed snapshot v2 (below) on the friendly design

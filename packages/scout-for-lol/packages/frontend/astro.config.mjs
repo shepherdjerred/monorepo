@@ -14,7 +14,12 @@ import astroOpenGraphImages from "astro-opengraph-images";
 import { scoutAssetsPlugin } from "@scout-for-lol/design-system/build";
 import { satoriFontUrl } from "@scout-for-lol/design-system/satori/assets";
 import { ogTemplate } from "./src/lib/og-template.tsx";
-import { releaseCards } from "./scripts/release-cards.ts";
+import { pageImages } from "./scripts/compress-page-images.ts";
+
+const cards = pageImages(
+  env.SCOUT_RELEASE_CARD_DIR,
+  env.PUBLIC_SCOUT_SITE_FLAVOR,
+);
 
 const dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -101,8 +106,9 @@ export default defineConfig({
         ],
       },
       renderMetadata: ogTemplate,
-      ...releaseCards(env.SCOUT_RELEASE_CARD_DIR, env.PUBLIC_SCOUT_SITE_FLAVOR),
+      renderPng: cards.renderPng,
     }),
+    cards.report,
   ],
   vite: {
     define: {
