@@ -335,7 +335,7 @@ describe("report DuckDB configuration", () => {
 });
 
 describe("canReachOpenAi", () => {
-  test("a gateway virtual key alone configures inference", () => {
+  test("a gateway virtual key configures inference", () => {
     expect(
       canReachOpenAi({
         gateway: { url: "http://llm-gateway.test:7480", apiKey: "vk" },
@@ -343,14 +343,7 @@ describe("canReachOpenAi", () => {
     ).toBe(true);
   });
 
-  test("a direct OpenAI key still configures inference without a gateway", () => {
-    expect(canReachOpenAi({ openai: { apiKey: "sk-test" } })).toBe(true);
-  });
-
-  test("Anthropic credentials alone do not reach Scout's OpenAI models", () => {
-    expect(canReachOpenAi({ anthropic: { kind: "apiKey", apiKey: "k" } })).toBe(
-      false,
-    );
+  test("missing gateway credentials cannot reach Scout's OpenAI models", () => {
     expect(canReachOpenAi({})).toBe(false);
   });
 });

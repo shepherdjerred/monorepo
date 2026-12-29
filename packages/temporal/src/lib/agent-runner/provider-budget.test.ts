@@ -19,11 +19,13 @@ afterEach(() => {
 });
 
 test("OpenAI spend-limit responses leave the SDK retry loop after one request", async () => {
+  const gatewayUrl = "https://llm-gateway.test";
+  vi.stubEnv("LLM_GATEWAY_URL", gatewayUrl);
   let requests = 0;
   const runtime = createLlmRuntime({
     service: "test",
     appName: "test",
-    credentials: { openai: { apiKey: "test-key" } },
+    credentials: { gateway: { url: gatewayUrl, apiKey: "gw_test" } },
     fetch: rejectOpenAiBudgetResponses(async () => {
       requests += 1;
       return Response.json(

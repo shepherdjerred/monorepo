@@ -271,7 +271,9 @@ describe("YouTube Mix, MusicBrainz artistRecordings, and LLM suggestions", () =>
     const runtime = createLlmRuntime({
       service: "streambot",
       appName: "Streambot",
-      credentials: { openai: { apiKey: "sk-test-radio" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       metricsRegister: new Registry(),
       logger: (entry) => {
         logs.push(entry);

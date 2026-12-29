@@ -56,14 +56,11 @@ export type CodexGatewayAttribution = {
   workload?: string | undefined;
 };
 
-/** Exactly one credential: a native OpenAI key, or the LLM gateway. */
-export type CodexCredentialInput =
-  | { apiKey: string; gateway?: undefined }
-  | {
-      gateway: GatewayCredentials;
-      attribution?: CodexGatewayAttribution | undefined;
-      apiKey?: undefined;
-    };
+/** Gateway credential for Codex SDK turns. Direct OpenAI keys are retired. */
+export type CodexCredentialInput = {
+  gateway: GatewayCredentials;
+  attribution?: CodexGatewayAttribution | undefined;
+};
 
 function routeFor(modelId: string): string {
   const route = requireNativeRoute(modelId, "language");
@@ -89,28 +86,18 @@ function gatewayHeaders(
   return headers;
 }
 
-type ResolvedCredential =
-  | { kind: "native"; apiKey: string }
-  | {
-      kind: "gateway";
-      url: string;
-      apiKey: string;
-      headers: Record<string, string>;
-    };
+type ResolvedCredential = {
+  url: string;
+  apiKey: string;
+  headers: Record<string, string>;
+};
 
 function resolveCredential(input: CodexCredentialInput): ResolvedCredential {
-  if (input.gateway === undefined) {
-    if (input.apiKey.trim() === "") {
-      throw new Error("OpenAI API key must not be empty");
-    }
-    return { kind: "native", apiKey: input.apiKey };
-  }
   const gateway = resolveGatewayConfig(input.gateway);
   if (gateway === undefined) {
     throw new Error("LLM gateway credentials are required");
   }
   return {
-    kind: "gateway",
     url: gateway.url,
     apiKey: gateway.apiKey,
     headers: gatewayHeaders(gateway.caller, input.attribution),
@@ -126,13 +113,6 @@ export function createCodexConfig(
   const credential = resolveCredential(input);
   const routeModelId = routeFor(input.modelId);
   const env = input.env === undefined ? {} : { env: input.env };
-  if (credential.kind === "native") {
-    return {
-      catalogModelId: input.modelId,
-      routeModelId,
-      codexOptions: { apiKey: credential.apiKey, ...env },
-    };
-  }
   return {
     catalogModelId: input.modelId,
     routeModelId,
@@ -162,16 +142,13 @@ export async function checkCodexModelAccess(
 ): Promise<void> {
   const credential = resolveCredential(input);
   const routeModelId = routeFor(input.modelId);
-  const viaGateway = credential.kind === "gateway";
-  const base = viaGateway
-    ? `${credential.url}/openai/v1`
-    : "https://api.openai.com/v1";
+  const base = `${credential.url}/openai/v1`;
   const response = await request(
     `${base}/models/${encodeURIComponent(routeModelId)}`,
     {
       headers: {
         Authorization: `Bearer ${credential.apiKey}`,
-        ...(viaGateway ? credential.headers : {}),
+        ...credential.headers,
       },
       signal: AbortSignal.timeout(30_000),
     },
@@ -179,9 +156,7 @@ export async function checkCodexModelAccess(
   if (!response.ok) {
     // Provider error bodies can echo credentials; expose only the HTTP status.
     throw new Error(
-      viaGateway
-        ? `OpenAI model access through the LLM gateway failed (HTTP ${String(response.status)}). Codex needs a gateway virtual key that allows the configured model.`
-        : `OpenAI model access failed (HTTP ${String(response.status)}). Codex needs a native OpenAI credential with access to the configured model.`,
+      `OpenAI model access through the LLM gateway failed (HTTP ${String(response.status)}). Codex needs a gateway virtual key that allows the configured model.`,
     );
   }
   const model = z.object({ id: z.string() }).parse(await response.json());

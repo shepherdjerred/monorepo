@@ -10,7 +10,6 @@ import {
   type Provider,
 } from "@shepherdjerred/llm-models";
 import { RepositoryOpenTelemetry } from "@shepherdjerred/llm-observability/ai-sdk-telemetry";
-import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
 import { rejectGatewayDenials } from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayConfig } from "./gateway.ts";
 import {
@@ -28,16 +27,6 @@ import type {
   RequiredModelCapability,
   RuntimeFetch,
 } from "./types.ts";
-
-/**
- * `@ai-sdk/anthropic` refuses to construct without some credential, and it
- * falls back to `ANTHROPIC_API_KEY` when none is passed. Under federation the
- * real credential is attached per-request by the fetch wrapper, so we hand the
- * provider an obviously-inert token instead of letting it reach for the
- * environment. If this string ever appears in an Authorization header, the
- * fetch wrapper did not run.
- */
-const FEDERATION_PLACEHOLDER_TOKEN = "federation-token-attached-per-request";
 
 function requireCapability(
   modelId: string,
@@ -132,72 +121,41 @@ function createProviderClients(options: LlmRuntimeOptions): {
     [P in Provider]: () => ProviderClients[P];
   } = {
     openai: () => {
-      if (gateway !== undefined) {
-        return createOpenAI({
-          baseURL: `${gateway.url}/openai/v1`,
-          apiKey: gateway.apiKey,
-          ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
-          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
-        });
-      }
-      const credentials = options.credentials.openai;
-      if (credentials === undefined) {
+      if (gateway === undefined) {
         throw new Error(
-          `${options.service}: model routes to OpenAI but no OpenAI credentials were configured`,
+          `${options.service}: LLM gateway credentials are required (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
         );
       }
       return createOpenAI({
-        apiKey: credentials.apiKey,
+        baseURL: `${gateway.url}/openai/v1`,
+        apiKey: gateway.apiKey,
+        ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
         ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
       });
     },
     anthropic: () => {
-      if (gateway !== undefined) {
-        return createAnthropic({
-          baseURL: `${gateway.url}/anthropic/v1`,
-          apiKey: gateway.apiKey,
-          ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
-          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
-        });
-      }
-      const credentials = options.credentials.anthropic;
-      if (credentials === undefined) {
+      if (gateway === undefined) {
         throw new Error(
-          `${options.service}: model routes to Anthropic but no Anthropic credentials were configured`,
+          `${options.service}: LLM gateway credentials are required (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
         );
       }
-      if (credentials.kind === "apiKey") {
-        return createAnthropic({
-          apiKey: credentials.apiKey,
-          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
-        });
-      }
       return createAnthropic({
-        authToken: FEDERATION_PLACEHOLDER_TOKEN,
-        fetch: asFetchFunction(
-          createFederatedAnthropicFetch(credentials, {
-            fetch: baseFetch ?? fetch,
-          }),
-        ),
+        baseURL: `${gateway.url}/anthropic/v1`,
+        apiKey: gateway.apiKey,
+        ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
+        ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
       });
     },
     google: () => {
-      if (gateway !== undefined) {
-        return createGoogleGenerativeAI({
-          baseURL: `${gateway.url}/google/v1beta`,
-          apiKey: gateway.apiKey,
-          ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
-          ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
-        });
-      }
-      const credentials = options.credentials.google;
-      if (credentials === undefined) {
+      if (gateway === undefined) {
         throw new Error(
-          `${options.service}: model routes to Google but no Google credentials were configured`,
+          `${options.service}: LLM gateway credentials are required (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
         );
       }
       return createGoogleGenerativeAI({
-        apiKey: credentials.apiKey,
+        baseURL: `${gateway.url}/google/v1beta`,
+        apiKey: gateway.apiKey,
+        ...(gatewayHeaders === undefined ? {} : { headers: gatewayHeaders }),
         ...(baseFetch !== undefined && { fetch: asFetchFunction(baseFetch) }),
       });
     },
@@ -212,28 +170,6 @@ function createProviderClients(options: LlmRuntimeOptions): {
       return built;
     },
   };
-}
-
-/**
- * Refuse to run federated and keyed at the same time.
- *
- * The Anthropic SDKs rank `ANTHROPIC_API_KEY` above every federation tier, so a
- * leftover key silently wins and a deployment that believes it migrated is
- * still authenticating with a static secret. Our own fetch wrapper does not
- * consult the environment, but a key sitting in the pod is still evidence the
- * migration is half-done — and the Codex and Claude agent paths in this repo
- * DO read it. Fail loudly at construction rather than let it rot.
- */
-function assertNoShadowingAnthropicKey(options: LlmRuntimeOptions): void {
-  if (options.credentials.gateway !== undefined) return;
-  if (options.credentials.anthropic?.kind !== "federation") return;
-  const shadow = Bun.env["ANTHROPIC_API_KEY"];
-  if (shadow !== undefined && shadow.trim() !== "") {
-    throw new Error(
-      `${options.service}: ANTHROPIC_API_KEY is set while Anthropic credentials are federated. ` +
-        `Unset it everywhere this workload runs — a static key shadows federation in the Anthropic SDKs.`,
-    );
-  }
 }
 
 /**
@@ -274,8 +210,6 @@ function callProviderOptions(input: CallOptionsInput): {
 }
 
 export function createLlmRuntime(options: LlmRuntimeOptions) {
-  assertNoShadowingAnthropicKey(options);
-
   const metrics = runtimeMetrics(options.metricsRegister);
   const logger = options.logger ?? defaultLlmRuntimeLogger;
   const providers = createProviderClients(options);

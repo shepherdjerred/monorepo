@@ -16,7 +16,7 @@ export const SMOKE_ENVIRONMENT = {
 } as const;
 
 export const SMOKE_CREDENTIALS: ProviderCredentials = {
-  openai: { apiKey: "smoke-dummy" },
+  gateway: { url: "http://127.0.0.1:18799", apiKey: "gw_smoke_dummy" },
 };
 
 async function fetchOk(url: string): Promise<string> {

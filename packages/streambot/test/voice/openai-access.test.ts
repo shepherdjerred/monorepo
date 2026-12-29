@@ -119,9 +119,9 @@ describe("streambot OpenAI access", () => {
       apiKey: "sk-legacy",
     });
     expect(voiceAudioEndpoint(access)).toEqual({ apiKey: "sk-legacy" });
-    expect(voiceDecisionsCredentials(access)).toEqual({
-      openai: { apiKey: "sk-legacy" },
-    });
+    expect(() => voiceDecisionsCredentials(access)).toThrow(
+      "LLM gateway credentials",
+    );
     expect(openAiSdkOptions(access)).toEqual({ apiKey: "sk-legacy" });
   });
 

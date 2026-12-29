@@ -444,7 +444,9 @@ describe("runtime.decide answers and wire contract", () => {
     let seenRawBody = "";
 
     const runtime = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-decisions-fixture" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "decisions-test",
       appName: "Decisions Test",
       fetch: (input, init) => {
@@ -528,8 +530,8 @@ describe("runtime.decide answers and wire contract", () => {
 
     const result = await runtime.decide(request);
 
-    expect(seenUrl).toBe("https://api.openai.com/v1/decisions");
-    expect(seenHeaders["authorization"]).toBe("Bearer sk-decisions-fixture");
+    expect(seenUrl).toBe("https://llm-gateway.test/openai/v1/decisions");
+    expect(seenHeaders["authorization"]).toBe("Bearer gw_test");
     expect(seenHeaders["content-type"]).toBe("application/json");
 
     const parsedWireBody = WirePayloadCheckSchema.parse(
@@ -594,7 +596,9 @@ describe("runtime.decide metrics and structured logs", () => {
     const register = new Registry();
     const logs: LlmRuntimeLogRecord[] = [];
     const runtime = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-metrics-fixture" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "scout-beta",
       appName: "Scout Beta",
       metricsRegister: register,
@@ -700,7 +704,9 @@ describe("runtime.decide OpenTelemetry tracing", () => {
     let outboundTraceparent: string | undefined;
 
     const runtime = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-otel-fixture" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "birmel",
       appName: "Birmel",
       fetch: (_input, init) => {
@@ -832,8 +838,7 @@ describe("runtime.decide validation and error handling", () => {
   test("rejects models without the decisions endpoint, missing credentials, and invalid question schemas", async () => {
     const runtime = createLlmRuntime({
       credentials: {
-        openai: { apiKey: "sk-test" },
-        anthropic: { kind: "apiKey", apiKey: "sk-ant-test" },
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
       },
       service: "decisions-validation",
       appName: "Decisions Validation",
@@ -870,7 +875,7 @@ describe("runtime.decide validation and error handling", () => {
         input: "hello",
         questions: [{ type: "predicate", instructions: "ok?" }],
       }),
-    ).rejects.toThrow("no OpenAI credentials were configured");
+    ).rejects.toThrow("LLM gateway credentials are required");
 
     expect(() =>
       DecisionRequestSchema.parse({
@@ -964,7 +969,9 @@ describe("runtime.decide error handling", () => {
     "classifies a 429 without forwarding its body: $error",
     async ({ error, quota }) => {
       const runtime = createLlmRuntime({
-        credentials: { openai: { apiKey: "fixture" } },
+        credentials: {
+          gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+        },
         service: "decisions-errors",
         appName: "Decisions Errors",
         fetch: () => Promise.resolve(Response.json({ error }, { status: 429 })),
@@ -991,7 +998,9 @@ describe("runtime.decide error handling", () => {
     const secretKey = "sk-super-secret-decisions-key-123456";
 
     const httpRuntime = createLlmRuntime({
-      credentials: { openai: { apiKey: secretKey } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: secretKey },
+      },
       service: "decisions-errors",
       appName: "Decisions Errors",
       metricsRegister: register,
@@ -1048,7 +1057,9 @@ describe("runtime.decide error handling", () => {
     });
 
     const transportRuntime = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-test" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "decisions-errors",
       appName: "Decisions Errors",
       fetch: () => Promise.reject(new Error("socket hang up")),
@@ -1066,7 +1077,9 @@ describe("runtime.decide error handling", () => {
     });
 
     const parseRuntime = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-test" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "decisions-errors",
       appName: "Decisions Errors",
       fetch: () =>
@@ -1094,7 +1107,9 @@ describe("runtime.decide error handling", () => {
     const abortController = new AbortController();
     abortController.abort();
     const abortRuntime = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-test" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "decisions-errors",
       appName: "Decisions Errors",
       fetch: () => Promise.reject(new DOMException("Aborted", "AbortError")),

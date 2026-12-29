@@ -18,34 +18,15 @@ describe("provider credentials from the environment", () => {
     expect(providerCredentialsFromEnv({})).toEqual({});
   });
 
-  test("reads each provider independently", () => {
-    const credentials = providerCredentialsFromEnv({
-      OPENAI_API_KEY: "sk-openai",
-      ANTHROPIC_API_KEY: "sk-ant",
-      GEMINI_API_KEY: "gemini-key",
-    });
-    expect(credentials.openai).toEqual({ apiKey: "sk-openai" });
-    expect(credentials.anthropic).toEqual({ kind: "apiKey", apiKey: "sk-ant" });
-    expect(credentials.google).toEqual({ apiKey: "gemini-key" });
-  });
-
-  test("federation wins over a leftover static key", () => {
-    // The Anthropic SDKs rank the key highest and let it shadow federation.
-    // Here the deliberate ordering is the other way round.
-    const credentials = providerCredentialsFromEnv({
-      ...FEDERATION,
-      ANTHROPIC_API_KEY: "sk-ant-leftover",
-    });
-    expect(credentials.anthropic).toMatchObject({ kind: "federation" });
-  });
-
-  test("a partially configured federation fails instead of falling back", () => {
-    expect(() =>
+  test("ignores direct provider keys and Anthropic federation env vars", () => {
+    expect(
       providerCredentialsFromEnv({
-        ANTHROPIC_FEDERATION_RULE_ID: "fdrl_x",
+        ...FEDERATION,
+        OPENAI_API_KEY: "sk-openai",
         ANTHROPIC_API_KEY: "sk-ant",
+        GEMINI_API_KEY: "gemini-key",
       }),
-    ).toThrow("partially configured");
+    ).toEqual({});
   });
 
   test("blank values count as absent, not as empty credentials", () => {
@@ -58,27 +39,32 @@ describe("provider credentials from the environment", () => {
     ).toEqual({});
   });
 
-  test("reads gateway credentials, strips trailing slashes, and keeps direct keys as fallback", () => {
+  test("reads gateway credentials, strips trailing slashes, and ignores direct keys", () => {
     const withCaller = providerCredentialsFromEnv({
       LLM_GATEWAY_URL: "http://llm-gateway.internal:8080///",
       LLM_GATEWAY_API_KEY: "gw-test-key",
       LLM_GATEWAY_CALLER: "scout-backend",
       OPENAI_API_KEY: "sk-openai",
+      ANTHROPIC_API_KEY: "sk-ant",
+      GEMINI_API_KEY: "gemini-key",
     });
-    expect(withCaller.gateway).toEqual({
-      url: "http://llm-gateway.internal:8080",
-      apiKey: "gw-test-key",
-      caller: "scout-backend",
+    expect(withCaller).toEqual({
+      gateway: {
+        url: "http://llm-gateway.internal:8080",
+        apiKey: "gw-test-key",
+        caller: "scout-backend",
+      },
     });
-    expect(withCaller.openai).toEqual({ apiKey: "sk-openai" });
 
     const withoutCaller = providerCredentialsFromEnv({
       LLM_GATEWAY_URL: "http://llm-gateway.internal:8080",
       LLM_GATEWAY_API_KEY: "gw-test-key",
     });
-    expect(withoutCaller.gateway).toEqual({
-      url: "http://llm-gateway.internal:8080",
-      apiKey: "gw-test-key",
+    expect(withoutCaller).toEqual({
+      gateway: {
+        url: "http://llm-gateway.internal:8080",
+        apiKey: "gw-test-key",
+      },
     });
   });
 
@@ -130,12 +116,6 @@ describe("provider credentials from the environment", () => {
 });
 
 describe("requireCredentialsFor", () => {
-  test("passes when the model's provider is configured", () => {
-    expect(() => {
-      requireCredentialsFor("gpt-5.6-luna", { openai: { apiKey: "sk" } });
-    }).not.toThrow();
-  });
-
   test("accepts gateway credentials for OpenAI, Anthropic, and Google models", () => {
     const gateway: GatewayCredentials = {
       url: "http://llm-gateway.internal:8080",
@@ -153,21 +133,20 @@ describe("requireCredentialsFor", () => {
     }).not.toThrow();
   });
 
-  test("rejects empty gateway credentials when no direct credentials exist", () => {
+  test("rejects empty or missing gateway credentials", () => {
     expect(() => {
       requireCredentialsFor("gpt-5.6-luna", {
         gateway: { url: "  ", apiKey: "gw-test-key" },
       });
-    }).toThrow("set OPENAI_API_KEY");
-  });
-
-  test("names the provider and the variable when it is not", () => {
+    }).toThrow("LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY");
     expect(() => {
-      requireCredentialsFor("claude-sonnet-5", { openai: { apiKey: "sk" } });
-    }).toThrow("routes to anthropic, but no anthropic credentials");
+      requireCredentialsFor("claude-sonnet-5", {
+        gateway: { url: "http://llm-gateway.internal:8080", apiKey: "  " },
+      });
+    }).toThrow("LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY");
     expect(() => {
       requireCredentialsFor("gpt-5.6-luna", {});
-    }).toThrow("set OPENAI_API_KEY");
+    }).toThrow("LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY");
   });
 });
 

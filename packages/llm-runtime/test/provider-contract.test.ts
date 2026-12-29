@@ -13,7 +13,9 @@ type ContractFetch = (
 
 function runtime(fetcher: ContractFetch) {
   return createLlmRuntime({
-    credentials: { openai: { apiKey: "sk-test" } },
+    credentials: {
+      gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+    },
     service: "contract-test",
     appName: "Contract Test",
     fetch: fetcher,
@@ -82,7 +84,7 @@ describe("AI SDK 7 first-party provider contracts", () => {
     expect(result.text).toBe("hello");
     // The catalog's native route id is the API model name; no gateway prefix.
     expect(body).toMatchObject({ model: "gpt-5.6-luna" });
-    expect(url).toContain("api.openai.com");
+    expect(url).toBe("https://llm-gateway.test/openai/v1/responses");
     // Cache reads arrive as a separate, non-overlapping count.
     expect(result.usage.inputTokenDetails.cacheReadTokens).toBe(4);
   });

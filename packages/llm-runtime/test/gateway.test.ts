@@ -191,7 +191,7 @@ describe("createLlmRuntime gateway routing", () => {
     expect(calls[0]?.headers.has("x-llm-host")).toBe(false);
   });
 
-  test("routes Anthropic through /anthropic/v1 and bypasses OAuth federation", async () => {
+  test("routes Anthropic through /anthropic/v1 and ignores leftover ANTHROPIC_API_KEY", async () => {
     const previous = Bun.env["ANTHROPIC_API_KEY"];
     Bun.env["ANTHROPIC_API_KEY"] = "sk-ant-leftover";
     try {
@@ -201,13 +201,6 @@ describe("createLlmRuntime gateway routing", () => {
       const llm = createLlmRuntime({
         credentials: {
           gateway: GATEWAY,
-          anthropic: {
-            kind: "federation",
-            identityTokenFile: "/nonexistent/token",
-            federationRuleId: "fdrl_x",
-            organizationId: "org",
-            serviceAccountId: "svac_x",
-          },
         },
         service: "gateway-test",
         appName: "Gateway Test",
@@ -363,7 +356,7 @@ describe("specialized transports gateway routing", () => {
     ).toThrow(TextModerationError);
   });
 
-  test("routes Anthropic batches through /anthropic/v1/messages/batches with X-LLM-Caller and bypasses federation", async () => {
+  test("routes Anthropic batches through /anthropic/v1/messages/batches with X-LLM-Caller", async () => {
     const { calls, fetcher } = captureFetcher((call) => {
       if (call.url.endsWith("/results")) {
         return Response.json({
@@ -388,13 +381,6 @@ describe("specialized transports gateway routing", () => {
 
     const providerCredentials: ProviderCredentials = {
       gateway: GATEWAY,
-      anthropic: {
-        kind: "federation",
-        identityTokenFile: "/nonexistent/token",
-        federationRuleId: "fdrl_x",
-        organizationId: "org",
-        serviceAccountId: "svac_x",
-      },
     };
     const client = createAnthropicBatchClient({
       credentials: providerCredentials,

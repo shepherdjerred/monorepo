@@ -13,7 +13,6 @@ function deniedRuntime(kind: "model" | "provider", target: string) {
   const runtime = createLlmRuntime({
     credentials: {
       gateway: { url: "http://llm-gateway:7480", apiKey: "own-key" },
-      openai: { apiKey: "direct-key" },
     },
     service: "test",
     appName: "test",

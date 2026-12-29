@@ -14,7 +14,6 @@
  */
 import { costForTextUsage } from "@shepherdjerred/llm-models";
 import type { z } from "zod";
-import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
 import {
   BatchResultLineSchema,
   BatchStatusSchema,
@@ -28,13 +27,11 @@ import {
   type ResolvedGatewayConfig,
 } from "./gateway.ts";
 import type {
-  AnthropicCredentials,
   GatewayCredentials,
   ProviderCredentials,
   RuntimeFetch,
 } from "./types.ts";
 
-const API_BASE = "https://api.anthropic.com";
 const ANTHROPIC_VERSION = "2023-06-01";
 const DEFAULT_POLL_MS = 15_000;
 /** What the API accepts as a custom id. */
@@ -311,7 +308,7 @@ function outcomeOf(line: z.infer<typeof BatchResultLineSchema>): BatchOutcome {
 }
 
 export type BatchClientOptions = {
-  credentials?: AnthropicCredentials | ProviderCredentials | undefined;
+  credentials?: ProviderCredentials | undefined;
   gateway?: GatewayCredentials | undefined;
   fetch?: RuntimeFetch | undefined;
   baseUrl?: string | undefined;
@@ -347,36 +344,26 @@ export type BatchClient = {
 };
 
 function resolveBatchAuth(options: BatchClientOptions): {
-  readonly gateway?: ResolvedGatewayConfig | undefined;
-  readonly anthropic?: AnthropicCredentials | undefined;
+  readonly gateway: ResolvedGatewayConfig;
 } {
-  const creds = options.credentials;
-  const isDirectAnthropic = creds !== undefined && "kind" in creds;
   const gateway = resolveGatewayConfig(
-    options.gateway ?? (isDirectAnthropic ? undefined : creds?.gateway),
+    options.gateway ?? options.credentials?.gateway,
   );
-  const anthropic = isDirectAnthropic ? creds : creds?.anthropic;
-  if (gateway === undefined && anthropic === undefined) {
+  if (gateway === undefined) {
     throw new Error(
-      "Anthropic batch client requires either gateway or Anthropic credentials",
+      "Anthropic batch client requires LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)",
     );
   }
-  return { gateway, anthropic };
+  return { gateway };
 }
 
 export function createAnthropicBatchClient(
   options: BatchClientOptions,
 ): BatchClient {
   const auth = resolveBatchAuth(options);
-  const base =
-    options.baseUrl ??
-    (auth.gateway === undefined ? API_BASE : `${auth.gateway.url}/anthropic`);
-  const baseFetch: RuntimeFetch =
-    options.fetch ?? ((input, init) => fetch(input, init));
+  const base = options.baseUrl ?? `${auth.gateway.url}/anthropic`;
   const authenticated: RuntimeFetch =
-    auth.gateway === undefined && auth.anthropic?.kind === "federation"
-      ? createFederatedAnthropicFetch(auth.anthropic, { fetch: baseFetch })
-      : baseFetch;
+    options.fetch ?? ((input, init) => fetch(input, init));
   const sleep =
     options.sleep ??
     ((milliseconds: number) =>
@@ -388,17 +375,11 @@ export function createAnthropicBatchClient(
     path: string,
     init: { method: string; body?: string },
   ): Promise<Response> {
-    const apiKeyHeader =
-      auth.gateway === undefined
-        ? auth.anthropic?.kind === "apiKey"
-          ? { "x-api-key": auth.anthropic.apiKey }
-          : {}
-        : { "x-api-key": auth.gateway.apiKey };
     const callerHeader = gatewayAttributionHeaders(auth.gateway);
     const headers: Record<string, string> = {
       "anthropic-version": ANTHROPIC_VERSION,
       "content-type": "application/json",
-      ...apiKeyHeader,
+      "x-api-key": auth.gateway.apiKey,
       ...callerHeader,
     };
     const response = await authenticated(`${base}${path}`, {

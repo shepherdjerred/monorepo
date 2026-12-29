@@ -71,30 +71,9 @@ describe("storm-brain provider routing", () => {
     expect(captured[0]?.headers.get("x-llm-caller")).toBe("storm-brain");
   });
 
-  test("the gateway wins over a leftover OpenAI key", async () => {
+  test("missing gateway credentials fail cleanly", () => {
     const captured: Captured[] = [];
-    const brain = brainWith(
-      { ...GATEWAY_ONLY, openai: { apiKey: "leftover-openai-key" } },
-      captured,
-    );
-
-    await brain.moderate(request);
-
-    expect(captured[0]?.url).toBe(
-      "http://llm-gateway.test:7480/openai/v1/moderations",
-    );
-    expect(captured[0]?.headers.get("authorization")).toBe(
-      "Bearer gateway-virtual-key",
-    );
-  });
-
-  test("without gateway credentials moderation keeps the direct OpenAI route", async () => {
-    const captured: Captured[] = [];
-    const brain = brainWith({ openai: { apiKey: "openai-key" } }, captured);
-
-    await brain.moderate(request);
-
-    expect(captured[0]?.url).toBe("https://api.openai.com/v1/moderations");
-    expect(captured[0]?.headers.get("x-llm-caller")).toBeNull();
+    expect(() => brainWith({}, captured)).toThrow("LLM gateway credentials");
+    expect(captured).toHaveLength(0);
   });
 });

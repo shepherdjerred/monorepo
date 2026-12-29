@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { createTextModeration, TextModerationError } from "#src/index.ts";
 
-const credentials = { openai: { apiKey: "fixture-key" } };
+const credentials = {
+  gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+};
 const scores = {
   hate: 0,
   "hate/threatening": 0,
@@ -22,11 +24,11 @@ describe("dedicated text moderation transport", () => {
       scores,
     });
     expect(fetcher).toHaveBeenCalledWith(
-      "https://api.openai.com/v1/moderations",
+      "https://llm-gateway.test/openai/v1/moderations",
       {
         method: "POST",
         headers: {
-          authorization: "Bearer fixture-key",
+          authorization: "Bearer gw_test",
           "content-type": "application/json",
         },
         body: JSON.stringify({
@@ -38,12 +40,16 @@ describe("dedicated text moderation transport", () => {
     );
   });
 
-  test("requires explicitly configured OpenAI credentials", () => {
+  test("requires explicitly configured LLM gateway credentials", () => {
     expect(() => createTextModeration({ credentials: {} })).toThrow(
       TextModerationError,
     );
     expect(() =>
-      createTextModeration({ credentials: { openai: { apiKey: " " } } }),
+      createTextModeration({
+        credentials: {
+          gateway: { url: "https://llm-gateway.test", apiKey: " " },
+        },
+      }),
     ).toThrow(TextModerationError);
   });
 

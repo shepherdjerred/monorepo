@@ -2,8 +2,6 @@ import { z } from "zod";
 import { gatewayAttributionHeaders, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials, RuntimeFetch } from "./types.ts";
 
-const OPENAI_TRANSCRIPTIONS_URL =
-  "https://api.openai.com/v1/audio/transcriptions";
 export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
 
 const TranscriptionResponseSchema = z.object({
@@ -36,18 +34,15 @@ export function createAudioTranscription(options: AudioTranscriptionOptions) {
     options.credentials.gateway,
     (message) => new AudioTranscriptionError(message),
   );
-  const apiKey = gateway?.apiKey ?? options.credentials.openai?.apiKey.trim();
-  if (apiKey === undefined || apiKey === "") {
+  if (gateway === undefined) {
     throw new AudioTranscriptionError(
-      "Audio transcription requires OpenAI credentials (set OPENAI_API_KEY)",
+      "Audio transcription requires LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)",
     );
   }
+  const apiKey = gateway.apiKey;
   const model = options.model ?? DEFAULT_AUDIO_TRANSCRIPTION_MODEL;
   const endpointUrl =
-    options.endpointUrl ??
-    (gateway === undefined
-      ? OPENAI_TRANSCRIPTIONS_URL
-      : `${gateway.url}/openai/v1/audio/transcriptions`);
+    options.endpointUrl ?? `${gateway.url}/openai/v1/audio/transcriptions`;
   const attribution = gatewayAttributionHeaders(gateway);
   const fetcher: RuntimeFetch =
     options.fetcher ?? ((input, init) => globalThis.fetch(input, init));

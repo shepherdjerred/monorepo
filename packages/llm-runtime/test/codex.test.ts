@@ -4,52 +4,6 @@ import {
   createCodexConfig,
 } from "@shepherdjerred/llm-runtime";
 
-describe("Codex SDK configuration", () => {
-  test("uses the catalog's native model id and OpenAI's own endpoint", () => {
-    // Against OpenAI the catalog id IS the API name, and no base URL or model
-    // provider is set at all.
-    const config = createCodexConfig({
-      apiKey: "sk-test",
-      modelId: "gpt-5.6-luna",
-    });
-    expect(config.catalogModelId).toBe("gpt-5.6-luna");
-    expect(config.routeModelId).toBe("gpt-5.6-luna");
-    expect(config.codexOptions.apiKey).toBe("sk-test");
-    expect(config.codexOptions).not.toHaveProperty("baseUrl");
-    expect(config.codexOptions).not.toHaveProperty("config");
-  });
-
-  test("passes caller env through untouched", () => {
-    const config = createCodexConfig({
-      apiKey: "sk-test",
-      modelId: "gpt-5.6-sol",
-      env: { CODEX_HOME: "/tmp/codex" },
-    });
-    expect(config.codexOptions.env).toEqual({ CODEX_HOME: "/tmp/codex" });
-  });
-
-  test("refuses a model Codex cannot serve", () => {
-    expect(() =>
-      createCodexConfig({ apiKey: "sk-test", modelId: "claude-sonnet-5" }),
-    ).toThrow("routes to anthropic");
-    expect(() =>
-      createCodexConfig({ apiKey: "sk-test", modelId: "gpt-9000" }),
-    ).toThrow("Unknown model id");
-    expect(() =>
-      createCodexConfig({
-        apiKey: "sk-test",
-        modelId: "text-embedding-3-small",
-      }),
-    ).toThrow("not language");
-  });
-
-  test("refuses an empty key", () => {
-    expect(() =>
-      createCodexConfig({ apiKey: "   ", modelId: "gpt-5.6-luna" }),
-    ).toThrow("must not be empty");
-  });
-});
-
 describe("Codex SDK configuration through the LLM gateway", () => {
   const gateway = {
     url: "http://llm-gateway.llm-gateway.svc.cluster.local:7480/",
@@ -64,6 +18,7 @@ describe("Codex SDK configuration through the LLM gateway", () => {
       modelId: "gpt-5.6-luna",
       env: { CODEX_HOME: "/tmp/codex" },
     });
+    expect(config.catalogModelId).toBe("gpt-5.6-luna");
     expect(config.routeModelId).toBe("gpt-5.6-luna");
     expect(config.codexOptions).toEqual({
       // The SDK exports `apiKey` as CODEX_API_KEY, which `env_key` names.
@@ -102,7 +57,7 @@ describe("Codex SDK configuration through the LLM gateway", () => {
     expect(config.codexOptions).not.toHaveProperty("env");
   });
 
-  test("refuses incomplete gateway credentials and non-OpenAI models", () => {
+  test("refuses incomplete gateway credentials and models Codex cannot serve", () => {
     expect(() =>
       createCodexConfig({
         gateway: { url: " ", apiKey: gateway.apiKey },
@@ -110,8 +65,20 @@ describe("Codex SDK configuration through the LLM gateway", () => {
       }),
     ).toThrow("non-empty url and apiKey");
     expect(() =>
+      createCodexConfig({
+        gateway: { url: gateway.url, apiKey: "   " },
+        modelId: "gpt-5.6-luna",
+      }),
+    ).toThrow("non-empty url and apiKey");
+    expect(() =>
       createCodexConfig({ gateway, modelId: "claude-sonnet-5" }),
     ).toThrow("routes to anthropic");
+    expect(() => createCodexConfig({ gateway, modelId: "gpt-9000" })).toThrow(
+      "Unknown model id",
+    );
+    expect(() =>
+      createCodexConfig({ gateway, modelId: "text-embedding-3-small" }),
+    ).toThrow("not language");
   });
 
   test("checks model access through the gateway with its virtual key", async () => {
@@ -126,6 +93,7 @@ describe("Codex SDK configuration through the LLM gateway", () => {
           Authorization: "Bearer gw_fixture_virtualkey",
           "X-LLM-Caller": "temporal-agent-runner",
         },
+        signal: expect.any(AbortSignal),
       }),
     );
   });
@@ -145,50 +113,20 @@ describe("Codex SDK configuration through the LLM gateway", () => {
       checkCodexModelAccess({ gateway, modelId: "gpt-5.6-luna" }, request),
     ).rejects.not.toThrow(gateway.apiKey);
   });
-});
-
-describe("Codex native model access", () => {
-  const input = { apiKey: "fixture-credential", modelId: "gpt-5.6-luna" };
-
-  test("checks the catalog route using the explicit native credential", async () => {
-    const request = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json({ id: input.modelId }));
-    await checkCodexModelAccess(input, request);
-    expect(request).toHaveBeenCalledWith(
-      "https://api.openai.com/v1/models/gpt-5.6-luna",
-      expect.objectContaining({
-        headers: { Authorization: "Bearer fixture-credential" },
-        signal: expect.any(AbortSignal),
-      }),
-    );
-  });
-
-  test("does not expose credential-bearing provider errors", async () => {
-    const request = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(new Response(input.apiKey, { status: 401 }));
-    await expect(checkCodexModelAccess(input, request)).rejects.toThrow(
-      "OpenAI model access failed (HTTP 401)",
-    );
-    await expect(checkCodexModelAccess(input, request)).rejects.not.toThrow(
-      input.apiKey,
-    );
-  });
 
   test("rejects a response for a different model", async () => {
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json({ id: "other-model" }));
-    await expect(checkCodexModelAccess(input, request)).rejects.toThrow(
-      "different model",
-    );
+    await expect(
+      checkCodexModelAccess({ gateway, modelId: "gpt-5.6-luna" }, request),
+    ).rejects.toThrow("different model");
   });
 
-  test("validates the catalog before contacting the provider", async () => {
+  test("validates the catalog before contacting the gateway", async () => {
     const request = vi.fn<typeof fetch>();
     await expect(
-      checkCodexModelAccess({ ...input, modelId: "claude-sonnet-5" }, request),
+      checkCodexModelAccess({ gateway, modelId: "claude-sonnet-5" }, request),
     ).rejects.toThrow("routes to anthropic");
     expect(request).not.toHaveBeenCalled();
   });
