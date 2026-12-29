@@ -4,6 +4,8 @@ Java and Bedrock players share the same world, so your friends can join from eit
 
 When you put the tools down, pick up a quest around spawn or try an arena. The server is free, with no store, no donations, and no paid ranks or upgrades. We accept no money.
 
+{{RECENT_UPDATES}}
+
 **How to join The Storm**
 
 - In **Minecraft: Java Edition**, choose **Multiplayer → Add Server**. Name it **The Storm**, enter `ts-mc.net` as the server address, choose **Done**, then select The Storm and choose **Join Server**. If the address does not connect, try `mc.ts-mc.net:25565`.

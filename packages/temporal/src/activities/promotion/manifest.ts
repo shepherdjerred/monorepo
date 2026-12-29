@@ -1,6 +1,7 @@
 import manifest from "@shepherdjerred/the-storm/promotion/targets.json" with { type: "json" };
 import {
   renderDirectoryCopy,
+  renderRecentUpdatesCopy,
   resolveTargetDiscordInvite,
 } from "#activities/promotion/publication/approved-copy.ts";
 import {
@@ -70,7 +71,7 @@ export async function promotionContent(
       const rendered =
         file === "directory-description.txt"
           ? renderDirectoryCopy(raw, target)
-          : raw;
+          : renderRecentUpdatesCopy(raw);
       return `${file}:\n${rendered}`;
     }),
   );

@@ -12,6 +12,8 @@ Follow quests around spawn, trade using crystals, and earn Storm Shards to impro
 
 The Storm accepts no money. There are no donations, store, or paid perks. Crystals and Storm Shards are earned in game.
 
+{{RECENT_UPDATES}}
+
 **How to join The Storm**
 
 - In **Minecraft: Java Edition**, choose **Multiplayer → Add Server**. Name it **The Storm**, enter `ts-mc.net` as the server address, choose **Done**, then select The Storm and choose **Join Server**. If the address does not connect, try `mc.ts-mc.net:25565`.

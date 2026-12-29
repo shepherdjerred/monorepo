@@ -4,6 +4,8 @@ Claim land so your builds stay yours, start a town with friends, or keep to your
 
 We accept no money. There are no donations, no store, and no paid ranks.
 
+{{RECENT_UPDATES}}
+
 **How to join**
 
 - In Java Multiplayer, add `ts-mc.net`.
