@@ -1,14 +1,13 @@
 import nodePath from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import {
+  advisorySplit,
   batchesTouching,
+  failureBlocks,
   frozenInstallSplit,
-  rootCoverageFailed,
-  rootCoverageSplit,
-  scriptTestReport,
-  unusedKnipPaths,
+  groupedWorkspaceTest,
+  VITEST_FRAME,
 } from "./train-split.ts";
-
 import type {
   TrainFailedStep,
   TrainFailureBatch,
@@ -24,11 +23,7 @@ type FailedTask = {
   readonly lines: readonly string[];
 };
 
-type Blame = {
-  readonly batchId: string;
-  readonly pr: number;
-  readonly evidence: string;
-};
+type Blame = Omit<Extract<TrainFailureVerdict, { kind: "culprit" }>, "kind">;
 
 type Resolution =
   | Blame
@@ -54,7 +49,7 @@ const WORKSPACE_ROOT = /^\/woodpecker\/src\/github\.com\/[^/]+\/[^/]+(?:\/|$)/u;
 /** Lines that name the file at fault, as opposed to any line naming a file. */
 const DIAGNOSTIC_PATHS: readonly RegExp[] = [
   /^\s*FAIL\s+(?:\|[^|]+\|\s+)?([^\s>[\]]+\.[cm]?[jt]sx?)(?=\s|$)/u,
-  /^\s*❯ (?:[^ ():]+ )*([^ ():]+\.[cm]?[jt]sx?):\d+:\d+\s*$/u,
+  VITEST_FRAME,
   /^([^\s(]+\.[cm]?[jt]sx?)\(\d+,\d+\): error TS/u,
   /^([^\s:]+\.[cm]?[jt]sx?):\d+:\d+ - error TS/u,
   /(?:╭─|,-)\[([^\]:]+):\d+:\d+\]/u,
@@ -66,10 +61,9 @@ type FailedStepTasks = FailedTask[] | { readonly why: string };
 
 function parseStep(log: string): FailedStepTasks {
   const lines = stripVTControlCharacters(log).split(/\r?\n/u);
-  const ids = lines.flatMap((line) => {
-    const list = /^\s*Failed:\s+([^\s#]+#.*)$/u.exec(line)?.[1];
-    return list === undefined ? [] : list.split(",").map((id) => id.trim());
-  });
+  const ids = captures(lines, /^\s*Failed:\s+([^\s#]+#.*)$/u)
+    .flatMap((list) => list.split(","))
+    .map((id) => id.trim());
   if (ids.length === 0) return { why: "a failed step names no failed task" };
 
   const tasks: FailedTask[] = [];
@@ -77,10 +71,8 @@ function parseStep(log: string): FailedStepTasks {
     const [pkg = "", task = ""] = id.split("#");
     const prefix = `${pkg}:${task}: `;
     const header = `${id}:`;
-    const command = lines
-      .filter((line) => line.startsWith(header))
-      .map((line) => /ERROR\s+command \(([^)]*)\)/u.exec(line)?.[1])
-      .find((dir) => dir !== undefined);
+    const commands = lines.filter((line) => line.startsWith(header));
+    const [command] = captures(commands, /ERROR\s+command \(([^)]*)\)/u);
     if (command === undefined) return { why: `no command line for ${id}` };
     const own = lines
       .filter((line) => line.startsWith(prefix))
@@ -90,25 +82,6 @@ function parseStep(log: string): FailedStepTasks {
     tasks.push({ id, pkg, task, dir, lines: own });
   }
   return tasks;
-}
-
-/**
- * Vitest ends a run with one block per failure: its FAIL lines, the error, then
- * a `⎯[1/1]⎯` rule. Output of passing tests comes before and is noise.
- */
-function failureBlocks(lines: readonly string[]): string[][] {
-  const blocks: string[][] = [];
-  let block: string[] | null = null;
-  for (const line of lines) {
-    if (/^\s*FAIL\s/u.test(line)) block ??= [];
-    block?.push(line);
-    if (block !== null && /⎯\[\d+\/\d+\]⎯/u.test(line)) {
-      blocks.push(block);
-      block = null;
-    }
-  }
-  if (block !== null) blocks.push(block);
-  return blocks;
 }
 
 function isTransient(task: FailedTask): boolean {
@@ -135,7 +108,7 @@ function repoPath(raw: string, dir: string): string {
   return nodePath.posix.join(dir, raw);
 }
 
-function diagnosticPaths(task: FailedTask): string[] {
+function diagnosticPaths(task: Pick<FailedTask, "dir" | "lines">): string[] {
   const blocks = failureBlocks(task.lines);
   // Without a failure report every line can be a compiler or linter diagnostic.
   const lines = blocks.length === 0 ? task.lines : blocks.flat();
@@ -207,25 +180,18 @@ function agree(resolutions: readonly Resolution[]): Resolution {
 }
 
 function captures(lines: readonly string[], pattern: RegExp): string[] {
-  return lines.flatMap((line) => {
-    const value = pattern.exec(line)?.[1];
-    return value === undefined ? [] : [value];
-  });
+  return lines.flatMap((line) => pattern.exec(line)?.[1] ?? []);
 }
 
 /**
  * The only root checks whose output names what grew. Others, such as
  * check-flag-usage, name a generated file and would blame its last author.
  */
-const ROOT_EXTRACTORS: Readonly<
-  Record<
-    string,
-    (
-      task: FailedTask,
-      batches: readonly TrainFailureBatch[],
-    ) => readonly Resolution[]
-  >
-> = {
+type Extractor = (
+  task: FailedTask,
+  batches: readonly TrainFailureBatch[],
+) => readonly Resolution[];
+const ROOT_EXTRACTORS: Readonly<Record<string, Extractor>> = {
   "cap-ratchet": (task, batches) =>
     captures(task.lines, /^FAIL max-lines (\S+) grew/u).map((path) =>
       changedFile(batches, [path], task.id),
@@ -295,46 +261,6 @@ function ranOutOfTime(step: TrainFailedStep): boolean {
   );
 }
 
-// Import changes elsewhere can affect both Knip and aggregate coverage.
-// This is a test order suggestion, never a reason to evict a member.
-function advisorySplit(
-  tasks: readonly FailedTask[],
-  batches: readonly TrainFailureBatch[],
-): TrainFailureVerdict | undefined {
-  const [task] = tasks;
-  if (task === undefined || tasks.length !== 1 || batches.length < 3) return;
-  if (task.id === "//#knip") {
-    const paths = unusedKnipPaths(task.lines);
-    const hit = agree(
-      paths.map((path) => changedFile(batches, [path], task.id)),
-    );
-    if ("why" in hit) return;
-    return {
-      kind: "split",
-      batchId: hit.batchId,
-      evidence: `Knip named files changed only by ${hit.batchId}`,
-    };
-  }
-  if (task.id !== "//#script-coverage") return;
-  if (rootCoverageFailed(task.lines)) return rootCoverageSplit(batches);
-  const report = scriptTestReport(task.lines);
-  if (report === undefined) return;
-  const paths = diagnosticPaths({ ...task, lines: report });
-  if (paths.some((path) => path.startsWith("../") || path.startsWith("/")))
-    return;
-  const hit = changedFile(
-    batches,
-    paths.map((path) => `scripts/${path}`),
-    task.id,
-  );
-  if ("why" in hit) return;
-  return {
-    kind: "split",
-    batchId: hit.batchId,
-    evidence: `only ${hit.batchId} changed a file in the scripts test failure trace`,
-  };
-}
-
 function failedWorkspaceTest(task: FailedTask, exitCode: number): boolean {
   // Vitest can include stack frames from a harness outside the checkout.
   // Keep every repository path, including paths into sibling workspaces.
@@ -354,25 +280,27 @@ function failedWorkspaceTest(task: FailedTask, exitCode: number): boolean {
 // only one batch touched its workspace, try that whole batch separately.
 function workspaceTestSplit(
   steps: readonly TrainFailedStep[],
-  tasks: readonly FailedTask[],
+  task: FailedTask | undefined,
   batches: readonly TrainFailureBatch[],
   batchId: string | undefined,
 ): TrainFailureVerdict | undefined {
   const [step] = steps;
-  const [task] = tasks;
   if (
     batchId === undefined ||
-    batches.length < 3 ||
+    task === undefined ||
     batches.some(({ members }) => members.length === 0) ||
     steps.length !== 1 ||
     step?.name !== "verify" ||
-    tasks.length !== 1 ||
-    task?.task !== "test:ci" ||
     task.pkg === "//" ||
     !task.dir.startsWith("packages/")
   )
     return;
-  if (!failedWorkspaceTest(task, step.exitCode)) return;
+  const failed =
+    task.task === "test:ci"
+      ? failedWorkspaceTest(task, step.exitCode)
+      : step.exitCode === 1 &&
+        groupedWorkspaceTest(task, batches, batchId, diagnosticPaths(task));
+  if (!failed) return;
   return {
     kind: "split",
     batchId,
@@ -381,44 +309,43 @@ function workspaceTestSplit(
 }
 
 /** Decide what a failed Merge Train pipeline should do before bisecting. */
-export function classifyTrainFailure(input: {
+export function classifyTrainFailure({
+  steps,
+  batches,
+}: {
   readonly steps: readonly TrainFailedStep[];
   readonly batches: readonly TrainFailureBatch[];
 }): TrainFailureVerdict {
-  if (input.steps.length === 0) {
-    return { kind: "bisect", why: "no failed step" };
-  }
-  const install = frozenInstallSplit(input.steps, input.batches);
+  if (steps.length === 0) return { kind: "bisect", why: "no failed step" };
+  const install = frozenInstallSplit(steps, batches);
   if (install !== undefined) return install;
-  const timedOut = new Set(input.steps.filter((step) => ranOutOfTime(step)));
   const tasks: FailedTask[] = [];
-  for (const step of input.steps) {
-    if (timedOut.has(step)) continue;
+  for (const step of steps) {
+    if (ranOutOfTime(step)) continue;
     const parsed = parseStep(step.log);
     if (!Array.isArray(parsed)) return { kind: "bisect", why: parsed.why };
     tasks.push(...parsed);
   }
   if (tasks.every((task) => isTransient(task))) return { kind: "retry" };
 
-  if (input.batches.length < 2) {
+  if (batches.length < 2)
     return { kind: "bisect", why: "nothing to attribute in a single batch" };
-  }
-  const unreadable = input.batches.some((batch) =>
-    batch.members.some((member) => member.files === null),
+  const unreadable = batches.some(({ members }) =>
+    members.some(({ files }) => files === null),
   );
-  if (unreadable) {
+  if (unreadable)
     return { kind: "bisect", why: "a batch's changed files are unknown" };
-  }
-  const split = advisorySplit(tasks, input.batches);
+  const candidate =
+    tasks.length === 1 && batches.length >= 3 ? tasks[0] : undefined;
+  const split = advisorySplit(candidate, batches, diagnosticPaths);
   if (split !== undefined) return split;
-  const blame = agree(tasks.map((task) => attribute(task, input.batches)));
+  const blame = agree(tasks.map((task) => attribute(task, batches)));
   if (!("why" in blame)) return { kind: "culprit", ...blame };
-  return (
-    workspaceTestSplit(
-      input.steps,
-      tasks,
-      input.batches,
-      blame.workspaceBatchId,
-    ) ?? { kind: "bisect", why: blame.why }
+  const hint = workspaceTestSplit(
+    steps,
+    candidate,
+    batches,
+    blame.workspaceBatchId,
   );
+  return hint ?? { kind: "bisect", why: blame.why };
 }

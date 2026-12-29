@@ -78,6 +78,31 @@ describe("Knip split", () => {
     }
   });
 
+  test("uses a complete subpath report only when one batch owns every manifest", () => {
+    const a = "packages/finance/package.json";
+    const b = "packages/mailbox/package.json";
+    const entry = `#architecture  ${a}:10:6`;
+    const report = knipLog("Unused subpaths (2)", entry, `#lib/*  ${b}:12:5`);
+    const owner = batch(2, a, b);
+    expect(classify(report, docs, owner, other)).toMatchObject({
+      kind: "split",
+      batchId: owner.batchId,
+    });
+    expect(classify(report, docs, batch(2, a), batch(4, b)).kind).toBe(
+      "bisect",
+    );
+    for (const input of [
+      knipLog("Unused subpaths (2)", entry),
+      knipLog("Unused subpaths (1)", entry, "Unused files (1)", file),
+      knipLog("Unused subpaths (1)", `#lib  ${a}`),
+      knipLog("Unused subpaths (1)", `#lib  ${file}:10:6`),
+      knipLog("Unused subpaths (1)", `other  ${a}:10:6`),
+    ])
+      expect(classify(input, docs, batch(2, a, b, file), other).kind).toBe(
+        "bisect",
+      );
+  });
+
   test("keeps ordinary bisection for incomplete, mixed or ambiguous reports", () => {
     for (const result of [
       classify(knipLog(...types), docs, stack),
@@ -262,6 +287,107 @@ describe("workspace test split", () => {
       [step(log + stepLog("@scope/pkg#build", dir, ["failed"]))],
     ])
       expect(classifyTrainFailure({ steps, batches }).kind).toBe("bisect");
+  });
+});
+
+describe("grouped workspace test split", () => {
+  const dir = "packages/infra/src/app";
+  const id = "@infra/app#test:ci:core";
+  const heading = "⎯⎯ Failed Tests 1 ⎯⎯";
+  const failure = " FAIL  scripts/bootstrap.test.ts > renders manifests";
+  const frame = " ❯ bind ../../scripts/helm/render.ts:177:15";
+  const end = "⎯⎯[1/1]⎯";
+  const report = [heading, failure, frame, end];
+  const log = stepLog(id, dir, report);
+  const owner = batch(2, `${dir}/src/index.ts`);
+  const shared = batch(1, "scripts/check.ts");
+  const docs = batch(3, "README.md");
+  const batches = [shared, owner, docs];
+  const sibling = batch(4, "packages/infra/images/image.ts");
+
+  test("isolates the whole workspace stack for a complete local report", () => {
+    const stack = {
+      batchId: owner.batchId,
+      members: [
+        ...owner.members,
+        { pr: 5, files: ["packages/infra/other.ts"] },
+      ],
+    };
+    const local = stepLog(id, dir, [
+      "⎯⎯ Failed Tests 2 ⎯⎯",
+      failure,
+      " ❯ scripts/bootstrap.test.ts:1:2",
+      "⎯⎯[1/2]⎯",
+      " FAIL  src/other.test.ts > enforces policy",
+      " ❯ verify src/other.ts:42:3",
+      "⎯⎯[2/2]⎯",
+    ]);
+    expect(classify(local, shared, stack, sibling)).toEqual({
+      kind: "split",
+      batchId: "MB-2",
+      evidence: `${id} failed. Only MB-2 touched ${dir}/. Another batch changed a shared input`,
+    });
+  });
+
+  test("expands only stack frames into unambiguous package scripts", () => {
+    expect(classify(log, ...batches)).toMatchObject({
+      kind: "split",
+      batchId: "MB-2",
+    });
+    expect(classify(log, shared, owner, sibling).kind).toBe("bisect");
+    expect(
+      classify(stepLog("@infra/app#test:ci", dir, report), ...batches).kind,
+    ).toBe("bisect");
+    expect(classify(log, owner, docs, sibling)).toMatchObject({
+      kind: "culprit",
+      pr: 2,
+    });
+  });
+
+  test("rejects incomplete reports, foreign tests and ambiguous frames", () => {
+    for (const lines of [
+      [failure, frame, end],
+      [heading, frame, end],
+      [heading, " FAIL  unknown", frame, end],
+      [heading, " FAIL  ../../scripts/foreign.test.ts > case", frame, end],
+      [heading, " FAIL  packages/other/foreign.test.ts > case", frame, end],
+      [heading, failure, " ❯ ../../../other/run.ts:2:3", end],
+      [heading, failure, " ❯ ../../../../other/run.ts:2:3", end],
+      [heading, failure, " ❯ packages/other/run.ts:2:3", end],
+      [heading, failure, "../../scripts/run.ts(1,2): error TS123", end],
+      [heading, failure, " ❯ ../../src/sibling/run.ts:2:3", end],
+      [heading, failure, " ❯ /tmp/runner.js:2:3", end],
+      [heading, failure, " ❯ unknown frame", end],
+      [heading, failure, frame],
+      [heading, failure, frame, "⎯⎯[1/2]⎯"],
+      [heading, failure, failure, frame, end],
+      [...report, end],
+      [...report, ...report],
+    ])
+      expect(classify(stepLog(id, dir, lines), ...batches).kind).toBe("bisect");
+  });
+
+  test("requires one grouped verify failure and complete batch evidence", () => {
+    for (const result of [
+      classify(log, shared, owner),
+      classify(log, shared, owner, batch(4, `${dir}/other.ts`)),
+      classify(log, shared, owner, batch(4)),
+      classify(log, shared, owner, {
+        batchId: "MB-4",
+        members: [{ pr: 4, files: null }],
+      }),
+      classify(log, shared, owner, { ...docs, batchId: owner.batchId }),
+      classify(log, shared, owner, {
+        ...batch(2, "README.md"),
+        batchId: "MB-4",
+      }),
+      classify(stepLog(id + ":extra", dir, report), ...batches),
+      classifyTrainFailure({ steps: [step(log, "other")], batches }),
+      classifyTrainFailure({ steps: [step(log, "verify", 101)], batches }),
+      classifyTrainFailure({ steps: [step(log), step(log)], batches }),
+      classify(log + stepLog("@infra/app#build", dir, ["failure"]), ...batches),
+    ])
+      expect(result.kind).toBe("bisect");
   });
 });
 
