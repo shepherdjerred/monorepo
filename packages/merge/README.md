@@ -157,8 +157,13 @@ suggest the only batch that changed Bun manifests, configuration, patches,
 the lockfile or the install script. If exactly two batches changed these inputs and halving
 would keep them together, the worker suggests testing the later batch
 separately. A hint never rejects a batch. The worker and Hub
-negotiate support on the claim request. Older versions, missing or ambiguous
-evidence, and all further splits use ordinary bisection.
+negotiate support on the claim request. Older versions and missing or
+ambiguous evidence use ordinary bisection.
+
+Further splits always halve the batch count. With exactly three batches,
+Hub normally tests the first alone and the last two together. If the worker
+names one of the last two, Hub tests that batch alone and keeps the other
+two together in their original order. Both groups still run full CI.
 
 | CI result                                          | What happens                                                                  |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |

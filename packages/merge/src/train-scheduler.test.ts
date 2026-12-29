@@ -175,6 +175,30 @@ describe("splitting failed merge trains", () => {
     expect(alone.reason).toBe("Verifying MB-2 separately from MT-1");
   });
 
+  test("a three-batch child can isolate the middle or last stack without changing split depth", () => {
+    const parent = train({ parentTrainId: "MT-7" });
+    const stack = {
+      ...member(2),
+      members: [...member(2).members, ...member(5).members],
+    };
+    const active = [member(1), stack, member(3)];
+    for (const target of [stack, member(3)]) {
+      const [pair, single] = splitForBisect(parent, active, target.batchId);
+      expect(pair.members).toEqual(
+        active.filter((m) => m.batchId !== target.batchId),
+      );
+      expect(single.members).toEqual([target]);
+    }
+    for (const size of [4, 5, 6, 7, 8]) {
+      const larger = Array.from({ length: size }, (_, index) =>
+        member(index + 1),
+      );
+      expect(splitForBisect(parent, larger, stack.batchId)).toEqual(
+        splitForBisect(parent, larger),
+      );
+    }
+  });
+
   test("an absent, stale or ambiguous hint and small or non-routine trains keep the ordinary halves", () => {
     const cases = [
       { parent: train(), ids: [1, 2, 3], hint: undefined },
@@ -183,6 +207,21 @@ describe("splitting failed merge trains", () => {
       { parent: train(), ids: [1, 2], hint: "MB-1" },
       {
         parent: train({ parentTrainId: "MT-7" }),
+        ids: [1, 2, 3],
+        hint: "MB-1",
+      },
+      {
+        parent: train({ parentTrainId: "MT-7" }),
+        ids: [1, 2, 3],
+        hint: "MB-9",
+      },
+      {
+        parent: train({ parentTrainId: "MT-7" }),
+        ids: [1, 2, 2],
+        hint: "MB-2",
+      },
+      {
+        parent: train({ parentTrainId: "MT-7", incidentId: "INC-1" }),
         ids: [1, 2, 3],
         hint: "MB-2",
       },
