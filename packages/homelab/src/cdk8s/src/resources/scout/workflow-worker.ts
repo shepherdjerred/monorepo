@@ -76,13 +76,14 @@ export function createScoutWorkflowWorker(
       name,
       image:
         '{{ required `Delivery requires image:scout-for-lol` (get (get (.Values.delivery | default dict) "images" | default dict) "scout-for-lol") }}',
-      // @swc/core 1.16.22 materializes its native addon in a private cache.
-      // The pod-private emptyDir is mode 0777, which that check rejects, so
-      // the process creates a 0700 directory and uses the library's documented
-      // isolated-runtime opt-out. The addon file itself still has to be private.
+      // Prefer the lean AOT workflow-worker binary when present (and not
+      // explicitly disabled). Older retained workflow-worker images predate
+      // `/usr/local/bin/scout-workflow-worker` and fall back to Bun JIT, which
+      // needs a private 0700 SWC native-addon cache directory under the 0777
+      // pod emptyDir.
       command: ["sh", "-c"],
       args: [
-        "mkdir -p /tmp/swc-native && chmod 700 /tmp/swc-native && exec bun run src/temporal/workflow-worker.ts",
+        'if [ -x /usr/local/bin/scout-workflow-worker ] && [ "${SCOUT_AOT_WORKFLOW_WORKER:-1}" != "0" ]; then exec /usr/local/bin/scout-workflow-worker; fi; mkdir -p /tmp/swc-native && chmod 700 /tmp/swc-native && exec bun run src/temporal/workflow-worker.ts',
       ],
       ports: [
         {

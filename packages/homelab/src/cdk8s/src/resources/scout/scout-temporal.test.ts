@@ -189,7 +189,7 @@ describe("Scout beta workflow candidate", () => {
     const container = spec.template.spec.containers[0];
     expect(container?.command).toEqual(["sh", "-c"]);
     expect(container?.args).toEqual([
-      "mkdir -p /tmp/swc-native && chmod 700 /tmp/swc-native && exec bun run src/temporal/workflow-worker.ts",
+      'if [ -x /usr/local/bin/scout-workflow-worker ] && [ "${SCOUT_AOT_WORKFLOW_WORKER:-1}" != "0" ]; then exec /usr/local/bin/scout-workflow-worker; fi; mkdir -p /tmp/swc-native && chmod 700 /tmp/swc-native && exec bun run src/temporal/workflow-worker.ts',
     ]);
     expect(container?.env).toEqual([
       { name: "TZ", value: "America/Los_Angeles" },
