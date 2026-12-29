@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { test } from "vitest";
 import {
   alertExpression,
-  evaluatePromqlAt5m,
+  expectPromqlAt5m,
   expectPromqlAtHour,
   podGauge,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
@@ -59,55 +59,50 @@ test("uses the latest scan per bucket and rejects stale small-bucket gauges", as
 });
 
 test("alerts when the inventory is incomplete and omits the combined estimate", async () => {
-  await expect(
-    evaluatePromqlAt5m(
-      [
-        {
-          series:
-            'b2:bucket_estimated_monthly_cost_usd{bucket="sjerred-velero"}',
-          values: "28+0x5",
-        },
-        {
-          series: 'r2:estimated_monthly_cost_usd{provider="cloudflare_r2"}',
-          values: "5+0x5",
-        },
-      ],
+  await expectPromqlAt5m(
+    [
       {
-        [alertExpression(rules, "BackblazeInventoryStale")]: [
-          { labels: "{}", value: 1 },
-        ],
-        [recordingExpression("b2:estimated_monthly_cost_usd")]: [],
+        series: 'b2:bucket_estimated_monthly_cost_usd{bucket="sjerred-velero"}',
+        values: "28+0x5",
       },
-    ),
-  ).resolves.toBeUndefined();
+      {
+        series: 'r2:estimated_monthly_cost_usd{provider="cloudflare_r2"}',
+        values: "5+0x5",
+      },
+    ],
+    {
+      [alertExpression(rules, "BackblazeInventoryStale")]: [
+        { labels: "{}", value: 1 },
+      ],
+      [recordingExpression("b2:estimated_monthly_cost_usd")]: [],
+    },
+  );
 });
 
 test("adds the B2 and R2 estimates and escalates at $30", async () => {
-  await expect(
-    evaluatePromqlAt5m(
-      [
-        { series: "b2:estimated_monthly_cost_usd", values: "28+0x5" },
+  await expectPromqlAt5m(
+    [
+      { series: "b2:estimated_monthly_cost_usd", values: "28+0x5" },
+      {
+        series: 'r2:estimated_monthly_cost_usd{provider="cloudflare_r2"}',
+        values: "5+0x5",
+      },
+      {
+        series: "object_storage:estimated_monthly_cost_usd",
+        values: "33+0x5",
+      },
+    ],
+    {
+      [recordingExpression("object_storage:estimated_monthly_cost_usd")]: [
+        { labels: "{}", value: 33 },
+      ],
+      [alertExpression(rules, "ObjectStorageOverTarget")]: [],
+      [alertExpression(rules, "ObjectStorageOverBudget")]: [
         {
-          series: 'r2:estimated_monthly_cost_usd{provider="cloudflare_r2"}',
-          values: "5+0x5",
-        },
-        {
-          series: "object_storage:estimated_monthly_cost_usd",
-          values: "33+0x5",
+          labels: '{__name__="object_storage:estimated_monthly_cost_usd"}',
+          value: 33,
         },
       ],
-      {
-        [recordingExpression("object_storage:estimated_monthly_cost_usd")]: [
-          { labels: "{}", value: 33 },
-        ],
-        [alertExpression(rules, "ObjectStorageOverTarget")]: [],
-        [alertExpression(rules, "ObjectStorageOverBudget")]: [
-          {
-            labels: '{__name__="object_storage:estimated_monthly_cost_usd"}',
-            value: 33,
-          },
-        ],
-      },
-    ),
-  ).resolves.toBeUndefined();
+    },
+  );
 });
