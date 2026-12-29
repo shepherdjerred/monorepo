@@ -277,7 +277,7 @@ async function resolveWorkspaceTarget(
   return undefined;
 }
 
-async function resolveWorkspaceSpecifier(
+export async function resolveWorkspaceSpecifier(
   specifier: string,
   graph: WorkspaceGraph,
 ): Promise<

@@ -141,6 +141,10 @@ workspaces. When a dependency is missing, the report names its Dockerfile
 stage and the importing source file. A stage running `prisma generate` for
 a workspace that extends `tsconfig.base.json` needs the root config before
 generation. A copy in an unrelated build stage does not supply it.
+For `bun build --aot`, copy the source of each directly imported workspace
+type before the build command. Bun resolves those imports in the files it
+compiles, even when the runtime bundle drops them. The check stops at the
+type definition unless runtime code also imports it.
 Submission and `train-gates` run the same check so the train can test which
 member introduced the missing copy.
 
