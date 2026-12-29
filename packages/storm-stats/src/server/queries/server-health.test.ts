@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "vitest";
+import { ServerHealthResponseSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   ConnectionHistorySchema,
   ServerHealthSampleSchema,
@@ -8,7 +9,11 @@ import { buildDemoHealthSnapshot } from "@shepherdjerred/storm-stats/server/demo
 import { applyServerHealthSample } from "@shepherdjerred/storm-stats/server/ingest/health-samples.ts";
 import { initializeSchema } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { OWNER_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { createPublicApp } from "@shepherdjerred/storm-stats/server/app.ts";
+import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
+import { DAY_MS, HOUR_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import {
+  createTestSkinTextures,
   openSeededTestApps,
   requestJson,
 } from "@shepherdjerred/storm-stats/server/test-harness.ts";
@@ -181,6 +186,65 @@ test("adjacent periods share affected players without duplicating totals or inve
     }
   } finally {
     db.close();
+  }
+});
+
+test("a full rolling 30-day response includes both partial two-hour periods", async () => {
+  const now = new Date("2026-11-22T21:00:00.000Z");
+  const since = now.getTime() - 30 * DAY_MS;
+  const store = StormStatsStore.open(":memory:");
+  try {
+    const publicApp = createPublicApp({
+      store,
+      skinTextures: createTestSkinTextures(store),
+      publicEnabled: () => Promise.resolve(true),
+      now: () => now,
+    });
+    const playerUuid = crypto.randomUUID();
+    for (let day = since; day < now.getTime(); day += DAY_MS) {
+      store.ingestBatch({
+        schemaVersion: 3,
+        batchId: crypto.randomUUID(),
+        serverName: "Test",
+        sentAt: new Date(day + DAY_MS).toISOString(),
+        events: Array.from({ length: 24 }, (_, hour) => {
+          const ended = day + (hour + 1) * HOUR_MS;
+          return {
+            type: "session_ended",
+            eventId: crypto.randomUUID(),
+            sessionId: crypto.randomUUID(),
+            playerUuid,
+            playerName: "Sky",
+            startedAt: new Date(ended - 60_000).toISOString(),
+            occurredAt: new Date(ended).toISOString(),
+            connectedMs: 60_000,
+            activeMs: 60_000,
+            endReason: "timeout",
+            pingMinMs: null,
+            pingAvgMs: null,
+            pingMaxMs: null,
+          };
+        }),
+        playerSnapshots: [],
+        serverSnapshot: null,
+        domainSnapshots: null,
+      });
+    }
+    const { connections } = ServerHealthResponseSchema.parse(
+      await requestJson(publicApp, "/api/v1/server-health?window=30d"),
+    );
+    expect(connections.bucketMinutes).toBe(120);
+    expect(connections.buckets).toHaveLength(361);
+    expect(connections.buckets[0]).toMatchObject({
+      startedAt: new Date(since).toISOString(),
+      timeouts: 1,
+    });
+    expect(connections.buckets.at(-1)).toMatchObject({
+      endedAt: now.toISOString(),
+      timeouts: 1,
+    });
+  } finally {
+    store.close();
   }
 });
 

@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { ServerHealthLatest } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   HEALTH_IMPACT_MINUTES,
+  HEALTH_WINDOW_SETTINGS,
   HIGH_LATENCY_MS,
   type ConnectionHistory,
   type ServerHealthSample,
@@ -20,17 +21,6 @@ import {
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
-
-function windowDurationMs(window: ServerHealthWindow): number {
-  switch (window) {
-    case "24h":
-      return DAY_MS;
-    case "7d":
-      return 7 * DAY_MS;
-    case "30d":
-      return 30 * DAY_MS;
-  }
-}
 
 function rowToSamplePoint(row: ServerHealthSampleRow): ServerHealthSamplePoint {
   return {
@@ -216,8 +206,6 @@ export function loadLatestServerHealthSummary(
   };
 }
 
-const CONNECTION_MINUTES = { "24h": 5, "7d": 30, "30d": 120 } as const;
-
 type ConnectionBucket = ConnectionHistory["buckets"][number];
 
 type PlayerInterval = {
@@ -236,7 +224,7 @@ function connectionHistory(
   { since, now }: { since: string; now: string },
   health: readonly ServerHealthSampleRow[],
 ): ConnectionHistory {
-  const bucketMinutes = CONNECTION_MINUTES[window];
+  const { bucketMinutes } = HEALTH_WINDOW_SETTINGS[window];
   const width = bucketMinutes * 60_000;
   // Endings can arrive without intervals. Combine the two streams without
   // counting one ending for every interval in its session. Bins are (start, end].
@@ -355,7 +343,7 @@ export function queryServerHealth(
   nowIso: string,
 ): ServerHealthResponse {
   const sinceIso = new Date(
-    Date.parse(nowIso) - windowDurationMs(window),
+    Date.parse(nowIso) - HEALTH_WINDOW_SETTINGS[window].days * DAY_MS,
   ).toISOString();
 
   const rows = db
