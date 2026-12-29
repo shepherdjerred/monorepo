@@ -142,22 +142,32 @@ export function extractLoggedInUsername(
     insideMeAnchor: boolean;
     anchorText: string;
     captureKarma: boolean;
+    insideKarmaSpan: boolean;
+    karmaSpanText: string;
     trailingText: string;
   } = {
     username: null,
     insideMeAnchor: false,
     anchorText: "",
     captureKarma: false,
+    insideKarmaSpan: false,
+    karmaSpanText: "",
     trailingText: "",
   };
 
   const parser = new Parser(
     {
       onopentag(rawName, attrs) {
+        const tag = rawName.toLowerCase();
+        if (tag === "span" && attrs["id"] === "karma") {
+          state.insideKarmaSpan = true;
+          state.captureKarma = false;
+          return;
+        }
         if (state.captureKarma) {
           state.captureKarma = false;
         }
-        if (state.username !== null || rawName.toLowerCase() !== "a") {
+        if (tag !== "a" || state.username !== null) {
           return;
         }
         if (attrs["id"] !== "me") {
@@ -175,12 +185,21 @@ export function extractLoggedInUsername(
           state.anchorText += data;
           return;
         }
+        if (state.insideKarmaSpan) {
+          state.karmaSpanText += data;
+          return;
+        }
         if (state.captureKarma) {
           state.trailingText += data;
         }
       },
       onclosetag(rawName) {
-        if (state.insideMeAnchor && rawName.toLowerCase() === "a") {
+        const tag = rawName.toLowerCase();
+        if (tag === "span" && state.insideKarmaSpan) {
+          state.insideKarmaSpan = false;
+          return;
+        }
+        if (tag === "a" && state.insideMeAnchor) {
           state.insideMeAnchor = false;
           const trimmedText = state.anchorText.trim();
           if (state.username === null && USERNAME_PATTERN.test(trimmedText)) {
@@ -201,9 +220,10 @@ export function extractLoggedInUsername(
   if (state.username === null) {
     return null;
   }
-  const karmaMatch = /\((-?\d+)\)/u.exec(state.trailingText);
-  const karma =
-    karmaMatch?.[1] === undefined ? null : Number.parseInt(karmaMatch[1], 10);
+  const spanMatch = /(-?\d+)/u.exec(state.karmaSpanText);
+  const trailingMatch = /\((-?\d+)\)/u.exec(state.trailingText);
+  const rawKarma = spanMatch?.[1] ?? trailingMatch?.[1];
+  const karma = rawKarma === undefined ? null : Number.parseInt(rawKarma, 10);
   return { username: state.username, karma };
 }
 

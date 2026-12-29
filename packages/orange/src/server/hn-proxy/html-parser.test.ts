@@ -154,6 +154,11 @@ describe("list, user, error, and cookie extractors", () => {
     });
     expect(
       extractLoggedInUsername(
+        '<a id="me" href="user?id=shepherdjerred">shepherdjerred</a>&nbsp;(<span id="karma">5997</span>)&nbsp;|&nbsp;<a id="logout" href="logout">logout</a>',
+      ),
+    ).toEqual({ username: "shepherdjerred", karma: 5997 });
+    expect(
+      extractLoggedInUsername(
         '<a id="me" href="user?id=bob">bob</a> (-5) | logout',
       ),
     ).toEqual({ username: "bob", karma: -5 });
