@@ -1,6 +1,5 @@
-import type { OwnedTestDatabaseHandle } from "@shepherdjerred/test-postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createMigratedTestDatabase } from "./postgres-test-database.ts";
+import { describe, expect, it } from "vitest";
+import { sharedTestRepository } from "./postgres-test-database.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import type {
   DiscordArchiveDailyStatsSyncPayload,
@@ -15,24 +14,7 @@ const ALICE = "200000000000000001";
 const BOB = "200000000000000002";
 const CAROL = "200000000000000003";
 
-let dbHandle: OwnedTestDatabaseHandle | undefined;
-let repo: AnalyticsRepository | undefined;
-
-beforeAll(async () => {
-  const migrated = await createMigratedTestDatabase();
-  dbHandle = migrated.dbHandle;
-  repo = migrated.repo;
-});
-
-afterAll(async () => {
-  if (repo !== undefined) await repo.close();
-  if (dbHandle !== undefined) await dbHandle.drop();
-});
-
-function requireRepo(): AnalyticsRepository {
-  if (repo === undefined) throw new Error("Repository not initialized");
-  return repo;
-}
+const requireRepo = sharedTestRepository();
 
 function guildDay(day: string, overrides: Partial<{ messages: number }> = {}) {
   return {

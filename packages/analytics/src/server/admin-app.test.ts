@@ -1,9 +1,14 @@
 import { AnalyticsFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { buildConsoleTelemetryRows } from "#infrastructure/memory/fixture-console-telemetry.ts";
 import { seedAnalyticsFixture } from "#infrastructure/memory/fixture-seed.ts";
 import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
 import { AiReferralsOutputSchema } from "#shared/contract.ts";
+import {
+  BUILTIN_DASHBOARDS,
+  DashboardOutputSchema,
+} from "#shared/dashboards.ts";
 import { createAdminServer } from "./admin-app.ts";
 
 const TrpcResultEnvelopeSchema = z.object({
@@ -28,6 +33,7 @@ describe("analytics admin app (HTTP + tRPC)", () => {
     const repo = createInMemoryAnalyticsRepository();
     await seedAnalyticsFixture(repo);
     const server = createAdminServer({
+      consoleCaptureEnabled: () => Promise.resolve(true),
       repo,
       internalToken: "super-secret-internal-token",
     });
@@ -60,7 +66,7 @@ describe("analytics admin app (HTTP + tRPC)", () => {
     const dashListEnvelope = TrpcResultEnvelopeSchema.parse(dashListRes.body);
     expect(
       z.array(z.unknown()).parse(dashListEnvelope.result.data),
-    ).toHaveLength(6);
+    ).toHaveLength(BUILTIN_DASHBOARDS.length);
 
     const stormRes = await trpcQuery(server.app, "dashboard", {
       id: "storm-product",
@@ -105,6 +111,7 @@ describe("analytics admin app (HTTP + tRPC)", () => {
   it("protects /api/v1/internal/pinterest-sync and /api/v1/internal/maintenance with bearer auth", async () => {
     const repo = createInMemoryAnalyticsRepository();
     const server = createAdminServer({
+      consoleCaptureEnabled: () => Promise.resolve(true),
       repo,
       internalToken: "test-internal-bearer",
     });
@@ -181,10 +188,60 @@ describe("analytics admin app (HTTP + tRPC)", () => {
   });
 });
 
+async function loadConsoleLatency(enabled: boolean, seed?: "fast" | "slow") {
+  const repo = createInMemoryAnalyticsRepository();
+  if (seed !== undefined) {
+    await repo.recordConsoleTelemetry(
+      buildConsoleTelemetryRows(new Date()).filter(
+        ({ event }) => seed === "slow" || event === "console_route_view",
+      ),
+    );
+  }
+  const server = createAdminServer({
+    repo,
+    consoleCaptureEnabled: () => Promise.resolve(enabled),
+  });
+  const input = encodeURIComponent(
+    JSON.stringify({ id: "console-latency", days: 7 }),
+  );
+  const response = await server.app.request(`/trpc/dashboard?input=${input}`);
+  const { result } = z
+    .object({ result: z.object({ data: DashboardOutputSchema }) })
+    .parse(await response.json());
+  const tables = result.data.tiles.filter((tile) => tile.kind === "table");
+  return { notice: result.data.notice, tables };
+}
+
+describe("analytics console latency dashboard", () => {
+  it("tells apart flag off, nothing reported, and all calls fast", async () => {
+    const off = await loadConsoleLatency(false);
+    expect(off.notice).toContain("turned off");
+    const silent = await loadConsoleLatency(true);
+    expect(silent.notice).toBeUndefined();
+    expect(silent.tables[1]?.emptyMessage).toContain("No console has reported");
+    const fast = await loadConsoleLatency(true, "fast");
+    expect(fast.tables[1]?.rows).toEqual([]);
+    expect(fast.tables[1]?.emptyMessage).toContain(
+      "No API call took 500 ms or more, across 48 page views",
+    );
+  });
+
+  it("separates first loads from navigations and marks small samples", async () => {
+    const { tables } = await loadConsoleLatency(true, "slow");
+    const home = tables[0]?.rows.filter((row) => row["route"] === "/");
+    expect(home?.map((row) => [row["view"], row["note"]]).toSorted()).toEqual([
+      ["first load", "small sample"],
+      ["navigation", "small sample"],
+    ]);
+    expect(tables[1]?.rows[0]).toMatchObject({ slow_calls: 24, note: "" });
+  });
+});
+
 describe("analytics storm discord invites sync", () => {
   it("ingests Storm Discord invite snapshots and surfaces them on storm-product", async () => {
     const repo = createInMemoryAnalyticsRepository();
     const server = createAdminServer({
+      consoleCaptureEnabled: () => Promise.resolve(true),
       repo,
       internalToken: "test-internal-bearer",
     });

@@ -23,8 +23,7 @@ import {
   zodSearch,
 } from "@shepherdjerred/console-client";
 import { z } from "zod";
-import { DashboardIdSchema, StageFilterSchema } from "#shared/contract.ts";
-import { BUILTIN_DASHBOARD_MAP } from "#shared/dashboards.ts";
+import { StageFilterSchema } from "#shared/contract.ts";
 import { DashboardPage } from "#client/pages/dashboard-page.tsx";
 import { EventsPage } from "#client/pages/events-page.tsx";
 import { ExplorePage } from "#client/pages/explore-page.tsx";
@@ -34,6 +33,10 @@ import { SessionPage } from "#client/pages/session-page.tsx";
 import { SqlPage } from "#client/pages/sql-page.tsx";
 import { AnalyticsShell } from "#client/shell.tsx";
 import { AnalyticsThemeProvider } from "#client/theme-context.tsx";
+import {
+  BUILTIN_DASHBOARD_MAP,
+  DashboardIdSchema,
+} from "#shared/dashboards.ts";
 
 const ShortWindowSchema = z
   .union([z.literal(7), z.literal(30), z.literal("7"), z.literal("30")])

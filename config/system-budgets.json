@@ -46,16 +46,16 @@
     "packages/analytics": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 18281,
-        "modules": 88,
-        "transitivePairs": 1048,
-        "edgesPerModule": 3.23,
-        "exports": 460,
+        "sourceLines": 19191,
+        "modules": 95,
+        "transitivePairs": 1171,
+        "edgesPerModule": 3.25,
+        "exports": 478,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 11
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/analytics into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) rather than duplicating migration logic; src/server/smoke.ts only wires analytics-specific dual-port (/healthz + /t.js) probes that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/analytics/Dockerfile, the inline analytics probe script in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
+      "reason": "Console telemetry adds seven modules: the wire contract, event parsing, the route, a PostgreSQL store and its in-memory twin, the dashboard and its fixture. All but the contract import repository.ts, and so everything it reaches."
     },
     "packages/antispam": {
       "mode": "growing",

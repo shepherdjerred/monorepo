@@ -11,9 +11,6 @@ import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import {
   AiReferralsInputSchema,
   AiReferralsOutputSchema,
-  DashboardInputSchema,
-  DashboardOutputSchema,
-  DashboardSummarySchema,
   FrictionInputSchema,
   FrictionOutputSchema,
   FunnelInputSchema,
@@ -35,16 +32,22 @@ import {
   TrendsInputSchema,
   TrendsOutputSchema,
 } from "#shared/contract.ts";
-import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import {
   PinterestAttributionInputSchema,
   PinterestAttributionOutputSchema,
 } from "#shared/ingest-contract.ts";
+import {
+  BUILTIN_DASHBOARDS,
+  DashboardInputSchema,
+  DashboardOutputSchema,
+  DashboardSummarySchema,
+} from "#shared/dashboards.ts";
 
 export type AnalyticsTRPCContext = ConsoleTRPCContext & {
   readonly repo: AnalyticsRepository;
   readonly metrics: AnalyticsMetrics;
   readonly sqlExplorerEnabled: () => Promise<boolean>;
+  readonly consoleCaptureEnabled: () => Promise<boolean>;
 };
 
 const { router, publicProcedure } = createConsoleTRPC<AnalyticsTRPCContext>();
@@ -111,7 +114,17 @@ export const appRouter = router({
     .input(DashboardInputSchema)
     .output(DashboardOutputSchema)
     .query(async ({ ctx, input }) =>
-      timed(ctx.metrics, "dashboard", () => ctx.repo.getDashboard(input)),
+      timed(ctx.metrics, "dashboard", async () => {
+        const dashboard = await ctx.repo.getDashboard(input);
+        return input.id === "console-latency" &&
+          !(await ctx.consoleCaptureEnabled())
+          ? {
+              ...dashboard,
+              notice:
+                "Collection is turned off (analytics-console-capture-enabled), so new views and calls are missing.",
+            }
+          : dashboard;
+      }),
     ),
 
   friction: publicProcedure

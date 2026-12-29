@@ -1,10 +1,12 @@
 import {
-  DashboardIdSchema,
   StageFilterSchema,
-  type DashboardId,
   type StageFilter,
 } from "@shepherdjerred/analytics/contract";
 import { z } from "zod";
+import {
+  DashboardIdSchema,
+  type DashboardId,
+} from "@shepherdjerred/analytics/shared/dashboards.ts";
 
 export const COMMON_OPTIONS = {
   json: { type: "boolean", default: false },

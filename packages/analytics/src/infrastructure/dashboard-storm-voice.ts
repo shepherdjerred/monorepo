@@ -1,4 +1,4 @@
-import type { DashboardTile } from "#shared/contract.ts";
+import type { DashboardTile } from "#shared/dashboards.ts";
 import type { StormProductStats } from "./repository.ts";
 
 export function round2(value: number): number {
