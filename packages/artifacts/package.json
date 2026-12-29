@@ -30,7 +30,8 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "dev": "bun src/dev.ts",
     "dev:client": "vite",
-    "test:e2e": "bun --no-install --bun playwright test"
+    "test:e2e": "bun --no-install --bun playwright test",
+    "test:e2e:keyboard": "bun run test:e2e --project=desktop --grep keyboard --workers=1 --retries=0"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",

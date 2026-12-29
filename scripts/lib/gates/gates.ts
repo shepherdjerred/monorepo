@@ -36,6 +36,7 @@ import {
   scopedTarget,
 } from "./knip.ts";
 import { checkMembers } from "./members.ts";
+import { ARTIFACTS_KEYBOARD, ownerChecks } from "./owner-checks.ts";
 import { prepareScratch } from "./scratch.ts";
 import { fileLinter, fileLintFix, fileLintTasks } from "./file-lint.ts";
 import {
@@ -97,18 +98,6 @@ async function touchesShellFiles(
   return false;
 }
 
-function mediaClientInput(file: string): boolean {
-  return (
-    file.startsWith("packages/media/src/client/") ||
-    file.startsWith("packages/media/public/") ||
-    file === "packages/media/index.html" ||
-    file === "packages/media/package.json" ||
-    file === "packages/media/tsconfig.json" ||
-    file === "packages/media/vite.config.ts" ||
-    file === "packages/media/scripts/check-client-css.ts"
-  );
-}
-
 async function changedTasks(
   tree: string,
   base: string,
@@ -144,16 +133,7 @@ async function changedTasks(
   tasks.push(...fileLintTasks(files));
   const roots = new Set([".", ...workspaces.map(({ directory }) => directory)]);
   tasks.push(...contractTestsFor(files, roots));
-  // A JS-only entry change can put component CSS before the layer declaration.
-  const media = workspaces.find(
-    ({ directory }) => directory === "packages/media",
-  );
-  if (
-    media?.scripts.has("build") === true &&
-    files.some((file) => mediaClientInput(file))
-  ) {
-    tasks.push(`${media.name}#build`);
-  }
+  tasks.push(...ownerChecks(files, workspaces));
   // Match the platforms with a pinned fish release in .mise.toml.
   if (
     (platform === "linux" || platform === "darwin") &&
@@ -255,8 +235,8 @@ async function failingOnMain(
       fileLinter(task) !== undefined
     )
       return true;
-    const [workspace = "", script] = task.split("#");
-    if (script === "lint:ts")
+    const [workspace = "", script = ""] = task.split("#");
+    if (script === "lint:ts" || task === ARTIFACTS_KEYBOARD)
       return onMain.get(workspace)?.has(script) === true;
     return workspace === "//" || onMain.has(workspace);
   });

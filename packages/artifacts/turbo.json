@@ -5,6 +5,25 @@
     "build": {
       "dependsOn": ["generate", "^build"]
     },
+    // Toolkit uses source exports. Its consumers need shared code and
+    // Prisma, while the app and browser tests still depend on the full build.
+    "build:library": {
+      "dependsOn": ["generate", "^build"]
+    },
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!Dockerfile",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts"
+      ]
+    },
+    "test:e2e:keyboard": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
+    },
     "test:e2e": {
       "dependsOn": ["build", "^build"],
       "cache": true,

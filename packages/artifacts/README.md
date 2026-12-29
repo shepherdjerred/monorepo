@@ -297,6 +297,13 @@ are in `@shepherdjerred/artifacts/procedures` (`src/shared/procedures.ts`).
 Neither imports server code at runtime. tRPC reserves the router key `apply`,
 so the board operation procedure is `boards.applyOps`.
 
+Toolkit consumes the source exports through `build:library`. Client-only edits
+leave the generation and library cache keys intact. The app build and browser
+tests still use the full client. For changes to the shell, pages, app entry or
+keyboard specs, the submitting machine also runs a focused desktop check.
+Reproduce it from the root with
+`bunx turbo run test:e2e:keyboard --filter=@shepherdjerred/artifacts`.
+
 ## Data
 
 `prisma/schema.prisma` and `prisma/migrations/`. The migration also holds what

@@ -158,37 +158,58 @@ describe("git-spice member sizes", () => {
   });
 });
 
-describe("Media stylesheet build", () => {
-  const task = "@shepherdjerred/media#build";
+describe("owner checks", () => {
+  const keyboard = "test:e2e:keyboard";
+
   test.each([
-    ["src/client/main.tsx", true],
-    ["src/client/styles/index.css", true],
-    ["vite.config.ts", true],
-    ["scripts/check-client-css.ts", true],
-    ["src/server/route.test.ts", false],
-  ] as const)(
-    "selects only client build inputs for %s",
-    async (file, selected) => {
-      await put(
-        "package.json",
-        JSON.stringify({ workspaces: ["packages/a", "packages/media"] }),
-      );
-      await put(
-        "packages/media/package.json",
-        JSON.stringify({
-          name: "@shepherdjerred/media",
-          scripts: { build: "true", lint: "true" },
-        }),
-      );
-      await commit("media workspace");
-      await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
-      await put(`packages/media/${file}`, "changed");
-      await commit("change media");
-      const { code, seen } = await gates(() => []);
-      expect(code).toBe(0);
-      expect(seen[0]?.tasks.includes(task)).toBe(selected);
-    },
-  );
+    ["media", "src/client/main.tsx", true],
+    ["media", "src/client/styles/index.css", true],
+    ["media", "vite.config.ts", true],
+    ["media", "scripts/check-client-css.ts", true],
+    ["media", "src/server/route.test.ts", false],
+    ["artifacts", "src/client/pages/focused-view.tsx", true],
+    ["artifacts", "src/client/shell/shortcuts.test.ts", false],
+  ] as const)("checks %s/%s on submit", async (workspace, file, selected) => {
+    const root = `packages/${workspace}`;
+    const name = `@shepherdjerred/${workspace}`;
+    const script = workspace === "media" ? "build" : keyboard;
+    const task = `${name}#${script}`;
+    const scripts = { lint: "true", [script]: "true" };
+    await put(
+      "package.json",
+      JSON.stringify({ workspaces: ["packages/a", root] }),
+    );
+    await put(`${root}/package.json`, JSON.stringify({ name, scripts }));
+    await commit("workspace on main");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(`${root}/${file}`, "changed");
+    await commit("change workspace");
+    const { code, seen } = await gates(() => [task]);
+    expect(code).toBe(0);
+    expect(seen[0]?.tasks.includes(task)).toBe(selected);
+    expect(seen[1]?.tasks).toEqual(selected ? [task] : undefined);
+  });
+
+  test("older main can share a lint failure but never a new keyboard check", async () => {
+    const name = "@shepherdjerred/artifacts";
+    const root = "packages/artifacts";
+    const file = `${root}/package.json`;
+    const scripts = { lint: "true" };
+    await put(
+      "package.json",
+      JSON.stringify({ workspaces: ["packages/a", root] }),
+    );
+    await put(file, JSON.stringify({ name, scripts }));
+    await commit("main before keyboard check");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    const added = { ...scripts, [keyboard]: "true" };
+    await put(file, JSON.stringify({ name, scripts: added }));
+    await put(`${root}/src/client/app.tsx`, "export {};");
+    const lint = `${name}#lint`;
+    const { code, seen } = await gates(() => [lint, `${name}#${keyboard}`]);
+    expect(code).toBe(1);
+    expect(seen[1]?.tasks).toEqual([lint]);
+  });
 });
 
 describe("browser action advisory", () => {

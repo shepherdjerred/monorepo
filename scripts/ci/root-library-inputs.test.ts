@@ -239,6 +239,7 @@ async function fixture() {
     "packages/delivery/registrations/v2/example/prod/recipe.json",
     "packages/delivery/src/client/components/confirm-dialog.tsx",
     "packages/delivery/src/shared/contract.ts",
+    "packages/artifacts/src/client/main.tsx",
     "packages/errors/Dockerfile",
     "packages/media/src/client/main.tsx",
     "packages/ops-model/src/catalog.ts",
@@ -390,7 +391,7 @@ const toolkitConsumers = [
 
 async function checkConsoleInputs(
   root: string,
-  pkg: "errors" | "media",
+  pkg: "artifacts" | "errors" | "media",
   snapshot: () => ReturnType<typeof hashes>,
   baseline: ReturnType<typeof hashes>,
 ) {
@@ -404,7 +405,7 @@ async function checkConsoleInputs(
   const browser = pkg === "errors" ? "test:browser" : "test:e2e";
   const local = ["build", "test:ci", browser].map((task) => `${id}${task}`);
   const library = [`${id}generate`, `${id}build:library`, ...temporalTests];
-  if (pkg === "errors") library.push(...toolkitConsumers);
+  if (pkg !== "media") library.push(...toolkitConsumers);
   // The runtime sandbox serves Media's built client.
   if (pkg === "media") local.push(temporalRuntime);
   const keys = [...local, ...library];
@@ -430,10 +431,11 @@ async function checkConsoleInputs(
   return before;
 }
 
-test("Delivery, Errors and Media keep source consumers warm only for changes outside their libraries", async () => {
+test("Artifacts, Delivery, Errors and Media keep source consumers warm only for changes outside their libraries", async () => {
   const root = await fixture();
   try {
     for (const pkg of [
+      "artifacts",
       "delivery",
       "errors",
       "media",
@@ -461,6 +463,7 @@ test("Delivery, Errors and Media keep source consumers warm only for changes out
       const result = hashes(root, [
         "build",
         "test:ci",
+        "@shepherdjerred/artifacts#test:e2e",
         "@shepherdjerred/errors#test:browser",
         "@shepherdjerred/media#test:e2e",
         temporalRuntime,
@@ -493,6 +496,7 @@ test("Delivery, Errors and Media keep source consumers warm only for changes out
       }
       before = after;
     }
+    before = await checkConsoleInputs(root, "artifacts", snapshot, before);
     before = await checkConsoleInputs(root, "errors", snapshot, before);
     await checkConsoleInputs(root, "media", snapshot, before);
   } finally {

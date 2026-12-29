@@ -202,6 +202,15 @@ It skips dynamic selectors, assertions and helpers. It inspects at most
 two browser workspaces, 64 source paths and 3 MiB of blobs per workspace.
 It never starts a browser. Main still runs the affected suites.
 
+For Artifacts, submit also runs seven desktop Playwright cases on the
+owning machine when a change touches `src/client/app.tsx`, production
+TypeScript in `src/client/pages/` or `src/client/shell/`, or one of the four
+specs that cover these keyboard interactions. The cases check navigation
+focus, tab order, board options, review shortcuts and the shortcut sheet.
+Reproduce them with
+`bunx turbo run test:e2e:keyboard --filter=@shepherdjerred/artifacts`.
+Main still requires the full affected browser suite.
+
 `update-ci-image-pin.test.ts` checks that every exact Playwright client pin
 matches the image version and is registered for promotion. It runs when the
 root or a registered workspace's `package.json` changes, and when the image
