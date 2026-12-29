@@ -18,7 +18,8 @@ import {
   allocateLoopbackPort,
   isHealthResponse,
 } from "./ports.ts";
-import { SERVERS, serveStaticClient } from "./servers.ts";
+import { SERVERS } from "./servers.ts";
+import { serveStaticClient } from "./static-client.ts";
 import { CONSOLE_IDS } from "./views.ts";
 
 const conforming: PageMeasure = {
