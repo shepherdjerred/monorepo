@@ -1,9 +1,11 @@
 import {
   ConsoleCommandPalette,
   ConsoleShell,
-  createCommandPaletteStore,
+  ShortcutSheet,
   SidebarGroup,
   SidebarItem,
+  ToastProvider,
+  createCommandPaletteStore,
   type AppSwitcherEntry,
   type PaletteSections,
   type ThemeStore,
@@ -17,30 +19,18 @@ import {
   CONSOLE_LINKS,
   PLATFORM_SURFACES,
 } from "@shepherdjerred/ops-model/tool-links.ts";
-import {
-  ActivityIcon,
-  BellIcon,
-  BugIcon,
-  CircleAlertIcon,
-  ClockIcon,
-  FilmIcon,
-  InboxIcon,
-  MessageSquareIcon,
-  SendIcon,
-  TextSearchIcon,
-  TvIcon,
-  WorkflowIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { TextSearchIcon } from "lucide-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   useCallback,
   useMemo,
+  useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
 
-import { useAdminOverview } from "./api.ts";
+import { outboxListInput, useAdminOverview } from "./api.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import {
   formatSenderCount,
@@ -48,10 +38,18 @@ import {
   type OutboxFilter,
   type StatusFilter,
 } from "./format.ts";
-import { focusSearchOrQueue, isSlashSearchShortcut } from "./nav-state.ts";
+import { focusSearchOrQueue } from "./nav-state.ts";
 import { MailLink } from "./router-link.tsx";
 import { useOutboxSearch } from "./outbox-search.ts";
+import {
+  OUTBOX_ITEMS,
+  SENDER_ITEMS,
+  buildMailPaletteSections,
+  mailShortcuts,
+  registerMailShortcuts,
+} from "./shortcuts.ts";
 import { themeStore } from "./theme.ts";
+import { useTRPC } from "./trpc.ts";
 
 export const CURRENT_APP = { label: "Mail", mark: "M" } as const;
 
@@ -72,97 +70,6 @@ const PRIMARY_NAV_LABEL = "Primary";
 const SEARCH_LABEL = "Search outbox";
 const PALETTE_LABEL = "Search Mail and platform";
 const paletteStore = createCommandPaletteStore();
-
-type OutboxNavSpec = {
-  readonly label: string;
-  readonly href: string;
-  readonly status: StatusFilter | undefined;
-  readonly icon: LucideIcon;
-  readonly count?: (overview: AdminOverviewResponse) => number | undefined;
-};
-
-type SenderNavSpec = {
-  readonly clientId: string;
-  readonly label: string;
-  readonly href: string;
-  readonly icon: LucideIcon;
-};
-
-const OUTBOX_ITEMS: readonly OutboxNavSpec[] = [
-  {
-    label: "All messages",
-    href: "/",
-    status: undefined,
-    icon: InboxIcon,
-  },
-  {
-    label: "Queued & retrying",
-    href: "/?status=active",
-    status: "active",
-    icon: ClockIcon,
-    count: (overview) =>
-      overview.counts.active > 0 ? overview.counts.active : undefined,
-  },
-  {
-    label: "Sent",
-    href: "/?status=sent",
-    status: "sent",
-    icon: SendIcon,
-  },
-  {
-    label: "Failed",
-    href: "/?status=failed",
-    status: "failed",
-    icon: CircleAlertIcon,
-    count: (overview) =>
-      overview.counts.failed > 0 ? overview.counts.failed : undefined,
-  },
-];
-
-export const SENDER_ITEMS: readonly SenderNavSpec[] = [
-  {
-    clientId: "alert-dashboard",
-    label: "Hub",
-    href: "/?client=alert-dashboard",
-    icon: ActivityIcon,
-  },
-  {
-    clientId: "media",
-    label: "Media",
-    href: "/?client=media",
-    icon: FilmIcon,
-  },
-  {
-    clientId: "temporal",
-    label: "Temporal",
-    href: "/?client=temporal",
-    icon: WorkflowIcon,
-  },
-  {
-    clientId: "alertmanager",
-    label: "Alertmanager",
-    href: "/?client=alertmanager",
-    icon: BellIcon,
-  },
-  {
-    clientId: "storm-forum-prod",
-    label: "Storm Forum",
-    href: "/?client=storm-forum-prod",
-    icon: MessageSquareIcon,
-  },
-  {
-    clientId: "errors",
-    label: "Errors",
-    href: "/?client=errors",
-    icon: BugIcon,
-  },
-  {
-    clientId: "seerr",
-    label: "Seerr",
-    href: "/?client=seerr",
-    icon: TvIcon,
-  },
-];
 
 export function isOutboxItemCurrent(
   pathname: string,
@@ -288,13 +195,21 @@ export function MailShell({
   readonly theme?: ThemeStore;
   readonly children: ReactNode;
 }): React.JSX.Element {
+  const trpc = useTRPC();
   const location = useLocation();
   const navigate = useNavigate();
-  const filter = parseOutboxFilter(useOutboxSearch());
+  const outboxSearchState = useOutboxSearch();
+  const filter = parseOutboxFilter(outboxSearchState);
+  const offset = outboxSearchState.offset ?? 0;
   const overview = Loaded.getOrElse(
     Loaded.fromQuery(useAdminOverview()),
     undefined,
   );
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const openShortcuts = useCallback((): void => {
+    setShortcutsOpen(true);
+  }, []);
 
   const triggerSearch = useCallback((): void => {
     const focused = focusSearchOrQueue();
@@ -302,35 +217,6 @@ export function MailShell({
       void navigate({ to: "/" });
     }
   }, [location.pathname, navigate]);
-
-  // A ref callback owns the listener's lifetime without an effect; it
-  // re-attaches when `triggerSearch` changes.
-  const listenForSlash = useCallback(
-    (root: HTMLDivElement | null) => {
-      if (root === null) return;
-      const onKeyDown = (event: KeyboardEvent): void => {
-        if (
-          !isSlashSearchShortcut({
-            key: event.key,
-            metaKey: event.metaKey,
-            ctrlKey: event.ctrlKey,
-            altKey: event.altKey,
-            isComposing: event.isComposing,
-            target: event.target,
-          })
-        ) {
-          return;
-        }
-        event.preventDefault();
-        triggerSearch();
-      };
-      root.addEventListener("keydown", onKeyDown, true);
-      return () => {
-        root.removeEventListener("keydown", onKeyDown, true);
-      };
-    },
-    [triggerSearch],
-  );
 
   const railStatus = useHubRailStatus();
   const onPaletteNavigate = useCallback(
@@ -343,40 +229,49 @@ export function MailShell({
     },
     [navigate],
   );
+
+  // React 19 ref cleanup callback wires `mailShortcuts` without `useEffect`.
+  const shortcutsRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node === null) return;
+      return registerMailShortcuts(mailShortcuts, {
+        navigate: onPaletteNavigate,
+        focusSearch: triggerSearch,
+        openShortcuts,
+      });
+    },
+    [onPaletteNavigate, triggerSearch, openShortcuts],
+  );
+
+  // Read already-loaded outbox messages from the TanStack Query cache for local ⌘K search.
+  const cachedCurrentMessages = useQuery({
+    ...trpc.messages.list.queryOptions(outboxListInput(filter, offset)),
+    enabled: false,
+  });
+  const cachedAllMessages = useQuery({
+    ...trpc.messages.list.queryOptions(outboxListInput({})),
+    enabled: false,
+  });
+
   const localSections = useMemo<PaletteSections<undefined>>(
-    () => [
-      {
-        heading: "Outbox",
-        items: OUTBOX_ITEMS.map((item) => ({
-          id: `mail:outbox:${item.href}`,
-          label: item.label,
-          detail: item.href,
-          icon: item.icon,
-          href: item.href,
-          run: () => {
-            onPaletteNavigate(item.href);
-          },
-        })),
-      },
-      {
-        heading: "Senders",
-        items: SENDER_ITEMS.map((sender) => ({
-          id: `mail:sender:${sender.clientId}`,
-          label: sender.label,
-          detail: sender.clientId,
-          icon: sender.icon,
-          href: sender.href,
-          run: () => {
-            onPaletteNavigate(sender.href);
-          },
-        })),
-      },
+    () =>
+      buildMailPaletteSections({
+        messages: [
+          ...(cachedCurrentMessages.data?.items ?? []),
+          ...(cachedAllMessages.data?.items ?? []),
+        ],
+        onNavigate: onPaletteNavigate,
+      }),
+    [
+      cachedCurrentMessages.data?.items,
+      cachedAllMessages.data?.items,
+      onPaletteNavigate,
     ],
-    [onPaletteNavigate],
   );
 
   return (
-    <div className="mail-keys" ref={listenForSlash}>
+    <ToastProvider>
+      <span ref={shortcutsRef} hidden />
       <ConsoleCommandPalette
         store={paletteStore}
         currentAppId="mail"
@@ -384,8 +279,14 @@ export function MailShell({
         theme={theme}
         localSections={localSections}
         fetchSearch={hubFederatedSearch}
+        onOpenShortcuts={openShortcuts}
         onNavigate={onPaletteNavigate}
         label={PALETTE_LABEL}
+      />
+      <ShortcutSheet
+        registry={mailShortcuts}
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
       />
       <ConsoleShell
         app={CURRENT_APP}
@@ -414,6 +315,6 @@ export function MailShell({
       >
         {children}
       </ConsoleShell>
-    </div>
+    </ToastProvider>
   );
 }

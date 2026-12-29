@@ -39,7 +39,57 @@
   min-width: 0;
 }
 
-/* Key-listener wrapper; it must not take part in the shell's layout. */
-.mail-keys {
-  display: contents;
+/* Copyable `toolkit mail` CLI strip on message details and preview drawer. */
+.mail-cli-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-2);
+}
+
+.mail-cli-command {
+  font-size: var(--ui-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.mail-cli-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Quick-peek EmailPreview Sheet layout. */
+.mail-preview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mail-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--ui-text-sm);
+}
+
+.mail-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.mail-preview-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

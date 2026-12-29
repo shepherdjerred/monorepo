@@ -34,6 +34,7 @@ import {
   HeadersTable,
   MessageMetaGrid,
 } from "./message-detail-parts.tsx";
+import { MailCliStrip } from "./mail-cli-strip.tsx";
 import { routerLink } from "./router-link.tsx";
 
 function describeDetailError(error: unknown): {
@@ -121,6 +122,8 @@ export function MessageDetailView({
           {retryError}
         </Banner>
       )}
+
+      <MailCliStrip id={detail.id} canRetry={canRetry} />
 
       <MessageMetaGrid detail={detail} />
 
