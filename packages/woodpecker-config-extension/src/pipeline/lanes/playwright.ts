@@ -117,7 +117,7 @@ function browserPartitionConfig(
 } {
   if (key === MEDIA_BROWSER_WORKFLOW) {
     return {
-      label: "playwright e2e (Media and TaskNotes)",
+      label: "playwright e2e (Media, TaskNotes and Delivery)",
       secondary: true,
       command: `${BROWSER_RUNNER} --partition media`,
       historicalSource: `if [ ! -f ${PARTITION_MODULE} ]; then echo 'This source predates browser partitioning. The paired browser workflow runs the full selection.'; exit 0; fi`,
