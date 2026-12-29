@@ -466,16 +466,16 @@
     "packages/mail": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9711,
-        "modules": 56,
-        "transitivePairs": 459,
-        "edgesPerModule": 2.96,
-        "exports": 290,
+        "sourceLines": 10923,
+        "modules": 62,
+        "transitivePairs": 465,
+        "edgesPerModule": 3,
+        "exports": 315,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 11
       },
-      "reason": "Requirement: compile packages/mail into a Bun 1.5 AOT single-file binary with built-in --migrate and --smoke subcommands (AI-2423). Existing modules: reuses the shared @shepherdjerred/prisma-migrator package (adding 1 workspaceDep over the 10-dep growing ceiling) and @shepherdjerred/console-server's verifyConsoleSpaSmoke instead of duplicating Prisma migration or SPA smoke logic. Deleted in exchange: removes the runtime Bun/node_modules and prisma CLI image layers and the external bun -e smoke script from ci/scripts/images/smoke-app-in-image.ts; sourceLines decreased from 9816 to 9711."
+      "reason": "1. Requirement: Plan v5 F34g (FM-1125) brings the Mail operator console up to the shared console-ui interaction standard (DataTable, Sheet quick-peek drawer, row context menu, CLI strip, shortcut registry/sheet, command palette messages section, and live StatusDot); combined with the mail cancel API (#7396) that landed on main alongside this PR, packages/mail crossed the growing sourceLines (9711+1000) and exports (290+14) ceilings. 2. Existing modules reused: reuses @shepherdjerred/console-ui primitives (DataTable, Sheet, ContextMenu, CopyButton, ShortcutSheet, createShortcutRegistry, ToastProvider, ConsoleCommandPalette, StatusDot) and existing packages/mail EmailPreview/RetryButton; the new client modules (outbox-table.tsx, message-preview-sheet.tsx, row-context-menu.tsx, mail-cli.ts, mail-cli-strip.tsx, shortcuts.ts) only wire Mail-specific columns, preview layout, toolkit mail CLI commands, and shortcut bindings that no shared module can own. 3. Deleted in exchange: deleted the hand-rolled outbox <table> in packages/mail/src/client/outbox-page.tsx in exchange for console-ui DataTable, shrank packages/mail/src/client/shell.tsx (removing its obsolete entry from .cap-baseline.json), and kept entryPoints, versionedIds, and workspaceDeps unchanged."
     },
     "packages/mailbox": {
       "mode": "growing",
