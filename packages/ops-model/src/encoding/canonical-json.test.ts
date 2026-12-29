@@ -72,6 +72,27 @@ describe("canonicalJson", () => {
     ).toBe('{"b":[{"m":2,"z":1},null,null],"c":null}');
   });
 
+  test("serializes sparse array holes as null matching JSON.stringify", () => {
+    const sparse: unknown[] = [1];
+    sparse[2] = 3;
+    expect(1 in sparse).toBe(false);
+    expect(canonicalJson(sparse)).toBe("[1,null,3]");
+    expect(canonicalJson(sparse)).toBe(JSON.stringify(sparse));
+
+    const emptySlots: unknown[] = [];
+    emptySlots.length = 2;
+    expect(0 in emptySlots).toBe(false);
+    expect(1 in emptySlots).toBe(false);
+    expect(canonicalJson(emptySlots)).toBe("[null,null]");
+    expect(canonicalJson(emptySlots)).toBe(JSON.stringify(emptySlots));
+
+    const nested: unknown[] = [{ b: 2, a: 1 }];
+    nested[2] = sparse;
+    expect(canonicalJson({ list: nested })).toBe(
+      '{"list":[{"a":1,"b":2},null,[1,null,3]]}',
+    );
+  });
+
   test("normalizes -0 to 0 in nested structures", () => {
     expect(canonicalJson({ negZero: -0, list: [-0, 0, -1] })).toBe(
       '{"list":[0,0,-1],"negZero":0}',

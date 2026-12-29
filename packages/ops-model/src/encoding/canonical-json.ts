@@ -36,9 +36,10 @@ function serializeObject(
   seen.add(value);
   try {
     if (Array.isArray(value)) {
-      return `[${value
-        .map((entry: unknown) => serializeValue(entry, seen, true))
-        .join(",")}]`;
+      const items = Array.from(value, (entry: unknown) =>
+        serializeValue(entry, seen, true),
+      );
+      return `[${items.join(",")}]`;
     }
     const entries = Object.entries(value)
       .filter(([, entry]) => entry !== undefined)
