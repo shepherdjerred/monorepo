@@ -9,9 +9,9 @@ import {
 } from "node:fs/promises";
 import nodePath from "node:path";
 import { cloneTree } from "./clone-tree.ts";
-import { dropCommitGraph, objectBytes, restoreObjects } from "./restore.ts";
-import { useCompactGolden } from "./use-compact-golden.ts";
-import { CommitSchema, SnapshotSchema, git, verifyObjects } from "./git.ts";
+import { dropCommitGraph, restoreObjects } from "./restore.ts";
+import { fetchExact, goldenObjects, privateObjects } from "./source-fetch.ts";
+import { CommitSchema, SnapshotSchema, git } from "./git.ts";
 import {
   clearWorkspace,
   GOLDEN_MARKER,
@@ -53,7 +53,7 @@ type CheckoutInput = {
   readonly readOnlyCache?: boolean;
   readonly seedCache?: string;
   readonly incremental?: boolean;
-  readonly compact?: boolean | "train";
+  readonly compact?: boolean | "train" | "pages";
   readonly gradle?: { root: string; image: string };
   readonly prepared?: {
     root: string;
@@ -133,7 +133,10 @@ async function prepareWorkspace(
   input: CheckoutInput,
 ): Promise<GoldenMarker | undefined> {
   const golden = await goldenMarker(input.workspace);
-  if (golden !== undefined && input.prepared === undefined) {
+  const pages = input.compact === "pages";
+  if (pages && golden === undefined)
+    throw new Error("Page checkout requires complete golden history");
+  if (golden !== undefined && (pages || input.prepared === undefined)) {
     const remote = await git(input.workspace, [
       "config",
       "--get",
@@ -143,6 +146,8 @@ async function prepareWorkspace(
       throw new Error(
         "Golden workspace remote differs from the requested source",
       );
+    if (input.prepared !== undefined)
+      await clearWorkspace(input.workspace, { keepMetadata: true });
     return golden;
   }
   if (golden !== undefined) await clearWorkspace(input.workspace);
@@ -151,17 +156,6 @@ async function prepareWorkspace(
   await git(input.workspace, ["init", "--quiet"]);
   await git(input.workspace, ["remote", "add", "origin", input.repository]);
   return;
-}
-
-/**
- * A golden clone already holds a recent main commit's objects, which a
- * depth-one fetch negotiates against like an incremental seed.
- */
-async function goldenObjects(workspace: string) {
-  return {
-    seedSha: undefined,
-    initialBytes: await objectBytes(join(workspace, ".git", "objects")),
-  };
 }
 
 /** Copy the workspace's verified objects into a reserved snapshot, then publish it. */
@@ -188,32 +182,6 @@ async function publishSnapshot(
   );
   await releaseReservation(temporary);
   await rename(temporary, snapshot);
-}
-
-/** Eager fetch and full integrity check for every store, including compact ones. */
-async function fetchExact(
-  workspace: string,
-  commit: string,
-  initialBytes: number,
-) {
-  const downloadStarted = performance.now();
-  await git(workspace, [
-    "fetch",
-    "--no-tags",
-    "--depth=1",
-    "--no-filter",
-    "origin",
-    `+${commit}:`,
-  ]);
-  const downloadMs = performance.now() - downloadStarted;
-  const tree = await verifyObjects(workspace, commit);
-  const storedBytes = await objectBytes(join(workspace, ".git", "objects"));
-  return {
-    tree,
-    downloadMs,
-    storedBytes,
-    fetchedBytes: Math.max(0, storedBytes - initialBytes),
-  };
 }
 
 /**
@@ -285,31 +253,14 @@ async function sourceObjects(
   commit: string,
   golden: GoldenMarker | undefined,
 ) {
-  const train = input.compact === "train" ? golden?.trainPack : undefined;
   if (
     golden !== undefined &&
-    (train !== undefined || (input.compact === true && golden.compact === true))
+    (input.compact === "pages" ||
+      (input.compact === "train" && golden.trainPack !== undefined) ||
+      (input.compact === true && golden.compact === true))
   ) {
-    // Keep the shallow boundary private. No shared cache lookup or write.
     input.releaseCommitLock?.();
-    const { workspace, repository } = input;
-    const clearTip = await useCompactGolden(
-      workspace,
-      repository,
-      golden.commit,
-      train,
-    );
-    const seed = await goldenObjects(workspace);
-    const fetched = await fetchExact(workspace, commit, seed.initialBytes);
-    await clearTip?.();
-    return {
-      ...fetched,
-      compact: true,
-      hit: false,
-      published: false,
-      seedSha: undefined,
-      snapshot: undefined,
-    };
+    return privateObjects(input, commit, golden);
   }
   const key = new Bun.CryptoHasher("sha256")
     .update(input.repository)
@@ -332,6 +283,7 @@ async function sourceObjects(
       fetchedBytes: 0,
       compact: false,
       hit: true,
+      receipt: undefined,
       published: false,
       seedSha: undefined,
       snapshot,
@@ -356,6 +308,7 @@ async function sourceObjects(
   return {
     ...fetched,
     compact: false,
+    receipt: undefined,
     hit: false,
     seedSha,
     snapshot: fetched.published ? snapshot : undefined,
@@ -375,6 +328,7 @@ export async function checkoutSource(input: CheckoutInput) {
     fetchedBytes,
     seedSha,
     snapshot,
+    receipt,
   } = await sourceObjects(input, commit, golden);
   const materializeStarted = performance.now();
   const prepared =
@@ -406,6 +360,11 @@ export async function checkoutSource(input: CheckoutInput) {
   await git(input.workspace, ["reset", "--hard", "--quiet", commit]);
   if ((await git(input.workspace, ["rev-parse", "HEAD"])) !== commit)
     throw new Error("Materialized checkout head mismatch");
+  if (receipt !== undefined)
+    await Bun.write(
+      join(input.workspace, ".git", "ci-page-dates.json"),
+      JSON.stringify(receipt),
+    );
   if (golden !== undefined) await rm(join(input.workspace, GOLDEN_MARKER));
   if (snapshot !== undefined) {
     const now = new Date();

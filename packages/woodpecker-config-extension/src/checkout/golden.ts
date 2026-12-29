@@ -46,10 +46,16 @@ export async function goldenMarker(
   return GoldenMarkerSchema.parse(await Bun.file(path).json());
 }
 
-/** Removes everything a golden clone brought, leaving an empty workspace. */
-export async function clearWorkspace(workspace: string): Promise<void> {
-  for (const entry of await readdir(workspace))
+/** Prepared page builds still need the golden's complete Git object store. */
+export async function clearWorkspace(
+  workspace: string,
+  options?: { keepMetadata: true },
+): Promise<void> {
+  for (const entry of await readdir(workspace)) {
+    if (options?.keepMetadata && (entry === ".git" || entry === GOLDEN_MARKER))
+      continue;
     await rm(nodePath.join(workspace, entry), { recursive: true, force: true });
+  }
 }
 
 function missing(error: unknown): boolean {

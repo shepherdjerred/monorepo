@@ -61,7 +61,7 @@ const CURRENT_TREE_STEPS = new Set([
 ]);
 
 // These jobs use the tree, the pinned train parent, or a comparison that can
-// fetch older ancestors. Keep the primary browser suite on full page history.
+// fetch older ancestors.
 const TRAIN_HISTORY_STEPS = new Set([
   "playwright-apps-e2e",
   "playwright-media-e2e",
@@ -69,7 +69,6 @@ const TRAIN_HISTORY_STEPS = new Set([
   "semgrep",
   "tofu-validate",
   "train-gates",
-  "verify",
 ]);
 
 // These producers use the checked-out files and immutable pipeline identity.
@@ -86,8 +85,14 @@ const MAIN_TREE_STEPS = new Set([
   "tofu-archives",
 ]);
 
+// Jobs which can build documentation ask the helper for exact page dates.
+const PAGE_HISTORY_STEPS = new Set([
+  "verify",
+  "playwright-e2e",
+  "scout-site-archives",
+]);
+
 // These selectors verify ancestry and can deepen for an older comparison.
-// Keep wiki and Scout builds separate: they read per-page Git history.
 const MAIN_SELECTOR_STEPS = new Set([
   "images",
   "playwright-apps-e2e",
@@ -146,10 +151,13 @@ function checkoutMode(
   const trusted = input.trustDomain === "trusted";
   if (input.main) {
     if (!trusted || input.mainPush !== true) return {};
+    if (PAGE_HISTORY_STEPS.has(key)) return { compact: "pages" as const };
     if (MAIN_SELECTOR_STEPS.has(key)) return { compact: "train" as const };
     return MAIN_TREE_STEPS.has(key) ? { compact: true as const } : {};
   }
   if (input.mergeTrain !== true) return {};
+  if (trusted && (key === "verify" || key === "playwright-e2e"))
+    return { compact: "pages" as const };
   if (trusted && TRAIN_HISTORY_STEPS.has(key))
     return { compact: "train" as const };
   return CURRENT_TREE_STEPS.has(key) ? { compact: true as const } : {};

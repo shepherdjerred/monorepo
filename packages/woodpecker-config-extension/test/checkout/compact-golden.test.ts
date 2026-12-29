@@ -274,8 +274,8 @@ test("trusted trains request recent history only for checks with bounded history
     "semgrep",
     "tofu-validate",
     "train-gates",
-    "verify",
   ];
+  const pages = ["playwright-e2e", "verify"];
   const isolated = cacheSourceSteps(steps, {
     ...options,
     mergeTrain: true,
@@ -290,6 +290,15 @@ test("trusted trains request recent history only for checks with bounded history
       .map((step) => step.key)
       .sort(),
   ).toEqual(recent);
+  expect(isolated.some((step) => step.sourceCache?.compact === "pages")).toBe(
+    false,
+  );
+  expect(
+    train
+      .filter((step) => step.sourceCache?.compact === "pages")
+      .map((step) => step.key)
+      .sort(),
+  ).toEqual(pages);
   const compactKeys = train
     .filter((step) => step.sourceCache?.compact === true)
     .map((step) => step.key)
@@ -303,7 +312,7 @@ test("trusted trains request recent history only for checks with bounded history
     "scout-design-audit-public",
     "trivy",
   ]);
-  for (const key of [...recent, "playwright-e2e", "trivy"]) {
+  for (const key of [...recent, ...pages, "trivy"]) {
     const step = train.find((candidate) => candidate.key === key);
     if (step === undefined) throw new Error(`Missing ${key} fixture`);
     const workflow = z
@@ -318,7 +327,7 @@ test("trusted trains request recent history only for checks with bounded history
       .parse(parse(emitWorkflow(step, TEST_IDENTITY)));
     const clone = workflow.clone.find((child) => child.name === "clone");
     expect(clone?.environment?.["CI_SOURCE_COMPACT"]).toBe(
-      recent.includes(key) ? "train" : String(key === "trivy"),
+      recent.includes(key) ? "train" : pages.includes(key) ? "pages" : "true",
     );
   }
   for (const override of [

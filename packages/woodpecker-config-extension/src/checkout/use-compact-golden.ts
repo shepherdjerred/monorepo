@@ -1,4 +1,5 @@
-import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { link, lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { git } from "./git.ts";
 import { COMPACT_GOLDEN, type GoldenMarker } from "./golden.ts";
@@ -14,6 +15,7 @@ async function takeTrainPack(
   retired: string,
   metadata: string,
   train: TrainPack,
+  keepSource: boolean,
 ) {
   const objects = join(retired, ".git", "objects");
   const source = join(objects, "pack");
@@ -25,7 +27,8 @@ async function takeTrainPack(
     const file = `pack-${train.pack}.${extension}`;
     const info = await lstat(join(source, file));
     if (!info.isFile()) throw new Error("Invalid train pack file");
-    await rename(join(source, file), join(destination, file));
+    const transfer = keepSource ? link : rename;
+    await transfer(join(source, file), join(destination, file));
   }
   await Bun.write(join(metadata, "shallow"), `${train.shallow.join("\n")}\n`);
 }
@@ -50,7 +53,7 @@ export async function useCompactGolden(
   workspace: string,
   repository: string,
   commit: string,
-  train?: TrainPack,
+  { train, keepSource }: { train: TrainPack | undefined; keepSource: boolean },
 ) {
   const metadata = join(workspace, ".git");
   await requireDirectory(metadata);
@@ -71,9 +74,10 @@ export async function useCompactGolden(
     for (const entry of ["objects", "shallow"])
       await rename(join(retired, COMPACT_GOLDEN, entry), join(metadata, entry));
   } else {
-    await takeTrainPack(retired, metadata, train);
+    await takeTrainPack(retired, metadata, train, keepSource);
   }
-  await rm(retired, { recursive: true });
+  const retire = () => rm(retired, { recursive: true });
+  if (!keepSource) await retire();
   await git(workspace, ["init", "--quiet", "--template="]);
   await git(workspace, ["remote", "add", "origin", repository]);
   await git(workspace, ["update-ref", "--no-deref", "HEAD", commit]);
@@ -81,9 +85,13 @@ export async function useCompactGolden(
   // keeps the named ref until its own fetch refreshes the default branch.
   if (train !== undefined) {
     await git(workspace, ["update-ref", "refs/remotes/origin/main", commit]);
-    return;
+    // Page jobs already fetched their target in the full clone. Negotiate
+    // against the same pack locally, then retire the full store before reset.
+    return keepSource
+      ? { remote: pathToFileURL(retired).href, release: retire }
+      : {};
   }
   const ref = "refs/heads/cache-seed";
   await git(workspace, ["update-ref", ref, commit]);
-  return () => git(workspace, ["update-ref", "-d", ref]);
+  return { release: () => git(workspace, ["update-ref", "-d", ref]) };
 }
