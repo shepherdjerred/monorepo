@@ -16,7 +16,6 @@ export default recommended({
     {
       files: ["src/index.ts", "src/rules/index.ts", "src/rules/plugin.ts"],
       rules: {
-        "custom-rules/no-re-exports": "off",
         "unicorn/prefer-export-from": "off",
       },
     },

@@ -33,6 +33,9 @@
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "sourceEntryPoints": [
+    "src/index.ts"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

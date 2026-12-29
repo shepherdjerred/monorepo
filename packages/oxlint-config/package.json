@@ -26,6 +26,11 @@
   "files": [
     "dist"
   ],
+  "sourceEntryPoints": [
+    "src/index.ts",
+    "src/rules/index.ts",
+    "src/rules/plugin.ts"
+  ],
   "scripts": {
     "build": "bunx --no-install @typescript/native --outDir ./dist && bun -e \"if (process.platform !== 'win32') require('node:fs').chmodSync('dist/oxlint-run.js', 0o755)\"",
     "lint": "node ./dist/oxlint-run.js . --max-warnings=0",

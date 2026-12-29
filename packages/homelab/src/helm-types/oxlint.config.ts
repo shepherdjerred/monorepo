@@ -14,11 +14,5 @@ export default recommended({
         "custom-rules/require-ts-extensions": "off",
       },
     },
-    {
-      files: ["src/index.ts"],
-      rules: {
-        "custom-rules/no-re-exports": "off",
-      },
-    },
   ],
 });

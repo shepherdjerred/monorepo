@@ -188,15 +188,11 @@ export default recommended({
         "no-console": "off",
       },
     },
-    // Library index files re-export intentionally
+    // Non-exports internal barrel index files still re-export
     {
       files: [
-        "packages/data/src/index.ts",
         "packages/data/src/model/arena/index.ts",
         "packages/data/src/model/index.ts",
-        "packages/report/src/browser.ts",
-        "packages/report/src/index.ts",
-        "packages/temporal/src/index.ts",
         "packages/backend/src/voice/index.ts",
       ],
       rules: { "custom-rules/no-re-exports": "off" },

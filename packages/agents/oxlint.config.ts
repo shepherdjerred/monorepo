@@ -10,9 +10,8 @@ export default recommended({
       rules: { "custom-rules/prefer-bun-apis": "off" },
     },
     {
-      // Public contract and package entry barrels intentionally re-export
-      // canonical schemas from `@shepherdjerred/agent-identity` and internal layers.
-      files: ["src/shared/contract.ts", "src/router.ts", "src/server.ts"],
+      // Non-exports barrel still re-exports the server router.
+      files: ["src/router.ts"],
       rules: { "custom-rules/no-re-exports": "off" },
     },
   ],

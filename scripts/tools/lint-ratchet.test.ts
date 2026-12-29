@@ -16,6 +16,7 @@ import {
   runLintRatchet,
   testLintProbeConfig,
   touchesRuleSources,
+  validateSourceEntryPoints,
 } from "./lint-ratchet.ts";
 import { runRatchet } from "./ratchet-run.ts";
 import { readBaseline } from "./value-ratchet.ts";
@@ -130,6 +131,16 @@ const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
   ["jsx-a11y/no-autofocus", '<input aria-label="Name" autoFocus />'],
 ];
 
+/** Non-test non-hook files that violate one rule on probation exactly once each. */
+const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
+  [
+    [
+      "custom-rules/no-re-exports",
+      "src/alias.ts",
+      'import * as ns from "./local.ts";\nexport const X = ns.X;\n',
+    ],
+  ];
+
 /** Test files that violate one test-only rule on probation exactly once each. */
 const SEEDED_TESTS: readonly [rule: string, source: string][] = [
   [
@@ -164,6 +175,9 @@ const SEEDED_FILES = [
         ["src/bad.tsx"],
         `export function Bad() {\n  return ${markup};\n}\n`,
       ] as const,
+  ),
+  ...SEEDED_SOURCES.map(
+    ([rule, file, source]) => [rule, [file], source] as const,
   ),
   ...SEEDED_TESTS.map(
     ([rule, source]) => [rule, ["src/bad.test.ts"], source] as const,
@@ -337,16 +351,6 @@ describe("count pass", { timeout: 60_000 }, () => {
     },
   );
 
-  test("every rule on probation has a seeded violation", () => {
-    const seeded = new Set([
-      RULE,
-      ...SEEDED_VIOLATIONS.map(([rule]) => rule),
-      ...SEEDED_MARKUP.map(([rule]) => rule),
-      ...SEEDED_TESTS.map(([rule]) => rule),
-    ]);
-    expect([...seeded].toSorted()).toEqual([...PROBATION_RULES].toSorted());
-  });
-
   test("rules that silently fail to load fail the rule-count assertion", async () => {
     // Without their plugin the native rules load as nothing and report nothing.
     const config = { ...lintProbeConfig(PLUGIN), plugins: [] };
@@ -358,7 +362,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 2 rules, expected 8/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 3 rules, expected 9/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {
@@ -394,6 +398,17 @@ describe("count pass", { timeout: 60_000 }, () => {
       }),
     ).rejects.toThrow(/lint-ratchet: oxlint probe failed/u);
   });
+});
+
+test("every rule on probation has a seeded violation", () => {
+  const seeded = new Set([
+    RULE,
+    ...SEEDED_VIOLATIONS.map(([rule]) => rule),
+    ...SEEDED_MARKUP.map(([rule]) => rule),
+    ...SEEDED_SOURCES.map(([rule]) => rule),
+    ...SEEDED_TESTS.map(([rule]) => rule),
+  ]);
+  expect([...seeded].toSorted()).toEqual([...PROBATION_RULES].toSorted());
 });
 
 /** The command on a committed fixture repository, as CI runs it. */
@@ -491,6 +506,19 @@ describe("runLintRatchet", { timeout: 60_000 }, () => {
     await expect(
       check([], path.join(root, "missing/plugin.js")),
     ).rejects.toThrow(/plugin\.js is missing; run `bunx turbo run build/u);
+  });
+
+  test("validateSourceEntryPoints rejects missing files and globs", async () => {
+    await write(
+      "packages/a/package.json",
+      JSON.stringify({
+        name: "a",
+        sourceEntryPoints: ["src/missing.ts", "src/*.ts"],
+      }),
+    );
+    await expect(
+      validateSourceEntryPoints(root, new Set(["packages/a/package.json"])),
+    ).rejects.toThrow(/src\/missing\.ts.*does not exist/u);
   });
 });
 
