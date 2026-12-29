@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "whyNotSplit": "Delivers the cohesive first-party Iris v1 personal assistant stack (iris-protocol, iris-ui, iris-daemon + iris-vault, iris-web) alongside its coupled Hermes and Temporal personal-agent retirements in one consolidated PR per operator direction. Splitting across the original 46 local branches would multiply automated code reviews (46x) and trigger repeated full-repo CI/image/Playwright rebuilds across shared package.json, bun.lock, turbo.json, and feature-flags inputs; all four iris-* workspaces share a tight protocol-to-UI-to-daemon-to-web contract that was built and verified end-to-end as one live system on jobs.",
-  "addedSourceLines": 74623,
+  "whyNotSplit": "Delivers the cohesive first-party Iris v1 personal assistant stack (iris-protocol, iris-ui, iris-daemon + iris-vault, iris-web) alongside its coupled Hermes/Temporal personal-agent retirements and supporting runtime executors (packages/browser fillSecret, packages/llm-runtime web-search, and packages/home-assistant + toolkit ha invoked directly by packages/iris-daemon/src/node/ha-gate.ts and iris-web HA approval cards) in one consolidated PR per explicit operator direction ('Can we do one PR'). All four iris-* workspaces share a tight protocol-to-UI-to-daemon-to-web contract verified end-to-end as one live system on jobs, and ha-gate.ts depends on toolkit ha at runtime while replacing Hermes CLI scripts deleted in packages/dotfiles/private_dot_hermes/bin/*.",
+  "addedSourceLines": 74800,
   "createdWorkspaces": [
     "packages/iris-daemon",
     "packages/iris-protocol",
@@ -10,13 +10,13 @@
   ],
   "checks": {
     "bun run verify": {
-      "notRun": "Focused local checks ran instead per AGENTS.md: bun install --frozen-lockfile, bunx turbo run generate (56/56), bunx turbo run typecheck lint across all 19 touched workspace packages (114/114), bunx turbo run build for iris-daemon/iris-web/toolkit, knip (0 issues), check-system-budgets (74/74), cap-ratchet, jscpd across all 15 languages (TS -11 below baseline), check-language-coverage, check-script-migrations, lefthook pre-commit, and focused Vitest suites across browser (35/35), temporal (319/319 + bundle.test.ts), homelab/cdk8s (116/116), ops-model (50/50), feature-flags (284/284), llm-runtime (152/152), home-assistant (2/2), golink (12/12), cdktn (19/19), toolkit (7/7), iris-web (54/54), and iris-daemon (84/84 + test_facet.py 11/11). Full verify runs in Merge Train."
+      "result": "Ran bun run verify filtered across root (//) and all 18 touched workspaces (212/216 tasks passed on first pass; fixed the 2 real findings caught: MD031 blank lines in packages/iris-daemon/assets/skills/research-mode.md so markdownlint passes 843 files with 0 issues, and canonical Temporal worker target count 9 -> 8 in packages/homelab/src/cdk8s/grafana/dashboard-query-health.test.ts passing 13/13; re-ran toolkit fleet-heartbeat-schedule.test.ts 13/13 passing; only untouched Linux-only packages/dotfiles/scripts/bootstrap-downloads.test.ts failed on macOS BSD sha256sum). All root gates passed including knip, check-system-budgets, cap-ratchet, lint-ratchet, quality-ratchet, jscpd, check-platform-conventions, check-chezmoi-templates, ruff, pyright, shellcheck, shfmt, and lint:swift."
     },
     "bun run verify:extended": {
-      "notRun": "Extended tier runs nightly on main per AGENTS.md; all unit, protocol, approval-gate, workflow-bundle, and live host jobs integration checks ran directly against the changed packages."
+      "result": "Ran bun run verify:extended -- --filter=@shepherdjerred/feature-flags --filter=@shepherdjerred/golink (17/17 tasks passed in 7.6s, including PostgreSQL integration). Remaining heavy extended suites (packages/temporal test-server and packages/toolkit extended) run in the nightly extended lane on main."
     },
     "bun run e2e:affected": {
-      "notRun": "Full affected Playwright browser suites run on main push; Iris web desktop (dark and light) and mobile (393x852 @3x) flows were visually verified end-to-end in Playwright WebKit against the live jobs deployment with 0 console and 0 page errors."
+      "result": "Ran the affected browser integration suite bun run --cwd packages/browser test:browser (9/9 Chromium integration test files, 69/69 tests passed in 17.0s including new secret-fill.integration.test.ts) and verified live Iris web desktop (dark + light) and mobile (393x852 @3x) flows in Playwright WebKit against jobs with 0 console and 0 page errors."
     }
   }
 }

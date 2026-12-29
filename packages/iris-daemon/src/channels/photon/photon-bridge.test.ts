@@ -10,9 +10,10 @@ import {
   maskPhoneOrHandle,
   sanitizePhotonError,
 } from "#src/channels/photon/photon-config.ts";
-import type {
-  PhotonInboundMessage,
-  PhotonReplySpace,
+import {
+  runPhotonSessionTurn,
+  type PhotonInboundMessage,
+  type PhotonReplySpace,
 } from "#src/channels/photon/photon-delivery.ts";
 import { formatApprovalPingForImessage } from "#src/channels/photon/photon-format.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
@@ -68,7 +69,7 @@ function createFakeSpace() {
       typingStops += 1;
     },
     send: async (content) => {
-      sent.push(content);
+      sent.push(typeof content === "string" ? content : await content.build());
     },
   };
   return {
@@ -256,5 +257,161 @@ describe("PhotonBridge inbound routing and commands", () => {
       });
       await bridge.handleInboundMessage(fake.space, homeMsg.msg);
       expect(bridge.getStatus().activeSessionId).toBe("home");
+    }));
+});
+
+describe("runPhotonSessionTurn follow-up streams", () => {
+  test("follows replacement stream when a Photon turn finishes with queued steers", () =>
+    withBridgeFixture(async ({ store, runner }) => {
+      const fake = createFakeSpace();
+      const inbound = createFakeMessage({
+        id: "turn-steer-1",
+        senderId: "+19154335144",
+        content: { type: "text", text: "Initial question" },
+      });
+
+      const appendAssistantMessage = async (
+        messageId: string,
+        streamId: string,
+        parentMessageId: string,
+        body: string,
+      ) => {
+        const now = new Date().toISOString();
+        const seq = store.nextSeq("home");
+        await store.appendEvent({
+          seq,
+          eventId: `evt-${messageId}`,
+          sessionId: "home",
+          streamId,
+          timestamp: now,
+          type: "message_created",
+          message: {
+            id: messageId,
+            localKey: messageId,
+            sessionId: "home",
+            parentMessageId,
+            role: "assistant",
+            source: "web",
+            status: "complete",
+            createdAt: now,
+            updatedAt: now,
+            seq,
+            parts: [
+              {
+                type: "text",
+                partId: `txt-${messageId}`,
+                text: body,
+                state: "done",
+              },
+            ],
+          },
+        });
+      };
+
+      vi.spyOn(runner, "startAssistantTurn").mockImplementation(
+        async ({ parentUserMessageId, modelId }) => {
+          const stream1 = "run-initial";
+          const msg1 = "msg-initial";
+          await appendAssistantMessage(
+            msg1,
+            stream1,
+            parentUserMessageId,
+            "First turn answer",
+          );
+          await store.appendEvent({
+            seq: store.nextSeq("home"),
+            eventId: "evt-start-1",
+            sessionId: "home",
+            streamId: stream1,
+            timestamp: new Date().toISOString(),
+            type: "run_started",
+            messageId: msg1,
+            modelId,
+          });
+
+          queueMicrotask(() => {
+            void (async () => {
+              await store.appendEvent({
+                seq: store.nextSeq("home"),
+                eventId: "evt-done-1",
+                sessionId: "home",
+                streamId: stream1,
+                timestamp: new Date().toISOString(),
+                type: "run_completed",
+                messageId: msg1,
+                followUpPending: true,
+              });
+
+              const stream2 = "run-followup";
+              const msg2 = "msg-followup";
+              await appendAssistantMessage(
+                msg2,
+                stream2,
+                msg1,
+                "Follow-up steer answer",
+              );
+              await store.appendEvent({
+                seq: store.nextSeq("home"),
+                eventId: "evt-start-2",
+                sessionId: "home",
+                streamId: stream2,
+                timestamp: new Date().toISOString(),
+                type: "run_started",
+                messageId: msg2,
+                modelId,
+              });
+              await store.appendEvent({
+                seq: store.nextSeq("home"),
+                eventId: "evt-done-2",
+                sessionId: "home",
+                streamId: stream2,
+                timestamp: new Date().toISOString(),
+                type: "run_completed",
+                messageId: msg2,
+              });
+            })();
+          });
+
+          return { streamId: stream1, messageId: msg1 };
+        },
+      );
+
+      const errors: unknown[] = [];
+      await runPhotonSessionTurn({
+        space: fake.space,
+        message: inbound.msg,
+        sessionId: "home",
+        promptText: "Initial question",
+        attachments: [],
+        irisPublicUrl: "https://jobs.tailnet-1a49.ts.net:8443",
+        store,
+        runner,
+        onErrorLog: (err) => {
+          errors.push(err);
+        },
+      });
+      expect(errors).toHaveLength(0);
+
+      const sentTexts = fake.sent.map((item) => JSON.stringify(item));
+      expect(sentTexts.some((s) => s.includes("First turn answer"))).toBe(true);
+      expect(sentTexts.some((s) => s.includes("Follow-up steer answer"))).toBe(
+        true,
+      );
+      expect(fake.getTypingCounts().typingStops).toBe(1);
+      expect(inbound.getMeta().unsentReactions).toBe(1);
+
+      // Verify subscription was detached after follow-up completed.
+      await store.appendEvent({
+        seq: store.nextSeq("home"),
+        eventId: "evt-after-finish",
+        sessionId: "home",
+        streamId: "run-followup",
+        timestamp: new Date().toISOString(),
+        type: "run_error",
+        messageId: "msg-followup",
+        errorText: "should not be delivered",
+      });
+      await Promise.resolve();
+      expect(fake.sent).toHaveLength(2);
     }));
 });

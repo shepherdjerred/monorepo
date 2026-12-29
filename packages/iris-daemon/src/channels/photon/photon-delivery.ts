@@ -1,6 +1,9 @@
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
-import type { AttachmentInput } from "@shepherdjerred/iris-protocol/sessions";
+import type {
+  AttachmentInput,
+  SessionMeta,
+} from "@shepherdjerred/iris-protocol/sessions";
 import {
   attachment,
   markdown,
@@ -147,7 +150,18 @@ async function sendLogged(
   }
 }
 
-export async function runPhotonSessionTurn(options: {
+function resolveFollowUpStreamId(
+  evt: StreamEvent,
+  targetStreamId: string | null,
+): string | null {
+  return evt.type === "run_started" &&
+    evt.streamId !== undefined &&
+    evt.streamId !== targetStreamId
+    ? evt.streamId
+    : null;
+}
+
+type RunPhotonTurnOptions = {
   readonly space: PhotonReplySpace;
   readonly message: PhotonInboundMessage;
   readonly sessionId: string;
@@ -157,7 +171,61 @@ export async function runPhotonSessionTurn(options: {
   readonly store: FileSqliteSessionStore;
   readonly runner: FreeHandGatewayRunner;
   readonly onErrorLog: (error: unknown) => void;
-}): Promise<void> {
+};
+
+async function appendInboundPhotonUserMessage(
+  options: RunPhotonTurnOptions,
+  meta: SessionMeta,
+): Promise<{ readonly userMsgId: string; readonly nextMeta: SessionMeta }> {
+  const { store, sessionId } = options;
+  const { messages } = await store.loadSessionState(sessionId);
+  const now = new Date().toISOString();
+  const userMsgId = `msg-${crypto.randomUUID().slice(0, 10)}`;
+  const parts = await buildUserMessageParts({
+    store,
+    sessionId,
+    userMsgId,
+    text: options.promptText,
+    attachments: options.attachments,
+  });
+  const seq = store.nextSeq(sessionId);
+  const userMessage: IrisMessage = {
+    id: userMsgId,
+    localKey: `photon-${options.message.id}`,
+    clientTempId: `photon-${options.message.id}`,
+    sessionId,
+    parentMessageId: messages.at(-1)?.id ?? null,
+    role: "user",
+    source: "imessage",
+    status: "complete",
+    createdAt: now,
+    updatedAt: now,
+    seq,
+    parts,
+  };
+  await store.appendEvent({
+    seq,
+    eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
+    sessionId,
+    timestamp: now,
+    type: "message_created",
+    message: userMessage,
+  });
+  const nextMeta = await updateTopicMetaOnSend({
+    store,
+    meta,
+    text: options.promptText,
+    attachments: options.attachments,
+    now,
+    sentSeq: seq,
+    source: "imessage",
+  });
+  return { userMsgId, nextMeta };
+}
+
+export async function runPhotonSessionTurn(
+  options: RunPhotonTurnOptions,
+): Promise<void> {
   const { space, message, sessionId, store, runner } = options;
   const meta = store.getSession(sessionId);
   if (meta === null) {
@@ -181,72 +249,26 @@ export async function runPhotonSessionTurn(options: {
   const eyeReaction = await swallow(() => message.react("👀"));
   await swallow(() => space.startTyping());
 
-  const { messages } = await store.loadSessionState(sessionId);
-  const parentId = messages.at(-1)?.id ?? null;
-  const now = new Date().toISOString();
-  const userMsgId = `msg-${crypto.randomUUID().slice(0, 10)}`;
-  const parts = await buildUserMessageParts({
-    store,
-    sessionId,
-    userMsgId,
-    text: options.promptText,
-    attachments: options.attachments,
-  });
-  const seq = store.nextSeq(sessionId);
-  const userMessage: IrisMessage = {
-    id: userMsgId,
-    localKey: `photon-${message.id}`,
-    clientTempId: `photon-${message.id}`,
-    sessionId,
-    parentMessageId: parentId,
-    role: "user",
-    source: "imessage",
-    status: "complete",
-    createdAt: now,
-    updatedAt: now,
-    seq,
-    parts,
-  };
-  await store.appendEvent({
-    seq,
-    eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-    sessionId,
-    timestamp: now,
-    type: "message_created",
-    message: userMessage,
-  });
-
   const needsAutoTitle = meta.kind === "topic" && meta.title === "New Chat";
-  const nextMeta = await updateTopicMetaOnSend({
-    store,
+  const { userMsgId, nextMeta } = await appendInboundPhotonUserMessage(
+    options,
     meta,
-    text: options.promptText,
-    attachments: options.attachments,
-    now,
-    sentSeq: seq,
-    source: "imessage",
-  });
+  );
 
   const turnState: {
     finished: boolean;
     draining: boolean;
     targetStreamId: string | null;
+    awaitingFollowUp: boolean;
   } = {
     finished: false,
     draining: false,
     targetStreamId: null,
+    awaitingFollowUp: false,
   };
   const sentApprovals = new Set<string>();
   const deliveredMessages = new Set<string>();
   const queue: StreamEvent[] = [];
-
-  const cleanupUi = async (): Promise<void> => {
-    await swallow(() => space.stopTyping());
-    if (eyeReaction !== undefined) {
-      await swallow(() => eyeReaction.unsend());
-    }
-  };
-
   let resolveDone: (() => void) | null = null;
   const donePromise = new Promise<void>((resolve) => {
     resolveDone = resolve;
@@ -255,7 +277,8 @@ export async function runPhotonSessionTurn(options: {
   const finishTurn = async (): Promise<void> => {
     turnState.finished = true;
     unsubscribe();
-    await cleanupUi();
+    await swallow(() => space.stopTyping());
+    if (eyeReaction !== undefined) await swallow(() => eyeReaction.unsend());
     resolveDone?.();
   };
 
@@ -284,6 +307,17 @@ export async function runPhotonSessionTurn(options: {
       await sendLogged(space, ping, options.onErrorLog);
       return;
     }
+    if (turnState.awaitingFollowUp) {
+      const nextStreamId = resolveFollowUpStreamId(
+        evt,
+        turnState.targetStreamId,
+      );
+      if (nextStreamId !== null) {
+        turnState.targetStreamId = nextStreamId;
+        turnState.awaitingFollowUp = false;
+        return;
+      }
+    }
     if (
       turnState.targetStreamId === null ||
       (evt.streamId !== undefined && evt.streamId !== turnState.targetStreamId)
@@ -292,7 +326,11 @@ export async function runPhotonSessionTurn(options: {
     }
     if (evt.type === "run_completed") {
       await deliverOnce(evt.messageId);
-      if (evt.followUpPending !== true) await finishTurn();
+      if (evt.followUpPending === true) {
+        turnState.awaitingFollowUp = true;
+      } else {
+        await finishTurn();
+      }
       return;
     }
     if (evt.type === "run_aborted") {

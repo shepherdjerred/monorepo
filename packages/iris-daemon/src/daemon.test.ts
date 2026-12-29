@@ -292,3 +292,91 @@ describe("ApprovalBroker & Hono/SSE API", () => {
     store.close();
   });
 });
+
+describe("SSE /api/stream transient events", () => {
+  it("forwards transient steer_cancelled events over SSE without incrementing seq", async () => {
+    const { config, store } = await createFixtureStore(await makeTempHome());
+    const target = new LocalJobsSeatbeltTarget(config);
+    const runner = new FreeHandGatewayRunner({ config, store, target });
+    const broker = new ApprovalBroker({ config, store });
+    const app = createIrisApp({ config, store, runner, broker });
+
+    const seq1 = store.nextSeq("home");
+    const now = new Date().toISOString();
+    await store.appendEvent({
+      seq: seq1,
+      eventId: "evt-base",
+      sessionId: "home",
+      timestamp: now,
+      type: "message_created",
+      message: {
+        id: "m-sse-base",
+        localKey: "m-sse-base",
+        sessionId: "home",
+        parentMessageId: null,
+        role: "user",
+        source: "web",
+        status: "complete",
+        createdAt: now,
+        updatedAt: now,
+        seq: seq1,
+        parts: [{ type: "text", partId: "p-sse", text: "hi", state: "done" }],
+      },
+    });
+
+    const controller = new AbortController();
+    const res = await app.request("/api/stream?sessionId=home&afterSeq=0", {
+      signal: controller.signal,
+    });
+    expect(res.status).toBe(200);
+    const reader = res.body?.getReader();
+    expect(reader).toBeDefined();
+    if (reader === undefined) return;
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const readUntil = async (needle: string): Promise<void> => {
+      while (!buffer.includes(needle)) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+      }
+    };
+
+    try {
+      await readUntil("event: message_created");
+
+      await store.appendEvent({
+        seq: seq1,
+        eventId: "evt-steer-q",
+        sessionId: "home",
+        streamId: "run-sse",
+        timestamp: new Date().toISOString(),
+        type: "steer_queued",
+        steerId: "steer-1",
+        text: "hold on",
+        transient: true,
+      });
+      await readUntil("event: steer_queued");
+
+      await store.appendEvent({
+        seq: seq1,
+        eventId: "evt-steer-c",
+        sessionId: "home",
+        streamId: "run-sse",
+        timestamp: new Date().toISOString(),
+        type: "steer_cancelled",
+        steerId: "steer-1",
+        transient: true,
+      });
+      await readUntil("event: steer_cancelled");
+
+      expect(buffer).toContain("event: steer_cancelled");
+      expect(buffer).toContain('"steerId":"steer-1"');
+    } finally {
+      controller.abort();
+      await reader.cancel();
+      store.close();
+    }
+  });
+});

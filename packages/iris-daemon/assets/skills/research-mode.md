@@ -109,10 +109,13 @@ wait
 
 1. Ensure the verified full report is saved at `$IRIS_SCRATCH/research/report.md`.
 2. **Publish to Tailnet Artifacts (Preferred)**: For completed multi-section research reports, publish `$IRIS_SCRATCH/research/report.md` to the tailnet **Artifacts** review service so Jerred gets a clean, shareable reading and review view:
+
    ```bash
    toolkit artifacts publish "$IRIS_SCRATCH/research/report.md"
    ```
+
    Capture the returned review URL and surface it prominently as a clickable link at the top of your reply (if `toolkit artifacts publish` is unavailable in the current environment, continue cleanly with the inline Workbench attachment below).
+
 3. **Attach for Inline Workbench Reading**: Also call `attach_file` on `$IRIS_SCRATCH/research/report.md` (and any compiled `.pdf` or chart artifacts) with clear names and captions. Attached Markdown, text, data, and PDF reports open directly inside Iris's inline Workbench reader without requiring a download.
 4. **Optional Typst PDF**: For Deep reports or shareable briefs with dense tables/charts, optionally author `$IRIS_SCRATCH/research/report.typ`, compile with `typst compile`, and visually spot-check rendered pages (`pdftoppm -png -r 150` + `context.json` image inspection) before attaching.
 5. Mark all remaining `update_plan` steps `done`.

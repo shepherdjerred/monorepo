@@ -376,9 +376,6 @@ export async function runHeartbeatTick(options: {
     );
   }
 
-  await mkdir(config.runDir, { recursive: true });
-  await writeFile(digestPath, `${digestHash}\n`, "utf8");
-
   const prompt = await buildHeartbeatPrompt(config, store, trigger);
   const result = await runner.runDelegated({
     sessionId: "home",
@@ -389,5 +386,10 @@ export async function runHeartbeatTick(options: {
     instructions: HEARTBEAT_SYSTEM_INSTRUCTIONS,
   });
 
-  return finalizeHeartbeatResult(ctx, store, result);
+  const outcome = await finalizeHeartbeatResult(ctx, store, result);
+  if (result.ok) {
+    await mkdir(config.runDir, { recursive: true });
+    await writeFile(digestPath, `${digestHash}\n`, "utf8");
+  }
+  return outcome;
 }

@@ -2,9 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
-  buildHeartbeatAgentPlist,
   buildLaunchAgentPlist,
-  buildSyncAppsAgentPlist,
   parsePort443ServingIris,
 } from "./launch-agents.ts";
 import {
@@ -315,19 +313,11 @@ async function main(): Promise<void> {
     remoteKvmEmbed: REMOTE_KVM_EMBED,
     remoteVaultUrl: REMOTE_VAULT_URL,
   });
-  const heartbeatPlistContent = buildHeartbeatAgentPlist(REMOTE_PORT);
-  const syncAppsPlistContent = buildSyncAppsAgentPlist();
   const installScript = [
     "set -euo pipefail",
     'export PATH="/opt/homebrew/bin:/usr/local/bin:/Applications/Tailscale.app/Contents/MacOS:$PATH"',
     "cat > ~/Library/LaunchAgents/com.jerred.iris.plist <<'PLIST'",
     plistContent.trim(),
-    "PLIST",
-    "cat > ~/Library/LaunchAgents/com.jerred.iris-heartbeat.plist <<'PLIST'",
-    heartbeatPlistContent.trim(),
-    "PLIST",
-    "cat > ~/Library/LaunchAgents/com.jerred.iris-sync-apps.plist <<'PLIST'",
-    syncAppsPlistContent.trim(),
     "PLIST",
     'cat > ~/.iris/app/bin/iris-vault <<\'SH\'\n#!/bin/sh\nexec "${0%/*}/iris-vault-req" "$@"\nSH',
     'cat > ~/.iris/app/bin/iris-browser <<\'SH\'\n#!/bin/sh\nexec "${0%/*}/iris-proxy" browser "$@"\nSH',
@@ -354,14 +344,6 @@ async function main(): Promise<void> {
     "fi",
     'launchctl bootstrap "gui/${UID_NUM}" ~/Library/LaunchAgents/com.jerred.iris.plist',
     'launchctl kickstart -k "gui/${UID_NUM}/com.jerred.iris"',
-    'if launchctl print "gui/${UID_NUM}/com.jerred.iris-heartbeat" >/dev/null 2>&1; then',
-    '  launchctl bootout "gui/${UID_NUM}/com.jerred.iris-heartbeat"',
-    "fi",
-    'launchctl bootstrap "gui/${UID_NUM}" ~/Library/LaunchAgents/com.jerred.iris-heartbeat.plist',
-    'if launchctl print "gui/${UID_NUM}/com.jerred.iris-sync-apps" >/dev/null 2>&1; then',
-    '  launchctl bootout "gui/${UID_NUM}/com.jerred.iris-sync-apps"',
-    "fi",
-    'launchctl bootstrap "gui/${UID_NUM}" ~/Library/LaunchAgents/com.jerred.iris-sync-apps.plist',
     `tailscale serve --bg --https=443 http://127.0.0.1:${REMOTE_PORT}`,
     `tailscale serve --bg --https=${REMOTE_PORT} http://127.0.0.1:${REMOTE_PORT}`,
     `tailscale serve --bg --https=${REMOTE_KVM_PORT} http://127.0.0.1:${REMOTE_KVM_PORT}`,

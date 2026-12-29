@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import { isWithinHeartbeatHours } from "#src/brain/heartbeat-digest.ts";
 import { readHeartbeatStatus, runHeartbeatTick } from "#src/brain/heartbeat.ts";
@@ -114,6 +114,68 @@ describe("runHeartbeatTick", () => {
     const { messages } = await store.loadSessionState("home");
     expect(messages).toHaveLength(1);
     expect(messages[0]?.source).toBe("heartbeat");
+    store.close();
+  });
+
+  test("retries the same snapshot after a failed delegated heartbeat check", async () => {
+    const { config, store, runner } = await createFixtureHarness();
+    const midday = new Date("2026-01-15T20:00:00Z"); // 12:00 PST
+    const delegateSpy = vi
+      .spyOn(runner, "runDelegated")
+      .mockResolvedValueOnce({
+        ok: false,
+        text: "",
+        modelId: "fixture",
+        steps: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        error: "Temporary gateway 503",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: "Follow up on Alice's email",
+        modelId: "fixture",
+        steps: 1,
+        inputTokens: 12,
+        outputTokens: 8,
+      });
+
+    const failed = await runHeartbeatTick({
+      config,
+      store,
+      runner,
+      force: false,
+      trigger: "scheduled",
+      now: midday,
+    });
+    expect(failed.ran).toBe(true);
+    expect(failed.outcome).toBe("error");
+
+    const retried = await runHeartbeatTick({
+      config,
+      store,
+      runner,
+      force: false,
+      trigger: "scheduled",
+      now: midday,
+    });
+    expect(retried.ran).toBe(true);
+    expect(retried.outcome).toBe("notified");
+    const { messages } = await store.loadSessionState("home");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]?.source).toBe("heartbeat");
+
+    const unchanged = await runHeartbeatTick({
+      config,
+      store,
+      runner,
+      force: false,
+      trigger: "scheduled",
+      now: midday,
+    });
+    expect(unchanged.ran).toBe(false);
+    expect(unchanged.outcome).toBe("unchanged");
+    expect(delegateSpy).toHaveBeenCalledTimes(2);
     store.close();
   });
 });

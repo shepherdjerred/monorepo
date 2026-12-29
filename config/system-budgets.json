@@ -139,7 +139,7 @@
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Added failure reports (src/core/report-*.ts, src/contract/report-schemas.ts) and workstation-only zero-knowledge fill-secret with monotonic session exfiltration locks, ARIA textbox redaction, and OOPIF validation (src/core/secret-state.ts, secret-fill.ts, secret-fill-validate.ts)."
+      "reason": "1. Requirement: workstation-only zero-knowledge fillSecret with monotonic session exfiltration locks, ARIA textbox redaction, OOPIF validation, and operator preview screenshots (alongside main FailureReports). 2. Existing module: no existing module provides CDP secret-fill isolation; extends BrowserManager and FailureReports directly instead of creating a parallel browser daemon in iris-daemon. 3. Deleted in exchange: retired Hermes Chrome LaunchAgent and wrapper scripts in packages/dotfiles (com.jerred.chrome-hermes.plist.tmpl, run_onchange_after_chrome-hermes-app.sh.tmpl)."
     },
     "packages/code-review": {
       "mode": "growing",
@@ -265,7 +265,7 @@
         "versionedIds": 0,
         "workspaceDeps": 3
       },
-      "reason": "Retired legacy Hermes assistant host scripts, LaunchAgents, and private_dot_hermes assets replaced by Iris on jobs (preserving main bulk takeover and herdr tooling)."
+      "reason": "1. Requirement: retire legacy Hermes assistant scripts, LaunchAgents, and private_dot_hermes wrappers on jobs while preserving main Bulk Takeover and Herdr tooling. 2. Existing module: moved AppleData and personal-data helpers into packages/iris-daemon (their runtime owner) instead of maintaining duplicate dotfiles scripts. 3. Deleted in exchange: deleted 4,686 lines across 34 Hermes files (private_dot_hermes/*, hermes-apple-data/*, executable_install_hermes_light.ts, executable_sign_hermes_apple_data.ts, hermes_light_core.ts, lint.ts, scripts/hermes*); edgesPerModule rose 1.21 -> 1.35 purely from removing standalone zero-import Hermes scripts alongside main Bulk Takeover modules."
     },
     "packages/errors": {
       "mode": "growing",
@@ -438,7 +438,7 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 31714,
+        "sourceLines": 31758,
         "modules": 136,
         "transitivePairs": 1807,
         "edgesPerModule": 2.4,
@@ -447,7 +447,7 @@
         "versionedIds": 0,
         "workspaceDeps": 8
       },
-      "reason": "First-party Iris V1 personal assistant daemon on jobs (agent loop, Seatbelt sandbox, approval broker, Photon iMessage, TSMC/Discord/HA/Obsidian gates, per-chat scratchpads, ask_user/plan tools, Research Mode, Web Push, ChatGPT/Claude/Gemini importer, KVM proxy, SQLite store, and iris-vault)."
+      "reason": "1. Requirement: local macOS personal assistant daemon and root-isolated WebAuthn passkey vault (iris-vault) on jobs supporting FreeHand turns, Seatbelt sandboxing, per-chat scratchpads, approval-gated tools (Obsidian, HA, TSMC MC, Discord, iMessage/email, Tracker), Photon bridge, Research Mode, Web Push, and chat history import. 2. Existing module: reuses @shepherdjerred/browser, llm-runtime, llm-models, llm-observability, llm-policy, unix-socket-daemon, s3-signed-request, and toolkit CLIs; cannot reuse Linux K8s packages/temporal workers because macOS TCC/Full-Disk-Access (AppleData.app), Aqua GUI apps, local Seatbelt sandboxing, root Passkey vault, and low-latency SSE turns require a local macOS daemon. 3. Deleted in exchange: deleted 13,712 lines (-85 modules, -33 versionedIds) in packages/temporal, 4,686 lines of Hermes host scripts in packages/dotfiles + dotfiles-windows, homelab agentDeployment/proxy/network policies, and 8 Temporal agent wiki docs."
     },
     "packages/iris-ui": {
       "mode": "growing",
@@ -461,7 +461,7 @@
         "versionedIds": 0,
         "workspaceDeps": 3
       },
-      "reason": "First-party Iris V1 UI component library (safe Markdown with KaTeX/Shiki/citations, rich cards/charts/tables, interactive widgets, and shared primitives)."
+      "reason": "1. Requirement: shared browser-safe streaming LLM Markdown renderer (KaTeX, Shiki, citation popovers, first-party link cards) and sandboxed interactive widget compiler/catalog. 2. Existing module: packages/console-ui provides ops-console tokens, tables, and Berkeley Mono fonts (reused by iris-web), not streaming LLM Markdown healing, citation popovers, or a sandboxed interactive widget compiler; isolating this library keeps rendering testable and decoupled from iris-web app state. 3. Deleted in exchange: replaces legacy Temporal/Hermes plain-text chat formatters retired in packages/temporal/src/shared/agent/ and packages/dotfiles/private_dot_hermes/."
     },
     "packages/iris-web": {
       "mode": "growing",
@@ -475,7 +475,7 @@
         "versionedIds": 0,
         "workspaceDeps": 7
       },
-      "reason": "First-party Iris V1 web & iOS PWA console (Home + topic chats, inline HTML visualizer, Workbench document/scratch/research/browser viewer, docked plan/question/approval UI, voice, library/brain, mobile gestures & offline shell, and history importer)."
+      "reason": "1. Requirement: first-party desktop and iOS PWA personal-assistant UI served by iris-daemon on jobs (Home + topic chats, inline Workbench document/scratch/research/browser viewer, docked Plan Review & Question Stepper, structured Approvals UI, voice, library/brain, mobile gestures/offline SW, history importer). 2. Existing module: reuses @shepherdjerred/console-ui fonts, iris-ui, iris-protocol, @shepherdjerred/loaded, and TanStack Query; cannot reuse packages/alert-dashboard (Hub ops console) because Hub is a Kubernetes ops console rather than a tailnet-local consumer PWA with offline SW, iOS Declarative Web Push, and live local browser/KVM streaming. 3. Deleted in exchange: replaces Hermes dashboard/gateway wrappers (executable_set-dashboard-login.sh.tmpl, run_after_hermes-gateway-routing.sh.tmpl) and Temporal http/discord agent-chat ingress workflows."
     },
     "packages/llm-observability": {
       "mode": "growing",
@@ -503,7 +503,7 @@
         "versionedIds": 0,
         "workspaceDeps": 5
       },
-      "reason": "Added ./web-search export supporting native OpenAI/Anthropic/Google web search grounding used by Iris and Research Mode."
+      "reason": "1. Requirement: provider-native web search grounding (./web-search) across OpenAI, Anthropic, and Google models for Iris turns and Research Mode. 2. Existing module: extends existing @shepherdjerred/llm-runtime and @shepherdjerred/llm-models rather than duplicating provider search adapters inside packages/iris-daemon. 3. Deleted in exchange: nothing inside packages/llm-runtime (no prior web-search grounding export existed); replaces ad-hoc Hermes search scripting retired in packages/dotfiles."
     },
     "packages/mail": {
       "mode": "growing",
@@ -914,7 +914,7 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 190564,
+        "sourceLines": 190616,
         "modules": 1205,
         "transitivePairs": 17659,
         "edgesPerModule": 3.05,
@@ -923,7 +923,7 @@
         "versionedIds": 56,
         "workspaceDeps": 37
       },
-      "reason": "Retired legacy Temporal personal-agent, agent-task, agent-chat, and Photon chat workflows/activities/schedules replaced by Iris on jobs (reducing source lines, modules, transitive pairs, exports, and versioned IDs)."
+      "reason": "1. Requirement: retire legacy Temporal personal-agent, agent-task, agent-chat, and Photon chat workflows, activities, schedules, and runner wrappers replaced by Iris on jobs. 2. Existing module: net reduction across every metric (sourceLines 204276 -> 190573, modules 1290 -> 1205, transitivePairs 19420 -> 17659, exports 5851 -> 5389, versionedIds 89 -> 56). 3. Deleted in exchange: deleted all personal-agent, agent-task, agent-chat, and Photon chat workflows, activities, schedules, Claude runner, and pass-through agent-runner/run.ts wrapper."
     },
     "packages/test-engine": {
       "mode": "growing",
@@ -970,16 +970,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 109191,
-        "modules": 530,
-        "transitivePairs": 8068,
+        "sourceLines": 109381,
+        "modules": 531,
+        "transitivePairs": 8088,
         "edgesPerModule": 2.92,
-        "exports": 2853,
+        "exports": 2857,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 26
       },
-      "reason": "Added first-party Home Assistant CLI (toolkit ha) with read/write subcommands, credential specs, and clean fatal-error formatting."
+      "reason": "1. Requirement: first-party Home Assistant CLI (toolkit ha) with read/write subcommands, 1Password credential specs, and clean fatal-error formatting invoked by packages/iris-daemon/src/node/ha-gate.ts and operators. 2. Existing module: reuses @shepherdjerred/home-assistant client and toolkit credential/dispatch infrastructure instead of shipping a standalone HA binary; no existing toolkit command covers Home Assistant. 3. Deleted in exchange: replaces retired Hermes personal-assistant CLI scripts deleted in this PR from packages/dotfiles/private_dot_hermes/bin/* (-1,700+ lines) and legacy Temporal agent-chat tooling (-13,712 lines in packages/temporal), consolidating CLI access behind toolkit."
     },
     "packages/tracker": {
       "mode": "growing",

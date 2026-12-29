@@ -21,7 +21,11 @@ import { createIrisRouter } from "#src/server/router.ts";
 import { registerTranscribeRoutes } from "#src/server/transcribe-routes.ts";
 
 function isTransientSseEvent(evt: StreamEvent): boolean {
-  return evt.type === "tool_live_chunk" || evt.type === "steer_queued";
+  return (
+    evt.type === "tool_live_chunk" ||
+    evt.type === "steer_queued" ||
+    evt.type === "steer_cancelled"
+  );
 }
 
 function buildMainCspHeader(kvmEmbedUrl: string): string {
