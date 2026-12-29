@@ -82,8 +82,11 @@ export function createPreparedPrismaWebService(
           image,
           securityContext,
           resources: {
-            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+            cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
+            memory: {
+              request: Size.mebibytes(128),
+              limit: Size.mebibytes(512),
+            },
           },
           envVariables: {
             ...database.env,

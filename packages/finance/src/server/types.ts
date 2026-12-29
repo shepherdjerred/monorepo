@@ -272,4 +272,5 @@ export type TransactionListFilter = {
     | undefined;
   readonly category?: string | undefined;
   readonly search?: string | undefined;
+  readonly limit?: number | undefined;
 };

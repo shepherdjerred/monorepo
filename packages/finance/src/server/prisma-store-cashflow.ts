@@ -5,6 +5,7 @@ import {
   sumCents,
   type Cents,
 } from "@shepherdjerred/finance/engine/money.ts";
+import { z } from "zod";
 import { ACCOUNT_GROUP_META } from "./demo-accounts.ts";
 import {
   CASHFLOW_PALETTE,
@@ -15,7 +16,7 @@ import {
   mapAccount,
   MONTH_SHORT,
 } from "./prisma-store-mappers.ts";
-import { TX_INCLUDE, type FinancePrismaClient } from "./prisma-store-types.ts";
+import type { FinancePrismaClient } from "./prisma-store-types.ts";
 import type {
   Account,
   AccountGroupSummary,
@@ -173,7 +174,7 @@ export async function queryCashFlow(
       parentTransactionId: null,
       date: { gte: start, lte: end },
     },
-    include: TX_INCLUDE,
+    include: { category: true },
   });
 
   let incomeCents = 0n;
@@ -271,6 +272,44 @@ export async function queryCashFlow(
   };
 }
 
+const BigIntSchema = z
+  .union([z.bigint(), z.string(), z.number()])
+  .transform((v) => (typeof v === "bigint" ? v : BigInt(v)));
+const DateSchema = z
+  .union([z.date(), z.string()])
+  .transform((v) => (v instanceof Date ? v : new Date(v)));
+
+const RawBalanceSnapshotRowSchema = z.object({
+  id: z.string(),
+  accountId: z.string(),
+  asOfDate: DateSchema,
+  balanceCents: BigIntSchema,
+  availableCents: BigIntSchema.nullish().transform((v) => v ?? null),
+  source: z.string(),
+  createdAt: DateSchema,
+});
+
+async function queryMonthlyClosingSnapshots(
+  prisma: FinancePrismaClient,
+): Promise<readonly PrismaBalanceSnapshot[]> {
+  if (typeof prisma.$queryRaw === "function") {
+    const rawResult = await prisma.$queryRaw`
+      SELECT DISTINCT ON ("account_id", date_trunc('month', "as_of_date"))
+        "id",
+        "account_id" AS "accountId",
+        "as_of_date" AS "asOfDate",
+        "balance_cents" AS "balanceCents",
+        "available_cents" AS "availableCents",
+        "source",
+        "created_at" AS "createdAt"
+      FROM "balance_snapshots"
+      ORDER BY "account_id", date_trunc('month', "as_of_date"), "as_of_date" DESC, "created_at" DESC
+    `;
+    return z.array(RawBalanceSnapshotRowSchema).parse(rawResult);
+  }
+  return prisma.balanceSnapshot.findMany({ orderBy: { asOfDate: "asc" } });
+}
+
 export async function queryOverviewSnapshot(
   prisma: FinancePrismaClient,
   deps: {
@@ -286,17 +325,15 @@ export async function queryOverviewSnapshot(
     };
   },
 ): Promise<OverviewSnapshot> {
-  const [pendingTxs, snapshots] = await Promise.all([
-    prisma.transaction.findMany({
+  const [pendingReviewCount, snapshots] = await Promise.all([
+    prisma.transaction.count({
       where: {
         isHidden: false,
         parentTransactionId: null,
         needsReview: true,
       },
     }),
-    prisma.balanceSnapshot.findMany({
-      orderBy: { asOfDate: "asc" },
-    }),
+    queryMonthlyClosingSnapshots(prisma),
   ]);
 
   const months = buildHistoricalMonths(
@@ -329,7 +366,7 @@ export async function queryOverviewSnapshot(
     totalBudgetTarget: deps.totalBudget,
     dayOfMonth: deps.now.getUTCDate(),
     daysInMonth,
-    pendingReviewCount: pendingTxs.length,
+    pendingReviewCount,
     totalAccounts: deps.accountsResult.totalAccounts,
     syncedAccounts: deps.accountsResult.totalAccounts,
     rescuedAccounts: deps.accountsResult.rescuedCount,

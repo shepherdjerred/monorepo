@@ -46,6 +46,7 @@ export const appRouter = t.router({
               .optional(),
             category: z.string().optional(),
             search: z.string().optional(),
+            limit: z.number().int().min(1).max(500).optional(),
           })
           .optional(),
       )

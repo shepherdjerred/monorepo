@@ -18,6 +18,7 @@ import { centsToDollars, dollarsToCents } from "./prisma-store-mappers.ts";
 import type {
   FinancePrismaClient,
   FinancePrismaTx,
+  PrismaTransactionWhereInput,
   PrismaTransactionWithRelations,
 } from "./prisma-store-types.ts";
 
@@ -85,37 +86,127 @@ function hydrateTx(
   };
 }
 
+function matchesStringFilter(
+  value: string | null | undefined,
+  filter:
+    | string
+    | { readonly contains?: string; readonly mode?: "insensitive" },
+): boolean {
+  if (typeof filter === "string") return value === filter;
+  if (filter.contains === undefined) return true;
+  if (value === null || value === undefined) return false;
+  return filter.mode === "insensitive"
+    ? value.toLowerCase().includes(filter.contains.toLowerCase())
+    : value.includes(filter.contains);
+}
+
+function matchesTxFlags(
+  t: PrismaTransaction,
+  w: PrismaTransactionWhereInput,
+): boolean {
+  const checks = [
+    w.isHidden === undefined || t.isHidden === w.isHidden,
+    w.parentTransactionId === undefined ||
+      t.parentTransactionId === w.parentTransactionId,
+    w.needsReview === undefined || t.needsReview === w.needsReview,
+    w.isTransfer === undefined || t.isTransfer === w.isTransfer,
+    w.accountId === undefined || t.accountId === w.accountId,
+    w.categoryId === undefined || t.categoryId === w.categoryId,
+    w.isSplitParent === undefined || t.isSplitParent === w.isSplitParent,
+    w.reviewedAt !== null || t.reviewedAt === null,
+    w.reviewedAt?.not !== null || t.reviewedAt !== null,
+    w.date?.gte === undefined || t.date.getTime() >= w.date.gte.getTime(),
+    w.date?.lte === undefined || t.date.getTime() <= w.date.lte.getTime(),
+  ];
+  return checks.every(Boolean);
+}
+
+function matchesOptionalString(
+  value: string | null | undefined,
+  filter:
+    | string
+    | { readonly contains?: string; readonly mode?: "insensitive" }
+    | null
+    | undefined,
+): boolean {
+  if (filter === undefined || filter === null) return true;
+  return matchesStringFilter(value, filter);
+}
+
+function matchesTxExternalRefs(
+  t: PrismaTransaction,
+  w: PrismaTransactionWhereInput,
+): boolean {
+  if (w.externalRefs === undefined) return true;
+  const key = w.externalRefs.path[0];
+  const refs =
+    typeof t.externalRefs === "object" &&
+    t.externalRefs !== null &&
+    !Array.isArray(t.externalRefs)
+      ? t.externalRefs
+      : {};
+  return key !== undefined && refs[key] === w.externalRefs.equals;
+}
+
+function matchesTxTextAndRelations(
+  state: FakeFinanceState,
+  t: PrismaTransaction,
+  w: PrismaTransactionWhereInput,
+): boolean {
+  const catName =
+    t.categoryId === null ? null : state.categories.get(t.categoryId)?.name;
+  const acctName = state.accounts.get(t.accountId)?.name;
+  return (
+    matchesOptionalString(t.merchantName, w.merchantName) &&
+    matchesOptionalString(t.originalStatement, w.originalStatement) &&
+    matchesOptionalString(t.notes, w.notes) &&
+    matchesOptionalString(catName, w.category?.name) &&
+    matchesOptionalString(acctName, w.account?.name) &&
+    w.enrichments?.some === undefined &&
+    matchesTxExternalRefs(t, w)
+  );
+}
+
+function matchesTxWhere(
+  state: FakeFinanceState,
+  t: PrismaTransaction,
+  w: PrismaTransactionWhereInput | undefined,
+): boolean {
+  if (w === undefined) return true;
+  if (!matchesTxFlags(t, w)) return false;
+  if (!matchesTxTextAndRelations(state, t, w)) return false;
+  if (
+    w.AND !== undefined &&
+    !w.AND.every((sub) => matchesTxWhere(state, t, sub))
+  ) {
+    return false;
+  }
+  if (
+    w.OR !== undefined &&
+    !w.OR.some((sub) => matchesTxWhere(state, t, sub))
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function createTransactionDelegate(
   state: FakeFinanceState,
 ): FinancePrismaTx["transaction"] {
   return {
     findMany: (args) => {
-      let list = [...state.transactions.values()];
-      const w = args?.where;
-      if (w?.isHidden !== undefined) {
-        list = list.filter((t) => t.isHidden === w.isHidden);
-      }
-      if (w?.parentTransactionId !== undefined) {
-        list = list.filter(
-          (t) => t.parentTransactionId === w.parentTransactionId,
-        );
-      }
-      if (w?.needsReview !== undefined) {
-        list = list.filter((t) => t.needsReview === w.needsReview);
-      }
-      if (w?.isTransfer !== undefined) {
-        list = list.filter((t) => t.isTransfer === w.isTransfer);
-      }
-      if (w?.date?.gte !== undefined) {
-        const gte = w.date.gte;
-        list = list.filter((t) => t.date.getTime() >= gte.getTime());
-      }
-      if (w?.date?.lte !== undefined) {
-        const lte = w.date.lte;
-        list = list.filter((t) => t.date.getTime() <= lte.getTime());
-      }
-      list.sort((a, b) => b.date.getTime() - a.date.getTime());
-      return Promise.resolve(list.map((t) => hydrateTx(state, t)));
+      const list = [...state.transactions.values()]
+        .filter((t) => matchesTxWhere(state, t, args?.where))
+        .toSorted((a, b) => b.date.getTime() - a.date.getTime());
+      const bounded =
+        args?.take === undefined ? list : list.slice(0, args.take);
+      return Promise.resolve(bounded.map((t) => hydrateTx(state, t)));
+    },
+    count: (args) => {
+      const count = [...state.transactions.values()].filter((t) =>
+        matchesTxWhere(state, t, args?.where),
+      ).length;
+      return Promise.resolve(count);
     },
     findUnique: ({ where }) => {
       if ("id" in where) {
@@ -991,5 +1082,137 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
     expect(await store.getMailboxCursor()).toBe(0);
     expect(await store.setMailboxCursor(42)).toBe(42);
     expect(await store.getMailboxCursor()).toBe(42);
+  });
+});
+
+describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
+  it("bounds transactions.list with take and pushes down filters", async () => {
+    const fake = createFakeFinancePrisma();
+    const now = new Date("2026-12-26T12:00:00.000Z");
+    const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
+
+    const acct = await fake.prisma.account.create({
+      data: {
+        name: "Checking",
+        type: "checking",
+        isAsset: true,
+        balanceCents: 500_000n,
+      },
+    });
+    const group = await fake.prisma.categoryGroup.upsert({
+      where: { name: "Spending" },
+      update: {},
+      create: { name: "Spending", type: "expense" },
+    });
+    const groceries = await fake.prisma.category.upsert({
+      where: { name: "Groceries" },
+      update: {},
+      create: { name: "Groceries", groupId: group.id, type: "expense" },
+    });
+
+    for (let i = 0; i < 12; i += 1) {
+      await fake.prisma.transaction.create({
+        data: {
+          accountId: acct.id,
+          categoryId: i % 2 === 0 ? groceries.id : null,
+          date: new Date(
+            `2026-12-${String(i + 1).padStart(2, "0")}T00:00:00.000Z`,
+          ),
+          amountCents: -1000n,
+          merchantName: i === 0 ? "Target Special" : `Store ${String(i)}`,
+          needsReview: i < 5,
+          dedupHash: `bound-${String(i)}`,
+          externalRefs: i < 2 ? { confidence: 0.99 } : { confidence: 0.8 },
+        },
+      });
+    }
+
+    const bounded = await store.listTransactions({ limit: 3 });
+    expect(bounded.transactions).toHaveLength(3);
+    expect(bounded.pendingReviewCount).toBe(5);
+    expect(bounded.highConfidencePendingCount).toBe(2);
+    expect(bounded.categories).toEqual(["Groceries"]);
+
+    const uncategorized = await store.listTransactions({
+      category: "Uncategorized",
+    });
+    expect(uncategorized.transactions).toHaveLength(6);
+
+    const searched = await store.listTransactions({ search: "target" });
+    expect(searched.transactions).toHaveLength(1);
+    expect(searched.transactions[0]?.merchant).toBe("Target Special");
+  });
+
+  it("uses transaction.count and $queryRaw DISTINCT ON path in overview when available", async () => {
+    const fake = createFakeFinancePrisma();
+    const now = new Date("2026-12-30T12:00:00.000Z");
+
+    const acct = await fake.prisma.account.create({
+      data: {
+        name: "Checking",
+        type: "checking",
+        isAsset: true,
+        balanceCents: 250_000n,
+      },
+    });
+    await fake.prisma.transaction.create({
+      data: {
+        accountId: acct.id,
+        date: new Date("2026-12-10T00:00:00.000Z"),
+        amountCents: -2500n,
+        merchantName: "Coffee Shop",
+        needsReview: true,
+        dedupHash: "overview-pending-1",
+      },
+    });
+
+    let rawSqlCalled = false;
+    let findManySnapshotsCalled = false;
+    const prismaWithRaw: FinancePrismaClient = {
+      ...fake.prisma,
+      balanceSnapshot: {
+        ...fake.prisma.balanceSnapshot,
+        findMany: () => {
+          findManySnapshotsCalled = true;
+          return Promise.resolve([]);
+        },
+      },
+      $queryRaw: (query: TemplateStringsArray) => {
+        rawSqlCalled = true;
+        const sql = query.join("");
+        expect(sql).toContain('FROM "balance_snapshots"');
+        expect(sql).toContain("DISTINCT ON");
+        return Promise.resolve([
+          {
+            id: "snap-1",
+            accountId: acct.id,
+            asOfDate: "2026-11-30",
+            balanceCents: "200000",
+            availableCents: null,
+            source: "monarch",
+            createdAt: "2026-11-30T00:00:00.000Z",
+          },
+          {
+            id: "snap-2",
+            accountId: acct.id,
+            asOfDate: new Date("2026-12-30T00:00:00.000Z"),
+            balanceCents: 250_000n,
+            availableCents: null,
+            source: "monarch",
+            createdAt: new Date("2026-12-30T00:00:00.000Z"),
+          },
+        ]);
+      },
+    };
+
+    const store = new PrismaFinanceStore(prismaWithRaw, { clock: () => now });
+    const overview = await store.getOverview();
+    expect(rawSqlCalled).toBe(true);
+    expect(findManySnapshotsCalled).toBe(false);
+    expect(overview.pendingReviewCount).toBe(1);
+    expect(overview.months.map((m) => [m.id, m.nw])).toEqual([
+      ["2026-11", 2000],
+      ["2026-12", 2500],
+    ]);
   });
 });

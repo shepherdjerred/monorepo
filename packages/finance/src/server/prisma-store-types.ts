@@ -71,6 +71,35 @@ type PrismaAccountMutableFields = {
   readonly externalRefs?: Prisma.InputJsonValue;
 };
 
+type PrismaStringFilter = {
+  readonly contains?: string;
+  readonly mode?: "insensitive";
+};
+
+export type PrismaTransactionWhereInput = {
+  readonly isHidden?: boolean;
+  readonly parentTransactionId?: string | null;
+  readonly needsReview?: boolean;
+  readonly isTransfer?: boolean;
+  readonly accountId?: string;
+  readonly categoryId?: string | null;
+  readonly isSplitParent?: boolean;
+  readonly reviewedAt?: { readonly not?: null } | null;
+  readonly merchantName?: string | PrismaStringFilter;
+  readonly originalStatement?: string | PrismaStringFilter | null;
+  readonly notes?: string | PrismaStringFilter | null;
+  readonly category?: { readonly name?: string | PrismaStringFilter };
+  readonly account?: { readonly name?: PrismaStringFilter };
+  readonly enrichments?: { readonly some?: Record<string, never> };
+  readonly externalRefs?: {
+    readonly path: string[];
+    readonly equals: boolean;
+  };
+  readonly date?: { readonly gte?: Date; readonly lte?: Date };
+  readonly AND?: PrismaTransactionWhereInput[];
+  readonly OR?: PrismaTransactionWhereInput[];
+};
+
 export type FinancePrismaTx = {
   readonly account: {
     readonly findMany: (args?: {
@@ -162,28 +191,19 @@ export type FinancePrismaTx = {
   };
   readonly transaction: {
     readonly findMany: (args?: {
-      readonly where?: {
-        readonly isHidden?: boolean;
-        readonly parentTransactionId?: string | null;
-        readonly needsReview?: boolean;
-        readonly isTransfer?: boolean;
-        readonly date?: { readonly gte?: Date; readonly lte?: Date };
-      };
-      readonly include?: {
-        readonly account?: boolean;
-        readonly category?: boolean;
-        readonly splitChildren?:
-          | boolean
-          | { readonly include?: { readonly category?: boolean } };
-        readonly enrichments?: boolean;
-      };
+      readonly where?: PrismaTransactionWhereInput;
+      readonly include?: PrismaTransactionInclude;
       readonly orderBy?:
         | { readonly date: "asc" | "desc" }
         | {
             readonly date?: "asc" | "desc";
             readonly createdAt?: "asc" | "desc";
           }[];
+      readonly take?: number;
     }) => Promise<PrismaTransactionWithRelations[]>;
+    readonly count: (args?: {
+      readonly where?: PrismaTransactionWhereInput;
+    }) => Promise<number>;
     readonly findUnique: (args: {
       readonly where: { readonly id: string } | { readonly dedupHash: string };
       readonly include?: {
@@ -327,6 +347,10 @@ export type FinancePrismaClient = FinancePrismaTx & {
   readonly $transaction: <T>(
     fn: (tx: FinancePrismaTx) => Promise<T>,
   ) => Promise<T>;
+  readonly $queryRaw?: (
+    query: TemplateStringsArray,
+    ...values: readonly unknown[]
+  ) => Promise<unknown>;
   readonly $disconnect: () => Promise<void>;
 };
 
