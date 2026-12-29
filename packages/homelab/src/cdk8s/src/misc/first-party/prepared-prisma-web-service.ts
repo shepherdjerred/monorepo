@@ -14,16 +14,20 @@ import {
 import { bunServerEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   nsPeer,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import type { TailnetService } from "homelab/src/platform-model.ts";
 
 export type PreparedPrismaWebServiceConfig = {
   readonly app: "finance" | "mailbox";
   readonly endpoint: { readonly port: number };
   readonly bugsinkDsn: string;
+  readonly tailscaleHost?: TailnetService;
   readonly extraEnv: Readonly<Record<string, EnvValue>>;
   readonly extraEgress: readonly NetworkPolicyEgressRule[];
   readonly extraIngressPeers?: readonly NetworkPolicyPeer[];
@@ -41,6 +45,7 @@ export function createPreparedPrismaWebService(
     app,
     endpoint,
     bugsinkDsn,
+    tailscaleHost,
     extraEnv,
     extraEgress,
     extraIngressPeers = [],
@@ -97,8 +102,8 @@ export function createPreparedPrismaWebService(
         {
           id: `${app}-ingress`,
           // Prepared service: activation declares the host in
-          // platform-model.json and replaces this with tailnetService(app).
-          host: {
+          // platform-model.json and passes tailnetService(app).
+          host: tailscaleHost ?? {
             host: app,
             namespace: app,
             exposure: "ingress",
@@ -111,12 +116,10 @@ export function createPreparedPrismaWebService(
         name: `${app}-app-netpol`,
         selects: "app",
         ingress: [
+          prometheusIngressRule([endpoint.port]),
+          blackboxProbeIngressRule(endpoint.port),
           {
-            from: [
-              nsPeer("tailscale"),
-              nsPeer("prometheus"),
-              ...extraIngressPeers,
-            ],
+            from: [nsPeer("tailscale"), ...extraIngressPeers],
             ports: [tcp(endpoint.port)],
           },
         ],

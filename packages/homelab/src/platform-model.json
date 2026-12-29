@@ -352,6 +352,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "finance",
+      "namespace": "finance",
+      "exposure": "ingress"
+    },
+    {
       "host": "flags",
       "namespace": "flags",
       "exposure": "ingress"
