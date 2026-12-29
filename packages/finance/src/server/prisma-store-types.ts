@@ -253,6 +253,8 @@ export type FinancePrismaTx = {
         readonly reviewedBy?: string | null;
         readonly isSplitParent?: boolean;
         readonly merchantName?: string;
+        readonly amountCents?: bigint;
+        readonly date?: Date;
         readonly categoryId?: string | null;
         readonly notes?: string | null;
         readonly externalRefs?: Prisma.InputJsonValue;

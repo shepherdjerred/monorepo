@@ -292,6 +292,61 @@ async function resolveWalletFeedAccount(
   });
 }
 
+async function resolveWalletFeedCategory(
+  tx: FinancePrismaTx,
+  categoryName: string,
+): Promise<string> {
+  const group = await tx.categoryGroup.upsert({
+    where: { name: "Expenses" },
+    update: {},
+    create: { name: "Expenses", type: "expense" },
+  });
+  const cat = await tx.category.upsert({
+    where: { name: categoryName },
+    update: {},
+    create: { name: categoryName, groupId: group.id, type: "expense" },
+  });
+  return cat.id;
+}
+
+export async function updateWalletFeedTx(
+  tx: FinancePrismaTx,
+  existingId: string,
+  event: WalletFeedEvent,
+  now: Date,
+): Promise<string> {
+  const categoryId =
+    event.category === undefined
+      ? undefined
+      : await resolveWalletFeedCategory(tx, event.category);
+  const parsedDate = new Date(event.occurredAt);
+  const txDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
+  const amountCents = dollarsToCents(event.amount);
+
+  await tx.transaction.update({
+    where: { id: existingId },
+    data: {
+      merchantName: event.merchant,
+      amountCents,
+      date: txDate,
+      ...(categoryId === undefined ? {} : { categoryId }),
+    },
+  });
+  await tx.auditEvent.create({
+    data: {
+      actor: "walletfeed",
+      action: "transaction.update_walletfeed",
+      entityType: "transaction",
+      entityId: existingId,
+      after: {
+        merchant: event.merchant,
+        amountCents: amountCents.toString(),
+      },
+    },
+  });
+  return existingId;
+}
+
 export async function ingestWalletFeedTx(
   tx: FinancePrismaTx,
   event: WalletFeedEvent,
@@ -299,21 +354,10 @@ export async function ingestWalletFeedTx(
   now: Date,
 ): Promise<string> {
   const targetAccount = await resolveWalletFeedAccount(tx, event.accountId);
-
-  let categoryId: string | null = null;
-  if (event.category !== undefined) {
-    const group = await tx.categoryGroup.upsert({
-      where: { name: "Expenses" },
-      update: {},
-      create: { name: "Expenses", type: "expense" },
-    });
-    const cat = await tx.category.upsert({
-      where: { name: event.category },
-      update: {},
-      create: { name: event.category, groupId: group.id, type: "expense" },
-    });
-    categoryId = cat.id;
-  }
+  const categoryId =
+    event.category === undefined
+      ? null
+      : await resolveWalletFeedCategory(tx, event.category);
 
   const parsedDate = new Date(event.occurredAt);
   const txDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;

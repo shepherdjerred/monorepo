@@ -152,7 +152,28 @@ export function demoIngestWalletFeed(
   event: WalletFeedEvent,
 ) {
   const txId = `WF-${event.id}`;
-  if (state.transactions.some((t) => t.id === txId)) {
+  const existing = state.transactions.find((t) => t.id === txId);
+  if (existing !== undefined) {
+    if (event.isUpdate === true) {
+      state.transactions = state.transactions.map((t) => {
+        if (t.id !== txId) return t;
+        return {
+          ...t,
+          fullDate: event.occurredAt,
+          merchant: event.merchant,
+          amount: event.amount,
+          category: event.category ?? t.category,
+          audit: [
+            ...t.audit.map((a) => ({ ...a, latest: false })),
+            {
+              ts: "Just now",
+              text: `WalletFeed HMAC updated ${event.merchant} ($${Math.abs(event.amount).toFixed(2)})`,
+              latest: true,
+            },
+          ],
+        };
+      });
+    }
     return { accepted: true, transactionId: txId };
   }
   const tx: Transaction = {

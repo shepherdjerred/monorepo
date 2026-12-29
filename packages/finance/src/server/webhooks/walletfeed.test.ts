@@ -148,6 +148,35 @@ describe("parseWalletFeedPayload", () => {
         accountId: "Apple Cash",
         category: "Restaurants",
         occurredAt: "2026-12-29",
+        isUpdate: false,
+      },
+    });
+  });
+
+  test("normalizes WalletFeed v2 transaction.updated envelope with isUpdate=true", () => {
+    const parsed = parseWalletFeedPayload({
+      id: "evt_v2_101",
+      type: "transaction.updated",
+      timestamp: "2026-12-29T19:00:00Z",
+      data: {
+        id: "tx_apple_42",
+        account_name: "Apple Cash",
+        amount: -16.5,
+        merchant: "Sweetgreen Posted",
+        category: "Dining",
+        posted_date: "2026-12-30",
+      },
+    });
+    expect(parsed).toEqual({
+      kind: "transaction",
+      event: {
+        id: "tx_apple_42",
+        merchant: "Sweetgreen Posted",
+        amount: -16.5,
+        accountId: "Apple Cash",
+        category: "Dining",
+        occurredAt: "2026-12-30",
+        isUpdate: true,
       },
     });
   });
@@ -211,6 +240,94 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
     const body = IngestedResponseSchema.parse(await response.json());
     expect(body.accepted).toBe(true);
     expect(body.transactionId).toBe("WF-tx_wf_201");
+  });
+
+  test("updates existing transaction on transaction.updated while keeping duplicate transaction.created idempotent", async () => {
+    const { handle, store } = createHandler({ walletFeedSecret: WHSEC_SECRET });
+    const ts = String(Math.floor(Date.now() / 1000));
+
+    const sendEvent = async (
+      webhookId: string,
+      payload: Record<string, unknown>,
+    ) => {
+      const rawBody = JSON.stringify(payload);
+      const sig = signStandardWebhook({
+        secret: WHSEC_SECRET,
+        webhookId,
+        webhookTimestamp: ts,
+        rawBody,
+      });
+      return handle(
+        new Request("http://localhost/api/ingest/walletfeed", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "webhook-id": webhookId,
+            "webhook-timestamp": ts,
+            "webhook-signature": sig,
+          },
+          body: rawBody,
+        }),
+      );
+    };
+
+    const createdRes = await sendEvent("msg_upd_1", {
+      id: "evt_upd_1",
+      type: "transaction.created",
+      data: {
+        id: "tx_upd_1",
+        account_name: "Apple Card",
+        amount: -10,
+        merchant: "Pending Cafe",
+        category: "Dining & Coffee",
+        date: "2026-12-28",
+      },
+    });
+    expect(createdRes.status).toBe(202);
+
+    // Duplicate transaction.created should remain idempotent and not overwrite
+    const dupRes = await sendEvent("msg_upd_2", {
+      id: "evt_upd_2",
+      type: "transaction.created",
+      data: {
+        id: "tx_upd_1",
+        account_name: "Apple Card",
+        amount: -99,
+        merchant: "Should Not Overwrite",
+        category: "Other",
+        date: "2026-12-29",
+      },
+    });
+    expect(dupRes.status).toBe(202);
+
+    const dupList = await store.listTransactions({});
+    const afterDup = dupList.transactions.find((t) => t.id === "WF-tx_upd_1");
+    expect(afterDup?.merchant).toBe("Pending Cafe");
+    expect(afterDup?.amount).toBe(-10);
+
+    // transaction.updated should update merchant, amount, date, and category
+    const updatedRes = await sendEvent("msg_upd_3", {
+      id: "evt_upd_3",
+      type: "transaction.updated",
+      data: {
+        id: "tx_upd_1",
+        account_name: "Apple Card",
+        amount: -12.5,
+        merchant: "Posted Cafe + Tip",
+        category: "Restaurants",
+        posted_date: "2026-12-29",
+      },
+    });
+    expect(updatedRes.status).toBe(202);
+
+    const updatedList = await store.listTransactions({});
+    const afterUpdate = updatedList.transactions.find(
+      (t) => t.id === "WF-tx_upd_1",
+    );
+    expect(afterUpdate?.merchant).toBe("Posted Cafe + Tip");
+    expect(afterUpdate?.amount).toBe(-12.5);
+    expect(afterUpdate?.category).toBe("Restaurants");
+    expect(afterUpdate?.fullDate).toBe("2026-12-29");
   });
 
   test("returns 200 accepted/ignored for signed WalletFeed v2 test and ping events", async () => {

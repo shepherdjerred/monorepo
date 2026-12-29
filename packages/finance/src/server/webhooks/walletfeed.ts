@@ -197,6 +197,7 @@ function normalizeWalletFeedEnvelopeEvent(
     occurredAt:
       firstNonEmpty([data.posted_date, data.date, envelope.timestamp]) ??
       now.toISOString(),
+    isUpdate: envelope.type === "transaction.updated",
   };
 }
 

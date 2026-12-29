@@ -18,6 +18,7 @@ import {
   ingestWalletFeedTx,
   saveTransactionSplitsOp,
   undoLastActionOp,
+  updateWalletFeedTx,
 } from "./prisma-store-mutations.ts";
 import {
   queryAccountsList,
@@ -329,6 +330,12 @@ export class PrismaFinanceStore implements FinanceStore {
       where: { dedupHash },
     });
     if (existing !== null) {
+      if (event.isUpdate === true) {
+        const transactionId = await this.prisma.$transaction(async (tx) =>
+          updateWalletFeedTx(tx, existing.id, event, this.clock()),
+        );
+        return { accepted: true, transactionId };
+      }
       return { accepted: true, transactionId: existing.id };
     }
 

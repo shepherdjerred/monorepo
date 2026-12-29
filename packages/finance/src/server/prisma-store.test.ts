@@ -279,6 +279,8 @@ function createTransactionDelegate(
           data.reviewedBy === undefined ? existing.reviewedBy : data.reviewedBy,
         isSplitParent: data.isSplitParent ?? existing.isSplitParent,
         merchantName: data.merchantName ?? existing.merchantName,
+        amountCents: data.amountCents ?? existing.amountCents,
+        date: data.date ?? existing.date,
         categoryId:
           data.categoryId === undefined ? existing.categoryId : data.categoryId,
         notes: data.notes === undefined ? existing.notes : data.notes,
@@ -832,13 +834,36 @@ describe("PrismaFinanceStore", () => {
     });
     const wf2 = await store.ingestWalletFeed({
       id: "evt-99",
-      merchant: "Blue Bottle Coffee",
-      amount: -6.75,
-      category: "Dining & Coffee",
+      merchant: "Should Not Overwrite",
+      amount: -99.99,
+      category: "Other",
       occurredAt: "2026-12-26T10:15:00.000Z",
     });
     expect(wf1.accepted).toBe(true);
     expect(wf2.transactionId).toBe(wf1.transactionId);
+    const dupList = await store.listTransactions({});
+    const afterDup = dupList.transactions.find(
+      (t) => t.id === wf1.transactionId,
+    );
+    expect(afterDup?.merchant).toBe("Blue Bottle Coffee");
+    expect(afterDup?.amount).toBe(-6.75);
+
+    const wf3 = await store.ingestWalletFeed({
+      id: "evt-99",
+      merchant: "Blue Bottle Coffee + Tip",
+      amount: -8.25,
+      category: "Restaurants",
+      occurredAt: "2026-12-27T10:15:00.000Z",
+      isUpdate: true,
+    });
+    expect(wf3.transactionId).toBe(wf1.transactionId);
+    const updatedList = await store.listTransactions({});
+    const afterUpdate = updatedList.transactions.find(
+      (t) => t.id === wf1.transactionId,
+    );
+    expect(afterUpdate?.merchant).toBe("Blue Bottle Coffee + Tip");
+    expect(afterUpdate?.amount).toBe(-8.25);
+    expect(afterUpdate?.category).toBe("Restaurants");
 
     const bulk = await store.approveHighConfidence(0.95);
     expect(bulk.approvedIds).toContain(wf1.transactionId);
