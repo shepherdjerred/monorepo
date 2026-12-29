@@ -905,6 +905,33 @@ describe("main", () => {
   });
 
   test.each([
+    ['const path = "packages/version-catalog/src/catalog.json"', true],
+    ['path.resolve(import.meta.dir, "../b/data.json")', true],
+    ['new URL("../b/data.json", import.meta.url)', true],
+    ['new URL("./data.json", import.meta.url)', false],
+    ['// "packages/version-catalog/src/catalog.json"', false],
+    ['import "@demo/another"', false],
+  ])(
+    "selects the reader check for direct test paths in %s",
+    async (text, selected) => {
+      await put("packages/a/report.test.ts", text);
+      const { seen } = await gates(() => []);
+      expect(seen[0]?.tasks.includes(READER_CHECK)).toBe(selected);
+    },
+  );
+
+  test("an unchanged test read and a new owner-local path do not rerun the inventory", async () => {
+    const file = "packages/a/report.test.ts";
+    const initial = 'new URL("../b/data.json", import.meta.url)';
+    await put(file, initial);
+    await commit("already read by main");
+    await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+    await put(file, initial + '\nnew URL("./data.json", import.meta.url)');
+    const { seen } = await gates(() => []);
+    expect(seen[0]?.tasks).not.toContain(READER_CHECK);
+  });
+
+  test.each([
     "turbo.json",
     "turbo.jsonc",
     "packages/a/turbo.json",

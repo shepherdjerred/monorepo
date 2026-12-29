@@ -103,6 +103,17 @@ undeclared reads or stale exceptions, the worker checks the same inputs on
 main and on groups of PRs to identify the change. A missing tool or broken
 inventory stops the check without attributing the failure to a PR.
 
+When a test adds a path to data in another workspace, submit and
+`train-gates` run `bun run check-undeclared-readers --check-test-inputs`.
+It uses the same Turbo inventory to check that the CI test or one of its
+dependencies hashes the file. A failure names the task, test and input.
+Check the task’s `inputs` in the owning package’s `turbo.json` and run
+`bun run check-unhashed-reads` to confirm the fix. This early check compares
+committed test files on the exact branch or train with their base. It
+covers direct paths in up to 96 changed tests and 3 MiB of source across
+both revisions. Verify still audits the completed run, including indirect
+imports and larger changes.
+
 Changes to a root or workspace package, CI test manifest or Turbo JSON
 configuration run the Verify toolchain test at submit time. This catches a
 new command using a scoped tool before CI can reuse a result with a missing

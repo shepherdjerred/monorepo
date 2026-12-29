@@ -445,6 +445,29 @@ describe("judgeTrain", () => {
     expect(runs.find((run) => run.branch === "main")?.gates).toEqual([file]);
     expect(verdict?.culprits).toEqual([]);
   });
+});
+
+describe("reader selection on a train", () => {
+  test("finds a new test read in the pinned train while HEAD has different content", async () => {
+    await fixture.put(
+      "package.json",
+      '{"workspaces":["packages/a","packages/b"]}',
+    );
+    fixture.commit("register workspaces");
+    const file = "packages/a/src/consumer.test.ts";
+    const sha = await train(
+      [1, 2],
+      new Map([[2, file]]),
+      'new URL("../../b/x.json",import.meta.url)',
+    );
+    fixture.git("switch", "--quiet", "main");
+    await fixture.put(file, "export {}");
+    fixture.commit("unrelated checkout");
+    const { runs } = await judge(sha, () => false);
+    expect(runs[0]?.gates.filter((gate) => gate === READER_CHECK)).toEqual([
+      READER_CHECK,
+    ]);
+  });
 
   test("ignores nested fixtures when selecting reader inputs", async () => {
     await fixture.put("package.json", '{"workspaces":["packages/a"]}');
@@ -456,7 +479,9 @@ describe("judgeTrain", () => {
     const { runs } = await judge(sha, () => false);
     expect(runs[0]?.gates).not.toContain(READER_CHECK);
   });
+});
 
+describe("train attribution", () => {
   test("names the pull request that breaks a gate and how to fix it", async () => {
     const sha = await train([1, 2, 3, 4]);
     const { code, runs, verdict } = await judge(

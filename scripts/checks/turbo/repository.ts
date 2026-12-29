@@ -187,15 +187,36 @@ async function scanFiles(
   return { scans, texts };
 }
 
+/** The preflight needs only edited test edges and task entry configuration.
+ * Keep partial scans out of the shared cache so they cannot evict other files. */
+async function scanTestFiles(
+  files: readonly string[],
+  tests: ReadonlySet<string>,
+) {
+  const texts = await readTexts(
+    files.filter((file) => tests.has(file) || CONFIGURATION.test(file)),
+  );
+  const scans = new Map<string, SourceScan>();
+  for (const file of tests) {
+    const text = texts.get(file);
+    if (text !== undefined) scans.set(file, scanSource(file, text));
+  }
+  return { scans, texts };
+}
+
 /** The repository without its task inventory: enough for the source graph. */
 export async function loadSources(
   environment: Readonly<Record<string, string | undefined>> = Bun.env,
+  directTests?: ReadonlySet<string>,
 ): Promise<RepositoryModel> {
   const { files, blobs } = repositoryFiles();
   const workspaces = Workspaces.parse(
     JSON.parse(output([TURBO, "ls", "--output=json"])),
   ).packages.items.map((item) => ({ name: item.name, directory: item.path }));
-  const { scans, texts } = await scanFiles(files, blobs, environment);
+  const { scans, texts } =
+    directTests === undefined
+      ? await scanFiles(files, blobs, environment)
+      : await scanTestFiles(files, directTests);
   const directories = new Map(
     workspaces.map((workspace) => [workspace.name, workspace.directory]),
   );
@@ -350,6 +371,14 @@ export async function withTasks(
           parseRun(await readRunSummary(run.summaryFile)),
           run.base,
         );
+  return withInventory(sources, dry);
+}
+
+/** Reuse a complete inventory when more than one reader check runs. */
+export function withInventory(
+  sources: RepositoryModel,
+  dry: TurboRun,
+): RepositoryModel {
   // A dependency the inventory lacks would hide its hashed files.
   const absent = unlisted(dry);
   if (absent.length > 0)

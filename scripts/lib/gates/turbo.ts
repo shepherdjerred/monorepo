@@ -9,6 +9,7 @@ import {
   selectSchemas,
   trackedPrismaSchemas,
 } from "../../checks/prisma/check-prisma-schemas.ts";
+import { newTestReads } from "../../checks/turbo/direct-test-reads.ts";
 import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
@@ -122,6 +123,7 @@ export const READER_CHECK = "scripts/checks/turbo/check-undeclared-readers.ts";
 export async function needsReaderCheck(
   files: readonly string[],
   directories: () => readonly string[] | Promise<readonly string[]>,
+  checkout: { tree: string; base: string; head: string },
 ): Promise<boolean> {
   const changed = new Set<string>();
   for (const file of files) {
@@ -133,10 +135,13 @@ export async function needsReaderCheck(
     if (/^(?:turbo\.jsonc?|package\.json)$/u.test(path.posix.basename(file)))
       changed.add(path.posix.dirname(file));
   }
-  if (changed.size === 0) return false;
   if (changed.has(".")) return true;
-  const roots = await directories();
-  return roots.some((directory) => changed.has(directory));
+  if (changed.size > 0) {
+    const roots = await directories();
+    if (roots.some((directory) => changed.has(directory))) return true;
+  }
+  const tests = await newTestReads(files, directories, checkout);
+  return tests.size > 0;
 }
 
 export async function readerCheckFailed(
@@ -147,7 +152,7 @@ export async function readerCheckFailed(
   if (!script.isFile())
     throw new Error(`Expected a regular file for ${READER_CHECK}`);
   const { exitCode, stderr } = await runAllowExit(
-    [process.execPath, "--no-install", READER_CHECK],
+    [process.execPath, "--no-install", READER_CHECK, "--check-test-inputs"],
     {
       cwd: tree,
       env: { CI_CHANGED_BASE: base },

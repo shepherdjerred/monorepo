@@ -24,8 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { run } from "../lib/run.ts";
-import { resolveChangeScope } from "./change-scope.ts";
-import { runRatchet } from "./ratchet-run.ts";
+import { resolveChangeScope, runRatchet } from "./ratchet-run.ts";
 import {
   compareKeys,
   type RatchetSpec,

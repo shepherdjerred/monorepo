@@ -33,8 +33,8 @@ import {
   type ProbeConfig,
   type ProbeOptions,
 } from "./cap-ratchet.ts";
-import { resolveChangeScope, type Environment } from "./change-scope.ts";
-import { runRatchet } from "./ratchet-run.ts";
+import type { Environment } from "./change-scope.ts";
+import { resolveChangeScope, runRatchet } from "./ratchet-run.ts";
 import type { RatchetSpec, RatchetValues } from "./value-ratchet.ts";
 
 export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";

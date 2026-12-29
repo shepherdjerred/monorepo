@@ -5,12 +5,19 @@
  */
 
 import {
+  changedFiles,
+  type Environment,
+  resolveChangeBase,
+  textAt,
+} from "./change-scope.ts";
+import {
   compareTargets,
   compareToBaseline,
   describeIncrease,
   findIncreases,
   judgedGroups,
   mergeJudged,
+  parseBaseline,
   parseRatchetFlags,
   readBaseline,
   refusedIncreases,
@@ -161,4 +168,43 @@ export async function runRatchet(run: RatchetRun): Promise<number> {
       : `\n${String(worse.length)} offender group(s) got worse. Bring them back under the baseline, or for a deliberate, reviewed increase run \`bun run ${run.spec.name} --update --allow-increase\`.`,
   );
   return 1;
+}
+
+/** The baseline committed at `base`, or undefined when `base` predates it. */
+async function baselineAt(
+  repoRoot: string,
+  base: string,
+  baselineFile: string,
+): Promise<Baseline | undefined> {
+  const text = await textAt(repoRoot, base, baselineFile);
+  return text === undefined ? undefined : parseBaseline(JSON.parse(text));
+}
+
+type ChangeScopeOptions = {
+  /** Ratchet name, for error messages. */
+  name: string;
+  repoRoot: string;
+  env: Environment;
+  /** Baseline path relative to `repoRoot`. */
+  baselineFile: string;
+};
+
+/** What the working tree changes relative to its merge base. */
+export async function resolveChangeScope(
+  options: ChangeScopeOptions,
+): Promise<ChangeScope> {
+  const base = await resolveChangeBase(
+    options.name,
+    options.repoRoot,
+    options.env,
+  );
+  return {
+    base,
+    groups: await changedFiles(options.repoRoot, base),
+    baseBaseline: await baselineAt(
+      options.repoRoot,
+      base,
+      options.baselineFile,
+    ),
+  };
 }

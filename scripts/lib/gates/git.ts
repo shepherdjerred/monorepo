@@ -182,3 +182,69 @@ export async function removedImportTargets(
   }
   return targets;
 }
+
+export type Entry = { path: string; id: string; bytes: number };
+
+// Read committed blobs in one batch. Never follow links, run filters, or
+// inspect edited worktree files after a submit has pinned the merged tree.
+export async function listEntries(tree: string, ref: string, paths: string[]) {
+  const listing = await gitText(tree, [
+    "--literal-pathspecs",
+    "ls-tree",
+    "-r",
+    "-l",
+    "-z",
+    ref,
+    "--",
+    ...paths,
+  ]);
+  const files: Entry[] = [];
+  for (const line of listing.split("\0")) {
+    const match = /^100(?:644|755) blob ([0-9a-f]+) +(\d+)\t([\w./-]+)$/u.exec(
+      line,
+    );
+    if (!match) continue;
+    const [, id, bytes, name] = match;
+    if (id !== undefined && name !== undefined) {
+      files.push({ path: name, id, bytes: Number(bytes) });
+    }
+  }
+  return files;
+}
+
+export async function readBlobs(tree: string, entries: Entry[]) {
+  const child = Bun.spawn(["git", "cat-file", "--batch"], {
+    cwd: tree,
+    stdin: new Blob([entries.map((e) => e.id + "\n").join("")]),
+    stdout: "pipe",
+    stderr: "ignore",
+    windowsHide: true,
+  });
+  const [output, status] = await Promise.all([
+    new Response(child.stdout).arrayBuffer(),
+    child.exited,
+  ]);
+  if (status !== 0) throw new Error("git cat-file failed");
+  const data = Buffer.from(output);
+  const sources = new Map<Entry, string>();
+  let start = 0;
+  for (const entry of entries) {
+    const header = data.indexOf(10, start);
+    const end = header + 1 + entry.bytes;
+    if (
+      header === -1 ||
+      data.toString("utf8", start, header) !==
+        entry.id + " blob " + String(entry.bytes) ||
+      data[end] !== 10
+    ) {
+      throw new Error("Unexpected Git blob response");
+    }
+    sources.set(entry, data.toString("utf8", header + 1, end));
+    start = end + 1;
+  }
+  return (file: Entry) => {
+    const text = sources.get(file);
+    if (text === undefined) throw new Error("Missing requested Git blob");
+    return text;
+  };
+}

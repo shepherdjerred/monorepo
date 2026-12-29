@@ -6,7 +6,11 @@ import {
   type RepositoryModel,
   type TaskSummary,
 } from "./source-graph.ts";
-import { type Exemptions, findUnhashedReads } from "./unhashed-reads.ts";
+import {
+  directTestErrors,
+  type Exemptions,
+  findUnhashedReads,
+} from "./unhashed-reads.ts";
 
 const DATA = "packages/hub/src/data.json";
 const MENTIONED: readonly MentionedFile[] = [
@@ -309,6 +313,66 @@ describe("unhashed reads", () => {
     expect(
       findings(consumer("bystander", "export const x = 1;\n"), exemptions)
         .stale,
+    ).toEqual([]);
+  });
+});
+
+describe("preflight for newly introduced test data", () => {
+  const testFile = "packages/app/src/read.test.ts";
+  const pathRead = 'new URL("../../hub/src/data.json",import.meta.url)';
+  const added = new Map([[testFile, new Set([DATA])]]);
+  const group = "@demo/app#test:ci:shard";
+  function example(text: string, hashed = false) {
+    return model({
+      files: {
+        [testFile]: text,
+        [DATA]: "{}",
+        "packages/hub/src/loader.ts": 'new URL("./data.json",import.meta.url)',
+      },
+      tasks: [
+        { taskId: "@demo/app#test:ci", dependencies: [group] },
+        {
+          taskId: group,
+          inputs: [testFile],
+          dependencies: ["@demo/hub#build"],
+        },
+        {
+          taskId: "@demo/app#test:ci:retired",
+          inputs: [testFile],
+          dependencies: ["@demo/hub#build"],
+        },
+        {
+          taskId: "@demo/app#test",
+          inputs: [testFile],
+          dependencies: ["@demo/hub#build"],
+        },
+        { taskId: "@demo/hub#build", inputs: hashed ? [DATA] : [] },
+      ],
+    });
+  }
+
+  test("only reports a direct read in a reachable CI group", () => {
+    expect(directTestErrors(example(pathRead), added)).toEqual([
+      expect.stringContaining(group + " reads " + DATA),
+    ]);
+    expect(directTestErrors(example(pathRead, true), added)).toEqual([]);
+  });
+  test("a build outside the test dependency chain cannot supply its input", () => {
+    const fixture = example(pathRead, true);
+    const independent = {
+      ...fixture,
+      tasks: fixture.tasks.map((task) =>
+        task.taskId === group ? { ...task, dependencies: [] } : task,
+      ),
+    };
+    expect(directTestErrors(independent, added)).toEqual([
+      expect.stringContaining(group + " reads " + DATA),
+    ]);
+  });
+  test("leaves unrelated and indirect reads to the full audit", () => {
+    expect(directTestErrors(example(pathRead), new Map())).toEqual([]);
+    expect(
+      directTestErrors(example('import "@demo/hub/loader"'), added),
     ).toEqual([]);
   });
 });
