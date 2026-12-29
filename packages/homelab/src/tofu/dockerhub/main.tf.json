@@ -41,6 +41,7 @@
         { "name": "storm-forum", "visibility": "private" },
         { "name": "storm-stats", "visibility": "private" },
         { "name": "streambot", "visibility": "private" },
+        { "name": "support", "visibility": "private" },
         { "name": "tasknotes-server", "visibility": "private" },
         { "name": "temporal-worker", "visibility": "private" },
         { "name": "test-engine", "visibility": "private" },
