@@ -126,6 +126,14 @@ files, dependencies, dev dependencies and package subpaths in the new
 workspaces together on the submitting machine. Nested fixture manifests do
 not trigger this check.
 
+When an existing workspace adds a dependency or dev dependency, the submit
+gate looks for its name outside the manifest in that committed workspace.
+If no reference remains, Knip checks the selected workspaces together. Only a
+newly added name that Knip reports unused in that same manifest can block a
+push. The gate compares the finding with main. Changes to more than eight
+manifests, over 256 KiB of manifest data or more than 12 new names stay with
+full CI.
+
 For small TypeScript changes, removing a relative import can leave a file
 unused even when the file itself stays unchanged. If no reference to its
 filename remains in the workspace, the submitting machine runs Knip on that

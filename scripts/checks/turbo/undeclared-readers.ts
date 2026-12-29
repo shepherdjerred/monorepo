@@ -16,10 +16,12 @@
 
 import { z } from "zod";
 
-import { ownerOf, ROOT_PACKAGE, type Workspace } from "./workspaces.ts";
-
-export const KNOWN_READS_FILE =
-  "scripts/checks/turbo/known-undeclared-reads.json";
+import {
+  KNOWN_READS_FILE,
+  ownerOf,
+  ROOT_PACKAGE,
+  type Workspace,
+} from "./workspaces.ts";
 
 /** The command Turbo reports for a task with no script of its own. */
 const TRANSIT_COMMAND = "<NONEXISTENT>";

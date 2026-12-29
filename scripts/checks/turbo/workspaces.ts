@@ -10,6 +10,10 @@ const workspaceDirectories = new WeakMap<
 /** Turbo's root package. It owns the files outside every workspace. */
 export const ROOT_PACKAGE = "//";
 
+/** Exception list shared by workspace selection and its submit gate. */
+export const KNOWN_READS_FILE =
+  "scripts/checks/turbo/known-undeclared-reads.json";
+
 /** The workspace whose directory most deeply contains the file, or "//". */
 export function ownerOf(
   workspaces: readonly Workspace[],

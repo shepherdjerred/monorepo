@@ -14,11 +14,11 @@ import { loadSelection } from "./selection.ts";
 import { dryRun, REPOSITORY } from "./turbo-cli.ts";
 import {
   findUndeclaredReads,
-  KNOWN_READS_FILE,
   type KnownRead,
   parseKnownReads,
   undeclaredReadErrors,
 } from "./undeclared-readers.ts";
+import { KNOWN_READS_FILE } from "./workspaces.ts";
 
 /** The list at the change base; undefined where it does not exist yet. */
 async function knownAtBase(
