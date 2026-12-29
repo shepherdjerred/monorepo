@@ -1,7 +1,4 @@
-/*
- * Layout and Attack Surface styles for Hub's Security module.
- * Uses only `@shepherdjerred/console-ui` `--ui-*` design tokens.
- */
+/* Hub Security module styles (console-ui --ui-* tokens). */
 
 .sec-stack,
 .sec-fields {
@@ -56,7 +53,6 @@
   overflow-x: auto;
 }
 
-/* Legend strip above the attack surface matrix */
 .sec-legend {
   display: flex;
   flex-wrap: wrap;
