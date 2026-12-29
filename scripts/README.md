@@ -78,8 +78,10 @@ wrappers, and Hadolint on changed Dockerfiles and their variants. They compare
 diagnostics by file so a warning on main cannot hide an error in another file.
 When only those checks fail, the train tests groups of PRs without installing
 dependencies again. Full CI still scans the repository, including scripts
-found by shebang. Changes to the CDK8s Turbo graph also run
-`scripts/ci/ci-reporting.test.ts` to verify test group dependencies.
+found by shebang. Changes to the CDK8s Turbo graph or a workspace’s `ci-tests.json` also run
+`scripts/ci/ci-reporting.test.ts` to verify the test groups and their dependencies.
+Verify selects the root scripts workspace on test manifest changes, including
+changes outside the normal dependency graph.
 
 Changes to the root or a workspace’s `package.json`, `turbo.json` or
 `turbo.jsonc`, the reader map or the known reads list run
@@ -100,10 +102,17 @@ Both paths also cover the Mise configuration, its lockfile and the toolchain
 implementation.
 
 When a submission adds and registers a package manifest, Knip checks unused
-files, dependencies and dev dependencies in the new workspaces together on
-the submitting machine. Existing packages and nested fixture manifests do
-not trigger this check. CI still runs the full repository Knip check with
-configuration hints treated as errors.
+files, dependencies, dev dependencies and package subpaths in the new
+workspaces together on the submitting machine. Nested fixture manifests do
+not trigger this check.
+
+For small TypeScript changes, removing a relative import can leave a file
+unused even when the file itself stays unchanged. If no reference to its
+filename remains in the workspace, the submitting machine runs Knip on that
+workspace. Only an unused file finding for the same path can block the push.
+The gate compares each finding with main. Large changes and ambiguous
+references go straight to full CI, which still runs the repository Knip check
+with configuration hints treated as errors.
 
 `bun run check-cargo-path-locks` checks the lockfiles of workspaces that
 consume a local crate. For example, enabling a new dependency in a shared

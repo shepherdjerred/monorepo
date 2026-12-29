@@ -10,6 +10,7 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import {
+  isQualityPath,
   loadWorkspaces,
   ownersForStagedPaths,
 } from "../../checks/staged-package-quality.ts";
@@ -24,15 +25,18 @@ import {
   TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
 import { ROOT_GATES, TRAIN_GATES } from "./definitions.ts";
-import { gitText, subjectOf } from "./git.ts";
+import { gitText, subjectOf, removedImportTargets } from "./git.ts";
 import { checkMembers } from "./members.ts";
 import { prepareScratch } from "./scratch.ts";
 import { fileLinter, fileLintFix, fileLintTasks } from "./file-lint.ts";
 import {
-  install,
+  fileArgs,
+  fileTarget,
+  fileTask,
   isKnipTask,
-  isPrismaTask,
   knipArgs,
+  install,
+  isPrismaTask,
   needsReaderCheck,
   prismaTasks,
   READER_CHECK,
@@ -44,6 +48,9 @@ function fixFor(taskId: string): string {
   const fix = fileLintFix(taskId) ?? contractFix(taskId);
   if (fix !== undefined) return fix;
   if (taskId === READER_CHECK) return "bun run check-undeclared-readers";
+  const target = fileTarget(taskId);
+  if (target !== undefined)
+    return `bunx --no-install knip ${fileArgs([target.directory]).join(" ")} (check ${target.file})`;
   if (isKnipTask(taskId))
     return `bunx --no-install knip ${knipArgs(taskId).join(" ")}`;
   if (isPrismaTask(taskId))
@@ -178,8 +185,12 @@ async function changedTasks(
     )
   )
     tasks.push(TOOLCHAIN_TEST);
-  // New package manifests cannot have an inherited failure. Restrict Knip
-  // to those directories, even on a change that also edits older packages.
+  const targets = await removedImportTargets(tree, base, files, {
+    workspaces,
+    include: isQualityPath,
+  });
+  tasks.push(...targets.map((target) => fileTask(target)));
+  // New packages have no baseline. Check their files and manifest entries together.
   if (files.includes("package.json")) {
     const additions = await gitText(tree, [
       "diff",
@@ -239,6 +250,9 @@ async function failingOnMain(
   }
   const comparable = failed.filter((task) => {
     if (isKnipTask(task)) return false;
+    const target = fileTarget(task);
+    if (target !== undefined)
+      return workspaces.some((w) => w.directory === target.directory);
     if (CONTRACT_TESTS.has(task)) return onMainTests.has(task);
     if (
       task === READER_CHECK ||

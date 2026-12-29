@@ -6,7 +6,13 @@ import { applyHermeticGitEnv, createTempGitRepo } from "../test-git.ts";
 import type { TempGitRepo } from "../test-git.ts";
 import { CHART_TESTS, SELECTOR_TESTS } from "./contract-tests.ts";
 import { fileLintTasks } from "./file-lint.ts";
-import { install, prismaTasks, READER_CHECK, runTasks } from "./turbo.ts";
+import {
+  fileTask,
+  install,
+  prismaTasks,
+  READER_CHECK,
+  runTasks,
+} from "./turbo.ts";
 
 let repo: TempGitRepo;
 let restoreEnv: () => void;
@@ -151,6 +157,63 @@ test("does not attribute an unexplained reader exit to the PR", async () => {
   ).rejects.toThrow("Reader check exited 1 without a confirmed reader failure");
 });
 
+const issue = (file: string) => ({ file, files: [{ name: file }] });
+
+test("one Knip scan attributes only unsuppressed findings on selected files", async () => {
+  const directory = "packages/a";
+  const dropped = { directory, file: directory + "/dropped.ts" };
+  const kept = { directory, file: directory + "/kept.ts" };
+  const run = vi.spyOn(runner, "runAllowExit").mockResolvedValue({
+    exitCode: 1,
+    stdout: JSON.stringify({
+      issues: [issue(dropped.file), issue("packages/b/dropped.ts")],
+      suppressed: [issue(kept.file)],
+    }),
+    stderr: "",
+  });
+  const tasks = [fileTask(kept), fileTask(dropped)];
+  expect(await runTasks(repo.directory, await head(), tasks)).toEqual([
+    fileTask(dropped),
+  ]);
+  expect(run).toHaveBeenCalledOnce();
+  expect(run.mock.calls[0]?.[0]).toEqual([
+    process.execPath,
+    "x",
+    "--no-install",
+    "knip",
+    "--workspace",
+    "./packages/a",
+    "--include",
+    "files",
+    "--no-config-hints",
+    "--reporter",
+    "json",
+  ]);
+});
+
+test.each([
+  [1, "not JSON"],
+  [2, '{"issues":[]}'],
+  [1, '{"issues":[]}'],
+  [1, '{"issues":[{"file":"packages/a/file.ts","files":[]}]}'],
+] as const)(
+  "rejects an invalid Knip report (%s, %s)",
+  async (exitCode, stdout) => {
+    vi.spyOn(runner, "runAllowExit").mockResolvedValue({
+      exitCode,
+      stdout,
+      stderr: "",
+    });
+    const task = fileTask({
+      directory: "packages/a",
+      file: "packages/a/file.ts",
+    });
+    await expect(
+      runTasks(repo.directory, await head(), [task]),
+    ).rejects.toThrow();
+  },
+);
+
 test("checks only the new workspaces in one local Knip call outside Turbo", async () => {
   await standIn(
     `printf '%s\\n' "$@" >> knip.txt
@@ -166,7 +229,7 @@ exit 1`,
     "--workspace",
     "./packages/b",
     "--include",
-    "files,dependencies,devDependencies",
+    "files,dependencies,devDependencies,subpaths",
     "--no-config-hints",
   ]);
 });

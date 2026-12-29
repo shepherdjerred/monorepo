@@ -26,7 +26,7 @@ import {
   SELECTOR_TESTS,
   TOOLCHAIN_TEST,
 } from "./contract-tests.ts";
-import { failedTasks, READER_CHECK } from "./turbo.ts";
+import { fileTask, failedTasks, READER_CHECK } from "./turbo.ts";
 
 let repo: TempGitRepo;
 let origin: string;
@@ -342,6 +342,14 @@ describe("flag deployment contract", () => {
 test("runs the reporting contract once for CDK test dependencies", () => {
   const graph = "packages/homelab/src/cdk8s/turbo.json";
   const reporting = "scripts/ci/ci-reporting.test.ts";
+  const homelab = "packages/homelab/ci-tests.json";
+  const nested = "packages/homelab/src/cdk8s/ci-tests.json";
+  const roots = new Set(["packages/homelab", "packages/homelab/src/cdk8s"]);
+  expect(contractTestsFor([homelab], roots)).toEqual([reporting]);
+  expect(contractTestsFor([nested, graph, homelab], roots)).toEqual([
+    reporting,
+  ]);
+  expect(contractTestsFor(["docs/ci-tests.json"], roots)).toEqual([]);
   expect(contractTestsFor([graph])).toEqual([reporting]);
   expect(contractTestsFor([graph, reporting])).toEqual([reporting]);
   expect(contractTestsFor(["packages/another/turbo.json"])).toEqual([]);
@@ -499,6 +507,7 @@ describe("Delivery worker and Scout test group contracts", () => {
   const backend = "packages/scout-for-lol/packages/backend";
   const registration = `${cdk}/src/resources/delivery/ordinary-registrations.test.ts`;
   const partition = `${backend}/scripts/ci-test-groups.test.ts`;
+  const reporting = "scripts/ci/ci-reporting.test.ts";
 
   test.each([
     [`${cdk}/src/resources/delivery/workflow-worker.ts`, registration],
@@ -506,7 +515,6 @@ describe("Delivery worker and Scout test group contracts", () => {
       `${cdk}/src/cdk8s-charts/platform/delivery-control-plane.ts`,
       registration,
     ],
-    [`${backend}/ci-tests.json`, partition],
     [`${backend}/turbo.json`, partition],
     [`${backend}/package.json`, partition],
   ] as const)("selects only the contract for %s", (file, expected) => {
@@ -514,9 +522,13 @@ describe("Delivery worker and Scout test group contracts", () => {
   });
 
   test("runs each changed contract once in its own package", () => {
+    expect(contractTestsFor([`${backend}/ci-tests.json`])).toEqual([
+      reporting,
+      partition,
+    ]);
     expect(
       contractTestsFor([registration, partition, `${backend}/ci-tests.json`]),
-    ).toEqual([registration, partition]);
+    ).toEqual([reporting, registration, partition]);
     expect(contractFix(registration)).toBe(
       `cd ${cdk} && bun run test src/resources/delivery/ordinary-registrations.test.ts`,
     );
@@ -525,7 +537,7 @@ describe("Delivery worker and Scout test group contracts", () => {
     );
   });
 
-  test("does not run these contracts for other workers, source or manifests", () => {
+  test("another manifest runs only the reporting check", () => {
     expect(
       contractTestsFor([
         `${cdk}/src/resources/temporal/workers/workflow-worker.ts`,
@@ -533,7 +545,7 @@ describe("Delivery worker and Scout test group contracts", () => {
         "packages/scout-for-lol/packages/app/ci-tests.json",
         "bun.lock",
       ]),
-    ).toEqual([]);
+    ).toEqual([reporting]);
   });
 });
 
@@ -717,6 +729,27 @@ describe("workspace input checks", () => {
       expect(seen[0]?.tasks.some((task) => task.startsWith("knip:"))).toBe(
         false,
       );
+    },
+  );
+
+  test.each([true, false])(
+    "compares the exact unused file on main when a consumer disappears (inherited %s)",
+    async (inherited) => {
+      const file = "packages/a/collector.ts";
+      const consumer = "packages/a/consumer.ts";
+      await put(file, "export const collector = 1;\n");
+      await put(consumer, 'import "./collector.ts";\n');
+      await commit("use collector");
+      await repo.git(["push", "--quiet", "origin", "HEAD:main"]);
+      await put(consumer, "export {};\n");
+      const task = fileTask({ directory: "packages/a", file });
+      let calls = 0;
+      const { code, seen } = await gates(() =>
+        inherited || ++calls === 1 ? [task] : [],
+      );
+      expect(seen[0]?.tasks).toContain(task);
+      expect(seen[1]?.tasks).toEqual([task]);
+      expect(code).toBe(inherited ? 0 : 1);
     },
   );
 
