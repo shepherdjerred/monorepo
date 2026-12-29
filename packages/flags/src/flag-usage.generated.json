@@ -2769,6 +2769,14 @@
         "count": 1
       }
     ],
+    "the-storm-join-movement-grace-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-legacy-titles-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -3363,7 +3371,6 @@
   "unreferenced": [
     "finance-sync-enabled",
     "mailbox-sync-enabled",
-    "the-storm-join-movement-grace-enabled",
     "the-storm-rwf-bomb-effects-enabled",
     "the-storm-rwf-candidate-visits-enabled",
     "the-storm-rwf-carry-over-enabled",

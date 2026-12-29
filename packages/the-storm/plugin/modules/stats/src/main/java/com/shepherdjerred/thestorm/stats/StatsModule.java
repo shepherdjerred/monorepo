@@ -46,7 +46,6 @@ import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
 import com.shepherdjerred.thestorm.stats.domain.KickExemptionConfig;
-import com.shepherdjerred.thestorm.stats.domain.KickExemptions;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
@@ -285,11 +284,11 @@ public final class StatsModule implements StormModule {
             context.logger());
     boolean packetFunnelEnabled = server.getPluginManager().isPluginEnabled("GrimAC");
     var kickEvidence = new KickEvidenceTracker(context.time());
-    var kickPolicy = new KickExemptions(bootstrap.kickLimits());
+    var joinGrace = new JoinMovementGraceFlag(context, SYSTEM_ACTOR);
+    var kickHandling = joinGrace.kickHandling(bootstrap.kickLimits(), kickEvidence);
     var kickExemptions =
         new KickExemptionListener(
-            kickPolicy,
-            kickEvidence,
+            kickHandling,
             context.time(),
             new KickExemptionListener.Sinks(
                 context.services().require(GameMetrics.class), context.logger()));
@@ -326,7 +325,7 @@ public final class StatsModule implements StormModule {
             .orElse(() -> {});
     Runnable stopPacketMonitors =
         packetFunnelEnabled
-            ? StatsPacketMonitors.register(context, service, kickEvidence, kickPolicy)
+            ? StatsPacketMonitors.register(context, service, kickHandling)
             : () -> {};
     Runnable funnelUnsubscribe =
         () -> {
@@ -356,6 +355,7 @@ public final class StatsModule implements StormModule {
             () -> {
               healthSampler.sample();
               exports.sample();
+              joinGrace.refresh();
             });
     var domainTask =
         scheduler.repeatOnMainThread(
@@ -363,7 +363,7 @@ public final class StatsModule implements StormModule {
             DOMAIN_INTERVAL,
             () -> {
               var _ = backfill.sampleDomainSnapshots();
-              kickPolicy.prune(context.time().instant());
+              kickHandling.exemptions().prune(context.time().instant());
             });
     var backfillTask =
         scheduler.repeatOnMainThread(
