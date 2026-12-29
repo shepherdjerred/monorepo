@@ -202,6 +202,41 @@ export const MergeListSchema = z.strictObject({
   truncated: z.boolean().optional(),
 });
 export type MergeList = z.infer<typeof MergeListSchema>;
+
+/** Internal owner read only. The batch is still queued and CI decides its fate. */
+export const MERGE_REPAIR_HINT_TTL_SECONDS = 600;
+const MergeRepairHintSchema = z.strictObject({
+  batchId: MergeIdSchema,
+  attempt: positive,
+  trainId: trainId.unwrap(),
+  parentTrainId: trainId.unwrap(),
+  pr: positive,
+  headSha: sha,
+  pipeline: positive,
+  failedAt: z.iso.datetime(),
+});
+export type MergeRepairHint = z.infer<typeof MergeRepairHintSchema>;
+export const MergeOwnerListSchema = MergeListSchema.extend({
+  // Older Hub deployments return a plain MergeList.
+  repairHints: z.array(MergeRepairHintSchema).optional(),
+});
+export type MergeOwnerList = z.infer<typeof MergeOwnerListSchema>;
+
+/** Both the sender and the final delivery check exclude bot, incident and stack work. */
+export function isRepairCandidate(status: MergeStatus): boolean {
+  return (
+    status.state === "queued" &&
+    status.trainId !== undefined &&
+    !status.terminal &&
+    !status.needsAction &&
+    status.incidentId === undefined &&
+    status.producer === undefined &&
+    status.botRebasePending === undefined &&
+    status.mode === "single" &&
+    status.members.length === 1
+  );
+}
+
 const milliseconds = z.int().nonnegative();
 export const MergeTimingSchema = z.strictObject({
   id: MergeIdSchema,

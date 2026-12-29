@@ -853,6 +853,14 @@ call gets one attempt. Only acknowledgement of its durable result can be
 retried. After an uncertain write, use read-only reconciliation before
 taking any further action on that batch.
 
+During failure isolation, `agent-delivery-sync` can ask the existing PR owner
+to investigate a recent Hub repair hint on the owning machine. It checks the
+queued batch, attempt, train and head against the current open PR and its
+checks. Advice expires within ten minutes of the split and repeats across
+child trains share one deduplication key. The owner can prepare a local fix
+but must wait for CI confirmation and recheck the head and batch before
+pushing, cancelling or retrying. A confirmed `needs-action` wakeup is separate.
+
 GitHub requires Contents write permission to read an asynchronous merge
 receipt. The worker requests that permission and Pull requests read only
 when checking a known receipt UUID on this repository. The reconciliation
