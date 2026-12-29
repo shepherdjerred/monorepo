@@ -80,7 +80,12 @@ export const sitePaths = {
     "packages/cross-compilers-site",
     ...deployScripts,
   ],
-  "site-wiki": [...workspacePaths, "packages/docs/wiki", ...deployScripts],
+  "site-wiki": [
+    ...workspacePaths,
+    "packages/docs/wiki",
+    "scripts/ci/verify/page-dates.ts",
+    ...deployScripts,
+  ],
   "site-better-skill-capped": [
     ...workspacePaths,
     "packages/better-skill-capped",
@@ -155,6 +160,7 @@ export const sitePaths = {
     // Registry corrections must rebuild Scout with the corrected site ID.
     "config/analytics-sites.json",
     "scripts/package.json",
+    "scripts/ci/verify/page-dates.ts",
     "scripts/release/scout-site-release.ts",
     "scripts/lib/run.ts",
     "scripts/lib/scout/scout-release-entrypoints.ts",

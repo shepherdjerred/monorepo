@@ -14,6 +14,7 @@
     },
     "build": {
       "dependsOn": ["generate", "^build"],
+      "env": ["$TURBO_EXTENDS$", "SCOUT_PAGE_DATES"],
       "outputs": ["dist/**"]
     },
     /**

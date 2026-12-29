@@ -173,6 +173,7 @@ const SUITES: readonly Suite[] = [
         "turbo.json",
         ".mise.toml",
         "mise.lock",
+        "scripts/ci/verify/page-dates.ts",
         "scripts/ci/verify/toolchain.ts",
       ),
       // A valid smoke command can still be invisible to the catalog reader.

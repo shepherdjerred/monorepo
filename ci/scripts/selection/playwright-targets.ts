@@ -181,6 +181,7 @@ const ALL_TARGET_INPUTS = [
   "scripts/ci-test-manifest.json",
   "patches/",
   "scripts/ci/ci-reporting.ts",
+  "scripts/ci/verify/page-dates.ts",
   "scripts/ci/verify/toolchain.ts",
   "scripts/ci/test-manifest-schema.ts",
   "scripts/ci/namespace-playwright-reports.ts",

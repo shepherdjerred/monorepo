@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { satteri } from "@astrojs/markdown-satteri";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
@@ -98,6 +99,9 @@ export default defineConfig({
       },
       favicon: "/favicon.svg",
       lastUpdated: true,
+      routeMiddleware: fileURLToPath(
+        new URL("src/page-dates.ts", import.meta.url),
+      ),
       markdown: {
         processedDirs: [".."],
       },
