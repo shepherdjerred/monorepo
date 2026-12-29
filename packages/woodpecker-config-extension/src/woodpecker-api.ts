@@ -61,7 +61,7 @@ const PushIdentity = z.object({
   event: z.literal("push"),
   ref: z.string(),
   commit: z.string().regex(/^[a-f\d]{40}$/u),
-  status: z.enum(["running", "success"]),
+  status: z.enum(["running", "success", "failure"]),
   from_fork: z.literal(false).optional(),
 });
 
@@ -84,7 +84,12 @@ function provedPush(
     listed.data.commit !== actual.data.commit
   )
     return false;
-  return names.every((name) => {
+  // Publication can fail after every browser partition passed. Only trust
+  // that terminal state if both reads agree and Verify also completed.
+  const failed = actual.data.status === "failure";
+  if (failed !== (listed.data.status === "failure")) return false;
+  const required = failed ? [...names, "verify"] : names;
+  return required.every((name) => {
     const matching = detail.workflows.filter(
       (workflow) => workflow.name === name,
     );
@@ -93,7 +98,12 @@ function provedPush(
         z.object({ name: z.string(), state: z.string(), type: z.string() }),
       )
       .safeParse(matching[0]?.["children"]);
-    if (matching.length !== 1 || !commands.success) return false;
+    if (
+      matching.length !== 1 ||
+      matching[0]?.state !== "success" ||
+      !commands.success
+    )
+      return false;
     const steps = commands.data.filter((step) => step.name === name);
     return (
       steps.length === 1 &&
