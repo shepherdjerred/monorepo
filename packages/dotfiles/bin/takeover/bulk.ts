@@ -2,17 +2,17 @@
 // Runs each session takeover sequentially so Herdr layout-document edits and
 // multi-tab indices never race, isolating per-session failures.
 import { hostname } from "node:os";
+import { takeOverSession } from "../herdr_takeover_core.ts";
 import {
   fields,
   isCrossMachine,
   parseRequestValue,
-  takeOverSession,
   type MachineEnv,
   type Outcome,
   type Request,
   type Runtime,
   type Step,
-} from "../herdr_takeover_core.ts";
+} from "./request.ts";
 
 export type TakeoverEvent = {
   ts: string;

@@ -1,13 +1,14 @@
 // Fallback handoff markdown & recovery prompt builder for detached Herdr takeovers.
 import type { SessionArtifacts } from "./artifacts.ts";
+import type { Runtime } from "./request.ts";
 
-export type PromptExecResult = {
+type PromptExecResult = {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
 };
 
-export type PromptPreparedSummary = {
+type PromptPreparedSummary = {
   readonly title: string;
   readonly cwd: string;
   readonly handoffPath: string;
@@ -15,7 +16,7 @@ export type PromptPreparedSummary = {
   readonly artifacts?: SessionArtifacts | null;
 };
 
-export type PromptRequest = {
+type PromptRequest = {
   readonly terminal: string;
   readonly tabName: string | null;
   readonly splitTab: boolean;
@@ -35,22 +36,12 @@ export type PromptRequest = {
   readonly prepared: PromptPreparedSummary | null;
 };
 
-export type PromptRuntime = {
-  readonly writeFallbackHandoff?: (
-    m: string | null,
-    terminal: string,
-    md: string,
-  ) => Promise<string | null>;
-  readonly findSessionArtifacts?: (
-    m: string | null,
-    terminal: string,
-    cwd: string,
-    sourceArgv?: readonly string[],
-  ) => Promise<SessionArtifacts | null>;
-  readonly hc: (args: string[]) => Promise<PromptExecResult>;
-};
+type PromptRuntime = Pick<
+  Runtime,
+  "writeFallbackHandoff" | "findSessionArtifacts" | "hc"
+>;
 
-export type FallbackPromptParams = {
+type FallbackPromptParams = {
   readonly target: string;
   readonly cwd: string;
   readonly screen: string;

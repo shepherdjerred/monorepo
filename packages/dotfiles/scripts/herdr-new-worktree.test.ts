@@ -19,7 +19,7 @@ import {
   formatWorktreeJsonOutcome,
   terminalLabels,
 } from "../bin/herdr_new_worktree_labels.ts";
-import { parseRequest as parseTakeover } from "../bin/herdr_takeover_core.ts";
+import { parseRequest as parseTakeover } from "../bin/takeover/request.ts";
 import { prepareFirstMessage } from "../bin/herdr_new_worktree_prompt.ts";
 import { parseAllocation } from "../bin/herdr_worktree/timing.ts";
 import {

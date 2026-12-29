@@ -233,12 +233,6 @@
     }
   ],
   "gaps": {
-    "astro|format": {
-      "closes": "oxfmt ignores whatsnew.astro: oxfmt 0.82 re-nests its markup; restructure the page, then format it (finding, no slice yet)",
-      "files": {
-        "packages/scout-for-lol/packages/frontend": 1
-      }
-    },
     "astro|lint": {
       "closes": "A2, D-W5: lint every Astro workspace through oxlint-run",
       "files": {
@@ -397,10 +391,9 @@
       "closes": "B2: TOML validation (taplo or oxfmt parse)"
     },
     "typescript|format": {
-      "closes": "oxfmt ignores a __tests__ fixture and three dotfiles/bin files that formatting pushes past max-lines 500; split them, then format (finding, no slice yet)",
+      "closes": "oxfmt ignores a __tests__ fixture (finding, no slice yet)",
       "files": {
-        "packages/discord-plays-pokemon/packages/backend": 1,
-        "packages/dotfiles": 3
+        "packages/discord-plays-pokemon/packages/backend": 1
       }
     },
     "typescript|lint": {

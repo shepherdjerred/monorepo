@@ -18,7 +18,6 @@ import {
   isCrossMachine,
   normPath,
   parseRequest,
-  takeOverSession,
   type ExecResult,
   type MachineEnv,
   type Progress,
@@ -26,7 +25,8 @@ import {
   type Runtime,
   type SpaceInfo,
   type Step,
-} from "./herdr_takeover_core.ts";
+} from "./takeover/request.ts";
+import { takeOverSession } from "./herdr_takeover_core.ts";
 import {
   describeWorkerError,
   dispatchWorkerCli,

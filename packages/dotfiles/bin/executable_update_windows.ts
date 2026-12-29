@@ -18,14 +18,9 @@ import {
 } from "./update_windows_packages.ts";
 import { bindUnelevatedRunners } from "./update_windows_unelevated.ts";
 import { updateWingetPackages } from "./update_windows_winget.ts";
-import {
-  findPendingMsys2CorePackages,
-  isMsys2CoreRestartMessage,
-  parsePacmanQuOutput,
-} from "./update_windows_msys2.ts";
+import { updateMsys2AndFish } from "./update_windows_msys2.ts";
 
 const winPath = path.win32;
-const MSYS_ROOT = String.raw`C:\msys64`;
 
 async function resolveSourceDir(
   deps: UpdateDeps,
@@ -56,121 +51,6 @@ async function runOrLog(
     return;
   }
   await deps.runCommand(command);
-}
-
-async function queryPendingPacmanPackages(
-  deps: UpdateDeps,
-  bashExe: string,
-): Promise<string[]> {
-  const queryResult = await deps.captureCommand({
-    executable: bashExe,
-    args: ["-lc", "pacman -Qu"],
-  });
-  const stderr = queryResult.stderr.trim();
-  if (
-    queryResult.exitCode === 1 &&
-    queryResult.stdout.trim().length === 0 &&
-    stderr.length === 0
-  ) {
-    return [];
-  }
-  if (
-    (queryResult.exitCode !== 0 && queryResult.exitCode !== 1) ||
-    (queryResult.exitCode === 1 && stderr.length > 0)
-  ) {
-    const suffix = stderr.length > 0 ? `: ${stderr}` : "";
-    throw new Error(
-      `[pacman -Qu] exited with code ${queryResult.exitCode.toString()}${suffix}`,
-    );
-  }
-  return parsePacmanQuOutput(queryResult.stdout);
-}
-
-async function shouldDeferPacmanCoreUpgrade(
-  deps: UpdateDeps,
-  options: UpdateOptions,
-  bashExe: string,
-  pendingPackages: readonly string[],
-): Promise<boolean> {
-  if (options.allowMsys2Restart) {
-    return false;
-  }
-  const pendingCore = findPendingMsys2CorePackages(pendingPackages);
-  if (pendingCore.length === 0) {
-    return false;
-  }
-  const activeProcesses = await deps.listMsys2Processes();
-  if (activeProcesses.length === 0) {
-    return false;
-  }
-  const processSummary = activeProcesses
-    .map((proc) => `${proc.imageName}:${proc.pid.toString()}`)
-    .join(", ");
-  deps.log(
-    `[pacman] Deferring MSYS2 upgrade: pending core package(s) (${pendingCore.join(", ")}) require terminating MSYS2 while unrelated MSYS2 process(es) are active (${processSummary}). Close active MSYS2 shells and run "${bashExe} -lc 'pacman -Su --noconfirm'" (or re-run update with --allow-msys2-restart).`,
-  );
-  return true;
-}
-
-async function runPacmanUpgrade(
-  deps: UpdateDeps,
-  options: UpdateOptions,
-  bashExe: string,
-): Promise<void> {
-  const syncCmd: Command = { executable: bashExe, args: ["-lc", "pacman -Sy --noconfirm"] };
-  const upgradeCmd: Command = { executable: bashExe, args: ["-lc", "pacman -Su --noconfirm"] };
-  if (options.dryRun) {
-    deps.log(`[dry-run] ${syncCmd.executable} ${syncCmd.args.join(" ")}`);
-    deps.log(`[dry-run] ${bashExe} -lc pacman -Qu`);
-    deps.log(`[dry-run] ${upgradeCmd.executable} ${upgradeCmd.args.join(" ")}`);
-    return;
-  }
-
-  await deps.runCommand(syncCmd);
-  const pendingPackages = await queryPendingPacmanPackages(deps, bashExe);
-  if (pendingPackages.length === 0) {
-    deps.log("[pacman] All MSYS2 packages are up to date.");
-    return;
-  }
-  if (await shouldDeferPacmanCoreUpgrade(deps, options, bashExe, pendingPackages)) {
-    return;
-  }
-
-  const firstPass = await deps.captureCommand(upgradeCmd);
-  if (firstPass.stdout.trim().length > 0) deps.log(`[pacman] ${firstPass.stdout.trim()}`);
-  if (firstPass.stderr.trim().length > 0) deps.log(`[pacman] ${firstPass.stderr.trim()}`);
-  const needsSecondPass = isMsys2CoreRestartMessage(
-    `${firstPass.stdout}\n${firstPass.stderr}`,
-  );
-  if (!needsSecondPass && firstPass.exitCode !== 0) {
-    throw new Error(`[pacman -Su] exited with code ${firstPass.exitCode.toString()}`);
-  }
-  if (needsSecondPass) await deps.runCommand(upgradeCmd);
-}
-
-async function updateMsys2AndFish(
-  deps: UpdateDeps,
-  options: UpdateOptions,
-): Promise<void> {
-  const bashExe = winPath.join(MSYS_ROOT, "usr", "bin", "bash.exe");
-  const fishExe = winPath.join(MSYS_ROOT, "usr", "bin", "fish.exe");
-
-  if (await deps.fileExists(bashExe)) {
-    await runPacmanUpgrade(deps, options, bashExe);
-  }
-
-  if (await deps.fileExists(fishExe)) {
-    await Promise.all([
-      runOrLog(deps, options, {
-        executable: fishExe,
-        args: ["-c", "fisher update"],
-      }),
-      runOrLog(deps, options, {
-        executable: fishExe,
-        args: ["-c", "fish_update_completions"],
-      }),
-    ]);
-  }
 }
 
 async function collectAgentCliCommands(
@@ -336,8 +216,7 @@ export async function main(
   const deps: UpdateDeps = {
     ...merged,
     runUnelevated: merged.runUnelevated ?? unelevated.runUnelevated,
-    captureUnelevated:
-      merged.captureUnelevated ?? unelevated.captureUnelevated,
+    captureUnelevated: merged.captureUnelevated ?? unelevated.captureUnelevated,
   };
 
   // Phase 1: Pull and apply dotfiles first (fail-fast before package upgrades).
