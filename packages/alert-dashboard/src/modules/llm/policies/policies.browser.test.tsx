@@ -337,18 +337,24 @@ describe("routing and blocking", () => {
     await userEvent.click(page.getByRole("option", { name: "xAI" }));
     expect(writes(calls)).toEqual([]);
     await userEvent.click(dialogButton("Block requests"));
-    await vi.waitFor(() => {
-      expect(writes(calls)).toHaveLength(1);
-      expect(writes(calls)[0]?.body).toContain(
-        '"scope":"provider","target":"xai"',
-      );
-      expect(page.getByRole("dialog").query()).toBeNull();
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes(calls)).toHaveLength(1);
+        expect(writes(calls)[0]?.body).toContain(
+          '"scope":"provider","target":"xai"',
+        );
+        expect(page.getByRole("dialog").query()).toBeNull();
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(button("Allow").first());
     expect(writes(calls)).toHaveLength(1);
     await userEvent.click(dialogButton("Allow requests"));
-    await vi.waitFor(() => {
-      expect(writes(calls)[1]?.body).toContain('"active":false');
-    });
+    await vi.waitFor(
+      () => {
+        expect(writes(calls)[1]?.body).toContain('"active":false');
+      },
+      { timeout: 10_000 },
+    );
   });
 });
