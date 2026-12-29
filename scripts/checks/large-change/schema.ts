@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+export const CHECK_NAME = "check-large-change";
 export const DECLARATIONS_DIR = "config/large-changes";
 
 /** What happened to one command: how it ended, or why it could not run. */

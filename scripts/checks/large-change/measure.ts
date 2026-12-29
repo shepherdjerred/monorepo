@@ -14,10 +14,12 @@ import { DECLARATIONS_DIR } from "./schema.ts";
 type CommitRange = { readonly base: string; readonly head: string };
 
 /** What a change adds is the difference between `base` and `head`. */
-export type ChangeRange = CommitRange & {
+type ChangeRange = CommitRange & {
   /** The author's commits: in a Merge Train `base` and `head` are merges. */
   readonly own: CommitRange;
 };
+
+export type Change = ChangeRange & { readonly label: string };
 
 type AddedLines = {
   readonly path: string;

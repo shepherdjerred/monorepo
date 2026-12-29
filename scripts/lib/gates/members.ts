@@ -1,8 +1,8 @@
 /** Measure each submitted branch against its own staged parent, before the
  * tip's single checkout, dependency install and task graph. */
 import { z } from "zod";
-import type { Change } from "../../checks/large-change/changes.ts";
-import { judgeChanges } from "../../checks/large-change/index.ts";
+import { judgeChanges } from "../../checks/large-change/evaluate.ts";
+import type { Change } from "../../checks/large-change/measure.ts";
 import { gitText, subjectOf } from "./git.ts";
 
 const Members = z

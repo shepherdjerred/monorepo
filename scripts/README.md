@@ -61,6 +61,18 @@ under `~/.cache/monorepo-gates/`, one per source worktree. A checkout whose
 worktree is gone is removed on the next run. A gate that also fails on
 `origin/main` does not block. `lib/gates/definitions.ts` lists the gates.
 
+On Linux and macOS, submit also runs `//#script-coverage` when either
+change could bring new code into the coverage report.
+
+- A covered test changes and a script adds a relative import of a module
+  whose test is listed in `checks/script-coverage/uncovered-tests.txt`.
+- In a direct workspace dependency of `scripts`, an existing TypeScript file
+  at the top of `src/` imports a new sibling through `./` or `#src/`.
+
+Each import scan checks up to 64 files and 4,096 changed lines. Verify
+still runs the full check. Add tests for the newly measured code and
+rerun `bunx turbo run script-coverage --filter=//`.
+
 Submit and `train-gates` check tool versions and locked artifacts before
 full verification. For a missing platform, run `bun run mise-lock-sync` and
 use the reported `mise lock` command to regenerate `mise.lock`. For a version
