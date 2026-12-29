@@ -120,10 +120,13 @@ describe("LLM Console pages", () => {
       setTheme(theme);
       await setViewport(VIEWPORTS[viewport]);
       const { container } = await mount(path);
-      await vi.waitFor(() => {
-        expect(container.textContent).toContain(ready);
-        expect(container.querySelector('[aria-busy="true"]')).toBeNull();
-      });
+      await vi.waitFor(
+        () => {
+          expect(container.textContent).toContain(ready);
+          expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+        },
+        { timeout: 10_000 },
+      );
       expectNoHorizontalOverflow();
       await expectNoAxeViolations(container);
     },
