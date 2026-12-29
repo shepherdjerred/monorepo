@@ -43,6 +43,11 @@ follows a successful graph run so it can use that run’s summary.
 The `train-gates` step always runs `bun run shfmt` so it can identify which
 pull request broke shell or fish formatting.
 
+Both submit and `train-gates` run `bun run check-script-migrations`. When
+you add, rename or remove a retained shell script, update its entry in
+`scripts/script-migrations.json` in the same change. The check reports
+unlisted scripts and entries whose files have disappeared.
+
 ## Gates before push
 
 `bun run gates` runs the cheap repository gates that would otherwise first fail

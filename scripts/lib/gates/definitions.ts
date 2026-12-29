@@ -30,6 +30,10 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
     "align resolved versions with the root patches, refresh bun.lock and rerun bun run check-patched-deps",
   ],
   [
+    "check-script-migrations",
+    "update scripts/script-migrations.json for retained shell scripts and rerun bun run check-script-migrations",
+  ],
+  [
     "check-analytics-sites",
     "bun run check-analytics-sites, then fix the named site or registry entry",
   ],

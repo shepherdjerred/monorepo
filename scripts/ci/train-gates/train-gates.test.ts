@@ -6,7 +6,7 @@ import {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CHART_TESTS, SELECTOR_TESTS } from "../../lib/gates/contract-tests.ts";
-import { TRAIN_GATES } from "../../lib/gates/definitions.ts";
+import { ROOT_GATES, TRAIN_GATES } from "../../lib/gates/definitions.ts";
 import { READER_CHECK } from "../../lib/gates/turbo.ts";
 import {
   applyHermeticGitEnv,
@@ -469,6 +469,7 @@ describe("judgeTrain", () => {
     "mise-lock-sync",
     "toolchain-version-sync",
     "check-patched-deps",
+    "check-script-migrations",
   ])("isolates a %s failure to its pull request", async (name) => {
     const { code, verdict } = await judge(
       await train([1, 2, 3]),
@@ -480,19 +481,39 @@ describe("judgeTrain", () => {
     ]);
   });
 
-  test("blames nobody for a gate main already fails", async () => {
-    const { code, verdict, lines } = await judge(
-      await train([1, 2]),
-      (gate) => gate === "ruff",
+  test("checks the shell manifest on submit", () => {
+    expect(ROOT_GATES.get("check-script-migrations")).toContain(
+      "scripts/script-migrations.json",
     );
-    expect(code).toBe(1);
-    expect(verdict?.culprits).toEqual([]);
-    expect(lines.join("\n")).toContain("ruff also fails on main alone");
   });
+
+  test.each(["ruff", "check-script-migrations"])(
+    "blames nobody when %s already fails on main",
+    async (name) => {
+      const { code, verdict, lines } = await judge(
+        await train([1, 2]),
+        (gate) => gate === name,
+      );
+      expect(code).toBe(1);
+      expect(verdict?.culprits).toEqual([]);
+      expect(lines.join("\n")).toContain(`${name} also fails on main alone`);
+    },
+  );
 });
 
 describe("gateError", () => {
   test.each([
+    [
+      "check-script-migrations",
+      [
+        "//:check-script-migrations: 80 | throw new Error(",
+        "//:check-script-migrations: error: Retained shell script allowlist check failed:",
+        "//:check-script-migrations: - tracked shell script is missing from manifest: new.sh",
+        "//:check-script-migrations: - retained shell script is missing: old.sh",
+        "//:check-script-migrations: at checkScriptMigrations (check-script-migrations.ts:80:11)",
+      ],
+      "- tracked shell script is missing from manifest: new.sh | - retained shell script is missing: old.sh",
+    ],
     [
       "check-system-budgets",
       [
