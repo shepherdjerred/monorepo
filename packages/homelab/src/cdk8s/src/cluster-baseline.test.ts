@@ -210,6 +210,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "external-accounts"],
   ["prometheus", "pinterest-ads"],
   ["prometheus", "r2-cost"],
+  ["prometheus", "first-party-consoles"],
   // Release-expiry alerts exist only while a launcher release is published.
   ...(parsePublicationRecord(launcherPublication).release === null
     ? []
