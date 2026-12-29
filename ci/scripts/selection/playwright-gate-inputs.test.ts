@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { onlyGateChanges } from "./playwright-gate-inputs.ts";
+import {
+  onlyGateChanges,
+  onlyScoutGateChanges,
+} from "./playwright-gate-inputs.ts";
 
 const oldCommand = "bun scripts/tools/jscpd-check.ts";
 const newCommand = "bun scripts/tools/jscpd/index.ts";
@@ -153,5 +156,95 @@ describe("onlyGateChanges", () => {
         '{"tasks":{"//#jscpd":{"inputs":["one"],"inputs":["two"]}}}',
       ),
     ).toBe(false);
+  });
+});
+
+function root(scripts: unknown, tasks: unknown) {
+  return {
+    manifest: JSON.stringify({ scripts }),
+    turbo: JSON.stringify({ tasks }),
+  };
+}
+
+describe("onlyScoutGateChanges", () => {
+  const name = "toolchain-version-sync";
+  const check = "bun scripts/checks/deps/check-toolchain-version-sync.ts";
+  const submit = { "gates:submit": "bun scripts/gates.ts" };
+  const scripts = { [name]: check };
+  const task = "//#" + name;
+  const before = { [task]: { inputs: [".mise.toml"] } };
+  const after = {
+    [task]: { inputs: [".mise.toml", "packages/charts/Dockerfile"] },
+  };
+
+  test("allows reviewed script additions, task input edits and paired registrations", () => {
+    expect(onlyScoutGateChanges(root({}, {}), root(submit, {}))).toBe(true);
+    expect(
+      onlyScoutGateChanges(root(scripts, before), root(scripts, after)),
+    ).toBe(true);
+    expect(onlyScoutGateChanges(root({}, {}), root(scripts, before))).toBe(
+      true,
+    );
+    expect(scriptChange({}, submit)).toBe(false);
+    expect(taskChange(before, after)).toBe(false);
+  });
+
+  test("requires exact options on standalone checks", () => {
+    const pin = {
+      "check-tool-pin-age": "bun scripts/checks/tool-pin-age/index.ts",
+    };
+    const config = {
+      cache: false,
+      passThroughEnv: ["CI_CHANGED_BASE"],
+      inputs: ["mise.lock"],
+    };
+    const add = (extra: object) =>
+      onlyScoutGateChanges(
+        root(pin, {}),
+        root(pin, {
+          "//#check-tool-pin-age": { ...config, ...extra },
+        }),
+      );
+    expect(add({})).toBe(true);
+    expect(add({ outputs: ["dist/**"] })).toBe(false);
+    expect(add({ passThroughEnv: ["ANOTHER"] })).toBe(false);
+    expect(add({ inputs: [""] })).toBe(false);
+    expect(
+      onlyScoutGateChanges(
+        root(submit, {}),
+        root(submit, { "//#gates:submit": config }),
+      ),
+    ).toBe(false);
+  });
+
+  test("inspects the unchanged file for consumers and unmatched commands", () => {
+    for (const entries of [
+      {},
+      { [name]: "bun build.ts" },
+      { ...scripts, build: "bun run " + name },
+    ]) {
+      expect(
+        onlyScoutGateChanges(root(entries, before), root(entries, after)),
+      ).toBe(false);
+    }
+    const consumer = { build: { dependsOn: ["//#gates:submit"] } };
+    expect(
+      onlyScoutGateChanges(root({}, consumer), root(submit, consumer)),
+    ).toBe(false);
+  });
+
+  test("runs on removals, mixed edits, invalid documents and no semantic change", () => {
+    const base = root(scripts, before);
+    const edited = root(scripts, after);
+    for (const next of [
+      base,
+      root(scripts, {}),
+      root({ ...scripts, unknown: "bun test" }, after),
+      { ...edited, manifest: JSON.stringify({ scripts, dependencies: {} }) },
+      { ...edited, turbo: '{"tasks":{},"tasks":{}}' },
+      { ...edited, manifest: "{" },
+    ]) {
+      expect(onlyScoutGateChanges(base, next)).toBe(false);
+    }
   });
 });

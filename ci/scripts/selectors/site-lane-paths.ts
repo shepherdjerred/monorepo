@@ -145,6 +145,8 @@ export const sitePaths = {
   ],
   "site-scout": [
     ...workspacePaths,
+    "ci/scripts/selection/playwright-gate-inputs.ts",
+    "ci/scripts/selectors/site-lane-paths.ts",
     "packages/scout-for-lol",
     "packages/astro-opengraph-images",
     "packages/llm-models",
