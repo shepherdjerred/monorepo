@@ -239,6 +239,8 @@ async function fixture() {
     "packages/delivery/registrations/v2/example/prod/recipe.json",
     "packages/delivery/src/client/components/confirm-dialog.tsx",
     "packages/delivery/src/shared/contract.ts",
+    "packages/errors/Dockerfile",
+    "packages/media/src/client/main.tsx",
     "packages/ops-model/src/catalog.ts",
     "packages/version-catalog/src/image-registry.ts",
     "ci/scripts/images/image-targets.ts",
@@ -377,10 +379,68 @@ test("Toolkit CLI edits preserve source consumers while shared inputs still inva
   }
 }, 30_000);
 
-test("Delivery UI edits preserve source consumers while contract and schema edits invalidate them", async () => {
+const temporalTests = temporalGroups.map(
+  (group) => `@shepherdjerred/temporal#${group}`,
+);
+const temporalRuntime = "@shepherdjerred/temporal#test:extended:runtime";
+const toolkitConsumers = [
+  "@shepherdjerred/toolkit#build:library",
+  "@shepherdjerred/toolkit#test:ci:core",
+];
+
+async function checkConsoleInputs(
+  root: string,
+  pkg: "errors" | "media",
+  snapshot: () => ReturnType<typeof hashes>,
+  baseline: ReturnType<typeof hashes>,
+) {
+  const isolated = [
+    "Dockerfile",
+    "src/client/main.tsx",
+    "index.html",
+    "vite.config.ts",
+  ];
+  const id = `@shepherdjerred/${pkg}#`;
+  const browser = pkg === "errors" ? "test:browser" : "test:e2e";
+  const local = ["build", "test:ci", browser].map((task) => `${id}${task}`);
+  const library = [`${id}generate`, `${id}build:library`, ...temporalTests];
+  if (pkg === "errors") library.push(...toolkitConsumers);
+  // The runtime sandbox serves Media's built client.
+  if (pkg === "media") local.push(temporalRuntime);
+  const keys = [...local, ...library];
+  for (const key of keys) expect(baseline[key], key).toBeDefined();
+  let before = baseline;
+  for (const file of [
+    ...isolated,
+    "src/shared/contract.ts",
+    "prisma/schema.prisma",
+  ]) {
+    const relative = `packages/${pkg}/${file}`;
+    await Bun.write(path.join(root, relative), "export const version = 2;\n");
+    const after = snapshot();
+    for (const key of keys) {
+      const label = `${key} after ${relative}`;
+      expect(after[key], label).toBeDefined();
+      if (isolated.includes(file) && library.includes(key))
+        expect(after[key], label).toBe(before[key]);
+      else expect(after[key], label).not.toBe(before[key]);
+    }
+    before = after;
+  }
+  return before;
+}
+
+test("Delivery, Errors and Media keep source consumers warm only for changes outside their libraries", async () => {
   const root = await fixture();
   try {
-    for (const pkg of ["delivery", "mc-harness", "toolkit", "temporal"])
+    for (const pkg of [
+      "delivery",
+      "errors",
+      "media",
+      "mc-harness",
+      "toolkit",
+      "temporal",
+    ])
       for (const file of ["package.json", "turbo.json"]) {
         const relative = `packages/${pkg}/${file}`;
         await Bun.write(
@@ -394,12 +454,17 @@ test("Delivery UI edits preserve source consumers while contract and schema edit
       "@shepherdjerred/delivery#build:library",
       "@shepherdjerred/root-scripts#build",
       "@shepherdjerred/mc-harness#build",
-      "@shepherdjerred/toolkit#build:library",
-      "@shepherdjerred/toolkit#test:ci:core",
-      ...temporalGroups.map((group) => `@shepherdjerred/temporal#${group}`),
+      ...toolkitConsumers,
+      ...temporalTests,
     ];
     const snapshot = () => {
-      const result = hashes(root, ["build", "test:ci"]);
+      const result = hashes(root, [
+        "build",
+        "test:ci",
+        "@shepherdjerred/errors#test:browser",
+        "@shepherdjerred/media#test:e2e",
+        temporalRuntime,
+      ]);
       for (const key of [build, generate, ...consumers])
         expect(result[key], key).toBeDefined();
       return result;
@@ -428,6 +493,8 @@ test("Delivery UI edits preserve source consumers while contract and schema edit
       }
       before = after;
     }
+    before = await checkConsoleInputs(root, "errors", snapshot, before);
+    await checkConsoleInputs(root, "media", snapshot, before);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

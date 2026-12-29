@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Toolkit imports the contracts. Its consumers do not load the Vite
+    // bundle or build the container. The real build still has full inputs.
+    "build:library": {
+      "dependsOn": ["generate", "^build"]
+    },
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!Dockerfile",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts"
+      ]
+    }
+  }
+}

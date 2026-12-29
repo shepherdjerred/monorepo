@@ -193,6 +193,11 @@ across a full release of every caller (serve both, move callers, then delete).
 
 ## Local Development
 
+Toolkit imports the Errors contracts through the Turbo `build:library` task.
+It follows the shared sources and Prisma schema. Edits confined to the image
+recipe or the Vite client still invalidate the Errors build and its own checks.
+Keep new contract inputs on the library path.
+
 ```bash
 # Run standalone with seeded in-memory fixture data + Vite HMR:
 bun run dev -- --fixture
