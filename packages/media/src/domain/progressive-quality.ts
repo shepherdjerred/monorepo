@@ -13,6 +13,8 @@ import { householdPlayback } from "./quality-guide/language.ts";
 const MOVIE_MAX_BYTES = 100_000_000_000;
 const EPISODE_MAX_BYTES = 20_000_000_000;
 
+// Hard-reject guard reasons (`incompatible_dynamic_range`, `rejected_format_unknown`)
+// are intentionally excluded so living-room-v1 never accepts an unverified reject format.
 const SOFT_REASONS = new Set([
   "quality_rejected",
   "size_below_minimum",

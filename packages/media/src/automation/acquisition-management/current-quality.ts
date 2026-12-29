@@ -1,5 +1,8 @@
 import type { ReleaseAttributes } from "#shared/contract.ts";
+import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import { projectResolvedCatalog } from "#domain/resolved-evidence.ts";
+import { playbackProperties } from "#infrastructure/quality-guide/legacy-probe.ts";
+import { z } from "zod";
 
 type Metadata = {
   runtimeMinutes: number | null;
@@ -55,5 +58,65 @@ export function currentMeasuredQuality(
           ? originalLanguage
           : null,
     }),
+  };
+}
+
+type CurrentReleaseReader = Parameters<typeof playbackProperties>[0] & {
+  assetCoverage: {
+    findFirst: (
+      args: ReturnType<typeof currentDefaultCoverageQuery>,
+    ) => PromiseLike<{
+      asset: Parameters<typeof playbackProperties>[1] & {
+        coverage: {
+          media: Parameters<typeof currentMeasuredQuality>[1][number];
+        }[];
+      };
+    } | null>;
+  };
+  releaseCandidate: {
+    findUniqueOrThrow: (args: { where: { id: string } }) => PromiseLike<{
+      id: string;
+      providerId: string;
+      title: string;
+      attributes: unknown;
+    }>;
+  };
+};
+
+export async function currentRelease(
+  context: { db: CurrentReleaseReader },
+  mediaId: string,
+  options?: { allowMissingProvenance?: boolean },
+): Promise<ReleaseAttributes | null> {
+  const coverage = await context.db.assetCoverage.findFirst(
+    currentDefaultCoverageQuery(mediaId),
+  );
+  if (coverage === null) return null;
+  const properties = await playbackProperties(context.db, coverage.asset);
+  const measured = PublicReleaseAttributesSchema.extend({
+    id: z.string(),
+    providerId: z.string(),
+    title: z.string(),
+  }).safeParse(properties);
+  if (measured.success)
+    return currentMeasuredQuality(
+      measured.data,
+      coverage.asset.coverage.map((item) => item.media),
+    );
+  const provenance = z
+    .object({ releaseId: z.string().optional() })
+    .parse(properties);
+  if (provenance.releaseId === undefined) {
+    if (options?.allowMissingProvenance === true) return null;
+    throw new Error("Current asset lacks release provenance");
+  }
+  const release = await context.db.releaseCandidate.findUniqueOrThrow({
+    where: { id: provenance.releaseId },
+  });
+  return {
+    id: release.id,
+    providerId: release.providerId,
+    title: release.title,
+    ...PublicReleaseAttributesSchema.parse(release.attributes),
   };
 }

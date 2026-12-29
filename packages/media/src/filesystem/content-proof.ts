@@ -28,7 +28,6 @@ export class ContentProof {
   private readonly files = new Map<string, VerifiedFileProof | null>();
   private readonly parents = new Map<string, { dev: bigint; ino: bigint }>();
   private sealedAt: number | null = null;
-  private measurementGuard: (() => void) | undefined;
 
   async capture(
     path: string,
@@ -127,15 +126,7 @@ export class ContentProof {
     return { file, ancestors: this.reviewAncestors(path) };
   }
 
-  /** A measured proof retains its original invocation guard after sealing. */
-  sealMeasured(assertActive: () => void): void {
-    assertActive();
-    this.seal();
-    this.measurementGuard = assertActive;
-  }
-
   assertActive(): void {
-    this.measurementGuard?.();
     if (
       this.sealedAt === null ||
       performance.now() - this.sealedAt > PROOF_LIFETIME_MS

@@ -37,7 +37,7 @@ import {
   readDefaultCommandContext,
   readDefaultCommandContexts,
 } from "./editions/command-context.ts";
-import { repeatableRead } from "./locks.ts";
+import { repeatableRead, retryConflicts } from "./locks.ts";
 import type { LegacyActivityQuery } from "#shared/legacy-activity/contract.ts";
 import { readLegacyActivity } from "./legacy-activity/persistence.ts";
 import { setMediaUpgradeLock } from "./variants/upgrade-lock.ts";
@@ -245,19 +245,21 @@ export class PrismaMediaApplication
     releaseId: string,
     input: IdentityPreviewInput,
   ) {
-    return this.db.$transaction(
-      async (tx) => {
-        await lockCanonicalMedia(tx, input.mediaIds);
-        await lockExistingDefaultTargets(tx, input.mediaIds);
-        await lockEffectiveRequests(tx, input.mediaIds);
-        return buildIdentityPreview(tx, actor, {
-          ...input,
-          mediaId,
-          releaseId,
-          ...this.settings,
-        });
-      },
-      { isolationLevel: "Serializable" },
+    return retryConflicts(() =>
+      this.db.$transaction(
+        async (tx) => {
+          await lockCanonicalMedia(tx, input.mediaIds);
+          await lockExistingDefaultTargets(tx, input.mediaIds);
+          await lockEffectiveRequests(tx, input.mediaIds);
+          return buildIdentityPreview(tx, actor, {
+            ...input,
+            mediaId,
+            releaseId,
+            ...this.settings,
+          });
+        },
+        { isolationLevel: "Serializable", timeout: 30_000 },
+      ),
     );
   }
 

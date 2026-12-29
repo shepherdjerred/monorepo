@@ -1,8 +1,16 @@
 import { z } from "zod";
-import type { Prisma } from "#generated/prisma/client.ts";
 import { LegacyEpochSchema } from "#shared/legacy-markers.ts";
 
 export const LEGACY_PROBE_KIND = "media_playback_evidence_v1";
+
+type PlaybackProbeReader = {
+  applicationEvent: {
+    findUnique: (args: {
+      where: { dedupeKey: string };
+      select: { kind: true; payload: true };
+    }) => PromiseLike<{ kind: string; payload: unknown } | null>;
+  };
+};
 
 export const LegacyProbeSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -39,10 +47,12 @@ export function legacyProbeKey(asset: PhysicalIdentity) {
 /** A projection for selection and playback only. Original asset properties and
  * acquisition journals remain byte-for-byte authoritative for recovery. */
 export async function playbackProperties(
-  db: Pick<Prisma.TransactionClient, "applicationEvent">,
+  db: PlaybackProbeReader,
   asset: PhysicalIdentity & { properties: unknown },
 ) {
-  const properties = z.record(z.string(), z.json()).parse(asset.properties);
+  const properties = z
+    .record(z.string(), z.json())
+    .parse(asset.properties ?? {});
   if (properties["videoCompatibility"] !== undefined || asset.checksum === null)
     return properties;
   const observation = await db.applicationEvent.findUnique({

@@ -12,7 +12,7 @@ import {
   publicationMatchesReceipt,
 } from "./publication/receipt.ts";
 import { assertPublicationCommitAuthority } from "./publication/fence.ts";
-import { finalize } from "./publication/finalization.ts";
+import { finalize, planCoveredMediaIds } from "./publication/finalization.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
@@ -90,7 +90,8 @@ export function createPublicationActivities(
       assertDefaultEdition(attempt.edition);
       if (await isAcquisitionAlreadyPublished(context, attempt))
         return { status: "available", reason: null };
-      return publishCoverage(context, attempt.mediaIds, input.operationId, {
+      const coveredMediaIds = planCoveredMediaIds(attempt);
+      return publishCoverage(context, coveredMediaIds, input.operationId, {
         notificationAttemptId: attempt.id,
         execution: invocation,
         ...(attempt.filePlan !== null &&

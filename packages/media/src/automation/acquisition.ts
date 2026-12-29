@@ -1,6 +1,6 @@
 import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
-import type { QualityProfile } from "#shared/contract.ts";
+import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import { MediaError } from "#application/errors.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
@@ -18,11 +18,8 @@ import {
   committedAcquisition,
   observationStatus,
 } from "./acquisition-management/observation-result.ts";
-import {
-  loadProfile,
-  currentRelease,
-  searchCandidates,
-} from "./acquisition-candidates.ts";
+import { loadProfile, searchCandidates } from "./acquisition-candidates.ts";
+import { currentRelease } from "./acquisition-management/current-quality.ts";
 import {
   reserveCandidate,
   adoptReservation,
@@ -148,6 +145,7 @@ async function reconcileSelection(
     where: { id: input.operationId },
   });
   const selection = parseSelectionPayload(operation.payload);
+  const manualOverride = manualOverrideFor(operation.kind, selection);
   const rankedEpisode =
     selection.releaseId === undefined &&
     selection.identityDecision === undefined &&
@@ -158,7 +156,7 @@ async function reconcileSelection(
     : null;
   const selected = selection.releaseId ?? pinnedPack?.releaseId;
   if (
-    selected === undefined &&
+    manualOverride.selectedReleaseId === undefined &&
     (await isUpgradeLocked(context.db, input.mediaId))
   )
     return { status: "available", attemptId: null, reason: "upgrade_locked" };
@@ -183,6 +181,7 @@ async function reconcileSelection(
     mediaId: input.mediaId,
     reviewed:
       selection.identityDecision !== undefined || selection.force === true,
+    manualSelection: manualOverride.selectedReleaseId === releaseId,
     operationId: input.operationId,
     generation: input.generation,
     mediaKind: media.kind,
@@ -193,7 +192,7 @@ async function reconcileSelection(
     await reserveCandidate(context, input, {
       releaseId,
       profile,
-      manualOverride: manualOverrideFor(operation.kind, selection),
+      manualOverride,
     }),
   );
 }
@@ -305,6 +304,34 @@ export function createAcquisitionActivities(
   };
 }
 
+export async function evaluateSelectionBlocker(
+  deps: {
+    readCurrent: (
+      mediaId: string,
+      options?: { allowMissingProvenance?: boolean },
+    ) => Promise<ReleaseAttributes | null>;
+  },
+  input: {
+    candidate: ReleaseAttributes;
+    profile: QualityProfile;
+    mediaId: string;
+    reviewed: boolean;
+    manualSelection: boolean;
+  },
+): Promise<string | null> {
+  if (input.reviewed) return null;
+  const evaluated = chooseUpgrade({
+    phase: "listing",
+    candidate: input.candidate,
+    current: await deps.readCurrent(input.mediaId, {
+      allowMissingProvenance: input.manualSelection,
+    }),
+    profile: input.profile,
+    mediaIds: [input.mediaId],
+  });
+  return evaluated.upgrade ? null : evaluated.reason;
+}
+
 async function selectionBlocker(
   context: MediaAutomationContext,
   input: {
@@ -312,6 +339,7 @@ async function selectionBlocker(
     profile: QualityProfile;
     mediaId: string;
     reviewed: boolean;
+    manualSelection: boolean;
     operationId: string;
     generation: number;
     mediaKind: string;
@@ -343,19 +371,23 @@ async function selectionBlocker(
   });
   if (!edition.accepted)
     return edition.reasons[0] ?? "edition_evidence_ambiguous";
-  if (input.reviewed) return null;
-  const evaluated = chooseUpgrade({
-    phase: "listing",
-    candidate: {
-      id: release.id,
-      providerId: release.providerId,
-      title: release.title,
-      ...(selected?.selected.attributes ??
-        PublicReleaseAttributesSchema.parse(release.attributes)),
+  return evaluateSelectionBlocker(
+    {
+      readCurrent: (mediaId, options) =>
+        currentRelease(context, mediaId, options),
     },
-    current: await currentRelease(context, input.mediaId),
-    profile: input.profile,
-    mediaIds: [input.mediaId],
-  });
-  return evaluated.upgrade ? null : evaluated.reason;
+    {
+      candidate: {
+        id: release.id,
+        providerId: release.providerId,
+        title: release.title,
+        ...(selected?.selected.attributes ??
+          PublicReleaseAttributesSchema.parse(release.attributes)),
+      },
+      profile: input.profile,
+      mediaId: input.mediaId,
+      reviewed: input.reviewed,
+      manualSelection: input.manualSelection,
+    },
+  );
 }

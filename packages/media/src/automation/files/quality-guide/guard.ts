@@ -19,6 +19,10 @@ import {
   currentMeasuredQuality,
   currentDefaultCoverageQuery,
 } from "#automation/acquisition-management/current-quality.ts";
+import {
+  manualOverrideFor,
+  parseSelectionPayload,
+} from "#automation/acquisition-management/selection-payload.ts";
 import { measuredQualityError } from "#automation/files/content-rejection.ts";
 import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 
@@ -27,6 +31,7 @@ const StoredReleaseSchema = PublicReleaseAttributesSchema.extend({
   providerId: z.string(),
   title: z.string(),
 });
+const DownloadedFileSchema = z.object({ releaseId: z.string() });
 
 /** Preserve intent lookup → shared profile lock → current profile lookup order. */
 export async function loadLockedDefaultProfile(
@@ -65,8 +70,138 @@ export async function assertProfile(
   }
 }
 
+type MeasuredUpgradeReader = Parameters<typeof playbackProperties>[0] & {
+  mediaIntent: {
+    findUniqueOrThrow: (args: {
+      where: ReturnType<typeof targetWhere>;
+      include: { profile: true };
+    }) => PromiseLike<{
+      profile: { id: string; version: number; rules: unknown } | null;
+    }>;
+  };
+  assetCoverage: {
+    findMany: (
+      args: ReturnType<typeof currentDefaultCoverageQuery>,
+    ) => PromiseLike<
+      {
+        assetId: string;
+        asset: Parameters<typeof playbackProperties>[1] & {
+          coverage: {
+            media: Parameters<typeof currentMeasuredQuality>[1][number];
+          }[];
+        };
+      }[]
+    >;
+  };
+  acquisitionReservation?: {
+    findUnique: (args: {
+      where: ReturnType<typeof targetWhere>;
+      select: {
+        attempt: {
+          select: {
+            releaseId: true;
+            operationId: true;
+            coordinatorOperationId: true;
+          };
+        };
+      };
+    }) => PromiseLike<{
+      attempt: {
+        releaseId: string;
+        operationId: string;
+        coordinatorOperationId: string | null;
+      };
+    } | null>;
+  };
+  operation?: {
+    findMany: (args: {
+      where: { id: { in: string[] } };
+      select: { kind: true; payload: true };
+    }) => PromiseLike<{ kind: string; payload: unknown }[]>;
+  };
+};
+
+async function isManualReplacement(
+  db: Pick<MeasuredUpgradeReader, "acquisitionReservation" | "operation">,
+  mediaId: string,
+  releaseId: string,
+): Promise<boolean> {
+  if (db.acquisitionReservation === undefined || db.operation === undefined)
+    return false;
+  const reservation = await db.acquisitionReservation.findUnique({
+    where: targetWhere(defaultScope(mediaId)),
+    select: {
+      attempt: {
+        select: {
+          releaseId: true,
+          operationId: true,
+          coordinatorOperationId: true,
+        },
+      },
+    },
+  });
+  if (reservation === null || reservation.attempt.releaseId !== releaseId)
+    return false;
+  const operationIds = [
+    reservation.attempt.operationId,
+    ...(reservation.attempt.coordinatorOperationId !== null &&
+    reservation.attempt.coordinatorOperationId !==
+      reservation.attempt.operationId
+      ? [reservation.attempt.coordinatorOperationId]
+      : []),
+  ];
+  const operations = await db.operation.findMany({
+    where: { id: { in: operationIds } },
+    select: { kind: true, payload: true },
+  });
+  return operations.some(
+    (operation) =>
+      manualOverrideFor(
+        operation.kind,
+        parseSelectionPayload(operation.payload),
+      ).selectedReleaseId === releaseId,
+  );
+}
+
+type CurrentCoverageRow = Awaited<
+  ReturnType<MeasuredUpgradeReader["assetCoverage"]["findMany"]>
+>[number];
+
+async function assertMeasuredPredecessor(
+  db: MeasuredUpgradeReader,
+  current: CurrentCoverageRow,
+  context: {
+    measured: ReleaseAttributes;
+    profile: Parameters<typeof chooseUpgrade>[0]["profile"];
+    mediaId: string;
+  },
+): Promise<void> {
+  const properties = await playbackProperties(db, current.asset);
+  const parsed = StoredReleaseSchema.safeParse(properties);
+  if (!parsed.success) {
+    if (
+      !DownloadedFileSchema.safeParse(properties).success &&
+      (await isManualReplacement(db, context.mediaId, context.measured.id))
+    )
+      return;
+    throw parsed.error;
+  }
+  const previous = currentMeasuredQuality(
+    parsed.data,
+    current.asset.coverage.map((item) => item.media),
+  );
+  const decision = chooseUpgrade({
+    candidate: context.measured,
+    current: previous,
+    profile: context.profile,
+    mediaIds: [context.mediaId],
+  });
+  if (!decision.upgrade)
+    throw new FileGuardError(`measured_upgrade_rejected:${decision.reason}`);
+}
+
 export async function assertMeasuredUpgrade(
-  db: Pick<Transaction, "mediaIntent" | "assetCoverage" | "applicationEvent">,
+  db: MeasuredUpgradeReader,
   measured: ReleaseAttributes,
   mediaIds: readonly string[],
   publishedAssetId?: string,
@@ -95,20 +230,11 @@ export async function assertMeasuredUpgrade(
     );
     for (const current of coverage) {
       if (current.assetId === publishedAssetId) continue;
-      const previous = currentMeasuredQuality(
-        StoredReleaseSchema.parse(await playbackProperties(db, current.asset)),
-        current.asset.coverage.map((item) => item.media),
-      );
-      const decision = chooseUpgrade({
-        candidate: measured,
-        current: previous,
+      await assertMeasuredPredecessor(db, current, {
+        measured,
         profile,
-        mediaIds: [mediaId],
+        mediaId,
       });
-      if (!decision.upgrade)
-        throw new FileGuardError(
-          `measured_upgrade_rejected:${decision.reason}`,
-        );
     }
     profileVersions[mediaId] = profile.version;
   }

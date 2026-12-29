@@ -209,3 +209,130 @@ test("Plex verification cannot mark a concurrently quarantined asset available",
     }),
   ).toBe(0);
 });
+
+test("partial cour publication verifies only plan-covered episodes and finalization mirrors released uncovered intents to wanted", async () => {
+  const db = database();
+  const files = await sharedTvFileFixture(db, mappedPublicationFixture);
+  directories.push(files.directory);
+  const published = await preparePhysicalPublication(files);
+  const coveredMediaIds = published.entry.mediaIds;
+  expect(coveredMediaIds).toHaveLength(2);
+  const uncoveredDownloading = await db.mediaItem.create({
+    data: {
+      parentId: files.media.parentId,
+      kind: "episode",
+      title: "Cour 2 Downloading Episode",
+      seasonNumber: 1,
+      episodeNumber: 25,
+      availability: "downloading",
+    },
+  });
+  const uncoveredAvailable = await db.mediaItem.create({
+    data: {
+      parentId: files.media.parentId,
+      kind: "episode",
+      title: "Cour 2 Already Available Episode",
+      seasonNumber: 1,
+      episodeNumber: 26,
+      availability: "available",
+    },
+  });
+  await db.mediaIntent.createMany({
+    data: [
+      {
+        mediaId: uncoveredDownloading.id,
+        edition: "default",
+        editionRootId: files.media.parentId,
+        availability: "downloading",
+        generation: 0,
+      },
+      {
+        mediaId: uncoveredAvailable.id,
+        edition: "default",
+        editionRootId: files.media.parentId,
+        availability: "available",
+        generation: 0,
+      },
+    ],
+  });
+  await db.acquisitionAttempt.update({
+    where: { id: published.attempt.id },
+    data: {
+      mediaIds: [
+        ...coveredMediaIds,
+        uncoveredDownloading.id,
+        uncoveredAvailable.id,
+      ],
+      generations: {
+        ...published.entry.generations,
+        [uncoveredDownloading.id]: 0,
+        [uncoveredAvailable.id]: 0,
+      },
+    },
+  });
+  await db.acquisitionReservation.createMany({
+    data: [
+      {
+        mediaId: uncoveredDownloading.id,
+        edition: "default",
+        attemptId: published.attempt.id,
+        generation: 0,
+      },
+      {
+        mediaId: uncoveredAvailable.id,
+        edition: "default",
+        attemptId: published.attempt.id,
+        generation: 0,
+      },
+    ],
+  });
+  const transport = await retentionPlexContext(db, context(), coveredMediaIds);
+  const activities = createPublicationActivities(transport.context);
+  expect(await activities.publishMediaToPlex(published.input)).toEqual({
+    status: "available",
+    reason: null,
+  });
+  expect(
+    await db.mediaItem.count({
+      where: { id: { in: coveredMediaIds }, availability: "available" },
+    }),
+  ).toBe(2);
+  expect(
+    await db.mediaItem.findUniqueOrThrow({
+      where: { id: uncoveredDownloading.id },
+    }),
+  ).toMatchObject({ availability: "downloading" });
+
+  await activities.finalizeMediaAcquisition(published.input);
+
+  expect(
+    await db.acquisitionAttempt.findUniqueOrThrow({
+      where: { id: published.attempt.id },
+    }),
+  ).toMatchObject({ state: "completed" });
+  expect(
+    await db.acquisitionReservation.count({
+      where: { attemptId: published.attempt.id },
+    }),
+  ).toBe(0);
+  expect(
+    await db.mediaItem.findUniqueOrThrow({
+      where: { id: uncoveredDownloading.id },
+    }),
+  ).toMatchObject({ availability: "wanted" });
+  expect(
+    await db.mediaIntent.findUniqueOrThrow({
+      where: targetWhere(defaultScope(uncoveredDownloading.id)),
+    }),
+  ).toMatchObject({ availability: "wanted" });
+  expect(
+    await db.mediaItem.findUniqueOrThrow({
+      where: { id: uncoveredAvailable.id },
+    }),
+  ).toMatchObject({ availability: "available" });
+  expect(
+    await db.mediaIntent.findUniqueOrThrow({
+      where: targetWhere(defaultScope(uncoveredAvailable.id)),
+    }),
+  ).toMatchObject({ availability: "available" });
+});

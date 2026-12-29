@@ -64,6 +64,37 @@ test("Files exposure replay preserves the exact completed Operation and rejects 
   );
 });
 
+function buildUpgradePlanEntry(input: {
+  assetId?: string;
+  mediaIds: string[];
+  generations: Record<string, number>;
+  fileName: string;
+  aliasLibraryPath: string;
+  operationId: string;
+}) {
+  return FilePlanEntrySchema.parse({
+    assetId: input.assetId ?? crypto.randomUUID(),
+    mediaIds: input.mediaIds,
+    generations: input.generations,
+    libraryKind: "tv",
+    downloadPath: input.fileName,
+    libraryPath: input.fileName,
+    upgradeOverlap: {
+      schemaVersion: 1,
+      aliasLibraryPath: input.aliasLibraryPath,
+    },
+    checksum: "a".repeat(64),
+    sizeBytes: "200",
+    properties: {},
+    operationId: input.operationId,
+    previousAssetId: crypto.randomUUID(),
+    previousChecksum: "b".repeat(64),
+    previousVersion: 0,
+    previousSidecars: [],
+    embeddedSubtitles: [],
+  });
+}
+
 test("the adopted coordinator can resume the birth plan and exact exposure without authorizing the previous coordinator", async () => {
   const db = harness.database();
   const { media, release, input } = await harness.fixture("upgrade-restart", {
@@ -75,26 +106,13 @@ test("the adopted coordinator can resume the birth plan and exact exposure witho
   });
   const generations = { [media.id]: generation };
   const assetId = crypto.randomUUID();
-  const planEntry = FilePlanEntrySchema.parse({
+  const planEntry = buildUpgradePlanEntry({
     assetId,
     mediaIds: [media.id],
     generations,
-    libraryKind: "tv",
-    downloadPath: "Episode.mkv",
-    libraryPath: "Episode.mkv",
-    upgradeOverlap: {
-      schemaVersion: 1,
-      aliasLibraryPath: "Episode [media-restart].mkv",
-    },
-    checksum: "a".repeat(64),
-    sizeBytes: "200",
-    properties: {},
+    fileName: "Episode.mkv",
+    aliasLibraryPath: "Episode [media-restart].mkv",
     operationId: "import-restart",
-    previousAssetId: crypto.randomUUID(),
-    previousChecksum: "b".repeat(64),
-    previousVersion: 0,
-    previousSidecars: [],
-    embeddedSubtitles: [],
   });
   const attempt = await db.acquisitionAttempt.create({
     data: {
@@ -151,6 +169,90 @@ test("the adopted coordinator can resume the birth plan and exact exposure witho
   expect(await readMediaUpgradeExposureV1(db, resumed.scope, 0)).toMatchObject(
     recorded,
   );
+});
+
+test("readMediaUpgradePlanV1 accepts a partial cour upgrade subset while still requiring generations for every attempt mediaId", async () => {
+  const db = harness.database();
+  const { media, series, release, input } = await harness.fixture(
+    "upgrade-partial-cour",
+    { kind: "episode" },
+  );
+  if (series === null) throw new Error("Missing series fixture");
+  const uncovered = await db.mediaItem.create({
+    data: {
+      kind: "episode",
+      title: "Cour 2 Episode",
+      parentId: series.id,
+      seasonNumber: 1,
+      episodeNumber: 25,
+    },
+  });
+  const { operationId, generation } = input;
+  const sponsor = await db.mediaRequest.findFirstOrThrow({
+    where: { mediaId: media.id },
+  });
+  const attemptMediaIds = [media.id, uncovered.id];
+  const generations = { [media.id]: generation, [uncovered.id]: 0 };
+  const makePlanEntry = (
+    coveredIds: string[],
+    entryGenerations = generations,
+  ) =>
+    buildUpgradePlanEntry({
+      mediaIds: coveredIds,
+      generations: entryGenerations,
+      fileName: "Episode-01.mkv",
+      aliasLibraryPath: "Episode-01 [media-cour1].mkv",
+      operationId: `import-${crypto.randomUUID()}`,
+    });
+  const attempt = await db.acquisitionAttempt.create({
+    data: {
+      operationId,
+      coordinatorOperationId: operationId,
+      releaseId: release.id,
+      sponsorRequestId: sponsor.id,
+      mediaIds: attemptMediaIds,
+      generations,
+      state: "validating",
+      filePlan: [makePlanEntry([media.id])],
+    },
+  });
+  const plan = await readMediaUpgradePlanV1(db, {
+    operationId,
+    attemptId: attempt.id,
+    kind: "ordinary",
+  });
+  expect(plan.entries).toHaveLength(1);
+  expect(plan.entries[0]?.mediaIds).toEqual([media.id]);
+  expect(plan.scopes.map((scope) => scope.mediaId)).toEqual(attemptMediaIds);
+
+  // Missing an uncovered attempt mediaId in generations must still fail.
+  await db.acquisitionAttempt.update({
+    where: { id: attempt.id },
+    data: { generations: { [media.id]: generation } },
+  });
+  await expect(
+    readMediaUpgradePlanV1(db, {
+      operationId,
+      attemptId: attempt.id,
+      kind: "ordinary",
+    }),
+  ).rejects.toThrow("scope_changed");
+
+  // Unknown mediaId in filePlan must still fail.
+  await db.acquisitionAttempt.update({
+    where: { id: attempt.id },
+    data: {
+      generations,
+      filePlan: [makePlanEntry([crypto.randomUUID()])],
+    },
+  });
+  await expect(
+    readMediaUpgradePlanV1(db, {
+      operationId,
+      attemptId: attempt.id,
+      kind: "ordinary",
+    }),
+  ).rejects.toThrow("scope_changed");
 });
 
 function proofFixture(

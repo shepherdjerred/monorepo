@@ -137,7 +137,22 @@ const PROTECTION_REASONS = new Set([
   "language_policy_unsupported",
   "language_evidence_unknown",
   "custom_format_unknown",
+  "rejected_format_unknown",
 ]);
+
+function rejectedFormatReasons(
+  profile: ResolvedProfile,
+  score: { matched: number[]; unknown: number[] },
+): string[] {
+  const rejected = profile.householdPolicy?.rejectedFormatIds ?? [];
+  const reasons: string[] = [];
+  if (rejected.some((id) => score.matched.includes(id)))
+    reasons.push("incompatible_dynamic_range");
+  if (rejected.some((id) => score.unknown.includes(id)))
+    reasons.push("rejected_format_unknown");
+  return reasons;
+}
+
 export function evaluateResolvedRelease(
   inputProfile: ResolvedProfile,
   inputRelease: ResolvedRelease,
@@ -182,13 +197,8 @@ export function evaluateResolvedRelease(
   const reasons = [
     ...sizeReasons(profile, release, progressive),
     ...languageReasons(profile, release, phase, progressive),
+    ...rejectedFormatReasons(profile, score),
   ];
-  if (
-    profile.householdPolicy?.rejectedFormatIds.some((id) =>
-      score.matched.includes(id),
-    ) === true
-  )
-    reasons.push("incompatible_dynamic_range");
   if (!quality.allowed) reasons.push("quality_rejected");
   if (!release.identityConfirmed) reasons.push("identity_unconfirmed");
   if (score.unknown.length > 0) reasons.push("custom_format_unknown");

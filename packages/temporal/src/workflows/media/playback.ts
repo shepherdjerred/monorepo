@@ -23,7 +23,7 @@ const interests = proxyActivities<
   scheduleToCloseTimeout: "3 minutes",
   heartbeatTimeout: "110 seconds",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-  retry: { maximumAttempts: 2, initialInterval: "2 seconds" },
+  retry: { maximumAttempts: 4, initialInterval: "2 seconds" },
 });
 
 /** New Workflow type; no retained acquisition or watch Workflow histories change. */

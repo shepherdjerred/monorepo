@@ -286,4 +286,63 @@ describe("resolved format and language evidence", () => {
       ),
     ).toThrow();
   });
+  it("reports rejected_format_unknown only when a householdPolicy rejectedFormatIds entry evaluates unknown", () => {
+    const guarded: ResolvedProfile = {
+      ...profile,
+      profile: {
+        ...profile.profile,
+        formatItems: [
+          ...profile.profile.formatItems,
+          { format: 2, name: "DV (w/o HDR fallback)", score: -10_000 },
+        ],
+      },
+      customFormats: [
+        ...profile.customFormats,
+        {
+          id: 2,
+          name: "DV (w/o HDR fallback)",
+          includeCustomFormatWhenRenaming: false,
+          specifications: [
+            {
+              name: "dv",
+              implementation: "ReleaseTitleSpecification",
+              negate: false,
+              required: true,
+              fields: [{ name: "value", value: "DV_PATTERN" }],
+            },
+          ],
+        },
+      ],
+      householdPolicy: {
+        schemaVersion: 1,
+        audio: "original",
+        englishCaptionsForForeignAudio: true,
+        provisionalUnknownListingAudio: true,
+        rejectedFormatIds: [2],
+      },
+    };
+
+    const timedOutReject = evaluateResolvedRelease(
+      guarded,
+      release,
+      (pattern, value) =>
+        pattern === "DV_PATTERN" ? "unknown" : matcher(pattern, value),
+      { progressivePhase: "listing" },
+    );
+    expect(timedOutReject.status).toBe("protected");
+    expect(timedOutReject.reasons).toContain("rejected_format_unknown");
+    expect(timedOutReject.reasons).toContain("custom_format_unknown");
+    expect(timedOutReject.unknownFormats).toContain(2);
+
+    const timedOutOrdinary = evaluateResolvedRelease(
+      guarded,
+      release,
+      (pattern) => (pattern === "DV_PATTERN" ? "no_match" : "unknown"),
+      { progressivePhase: "listing" },
+    );
+    expect(timedOutOrdinary.status).toBe("protected");
+    expect(timedOutOrdinary.reasons).toContain("custom_format_unknown");
+    expect(timedOutOrdinary.reasons).not.toContain("rejected_format_unknown");
+    expect(timedOutOrdinary.unknownFormats).toEqual([1]);
+  });
 });
