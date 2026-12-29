@@ -1,4 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { spawnOxlintProcess } from "./astro-shadow.js";
 import { recommended } from "./index.js";
 import { astroJsxA11yRules, jsxA11yRules } from "./configs/accessibility.js";
 import { coreRules } from "./configs/base-rules.js";
@@ -193,5 +199,60 @@ describe("ESLint parity regression pins", () => {
     expect(dtsOverride?.rules?.["typescript/consistent-type-definitions"]).toBe(
       "off",
     );
+  });
+
+  it("enables vitest/expect-expect as error and rejects assertionless tests", async () => {
+    const config = recommended({ typeAware: false });
+    const vitestEntry = config.overrides?.find((entry) =>
+      entry.plugins?.includes("vitest"),
+    );
+    expect(vitestEntry?.rules?.["vitest/expect-expect"]).toEqual([
+      "error",
+      {
+        assertFunctionNames: [
+          "expect",
+          "expect*",
+          "expect.*",
+          "assert",
+          "assert*",
+          "assert.*",
+          "verify*",
+          "check*",
+        ],
+      },
+    ]);
+    const localRequire = createRequire(import.meta.url);
+    const pkgDir = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+    );
+    const oxlintJsBin = path.resolve(
+      path.dirname(localRequire.resolve("oxlint/package.json")),
+      "bin",
+      "oxlint",
+    );
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), "oxlint-expect-expect-"));
+    try {
+      const configPath = path.join(tmpDir, ".oxlintrc.json");
+      const badTestPath = path.join(tmpDir, "bad.test.ts");
+      writeFileSync(configPath, JSON.stringify(config));
+      writeFileSync(
+        badTestPath,
+        'import { it } from "vitest";\nit("does nothing", () => {\n  1 + 1;\n});\n',
+      );
+      const result = await spawnOxlintProcess({
+        oxlintJsBin,
+        oxlintConfigBinDir: path.join(pkgDir, "node_modules", ".bin"),
+        args: ["-c", configPath, badTestPath],
+        cwd: tmpDir,
+        mode: "capture",
+      });
+      expect(result.exitCode).not.toBe(0);
+      expect(`${result.stdout}\n${result.stderr}`).toContain(
+        "vitest(expect-expect)",
+      );
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

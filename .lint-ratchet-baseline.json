@@ -432,6 +432,5 @@
     "packages/scout-for-lol/packages/app/src/hooks/use-explore-run-markers.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-explore-share.ts": 2,
     "packages/storm-livemap/src/theme/storm-theme-bridge.ts": 1
-  },
-  "vitest/expect-expect": {}
+  }
 }
