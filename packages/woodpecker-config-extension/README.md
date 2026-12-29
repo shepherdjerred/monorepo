@@ -98,21 +98,16 @@ whole suite in one job. The nightly extended request emits
 `scout-design-audit-nightly`, the complete 934-case matrix in 16 shards, and
 Temporal requires it green. Neither lane writes a golden.
 
-The default requests cover individual surfaces. When a trusted Merge Train
-selects full verification and all four Scout checks, Woodpecker sizes the five
-jobs together. Two such groups request 23 CPUs and 62 GiB in total. Both can
-fit in the compute queue at once when no other pods hold quota. Smaller
-checkouts and other workflows can still delay admission.
+Full verification requests 7 CPUs and 20 GiB. Each app shard requests
+1.75 CPUs and 4 GiB. Each public or docs shard requests 1.5 CPUs and 4 GiB.
+The same requests apply when a trusted Merge Train selects all four checks.
+Two full verifications and one set of audits request 20.5 CPUs and 56 GiB
+from the compute queue's 23 CPUs and 62 GiB. Remaining shards wait for
+capacity. These reservations limit competition between browser checks and
+concurrent verification jobs.
 
-| Execution pod             | Default request | Trusted train with all four checks |
-| ------------------------- | --------------- | ---------------------------------- |
-| Full verification         | 7 CPU, 20 GiB   | 6 CPU, 17 GiB                      |
-| Each of two app shards    | 1.75 CPU, 4 GiB | 1.5 CPU, 3 GiB                     |
-| Each public or docs shard | 1.5 CPU, 4 GiB  | 1.25 CPU, 4 GiB                    |
-
-Each audit still runs one Playwright worker. The CPU and memory limits,
-temporary storage and required checks stay the same. Leaf verification keeps
-its own tier. The full nightly audit and general browser workflows request
+Each audit runs one Playwright worker. Leaf verification keeps its own tier.
+The full nightly audit and general browser workflows request
 3 CPUs each, except on trusted pushes to the default branch. There, primary
 and Apps request 2.5 CPUs each. Media still requests 3 CPUs.
 
@@ -133,8 +128,7 @@ mount a 4Gi TMPDIR (OpenTofu validation holds the provider plugin cache, about
 1.5 GiB for every pinned provider). Each profile adds its whole tmpfs allowance
 to the lane's limit, while the request stays the lane's measured tier (tmpfs
 pages included): full verify (`TURBO_VERIFY_TIER`)
-normally requests 7 CPU / 20Gi with a 36Gi limit. The Scout train requests
-above retain this limit. Trusted pushes to the default
+requests 7 CPU / 20Gi with a 36Gi limit. Trusted pushes to the default
 branch normally reuse the train's cache, so they request 5 CPU / 16Gi
 with the same limits. Nightly extended tests request 4 CPU / 12Gi.
 Nightly coverage retains the full reservation. Leaf-scope PR verify

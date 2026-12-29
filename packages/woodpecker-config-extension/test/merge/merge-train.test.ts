@@ -435,22 +435,16 @@ function expectResources(
 }
 
 function expectStandardAudits(configs: Parameters<typeof workflowData>[0]) {
-  expectResources(configs, "verify", 7, 20);
-  for (const key of APP_AUDITS) expectResources(configs, key, 1.75, 4);
-  for (const key of SITE_AUDITS) expectResources(configs, key, 1.5, 4);
-}
-
-function expectTwoTrainsFit(configs: Parameters<typeof workflowData>[0]) {
-  const verify = expectResources(configs, "verify", 6, 17);
-  const group = [
-    verify,
-    ...APP_AUDITS.map((key) => expectResources(configs, key, 1.5, 3)),
-    ...SITE_AUDITS.map((key) => expectResources(configs, key, 1.25, 4)),
+  const verify = expectResources(configs, "verify", 7, 20);
+  const audits = [
+    ...APP_AUDITS.map((key) => expectResources(configs, key, 1.75, 4)),
+    ...SITE_AUDITS.map((key) => expectResources(configs, key, 1.5, 4)),
   ];
-  const cpu = 2 * group.reduce((n, pod) => n + pod.cpu, 0);
-  const gib = 2 * group.reduce((n, pod) => n + pod.gib, 0);
-  expect(cpu).toBeLessThanOrEqual(23);
-  expect(gib).toBeLessThanOrEqual(62);
+  // Reserve enough for both verifiers, with one complete audit in parallel.
+  const cpu = audits.reduce((n, pod) => n + pod.cpu, 0);
+  const gib = audits.reduce((n, pod) => n + pod.gib, 0);
+  expect(2 * verify.cpu + cpu).toBeLessThanOrEqual(23);
+  expect(2 * verify.gib + gib).toBeLessThanOrEqual(62);
   expect(Math.floor(23 / verify.cpu)).toBe(3);
   expect(Math.floor(62 / verify.gib)).toBe(3);
 }
@@ -1112,7 +1106,7 @@ describe("Merge-Train-First PR skip mode", () => {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
     expectPairedSites(configs);
-    expectTwoTrainsFit(configs);
+    expectStandardAudits(configs);
     const complete = workflowData(configs, "ci-complete");
     expectRoutedLabels(complete, "completion", "ci-main", "ci-complete");
     expect(parse(complete ?? "")).toMatchObject({ skip_clone: true });
