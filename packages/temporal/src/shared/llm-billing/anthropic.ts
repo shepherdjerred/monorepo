@@ -2,17 +2,21 @@ import { getPricing } from "@shepherdjerred/llm-models";
 import type { TextPricing } from "@shepherdjerred/llm-models/pricing-schema";
 import { z } from "zod";
 import {
+  accountNames,
+  anthropicHeaders,
+  getJson,
+  listAccounts,
+  nextCursor,
+  type BillingFetch,
+} from "@shepherdjerred/ops-clients/llm-billing/http.ts";
+import {
   accountCosts,
   accountKey,
   accountName,
-  accountNames,
   addCost,
   dailyCosts,
   billingWindows,
   DAY_SECONDS,
-  getJson,
-  listAccounts,
-  nextCursor,
   UNATTRIBUTED_API_KEY,
   utcMidnightSeconds,
   utcMonthStartSeconds,
@@ -21,10 +25,7 @@ import {
   type BilledDailyCost,
   type BilledKeyCostRow,
   type BilledKeyTokenRow,
-  type BillingFetch,
 } from "./shared.ts";
-
-const ANTHROPIC_VERSION = "2023-06-01";
 
 const AnthropicCostPageSchema = z
   .object({
@@ -100,10 +101,6 @@ const AnthropicUsagePageSchema = z
     next_page: z.string().nullable().optional(),
   })
   .loose();
-
-function anthropicHeaders(adminKey: string): Record<string, string> {
-  return { "x-api-key": adminKey, "anthropic-version": ANTHROPIC_VERSION };
-}
 
 function centsToUsd(amount: string): number {
   const cents = Number(amount);

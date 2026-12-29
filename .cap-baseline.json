@@ -1572,7 +1572,7 @@
     "packages/temporal/src/shared/discord-archive/discord-archive-projection.ts": 475,
     "packages/temporal/src/shared/discord-archive/discord-archive-schemas.ts": 453,
     "packages/temporal/src/shared/discord-archive/discord-rest-client.ts": 416,
-    "packages/temporal/src/shared/llm-billing/anthropic.ts": 472,
+    "packages/temporal/src/shared/llm-billing/anthropic.ts": 469,
     "packages/temporal/src/shared/promotion/model.ts": 457,
     "packages/temporal/src/worker.ts": 460,
     "packages/temporal/src/workflows/agent-chat-catalog.ts": 476,
