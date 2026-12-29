@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "whyNotSplit": "The first publishable Support workspace couples its case schema, revision and delivery contracts, operator console, Toolkit and product adapters. We considered a database-only and UI-only split. Both would leave the initial image without the complete local acceptance flow from authenticated intake through review. The private repository and production activation are independent releases, with the old product writers preserved throughout.",
-  "addedSourceLines": 7673,
+  "whyNotSplit": "The first publishable Support image needs its PostgreSQL schema, validated case and delivery contracts, operator inbox, and image registration together. A database-only release could neither serve operator health nor let operators review scoped drafts; a UI-only release would have no durable case state. The Toolkit fixture exercises the service contract from a caller without needing a live deployment. The private image repository was registered separately, production activation is a separate release, and the Media and Scout adapter changes are retained separately from this service release.",
+  "addedSourceLines": 6956,
   "createdWorkspaces": ["packages/support"],
   "checks": {
     "bun run verify": {
-      "notRun": "The staged gate checked all affected packages and the repository checks. The merge train runs complete verification."
+      "result": "Passed 80 of 80 tasks with package filters for Support, Toolkit, ops-clients, ops-model, Streambot, and Hub, plus the reader and Docker source-copy guards, Scout token check, and site health. The unfiltered local attempt exited 127 in the unrelated Resume build because xelatex is unavailable on this host. The required Merge Train verification remains pending."
     },
     "bun run verify:extended": {
       "result": "Ran the Support PostgreSQL integration tests with a disposable database and ran the focused Streambot and Minecraft adapter suites. The nightly runs the complete extended tier."
     },
     "bun run e2e:affected": {
-      "result": "Passed five Support Chromium tests, exercised the real local database from the operator browser at desktop and mobile sizes, and verified Streambot's report form and requester history against fixtures."
+      "result": "Passed five Support Chromium tests, exercised the real local database from the operator browser at desktop and mobile sizes, and verified Streambot's report form and requester history against fixtures. The mobile reply review test also verified that a subsequent agent draft appears in the same open case. A Chromium Hub fixture displayed the Support tile at desktop size and opened its inspector at mobile size."
     }
   }
 }
