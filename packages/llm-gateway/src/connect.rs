@@ -706,8 +706,7 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let path = req
         .uri()
         .path_and_query()
-        .map(|pq| pq.as_str().to_owned())
-        .unwrap_or_else(|| "/".to_owned());
+        .map_or_else(|| "/".to_owned(), |pq| pq.as_str().to_owned());
     let req_headers_map = header_map_to_hashmap(req.headers());
 
     let alpn = match ctx.client_alpn.as_deref() {
@@ -839,18 +838,18 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
     let resp_headers_map = header_map_to_hashmap(&resp_headers);
 
     let resp_capture = capture(&resp_headers_map);
-    let ctx_done = Arc::clone(&ctx);
+    let client_h2 = ctx.client_alpn.as_deref() == Some(b"h2");
 
     let on_complete = Box::new(move |response: Captured| {
         let ended_at = Utc::now();
-        let request = finish_request(&ctx_done.state, &req_capture, &response);
+        let request = finish_request(&ctx.state, &req_capture, &response);
 
-        let lifecycle = ctx_done.state.lifecycle.clone();
+        let lifecycle = ctx.state.lifecycle.clone();
         lifecycle.spawn(async move {
-            let ctx = Arc::clone(&ctx_done);
+            let parsing = Arc::clone(&ctx);
             let parse = move || {
-                parse_http_exchange(&HttpExchange {
-                    host: &ctx.bare_host,
+                let mut parsed = parse_http_exchange(&HttpExchange {
+                    host: &parsing.bare_host,
                     method: &method_str,
                     path: &path,
                     status_code: status.as_u16(),
@@ -858,12 +857,14 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
                     response_headers: &resp_headers_map,
                     request_body: &request.bytes,
                     response_body: &response.bytes,
-                    caller_host: &ctx.caller_identity.host,
+                    caller_host: &parsing.caller_identity.host,
                     started_at,
                     ended_at,
-                })
+                });
+                response.set_ttft(&mut parsed, started_at);
+                parsed
             };
-            record(&ctx_done.state, &ctx_done.caller_identity, parse).await;
+            record(&ctx.state, &ctx.caller_identity, parse).await;
         });
     });
 
@@ -871,7 +872,6 @@ async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>)
 
     let mut client_resp = Response::new(resp_tee.boxed());
     *client_resp.status_mut() = status;
-    let client_h2 = ctx.client_alpn.as_deref() == Some(b"h2");
     copy_filtered_response_headers(&resp_headers, client_resp.headers_mut(), client_h2);
     client_resp
 }

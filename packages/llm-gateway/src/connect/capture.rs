@@ -1,8 +1,10 @@
 //! Copies intercepted bodies for the provider parsers while they stream past.
 
 use crate::body_scan::{AccountingFields, BodyScanner};
+use crate::parsers::ParsedExchange;
 use crate::types::body_cut::BodyCut;
 use bytes::Bytes;
+use chrono::{DateTime, Utc};
 use flate2::write::GzDecoder;
 use hyper::body::{Body, Frame, Incoming, SizeHint};
 use std::collections::HashMap;
@@ -44,6 +46,17 @@ pub(super) struct Captured {
     pub(super) bytes: Vec<u8>,
     held: Option<OwnedSemaphorePermit>,
     pub(super) cut: Option<BodyCut>,
+    /// When the first event of a stream that carries output was read.
+    pub(super) first_output_at: Option<DateTime<Utc>>,
+}
+
+impl Captured {
+    /// Give the turn this response answered its time to first token.
+    pub(super) fn set_ttft(&self, parsed: &mut ParsedExchange, started_at: DateTime<Utc>) {
+        if let (Some(turn), Some(at)) = (&mut parsed.turn, self.first_output_at) {
+            turn.ttft_ms = u64::try_from((at - started_at).num_milliseconds()).ok();
+        }
+    }
 }
 
 /// The start of a decoded body, and the accounting fields of whatever follows it.
@@ -97,13 +110,25 @@ impl Digest {
 
     fn scan(&mut self, bytes: &[u8]) {
         let (truncated, later) = (self.cut.is_some(), &mut self.later);
+        let first_output_at = &mut self.start.first_output_at;
         if let Some(scanner) = &mut self.scanner {
-            scanner.feed(bytes, &mut |document, _| {
+            scanner.feed(bytes, &mut |document, is_event| {
+                if first_output_at.is_none()
+                    && (is_event || document.in_chunk_array)
+                    && document.has_output()
+                {
+                    *first_output_at = Some(Utc::now());
+                }
                 if truncated {
                     later.keep(document);
                 }
             });
         }
+    }
+
+    /// Whether a later chunk could still hold the first output of a stream.
+    fn awaits_output(&self) -> bool {
+        self.start.first_output_at.is_none() && self.scanner.is_some()
     }
 
     /// The whole body, or its start followed by the accounting fields of the rest.
@@ -137,6 +162,7 @@ impl Digest {
         }
         // Half a JSON document cannot be read, so its tiny accounting fields replace it.
         // Drop the larger start buffer first so its permits return before holding the replacement.
+        let first_output_at = body.first_output_at;
         drop(body);
         let bytes = later.into_document();
         let held = self.budget.hold(bytes.len());
@@ -144,6 +170,7 @@ impl Digest {
             bytes,
             held,
             cut: self.cut,
+            first_output_at,
         }
     }
 }
@@ -219,8 +246,15 @@ impl BodyCapture {
             Reader::Off | Reader::Waiting(_) => {}
             Reader::Plain(digest) => digest.read(bytes),
             Reader::Gzip(decoder) => {
-                // After invalid data the decoder refuses more, and keeps what it had.
-                if let Err(err) = decoder.write_all(bytes) {
+                // The decoder holds back the end of each chunk, which would make output look late.
+                // After invalid data it refuses more, and keeps what it had.
+                let read = decoder.write_all(bytes).and_then(|()| {
+                    if decoder.get_ref().awaits_output() {
+                        decoder.flush()?;
+                    }
+                    Ok(())
+                });
+                if let Err(err) = read {
                     tracing::debug!(error = %err, "intercepted body has invalid gzip");
                 }
             }
