@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import com.shepherdjerred.thestorm.messages.domain.ShuffleBag;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Server;
@@ -17,9 +18,10 @@ public final class Announcer implements Runnable {
 
   private final Channel channel;
   private final String label;
-  private final List<Component> messages;
+  private final Supplier<List<Component>> messages;
   private final Audience audience;
   private ShuffleBag bag;
+  private int bagSize;
 
   /**
    * Where announcements go and how the next one is picked.
@@ -31,18 +33,31 @@ public final class Announcer implements Runnable {
   public record Audience(Server server, PreferenceStore preferences, RandomGenerator random) {}
 
   public Announcer(Channel channel, String label, List<Component> messages, Audience audience) {
+    this(channel, label, () -> List.copyOf(messages), audience);
+  }
+
+  public Announcer(
+      Channel channel, String label, Supplier<List<Component>> messages, Audience audience) {
     this.channel = channel;
     this.label = label;
-    this.messages = List.copyOf(messages);
+    this.messages = messages;
     this.audience = audience;
-    this.bag = ShuffleBag.of(this.messages.size());
+    var initial = messages.get();
+    this.bagSize = Math.max(1, initial.size());
+    this.bag = ShuffleBag.of(this.bagSize);
   }
 
   @Override
   public void run() {
+    var pool = messages.get();
+    if (pool.isEmpty()) return;
+    if (pool.size() != bagSize) {
+      bagSize = pool.size();
+      bag = ShuffleBag.of(bagSize);
+    }
     var draw = bag.draw(audience.random());
     bag = draw.next();
-    var announcement = HouseStyle.info(label, messages.get(draw.index()));
+    var announcement = HouseStyle.info(label, pool.get(draw.index()));
     for (var player : audience.server().getOnlinePlayers()) {
       if (audience.preferences().read(player).hears(channel)) {
         player.sendMessage(announcement);

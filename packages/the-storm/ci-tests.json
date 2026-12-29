@@ -39,6 +39,7 @@
         "tests/run-deadline.test.ts",
         "tools/sandbox-qualification",
         "tools/menu-pack",
+        "tools/changelogs/changelogs.test.ts",
         "tests/capacity/capacity-bars.test.ts",
         "tests/capacity/runtime.test.ts",
         "tests/capacity/native-combat.test.ts",

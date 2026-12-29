@@ -7,6 +7,8 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.function.Supplier;
+import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -18,32 +20,29 @@ public final class ClientTabList implements Listener {
 
   private static final Duration PERIOD = Duration.ofSeconds(2);
 
+  public record Sources(
+      SeasonalPresence seasonal,
+      Optional<ForumPaper> forum,
+      Supplier<Optional<Component>> updateTab) {}
+
   private final ModuleContext context;
   private final ManagedGameplay gameplay;
   private final TabFrame frame;
-  private final SeasonalPresence seasonal;
+  private final Sources sources;
   private final ClientServerLinks links;
 
-  private ClientTabList(
-      ModuleContext context,
-      TabFrame frame,
-      SeasonalPresence seasonal,
-      Optional<ForumPaper> forum) {
+  private ClientTabList(ModuleContext context, TabFrame frame, Sources sources) {
     this.context = context;
     this.gameplay = context.services().require(ManagedGameplay.class);
     this.frame = frame;
-    this.seasonal = seasonal;
+    this.sources = sources;
     this.links =
         new ClientServerLinks(
-            gameplay, context.services(), () -> forum.flatMap(ForumPaper::announcement));
+            gameplay, context.services(), () -> sources.forum().flatMap(ForumPaper::announcement));
   }
 
-  public static Cancellable start(
-      ModuleContext context,
-      TabFrame frame,
-      SeasonalPresence seasonal,
-      Optional<ForumPaper> forum) {
-    var tabs = new ClientTabList(context, frame, seasonal, forum);
+  public static Cancellable start(ModuleContext context, TabFrame frame, Sources sources) {
+    var tabs = new ClientTabList(context, frame, sources);
     var plugin = context.plugin();
     var manager = plugin.getServer().getPluginManager();
     manager.registerEvents(tabs, plugin);
@@ -62,11 +61,12 @@ public final class ClientTabList implements Listener {
   }
 
   private void refresh() {
-    var season = seasonal.current();
+    var season = sources.seasonal().current();
+    var update = sources.updateTab().get();
     for (var player : context.plugin().getServer().getOnlinePlayers()) {
       if (!Humans.isHuman(player)) continue;
       links.refresh(player, gameplay.clientSurfacesEnabled(player.getUniqueId()));
-      frame.show(player, season);
+      frame.show(player, season, update);
     }
   }
 }

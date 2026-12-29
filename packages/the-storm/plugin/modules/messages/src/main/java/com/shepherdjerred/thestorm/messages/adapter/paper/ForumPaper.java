@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.messages.adapter.http.ForumClient.Announcemen
 import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.Player;
@@ -26,15 +27,23 @@ import org.bukkit.event.player.PlayerJoinEvent;
 public final class ForumPaper implements Listener, AutoCloseable {
   private final ModuleContext context;
   private final ForumClient forum;
+  private final BooleanSupplier suppressJoinHeadline;
   private volatile Optional<Announcement> announcement = Optional.empty();
   private boolean closed;
 
-  private ForumPaper(ModuleContext context, ForumClient forum) {
+  private ForumPaper(
+      ModuleContext context, ForumClient forum, BooleanSupplier suppressJoinHeadline) {
     this.context = context;
     this.forum = forum;
+    this.suppressJoinHeadline = suppressJoinHeadline;
   }
 
   public static Optional<ForumPaper> install(ModuleContext context) {
+    return install(context, () -> false);
+  }
+
+  public static Optional<ForumPaper> install(
+      ModuleContext context, BooleanSupplier suppressJoinHeadline) {
     var origin = System.getenv("STORM_FORUM_INTERNAL_ORIGIN");
     var token = System.getenv("STORM_FORUM_MINECRAFT_LINK_TOKEN");
     if (origin == null && token == null) return Optional.empty();
@@ -42,7 +51,7 @@ public final class ForumPaper implements Listener, AutoCloseable {
       throw new IllegalStateException(
           "Storm Forum requires both its internal origin and link credential");
     }
-    var installed = new ForumPaper(context, new ForumClient(origin, token));
+    var installed = new ForumPaper(context, new ForumClient(origin, token), suppressJoinHeadline);
     context.plugin().getServer().getPluginManager().registerEvents(installed, context.plugin());
     return Optional.of(installed);
   }
@@ -124,7 +133,7 @@ public final class ForumPaper implements Listener, AutoCloseable {
                 latest -> {
                   if (closed) return;
                   announcement = latest;
-                  if (returning && player.isOnline()) {
+                  if (returning && player.isOnline() && !suppressJoinHeadline.getAsBoolean()) {
                     latest.ifPresent(item ->
                         player.sendMessage(
                             HouseStyle.info(

@@ -928,16 +928,16 @@
     "packages/the-storm": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 49778,
-        "modules": 351,
-        "transitivePairs": 3871,
-        "edgesPerModule": 2.64,
-        "exports": 952,
-        "entryPoints": 8,
+        "sourceLines": 50827,
+        "modules": 359,
+        "transitivePairs": 3885,
+        "edgesPerModule": 2.62,
+        "exports": 990,
+        "entryPoints": 10,
         "versionedIds": 0,
         "workspaceDeps": 4
       },
-      "reason": null
+      "reason": "Adds the ./changelogs export and single tools/changelogs/cli.ts entrypoint for the single-source updates.json release catalog, weekly audit/check gates, and Discord/ts-mc.net publishing."
     },
     "packages/toolkit": {
       "mode": "frozen",

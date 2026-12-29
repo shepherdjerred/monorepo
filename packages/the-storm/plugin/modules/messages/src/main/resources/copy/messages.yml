@@ -13,6 +13,7 @@ label:
   players: "Players"
   links: "Links"
   forum: "Forum"
+  update: "Update"
 
 toggle:
   subject_games: "Game announcements"
@@ -70,3 +71,13 @@ forum:
   unavailable: "Account linking is temporarily unavailable."
   linked: "Your Minecraft player is linked."
   code_unavailable: "That code expired, was used, or belongs to an account already linked."
+updates:
+  empty: "No updates are listed yet."
+  not_found: "No update found for {id}."
+  list_header: "Recent updates (click one to read):"
+  open_hover: "Click to read update {id}"
+  full_notes: "[Full notes & screenshots]"
+  older_button: "[Older updates]"
+  older_hover: "Click to list recent updates"
+  join_hover: "Click to run /whatsnew"
+  motd_latest: "Latest update ({date}): {headline}"

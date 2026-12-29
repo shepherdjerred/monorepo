@@ -1,0 +1,337 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "display": {
+      "motdDays": 7,
+      "tabDays": 7,
+      "joinDays": 7
+    },
+    "delivery": {
+      "mailDays": 14,
+      "tipDays": 14,
+      "redditDays": 21
+    }
+  },
+  "releases": [
+    {
+      "meta": {
+        "id": "2026-12-29",
+        "date": "2026-12-29",
+        "headline": "Voice chat, Shop Avenue, Diamond Exchange & survival fixes",
+        "url": "https://ts-mc.net/"
+      },
+      "inGame": {
+        "banners": {
+          "motdLine": "<#4DCCC4>New:</#4DCCC4> <gray>Voice chat, Shop Avenue & Diamond Exchange!</gray>",
+          "tabLine": "<#4DCCC4>New (Dec 29):</#4DCCC4> <gray>Voice chat & Shop Avenue · /whatsnew</gray>",
+          "joinLine": "Dec 29 update: Voice chat, Shop Avenue, Diamond Exchange & more"
+        },
+        "mail": {
+          "enabled": true,
+          "body": "Here's what's new on The Storm (Dec 29):\n\n- Optional proximity & group voice chat for Java players (Simple Voice Chat mod; tune who you hear in /settings).\n- Moved the old 2015 Spawn shops to Creative and opened 18 central Spawn shop plots for rent (/plot list, Shopkeeper I, 100 crystals/week).\n- Opened the Treasury (old Skymart spot) with Braxton's Diamond Exchange (sell diamonds for 25 / buy for 75, sell ancient debris for 40).\n- You get 1 free /spawn per day (/tpinfo) plus /cr and /crystal shortcuts.\n- Lowered the hostile mob cap per player (200 -> 90), fixed player-planted crops & trees for Herbalism/Woodcutting XP, and fixed Nether portal returns from Frontier.\n\nRun /whatsnew in game or check https://ts-mc.net/ for the full list.\n"
+        },
+        "tips": [
+          {
+            "text": "Optional Java voice chat is live! Install Simple Voice Chat and pick who you hear in <#4DCCC4>/settings</#4DCCC4>.",
+            "expiresAt": "2027-01-12"
+          },
+          {
+            "text": "Need to visit Spawn? You get one free <#4DCCC4>/spawn</#4DCCC4> every day — check <#4DCCC4>/tpinfo</#4DCCC4>.",
+            "expiresAt": "2027-01-12"
+          },
+          {
+            "text": "Want a shop at Spawn? Check <#4DCCC4>/plot list</#4DCCC4> for Shop Avenue rentals (Shopkeeper I, 100 crystals/week) or visit Braxton at the Treasury.",
+            "expiresAt": "2027-01-12"
+          }
+        ]
+      },
+      "content": {
+        "media": [
+          {
+            "type": "image",
+            "url": "https://docs.ts-mc.net/screenshots/spawn-town.webp",
+            "caption": "Spawn's market area, Shop Avenue rentals, and the new Treasury.",
+            "section": "Shops & Economy"
+          }
+        ],
+        "mediaWaiver": "",
+        "sections": [
+          {
+            "title": "Voice chat",
+            "bullets": [
+              {
+                "text": "added optional proximity & group voice chat for Java players (Simple Voice Chat mod)",
+                "sub": [
+                  "vanilla Java and Bedrock still work fine; live only, never recorded",
+                  "`/settings` or https://account.ts-mc.net/ to pick who you hear (`/ignore` & `/mute` carry over)",
+                  "setup: https://docs.ts-mc.net/community/voice-chat/"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Shops & Economy",
+            "bullets": [
+              {
+                "text": "moved old 2015 Spawn shops to Creative and opened those 18 Spawn plots for rent (replaced North Market)",
+                "sub": [
+                  "100 crystals/week, now needs Shopkeeper I instead of II — `/plot list`",
+                  "chest shops are disabled in Creative"
+                ]
+              },
+              {
+                "text": "opened the Treasury (old Skymart spot) w/ Braxton's Diamond Exchange",
+                "sub": [
+                  "sell diamonds for 25 / buy for 75 (16/day), sell ancient debris for 40 (8/day); blacksmith buys raw iron/gold/copper"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Travel, survival & skills",
+            "bullets": [
+              {
+                "text": "1 free `/spawn` per day (`/tpinfo`), plus `/cr` and `/crystal` shortcuts",
+                "sub": []
+              },
+              {
+                "text": "survival & skills fixes",
+                "sub": [
+                  "lowered hostile mob cap per player (200 -> 90, closer to vanilla)",
+                  "player-planted crops & trees now give Herbalism/Woodcutting XP & perks (plus berries, cane, bamboo, cactus)",
+                  "stargates unlock at Mechanic II (was III), capped 1/2/4/6 for Mechanic II-V (existing gates kept)",
+                  "fixed Frontier Nether portal returns, locked hoppers w/ composters (`/lock redstone on` reminder), and name tag/anvil edits"
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Minigames, Winter Vigil & web",
+            "bullets": [
+              {
+                "text": "mob arena & `/snd` fixes",
+                "sub": [
+                  "arena: totems trigger from inventory, 20s perk breaks, unopened loot chests sparkle",
+                  "`/snd`: fixed arrow knockback, kit swap keeps preview flight, leave item for fallen, match tab list w/ alive/kills/team kits"
+                ]
+              },
+              {
+                "text": "Winter Vigil & Spawn: expanded snow to Colosseum/roads/fields, fixed fountain rain, removed snowman clutter, boss bar pulses on progress",
+                "sub": []
+              },
+              {
+                "text": "https://stats.ts-mc.net/ activity explorer overhaul + leaderboard \"Find me\"; Geyser & Bedrock settings sync fixes; quieter joins & cleaner `/mail`",
+                "sub": []
+              }
+            ]
+          }
+        ]
+      },
+      "distribution": {
+        "promotion": {
+          "redditBullets": [
+            "Optional proximity & group voice chat for Java players (Simple Voice Chat mod)",
+            "18 central Spawn shop plots open for rent + a new Diamond Exchange at the Treasury",
+            "One free /spawn per day, vanilla-paced hostile mob density, and refreshed stats explorer"
+          ]
+        },
+        "review": {
+          "docsChecked": {
+            "website": true,
+            "inGameBooks": true,
+            "notes": "Updated voice-chat.md, travel.md, skills.md, creative.md; refreshed stale /crier and Engineer tips in messages.yml."
+          },
+          "affectedPlayersMailed": {
+            "status": "general-update-letter",
+            "notes": "General Dec 29 update letter enabled for returning players; old 2015 Spawn shops were preserved in Creative."
+          },
+          "crossSystemImpact": {
+            "checked": true,
+            "notes": "Verified Bedrock/Geyser unaffected by Simple Voice Chat; Creative chest shops disabled; S&D and Mob Arena tab frames stay isolated."
+          },
+          "systemEffects": {
+            "checked": true,
+            "notes": "Hostile mob cap lowered 200->90 reducing entity tick load; UDP 24454 NodePort 30006 exposed for voicechat."
+          }
+        }
+      }
+    },
+    {
+      "meta": {
+        "id": "2026-12-24",
+        "date": "2026-12-24",
+        "headline": "Winter Vigil, crystal rebalance, Mob Arena perks & /snd",
+        "url": "https://ts-mc.net/"
+      },
+      "inGame": {
+        "banners": {
+          "motdLine": "<#4DCCC4>Winter Vigil:</#4DCCC4> <gray>Advent doors, Mob Arena perks & crystal rebalance!</gray>",
+          "tabLine": "<#4DCCC4>Update (Dec 24):</#4DCCC4> <gray>Winter Vigil & Mob Arena perks · /whatsnew</gray>",
+          "joinLine": "Dec 24 update: Winter Vigil, Mob Arena perks, crystal rebalance & /snd"
+        },
+        "mail": {
+          "enabled": false,
+          "body": "Winter Vigil (Dec 24 - Jan 1), crystal rebalance, Mob Arena perks, spellbook drops, and /snd updates are live. Run /whatsnew for details."
+        },
+        "tips": []
+      },
+      "content": {
+        "media": [
+          {
+            "type": "image",
+            "url": "https://docs.ts-mc.net/media/mob-arena-wave/original.webp",
+            "caption": "Colosseum Mob Arena waves with new 5-wave perk picks.",
+            "section": "Minigames & events"
+          }
+        ],
+        "mediaWaiver": "",
+        "sections": [
+          {
+            "title": "Minigames & events",
+            "bullets": [
+              {
+                "text": "Winter Vigil event runs Dec 24 - Jan 1 w/ daily advent doors (`/vigil`, `/vigil doors`)",
+                "sub": []
+              },
+              {
+                "text": "Mob Arena now offers perks every 5 waves, unique boss mechanics, and crystal payouts",
+                "sub": []
+              },
+              {
+                "text": "Search and Destroy moved to `/snd` w/ harder bot difficulties",
+                "sub": []
+              }
+            ]
+          },
+          {
+            "title": "Economy & survival",
+            "bullets": [
+              {
+                "text": "crystals and shop prices rebalanced to 40% of previous values",
+                "sub": []
+              },
+              {
+                "text": "most spells are now found in spellbooks (3 unlocked per Spellcaster level)",
+                "sub": []
+              },
+              {
+                "text": "mobs scale smoothly from new players up to 150 hours, leaving Spawn via TP is free, and quests work in every survival world",
+                "sub": []
+              },
+              {
+                "text": "`/town guest <player>` and `/town ally <town>` let friends and allies build temporarily; pre-2026 players get `/title og`",
+                "sub": []
+              }
+            ]
+          }
+        ]
+      },
+      "distribution": {
+        "promotion": {
+          "redditBullets": [
+            "Winter Vigil seasonal event with daily advent doors and community goals",
+            "Mob Arena perks every 5 waves and crystal rewards",
+            "Search and Destroy (/snd) with smarter bot difficulties"
+          ]
+        },
+        "review": {
+          "docsChecked": {
+            "website": true,
+            "inGameBooks": true,
+            "notes": "Backfilled from Dec 24 Discord #updates post; docs updated across seasonal, economy, arena, and snd."
+          },
+          "affectedPlayersMailed": {
+            "status": "none-affected",
+            "notes": "Historical backfill; 500 crystal stipend was distributed at the time of the Dec 24 rebalance."
+          },
+          "crossSystemImpact": {
+            "checked": true,
+            "notes": "Crystal 40% rebalance applied consistently across balances, shops, quests, and Mob Arena."
+          },
+          "systemEffects": {
+            "checked": true,
+            "notes": "26.4 + latest Bedrock support verified; sleep threshold set to 25%."
+          }
+        }
+      }
+    },
+    {
+      "meta": {
+        "id": "2026-12-11",
+        "date": "2026-12-11",
+        "headline": "100 new spells, 20 skills, friends & a busier Spawn",
+        "url": "https://ts-mc.net/threads/whats-new-on-the-storm-100-new-spells-20-skills-and-a-busier-spawn-dec-5-11.136/"
+      },
+      "inGame": {
+        "banners": {
+          "motdLine": "<#4DCCC4>Update:</#4DCCC4> <gray>132 spells, 20 skills, friends & Spawn quests!</gray>",
+          "tabLine": "<#4DCCC4>Update (Dec 11):</#4DCCC4> <gray>132 spells, 20 skills & friends · /whatsnew</gray>",
+          "joinLine": "Dec 11 update: 100 new spells, 20 skills, friends & Spawn quests"
+        },
+        "mail": {
+          "enabled": false,
+          "body": "100 new spells (/spells), 20 skills up to 1000 (/skills), friends (/friend add), and 4 new Spawn quests. Full post on https://ts-mc.net/."
+        },
+        "tips": []
+      },
+      "content": {
+        "media": [
+          {
+            "type": "image",
+            "url": "https://docs.ts-mc.net/screenshots/spawn-town.webp",
+            "caption": "Follow the path through the wheat fields to the market at Spawn.",
+            "section": "Spawn & world"
+          }
+        ],
+        "mediaWaiver": "",
+        "sections": [
+          {
+            "title": "Spawn & world",
+            "bullets": [
+              {
+                "text": "added 100 new spells (132 total in `/spells`) and expanded skills to 20 up to level 1,000 (`/skills`, `/skills gifts`)",
+                "sub": []
+              },
+              {
+                "text": "added friends (`/friend add <player>`) with shared homes, Creative building, lock defaults, and S&D teaming",
+                "sub": []
+              },
+              {
+                "text": "added 58 Spawn residents, 4 new quests, and expanded Frontier from 14k to 16k blocks w/ auto edge claiming",
+                "sub": []
+              }
+            ]
+          }
+        ]
+      },
+      "distribution": {
+        "promotion": {
+          "redditBullets": [
+            "132 spells (/spells) and 20 survival skills up to level 1,000 (/skills)",
+            "Friends system (/friend add) with shared homes, Creative building, and team queuing",
+            "Frontier expanded to 16,000 blocks across with automatic edge claiming"
+          ]
+        },
+        "review": {
+          "docsChecked": {
+            "website": true,
+            "inGameBooks": true,
+            "notes": "Backfilled from Dec 11 forum post and Discord update."
+          },
+          "affectedPlayersMailed": {
+            "status": "none-affected",
+            "notes": "Historical backfill; camp inactivity reset was announced in the Dec 11 forum and Discord posts."
+          },
+          "crossSystemImpact": {
+            "checked": true,
+            "notes": "Friends system wired across Survival homes, Creative plots, chest locks, and S&D team matching."
+          },
+          "systemEffects": {
+            "checked": true,
+            "notes": "Frontier world border expanded from 14k to 16k."
+          }
+        }
+      }
+    }
+  ]
+}

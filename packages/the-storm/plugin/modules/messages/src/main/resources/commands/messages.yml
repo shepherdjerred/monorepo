@@ -24,6 +24,19 @@ commands:
     usage:
       - syntax: "/motd"
         does: "Show the message of the day."
+  - name: whatsnew
+    aliases: [updates, changelog]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Read recent server updates and changelogs."
+    usage:
+      - syntax: "/whatsnew"
+        does: "Read the latest server update."
+      - syntax: "/whatsnew list"
+        does: "List recent server updates."
+      - syntax: "/whatsnew <id>"
+        does: "Read a specific update by date id."
   - name: links
     category: start
     page: help-and-tickets

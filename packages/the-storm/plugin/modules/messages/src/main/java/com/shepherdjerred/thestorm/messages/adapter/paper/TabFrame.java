@@ -23,6 +23,15 @@ public record TabFrame(Component header, Component footer, Predicate<UUID> inGam
 
   /** Shows the frame, with the players {@code viewer} can see counted and the active season. */
   public void show(Player viewer, Optional<SeasonalPresence.Lines> seasonal) {
+    show(viewer, seasonal, Optional.empty());
+  }
+
+  /**
+   * Shows the frame with optional seasonal or fresh-update footer copy. Seasonal copy takes
+   * precedence over a fresh update teaser so the footer stays compact.
+   */
+  public void show(
+      Player viewer, Optional<SeasonalPresence.Lines> seasonal, Optional<Component> updateLine) {
     if (inGame.test(viewer.getUniqueId())) return;
     var server = viewer.getServer();
     var count =
@@ -34,7 +43,8 @@ public record TabFrame(Component header, Component footer, Predicate<UUID> inGam
         Component.text(
             MessagesCopy.clientOnline(count, server.getMaxPlayers()), NamedTextColor.GRAY);
     var shownHeader = line(header, online);
-    var shownFooter = seasonal.map(lines -> line(footer, lines.tab())).orElse(footer);
+    var extraFooter = seasonal.map(SeasonalPresence.Lines::tab).or(() -> updateLine);
+    var shownFooter = extraFooter.map(extra -> line(footer, extra)).orElse(footer);
     if (!shownHeader.equals(viewer.playerListHeader())
         || !shownFooter.equals(viewer.playerListFooter())) {
       viewer.sendPlayerListHeaderAndFooter(shownHeader, shownFooter);

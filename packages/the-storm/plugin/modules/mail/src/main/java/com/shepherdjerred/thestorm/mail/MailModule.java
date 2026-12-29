@@ -2,9 +2,11 @@ package com.shepherdjerred.thestorm.mail;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.updates.UpdateMailFeed;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mail.adapter.db.JooqMail;
 import com.shepherdjerred.thestorm.mail.adapter.paper.MailCommands;
+import com.shepherdjerred.thestorm.mail.adapter.paper.UpdateMailListener;
 import com.shepherdjerred.thestorm.mail.app.Mail;
 import com.shepherdjerred.thestorm.mail.app.MailNotices;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -40,6 +42,15 @@ public final class MailModule implements StormModule {
             new com.shepherdjerred.thestorm.mail.adapter.paper.LetterCommands(context, letters),
             context.services().require(SealedWorlds.class));
     context.plugin().getServer().getPluginManager().registerEvents(commands, context.plugin());
+    context
+        .services()
+        .find(UpdateMailFeed.class)
+        .ifPresent(feed ->
+            context
+                .plugin()
+                .getServer()
+                .getPluginManager()
+                .registerEvents(new UpdateMailListener(context, letters, feed), context.plugin()));
     context
         .lifecycle()
         .registerEventHandler(
