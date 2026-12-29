@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { PlaybackPeopleSchema } from "#shared/household/playback.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { Choice } from "#client/ui/choice.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { DateField } from "#client/ui/date-field.tsx";
@@ -42,6 +42,7 @@ function PersonChoice({
   const people = useQuery({
     queryKey: ["playback", "people"],
     queryFn: async () => readApi("/playback/people", PlaybackPeopleSchema),
+    staleTime: STALE_TIME.reference,
   });
   if (people.error !== null) {
     return (

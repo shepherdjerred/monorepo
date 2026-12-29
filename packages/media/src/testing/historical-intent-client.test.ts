@@ -2,7 +2,13 @@ import { expect, test } from "vitest";
 import { Prisma as Current } from "#generated/prisma/client.ts";
 import { Prisma as Historical } from "#generated/prisma-historical-intent/client.ts";
 
-const artwork = ["posterPath", "backdropPath", "overview", "artworkObservedAt"];
+const artwork = [
+  "posterPath",
+  "backdropPath",
+  "overview",
+  "artworkObservedAt",
+  "addedAt",
+];
 
 function scalarFields(namespace: object): Map<string, string[]> {
   const fields = new Map<string, string[]>();

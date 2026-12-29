@@ -6,6 +6,7 @@ import { PlexHomeClient } from "#integrations/plex-home.ts";
 import { PlexClient } from "#integrations/plex.ts";
 import {
   PlexProfilesSchema,
+  type PlexProfiles,
   type SavePlexProfile,
 } from "#shared/plex-admin.ts";
 import type { FetchTransport } from "#integrations/http.ts";
@@ -16,9 +17,22 @@ const CredentialSchema = z.object({
   token: z.string().min(1),
   serverToken: z.string().min(1),
 });
+export const PLEX_PROFILES_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export class PrismaPlexAdministration extends MediaCommandBase {
   private readonly transport: FetchTransport;
+  private readonly now: () => number;
+  private profilesEpoch = 0;
+  private profilesCache: {
+    ownerId: string;
+    value: PlexProfiles;
+    expiresAt: number;
+  } | null = null;
+  private profilesInFlight: {
+    ownerId: string;
+    promise: Promise<PlexProfiles>;
+  } | null = null;
+
   constructor(
     private readonly db: Database,
     private readonly cipher: CredentialCipher,
@@ -27,10 +41,18 @@ export class PrismaPlexAdministration extends MediaCommandBase {
       serverUrl: string;
       serverMachineId: string;
       transport?: FetchTransport;
+      now?: () => number;
     },
   ) {
     super(db, { keepDays: 30 });
     this.transport = server.transport ?? fetch;
+    this.now = server.now ?? Date.now;
+  }
+
+  private invalidateProfilesCache(): void {
+    this.profilesEpoch += 1;
+    this.profilesCache = null;
+    this.profilesInFlight = null;
   }
 
   private async ownerClients(actor: MediaActor) {
@@ -74,7 +96,38 @@ export class PrismaPlexAdministration extends MediaCommandBase {
     return clients.server;
   }
 
-  async profiles(actor: MediaActor) {
+  async profiles(
+    actor: MediaActor,
+    options?: { refresh?: boolean },
+  ): Promise<PlexProfiles> {
+    requireOwner(actor);
+    const bypass = options?.refresh === true;
+    if (
+      !bypass &&
+      this.profilesCache !== null &&
+      this.profilesCache.ownerId === actor.id &&
+      this.now() < this.profilesCache.expiresAt
+    ) {
+      return this.profilesCache.value;
+    }
+    if (!bypass && this.profilesInFlight?.ownerId === actor.id) {
+      return this.profilesInFlight.promise;
+    }
+    const epoch = this.profilesEpoch;
+    const promise = this.loadProfiles(actor, epoch);
+    if (!bypass) this.profilesInFlight = { ownerId: actor.id, promise };
+    try {
+      return await promise;
+    } finally {
+      if (this.profilesInFlight?.promise === promise)
+        this.profilesInFlight = null;
+    }
+  }
+
+  private async loadProfiles(
+    actor: MediaActor,
+    epoch: number,
+  ): Promise<PlexProfiles> {
     const clients = await this.ownerClients(actor);
     const [homeUsers, serverAccounts, mappings] = await Promise.all([
       clients.home.users(),
@@ -85,7 +138,7 @@ export class PrismaPlexAdministration extends MediaCommandBase {
         orderBy: { userId: "asc" },
       }),
     ]);
-    return PlexProfilesSchema.parse({
+    const parsed = PlexProfilesSchema.parse({
       homeUsers,
       serverAccounts: serverAccounts.map((account) => ({
         id: String(account.id),
@@ -103,6 +156,14 @@ export class PrismaPlexAdministration extends MediaCommandBase {
         verifiedAt: mapping.verifiedAt?.toISOString() ?? null,
       })),
     });
+    if (this.profilesEpoch === epoch) {
+      this.profilesCache = {
+        ownerId: actor.id,
+        value: parsed,
+        expiresAt: this.now() + PLEX_PROFILES_CACHE_TTL_MS,
+      };
+    }
+    return parsed;
   }
 
   async saveProfile(actor: MediaActor, key: string, input: SavePlexProfile) {
@@ -144,7 +205,7 @@ export class PrismaPlexAdministration extends MediaCommandBase {
         403,
       );
     const { pin: _pin, ...publicInput } = input;
-    return await this.command(
+    const result = await this.command(
       actor,
       key,
       {
@@ -230,6 +291,8 @@ export class PrismaPlexAdministration extends MediaCommandBase {
         return { status: "completed", userId: user.id };
       },
     );
+    this.invalidateProfilesCache();
+    return result;
   }
 
   async refreshProfileAccess(
@@ -271,6 +334,7 @@ export class PrismaPlexAdministration extends MediaCommandBase {
           version: { increment: 1 },
         },
       });
+      this.invalidateProfilesCache();
       throw new MediaError(
         "plex_profile_reconnect",
         "Reconnect this profile in Plex administration",
@@ -304,5 +368,6 @@ export class PrismaPlexAdministration extends MediaCommandBase {
         },
       });
     });
+    this.invalidateProfilesCache();
   }
 }

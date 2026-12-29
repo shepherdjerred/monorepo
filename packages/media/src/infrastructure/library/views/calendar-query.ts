@@ -10,14 +10,16 @@ export type CalendarQueryContext = CalendarSqlContext & {
   cursor: { date: string | null; id: string } | null;
 };
 
-const SlotRowSchema = z.object({
-  slotId: z.string(),
-  slotDate: z.string().nullable(),
-  rowIds: z.array(z.string()),
-});
-export type CalendarSlotRow = z.infer<typeof SlotRowSchema>;
+export type CalendarSlotRow = {
+  slotId: string;
+  slotDate: string | null;
+  rowIds: string[];
+};
 
-const CountRowSchema = z.object({
+const CombinedSlotRowSchema = z.object({
+  slotId: z.string().nullable(),
+  slotDate: z.string().nullable(),
+  rowIds: z.array(z.string()).nullable(),
   totalCount: z.int().nonnegative(),
   tbaCount: z.int().nonnegative(),
 });
@@ -42,10 +44,54 @@ function cursorWhereSql(
   `;
 }
 
+function calendarSlotsSql(
+  context: CalendarQueryContext,
+  offset: number,
+): Prisma.Sql {
+  const ctes = buildCalendarCtesSql(context);
+  const activeTable =
+    context.query.view === "tba"
+      ? Prisma.sql`tba_slots`
+      : Prisma.sql`dated_slots`;
+  return Prisma.sql`
+    ${ctes},
+    counted_slots AS (
+      SELECT
+        s."slotId",
+        s."slotDate",
+        s."rowIds",
+        COUNT(*) OVER ()::int AS "totalCount"
+      FROM ${activeTable} s
+    ),
+    paged_slots AS (
+      SELECT s."slotId", s."slotDate", s."rowIds", s."totalCount"
+      FROM counted_slots s
+      WHERE ${cursorWhereSql(context.query.view, context.cursor)}
+      ORDER BY s."slotDate" ASC NULLS LAST, s."slotId" ASC
+      LIMIT ${context.query.limit + 1}
+      OFFSET ${offset}
+    ),
+    summary AS (
+      SELECT
+        COALESCE((SELECT MAX("totalCount") FROM counted_slots), 0)::int AS "totalCount",
+        (SELECT COUNT(*)::int FROM tba_slots) AS "tbaCount"
+    )
+    SELECT
+      p."slotId",
+      p."slotDate",
+      p."rowIds",
+      COALESCE(p."totalCount", summary."totalCount")::int AS "totalCount",
+      summary."tbaCount"
+    FROM summary
+    LEFT JOIN paged_slots p ON TRUE
+    ORDER BY p."slotDate" ASC NULLS LAST, p."slotId" ASC
+  `;
+}
+
 /**
  * Execute SQL-level visibility, monitoring, ownership, re-release, historical
- * TBA, and binge-slot grouping BEFORE pagination, returning exact counts and
- * the paginated slot row IDs.
+ * TBA, and binge-slot grouping BEFORE pagination in a single CTE evaluation,
+ * returning exact counts via `COUNT(*) OVER()` and the paginated slot row IDs.
  */
 export async function queryCalendarSlots(
   tx: Prisma.TransactionClient,
@@ -57,42 +103,25 @@ export async function queryCalendarSlots(
   ) {
     return { slots: [], totalCount: 0, hasMore: false, tbaCount: 0 };
   }
-
-  const ctes = buildCalendarCtesSql(context);
-  const activeTable =
-    context.query.view === "tba"
-      ? Prisma.sql`tba_slots`
-      : Prisma.sql`dated_slots`;
-
-  const counts = z.array(CountRowSchema).parse(
-    await tx.$queryRaw(Prisma.sql`
-      ${ctes}
-      SELECT
-        (SELECT COUNT(*)::int FROM ${activeTable}) AS "totalCount",
-        (SELECT COUNT(*)::int FROM tba_slots) AS "tbaCount"
-    `),
-  )[0] ?? { totalCount: 0, tbaCount: 0 };
-
   const offset =
     context.cursor === null && context.query.offset !== undefined
       ? context.query.offset
       : 0;
-  const rows = z.array(SlotRowSchema).parse(
-    await tx.$queryRaw(Prisma.sql`
-      ${ctes}
-      SELECT s."slotId", s."slotDate", s."rowIds"
-      FROM ${activeTable} s
-      WHERE ${cursorWhereSql(context.query.view, context.cursor)}
-      ORDER BY s."slotDate" ASC NULLS LAST, s."slotId" ASC
-      LIMIT ${context.query.limit + 1}
-      OFFSET ${offset}
-    `),
+  const rawRows = z
+    .array(CombinedSlotRowSchema)
+    .parse(await tx.$queryRaw(calendarSlotsSql(context, offset)));
+
+  const first = rawRows[0];
+  const rows: CalendarSlotRow[] = rawRows.flatMap((row) =>
+    row.slotId === null || row.rowIds === null
+      ? []
+      : [{ slotId: row.slotId, slotDate: row.slotDate, rowIds: row.rowIds }],
   );
 
   return {
     slots: rows.slice(0, context.query.limit),
-    totalCount: counts.totalCount,
+    totalCount: first?.totalCount ?? 0,
     hasMore: rows.length > context.query.limit,
-    tbaCount: counts.tbaCount,
+    tbaCount: first?.tbaCount ?? 0,
   };
 }

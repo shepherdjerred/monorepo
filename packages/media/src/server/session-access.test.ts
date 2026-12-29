@@ -33,19 +33,20 @@ function setup() {
       `plex:${actor.plexAccountId}`,
     ),
   };
+  const getSession = vi.fn(() => Promise.resolve(open ? session : null));
   const store: AuthStore = {
     saveLogin: unexpected,
     getLogin: unexpected,
     completeLogin: unexpected,
     updateCredential: unexpected,
-    getSession: () => Promise.resolve(open ? session : null),
+    getSession,
     revokeSession: () => {
       open = false;
       return Promise.resolve();
     },
     updateAccess: () => Promise.resolve(actor),
   };
-  dependencies.auth = new MediaAuth(
+  const auth = new MediaAuth(
     store,
     {
       createPin: unexpected,
@@ -61,6 +62,7 @@ function setup() {
       clock: () => clock.now,
     },
   );
+  dependencies.auth = auth;
   const app = createMediaApp(dependencies);
   const get = async (path: string) => {
     const response = await app.request(path, { headers });
@@ -69,7 +71,9 @@ function setup() {
   const read = () => get("/api/v1/requests");
   return {
     app,
+    auth,
     askPlex,
+    getSession,
     get,
     read,
     reads: (count: number) =>
@@ -127,4 +131,72 @@ test("a check that failed is not remembered", async () => {
   askPlex.mockRejectedValueOnce(new Error("Plex is away"));
   expect(await read()).toBe(500);
   expect(await read()).toBe(200);
+});
+
+test("artwork session lookup cache reuses session for 10s and invalidates immediately on logout or revocation", async () => {
+  const { auth, getSession, askPlex, later } = setup();
+
+  // Burst of 20 concurrent artwork reads hits getSession and Plex only once.
+  const burst = await Promise.all(
+    Array.from({ length: 20 }, () =>
+      auth.authenticate("session-token", {
+        shareAccessCheck: true,
+        cacheSession: true,
+      }),
+    ),
+  );
+  expect(burst).toHaveLength(20);
+  expect(getSession).toHaveBeenCalledTimes(1);
+  expect(askPlex).toHaveBeenCalledTimes(1);
+
+  // Within 10s, artwork lookup stays cached.
+  later(9);
+  await auth.authenticate("session-token", {
+    shareAccessCheck: true,
+    cacheSession: true,
+  });
+  expect(getSession).toHaveBeenCalledTimes(1);
+
+  // Non-artwork reads and mutations bypass the session cache and always query PG.
+  await auth.authenticate("session-token", { shareAccessCheck: false });
+  expect(getSession).toHaveBeenCalledTimes(2);
+  expect(askPlex).toHaveBeenCalledTimes(2);
+
+  // Past 10s, artwork cache expires and queries PG again.
+  later(2);
+  await auth.authenticate("session-token", {
+    shareAccessCheck: true,
+    cacheSession: true,
+  });
+  expect(getSession).toHaveBeenCalledTimes(3);
+
+  // Logout invalidates the artwork cache immediately.
+  await auth.logout("session-token");
+  await expect(
+    auth.authenticate("session-token", {
+      shareAccessCheck: true,
+      cacheSession: true,
+    }),
+  ).rejects.toMatchObject({ code: "session_expired", status: 401 });
+  expect(getSession).toHaveBeenCalledTimes(4);
+});
+
+test("revoking Plex access invalidates the artwork session cache immediately", async () => {
+  const { auth, askPlex, getSession } = setup();
+  await auth.authenticate("session-token", {
+    shareAccessCheck: true,
+    cacheSession: true,
+  });
+  expect(getSession).toHaveBeenCalledTimes(1);
+
+  askPlex.mockResolvedValue(null);
+  await expect(
+    auth.authenticate("session-token", { shareAccessCheck: false }),
+  ).rejects.toMatchObject({ code: "server_access_revoked", status: 403 });
+  await expect(
+    auth.authenticate("session-token", {
+      shareAccessCheck: true,
+      cacheSession: true,
+    }),
+  ).rejects.toMatchObject({ code: "session_expired", status: 401 });
 });

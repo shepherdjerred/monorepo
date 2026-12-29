@@ -7,7 +7,7 @@ import {
   type ProfileList,
 } from "#shared/api.ts";
 import { QualityGuideStatusSchema } from "#shared/quality-guide/view.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { Badge, Callout, LoadError } from "#client/ui/feedback.tsx";
 import { useSavedNotes } from "#client/ui/forms/form.tsx";
 import {
@@ -142,14 +142,17 @@ export function ProfileSections() {
   const profiles = useQuery({
     queryKey: ["profiles"],
     queryFn: async () => readApi("/profiles", ProfileListSchema),
+    staleTime: STALE_TIME.reference,
   });
   const defaults = useQuery({
     queryKey: ["profile-defaults"],
     queryFn: () => readApi("/profile-defaults", ProfileDefaultsSchema),
+    staleTime: STALE_TIME.reference,
   });
   const guideProfiles = useQuery({
     queryKey: ["quality-guide"],
     queryFn: () => readApi("/admin/quality-guide", QualityGuideStatusSchema),
+    staleTime: STALE_TIME.reference,
   });
   const notes = useSavedNotes();
   return (

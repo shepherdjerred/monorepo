@@ -69,4 +69,27 @@ export function registerNotificationActions(
       202,
     );
   });
+  app.post("/api/v1/notifications/discord/start", async (c) =>
+    c.json(await notifications.startDiscordLink(c.get("actor"))),
+  );
+  app.post("/api/v1/notifications/discord/complete", async (c) =>
+    c.json(
+      await notifications.completeDiscordLink(
+        c.get("actor"),
+        parseInput(
+          z
+            .object({
+              code: z.string().min(1).max(1000),
+              state: z.string().min(32).max(200),
+              issuer: z.literal("https://discord.com"),
+            })
+            .strict(),
+          await readJson(c.req.raw),
+        ),
+      ),
+    ),
+  );
+  app.delete("/api/v1/notifications/discord", async (c) =>
+    c.json(await notifications.unlinkDiscord(c.get("actor"))),
+  );
 }

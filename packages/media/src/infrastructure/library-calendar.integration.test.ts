@@ -20,6 +20,7 @@ import {
   librarySeason,
   libraryTitle,
 } from "#infrastructure/library/views/library-test-support.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 
 const harness = automationTestHarness();
 const settings = {
@@ -696,3 +697,77 @@ test("library filters, episode counts and leaving soon agree with what each row 
 function plexSectionExternalIds(section: string | undefined) {
   return section === undefined ? {} : { plexSectionId: section };
 }
+
+test("syncRootMediaAddedAt preserves earliest arrival on upgrades and rolls back on purge", async () => {
+  const db = harness.database();
+  const readAddedAt = async (id: string) => {
+    const row = await db.mediaItem.findUniqueOrThrow({
+      where: { id },
+      select: { addedAt: true },
+    });
+    return row.addedAt;
+  };
+  const tag = crypto.randomUUID();
+  const t1 = daysAgo(30);
+  const t2 = daysAgo(5);
+  const t3 = daysAgo(1);
+  const movie = await libraryTitle(db, `${tag} Upgraded Film`, {
+    availability: "available",
+    keep: true,
+    files: [{ recordedAt: t1, current: true }],
+  });
+  expect(await readAddedAt(movie.id)).toEqual(t1);
+
+  // Upgrade replaces current file with newer asset: addedAt must stay at t1.
+  await db.assetCoverage.updateMany({
+    where: { mediaId: movie.id },
+    data: { current: false },
+  });
+  await db.libraryAsset.create({
+    data: {
+      path: `/data/library-fixture/${crypto.randomUUID()}.mkv`,
+      sizeBytes: 20n,
+      properties: {},
+      state: "published",
+      owned: true,
+      createdAt: t2,
+      coverage: { create: { mediaId: movie.id, current: true } },
+    },
+  });
+  await syncRootMediaAddedAt(db, [movie.id]);
+  expect(await readAddedAt(movie.id)).toEqual(t1);
+
+  // Series advances with newer episode, rolls back when newer is purged, clears when none left.
+  const show = await libraryTitle(db, `${tag} Rolling Show`, {
+    kind: "series",
+    keep: true,
+  });
+  const season = await librarySeason(db, show.id, 1);
+  const ep1 = await libraryEpisode(db, season.id, {
+    availability: "available",
+    season: 1,
+    number: 1,
+    files: [{ recordedAt: t2, current: true }],
+  });
+  const ep2 = await libraryEpisode(db, season.id, {
+    availability: "available",
+    season: 1,
+    number: 2,
+    files: [{ recordedAt: t3, current: true }],
+  });
+  expect(await readAddedAt(show.id)).toEqual(t3);
+
+  await db.assetCoverage.updateMany({
+    where: { mediaId: ep2.id },
+    data: { current: false },
+  });
+  await syncRootMediaAddedAt(db, [ep2.id]);
+  expect(await readAddedAt(show.id)).toEqual(t2);
+
+  await db.assetCoverage.updateMany({
+    where: { mediaId: ep1.id },
+    data: { current: false },
+  });
+  await syncRootMediaAddedAt(db, [ep1.id]);
+  expect(await readAddedAt(show.id)).toBeNull();
+});

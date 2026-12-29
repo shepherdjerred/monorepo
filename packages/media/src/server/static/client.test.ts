@@ -4,7 +4,11 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createMediaApp } from "#server/app.ts";
 import { fixture, headers } from "#server/http.test-support.ts";
-import { HASHED_ASSET_CACHE_CONTROL, mountMediaClient } from "./client.ts";
+import {
+  HASHED_ASSET_CACHE_CONTROL,
+  mountMediaClient,
+  WEB_APP_FILE_CACHE_CONTROL,
+} from "./client.ts";
 
 const script = 'console.log("media");';
 const shell = "<!doctype html><title>Media</title>";
@@ -52,14 +56,14 @@ describe("browser client caching", () => {
   // URL parsing folds the first form into `/index.html`, the shell; the second
   // survives parsing and reaches the asset handler with its separator encoded.
   test.each([
-    ["/assets/%2e%2e/index.html", 200],
-    ["/assets/..%2Findex.html", 404],
+    ["/assets/%2e%2e/index.html", 200, WEB_APP_FILE_CACHE_CONTROL],
+    ["/assets/..%2Findex.html", 404, "no-store"],
   ])(
-    "an asset path that escapes the asset directory (%s) is never cached",
-    async (route, status) => {
+    "an asset path that escapes the asset directory (%s) never gets immutable caching",
+    async (route, status, cacheControl) => {
       const response = await app().request(route);
       expect(response.status).toBe(status);
-      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(response.headers.get("Cache-Control")).toBe(cacheControl);
     },
   );
 
@@ -77,12 +81,32 @@ describe("browser client caching", () => {
   );
 
   test.each(["/", "/index.html", "/library/series/42"])(
-    "the application shell at %s is never cached",
+    "the application shell at %s revalidates with no-cache and ETag 304",
     async (route) => {
-      const response = await app().request(route);
+      const media = app();
+      const response = await media.request(route);
       expect(response.status).toBe(200);
-      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(response.headers.get("Cache-Control")).toBe(
+        WEB_APP_FILE_CACHE_CONTROL,
+      );
+      const tag = response.headers.get("ETag");
+      expect(tag).toMatch(/^"[\da-f]+"$/u);
       expect(await response.text()).toBe(shell);
+      if (tag === null) throw new Error(`Missing ETag on ${route}`);
+      const notModified = await media.request(route, {
+        headers: { "If-None-Match": tag },
+      });
+      expect(notModified.status).toBe(304);
+      expect(notModified.headers.get("Cache-Control")).toBe(
+        WEB_APP_FILE_CACHE_CONTROL,
+      );
+      expect(notModified.headers.get("ETag")).toBe(tag);
+      expect(await notModified.text()).toBe("");
+      const stale = await media.request(route, {
+        headers: { "If-None-Match": '"another-release"' },
+      });
+      expect(stale.status).toBe(200);
+      expect(await stale.text()).toBe(shell);
     },
   );
 

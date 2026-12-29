@@ -34,6 +34,35 @@ export function requestOwnInterest(
     : { interestRevision: null, interestState: null, keepingPolicy: null };
 }
 
+const REQUEST_INTEREST_PAGE_LIMIT = 200;
+const MAX_PRIVATE_DELIVERIES_PER_PAGE = REQUEST_INTEREST_PAGE_LIMIT * 2;
+
+async function loadInterestNotices(db: Database, eventIds: readonly string[]) {
+  if (eventIds.length === 0)
+    return { deliveries: [], eventById: new Map<string, ApplicationEvent>() };
+  const [deliveries, events] = await Promise.all([
+    db.notificationDelivery.findMany({
+      where: {
+        eventId: { in: [...eventIds] },
+        channel: { in: ["email", "discord"] },
+      },
+      take: MAX_PRIVATE_DELIVERIES_PER_PAGE + 1,
+    }),
+    db.applicationEvent.findMany({
+      where: { id: { in: [...eventIds] } },
+      take: REQUEST_INTEREST_PAGE_LIMIT,
+    }),
+  ]);
+  if (deliveries.length > MAX_PRIVATE_DELIVERIES_PER_PAGE)
+    throw new Error(
+      "Request interest page has duplicate private delivery identities",
+    );
+  return {
+    deliveries,
+    eventById: new Map(events.map((event) => [event.id, event])),
+  };
+}
+
 /**
  * `include.artwork` is the caller's explicit opt-in. The row contract is
  * strict, so an unrequested field would be rejected by a browser tab on an
@@ -50,7 +79,7 @@ export async function listRequestInterests(
   });
   if (currentActor === null)
     throw new MediaError("unauthenticated", "Sign in again", 401);
-  const requests = await db.mediaRequest.findMany({
+  const rows = await db.mediaRequest.findMany({
     where: {
       direct: true,
       origin: "person",
@@ -61,27 +90,17 @@ export async function listRequestInterests(
     },
     include: { media: { select: { title: true, ...artworkAncestrySelect } } },
     orderBy: { id: "asc" },
-    take: 50,
+    take: REQUEST_INTEREST_PAGE_LIMIT + 1,
   });
+  const hasMore = rows.length > REQUEST_INTEREST_PAGE_LIMIT;
+  const requests = hasMore ? rows.slice(0, REQUEST_INTEREST_PAGE_LIMIT) : rows;
   const now = new Date();
   const eventIds = requests.flatMap((request) =>
     request.interestNoticeEventId === null
       ? []
       : [request.interestNoticeEventId],
   );
-  const deliveries = await db.notificationDelivery.findMany({
-    where: { eventId: { in: eventIds }, channel: { in: ["email", "discord"] } },
-    take: 101,
-  });
-  const events = await db.applicationEvent.findMany({
-    where: { id: { in: eventIds } },
-    take: 50,
-  });
-  const eventById = new Map(events.map((event) => [event.id, event]));
-  if (deliveries.length > 100)
-    throw new Error(
-      "Request interest page has duplicate private delivery identities",
-    );
+  const { deliveries, eventById } = await loadInterestNotices(db, eventIds);
   return RequestInterestListSchema.parse({
     items: requests.map((request) => ({
       requestId: request.id,
@@ -116,7 +135,7 @@ export async function listRequestInterests(
         ? { artwork: rootArtwork(request.media) }
         : {}),
     })),
-    nextCursor: requests.length === 50 ? (requests.at(-1)?.id ?? null) : null,
+    nextCursor: hasMore ? (requests.at(-1)?.id ?? null) : null,
   });
 }
 

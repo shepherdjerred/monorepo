@@ -15,7 +15,6 @@ import {
   visibilityReader,
   type VisibilitySections,
 } from "#infrastructure/visibility/access.ts";
-import { libraryViewInclude } from "#infrastructure/library/views/policy.ts";
 import { rootArtwork } from "#infrastructure/library/views/artwork.ts";
 import { queryCalendarSlots, type CalendarSlotRow } from "./calendar-query.ts";
 
@@ -25,11 +24,43 @@ export type CalendarReadSettings = {
   today?: (() => string) | undefined;
 };
 
+const calendarAncestorSelect = {
+  id: true,
+  kind: true,
+  title: true,
+  parentId: true,
+  posterPath: true,
+  backdropPath: true,
+} as const satisfies Prisma.MediaItemSelect;
+
+const calendarMediaSelect = {
+  ...calendarAncestorSelect,
+  seasonNumber: true,
+  episodeNumber: true,
+  availability: true,
+  parent: {
+    select: {
+      ...calendarAncestorSelect,
+      parent: { select: calendarAncestorSelect },
+    },
+  },
+} as const satisfies Prisma.MediaItemSelect;
+
+const calendarReleaseSelect = {
+  id: true,
+  kind: true,
+  region: true,
+  date: true,
+  precision: true,
+  observedAt: true,
+  media: { select: calendarMediaSelect },
+} as const satisfies Prisma.MediaReleaseDateSelect;
+
 type CalendarMedia = Prisma.MediaItemGetPayload<{
-  include: typeof libraryViewInclude;
+  select: typeof calendarMediaSelect;
 }>;
 type CalendarReleaseRow = Prisma.MediaReleaseDateGetPayload<{
-  include: { media: { include: typeof libraryViewInclude } };
+  select: typeof calendarReleaseSelect;
 }>;
 
 function episodeSeries(media: CalendarMedia) {
@@ -111,7 +142,7 @@ export class PrismaCalendarApplication {
           ? []
           : await tx.mediaReleaseDate.findMany({
               where: { id: { in: allRowIds } },
-              include: { media: { include: libraryViewInclude } },
+              select: calendarReleaseSelect,
             });
       const rowsById = new Map(rows.map((row) => [row.id, row]));
       const events = materializeSlots(slotPage.slots, rowsById);

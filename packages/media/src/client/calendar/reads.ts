@@ -4,7 +4,7 @@ import {
   CalendarPageSchema,
   type CalendarEvent,
 } from "#shared/household/calendar.ts";
-import { ApiError, readApi } from "#client/api.ts";
+import { ApiError, readApi, STALE_TIME } from "#client/api.ts";
 import { readEveryPage } from "#client/ui/use-cursor-list.ts";
 import type { CivilDate } from "./dates.ts";
 import { calendarReadPath, type CalendarReadFilters } from "./view.ts";
@@ -51,6 +51,7 @@ export function calendarRead(
 ) {
   return queryOptions({
     queryKey: calendarQueryKey(filters, range),
+    staleTime: STALE_TIME.moderate,
     queryFn: async (): Promise<QueryOutcome<CalendarReadData>> => {
       try {
         let tbaCount = 0;

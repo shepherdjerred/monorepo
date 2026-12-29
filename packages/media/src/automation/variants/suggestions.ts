@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Database } from "#infrastructure/database.ts";
 import { IntegrationError } from "#integrations/http.ts";
 import {
   ProviderIdSchema,
@@ -138,7 +137,23 @@ export type VariantSuggestionCacheStore = {
   };
 };
 
-export async function getCatalogVariantSuggestions(input: {
+const inFlightVariantSearches = new WeakMap<
+  VariantSuggestionCacheStore,
+  Map<string, Promise<CatalogVariantSuggestionsResponse>>
+>();
+
+function inFlightMapFor(
+  db: VariantSuggestionCacheStore,
+): Map<string, Promise<CatalogVariantSuggestionsResponse>> {
+  let map = inFlightVariantSearches.get(db);
+  if (map === undefined) {
+    map = new Map();
+    inFlightVariantSearches.set(db, map);
+  }
+  return map;
+}
+
+type VariantSuggestionInput = {
   db: VariantSuggestionCacheStore;
   searchTrackers: TrackerVariantSearcher;
   kind: "movie" | "series";
@@ -147,7 +162,69 @@ export async function getCatalogVariantSuggestions(input: {
   year: number | null;
   forceRefresh?: boolean;
   now?: () => Date;
-}): Promise<CatalogVariantSuggestionsResponse> {
+};
+
+async function scanAndCacheVariantSuggestions(
+  input: VariantSuggestionInput,
+  currentNow: Date,
+  flights: Map<string, Promise<CatalogVariantSuggestionsResponse>>,
+  key: string,
+): Promise<CatalogVariantSuggestionsResponse> {
+  await Promise.resolve();
+  try {
+    let releases: readonly TrackerReleaseSample[];
+    try {
+      releases = await input.searchTrackers({
+        kind: input.kind,
+        tmdbId: input.tmdbId,
+        title: input.title,
+        year: input.year,
+      });
+    } catch {
+      return {
+        kind: input.kind,
+        tmdbId: input.tmdbId,
+        cached: false,
+        scannedAt: currentNow.toISOString(),
+        suggestions: [],
+      };
+    }
+    const suggestions = extractVariantSuggestionsFromReleases(releases, {
+      kind: input.kind,
+    });
+    const expiresAt = new Date(
+      currentNow.getTime() + VARIANT_SUGGESTION_TTL_MS,
+    );
+    await input.db.catalogVariantSuggestion.upsert({
+      where: { kind_tmdbId: { kind: input.kind, tmdbId: input.tmdbId } },
+      create: {
+        kind: input.kind,
+        tmdbId: input.tmdbId,
+        suggestions,
+        scannedAt: currentNow,
+        expiresAt,
+      },
+      update: {
+        suggestions,
+        scannedAt: currentNow,
+        expiresAt,
+      },
+    });
+    return {
+      kind: input.kind,
+      tmdbId: input.tmdbId,
+      cached: false,
+      scannedAt: currentNow.toISOString(),
+      suggestions,
+    };
+  } finally {
+    flights.delete(key);
+  }
+}
+
+export async function getCatalogVariantSuggestions(
+  input: VariantSuggestionInput,
+): Promise<CatalogVariantSuggestionsResponse> {
   const currentNow = (input.now ?? (() => new Date()))();
   if (input.forceRefresh !== true) {
     const cached = await input.db.catalogVariantSuggestion.findUnique({
@@ -168,55 +245,33 @@ export async function getCatalogVariantSuggestions(input: {
       }
     }
   }
-  let releases: readonly TrackerReleaseSample[];
-  try {
-    releases = await input.searchTrackers({
-      kind: input.kind,
-      tmdbId: input.tmdbId,
-      title: input.title,
-      year: input.year,
-    });
-  } catch {
-    return {
-      kind: input.kind,
-      tmdbId: input.tmdbId,
-      cached: false,
-      scannedAt: currentNow.toISOString(),
-      suggestions: [],
-    };
-  }
-  const suggestions = extractVariantSuggestionsFromReleases(releases, {
-    kind: input.kind,
-  });
-  const expiresAt = new Date(currentNow.getTime() + VARIANT_SUGGESTION_TTL_MS);
-  await input.db.catalogVariantSuggestion.upsert({
-    where: { kind_tmdbId: { kind: input.kind, tmdbId: input.tmdbId } },
-    create: {
-      kind: input.kind,
-      tmdbId: input.tmdbId,
-      suggestions,
-      scannedAt: currentNow,
-      expiresAt,
-    },
-    update: {
-      suggestions,
-      scannedAt: currentNow,
-      expiresAt,
-    },
-  });
-  return {
-    kind: input.kind,
-    tmdbId: input.tmdbId,
-    cached: false,
-    scannedAt: currentNow.toISOString(),
-    suggestions,
-  };
+  const key = `${input.kind}:${String(input.tmdbId)}`;
+  const flights = inFlightMapFor(input.db);
+  const existing = flights.get(key);
+  if (existing !== undefined) return existing;
+  const pending = scanAndCacheVariantSuggestions(
+    input,
+    currentNow,
+    flights,
+    key,
+  );
+  flights.set(key, pending);
+  return pending;
 }
 
-/** Searches all enabled trackers lazily to gather variant title samples. */
+type TrackerProviderStore = {
+  mediaProvider: {
+    findMany: (args: {
+      where: { enabled: true; id: { in: string[] } };
+      orderBy: { id: "asc" };
+    }) => PromiseLike<{ id: string }[]>;
+  };
+};
+
+/** Searches all enabled trackers in parallel to gather variant title samples. */
 export function createTrackerVariantSearcher(
-  db: Database,
-  providers: ProviderRegistry,
+  db: TrackerProviderStore,
+  providers: Pick<ProviderRegistry, "withProvider">,
 ): TrackerVariantSearcher {
   return async ({ kind, title, year }) => {
     const enabled = sortProvidersByPriority(
@@ -227,18 +282,34 @@ export function createTrackerVariantSearcher(
     );
     const query = year === null ? title : `${title} ${String(year)}`;
     const searchKind = kind === "movie" ? "movie" : "tv";
-    const samples: TrackerReleaseSample[] = [];
-    for (const provider of enabled) {
-      try {
-        const hits = await providers.withProvider(provider.id, (client) =>
+    const outcomes = await Promise.allSettled(
+      enabled.map((provider) =>
+        providers.withProvider(provider.id, (client) =>
           client.search({ query, kind: searchKind, page: 1 }),
-        );
-        for (const hit of hits) {
+        ),
+      ),
+    );
+    const samples: TrackerReleaseSample[] = [];
+    let succeeded = 0;
+    let firstIntegrationError: IntegrationError | null = null;
+    for (const outcome of outcomes) {
+      if (outcome.status === "fulfilled") {
+        succeeded += 1;
+        for (const hit of outcome.value) {
           samples.push({ title: hit.title, providerId: hit.providerId });
         }
-      } catch (error) {
+      } else {
+        const error: unknown = outcome.reason;
         if (!(error instanceof IntegrationError)) throw error;
+        firstIntegrationError ??= error;
       }
+    }
+    if (
+      succeeded === 0 &&
+      firstIntegrationError !== null &&
+      enabled.length > 0
+    ) {
+      throw firstIntegrationError;
     }
     return samples;
   };

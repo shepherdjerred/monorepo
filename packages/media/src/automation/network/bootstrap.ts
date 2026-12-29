@@ -52,14 +52,19 @@ export function createGates(stage: string) {
       | "sourceCleanupEnabled"
       | "quarantineEnabled"
       | "purgeEnabled",
+    requireFreshSnapshot = true,
   ) => {
     // The source shares its freshness check for its lifetime. Scope it to one decision.
-    const result = await mediaBehaviorConfig(stage, true).get(key);
+    const result = await mediaBehaviorConfig(stage, requireFreshSnapshot).get(
+      key,
+    );
     return result.source === "flag" && result.value;
   };
   return {
     requests: () => read("requestsEnabled"),
     acquisition: () => read("acquisitionEnabled"),
+    /** Cached background-polled snapshot for read-only UI status checks. */
+    acquisitionStatus: () => read("acquisitionEnabled", false),
     legacyHandover: () => read("legacyHandoverEnabled"),
     subtitleMaintenance: () => read("subtitleMaintenanceEnabled"),
     capacityObservation: () => read("capacityObservationEnabled"),

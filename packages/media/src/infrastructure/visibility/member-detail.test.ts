@@ -16,6 +16,7 @@ function ownerDetail(): MediaDetail {
     availability: "downloading",
     version: 4,
     rootMediaId: id,
+    rootTitle: "Projected movie",
     artwork: {
       posterPath: "/aBcDeFgH1234.jpg",
       backdropPath: "/hGfEdCbA4321.jpg",

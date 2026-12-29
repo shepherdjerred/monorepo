@@ -5,7 +5,7 @@ import {
   PlaybackTimelineSchema,
   type PlaybackTimelineItem,
 } from "#shared/household/playback.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { dateLabel } from "#client/components.tsx";
 import {
   PLAY_FINISHED_COPY,
@@ -155,6 +155,7 @@ export function PlaysSection({
   const heading = useId();
   const plays = useCursorList({
     queryKey: ["playback", "history", filterKey(view)],
+    staleTime: STALE_TIME.moderate,
     read: (cursor) =>
       readApi(historyReadPath(view, cursor), PlaybackTimelineSchema),
   });

@@ -4,22 +4,34 @@ import {
 } from "#shared/catalog/contract.ts";
 
 export const CATALOG_FEED_TTL_MS = 6 * 60 * 60 * 1000;
+export const CATALOG_FEED_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Discover feeds change slowly and every household member asks for the same
- * pages, so one TMDB answer per feed page serves everyone for six hours.
+ * pages, so one TMDB answer per feed page serves everyone fresh for six hours
+ * and stale-while-revalidate for twenty-four hours past that.
  *
  * In-process on purpose: Media runs a single API replica, so there is nothing
- * to share a cache with, and a restart only costs one TMDB call per page.
- * Expiry is checked when a page is read; nothing refreshes in the background.
- * Concurrent readers of a missing or expired page share one load, and a failed
- * load is not remembered, so the next reader tries again. Only TMDB's own
- * items are held here; what the household has of each title is read per
+ * to share a cache with. Within the stale window a cached page is returned
+ * immediately while one single-flight refresh runs in the background; a failed
+ * background refresh is swallowed so the stale page remains usable until the
+ * stale window ends. Concurrent readers of a missing or fully expired page
+ * share one blocking load, and a failed load is not remembered. Only TMDB's
+ * own items are held here; what the household has of each title is read per
  * request, for the actor asking.
  *
  * The map cannot outgrow feeds times pages: both are validated before a key
  * is formed.
  */
+async function ignoreRejection(promise: Promise<unknown>): Promise<void> {
+  try {
+    await promise;
+  } catch {
+    // Background SWR failures keep the stale entry servable until expiry.
+    return;
+  }
+}
+
 export class CatalogFeedCache<Page> {
   private readonly pages = new Map<string, { page: Page; loadedAt: number }>();
   private readonly loading = new Map<string, Promise<Page>>();
@@ -37,12 +49,28 @@ export class CatalogFeedCache<Page> {
     if (held !== undefined) {
       const age = this.now() - held.loadedAt;
       if (age >= 0 && age < CATALOG_FEED_TTL_MS) return held.page;
+      if (
+        age >= CATALOG_FEED_TTL_MS &&
+        age < CATALOG_FEED_TTL_MS + CATALOG_FEED_STALE_TTL_MS
+      ) {
+        if (!this.loading.has(key)) {
+          const started = this.refresh(key, feed, page);
+          this.loading.set(key, started);
+          void ignoreRejection(started);
+        }
+        return held.page;
+      }
     }
     const current = this.loading.get(key);
     if (current !== undefined) return current;
     const started = this.refresh(key, feed, page);
     this.loading.set(key, started);
     return started;
+  }
+
+  /** Pre-warms a page of the given feeds in parallel without failing on upstream errors. */
+  async warm(feeds: readonly CatalogFeed[], page = 1): Promise<void> {
+    await Promise.allSettled(feeds.map((feed) => this.get(feed, page)));
   }
 
   private async refresh(

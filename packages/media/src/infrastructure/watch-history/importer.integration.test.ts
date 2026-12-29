@@ -594,3 +594,95 @@ test("enriches Discover, Search, Catalog/Library Title viewerWatch, and /watched
   );
   expect(forbiddenRes.status).toBe(403);
 });
+
+test("SQL-pushed watched catalog handles sorts, pagination, past-end offsets, literal search wildcards, and import invalidates stats cache", async () => {
+  const db = cluster.database;
+  const playbackService = new PrismaPlaybackHistory(
+    db,
+    { serverMachineId: SERVER_ID, sections: { movie: "movies", series: "tv" } },
+    () => new Date("2026-10-03T00:00:00.000Z"),
+  );
+
+  // Warm the playback statistics cache for owner.
+  const beforeImport = await playbackService.statistics(owner, { limit: 50 });
+  expect(beforeImport.uniqueTitles).toBe(3);
+
+  // Importing a new watch-history entry invalidates the cached statistics immediately.
+  await importWatchHistory(db, {
+    entries: [
+      {
+        source: "plex",
+        viewSource: "view",
+        sourceViewId: 4001,
+        userId: owner.id,
+        guid: "tmdb://movie/157336",
+        tmdbId: 157_336,
+        kind: "movie",
+        title: "Interstellar",
+        seriesTitle: null,
+        seriesGuid: null,
+        seasonNumber: null,
+        episodeNumber: null,
+        year: 2014,
+        posterPath: null,
+        viewedAt: "2019-01-01T00:00:00.000Z",
+        viewCount: 5,
+      },
+    ],
+    resolveGuid: createPlexGuidResolver(db, { fetcher }),
+    serverMachineId: SERVER_ID,
+  });
+  const afterImport = await playbackService.statistics(owner, { limit: 50 });
+  expect(afterImport.uniqueTitles).toBe(4);
+
+  // SQL sorting across all 4 sort orders + pagination + offset past end.
+  const byMostWatched = await listWatchedCatalog(db, owner, {
+    kind: "all",
+    onDisk: "all",
+    sort: "most_watched",
+    limit: 2,
+    offset: 0,
+  });
+  expect(byMostWatched.totalCount).toBe(4);
+  expect(byMostWatched.hasMore).toBe(true);
+  expect(byMostWatched.items.map((item) => item.title)).toEqual([
+    "Interstellar",
+    "Dune: Part Two",
+  ]);
+
+  const byYear = await listWatchedCatalog(db, owner, {
+    kind: "all",
+    onDisk: "all",
+    sort: "year",
+    limit: 10,
+    offset: 0,
+  });
+  expect(byYear.items.map((item) => item.year)).toEqual([
+    2024, 2014, 2008, 2008,
+  ]);
+
+  const pastEnd = await listWatchedCatalog(db, owner, {
+    kind: "all",
+    onDisk: "on_disk",
+    sort: "recent",
+    limit: 10,
+    offset: 50,
+  });
+  expect(pastEnd.items).toEqual([]);
+  expect(pastEnd.totalCount).toBe(1);
+  expect(pastEnd.hasMore).toBe(false);
+  expect(pastEnd.stats.totalMovies).toBe(3);
+  expect(pastEnd.stats.totalSeries).toBe(1);
+
+  // SQL LIKE metacharacters must be treated literally.
+  const wildcard = await listWatchedCatalog(db, owner, {
+    kind: "all",
+    onDisk: "all",
+    sort: "title",
+    q: "%",
+    limit: 10,
+    offset: 0,
+  });
+  expect(wildcard.items).toEqual([]);
+  expect(wildcard.totalCount).toBe(0);
+});

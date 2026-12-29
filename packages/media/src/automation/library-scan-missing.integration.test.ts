@@ -40,6 +40,14 @@ test("a deleted file ends its title without asking for it again", async () => {
     monitoring: false,
     intentionallyRemovedAt: expect.any(Date),
   });
+  const deletedItem = await cluster.database.mediaItem.findUniqueOrThrow({
+    where: { id: await mediaId(deleted) },
+  });
+  const keptItem = await cluster.database.mediaItem.findUniqueOrThrow({
+    where: { id: await mediaId(kept) },
+  });
+  expect(deletedItem.addedAt).toBeNull();
+  expect(keptItem.addedAt).not.toBeNull();
   expect(await intent(kept)).toMatchObject({ availability: "available" });
   expect(
     await cluster.database.operation.findUniqueOrThrow({
@@ -64,6 +72,10 @@ test("a file that comes back makes its title available again", async () => {
     intentionallyRemovedAt: null,
   });
   expect(await currentPaths(returning)).toEqual([returning.absolutePath]);
+  const returningItem = await cluster.database.mediaItem.findUniqueOrThrow({
+    where: { id: await mediaId(returning) },
+  });
+  expect(returningItem.addedAt).not.toBeNull();
 });
 
 test("a replaced file hands its title to the new one", async () => {

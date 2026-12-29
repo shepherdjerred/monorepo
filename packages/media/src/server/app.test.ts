@@ -376,3 +376,138 @@ describe("media HTTP security and errors", () => {
     expect(dependencies.onError).toHaveBeenCalledOnce();
   });
 });
+
+describe("HTTP conditional caching and logout cache clearing", () => {
+  test("heavy read-only JSON routes emit private no-cache, Vary Cookie, and weak ETag 304", async () => {
+    const { dependencies } = fixture();
+    const session = dependencies.auth.authenticate;
+    dependencies.auth.authenticate = async (token) => {
+      const current = await session(token);
+      return { ...current, actor: { ...current.actor, role: "owner" } };
+    };
+    dependencies.catalog = {
+      ...dependencies.catalog,
+      details: () =>
+        Promise.resolve({
+          externalId: 11,
+          kind: "movie" as const,
+          title: "Star Wars",
+          overview: "",
+          date: "1977-05-25",
+          posterPath: null,
+          backdropPath: null,
+          originalLanguage: "en",
+          library: null,
+          libraryAccess: "current" as const,
+          runtimeMinutes: 121,
+          seasons: [],
+        }),
+    };
+    dependencies.playback = {
+      people: () => Promise.resolve([]),
+      history: () => Promise.resolve({ items: [], nextCursor: null }),
+      timeline: () => Promise.resolve({ items: [], nextCursor: null }),
+      nowPlaying: () =>
+        Promise.resolve({ observedAt: null, stale: false, items: [] }),
+      statistics: () =>
+        Promise.resolve({
+          plays: 0,
+          watchedMs: 0,
+          completedPlays: 0,
+          minimumPlayMs: 120_000,
+          completionPercent: 85,
+          topTitles: [],
+          topUsers: [],
+          topPlatforms: [],
+          decisions: [],
+        }),
+      importHistory: () =>
+        Promise.reject(new Error("Unused importHistory fixture")),
+      sealHandoff: () =>
+        Promise.reject(new Error("Unused sealHandoff fixture")),
+      handoffStatus: () =>
+        Promise.reject(new Error("Unused handoffStatus fixture")),
+    };
+    dependencies.qualityGuide = {
+      status: () => Promise.resolve([]),
+      preview: () => Promise.reject(new Error("Unused preview fixture")),
+      apply: () => Promise.reject(new Error("Unused apply fixture")),
+    };
+    const app = createMediaApp(dependencies);
+    const routes = [
+      "/api/v1/catalog/discover?feed=trending",
+      "/api/v1/catalog/movie/11",
+      "/api/v1/playback/statistics",
+      "/api/v1/admin/quality-guide/formats",
+    ];
+    for (const route of routes) {
+      const first = await app.request(route, { headers });
+      expect(first.status, route).toBe(200);
+      expect(first.headers.get("Cache-Control"), route).toBe(
+        "private, no-cache",
+      );
+      expect(first.headers.get("Cache-Control"), route).not.toContain(
+        "max-age",
+      );
+      expect(first.headers.get("Vary"), route).toBe("Cookie");
+      const tag = first.headers.get("ETag");
+      expect(tag, route).toMatch(/^W\/"[\da-f]+"$/u);
+      if (tag === null) throw new Error(`Missing ETag on ${route}`);
+
+      const notModified = await app.request(route, {
+        headers: { ...headers, "If-None-Match": tag },
+      });
+      expect(notModified.status, route).toBe(304);
+      expect(notModified.headers.get("Cache-Control"), route).toBe(
+        "private, no-cache",
+      );
+      expect(notModified.headers.get("Vary"), route).toBe("Cookie");
+      expect(notModified.headers.get("ETag"), route).toBe(tag);
+      expect(await notModified.text(), route).toBe("");
+
+      const stale = await app.request(route, {
+        headers: { ...headers, "If-None-Match": 'W/"different"' },
+      });
+      expect(stale.status, route).toBe(200);
+
+      const unauthenticated = await app.request(route);
+      expect(unauthenticated.status, route).toBe(401);
+      expect(unauthenticated.headers.get("Cache-Control"), route).toBe(
+        "no-store",
+      );
+      expect(unauthenticated.headers.get("ETag"), route).toBeNull();
+    }
+
+    // Other JSON routes keep default `no-store` with no ETag.
+    for (const route of [
+      "/api/v1/catalog/search?q=dune",
+      "/api/v1/admin/capacity",
+    ]) {
+      const response = await app.request(route, { headers });
+      expect(response.status, route).toBe(200);
+      expect(response.headers.get("Cache-Control"), route).toBe("no-store");
+      expect(response.headers.get("ETag"), route).toBeNull();
+    }
+  });
+
+  test("logout emits Clear-Site-Data cache header and plex profiles forwards refresh=1", async () => {
+    const { dependencies } = fixture();
+    const profiles = vi.fn(dependencies.plexAdmin.profiles);
+    dependencies.plexAdmin = { ...dependencies.plexAdmin, profiles };
+    const app = createMediaApp(dependencies);
+
+    const logout = await app.request("/api/v1/auth/logout", {
+      method: "POST",
+      headers,
+    });
+    expect(logout.status).toBe(204);
+    expect(logout.headers.get("Clear-Site-Data")).toBe('"cache"');
+
+    const refreshed = await app.request(
+      "/api/v1/admin/plex/profiles?refresh=1",
+      { headers },
+    );
+    expect(refreshed.status).toBe(200);
+    expect(profiles).toHaveBeenCalledWith(actor, { refresh: true });
+  });
+});

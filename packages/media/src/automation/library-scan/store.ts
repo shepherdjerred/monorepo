@@ -4,6 +4,7 @@ import { snapshotHash } from "#shared/encoding/hash.ts";
 import { nativeJson } from "#shared/encoding/json.ts";
 import type { ProbedFileFacts } from "#shared/library-scan/contract.ts";
 import { markAvailable, restoreRecordedCoverage } from "./available.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 import type {
   ParsedEpisodeFile,
   ParsedMovieFile,
@@ -17,6 +18,7 @@ export type LibraryScanTx = Pick<
   | "libraryAsset"
   | "assetCoverage"
   | "acquisitionReservation"
+  | "$executeRaw"
 >;
 
 export type LibraryScanDatabase = {
@@ -197,7 +199,10 @@ export async function adoptMovie(
       },
       update: shouldBeCurrent ? { current: true } : {},
     });
-    if (shouldBeCurrent) await markAvailable(tx, movie.id);
+    if (shouldBeCurrent) {
+      await markAvailable(tx, movie.id);
+      await syncRootMediaAddedAt(tx, [movie.id]);
+    }
     return { adopted: asset.created, updated: asset.updated };
   });
 }
@@ -335,6 +340,7 @@ export async function adoptEpisodes(
       });
       if (created) adoptedCount++;
     }
+    if (adoptedCount > 0) await syncRootMediaAddedAt(tx, [series.id]);
     return { adoptedCount, updated: asset.updated };
   });
 }

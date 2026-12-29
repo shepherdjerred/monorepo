@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
+import { IntegrationError } from "#integrations/http.ts";
 import {
   VARIANT_SUGGESTION_TTL_MS,
+  createTrackerVariantSearcher,
   extractVariantSuggestionsFromReleases,
   getCatalogVariantSuggestions,
   type TrackerReleaseSample,
@@ -228,6 +230,125 @@ describe("getCatalogVariantSuggestions", () => {
 
     expect(result.cached).toBe(false);
     expect(result.suggestions).toEqual([]);
+    expect(rows.size).toBe(0);
+  });
+
+  test("coalesces concurrent misses per (kind, tmdbId) into one tracker search and DB write", async () => {
+    const { db, rows } = createInMemorySuggestionDb();
+    const upsertSpy = vi.spyOn(db.catalogVariantSuggestion, "upsert");
+    const pending = Promise.withResolvers<readonly TrackerReleaseSample[]>();
+    const searchTrackers = vi.fn(() => pending.promise);
+
+    const calls = [
+      getCatalogVariantSuggestions({
+        db,
+        searchTrackers,
+        kind: "movie",
+        tmdbId: 42,
+        title: "Blade Runner",
+        year: 1982,
+      }),
+      getCatalogVariantSuggestions({
+        db,
+        searchTrackers,
+        kind: "movie",
+        tmdbId: 42,
+        title: "Blade Runner",
+        year: 1982,
+      }),
+      getCatalogVariantSuggestions({
+        db,
+        searchTrackers,
+        kind: "movie",
+        tmdbId: 42,
+        title: "Blade Runner",
+        year: 1982,
+      }),
+    ];
+    pending.resolve([
+      { title: "Blade.Runner.1982.Final.Cut.1080p", providerId: "privatehd" },
+    ]);
+    const results = await Promise.all(calls);
+    expect(searchTrackers).toHaveBeenCalledTimes(1);
+    expect(upsertSpy).toHaveBeenCalledTimes(1);
+    expect(rows.size).toBe(1);
+    expect(
+      results.every((res) => res.suggestions[0]?.label === "Final Cut"),
+    ).toBe(true);
+  });
+});
+
+describe("createTrackerVariantSearcher", () => {
+  test("queries enabled trackers in parallel and skips 7d DB cache when all trackers fail", async () => {
+    const started: string[] = [];
+    const gateA = Promise.withResolvers<undefined>();
+    const gateB = Promise.withResolvers<undefined>();
+    const db: Parameters<typeof createTrackerVariantSearcher>[0] = {
+      mediaProvider: {
+        findMany: vi.fn(() =>
+          Promise.resolve([{ id: "knaben" }, { id: "privatehd" }]),
+        ),
+      },
+    };
+    let failAll = false;
+    const providers: Parameters<typeof createTrackerVariantSearcher>[1] = {
+      withProvider: vi.fn(async (id, run) => {
+        started.push(id);
+        return run({
+          search: async () => {
+            if (id === "privatehd") await gateA.promise;
+            if (id === "knaben") await gateB.promise;
+            if (failAll) throw new IntegrationError(id, "unavailable", 503);
+            return [
+              {
+                id: `${String(id)}-1`,
+                providerId: id,
+                title: `Movie 2024 IMAX (${String(id)})`,
+                downloadUrl: "https://tracker.invalid/1",
+                sizeBytes: 1_000_000,
+                seeders: 10,
+                leechers: 0,
+                freeleech: false,
+                internal: false,
+              },
+            ];
+          },
+          downloadTorrent: () =>
+            Promise.reject(new Error("Unused downloadTorrent")),
+        });
+      }),
+    };
+
+    const searchTrackers = createTrackerVariantSearcher(db, providers);
+    const pending = searchTrackers({
+      kind: "movie",
+      tmdbId: 100,
+      title: "Movie",
+      year: 2024,
+    });
+    for (let tick = 0; tick < 5 && started.length < 2; tick += 1)
+      await Promise.resolve();
+    // Both trackers started concurrently before either gate resolved.
+    expect(started.toSorted()).toEqual(["knaben", "privatehd"]);
+    gateA.resolve(undefined);
+    gateB.resolve(undefined);
+    const samples = await pending;
+    expect(samples).toHaveLength(2);
+
+    // When all enabled trackers fail with IntegrationError, searcher throws so
+    // getCatalogVariantSuggestions does NOT poison the 7d DB cache.
+    failAll = true;
+    const { db: cacheDb, rows } = createInMemorySuggestionDb();
+    const failed = await getCatalogVariantSuggestions({
+      db: cacheDb,
+      searchTrackers,
+      kind: "movie",
+      tmdbId: 101,
+      title: "Down Movie",
+      year: 2024,
+    });
+    expect(failed.cached).toBe(false);
+    expect(failed.suggestions).toEqual([]);
     expect(rows.size).toBe(0);
   });
 });

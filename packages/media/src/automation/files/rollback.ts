@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 import { assertDefaultPhysicalAsset } from "#infrastructure/runtime/default-edition.ts";
 import {
   FileGuardError,
@@ -249,6 +250,10 @@ async function recordRollbackReceipt(
   attemptId: string,
 ): Promise<void> {
   const restored = plan.filter((entry) => entry.previousAssetId !== null);
+  await syncRootMediaAddedAt(
+    tx,
+    restored.flatMap((entry) => entry.mediaIds),
+  );
   const assets = await tx.libraryAsset.findMany({
     where: {
       id: {

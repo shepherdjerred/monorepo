@@ -17,6 +17,7 @@ import {
   parseTautulliHistoryRows as parseTautulliRows,
 } from "./parsers.ts";
 import { mergeUserWatchSummary } from "./summary.ts";
+import { invalidatePlaybackStatisticsCache } from "./history-stats.ts";
 
 export function parsePlexSettingsRows(
   rows: Parameters<typeof parsePlexRows>[0],
@@ -238,6 +239,8 @@ export async function importWatchHistory(
     },
     { timeout: 60_000 },
   );
+
+  if (imported > 0 || summariesUpdated > 0) invalidatePlaybackStatisticsCache();
 
   return WatchHistoryImportResultSchema.parse({
     imported,

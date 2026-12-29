@@ -1,4 +1,10 @@
-import type { Prisma } from "#generated/prisma/client.ts";
+import { z } from "zod";
+import { Prisma } from "#generated/prisma/client.ts";
+
+const DiskSizeRowSchema = z.object({
+  rootId: z.string(),
+  totalBytes: z.union([z.bigint(), z.number(), z.string()]).transform(Number),
+});
 
 export type RequestAiring = {
   state: "upcoming" | "monitoring";
@@ -90,7 +96,8 @@ function airingForCollection(
 
 /**
  * Sums published default-edition LibraryAsset byte sizes on disk per root
- * media ID (movie or series) in one batched query.
+ * media ID (movie or series) in one batched SQL aggregation, counting each
+ * distinct asset once per root.
  */
 export async function readRequestDiskSizes(
   tx: Prisma.TransactionClient,
@@ -100,43 +107,42 @@ export async function readRequestDiskSizes(
   const totals = new Map<string, number>();
   if (uniqueRoots.length === 0) return totals;
 
-  const coverages = await tx.assetCoverage.findMany({
-    where: {
-      current: true,
-      edition: "default",
-      asset: { state: "published" },
-      OR: [
-        { mediaId: { in: uniqueRoots } },
-        { media: { parentId: { in: uniqueRoots } } },
-        { media: { parent: { parentId: { in: uniqueRoots } } } },
-      ],
-    },
-    select: {
-      assetId: true,
-      asset: { select: { sizeBytes: true } },
-      media: {
-        select: {
-          id: true,
-          parentId: true,
-          parent: { select: { parentId: true } },
-        },
-      },
-    },
-  });
+  const rows = z.array(DiskSizeRowSchema).parse(
+    await tx.$queryRaw(Prisma.sql`
+      WITH roots AS (
+        SELECT unnest(ARRAY[${Prisma.join(uniqueRoots)}]::text[]) AS id
+      ),
+      tree AS (
+        SELECT r.id AS "rootId", r.id AS "mediaId"
+        FROM roots r
+        UNION ALL
+        SELECT child."parentId", child.id
+        FROM "MediaItem" child
+        JOIN roots r ON r.id = child."parentId"
+        UNION ALL
+        SELECT child."parentId", grandchild.id
+        FROM "MediaItem" grandchild
+        JOIN "MediaItem" child ON child.id = grandchild."parentId"
+        JOIN roots r ON r.id = child."parentId"
+      ),
+      distinct_assets AS (
+        SELECT DISTINCT tree."rootId", asset.id AS "assetId", asset."sizeBytes"
+        FROM tree
+        JOIN "AssetCoverage" coverage
+          ON coverage."mediaId" = tree."mediaId"
+         AND coverage."current" = true
+         AND coverage.edition = 'default'
+        JOIN "LibraryAsset" asset
+          ON asset.id = coverage."assetId"
+         AND asset.state = 'published'
+      )
+      SELECT "rootId", SUM("sizeBytes")::bigint AS "totalBytes"
+      FROM distinct_assets
+      GROUP BY "rootId"
+    `),
+  );
 
-  const seenAssetsByRoot = new Map<string, Set<string>>();
-  for (const row of coverages) {
-    const rootId =
-      row.media.parent?.parentId ?? row.media.parentId ?? row.media.id;
-    let seen = seenAssetsByRoot.get(rootId);
-    if (seen === undefined) {
-      seen = new Set();
-      seenAssetsByRoot.set(rootId, seen);
-    }
-    if (seen.has(row.assetId)) continue;
-    seen.add(row.assetId);
-    totals.set(rootId, (totals.get(rootId) ?? 0) + Number(row.asset.sizeBytes));
-  }
+  for (const row of rows) totals.set(row.rootId, row.totalBytes);
   return totals;
 }
 

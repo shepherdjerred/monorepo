@@ -134,6 +134,7 @@ describe("what a title page reads about keeping and following", () => {
       const series = MediaDetailSchema.parse(
         await read(`/media/${FEATURED.series.id}`, persona),
       );
+      expect(series.rootTitle).toBe(series.title);
       for (const id of [
         seasonId(FEATURED.series, 1),
         episodeId(FEATURED.series, 1, 3),
@@ -142,6 +143,7 @@ describe("what a title page reads about keeping and following", () => {
           await read(`/media/${id}`, persona),
         );
         expect(part.rootMediaId).toBe(FEATURED.series.id);
+        expect(part.rootTitle).toBe(series.title);
         expect(part.policy).toBe(series.policy);
         expect(part.libraryKeeping).toEqual(series.libraryKeeping);
       }

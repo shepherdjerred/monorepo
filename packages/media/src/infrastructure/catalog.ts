@@ -8,6 +8,7 @@ import type { Database } from "./database.ts";
 import type { CatalogDetail, CatalogSearch } from "#shared/api.ts";
 import {
   CATALOG_MAX_PAGE,
+  CatalogFeedSchema,
   knownRuntimeMinutes,
   type CatalogFeed,
 } from "#shared/catalog/contract.ts";
@@ -41,6 +42,84 @@ function year(date: string | null): number | null {
 }
 
 const PageSchema = z.int().min(1).max(CATALOG_MAX_PAGE);
+const QuerySchema = z.string().trim().min(1).max(200);
+
+export const CATALOG_DETAIL_TTL_MS = 4 * 60 * 60 * 1000;
+export const CATALOG_DETAIL_NOT_FOUND_TTL_MS = 10 * 60 * 1000;
+export const CATALOG_SEARCH_TTL_MS = 15 * 60 * 1000;
+const CATALOG_DETAIL_MAX_ENTRIES = 1000;
+const CATALOG_SEARCH_MAX_ENTRIES = 500;
+
+function normalizeSearchQuery(query: string): string {
+  return query.trim().toLowerCase().replaceAll(/\s+/gu, " ");
+}
+
+/** Bounded LRU + TTL cache with single-flight coalescing and optional 404 negative caching. */
+class TtlLruCache<V> {
+  private readonly entries = new Map<
+    string,
+    { value: V | null; expiresAt: number }
+  >();
+  private readonly inFlight = new Map<string, Promise<V | null>>();
+
+  constructor(
+    private readonly options: {
+      maxEntries: number;
+      ttlMs: number;
+      negativeTtlMs?: number;
+      now: () => number;
+    },
+  ) {}
+
+  getOrLoad(key: string, load: () => Promise<V>): Promise<V | null> {
+    const cached = this.entries.get(key);
+    if (cached !== undefined) {
+      if (this.options.now() < cached.expiresAt) {
+        this.entries.delete(key);
+        this.entries.set(key, cached);
+        return Promise.resolve(cached.value);
+      }
+      this.entries.delete(key);
+    }
+    const existing = this.inFlight.get(key);
+    if (existing !== undefined) return existing;
+    const pending = this.run(key, load);
+    this.inFlight.set(key, pending);
+    return pending;
+  }
+
+  private set(key: string, value: V | null, expiresAt: number): void {
+    this.entries.delete(key);
+    this.entries.set(key, { value, expiresAt });
+    while (this.entries.size > this.options.maxEntries) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest === undefined) break;
+      this.entries.delete(oldest);
+    }
+  }
+
+  private async run(key: string, load: () => Promise<V>): Promise<V | null> {
+    try {
+      await Promise.resolve();
+      const value = await load();
+      this.set(key, value, this.options.now() + this.options.ttlMs);
+      return value;
+    } catch (error) {
+      if (
+        this.options.negativeTtlMs !== undefined &&
+        error instanceof IntegrationError &&
+        error.kind !== "authentication" &&
+        error.status === 404
+      ) {
+        this.set(key, null, this.options.now() + this.options.negativeTtlMs);
+        return null;
+      }
+      throw error;
+    } finally {
+      this.inFlight.delete(key);
+    }
+  }
+}
 
 function catalogItem(item: TmdbTitle) {
   const movie = item.media_type === "movie";
@@ -93,6 +172,12 @@ export class TmdbCatalogApplication implements CatalogApplication {
   private readonly feeds: CatalogFeedCache<
     Awaited<ReturnType<TmdbClient["list"]>>
   >;
+  private readonly detailCache: TtlLruCache<
+    Awaited<ReturnType<TmdbCatalogApplication["title"]>>
+  >;
+  private readonly searchCache: TtlLruCache<
+    Awaited<ReturnType<TmdbClient["search"]>>
+  >;
   private readonly library: CatalogLibraryReader;
   private readonly watched: CatalogWatchReader;
 
@@ -110,10 +195,22 @@ export class TmdbCatalogApplication implements CatalogApplication {
       watched?: CatalogWatchReader;
     } = {},
   ) {
+    const now = options.now ?? Date.now;
     this.feeds = new CatalogFeedCache(
       (feed, page) => tmdb.list(feed, page),
-      options.now,
+      now,
     );
+    this.detailCache = new TtlLruCache({
+      maxEntries: CATALOG_DETAIL_MAX_ENTRIES,
+      ttlMs: CATALOG_DETAIL_TTL_MS,
+      negativeTtlMs: CATALOG_DETAIL_NOT_FOUND_TTL_MS,
+      now,
+    });
+    this.searchCache = new TtlLruCache({
+      maxEntries: CATALOG_SEARCH_MAX_ENTRIES,
+      ttlMs: CATALOG_SEARCH_TTL_MS,
+      now,
+    });
     this.library =
       options.library ??
       ((actor, titles) => readCatalogLibraryState(db, settings, actor, titles));
@@ -122,16 +219,29 @@ export class TmdbCatalogApplication implements CatalogApplication {
       ((actor, titles) => readViewerWatchMap(db, actor.id, titles));
   }
 
+  /** Pre-warms page 1 of all Discover feeds without throwing if TMDB is unreachable. */
+  warmDiscoverFeeds(): Promise<void> {
+    return this.feeds.warm(CatalogFeedSchema.options, 1);
+  }
+
   async search(
     actor: MediaActor,
     query: string,
     page: number,
   ): Promise<CatalogSearch> {
     PageSchema.parse(page);
-    return this.annotated(
-      actor,
-      await fromTmdb(() => this.tmdb.search(query, page)),
+    const trimmed = QuerySchema.parse(query);
+    const key = `${normalizeSearchQuery(trimmed)}\0${String(page)}`;
+    const raw = await fromTmdb(() =>
+      this.searchCache.getOrLoad(key, () => this.tmdb.search(trimmed, page)),
     );
+    if (raw === null)
+      throw new MediaError(
+        "catalog_unavailable",
+        "The catalog is not answering right now. Try again in a moment.",
+        502,
+      );
+    return this.annotated(actor, raw);
   }
 
   async discover(
@@ -150,14 +260,19 @@ export class TmdbCatalogApplication implements CatalogApplication {
     kind: "movie" | "series",
     externalId: number,
   ): Promise<CatalogDetail> {
-    const item = await fromTmdb(
-      () => this.title(kind, externalId),
-      new MediaError(
-        "catalog_title_not_found",
-        "This title is not in the catalog",
-        404,
-      ),
+    const missing = new MediaError(
+      "catalog_title_not_found",
+      "This title is not in the catalog",
+      404,
     );
+    const item = await fromTmdb(
+      () =>
+        this.detailCache.getOrLoad(`${kind}:${String(externalId)}`, () =>
+          this.title(kind, externalId),
+        ),
+      missing,
+    );
+    if (item === null) throw missing;
     const [library, watched] = await Promise.all([
       this.library(actor, [item]),
       this.watched(actor, [{ kind, externalId }]),

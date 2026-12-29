@@ -701,8 +701,8 @@
       "tokens": 68
     },
     "packages/media/src/automation/files/publication.ts|packages/media/src/automation/files/series-pack/publication/write-entry.ts": {
-      "clones": 2,
-      "tokens": 134
+      "clones": 1,
+      "tokens": 65
     },
     "packages/media/src/automation/files/resolved-profile.integration.test.ts|packages/media/src/automation/publication-proof/authority.integration.test.ts": {
       "clones": 1,
@@ -779,10 +779,6 @@
     "packages/media/src/infrastructure/visibility/detail-household.integration.test.ts|packages/media/src/infrastructure/visibility/detail-keeping.integration.test.ts": {
       "clones": 1,
       "tokens": 69
-    },
-    "packages/media/src/infrastructure/watch-history/history-enrichment.ts|packages/media/src/infrastructure/watch-history/watched-service.ts": {
-      "clones": 1,
-      "tokens": 68
     },
     "packages/media/src/integrations/tmdb/catalog.ts|packages/media/src/integrations/tmdb/catalog.ts": {
       "clones": 1,

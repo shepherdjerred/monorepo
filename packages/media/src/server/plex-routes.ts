@@ -13,9 +13,14 @@ export function registerPlexRoutes(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   plex: PlexAdministration,
 ): void {
-  app.get("/api/v1/admin/plex/profiles", async (c) =>
-    c.json(await plex.profiles(c.get("actor"))),
-  );
+  app.get("/api/v1/admin/plex/profiles", async (c) => {
+    const refresh = c.req.query("refresh");
+    return c.json(
+      await plex.profiles(c.get("actor"), {
+        refresh: refresh === "1" || refresh === "true",
+      }),
+    );
+  });
   app.put("/api/v1/admin/plex/profiles", async (c) =>
     c.json(
       await plex.saveProfile(

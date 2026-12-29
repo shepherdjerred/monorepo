@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { z } from "zod";
 import { PlaybackStatisticsSchema } from "#shared/household/playback.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { PLAYBACK_DECISION_COPY } from "#client/presentation/playback.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { SkeletonStatus } from "#client/ui/skeleton.tsx";
@@ -143,6 +143,7 @@ export function StatisticsSection({
     queryKey: ["playback", "statistics", filterKey(view)],
     queryFn: async () =>
       readApi(statisticsReadPath(view), PlaybackStatisticsSchema),
+    staleTime: STALE_TIME.moderate,
     placeholderData: (previous) => previous,
   });
 

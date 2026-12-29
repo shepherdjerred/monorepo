@@ -42,7 +42,7 @@ export function ListedTargets({
     queryKey: listedTargetsKey(ids),
     enabled: ids.length > 0,
     queryFn: ({ signal }) => readListedTargets(ids, signal),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
   const state = useMemo(
     () => ({

@@ -60,6 +60,7 @@ const householdFields = new Set([
   "artworkObservedAt",
   "plexBindings",
   "watchSummaries",
+  "addedAt",
 ]);
 const historicalSource = source
   .replaceAll(
@@ -73,7 +74,11 @@ const historicalSource = source
     ),
   )
   .split("\n")
-  .filter((line) => !householdFields.has(line.trim().split(/\s+/u)[0] ?? ""))
+  .filter(
+    (line) =>
+      !householdFields.has(line.trim().split(/\s+/u)[0] ?? "") &&
+      !/^\s+@@index\(\[[^\]]*\baddedAt\b/u.test(line),
+  )
   .join("\n");
 const directory = await mkdtemp(
   path.join(tmpdir(), "media-historical-client-"),

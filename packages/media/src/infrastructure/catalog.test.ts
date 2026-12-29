@@ -5,7 +5,12 @@ import { IntegrationError, type FetchTransport } from "#integrations/http.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 import { CatalogDetailSchema, CatalogSearchSchema } from "#shared/api.ts";
 import type { CatalogLibraryState } from "#shared/catalog/contract.ts";
-import { TmdbCatalogApplication } from "./catalog.ts";
+import {
+  CATALOG_DETAIL_NOT_FOUND_TTL_MS,
+  CATALOG_DETAIL_TTL_MS,
+  CATALOG_SEARCH_TTL_MS,
+  TmdbCatalogApplication,
+} from "./catalog.ts";
 import { createDatabase } from "./database.ts";
 import { CATALOG_FEED_TTL_MS } from "./catalog-feeds/cache.ts";
 import type { CatalogTitle } from "./library/views/catalog-state.ts";
@@ -351,4 +356,148 @@ test("a failed feed load is not remembered", async () => {
   expect(await app.discover(member, "on_the_air", 1)).toMatchObject({
     results: [{ ...seriesItem, library: null }],
   });
+});
+
+test("detail responses cache raw TMDB data for 4h with single-flight coalescing and per-actor library/watch annotations", async () => {
+  let now = 1_000_000;
+  let calls = 0;
+  const pending = Promise.withResolvers<Response>();
+  const owner: MediaActor = { ...member, id: "owner", role: "owner" };
+  const watched = vi.fn((_actor: MediaActor) => Promise.resolve(new Map()));
+  const library = vi.fn((actor: MediaActor) =>
+    Promise.resolve({
+      libraryAccess: "current" as const,
+      state: () => (actor.id === "owner" ? owned : null),
+    }),
+  );
+  const app = new TmdbCatalogApplication(
+    database,
+    new TmdbClient({ kind: "bearer", token: "fixture-token" }, () => {
+      calls += 1;
+      if (calls === 1) return pending.promise;
+      return Promise.resolve(
+        Response.json({ ...movie, imdb_id: null, runtime: 100 }),
+      );
+    }),
+    {},
+    { now: () => now, library, watched },
+  );
+
+  const [firstPromise, secondPromise] = [
+    app.details(member, "movie", 11),
+    app.details(owner, "movie", 11),
+  ];
+  pending.resolve(Response.json({ ...movie, imdb_id: null, runtime: 100 }));
+  const [first, second] = await Promise.all([firstPromise, secondPromise]);
+  expect(calls).toBe(1);
+  expect(first.library).toBeNull();
+  expect(second.library).toEqual(owned);
+  expect(watched.mock.calls.map(([actor]) => actor.id)).toEqual([
+    "member",
+    "owner",
+  ]);
+
+  now += CATALOG_DETAIL_TTL_MS - 1;
+  await app.details(member, "movie", 11);
+  expect(calls).toBe(1);
+
+  now += 1;
+  await app.details(member, "movie", 11);
+  expect(calls).toBe(2);
+});
+
+test("detail 404s are negatively cached for 10m and bounded LRU evicts the oldest entry", async () => {
+  let now = 1_000_000;
+  let missingCalls = 0;
+  const { app: missingApp } = catalog(
+    () => {
+      missingCalls += 1;
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    },
+    { now: () => now },
+  );
+  await expect(missingApp.details(member, "movie", 999)).rejects.toMatchObject({
+    code: "catalog_title_not_found",
+    status: 404,
+  });
+  now += CATALOG_DETAIL_NOT_FOUND_TTL_MS - 1;
+  await expect(missingApp.details(member, "movie", 999)).rejects.toMatchObject({
+    code: "catalog_title_not_found",
+    status: 404,
+  });
+  expect(missingCalls).toBe(1);
+  now += 1;
+  await expect(missingApp.details(member, "movie", 999)).rejects.toMatchObject({
+    code: "catalog_title_not_found",
+    status: 404,
+  });
+  expect(missingCalls).toBe(2);
+
+  // Bounded LRU (max 1,000 entries): filling 1,001 unique movie IDs evicts ID 1.
+  const fetchedIds: number[] = [];
+  const { app: lruApp } = catalog((url) => {
+    const id = Number(url.pathname.split("/").at(-1));
+    fetchedIds.push(id);
+    return Promise.resolve(
+      Response.json({ ...movie, id, imdb_id: null, runtime: 100 }),
+    );
+  });
+  for (let id = 1; id <= 1001; id += 1)
+    await lruApp.details(member, "movie", id);
+  expect(fetchedIds).toHaveLength(1001);
+  // ID 2 is still cached; ID 1 was evicted and triggers a reload.
+  await lruApp.details(member, "movie", 2);
+  expect(fetchedIds).toHaveLength(1001);
+  await lruApp.details(member, "movie", 1);
+  expect(fetchedIds).toHaveLength(1002);
+});
+
+test("search caches by normalized query and page for 15m with single-flight coalescing", async () => {
+  let now = 1_000_000;
+  let calls = 0;
+  const owner: MediaActor = { ...member, id: "owner", role: "owner" };
+  const { app, library } = catalog(
+    (url) => {
+      calls += 1;
+      return Promise.resolve(
+        Response.json({
+          page: Number(url.searchParams.get("page")),
+          total_pages: 2,
+          results: [{ ...movie, media_type: "movie" }],
+        }),
+      );
+    },
+    { now: () => now },
+  );
+
+  await Promise.all([
+    app.search(member, "  Dune   Part  ", 1),
+    app.search(owner, "dune part", 1),
+  ]);
+  expect(calls).toBe(1);
+  expect(library.mock.calls.map(([actor]) => actor.id).toSorted()).toEqual([
+    "member",
+    "owner",
+  ]);
+
+  now += CATALOG_SEARCH_TTL_MS - 1;
+  await app.search(member, "DUNE PART", 1);
+  expect(calls).toBe(1);
+
+  await app.search(member, "dune part", 2);
+  expect(calls).toBe(2);
+
+  now += 1;
+  await app.search(member, "dune part", 1);
+  expect(calls).toBe(3);
+});
+
+test("warmDiscoverFeeds warms all 5 feeds without failing when TMDB is unavailable", async () => {
+  let calls = 0;
+  const { app } = catalog(() => {
+    calls += 1;
+    return Promise.resolve(new Response("down", { status: 503 }));
+  });
+  await expect(app.warmDiscoverFeeds()).resolves.toBeUndefined();
+  expect(calls).toBe(5);
 });

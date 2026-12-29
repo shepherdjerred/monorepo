@@ -165,7 +165,7 @@ const media = new PrismaMediaApplication(database, {
   keepDays: keepDays.value,
   serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
   plexAccess: async (sectionType) => {
-    const section = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, true).get(
+    const section = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, false).get(
       sectionType === "movie"
         ? "permittedMovieSectionId"
         : "permittedTvSectionId",
@@ -198,7 +198,7 @@ const requestGates = {
     return dispatching;
   },
   requestsEnabled: gates.requests,
-  downloadsEnabled: gates.acquisition,
+  downloadsEnabled: gates.acquisitionStatus,
   onError: (error: Error, requestId: string) => {
     console.error(JSON.stringify(mediaRequestFailure(error, requestId)));
   },
@@ -358,9 +358,10 @@ registerServiceRoutes(app, {
     telemetry.render(),
 });
 async function capacityEnabled() {
-  const config = mediaBehaviorConfig(bootstrap.ENVIRONMENT, true);
-  const { value } = await config.get("capacityObservationEnabled");
-  return value;
+  const result = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, false).get(
+    "capacityObservationEnabled",
+  );
+  return result.value;
 }
 mountMediaClient(app, "./dist");
 const server = Bun.serve({
@@ -369,6 +370,7 @@ const server = Bun.serve({
   idleTimeout: IDLE_TIMEOUT_SECONDS,
   fetch: app.fetch,
 });
+void catalogApplication.warmDiscoverFeeds();
 const operatorServer =
   bootstrap.MEDIA_OPERATOR_TOKEN_REVIEW === undefined
     ? undefined

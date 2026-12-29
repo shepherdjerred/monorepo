@@ -23,15 +23,25 @@ function isWebAppFile(path: string): boolean {
   return path === "/manifest.webmanifest" || path.startsWith("/icons/");
 }
 
+function isShellPath(path: string): boolean {
+  return (
+    path !== "/api" &&
+    !path.startsWith("/api/") &&
+    !path.startsWith("/assets/") &&
+    !isWebAppFile(path)
+  );
+}
+
 /**
  * Serves the built browser client from `root`. Register it after every other
  * GET route: the final handler answers any path outside `/api`, `/assets` and
  * the web app's files with the application shell.
  *
- * Only a file that exists is cacheable: a hashed asset for good, the manifest
- * and icons until they change. A missing file, the shell and every API
- * response keep the `no-store` the application sets on all responses, because
- * the shell is what points a browser at a new release.
+ * Only a file that exists is cacheable: a hashed asset for good; the manifest,
+ * icons, and application shell (`index.html`) with `no-cache` and an entity
+ * tag so the browser revalidates before use and gets an empty `304` while the
+ * release is unchanged. Missing files and non-opted-in API responses keep the
+ * `no-store` the application sets on all responses.
  *
  * None of this sits behind the session: a browser fetches a manifest without
  * cookies, and the sign-in page needs its icons.
@@ -61,12 +71,17 @@ export function mountMediaClient<E extends Env>(
       }),
     );
   }
-  app.get("*", async (c, next) => {
-    return c.req.path === "/api" ||
-      c.req.path.startsWith("/api/") ||
-      c.req.path.startsWith("/assets/") ||
-      isWebAppFile(c.req.path)
-      ? next()
-      : serveStatic({ root, path: "index.html" })(c, next);
+  const shellEtag = etag();
+  const serveShell = serveStatic({
+    root,
+    path: "index.html",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", WEB_APP_FILE_CACHE_CONTROL);
+    },
   });
+  app.get(
+    "*",
+    (c, next) => (isShellPath(c.req.path) ? shellEtag(c, next) : next()),
+    (c, next) => (isShellPath(c.req.path) ? serveShell(c, next) : next()),
+  );
 }

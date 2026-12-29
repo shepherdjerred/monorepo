@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { etag } from "hono/etag";
 import { registerAcquisitionRoutes } from "./media/acquisition-routes.ts";
 import { registerEditionCommandRoutes } from "./media/edition-routes.ts";
 import {
@@ -120,11 +121,30 @@ export type MediaAppDependencies = Parameters<typeof mediaRequestContext>[0] & {
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** A page opens with this read, and drops what it cached when access changed. */
 const ME = "/api/v1/me";
+function registerConditionalJsonCache(
+  app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
+) {
+  const weakEtag = etag({ weak: true });
+  for (const route of [
+    "/api/v1/catalog/discover",
+    "/api/v1/catalog/:kind/:id",
+    "/api/v1/playback/statistics",
+    "/api/v1/admin/quality-guide/formats",
+  ]) {
+    app.get(route, weakEtag, async (c, next) => {
+      await next();
+      if (!c.res.ok) return;
+      c.header("Cache-Control", "private, no-cache");
+      c.header("Vary", "Cookie");
+    });
+  }
+}
 
 function registerOptionalReadRoutes(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   dependencies: MediaAppDependencies,
 ) {
+  registerConditionalJsonCache(app);
   if (dependencies.playback !== undefined)
     registerPlaybackRoutes(app, dependencies.playback);
   if (dependencies.plexHistory !== undefined)
@@ -220,9 +240,13 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
   });
 
   app.use("/api/*", async (c, next) => {
+    const isRead = READS.has(c.req.method);
     const session = await dependencies.auth.authenticate(
       readCookie(c.req.raw, sessionName),
-      { shareAccessCheck: READS.has(c.req.method) && c.req.path !== ME },
+      {
+        shareAccessCheck: isRead && c.req.path !== ME,
+        cacheSession: isRead && c.req.path.startsWith("/api/v1/artwork/"),
+      },
     );
     c.set("actor", session.actor);
     if (!READS.has(c.req.method))
@@ -240,6 +264,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     await dependencies.auth.logout(readCookie(c.req.raw, sessionName) ?? "");
     deleteCookie(c, sessionName, cookie);
     deleteCookie(c, csrfName, { ...cookie, httpOnly: false });
+    c.header("Clear-Site-Data", '"cache"');
     return c.body(null, 204);
   });
   const requireRequestsEnabled = requestsGuard(() =>
@@ -359,29 +384,6 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
       await dependencies.notifications.verifyEmail(c.get("actor"), input.token),
     );
   });
-  app.post("/api/v1/notifications/discord/start", async (c) =>
-    c.json(await dependencies.notifications.startDiscordLink(c.get("actor"))),
-  );
-  app.post("/api/v1/notifications/discord/complete", async (c) =>
-    c.json(
-      await dependencies.notifications.completeDiscordLink(
-        c.get("actor"),
-        parseInput(
-          z
-            .object({
-              code: z.string().min(1).max(1000),
-              state: z.string().min(32).max(200),
-              issuer: z.literal("https://discord.com"),
-            })
-            .strict(),
-          await readJson(c.req.raw),
-        ),
-      ),
-    ),
-  );
-  app.delete("/api/v1/notifications/discord", async (c) =>
-    c.json(await dependencies.notifications.unlinkDiscord(c.get("actor"))),
-  );
   registerAdminRoutes(app, dependencies.admin, dependencies.systemAdmin);
   registerNotificationActions(app, dependencies.notifications);
   registerPlexRoutes(app, dependencies.plexAdmin);

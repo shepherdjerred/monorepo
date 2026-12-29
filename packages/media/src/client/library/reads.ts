@@ -1,6 +1,6 @@
 import { RemovalListSchema, RequestListSchema } from "#shared/api.ts";
 import { LibraryPageSchema } from "#shared/household/library.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { readInterests } from "#client/household/interests.tsx";
 import { libraryReadPath, type LibraryView } from "./view.ts";
 
@@ -25,7 +25,8 @@ export const REQUESTS_READ = {
 export const REMOVALS_READ = {
   queryKey: ["removals"],
   queryFn: () => readApi("/removals", RemovalListSchema),
-  refetchInterval: 15_000,
+  staleTime: STALE_TIME.moderate,
+  refetchInterval: 60_000,
 } as const;
 
 /** Every interest of one person, read to the end: rows are joined by id. */
@@ -34,11 +35,12 @@ export function interestsRead(userId: string) {
     queryKey: ["request-interests", userId],
     read: readInterests,
     paging: "all",
+    staleTime: STALE_TIME.moderate,
   } as const;
 }
 
 /** One view of the library's titles, a page at a time. */
-export function libraryRead(view: LibraryView) {
+export function libraryRead(view: LibraryView, limit?: number) {
   // How the titles are laid out does not change which titles are asked for,
   // so the layout is no part of the key.
   const question: Omit<LibraryView, "layout"> = {
@@ -50,7 +52,8 @@ export function libraryRead(view: LibraryView) {
   };
   return {
     queryKey: ["library", question],
+    staleTime: STALE_TIME.moderate,
     read: (cursor: string | null) =>
-      readApi(libraryReadPath(view, cursor), LibraryPageSchema),
+      readApi(libraryReadPath(view, cursor, limit), LibraryPageSchema),
   } as const;
 }

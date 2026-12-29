@@ -7,7 +7,7 @@ import {
   GuideKindSchema,
   type QualityGuideKind,
 } from "#shared/quality-guide/contract.ts";
-import { queryClient, readApi, writeApi } from "#client/api.ts";
+import { queryClient, readApi, STALE_TIME, writeApi } from "#client/api.ts";
 import { LoadError } from "#client/ui/feedback.tsx";
 import { SelectField } from "#client/ui/forms/field.tsx";
 import { Form, FormFooter } from "#client/ui/forms/form.tsx";
@@ -22,6 +22,7 @@ export function useProfiles(enabled = true) {
   return useQuery({
     queryKey: ["profiles"],
     enabled,
+    staleTime: STALE_TIME.reference,
     queryFn: async () => readApi("/profiles", ProfileListSchema),
   });
 }

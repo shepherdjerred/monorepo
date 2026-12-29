@@ -4,6 +4,8 @@ import type { Database } from "./database.ts";
 import type { PlexPermissionSnapshot } from "#application/plex-access.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 
+const ACCESS_WRITE_COOLDOWN_MS = 60_000;
+
 function publicActor(user: MediaActor): MediaActor {
   return {
     id: user.id,
@@ -17,7 +19,10 @@ function publicActor(user: MediaActor): MediaActor {
 }
 
 export class PrismaAuthStore implements AuthStore {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   async saveLogin(input: Parameters<AuthStore["saveLogin"]>[0]): Promise<void> {
     await this.database.plexLogin.create({
@@ -66,7 +71,12 @@ export class PrismaAuthStore implements AuthStore {
         },
         update: { ciphertext: input.encryptedCredential },
       });
-      const actor = await saveAccountAccess(db, user.id, input.access);
+      const actor = await saveAccountAccess(
+        db,
+        user.id,
+        input.access,
+        input.now,
+      );
       await db.mediaSession.create({
         data: {
           id: input.sessionId,
@@ -82,16 +92,27 @@ export class PrismaAuthStore implements AuthStore {
   async getSession(id: string, now: Date) {
     const session = await this.database.mediaSession.findUnique({
       where: { id },
-      include: { user: true },
+      include: {
+        user: {
+          include: {
+            credentials: {
+              where: { kind: "plex" },
+              select: { ciphertext: true },
+              take: 1,
+            },
+          },
+        },
+      },
     });
     if (!session || session.expiresAt <= now) return null;
-    const credential = await this.database.credential.findUniqueOrThrow({
-      where: { userId_kind: { userId: session.userId, kind: "plex" } },
-    });
+    const [credential] = session.user.credentials;
+    if (credential === undefined)
+      throw new Error("Stored Plex credential is missing for active session");
     return {
       actor: publicActor(session.user),
       csrfHash: session.csrfHash,
       encryptedCredential: credential.ciphertext,
+      expiresAt: session.expiresAt,
     };
   }
 
@@ -115,46 +136,83 @@ export class PrismaAuthStore implements AuthStore {
     userId: string,
     access: PlexPermissionSnapshot,
   ): Promise<MediaActor> {
+    const user = await this.database.mediaUser.findUniqueOrThrow({
+      where: { id: userId },
+      include: { plexIdentity: true },
+    });
+    assertAccountAccessIdentity(user, user.plexIdentity, access);
+    const prior = user.plexIdentity;
+    if (
+      prior !== null &&
+      prior.verifiedAt !== null &&
+      !isScopeChanged(prior, access) &&
+      this.now().getTime() - prior.verifiedAt.getTime() <
+        ACCESS_WRITE_COOLDOWN_MS
+    ) {
+      return publicActor(user);
+    }
     return this.database.$transaction((db) =>
-      saveAccountAccess(db, userId, access),
+      saveAccountAccess(db, userId, access, this.now()),
     );
   }
 }
 
-async function saveAccountAccess(
-  db: Prisma.TransactionClient,
-  userId: string,
+function assertAccountAccessIdentity(
+  user: Pick<MediaActor, "plexAccountId">,
+  prior: { kind: string } | null,
   access: PlexPermissionSnapshot,
-): Promise<MediaActor> {
-  await db.$queryRaw`SELECT id FROM "MediaUser" WHERE id = ${userId} FOR UPDATE`;
-  const user = await db.mediaUser.findUniqueOrThrow({ where: { id: userId } });
+): void {
   if (user.plexAccountId !== access.accountId)
     throw new MediaError(
       "plex_identity_changed",
       "Plex account identity changed",
       403,
     );
-  const prior = await db.plexIdentityMapping.findUnique({ where: { userId } });
   if (prior?.kind === "managed")
     throw new MediaError(
       "managed_profile_login",
       "Managed profiles cannot independently sign in",
       403,
     );
-  const scope = {
-    serverMachineId: access.serverMachineId,
-    permittedSectionIds: access.permittedSectionIds,
-    permittedMediaKinds: access.permittedMediaKinds,
-    plexRestricted: access.plexRestricted,
-    verifiedAt: new Date(),
-  };
-  const scopeChanged =
+}
+
+function isScopeChanged(
+  prior: {
+    serverMachineId: string;
+    plexRestricted: boolean;
+    permittedSectionIds: readonly string[];
+    permittedMediaKinds: readonly string[];
+  } | null,
+  access: PlexPermissionSnapshot,
+): boolean {
+  return (
     prior?.serverMachineId !== access.serverMachineId ||
     prior.plexRestricted !== access.plexRestricted ||
     JSON.stringify([...prior.permittedSectionIds].sort()) !==
       JSON.stringify([...access.permittedSectionIds].sort()) ||
     JSON.stringify([...prior.permittedMediaKinds].sort()) !==
-      JSON.stringify([...access.permittedMediaKinds].sort());
+      JSON.stringify([...access.permittedMediaKinds].sort())
+  );
+}
+
+async function saveAccountAccess(
+  db: Prisma.TransactionClient,
+  userId: string,
+  access: PlexPermissionSnapshot,
+  now: Date,
+): Promise<MediaActor> {
+  await db.$queryRaw`SELECT id FROM "MediaUser" WHERE id = ${userId} FOR UPDATE`;
+  const user = await db.mediaUser.findUniqueOrThrow({ where: { id: userId } });
+  const prior = await db.plexIdentityMapping.findUnique({ where: { userId } });
+  assertAccountAccessIdentity(user, prior, access);
+  const scope = {
+    serverMachineId: access.serverMachineId,
+    permittedSectionIds: access.permittedSectionIds,
+    permittedMediaKinds: access.permittedMediaKinds,
+    plexRestricted: access.plexRestricted,
+    verifiedAt: now,
+  };
+  const scopeChanged = isScopeChanged(prior, access);
   await db.plexIdentityMapping.upsert({
     where: { userId },
     create: { userId, kind: "account", ...scope },

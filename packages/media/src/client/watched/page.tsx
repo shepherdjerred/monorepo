@@ -7,7 +7,7 @@ import {
   type WatchedCatalogItem,
   type WatchedCatalogStats,
 } from "#shared/watch-history/contract.ts";
-import { readApi } from "#client/api.ts";
+import { readApi, STALE_TIME } from "#client/api.ts";
 import { PageTitle } from "#client/components.tsx";
 import { kindAndYear } from "#client/presentation/state-phrase.ts";
 import { classNames } from "#client/ui/class-names.ts";
@@ -95,6 +95,7 @@ function WatchedGridSection({
   const key = watchedParams(view).toString();
   const query = useQuery({
     queryKey: ["watched", key, offset],
+    staleTime: STALE_TIME.moderate,
     queryFn: async () => {
       const limit = WATCHED_PAGE_SIZE + offset;
       const params = watchedParams(view);

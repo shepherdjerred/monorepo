@@ -310,3 +310,16 @@ test("a download is not stuck while a retry of its import runs", async () => {
   await download(ids, daysAgo(2), "reconciling", "running");
   expect(await stuckAmong(ids)).toEqual(new Map());
 });
+
+test("scoped stuck-request reads ignore unrelated stopped imports and short-circuit on empty ids", async () => {
+  const { ids: stoppedIds } = await series(1);
+  const { ids: wantedIds } = await series(1);
+  await download(stoppedIds, daysAgo(2), "reconciling");
+
+  expect(await stuckAmong([])).toEqual(new Map());
+  const onlyWanted = await stuckAmong(wantedIds);
+  expect([...onlyWanted.keys()]).toEqual(wantedIds);
+  expect(onlyWanted.get(wantedIds[0] ?? "")?.reason).toBe(
+    "no_acceptable_release",
+  );
+});

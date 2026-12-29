@@ -11,9 +11,31 @@ import type { ArtworkTelemetry } from "./telemetry.ts";
 
 /** Never matches `ArtworkFileSchema`, so a reader cannot be handed one. */
 const TEMPORARY_PREFIX = ".writing-";
+const SCAN_STAT_CONCURRENCY = 32;
 
 function isMissing(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+async function runBounded<T>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
+  let cursor = 0;
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      for (;;) {
+        const index = cursor;
+        cursor += 1;
+        const item = items[index];
+        if (item === undefined) return;
+        await work(item);
+      }
+    },
+  );
+  await Promise.all(workers);
 }
 
 /**
@@ -25,9 +47,9 @@ function isMissing(error: unknown): boolean {
  * only removal is least-recently-used eviction once the stored bytes pass the
  * cap.
  * The index (key to byte length, oldest use first) lives in memory and is
- * built from one directory scan at first use, ordered by modification time
- * because recency is not written to disk: a hit only reorders the index.
- * Nothing here runs on a timer.
+ * built eagerly when the cache opens, ordered by modification time because
+ * recency is not written to disk: a hit only reorders the index. Nothing here
+ * runs on a timer.
  */
 export class ArtworkDiskCache {
   private index: Promise<Map<string, number>> | null = null;
@@ -41,9 +63,10 @@ export class ArtworkDiskCache {
   ) {}
 
   /**
-   * Creates `root` when it is absent, then proves it is a directory this
-   * process can write to. A root that cannot be created or written stops the
-   * server: the cache is never switched off or moved somewhere else.
+   * Creates `root` when it is absent, proves it is writable, and eagerly scans
+   * existing entries so the first artwork request never blocks on a cold scan.
+   * A root that cannot be created or written stops the server: the cache is
+   * never switched off or moved somewhere else.
    */
   static async open(
     root: string,
@@ -62,7 +85,9 @@ export class ArtworkDiskCache {
         { cause: error },
       );
     }
-    return new ArtworkDiskCache(root, maximumBytes, telemetry);
+    const cache = new ArtworkDiskCache(root, maximumBytes, telemetry);
+    await cache.load();
+    return cache;
   }
 
   /** Entry count and stored bytes, or `null` before the first scan. */
@@ -112,9 +137,10 @@ export class ArtworkDiskCache {
   }
 
   /**
-   * Stores validated bytes, then evicts down to the cap. The bytes are synced
-   * to a temporary file in the same directory and renamed into place, so a
-   * reader or a crash never observes a partial file under the final name.
+   * Stores validated bytes, then evicts down to the cap. The bytes are written
+   * to a temporary file in the same directory and atomically renamed into
+   * place, without per-file fsync since cached artwork is disposable and
+   * re-validated by magic bytes on read.
    */
   async write(size: ArtworkSize, file: string, bytes: Uint8Array) {
     const key = `${size}/${file}`;
@@ -129,7 +155,6 @@ export class ArtworkDiskCache {
       const handle = await open(temporary, "wx");
       try {
         await handle.writeFile(bytes);
-        await handle.sync();
       } finally {
         await handle.close();
       }
@@ -178,19 +203,40 @@ export class ArtworkDiskCache {
 
   private async scan(): Promise<Map<string, number>> {
     try {
-      const found: { key: string; length: number; modified: number }[] = [];
-      for (const size of ArtworkSizeSchema.options) {
-        for (const name of await this.list(size)) {
+      const listings = await Promise.all(
+        ArtworkSizeSchema.options.map(async (size) => ({
+          size,
+          names: await this.list(size),
+        })),
+      );
+      const abandoned: string[] = [];
+      const candidates: { key: string; target: string }[] = [];
+      for (const { size, names } of listings) {
+        for (const name of names) {
           const target = path.join(this.root, size, name);
-          if (name.startsWith(TEMPORARY_PREFIX)) {
-            // Left behind by a write that never reached its rename.
-            await rm(target, { force: true });
-          } else if (ArtworkFileSchema.safeParse(name).success) {
-            const { size: length, mtimeMs } = await stat(target);
-            found.push({ key: `${size}/${name}`, length, modified: mtimeMs });
-          }
+          if (name.startsWith(TEMPORARY_PREFIX)) abandoned.push(target);
+          else if (ArtworkFileSchema.safeParse(name).success)
+            candidates.push({ key: `${size}/${name}`, target });
         }
       }
+      const found: { key: string; length: number; modified: number }[] = [];
+      await Promise.all([
+        runBounded(abandoned, SCAN_STAT_CONCURRENCY, (target) =>
+          rm(target, { force: true }),
+        ),
+        runBounded(
+          candidates,
+          SCAN_STAT_CONCURRENCY,
+          async ({ key, target }) => {
+            try {
+              const { size: length, mtimeMs } = await stat(target);
+              found.push({ key, length, modified: mtimeMs });
+            } catch (error) {
+              if (!isMissing(error)) throw error;
+            }
+          },
+        ),
+      ]);
       found.sort((left, right) => left.modified - right.modified);
       const entries = new Map(found.map(({ key, length }) => [key, length]));
       this.bytes = found.reduce((total, { length }) => total + length, 0);

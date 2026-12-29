@@ -5,6 +5,7 @@ import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.
 import { storedFilePath } from "#automation/files/paths/locations.ts";
 import { defaultPhysicalRoot } from "#infrastructure/runtime/default-edition.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
+import { recordPublishedMediaItems } from "#infrastructure/library/views/library-added.ts";
 import { seriesPackWriteSnapshotV1 } from "./write-snapshots.ts";
 import { writeSeriesPackPredecessorV1 } from "./write-predecessor.ts";
 import { writeSeriesPackEmbeddedV1 } from "./write-embedded.ts";
@@ -51,20 +52,12 @@ export async function writeSeriesPackPublicationEntryV1(
     include: { coverage: { orderBy: { mediaId: "asc" } } },
   });
   const subtitleHistory = await writeSeriesPackEmbeddedV1(tx, context, entry);
-  await tx.mediaItem.updateMany({
-    where: { id: { in: entry.mediaIds } },
-    data: { availability: "importing", version: { increment: 1 } },
-  });
-  await mirrorDefaultAvailability(tx, entry.mediaIds, "importing");
-  await tx.applicationEvent.createMany({
-    data: entry.mediaIds.map((mediaId) => ({
-      mediaId,
-      kind: "files_published",
-      payload: {
-        assetId: entry.assetId,
-        previousAssetId: entry.previousAssetId,
-      },
-    })),
+  await recordPublishedMediaItems(tx, {
+    mediaIds: entry.mediaIds,
+    assetId: entry.assetId,
+    previousAssetId: entry.previousAssetId,
+    mirrorImporting: () =>
+      mirrorDefaultAvailability(tx, entry.mediaIds, "importing"),
   });
   return {
     predecessor,

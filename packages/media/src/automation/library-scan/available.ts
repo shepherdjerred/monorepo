@@ -1,8 +1,13 @@
 import type { Prisma } from "#generated/prisma/client.ts";
+import { syncRootMediaAddedAt } from "#infrastructure/library/views/library-added.ts";
 
 export type AvailabilityTx = Pick<
   Prisma.TransactionClient,
-  "mediaItem" | "mediaIntent" | "acquisitionReservation" | "assetCoverage"
+  | "mediaItem"
+  | "mediaIntent"
+  | "acquisitionReservation"
+  | "assetCoverage"
+  | "$executeRaw"
 >;
 
 const WITHOUT_FILE = new Set(["wanted", "searching", "removed"]);
@@ -50,6 +55,7 @@ export async function restoreRecordedCoverage(
   assetId: string,
 ): Promise<boolean> {
   const recorded = await tx.assetCoverage.findMany({ where: { assetId } });
+  const changedMediaIds: string[] = [];
   for (const row of recorded) {
     const current =
       row.current ||
@@ -58,12 +64,16 @@ export async function restoreRecordedCoverage(
         select: { assetId: true },
       })) === null;
     if (!current) continue;
-    if (!row.current)
+    if (!row.current) {
       await tx.assetCoverage.update({
         where: { assetId_mediaId: { assetId, mediaId: row.mediaId } },
         data: { current: true },
       });
+      changedMediaIds.push(row.mediaId);
+    }
     await markAvailable(tx, row.mediaId);
   }
+  if (changedMediaIds.length > 0)
+    await syncRootMediaAddedAt(tx, changedMediaIds);
   return recorded.length > 0;
 }
