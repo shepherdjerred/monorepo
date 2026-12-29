@@ -152,7 +152,10 @@ test("a prematch poll replays its recorded history", async () => {
     });
   await handle.result();
 
-  await replayRecordedHistory(await handle.fetchHistory());
+  const recorded = await handle.fetchHistory();
+
+  expect((recorded.events ?? []).length).toBeGreaterThan(0);
+  await expect(replayRecordedHistory(recorded)).resolves.toBeUndefined();
 }, 120_000);
 
 test("a prematch game replays its recorded history", async () => {
@@ -171,6 +174,8 @@ test("a prematch game replays its recorded history", async () => {
       ],
     });
   await handle.result();
+  const recorded = await handle.fetchHistory();
 
-  await replayRecordedHistory(await handle.fetchHistory());
+  expect((recorded.events ?? []).length).toBeGreaterThan(0);
+  await expect(replayRecordedHistory(recorded)).resolves.toBeUndefined();
 }, 120_000);

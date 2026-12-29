@@ -91,7 +91,7 @@ function baseSnapshot(
   });
 }
 
-async function renderFixture(
+async function assertRenderedFixture(
   filename: string,
   snapshot: VisualizationSnapshot,
 ): Promise<void> {
@@ -133,7 +133,7 @@ test("renders comparison evidence, annotations, trend, and sparkline metadata", 
     point("2026-08-03", 0.61, 18),
     point("2026-08-04", 0.58, 26),
   ];
-  await renderFixture(
+  await assertRenderedFixture(
     "01-comparison-confidence-trend-sparkline.png",
     baseSnapshot({
       kind: "LINE_CHART",
@@ -178,7 +178,7 @@ test("renders comparison evidence, annotations, trend, and sparkline metadata", 
 
 test("renders a percentage stack with cumulative values", async () => {
   const dates = ["2026-08-01", "2026-08-02", "2026-08-03"];
-  await renderFixture(
+  await assertRenderedFixture(
     "02-percent-stack-cumulative.png",
     baseSnapshot({
       kind: "AREA_CHART",
@@ -218,7 +218,7 @@ test("renders a percentage stack with cumulative values", async () => {
 
 test("renders competition rank bump and daily calendar fixtures", async () => {
   const dates = ["2026-08-01", "2026-08-02", "2026-08-03"];
-  await renderFixture(
+  await assertRenderedFixture(
     "03-rank-bump.png",
     baseSnapshot({
       kind: "BUMP_CHART",
@@ -245,7 +245,7 @@ test("renders competition rank bump and daily calendar fixtures", async () => {
       ],
     }),
   );
-  await renderFixture(
+  await assertRenderedFixture(
     "04-calendar-heatmap.png",
     baseSnapshot({
       kind: "CALENDAR_HEATMAP",

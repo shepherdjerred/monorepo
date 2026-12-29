@@ -46,7 +46,7 @@ function daysFrom(start: Date, days: number): Date[] {
   );
 }
 
-async function renderFixture(
+async function assertRenderedFixture(
   filename: string,
   props: CompetitionChartProps,
 ): Promise<void> {
@@ -82,7 +82,7 @@ test("01-bar-most-games-10p — current standings", async () => {
     playerName,
     value: 60 + Math.floor(rng() * 90),
   }));
-  await renderFixture("01-bar-most-games-10p.png", {
+  await assertRenderedFixture("01-bar-most-games-10p.png", {
     chartType: "bar",
     title: "Most Legal Legends",
     subtitle: "Most games played in All Queues",
@@ -97,7 +97,7 @@ test("04-bar-most-wins-10p — current standings", async () => {
     playerName,
     value: 30 + Math.floor(rng() * 60),
   }));
-  await renderFixture("04-bar-most-wins-10p.png", {
+  await assertRenderedFixture("04-bar-most-wins-10p.png", {
     chartType: "bar",
     title: "Most Wins — Season 14",
     subtitle: "Most wins in Solo Queue",
@@ -113,7 +113,7 @@ test("09-bar-tied-scores — overlapping leaders", async () => {
     playerName,
     value: idx < 4 ? 150 : 60 + Math.floor(rng() * 80),
   }));
-  await renderFixture("09-bar-tied-scores.png", {
+  await assertRenderedFixture("09-bar-tied-scores.png", {
     chartType: "bar",
     title: "Tied at the Top",
     subtitle: "Most games played in All Queues — overlapping leaders",
@@ -140,7 +140,7 @@ test("10-bar-long-names — legend layout under realistic Discord names", async 
     playerName,
     value: 50 + Math.floor(rng() * 100),
   }));
-  await renderFixture("10-bar-long-names.png", {
+  await assertRenderedFixture("10-bar-long-names.png", {
     chartType: "bar",
     title: "Most Legal Legends",
     subtitle: "Most games played in All Queues — long display names",
@@ -150,7 +150,7 @@ test("10-bar-long-names — legend layout under realistic Discord names", async 
 });
 
 test("11-bar-single-participant — degenerate case", async () => {
-  await renderFixture("11-bar-single-participant.png", {
+  await assertRenderedFixture("11-bar-single-participant.png", {
     chartType: "bar",
     title: "Solo Bracket",
     subtitle: "Most games played in Solo Queue — single participant",
@@ -207,7 +207,7 @@ test("02-line-highest-rank-30d-10p — rank ladder mixed climb/fall", async () =
     });
     return { playerName, points };
   });
-  await renderFixture("02-line-highest-rank-30d-10p.png", {
+  await assertRenderedFixture("02-line-highest-rank-30d-10p.png", {
     chartType: "line",
     title: "Highest Solo Q",
     subtitle: "Highest rank in Solo Queue",
@@ -229,7 +229,7 @@ test("03-line-rank-climb-14d-10p — deltas, includes negatives", async () => {
     });
     return { playerName, points };
   });
-  await renderFixture("03-line-rank-climb-14d-10p.png", {
+  await assertRenderedFixture("03-line-rank-climb-14d-10p.png", {
     chartType: "line",
     title: "Solo Q Climb",
     subtitle: "Most rank climb in Solo Queue",
@@ -252,7 +252,7 @@ test("05-line-win-rate-30d-10p — 0–100 percentages", async () => {
     });
     return { playerName, points };
   });
-  await renderFixture("05-line-win-rate-30d-10p.png", {
+  await assertRenderedFixture("05-line-win-rate-30d-10p.png", {
     chartType: "line",
     title: "Highest Win Rate",
     subtitle: "Highest win rate in Solo Queue (min 10 games)",
@@ -284,7 +284,7 @@ test("06-line-sparse-late-joiner — null gaps, partial data", async () => {
     });
     return { playerName, points };
   });
-  await renderFixture("06-line-sparse-late-joiner.png", {
+  await assertRenderedFixture("06-line-sparse-late-joiner.png", {
     chartType: "line",
     title: "Highest Solo Q",
     subtitle: "Highest rank in Solo Queue — with late joiners and mid-gaps",
@@ -307,7 +307,7 @@ test("07-line-short-range-3-snapshots — minimum viable graph", async () => {
     });
     return { playerName, points };
   });
-  await renderFixture("07-line-short-range-3-snapshots.png", {
+  await assertRenderedFixture("07-line-short-range-3-snapshots.png", {
     chartType: "line",
     title: "Solo Q Climb",
     subtitle: "Most rank climb in Solo Queue — day 3",
@@ -334,7 +334,7 @@ test("12-line-snapshots-start-after-competition — cropped window", async () =>
     });
     return { playerName, points };
   });
-  await renderFixture("12-line-snapshots-start-after-competition.png", {
+  await assertRenderedFixture("12-line-snapshots-start-after-competition.png", {
     chartType: "line",
     title: "Highest Solo Q",
     subtitle: "Cropped to snapshot range (competition started 30d earlier)",
@@ -358,7 +358,7 @@ test("08-line-single-participant — degenerate case", async () => {
       }),
     },
   ];
-  await renderFixture("08-line-single-participant.png", {
+  await assertRenderedFixture("08-line-single-participant.png", {
     chartType: "line",
     title: "Solo Q Climb",
     subtitle: "Most rank climb in Solo Queue — single participant",
