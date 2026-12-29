@@ -828,10 +828,6 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/oxlint-config/src/astro-lint.ts|packages/oxlint-config/src/zod-types.ts": {
-      "clones": 1,
-      "tokens": 69
-    },
     "packages/pr-fleet-controller/src/workers/file-edits.ts|packages/pr-fleet-controller/src/workers/wip-tools.ts": {
       "clones": 1,
       "tokens": 69

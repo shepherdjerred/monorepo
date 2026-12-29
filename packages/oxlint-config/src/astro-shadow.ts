@@ -104,6 +104,7 @@ export function resolveWorkspaceConfigPath(
     "oxlint.config.ts",
     "oxlint.config.mjs",
     "oxlint.config.js",
+    ".oxlintrc.json",
   ]) {
     const candidate = path.join(cwd, name);
     if (existsSync(candidate)) {
@@ -232,7 +233,9 @@ export function createShadowOxlintConfig(
   const baseLoadCode =
     workspaceConfigPath === null
       ? `import { recommended } from ${JSON.stringify(indexImportUrl)};\nconst baseConfig = recommended({ accessibility: true });`
-      : `import baseConfig from ${JSON.stringify(pathToFileURL(workspaceConfigPath).href)};`;
+      : workspaceConfigPath.endsWith(".json")
+        ? `import baseConfig from ${JSON.stringify(pathToFileURL(workspaceConfigPath).href)} with { type: "json" };`
+        : `import baseConfig from ${JSON.stringify(pathToFileURL(workspaceConfigPath).href)};`;
 
   const configSource = `${baseLoadCode}
 const astroJsxA11yRules = ${JSON.stringify(astroJsxA11yRules, null, 2)};

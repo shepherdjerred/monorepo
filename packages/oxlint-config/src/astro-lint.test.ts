@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { convertToTsx } from "@astrojs/astro2tsx";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { findAstroFilesInTargets, isAstroPathIgnored } from "./astro-ignore.js";
 import { lintAstroFiles } from "./astro-lint.js";
 import {
   buildLineStarts,
@@ -347,6 +348,38 @@ const label = "demo";
   }, 30_000);
 });
 
+describe("isAstroPathIgnored", () => {
+  it("matches rooted, nested, directory, and negated ignore patterns", () => {
+    expect(
+      isAstroPathIgnored("examples/preset/src/pages/index.astro", [
+        "examples/**",
+      ]),
+    ).toBe(true);
+    expect(isAstroPathIgnored("src/pages/index.astro", ["examples/**"])).toBe(
+      false,
+    );
+    expect(
+      isAstroPathIgnored("packages/frontend/src/Footer.astro", ["packages/**"]),
+    ).toBe(true);
+    expect(isAstroPathIgnored("a/example/Page.astro", ["**/example/**"])).toBe(
+      true,
+    );
+    expect(isAstroPathIgnored("examples/Page.astro", ["examples/"])).toBe(true);
+    expect(
+      isAstroPathIgnored("examples/keep.astro", [
+        "examples/**",
+        "!examples/keep.astro",
+      ]),
+    ).toBe(false);
+    expect(
+      isAstroPathIgnored("examples/drop.astro", [
+        "examples/**",
+        "!examples/keep.astro",
+      ]),
+    ).toBe(true);
+  });
+});
+
 describe("lintAstroFiles with an ignoring workspace config", () => {
   it("lints nothing when the workspace config ignores every .astro file", async () => {
     const dir = createAstroFixture({
@@ -372,5 +405,94 @@ const label = "demo";
 
     expect(result.diagnostics).toEqual([]);
     expect(result.errorCount).toBe(0);
+  }, 30_000);
+
+  it("skips rooted config ignorePatterns (including template ESLint errors) while still checking non-ignored .astro files", async () => {
+    const dir = createAstroFixture({
+      "examples/preset/src/pages/Ignored.astro": `---
+const label = "ignored";
+---
+
+<div set:html="<p>hi</p>" set:text="conflict"></div>
+<img src="/ignored.png" />
+<p>{label}</p>
+`,
+      "src/Active.astro": `---
+const label = "active";
+---
+
+<img src="/missing-alt.png" />
+<p>{label}</p>
+`,
+      "oxlint.config.ts": `import { recommended } from ${JSON.stringify(
+        pathToFileURL(path.join(pkgDir, "dist", "index.js")).href,
+      )};\nexport default recommended({ extraIgnores: ["examples/**"] });\n`,
+    });
+
+    const result = await lintAstroFiles({
+      cwd: dir,
+      targets: ["."],
+      oxlintJsBin,
+      oxlintConfigBinDir,
+      runZodCheck: false,
+    });
+
+    expect(result.errorCount).toBe(1);
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        filename: "src/Active.astro",
+        line: 5,
+        code: "jsx-a11y/alt-text",
+        severity: "error",
+      }),
+    ]);
+  }, 30_000);
+
+  it("skips .astro files matching CLI ignorePatterns while still failing on non-ignored .astro files", async () => {
+    const dir = createAstroFixture({
+      "packages/frontend/src/Ignored.astro": `---
+const label = "ignored";
+---
+
+<div set:html="<p>hi</p>" set:text="conflict"></div>
+<img src="/ignored.png" />
+<p>{label}</p>
+`,
+      "src/Active.astro": `---
+const label = "active";
+---
+
+<div set:html="<p>hi</p>" set:text="conflict"></div>
+<p>{label}</p>
+`,
+    });
+
+    expect(
+      findAstroFilesInTargets(dir, ["."], ["packages/**"]).map((f) =>
+        path.relative(dir, f),
+      ),
+    ).toEqual([path.join("src", "Active.astro")]);
+
+    const result = await lintAstroFiles({
+      cwd: dir,
+      targets: ["."],
+      oxlintJsBin,
+      oxlintConfigBinDir,
+      ignorePatterns: ["packages/**"],
+      runZodCheck: false,
+    });
+
+    expect(result.errorCount).toBeGreaterThan(0);
+    expect(
+      result.diagnostics.every((d) => d.filename === "src/Active.astro"),
+    ).toBe(true);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        filename: "src/Active.astro",
+        line: 5,
+        code: "astro/no-conflict-set-directives",
+        severity: "error",
+      }),
+    );
   }, 30_000);
 });
