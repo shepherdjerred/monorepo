@@ -105,7 +105,10 @@ spec:
     matchLabels:
       cdk8s.io/metadata.addr: tracker-c81d823b
   strategy:
-    type: Recreate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
   template:
     metadata:
       labels:
