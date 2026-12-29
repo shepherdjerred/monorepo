@@ -48,6 +48,8 @@ const EXCLUDED_PREFIX = "sandbox/";
 /** Path segment for machine-written trees (Helm types, Prisma client, tokens). */
 const GENERATED_SEGMENT = "generated";
 
+export const SCRIPT_TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+
 /**
  * Test-file conventions, one per in-scope language.
  *
@@ -60,7 +62,7 @@ const GENERATED_SEGMENT = "generated";
  * can classify another language's files.
  */
 const TEST_FILE_PATTERNS: readonly RegExp[] = [
-  /\.(?:test|spec)\.[cm]?[jt]sx?$/u, // JavaScript / TypeScript
+  SCRIPT_TEST_FILE,
   /\.(?:test|spec)\.astro$/u, // Astro
   /_test\.go$/u, // Go
   /(?:^|\/)test_[^/]*\.py$/u, // Python, pytest prefix form

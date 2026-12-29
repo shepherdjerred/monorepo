@@ -7,7 +7,11 @@ import { loadArchitectureDefinition } from "@shepherdjerred/architecture/load-co
 import { cruiseModuleGraph } from "@shepherdjerred/architecture/measure";
 import ts from "typescript";
 import { z } from "zod";
-import { budgetOf, isCountedPath } from "../check-directory-file-counts.ts";
+import {
+  budgetOf,
+  isCountedPath,
+  SCRIPT_TEST_FILE,
+} from "../check-directory-file-counts.ts";
 import { round } from "./evaluate.ts";
 import type { BudgetNumbers } from "./schema.ts";
 
@@ -164,7 +168,13 @@ export async function measureWorkspace({
 
   // Throws when only some of the source roots are missing or empty: a config
   // that names them is wrong, and the workspace's numbers would be too low.
-  const graph = await cruiseModuleGraph({ packageRoot, definition });
+  // Only edges whose endpoints both count enter the budget. Avoid extracting
+  // imports from colocated tests, but keep the same final ownership filter.
+  const graph = await cruiseModuleGraph({
+    packageRoot,
+    definition,
+    testFileSuffix: SCRIPT_TEST_FILE.source,
+  });
   const modules = graph.modules.filter((module) =>
     counted(`${workspace}/${module}`),
   );

@@ -427,6 +427,16 @@ describe("measureWorkspace", () => {
     expect(await measure()).toStrictEqual(before);
   });
 
+  test("a second root with only tests still satisfies the root check", async () => {
+    const before = await measure();
+    await put(
+      `${WS}/architecture.config.ts`,
+      'export default { sourceRoots: ["src", "tools"] };\n',
+    );
+    await put(`${WS}/tools/run.spec.ts`, 'import "../src/a.ts";\n');
+    expect(await measure()).toStrictEqual(before);
+  });
+
   test("measures several source roots together", async () => {
     await put(
       "packages/a/architecture.config.ts",
