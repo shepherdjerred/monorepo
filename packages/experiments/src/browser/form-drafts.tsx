@@ -102,6 +102,21 @@ function fromFormData(form: FormData): Record<string, string> {
   return result;
 }
 
+function merge(
+  previous: DraftValues | undefined,
+  current: DraftValues,
+  override?: { readonly name: string; readonly value: string | undefined },
+): Record<string, string> {
+  const combined: Record<string, string> = { ...previous, ...current };
+  if (override === undefined) return combined;
+  if (override.value === undefined) {
+    return Object.fromEntries(
+      Object.entries(combined).filter(([name]) => name !== override.name),
+    );
+  }
+  return { ...combined, [override.name]: override.value };
+}
+
 function RestoredBanner({
   onDiscard,
 }: {
@@ -129,5 +144,6 @@ export const formDrafts = {
   write,
   clear,
   fromFormData,
+  merge,
   Banner: RestoredBanner,
 } as const;

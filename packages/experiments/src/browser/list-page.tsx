@@ -25,6 +25,7 @@ import {
   useCallback,
   useDeferredValue,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -77,6 +78,7 @@ function ExperimentRowContextMenu({
   readonly children: ReactNode;
 }): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const selected =
     selectedId === null
       ? undefined
@@ -84,60 +86,67 @@ function ExperimentRowContextMenu({
   const ref = selected === undefined ? "" : experimentRef(selected);
 
   return (
-    <ContextMenu
-      label={
-        selected === undefined
-          ? "Experiment actions"
-          : `Actions for ${selected.title}`
-      }
-      targets="tr[data-key]"
-      onOpenChange={(open, { target }) => {
-        const key =
-          open && target instanceof HTMLElement
-            ? (target.dataset["key"] ?? null)
-            : null;
-        setSelectedId(key);
+    <div
+      ref={containerRef}
+      onKeyDownCapture={(event) => {
+        experimentShortcuts.retargetRowContextMenu(event, containerRef.current);
       }}
-      menu={
-        selected === undefined ? null : (
-          <>
-            <MenuItem
-              icon={ExternalLinkIcon}
-              onSelect={() => {
-                onOpen(selected);
-              }}
-            >
-              Open experiment
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              icon={CopyIcon}
-              onSelect={() => {
-                void copyTextWithToast(
-                  ref,
-                  selected.identifier ?? "experiment ID",
-                );
-              }}
-            >
-              {selected.identifier === undefined
-                ? "Copy experiment ID"
-                : `Copy ${selected.identifier}`}
-            </MenuItem>
-            <MenuItem
-              icon={TerminalIcon}
-              onSelect={() => {
-                const command = experimentShortcuts.showCommand(selected);
-                void copyTextWithToast(command, command);
-              }}
-            >
-              {`Copy toolkit experiments show ${ref}`}
-            </MenuItem>
-          </>
-        )
-      }
     >
-      {children}
-    </ContextMenu>
+      <ContextMenu
+        label={
+          selected === undefined
+            ? "Experiment actions"
+            : `Actions for ${selected.title}`
+        }
+        targets="tr[data-key]"
+        onOpenChange={(open, { target }) => {
+          setSelectedId(
+            open
+              ? experimentShortcuts.resolveRowKey(target, containerRef.current)
+              : null,
+          );
+        }}
+        menu={
+          selected === undefined ? null : (
+            <>
+              <MenuItem
+                icon={ExternalLinkIcon}
+                onSelect={() => {
+                  onOpen(selected);
+                }}
+              >
+                Open experiment
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem
+                icon={CopyIcon}
+                onSelect={() => {
+                  void copyTextWithToast(
+                    ref,
+                    selected.identifier ?? "experiment ID",
+                  );
+                }}
+              >
+                {selected.identifier === undefined
+                  ? "Copy experiment ID"
+                  : `Copy ${selected.identifier}`}
+              </MenuItem>
+              <MenuItem
+                icon={TerminalIcon}
+                onSelect={() => {
+                  const command = experimentShortcuts.showCommand(selected);
+                  void copyTextWithToast(command, command);
+                }}
+              >
+                {`Copy toolkit experiments show ${ref}`}
+              </MenuItem>
+            </>
+          )
+        }
+      >
+        {children}
+      </ContextMenu>
+    </div>
   );
 }
 

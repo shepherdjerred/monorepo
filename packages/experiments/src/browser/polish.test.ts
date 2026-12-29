@@ -206,3 +206,135 @@ describe("experiments console polish", () => {
     );
   });
 });
+
+describe("live draft merging and keyboard context-menu retargeting", () => {
+  it("merges live draft edits across unmounted conditional fields and checkbox toggles", () => {
+    // User types a tracker issue, then switches linkKind to url and enters url fields.
+    const afterIssue = formDrafts.merge(undefined, {
+      note: "Observed 12% p95 drop",
+      includeLink: "on",
+      linkKind: "tracker",
+      issue: "AI-123",
+    });
+    const afterSwitchToUrl = formDrafts.merge(
+      afterIssue,
+      {
+        note: "Observed 12% p95 drop",
+        includeLink: "on",
+        linkKind: "url",
+        label: "Grafana",
+        url: "https://grafana.example.com",
+      },
+      { name: "linkKind", value: "url" },
+    );
+    expect(afterSwitchToUrl["issue"]).toBe("AI-123");
+    expect(afterSwitchToUrl["url"]).toBe("https://grafana.example.com");
+
+    // Switching back to tracker preserves the previously entered issue; clearing it overwrites it.
+    const afterSwitchBack = formDrafts.merge(
+      afterSwitchToUrl,
+      {
+        note: "Observed 12% p95 drop",
+        includeLink: "on",
+        linkKind: "tracker",
+      },
+      { name: "linkKind", value: "tracker" },
+    );
+    expect(afterSwitchBack["issue"]).toBe("AI-123");
+
+    // Unchecking includeLink removes the checkbox key while preserving previously typed link values.
+    const afterUncheck = formDrafts.merge(
+      afterSwitchBack,
+      { note: "Observed 12% p95 drop" },
+      { name: "includeLink", value: undefined },
+    );
+    expect(afterUncheck["includeLink"]).toBeUndefined();
+    expect(afterUncheck["issue"]).toBe("AI-123");
+
+    // Clearing a mounted field overwrites its previous value.
+    const afterClearIssue = formDrafts.merge(afterSwitchBack, {
+      note: "Observed 12% p95 drop",
+      includeLink: "on",
+      linkKind: "tracker",
+      issue: "",
+    });
+    expect(afterClearIssue["issue"]).toBe("");
+  });
+
+  it("retargets keyboard context menus and falls back to the keyboard-selected row", () => {
+    const clickedRow = { dataset: { key: "exp-clicked" } };
+    const currentRow = { dataset: { key: "exp-current" } };
+    const root = {
+      querySelector: (selector: string) =>
+        selector === "tr[data-current][data-key]" ? currentRow : null,
+    };
+
+    expect(experimentShortcuts.resolveRowKey(clickedRow, root)).toBe(
+      "exp-clicked",
+    );
+    expect(experimentShortcuts.resolveRowKey(null, root)).toBe("exp-current");
+    expect(experimentShortcuts.resolveRowKey({ dataset: {} }, root)).toBe(
+      "exp-current",
+    );
+    expect(experimentShortcuts.resolveRowKey(null, null)).toBeNull();
+
+    const dispatched: Event[] = [];
+    const dispatchableRow = {
+      getBoundingClientRect: () => ({
+        left: 40,
+        top: 120,
+        width: 300,
+        height: 44,
+      }),
+      dispatchEvent: (event: Event) => {
+        dispatched.push(event);
+        return true;
+      },
+    };
+    const eventRoot = {
+      querySelector: (selector: string) =>
+        selector === "tr[data-current][data-key]" ? dispatchableRow : null,
+    };
+
+    const ignoredKey = {
+      key: "Enter",
+      shiftKey: false,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    };
+    expect(
+      experimentShortcuts.retargetRowContextMenu(ignoredKey, eventRoot),
+    ).toBe(false);
+    expect(dispatched).toHaveLength(0);
+
+    const shiftF10 = {
+      key: "F10",
+      shiftKey: true,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    };
+    expect(
+      experimentShortcuts.retargetRowContextMenu(shiftF10, eventRoot),
+    ).toBe(true);
+    expect(shiftF10.preventDefault).toHaveBeenCalledTimes(1);
+    expect(shiftF10.stopPropagation).toHaveBeenCalledTimes(1);
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]?.type).toBe("contextmenu");
+
+    const menuKey = {
+      key: "ContextMenu",
+      shiftKey: false,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    };
+    expect(experimentShortcuts.retargetRowContextMenu(menuKey, eventRoot)).toBe(
+      true,
+    );
+    expect(dispatched).toHaveLength(2);
+    expect(
+      experimentShortcuts.retargetRowContextMenu(menuKey, {
+        querySelector: () => null,
+      }),
+    ).toBe(false);
+  });
+});

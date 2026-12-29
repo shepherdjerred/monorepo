@@ -106,7 +106,9 @@ function ActionFields({
         </>
       );
     case "link":
-      return <LinkFields />;
+      return (
+        <LinkFields draft={draft} onDraftFieldChange={onDraftFieldChange} />
+      );
     case "evidence":
       return (
         <EvidenceFields draft={draft} onDraftFieldChange={onDraftFieldChange} />
@@ -178,27 +180,30 @@ function ExperimentActionForm({
     action === "evidence" || action === "review"
       ? formDrafts.actionKey(experiment.id, action)
       : undefined;
-  const [restoredDraft, setRestoredDraft] = useState<
+  const [liveDraft, setLiveDraft] = useState<
     Readonly<Record<string, string>> | undefined
   >(() => (draftKey === undefined ? undefined : formDrafts.read(draftKey)));
+  const [showRestoredBanner, setShowRestoredBanner] = useState(
+    () => liveDraft !== undefined,
+  );
   const [resetCount, setResetCount] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const liveDraftRef = useRef(liveDraft);
 
   function persistForm(
     form: HTMLFormElement,
     override?: { readonly name: string; readonly value: string | undefined },
   ): void {
-    if (draftKey === undefined) return;
-    const raw = formDrafts.fromFormData(new FormData(form));
-    const values =
-      override === undefined
-        ? raw
-        : override.value === undefined
-          ? Object.fromEntries(
-              Object.entries(raw).filter(([name]) => name !== override.name),
-            )
-          : { ...raw, [override.name]: override.value };
-    formDrafts.write(draftKey, values);
+    const values = formDrafts.merge(
+      liveDraftRef.current,
+      formDrafts.fromFormData(new FormData(form)),
+      override,
+    );
+    liveDraftRef.current = values;
+    setLiveDraft(values);
+    if (draftKey !== undefined) {
+      formDrafts.write(draftKey, values);
+    }
   }
 
   function handleDraftInput(event: SyntheticEvent<HTMLFormElement>): void {
@@ -218,7 +223,9 @@ function ExperimentActionForm({
     if (draftKey !== undefined) {
       formDrafts.clear(draftKey);
     }
-    setRestoredDraft(undefined);
+    liveDraftRef.current = undefined;
+    setLiveDraft(undefined);
+    setShowRestoredBanner(false);
     setResetCount((count) => count + 1);
   }
 
@@ -239,6 +246,9 @@ function ExperimentActionForm({
           if (draftKey !== undefined) {
             formDrafts.clear(draftKey);
           }
+          liveDraftRef.current = undefined;
+          setLiveDraft(undefined);
+          setShowRestoredBanner(false);
           onSaved();
         },
       },
@@ -255,14 +265,12 @@ function ExperimentActionForm({
       className="experiments-form"
       aria-labelledby="experiment-action"
     >
-      {restoredDraft !== undefined && (
-        <formDrafts.Banner onDiscard={discardDraft} />
-      )}
+      {showRestoredBanner && <formDrafts.Banner onDiscard={discardDraft} />}
       <FormError error={mutation.error} />
       <ActionFields
         action={action}
         experiment={experiment}
-        draft={restoredDraft}
+        draft={liveDraft}
         onDraftFieldChange={handleDraftFieldChange}
       />
       <FormActions
