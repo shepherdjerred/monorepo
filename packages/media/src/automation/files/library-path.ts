@@ -30,21 +30,6 @@ function identityName(item: Identity): string {
   return `${safeTitle(item.title)}${year} {tmdb-${String(item.tmdbId)}}`;
 }
 
-/** Formats a Plex movie directory/stem name with optional `{tmdb-...}` and `{edition-...}` tags. */
-export function formatMovieEditionName(input: {
-  title: string;
-  year: number | null;
-  tmdbId?: number | null | undefined;
-  plexEditionLabel?: string | null | undefined;
-}): string {
-  const year = input.year === null ? "" : ` (${String(input.year)})`;
-  const tmdb =
-    input.tmdbId === null || input.tmdbId === undefined
-      ? ""
-      : ` {tmdb-${String(input.tmdbId)}}`;
-  return `${safeTitle(input.title)}${year}${tmdb}${formatPlexEditionTag(input.plexEditionLabel)}`;
-}
-
 /** Plex filenames use catalog identities and explicit episode numbers, never local UUIDs. */
 export function newLibraryPath(
   items: readonly NamingItem[],

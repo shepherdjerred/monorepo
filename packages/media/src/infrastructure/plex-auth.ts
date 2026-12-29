@@ -129,7 +129,30 @@ export class PlexPinAuthentication implements PlexAuthentication {
     };
   }
 
-  async createPin() {
+  private buildForwardUrl(loginId?: string): string {
+    const base = new URL(this.settings.returnUrl);
+    if (base.protocol !== "https:" && base.protocol !== "http:") {
+      throw new MediaError(
+        "invalid_return_url",
+        "Plex return URL must use http or https",
+        503,
+      );
+    }
+    const forward = new URL(base.toString());
+    if (loginId !== undefined && loginId.length > 0) {
+      forward.searchParams.set("plex_login", loginId);
+    }
+    if (forward.origin !== base.origin) {
+      throw new MediaError(
+        "invalid_return_url",
+        "Plex return URL must stay on the configured origin",
+        503,
+      );
+    }
+    return forward.toString();
+  }
+
+  async createPin(loginId?: string) {
     const keys = generateKeyPairSync("ed25519");
     const clientId = crypto.randomUUID();
     const keyId = crypto.randomUUID();
@@ -153,7 +176,7 @@ export class PlexPinAuthentication implements PlexAuthentication {
       clientID: clientId,
       code: pin.code,
       "context[device][product]": this.settings.applicationName,
-      forwardUrl: this.settings.returnUrl,
+      forwardUrl: this.buildForwardUrl(loginId),
     });
     return {
       ...pin,

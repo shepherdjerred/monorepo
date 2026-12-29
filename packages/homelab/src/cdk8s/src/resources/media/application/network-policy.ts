@@ -7,7 +7,6 @@ import {
   kubernetesApiEgressRule,
   blackboxExporterPeer,
   nsPeer,
-  prometheusServerPeer,
   tcp,
   flagsEgress,
   lokiOtlpEgress,
@@ -35,13 +34,10 @@ export function createMediaApplicationNetworkPolicies(
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         {
-          from: [
-            nsPeer("tailscale"),
-            prometheusServerPeer(),
-            blackboxExporterPeer(),
-          ],
+          from: [nsPeer("tailscale"), blackboxExporterPeer()],
           ports: [tcp(7352)],
         },
+        prometheusIngressRule([7354]),
       ],
       egress: [
         dnsEgressRule(),

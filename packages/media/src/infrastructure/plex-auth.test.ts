@@ -264,3 +264,71 @@ test("resolveServerAccess runs resources+user and identity+sections in parallel 
   await auth.resolveServerAccess("account-token");
   expect(identityCalls).toBe(2);
 });
+
+function pinFixture(returnUrl: string) {
+  return new PlexPinAuthentication(
+    {
+      serverMachineId: "configured-server",
+      serverUrl: "http://plex.fixture",
+      permittedMovieSectionId: "1",
+      permittedTvSectionId: "2",
+      applicationName: "Media",
+      returnUrl,
+    },
+    async (input) => {
+      const url = new URL(input);
+      if (url.pathname === "/api/v2/pins") {
+        return Response.json({
+          id: 77,
+          code: "PIN77",
+          expiresAt: "2099-01-01T00:00:00.000Z",
+        });
+      }
+      throw new Error(`Unexpected path ${url.pathname}`);
+    },
+  );
+}
+
+test("createPin appends non-secret plex_login to forwardUrl while staying bound to returnUrl origin", async () => {
+  const withPath = pinFixture("https://media.fixture/callback?next=%2Flibrary");
+  const created = await withPath.createPin("login-123");
+  const authUrl = new URL(created.authorizationUrl);
+  expect(authUrl.origin).toBe("https://app.plex.tv");
+  expect(authUrl.pathname).toBe("/auth");
+  const hashParams = new URLSearchParams(authUrl.hash.slice(2));
+  const forwardUrl = new URL(hashParams.get("forwardUrl") ?? "");
+  expect(forwardUrl.origin).toBe("https://media.fixture");
+  expect(forwardUrl.pathname).toBe("/callback");
+  expect(forwardUrl.searchParams.get("next")).toBe("/library");
+  expect(forwardUrl.searchParams.get("plex_login")).toBe("login-123");
+
+  // Crafted loginId values remain query-encoded and cannot escape returnUrl origin.
+  const crafted = await withPath.createPin("https://evil.invalid/?steal=1");
+  const craftedForward = new URL(
+    new URLSearchParams(new URL(crafted.authorizationUrl).hash.slice(2)).get(
+      "forwardUrl",
+    ) ?? "",
+  );
+  expect(craftedForward.origin).toBe("https://media.fixture");
+  expect(craftedForward.searchParams.get("plex_login")).toBe(
+    "https://evil.invalid/?steal=1",
+  );
+
+  // Without loginId, plex_login is omitted.
+  const withoutId = await pinFixture("https://media.fixture/").createPin();
+  const bareForward = new URL(
+    new URLSearchParams(new URL(withoutId.authorizationUrl).hash.slice(2)).get(
+      "forwardUrl",
+    ) ?? "",
+  );
+  expect(bareForward.toString()).toBe("https://media.fixture/");
+  expect(bareForward.searchParams.has("plex_login")).toBe(false);
+
+  // Non-HTTP(S) returnUrl fails closed.
+  await expect(
+    pinFixture("ftp://media.fixture/").createPin("login-123"),
+  ).rejects.toMatchObject({
+    code: "invalid_return_url",
+    status: 503,
+  });
+});

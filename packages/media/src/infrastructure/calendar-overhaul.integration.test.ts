@@ -372,24 +372,44 @@ test("4: owned items are hidden by default (includeOwned=false) and visible when
   ).toEqual([ownedMovie.id, wantedMovie.id].sort());
 });
 
-test("5: 8 episodes dropping on the same date collapse into 1 binge_drop event with expandable metadata", async () => {
-  const db = harness.database();
-  const actor = await libraryMember(db, { sections: ["1", "2"] });
-  const tag = crypto.randomUUID();
+async function createTrackedSeries(
+  db: ReturnType<typeof harness.database>,
+  input: {
+    title: string;
+    seasonNumber: number;
+    seasonTitle: string;
+    seriesStatus?: string;
+  },
+) {
   const series = await db.mediaItem.create({
     data: {
       kind: "series",
-      title: `${tag} Binge Show`,
+      title: input.title,
+      ...(input.seriesStatus === undefined
+        ? {}
+        : { seriesStatus: input.seriesStatus }),
       intents: { create: { libraryKeep: true } },
     },
   });
   const season = await db.mediaItem.create({
     data: {
       kind: "season",
-      title: "Season 3",
+      title: input.seasonTitle,
       parentId: series.id,
-      seasonNumber: 3,
+      seasonNumber: input.seasonNumber,
     },
+  });
+  return { series, season };
+}
+
+test("5: 8 episodes dropping on the same date collapse into 1 binge_drop event with expandable metadata", async () => {
+  const db = harness.database();
+  const actor = await libraryMember(db, { sections: ["1", "2"] });
+  const tag = crypto.randomUUID();
+  const { series, season } = await createTrackedSeries(db, {
+    title: `${tag} Binge Show`,
+    seasonNumber: 3,
+    seasonTitle: "Season 3",
   });
   for (let ep = 1; ep <= 8; ep += 1) {
     const episode = await db.mediaItem.create({
@@ -589,4 +609,207 @@ test("7: SQL-level visibility and ownership filtering runs before pagination wit
       (op) => op.startsWith("MediaIntent.") || op.startsWith("MediaRequest."),
     ),
   ).toBe(false);
+});
+
+test("8: status=available returns available releases even with default includeOwned=false", async () => {
+  const db = harness.database();
+  const actor = await libraryMember(db, { sections: ["1", "2"] });
+  const tag = crypto.randomUUID();
+
+  const availableMovie = await db.mediaItem.create({
+    data: {
+      kind: "movie",
+      title: `${tag} Available Film`,
+      year: 2026,
+      availability: "available",
+      intents: { create: { libraryKeep: true } },
+    },
+  });
+  const missingMovie = await db.mediaItem.create({
+    data: {
+      kind: "movie",
+      title: `${tag} Missing Film`,
+      year: 2026,
+      availability: "wanted",
+      intents: { create: { libraryKeep: true } },
+    },
+  });
+  await db.mediaReleaseDate.createMany({
+    data: [
+      {
+        id: `${tag}:avail`,
+        mediaId: availableMovie.id,
+        region: "US",
+        kind: "digital",
+        date: "2026-12-23",
+        precision: "day",
+        observedAt: new Date(),
+      },
+      {
+        id: `${tag}:missing`,
+        mediaId: missingMovie.id,
+        region: "US",
+        kind: "digital",
+        date: "2026-12-23",
+        precision: "day",
+        observedAt: new Date(),
+      },
+    ],
+  });
+
+  const service = calendarService();
+  // Default status=all + includeOwned=false still hides owned/available items.
+  const defaultPage = await service.list(
+    actor,
+    CalendarQuerySchema.parse({ from: "2026-12-23", to: "2026-12-23" }),
+  );
+  expect(
+    defaultPage.events
+      .filter((event) => event.title.startsWith(tag))
+      .map((event) => event.mediaId),
+  ).toEqual([missingMovie.id]);
+
+  // Explicitly filtering status=available with default includeOwned=false returns available items.
+  const availablePage = await service.list(
+    actor,
+    CalendarQuerySchema.parse({
+      from: "2026-12-23",
+      to: "2026-12-23",
+      status: "available",
+      includeOwned: false,
+    }),
+  );
+  expect(
+    availablePage.events
+      .filter((event) => event.title.startsWith(tag))
+      .map((event) => event.mediaId),
+  ).toEqual([availableMovie.id]);
+});
+
+test("9: undated Season 0 specials are excluded from tba_slots while regular undated episodes stay", async () => {
+  const db = harness.database();
+  const actor = await libraryMember(db, { sections: ["1", "2"] });
+  const tag = crypto.randomUUID();
+
+  const { series, season: specialsSeason } = await createTrackedSeries(db, {
+    title: `${tag} Ongoing Series`,
+    seasonNumber: 0,
+    seasonTitle: "Specials",
+    seriesStatus: "continuing",
+  });
+  const regularSeason = await db.mediaItem.create({
+    data: {
+      kind: "season",
+      title: "Season 2",
+      parentId: series.id,
+      seasonNumber: 2,
+    },
+  });
+  const undatedSpecialDirect = await db.mediaItem.create({
+    data: {
+      kind: "episode",
+      title: "Undated Special Direct",
+      parentId: specialsSeason.id,
+      seasonNumber: 0,
+      episodeNumber: 1,
+      availability: "wanted",
+    },
+  });
+  const undatedSpecialInherited = await db.mediaItem.create({
+    data: {
+      kind: "episode",
+      title: "Undated Special Inherited",
+      parentId: specialsSeason.id,
+      seasonNumber: null,
+      episodeNumber: 2,
+      availability: "wanted",
+    },
+  });
+  const datedSpecial = await db.mediaItem.create({
+    data: {
+      kind: "episode",
+      title: "Holiday Special",
+      parentId: specialsSeason.id,
+      seasonNumber: 0,
+      episodeNumber: 3,
+      availability: "wanted",
+    },
+  });
+  const undatedRegular = await db.mediaItem.create({
+    data: {
+      kind: "episode",
+      title: "Season 2 Premiere",
+      parentId: regularSeason.id,
+      seasonNumber: 2,
+      episodeNumber: 1,
+      availability: "wanted",
+    },
+  });
+
+  await db.mediaReleaseDate.createMany({
+    data: [
+      {
+        id: `${tag}:special-direct`,
+        mediaId: undatedSpecialDirect.id,
+        region: "",
+        kind: "episode",
+        date: null,
+        precision: "unknown",
+        observedAt: new Date(),
+      },
+      {
+        id: `${tag}:special-inherited`,
+        mediaId: undatedSpecialInherited.id,
+        region: "",
+        kind: "episode",
+        date: null,
+        precision: "unknown",
+        observedAt: new Date(),
+      },
+      {
+        id: `${tag}:special-dated`,
+        mediaId: datedSpecial.id,
+        region: "",
+        kind: "episode",
+        date: "2026-12-25",
+        precision: "day",
+        observedAt: new Date(),
+      },
+      {
+        id: `${tag}:regular-tba`,
+        mediaId: undatedRegular.id,
+        region: "",
+        kind: "episode",
+        date: null,
+        precision: "unknown",
+        observedAt: new Date(),
+      },
+    ],
+  });
+
+  const service = calendarService();
+  const tba = await service.list(
+    actor,
+    CalendarQuerySchema.parse({ view: "tba", kind: "series" }),
+  );
+  expect(
+    tba.events
+      .filter((event) => event.rootMediaId === series.id)
+      .map((event) => event.mediaId),
+  ).toEqual([undatedRegular.id]);
+
+  // Dated Season 0 specials still appear on their confirmed air date.
+  const dated = await service.list(
+    actor,
+    CalendarQuerySchema.parse({
+      from: "2026-12-25",
+      to: "2026-12-25",
+      kind: "series",
+    }),
+  );
+  expect(
+    dated.events
+      .filter((event) => event.rootMediaId === series.id)
+      .map((event) => event.mediaId),
+  ).toEqual([datedSpecial.id]);
 });

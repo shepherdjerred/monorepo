@@ -119,6 +119,35 @@ test("a refused read is counted and logged instead of appearing ok", async () =>
   expect(t.telemetry.render()).toContain(`${requests("ok")} 0`);
 });
 
+test("a 429 rate-limited response is counted and logged as refused", async () => {
+  const t = setup();
+  t.dependencies.media.listRequests = () =>
+    Promise.reject(
+      new MediaError(
+        "too_many_logins",
+        "Too many sign-ins in progress; try again shortly",
+        429,
+      ),
+    );
+
+  const answer = await t.app.request("/api/v1/requests", { headers });
+
+  expect(answer.status).toBe(429);
+  const requestId = answer.headers.get("x-request-id");
+  expect(t.lines).toEqual([
+    {
+      event: "media_request_refused",
+      requestId,
+      method: "GET",
+      route: "/api/v1/requests",
+      status: 429,
+      milliseconds: 0,
+    },
+  ]);
+  expect(t.telemetry.render()).toContain(`${requests("refused")} 1`);
+  expect(t.telemetry.render()).toContain(`${requests("ok")} 0`);
+});
+
 test("an id in the address and an unknown address add no labels", async () => {
   const t = setup();
   const before = t.telemetry.render().split("\n").length;

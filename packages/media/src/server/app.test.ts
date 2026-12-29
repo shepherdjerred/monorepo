@@ -71,16 +71,19 @@ test("capacity route is registered behind normal session authentication", async 
   });
 });
 
-test("imported activity uses the authenticated activity endpoint", async () => {
+test("imported activity uses the authenticated operations endpoint", async () => {
   const { dependencies } = fixture();
   const memberApp = createMediaApp(dependencies);
-  const activity = "/api/v1/activity?source=sonarr";
-  const signedOut = await memberApp.request(activity);
+  const operations = "/api/v1/operations?source=sonarr";
+  const signedOut = await memberApp.request(operations);
   expect(signedOut.status).toBe(401);
-  const memberDenied = await memberApp.request(activity, { headers });
+  const memberDenied = await memberApp.request(operations, { headers });
   expect(memberDenied.status).toBe(403);
-  const ordinary = await memberApp.request("/api/v1/activity", { headers });
+  const ordinary = await memberApp.request("/api/v1/operations", { headers });
   expect(await ordinary.json()).toEqual([]);
+  // Renamed away from `/api/v1/activity` (blocked by EasyPrivacy); no alias remains.
+  const legacyPath = await memberApp.request("/api/v1/activity", { headers });
+  expect(legacyPath.status).toBe(404);
 
   const { dependencies: ownerDependencies } = fixture();
   const session = ownerDependencies.auth.authenticate;
@@ -89,10 +92,10 @@ test("imported activity uses the authenticated activity endpoint", async () => {
     return { ...current, actor: { ...current.actor, role: "owner" } };
   };
   const ownerApp = createMediaApp(ownerDependencies);
-  const filtered = await ownerApp.request(activity, { headers });
+  const filtered = await ownerApp.request(operations, { headers });
   expect(filtered.status).toBe(200);
   expect(await filtered.json()).toEqual({ items: [], nextCursor: null });
-  const invalid = await ownerApp.request("/api/v1/activity?source=unknown", {
+  const invalid = await ownerApp.request("/api/v1/operations?source=unknown", {
     headers,
   });
   expect(invalid.status).toBe(400);

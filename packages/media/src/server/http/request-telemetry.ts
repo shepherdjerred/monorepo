@@ -41,7 +41,7 @@ export class RequestTelemetry {
       const outcome: Outcome =
         status >= 500
           ? "failed"
-          : status === 403
+          : status === 403 || status === 429
             ? "refused"
             : milliseconds > SLOW_MS
               ? "slow"

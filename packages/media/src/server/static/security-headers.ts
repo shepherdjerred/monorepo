@@ -17,7 +17,7 @@ import { secureHeaders } from "hono/secure-headers";
  * there. The Vite dev server does not use it: hot reload needs inline and
  * evaluated script.
  */
-export function mediaSecurityHeaders(): MiddlewareHandler {
+export function mediaSecurityHeaders(publicOrigin?: string): MiddlewareHandler {
   return secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'none'"],
@@ -32,6 +32,10 @@ export function mediaSecurityHeaders(): MiddlewareHandler {
       frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
     },
+    strictTransportSecurity:
+      publicOrigin?.startsWith("https:") === true
+        ? "max-age=63072000; includeSubDomains"
+        : false,
     // Agrees with `frame-ancestors 'none'` for a browser that reads only this.
     xFrameOptions: "DENY",
   });

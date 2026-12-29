@@ -439,7 +439,9 @@ a decision's override, a publication's service and source, and a result. Each
 known action reads in plain words (`src/client/routes/activity/activity-labels.ts`)
 with its recorded code as the title; an unknown one is shown as recorded. Each
 row shows its clock reading to the second beside its age, so rows a minute
-apart still order by eye. `GET /api/v1/activity` names the service,
+apart still order by eye. `GET /api/v1/audit` (named `/audit` rather than
+`/api/v1/activity` because EasyPrivacy blocks first-party XHR matching
+`/api/v1/activity|`) names the service,
 environment and set revision number of every deployment, build and version
 set entry (`subject`, read with one query per kind for the whole page), and
 takes `problems=only` (actions ending in a failure, refusal, lapse or alarm)
@@ -569,7 +571,7 @@ gives each model route's scope and toolkit command.
 | Hub, service pipeline and paginated executions                  | `GET /hub`, `GET /services/:id/pipeline`, `…/executions`              |
 | Every active service and its environments' deployment record    | `GET /hub/grid`                                                       |
 | One change, traced from build or set revision                   | `GET /builds/:id`, `GET /versions/:id/trace`                          |
-| Paginated commits, deployments, builds and audit activity       | `GET /commits`, `GET /deployments`, `GET /builds`, `GET /activity`    |
+| Paginated commits, deployments, builds and audit activity       | `GET /commits`, `GET /deployments`, `GET /builds`, `GET /audit`       |
 | One commit by full sha or unambiguous prefix                    | `GET /commits/:sha`                                                   |
 | Environment detail and approval queue                           | `GET /environments/:id`, `GET /approvals`                             |
 | Woodpecker, GitHub and ArgoCD enrichment                        | `GET /builds/:id/ci`, `…/source`, `GET /environments/:id/runtime`     |

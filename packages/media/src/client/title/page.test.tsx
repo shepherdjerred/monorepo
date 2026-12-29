@@ -11,7 +11,12 @@ import { z } from "zod";
 import type { MediaDetail } from "#shared/api.ts";
 import type { Availability, MediaUser } from "#shared/contract.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
-import { ApiError, STALE_TIME } from "#client/api.ts";
+import {
+  ApiError,
+  clearQueuedTitleCommand,
+  markTitleCommandQueued,
+  STALE_TIME,
+} from "#client/api.ts";
 import { CatalogTitlePage, MediaTitlePage } from "./page.tsx";
 
 const member: MediaUser = {
@@ -224,6 +229,25 @@ describe("Title page caching and conditional polling", () => {
     client.setQueryData(["target", id, "title"], denied);
     expect(invokeRefetchInterval(mediaQuery)).toBe(false);
     expect(invokeRefetchInterval(targetQuery)).toBe(false);
+
+    // A recently queued grab/profile command keeps polling an available title
+    // until availability transitions in-flight or the window expires.
+    client.setQueryData(["media", id, "title"], mediaOutcome("available"));
+    client.setQueryData(["target", id, "title"], {
+      kind: "data",
+      value: targetView(id, "available"),
+    });
+    expect(invokeRefetchInterval(mediaQuery)).toBe(false);
+    markTitleCommandQueued(id);
+    expect(invokeRefetchInterval(mediaQuery)).toBe(15_000);
+    expect(invokeRefetchInterval(targetQuery)).toBe(15_000);
+    client.setQueryData(["media", id, "title"], mediaOutcome("searching"));
+    expect(invokeRefetchInterval(mediaQuery)).toBe(15_000);
+    // Once observed in-flight, the temporary queued marker clears so settling
+    // back to available stops polling immediately.
+    client.setQueryData(["media", id, "title"], mediaOutcome("available"));
+    expect(invokeRefetchInterval(mediaQuery)).toBe(false);
+    clearQueuedTitleCommand(id);
   });
 
   test("CatalogTitlePage uses 5-minute catalog staleTime", () => {

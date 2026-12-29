@@ -7,7 +7,13 @@ import {
   GuideKindSchema,
   type QualityGuideKind,
 } from "#shared/quality-guide/contract.ts";
-import { queryClient, readApi, STALE_TIME, writeApi } from "#client/api.ts";
+import {
+  markTitleCommandQueued,
+  queryClient,
+  readApi,
+  STALE_TIME,
+  writeApi,
+} from "#client/api.ts";
 import { LoadError } from "#client/ui/feedback.tsx";
 import { SelectField } from "#client/ui/forms/field.tsx";
 import { Form, FormFooter } from "#client/ui/forms/form.tsx";
@@ -73,6 +79,7 @@ export function ProfileForm({
         schema: CommandResultSchema,
       }),
     onSuccess: async () => {
+      markTitleCommandQueued(mediaId);
       onSaved("Profile change queued for evaluation.");
       await queryClient.invalidateQueries({ queryKey: ["media", mediaId] });
     },

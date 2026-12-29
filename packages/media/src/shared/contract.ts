@@ -132,10 +132,6 @@ export const RequestSchema = z.object({
   includeSpecials: z.boolean(),
   version: VersionSchema,
 });
-export const OperationResultSchema = z.object({
-  operationId: IdentifierSchema,
-  status: z.enum(["queued", "running", "completed", "failed", "reconciling"]),
-});
 export const ApiErrorSchema = z.object({
   error: z.object({
     code: z.string(),

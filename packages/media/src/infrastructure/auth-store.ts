@@ -5,6 +5,7 @@ import type { PlexPermissionSnapshot } from "#application/plex-access.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 
 const ACCESS_WRITE_COOLDOWN_MS = 60_000;
+const MAX_ACTIVE_PLEX_LOGINS = 100;
 
 function publicActor(user: MediaActor): MediaActor {
   return {
@@ -23,6 +24,25 @@ export class PrismaAuthStore implements AuthStore {
     private readonly database: Database,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  async prepareLoginSlot(now: Date): Promise<void> {
+    await this.database.plexLogin.deleteMany({
+      where: { expiresAt: { lte: now } },
+    });
+    await this.database.mediaSession.deleteMany({
+      where: { expiresAt: { lte: now } },
+    });
+    const active = await this.database.plexLogin.count({
+      where: { expiresAt: { gt: now } },
+    });
+    if (active >= MAX_ACTIVE_PLEX_LOGINS) {
+      throw new MediaError(
+        "too_many_logins",
+        "Too many sign-ins in progress; try again shortly",
+        429,
+      );
+    }
+  }
 
   async saveLogin(input: Parameters<AuthStore["saveLogin"]>[0]): Promise<void> {
     await this.database.plexLogin.create({

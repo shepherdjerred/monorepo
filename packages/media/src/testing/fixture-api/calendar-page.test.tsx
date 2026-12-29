@@ -46,6 +46,25 @@ function renderCalendar(
   );
 }
 
+function makeSyntheticEvent(id: string, title: string, date: string) {
+  return {
+    id,
+    mediaId: `media-${id}`,
+    rootMediaId: `media-${id}`,
+    artwork: { posterPath: null, backdropPath: null },
+    title,
+    seriesTitle: null,
+    seasonNumber: null,
+    episodeNumber: null,
+    kind: "digital" as const,
+    region: "US" as const,
+    date,
+    precision: "day" as const,
+    availability: "wanted" as const,
+    observedAt: null,
+  };
+}
+
 describe("CalendarPage UI", () => {
   test("renders view tabs with TBA badge, All/Movies/TV filters, owned toggle, and expandable binge drop", () => {
     const range = visibleRange(THIS_MONTH, "agenda");
@@ -125,5 +144,81 @@ describe("CalendarPage UI", () => {
 
     expect(html).toContain("No unannounced releases");
     expect(html).toContain('href="/discover"');
+  });
+
+  test("distinguishes earlier-in-month past dates from upcoming dates in Agenda", () => {
+    const range = visibleRange(THIS_MONTH, "agenda");
+    const pastDate = `${THIS_MONTH}-01`;
+    const futureDate = `${THIS_MONTH}-28`;
+    const events = [
+      makeSyntheticEvent("past", "Past Release", pastDate),
+      makeSyntheticEvent("future", "Future Release", futureDate),
+    ];
+    const html = renderCalendar("/calendar?view=agenda", (client) => {
+      client.setQueryData(["calendar", range.from, range.to, "all", "all"], {
+        kind: "data",
+        value: { events, tbaCount: 0, totalCount: events.length },
+      });
+    });
+
+    if (pastDate < TODAY) {
+      expect(html).toContain('data-period="past">Earlier this month</p>');
+      expect(html).toContain('data-period="upcoming">Upcoming</p>');
+      expect(html).toContain('data-past="true"');
+    } else {
+      expect(html).not.toContain('data-period="past"');
+      expect(html).not.toContain('data-period="upcoming"');
+    }
+    expect(html).toContain('data-past="false"');
+
+    // An all-future month never prints period dividers and marks every day upcoming.
+    const futureMonth = "2099-06";
+    const futureRange = visibleRange(futureMonth, "agenda");
+    const futureHtml = renderCalendar(
+      `/calendar?month=${futureMonth}&view=agenda`,
+      (client) => {
+        client.setQueryData(
+          ["calendar", futureRange.from, futureRange.to, "all", "all"],
+          {
+            kind: "data",
+            value: {
+              events: [
+                makeSyntheticEvent("f1", "Distant Release", "2099-06-15"),
+              ],
+              tbaCount: 0,
+              totalCount: 1,
+            },
+          },
+        );
+      },
+    );
+    expect(futureHtml).not.toContain('data-period="past"');
+    expect(futureHtml).not.toContain('data-period="upcoming"');
+    expect(futureHtml).not.toContain('data-past="true"');
+    expect(futureHtml).toContain('data-past="false"');
+
+    // An all-past month marks days as past without the current-month divider label.
+    const pastMonth = "2020-01";
+    const pastRange = visibleRange(pastMonth, "agenda");
+    const pastHtml = renderCalendar(
+      `/calendar?month=${pastMonth}&view=agenda`,
+      (client) => {
+        client.setQueryData(
+          ["calendar", pastRange.from, pastRange.to, "all", "all"],
+          {
+            kind: "data",
+            value: {
+              events: [
+                makeSyntheticEvent("p1", "Archive Release", "2020-01-10"),
+              ],
+              tbaCount: 0,
+              totalCount: 1,
+            },
+          },
+        );
+      },
+    );
+    expect(pastHtml).not.toContain('data-period="past"');
+    expect(pastHtml).toContain('data-past="true"');
   });
 });

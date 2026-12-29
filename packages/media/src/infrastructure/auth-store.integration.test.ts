@@ -122,4 +122,98 @@ describe("PrismaAuthStore hot-path queries", () => {
     expect(updated.version).toBe(1);
     txSpy.mockRestore();
   });
+
+  test("prepareLoginSlot prunes expired logins and sessions and enforces the 100 active-login cap", async () => {
+    const db = cluster.database;
+    const store = new PrismaAuthStore(db);
+    await db.plexLogin.deleteMany();
+
+    const now = new Date("2026-12-29T00:00:00.000Z");
+    const expired = new Date("2026-12-28T23:59:59.000Z");
+    const active = new Date("2026-12-29T00:10:00.000Z");
+
+    const user = await db.mediaUser.create({
+      data: {
+        plexAccountId: `plex-prune-${crypto.randomUUID()}`,
+        displayName: "Prune User",
+        role: "member",
+      },
+    });
+    const expiredSessionId = `expired-session-${crypto.randomUUID()}`;
+    const activeSessionId = `active-session-${crypto.randomUUID()}`;
+    await db.mediaSession.createMany({
+      data: [
+        {
+          id: expiredSessionId,
+          userId: user.id,
+          csrfHash: "csrf-expired",
+          expiresAt: expired,
+        },
+        {
+          id: activeSessionId,
+          userId: user.id,
+          csrfHash: "csrf-active",
+          expiresAt: active,
+        },
+      ],
+    });
+    await db.plexLogin.createMany({
+      data: [
+        {
+          id: `expired-login-${crypto.randomUUID()}`,
+          pinId: "1",
+          pinCode: "EXP1",
+          browserHash: "hash-exp",
+          encryptedDevice: "dev-exp",
+          expiresAt: expired,
+        },
+        {
+          id: `boundary-login-${crypto.randomUUID()}`,
+          pinId: "2",
+          pinCode: "EXP2",
+          browserHash: "hash-eq",
+          encryptedDevice: "dev-eq",
+          expiresAt: now,
+        },
+        ...Array.from({ length: 99 }, (_, index) => ({
+          id: `active-login-${String(index)}-${crypto.randomUUID()}`,
+          pinId: String(100 + index),
+          pinCode: `ACT${String(index)}`,
+          browserHash: `hash-${String(index)}`,
+          encryptedDevice: `dev-${String(index)}`,
+          expiresAt: active,
+        })),
+      ],
+    });
+
+    // 99 active + 2 expired: prunes expired logins & sessions, then allows the 100th slot.
+    await expect(store.prepareLoginSlot(now)).resolves.toBeUndefined();
+    expect(await db.plexLogin.count()).toBe(99);
+    expect(
+      await db.mediaSession.findUnique({ where: { id: expiredSessionId } }),
+    ).toBeNull();
+    expect(
+      await db.mediaSession.findUnique({ where: { id: activeSessionId } }),
+    ).not.toBeNull();
+
+    // Add the 100th active login; next prepareLoginSlot rejects with 429 too_many_logins.
+    await db.plexLogin.create({
+      data: {
+        id: `active-login-100-${crypto.randomUUID()}`,
+        pinId: "200",
+        pinCode: "ACT100",
+        browserHash: "hash-100",
+        encryptedDevice: "dev-100",
+        expiresAt: active,
+      },
+    });
+    await expect(store.prepareLoginSlot(now)).rejects.toMatchObject({
+      code: "too_many_logins",
+      status: 429,
+    });
+
+    // Once active logins expire, prepareLoginSlot prunes them and succeeds again.
+    await expect(store.prepareLoginSlot(active)).resolves.toBeUndefined();
+    expect(await db.plexLogin.count()).toBe(0);
+  });
 });

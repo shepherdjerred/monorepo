@@ -185,13 +185,13 @@ describe("hub pagination", () => {
     for (let index = 0; index < 26; index += 1)
       await snapshot(`hub-snapshot-${String(index)}`);
     const first = ActivityPageSchema.parse(
-      await body("/api/v1/activity?action=snapshot."),
+      await body("/api/v1/audit?action=snapshot."),
     );
     expect(first.items).toHaveLength(25);
     const cursor = first.nextCursor ?? "";
     expect(cursor).not.toBe("");
     const second = ActivityPageSchema.parse(
-      await body(`/api/v1/activity?action=snapshot.&cursor=${cursor}`),
+      await body(`/api/v1/audit?action=snapshot.&cursor=${cursor}`),
     );
     expect(second.items).toHaveLength(1);
     expect(second.nextCursor).toBeNull();
@@ -199,7 +199,9 @@ describe("hub pagination", () => {
       [...first.items, ...second.items].map((entry) => entry.id),
     );
     expect(ids.size).toBe(26);
-    expect(await status("/api/v1/activity?cursor=garbage")).toBe(400);
+    expect(await status("/api/v1/audit?cursor=garbage")).toBe(400);
+    // Renamed away from `/api/v1/activity` (blocked by EasyPrivacy); no alias remains.
+    expect(await status("/api/v1/activity")).toBe(404);
     const deployments = DeploymentPageSchema.parse(
       await body("/api/v1/deployments?environmentId=arcade%2Fprod"),
     );
@@ -213,7 +215,7 @@ describe("hub pagination", () => {
 describe("hub activity", () => {
   test("names each deployment's service, environment and release, and filters to problems and a window", async () => {
     const all = ActivityPageSchema.parse(
-      await body("/api/v1/activity?action=deployment."),
+      await body("/api/v1/audit?action=deployment."),
     );
     const requested = all.items.find(
       (entry) => entry.action === "deployment.requested",
@@ -231,14 +233,14 @@ describe("hub activity", () => {
       }),
     );
     const problems = ActivityPageSchema.parse(
-      await body("/api/v1/activity?problems=only"),
+      await body("/api/v1/audit?problems=only"),
     );
     expect(problems.items.map((entry) => entry.action)).toEqual([
       "snapshot.restore_failed",
     ]);
     expect(problems.items[0]?.subject).toBeNull();
     const recent = ActivityPageSchema.parse(
-      await body("/api/v1/activity?within=hour&action=snapshot.restore"),
+      await body("/api/v1/audit?within=hour&action=snapshot.restore"),
     );
     expect(recent.items).toHaveLength(1);
     await delivery.database.audit.updateMany({
@@ -248,12 +250,10 @@ describe("hub activity", () => {
     for (const within of ["hour", "day"])
       expect(
         ActivityPageSchema.parse(
-          await body(
-            `/api/v1/activity?within=${within}&action=snapshot.restore`,
-          ),
+          await body(`/api/v1/audit?within=${within}&action=snapshot.restore`),
         ).items,
       ).toHaveLength(0);
-    expect(await status("/api/v1/activity?within=week")).toBe(400);
+    expect(await status("/api/v1/audit?within=week")).toBe(400);
   });
 
   test("says why a build failed CI, and links the deployment a worker's retirement was proved for", async () => {
@@ -280,7 +280,7 @@ describe("hub activity", () => {
       });
     });
     const page = ActivityPageSchema.parse(
-      await body("/api/v1/activity?within=hour"),
+      await body("/api/v1/audit?within=hour"),
     );
     const failed = page.items.filter(
       (entry) => entry.action === "build.failed",
@@ -320,7 +320,7 @@ describe("hub activity", () => {
       });
     });
     const page = ActivityPageSchema.parse(
-      await body("/api/v1/activity?within=hour"),
+      await body("/api/v1/audit?within=hour"),
     );
     const requested = page.items.find(
       (entry) => entry.action === "worker.retirement_requested",

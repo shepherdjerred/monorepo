@@ -64,6 +64,7 @@ export function calendarPage(
       (event) =>
         event.date === null &&
         event.availability !== "available" &&
+        (event.kind !== "episode" || event.seasonNumber !== 0) &&
         matchesKind(event, query.kind) &&
         matchesStatus(event, query.status),
     ),
@@ -78,7 +79,9 @@ export function calendarPage(
           query.to !== undefined &&
           event.date >= query.from &&
           event.date <= query.to &&
-          (query.includeOwned || event.availability !== "available") &&
+          (query.includeOwned ||
+            query.status === "available" ||
+            event.availability !== "available") &&
           matchesKind(event, query.kind) &&
           matchesStatus(event, query.status),
       ),

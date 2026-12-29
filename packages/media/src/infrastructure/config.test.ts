@@ -179,6 +179,41 @@ test.each(["", "artwork", "./artwork"])(
   },
 );
 
+test("METRICS_PORT is optional, parses valid ports, and must differ from PORT", () => {
+  expect(
+    BootstrapSchema.parse(bootstrapEnvironment).METRICS_PORT,
+  ).toBeUndefined();
+  expect(
+    BootstrapSchema.parse({
+      ...bootstrapEnvironment,
+      PORT: "7352",
+      METRICS_PORT: "7354",
+    }).METRICS_PORT,
+  ).toBe(7354);
+  for (const invalid of ["", "0", "-1", "65536", "7354.5", "not-a-port"]) {
+    expect(
+      BootstrapSchema.safeParse({
+        ...bootstrapEnvironment,
+        METRICS_PORT: invalid,
+      }).success,
+      invalid,
+    ).toBe(false);
+  }
+  expect(
+    BootstrapSchema.safeParse({
+      ...bootstrapEnvironment,
+      PORT: "7352",
+      METRICS_PORT: "7352",
+    }).success,
+  ).toBe(false);
+  expect(
+    BootstrapSchema.safeParse({
+      ...bootstrapEnvironment,
+      METRICS_PORT: "7357",
+    }).success,
+  ).toBe(false);
+});
+
 test("invalid boolean values fail instead of enabling effects", async () => {
   await initFeatureFlags({
     environment: { FEATURE_FLAGS_MODE: "disabled" },

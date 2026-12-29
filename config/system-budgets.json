@@ -522,16 +522,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 152955,
-        "modules": 1113,
-        "transitivePairs": 65544,
-        "edgesPerModule": 5.02,
-        "exports": 3608,
+        "sourceLines": 154778,
+        "modules": 1114,
+        "transitivePairs": 65608,
+        "edgesPerModule": 5.03,
+        "exports": 3619,
         "entryPoints": 18,
         "versionedIds": 310,
         "workspaceDeps": 9
       },
-      "reason": "Requirements: AI-2406 (asset-supersede subtitle op closing, separated provider account-quota vs daily-limit admission, post-claim rejection settlement, Zimuku pacing, and ProviderLease cold-start login / sweep deferral), AI-2302/AI-2303/AI-2304 (per-session Plex playback parsing, resumed viewing coalescing, and lost-interest hold metrics), and AI-2015 / system_intervention storm (all-automatic-op review gating, 5-min burst coalescing, 6h email cooldown, external channel gating, onUnavailable reasons, and HTTP 429 retry). Existing modules reused throughout (automation/subtitles/*, automation/providers.ts, automation/reconciliation/feeds.ts, automation/notifications/*, domain/household/playback.ts, infrastructure/playback/collector.ts, infrastructure/metrics.ts); only infrastructure/playback/collector-store.ts was split from collector.ts to stay under the 400-line cap-ratchet limit without creating a second playback subsystem. Deleted in exchange: retired all 4 dead v4 movie-edition workflow kinds (retain_movie_edition_v4, restore_movie_edition_v4, observe_movie_plex_hint_v4, acquire_movie_subtitles_v4) from automation/store.ts, deleted scopedMovieJobPending/movieSubtitlePrefix and acquire_movie_subtitles_v4 branches across 6 subtitle modules, and deleted unused extendKeep from domain/retention.ts (net module count drops to 1113 from 1114)."
+      "reason": "Requirements: SJ-266/SJ-267 (single-tab Plex OAuth handoff with ?plex_login stripping, 1500ms auto-poll, two-tab race recovery, and crisp inline <svg> login artwork), public-internet hardening (bounded-Map auth rate limiting on /auth/plex/start and /poll, PlexLogin expiresAt index/pruning/cap, /metrics isolation onto internal METRICS_PORT=7354, HSTS), AI-1206/SJ-265 (Calendar cached library-access denial propagation, ?status=available + includeOwned=false fix, undated Season 0 specials exclusion, past-vs-upcoming Agenda dividers), AI-1446 (EasyPrivacy /api/v1/activity rename), and queued-command title polling guard. Existing modules reused throughout (client/login.tsx, client/calendar/reads.ts, client/calendar/agenda.tsx, server/http/service-routes.ts, infrastructure/auth-store.ts); only server/http/rate-limit.ts was added because no shared monorepo Hono auth rate-limiter package exists (packages/analytics's rate-limit.ts is ingest-specific). Deleted in exchange: retired superseded JS calendar projector projectCanonicalMovieReleases/projectSingleMovie (domain/calendar/release-dates.ts), retired dead Bazarr subtitle translator translateSubtitlePolicy + SubtitleSourceProfileSchema (domain/subtitle-policy.ts, shared/subtitle-policy.ts), retired unused formatMovieEditionName (automation/files/library-path.ts), and removed unused OperationResultSchema and CAPACITY_INTERVAL_MS."
     },
     "packages/merge": {
       "mode": "growing",

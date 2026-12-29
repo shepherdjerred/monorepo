@@ -329,6 +329,8 @@ model PlexLogin {
   encryptedDevice String
   expiresAt       DateTime
   createdAt       DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model Credential {

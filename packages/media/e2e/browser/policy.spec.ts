@@ -124,7 +124,7 @@ for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
 
-    test("the sign-in page renders, and Plex opens in its own tab", async ({
+    test("the sign-in page renders crisp vector artwork and hands off to Plex in the same tab", async ({
       page,
     }) => {
       // The fixture API always has someone signed in; these are the answers
@@ -139,9 +139,11 @@ for (const scheme of ["light", "dark"] as const) {
           },
         }),
       );
-      await page.route("**/api/v1/auth/plex/poll/*", async (route) =>
-        route.fulfill({ json: { status: "pending" } }),
-      );
+      let pollCount = 0;
+      await page.route("**/api/v1/auth/plex/poll/*", async (route) => {
+        pollCount += 1;
+        await route.fulfill({ status: 202, json: { status: "pending" } });
+      });
       await page
         .context()
         .route("https://app.plex.tv/**", async (route) =>
@@ -152,15 +154,31 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("heading", { level: 1 })).toContainText(
         "Your next watch.",
       );
+      const artwork = page.locator('svg[aria-hidden="true"]');
+      await ((page.viewportSize()?.width ?? 0) > 760
+        ? expect(artwork).toBeVisible()
+        : expect(artwork).toBeAttached());
       await page.getByRole("button", { name: "Sign in with Plex" }).click();
-      const opened = page.waitForEvent("popup");
-      await page.getByRole("link", { name: "Continue to Plex" }).click();
-      const plex = await opened;
-      await plex.waitForLoadState();
-      expect(plex.url()).toBe(PLEX);
+      await page.waitForURL(PLEX);
+      await expect(page).toHaveTitle("Elsewhere");
+
+      // Returning from Plex strips ?plex_login immediately and auto-polls.
+      await page.goto("/?plex_login=fixture&keep=1");
+      await expect(page).toHaveURL(new URL("/?keep=1", origin()).toString());
       await expect(page.getByRole("status")).toContainText(
-        "Finish signing in in the Plex tab.",
+        "Finishing sign-in with Plex…",
       );
+      await expect.poll(() => pollCount).toBeGreaterThanOrEqual(1);
+
+      // Start over cancels polling, clears sessionStorage, and restores sign-in.
+      await page.getByRole("button", { name: "Start over" }).click();
+      await expect(
+        page.getByRole("button", { name: "Sign in with Plex" }),
+      ).toBeVisible();
+      const stored = await page.evaluate(() =>
+        globalThis.sessionStorage.getItem("media.plex-login"),
+      );
+      expect(stored).toBeNull();
     });
   });
 }

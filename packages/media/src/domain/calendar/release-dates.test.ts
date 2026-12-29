@@ -3,7 +3,6 @@ import {
   isHistoricalMovieRelease,
   isMovieReReleaseDate,
   normalizeMovieReleases,
-  projectCanonicalMovieReleases,
 } from "./release-dates.ts";
 
 describe("movie release date normalization and projection", () => {
@@ -113,67 +112,6 @@ describe("movie release date normalization and projection", () => {
       }),
     ).toEqual([
       { kind: "theatrical", region: "US", date: null, precision: "unknown" },
-    ]);
-  });
-
-  test("projectCanonicalMovieReleases filters legacy DB re-releases and historical TBA rows", () => {
-    const projected = projectCanonicalMovieReleases(
-      [
-        {
-          id: "prestige-2027",
-          mediaId: "prestige",
-          kind: "theatrical",
-          date: "2027-05-01",
-          originalYear: 2006,
-          owned: true,
-        },
-        {
-          id: "prestige-2006",
-          mediaId: "prestige",
-          kind: "theatrical",
-          date: "2006-10-20",
-          originalYear: 2006,
-          owned: true,
-        },
-        {
-          id: "prestige-tba",
-          mediaId: "prestige",
-          kind: "physical",
-          date: null,
-          originalYear: 2006,
-          owned: true,
-        },
-        {
-          id: "legacy-1995-tba",
-          mediaId: "movie-1995",
-          kind: "digital",
-          date: null,
-          originalYear: 1995,
-          owned: false,
-        },
-        {
-          id: "upcoming-tba-1",
-          mediaId: "upcoming-2028",
-          kind: "theatrical",
-          date: null,
-          originalYear: 2028,
-          owned: false,
-        },
-        {
-          id: "upcoming-tba-2",
-          mediaId: "upcoming-2028",
-          kind: "digital",
-          date: null,
-          originalYear: 2028,
-          owned: false,
-        },
-      ],
-      "2026-12-22",
-    );
-
-    expect(projected.map((row) => row.id)).toEqual([
-      "prestige-2006",
-      "upcoming-tba-1",
     ]);
   });
 

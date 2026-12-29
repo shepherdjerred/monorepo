@@ -48,6 +48,7 @@ export function createMediaApi(
   const service = new FirstPartyWebService(chart, "media-api-web-service", {
     name: "media-api",
     port: 7352,
+    metricsPort: 7354,
     probes: {
       live: "/health",
       ready: "/readyz",
@@ -117,6 +118,7 @@ export function createMediaApi(
           }),
           HOST: EnvValue.fromValue("0.0.0.0"),
           PORT: EnvValue.fromValue("7352"),
+          METRICS_PORT: EnvValue.fromValue("7354"),
           ENVIRONMENT: EnvValue.fromValue("production"),
           PUBLIC_ORIGIN: EnvValue.fromValue(MEDIA_PUBLIC_ORIGIN),
           PLEX_SERVER_URL: EnvValue.fromValue(

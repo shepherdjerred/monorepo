@@ -27,6 +27,8 @@ function isShellPath(path: string): boolean {
   return (
     path !== "/api" &&
     !path.startsWith("/api/") &&
+    path !== "/metrics" &&
+    !path.startsWith("/metrics/") &&
     !path.startsWith("/assets/") &&
     !isWebAppFile(path)
   );

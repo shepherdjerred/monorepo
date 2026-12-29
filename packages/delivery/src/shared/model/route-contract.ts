@@ -251,7 +251,7 @@ export type ReconcileMainCatalogResult = z.infer<
 const IdListSchema = z.array(z.string().min(1));
 /**
  * What one catalog reconcile changed, by id: the record `catalog.reconciled`
- * audits, which `GET /activity` returns as the entry's metadata.
+ * audits, which `GET /audit` returns as the entry's metadata.
  */
 export const CatalogReconcileRecordSchema = z.strictObject({
   catalogRevision: z.string().regex(/^sha256:[a-f0-9]{64}$/u),

@@ -5,7 +5,7 @@ import {
 import { MediaAuth } from "#application/media-auth.ts";
 import { mediaRequestFailure } from "./validation.ts";
 import { RequestTelemetry } from "./http/request-telemetry.ts";
-import { registerServiceRoutes } from "./http/service-routes.ts";
+import { serveMediaHttp } from "./http/service-routes.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { PrismaAuthStore } from "#infrastructure/auth-store.ts";
 import { TmdbCatalogApplication } from "#infrastructure/catalog.ts";
@@ -22,7 +22,6 @@ import { ArtworkDiskCache } from "#infrastructure/artwork/cache.ts";
 import { ArtworkProxy } from "#infrastructure/artwork/proxy.ts";
 import { ArtworkTelemetry } from "#infrastructure/artwork/telemetry.ts";
 import { createMediaApp } from "./app.ts";
-import { mountMediaClient } from "./static/client.ts";
 import { PrismaNotificationApplication } from "#infrastructure/notification-service.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaPlexAdministration } from "#infrastructure/plex-admin.ts";
@@ -350,25 +349,23 @@ const app = createMediaApp({
   ...requestGates,
 });
 telemetry.register(app.routes);
-registerServiceRoutes(app, {
-  pingDatabase: () => database.$queryRaw`SELECT 1`,
-  metrics: async () =>
-    (await renderMediaMetrics(database, await capacityEnabled())) +
-    artwork.metrics() +
-    telemetry.render(),
-});
 async function capacityEnabled() {
   const result = await mediaBehaviorConfig(bootstrap.ENVIRONMENT, false).get(
     "capacityObservationEnabled",
   );
   return result.value;
 }
-mountMediaClient(app, "./dist");
-const server = Bun.serve({
+const http = serveMediaHttp({
+  app,
   hostname: bootstrap.HOST,
   port: bootstrap.PORT,
-  idleTimeout: IDLE_TIMEOUT_SECONDS,
-  fetch: app.fetch,
+  metricsPort: bootstrap.METRICS_PORT,
+  pingDatabase: () => database.$queryRaw`SELECT 1`,
+  clientRoot: "./dist",
+  metrics: async () =>
+    (await renderMediaMetrics(database, await capacityEnabled())) +
+    artwork.metrics() +
+    telemetry.render(),
 });
 void catalogApplication.warmDiscoverFeeds();
 const operatorServer =
@@ -391,7 +388,7 @@ const operatorServer =
         }).fetch,
       });
 const stop = async () => {
-  await Promise.all([server.stop(), operatorServer?.stop()]);
+  await Promise.all([http.stop(), operatorServer?.stop()]);
   await temporal.close();
   await database.$disconnect();
   await shutdownFeatureFlags();

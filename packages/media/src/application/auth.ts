@@ -20,7 +20,7 @@ export type PlexIdentity = {
 };
 
 export type PlexAuthentication = {
-  createPin: () => Promise<{
+  createPin: (loginId?: string) => Promise<{
     id: number;
     code: string;
     expiresAt: Date;
@@ -41,6 +41,8 @@ export type PlexAuthentication = {
 };
 
 export type AuthStore = {
+  /** Prunes expired logins and enforces active-login bounds before contacting Plex. */
+  prepareLoginSlot?: (now: Date) => Promise<void>;
   saveLogin: (login: {
     id: string;
     pinId: number;

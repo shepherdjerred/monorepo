@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  formatMovieEditionName,
-  newLibraryPath,
-  type NamingItem,
-} from "./library-path.ts";
+import { newLibraryPath, type NamingItem } from "./library-path.ts";
 import { fileCoverage, probeAttributes } from "./inspection.ts";
 
 const movie: NamingItem = {
@@ -38,20 +34,6 @@ test("movies use Plex catalog markers and release year without local identifiers
   );
 });
 test("movies format optional Plex {edition-<Label>} suffixes and strip filesystem-unsafe characters", () => {
-  expect(
-    formatMovieEditionName({
-      title: "Blade Runner",
-      year: 1982,
-      plexEditionLabel: "Final Cut",
-    }),
-  ).toBe("Blade Runner (1982) {edition-Final Cut}");
-  expect(
-    formatMovieEditionName({
-      title: "Blade Runner",
-      year: 1982,
-      plexEditionLabel: "Final/Cut:{*bad?}",
-    }),
-  ).toBe("Blade Runner (1982) {edition-FinalCutbad}");
   const bladeRunner: NamingItem = {
     ...movie,
     title: "Blade Runner",
@@ -64,6 +46,13 @@ test("movies format optional Plex {edition-<Label>} suffixes and strip filesyste
     }),
   ).toBe(
     "Blade Runner (1982) {tmdb-78} {edition-Final Cut}/Blade Runner (1982) {tmdb-78} {edition-Final Cut}.mkv",
+  );
+  expect(
+    newLibraryPath([bladeRunner], "release.mkv", {
+      plexEditionLabel: "Final/Cut:{*bad?}",
+    }),
+  ).toBe(
+    "Blade Runner (1982) {tmdb-78} {edition-FinalCutbad}/Blade Runner (1982) {tmdb-78} {edition-FinalCutbad}.mkv",
   );
 });
 test("television uses series identity and canonical season/episode paths", () => {
