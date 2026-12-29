@@ -1,9 +1,10 @@
-// First, before any application module loads, so boot failures are reported.
-import "./startup/report-errors.ts";
-// Before the application stylesheets: this sheet declares the cascade layer
+// First, before the application: this stylesheet declares the cascade layer
 // order, which the browser fixes at the first `@layer` it meets. Feature
-// stylesheets arrive through the routes and must come after it.
+// stylesheets arrive through the routes and must come after it (CSS has no JS
+// execution, so report-errors still runs as the first JS module).
 import "./styles/index.css";
+// First JS module, before any application module loads, so boot failures are reported.
+import "./startup/report-errors.ts";
 // Next, before any module that builds a schema.
 import "./startup/zod.ts";
 import { reportCaughtBrowserError } from "@shepherdjerred/bugsink-config/browser";
