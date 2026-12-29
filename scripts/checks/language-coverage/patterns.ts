@@ -62,3 +62,23 @@ export function targetCovers(
   if (/[*?[{]/u.test(full)) return new Bun.Glob(full).match(path);
   return full === "" || path === full || path.startsWith(`${full}/`);
 }
+
+/** Match literal file or glob targets captured by a known lint command. */
+export function commandTargetsCover(
+  workspace:
+    | { readonly dir: string; readonly commands: readonly string[] }
+    | undefined,
+  invocation: RegExp,
+  path: string,
+): boolean {
+  if (workspace === undefined) return false;
+  return workspace.commands.some((command) => {
+    const args = invocation.exec(command)?.[1]?.split(/\s+/u);
+    if (args === undefined || args.some((arg) => arg.startsWith("-"))) {
+      return false;
+    }
+    return args.some((arg) =>
+      targetCovers(workspace.dir, arg.replace(/^(["'])(.*)\1$/u, "$2"), path),
+    );
+  });
+}

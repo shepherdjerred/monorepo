@@ -33,7 +33,7 @@ import {
   type SpotlessKotlin,
   spotlessKotlinCovers,
 } from "./gradle.ts";
-import { targetCovers } from "./patterns.ts";
+import { commandTargetsCover, targetCovers } from "./patterns.ts";
 
 export type Aspect = "format" | "lint";
 
@@ -121,23 +121,8 @@ function workspaceTargetLinter(
     name,
     aspect: "lint",
     types: [type],
-    reaches: (path, context) => {
-      const workspace = context.workspace(path);
-      if (workspace === undefined) return false;
-      return workspace.commands.some((command) => {
-        const args = invocation.exec(command)?.[1]?.split(/\s+/u);
-        if (args === undefined || args.some((arg) => arg.startsWith("-"))) {
-          return false;
-        }
-        return args.some((arg) =>
-          targetCovers(
-            workspace.dir,
-            arg.replace(/^(["'])(.*)\1$/u, "$2"),
-            path,
-          ),
-        );
-      });
-    },
+    reaches: (path, context) =>
+      commandTargetsCover(context.workspace(path), invocation, path),
   };
 }
 
