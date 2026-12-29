@@ -601,12 +601,49 @@ describe("chart inventory contracts", () => {
         environment,
         `${registrations}/ordinary/another-service/environment.json`,
         `${registrations}/v2/argocd/prod/configuration.json`,
+        "packages/homelab/src/tofu/google/main.tf.json",
         fleet,
       ]),
     ).toEqual([cluster, catalog, ...policies]);
     expect(contractFix(fleet)).toBe(
       `cd ${cdk} && bun run test src/fleet-policy/fleet-policy.test.ts`,
     );
+  });
+
+  test("checks only the platform model for committed OpenTofu stacks", () => {
+    const tofu = "packages/homelab/src/tofu";
+    expect(
+      contractTestsFor([
+        `${tofu}/google/main.tf.json`,
+        `${tofu}/cloudflare/main.tf.json`,
+      ]),
+    ).toEqual([`${cdk}/src/platform-model/rendered-on-both-sides.test.ts`]);
+    expect(
+      contractTestsFor([
+        `${tofu}/google/fixtures/main.tf.json`,
+        `${tofu}/google/.terraform.lock.hcl`,
+        "packages/homelab-cdktn/src/stacks/google.ts",
+      ]),
+    ).toEqual([]);
+  });
+
+  test("checks Home Assistant coverage once for workflow and registry changes", () => {
+    const workflows = "packages/temporal/src/workflows/ha";
+    const rules = `${cdk}/src/resources/monitoring/monitoring/rules/homeassistant`;
+    const alert = `${rules}.test.ts`;
+    const config = `${cdk}/config/homeassistant/configuration.yaml`;
+    const source = `${workflows}/climate-apply.ts`;
+    for (const file of [source, `${rules}.ts`, alert, config]) {
+      expect(contractTestsFor([file])).toEqual([alert]);
+    }
+    expect(contractTestsFor([source, alert, config])).toEqual([alert]);
+    expect(
+      contractTestsFor([
+        `${workflows}/climate-control.test.ts`,
+        `${workflows}/fixtures/other.ts`,
+        `${workflows}/policy.json`,
+      ]),
+    ).toEqual([]);
   });
 
   test("ignores unrelated pipeline and nested environment files", () => {

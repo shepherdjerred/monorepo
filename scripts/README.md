@@ -215,6 +215,16 @@ When `toolkit service activate` writes an ordinary Delivery registration's
 fleet policies and PVC backups. Fix missing tailnet declarations, network
 access or backup coverage in the activation change.
 
+Changing a committed OpenTofu stack (`packages/homelab/src/tofu/<stack>/main.tf.json`)
+also checks the platform model against the rendered charts. This reads the
+committed JSON without generating provider bindings or running OpenTofu.
+
+Edits to Home Assistant workflow sources, monitoring rules or
+`config/homeassistant/configuration.yaml` run the Home Assistant rules test.
+Add new workflow entities to the monitoring registry in the same change.
+The CI resources group reads the top-level workflow sources even when the
+change touches only Temporal.
+
 Changes to `services.json` in ops-model, the image registry or
 `scripts/checks/service-registration-exemptions.json` run both image ownership
 tests in ops-model. When an image gains a service owner, remove its pending

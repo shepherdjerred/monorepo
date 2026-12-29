@@ -105,6 +105,9 @@
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/build.sh",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/components.json",
+        // Home Assistant rules scan workflow sources for monitored entities.
+        "$TURBO_ROOT$/packages/temporal/src/workflows/ha/*.ts",
+        "!$TURBO_ROOT$/packages/temporal/src/workflows/ha/*.test.ts",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics/body_memory.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/types/body_cut.rs",
@@ -169,6 +172,9 @@
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/build.sh",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/components.json",
+        // Home Assistant rules scan workflow sources for monitored entities.
+        "$TURBO_ROOT$/packages/temporal/src/workflows/ha/*.ts",
+        "!$TURBO_ROOT$/packages/temporal/src/workflows/ha/*.test.ts",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics/body_memory.rs",
         "$TURBO_ROOT$/packages/llm-gateway/src/types/body_cut.rs",
