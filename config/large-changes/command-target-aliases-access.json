@@ -5,7 +5,7 @@
   "createdWorkspaces": [],
   "checks": {
     "bun run verify": {
-      "notRun": "Local verification used the affected Gradle suites, 1,819 focused JVM cases, both assemblies, architecture, PMD, typecheck, lint, pre-commit, and three disposable Paper cases. Merge Train runs full repository verification."
+      "result": "Passed all 142 tasks with bun run verify -- --filter=// --filter=@shepherdjerred/root-scripts --filter=@shepherdjerred/the-storm --filter=@shepherdjerred/docs-wiki --filter=@shepherdjerred/ts-mc-docs, covering the root checks, Storm JVM and tools suites, and both documentation packages."
     },
     "bun run verify:extended": {
       "notRun": "Full extended verification runs on the main nightly lane. Local Paper coverage selected the nickname, friendship, lock, staff, and town interactions directly affected by this change."

@@ -80,7 +80,7 @@ final class HistoricalTownAssignTest extends AegisServer {
     awaitLine(carol, "Staff made you the mayor of Old_Hall.");
 
     assertThat(server.dispatchCommand(carol, "town")).isTrue();
-    awaitLine(carol, "Old_Hall: owner Carol");
+    awaitLine(carol, "Old_Hall: mayor Carol");
     assertThat(server.dispatchCommand(bob, "town info Old Hall")).isTrue();
     assertThat(awaitLine(bob, "1 members"))
         .noneMatch(line -> line.contains(TownCommands.RECLAIM_HINT));

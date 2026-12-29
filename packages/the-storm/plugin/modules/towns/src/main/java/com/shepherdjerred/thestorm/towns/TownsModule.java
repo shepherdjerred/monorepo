@@ -238,6 +238,7 @@ public final class TownsModule implements StormModule {
         locks);
     settling.onSettled(locks::flushDeferred);
     var recoveryStore = new JooqRecoveryStore(context.database());
+    await(recoveryStore.migrateLockArchives(book.all()), "plot lock archives");
     // Schematic and item archive encoding is CPU work for core's bounded pool, which closes
     // with the plugin.
     var archiveExecutor = context.compute().executor();
