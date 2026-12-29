@@ -100,6 +100,7 @@ export type MutateRequest<T> = {
   readonly expectedRevision?: number;
   /** Load the open set (dedupe-sensitive commands). */
   readonly needsOpen?: boolean;
+  readonly needsTimeline?: boolean;
   readonly decide: Decide<T>;
 };
 
@@ -251,9 +252,14 @@ export function createServiceCore(options: ServiceOptions) {
       const record = await loadAtRevision(request);
       const open =
         request.needsOpen === true ? await repository.openIncidents() : [];
+      // Read the matching timeline again on every compare-and-set retry.
+      const withTimeline = request.needsTimeline === true;
+      const timeline = withTimeline ? await repository.timeline(record.id) : [];
+      if (withTimeline && timeline.at(-1)?.seq !== record.lastEventSeq)
+        continue;
       const { transition, result } = request.decide(
         record,
-        domainContext(actorRef(actor)),
+        { ...domainContext(actorRef(actor)), timeline },
         open,
         current,
       );

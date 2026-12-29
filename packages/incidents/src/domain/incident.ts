@@ -33,7 +33,7 @@ import {
   reopenTarget,
   resolveTarget,
 } from "#shared/lifecycle.ts";
-import { isCommander } from "#domain/command.ts";
+import { isCommander, needsRepairLink } from "#domain/command.ts";
 
 export type DeclareFields = Omit<
   z.output<typeof DeclareIncidentInputSchema>,
@@ -284,12 +284,15 @@ export function addLink(
   context: DomainContext,
   link: IncidentLinkInput,
 ): Transition {
-  requireActor(context);
+  const actor = requireActor(context);
   const links = linkEntries([link], context, record.links);
-  if (links.length === record.links.length) return begin(record);
+  const added = links.length !== record.links.length;
+  if (!added && !needsRepairLink(record, actor, link, context.timeline ?? []))
+    return begin(record);
+  const url = added ? (link.url ?? null) : null;
   return emit(patch(begin(record), { links }), context, {
     type: "link-added",
-    data: { kind: link.kind, ref: link.ref, url: link.url ?? null },
+    data: { kind: link.kind, ref: link.ref, url },
   });
 }
 

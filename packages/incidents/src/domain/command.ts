@@ -7,6 +7,7 @@
 import {
   isOpenStatus,
   type ActorMetadata,
+  type IncidentLinkInput,
   type IncidentSuspect,
 } from "#shared/contract.ts";
 import { IncidentError } from "#domain/errors.ts";
@@ -20,6 +21,7 @@ import {
   type DomainContext,
   type IncidentRecord,
   type IncidentsSettings,
+  type NewEvent,
   type Transition,
 } from "#domain/model.ts";
 
@@ -332,4 +334,30 @@ export function handoff(
 
 export function isCommander(record: IncidentRecord, actor: ActorRef): boolean {
   return record.commandState === "owned" && record.commanderId === actor.id;
+}
+
+/** Merge requires the commander's own link after the latest command boundary. */
+export function needsRepairLink(
+  record: IncidentRecord,
+  actor: ActorRef,
+  link: IncidentLinkInput,
+  timeline: readonly NewEvent[],
+): boolean {
+  if (
+    link.kind !== "pr" ||
+    record.kind !== "incident" ||
+    !isOpenStatus(record.status) ||
+    !record.systems.includes("main-ci") ||
+    !isCommander(record, actor)
+  )
+    return false;
+  const last = timeline.findLast(
+    (event) =>
+      ["claimed", "handed-off", "released", "reopened"].includes(event.type) ||
+      (event.type === "link-added" &&
+        event.actorId === actor.id &&
+        event.data?.["kind"] === "pr" &&
+        event.data["ref"] === link.ref),
+  );
+  return last !== undefined && last.type !== "link-added";
 }
