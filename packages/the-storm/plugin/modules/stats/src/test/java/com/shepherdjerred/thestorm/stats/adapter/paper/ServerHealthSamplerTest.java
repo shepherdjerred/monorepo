@@ -208,6 +208,11 @@ final class ServerHealthSamplerTest {
     }
 
     @Override
+    public int tickableBlockEntities(World world) {
+      return 0;
+    }
+
+    @Override
     public @Nullable Integer simulationDistance(World world) {
       return simulationDistance.apply(world);
     }

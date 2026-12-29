@@ -36,6 +36,10 @@ Errors holds the stack the thread was stuck on, captured when the watchdog first
 
 Counters that alerts depend on start at zero when the plugin enables, because Prometheus cannot see the first increase of a series that did not exist.
 
+The tick-duration histogram counts completed ticks, so Grafana can show how often a tick exceeds its 50 ms budget even between health samples.
+Tick-thread CPU time and node pressure put slow ticks in context. A busy tick thread points to work on that thread. High pressure can indicate competition for host resources.
+New and existing chunk loads show different kinds of exploration load. Tickable block entities give another signal for farm-heavy sessions. These measurements help choose when to capture a Spark profile, which identifies the work taking time inside a tick.
+
 ## One outage is one report
 
 The plugin calls storm-stats, Storm Account and Discord, and retries when they fail.

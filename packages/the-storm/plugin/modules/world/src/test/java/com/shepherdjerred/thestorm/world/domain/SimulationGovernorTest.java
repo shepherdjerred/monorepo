@@ -3,12 +3,16 @@ package com.shepherdjerred.thestorm.world.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shepherdjerred.thestorm.world.domain.SimulationGovernor.EmergencySettings;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 final class SimulationGovernorTest {
 
   private static final Instant T0 = Instant.parse("2026-12-19T22:00:00Z");
+  private static final EmergencySettings DISTANCE = new EmergencySettings(true, false);
+  private static final EmergencySettings MONSTERS = new EmergencySettings(false, true);
+  private static final EmergencySettings BOTH = new EmergencySettings(true, true);
 
   @Test
   void theSixLevelsRunFromVanillaToTodaysCeilings() {
@@ -88,5 +92,88 @@ final class SimulationGovernorTest {
     assertThat(governor.level()).isEqualTo(5);
     assertThat(governor.observe(T0.plusSeconds(61), 80, true)).isEqualTo(5);
     assertThat(governor.observe(T0.plusSeconds(121), 80, true)).isEqualTo(4);
+  }
+
+  @Test
+  void emergencyWaitsForAFullMinuteAbove50AtTheOccupiedFloor() {
+    var governor = new SimulationGovernor();
+    var floorAt = reachFloor(governor, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+    governor.observe(floorAt.plusSeconds(59), 51, true, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+
+    governor.observe(floorAt.plusSeconds(60), 50, true, BOTH);
+    governor.observe(floorAt.plusSeconds(61), 51, true, BOTH);
+    governor.observe(floorAt.plusSeconds(120), 51, true, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+    assertThat(governor.observe(floorAt.plusSeconds(121), 51, true, BOTH)).isZero();
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(8, 50, 10));
+  }
+
+  @Test
+  void independentSwitchesCanArmAndRevertWithoutChangingTheOtherTrial() {
+    var governor = new SimulationGovernor();
+    var floorAt = reachFloor(governor, DISTANCE);
+    governor.observe(floorAt.plusSeconds(60), 55, true, DISTANCE);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(8, 70, 10));
+
+    governor.observe(floorAt.plusSeconds(61), 55, true, BOTH);
+    governor.observe(floorAt.plusSeconds(120), 55, true, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(8, 70, 10));
+    governor.observe(floorAt.plusSeconds(121), 55, true, MONSTERS);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 50, 10));
+
+    governor.observe(floorAt.plusSeconds(122), 55, true, EmergencySettings.OFF);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+    governor.observe(floorAt.plusSeconds(123), 55, true, MONSTERS);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+  }
+
+  @Test
+  void threeContinuousMinutesBelow30RestoreTheFloorBeforeNormalRecovery() {
+    var governor = new SimulationGovernor();
+    var floorAt = reachFloor(governor, BOTH);
+    governor.observe(floorAt.plusSeconds(60), 51, true, BOTH);
+    var coolAt = floorAt.plusSeconds(61);
+    governor.observe(coolAt, 29, true, BOTH);
+    governor.observe(coolAt.plusSeconds(179), 30, true, BOTH);
+
+    var coolAgain = coolAt.plusSeconds(180);
+    governor.observe(coolAgain, 29, true, BOTH);
+    governor.observe(coolAgain.plusSeconds(179), 29, true, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(8, 50, 10));
+    assertThat(governor.observe(coolAgain.plusSeconds(180), 29, true, BOTH)).isZero();
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+
+    governor.observe(coolAgain.plusSeconds(181), 29, true, BOTH);
+    assertThat(governor.observe(coolAgain.plusSeconds(361), 29, true, BOTH)).isEqualTo(1);
+  }
+
+  @Test
+  void emptyWorldsEndAnActiveTrialAndForgetItsDwell() {
+    var governor = new SimulationGovernor();
+    var floorAt = reachFloor(governor, BOTH);
+    governor.observe(floorAt.plusSeconds(60), 55, true, BOTH);
+    governor.observe(floorAt.plusSeconds(61), 55, false, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+
+    governor.observe(floorAt.plusSeconds(62), 55, true, BOTH);
+    governor.observe(floorAt.plusSeconds(121), 55, true, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(10, 70, 10));
+    governor.observe(floorAt.plusSeconds(122), 55, true, BOTH);
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(8, 50, 10));
+
+    governor.restoreCeiling();
+    assertThat(governor.limits()).isEqualTo(new SimulationGovernor.Limits(15, 200, 50));
+  }
+
+  private static Instant reachFloor(SimulationGovernor governor, EmergencySettings switches) {
+    var at = T0;
+    governor.observe(at, 55, true, switches);
+    for (var level = SimulationGovernor.CEILING - 1; level >= SimulationGovernor.FLOOR; level--) {
+      at = at.plusSeconds(60);
+      assertThat(governor.observe(at, 55, true, switches)).isEqualTo(level);
+    }
+    return at;
   }
 }

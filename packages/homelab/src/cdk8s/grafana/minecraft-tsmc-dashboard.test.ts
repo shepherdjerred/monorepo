@@ -6,7 +6,10 @@ import {
   TSMC_PING_P95_QUERY,
   TSMC_UNEXPECTED_WORLD_CHANGES_QUERY,
 } from "./minecraft-tsmc-dashboard.ts";
-import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import {
+  expectPromqlAt5m,
+  expectPromtoolFixturePass,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const Panel = z
   .object({
@@ -53,6 +56,15 @@ const CONTRACT_METRICS = new Set([
   "thestorm_world_players",
   "thestorm_world_loaded_chunks",
   "thestorm_world_entities",
+  "thestorm_world_tickable_block_entities",
+  "thestorm_world_chunk_loads_total",
+  "thestorm_tick_duration_seconds_count",
+  "thestorm_tick_duration_seconds_bucket",
+  "thestorm_main_thread_cpu_seconds_total",
+  "thestorm_simulation_level",
+  "thestorm_simulation_distance",
+  "thestorm_monster_spawn_limit",
+  "thestorm_animal_spawn_limit",
   "thestorm_player_ping_milliseconds_bucket",
   "thestorm_player_ping_max_milliseconds",
   "thestorm_voice_connected_players",
@@ -104,6 +116,68 @@ describe("TSMC game health dashboard", () => {
         (stat) =>
           `thestorm_mspt_milliseconds{namespace="minecraft-tsmc",stat="${stat}"}`,
       ),
+    );
+  });
+
+  test("computes slow tick shares and selects pressure for the scheduled node", async () => {
+    const tickShares = panels.find(({ title }) => title === "Slow ticks (5m)");
+    const nodePressure = panels.find(
+      ({ title }) => title === "Node CPU and I/O pressure",
+    );
+    const over50 = tickShares?.targets?.[0]?.expr;
+    const over100 = tickShares?.targets?.[1]?.expr;
+    const cpu = nodePressure?.targets?.[0]?.expr;
+    const io = nodePressure?.targets?.[1]?.expr;
+    if (
+      over50 === undefined ||
+      over100 === undefined ||
+      cpu === undefined ||
+      io === undefined
+    ) {
+      throw new Error("Missing TSMC capacity queries");
+    }
+    const scope = 'namespace="minecraft-tsmc"';
+    await expectPromqlAt5m(
+      [
+        {
+          series: `thestorm_tick_duration_seconds_count{${scope}}`,
+          values: "0+1200x6",
+        },
+        {
+          series: `thestorm_tick_duration_seconds_bucket{${scope},le="0.05"}`,
+          values: "0+600x6",
+        },
+        {
+          series: `thestorm_tick_duration_seconds_bucket{${scope},le="0.1"}`,
+          values: "0+900x6",
+        },
+        {
+          series: `kube_pod_info{${scope},pod="minecraft-tsmc-0",node="torvalds"}`,
+          values: "1+0x6",
+        },
+        {
+          series: `kube_pod_info{${scope},pod="some-other-pod",node="liskov"}`,
+          values: "1+0x6",
+        },
+        {
+          series: 'node_pressure_cpu_waiting_seconds_total{node="torvalds"}',
+          values: "0+15x6",
+        },
+        {
+          series: 'node_pressure_cpu_waiting_seconds_total{node="liskov"}',
+          values: "0+30x6",
+        },
+        {
+          series: 'node_pressure_io_waiting_seconds_total{node="torvalds"}',
+          values: "0+30x6",
+        },
+      ],
+      {
+        [over50]: [{ labels: "{}", value: 0.5 }],
+        [over100]: [{ labels: "{}", value: 0.25 }],
+        [cpu]: [{ labels: '{node="torvalds"}', value: 0.25 }],
+        [io]: [{ labels: '{node="torvalds"}', value: 0.5 }],
+      },
     );
   });
 

@@ -19,6 +19,8 @@ interface ServerHealthReadings {
 
   int entityCount(World world);
 
+  int tickableBlockEntities(World world);
+
   @Nullable Integer simulationDistance(World world);
 
   @Nullable Integer monsterSpawnLimit(World world);
