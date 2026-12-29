@@ -46,6 +46,18 @@ export const UNDECLARED_READERS: readonly {
     readers: ["homelab"],
   },
   {
+    // Nested Go workspace inside packages/homelab; homelab's default Turbo
+    // inputs cover images/caddy-s3proxy alongside its own scripts and tests.
+    input: "packages/homelab/images/caddy-s3proxy/plugin/",
+    readers: ["homelab"],
+  },
+  {
+    // Nested Go workspace inside packages/homelab; homelab's lint, build,
+    // check:talos, and tests read promotion-policy.json and seccomp files.
+    input: "packages/homelab/src/talos/seccomp/",
+    readers: ["homelab"],
+  },
+  {
     // The gateway's dashboard and alert tests compare every metric and label
     // they query with the names this Rust source emits.
     input: "packages/llm-gateway/src/metrics.rs",
@@ -134,6 +146,7 @@ export const UNDECLARED_READERS: readonly {
   {
     input: ".golangci.yml",
     readers: [
+      "@homelab/promotion-seccomp",
       "@shepherdjerred/errors-go",
       "@shepherdjerred/terraform-provider-apple",
       "@shepherdjerred/terraform-provider-asuswrt",
@@ -148,6 +161,7 @@ export const UNDECLARED_READERS: readonly {
       "@shepherdjerred/charts",
       "@shepherdjerred/ci-cache",
       "@shepherdjerred/errors-rust",
+      "@shepherdjerred/facet-protocol",
       "@shepherdjerred/glitter-boys-launcher",
       "@shepherdjerred/llm-gateway",
       "@shepherdjerred/otel-rust",

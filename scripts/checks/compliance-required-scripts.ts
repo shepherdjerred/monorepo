@@ -66,7 +66,6 @@ packages/llm-observability:build
 packages/discord-plays-core:build
 packages/tasks-for-obsidian:build
 packages/starlight-karma-bot:build
-packages/facet-protocol:build
 packages/tasknotes-macos:build
 packages/swift-config:build
 packages/swift-config:test
@@ -106,6 +105,10 @@ packages/discord-plays-pokemon/packages/backend:build
 packages/discord-plays-mario-kart/packages/backend:build
 packages/homelab:build
 packages/dotfiles:build
+packages/dotfiles-windows:build
+packages/dotfiles-windows:test
+packages/dotfiles-windows:lint
+packages/dotfiles-windows:typecheck
 packages/discord-plays-mario-kart:build
 packages/discord-plays-pokemon:build
 packages/scout-for-lol:build

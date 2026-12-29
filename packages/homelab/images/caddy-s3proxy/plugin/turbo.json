@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["**/*.go", "go.mod", "go.sum"],
+      "outputs": []
+    },
+    "test": {
+      "inputs": ["**/*.go", "go.mod", "go.sum", "testdata/**"]
+    },
+    "test:ci": {
+      "inputs": ["$TURBO_EXTENDS$", "testdata/**"]
+    },
+    "lint": {
+      "inputs": ["**/*.go", "go.mod", "go.sum"]
+    },
+    "typecheck": {
+      "inputs": ["**/*.go", "go.mod", "go.sum"]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@homelab/caddy-s3proxy-plugin",
+  "private": true,
+  "description": "Turbo shim over the Go toolchain for the caddy-s3proxy Caddy plugin",
+  "scripts": {
+    "build": "go build ./...",
+    "test": "go test ./...",
+    "lint": "go vet ./...",
+    "typecheck": "go vet ./...",
+    "test:ci": "bun ../../../../../scripts/ci/run-ci-test.ts"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@homelab/promotion-seccomp",
+  "private": true,
+  "description": "Turbo shim over the Go toolchain for the Talos promotion worker seccomp profile generator",
+  "scripts": {
+    "build": "go build -o /dev/null ./...",
+    "test": "go test ./...",
+    "lint": "golangci-lint run",
+    "typecheck": "go vet ./...",
+    "test:ci": "bun ../../../../../scripts/ci/run-ci-test.ts"
+  }
+}

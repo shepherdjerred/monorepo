@@ -1,0 +1,5 @@
+{
+  "name": "@shepherdjerred/dotfiles-windows",
+  "private": true,
+  "description": "Windows chezmoi dotfiles source; rendered and applied on Windows hosts"
+}

@@ -22,8 +22,10 @@ COPY --parents \
   package.json bun.lock patches/ scripts/package.json \
   packages/*/package.json packages/*/packages/*/package.json \
   packages/docs/wiki/package.json \
+  packages/homelab/images/caddy-s3proxy/plugin/package.json \
   packages/homelab/src/cdk8s/package.json \
   packages/homelab/src/helm-types/package.json \
+  packages/homelab/src/talos/seccomp/package.json \
   /workspace/
 COPY --parents \
   ci/scripts/images/workspace-manifests.ts \

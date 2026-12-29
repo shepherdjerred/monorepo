@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "whyNotSplit": "Completes repo quality program slice R15 / A4 (AI-1799) in one atomic Turbo visibility pass. All three directories (packages/dotfiles-windows, packages/homelab/images/caddy-s3proxy/plugin, packages/homelab/src/talos/seccomp) already existed on main; adding their package.json shims registers them as Turbo workspaces alongside wiring Rust compilation/clippy/tests in packages/facet-protocol so every module is visible to Turbo.",
+  "addedSourceLines": 27,
+  "createdWorkspaces": [
+    "packages/dotfiles-windows",
+    "packages/homelab/images/caddy-s3proxy/plugin",
+    "packages/homelab/src/talos/seccomp"
+  ],
+  "checks": {
+    "bun run verify": {
+      "result": "Ran focused Turbo tasks across @shepherdjerred/facet-protocol, @homelab/caddy-s3proxy-plugin, and @homelab/promotion-seccomp (18/18 tasks: build, typecheck, test, test:ci, lint), plus root gates (compliance-check, check-language-coverage, check-config-suppressions, lockfile-check, check-rust-lints, check-test-standardization, check-platform-conventions, jscpd, quality-ratchet, knip — 34/34 tasks), check-unhashed-reads, check-undeclared-readers, check-large-change, and lefthook pre-commit."
+    },
+    "bun run verify:extended": {
+      "notRun": "Turbo workspace wiring and Rust crate build/lint wiring only; no extended test logic (PostgreSQL, Temporal, ffmpeg, or Minecraft server runtime) was modified."
+    },
+    "bun run e2e:affected": {
+      "notRun": "Touches no browser UI or Playwright routes; main playwright-e2e lane covers browser suites after merge."
+    }
+  }
+}
