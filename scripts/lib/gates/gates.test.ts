@@ -406,6 +406,23 @@ describe("managed flag, Storm Stats and Herdr contracts", () => {
   });
 });
 
+test("checks the image smoke table against its registration reader", () => {
+  const smoke = "ci/scripts/images/smoke-app-in-image.ts";
+  const reader = "scripts/checks/service-registration/inputs.ts";
+  const registration = "scripts/checks/service-registration.test.ts";
+  for (const file of [smoke, reader, registration])
+    expect(contractTestsFor([file])).toEqual([registration]);
+  expect(contractTestsFor([smoke, reader, registration, "Dockerfile"])).toEqual(
+    [...SELECTOR_TESTS, registration],
+  );
+  expect(
+    contractTestsFor(["ci/scripts/images/smoke-app-in-image.test.ts"]),
+  ).toEqual([]);
+  expect(contractFix(registration)).toBe(
+    "cd scripts && bun --no-install --bun vitest --config ../vitest.config.ts run checks/service-registration.test.ts",
+  );
+});
+
 test("runs the reporting contract once for CDK test dependencies", () => {
   const graph = "packages/homelab/src/cdk8s/turbo.json";
   const reporting = "scripts/ci/ci-reporting.test.ts";
@@ -602,6 +619,57 @@ describe("Delivery worker and Scout test group contracts", () => {
       ]),
     ).toEqual([]);
   });
+});
+
+test("runs the schedule timeouts and Hub conformance contracts once per affected workspace", () => {
+  const temporal = "packages/temporal";
+  const schedules = `${temporal}/src/schedules`;
+  const timeout = `${schedules}/timeouts/schedule-timeouts.test.ts`;
+  const hub = "packages/alert-dashboard";
+  const conformance = `${hub}/src/client/conformance.test.ts`;
+  const inputs = [
+    `${schedules}/monarch-export-schedule.ts`,
+    `${schedules}/schedule-definitions-early.ts`,
+    `${schedules}/maintenance/index.ts`,
+    timeout,
+  ];
+  const client = [
+    `${hub}/src/client/routes/queue.tsx`,
+    `${hub}/src/styles/app.css`,
+    `${hub}/src/modules/inbox/index.ts`,
+    `${hub}/src/client/conformance-allowlist.json`,
+    `${hub}/index.html`,
+    conformance,
+  ];
+  for (const file of inputs)
+    expect(contractTestsFor([file])).toEqual([timeout]);
+  for (const file of client)
+    expect(contractTestsFor([file])).toEqual([conformance]);
+  const combined = [...inputs, ...client];
+  expect(contractTestsFor(combined)).toEqual([timeout, conformance]);
+  expect(contractTestsFor(combined, new Set([temporal]))).toEqual([timeout]);
+  expect(contractTestsFor(combined, new Set([hub]))).toEqual([conformance]);
+  expect(
+    contractTestsFor([
+      `${schedules}/maintenance/index.test.ts`,
+      `${schedules}/README.md`,
+      `${temporal}/src/schedules-old/index.ts`,
+      `${temporal}/src/workflows/index.ts`,
+      `${hub}/src/client/app.test.tsx`,
+      `${hub}/src/client/fixtures/queue.tsx`,
+      `${hub}/src/client/routes.d.ts`,
+      `${hub}/src/server/index.ts`,
+      `${hub}/src/modules-old/index.ts`,
+    ]),
+  ).toEqual([]);
+  const runner =
+    "bun --no-install --bun vitest --config ../../vitest.config.ts run";
+  expect(contractFix(timeout)).toBe(
+    `cd ${temporal} && ${runner} src/schedules/timeouts/schedule-timeouts.test.ts`,
+  );
+  expect(contractFix(conformance)).toBe(
+    `cd ${hub} && ${runner} src/client/conformance.test.ts`,
+  );
 });
 
 describe("schema and split lint selection", () => {

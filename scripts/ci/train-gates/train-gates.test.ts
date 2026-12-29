@@ -336,6 +336,29 @@ describe("judgeTrain", () => {
     expect(verdict).toBeNull();
   });
 
+  test("attributes a broken smoke table across workspace boundaries", async () => {
+    const gate = "scripts/checks/service-registration.test.ts";
+    const sha = await train(
+      [1, 2, 3, 4],
+      new Map([
+        [3, "ci/scripts/images/smoke-app-in-image.ts"],
+        [4, "scripts/ci/test-manifest-coverage.ts"],
+      ]),
+    );
+    const { verdict } = await judge(
+      sha,
+      (task, files) => task === gate && files.includes("pr-3.txt"),
+    );
+    expect(verdict?.culprits).toEqual([
+      {
+        pr: 3,
+        gate,
+        error: `Vitest failed in ${gate}`,
+        fix: "cd scripts && bun --no-install --bun vitest --config ../vitest.config.ts run checks/service-registration.test.ts",
+      },
+    ]);
+  });
+
   test("attributes both stale exemption failures to one service owner change", async () => {
     const file = "packages/ops-model/services.json";
     const catalog = "packages/ops-model/src/catalog.test.ts";

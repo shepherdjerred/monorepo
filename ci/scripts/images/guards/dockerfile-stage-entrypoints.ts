@@ -96,6 +96,22 @@ export function parseStageInstallFilters(stage: DockerfileStage): string[] {
   return filters;
 }
 
+const PRISMA_GENERATE =
+  /^(?:\w+=\S+\s+)*(?:bunx\s+(?:--\S+\s+)*)?prisma\s+generate\b/u;
+
+/** One RUN can visit several workspaces to generate their clients. */
+export function prismaWorkspaces(line: string, workdir: string): string[] {
+  let cwd = workdir;
+  const dirs: string[] = [];
+  for (const command of line.slice(4).split(/\s*&&\s*/u)) {
+    const cd = /^cd\s+(\S+)$/u.exec(command)?.[1];
+    if (cd !== undefined) cwd = nodePath.posix.resolve(cwd, cd);
+    if (PRISMA_GENERATE.test(command))
+      dirs.push(nodePath.posix.relative("/app", cwd));
+  }
+  return dirs;
+}
+
 function normalizeCopyPath(rawPath: string): string {
   return rawPath
     .replace(/^\/app\//, "")
@@ -140,6 +156,7 @@ function collectCopyLinePaths(line: string, paths: Set<string>): void {
 export function stageCopiedPaths(
   stage: DockerfileStage,
   stagesByName: ReadonlyMap<string, DockerfileStage>,
+  includeBaseStages = false,
 ): string[] {
   const paths = new Set<string>();
   const visited = new Set<string>();
@@ -150,7 +167,10 @@ export function stageCopiedPaths(
       collectCopyLinePaths(line, paths);
     }
     const parent = stagesByName.get(current.base);
-    if (parent === undefined || NON_SOURCE_PARENT_STAGES.has(parent.name)) {
+    if (
+      parent === undefined ||
+      (!includeBaseStages && NON_SOURCE_PARENT_STAGES.has(parent.name))
+    ) {
       break;
     }
     current = parent;

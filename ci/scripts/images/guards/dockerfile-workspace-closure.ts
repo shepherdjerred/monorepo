@@ -1,4 +1,5 @@
 import nodePath from "node:path";
+import { isRecord } from "../../../../packages/ops-model/src/images/image-selection-lockfile.ts";
 import {
   CATALOG_CORE,
   firstPartyOwner,
@@ -15,6 +16,7 @@ import {
   parseDockerfileStages,
   parseStageInstallFilters,
   parseWorkspaceManifestFilters,
+  prismaWorkspaces,
   resolveRuntimeEntrypoint,
   stageBuildEntries,
   stageCopiedPaths,
@@ -243,6 +245,55 @@ async function checkRuntimeStage(options: {
   return { runtimeCheck: result.summary, violations: result.violations };
 }
 
+async function extendsRootConfig(
+  dir: string,
+  graph: WorkspaceGraph,
+): Promise<boolean> {
+  if (!graph.byDir.has(dir)) return false;
+  const file = Bun.file(nodePath.join(graph.repoRoot, dir, "tsconfig.json"));
+  if (!(await file.exists())) return false;
+  const parsed: unknown = Bun.JSONC.parse(await file.text());
+  if (!isRecord(parsed))
+    throw new TypeError(`${dir}/tsconfig.json must contain a JSON object`);
+  const bases = parsed["extends"];
+  return (Array.isArray(bases) ? bases : [bases]).some(
+    (base: unknown) =>
+      typeof base === "string" &&
+      nodePath.posix.join(dir, base) === "tsconfig.base.json",
+  );
+}
+
+/** Prisma loads the workspace tsconfig before generating its client. */
+async function checkPrismaConfigs(
+  stage: DockerfileStage,
+  stagesByName: ReadonlyMap<string, DockerfileStage>,
+  graph: WorkspaceGraph,
+): Promise<string[]> {
+  const missing: string[] = [];
+  let workdir = "/app";
+  for (const [index, line] of stage.lines.entries()) {
+    const dest = /^WORKDIR\s+(\S+)$/iu.exec(line)?.[1];
+    if (dest !== undefined) workdir = nodePath.posix.resolve(workdir, dest);
+    if (!/^RUN\s/iu.test(line) || !line.includes("prisma")) continue;
+    // Only earlier copies and this stage's ancestors supply files to RUN.
+    const copied = stageCopiedPaths(
+      { ...stage, lines: stage.lines.slice(0, index) },
+      stagesByName,
+      true,
+    );
+    if (copied.includes("tsconfig.base.json") || copied.includes(".")) continue;
+    for (const dir of prismaWorkspaces(line, workdir)) {
+      const config = `${dir}/tsconfig.json`;
+      if (
+        isPathCovered(config, dir, copied) &&
+        (await extendsRootConfig(dir, graph))
+      )
+        missing.push(config);
+    }
+  }
+  return missing;
+}
+
 export async function checkDockerfileWorkspaceCopies(options: {
   readonly dockerfilePath: string;
   readonly dockerfileText: string;
@@ -263,6 +314,13 @@ export async function checkDockerfileWorkspaceCopies(options: {
     };
   }
   const violations: string[] = [];
+  for (const stage of stages) {
+    for (const config of await checkPrismaConfigs(stage, stagesByName, graph)) {
+      violations.push(
+        `${dockerfilePath} [stage ${stage.name}]: missing COPY for tsconfig.base.json extended by ${config} before prisma generate`,
+      );
+    }
+  }
   if (manifestFilters.length === 0) {
     violations.push(
       `${dockerfilePath} [stage manifests]: workspace-manifests.ts invoked with no filters`,
