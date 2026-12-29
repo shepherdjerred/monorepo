@@ -19,6 +19,7 @@ import {
   WAIT_EXIT_CODES,
   normalizeArtifactPath,
 } from "./contract.ts";
+import { feedbackAnchor } from "./workbook-anchors.ts";
 
 const ID = "0f6f1c8e-6a52-4b1c-9d57-3c2f1e8a7b10";
 const OTHER_ID = "7d1d9a6c-2b3f-4e5a-8c9d-1a2b3c4d5e6f";
@@ -355,12 +356,28 @@ describe("AnchorSchema", () => {
       { type: "board", page: 0, x: -50, y: 1e6 },
       { type: "frame", x: 0, y: 1 },
       { type: "doc", path: "docs/a.md", x: 0.5, y: 12_000, docWidth: 800 },
+      { type: "cell", path: "data.xlsx", sheet: "December", row: 1, column: 1 },
       { type: "page", page: 1, x: 0, y: 1 },
       { type: "time", t: 0 },
       { type: "time", t: 61.5, x: 0.2, y: 0.9 },
     ];
     for (const anchor of anchors)
       expect(AnchorSchema.parse(anchor)).toEqual(anchor);
+  });
+
+  it("preserves the cell location in feedback for older wait clients", () => {
+    const anchor = AnchorSchema.parse({
+      type: "cell",
+      path: "data.xlsx",
+      sheet: "December",
+      row: 2,
+      column: 27,
+    });
+    expect(feedbackAnchor(anchor)).toEqual({
+      type: "text",
+      path: "data.xlsx",
+      quote: "December!AA2",
+    });
   });
 
   it("rejects out-of-range and malformed anchors", () => {

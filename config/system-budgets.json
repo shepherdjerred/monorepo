@@ -102,16 +102,16 @@
     "packages/artifacts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 31737,
-        "modules": 198,
-        "transitivePairs": 7569,
-        "edgesPerModule": 3.48,
-        "exports": 890,
-        "entryPoints": 3,
+        "sourceLines": 33789,
+        "modules": 215,
+        "transitivePairs": 9376,
+        "edgesPerModule": 3.5,
+        "exports": 970,
+        "entryPoints": 7,
         "versionedIds": 0,
         "workspaceDeps": 11
       },
-      "reason": null
+      "reason": "Native workbooks need immutable snapshots, checked formulas and file conversion, and range-scoped input requests through existing Artifacts feedback delivery. Toolkit and the viewer share workbook schemas, procedure contracts, comment anchors, and file interchange."
     },
     "packages/better-skill-capped": {
       "mode": "growing",

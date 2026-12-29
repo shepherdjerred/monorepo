@@ -80,6 +80,7 @@ async function purgeBoard(
     });
     const ids = versions.map((version) => version.id);
     await tx.versionFile.deleteMany({ where: { versionId: { in: ids } } });
+    await tx.workbookSnapshot.deleteMany({ where: { versionId: { in: ids } } });
     await tx.uploadFile.deleteMany({
       where: { upload: { boardId, committedVersionId: { not: null } } },
     });

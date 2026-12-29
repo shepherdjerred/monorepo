@@ -3,6 +3,7 @@ import type {
   CommentView,
   FeedbackItem,
 } from "@shepherdjerred/artifacts/contract";
+import { spreadsheetAnchorLabel } from "@shepherdjerred/artifacts/workbook-anchors";
 import { redactTokens } from "./errors.ts";
 
 function percent(value: number): string {
@@ -39,6 +40,8 @@ export function anchorSummary(anchor: Anchor): string {
       return anchor.path.length > 0
         ? `on "${inlineQuote(anchor.quote)}" (${anchor.path})`
         : `on "${inlineQuote(anchor.quote)}"`;
+    case "cell":
+      return `${spreadsheetAnchorLabel(anchor)} (${anchor.path})`;
     case "page":
       return `page ${String(anchor.page)} at ${percent(anchor.x)} across, ${percent(anchor.y)} down`;
     case "time":

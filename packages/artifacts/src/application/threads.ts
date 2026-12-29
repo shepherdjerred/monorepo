@@ -7,7 +7,7 @@ import { recordEvents } from "./events.ts";
 import { THREAD_INCLUDE, presentThread } from "./thread-view.ts";
 import type { Audit, Caller, Deps } from "./types.ts";
 
-const ARTIFACT_ANCHORS = new Set(["frame", "doc", "page", "time"]);
+const ARTIFACT_ANCHORS = new Set(["frame", "doc", "page", "time", "cell"]);
 
 export async function addComment(
   tx: Tx,

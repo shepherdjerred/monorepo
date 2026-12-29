@@ -4,6 +4,7 @@ import {
   type CommitUploadResponse,
   type CreateUploadRequest,
 } from "#shared/contract.ts";
+import type { Workbook } from "#shared/workbook.ts";
 import { inferKind } from "#domain/artifact-kind.ts";
 import { mintContentToken } from "#domain/paths.ts";
 import type { PublishedArtifactEvent } from "#infrastructure/agents-registry.ts";
@@ -18,6 +19,11 @@ const DEFAULT_FRAME = { w: 1200, h: 800 };
 export type SessionRow = Prisma.UploadSessionGetPayload<{
   include: { files: true };
 }>;
+
+export type WorkbookCommit = {
+  readonly snapshot: Workbook;
+  readonly inputRequestId?: string | undefined;
+};
 
 export async function missingDigests(
   tx: Pick<Tx, "blob">,
@@ -59,6 +65,14 @@ async function resolveArtifact(
       throw new ArtifactsError("CONFLICT", "The artifact has a newer version", {
         currentVersionId: locked.currentVersionId,
       });
+    if (request.kind === "workbook" && locked.currentVersionId !== null) {
+      const version = await tx.version.findUniqueOrThrow({
+        where: { id: locked.currentVersionId },
+        select: { purgedAt: true },
+      });
+      if (version.purgedAt !== null)
+        throw new ArtifactsError("GONE", "Workbook revision was purged");
+    }
   }
   if (commit.missing.length > 0)
     throw new ArtifactsError("CONFLICT", "Some blobs have not been uploaded", {
@@ -80,11 +94,12 @@ export async function commitLocked(
   tx: Tx,
   deps: Deps,
   uploadId: string,
-  audit: Audit,
+  audit: Audit & { readonly workbook?: WorkbookCommit | undefined },
 ): Promise<{
   response: CommitUploadResponse;
   published?: PublishedArtifactEvent;
 }> {
+  const { workbook } = audit;
   await tx.$queryRaw`SELECT "id" FROM "UploadSession" WHERE "id" = ${uploadId} FOR UPDATE`;
   const session = await tx.uploadSession.findUnique({
     where: { id: uploadId },
@@ -92,6 +107,14 @@ export async function commitLocked(
   });
   if (session === null)
     throw new ArtifactsError("NOT_FOUND", "Upload not found");
+  if (
+    session.idempotencyKey.startsWith("workbook-") !==
+    (workbook !== undefined)
+  )
+    throw new ArtifactsError(
+      "FORBIDDEN",
+      "Use the workbook procedures to edit workbooks",
+    );
   if (session.committedVersionId !== null) {
     const version = await tx.version.findUniqueOrThrow({
       where: { id: session.committedVersionId },
@@ -142,11 +165,17 @@ export async function commitLocked(
           mediaType: file.mediaType,
         })),
       },
+      ...(workbook === undefined
+        ? {}
+        : { workbook: { create: { document: workbook.snapshot } } }),
     },
   });
   await tx.artifact.update({
     where: { id: artifactId },
-    data: { currentVersionId: version.id, title: request.title },
+    data: {
+      currentVersionId: version.id,
+      ...(workbook === undefined ? { title: request.title } : {}),
+    },
   });
   await tx.uploadSession.update({
     where: { id: session.id },
@@ -172,6 +201,23 @@ export async function commitLocked(
       payload: { artifactId, number: version.number },
     },
   ]);
+  if (workbook?.inputRequestId !== undefined) {
+    // A concurrent submit closes the grant before the new snapshot can commit.
+    const result = await tx.workbookInputRequest.updateMany({
+      where: {
+        id: workbook.inputRequestId,
+        artifactId,
+        submittedRevision: null,
+      },
+      data: { savedRevision: version.number },
+    });
+    if (result.count !== 1) {
+      throw new ArtifactsError(
+        "FORBIDDEN",
+        "This workbook input has already been submitted",
+      );
+    }
+  }
   const reviewUrl = `${deps.origins.app}/a/${artifactId}`;
   return {
     response: {

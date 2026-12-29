@@ -48,6 +48,15 @@ import {
   VersionSummarySchema,
   VersionViewSchema,
 } from "#shared/procedures.ts";
+import {
+  WorkbookApplyInputSchema,
+  WorkbookCreateInputSchema,
+  WorkbookInputRequestSchema,
+  WorkbookReadInputSchema,
+  WorkbookRequestInputSchema,
+  WorkbookSubmitInputSchema,
+  WorkbookViewSchema,
+} from "#shared/workbook-procedures.ts";
 import { TRPCError } from "@trpc/server";
 import { ArtifactsError } from "#application/errors.ts";
 import {
@@ -303,6 +312,49 @@ const maintenanceRouter = t.router({
     .mutation(({ ctx }) => ctx.services.maintenance.cleanup()),
 });
 
+const workbooksRouter = t.router({
+  create: mutation
+    .input(WorkbookCreateInputSchema)
+    .output(WorkbookViewSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.workbooks.create(input, {
+        actor: ctx.caller,
+        requestId: ctx.requestId,
+      }),
+    ),
+  read: procedure
+    .input(WorkbookReadInputSchema)
+    .output(WorkbookViewSchema)
+    .query(({ ctx, input }) => ctx.services.workbooks.read(input)),
+  applyOps: mutation
+    .input(WorkbookApplyInputSchema)
+    .output(WorkbookViewSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.workbooks.applyOps(input, {
+        actor: ctx.caller,
+        requestId: ctx.requestId,
+      }),
+    ),
+  requestInput: mutation
+    .input(WorkbookRequestInputSchema)
+    .output(WorkbookInputRequestSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.workbooks.requestInput(input, {
+        actor: ctx.caller,
+        requestId: ctx.requestId,
+      }),
+    ),
+  submit: mutation
+    .input(WorkbookSubmitInputSchema)
+    .output(WorkbookInputRequestSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.services.workbooks.submit(input, {
+        actor: ctx.caller,
+        requestId: ctx.requestId,
+      }),
+    ),
+});
+
 export const appRouter = t.router({
   boards: boardsRouter,
   artifacts: artifactsRouter,
@@ -313,5 +365,6 @@ export const appRouter = t.router({
   inbox: inboxRouter,
   events: eventsRouter,
   maintenance: maintenanceRouter,
+  workbooks: workbooksRouter,
 });
 export type AppRouter = typeof appRouter;

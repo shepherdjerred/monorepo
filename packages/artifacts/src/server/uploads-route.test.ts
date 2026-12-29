@@ -7,7 +7,7 @@ import {
 import { memoryObjectStore } from "#testing/memory-object-store.ts";
 import { sha256Hex } from "#testing/client.ts";
 import { watchStream } from "./stream-errors.ts";
-import { receiveBlob, type BlobSink } from "./uploads-route.ts";
+import { receiveBlob, type BlobSink } from "#application/upload-blob.ts";
 
 const text = (value: string) => new TextEncoder().encode(value);
 

@@ -110,6 +110,7 @@ export const ArtifactKindSchema = z.enum([
   "cast",
   "mermaid",
   "file",
+  "workbook",
 ]);
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>;
 
@@ -256,6 +257,16 @@ export type BoardOp = z.infer<typeof BoardOpSchema>;
 
 // ── Anchors ─────────────────────────────────────────────────────────────────
 
+const SheetCellAnchorSchema = z.strictObject({
+  type: z.literal("cell"),
+  path: ArtifactPathSchema,
+  sheet: z.string().min(1).max(31),
+  sheetId: z.uuid().optional(),
+  row: z.number().int().min(1).max(1_048_576),
+  column: z.number().int().min(1).max(16_384),
+});
+export type SheetCellAnchor = z.infer<typeof SheetCellAnchorSchema>;
+
 /**
  * Where a thread points. `x` and `y` are normalized to the viewer's box where
  * bounded to [0, 1]; a `doc` anchor stores the document-space `y` and the
@@ -263,6 +274,7 @@ export type BoardOp = z.infer<typeof BoardOpSchema>;
  */
 export const AnchorSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("general") }),
+  SheetCellAnchorSchema,
   z.strictObject({
     type: z.literal("board"),
     page: PageIndex,

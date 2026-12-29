@@ -170,6 +170,7 @@ function Viewer(
       return <MarkdownViewer {...props} />;
     case "cast":
       return <CastViewer {...props} />;
+    case "workbook":
     case "file":
       return <FileViewer {...props} />;
   }

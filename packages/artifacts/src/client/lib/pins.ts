@@ -1,4 +1,5 @@
 import type { Anchor } from "@shepherdjerred/artifacts/contract";
+import { spreadsheetAnchorLabel } from "@shepherdjerred/artifacts/workbook-anchors";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 
 /** One thread as the viewers and the pin overlay see it. */
@@ -73,6 +74,8 @@ export function anchorLabel(anchor: Anchor): string {
       return "On the page";
     case "text":
       return `“${truncateQuoteLabel(anchor.quote)}”`;
+    case "cell":
+      return spreadsheetAnchorLabel(anchor);
     case "page":
       return `Page ${String(anchor.page)}`;
     case "time": {
