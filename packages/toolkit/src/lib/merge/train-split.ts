@@ -95,6 +95,10 @@ export function frozenInstallSplit(
 const KNIP_PATHS = new Map([
   ["files", /^(\S+\.[cm]?[jt]sx?)$/u],
   [
+    "exports",
+    /^[$A-Z_a-z][$\w]*\s+(?:[$A-Z_a-z][$\w]*\s+)?(?:class|enum|function|variable)\s+(\S+\.[cm]?[jt]sx?):[1-9]\d*:[1-9]\d*$/u,
+  ],
+  [
     "exported types",
     /^\S+\s+(?:type|interface)\s+(\S+\.[cm]?[jt]sx?):\d+:\d+$/u,
   ],

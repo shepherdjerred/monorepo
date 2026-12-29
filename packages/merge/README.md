@@ -145,9 +145,10 @@ worker can suggest one batch to verify separately. All other batches stay
 together in their original order. Both groups run full CI. The hint comes
 from agreement across diagnostics, a root coverage failure when only one
 batch changed script sources, or a complete Knip report of unused files,
-exported types or package subpaths when one batch alone changed every named
-file. When the root scripts runner reports one complete Vitest exception,
-the worker can suggest the only batch that touched a file in its trace.
+value exports, exported types or package subpaths when one batch alone
+changed every named file. When the root scripts runner reports one complete
+Vitest exception, the worker can suggest the only batch that touched a file
+in its trace.
 To retry a failed test as transient, the worker needs a matching error after
 the last test name in each failure block. Earlier output and messages about retries in progress
 do not qualify.
