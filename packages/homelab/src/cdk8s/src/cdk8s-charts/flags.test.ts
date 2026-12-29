@@ -427,6 +427,7 @@ test("an activated service scopes network policy ingress and egress", () => {
               "orange",
               "browser",
               "charts",
+              "finance",
             ].map((namespace) => ({
               namespaceSelector: {
                 matchLabels: { "kubernetes.io/metadata.name": namespace },
