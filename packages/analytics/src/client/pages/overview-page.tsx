@@ -2,26 +2,26 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import {
-  Banner,
   Button,
   DataTable,
   FigureStrip,
   HeaderBar,
   RelativeTime,
   Section,
-  State,
   Tabs,
   type Figure,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useSearchUpdate } from "@shepherdjerred/console-client";
 import type { AnalyticsFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type { OverviewOutput, OverviewSiteRow } from "#shared/contract.ts";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import {
   UplotChart,
   type TrendChartSeries,
 } from "#client/components/uplot-chart.tsx";
 import { formatCompact, formatMs, rateLcp } from "#client/format.ts";
-import { errorMessage, useTRPC } from "#client/trpc.ts";
+import { useTRPC } from "#client/trpc.ts";
 import {
   ProductFunnelsSection,
   SITE_COLUMNS,
@@ -186,6 +186,7 @@ export function OverviewPage({
 
   return (
     <main id="main" className="an-main">
+      <title>Overview · Analytics</title>
       <HeaderBar
         title="Overview"
         titleId="main-heading"
@@ -214,62 +215,55 @@ export function OverviewPage({
         }
       />
 
-      {overview.isError && overview.data !== undefined ? (
-        <Banner
-          severity="warning"
-          role="status"
-          actions={<Button onClick={handleRefresh}>Retry</Button>}
-        >
-          Showing last loaded overview. Refresh failed:{" "}
-          {errorMessage(overview.error, "Unable to refresh analytics.")}
-        </Banner>
-      ) : null}
+      <LoadedRegion
+        state={Loaded.fromQuery(overview)}
+        loadingMessage="Loading analytics overview…"
+        errorFallback="Failed to load analytics overview."
+        stalePrefix="Showing last loaded overview. Refresh failed"
+        onRetry={handleRefresh}
+      >
+        {(data) => (
+          <>
+            <FigureStrip figures={figures} label="Overview summary" />
 
-      {overview.isPending ? (
-        <State kind="loading">Loading analytics overview…</State>
-      ) : overview.data === undefined ? (
-        <State
-          kind="error"
-          action={<Button onClick={handleRefresh}>Retry</Button>}
-        >
-          {errorMessage(overview.error, "Failed to load analytics overview.")}
-        </State>
-      ) : (
-        <>
-          <FigureStrip figures={figures} label="Overview summary" />
+            <Section
+              title="Daily Pageviews & Events"
+              count={`${String(days)}d`}
+            >
+              <UplotChart
+                buckets={chartBuckets}
+                series={chartSeries}
+                display="line"
+                label={`Daily pageviews and events over the last ${String(days)} days`}
+              />
+            </Section>
 
-          <Section title="Daily Pageviews & Events" count={`${String(days)}d`}>
-            <UplotChart
-              buckets={chartBuckets}
-              series={chartSeries}
-              display="line"
-              label={`Daily pageviews and events over the last ${String(days)} days`}
+            <Section title="Tracked Sites" count={siteRows.length}>
+              <DataTable
+                caption="Tracked sites"
+                hideCaption
+                rows={siteRows}
+                rowKey={(row) => row.siteKey}
+                columns={SITE_COLUMNS}
+                defaultSort={{ key: "pageviews24h", direction: "descending" }}
+                searchText={(row) => `${row.siteKey} ${row.hostname}`}
+                searchPlaceholder="Filter sites…"
+                stack
+                keyboardNavigation
+                exportFilename={`analytics-sites-${String(days)}d`}
+                emptyMessage="No sites configured."
+              />
+            </Section>
+
+            <TopPagesAndReferrers
+              topPages={data.topPages}
+              topReferrers={data.topReferrers}
             />
-          </Section>
 
-          <Section title="Tracked Sites" count={siteRows.length}>
-            <DataTable
-              caption="Tracked sites"
-              hideCaption
-              rows={siteRows}
-              rowKey={(row) => row.siteKey}
-              columns={SITE_COLUMNS}
-              defaultSort={{ key: "pageviews24h", direction: "descending" }}
-              searchText={(row) => `${row.siteKey} ${row.hostname}`}
-              searchPlaceholder="Filter sites…"
-              exportFilename={`analytics-sites-${String(days)}d`}
-              emptyMessage="No sites configured."
-            />
-          </Section>
-
-          <TopPagesAndReferrers
-            topPages={overview.data.topPages}
-            topReferrers={overview.data.topReferrers}
-          />
-
-          <ProductFunnelsSection funnels={facet.data?.funnels ?? []} />
-        </>
-      )}
+            <ProductFunnelsSection funnels={facet.data?.funnels ?? []} />
+          </>
+        )}
+      </LoadedRegion>
     </main>
   );
 }

@@ -8,16 +8,13 @@ import {
   IconButton,
   Section,
   Select,
-  State,
   type PickerOption,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { SiteFilterField } from "#client/components/filters.tsx";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { FunnelViz } from "#client/components/visuals.tsx";
-import {
-  ExploreQueryError,
-  ExploreStaleBanner,
-  type ExplorePanelProps,
-} from "#client/pages/explore-shared.tsx";
+import type { ExplorePanelProps } from "#client/pages/explore-shared.tsx";
 import { useTRPC } from "#client/trpc.ts";
 
 const WindowUnitSchema = z.enum(["minutes", "hours", "days"]);
@@ -187,34 +184,24 @@ export function ExploreFunnelPanel({
         </div>
       </div>
 
-      {query.isError && query.data !== undefined ? (
-        <ExploreStaleBanner
-          prefix="Showing previous funnel"
-          error={query.error}
-          onRetry={() => {
-            void query.refetch();
-          }}
-        />
-      ) : null}
-
-      <Section
-        title="Funnel Conversion"
-        count={`${String(steps.length)} steps`}
+      <LoadedRegion
+        state={Loaded.fromQuery(query)}
+        loadingMessage="Computing funnel conversion…"
+        errorFallback="Funnel query failed."
+        stalePrefix="Showing previous funnel"
+        onRetry={() => {
+          void query.refetch();
+        }}
       >
-        {query.isPending ? (
-          <State kind="loading">Computing funnel conversion…</State>
-        ) : query.data === undefined ? (
-          <ExploreQueryError
-            error={query.error}
-            fallback="Funnel query failed."
-            onRetry={() => {
-              void query.refetch();
-            }}
-          />
-        ) : (
-          <FunnelViz data={query.data} />
+        {(data) => (
+          <Section
+            title="Funnel Conversion"
+            count={`${String(steps.length)} steps`}
+          >
+            <FunnelViz data={data} />
+          </Section>
         )}
-      </Section>
+      </LoadedRegion>
     </>
   );
 }

@@ -81,6 +81,7 @@ export function ExplorePage({
 
   return (
     <main id="main" className="an-main">
+      <title>Explore · Analytics</title>
       <HeaderBar
         title="Explore"
         titleId="main-heading"

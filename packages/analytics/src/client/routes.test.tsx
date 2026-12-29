@@ -236,6 +236,7 @@ async function renderRoute(path: string): Promise<string> {
 describe("analytics console routes", () => {
   test("renders / Overview with KPI strip, sites table, vitals badges, and funnels", async () => {
     const html = await renderRoute("/?days=7");
+    expect(html).toContain("<title>Overview · Analytics</title>");
     expect(html).toContain("ui-shell");
     expect(html).toContain("Overview");
     expect(html).toContain("sjer-red");
@@ -250,6 +251,7 @@ describe("analytics console routes", () => {
 
   test("renders Pinterest traffic and rejects unknown dashboard IDs", async () => {
     const paidHtml = await renderRoute("/dashboards/paid-acquisition?days=30");
+    expect(paidHtml).toContain("<title>Pinterest Traffic · Analytics</title>");
     expect(paidHtml).toContain("Pinterest Traffic");
     expect(paidHtml).toContain("Pinterest-tagged Sessions (All Sites)");
     expect(paidHtml).toContain("420");
@@ -260,11 +262,15 @@ describe("analytics console routes", () => {
     expect(paidHtml).not.toContain("Guild Installed");
 
     const missingHtml = await renderRoute("/dashboards/does-not-exist");
+    expect(missingHtml).toContain(
+      "<title>Dashboard Not Found · Analytics</title>",
+    );
     expect(missingHtml).toContain("Dashboard Not Found");
   });
 
   test("renders /explore across trends, funnel, and retention tabs", async () => {
     const trendsHtml = await renderRoute("/explore?tab=trends&days=30");
+    expect(trendsHtml).toContain("<title>Explore · Analytics</title>");
     expect(trendsHtml).toContain("Explore");
     expect(trendsHtml).toContain("Trend Chart");
     expect(trendsHtml).toContain("Series Breakdown");
@@ -281,6 +287,7 @@ describe("analytics console routes", () => {
 
   test("renders /friction with hotspots, tag/role/track_id badges, and session link", async () => {
     const html = await renderRoute("/friction?days=7");
+    expect(html).toContain("<title>UX Friction · Analytics</title>");
     expect(html).toContain("UX Friction &amp; Slow Routes");
     expect(html).toContain("cta-pro");
     expect(html).toContain("/pricing");
@@ -303,6 +310,9 @@ describe("analytics console routes", () => {
 
   test("renders /sessions/$sessionId chronological timeline with offsets and friction target", async () => {
     const html = await renderRoute("/sessions/sess-friction-001");
+    expect(html).toContain(
+      "<title>Session sess-friction-00 · Analytics</title>",
+    );
     expect(html).toContain("Session sess-friction-00");
     expect(html).toContain("Seattle, US");
     expect(html).toContain("+0.0s");
@@ -313,6 +323,7 @@ describe("analytics console routes", () => {
 
   test("renders /events stream with filters and session links", async () => {
     const html = await renderRoute("/events");
+    expect(html).toContain("<title>Live Events · Analytics</title>");
     expect(html).toContain("Live Events");
     expect(html).toContain("guild_installed");
     expect(html).toContain("guild-998877");
@@ -321,6 +332,7 @@ describe("analytics console routes", () => {
 
   test("renders /sql read-only SQL explorer with starter presets", async () => {
     const html = await renderRoute("/sql?preset=pinterest-cpa");
+    expect(html).toContain("<title>SQL Explorer · Analytics</title>");
     expect(html).toContain("SQL Explorer");
     expect(html).toContain("Pinterest CPA");
     expect(html).toContain("AI Referrals");

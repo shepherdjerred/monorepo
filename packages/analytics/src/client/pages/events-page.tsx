@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import {
-  Banner,
   Button,
   Chip,
   CodeBlock,
@@ -12,12 +11,12 @@ import {
   HeaderBar,
   Section,
   Select,
-  State,
   StatusDot,
   Switch,
   type DataTableColumn,
   type PickerOption,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { RouterLink, useSearchUpdate } from "@shepherdjerred/console-client";
 import type { LiveEventItem, StageFilter } from "#shared/contract.ts";
 import {
@@ -25,8 +24,9 @@ import {
   STAGE_OPTIONS,
   useSiteOptions,
 } from "#client/components/filters.tsx";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { EventChip } from "#client/components/visuals.tsx";
-import { errorMessage, useTRPC } from "#client/trpc.ts";
+import { useTRPC } from "#client/trpc.ts";
 
 function extractStringProp(
   props: Readonly<Record<string, unknown>>,
@@ -209,16 +209,19 @@ export function EventsPage({
     });
   }, [guildId, live.data?.items]);
 
-  const dotState = live.isError
-    ? "offline"
-    : live.isFetching
-      ? "connecting"
-      : autoRefresh
-        ? "live"
-        : "offline";
+  const liveLoaded = Loaded.fromQuery(live);
+  const dotState =
+    liveLoaded.status === "error" || liveLoaded.status === "degraded"
+      ? "offline"
+      : liveLoaded.fetching
+        ? "connecting"
+        : autoRefresh
+          ? "live"
+          : "offline";
 
   return (
     <main id="main" className="an-main">
+      <title>Live Events · Analytics</title>
       <HeaderBar
         title="Live Events"
         titleId="main-heading"
@@ -317,57 +320,33 @@ export function EventsPage({
         </Field>
       </div>
 
-      {live.isError && live.data !== undefined ? (
-        <Banner
-          severity="warning"
-          role="status"
-          actions={
-            <Button
-              onClick={() => {
-                void live.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Showing last loaded events:{" "}
-          {errorMessage(live.error, "Unable to refresh stream.")}
-        </Banner>
-      ) : null}
-
-      <Section title="Event Stream" count={filteredItems.length}>
-        {live.isPending ? (
-          <State kind="loading">Loading live events…</State>
-        ) : live.isError && live.data === undefined ? (
-          <State
-            kind="error"
-            action={
-              <Button
-                onClick={() => {
-                  void live.refetch();
-                }}
-              >
-                Retry
-              </Button>
-            }
-          >
-            {errorMessage(live.error, "Failed to load live events.")}
-          </State>
-        ) : (
-          <DataTable
-            caption="Live events"
-            hideCaption
-            rows={filteredItems}
-            rowKey={(row) => row.id}
-            rowLabel={(row) => `${row.event} on ${row.siteKey}`}
-            columns={EVENT_COLUMNS}
-            exportFilename="analytics-live-events"
-            emptyMessage="No events match the active filters."
-            renderExpanded={(row) => <ExpandedEventRow row={row} />}
-          />
+      <LoadedRegion
+        state={liveLoaded}
+        loadingMessage="Loading live events…"
+        errorFallback="Failed to load live events."
+        stalePrefix="Showing last loaded events"
+        onRetry={() => {
+          void live.refetch();
+        }}
+      >
+        {() => (
+          <Section title="Event Stream" count={filteredItems.length}>
+            <DataTable
+              caption="Live events"
+              hideCaption
+              rows={filteredItems}
+              rowKey={(row) => row.id}
+              rowLabel={(row) => `${row.event} on ${row.siteKey}`}
+              columns={EVENT_COLUMNS}
+              stack
+              keyboardNavigation
+              exportFilename="analytics-live-events"
+              emptyMessage="No events match the active filters."
+              renderExpanded={(row) => <ExpandedEventRow row={row} />}
+            />
+          </Section>
         )}
-      </Section>
+      </LoadedRegion>
     </main>
   );
 }

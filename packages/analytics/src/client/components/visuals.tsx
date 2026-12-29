@@ -299,6 +299,8 @@ export function DynamicResultTable({
       rows={keyedRows}
       rowKey={(row) => row.__rowKey}
       columns={tableColumns}
+      stack
+      keyboardNavigation
       exportFilename={exportFilename}
       emptyMessage={emptyMessage}
       searchText={(row) =>

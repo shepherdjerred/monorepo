@@ -2,19 +2,19 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import {
-  Banner,
   Button,
   DataTable,
   FigureStrip,
   HeaderBar,
   Section,
   Select,
-  State,
   Tabs,
   type Figure,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useSearchUpdate } from "@shepherdjerred/console-client";
 import { STAGE_OPTIONS, useSiteOptions } from "#client/components/filters.tsx";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { formatInteger, rateInp, rateLcp } from "#client/format.ts";
 import {
   ENGAGEMENT_COLUMNS,
@@ -23,7 +23,7 @@ import {
   aggregateLowEngagement,
   type SlowSiteRow,
 } from "#client/pages/friction-tables.tsx";
-import { errorMessage, useTRPC } from "#client/trpc.ts";
+import { useTRPC } from "#client/trpc.ts";
 import type { FrictionOutput, StageFilter } from "#shared/contract.ts";
 
 const DAY_TABS = [
@@ -162,6 +162,7 @@ export function FrictionPage({
 
   return (
     <main id="main" className="an-main">
+      <title>UX Friction · Analytics</title>
       <HeaderBar
         title="UX Friction & Slow Routes"
         titleId="main-heading"
@@ -204,81 +205,77 @@ export function FrictionPage({
         }
       />
 
-      {friction.isError && friction.data !== undefined ? (
-        <Banner
-          severity="warning"
-          role="status"
-          actions={<Button onClick={handleRefresh}>Retry</Button>}
-        >
-          Showing cached friction report:{" "}
-          {errorMessage(friction.error, "Unable to refresh.")}
-        </Banner>
-      ) : null}
-
-      {friction.isPending ? (
-        <State kind="loading">Loading UX friction hotspots…</State>
-      ) : friction.data === undefined ? (
-        <State
-          kind="error"
-          action={<Button onClick={handleRefresh}>Retry</Button>}
-        >
-          {errorMessage(friction.error, "Failed to load UX friction data.")}
-        </State>
-      ) : (
-        <>
-          <FigureStrip figures={figures} label="UX friction summary" />
-
-          <Section
-            title="Rageclick & Dead-Click Hotspots"
-            count={friction.data.hotspots.length}
-          >
-            <DataTable
-              caption="UX friction hotspots"
-              hideCaption
-              rows={friction.data.hotspots}
-              rowKey={(row) =>
-                `${row.siteKey}:${row.host}:${row.pathname}:${row.selector}`
-              }
-              columns={HOTSPOT_COLUMNS}
-              defaultSort={{ key: "totalFriction", direction: "descending" }}
-              searchText={(row) =>
-                `${row.siteKey} ${row.host} ${row.pathname} ${row.selector}`
-              }
-              searchPlaceholder="Filter hotspots…"
-              exportFilename={`analytics-friction-${String(days)}d`}
-              emptyMessage={`No rageclicks or dead clicks recorded in ${stageName} in this window.`}
-            />
-          </Section>
-
-          <div className="ui-columns">
-            <Section title="Slow Web Vitals Routes" count={slowSites.length}>
-              <DataTable
-                caption="Slow Web Vitals"
-                hideCaption
-                rows={slowSites}
-                rowKey={(row) => row.siteKey}
-                columns={VITAL_COLUMNS}
-                emptyMessage={`No Web Vitals samples recorded in ${stageName} in this window.`}
-              />
-            </Section>
+      <LoadedRegion
+        state={Loaded.fromQuery(friction)}
+        loadingMessage="Loading UX friction hotspots…"
+        errorFallback="Failed to load UX friction data."
+        stalePrefix="Showing cached friction report"
+        onRetry={handleRefresh}
+      >
+        {(data) => (
+          <>
+            <FigureStrip figures={figures} label="UX friction summary" />
 
             <Section
-              title="Low Scroll-Depth & Quick-Bounce Pages"
-              count={lowEngagementRows.length}
+              title="Rageclick & Dead-Click Hotspots"
+              count={data.hotspots.length}
             >
               <DataTable
-                caption="Low scroll-depth and quick-bounce pages"
+                caption="UX friction hotspots"
                 hideCaption
-                rows={lowEngagementRows}
-                rowKey={(row) => row.key}
-                columns={ENGAGEMENT_COLUMNS}
-                initialCap={12}
-                emptyMessage={`No $pageleave engagement samples in ${stageName} in this window.`}
+                rows={data.hotspots}
+                rowKey={(row) =>
+                  `${row.siteKey}:${row.host}:${row.pathname}:${row.selector}`
+                }
+                columns={HOTSPOT_COLUMNS}
+                defaultSort={{ key: "totalFriction", direction: "descending" }}
+                searchText={(row) =>
+                  `${row.siteKey} ${row.host} ${row.pathname} ${row.selector}`
+                }
+                searchPlaceholder="Filter hotspots…"
+                stack
+                keyboardNavigation
+                exportFilename={`analytics-friction-${String(days)}d`}
+                emptyMessage={`No rageclicks or dead clicks recorded in ${stageName} in this window.`}
               />
             </Section>
-          </div>
-        </>
-      )}
+
+            <div className="ui-columns">
+              <Section title="Slow Web Vitals Routes" count={slowSites.length}>
+                <DataTable
+                  caption="Slow Web Vitals"
+                  hideCaption
+                  rows={slowSites}
+                  rowKey={(row) => row.siteKey}
+                  columns={VITAL_COLUMNS}
+                  stack
+                  keyboardNavigation
+                  exportFilename={`analytics-slow-vitals-${String(days)}d`}
+                  emptyMessage={`No Web Vitals samples recorded in ${stageName} in this window.`}
+                />
+              </Section>
+
+              <Section
+                title="Low Scroll-Depth & Quick-Bounce Pages"
+                count={lowEngagementRows.length}
+              >
+                <DataTable
+                  caption="Low scroll-depth and quick-bounce pages"
+                  hideCaption
+                  rows={lowEngagementRows}
+                  rowKey={(row) => row.key}
+                  columns={ENGAGEMENT_COLUMNS}
+                  initialCap={12}
+                  stack
+                  keyboardNavigation
+                  exportFilename={`analytics-low-engagement-${String(days)}d`}
+                  emptyMessage={`No $pageleave engagement samples in ${stageName} in this window.`}
+                />
+              </Section>
+            </div>
+          </>
+        )}
+      </LoadedRegion>
     </main>
   );
 }

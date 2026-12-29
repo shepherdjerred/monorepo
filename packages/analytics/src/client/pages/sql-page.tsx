@@ -179,6 +179,7 @@ export function SqlPage({
 
   return (
     <main id="main" className="an-main">
+      <title>SQL Explorer · Analytics</title>
       <HeaderBar
         title="SQL Explorer"
         titleId="main-heading"

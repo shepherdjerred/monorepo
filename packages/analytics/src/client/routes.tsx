@@ -115,6 +115,7 @@ function DashboardRouteComponent(): React.JSX.Element {
   if (!parsed.success) {
     return (
       <main id="main" className="an-main">
+        <title>Dashboard Not Found · Analytics</title>
         <HeaderBar title="Dashboard Not Found" titleId="main-heading" />
         <State
           kind="error"
@@ -193,6 +194,7 @@ function SqlRouteComponent(): React.JSX.Element {
 function NotFoundComponent(): React.JSX.Element {
   return (
     <main id="main" className="an-main">
+      <title>Page Not Found · Analytics</title>
       <HeaderBar title="Page Not Found" titleId="main-heading" />
       <State
         kind="empty"

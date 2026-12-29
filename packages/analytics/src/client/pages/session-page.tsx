@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import {
   BackLink,
-  Banner,
   Button,
   Chip,
   CodeBlock,
@@ -15,14 +14,16 @@ import {
   State,
   type DescriptionItem,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { routerHrefLink } from "@shepherdjerred/console-client";
 import type {
   SessionTimelineEvent,
   SessionTimelineOutput,
 } from "#shared/contract.ts";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { EventChip, VitalBadge } from "#client/components/visuals.tsx";
 import { formatMs, formatOffsetMs } from "#client/format.ts";
-import { errorMessage, useTRPC } from "#client/trpc.ts";
+import { useTRPC } from "#client/trpc.ts";
 
 function nonEmptyStrings(values: readonly (string | null)[]): string[] {
   return values.flatMap((v) => (v !== null && v.length > 0 ? [v] : []));
@@ -194,6 +195,7 @@ export function SessionPage({
 
   return (
     <main id="main" className="an-main">
+      <title>{`Session ${sessionId.slice(0, 16)} · Analytics`}</title>
       <HeaderBar
         title={`Session ${sessionId.slice(0, 16)}`}
         titleId="main-heading"
@@ -222,64 +224,55 @@ export function SessionPage({
         }
       />
 
-      {timeline.isError && timeline.data !== undefined ? (
-        <Banner severity="warning" role="status">
-          Showing cached session timeline:{" "}
-          {errorMessage(timeline.error, "Unable to refresh.")}
-        </Banner>
-      ) : null}
-
-      {timeline.isPending ? (
-        <State kind="loading">Loading session timeline…</State>
-      ) : timeline.data === undefined ? (
-        <State
-          kind="error"
-          action={
-            <Button
-              onClick={() => {
-                void timeline.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          {errorMessage(timeline.error, "Failed to load session timeline.")}
-        </State>
-      ) : timeline.data === null ? (
-        <State kind="empty">No events found for session {sessionId}.</State>
-      ) : (
-        <>
-          <Section title="Session Context">
-            <div className="ui-section-body">
-              <DescriptionList items={metadataItems} label="Session metadata" />
-            </div>
-          </Section>
-
-          <Section
-            title="Event Timeline"
-            count={`${String(timeline.data.events.length)} events`}
-          >
-            {timeline.data.events.length === 0 ? (
-              <State kind="empty">Session has no recorded events.</State>
-            ) : (
-              <ol className="an-timeline">
-                {timeline.data.events.map((ev) => (
-                  <TimelineRow
-                    key={ev.id}
-                    event={ev}
-                    startedEpochMs={startedEpochMs}
-                    isOpen={expandedAll || expandedIds.has(ev.id)}
-                    onToggle={() => {
-                      toggleEvent(ev.id);
-                    }}
+      <LoadedRegion
+        state={Loaded.fromQuery(timeline)}
+        loadingMessage="Loading session timeline…"
+        errorFallback="Failed to load session timeline."
+        stalePrefix="Showing cached session timeline"
+        onRetry={() => {
+          void timeline.refetch();
+        }}
+      >
+        {(data) =>
+          data === null ? (
+            <State kind="empty">No events found for session {sessionId}.</State>
+          ) : (
+            <>
+              <Section title="Session Context">
+                <div className="ui-section-body">
+                  <DescriptionList
+                    items={metadataItems}
+                    label="Session metadata"
                   />
-                ))}
-              </ol>
-            )}
-          </Section>
-        </>
-      )}
+                </div>
+              </Section>
+
+              <Section
+                title="Event Timeline"
+                count={`${String(data.events.length)} events`}
+              >
+                {data.events.length === 0 ? (
+                  <State kind="empty">Session has no recorded events.</State>
+                ) : (
+                  <ol className="an-timeline">
+                    {data.events.map((ev) => (
+                      <TimelineRow
+                        key={ev.id}
+                        event={ev}
+                        startedEpochMs={startedEpochMs}
+                        isOpen={expandedAll || expandedIds.has(ev.id)}
+                        onToggle={() => {
+                          toggleEvent(ev.id);
+                        }}
+                      />
+                    ))}
+                  </ol>
+                )}
+              </Section>
+            </>
+          )
+        }
+      </LoadedRegion>
     </main>
   );
 }
