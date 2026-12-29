@@ -1631,22 +1631,7 @@
       "ignore src/cdk8s/**": "nested workspace owns its own oxlint.config.ts and lints itself",
       "ignore src/helm-types/**": "nested workspace owns its own oxlint.config.ts and lints itself",
       "ignore src/talos/update-image-id.ts": "legacy: unreviewed",
-      "off complexity @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off custom-rules/no-parent-imports @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off custom-rules/no-relative-packages @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off custom-rules/no-type-guards @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off custom-rules/prefer-zod-validation @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off max-depth @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off max-lines @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off max-params @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off no-console @ *": "legacy: unreviewed",
-      "off no-shadow @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off sonarjs/cognitive-complexity @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off typescript/no-deprecated @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off typescript/no-unnecessary-condition @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off typescript/switch-exhaustiveness-check @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off unicorn-extra/prefer-simple-condition-first @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6",
-      "off unicorn/no-await-expression-member @ scripts/argocd/argocd.ts": "counted temporary override for monolith argocd.ts (80 diagnostics across 15 rules); removed when argocd.ts is split in AI-1712 / A6"
+      "off no-console @ *": "legacy: unreviewed"
     },
     "packages/homelab/package.json": {
       "flag lint oxlint-run --disable-nested-config": "required so parent homelab lints '.' without aborting on nested workspaces src/cdk8s and src/helm-types, which own their own oxlint.config.ts"

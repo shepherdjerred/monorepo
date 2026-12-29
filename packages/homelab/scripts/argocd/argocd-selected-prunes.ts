@@ -1,8 +1,15 @@
+import { DELIVERY_ENVIRONMENT_ANNOTATION } from "#delivery-ownership";
 import { z } from "zod";
 import { parseObject, type ManagedResource } from "./argocd-apply-safety.ts";
 import type { SyncOperationResource } from "./argocd-manifest-overrides.ts";
 import {
   MEDIA_INGRESS_PRUNE_FLAG,
+  mediaIngressPruneInfo,
+  mediaIngressPruningOption,
+  mediaIngressSourceHash,
+  MediaPruneOperationInfo,
+  parseMediaIngressPruning,
+  type MediaIngressPruning,
   type PruneFlagScope,
 } from "./argocd-media-ingress-prunes.ts";
 
@@ -130,3 +137,237 @@ export function assertSelectedPruneInventory(
       throw new Error(`Selected prune ${name} changed after its proof`);
   }
 }
+
+const MediaIngressPruneApplication = z.object({
+  metadata: z.object({
+    name: z.literal("media"),
+    uid: z.string().min(1),
+    annotations: z.object({
+      [DELIVERY_ENVIRONMENT_ANNOTATION]: z.literal("streambot/prod"),
+    }),
+  }),
+  spec: z.object({
+    source: z
+      .object({
+        repoURL: z.string(),
+        chart: z.string().optional(),
+        targetRevision: z.string().min(1),
+      })
+      .loose(),
+    destination: z.object({ namespace: z.literal("media") }),
+  }),
+});
+
+function completedMediaIngressPrune(options: {
+  readonly application: Record<string, unknown>;
+  readonly baseline: {
+    readonly hasLiveOperation: boolean;
+    readonly requestId: string | null;
+    readonly phase: string;
+    readonly operationId: string | null;
+    readonly state: Record<string, unknown>;
+  };
+  readonly revision: string;
+  readonly requestId: string;
+  readonly expected?: MediaIngressPruning | undefined;
+}): boolean {
+  const { application, baseline, revision, requestId, expected } = options;
+  if (baseline.hasLiveOperation || baseline.requestId !== requestId)
+    return false;
+  const { operation } = MediaPruneOperationInfo.parse(baseline.state);
+  const raw = mediaIngressPruneInfo(operation.info);
+  if (raw === undefined) return false;
+  const proof = parseMediaIngressPruning(raw);
+  const current = MediaIngressPruneApplication.parse(application);
+  const result = z
+    .object({ revision: z.string() })
+    .safeParse(baseline.state["syncResult"]);
+  if (
+    baseline.phase !== "Succeeded" ||
+    baseline.operationId === null ||
+    !result.success ||
+    result.data.revision !== revision ||
+    current.spec.source.targetRevision !== revision ||
+    current.metadata.uid !== proof.applicationUid ||
+    mediaIngressSourceHash(current.spec.source) !== proof.sourceHash ||
+    (expected !== undefined &&
+      JSON.stringify(expected) !== JSON.stringify(proof))
+  ) {
+    throw new Error(
+      "Owned Media ingress prune does not match its completed scope",
+    );
+  }
+  return true;
+}
+
+function selectedPruneIdentities(
+  selectedPrunes: readonly SelectedPrune[] | undefined,
+):
+  | {
+      readonly desired: ReadonlySet<string>;
+      readonly pruned: ReadonlySet<string>;
+      readonly selective: true;
+    }
+  | undefined {
+  if (selectedPrunes === undefined) return undefined;
+  const identities = selectedPruneResources(selectedPrunes).map(
+    ({ group, kind, name }) => JSON.stringify([group, kind, name]),
+  );
+  const unique = new Set(identities);
+  if (unique.size !== identities.length) {
+    throw new Error(
+      "Sync operation contains duplicate group/kind/name identities",
+    );
+  }
+  return { desired: new Set(), pruned: unique, selective: true };
+}
+
+function managedPruneOptions(
+  argv: string[],
+  readFlag: (argv: string[], name: string) => string | undefined,
+  scope: PruneFlagScope,
+): {
+  prune: boolean;
+  resources?: readonly SyncOperationResource[];
+  expectedMediaPrunes?: MediaIngressPruning;
+  selectedPrunes?: readonly SelectedPrune[];
+} {
+  const media = readFlag(argv, MEDIA_INGRESS_PRUNE_FLAG.slice(2));
+  const selected = readFlag(argv, SELECTED_PRUNE_FLAG.slice(2));
+  if (selected !== undefined) {
+    const selectedPrunes = selectedPrunesOption(selected, argv, scope);
+    return {
+      prune: true,
+      selectedPrunes,
+      resources: selectedPruneResources(selectedPrunes),
+    };
+  }
+  const prune = argv.includes("--prune");
+  return media === undefined
+    ? { prune }
+    : {
+        prune,
+        expectedMediaPrunes: mediaIngressPruningOption(media, argv, scope),
+      };
+}
+
+type CancelObs = {
+  readonly hasLiveOperation: boolean;
+  readonly liveOperationId: string | null;
+  readonly liveRequestId: string | null;
+  readonly liveRevision: string | undefined;
+  readonly liveReleasePhase: "stage" | "batch" | "prune" | "child" | undefined;
+  readonly operationId: string | null;
+  readonly phase: string;
+  readonly requestId: string | null;
+  readonly revision: string | undefined;
+  readonly releasePhase: "stage" | "batch" | "prune" | "child" | undefined;
+  readonly startedAt: string | undefined;
+  readonly state: Record<string, unknown>;
+};
+
+async function cancelOwnedRootPrune(options: {
+  authority: {
+    requestId: string;
+    revision: string;
+    authorize: () => Promise<unknown>;
+  };
+  timeoutSeconds: number;
+  token: string;
+  waitDeps: {
+    readonly getApplication: (
+      appName: string,
+      token: string,
+    ) => Promise<Record<string, unknown>>;
+    readonly requestOperationTermination: (
+      appName: string,
+      token: string,
+    ) => Promise<
+      { readonly ok: true } | { readonly detail: string; readonly ok: false }
+    >;
+    readonly waitForOperationToClear: (options: {
+      readonly appName: string;
+      readonly token: string;
+      readonly requestId: string;
+      readonly revision: string | undefined;
+      readonly operationId: string | null;
+      readonly startedAt: string | undefined;
+      readonly timeoutSeconds: number;
+    }) => Promise<void>;
+    readonly operationInspector: {
+      readonly observeOperation: (app: Record<string, unknown>) => CancelObs;
+      readonly liveOperationMatches: (
+        op: CancelObs,
+        filter: {
+          readonly requestId: string;
+          readonly revision: string | undefined;
+          readonly releasePhase?: "stage" | "batch" | "prune" | "child";
+        },
+      ) => boolean;
+      readonly assertActiveFinalRootPrune: (
+        app: Record<string, unknown>,
+        obs: CancelObs,
+      ) => void;
+      readonly activeOperationRequestMismatch: (
+        app: Record<string, unknown>,
+        options: { readonly prune: boolean },
+      ) => string | null;
+      readonly requireLiveOperationId: (
+        op: CancelObs,
+        appName: string,
+      ) => string;
+    };
+  };
+}): Promise<void> {
+  const { authority, timeoutSeconds, token, waitDeps } = options;
+  const { operationInspector } = waitDeps;
+  await authority.authorize();
+  const application = await waitDeps.getApplication("apps", token);
+  const current = operationInspector.observeOperation(application);
+  if (
+    !operationInspector.liveOperationMatches(current, {
+      requestId: authority.requestId,
+      revision: authority.revision,
+      releasePhase: "prune",
+    })
+  ) {
+    throw new Error(
+      "Root prune cancellation requires this authority's exact live request and revision",
+    );
+  }
+  operationInspector.assertActiveFinalRootPrune(application, current);
+  const mismatch = operationInspector.activeOperationRequestMismatch(
+    application,
+    { prune: true },
+  );
+  if (mismatch !== null)
+    throw new Error(`Root prune cancellation refuses ${mismatch}`);
+  const operationId = operationInspector.requireLiveOperationId(
+    current,
+    "apps",
+  );
+  await authority.authorize();
+  const response = await waitDeps.requestOperationTermination("apps", token);
+  if (!response.ok)
+    throw new Error(`Owned root prune cancellation failed: ${response.detail}`);
+  await waitDeps.waitForOperationToClear({
+    appName: "apps",
+    token,
+    requestId: authority.requestId,
+    revision: authority.revision,
+    operationId,
+    startedAt: current.startedAt,
+    timeoutSeconds,
+  });
+  console.log(
+    "Cancelled owned root prune; apply verification and fresh release completion remain required",
+  );
+}
+
+export const selectedPruneCli = {
+  MediaIngressPruneApplication,
+  completedMediaIngressPrune,
+  selectedPruneIdentities,
+  managedPruneOptions,
+  cancelOwnedRootPrune,
+} as const;

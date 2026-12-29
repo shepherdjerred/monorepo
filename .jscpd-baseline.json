@@ -352,10 +352,6 @@
       "clones": 1,
       "tokens": 67
     },
-    "packages/homelab/scripts/argocd/argocd.ts|packages/homelab/scripts/argocd/argocd.ts": {
-      "clones": 1,
-      "tokens": 68
-    },
     "packages/homelab/scripts/network-policy/command.ts|packages/toolkit/src/lib/spawn-capture.ts": {
       "clones": 1,
       "tokens": 70
