@@ -9,6 +9,10 @@ import {
 type HubRailStatusResponse = z.infer<typeof HubRailStatusResponseSchema>;
 import { tailnetReadOnlyCors } from "@shepherdjerred/console-server";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
+import type {
+  FlagsFacet,
+  GolinkFacet,
+} from "@shepherdjerred/ops-model/facets.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import type { Hono } from "hono";
 import { z } from "zod";
@@ -20,15 +24,24 @@ import {
   type RailStatusSnapshot,
 } from "./rail-status.ts";
 import {
-  PER_SOURCE_LIMIT,
-  absoluteHref,
-  searchAgentsSource,
+  formatLocalAlertItems,
+  rankSearchResults,
+  runSource,
   searchCatalogServices,
+  searchOpsFlags,
+  searchOpsGolinks,
+} from "./search/ranking.ts";
+import {
+  searchInternalMerge,
+  searchInternalSecurity,
+} from "./search/hub-sources.ts";
+import {
+  PER_SOURCE_LIMIT,
+  searchAgentsSource,
   searchDeliverySource,
   searchErrorsSource,
   searchExperimentsSource,
   searchInternalIncidents,
-  searchInternalSecurity,
   searchTrackerSource,
   type FetchLike,
   type InternalRequestFn,
@@ -39,6 +52,11 @@ export const SEARCH_SCOPES = [
   "services",
   "tracker",
   "incidents",
+  "security",
+  "experiments",
+  "merge",
+  "flags",
+  "golink",
   "errors",
   "deployments",
   "alerts",
@@ -65,15 +83,23 @@ export type FederatedSearchUpstreams = {
   readonly agentsHubToken?: string | undefined;
   readonly experimentsInternalUrl?: string | undefined;
   readonly experimentsHubToken?: string | undefined;
+  readonly mergeInternalToken?: string | undefined;
   readonly fetch?: FetchLike | undefined;
   readonly sourceTimeoutMs?: number | undefined;
 };
 
 export type SearchAlertPort = Pick<AlertService, "listAlerts" | "openCounts">;
+export type SearchOpsFacetsSnapshot = {
+  readonly facets: {
+    readonly flags?: FlagsFacet | undefined;
+    readonly golink?: GolinkFacet | undefined;
+  };
+};
 export type SearchOpsPort = {
   readonly freshSnapshot: (
     includeStale?: boolean,
   ) => Promise<RailStatusSnapshot>;
+  readonly facets?: (() => Promise<SearchOpsFacetsSnapshot>) | undefined;
 };
 
 export type SearchOperatorVerifier = (
@@ -103,56 +129,6 @@ export type SearchHandlers = {
   ) => Promise<HubFederatedSearchResponse>;
   readonly railStatus: () => Promise<HubRailStatusResponse>;
 };
-
-async function runSource(params: {
-  readonly name: string;
-  readonly parentSignal: AbortSignal;
-  readonly timeoutMs: number;
-  readonly degraded: string[];
-  readonly load: (
-    signal: AbortSignal,
-  ) => Promise<readonly HubFederatedSearchItem[]>;
-}): Promise<readonly HubFederatedSearchItem[]> {
-  const controller = new AbortController();
-  const abortFromParent = (): void => {
-    controller.abort(params.parentSignal.reason);
-  };
-  if (params.parentSignal.aborted) {
-    abortFromParent();
-  } else {
-    params.parentSignal.addEventListener("abort", abortFromParent, {
-      once: true,
-    });
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<{ readonly ok: false }>((resolve) => {
-    timer = setTimeout(() => {
-      controller.abort(
-        new DOMException("Source search timed out", "TimeoutError"),
-      );
-      resolve({ ok: false });
-    }, params.timeoutMs);
-  });
-  const runLoad = async (): Promise<
-    | { readonly ok: true; readonly items: readonly HubFederatedSearchItem[] }
-    | { readonly ok: false }
-  > => {
-    try {
-      return { ok: true, items: await params.load(controller.signal) };
-    } catch {
-      return { ok: false };
-    }
-  };
-  try {
-    const outcome = await Promise.race([runLoad(), deadline]);
-    if (outcome.ok) return outcome.items;
-    params.degraded.push(params.name);
-    return [];
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-    params.parentSignal.removeEventListener("abort", abortFromParent);
-  }
-}
 
 function enqueueUpstreamSearches(params: {
   readonly scope: SearchScope;
@@ -201,7 +177,7 @@ function enqueueUpstreamSearches(params: {
     );
   }
   if (
-    params.scope === "all" &&
+    include("experiments") &&
     upstreams.experimentsInternalUrl !== undefined &&
     params.verifyOperator !== undefined
   ) {
@@ -245,12 +221,16 @@ export function createSearchHandlers(
   const now = options.now ?? (() => Temporal.Now.instant().toString());
   const internalRequest: InternalRequestFn =
     options.internalRequest ??
-    ((path: string, signal: AbortSignal) =>
+    ((
+      path: string,
+      signal: AbortSignal,
+      headers?: Readonly<Record<string, string>>,
+    ) =>
       Promise.resolve(
         app.request(
           new Request(new URL(path, "http://hub.internal").toString(), {
             method: "GET",
-            headers: { accept: "application/json" },
+            headers: { accept: "application/json", ...headers },
             signal,
           }),
         ),
@@ -293,10 +273,41 @@ export function createSearchHandlers(
         );
       }
 
-      if (scope === "all") {
+      if (include("security")) {
         add("security", (signal) =>
           searchInternalSecurity(internalRequest, parsed.q, signal),
         );
+      }
+
+      if (include("merge") && upstreams.mergeInternalToken !== undefined) {
+        const token = upstreams.mergeInternalToken;
+        add("merge", (signal) =>
+          searchInternalMerge(internalRequest, parsed.q, signal, token),
+        );
+      }
+
+      const facetsReader = options.ops.facets;
+      if (
+        facetsReader !== undefined &&
+        (include("flags") || include("golink"))
+      ) {
+        const sharedFacets = facetsReader();
+        if (include("flags")) {
+          add("flags", async () => {
+            const { facets } = await sharedFacets;
+            return facets.flags
+              ? searchOpsFlags(facets.flags.flags, parsed.q)
+              : [];
+          });
+        }
+        if (include("golink")) {
+          add("golink", async () => {
+            const { facets } = await sharedFacets;
+            return facets.golink
+              ? searchOpsGolinks(facets.golink.links, parsed.q)
+              : [];
+          });
+        }
       }
 
       enqueueUpstreamSearches({
@@ -326,24 +337,13 @@ export function createSearchHandlers(
             scope: "all",
             limit: PER_SOURCE_LIMIT,
           });
-          return items.map((alert) => ({
-            id: `alert:${alert.id}`,
-            category:
-              alert.labels["category"] === "household" ? "House" : "Alerts",
-            label: alert.summary,
-            detail: `${alert.alertname} · ${alert.lifecycleState}`,
-            href: absoluteHref(
-              APP_HOSTS.hub,
-              `/alerts/${encodeURIComponent(alert.id)}`,
-            ),
-            icon: "bell-ring",
-          }));
+          return formatLocalAlertItems(items);
         });
       }
 
       const settled = await Promise.all(tasks);
       return HubFederatedSearchResponseSchema.parse({
-        results: settled.flat(),
+        results: rankSearchResults(settled.flat(), parsed.q),
         degradedSources: degraded,
       });
     },
