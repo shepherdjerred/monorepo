@@ -45,7 +45,7 @@ case $kind in
     sha=$(jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))' "$manifest")
     sha1=$(jq -er '.sha1 | select(test("^[a-f0-9]{40}$"))' "$manifest")
     url="https://public.sjer.red/the-storm/packs/sha256/$sha.zip"
-    jq -e --arg url "$url" '.url == $url' "$manifest" > /dev/null
+    jq -e --arg url "$url" '.url == $url' "$manifest" >/dev/null
     fetch "$url" "$sha" "$out/storm-menu.zip"
     echo "$sha1  $out/storm-menu.zip" | sha1sum --check --strict -
     ;;
