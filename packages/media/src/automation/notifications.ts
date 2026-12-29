@@ -119,16 +119,17 @@ export function createNotificationActivities(
             delivery,
           );
           if (message === null) {
+            const reason =
+              unavailable.reason ?? "recipient_or_event_unavailable";
             await tx.notificationDelivery.update({
               where: { id: delivery.id },
               data: {
                 state: "failed",
-                failureReason:
-                  unavailable.reason ?? "recipient_or_event_unavailable",
+                failureReason: reason,
                 version: { increment: 1 },
               },
             });
-            return null;
+            return { protectedReason: reason };
           }
           const recipientFingerprint = fingerprint(context, message);
           const attempt = await tx.notificationDeliveryAttempt.create({
@@ -232,60 +233,87 @@ export function createNotificationActivities(
   };
 }
 
+const MAX_RATE_LIMIT_ATTEMPTS = 5;
+
+function classifyDeliveryFailure(error: unknown) {
+  if (error instanceof PlexBindingProtection)
+    return {
+      kind: "rejected" as const,
+      stored: "authority_changed_before_send",
+      returned: "authority_changed_before_send",
+    };
+  if (error instanceof IntegrationError && error.kind === "rate-limited")
+    return {
+      kind: "rate_limited" as const,
+      stored: "provider_rate_limited",
+      returned: "delivery_rate_limited",
+    };
+  if (
+    error instanceof IntegrationError &&
+    ["authentication", "interaction-required"].includes(error.kind)
+  )
+    return {
+      kind: "rejected" as const,
+      stored: "provider_rejected",
+      returned: "delivery_rejected",
+    };
+  return {
+    kind: "unknown" as const,
+    stored: "provider_outcome_unknown",
+    returned: "delivery_outcome_unknown",
+  };
+}
+
 async function settleDeliveryFailure(
   context: NotificationContext,
   input: { deliveryId: string; attemptId: string },
   error: unknown,
 ) {
-  const authorityProtected = error instanceof PlexBindingProtection;
-  const rejected =
-    authorityProtected ||
-    (error instanceof IntegrationError &&
-      ["authentication", "rate-limited", "interaction-required"].includes(
-        error.kind,
-      ));
-  const preservedAcceptance = await context.db.$transaction(async (tx) => {
+  const failure = classifyDeliveryFailure(error);
+  const outcome = await context.db.$transaction(async (tx) => {
     const delivery = await lockDelivery(tx, input.deliveryId);
-    if (delivery.state === "accepted") return true;
+    if (delivery.state === "accepted") return "accepted" as const;
     const latest = await tx.notificationDeliveryAttempt.findFirst({
       where: { deliveryId: delivery.id },
       orderBy: { attemptNumber: "desc" },
     });
     if (latest?.id !== input.attemptId || latest.state !== "sending")
-      return false;
+      return "unchanged" as const;
+    const exhausted =
+      failure.kind === "rate_limited" &&
+      delivery.attempts >= MAX_RATE_LIMIT_ATTEMPTS;
+    const deliveryState =
+      failure.kind === "rate_limited"
+        ? exhausted
+          ? "failed"
+          : "pending"
+        : failure.kind === "rejected"
+          ? "failed"
+          : "unknown";
+    const attemptState = failure.kind === "unknown" ? "unknown" : "rejected";
     await tx.notificationDeliveryAttempt.updateMany({
       where: { id: input.attemptId, state: "sending" },
       data: {
-        state: rejected ? "rejected" : "unknown",
-        rejectionReason: authorityProtected
-          ? "authority_changed_before_send"
-          : rejected
-            ? "provider_rejected"
-            : "provider_outcome_unknown",
+        state: attemptState,
+        rejectionReason: failure.stored,
         finishedAt: new Date(),
       },
     });
     await tx.notificationDelivery.updateMany({
       where: { id: input.deliveryId, state: "sending" },
       data: {
-        state: rejected ? "failed" : "unknown",
-        failureReason: authorityProtected
-          ? "authority_changed_before_send"
-          : rejected
-            ? "provider_rejected"
-            : "provider_outcome_unknown",
+        state: deliveryState,
+        failureReason: failure.stored,
         version: { increment: 1 },
       },
     });
-    return false;
+    return exhausted ? ("rate_limit_exhausted" as const) : ("settled" as const);
   });
-  if (preservedAcceptance) return result("accepted");
+  if (outcome === "accepted") return result("accepted");
+  if (outcome === "rate_limit_exhausted")
+    return result("failed", "provider_rate_limited");
   return result(
-    rejected ? "failed" : "unknown",
-    authorityProtected
-      ? "authority_changed_before_send"
-      : rejected
-        ? "delivery_rejected"
-        : "delivery_outcome_unknown",
+    failure.kind === "unknown" ? "unknown" : "failed",
+    failure.returned,
   );
 }

@@ -63,10 +63,6 @@ export async function queueOperation(
 }
 
 const workflowTypes: Readonly<Record<string, string>> = {
-  retain_movie_edition_v4: "retainMovieEditionV4Workflow",
-  restore_movie_edition_v4: "restoreMovieEditionV4Workflow",
-  observe_movie_plex_hint_v4: "observeMoviePlexHintV4Workflow",
-  acquire_movie_subtitles_v4: "acquireMovieSubtitlesV4Workflow",
   match_provider_feed_source_v1: "matchProviderFeedSourceWorkflow",
   match_series_pack_feed_source_v1: "matchSeriesPackFeedSourceWorkflow",
   observe_plex_hint: "observePlexEventHintWorkflow",

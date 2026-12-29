@@ -88,7 +88,11 @@ export type MediaNetworkActivities = {
     sweepId: string;
     kind: "downloads" | "watch" | "feeds" | "due" | "inventory";
     cursor: string | null;
-  }) => Promise<{ processed: number; nextCursor: string | null }>;
+  }) => Promise<{
+    processed: number;
+    nextCursor: string | null;
+    retryAfterSeconds?: number;
+  }>;
   reconcileMediaIntent: (input: MediaReconcileOperation) => Promise<{
     status: "available" | "waiting" | "blocked" | "obsolete" | "acquire";
     attemptId: string | null;

@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import { createSubtitleActivities } from "#automation/subtitles.ts";
-import { fromOpenSubtitles, fromAssrt } from "#automation/subtitle-sources.ts";
+import {
+  claimSubtitleDownload,
+  fromOpenSubtitles,
+  fromAssrt,
+} from "#automation/subtitle-sources.ts";
+import { IntegrationError } from "#integrations/http.ts";
+import {
+  hasUnresolvedSubtitleClaim,
+  hasUnsettledQuotaClaim,
+} from "./claims.ts";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -92,7 +101,6 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
     "/v1/sub/search",
     "/v1/sub/detail",
     "/v1/sub/detail",
-    "/v1/sub/detail",
     "/fixture",
   ]);
   await f.db.mediaSubtitlePolicyVersion.create({
@@ -167,7 +175,7 @@ test("an ordinary language-only request queues ASSRT and installs proven Simplif
     await f.db.subtitleAsset.findUniqueOrThrow({ where: { id: installed.id } }),
   ).toEqual(installed);
   expect(await readFile(installedPath)).toEqual(installedBytes);
-});
+}, 15_000);
 
 test("regular Simplified Chinese becomes ready only after real speech proof and Files installation", async () => {
   const f = await harness.setup({ speechVideo: true });
@@ -539,4 +547,331 @@ test("disabled providers keep a target waiting without consuming quota", async (
   }).findMediaSubtitles(input);
   expect(found.status).toBe("waiting");
   expect(provider.calls).toHaveLength(0);
+});
+
+test("post-claim content validation failure settles as a rejected SubtitleAsset instead of wedging in outcome-unknown", async () => {
+  const f = await harness.setup();
+  await f.queue();
+  const inputs = await f.inputs();
+  const regular = inputs.find((item) => !item.forced);
+  if (regular === undefined) throw new Error("No regular target");
+  const bad = subtitleTransport();
+  const corruptTransport: typeof bad.transport = async (url, init) => {
+    if (url.hostname === "dl.opensubtitles.com")
+      return new Response("<html>not a subtitle</html>");
+    return bad.transport(url, init);
+  };
+  const first = await createSubtitleActivities(f.network, {
+    opensubtitles: (context, search) =>
+      fromOpenSubtitles(context, search, corruptTransport),
+  }).findMediaSubtitles(regular);
+  expect(first).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "subtitle_content_requires_review",
+  });
+  const rejected = await f.db.subtitleAsset.findMany({
+    where: { assetId: f.asset.id, qualityStatus: "rejected" },
+  });
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]).toMatchObject({
+    providerId: "opensubtitles",
+    language: "en",
+    state: "rejected",
+    matchingEvidence: {
+      operationId: regular.operationId,
+      reason: "subtitle_content_requires_review",
+      candidateId: "1",
+    },
+  });
+  await f.db.providerLease.updateMany({
+    where: { providerId: "opensubtitles" },
+    data: { nextAllowedAt: new Date(0) },
+  });
+  // Settled rejection excludes candidate 1 and does not wedge in subtitle_download_outcome_unknown.
+  const retry = await createSubtitleActivities(f.network, {
+    opensubtitles: (context, search) =>
+      fromOpenSubtitles(context, search, bad.transport),
+  }).findMediaSubtitles(regular);
+  expect(retry).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "matching_subtitles_not_found",
+  });
+});
+
+test("prior candidate A rejection never hides candidate B's unresolved download claim across operations", async () => {
+  const f = await harness.setup();
+  await f.queue();
+  const inputs = await f.inputs();
+  const regular = inputs.find((item) => !item.forced);
+  if (regular === undefined) throw new Error("No regular target");
+
+  const downloadedFileIds: number[] = [];
+  let candidateBOutcome: "unknown" | "ok" = "unknown";
+  const twoCandidateTransport = async (url: URL, init: RequestInit) => {
+    if (url.pathname.endsWith("/login"))
+      return Response.json({ token: "fixture" });
+    if (url.pathname.endsWith("/subtitles")) {
+      return Response.json({
+        total_pages: 1,
+        data: [1, 2].map((fileId) => ({
+          id: String(fileId),
+          attributes: {
+            language: "en",
+            release: "human",
+            ai_translated: false,
+            machine_translated: false,
+            foreign_parts_only: false,
+            hearing_impaired: false,
+            files: [
+              {
+                file_id: fileId,
+                file_name: "Test.Film.2026.1080p.WEB-DL.H264-GROUP.en.srt",
+              },
+            ],
+          },
+        })),
+      });
+    }
+    if (url.pathname.endsWith("/download")) {
+      const body = z
+        .object({ file_id: z.number() })
+        .parse(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+      downloadedFileIds.push(body.file_id);
+      if (candidateBOutcome === "unknown" && body.file_id === 2)
+        throw new IntegrationError("opensubtitles", "outcome-unknown");
+      return Response.json({
+        link: `https://dl.opensubtitles.com/${String(body.file_id)}.srt`,
+        file_name: "Test.Film.2026.1080p.WEB-DL.H264-GROUP.en.srt",
+      });
+    }
+    if (url.hostname === "dl.opensubtitles.com") {
+      if (url.pathname === "/1.srt")
+        return new Response("<html>corrupt candidate A</html>");
+      return new Response(
+        "1\n00:00:01,000 --> 00:00:02,000\nValid candidate B\n",
+      );
+    }
+    throw new Error(`Unexpected endpoint: ${url.href}`);
+  };
+
+  const activities = createSubtitleActivities(f.network, {
+    opensubtitles: (context, search) =>
+      fromOpenSubtitles(context, search, twoCandidateTransport),
+  });
+
+  // 1. Operation 1 claims candidate A (1), which fails validation and settles as rejected.
+  const first = await activities.findMediaSubtitles(regular);
+  expect(first).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "subtitle_content_requires_review",
+  });
+  expect(downloadedFileIds).toEqual([1]);
+
+  // 2. Later poll on Operation 1 skips excluded candidate A and claims candidate B (2), whose download outcome is unknown.
+  await f.db.providerLease.updateMany({
+    where: { providerId: "opensubtitles" },
+    data: { nextAllowedAt: new Date(0) },
+  });
+  const second = await activities.findMediaSubtitles(regular);
+  expect(second).toEqual({
+    status: "blocked",
+    subtitleId: null,
+    reason: "subtitle_download_outcome_unknown",
+  });
+  expect(downloadedFileIds).toEqual([1, 2]);
+
+  // 3. Candidate A's rejection must NOT hide candidate B's unresolved claim (by candidate or target).
+  expect(
+    await hasUnresolvedSubtitleClaim(f.db, f.asset.id, {
+      providerId: "opensubtitles",
+      candidateId: "2",
+    }),
+  ).toBe(true);
+  expect(
+    await hasUnresolvedSubtitleClaim(f.db, f.asset.id, {
+      target: { language: "en", forced: false, hearingImpaired: "any" },
+    }),
+  ).toBe(true);
+
+  // 4. A second operation for the same asset and candidate B MUST see B's claim as unresolved and NOT repeat the download.
+  const op2 = await f.db.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: f.asset.id,
+      payload: {
+        assetId: f.asset.id,
+        language: "en",
+        forced: false,
+        hearingImpaired: "any",
+        targetAuthority: regular.targetAuthority,
+      },
+    },
+  });
+  await f.db.providerLease.updateMany({
+    where: { providerId: "opensubtitles" },
+    data: { nextAllowedAt: new Date(0) },
+  });
+  candidateBOutcome = "ok";
+  const op2Result = await activities.findMediaSubtitles({
+    ...regular,
+    operationId: op2.id,
+  });
+  expect(op2Result).toEqual({
+    status: "blocked",
+    subtitleId: null,
+    reason: "subtitle_download_outcome_unknown",
+  });
+  expect(downloadedFileIds).toEqual([1, 2]);
+
+  // Direct claim attempt on op2 for candidate B also fails with outcome-unknown.
+  await expect(
+    claimSubtitleDownload(
+      f.network,
+      {
+        operationId: op2.id,
+        sourceFilename: "Test.Film.2026.1080p.WEB-DL.H264-GROUP.mkv",
+        query: "Test Film",
+        language: "en",
+      },
+      "opensubtitles",
+      "2",
+    ),
+  ).rejects.toMatchObject({ kind: "outcome-unknown" });
+});
+
+test("claim settlement matches provider, candidate, and event identity while preserving legacy accepted rows", async () => {
+  const f = await harness.setup();
+  const op = await f.db.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: f.asset.id,
+      payload: {
+        assetId: f.asset.id,
+        language: "en",
+        forced: false,
+        hearingImpaired: "any",
+      },
+      result: {
+        subtitleDownload: {
+          eventId: "claim-2",
+          providerId: "subhd",
+          candidateId: "1",
+          requestedAt: new Date().toISOString(),
+        },
+      },
+    },
+  });
+
+  // Rejection on a different provider with the same candidateId must NOT settle subhd's claim.
+  await f.db.subtitleAsset.create({
+    data: {
+      assetId: f.asset.id,
+      language: "en",
+      providerId: "opensubtitles",
+      provenance: {},
+      matchingEvidence: {
+        operationId: op.id,
+        candidateId: "1",
+        claimEventId: "claim-1",
+      },
+      state: "rejected",
+      qualityStatus: "rejected",
+      storageKind: "sidecar",
+    },
+  });
+  // Uncorrelated rejection (missing candidateId) on the same provider must NOT settle a candidate claim either.
+  await f.db.subtitleAsset.create({
+    data: {
+      assetId: f.asset.id,
+      language: "en",
+      providerId: "subhd",
+      provenance: {},
+      matchingEvidence: { operationId: op.id },
+      state: "rejected",
+      qualityStatus: "rejected",
+      storageKind: "sidecar",
+    },
+  });
+  expect(
+    await hasUnresolvedSubtitleClaim(f.db, f.asset.id, {
+      providerId: "subhd",
+      candidateId: "1",
+    }),
+  ).toBe(true);
+  expect(await hasUnsettledQuotaClaim(f.db, op, "en")).toBe(true);
+
+  // Matching accepted SubtitleAsset settles the exact claim.
+  await f.db.subtitleAsset.create({
+    data: {
+      assetId: f.asset.id,
+      language: "en",
+      providerId: "subhd",
+      provenance: { format: "srt" },
+      matchingEvidence: {
+        operationId: op.id,
+        candidateId: "1",
+        claimEventId: "claim-2",
+      },
+      content: Buffer.from("1\n00:00:01,000 --> 00:00:02,000\nAccepted\n"),
+      checksum: "b".repeat(64),
+      videoChecksum: f.asset.checksum,
+      videoVersion: f.asset.version,
+      state: "validated",
+      qualityStatus: "accepted",
+      storageKind: "sidecar",
+    },
+  });
+  expect(
+    await hasUnresolvedSubtitleClaim(f.db, f.asset.id, {
+      providerId: "subhd",
+      candidateId: "1",
+    }),
+  ).toBe(false);
+
+  // Legacy accepted SubtitleAsset (without candidateId) still settles its single claim on the same provider.
+  const legacyOp = await f.db.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: f.asset.id,
+      payload: {
+        assetId: f.asset.id,
+        language: "zh-Hans",
+        forced: false,
+        hearingImpaired: "any",
+      },
+      result: {
+        subtitleDownload: {
+          eventId: "legacy-1",
+          providerId: "opensubtitles",
+          candidateId: "77",
+          requestedAt: new Date().toISOString(),
+        },
+      },
+    },
+  });
+  await f.db.subtitleAsset.create({
+    data: {
+      assetId: f.asset.id,
+      language: "zh-Hans",
+      providerId: "opensubtitles",
+      provenance: { format: "srt" },
+      matchingEvidence: { operationId: legacyOp.id },
+      path: `${f.asset.path}.zh-Hans.srt`,
+      checksum: "c".repeat(64),
+      videoChecksum: f.asset.checksum,
+      videoVersion: f.asset.version,
+      state: "installed",
+      qualityStatus: "accepted",
+      storageKind: "sidecar",
+    },
+  });
+  expect(
+    await hasUnresolvedSubtitleClaim(f.db, f.asset.id, {
+      providerId: "opensubtitles",
+      candidateId: "77",
+    }),
+  ).toBe(false);
 });

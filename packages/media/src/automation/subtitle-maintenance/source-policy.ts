@@ -15,6 +15,7 @@ import {
   SubtitleMatchScoreV1Schema,
   type SubtitleMatchScoreV1,
 } from "#shared/subtitle-maintenance/score.ts";
+import { claimedSubtitleDownload } from "#automation/subtitles/claims.ts";
 
 /** Keep optional historical source contracts usable; every new reference-bound
  * search carries verifiable numerical matching evidence. */
@@ -100,7 +101,7 @@ export function subtitleSourceDecisionV1(
 
 /** A definitive rejected result is history, not permission to replay a download.
  * The next operation uses a new durable key and excludes this exact digest. */
-export function recordSubtitleSourceRejectionV1(
+export async function recordSubtitleSourceRejectionV1(
   tx: Prisma.TransactionClient,
   input: {
     asset: { id: string; version: number; checksum: string | null };
@@ -113,6 +114,11 @@ export function recordSubtitleSourceRejectionV1(
 ) {
   if (input.decision.accepted || input.decision.reason === null)
     throw new Error("Only a definitive rejected candidate can be recorded");
+  const claim = await claimedSubtitleDownload(
+    tx,
+    input.operationId,
+    input.providerId,
+  );
   return tx.subtitleAsset.create({
     data: {
       assetId: input.asset.id,
@@ -133,7 +139,64 @@ export function recordSubtitleSourceRejectionV1(
       matchingEvidence: z.record(z.string(), z.json()).parse({
         operationId: input.operationId,
         reason: input.decision.reason,
+        ...claim,
         matchScoreV1: input.decision.score,
+      }),
+    },
+  });
+}
+
+/** Settle a post-claim archive, filename, metadata, or content failure as a
+ * rejected SubtitleAsset so the operation does not wedge in reconciling. */
+export async function recordPostClaimSubtitleRejection(
+  tx: Prisma.TransactionClient,
+  input: {
+    asset: { id: string; version: number; checksum: string | null };
+    providerId: string;
+    language: string;
+    operationId: string;
+    reason: string;
+    scoreReferenceV1?: SubtitleSearch["scoreReferenceV1"];
+    filename?: string;
+    description?: string;
+    forced?: boolean | null;
+    hearingImpaired?: boolean | null;
+  },
+) {
+  const claim = await claimedSubtitleDownload(
+    tx,
+    input.operationId,
+    input.providerId,
+  );
+  const referenceHash =
+    input.scoreReferenceV1 === undefined
+      ? null
+      : subtitleScoreReferenceHashV1(input.scoreReferenceV1);
+  return tx.subtitleAsset.create({
+    data: {
+      assetId: input.asset.id,
+      providerId: input.providerId,
+      language: input.language,
+      state: "rejected",
+      qualityStatus: "rejected",
+      storageKind: "sidecar",
+      checksum: null,
+      videoChecksum: input.asset.checksum,
+      videoVersion: input.asset.version,
+      forced: input.forced ?? null,
+      hearingImpaired: input.hearingImpaired ?? null,
+      provenance: {
+        ...(input.filename === undefined ? {} : { filename: input.filename }),
+        ...(input.description === undefined
+          ? {}
+          : { description: input.description }),
+        source: "subtitle-post-claim-rejection",
+      },
+      matchingEvidence: z.record(z.string(), z.json()).parse({
+        operationId: input.operationId,
+        reason: input.reason,
+        ...claim,
+        ...(referenceHash === null ? {} : { referenceHash }),
       }),
     },
   });

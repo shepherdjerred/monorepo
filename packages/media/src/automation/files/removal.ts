@@ -9,6 +9,7 @@ import { mirrorDefaultAvailability } from "#infrastructure/editions/availability
 import { assertRetention, lockMedia } from "./guards.ts";
 import { removalPlan, assertOwnedAsset } from "./removal-plan.ts";
 import { advanceSubtitleBindings } from "./subtitle-lifecycle/ownership.ts";
+import { closeAssetSubtitleOperations } from "#automation/subtitles/claims.ts";
 import { fileOperations } from "./file-operations.ts";
 import { z } from "zod";
 import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
@@ -212,6 +213,11 @@ export async function commitRemovalEntries(
       sidecarIds: entry.sidecars.map((item) => item.subtitleId),
       state: input.completeState,
     });
+    await closeAssetSubtitleOperations(
+      tx,
+      entry.assetId,
+      input.purge ? "asset_purged" : "asset_quarantined",
+    );
     if (input.purge)
       await tx.assetCoverage.updateMany({
         where: { assetId: entry.assetId },

@@ -4,6 +4,7 @@ import { createAcquisitionActivities } from "#automation/acquisition.ts";
 import { sweepDownloads } from "./downloads.ts";
 import { sweepInventory } from "./inventory.ts";
 import { sweepFeeds } from "./feeds.ts";
+import { ProviderAdmissionDeferred } from "#automation/providers.ts";
 
 const { database, context, fixture } = automationTestHarness();
 
@@ -256,4 +257,36 @@ test("feed sweep records unsupported capability and never disguises title search
     feedState: "unsupported_recent_feed",
     lastFeedAt: expect.any(Date),
   });
+});
+
+test("feed sweep returns deferral metadata on ProviderAdmissionDeferred without setting feedState error", async () => {
+  await fixture();
+  const db = database();
+  await db.mediaProvider.updateMany({ data: { enabled: false } });
+  await db.mediaProvider.upsert({
+    where: { id: "knaben" },
+    create: {
+      id: "knaben",
+      enabled: true,
+      feedState: "current",
+      lastError: null,
+    },
+    update: { enabled: true, feedState: "current", lastError: null },
+  });
+  const ctx = context();
+  const retryAt = new Date(Date.now() + 25_000);
+  ctx.providers = {
+    withProvider: () =>
+      Promise.reject(
+        new ProviderAdmissionDeferred("knaben", retryAt, "cooldown"),
+      ),
+  };
+  const deferred = await sweepFeeds(ctx, null, crypto.randomUUID());
+  expect(deferred.processed).toBe(0);
+  expect(deferred.nextCursor).toBeNull();
+  expect(deferred.retryAfterSeconds).toBeGreaterThanOrEqual(20);
+  expect(deferred.retryAfterSeconds).toBeLessThanOrEqual(30);
+  expect(
+    await db.mediaProvider.findUniqueOrThrow({ where: { id: "knaben" } }),
+  ).toMatchObject({ feedState: "current", lastError: null });
 });

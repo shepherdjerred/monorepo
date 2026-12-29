@@ -106,8 +106,37 @@ const LIFECYCLE_TITLES: Record<string, (subject: string) => string> = {
 const OWNER_PROBLEMS = ["system_intervention", "request_stalled"];
 const WINDOW_MS = 60 * 60_000;
 
+/** Minimum interval between external owner alerts for the same reason. */
+export const INTERVENTION_COOLDOWN_MS = 6 * 60 * 60_000;
+
 /** How many problem messages one person gets by email or Discord in an hour. */
 export const OWNER_PROBLEMS_PER_HOUR = 5;
+
+type ExternalRecipient = {
+  restricted: boolean;
+  email: string | null;
+  emailVerifiedAt: Date | null;
+  discordId: string | null;
+};
+
+/** Gate external channels on account standing and verified destination identity. */
+export function externalChannelPreference(
+  preference: EffectiveNotificationPreference,
+  recipient: ExternalRecipient,
+): EffectiveNotificationPreference {
+  return {
+    ...preference,
+    emailEnabled:
+      !recipient.restricted &&
+      preference.emailEnabled &&
+      recipient.email !== null &&
+      recipient.emailVerifiedAt !== null,
+    discordEnabled:
+      !recipient.restricted &&
+      preference.discordEnabled &&
+      recipient.discordId !== null,
+  };
+}
 
 /**
  * Whether a message may also go out by email or Discord. One cause can affect
@@ -116,13 +145,41 @@ export const OWNER_PROBLEMS_PER_HOUR = 5;
  */
 async function mayLeaveMedia(
   tx: Prisma.TransactionClient,
-  input: { kind: string; userId: string; channel: string; now: Date },
+  input: {
+    eventId: string;
+    kind: string;
+    userId: string;
+    channel: string;
+    now: Date;
+    cooldownReason?: string | undefined;
+  },
 ): Promise<boolean> {
   if (!OWNER_PROBLEMS.includes(input.kind)) return true;
+  if (input.cooldownReason !== undefined) {
+    const cooled = await tx.notificationDelivery.count({
+      where: {
+        userId: input.userId,
+        channel: input.channel,
+        eventId: { not: input.eventId },
+        createdAt: {
+          gt: new Date(input.now.getTime() - INTERVENTION_COOLDOWN_MS),
+        },
+        event: {
+          kind: input.kind,
+          payload: {
+            path: ["interventionReason"],
+            equals: input.cooldownReason,
+          },
+        },
+      },
+    });
+    if (cooled > 0) return false;
+  }
   const recent = await tx.notificationDelivery.count({
     where: {
       userId: input.userId,
       channel: input.channel,
+      eventId: { not: input.eventId },
       createdAt: { gt: new Date(input.now.getTime() - WINDOW_MS) },
       event: { kind: { in: OWNER_PROBLEMS } },
     },
@@ -137,17 +194,33 @@ export async function enqueueExternalChannelDeliveries(
     kind: string;
     userId: string;
     preference: EffectiveNotificationPreference;
+    recipient?: ExternalRecipient;
     availableAt?: Date;
     now?: Date;
+    cooldownReason?: string;
   },
 ): Promise<void> {
+  const effective =
+    input.recipient === undefined
+      ? input.preference
+      : externalChannelPreference(input.preference, input.recipient);
   const externalChannels = [
-    input.preference.emailEnabled ? "email" : null,
-    input.preference.discordEnabled ? "discord" : null,
+    effective.emailEnabled ? "email" : null,
+    effective.discordEnabled ? "discord" : null,
   ].filter((value) => value !== null);
-  const { kind, userId, now = new Date() } = input;
+  const { eventId, kind, userId, cooldownReason, now = new Date() } = input;
   for (const channel of externalChannels) {
-    if (!(await mayLeaveMedia(tx, { kind, userId, channel, now }))) continue;
+    if (
+      !(await mayLeaveMedia(tx, {
+        eventId,
+        kind,
+        userId,
+        channel,
+        now,
+        cooldownReason,
+      }))
+    )
+      continue;
     const delivery = await tx.notificationDelivery.upsert({
       where: {
         eventId_userId_channel: {
@@ -161,6 +234,7 @@ export async function enqueueExternalChannelDeliveries(
         userId: input.userId,
         channel,
         state: "pending",
+        ...(input.now === undefined ? {} : { createdAt: input.now }),
       },
       update: {},
     });
@@ -208,7 +282,9 @@ export async function enqueueChunkDeliveries(
     mediaIds: readonly string[];
     userId: string;
     preference: EffectiveNotificationPreference;
+    recipient?: ExternalRecipient;
     now?: Date;
+    cooldownReason?: string;
   },
 ): Promise<void> {
   if (input.preference.inAppEnabled) {
@@ -227,7 +303,11 @@ export async function enqueueChunkDeliveries(
     kind: input.kind,
     userId: input.userId,
     preference: input.preference,
+    ...(input.recipient === undefined ? {} : { recipient: input.recipient }),
     ...(input.now === undefined ? {} : { now: input.now }),
+    ...(input.cooldownReason === undefined
+      ? {}
+      : { cooldownReason: input.cooldownReason }),
   });
 }
 

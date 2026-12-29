@@ -3,13 +3,21 @@ import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { hasUnresolvedSubtitleClaim } from "./subtitles/claims.ts";
+import {
+  hasUnresolvedSubtitleClaim,
+  hasUnsettledQuotaClaim,
+} from "./subtitles/claims.ts";
+import { consumesAccountQuota } from "./subtitles/provider-admission.ts";
 import {
   AssrtProvider,
   OpenSubtitlesProvider,
 } from "#integrations/subtitle-providers.ts";
 import { IntegrationError } from "#integrations/http.ts";
-import { extractSubtitleArchive } from "#filesystem/subtitle-archive.ts";
+import { MediaToolError } from "#filesystem/media-tools.ts";
+import {
+  extractSubtitleArchive,
+  SubtitleArchiveDefectError,
+} from "#filesystem/subtitle-archive.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import type { SubtitleTarget } from "#domain/subtitle-quality.ts";
@@ -42,28 +50,71 @@ export function subtitleVersionMatches(
   return normalize(filename) === normalize(sourceFilename);
 }
 
+/** A post-claim candidate defect (bad archive, mismatched file) that settles as rejected without faulting the provider. */
+export class SubtitleCandidateRejectedError extends Error {
+  constructor(
+    readonly reason: string,
+    readonly details: { filename?: string; description?: string } = {},
+  ) {
+    super(reason);
+    this.name = "SubtitleCandidateRejectedError";
+  }
+}
+
+function isSubtitleArchiveDefect(error: unknown): boolean {
+  return (
+    error instanceof SubtitleArchiveDefectError ||
+    (error instanceof MediaToolError &&
+      error.tool === "7zz" &&
+      (error.reason === "failed" || error.reason === "limit"))
+  );
+}
+
 export async function subtitleArchive(
   bytes: Uint8Array<ArrayBuffer>,
   input: SubtitleSearch,
   description: string,
+  options?: {
+    extract?: typeof extractSubtitleArchive;
+    temporaryRoot?: string;
+  },
 ): Promise<SubtitleSource> {
   let filename = "";
-  const content = await extractSubtitleArchive({
-    bytes,
-    temporaryRoot: await realpath(tmpdir()),
-    member: (members) => {
-      const matches = members.filter(
-        (member) =>
-          !member.directory &&
-          /\.(?:srt|ass|ssa|vtt)$/iu.test(member.name) &&
-          subtitleVersionMatches(member.name, input.sourceFilename),
-      );
-      if (matches.length !== 1 || matches[0] === undefined)
-        throw new IntegrationError("subtitles", "interaction-required");
-      filename = matches[0].name;
-      return filename;
-    },
-  });
+  let content: Uint8Array<ArrayBuffer>;
+  const extract = options?.extract ?? extractSubtitleArchive;
+  const temporaryRoot = options?.temporaryRoot ?? (await realpath(tmpdir()));
+  const signal = input.assrtLookupInvocation?.signal;
+  try {
+    content = await extract(
+      {
+        bytes,
+        temporaryRoot,
+        member: (members) => {
+          const matches = members.filter(
+            (member) =>
+              !member.directory &&
+              /\.(?:srt|ass|ssa|vtt)$/iu.test(member.name) &&
+              subtitleVersionMatches(member.name, input.sourceFilename),
+          );
+          if (matches.length !== 1 || matches[0] === undefined)
+            throw new SubtitleCandidateRejectedError(
+              "subtitle_archive_member_unmatched",
+              { description },
+            );
+          filename = matches[0].name;
+          return filename;
+        },
+      },
+      signal === undefined ? {} : { signal },
+    );
+  } catch (error) {
+    if (error instanceof SubtitleCandidateRejectedError) throw error;
+    if (isSubtitleArchiveDefect(error))
+      throw new SubtitleCandidateRejectedError("subtitle_archive_invalid", {
+        description,
+      });
+    throw error;
+  }
   return {
     filename,
     description,
@@ -127,12 +178,13 @@ export async function claimSubtitleDownload(
     const operation = await tx.operation.findUniqueOrThrow({
       where: { id: input.operationId },
     });
-    const existing = z
-      .object({ subtitleDownload: z.unknown().optional() })
-      .parse(operation.result ?? {});
-    if (existing.subtitleDownload !== undefined)
+    if (await hasUnsettledQuotaClaim(tx, operation, input.language))
       throw new IntegrationError(providerId, "outcome-unknown");
-    if (operation.targetId !== null && operation.kind === "acquire_subtitles")
+    if (
+      consumesAccountQuota(providerId) &&
+      operation.targetId !== null &&
+      operation.kind === "acquire_subtitles"
+    )
       await assertCandidateUnclaimed(
         tx,
         operation.targetId,
@@ -163,13 +215,7 @@ export async function claimSubtitleDownload(
       },
     });
   });
-  try {
-    input.downloadAuthority?.assertActive();
-  } catch (error) {
-    if (providerId === "assrt")
-      throw new IntegrationError(providerId, "outcome-unknown");
-    throw error;
-  }
+  input.downloadAuthority?.assertActive();
 }
 
 export async function fromOpenSubtitles(
@@ -219,7 +265,10 @@ export async function fromOpenSubtitles(
     );
     const downloaded = await provider.download(files[0].file_id);
     if (!subtitleVersionMatches(downloaded.filename, input.sourceFilename))
-      throw new IntegrationError("opensubtitles", "conflict");
+      throw new SubtitleCandidateRejectedError("subtitle_filename_mismatch", {
+        filename: downloaded.filename,
+        description: candidate.attributes.release,
+      });
     return {
       ...downloaded,
       description: candidate.attributes.release,
@@ -264,14 +313,14 @@ export async function fromAssrt(
         subtitleVersionMatches(file.f, input.sourceFilename),
       ) ?? [];
     if (members.length !== 1 || members[0] === undefined) continue;
-    const candidateId = `${String(id)}:${members[0].f}`;
+    const member = members[0];
+    const candidateId = `${String(id)}:${member.f}`;
     if (!subtitleProviderCandidateAllowedV1(input, "assrt", candidateId))
       continue;
-    await provider.waitForMetadataSlot();
     await claimSubtitleDownload(context, input, "assrt", candidateId);
-    const bytes = await provider.downloadMember(id, members[0].f);
+    const bytes = await provider.downloadUrl(member.url);
     return {
-      filename: members[0].f,
+      filename: member.f,
       description: `${detail.videoname ?? ""} ${detail.producer?.source ?? ""}`,
       bytes,
       actualLanguage: input.language,

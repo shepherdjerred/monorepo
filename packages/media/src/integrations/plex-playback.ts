@@ -45,7 +45,7 @@ const SessionSchema = z.object({
 const ContainerSchema = z.object({
   MediaContainer: z.object({
     size: z.number().int().nonnegative(),
-    Metadata: z.array(SessionSchema).default([]),
+    Metadata: z.array(z.unknown()).default([]),
   }),
 });
 export type PlexPlaybackSession = {
@@ -62,6 +62,45 @@ export type PlexPlaybackSession = {
   progressMs: number;
   decision: "direct_play" | "direct_stream" | "transcode" | "unknown";
 };
+export type PlexPlaybackPoll = {
+  sessions: PlexPlaybackSession[];
+  rejectedSessions: number;
+};
+
+function toPlaybackSession(
+  item: z.infer<typeof SessionSchema>,
+): PlexPlaybackSession {
+  const decisions = new Set([
+    item.TranscodeSession?.videoDecision,
+    item.TranscodeSession?.audioDecision,
+    ...(item.Media ?? []).flatMap((media) => [
+      media.videoDecision,
+      media.audioDecision,
+      ...(media.Part ?? []).map((part) => part.decision),
+    ]),
+  ]);
+  const decision = decisions.has("transcode")
+    ? "transcode"
+    : decisions.has("copy")
+      ? "direct_stream"
+      : decisions.has("directplay") || decisions.has("direct_play")
+        ? "direct_play"
+        : "unknown";
+  return {
+    sessionId: item.Session.id,
+    serverAccountId: item.User.id,
+    ratingKey: item.ratingKey,
+    title: item.title,
+    seriesTitle: item.grandparentTitle ?? null,
+    mediaType: item.type,
+    platform: item.Player.platform,
+    playerId: item.Player.machineIdentifier,
+    state: item.Player.state,
+    durationMs: item.duration ?? 0,
+    progressMs: item.viewOffset ?? 0,
+    decision,
+  };
+}
 
 /** Dedicated schema: playback metadata must never enter immutable file-serving evidence. */
 export class PlexPlaybackClient {
@@ -73,7 +112,7 @@ export class PlexPlaybackClient {
     },
     private readonly transport: FetchTransport = fetch,
   ) {}
-  async sessions(signal?: AbortSignal): Promise<PlexPlaybackSession[]> {
+  async sessions(signal?: AbortSignal): Promise<PlexPlaybackPoll> {
     const response = await request(
       this.transport,
       "plex-playback",
@@ -97,37 +136,13 @@ export class PlexPlaybackClient {
         parsed.data.MediaContainer.Metadata.length
     )
       throw new IntegrationError("plex-playback", "invalid-response");
-    return parsed.data.MediaContainer.Metadata.map((item) => {
-      const decisions = new Set([
-        item.TranscodeSession?.videoDecision,
-        item.TranscodeSession?.audioDecision,
-        ...(item.Media ?? []).flatMap((media) => [
-          media.videoDecision,
-          media.audioDecision,
-          ...(media.Part ?? []).map((part) => part.decision),
-        ]),
-      ]);
-      const decision = decisions.has("transcode")
-        ? "transcode"
-        : decisions.has("copy")
-          ? "direct_stream"
-          : decisions.has("directplay") || decisions.has("direct_play")
-            ? "direct_play"
-            : "unknown";
-      return {
-        sessionId: item.Session.id,
-        serverAccountId: item.User.id,
-        ratingKey: item.ratingKey,
-        title: item.title,
-        seriesTitle: item.grandparentTitle ?? null,
-        mediaType: item.type,
-        platform: item.Player.platform,
-        playerId: item.Player.machineIdentifier,
-        state: item.Player.state,
-        durationMs: item.duration ?? 0,
-        progressMs: item.viewOffset ?? 0,
-        decision,
-      };
-    });
+    const sessions: PlexPlaybackSession[] = [];
+    let rejectedSessions = 0;
+    for (const raw of parsed.data.MediaContainer.Metadata) {
+      const item = SessionSchema.safeParse(raw);
+      if (item.success) sessions.push(toPlaybackSession(item.data));
+      else rejectedSessions++;
+    }
+    return { sessions, rejectedSessions };
   }
 }

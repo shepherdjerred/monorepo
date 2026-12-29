@@ -570,13 +570,34 @@ describe("subtitle provider boundaries", () => {
     expect(calls).toBe(1);
   });
 
-  it("Zimuku stops at a browser challenge without solving it", async () => {
+  it("Zimuku stops at a browser challenge without solving it and paces consecutive requests", async () => {
     const provider = new ZimukuProvider(
       async () => new Response("<html>yunsuo verification</html>"),
     );
     await expect(provider.search("Fixture")).rejects.toThrow(
       "interaction-required",
     );
+
+    const times: number[] = [];
+    const paced = new ZimukuProvider(
+      async (url) => {
+        times.push(performance.now());
+        if (url.pathname === "/search")
+          return new Response(
+            '<div class="item"><p class="tt clearfix"><a href="/subs/1.html">Fixture</a></p></div>',
+          );
+        return new Response(
+          '<table><tbody><tr><td class="tac lang"><img src="china.png"/></td><td><a href="/detail/1.html">Fixture.srt</a></td></tr></tbody></table>',
+        );
+      },
+      () => 30,
+    );
+    const pages = await paced.search("Fixture");
+    expect(pages).toHaveLength(1);
+    const candidates = await paced.candidates(pages[0]?.pageUrl ?? "");
+    expect(candidates).toHaveLength(1);
+    expect(times).toHaveLength(2);
+    expect((times[1] ?? 0) - (times[0] ?? 0)).toBeGreaterThanOrEqual(20);
   });
 });
 
@@ -697,7 +718,7 @@ describe("ASSRT request pacing", () => {
     }
   });
 
-  it("leaves the download outcome unknown if authority aborts the second detail call", async () => {
+  it("treats authority cancellation during download as retryable unavailable", async () => {
     const calls: string[] = [];
     const controller = new AbortController();
     const provider = new AssrtProvider("fixture-token", async (url) => {
@@ -718,7 +739,7 @@ describe("ASSRT request pacing", () => {
     await expect(provider.detail(42)).resolves.toMatchObject({ id: 42 });
     await expect(
       provider.downloadMember(42, "Fixture.srt"),
-    ).rejects.toMatchObject({ kind: "outcome-unknown" });
+    ).rejects.toMatchObject({ kind: "unavailable" });
     expect(calls).toEqual([
       "/v1/user/quota",
       "/v1/sub/detail",
@@ -726,7 +747,7 @@ describe("ASSRT request pacing", () => {
     ]);
   });
 
-  it("only treats a status-less HTTP transport timeout as unknown after the download claim", async () => {
+  it("treats transient ASSRT download errors as retryable unavailable and supports direct filelist URL download", async () => {
     const provider = new AssrtProvider("fixture-token", async () => {
       throw new DOMException("Fixture HTTP deadline", "TimeoutError");
     });
@@ -735,7 +756,10 @@ describe("ASSRT request pacing", () => {
     });
     await expect(
       provider.downloadMember(42, "Fixture.srt"),
-    ).rejects.toMatchObject({ kind: "outcome-unknown" });
+    ).rejects.toMatchObject({ kind: "unavailable" });
+    await expect(
+      provider.downloadUrl("https://file0.assrt.net/fixture"),
+    ).rejects.toMatchObject({ kind: "unavailable" });
 
     const rejected = new AssrtProvider("fixture-token", async () =>
       Response.json({}, { status: 503 }),
@@ -743,6 +767,18 @@ describe("ASSRT request pacing", () => {
     await expect(
       rejected.downloadMember(42, "Fixture.srt"),
     ).rejects.toMatchObject({ kind: "unavailable", status: 503 });
+
+    const directCalls: string[] = [];
+    const direct = new AssrtProvider("fixture-token", async (url) => {
+      directCalls.push(url.href);
+      return new Response("direct-bytes");
+    });
+    expect(
+      new TextDecoder().decode(
+        await direct.downloadUrl("https://file0.assrt.net/direct"),
+      ),
+    ).toBe("direct-bytes");
+    expect(directCalls).toEqual(["https://file0.assrt.net/direct"]);
   });
 
   it.each([

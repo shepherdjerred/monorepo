@@ -1,6 +1,18 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { SubtitleSearch } from "#domain/subtitle-maintenance/provider.ts";
 
+const NON_QUOTA_SUBTITLE_PROVIDERS = new Set(["subf2m", "zimuku", "assrt"]);
+
+/** Whether resolving a download consumes scarce account quota and cannot be replayed blindly. */
+export function consumesAccountQuota(id: string): boolean {
+  return !NON_QUOTA_SUBTITLE_PROVIDERS.has(id);
+}
+
+/** Whether downloads count toward the provider's configured daily download cap. */
+export function tracksDailyDownloadLimit(id: string): boolean {
+  return id === "opensubtitles";
+}
+
 /** Mirror the real adapters' early exits before touching their shared leases. */
 export function subtitleTargetSupport(id: string, input: SubtitleSearch) {
   if (id === "opensubtitles") return "supported";
@@ -52,7 +64,8 @@ export async function subtitleDeferral(
   const now = new Date();
   if (
     (provider.lastError === "rate-limited" && lease.nextAllowedAt > now) ||
-    (await subtitleDownloadCount(context, id, now)) >= dailyDownloadLimit
+    (tracksDailyDownloadLimit(id) &&
+      (await subtitleDownloadCount(context, id, now)) >= dailyDownloadLimit)
   )
     return { admission: "rate-limited" };
   const retryAt = Math.max(

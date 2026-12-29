@@ -317,7 +317,6 @@ async function acquireSubtitles(
 }
 
 export const cleanupMediaUpgradeWorkflow = cleanup.cleanupMediaUpgradeWorkflow;
-
 function subtitleInstallResult(result: {
   status: "installed" | "obsolete" | "blocked";
   reason?: string;
@@ -327,7 +326,6 @@ function subtitleInstallResult(result: {
     ...(result.reason === undefined ? {} : { reason: result.reason }),
   };
 }
-
 export async function installMediaSubtitleWorkflow(input: {
   operationId: string;
   subtitleId: string;
@@ -335,12 +333,9 @@ export async function installMediaSubtitleWorkflow(input: {
   const result = await files.installMediaSubtitles(input);
   return finish(input.operationId, subtitleInstallResult(result));
 }
-
 export const maintainMediaTorrentWorkflow =
   torrentCleanup.maintainMediaTorrentWorkflow;
-
 export const retainMediaWorkflow = retention.retainMediaWorkflow;
-
 export async function restoreMediaWorkflow(
   input: MediaOperation,
 ): Promise<MediaWorkflowResult> {
@@ -369,14 +364,12 @@ export async function restoreMediaWorkflow(
 
 export const deliverMediaNotificationWorkflow =
   notifications.deliverMediaNotificationWorkflow;
-
 export async function dispatchMediaOutboxWorkflow(): Promise<{
   dispatched: number;
   deferred: number;
 }> {
   return network.dispatchMediaOutbox();
 }
-
 export async function sweepMediaWorkflow(input: {
   kind: "downloads" | "watch" | "feeds" | "due" | "inventory";
   cursor?: string | null;
@@ -393,6 +386,13 @@ export async function sweepMediaWorkflow(input: {
     });
     processed += result.processed;
     cursor = result.nextCursor;
+    if (
+      result.retryAfterSeconds !== undefined &&
+      patched("media-feed-sweep-deferral-v1")
+    ) {
+      await sleep(Math.min(300, Math.max(1, result.retryAfterSeconds)) * 1000);
+      continue;
+    }
     if (cursor === null) {
       if (input.kind === "due" && patched("media-measure-legacy-playback-v1"))
         await measureLegacyPlayback();

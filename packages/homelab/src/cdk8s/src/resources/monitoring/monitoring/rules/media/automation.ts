@@ -47,6 +47,20 @@ export function getMediaRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
+          alert: "MediaPlaybackLostInterestHoldStuck",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            "max by (namespace) (media_playback_lost_interest_hold_seconds) > 14 * 86400",
+          ),
+          for: "15m",
+          labels: { severity: "warning", category: "media" },
+          annotations: {
+            summary:
+              "Media playback lost-interest hold has been active for over 14 days",
+            description:
+              "Repeated playback collection interruptions or rejected Plex sessions have kept lost-interest expiry and library removals on hold for more than 14 days. Inspect media_playback_hold_resets_total by reason and Manage > System to identify recurring Plex outages, malformed sessions, or player switches.",
+          },
+        },
+        {
           alert: "MediaPageRequestsFailing",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             'sum by (namespace, method, route) (increase(media_http_requests_total{outcome="failed"}[30m])) > 1.5',

@@ -4,6 +4,7 @@ import {
   ownedSubtitleSidecars,
   advanceSubtitleBindings,
 } from "./subtitle-lifecycle/ownership.ts";
+import { closeAssetSubtitleOperations } from "#automation/subtitles/claims.ts";
 import { z } from "zod";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import {
@@ -298,6 +299,11 @@ export async function commitPublication(input: {
       sidecarIds: entry.previousSidecars.map((item) => item.subtitleId),
       state: "superseded",
     });
+    await closeAssetSubtitleOperations(
+      tx,
+      entry.previousAssetId,
+      "asset_superseded",
+    );
   }
   const variantMetadata = await readAssetVariantMetadata(tx, entry.mediaIds);
   await tx.libraryAsset.create({

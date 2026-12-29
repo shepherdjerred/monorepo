@@ -215,11 +215,28 @@ test("failed Plex upgrade verification restores the previous file and coverage",
   const installed = await cluster.database.subtitleAsset.findUniqueOrThrow({
     where: { id: subtitle.id },
   });
+  const supersededSubtitleOp = await cluster.database.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: original.entry.assetId,
+      status: "reconciling",
+      payload: { assetId: original.entry.assetId, language: "zh-Hans" },
+      result: { reason: "subtitle_download_outcome_unknown" },
+    },
+  });
   expect(await activities.inspectAndStageMedia(upgraded.input)).toEqual({
     status: "staged",
   });
   expect(await activities.promoteMediaFiles(upgraded.input)).toEqual({
     status: "published",
+  });
+  expect(
+    await cluster.database.operation.findUniqueOrThrow({
+      where: { id: supersededSubtitleOp.id },
+    }),
+  ).toMatchObject({
+    status: "completed",
+    result: { reason: "asset_superseded" },
   });
   expect(
     await readFile(
@@ -316,12 +333,29 @@ test("only an authenticated owner confirmation bypasses watch and notification g
     status: "protected",
     reason: "owner_override_invalid",
   });
+  const quarantinedSubOp = await db.operation.create({
+    data: {
+      kind: "acquire_subtitles",
+      targetId: published.entry.assetId,
+      status: "reconciling",
+      payload: { assetId: published.entry.assetId, language: "en" },
+      result: { reason: "subtitle_download_outcome_unknown" },
+    },
+  });
   await db.operation.update({
     where: { id: operation.id },
     data: { userId: f.user.id },
   });
   expect(await activities.quarantineMediaFiles(input)).toEqual({
     status: "quarantined",
+  });
+  expect(
+    await db.operation.findUniqueOrThrow({
+      where: { id: quarantinedSubOp.id },
+    }),
+  ).toMatchObject({
+    status: "completed",
+    result: { reason: "asset_quarantined" },
   });
   expect(servingAccessReads).toBe(0);
   const retainedOperation = await db.operation.findUniqueOrThrow({

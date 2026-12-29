@@ -67,17 +67,36 @@ export function acquisitionCommand(operation: Operation) {
 
 const ownerReconciliation = "owner-reconciliation:";
 
+/** Window within which owner interventions sharing `(kind, reason)` coalesce. */
+export const INTERVENTION_BATCH_WINDOW_MS = 5 * 60_000;
+
+export const InterventionBatchSchema = z.object({
+  operationKind: z.string(),
+  reason: z.string().nullable(),
+  keys: z.array(z.string()),
+  operationIds: z.array(z.string()),
+});
+
+export function interventionBatchPrefix(
+  operationKind: string,
+  reason: string | null,
+  userId: string,
+): string {
+  const scopeHash = identityHash({ operationKind, reason });
+  return `${ownerReconciliation}batch:${scopeHash}:recipient:${userId}:epoch:0:`;
+}
+
 export function ownerInterventionKey(
-  operation: Operation,
+  operation: Pick<Operation, "kind" | "targetId" | "status" | "result">,
   scope: {
-    attemptId: string | null;
-    items: { mediaId: string; generation: number }[];
+    items: readonly { mediaId: string }[];
   },
 ) {
+  const mediaIds = [...new Set(scope.items.map((item) => item.mediaId))].sort();
   return (
     ownerReconciliation +
     identityHash({
-      ...scope,
+      mediaIds,
       // Part of every stored key, so an open problem is not announced twice.
       epoch: 0,
       kind: operation.kind,
@@ -85,6 +104,26 @@ export function ownerInterventionKey(
       status: operation.status,
       reason: interventionReason(operation),
     })
+  );
+}
+
+function sourceInterventionCurrent(
+  source: Operation,
+  delivery: Delivery,
+  batch: { ownerOnly: boolean; items: unknown[] },
+  titleCount: number,
+): boolean {
+  if (!automaticCommand(source)) return true;
+  // Per-operation acquisition events queued before coalescing must never send
+  // as a backlog. Receipt observation bypasses message composition.
+  const validKey =
+    !acquisitionCommand(source) ||
+    delivery.event.dedupeKey?.startsWith(ownerReconciliation) === true;
+  return (
+    batch.ownerOnly &&
+    validKey &&
+    (titleCount > 0 || batch.items.length === 0) &&
+    needsOwnerReview(source.status, interventionReason(source))
   );
 }
 
@@ -102,17 +141,19 @@ export async function interventionCurrent(
     !["acquisition_failed", "system_intervention"].includes(delivery.event.kind)
   )
     return true;
-  if (batch.operationId === undefined) return false;
-  const source = await tx.operation.findUniqueOrThrow({
-    where: { id: batch.operationId },
+  const grouped = z
+    .object({ interventionBatch: InterventionBatchSchema })
+    .safeParse(delivery.event.payload);
+  const operationIds = grouped.success
+    ? grouped.data.interventionBatch.operationIds
+    : batch.operationId === undefined
+      ? []
+      : [batch.operationId];
+  if (operationIds.length === 0) return false;
+  const sources = await tx.operation.findMany({
+    where: { id: { in: operationIds } },
   });
-  if (!acquisitionCommand(source) || !automaticCommand(source)) return true;
-  // Per-operation owner and requester events queued before coalescing must
-  // never send as a backlog. Receipt observation bypasses message composition.
-  return (
-    batch.ownerOnly &&
-    delivery.event.dedupeKey?.startsWith(ownerReconciliation) === true &&
-    (titleCount > 0 || batch.items.length === 0) &&
-    needsOwnerReview(source.status, interventionReason(source))
+  return sources.some((source) =>
+    sourceInterventionCurrent(source, delivery, batch, titleCount),
   );
 }

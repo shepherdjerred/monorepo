@@ -30,15 +30,16 @@ describe("separate Plex playback reader", () => {
         MediaContainer: { size: 1, Metadata: [session] },
       });
     });
-    const sessions = await client.sessions();
-    expect(sessions[0]).toMatchObject({
+    const poll = await client.sessions();
+    expect(poll.rejectedSessions).toBe(0);
+    expect(poll.sessions[0]).toMatchObject({
       sessionId: "actual-session-uuid",
       serverAccountId: "123",
       decision: "direct_play",
       seriesTitle: "Series",
     });
   });
-  it("distinguishes copy/transcode and rejects incomplete or unattributed observations", async () => {
+  it("distinguishes copy/transcode, rejects bad container sizes, and isolates malformed sessions", async () => {
     const copy = new PlexPlaybackClient(config, async () =>
       Response.json({
         MediaContainer: {
@@ -49,17 +50,45 @@ describe("separate Plex playback reader", () => {
         },
       }),
     );
-    const sessions = await copy.sessions();
-    expect(sessions[0]?.decision).toBe("direct_stream");
-    for (const container of [
-      { size: 2, Metadata: [session] },
-      { size: 1, Metadata: [{ ...session, User: undefined }] },
-    ]) {
+    const poll = await copy.sessions();
+    expect(poll.rejectedSessions).toBe(0);
+    expect(poll.sessions[0]?.decision).toBe("direct_stream");
+
+    for (const container of [{ size: 2, Metadata: [session] }, { size: 1 }]) {
       await expect(
         new PlexPlaybackClient(config, async () =>
           Response.json({ MediaContainer: container }),
         ).sessions(),
       ).rejects.toBeInstanceOf(IntegrationError);
     }
+
+    const mixed = await new PlexPlaybackClient(config, async () =>
+      Response.json({
+        MediaContainer: {
+          size: 3,
+          Metadata: [
+            session,
+            { ...session, User: undefined },
+            {
+              ...session,
+              Player: { ...session.Player, state: "unknown-plex-state" },
+            },
+          ],
+        },
+      }),
+    ).sessions();
+    expect(mixed.rejectedSessions).toBe(2);
+    expect(mixed.sessions).toHaveLength(1);
+    expect(mixed.sessions[0]?.sessionId).toBe("actual-session-uuid");
+
+    const allBad = await new PlexPlaybackClient(config, async () =>
+      Response.json({
+        MediaContainer: {
+          size: 1,
+          Metadata: [{ ...session, User: undefined }],
+        },
+      }),
+    ).sessions();
+    expect(allBad).toEqual({ sessions: [], rejectedSessions: 1 });
   });
 });

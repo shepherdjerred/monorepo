@@ -398,6 +398,36 @@ export class AssrtProvider {
     return parsed;
   }
 
+  /** Download a verified ASSRT CDN file URL directly (read-only GET; transient errors are retryable). */
+  async downloadUrl(
+    link: string,
+    signal?: AbortSignal,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const lookupSignal = this.lookupSignal(signal);
+    if (this.lookupExpired(lookupSignal))
+      throw new IntegrationError("assrt", "unavailable");
+    const url = allowedSubtitleUrl(link, [
+      "file0.assrt.net",
+      "file1.assrt.net",
+      "file.assrt.net",
+    ]);
+    try {
+      const response = await request(
+        this.transport,
+        "assrt",
+        url,
+        signalInit(lookupSignal),
+      );
+      const bytes = await boundedBytes(response, 8 * 1024 * 1024, "assrt");
+      if (this.lookupExpired(lookupSignal))
+        throw new IntegrationError("assrt", "unavailable");
+      return bytes;
+    } catch (error) {
+      if (error instanceof IntegrationError) throw error;
+      throw new IntegrationError("assrt", "unavailable");
+    }
+  }
+
   /** Download only the explicitly selected member; do not silently pick the first file in a pack. */
   async downloadMember(
     id: number,
@@ -405,51 +435,20 @@ export class AssrtProvider {
     signal?: AbortSignal,
   ): Promise<Uint8Array<ArrayBuffer>> {
     const lookupSignal = this.lookupSignal(signal);
-    try {
-      if (this.lookupExpired(lookupSignal))
-        throw new IntegrationError("assrt", "outcome-unknown");
-      const detail = await this.detail(id, signal);
-      const members =
-        detail.filelist?.filter((file) => file.f === filename) ?? [];
-      const member = members[0];
-      const link =
-        member !== undefined && members.length === 1
-          ? member.url
-          : detail.filename === filename && detail.filelist?.length === 0
-            ? detail.url
-            : undefined;
-      if (link === undefined) throw new IntegrationError("assrt", "conflict");
-      const url = allowedSubtitleUrl(link, [
-        "file0.assrt.net",
-        "file1.assrt.net",
-        "file.assrt.net",
-      ]);
-      if (this.lookupExpired(lookupSignal))
-        throw new IntegrationError("assrt", "outcome-unknown");
-      const init = signalInit(lookupSignal);
-      const response = await request(this.transport, "assrt", url, init);
-      const bytes = await boundedBytes(response, 8 * 1024 * 1024, "assrt");
-      if (this.lookupExpired(lookupSignal))
-        throw new IntegrationError("assrt", "outcome-unknown");
-      return bytes;
-    } catch (error) {
-      return this.throwDownloadFailure(error, lookupSignal);
-    }
-  }
-
-  private throwDownloadFailure(error: unknown, signal?: AbortSignal): never {
-    const failure = error instanceof IntegrationError ? error : undefined;
-    // A known HTTP or matching failure remains definitive even if cancellation arrives.
-    const definitive =
-      failure?.status !== undefined ||
-      failure?.kind === "conflict" ||
-      failure?.kind === "invalid-response";
-    if (
-      !definitive &&
-      (failure?.kind === "unavailable" || this.lookupExpired(signal))
-    )
-      throw new IntegrationError("assrt", "outcome-unknown");
-    throw error;
+    if (this.lookupExpired(lookupSignal))
+      throw new IntegrationError("assrt", "unavailable");
+    const detail = await this.detail(id, signal);
+    const members =
+      detail.filelist?.filter((file) => file.f === filename) ?? [];
+    const member = members[0];
+    const link =
+      member !== undefined && members.length === 1
+        ? member.url
+        : detail.filename === filename && detail.filelist?.length === 0
+          ? detail.url
+          : undefined;
+    if (link === undefined) throw new IntegrationError("assrt", "conflict");
+    return this.downloadUrl(link, signal);
   }
 
   private async get(

@@ -3,7 +3,16 @@ import path from "node:path";
 import { expect, test, vi } from "vitest";
 import type { SubtitleSearch } from "#domain/subtitle-maintenance/provider.ts";
 import { targetHarness } from "#automation/subtitles/target-fixture.ts";
-import { runMediaTool } from "#filesystem/media-tools.ts";
+import { createSubtitleActivities } from "#automation/subtitles.ts";
+import {
+  subtitleArchive,
+  SubtitleCandidateRejectedError,
+} from "#automation/subtitle-sources.ts";
+import { MediaToolError, runMediaTool } from "#filesystem/media-tools.ts";
+import {
+  extractSubtitleArchive,
+  SubtitleArchiveDefectError,
+} from "#filesystem/subtitle-archive.ts";
 import { fromSubf2m } from "./subf2m.ts";
 
 const harness = targetHarness();
@@ -86,7 +95,33 @@ async function fixture() {
           throw new Error("Unexpected provider route");
       }
     });
-  return { calls, claims, input, journal, search, directory: f.directory };
+  const findRegular = async (subf2m: () => ReturnType<typeof fromSubf2m>) => {
+    await f.db.mediaProvider.upsert({
+      where: { id: "subf2m" },
+      create: { id: "subf2m", enabled: true },
+      update: { enabled: true, lastError: null },
+    });
+    await f.db.providerLease.deleteMany({ where: { providerId: "subf2m" } });
+    return createSubtitleActivities(f.network, { subf2m }).findMediaSubtitles({
+      operationId: input.operationId,
+      assetId: f.asset.id,
+      language: input.language,
+      forced: false,
+      hearingImpaired: "any",
+      targetAuthority: regular.targetAuthority,
+    });
+  };
+  return {
+    calls,
+    claims,
+    findRegular,
+    input,
+    journal,
+    search,
+    directory: f.directory,
+    f,
+    targetAuthority: regular.targetAuthority,
+  };
 }
 
 test("an unavailable subtitle detail page consumes no quota and a later archive fetch has exactly one durable claim", async () => {
@@ -118,19 +153,49 @@ test("an unavailable subtitle detail page consumes no quota and a later archive 
   expect(await f.claims()).toBe(1);
 });
 
-test("an interrupted archive request is uncertain immediately and never issued twice", async () => {
+test("an interrupted subf2m GET archive request is retryable unavailable and succeeds on retry", async () => {
   const f = await fixture();
   const download = vi
     .fn<() => Promise<Response>>()
-    .mockRejectedValue(new Error("lost archive response"));
-  for (const attempt of [1, 2]) {
-    await expect(
-      f.search(new Response(button), download),
-      `attempt ${String(attempt)}`,
-    ).rejects.toMatchObject({ kind: "outcome-unknown" });
-  }
-  expect(download).toHaveBeenCalledTimes(1);
-  expect(await f.claims()).toBe(1);
+    .mockRejectedValueOnce(new Error("lost archive response"))
+    .mockImplementationOnce(() => archiveResponse(f.directory));
+  await expect(f.search(new Response(button), download)).rejects.toMatchObject({
+    kind: "unavailable",
+  });
+  const recovered = await f.search(new Response(button), download);
+  expect(recovered).toMatchObject({
+    filename: `${release}.en.srt`,
+    actualLanguage: "en",
+  });
+  expect(download).toHaveBeenCalledTimes(2);
+});
+
+test("a post-claim corrupt subf2m archive settles as a rejected SubtitleAsset without faulting the provider", async () => {
+  const f = await fixture();
+  const result = await f.findRegular(() =>
+    f.search(new Response(button), async () => new Response("not-a-zip")),
+  );
+  expect(result).toEqual({
+    status: "waiting",
+    subtitleId: null,
+    reason: "subtitle_archive_invalid",
+  });
+  expect(
+    await f.f.db.mediaProvider.findUniqueOrThrow({ where: { id: "subf2m" } }),
+  ).toMatchObject({ lastError: null });
+  const rejected = await f.f.db.subtitleAsset.findMany({
+    where: { assetId: f.f.asset.id, qualityStatus: "rejected" },
+  });
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]).toMatchObject({
+    providerId: "subf2m",
+    state: "rejected",
+    matchingEvidence: {
+      operationId: f.input.operationId,
+      reason: "subtitle_archive_invalid",
+      candidateId: candidate,
+    },
+  });
 });
 
 test("requester authority is rechecked after resolving the link, before the download claim", async () => {
@@ -147,4 +212,104 @@ test("requester authority is rechecked after resolving the link, before the down
   ).rejects.toThrow("withdrawn");
   expect(f.calls).not.toContain("/download/test-film");
   expect(await f.claims()).toBe(0);
+});
+
+test("archive extraction propagates 7zz unavailability and filesystem errors while classifying archive defects as rejections", async () => {
+  const f = await fixture();
+  const payload = new Uint8Array([1, 2, 3]);
+
+  for (const reason of ["unavailable", "cancelled"] as const) {
+    const error = new MediaToolError("7zz", reason);
+    await expect(
+      subtitleArchive(payload, f.input, release, {
+        extract: (input, options) =>
+          extractSubtitleArchive(input, {
+            ...options,
+            run: () => Promise.reject(error),
+          }),
+      }),
+    ).rejects.toBe(error);
+  }
+
+  for (const code of ["ENOSPC", "ENOENT", "EACCES", "EROFS", "EMFILE", "EIO"]) {
+    const fsError = Object.assign(new Error(`${code}: temp write failed`), {
+      code,
+    });
+    await expect(
+      subtitleArchive(payload, f.input, release, {
+        extract: () => Promise.reject(fsError),
+      }),
+    ).rejects.toBe(fsError);
+  }
+
+  await expect(
+    subtitleArchive(payload, f.input, release, {
+      temporaryRoot: path.join(f.directory, "does-not-exist"),
+    }),
+  ).rejects.toMatchObject({ code: "ENOENT" });
+
+  await expect(
+    subtitleArchive(new Uint8Array(), f.input, release),
+  ).rejects.toBeInstanceOf(SubtitleCandidateRejectedError);
+
+  await expect(
+    subtitleArchive(payload, f.input, release, {
+      extract: () =>
+        Promise.reject(
+          new SubtitleArchiveDefectError(
+            "Encrypted subtitle archives require intervention",
+          ),
+        ),
+    }),
+  ).rejects.toMatchObject({
+    name: "SubtitleCandidateRejectedError",
+    reason: "subtitle_archive_invalid",
+  });
+
+  for (const reason of ["failed", "limit"] as const) {
+    await expect(
+      subtitleArchive(payload, f.input, release, {
+        extract: (input, options) =>
+          extractSubtitleArchive(input, {
+            ...options,
+            run: () => Promise.reject(new MediaToolError("7zz", reason)),
+          }),
+      }),
+    ).rejects.toMatchObject({
+      name: "SubtitleCandidateRejectedError",
+      reason: "subtitle_archive_invalid",
+    });
+  }
+});
+
+test("infrastructure errors during archive extraction propagate without recording a rejected SubtitleAsset", async () => {
+  const f = await fixture();
+  const enospc = Object.assign(new Error("ENOSPC: no space left on device"), {
+    code: "ENOSPC",
+  });
+  const missingTool = new MediaToolError("7zz", "unavailable");
+
+  for (const infraError of [missingTool, enospc]) {
+    await expect(
+      f.findRegular(() =>
+        subtitleArchive(new Uint8Array([1, 2, 3]), f.input, release, {
+          extract: () => Promise.reject(infraError),
+        }),
+      ),
+    ).rejects.toBe(infraError);
+  }
+
+  expect(
+    await f.f.db.subtitleAsset.count({
+      where: { assetId: f.f.asset.id, qualityStatus: "rejected" },
+    }),
+  ).toBe(0);
+  expect(
+    await f.f.db.mediaProvider.findUniqueOrThrow({ where: { id: "subf2m" } }),
+  ).toMatchObject({ lastError: null });
+
+  const recovered = await f.findRegular(() =>
+    f.search(new Response(button), () => archiveResponse(f.directory)),
+  );
+  expect(recovered.status).toBe("found");
 });

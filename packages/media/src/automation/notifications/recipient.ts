@@ -12,6 +12,7 @@ export type Delivery = Prisma.NotificationDeliveryGetPayload<{
 export function personalTarget(
   delivery: Delivery,
 ): { channel: "email" | "discord"; recipient: string } | null {
+  if (delivery.user.restricted) return null;
   const channel = z.enum(["email", "discord"]).parse(delivery.channel);
   const preference = effectivePreference(delivery.user.notificationPreference);
   const recipient =

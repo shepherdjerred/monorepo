@@ -17,10 +17,22 @@ export async function countOwnerReviews(database: Database): Promise<number> {
           status = 'reconciling' AND result ->> 'reason' = ANY(${reviewReasons}::text[])
         ))
       )
-      SELECT COUNT(*)::int AS count FROM waiting w WHERE NOT EXISTS (
+      SELECT COUNT(*)::int AS count FROM waiting w
+      WHERE NOT EXISTS (
         SELECT 1 FROM "Operation" newer
         WHERE newer.kind = w.kind AND newer."targetId" = w."targetId"
           AND (newer."createdAt", newer.id) > (w."createdAt", w.id)
+      )
+      AND (
+        w.kind NOT IN ('acquire_subtitles', 'install_subtitle')
+        OR EXISTS (
+          SELECT 1 FROM "LibraryAsset" a
+          JOIN "AssetCoverage" c ON c."assetId" = a.id
+          WHERE a.id = w."targetId"
+            AND a.state = 'published'
+            AND a.owned = true
+            AND c.current = true
+        )
       )
     `,
   );
