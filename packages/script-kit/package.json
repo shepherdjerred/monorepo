@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "description": "Self-contained script helpers shared by Temporal replay tooling and commit validation",
+  "description": "Self-contained helpers for Temporal replay, commit validation and Prisma engine setup",
   "exports": {
     "./run-temporal-node.ts": "./src/run-temporal-node.ts",
     "./temporal-replay.ts": "./src/temporal-replay.ts",
@@ -14,6 +14,7 @@
     }
   },
   "scripts": {
+    "ensure-prisma-engines": "bun src/ensure-prisma-engines.ts",
     "build": "bun --no-install build src/run-temporal-node.ts src/temporal-replay.ts src/temporal-tend-lease.ts src/commit-message.ts --outdir dist --target bun --packages external",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

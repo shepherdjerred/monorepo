@@ -59,21 +59,14 @@ test("theme test hashes follow their external docs and inherited CI runner", asy
         name: "theme-input-fixture",
         private: true,
         packageManager: `bun@${Bun.version}`,
-        workspaces: ["packages/*", "scripts"],
+        workspaces: ["packages/*"],
       }),
     );
     await Bun.write(
-      path.join(fixture, "scripts/package.json"),
+      path.join(fixture, "packages/script-kit/package.json"),
       JSON.stringify({
-        name: "@shepherdjerred/root-scripts",
+        name: "@shepherdjerred/script-kit",
         scripts: { "ensure-prisma-engines": "true" },
-      }),
-    );
-    await Bun.write(
-      path.join(fixture, "scripts/turbo.json"),
-      JSON.stringify({
-        extends: ["//"],
-        tasks: { "ensure-prisma-engines": { cache: false } },
       }),
     );
     await Bun.write(

@@ -12,6 +12,12 @@ catalog never invalidates a package that only needs these helpers.
 | `./temporal-tend-lease.ts` | Acquire a `toolkit tend` lease for a locally started Temporal server |
 | `./commit-message.ts`      | Validate commit messages against the repository's types and scopes   |
 
+Run `bun run ensure-prisma-engines` here, in `scripts/`, or at the repository
+root to prepare every installed Prisma engine under one repository-wide lock.
+Turbo runs this command before code generation even on a cache hit. Keeping
+it in Script Kit lets unrelated changes to `scripts/turbo.json` reuse cached
+generator results.
+
 Add a helper here only when it imports no other workspace package. Helpers that
 need Delivery, the ops model or the version catalog belong in `scripts/`
 (`@shepherdjerred/root-scripts`), which depends on this package.

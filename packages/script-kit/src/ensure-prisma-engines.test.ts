@@ -7,6 +7,7 @@ import {
   ensurePrismaEngines,
   findPrismaEnginePackages,
   PRISMA_ENGINE_LOCK_RELATIVE_PATH,
+  REPOSITORY_ROOT,
   withPrismaEngineLock,
 } from "./ensure-prisma-engines.ts";
 
@@ -50,7 +51,14 @@ describe("withPrismaEngineLock", () => {
               active += 1;
               peak = Math.max(peak, active);
               order.push(id);
-              await Bun.sleep(15);
+              // Prove another connection cannot enter while this one owns the lock.
+              await expect(
+                withPrismaEngineLock(lockPath, async () => "unexpected", {
+                  waitTimeoutMs: 0,
+                }),
+              ).rejects.toThrow(
+                /Timed out after 0ms waiting for Prisma engine lock/u,
+              );
               active -= 1;
             },
             { pollIntervalMs: 10 },
@@ -73,7 +81,7 @@ describe("withPrismaEngineLock", () => {
       const { withPrismaEngineLock } = await import(process.argv[1]);
       await withPrismaEngineLock(process.argv[2], async () => {
         console.log("locked");
-        await Bun.sleep(10_000);
+        await Bun.stdin.text();
       });
     `;
     const child = Bun.spawn(
@@ -84,7 +92,7 @@ describe("withPrismaEngineLock", () => {
         new URL("ensure-prisma-engines.ts", import.meta.url).href,
         lockPath,
       ],
-      { stdout: "pipe", stderr: "inherit", windowsHide: true },
+      { stdin: "pipe", stdout: "pipe", stderr: "inherit", windowsHide: true },
     );
     try {
       const reader = child.stdout.getReader();
@@ -111,6 +119,12 @@ describe("withPrismaEngineLock", () => {
 });
 
 describe("ensurePrismaEngines", () => {
+  test("uses the repository root for the shared install and lock", () => {
+    expect(path.join(REPOSITORY_ROOT, "packages", "script-kit", "src")).toBe(
+      import.meta.dir,
+    );
+  });
+
   test("discovers @prisma/engines in the Bun store and invokes ensure serially under the lock", async () => {
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "prisma-ensure-"));
     try {

@@ -75,6 +75,15 @@ describe("verify toolchain cache inputs", () => {
       expect(undeclaredReaderFilters([file])).toContain("--filter=*");
   });
 
+  test("a lockfile-only change selects Prisma setup and the toolchain tests", () => {
+    expect(undeclaredReaderFilters(["bun.lock"])).toEqual(
+      expect.arrayContaining([
+        "--filter=@shepherdjerred/script-kit",
+        "--filter=@shepherdjerred/root-scripts",
+      ]),
+    );
+  });
+
   test("rejects unreviewed command and test manifest consumers", () => {
     for (const command of [
       "mise exec -- gradle test",
@@ -89,7 +98,7 @@ describe("verify toolchain cache inputs", () => {
   });
 
   test("uses an isolated config for each run and leaves standalone Turbo intact", async () => {
-    const engine = "@shepherdjerred/root-scripts#ensure-prisma-engines";
+    const engine = "@shepherdjerred/script-kit#ensure-prisma-engines";
     const schema = z.looseObject({
       globalDependencies: z.array(z.string()),
       globalEnv: z.array(z.string()).optional(),
@@ -101,7 +110,7 @@ describe("verify toolchain cache inputs", () => {
     expect(original.globalDependencies).toContain(".mise.toml");
     expect(original.tasks[engine]).toEqual({
       cache: false,
-      inputs: ["$TURBO_ROOT$/bun.lock", "tools/ensure-prisma-engines.ts"],
+      inputs: ["$TURBO_ROOT$/bun.lock", "src/ensure-prisma-engines.ts"],
     });
     let file: string;
     {
@@ -119,7 +128,7 @@ describe("verify toolchain cache inputs", () => {
           ...original.tasks,
           [engine]: {
             cache: false,
-            inputs: ["tools/ensure-prisma-engines.ts"],
+            inputs: ["src/ensure-prisma-engines.ts"],
             env: ["VERIFY_PRISMA_ENGINES_SHA256"],
           },
         },
