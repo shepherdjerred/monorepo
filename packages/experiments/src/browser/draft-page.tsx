@@ -25,6 +25,7 @@ import {
   ExperimentRefreshWarning,
   FormError,
   experimentPath,
+  experimentRef,
 } from "./presentation.tsx";
 
 export function DraftForm({
@@ -58,7 +59,10 @@ export function DraftForm({
         },
         {
           onSuccess: (record) => {
-            void navigate({ href: experimentPath(record.id), replace: true });
+            void navigate({
+              href: experimentPath(experimentRef(record)),
+              replace: true,
+            });
           },
         },
       );

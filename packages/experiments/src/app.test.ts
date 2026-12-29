@@ -721,3 +721,96 @@ it("discards abandoned drafts cleanly without polluting decided experiments", as
   });
   expect(discardedViaTrpc.timeline.at(-1)).not.toHaveProperty("reason");
 });
+
+it("resolves EXP-N, exp-N, and UUID across REST and tRPC reads, mutations, and search", async () => {
+  const { publicApp, publicServer, mutate } = fixture();
+  const created = await result(
+    mutate("", {
+      requestId: crypto.randomUUID(),
+      title: "Short ID support",
+      owner: operator,
+      plan: completePlan,
+      reviewDate: "2026-12-01",
+    }),
+  );
+  expect(created.identifier).toBe("EXP-1");
+
+  // REST GET accepts EXP-1, exp-1, and UUID.
+  for (const ref of ["EXP-1", "exp-1", created.id]) {
+    const fetched = await result(
+      publicApp.request(`${EXPERIMENTS_API_PATH}/${ref}`, {
+        headers: machineHeaders,
+      }),
+    );
+    expect(fetched).toEqual(created);
+  }
+
+  // REST PATCH and POST commands accept exp-1 and EXP-1.
+  const edited = await result(
+    mutate(
+      "/exp-1",
+      {
+        requestId: crypto.randomUUID(),
+        expectedRevision: created.revision,
+        title: "Short ID support v2",
+      },
+      "PATCH",
+    ),
+  );
+  expect(edited.id).toBe(created.id);
+  expect(edited.identifier).toBe("EXP-1");
+  expect(edited.revision).toBe(2);
+
+  const started = await result(
+    mutate("/EXP-1/start", {
+      requestId: crypto.randomUUID(),
+      expectedRevision: edited.revision,
+    }),
+  );
+  expect(started.status).toBe("running");
+  expect(started.identifier).toBe("EXP-1");
+
+  // REST list search matches exp-1.
+  const listed = ExperimentListSchema.parse(
+    await body(
+      publicApp.request(`${EXPERIMENTS_API_PATH}?q=exp-1`, {
+        headers: machineHeaders,
+      }),
+    ),
+  );
+  expect(listed.items).toHaveLength(1);
+  expect(listed.items[0]?.identifier).toBe("EXP-1");
+
+  // tRPC find and mutations accept EXP-1 and exp-1.
+  const foundTrpc = await trpcResult(
+    await publicServer.app.request(
+      `${EXPERIMENTS_TRPC_PATH}/experiments.find?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: { id: "exp-1" } }))}`,
+      { headers: { authorization: "Bearer toolkit-test" } },
+    ),
+  );
+  expect(ExperimentSchema.parse(foundTrpc?.result?.data)).toEqual(started);
+
+  const linkedTrpc = await trpcResult(
+    await publicServer.app.request(
+      `${EXPERIMENTS_TRPC_PATH}/experiments.link?batch=1`,
+      {
+        method: "POST",
+        headers: machineHeaders,
+        body: JSON.stringify({
+          0: {
+            id: "EXP-1",
+            input: {
+              requestId: crypto.randomUUID(),
+              expectedRevision: started.revision,
+              link: { kind: "tracker", issue: "AI-1234" },
+            },
+          },
+        }),
+      },
+    ),
+  );
+  const linked = ExperimentSchema.parse(linkedTrpc?.result?.data);
+  expect(linked.id).toBe(created.id);
+  expect(linked.identifier).toBe("EXP-1");
+  expect(linked.revision).toBe(4);
+});

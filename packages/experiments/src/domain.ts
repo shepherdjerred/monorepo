@@ -25,7 +25,10 @@ export type ExperimentCommand =
   | { kind: "evidence"; input: z.infer<typeof EvidenceExperimentSchema> }
   | { kind: "review"; input: z.infer<typeof ReviewExperimentSchema> };
 
-export type ExperimentState = Omit<Experiment, "isDue" | "timeline">;
+export type ExperimentState = Omit<
+  Experiment,
+  "identifier" | "isDue" | "timeline"
+>;
 export type ExperimentMutation = {
   state: ExperimentState;
   event: ExperimentEvent;

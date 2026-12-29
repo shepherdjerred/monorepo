@@ -362,16 +362,21 @@ export function useExperimentMutation(api: string) {
         throw error;
       }
     },
-    onSuccess: (record, _variables, generation) => {
+    onSuccess: (record, variables, generation) => {
       attempt.current = undefined;
       if (generation !== access.generation) return;
-      queryClient.setQueryData<QueryOutcome<Experiment>>(
-        detailKey(experiments, record.id),
-        (latest) =>
-          latest?.kind === "data" && latest.value.revision > record.revision
-            ? latest
-            : { kind: "data", value: record },
-      );
+      const refs = new Set([record.id]);
+      if (record.identifier !== undefined) refs.add(record.identifier);
+      if ("id" in variables) refs.add(variables.id);
+      for (const ref of refs) {
+        queryClient.setQueryData<QueryOutcome<Experiment>>(
+          detailKey(experiments, ref),
+          (latest) =>
+            latest?.kind === "data" && latest.value.revision > record.revision
+              ? latest
+              : { kind: "data", value: record },
+        );
+      }
       void queryClient.invalidateQueries({
         queryKey: [
           "experiments",

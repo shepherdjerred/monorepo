@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
-import type {
-  CreateExperimentSchema,
-  Experiment,
-  ExperimentListQuery,
-  ExperimentSummary,
+import {
+  formatExperimentIdentifier,
+  parseExperimentIdentifier,
+  type CreateExperimentSchema,
+  type Experiment,
+  type ExperimentListQuery,
+  type ExperimentSummary,
 } from "./contract.ts";
 import {
   applyExperimentCommand,
@@ -77,8 +79,19 @@ export function nextMutation(
 }
 
 export function createMemoryExperimentStore(): ExperimentStore {
+  let nextNumber = 1;
   const records = new Map<string, Experiment>();
+  const byNumber = new Map<number, string>();
   const receipts = new Map<string, Receipt & { result: Experiment }>();
+
+  function resolveId(ref: string): string | undefined {
+    const parsed = parseExperimentIdentifier(ref);
+    if (parsed !== null) {
+      return byNumber.get(parsed);
+    }
+    return ref.toLowerCase();
+  }
+
   return {
     list(query, today) {
       const text = query.q?.toLowerCase() ?? "";
@@ -91,6 +104,7 @@ export function createMemoryExperimentStore(): ExperimentStore {
       const items = [...records.values()].filter((experiment) => {
         const matchesText =
           experiment.id === text ||
+          experiment.identifier?.toLowerCase() === text ||
           [experiment.title, experiment.owner].some((value) =>
             value.toLowerCase().includes(text),
           );
@@ -108,13 +122,18 @@ export function createMemoryExperimentStore(): ExperimentStore {
           : b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
       );
       return Promise.resolve(
-        items.map(({ timeline: _timeline, isDue: _isDue, ...state }) =>
-          summaryOf(state, today),
+        items.map(
+          ({ timeline: _timeline, isDue: _isDue, identifier, ...state }) => ({
+            ...summaryOf(state, today),
+            ...(identifier === undefined ? {} : { identifier }),
+          }),
         ),
       );
     },
     find(id, today) {
-      const record = records.get(id);
+      const resolvedId = resolveId(id);
+      const record =
+        resolvedId === undefined ? undefined : records.get(resolvedId);
       return Promise.resolve(
         record === undefined
           ? null
@@ -137,10 +156,20 @@ export function createMemoryExperimentStore(): ExperimentStore {
           return receipt.result;
         }
 
-        const previous = "id" in write ? records.get(write.id) : undefined;
+        const resolvedId = "id" in write ? resolveId(write.id) : undefined;
+        const previous =
+          resolvedId === undefined ? undefined : records.get(resolvedId);
         const { state, event } = nextMutation(write, previous, context);
-        const result = {
+        let identifier = previous?.identifier;
+        if (identifier === undefined) {
+          const assigned = nextNumber;
+          nextNumber += 1;
+          identifier = formatExperimentIdentifier(assigned);
+          byNumber.set(assigned, state.id);
+        }
+        const result: Experiment = {
           ...state,
+          identifier,
           isDue: isDue(state, context.today),
           timeline: [...(previous?.timeline ?? []), event],
         };

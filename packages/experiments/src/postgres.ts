@@ -3,6 +3,8 @@ import { Prisma, PrismaClient } from "#generated/prisma/client.ts";
 import {
   ExperimentEventSchema,
   ExperimentSchema,
+  formatExperimentIdentifier,
+  parseExperimentIdentifier,
   type Experiment,
 } from "./contract.ts";
 import {
@@ -21,12 +23,22 @@ import {
   type ExperimentWrite,
 } from "./store.ts";
 
-const ExperimentSnapshotSchema = ExperimentSchema.omit({ timeline: true });
+const ExperimentSnapshotSchema = ExperimentSchema.omit({
+  identifier: true,
+  timeline: true,
+});
 const ExperimentStateSchema = ExperimentSnapshotSchema.omit({ isDue: true });
 type Queries = Pick<
   Prisma.TransactionClient,
   "experimentRecord" | "experimentMutation"
 >;
+
+function whereForRef(ref: string): Prisma.ExperimentRecordWhereUniqueInput {
+  const parsedNumber = parseExperimentIdentifier(ref);
+  return parsedNumber === null
+    ? { id: ref.toLowerCase() }
+    : { number: parsedNumber };
+}
 
 function asDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
@@ -64,12 +76,14 @@ async function replay(
 ): Promise<Experiment | null> {
   const receipt = await queries.experimentMutation.findUnique({
     where: { requestId },
+    include: { experiment: { select: { number: true } } },
   });
   if (receipt === null) return null;
   checkFingerprint(receipt, fingerprint);
   const saved = ExperimentSnapshotSchema.parse(receipt.result);
   return {
     ...saved,
+    identifier: formatExperimentIdentifier(receipt.experiment.number),
     timeline: await timeline(queries, saved.id, saved.revision),
   };
 }
@@ -88,7 +102,9 @@ async function transact(
 
       const row =
         "id" in write
-          ? await tx.experimentRecord.findUnique({ where: { id: write.id } })
+          ? await tx.experimentRecord.findUnique({
+              where: whereForRef(write.id),
+            })
           : null;
       if (
         row !== null &&
@@ -105,11 +121,15 @@ async function transact(
         context,
       );
       const projection = projectedState(state);
+      let experimentNumber: number;
       if (row === null) {
-        await tx.experimentRecord.create({
+        const created = await tx.experimentRecord.create({
           data: { id: state.id, ...projection },
+          select: { number: true },
         });
+        experimentNumber = created.number;
       } else {
+        experimentNumber = row.number;
         const { count } = await tx.experimentRecord.updateMany({
           where: { id: row.id, revision: row.revision },
           data: projection,
@@ -133,6 +153,7 @@ async function transact(
       });
       return {
         ...result,
+        identifier: formatExperimentIdentifier(experimentNumber),
         timeline: await timeline(tx, state.id, state.revision),
       };
     });
@@ -178,7 +199,15 @@ export function createPostgresExperimentStore(
         const exactId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/u.test(id)
           ? [{ id }]
           : [];
-        where.OR = [{ title: text }, { owner: text }, ...exactId];
+        const parsedNumber = parseExperimentIdentifier(query.q);
+        const exactNumber =
+          parsedNumber === null ? [] : [{ number: parsedNumber }];
+        where.OR = [
+          { title: text },
+          { owner: text },
+          ...exactId,
+          ...exactNumber,
+        ];
       }
       const rows = await db.experimentRecord.findMany({
         where,
@@ -186,20 +215,24 @@ export function createPostgresExperimentStore(
           view === "due" ? { reviewDate: "asc" } : { updatedAt: "desc" },
           { id: "asc" },
         ],
-        select: { state: true },
+        select: { state: true, number: true },
       });
-      return rows.map(({ state }) =>
-        summaryOf(ExperimentStateSchema.parse(state), today),
-      );
+      return rows.map(({ state, number }) => ({
+        ...summaryOf(ExperimentStateSchema.parse(state), today),
+        identifier: formatExperimentIdentifier(number),
+      }));
     },
     async find(id, today) {
-      const row = await db.experimentRecord.findUnique({ where: { id } });
+      const row = await db.experimentRecord.findUnique({
+        where: whereForRef(id),
+      });
       if (row === null) return null;
       const state = ExperimentStateSchema.parse(row.state);
       return {
         ...state,
+        identifier: formatExperimentIdentifier(row.number),
         isDue: isDue(state, today),
-        timeline: await timeline(db, id, state.revision),
+        timeline: await timeline(db, row.id, state.revision),
       };
     },
     countDue: (today) => db.experimentRecord.count({ where: dueOn(today) }),

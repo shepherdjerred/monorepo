@@ -18,6 +18,7 @@ enum ExperimentStatus {
 
 model ExperimentRecord {
   id         String               @id @db.Uuid
+  number     Int                  @unique @default(autoincrement())
   revision   Int
   title      String
   owner      String

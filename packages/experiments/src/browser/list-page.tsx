@@ -31,6 +31,7 @@ import {
   ExperimentStatus,
   ReviewDate,
   experimentPath,
+  experimentRef,
 } from "./presentation.tsx";
 
 const VIEWS: readonly { value: ExperimentView; label: string }[] = [
@@ -67,7 +68,12 @@ function ExperimentTable({
           {items.map((item) => (
             <tr key={item.id}>
               <th scope="row" data-label="Experiment">
-                <RouterLink href={experimentPath(item.id)}>
+                <RouterLink href={experimentPath(experimentRef(item))}>
+                  {item.identifier !== undefined && (
+                    <span className="experiments-id ui-mono ui-muted">
+                      {item.identifier}
+                    </span>
+                  )}
                   {item.title}
                 </RouterLink>
               </th>

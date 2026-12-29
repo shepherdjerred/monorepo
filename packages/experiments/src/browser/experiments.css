@@ -26,3 +26,7 @@
   gap: var(--ui-space-2);
   align-items: center;
 }
+
+.experiments-id {
+  margin-inline-end: var(--ui-space-2);
+}
