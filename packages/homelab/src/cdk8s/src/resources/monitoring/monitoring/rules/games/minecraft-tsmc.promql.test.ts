@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { getMinecraftTsmcRuleGroups } from "./minecraft-tsmc.ts";
 import {
   alertExpression,
-  runPromtoolFixture,
+  expectPromtoolFixturePass,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const rules = getMinecraftTsmcRuleGroups().flatMap(
@@ -141,7 +141,7 @@ describe("minecraft-tsmc game health alerts", () => {
   });
 
   test("fires on a lagging server, stays quiet when healthy or scaled to zero", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -176,7 +176,7 @@ describe("minecraft-tsmc game health alerts", () => {
   });
 
   test("the first events after a restart count, and a rollout is not a restart", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -223,7 +223,7 @@ describe("minecraft-tsmc game health alerts", () => {
   });
 
   test("target down fires only while a ready pod is not scraped", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

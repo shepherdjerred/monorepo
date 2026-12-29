@@ -518,12 +518,11 @@ describe("Helm Escaping - helm template (dist/)", () => {
           error: result.stderr.trim(),
         }));
 
-      if (failures.length > 0) {
-        const msg = failures.map((f) => `  ${f.chart}: ${f.error}`).join("\n");
-        throw new Error(
-          `helm template failed for ${String(failures.length)} chart(s):\n${msg}`,
-        );
-      }
+      const msg = failures.map((f) => `  ${f.chart}: ${f.error}`).join("\n");
+      expect(
+        failures,
+        `helm template failed for ${String(failures.length)} chart(s):\n${msg}`,
+      ).toEqual([]);
     },
     HELM_TEMPLATE_TIMEOUT_MS,
   );

@@ -6,7 +6,7 @@ import {
   TSMC_PING_P95_QUERY,
   TSMC_UNEXPECTED_WORLD_CHANGES_QUERY,
 } from "./minecraft-tsmc-dashboard.ts";
-import { runPromtoolFixture } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const Panel = z
   .object({
@@ -141,7 +141,7 @@ describe("TSMC game health dashboard", () => {
       series: `thestorm_player_ping_milliseconds_bucket{${scope},le="${le}"}`,
       values: `0+${String(perMinute)}x30`,
     });
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

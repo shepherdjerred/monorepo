@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./promtool-fixture.ts";
 import { getTemporalRuleGroups } from "./temporal.ts";
 import { TEMPORAL_DOMAIN_QUEUES } from "./temporal-worker-health.ts";
 
@@ -307,7 +307,7 @@ describe("TemporalCheckAndSkipNeverExecuted", () => {
     }
     expect(fallbackExpr).toContain("reconcileRoborock");
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1h",
       tests: [
         {
@@ -376,7 +376,7 @@ describe("TemporalWorkflowTasksFailing", () => {
       );
     expect(rule?.for).toBe("10m");
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -485,7 +485,7 @@ describe("Temporal domain poller scoping", () => {
       "removed or newly excluded channels or threads",
     );
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -655,7 +655,7 @@ describe("Scout Data Dragon failure rules", () => {
     expect(prExpr).toContain('reason=~"git-push-failed|pr-create-failed"');
     expect(updateExpr).toContain('reason!~"git-push-failed|pr-create-failed"');
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -712,7 +712,7 @@ describe("Scout Data Dragon failure rules", () => {
     );
     const repoExpr = repoRule?.expr.value;
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

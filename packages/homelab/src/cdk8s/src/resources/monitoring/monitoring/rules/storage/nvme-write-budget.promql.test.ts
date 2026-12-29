@@ -206,7 +206,7 @@ function expectedBudgetGb(drive: Drive): number {
   );
 }
 
-async function evaluateNvmeBudgetPromql(
+async function expectNvmeBudgetPromql(
   prefix: string,
   buildScenario: (alertExpr: string) => {
     input_series: unknown[];
@@ -278,7 +278,7 @@ test("NVMe write budget follows observed or rated wear and pages over-budget dri
   const wpBFrom = recentBase + 300;
   const wpCFrom = recentBase + 200;
 
-  await evaluateNvmeBudgetPromql("nvme-budget-promql-", (alertExpr) => ({
+  await expectNvmeBudgetPromql("nvme-budget-promql-", (alertExpr) => ({
     input_series: [
       ...drives.flatMap((drive) => driveSeries(drive)),
       {
@@ -709,7 +709,7 @@ test("NvmeWriteBudgetExceeded ignores single-day write bursts when the 7-day ave
   const constant = (value: number) =>
     `${String(value)}x${String(totalSamples)}`;
 
-  await evaluateNvmeBudgetPromql("nvme-burst-promql-", (alertExpr) => ({
+  await expectNvmeBudgetPromql("nvme-burst-promql-", (alertExpr) => ({
     input_series: [
       {
         series: `nvme_device_info{${baseLabels},serial="S7L9NJ0L312632A",model="Samsung SSD 990 PRO"}`,

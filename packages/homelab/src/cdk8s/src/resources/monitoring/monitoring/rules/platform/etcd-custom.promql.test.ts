@@ -3,7 +3,10 @@ import {
   ETCD_SNAPSHOT_STALE_EXPR,
   getEtcdCustomRuleGroups,
 } from "./etcd-custom.ts";
-import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  alertExpression,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 
 type Run = {
   /** Hour the snapshot was taken. */
@@ -27,7 +30,7 @@ async function expectAge(
   runs: readonly Run[],
   expected: Readonly<Record<string, number | undefined>>,
 ): Promise<void> {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "5m",
     tests: [
       {

@@ -1,9 +1,8 @@
-import { $ } from "bun";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  expectPromtoolCheckAndTestPass,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 import { getTemporalRuleGroups } from "./temporal.ts";
 import {
   DDNS_SYNC_STALE_EXPR,
@@ -74,7 +73,7 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
   });
 
   test("evaluates DDNS and Git-Backup PromQL expressions cleanly in promtool", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         // Healthy recent DDNS and Git-Backup runs do not fire
@@ -241,70 +240,51 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
 
 describe("StormRedditOutreachAccountHold lifecycle", () => {
   test("enforces StormRedditOutreachAccountHold 30m for duration and resolves when cleared", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "storm-promql-"));
-    try {
-      const templated = path.join(directory, "templated.json");
-      const rules = path.join(directory, "rules.json");
-      const cases = path.join(directory, "cases.json");
-      await Bun.write(
-        templated,
-        JSON.stringify(renderStormPromotionGroup(true)),
-      );
-      await $`promtool check rules ${templated}`.quiet();
-      await Bun.write(rules, JSON.stringify(renderStormPromotionGroup(false)));
-      await Bun.write(
-        cases,
-        JSON.stringify({
-          rule_files: [rules],
-          evaluation_interval: "1m",
-          tests: [
+    await expectPromtoolCheckAndTestPass({
+      prefix: "storm-promql-",
+      templatedRules: renderStormPromotionGroup(true),
+      testRules: renderStormPromotionGroup(false),
+      tests: [
+        {
+          name: "stays silent under 30m, fires at 30m with hold label, and clears at 0",
+          interval: "1m",
+          input_series: [
             {
-              name: "stays silent under 30m, fires at 30m with hold label, and clears at 0",
-              interval: "1m",
-              input_series: [
+              series: 'storm_reddit_outreach_account_hold{hold="challenge"}',
+              values: "1x31 0x5",
+            },
+            {
+              series: 'storm_reddit_outreach_account_hold{hold="logged-out"}',
+              values: "0x36",
+            },
+          ],
+          alert_rule_test: [
+            {
+              alertname: "StormRedditOutreachAccountHold",
+              eval_time: "29m",
+              exp_alerts: [],
+            },
+            {
+              alertname: "StormRedditOutreachAccountHold",
+              eval_time: "30m",
+              exp_alerts: [
                 {
-                  series:
-                    'storm_reddit_outreach_account_hold{hold="challenge"}',
-                  values: "1x31 0x5",
-                },
-                {
-                  series:
-                    'storm_reddit_outreach_account_hold{hold="logged-out"}',
-                  values: "0x36",
-                },
-              ],
-              alert_rule_test: [
-                {
-                  alertname: "StormRedditOutreachAccountHold",
-                  eval_time: "29m",
-                  exp_alerts: [],
-                },
-                {
-                  alertname: "StormRedditOutreachAccountHold",
-                  eval_time: "30m",
-                  exp_alerts: [
-                    {
-                      exp_labels: {
-                        alertname: "StormRedditOutreachAccountHold",
-                        hold: "challenge",
-                        severity: "warning",
-                      },
-                    },
-                  ],
-                },
-                {
-                  alertname: "StormRedditOutreachAccountHold",
-                  eval_time: "35m",
-                  exp_alerts: [],
+                  exp_labels: {
+                    alertname: "StormRedditOutreachAccountHold",
+                    hold: "challenge",
+                    severity: "warning",
+                  },
                 },
               ],
             },
+            {
+              alertname: "StormRedditOutreachAccountHold",
+              eval_time: "35m",
+              exp_alerts: [],
+            },
           ],
-        }),
-      );
-      await $`promtool test rules ${cases}`.quiet();
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+        },
+      ],
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runPromtoolFixture } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import { getVeleroRuleGroups } from "./velero.ts";
 
 function alertExpression(name: string): string {
@@ -112,7 +112,7 @@ describe("Velero PVC size alerts", () => {
       }),
       ...claim({ namespace: "scratch", name: "unlabelled", bytes: 600 * GIB }),
     ];
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -138,7 +138,7 @@ describe("Velero PVC size alerts", () => {
   });
 
   it("still fires when backed-up claims alone exceed the thresholds", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

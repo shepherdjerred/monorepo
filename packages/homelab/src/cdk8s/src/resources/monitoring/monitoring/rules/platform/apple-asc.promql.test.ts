@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { alertExpression, evaluatePromqlAt5m } from "./promtool-fixture.ts";
+import { alertExpression, expectPromqlAt5m } from "./promtool-fixture.ts";
 import {
   APPLE_ASC_ALERT_FOR,
   APPLE_ASC_AUDIT_STALE_EXPR,
@@ -67,13 +67,13 @@ function series(observations: readonly AscObservation[]) {
   });
 }
 
-async function evaluate(
+async function expectEvaluated(
   observations: readonly AscObservation[],
   expectations: Readonly<
     Record<string, readonly { labels: string; value: number }[]>
   >,
 ) {
-  await evaluatePromqlAt5m(series(observations), expectations);
+  await expectPromqlAt5m(series(observations), expectations);
 }
 
 test("ships annotated alerts wired to the exported PromQL expressions", () => {
@@ -111,7 +111,7 @@ test("ships annotated alerts wired to the exported PromQL expressions", () => {
 });
 
 test("healthy App Store Connect metrics alert nothing", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       {
         minDays: 120,
@@ -132,7 +132,7 @@ test("healthy App Store Connect metrics alert nothing", async () => {
 });
 
 test("each condition alerts on the newest infra-worker pod only", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       {
         pod: "infra-worker-old",
@@ -161,7 +161,7 @@ test("each condition alerts on the newest infra-worker pod only", async () => {
     },
   );
 
-  await evaluate(
+  await expectEvaluated(
     [
       {
         pod: "infra-worker-old",
@@ -216,7 +216,7 @@ test("each condition alerts on the newest infra-worker pod only", async () => {
 });
 
 test("uninitialized restarts and empty-certificate audits do not trigger false alerts", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       {
         minDays: 0,
@@ -235,7 +235,7 @@ test("uninitialized restarts and empty-certificate audits do not trigger false a
     },
   );
 
-  await evaluate(
+  await expectEvaluated(
     [
       {
         minDays: 0,
@@ -253,11 +253,11 @@ test("uninitialized restarts and empty-certificate audits do not trigger false a
 });
 
 test("the stale alert fires when observations are older than 36h or absent", async () => {
-  await evaluate([{ timestamp: -140_000 }], {
+  await expectEvaluated([{ timestamp: -140_000 }], {
     [APPLE_ASC_AUDIT_STALE_EXPR]: [{ labels: "{}", value: 140_300 }],
   });
 
-  await evaluate([], {
+  await expectEvaluated([], {
     [APPLE_ASC_AUDIT_STALE_EXPR]: [{ labels: "{}", value: 1 }],
   });
 });

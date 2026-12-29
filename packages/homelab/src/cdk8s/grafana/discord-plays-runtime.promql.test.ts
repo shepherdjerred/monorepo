@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { createDiscordPlaysDashboard } from "./discord-plays-dashboard.ts";
-import { runPromtoolFixture } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const Panel = z.object({
   title: z.string(),
@@ -38,7 +38,7 @@ function buckets(runtime: string, first: number) {
 }
 
 test("dashboard curves preserve runtime identity and exclude old aggregate series", async () => {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     fuzzy_compare: true,
     evaluation_interval: "10s",
     tests: [

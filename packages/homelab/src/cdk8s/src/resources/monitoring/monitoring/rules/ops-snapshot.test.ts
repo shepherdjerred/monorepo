@@ -7,8 +7,8 @@ import {
   OPS_SNAPSHOT_STALE_SECONDS,
 } from "./ops-snapshot.ts";
 import {
-  evaluatePromqlAt5m,
-  runPromtoolFixture,
+  expectPromqlAt5m,
+  expectPromtoolFixturePass,
 } from "./platform/promtool-fixture.ts";
 
 function rule(name: string) {
@@ -59,7 +59,7 @@ describe("ExperimentReviewOverdue", () => {
     { overdue: 0, samples: [] },
     { overdue: 2, samples: [{ labels: "{}", value: 2 }] },
   ])("handles $overdue overdue reviews", async ({ overdue, samples }) => {
-    await evaluatePromqlAt5m(
+    await expectPromqlAt5m(
       [
         {
           series: 'experiments_overdue{pod="experiments-a"}',
@@ -85,7 +85,7 @@ describe("IncidentsSignalDeliveryFailing", () => {
 
   it("matches a producer whose last post failed and clears once one succeeds", async () => {
     const expr = rule("IncidentsSignalDeliveryFailing").expr.value;
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -116,7 +116,7 @@ describe("IncidentUnowned", () => {
     expect(INCIDENT_UNOWNED_SECONDS).toBe(1800);
     const expr = rule("IncidentUnowned").expr.value;
     // Evaluated at 40m, so time() is 2400.
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         { oldest: 1900, lastSuccess: 2300, expected: unlabelled(1900) },
@@ -187,7 +187,7 @@ describe("TemporalScheduledCurrentFailure", () => {
   it("fires across single-replica rollout gaps while respecting newer pollers and freshness", async () => {
     const expr = rule("TemporalScheduledCurrentFailure").expr.value;
     const firing = [{ labels: `{${outputLabels}}`, value: 1 }];
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

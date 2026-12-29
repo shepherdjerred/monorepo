@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect } from "vitest";
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 
-export async function runPromtoolFixture(
+export async function expectPromtoolFixturePass(
   fixture: Readonly<Record<string, unknown>>,
 ): Promise<void> {
   const directory = await mkdtemp(path.join(tmpdir(), "temporal-promql-"));
@@ -13,11 +13,49 @@ export async function runPromtoolFixture(
     const filename = path.join(directory, "cases.json");
     await Bun.write(filename, JSON.stringify(fixture));
     const result = await $`promtool test rules ${filename}`.quiet().nothrow();
-    if (result.exitCode !== 0) {
-      throw new Error(
-        `promtool fixture failed:\n${result.stdout.toString()}${result.stderr.toString()}`,
-      );
-    }
+    expect(
+      result.exitCode,
+      `promtool fixture failed:\n${result.stdout.toString()}${result.stderr.toString()}`,
+    ).toBe(0);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+export async function expectPromtoolCheckAndTestPass(options: {
+  readonly prefix: string;
+  readonly templatedRules: Readonly<Record<string, unknown>>;
+  readonly testRules: Readonly<Record<string, unknown>>;
+  readonly tests: readonly Record<string, unknown>[];
+  readonly evaluationInterval?: string;
+}): Promise<void> {
+  const directory = await mkdtemp(path.join(tmpdir(), options.prefix));
+  try {
+    const templated = path.join(directory, "templated.json");
+    const rules = path.join(directory, "rules.json");
+    const cases = path.join(directory, "cases.json");
+    await Bun.write(templated, JSON.stringify(options.templatedRules));
+    const checkResult = await $`promtool check rules ${templated}`
+      .quiet()
+      .nothrow();
+    expect(
+      checkResult.exitCode,
+      checkResult.stdout.toString() + checkResult.stderr.toString(),
+    ).toBe(0);
+    await Bun.write(rules, JSON.stringify(options.testRules));
+    await Bun.write(
+      cases,
+      JSON.stringify({
+        rule_files: [rules],
+        evaluation_interval: options.evaluationInterval ?? "1m",
+        tests: options.tests,
+      }),
+    );
+    const testResult = await $`promtool test rules ${cases}`.quiet().nothrow();
+    expect(
+      testResult.exitCode,
+      testResult.stdout.toString() + testResult.stderr.toString(),
+    ).toBe(0);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -58,7 +96,7 @@ export function expectWarningRules(
 }
 
 /** Run `promtool test rules` evaluating one or more expressions at 5m over 1m input series. */
-export async function evaluatePromqlAt5m(
+export async function expectPromqlAt5m(
   inputSeries: readonly {
     readonly series: string;
     readonly values: string;
@@ -70,7 +108,7 @@ export async function evaluatePromqlAt5m(
     >
   >,
 ): Promise<void> {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -112,7 +150,7 @@ export async function expectPromqlAtHour(
   inputSeries: readonly { readonly series: string; readonly values: string }[],
   samples: readonly { readonly labels: string; readonly value: number }[],
 ): Promise<void> {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "5m",
     tests: [
       {

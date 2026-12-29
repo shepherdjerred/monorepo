@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getTemporalRuleGroups } from "./temporal.ts";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./promtool-fixture.ts";
 import { RETAINED_WORKFLOW_WORKER_HOST_LIMIT } from "./temporal-worker-health.ts";
 
 function retainedHostSeries(
@@ -32,7 +32,7 @@ test.each(["temporal", "scout-beta", "scout-prod"])(
       series: `${name}{${labels}}`,
       values: String(value),
     });
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         { desired: 1, available: 1, fires: false },
@@ -81,7 +81,7 @@ test("retained-host count alert fires per namespace only above the limit", async
       (entry) => entry.alert === "TemporalRetainedWorkflowWorkersAccumulating",
     );
   if (rule === undefined) throw new Error("Missing retained-host count alert");
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

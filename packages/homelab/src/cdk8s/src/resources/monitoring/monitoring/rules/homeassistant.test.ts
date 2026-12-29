@@ -6,7 +6,7 @@ import {
   HOME_ASSISTANT_OPS_ALERT_NAMES,
   TEMPORAL_AUTOMATION_ENTITY_IDS,
 } from "./homeassistant.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 
 const HA_WORKFLOW_DIR = new URL(
   "../../../../../../../../temporal/src/workflows/ha/",
@@ -474,7 +474,7 @@ describe("Home Assistant pet-care fan-out and feeder battery rules", () => {
         (rule) => rule.alert === "PetLibroFeederLivingRoomBatteryProblem",
       )?.expr.value;
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -588,7 +588,7 @@ describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
       (rule) => rule.alert === "LitterRobotDiagnosticsStale",
     )?.expr.value;
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

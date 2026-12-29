@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
   alertExpression,
-  runPromtoolFixture,
+  expectPromtoolFixturePass,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import {
   AIRVPN_ACCOUNT_STALE_EXPR,
@@ -50,7 +50,7 @@ test("exports every Anti-Captcha and AirVPN alert rule", () => {
 });
 
 test("Anti-Captcha balance thresholds separate healthy, warning, and critical", async () => {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -113,7 +113,7 @@ test("Anti-Captcha balance thresholds separate healthy, warning, and critical", 
 });
 
 test("Anti-Captcha runtime failure and allowance expressions fire on breaches", async () => {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -148,7 +148,7 @@ test("Anti-Captcha runtime failure and allowance expressions fire on breaches", 
 });
 
 test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", async () => {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -268,7 +268,7 @@ test.each([
         value: 1,
       },
     ];
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

@@ -2,7 +2,7 @@ import { describe, it } from "vitest";
 import { WOODPECKER_UV_CACHE_CLAIM } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { pvcProjectedFullExpression } from "./resource-monitoring-expressions.ts";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./promtool-fixture.ts";
 
 const HOURS = 8 * 24;
 const CAPACITY = 1_000_000_000_000;
@@ -98,7 +98,7 @@ const SNAPSHOT_HEAVY_FREE = `900000000000-4000000000x${String(HOURS)}`;
 
 describe("PVC fill projection", () => {
   it("gates 60d warnings on >=50% utilization while keeping 14d critical unconditional and deduplicating scrape series", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1h",
       tests: [
         {

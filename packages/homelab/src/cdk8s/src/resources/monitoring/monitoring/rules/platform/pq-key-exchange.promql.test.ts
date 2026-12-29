@@ -6,7 +6,10 @@ import {
   PQ_PROBE_FAILED_EXPR,
   PQ_PROBE_STALE_EXPR,
 } from "./pq-key-exchange.ts";
-import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  alertExpression,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 
 const IDENTITY = 'namespace="temporal",pod="infra-worker-0"';
 
@@ -51,13 +54,13 @@ const sample = (endpoint: string, pod = "infra-worker-0") => ({
   value: 1,
 });
 
-async function evaluate(
+async function expectEvaluated(
   probes: readonly Probe[],
   expectations: Readonly<
     Record<string, readonly { labels: string; value: number }[]>
   >,
 ) {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -109,7 +112,7 @@ test("ships three annotated alerts that evaluate the exported expressions", () =
 });
 
 test("a healthy run alerts nothing", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       { endpoint: "edge", expected: 1, success: 1, postQuantum: 1 },
       { endpoint: "vendor", expected: 0, success: 1, postQuantum: 0 },
@@ -119,7 +122,7 @@ test("a healthy run alerts nothing", async () => {
 });
 
 test("an expected-PQ endpoint negotiating a classical group regresses", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       { endpoint: "edge", expected: 1, success: 1, postQuantum: 0 },
       { endpoint: "vendor", expected: 0, success: 1, postQuantum: 0 },
@@ -132,7 +135,7 @@ test("an expected-PQ endpoint negotiating a classical group regresses", async ()
 });
 
 test("an expected-PQ endpoint that cannot be probed is a probe failure, not a regression", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       { endpoint: "edge", expected: 1, success: 0, postQuantum: 0 },
       { endpoint: "vendor", expected: 0, success: 0, postQuantum: 0 },
@@ -145,14 +148,14 @@ test("an expected-PQ endpoint that cannot be probed is a probe failure, not a re
 });
 
 test("a classical-accepted endpoint that starts negotiating a hybrid group alerts nothing", async () => {
-  await evaluate(
+  await expectEvaluated(
     [{ endpoint: "vendor", expected: 0, success: 1, postQuantum: 1 }],
     none,
   );
 });
 
 test("only the newest pod's verdict counts across a worker rollout", async () => {
-  await evaluate(
+  await expectEvaluated(
     [
       {
         endpoint: "edge",
@@ -173,7 +176,7 @@ test("only the newest pod's verdict counts across a worker rollout", async () =>
     ],
     none,
   );
-  await evaluate(
+  await expectEvaluated(
     [
       {
         endpoint: "edge",
@@ -201,7 +204,7 @@ test("only the newest pod's verdict counts across a worker rollout", async () =>
 
 test("the stale alert fires when the newest observation is over an hour old, or absent", async () => {
   // Series values are seconds since the epoch; evaluation is at t=300 s.
-  await evaluate(
+  await expectEvaluated(
     [
       {
         endpoint: "edge",
@@ -213,9 +216,11 @@ test("the stale alert fires when the newest observation is over an hour old, or 
     ],
     { [PQ_PROBE_STALE_EXPR]: [{ labels: "{}", value: 7500 }] },
   );
-  await evaluate(
+  await expectEvaluated(
     [{ endpoint: "edge", expected: 1, success: 1, postQuantum: 1 }],
     { [PQ_PROBE_STALE_EXPR]: [] },
   );
-  await evaluate([], { [PQ_PROBE_STALE_EXPR]: [{ labels: "{}", value: 1 }] });
+  await expectEvaluated([], {
+    [PQ_PROBE_STALE_EXPR]: [{ labels: "{}", value: 1 }],
+  });
 });

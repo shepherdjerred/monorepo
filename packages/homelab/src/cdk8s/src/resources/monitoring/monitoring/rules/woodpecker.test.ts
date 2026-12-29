@@ -3,7 +3,7 @@ import type {
   PrometheusRuleSpecGroups,
   PrometheusRuleSpecGroupsRules,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 import {
   CI_NODE_CPU_HEADROOM_IDLE_RATIO,
   CI_PENDING_QUEUE_FOR,
@@ -171,7 +171,7 @@ describe("Woodpecker CI I/O recording rules", () => {
     const missingExpr = ruleExpression(
       alertRule("WoodpeckerCIIOTelemetryMissing"),
     ).replace("woodpecker:pod_parent_sample_present", `(${expression})`);
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "10s",
       tests: [
         {
@@ -319,7 +319,7 @@ describe("Woodpecker CI I/O informational alerts", () => {
         },
       ],
     });
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         scenario("queued with spare CPU", 253, 0.7, 253),

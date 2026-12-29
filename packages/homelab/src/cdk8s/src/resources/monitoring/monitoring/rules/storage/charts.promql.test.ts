@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { getChartsRuleGroups } from "./charts.ts";
 import {
   alertExpression,
-  evaluatePromqlAt5m,
+  expectPromqlAt5m,
   expectPromqlAtHour,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
@@ -63,20 +63,20 @@ test("ships each alert with its hold and severity", () => {
 });
 
 test("stays quiet at the usage measured on 2026-12-24 and at each threshold", async () => {
-  await evaluatePromqlAt5m(scrapes(1_194_262_118), {
+  await expectPromqlAt5m(scrapes(1_194_262_118), {
     [high]: [],
     [critical]: [],
   });
-  await evaluatePromqlAt5m(scrapes(QUOTA * 0.75), { [high]: [] });
-  await evaluatePromqlAt5m(scrapes(QUOTA * 0.9), { [critical]: [] });
+  await expectPromqlAt5m(scrapes(QUOTA * 0.75), { [high]: [] });
+  await expectPromqlAt5m(scrapes(QUOTA * 0.9), { [critical]: [] });
 });
 
 test("fires once per threshold, including while a rollout runs two pods", async () => {
-  await evaluatePromqlAt5m(scrapes(QUOTA * 0.8), {
+  await expectPromqlAt5m(scrapes(QUOTA * 0.8), {
     [high]: [{ labels: "{}", value: 0.8 }],
     [critical]: [],
   });
-  await evaluatePromqlAt5m(scrapes(QUOTA, ["old", "new"]), {
+  await expectPromqlAt5m(scrapes(QUOTA, ["old", "new"]), {
     [high]: [{ labels: "{}", value: 1 }],
     [critical]: [{ labels: "{}", value: 1 }],
   });
@@ -117,17 +117,14 @@ test("reports a flag reader that stopped, or its missing metric", async () => {
 });
 
 test("reports an upload stored without its flag, and no other decision", async () => {
-  await evaluatePromqlAt5m(
-    uploads("accepted_flag_unavailable", "0 0 0 1 1 1"),
-    {
-      [unchecked]: [{ labels: "{}", value: 1 }],
-    },
-  );
-  await evaluatePromqlAt5m(uploads("accepted_flag_unavailable", "1+0x5"), {
+  await expectPromqlAt5m(uploads("accepted_flag_unavailable", "0 0 0 1 1 1"), {
+    [unchecked]: [{ labels: "{}", value: 1 }],
+  });
+  await expectPromqlAt5m(uploads("accepted_flag_unavailable", "1+0x5"), {
     [unchecked]: [],
   });
   for (const decision of ["rejected", "accepted_enforcement_off"]) {
-    await evaluatePromqlAt5m(uploads(decision, "0 0 0 1 1 1"), {
+    await expectPromqlAt5m(uploads(decision, "0 0 0 1 1 1"), {
       [unchecked]: [],
     });
   }

@@ -647,17 +647,16 @@ describeFn("ArgoCD Helm Render - External Charts", () => {
       (o) => o.result.exitCode !== 0 && !o.result.transient,
     );
 
-    if (failures.length > 0) {
-      const msg = failures
-        .map(
-          (f) =>
-            `  ${describeChart(f.chart)}:\n    ${f.result.stderr.trim().replaceAll("\n", "\n    ")}`,
-        )
-        .join("\n\n");
-      throw new Error(
-        `helm template failed for ${String(failures.length)}/${String(externalCharts.length)} chart(s):\n\n${msg}`,
-      );
-    }
+    const msg = failures
+      .map(
+        (f) =>
+          `  ${describeChart(f.chart)}:\n    ${f.result.stderr.trim().replaceAll("\n", "\n    ")}`,
+      )
+      .join("\n\n");
+    expect(
+      failures,
+      `helm template failed for ${String(failures.length)}/${String(externalCharts.length)} chart(s):\n\n${msg}`,
+    ).toEqual([]);
   });
 
   it("should produce non-empty output for every chart that rendered", () => {
@@ -668,11 +667,10 @@ describeFn("ArgoCD Helm Render - External Charts", () => {
       .filter((o) => o.result.exitCode === 0 && o.result.stdout.trim() === "")
       .map((o) => o.chart.appName);
 
-    if (emptyOutputs.length > 0) {
-      throw new Error(
-        `Charts with empty template output: ${emptyOutputs.join(", ")}`,
-      );
-    }
+    expect(
+      emptyOutputs,
+      `Charts with empty template output: ${emptyOutputs.join(", ")}`,
+    ).toEqual([]);
   });
 
   it("renders reader pull secrets on every private consumer in external charts", () => {

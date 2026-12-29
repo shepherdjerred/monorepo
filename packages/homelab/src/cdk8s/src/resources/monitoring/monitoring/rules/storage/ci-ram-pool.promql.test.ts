@@ -46,7 +46,9 @@ const routedClaim = (
   values,
 });
 
-async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
+async function expectPromtoolPass(
+  tests: Record<string, unknown>[],
+): Promise<void> {
   await expectPromtoolRuleTestsPass(getCiRamPoolRuleGroups(), tests);
 }
 
@@ -56,7 +58,7 @@ const UNAVAILABLE = {
 };
 
 test("CIRamPoolUnavailable fires when the pool is missing or not online, and only then", async () => {
-  await runPromtool([
+  await expectPromtoolPass([
     {
       // Never imported (a reboot whose DaemonSet cannot re-create it).
       input_series: [state("zfspv-pool-nvme", "1x20")],
@@ -108,7 +110,7 @@ test("CIRamPoolUnavailable fires when the pool is missing or not online, and onl
 });
 
 test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => {
-  await runPromtool([
+  await expectPromtoolPass([
     {
       input_series: [available(`${String(8 * GIB)}x5 ${String(GIB)}x10`)],
       alert_rule_test: [
@@ -154,7 +156,7 @@ const claims = (
   );
 
 test("the 6h route share counts each claim once by the state it was decided in", async () => {
-  await runPromtool([
+  await expectPromtoolPass([
     {
       // Short-lived claims come and go; each counts once within the window.
       input_series: [
@@ -207,7 +209,7 @@ const goldenRamClaim = (createdAt: number) => ({
 });
 
 test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a full pool", async () => {
-  await runPromtool([
+  await expectPromtoolPass([
     {
       // No seed has started since boot: the golden claim predates it.
       input_series: [
@@ -299,7 +301,7 @@ test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a 
 });
 
 test("CIRamPoolUndersized fires only for a sustained full share above 36% of enough claims", async () => {
-  await runPromtool([
+  await expectPromtoolPass([
     {
       // 14 of 20 claims found the pool full: 70%.
       input_series: [
@@ -350,7 +352,7 @@ test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its r
   const reserved = ciRamPoolMemoryGib();
   const over = String(reserved + 1);
   const under = String(reserved - 2);
-  await runPromtool([
+  await expectPromtoolPass([
     {
       input_series: [
         // Resident above the reservation for 20 minutes, after 5 under it,
@@ -414,7 +416,7 @@ const routeVersion = (values: string) => ({
 });
 
 test("CIRamRouteStale fires once the route ConfigMap has not changed for 15 minutes", async () => {
-  await runPromtool([
+  await expectPromtoolPass([
     {
       // Published every minute for 10 minutes, then nothing.
       input_series: [routeVersion("1000+15x10 1150x30")],
@@ -457,7 +459,7 @@ const datasetUsed = (dataset: string, values: string) => ({
 test("CIRamWorkspaceNearQuota records a RAM dataset past 85% of its 12Gi quota, never the pool root or NVMe", async () => {
   const near = String(Math.ceil(0.86 * 12 * GIB));
   const under = String(Math.floor(0.84 * 12 * GIB));
-  await runPromtool([
+  await expectPromtoolPass([
     {
       input_series: [
         // A verify that grows past 85% for five minutes.

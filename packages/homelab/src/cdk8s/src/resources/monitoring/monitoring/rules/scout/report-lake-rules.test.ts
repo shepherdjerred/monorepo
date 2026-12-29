@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   alertExpression,
-  evaluatePromqlAt5m,
+  expectPromqlAt5m,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import { getScoutRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/scout.ts";
 
@@ -26,7 +26,7 @@ describe("ScoutReportLakeNotPublished", () => {
   });
 
   test("ignores the 0 every other role exports", async () => {
-    await evaluatePromqlAt5m(
+    await expectPromqlAt5m(
       [
         published("application", 1),
         published("gateway", 0),
@@ -37,7 +37,7 @@ describe("ScoutReportLakeNotPublished", () => {
   });
 
   test("fires on the application's 0", async () => {
-    await evaluatePromqlAt5m(
+    await expectPromqlAt5m(
       [published("application", 0), published("gateway", 0)],
       { [expression]: [{ labels: '{environment="prod"}', value: 0 }] },
     );
