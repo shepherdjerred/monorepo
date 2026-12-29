@@ -13,6 +13,12 @@ export const owners = [
     module: "worker",
   },
   {
+    name: "workflow-worker-aot-is-an-entry-point",
+    comment:
+      "Importing `workflow-worker-aot.ts` starts the AOT workflow worker, so it is run and never imported.",
+    module: "workflow-worker-aot",
+  },
+  {
     name: "worker-factory-belongs-to-the-worker",
     comment: "Only the entry point creates workers.",
     module: "worker-factory",
@@ -73,7 +79,12 @@ export const owners = [
       "Activities, the event bridge and the worker read configuration and pass it down. A workflow " +
       "that read it would replay with a different value.",
     module: "config",
-    allowedFrom: ["activities", "event-bridge", "worker"],
+    allowedFrom: [
+      "activities",
+      "event-bridge",
+      "worker",
+      "workflow-worker-aot",
+    ],
   },
   {
     name: "client-is-for-activities",
@@ -98,6 +109,7 @@ export const owners = [
       "schedules/reconciliation",
       "worker",
       "worker-factory",
+      "workflow-worker-aot",
     ],
   },
   {
@@ -117,6 +129,7 @@ export const owners = [
       "shared/alerts",
       "worker",
       "worker-factory",
+      "workflow-worker-aot",
       "workflows/test-support",
     ],
     tests: "exempt",

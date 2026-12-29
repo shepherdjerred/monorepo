@@ -2,8 +2,7 @@ import "./lib/worker-environment/start.ts";
 import "@shepherdjerred/llm-runtime/take-workload-keys";
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
-import * as Sentry from "@sentry/bun";
-import { DefaultLogger, NativeConnection, Runtime } from "@temporalio/worker";
+import { NativeConnection } from "@temporalio/worker";
 import type { Worker } from "@temporalio/worker";
 import { registerSchedules } from "./schedules/register-schedules.ts";
 import { reconcileSchedulesWhenReady } from "./schedules/reconciliation/retry-schedule-startup.ts";
@@ -13,7 +12,7 @@ import {
 } from "./event-bridge/index.ts";
 import { startEventBridgeSupervisor } from "./event-bridge/supervisor.ts";
 import { initializeErrorReporting } from "./observability/error-reporting/initialize.ts";
-import { initializeTracing, shutdownTracing } from "./observability/tracing.ts";
+import { shutdownTracing } from "./observability/tracing.ts";
 import {
   startMetricsServer,
   stopMetricsServer,
@@ -29,21 +28,19 @@ import {
 import {
   parseTemporalBootstrap,
   requireWorkerDeployment,
-  type TemporalBootstrap,
 } from "./shared/infra/temporal-bootstrap.ts";
 import { getWorkerRoleContract } from "./worker-config.ts";
 import { closeMediaActivityRuntimes } from "./activities/media.ts";
-import {
-  executionDomainForTaskQueues,
-  parseTemporalBootstrapMetadata,
-} from "./shared/execution-metadata.ts";
+import { parseTemporalBootstrapMetadata } from "./shared/execution-metadata.ts";
 import { ExecutionMetadataClientInterceptor } from "./lib/execution-metadata-client-interceptor.ts";
+import { createTemporalClientTracingInterceptor } from "@shepherdjerred/temporal-observability/interceptors";
+import { installTemporalRuntime } from "./lib/worker-runtime/temporal-runtime.ts";
 import {
-  createTemporalClientTracingInterceptor,
-  createTemporalWorkerTracing,
-} from "@shepherdjerred/temporal-observability/interceptors";
-import { createValidatedWorkflowSpanSink } from "@shepherdjerred/temporal-observability/workflow-span-sink";
-import { sanitizeTemporalLogFields } from "@shepherdjerred/temporal-observability/log-fields";
+  createWorkerTracingRuntime,
+  installWorkerSignalHandlers,
+  runWorkerEntrypoint,
+  scheduleForcedExitAfterDrain,
+} from "./lib/worker-runtime/lifecycle.ts";
 import {
   initializeCallGraphTracing,
   shutdownCallGraphTracing,
@@ -67,64 +64,8 @@ import { cleanupOrphanedBotCloneTempDirs } from "./activities/bot-clone.ts";
 import { connectTemporalWhenReady } from "./lib/temporal-startup-connection.ts";
 import { createShutdownSafeGrpcRetryInterceptor } from "./lib/grpc-retry-shutdown.ts";
 import { createWorkerShutdown } from "./lib/worker-shutdown.ts";
-import { exitAfterDrain } from "./lib/worker-exit.ts";
 
 const DEFAULT_ADDRESS = "temporal-server.temporal.svc.cluster.local:7233";
-
-function installRuntime(role: WorkerRole, bootstrap: TemporalBootstrap): void {
-  const metricsAddress = Bun.env["TEMPORAL_METRICS_ADDRESS"] ?? "0.0.0.0:9464";
-
-  Runtime.install({
-    logger: new DefaultLogger("INFO", (entry) => {
-      const level =
-        entry.level === "ERROR"
-          ? "error"
-          : entry.level === "WARN"
-            ? "warning"
-            : "info";
-      jsonLog(level, entry.message, {
-        sdk: "temporal",
-        sdkLevel: entry.level,
-        ...sanitizeTemporalLogFields(entry.meta),
-      });
-    }),
-    telemetryOptions: {
-      logging: {
-        forward: {},
-        filter: { core: "INFO", other: "WARN" },
-      },
-      metrics: {
-        metricPrefix: "temporal_worker_",
-        // The SDK already emits `namespace` and `task_queue` as per-metric
-        // labels. Re-declaring them in globalTags produces duplicate label
-        // names on each series, which Prometheus rejects with
-        // `label name "task_queue" is not unique: invalid sample` and the
-        // scrape target reports `up=0`. Keep globalTags to labels the SDK
-        // does NOT emit on its own.
-        globalTags: {
-          worker: `temporal-worker-${role}`,
-          worker_role: role,
-          temporal_namespace: bootstrap.namespace,
-          ...(bootstrap.workerDeployment === undefined
-            ? {}
-            : {
-                worker_deployment_name:
-                  bootstrap.workerDeployment.deploymentName,
-                worker_build_id: bootstrap.workerDeployment.buildId,
-              }),
-        },
-        prometheus: {
-          bindAddress: metricsAddress,
-          countersTotalSuffix: true,
-          unitSuffix: true,
-          useSecondsForDurations: true,
-        },
-      },
-    },
-  });
-
-  jsonLog("info", "Temporal runtime metrics enabled", { metricsAddress });
-}
 
 async function initializeTemporalTracing(
   role: WorkerRole,
@@ -140,27 +81,13 @@ async function initializeTemporalTracing(
           environment: bootstrapMetadata.environment,
           workerRole: role,
         });
-  const tracingRuntime = initializeTracing({
-    domain: executionDomainForTaskQueues(taskQueues),
+  const temporalTracing = createWorkerTracingRuntime({
+    callGraphTracing,
     environment: bootstrapMetadata.environment,
     namespace,
-    taskQueue: taskQueues.join(","),
-    workerRole: role,
+    role,
+    taskQueues,
   });
-  if (callGraphTracing && tracingRuntime === undefined) {
-    throw new Error(
-      "temporal-call-graph-tracing requires TELEMETRY_ENABLED=true",
-    );
-  }
-  const temporalTracing =
-    callGraphTracing && tracingRuntime !== undefined
-      ? createTemporalWorkerTracing({
-          exporter: createValidatedWorkflowSpanSink(
-            tracingRuntime.processor,
-            tracingRuntime.resource,
-          ),
-        })
-      : undefined;
   return { callGraphTracing, temporalTracing };
 }
 
@@ -294,7 +221,7 @@ async function main(): Promise<void> {
       ? "0000000000000000000000000000000000000000"
       : gitSha,
   );
-  installRuntime(role, bootstrap);
+  installTemporalRuntime(role, bootstrap);
   const { callGraphTracing, temporalTracing } = await initializeTemporalTracing(
     role,
     roleContract,
@@ -411,17 +338,7 @@ async function main(): Promise<void> {
         await closeClientConnection?.();
       }
     },
-    afterDrain: () => {
-      exitAfterDrain({
-        onForcedExit: (fields) => {
-          jsonLog(
-            "warning",
-            "Worker did not exit after its drain completed; forcing exit",
-            fields,
-          );
-        },
-      });
-    },
+    afterDrain: scheduleForcedExitAfterDrain,
     closeTracing: shutdownTracing,
     closeCallGraph: shutdownCallGraphTracing,
   });
@@ -437,12 +354,7 @@ async function main(): Promise<void> {
     }
   };
 
-  process.on("SIGTERM", () => {
-    void shutdown("SIGTERM");
-  });
-  process.on("SIGINT", () => {
-    void shutdown("SIGINT");
-  });
+  installWorkerSignalHandlers(shutdown);
 
   if (roleContract.restoresDiscordArchiveMetrics) {
     void restoreDiscordArchiveMetricsAfterWorkerStart(() => shutdownStarted);
@@ -467,15 +379,4 @@ async function startPromotionStatus(role: ReturnType<typeof parseWorkerRole>) {
   );
 }
 
-void (async () => {
-  try {
-    await main();
-  } catch (error: unknown) {
-    Sentry.captureException(error);
-    await Sentry.flush(2000);
-    jsonLog("error", "Worker failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    process.exit(1);
-  }
-})();
+runWorkerEntrypoint(main);

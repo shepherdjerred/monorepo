@@ -16,6 +16,7 @@ export const layers = [
   "worker",
   "worker-config",
   "worker-factory",
+  "workflow-worker-aot",
   "workflows",
 ];
 

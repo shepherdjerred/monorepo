@@ -46,6 +46,10 @@ const CLI_CHECKS: readonly { name: string; args: readonly string[] }[] = [
   { name: "bwrap", args: ["bwrap", "--version"] },
   { name: "socat", args: ["socat", "-V"] },
   { name: "tini", args: ["tini", "--version"] },
+  {
+    name: "temporal-workflow-worker",
+    args: ["/usr/local/bin/temporal-workflow-worker", "--smoke"],
+  },
   { name: "toolkit", args: ["toolkit", "--version"] },
   { name: "toolkit gh", args: ["toolkit", "gh", "--version"] },
   {

@@ -872,16 +872,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 202239,
-        "modules": 1278,
-        "transitivePairs": 19424,
-        "edgesPerModule": 3.06,
-        "exports": 5744,
+        "sourceLines": 204490,
+        "modules": 1293,
+        "transitivePairs": 19636,
+        "edgesPerModule": 3.08,
+        "exports": 5796,
         "entryPoints": 0,
         "versionedIds": 89,
         "workspaceDeps": 37
       },
-      "reason": "Requirement: isolate per-workload LLM gateway keys across Temporal workers and child processes with non-retryable model-denial handling. Reuse: imports @shepherdjerred/llm-policy for canonical workload names and @shepherdjerred/llm-runtime for key extraction/denial errors instead of duplicating them in Temporal. Deleted in exchange: deleted direct OPENAI_API_KEY-only Renovate web-research gating, implicit full-env Bun.spawn inheritance across Temporal activities, and inline Data Dragon script spawning (extracted into data-dragon-updater.ts); the shared LLM_GATEWAY_API_KEY fallback cannot be deleted yet because workers migrate workloads one at a time after live key reconciliation."
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 4 T2) compiles workflow-only Temporal roles (workflows, delivery-workflows) into a standalone binary without importing activity dependencies. 2. Reuse: extracted shared runtime install, workflow-worker creation, definitions, and signal-drain lifecycle helpers (src/lib/worker-runtime/*, src/shared/infra/workflow-worker-definitions.ts) used by both worker.ts and workflow-worker-aot.ts. 3. Deleted in exchange: deleted the duplicated inline runtime install, workflow-worker creation, role definitions, and shutdown-lifecycle code from worker.ts and worker-factory.ts (tightening worker.ts cap in .cap-baseline.json); worker.ts itself cannot be deleted yet because activity and scheduler roles still run on Bun JIT until activity-side dynamic loaders (@openai/codex-sdk, @discordjs/ws, lock-helper.py) are migrated."
     },
     "packages/test-engine": {
       "mode": "growing",

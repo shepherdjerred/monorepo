@@ -22,6 +22,10 @@ import {
 } from "./activities/index.ts";
 import { TASK_QUEUES, type TaskQueue } from "./shared/task-queues.ts";
 import {
+  WORKFLOW_WORKER_DEFINITIONS,
+  type WorkflowWorkerDefinition,
+} from "./shared/infra/workflow-worker-definitions.ts";
+import {
   reconcileStreambotPlayback,
   refreshStreambotSportsListings,
 } from "./activities/streambot.ts";
@@ -88,13 +92,6 @@ type ActivityWorkerDefinition = {
   taskQueue: TaskQueue;
   activities: object;
   maxConcurrentActivityTaskExecutions?: number;
-};
-
-type WorkflowWorkerDefinition = {
-  kind: "workflow";
-  role: "workflows" | "delivery-workflows";
-  taskQueue: TaskQueue;
-  maxConcurrentWorkflowTaskExecutions?: number;
 };
 
 export type QueueWorkerDefinition =
@@ -332,21 +329,6 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     taskQueue: TASK_QUEUES.MAINTENANCE,
     activities: maintenanceWorkerActivities,
     maxConcurrentActivityTaskExecutions: 1,
-  },
-];
-
-const WORKFLOW_WORKER_DEFINITIONS: readonly WorkflowWorkerDefinition[] = [
-  {
-    kind: "workflow",
-    role: "delivery-workflows",
-    taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-    maxConcurrentWorkflowTaskExecutions: 4,
-  },
-  {
-    kind: "workflow",
-    role: "workflows",
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    maxConcurrentWorkflowTaskExecutions: 8,
   },
 ];
 

@@ -108,7 +108,10 @@ COPY --parents \
   packages/scout-for-lol/packages/domain packages/scout-for-lol/packages/temporal \
   packages/analytics/src/shared packages/incidents/src/shared packages/console-server/src \
   packages/mail/src/sender packages/mail/src/shared ./
-RUN cd packages/temporal && bun run scripts/homelab/ensure-ha-schema.ts && bun run build:workflow-bundles
+RUN cd packages/temporal && bun run scripts/homelab/ensure-ha-schema.ts && bun run build:workflow-bundles \
+    && case "$(dpkg --print-architecture)" in amd64) keep=x86_64-unknown-linux-gnu ;; arm64) keep=aarch64-unknown-linux-gnu ;; *) echo "Unsupported arch" >&2; exit 1 ;; esac \
+    && for d in /app/node_modules/.bun/@temporalio+core-bridge*/node_modules/@temporalio/core-bridge/releases/*; do [ "$(basename "$d")" = "$keep" ] || rm -rf "$d"; done \
+    && mkdir -p /out && bun build --compile --aot --outfile=/out/temporal-workflow-worker src/workflow-worker-aot.ts && chmod +x /out/temporal-workflow-worker
 
 # ── media-generate: the Prisma client and sealed verifier engine cache ───────
 FROM deps AS media-generate
@@ -548,6 +551,7 @@ COPY --parents \
   packages/ops-model packages/ops-clients packages/analytics/src/shared packages/incidents/src/shared \
   packages/console-server/src packages/mail/src/sender packages/mail/src/shared ./
 COPY --from=workflow-bundles /app/packages/temporal/dist/workflows-bundle.js /app/packages/temporal/dist/delivery-workflows-bundle.js packages/temporal/dist/
+COPY --from=workflow-bundles /out/temporal-workflow-worker /usr/local/bin/temporal-workflow-worker
 
 # Verify the copied toolkit binary boots, then ensure the HA schema: the worker
 # imports `#generated/ha-schema.ts` (type-only, but keep the file present so
@@ -573,17 +577,12 @@ LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorep
 LABEL red.sjer.delivery.control-plane="delivery-control-plane/v2"
 LABEL red.sjer.delivery.feature-flags-modes="flags,static,disabled"
 
-# Point Bun's runtime install cache at a writable path — the runtime user may
-# not be able to write the default root-owned cache location.
-ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-install-cache
-
-# Run from the package dir so Bun resolves this package's tsconfig + imports map
-# (the `#generated/*`, `#activities/*`, … subpath imports).
+ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-install-cache TEMPORAL_WORKFLOW_BUNDLE_DIR=/app/packages/temporal/dist
 WORKDIR /app/packages/temporal
 # Keep bun's 0700 /home/bun (not HOME=/tmp): K8s emptyDir /tmp lacks +t and breaks @swc/core (ERR_SWC_NATIVE_CACHE).
 USER 1000:1000
 # Reap orphaned provider/tool descendants before the dedicated UID is reused. Unreadable, and started by a second exec, tini keeps its environment private too (src/lib/worker-environment/guard.ts).
-ENTRYPOINT ["/usr/bin/env", "/usr/bin/tini", "-s", "--"]
+ENTRYPOINT ["/usr/bin/env", "/usr/bin/tini", "-s", "--", "/app/packages/temporal/scripts/docker-entrypoint.sh"]
 CMD ["bun", "src/worker.ts"]
 
 FROM runtime AS smoke
@@ -606,7 +605,8 @@ RUN bun -e 'const pin = Bun.TOML.parse(await Bun.file("/tmp/temporal-smoke.mise.
     && createdb -h /tmp -p 5489 -U smoke temporal_smoke \
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "SELECT current_setting('data_checksums')")" = "on" ] \
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "CREATE TABLE smoke (value integer); INSERT INTO smoke VALUES (42); SELECT value FROM smoke;" | tail -1)" = "42" ]
-RUN cd /app/packages/media && bun scripts/smoke-poster.ts
+RUN cd /app/packages/media && bun scripts/smoke-poster.ts \
+    && /usr/local/bin/temporal-workflow-worker --smoke
 RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image
