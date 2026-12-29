@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { signInForAudit } from "#src/auth.ts";
 import { isExpectedNavigationProbe } from "#src/browser-errors.ts";
 import { themes } from "#src/constants.ts";
+import { waitForGuildLanding } from "#src/guild-landing.ts";
 import { assertInteractiveStates } from "#src/interactive-checks.ts";
 import { assertKeyboardFocus } from "#src/keyboard-checks.ts";
 import { auditCaseTags } from "#src/matrix.ts";
@@ -125,6 +126,9 @@ for (const theme of themes) {
         // complete initial request, response, console, and page-error surface
         // is audited without canceling an earlier copy of the same route.
         await page.goto(targetUrl, { waitUntil: "domcontentloaded" });
+        if (route.surface === "app" && route.name === "guild") {
+          await waitForGuildLanding(page, targetUrl);
+        }
         await waitForStablePage(page);
         await expect(page.locator("html")).toHaveAttribute(
           "data-scout-skin",
