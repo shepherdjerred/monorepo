@@ -170,16 +170,7 @@ public final class SimulationGovernor {
       if (!eligible) {
         clear();
       } else if (active) {
-        if (meanTickMilliseconds < COOL_MILLISECONDS) {
-          if (coolSince == null) {
-            coolSince = now;
-          }
-          if (held(coolSince, now, COOL_FOR)) {
-            clear();
-          }
-        } else {
-          coolSince = null;
-        }
+        observeRecovery(now, meanTickMilliseconds);
       } else if (meanTickMilliseconds > EMERGENCY_HOT_MILLISECONDS) {
         if (hotSince == null) {
           hotSince = now;
@@ -187,6 +178,19 @@ public final class SimulationGovernor {
         active = held(hotSince, now, HOT_FOR);
       } else {
         hotSince = null;
+      }
+    }
+
+    private void observeRecovery(Instant now, double meanTickMilliseconds) {
+      if (meanTickMilliseconds < COOL_MILLISECONDS) {
+        if (coolSince == null) {
+          coolSince = now;
+        }
+        if (held(coolSince, now, COOL_FOR)) {
+          clear();
+        }
+      } else {
+        coolSince = null;
       }
     }
 
