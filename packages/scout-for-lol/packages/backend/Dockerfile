@@ -68,8 +68,12 @@ FROM build AS workflow-bundles
 COPY --parents \
   packages/scout-for-lol/packages/temporal \
   packages/temporal-observability \
+  packages/bugsink-config \
   ./
-RUN cd packages/scout-for-lol/packages/backend && bun run build:workflow-bundles
+RUN cd packages/scout-for-lol/packages/backend && bun run build:workflow-bundles \
+    && case "$(dpkg --print-architecture)" in amd64) keep=x86_64-unknown-linux-gnu ;; arm64) keep=aarch64-unknown-linux-gnu ;; *) echo "Unsupported arch" >&2; exit 1 ;; esac \
+    && for d in /app/node_modules/.bun/@temporalio+core-bridge*/node_modules/@temporalio/core-bridge/releases/*; do [ "$(basename "$d")" = "$keep" ] || rm -rf "$d"; done \
+    && mkdir -p /out && cd /app && bun build --compile --aot --outfile=/out/scout-workflow-worker packages/scout-for-lol/packages/backend/src/temporal/workflow-worker-aot.ts && chmod +x /out/scout-workflow-worker
 
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base AS prod-deps
@@ -187,6 +191,7 @@ RUN cd packages/scout-for-lol/packages/backend && CHECKPOINT_DISABLE=1 bunx --no
 COPY --from=build /app/packages/llm-models/dist packages/llm-models/dist
 COPY --from=build /app/packages/scout-for-lol/packages/backend/generated packages/scout-for-lol/packages/backend/generated
 COPY --from=workflow-bundles /app/packages/scout-for-lol/packages/backend/dist/workflows-bundle.js packages/scout-for-lol/packages/backend/dist/workflows-bundle.js
+COPY --from=workflow-bundles /out/scout-workflow-worker /usr/local/bin/scout-workflow-worker
 # Pinned voice assets. Present in every image, loaded only when
 # VOICE_ASSISTANT_ENABLED is set — baking them unconditionally keeps the
 # published digest identical between a voice-enabled and voice-disabled
@@ -212,6 +217,7 @@ ENV CONTRACT_HASH=${CONTRACT_HASH}
 # The Prisma CLI runs at container start (migrations); keep its update-check
 # telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
 ENV CHECKPOINT_DISABLE=1
+ENV TEMPORAL_WORKFLOW_BUNDLE_DIR=/app/packages/scout-for-lol/packages/backend/dist
 
 # scout serves an HTTP health/metrics server on PORT (default 3000).
 EXPOSE 3000
@@ -267,7 +273,8 @@ ENV HOME=/tmp
 # This stage needs only its local Unix-socket Postgres. An isolated network
 # namespace prevents its fixed HTTP health port from colliding with another
 # concurrent Scout smoke on the shared remote BuildKit workers.
-RUN --network=none bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN --network=none bun /app/ci/scripts/images/smoke-app-in-image.ts \
+    && /usr/local/bin/scout-workflow-worker --smoke
 
 FROM runtime AS image
 # Corpus evaluation is deliberately NOT a build dependency: it is a multi-hour
