@@ -39,7 +39,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/finance /app/packages/finance
-COPY --parents packages/config packages/feature-flags packages/bugsink-config packages/loaded packages/console-server ./
+COPY --parents tsconfig.base.json packages/config packages/feature-flags packages/bugsink-config packages/loaded packages/console-server ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/finance && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
