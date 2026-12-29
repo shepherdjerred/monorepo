@@ -1093,7 +1093,6 @@
     "packages/homelab/src/platform-model.ts": 408,
     "packages/homelab/src/talos/promotion-sandbox.ts": 407,
     "packages/incidents/src/client/declare-page.tsx": 441,
-    "packages/incidents/src/client/list-page.tsx": 414,
     "packages/incidents/src/shared/contract.ts": 482,
     "packages/llm-models/scripts/sync-from-upstreams.ts": 427,
     "packages/llm-observability/src/codex-trace.ts": 476,

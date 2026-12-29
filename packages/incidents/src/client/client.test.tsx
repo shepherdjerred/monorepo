@@ -18,7 +18,8 @@ import { declareInput, DuplicateNotice } from "#client/declare-page.tsx";
 import { LinksList } from "#client/detail-sections.tsx";
 import { HomeCardView } from "#client/home-card.tsx";
 import { incidentsPaletteSearch } from "#client/hub-client.tsx";
-import { IncidentTable, listFigures, listFilter } from "#client/list-page.tsx";
+import { IncidentTable } from "#client/incident-table.tsx";
+import { listFigures, listFilter } from "#client/list-page.tsx";
 import { ALL_KINDS } from "#client/list-search.ts";
 import {
   actorRecord,

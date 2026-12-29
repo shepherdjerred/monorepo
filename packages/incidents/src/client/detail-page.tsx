@@ -1,4 +1,5 @@
-import { Section, State } from "@shepherdjerred/console-ui";
+import { Section, State, ToastProvider } from "@shepherdjerred/console-ui";
+import { useConsolePaletteNavigate } from "@shepherdjerred/console-client";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -40,6 +41,7 @@ import {
 } from "#client/detail-sections.tsx";
 import { MentionedInSection } from "#client/mentioned-in.tsx";
 import { useIncidentStream, useNow } from "#client/live.ts";
+import { INCIDENTS_BASE_PATH } from "#client/paths.ts";
 import {
   ActingAs,
   IncidentsBackLink,
@@ -47,6 +49,7 @@ import {
   LiveStatus,
   Notice,
 } from "#client/ui.tsx";
+import { IncidentShortcutHost } from "#client/war-room.tsx";
 import "./incidents.css";
 
 /** Every command refetches afterwards; a stale revision refetches before the error surfaces. */
@@ -211,47 +214,58 @@ export function IncidentDetailPage({
   const viewer = Loaded.fromQueryOutcome(viewerQueryResult);
   const identifier = Loaded.getOrElse(detail, null)?.identifier ?? ref;
 
+  const navigate = useConsolePaletteNavigate();
+
   function retry(): void {
     void detailQuery.refetch();
     void viewerQueryResult.refetch();
   }
 
   return (
-    <main>
-      <title>{`${identifier} · Incidents · Hub`}</title>
-      <LoadingBlock
-        values={{ detail, viewer }}
-        fallback={
-          <>
-            <IncidentsHeading title={ref} lead={<IncidentsBackLink />} />
-            <State kind="loading">Loading {ref}…</State>
-          </>
-        }
-        renderError={([{ error }]) => (
-          <>
-            <IncidentsHeading title={ref} lead={<IncidentsBackLink />} />
-            <IncidentLoadError
-              message={
-                error instanceof IncidentsApiError && error.code === "NOT_FOUND"
-                  ? `${ref} does not exist.`
-                  : `${ref} is unavailable: ${Loaded.messageOf(error)}`
-              }
-              fetching={detail.fetching || viewer.fetching}
-              retry={retry}
+    <ToastProvider>
+      <IncidentShortcutHost
+        mode="detail"
+        onDeclare={() => {
+          navigate(`${INCIDENTS_BASE_PATH}/new`);
+        }}
+      />
+      <main>
+        <title>{`${identifier} · Incidents · Hub`}</title>
+        <LoadingBlock
+          values={{ detail, viewer }}
+          fallback={
+            <>
+              <IncidentsHeading title={ref} lead={<IncidentsBackLink />} />
+              <State kind="loading">Loading {ref}…</State>
+            </>
+          }
+          renderError={([{ error }]) => (
+            <>
+              <IncidentsHeading title={ref} lead={<IncidentsBackLink />} />
+              <IncidentLoadError
+                message={
+                  error instanceof IncidentsApiError &&
+                  error.code === "NOT_FOUND"
+                    ? `${ref} does not exist.`
+                    : `${ref} is unavailable: ${Loaded.messageOf(error)}`
+                }
+                fetching={detail.fetching || viewer.fetching}
+                retry={retry}
+              />
+            </>
+          )}
+        >
+          {({ detail: incident, viewer: actor }, meta) => (
+            <IncidentDetailContent
+              key={`${incident.id}:${actor?.key ?? "anonymous"}`}
+              incident={incident}
+              viewer={actor}
+              errors={meta.errors}
+              {...host}
             />
-          </>
-        )}
-      >
-        {({ detail: incident, viewer: actor }, meta) => (
-          <IncidentDetailContent
-            key={`${incident.id}:${actor?.key ?? "anonymous"}`}
-            incident={incident}
-            viewer={actor}
-            errors={meta.errors}
-            {...host}
-          />
-        )}
-      </LoadingBlock>
-    </main>
+          )}
+        </LoadingBlock>
+      </main>
+    </ToastProvider>
   );
 }
