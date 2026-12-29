@@ -28,8 +28,8 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/ci-cache'
 
 FROM deps AS client-build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
+# Keep the bundle identical on a release-only rebuild. The server supplies
+# its VERSION when it serves the console HTML.
 COPY --parents \
   tsconfig.base.json \
   packages/ci-cache/package.json \

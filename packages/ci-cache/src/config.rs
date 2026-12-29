@@ -26,12 +26,48 @@ pub const SCCACHE_MAX_BODY_BYTES: u64 = 128 * MIB;
 pub const DEFAULT_FLUSH_INTERVAL_SECS: u64 = 30;
 pub const DEFAULT_EVICT_INTERVAL_SECS: u64 = 600;
 
+pub(crate) const RELEASE_MARKER: &str = "__CI_CACHE_RELEASE__";
+
+#[derive(Debug, Clone)]
+pub struct Release(String);
+
+impl Release {
+    pub(crate) fn from_env() -> Result<Self, ConfigError> {
+        match env::var("VERSION") {
+            Ok(value) => value.parse(),
+            Err(env::VarError::NotPresent) => "dev".parse(),
+            Err(env::VarError::NotUnicode(_)) => Err(ConfigError::InvalidRelease),
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::str::FromStr for Release {
+    type Err = ConfigError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if value.is_empty()
+            || value.contains(RELEASE_MARKER)
+            || !value
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
+        {
+            return Err(ConfigError::InvalidRelease);
+        }
+        Ok(Self(value.to_owned()))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub host: IpAddr,
     pub port: u16,
     pub data_dir: PathBuf,
     pub static_dir: PathBuf,
+    pub release: Release,
     pub turbo_token: Option<String>,
     pub gradle_write_user: String,
     pub gradle_write_password: Option<String>,
@@ -57,6 +93,8 @@ pub struct Config {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
+    #[error("VERSION must be a nonempty HTML-safe release identifier")]
+    InvalidRelease,
     #[error("invalid HOST '{value}': {source}")]
     InvalidHost {
         value: String,
@@ -107,7 +145,7 @@ fn parse_u16_env(name: &'static str, default: u16) -> Result<u16, ConfigError> {
     }
 }
 
-fn resolve_default_static_dir() -> PathBuf {
+pub(crate) fn resolve_default_static_dir() -> PathBuf {
     if let Some(explicit) = non_empty_env("CI_CACHE_STATIC_DIR") {
         return PathBuf::from(explicit);
     }
@@ -175,6 +213,7 @@ impl Config {
             port,
             data_dir,
             static_dir,
+            release: Release::from_env()?,
             turbo_token: non_empty_env("TURBO_TOKEN"),
             gradle_write_user,
             gradle_write_password,
@@ -231,6 +270,27 @@ impl Config {
             self.sccache_pr_ttl_secs
         } else {
             self.turbo_ttl_secs
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RELEASE_MARKER, Release};
+
+    #[test]
+    fn release_rejects_invalid_identifiers_and_unresolved_markers() {
+        for invalid in [
+            "",
+            " ",
+            "dev ",
+            "a\"b",
+            "<script>",
+            "a&b",
+            "α",
+            RELEASE_MARKER,
+        ] {
+            assert!(invalid.parse::<Release>().is_err());
         }
     }
 }

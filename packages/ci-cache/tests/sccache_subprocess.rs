@@ -179,6 +179,7 @@ async fn real_sccache_binary_populates_and_hits_webdav_cache_with_pr_overlay() -
         port: 0,
         data_dir: temp.path().join("cache-data"),
         static_dir: temp.path().join("static"),
+        release: "dev".parse()?,
         turbo_token: Some("unused-turbo-token".to_owned()),
         gradle_write_user: "ci-main".to_owned(),
         gradle_write_password: Some("main-webdav-pw".to_owned()),

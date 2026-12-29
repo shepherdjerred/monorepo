@@ -9,12 +9,15 @@ use crate::config::{
     Config, DEFAULT_EVICT_INTERVAL_SECS, DEFAULT_FLUSH_INTERVAL_SECS, DEFAULT_GRADLE_TTL_SECS,
     DEFAULT_HIGH_WATERMARK_BYTES, DEFAULT_LOW_WATERMARK_BYTES, DEFAULT_QUOTA_BYTES,
     DEFAULT_SCCACHE_PR_TTL_SECS, DEFAULT_SCCACHE_TRUSTED_TTL_SECS, DEFAULT_TURBO_TTL_SECS,
-    GRADLE_MAX_BODY_BYTES, SCCACHE_MAX_BODY_BYTES, TURBO_MAX_BODY_BYTES,
+    GRADLE_MAX_BODY_BYTES, RELEASE_MARKER, Release, SCCACHE_MAX_BODY_BYTES, TURBO_MAX_BODY_BYTES,
+    resolve_default_static_dir,
 };
 use crate::{AppState, build_router};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SmokeError {
+    #[error("configuration error: {0}")]
+    Config(#[from] crate::config::ConfigError),
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
     #[error("store error: {0}")]
@@ -55,18 +58,12 @@ fn extract_first_js_asset(html: &str) -> Option<&str> {
 
 pub async fn run_smoke(static_dir_override: Option<PathBuf>) -> Result<(), SmokeError> {
     let temp = TempDir::new()?;
-    let static_dir = match static_dir_override {
-        Some(dir) => dir,
-        None => Config::from_env()
-            .map(|cfg| cfg.static_dir)
-            .unwrap_or_else(|_| PathBuf::from("dist/client")),
-    };
-
     let config = Config {
         host: IpAddr::V4(Ipv4Addr::LOCALHOST),
         port: 0,
         data_dir: temp.path().to_path_buf(),
-        static_dir,
+        static_dir: static_dir_override.unwrap_or_else(resolve_default_static_dir),
+        release: Release::from_env()?,
         turbo_token: Some("smoke-turbo-token-0001".to_owned()),
         gradle_write_user: "ci-main".to_owned(),
         gradle_write_password: Some("smoke-write-pw-0001".to_owned()),
@@ -136,6 +133,13 @@ pub async fn run_smoke(static_dir_override: Option<PathBuf>) -> Result<(), Smoke
     ensure(
         html.contains("<div id=\"root\"></div>"),
         "SPA index.html missing #root mount",
+    )?;
+    ensure(
+        html.contains(&format!(
+            r#"name="ci-cache-release" content="{}""#,
+            state.config.release.as_str()
+        )) && !html.contains(RELEASE_MARKER),
+        "SPA index.html missing the runtime release",
     )?;
     let asset_src = extract_first_js_asset(&html)
         .ok_or_else(|| SmokeError::Assertion("SPA index.html missing .js script asset".into()))?;

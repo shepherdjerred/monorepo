@@ -1,5 +1,4 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use bytes::Bytes;
@@ -11,13 +10,15 @@ use ci_cache::config::{
 };
 use ci_cache::evictor::run_eviction_pass;
 use ci_cache::store::now_unix_secs;
-use ci_cache::{AppState, build_router, smoke};
+use ci_cache::{AppState, build_router};
 use futures_util::stream;
 use reqwest::Method;
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+mod console;
 
 struct TestServer {
     base_url: String,
@@ -35,10 +36,7 @@ impl TestServer {
         let static_dir = temp.path().join("static");
         let assets_dir = static_dir.join("assets");
         std::fs::create_dir_all(&assets_dir)?;
-        std::fs::write(
-            static_dir.join("index.html"),
-            "<!doctype html><html><body><div id=\"root\"></div><script type=\"module\" src=\"/assets/app-demo123.js\"></script></body></html>",
-        )?;
+        std::fs::write(static_dir.join("index.html"), console::SPA_INDEX)?;
         std::fs::write(
             assets_dir.join("app-demo123.js"),
             "console.log('ci-cache');",
@@ -49,6 +47,7 @@ impl TestServer {
             port: 0,
             data_dir: temp.path().join("data"),
             static_dir,
+            release: "v1.2_3+4-rc".parse()?,
             turbo_token: Some("test-turbo-token-secret".to_owned()),
             gradle_write_user: "ci-main".to_owned(),
             gradle_write_password: Some("gradle-write-pw".to_owned()),
@@ -682,23 +681,5 @@ async fn evicts_expired_ttls_per_namespace_and_enforces_byte_watermarks() -> Tes
     assert_eq!(oldest.status().as_u16(), 404);
 
     server.stop().await;
-    Ok(())
-}
-
-#[tokio::test]
-async fn smoke_self_test_passes_against_built_assets() -> TestResult {
-    let temp = TempDir::new()?;
-    let static_dir: PathBuf = temp.path().join("client");
-    std::fs::create_dir_all(static_dir.join("assets"))?;
-    std::fs::write(
-        static_dir.join("index.html"),
-        "<!doctype html><html><body><div id=\"root\"></div><script type=\"module\" src=\"/assets/index-abc123.js\"></script></body></html>",
-    )?;
-    std::fs::write(
-        static_dir.join("assets/index-abc123.js"),
-        "console.log('smoke');",
-    )?;
-
-    smoke::run_smoke(Some(static_dir)).await?;
     Ok(())
 }
