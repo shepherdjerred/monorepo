@@ -1,8 +1,6 @@
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { z } from "zod";
 
-import { reportRequestFailure } from "#server/platform/error-reports";
-
 import {
   AuditLogQuerySchema,
   CreateGrantRequestSchema,
@@ -165,10 +163,7 @@ async function readOpenAiComplimentary(
     });
     return context.json(response, 200, PRIVATE_HEADERS);
   } catch (error) {
-    reportRequestFailure(context, error, {
-      module: "llm",
-      upstream: "prometheus",
-    });
+    runtime.config?.reportOpenAiComplimentaryFailure?.(context, error);
     return context.json(
       { error: "OpenAI complimentary usage is currently unavailable" },
       502,

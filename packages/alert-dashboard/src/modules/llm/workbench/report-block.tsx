@@ -12,7 +12,7 @@ export function isNotAvailable(error: unknown): boolean {
   return error instanceof LlmApiError && error.status === 501;
 }
 
-function NotAvailable({
+export function NotAvailable({
   label,
 }: {
   readonly label: string;

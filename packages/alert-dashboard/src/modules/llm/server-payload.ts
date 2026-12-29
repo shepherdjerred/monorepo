@@ -47,6 +47,9 @@ export type LlmGatewayServerConfig = HubProxyUpstreamConfig & {
   readonly openAiComplimentaryTokens?:
     | (() => Promise<number | null>)
     | undefined;
+  readonly reportOpenAiComplimentaryFailure?:
+    | ((context: Context, error: unknown) => void)
+    | undefined;
 };
 
 type UpstreamFetch = (url: URL, request: RequestInit) => Promise<Response>;

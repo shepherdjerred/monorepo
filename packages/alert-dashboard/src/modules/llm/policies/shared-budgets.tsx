@@ -9,6 +9,10 @@ import { StaleNotice } from "#client/stale-notice.tsx";
 import { providerTitle } from "#modules/llm/presentation.ts";
 import { ProviderSchema, type SharedBudget } from "#modules/llm/schema.ts";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
+import {
+  isNotAvailable,
+  NotAvailable,
+} from "#modules/llm/workbench/report-block.tsx";
 import { SelectField } from "#modules/llm/workbench/select-field.tsx";
 
 import {
@@ -89,16 +93,20 @@ export function SharedBudgets(): React.JSX.Element {
       <LoadingBlock
         values={{ rows: loaded }}
         fallback={<State kind="loading">Loading shared budgets…</State>}
-        renderError={(errors) => (
-          <State
-            kind="error"
-            action={
-              <Button onClick={() => void budgets.refetch()}>Retry</Button>
-            }
-          >
-            {`Shared budgets could not be loaded: ${Loaded.messageOf(errors[0].error)}`}
-          </State>
-        )}
+        renderError={(errors) =>
+          isNotAvailable(errors[0].error) ? (
+            <NotAvailable label="Shared budgets" />
+          ) : (
+            <State
+              kind="error"
+              action={
+                <Button onClick={() => void budgets.refetch()}>Retry</Button>
+              }
+            >
+              {`Shared budgets could not be loaded: ${Loaded.messageOf(errors[0].error)}`}
+            </State>
+          )
+        }
       >
         {({ rows }, meta) => (
           <div className="llm-ledger" data-panel="">

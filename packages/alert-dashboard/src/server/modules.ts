@@ -6,6 +6,7 @@ import { createOperatorVerifier } from "@shepherdjerred/experiments/operator-ide
 import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 
+import { reportRequestFailure } from "#server/platform/error-reports";
 import type { SeriesPort } from "#application/ports";
 import type { AlertDashboardConfig } from "#infrastructure/config";
 import {
@@ -226,6 +227,12 @@ export function createServerModules(
             tempo,
             openAiComplimentaryTokens: () =>
               series.scalar(OPENAI_COMPLIMENTARY_TOKENS),
+            reportOpenAiComplimentaryFailure: (context, error) => {
+              reportRequestFailure(context, error, {
+                module: "llm",
+                upstream: "prometheus",
+              });
+            },
           },
     ),
   ];
