@@ -53,7 +53,13 @@ export const experimentsClientModule: ClientModule = {
   icon: FlaskConicalIcon,
   basePath: "/experiments",
   nav: [
-    { label: "Experiments", group: "Ops", icon: FlaskConicalIcon, path: "" },
+    {
+      label: "Experiments",
+      group: "AI & Agents",
+      icon: FlaskConicalIcon,
+      path: "",
+      sidebarOrder: 40,
+    },
   ],
   commands: [
     {

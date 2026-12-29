@@ -63,5 +63,11 @@ export function MergePage() {
   );
 }
 
-export const mergeClientModule: ClientModule =
-  mergeHubClient satisfies ClientModule;
+export const mergeClientModule: ClientModule = {
+  ...mergeHubClient,
+  nav: mergeHubClient.nav.map((item) => ({
+    ...item,
+    group: "Engineering",
+    sidebarOrder: 20,
+  })),
+} satisfies ClientModule;

@@ -125,11 +125,12 @@ export const agentsClientModule: ClientModule = {
   basePath: "/agents",
   nav: [
     {
-      group: "Ops",
+      group: "AI & Agents",
       label: "Agents",
       title: "Agents",
       path: "",
       icon: BotIcon,
+      sidebarOrder: 10,
       keywords: [
         "fleet",
         "sessions",

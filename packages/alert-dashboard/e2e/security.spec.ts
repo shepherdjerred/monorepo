@@ -70,7 +70,7 @@ test("navigates to /security via sidebar and renders KPIs and submodule tile mat
   await gotoLoadedPage(page, "/");
 
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
-  const link = nav.getByRole("link", { name: "Attack surface" });
+  const link = nav.getByRole("link", { name: "Security" });
   await link.scrollIntoViewIfNeeded();
   await link.click();
 

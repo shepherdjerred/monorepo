@@ -10,6 +10,17 @@ import { coreModule } from "./core-module.ts";
 import { resolveModules } from "./platform/module.ts";
 
 /**
+ * Canonical 5-group Hub sidebar order (SJ-351 / Concept A v2).
+ */
+export const HUB_NAV_GROUP_ORDER = [
+  "Overview",
+  "Operations",
+  "Engineering",
+  "AI & Agents",
+  "Security & Storm",
+] as const;
+
+/**
  * The client composition root: every module the app serves, in navigation
  * order. Adding a module means adding it here and, for its server half, in
  * `src/server/modules.ts`.
@@ -38,6 +49,7 @@ export function createClientRegistry(experimentsEnabled: boolean) {
           llmClientModule,
           securityClientModule,
         ],
+    { groupOrder: HUB_NAV_GROUP_ORDER },
   );
 }
 

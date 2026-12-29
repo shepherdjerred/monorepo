@@ -7,12 +7,19 @@ import { createClientRegistry } from "#client/modules.ts";
 export const PHONE = { width: 375, height: 812 };
 export const DESKTOP = { width: 1280, height: 720 };
 
+const e2eRegistry = createClientRegistry(false);
+
 /**
- * Pages in the sidebar and the palette's Pages group, from the module
- * registry. The e2e server configures no Experiments upstream, so the
- * Experiments module is not mounted.
+ * Links rendered in the sidebar, from the module registry. The e2e server
+ * configures no Experiments upstream, so the Experiments module is not mounted.
  */
-export const NAV_LINK_COUNT = createClientRegistry(false).nav.length;
+export const NAV_LINK_COUNT = e2eRegistry.navGroups.reduce(
+  (sum, group) => sum + group.items.length,
+  0,
+);
+
+/** All pages listed in the command palette's Pages group (including secondary routes). */
+export const PALETTE_PAGE_COUNT = e2eRegistry.nav.length;
 
 export async function gotoLoadedPage(page: Page, path: string): Promise<void> {
   await page.goto(path);

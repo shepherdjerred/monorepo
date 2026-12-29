@@ -7,5 +7,11 @@ import { incidentsHubClient } from "@shepherdjerred/incidents/hub-client";
 
 import type { ClientModule } from "#client/platform/module.ts";
 
-export const incidentsClientModule: ClientModule =
-  incidentsHubClient satisfies ClientModule;
+export const incidentsClientModule: ClientModule = {
+  ...incidentsHubClient,
+  nav: incidentsHubClient.nav.map((item) => ({
+    ...item,
+    group: "Operations",
+    sidebarOrder: 20,
+  })),
+} satisfies ClientModule;

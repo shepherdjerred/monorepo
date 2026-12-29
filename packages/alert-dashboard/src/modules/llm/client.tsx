@@ -132,11 +132,12 @@ export const llmClientModule: ClientModule = {
   basePath: "/llm",
   nav: [
     {
-      group: "Ops",
+      group: "AI & Agents",
       label: "LLM Console",
       title: "LLM Console",
       path: "",
       icon: CpuIcon,
+      sidebarOrder: 20,
       keywords: [
         "llm",
         "gateway",
