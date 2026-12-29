@@ -29,6 +29,20 @@ export const SELECTOR_TESTS: ReadonlySet<string> = new Set([
 
 const FLAGS = "packages/feature-flags";
 const DEPLOYMENTS = `${FLAGS}/src/deployments.ts`;
+const STORM_STATS = "packages/storm-stats";
+const DOTFILES = "packages/dotfiles";
+const SPACES = `${DOTFILES}/private_dot_config/herdr-app/mods/my-spaces`;
+
+// The Storm Stats and Dotfiles test scripts already name a directory. Calling
+// Vitest directly keeps that directory out of the file filter.
+const PACKAGE_VITEST = [
+  "--no-install",
+  "--bun",
+  "vitest",
+  "--config",
+  "../../vitest.config.ts",
+  "run",
+];
 
 // These three tests read both the source catalog and Renovate's pin rules.
 const PIN_CONFIG = "scripts/renovate-config.test.ts";
@@ -130,8 +144,41 @@ const SUITES: readonly Suite[] = [
   },
   {
     cwd: FLAGS,
-    groups: [fileContract(`${FLAGS}/src/deployments.test.ts`, DEPLOYMENTS)],
+    groups: [
+      fileContract(`${FLAGS}/src/deployments.test.ts`, DEPLOYMENTS),
+      fileContract(
+        `${FLAGS}/src/managed-flag-inventory.test.ts`,
+        `${FLAGS}/src/managed-flag-inventory.json`,
+        `${FLAGS}/src/managed-flag-inventory.ts`,
+        `${FLAGS}/src/retired-flag-declarations.ts`,
+        `${FLAGS}/src/managed-flag-keys.generated.ts`,
+        `${FLAGS}/scripts/generate-flag-types.ts`,
+      ),
+    ],
     args: ["run", "test"],
+  },
+  {
+    cwd: STORM_STATS,
+    groups: [
+      fileContract(
+        `${STORM_STATS}/src/server/new-player-journey.test.ts`,
+        `${STORM_STATS}/src/server/schema.ts`,
+        `${STORM_STATS}/src/server/ingest/batch.ts`,
+        `${STORM_STATS}/src/server/connection/reports.ts`,
+      ),
+    ],
+    args: PACKAGE_VITEST,
+  },
+  {
+    cwd: DOTFILES,
+    groups: [
+      fileContract(
+        `${DOTFILES}/scripts/herdr-exhausted.test.ts`,
+        `${SPACES}/git.js`,
+        `${SPACES}/main.js`,
+      ),
+    ],
+    args: PACKAGE_VITEST,
   },
   {
     cwd: CDK,
