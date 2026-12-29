@@ -1,6 +1,7 @@
 import { forwardOnlyValue } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import { DeliveryError } from "#domain/error.ts";
 import {
+  type ConfigurationRevision,
   PipelineRevisionSchema,
   type StoredRecipeDefinition,
 } from "#shared/contract.ts";
@@ -40,16 +41,21 @@ async function recipe(
   ).definition;
 }
 
+/** Revisions are immutable. Repeated acceptances can share the same inputs. */
+function cachedById<T>(read: (id: string) => Promise<T>) {
+  const cache = new Map<string, Promise<T>>();
+  return (id: string): Promise<T> => {
+    const result = cache.get(id) ?? read(id);
+    cache.set(id, result);
+    return result;
+  };
+}
+
 /** A forwardOnly key the candidate would lower relative to the accepted selection (F3). */
-async function loweredForwardOnly(
-  tx: Transaction | Database,
-  candidateConfigurationId: string,
-  acceptedConfigurationId: string,
-): Promise<string | null> {
-  const [candidate, accepted] = await Promise.all([
-    configurationRevision(tx, candidateConfigurationId),
-    configurationRevision(tx, acceptedConfigurationId),
-  ]);
+function loweredForwardOnly(
+  candidate: ConfigurationRevision,
+  accepted: ConfigurationRevision,
+): string | null {
   for (const key of accepted.forwardOnly) {
     const current = forwardOnlyValue(accepted.content, key);
     const restored = forwardOnlyValue(candidate.content, key);
@@ -72,50 +78,27 @@ type AcceptedRow = {
 };
 
 /** A pointOfNoReturn step any acceptance after the candidate executed (D9). */
-async function crossedPointOfNoReturn(
-  tx: Transaction | Database,
-  later: AcceptedRow[],
-): Promise<string | null> {
-  for (const row of later) {
-    const crossed = pointsOfNoReturn(await recipe(tx, row.pipelineRevisionId));
-    if (crossed.length > 0)
-      return `deployment ${row.id} crossed point of no return ${crossed.join(", ")}`;
-  }
-  return null;
-}
-
-async function forwardOnlyChannel(
-  tx: Transaction | Database,
-  row: AcceptedRow,
-): Promise<boolean> {
-  const definition = await recipe(tx, row.pipelineRevisionId);
-  return definition.kind === "channel" && definition.forwardOnly;
-}
-
-/** Why one previously accepted selection is not a rollback source, or null. */
-async function exclusion(
-  tx: Transaction | Database,
-  input: {
-    row: AcceptedRow;
-    current: AcceptedRow | undefined;
-    later: AcceptedRow[];
-    expired: string | undefined;
-  },
-): Promise<string | null> {
-  const { row, current, later, expired } = input;
-  if (current !== undefined && (await forwardOnlyChannel(tx, current)))
-    return "the channel is forwardOnly and offers no rollback";
-  const lowered =
-    current === undefined
-      ? null
-      : await loweredForwardOnly(
-          tx,
-          row.configurationId,
-          current.configurationId,
-        );
-  return (
-    lowered ?? (await crossedPointOfNoReturn(tx, later)) ?? expired ?? null
-  );
+function pointOfNoReturnScan(
+  accepted: AcceptedRow[],
+  readRecipe: (id: string) => Promise<StoredRecipeDefinition>,
+) {
+  let checked = 0;
+  let crossing: string | null = null;
+  return async (index: number): Promise<string | null> => {
+    if (crossing !== null) return crossing;
+    // Candidate indices increase, so scan only the part of the prefix we
+    // haven't checked. Keep the newest crossing as the reason for older rows.
+    for (const row of accepted.slice(checked, index)) {
+      const crossed = pointsOfNoReturn(
+        await readRecipe(row.pipelineRevisionId),
+      );
+      if (crossed.length === 0) continue;
+      crossing = `deployment ${row.id} crossed point of no return ${crossed.join(", ")}`;
+      break;
+    }
+    checked = index;
+    return crossing;
+  };
 }
 
 /**
@@ -156,21 +139,34 @@ export async function rollbackCandidates(
     rollbackWindowDays,
     setIds: accepted.map((row) => row.versionSetRevisionId),
   });
+  const readRecipe = cachedById((id) => recipe(tx, id));
+  const readConfiguration = cachedById((id) => configurationRevision(tx, id));
+  const scanCrossings = pointOfNoReturnScan(accepted, readRecipe);
   const candidates: RollbackCandidate[] = [];
   for (const [index, row] of accepted.entries()) {
     // Retired v1 platform history and pre-revision legacy rows froze no model
-    // Selection (4.9); omit them while keeping every accepted row in `later`
+    // Selection (4.9); omit them while scanning every accepted row
     // so pointOfNoReturn crossings remain enforced (D9).
     const selection = selectionOf(row);
     if (selection === null) continue;
     // The accepted selection is itself a rollback source: restoring it
     // re-asserts the frozen inputs after a failed or drifted target.
-    const reason = await exclusion(tx, {
-      row,
-      current,
-      later: accepted.slice(0, index),
-      expired: expired.get(row.versionSetRevisionId),
-    });
+    const currentRecipe =
+      current === undefined
+        ? undefined
+        : await readRecipe(current.pipelineRevisionId);
+    const reason =
+      currentRecipe?.kind === "channel" && currentRecipe.forwardOnly
+        ? "the channel is forwardOnly and offers no rollback"
+        : ((current === undefined
+            ? null
+            : loweredForwardOnly(
+                await readConfiguration(row.configurationId),
+                await readConfiguration(current.configurationId),
+              )) ??
+          (await scanCrossings(index)) ??
+          expired.get(row.versionSetRevisionId) ??
+          null);
     candidates.push({
       deploymentId: row.id,
       selection,

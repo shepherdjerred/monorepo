@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import { publishVerifiedSet } from "#testing/published-set.ts";
 import { registerTestService } from "#testing/services.ts";
@@ -6,6 +6,21 @@ import { testExecutor, testOperator } from "#testing/seed.ts";
 import { rollbackCandidates } from "./candidates.ts";
 
 const context = useDeliveryFixture();
+
+async function candidatesWithUniqueRevisionReads(environmentId: string) {
+  const db = context.cluster.database;
+  const readRecipe = vi.spyOn(db.pipeline, "findUnique");
+  const readConfiguration = vi.spyOn(db.configuration, "findUnique");
+  try {
+    const candidates = await rollbackCandidates(db, environmentId, 14);
+    expect(readRecipe).toHaveBeenCalledTimes(2);
+    expect(readConfiguration).toHaveBeenCalledTimes(2);
+    return candidates;
+  } finally {
+    readRecipe.mockRestore();
+    readConfiguration.mockRestore();
+  }
+}
 
 async function settleAccepted(
   deploymentId: string,
@@ -387,7 +402,7 @@ describe("automatic rebind and legacy rollback candidates (AI-454, AI-432)", () 
       data: { finishedAt: new Date(Date.now() + 3000) },
     });
 
-    const candidates = await rollbackCandidates(db, envId, 14);
+    const candidates = await candidatesWithUniqueRevisionReads(envId);
     expect(
       candidates.map((c) => [c.deploymentId, c.eligible, c.reason]),
     ).toEqual([
