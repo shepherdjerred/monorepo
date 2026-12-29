@@ -64,6 +64,12 @@ The timeline is append-only with a per-incident `seq`. Links, attached
 signals, and affected actors (agents blocked by the incident) are kept with
 the record.
 
+For an open `main-ci` incident, the current commander must explicitly link
+the repair PR even if someone already linked it. Running
+`toolkit incident link INC-N --kind pr --ref <number>` records the commander's
+own timeline event once per PR and command term, keeping the original link.
+Link it again after a handoff, a new claim or a reopen.
+
 ### Lifecycle
 
 | Kind        | Statuses                                                  | Terminal                | Reopens to      |

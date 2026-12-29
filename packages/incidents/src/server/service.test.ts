@@ -9,6 +9,7 @@ import {
   StaleRevisionSchema,
   TakeCommandResultSchema,
 } from "#shared/contract.ts";
+import { createInMemoryIncidentsRepository } from "#infrastructure/in-memory-repository.ts";
 import { createIncidentsFixtureHubServer } from "#server/hub-server.ts";
 import {
   AGENT,
@@ -290,6 +291,140 @@ describe("command", () => {
       IncidentDetailSchema,
     );
     expect(reopened.status).toBe("investigating");
+  });
+});
+
+describe("commander repair links", () => {
+  const ref = "INC-1";
+  const reporter = agent("reporter");
+  const link = { kind: "pr", ref: "7703" };
+  const incident = { ...DECLARE, systems: ["main-ci"], takeCommand: true };
+
+  it("keeps one link and one explicit endorsement per command term", async () => {
+    const h = createHarness();
+    await h.call("declare", incident, IncidentDetailSchema);
+    const add = (actor: ReturnType<typeof agent>) =>
+      h.call("addLink", { actor, ref, link }, IncidentDetailSchema);
+    const first = await add(reporter);
+    expect(await add(agent("observer"))).toEqual(first);
+    const [endorsed, retry] = await Promise.all([add(AGENT), add(AGENT)]);
+    expect(retry).toEqual(endorsed);
+    expect(endorsed.links).toEqual(first.links);
+    expect(endorsed.revision).toBe(first.revision + 1);
+    expect(endorsed.timeline.at(-1)).toMatchObject({
+      type: "link-added",
+      actor: { key: AGENT.key },
+      data: link,
+    });
+    const handed = await h.call(
+      "handoff",
+      {
+        actor: AGENT,
+        ref,
+        expectedRevision: endorsed.revision,
+        to: reporter.key,
+      },
+      IncidentDetailSchema,
+    );
+    expect(await add(AGENT)).toEqual(handed);
+    const current = await add(reporter);
+    expect(current.links).toEqual(first.links);
+    expect(current.revision).toBe(handed.revision + 1);
+    expect(await add(reporter)).toEqual(current);
+  });
+
+  it("rechecks command after a handoff during the timeline read", async () => {
+    const store = createInMemoryIncidentsRepository();
+    let handoff: (() => Promise<unknown>) | undefined;
+    const h = createHarness({
+      repository: {
+        ...store,
+        timeline: async (id) => {
+          const run = handoff;
+          handoff = undefined;
+          await run?.();
+          return store.timeline(id);
+        },
+      },
+    });
+    await h.call("declare", incident, IncidentDetailSchema);
+    const first = await h.call(
+      "addLink",
+      { actor: reporter, ref, link },
+      IncidentDetailSchema,
+    );
+    handoff = () =>
+      h.call(
+        "handoff",
+        {
+          actor: AGENT,
+          ref,
+          expectedRevision: first.revision,
+          to: reporter.key,
+        },
+        IncidentDetailSchema,
+      );
+    const result = await h.call(
+      "addLink",
+      { actor: AGENT, ref, link },
+      IncidentDetailSchema,
+    );
+    expect(result.command.commander?.key).toBe(reporter.key);
+    expect(result.timeline.at(-1)?.type).toBe("handed-off");
+    expect(result.revision).toBe(first.revision + 1);
+  });
+
+  it("requires another explicit link after reopening with the same commander", async () => {
+    const h = createHarness();
+    const actor = AGENT;
+    const add = () =>
+      h.call("addLink", { actor, ref, link }, IncidentDetailSchema);
+    await h.call(
+      "declare",
+      { ...incident, links: [link] },
+      IncidentDetailSchema,
+    );
+    const linked = await add();
+    expect(linked.timeline.map((event) => event.type)).toEqual([
+      "declared",
+      "claimed",
+      "link-added",
+    ]);
+    const resolved = await h.call(
+      "resolve",
+      { actor, ref, expectedRevision: linked.revision, note: "Fixed" },
+      IncidentDetailSchema,
+    );
+    expect(await add()).toEqual(resolved);
+    const reopened = await h.call(
+      "reopen",
+      { actor, ref, expectedRevision: resolved.revision, note: "Failed again" },
+      IncidentDetailSchema,
+    );
+    expect(reopened.timeline.at(-1)?.type).toBe("reopened");
+    const relinked = await add();
+    expect(relinked.revision).toBe(reopened.revision + 1);
+  });
+
+  it.each([
+    ["incident", "delivery", "pr"],
+    ["maintenance", "main-ci", "pr"],
+    ["incident", "main-ci", "pipeline"],
+  ])("still dedupes %s %s %s links", async (kind, system, linkKind) => {
+    const h = createHarness();
+    const existing = { ...link, kind: linkKind };
+    const declared = await h.call(
+      "declare",
+      { ...incident, kind, systems: [system], links: [existing] },
+      IncidentDetailSchema,
+    );
+    expect(
+      await h.call(
+        "addLink",
+        { actor: AGENT, ref, link: existing },
+        IncidentDetailSchema,
+      ),
+    ).toEqual(declared);
   });
 });
 

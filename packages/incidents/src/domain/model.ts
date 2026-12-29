@@ -130,6 +130,8 @@ export type IncidentsSettings = {
 export type DomainContext = {
   readonly now: Date;
   readonly newId: () => string;
+  /** Loaded for commands whose decision depends on prior events. */
+  readonly timeline?: readonly NewEvent[];
   /** Null for system-originated changes (lease expiry, signals without an actor). */
   readonly actor: ActorRef | null;
 };

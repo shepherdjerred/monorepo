@@ -317,9 +317,9 @@ export function createIncidentsService(options: ServiceOptions) {
       const { record } = await core.mutate({
         ref: input.ref,
         actor: input.actor,
-        decide: plain((current, context) =>
-          addLink(current, context, input.link),
-        ),
+        needsTimeline: input.link.kind === "pr",
+        decide: (current, context) =>
+          unchanged(addLink(current, context, input.link), null),
       });
       if (input.link.kind === "alert" && agents.enabled) {
         const keys = await core.participantKeysOf(record);
