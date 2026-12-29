@@ -18,10 +18,8 @@ WORKDIR /src
 COPY plugin/ plugin/
 COPY contracts/player-settings.json contracts/player-settings.json
 COPY public-status.json public-status.json
-# The world module verifies its managed rollout key during compilation.
-# `managed-flags` is a BuildKit named context supplied by Bake.
-# hadolint ignore=DL3022
-COPY --from=managed-flags managed-flag-inventory.json /feature-flags/src/managed-flag-inventory.json
+# The Storm's lint:ts checks Java flag keys against the managed inventory.
+# Gradle packages the Java code independently of other services' flag values.
 # The safety module bundles its shared brain contract from
 # ../../storm-brain/contracts (relative to plugin/); without it TheStorm fails
 # to enable. `storm-brain-contracts` is a BuildKit named context.

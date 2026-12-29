@@ -316,10 +316,19 @@ describe("selectImageTargets", () => {
     }
   });
 
-  test("rebuilds infra when the managed flag inventory changes", async () => {
-    expect(
-      await select(["packages/feature-flags/src/managed-flag-inventory.json"]),
-    ).toContain("infra");
+  test("keeps flag consumers without rebuilding an unchanged Storm plugin", async () => {
+    const inventory = "packages/feature-flags/src/managed-flag-inventory.json";
+    const consumers = await select([inventory]);
+    expect(consumers).not.toContain("infra");
+    expect(consumers).toContain("flags");
+    expect(consumers).toContain("temporal-worker");
+    expect(consumers).toEqual(
+      await select(["packages/feature-flags/src/evaluate.ts"]),
+    );
+    const plugin = "packages/the-storm/plugin/core/src/main/java/Example.java";
+    expect(await select([inventory, plugin])).toEqual(
+      [...consumers, "infra"].sort(),
+    );
   });
 
   test("leaves images alone for The Storm files outside the image context", async () => {

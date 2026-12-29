@@ -53,7 +53,6 @@ const infrastructureOverrides: Readonly<Record<string, BakeTarget>> = {
     context: "packages/the-storm",
     dockerfile: "server/Dockerfile",
     contexts: {
-      "managed-flags": "packages/feature-flags/src",
       "storm-brain-contracts": "packages/storm-brain/contracts",
       "mc-harness-contracts": "packages/mc-harness/src/protocol",
       "livemap-ui": "target:_storm-livemap-ui",
