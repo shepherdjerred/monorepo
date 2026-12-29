@@ -9,6 +9,7 @@ import {
   baseOptions,
   requireModules,
   requireSourceRoots,
+  SCRIPT_FILE,
 } from "#src/options.ts";
 
 /**
@@ -59,6 +60,9 @@ const GENERATED = String.raw`(^|/)generated/`;
 export async function cruiseModuleGraph(options: {
   packageRoot: string;
   definition: unknown;
+  /** Regex source for test filenames already excluded by the caller.
+   * Keep the full graph when needed to validate a root. */
+  testFileSuffix?: string;
 }): Promise<ModuleGraph> {
   requireTypeScriptExtractor(getAvailableTranspilers());
   const architecture = resolveArchitecture(options.definition);
@@ -66,6 +70,10 @@ export async function cruiseModuleGraph(options: {
   await requireSourceRoots(options.packageRoot, roots);
 
   const shared = baseOptions(options.packageRoot, architecture, roots);
+  // A second root can contain only tests (for example scripts/onepassword).
+  // Match the end of a file path so a directory named like a test still works.
+  const suffix = roots.length === 1 ? options.testFileSuffix : undefined;
+  if (suffix !== undefined) shared.includeOnly.path += `(?!.*(?:${suffix}))`;
   const cruised = await cruise([...roots], {
     ...shared,
     exclude: { path: [shared.exclude.path, GENERATED] },
@@ -78,6 +86,13 @@ export async function cruiseModuleGraph(options: {
   }
   const report = GraphReportSchema.parse(JSON.parse(cruised.output));
   const modules = report.modules.map(({ source }) => source).sort();
+  // Preserve the exact empty-root check if the filter removed the only script.
+  if (suffix !== undefined && !modules.some((file) => SCRIPT_FILE.test(file))) {
+    return cruiseModuleGraph({
+      packageRoot: options.packageRoot,
+      definition: options.definition,
+    });
+  }
   requireModules(options.packageRoot, roots, modules);
   const known = new Set(modules);
   const edges: ModuleGraph["edges"] = report.modules.flatMap(

@@ -31,6 +31,33 @@ afterEach(async () => {
 });
 
 describe("cruiseModuleGraph", () => {
+  const testFileSuffix = /\.(?:test|spec)\.ts$/u.source;
+
+  it("keeps a test as evidence when it is the only module", async () => {
+    await write("src/only.test.ts", "export {};\n");
+    const options = { packageRoot, definition: {} };
+    expect(
+      await cruiseModuleGraph({ ...options, testFileSuffix }),
+    ).toStrictEqual(await cruiseModuleGraph(options));
+  });
+
+  it("can omit tests without dropping source below a test-named directory", async () => {
+    await write(
+      "src/example.test.ts/real.ts",
+      'import type { T } from "../types.ts";\nexport type A = T;\n',
+    );
+    await write("src/types.ts", "export type T = 1;\n");
+    await write("src/run.spec.ts", 'import "./example.test.ts/real.ts";\n');
+    const options = { packageRoot, definition: {} };
+    const full = await cruiseModuleGraph(options);
+    expect(full.modules).toContain("src/run.spec.ts");
+    const source = await cruiseModuleGraph({ ...options, testFileSuffix });
+    expect(source).toStrictEqual({
+      modules: ["src/example.test.ts/real.ts", "src/types.ts"],
+      edges: [["src/example.test.ts/real.ts", "src/types.ts"]],
+    });
+  });
+
   it("counts value, type, dynamic and re-export edges once per pair", async () => {
     await write(
       "src/a.ts",

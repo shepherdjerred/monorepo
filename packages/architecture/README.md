@@ -410,6 +410,13 @@ boundaries are a lint gate") count from it. It throws when dependency-cruiser
 cannot load its TypeScript extractor, because the fallback parser finds slightly
 fewer edges and the counts would not match the committed ones.
 
+The source budget passes its test filename pattern as `testFileSuffix`.
+For a single source root, the scan can then skip imports in tests because
+the budget counts an edge only when both files are source modules. It
+checks the full graph if filtering leaves no script, or if the package
+declares several roots. This preserves the distinction between an empty
+root and one containing only tests. Architecture checks still inspect tests.
+
 ## Design notes
 
 - **Rules are derived, never duplicated.** `sourceRules()` and `fixtureRules()`
