@@ -78,14 +78,13 @@ const SMOKE_S3 = {
 
 const TEST_MODE = { ENVIRONMENT: "test", FEATURE_FLAGS_MODE: "disabled" };
 
-function localEnv(
-  port: number,
-  extra: Record<string, string> = {},
-): Record<string, string> {
+function localEnv(port: number, extra?: Record<string, string>) {
   return { HOST: "127.0.0.1", PORT: String(port), ...extra };
 }
 
-const cmdOnly = (command: string): SmokeCommand => ({ command, env: {} });
+function dbEnv(port: number, db: string, extra?: Record<string, string>) {
+  return localEnv(port, { DATABASE_URL: `${SMOKE_POSTGRES}${db}`, ...extra });
+}
 
 function healthProbeSmoke(packageDir: string, port: number): string {
   const probe = `const health = await fetch("http://127.0.0.1:${String(port)}/healthz"); if (!health.ok) process.exit(1);`;
@@ -95,18 +94,14 @@ function healthProbeSmoke(packageDir: string, port: number): string {
 const commands: Record<string, SmokeCommand> = {
   delivery: {
     command: spaProbeSmoke("delivery", 17_353),
-    env: localEnv(17_353, {
-      DATABASE_URL: `${SMOKE_POSTGRES}delivery`,
+    env: dbEnv(17_353, "delivery", {
       ...TEST_MODE,
       PUBLIC_ORIGIN: "http://127.0.0.1:17353",
     }),
   },
   golink: {
     command: spaProbeSmoke("golink", 17_352),
-    env: localEnv(17_352, {
-      DATABASE_URL: `${SMOKE_POSTGRES}golink`,
-      ...TEST_MODE,
-    }),
+    env: dbEnv(17_352, "golink", TEST_MODE),
   },
   media: {
     command:
@@ -182,8 +177,7 @@ const commands: Record<string, SmokeCommand> = {
   },
   tracker: {
     command: spaProbeSmoke("tracker", 17_351, "/issues/AI-1"),
-    env: localEnv(17_351, {
-      DATABASE_URL: `${SMOKE_POSTGRES}tracker`,
+    env: dbEnv(17_351, "tracker", {
       ...TEST_MODE,
       ...SMOKE_S3,
       S3_BUCKET: "tracker-smoke",
@@ -425,8 +419,7 @@ const commands: Record<string, SmokeCommand> = {
     command: healthProbeSmoke("artifacts", 17_440),
     // Both image smokes boot without backing services. The probe uses the
     // internal host class, which differs from the app and content origins.
-    env: localEnv(17_440, {
-      DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/artifacts",
+    env: dbEnv(17_440, "artifacts", {
       ...SMOKE_S3,
       S3_ENDPOINT: "http://127.0.0.1:19000",
       ARTIFACTS_APP_ORIGIN: "http://artifacts.smoke.test",
@@ -445,15 +438,11 @@ const commands: Record<string, SmokeCommand> = {
       "src/index.ts",
       `const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);`,
     ),
-    env: localEnv(17_460, {
-      ANALYTICS_INGEST_PORT: "17461",
-      DATABASE_URL: `${SMOKE_POSTGRES}analytics`,
-    }),
+    env: dbEnv(17_460, "analytics", { ANALYTICS_INGEST_PORT: "17461" }),
   },
   "test-engine": {
     command: healthProbeSmoke("test-engine", 17_466),
-    env: localEnv(17_466, {
-      DATABASE_URL: `${SMOKE_POSTGRES}test-engine`,
+    env: dbEnv(17_466, "test-engine", {
       TEST_ENGINE_INGEST_TOKEN: "smoke-test-engine-ingest-token",
     }),
   },
@@ -465,10 +454,22 @@ const commands: Record<string, SmokeCommand> = {
       LLM_ARCHIVE_S3_BUCKET: "agents-smoke",
     }),
   },
-  "storm-account": cmdOnly("/usr/local/bin/storm-account --smoke"),
-  "llm-gateway": cmdOnly("/usr/local/bin/llm-gateway --smoke"),
-  browser: cmdOnly("cd /app/packages/browser && bun src/smoke.ts"),
-  orange: cmdOnly("cd /app/packages/orange && bun src/smoke.ts"),
+  "storm-account": {
+    command: "/usr/local/bin/storm-account --smoke",
+    env: {},
+  },
+  "llm-gateway": {
+    command: "/usr/local/bin/llm-gateway --smoke",
+    env: {},
+  },
+  browser: {
+    command: "cd /app/packages/browser && bun src/smoke.ts",
+    env: {},
+  },
+  orange: {
+    command: "cd /app/packages/orange && bun src/smoke.ts",
+    env: {},
+  },
   antispam: {
     command: healthProbeSmoke("antispam", 17_470),
     env: localEnv(17_470),
