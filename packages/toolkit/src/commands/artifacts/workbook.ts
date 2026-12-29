@@ -20,7 +20,7 @@ import {
   writeWorkbookFile,
 } from "./workbook-files.ts";
 
-export const WORKBOOK_HELP = `toolkit artifacts workbook <command>
+const WORKBOOK_HELP = `toolkit artifacts workbook <command>
 
   create [workbook.json|-] [--title TEXT] [--board SLUG]
   import <file.csv|file.xlsx> [--title TEXT] [--board SLUG]

@@ -23,7 +23,7 @@ import {
 } from "./publish-plan.ts";
 import type { Runtime } from "./runtime.ts";
 
-export const PUBLISH_HELP = `toolkit artifacts publish <path...> [OPTIONS]
+const PUBLISH_HELP = `toolkit artifacts publish <path...> [OPTIONS]
 
 Publish files or a site to the artifacts service and print the review URL.
 A file is its own entry; a directory needs index.html and becomes a site.

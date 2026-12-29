@@ -4,7 +4,7 @@ import { readTextFile } from "./files.ts";
 import { onlyPositional, parseCommandArgs, parseId } from "./options.ts";
 import type { Runtime } from "./runtime.ts";
 
-export const REPLY_HELP = `toolkit artifacts reply <threadId> --body-file <file|-> [--resolve] [--json]
+const REPLY_HELP = `toolkit artifacts reply <threadId> --body-file <file|-> [--resolve] [--json]
 
 Answer a review thread as the agent. --resolve closes it in the same step.
 The thread id is printed in each digest \`wait\` returns.
