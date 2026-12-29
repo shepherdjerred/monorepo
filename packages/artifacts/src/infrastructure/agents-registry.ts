@@ -11,9 +11,16 @@ import {
 import type {
   AgentEnvelopeInput,
   AgentLinkInput,
+  AgentMetadata,
 } from "@shepherdjerred/agent-identity/schema";
 import type { ArtifactKind } from "#shared/contract.ts";
-import type { Caller } from "#application/types.ts";
+
+type ArtifactPublisher = {
+  readonly key: string;
+  readonly kind: "human" | "agent" | "runner";
+  readonly name: string;
+  readonly metadata?: AgentMetadata | undefined;
+};
 
 const SOURCE = "artifacts";
 const PLAN_PATTERN = /plan/iu;
@@ -54,7 +61,7 @@ export type ArtifactsAgentsReporterOptions = {
 export type ArtifactsAgentsReporter = {
   readonly enabled: boolean;
   recordArtifactPublished: (
-    actor: Caller,
+    actor: ArtifactPublisher,
     published: PublishedArtifactEvent,
   ) => void;
   lookupAgents: (
@@ -111,7 +118,7 @@ export function buildAgentUrl(
  * entryPath mentions `plan`.
  */
 export function isPlanArtifact(
-  actor: Pick<Caller, "metadata">,
+  actor: Pick<ArtifactPublisher, "metadata">,
   published: Pick<PublishedArtifactEvent, "kind" | "title" | "entryPath">,
 ): boolean {
   if (published.kind !== "markdown") return false;
@@ -121,7 +128,7 @@ export function isPlanArtifact(
   );
 }
 
-function toEnvelope(actor: Caller): AgentEnvelopeInput {
+function toEnvelope(actor: ArtifactPublisher): AgentEnvelopeInput {
   return {
     key: actor.key,
     kind: actor.kind,

@@ -1,6 +1,6 @@
 import { createConsoleTRPCReact } from "@shepherdjerred/console-client";
 import type { inferRouterOutputs } from "@trpc/server";
-import type { AppRouter } from "@shepherdjerred/artifacts/contract";
+import type { AppRouter } from "@shepherdjerred/artifacts/trpc-contract";
 
 /** The tRPC bindings for TanStack Query: `useTRPC().boards.get.queryOptions(…)`. */
 export const { TRPCProvider, useTRPC, useTRPCClient } =

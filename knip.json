@@ -110,6 +110,7 @@
     },
     "packages/artifacts": {
       "entry": [
+        "architecture.config.ts",
         "playwright.config.ts",
         "src/**/*.test.{ts,tsx}",
         "e2e/**/*.ts"

@@ -3,8 +3,9 @@
  * UI and `toolkit artifacts`. Exported as `@shepherdjerred/artifacts/contract`;
  * the tRPC procedure schemas are in `procedures.ts`.
  *
- * It imports nothing from the server, the database or the browser at runtime:
- * `AppRouter` is a type-only import, erased at build time.
+ * It imports nothing from the server, the database or the browser at runtime;
+ * the type-only tRPC `AppRouter` lives in `trpc-contract.ts`
+ * (`@shepherdjerred/artifacts/trpc-contract`).
  */
 import { z } from "zod";
 import {
@@ -18,7 +19,6 @@ import {
   validateUploadFiles,
 } from "./contract-validators.ts";
 import { NoteSchema } from "./notes.ts";
-import type { AppRouter as ServerRouter } from "#server/router.ts";
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -470,6 +470,3 @@ export const LiveMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("gone") }),
 ]);
 export type LiveMessage = z.infer<typeof LiveMessageSchema>;
-
-/** The tRPC router type; `maintenance.*` is served on the internal host only. */
-export type AppRouter = ServerRouter & { readonly __wireContract?: never };

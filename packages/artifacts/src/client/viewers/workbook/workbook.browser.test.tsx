@@ -9,7 +9,7 @@ import { act, useCallback, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkDirective from "remark-directive";
 import { expect, test } from "vitest";
-import type { AppRouter } from "@shepherdjerred/artifacts/contract";
+import type { AppRouter } from "@shepherdjerred/artifacts/trpc-contract";
 import { TRPCProvider } from "#client/data/api.ts";
 import { noop } from "#client/lib/noop.ts";
 import { remarkWorkbook } from "#client/viewers/markdown/remark-workbook.ts";
