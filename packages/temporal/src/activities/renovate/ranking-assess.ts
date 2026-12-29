@@ -11,10 +11,11 @@ import {
   parseSemver,
 } from "#activities/ops/renovate-delta/semver-utils.ts";
 import { filterReleasesForComponent } from "#activities/ops/renovate-delta/tag-matching.ts";
-import { resolveSecurityFastTrack } from "./advisories/security-bake.ts";
+import { resolveSecurityFastTrack } from "@shepherdjerred/ops-model/renovate/security-bake.ts";
 import { manualOnlyReason, platformVerificationReason } from "./manual-only.ts";
 import {
   extractReleaseAdvisories,
+  extractReleaseSecuritySignals,
   type AdvisoryImpact,
 } from "./ranking-advisories.ts";
 import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
@@ -34,6 +35,7 @@ export type ReleaseEvidence = {
   readonly complete: boolean;
   readonly sourceStatus?: ReleaseSourceStatus;
   readonly advisories?: readonly string[];
+  readonly securitySignals?: readonly string[];
 };
 
 type AssessmentEvidence = {
@@ -82,6 +84,7 @@ export function extractReleaseEvidence(
     );
   const effectiveComplete = !emptyBodies && lowerCovered && complete;
   const advisories = extractReleaseAdvisories(matching);
+  const securitySignals = extractReleaseSecuritySignals(matching);
   return {
     complete: effectiveComplete,
     sourceStatus: emptyBodies ? "empty-notes" : "ok",
@@ -91,6 +94,7 @@ export function extractReleaseEvidence(
       ),
     ),
     ...(advisories.length === 0 ? {} : { advisories }),
+    ...(securitySignals.length === 0 ? {} : { securitySignals }),
     urls: (withNotes.length > 0 ? withNotes : matching)
       .slice(0, 4)
       .flatMap((release) => {
@@ -240,16 +244,23 @@ function classifyGroup(input: {
   const added = new Set(
     entries.flatMap((entry) => evidence.advisories.get(entry)?.added ?? []),
   );
+  const releaseSecuritySignals = new Set(
+    releaseNotes.flatMap((release) => release.securitySignals ?? []),
+  );
   const fixed = new Set([
     ...entries.flatMap((entry) => evidence.advisories.get(entry)?.fixed ?? []),
     ...releaseNotes.flatMap((release) => release.advisories ?? []),
+    ...releaseSecuritySignals,
   ]);
   for (const id of added) fixed.delete(id);
   const security = resolveSecurityFastTrack({
-    entries,
-    advisories: evidence.advisories,
+    impacts: entries.flatMap((entry) => {
+      const impact = evidence.advisories.get(entry);
+      return impact === undefined ? [] : [impact];
+    }),
     fixed,
     added,
+    releaseSecuritySignals,
     baseBake: combinedBake(entries),
     now: evidence.now,
   });

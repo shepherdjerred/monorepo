@@ -1,4 +1,9 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
+import {
+  buildCriticalCveAlertReport,
+  selectCriticalCveAlerts,
+  type CriticalCveAlertItem,
+} from "@shepherdjerred/ops-model/renovate/critical-cve-alert.ts";
 import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
 import { ClassifiedCommandError } from "#activities/command-failure.ts";
@@ -15,7 +20,7 @@ import {
 } from "./dispatch.ts";
 import { candidatesForDispatch } from "./dispatch-state.ts";
 import { rankRenovateUpdates } from "./ranking.ts";
-import { createRenovateStore } from "./store.ts";
+import { createRenovateStore, type CriticalAlertEntry } from "./store.ts";
 
 const log = createStructuredLogger("renovate.proposal");
 
@@ -51,6 +56,50 @@ export const renovateAutomationActivities = {
       coverage: ranking.coverage,
       total: ranking.candidates.length,
     };
+  },
+  async evaluateRenovateCriticalCveAlerts(startedAt: string): Promise<{
+    alerts: CriticalCveAlertItem[];
+    report?: ReturnType<typeof buildCriticalCveAlertReport>;
+  }> {
+    const store = createRenovateStore();
+    const [snapshot, sentRecord] = await Promise.all([
+      store.readRanking(),
+      store.readCriticalAlerts(),
+    ]);
+    if (snapshot === undefined) return { alerts: [] };
+    const alerts = selectCriticalCveAlerts({
+      snapshot,
+      sentState: sentRecord.value,
+    });
+    return alerts.length === 0
+      ? { alerts: [] }
+      : {
+          alerts,
+          report: buildCriticalCveAlertReport({ alerts, snapshot, startedAt }),
+        };
+  },
+  async recordRenovateCriticalCveAlertsSent(
+    alerts: readonly CriticalCveAlertItem[],
+    alertedAt: string,
+  ) {
+    if (alerts.length === 0) return;
+    const store = createRenovateStore();
+    const existing = await store.readCriticalAlerts();
+    const nextSent: Record<string, CriticalAlertEntry> = {
+      ...existing.value.sent,
+    };
+    for (const alert of alerts) {
+      nextSent[alert.fingerprint] = {
+        alertedAt,
+        candidateId: alert.candidateId,
+        packageName: alert.packageName,
+        advisoryIds: [...alert.advisoryIds],
+      };
+    }
+    await store.writeCriticalAlerts({
+      value: { schemaVersion: 1, sent: nextSent },
+      ...(existing.etag === undefined ? {} : { etag: existing.etag }),
+    });
   },
   async dispatchRenovateBundle(
     input: Parameters<typeof dispatchRenovateBundle>[0],

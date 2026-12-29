@@ -7,6 +7,7 @@ import {
 
 import { parseOsvVulnSeverity } from "./advisories/osv-severity.ts";
 import {
+  extractReleaseSecuritySignals,
   readRenovateAdvisories,
   renovateAdvisoryWarnings,
 } from "./ranking-advisories.ts";
@@ -963,5 +964,37 @@ describe("Renovate advisory edge cases", () => {
     expect(noSourceCandidate?.rationale).toContain(
       "No GitHub release source configured; check enrichment evidence.",
     );
+  });
+
+  test("extracts non-CVE security release-note signals while ignoring routine or explicit-CVE notes", () => {
+    const base = {
+      name: "Release",
+      url: "https://github.com/home-assistant/core/releases/tag/2026.12.3",
+      prerelease: false,
+      publishedAt: "2026-12-26T00:00:00Z",
+    };
+    expect(
+      extractReleaseSecuritySignals([
+        {
+          ...base,
+          tagName: "2026.12.3",
+          body: "Security fix: prevent authentication bypass in HTTP auth handler.",
+        },
+      ]),
+    ).toEqual(["RELEASE-SECURITY:2026.12.3"]);
+    expect(
+      extractReleaseSecuritySignals([
+        {
+          ...base,
+          tagName: "2026.12.2",
+          body: "Bump dependencies and improve dashboard layout.",
+        },
+        {
+          ...base,
+          tagName: "2026.12.1",
+          body: "Security fix for CVE-2026-99999 in websocket handler.",
+        },
+      ]),
+    ).toEqual([]);
   });
 });

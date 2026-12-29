@@ -24,7 +24,26 @@ const ROOT = "renovate-ranking/v1";
 const RANKING_KEY = `${ROOT}/latest.json`;
 const SCAN_ATTEMPT_KEY = `${ROOT}/attempt.json`;
 const DISPATCH_KEY = `${ROOT}/dispatch.json`;
+const CRITICAL_ALERTS_KEY = `${ROOT}/critical-alerts.json`;
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
+
+export const CriticalAlertEntrySchema = z.object({
+  alertedAt: z.iso.datetime(),
+  candidateId: z.string().min(1),
+  packageName: z.string().min(1),
+  advisoryIds: z.array(z.string().min(1)).min(1),
+});
+export type CriticalAlertEntry = z.infer<typeof CriticalAlertEntrySchema>;
+
+export const CriticalAlertsStateSchema = z.object({
+  schemaVersion: z.literal(1),
+  sent: z.record(z.string(), CriticalAlertEntrySchema),
+});
+export type CriticalAlertsState = z.infer<typeof CriticalAlertsStateSchema>;
+export type CriticalAlertsRecord = {
+  value: CriticalAlertsState;
+  etag?: string;
+};
 
 const CommitShaSchema = z.string().regex(/^[a-f0-9]{40}$/u);
 export const PublicationSchema = z.object({
@@ -179,6 +198,25 @@ export function createRenovateStore() {
         etag: await write(
           DISPATCH_KEY,
           DispatchStateSchema.parse(record.value),
+          record.etag,
+        ),
+      };
+    },
+    async readCriticalAlerts(): Promise<CriticalAlertsRecord> {
+      return (
+        (await read(CRITICAL_ALERTS_KEY, CriticalAlertsStateSchema)) ?? {
+          value: { schemaVersion: 1, sent: {} },
+        }
+      );
+    },
+    async writeCriticalAlerts(
+      record: CriticalAlertsRecord,
+    ): Promise<CriticalAlertsRecord> {
+      return {
+        value: record.value,
+        etag: await write(
+          CRITICAL_ALERTS_KEY,
+          CriticalAlertsStateSchema.parse(record.value),
           record.etag,
         ),
       };
