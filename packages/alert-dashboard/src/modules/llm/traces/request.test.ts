@@ -10,7 +10,7 @@ import { formatMs } from "#modules/llm/workbench/format.ts";
 import { receiptGap } from "./cost-receipt.tsx";
 import { buildCurl } from "./curl.ts";
 import { factsFromTurn, promptSplit } from "./request-facts.ts";
-import { archiveRowForTurn } from "./session-inspector.tsx";
+import { archiveRowsForTurn } from "./session-inspector.tsx";
 
 const TURN: SessionTurn = {
   id: "e1",
@@ -36,6 +36,8 @@ const TURN: SessionTurn = {
   gross_catalog_cost_usd: null,
   complimentary_discount_usd: 0,
   trace_id: "aaaa1111bbbb2222cccc3333dddd4444",
+  span_id: null,
+  archive_key: null,
   session_id: "s1",
   launch_id: null,
   agent_key: null,
@@ -103,17 +105,20 @@ describe("request facts", () => {
   });
 });
 
-describe("archiveRowForTurn", () => {
-  it("matches on what both records state, then on time", () => {
+describe("archiveRowsForTurn", () => {
+  it("keeps every request that fits, so that a doubt shows", () => {
     const rows = [
       row("other", { output_tokens: 51 }),
       row("later", { started_at: "2026-12-16T11:00:00Z" }),
       row("own"),
     ];
-    expect(archiveRowForTurn(rows, TURN)?.span_id).toBe("own");
-    expect(archiveRowForTurn([row("other", { status_code: 500 })], TURN)).toBe(
-      undefined,
-    );
+    expect(archiveRowsForTurn(rows, TURN).map((own) => own.span_id)).toEqual([
+      "later",
+      "own",
+    ]);
+    expect(
+      archiveRowsForTurn([row("other", { status_code: 500 })], TURN),
+    ).toEqual([]);
   });
 });
 

@@ -15,16 +15,56 @@ import {
   type ConsoleOptions,
 } from "./workbench/browser-harness.tsx";
 
-// Both reach for the file system or S3; the fixture gateway needs neither.
-vi.mock("@shepherdjerred/llm-observability", () => ({
-  readArchiveObject: vi.fn(),
-}));
-vi.mock("#server/platform/upstream-proxy", () => ({
-  createHubOperatorCheck: vi.fn(),
-  resolveHubUpstreamConfig: vi.fn(),
-}));
-
 const SESSION = "sess-codex-karpathy-0022";
+const TRACE_ID = "aaaa1111bbbb2222cccc3333dddd4444";
+/** What a turn and its archived request both state. */
+const SHARED = {
+  trace_id: TRACE_ID,
+  session_id: SESSION,
+  caller: "codex",
+  host: "karpathy",
+  billing_mode: "subscription",
+  provider: "openai",
+  model: "gpt-5.4-codex",
+  input_tokens: 1000,
+  output_tokens: 50,
+  cost_usd: 0.01,
+  status_code: 200,
+};
+const TURN = {
+  ...SHARED,
+  id: "1",
+  launch_id: null,
+  agent_key: null,
+  hc_terminal: null,
+  response_model: null,
+  service_tier: null,
+  duration_ms: 900,
+  ttft_ms: 200,
+  fallback_count: 0,
+  cached_input_tokens: 0,
+  cache_read_tokens: 0,
+  cache_write_tokens: 0,
+  reasoning_tokens: 0,
+  cost_basis: "catalog",
+  cost_basis_model: null,
+  gross_catalog_cost_usd: null,
+  complimentary_discount_usd: 0,
+  created_at: "2026-12-16T10:00:00Z",
+};
+const ARCHIVED = {
+  ...SHARED,
+  span_id: "e1",
+  parent_span_id: null,
+  archive_bucket: "llm-archive",
+  archive_key: "llm-archive/v1/guess.json.gz",
+  sha256: "0".repeat(64),
+  compressed_bytes: 1,
+  uncompressed_bytes: 1,
+  started_at: "2026-12-16T09:59:59Z",
+  subject_kind: null,
+  subject_id: null,
+};
 const mount = setupConsoleTests();
 
 const notAvailable = (paths: readonly string[]): ConsoleOptions => ({
@@ -37,12 +77,12 @@ const notAvailable = (paths: readonly string[]): ConsoleOptions => ({
 const PAGES = [
   { path: "/llm", ready: "Largest sessions" },
   { path: "/llm/traces", ready: SESSION },
-  { path: "/llm/traces?view=flat&status=error", ready: "loaded, none older" },
+  { path: "/llm/traces?view=flat&status=4xx,5xx", ready: "loaded, none older" },
   {
     path: `/llm/traces?selected=session:${SESSION}`,
     ready: "Earlier context, sent again",
   },
-  { path: "/llm/spend", ready: "Provider API usage" },
+  { path: "/llm/spend?reported=open", ready: "Provider API usage" },
   { path: "/llm/spend?selected=credit:xai", ready: "Monthly plan credit" },
   { path: "/llm/policies", ready: "Rotated key temporal" },
   {
@@ -93,7 +133,7 @@ describe("LLM Console pages", () => {
 describe("filters", () => {
   it("narrows every report from the rail and pops a filter from the trail", async () => {
     const { location, calls, container } = await mount("/llm/traces");
-    await userEvent.click(page.getByRole("button", { name: /^Anthropic/u }));
+    await userEvent.click(page.getByRole("checkbox", { name: /^Anthropic/u }));
     await vi.waitFor(() => {
       expect(location()).toContain("provider=anthropic");
       for (const report of ["/sessions", "/spend", "/facets"]) {
@@ -106,7 +146,27 @@ describe("filters", () => {
         ).toBe(true);
       }
       expect(container.textContent).not.toContain(SESSION);
+      expect(container.textContent).toContain("Matching turns");
     });
+    await userEvent.click(page.getByRole("checkbox", { name: /^xAI/u }));
+    await vi.waitFor(() => {
+      expect(decodeURIComponent(location())).toContain(
+        "provider=anthropic,xai",
+      );
+      for (const report of ["/sessions", "/spend", "/facets"]) {
+        expect(
+          calls.some(
+            ({ path }) =>
+              path.startsWith(`${report}?`) &&
+              path.includes("provider=anthropic&provider=xai"),
+          ),
+        ).toBe(true);
+      }
+    });
+    await expect
+      .element(page.getByRole("checkbox", { name: /^Anthropic/u }))
+      .toBeChecked();
+    await userEvent.click(page.getByRole("button", { name: /Provider: xAI/u }));
     await userEvent.click(
       page.getByRole("button", { name: /Provider: Anthropic/u }),
     );
@@ -115,13 +175,94 @@ describe("filters", () => {
     });
   });
 
-  it("says when the totals ignore an active filter", async () => {
-    const { container } = await mount("/llm/traces?view=flat&status=error");
+  it("narrows the totals and the sessions to failed requests", async () => {
+    const { calls } = await mount("/llm/traces?status=4xx,5xx");
     await vi.waitFor(() => {
-      expect(container.textContent).toContain(
-        "These totals cover every status and cost basis",
+      for (const report of ["/sessions", "/spend"]) {
+        expect(
+          calls.some(
+            ({ path }) =>
+              path.startsWith(`${report}?`) &&
+              path.includes("status_class=4xx&status_class=5xx"),
+          ),
+        ).toBe(true);
+      }
+    });
+  });
+
+  it("asks for each report once, and again only on Refresh", async () => {
+    const { calls } = await mount("/llm/traces");
+    const refresh = page.getByRole("button", { name: "Refresh" });
+    await expect.element(refresh).toBeVisible();
+    const sessions = () =>
+      calls.filter(({ path }) => path.startsWith("/sessions?")).length;
+    expect(sessions()).toBe(1);
+    await userEvent.click(refresh);
+    await vi.waitFor(() => {
+      expect(sessions()).toBe(2);
+    });
+  });
+});
+
+describe("long pages and names", () => {
+  it("folds what providers report until asked, and keeps that in the URL", async () => {
+    const { container, location } = await mount("/llm/spend");
+    const show = page.getByRole("button", { name: "Show", exact: true });
+    await expect.element(show).toHaveAttribute("aria-expanded", "false");
+    await vi.waitFor(() => {
+      expect(container.querySelector(".page-status")).not.toBeNull();
+    });
+    expect(container.textContent).not.toContain("Provider API usage");
+    await userEvent.click(show);
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Provider API usage");
+      expect(location()).toContain("reported=open");
+    });
+  });
+
+  it("starts a phone's tab strip at the current page", async () => {
+    await setViewport(VIEWPORTS.mobile);
+    const { container } = await mount("/llm/fleet");
+    await vi.waitFor(() => {
+      const tab = container.querySelector('.ui-tab[aria-current="page"]');
+      expect(tab?.textContent).toBe("Fleet");
+      expect(tab?.getBoundingClientRect().right).toBeLessThanOrEqual(
+        VIEWPORTS.mobile.width,
       );
     });
+  });
+
+  it("names a session in full, whatever part of it fits", async () => {
+    await mount(`/llm/traces?selected=session:${SESSION}`);
+    await expect
+      .element(page.getByRole("button", { name: SESSION, exact: true }).first())
+      .toHaveAttribute("title", SESSION);
+  });
+});
+
+describe("a busy gateway", () => {
+  it("keeps one panel loading, then fills it, and leaves the rest alone", async () => {
+    let refusals = 0;
+    const { container } = await mount("/llm/traces", {
+      intercept: ({ path }) => {
+        if (!path.startsWith("/sessions?") || refusals > 0) return null;
+        refusals += 1;
+        return Response.json(
+          { error: { code: "busy", message: "too many reports" } },
+          { status: 429, headers: { "retry-after": "1" } },
+        );
+      },
+    });
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Loading sessions…");
+      expect(container.textContent).toContain("Error rate");
+    });
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toContain(SESSION);
+      },
+      { timeout: 4000 },
+    );
   });
 });
 
@@ -163,7 +304,7 @@ describe("what needs attention", () => {
 describe("a gateway that lacks a report", () => {
   it("shows no money on Spend, yet keeps what providers reported", async () => {
     const { container } = await mount(
-      "/llm/spend",
+      "/llm/spend?reported=open",
       notAvailable(["/finance", "/facets", "/spend"]),
     );
     await vi.waitFor(() => {
@@ -281,6 +422,117 @@ describe("the session inspector", () => {
     await userEvent.click(page.getByRole("button", { name: /^Close/u }));
     await vi.waitFor(() => {
       expect(location()).not.toContain("selected");
+    });
+  });
+
+  it.each([
+    {
+      link: { span_id: "e1", archive_key: "llm-archive/v1/own.json.gz" },
+      shows: "",
+      asks: "archive_key=llm-archive%2Fv1%2Fown.json.gz",
+    },
+    {
+      link: { span_id: "e1", archive_key: null },
+      shows: "No archive found for this turn.",
+      asks: null,
+    },
+    { link: {}, shows: "Match not certain.", asks: "archive_key=" },
+  ])("ties a turn with $link to its archive", async ({ link, shows, asks }) => {
+    const { calls, container } = await mount(
+      `/llm/traces?selected=session:${SESSION}`,
+      {
+        intercept: ({ path }) =>
+          path.startsWith("/sessions/")
+            ? Response.json([{ ...TURN, ...link }])
+            : path.startsWith("/traces?session_id")
+              ? Response.json([ARCHIVED])
+              : null,
+      },
+    );
+    await vi.waitFor(() => {
+      const text = container.querySelector(".llm-inspector")?.textContent;
+      expect(text).toContain("Turn 1 of 1");
+      expect(text).toContain(shows);
+      const payloads = calls.filter(({ path }) => path.includes("/payload"));
+      expect(payloads.map(({ path }) => path)).toEqual(
+        asks === null ? [] : [expect.stringContaining(asks)],
+      );
+      // Only a turn without a link needs the list of archived requests.
+      expect(
+        calls.some(({ path }) => path.startsWith("/traces?session_id")),
+      ).toBe(!("span_id" in link));
+    });
+    expect(container.textContent?.includes("Match not certain")).toBe(
+      !("span_id" in link),
+    );
+  });
+
+  it.each([
+    {
+      search_cut: true,
+      shows: "too long to search fully",
+      spans: "too long to search fully",
+    },
+    {
+      shows: "No archived messages for this request.",
+      spans: "Neither Tempo nor the archive has spans",
+    },
+  ])("explains a missing archive: $shows", async ({ shows, spans, ...cut }) => {
+    const { container } = await mount(
+      `/llm/traces?selected=session:${SESSION}`,
+      {
+        intercept: ({ path }) =>
+          path.startsWith("/sessions/")
+            ? Response.json([
+                { ...TURN, span_id: "e1", archive_key: ARCHIVED.archive_key },
+              ])
+            : path.includes("/payload")
+              ? Response.json({
+                  trace_id: TRACE_ID,
+                  source: "none",
+                  archive_object: null,
+                  tempo_trace: null,
+                  summary: null,
+                  ...cut,
+                })
+              : null,
+      },
+    );
+    const inspector = () =>
+      container.querySelector(".llm-inspector")?.textContent;
+    await vi.waitFor(() => {
+      expect(inspector()).toContain(shows);
+    });
+    await userEvent.click(page.getByRole("radio", { name: "Spans" }));
+    await vi.waitFor(() => {
+      expect(inspector()).toContain(spans);
+    });
+  });
+
+  it("shortens a long model in the table and names it in full when opened", async () => {
+    const model = "llama-3.3-70b-versatile-long-context";
+    const { container } = await mount("/llm/traces?view=flat", {
+      intercept: ({ path }) =>
+        path.startsWith("/traces?")
+          ? Response.json([{ ...ARCHIVED, model }])
+          : null,
+    });
+    await vi.waitFor(() => {
+      const name = container.querySelector(".llm-entity-clip");
+      const cell = name?.closest("td")?.getBoundingClientRect();
+      expect(name?.textContent).toBe(model);
+      expect(name?.getAttribute("title")).toBe(model);
+      expect(name?.scrollWidth).toBeGreaterThan(name?.clientWidth ?? Infinity);
+      expect(name?.getBoundingClientRect().right).toBeLessThanOrEqual(
+        cell?.right ?? 0,
+      );
+    });
+    page.getByRole("button", { name: "codex", exact: true }).element().focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      expect(container.querySelector(".llm-facts")?.textContent).toContain(
+        model,
+      );
     });
   });
 

@@ -32,16 +32,16 @@
     "packages/alert-dashboard": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 69441,
-        "modules": 341,
-        "transitivePairs": 6616,
-        "edgesPerModule": 3.22,
-        "exports": 1517,
+        "sourceLines": 82056,
+        "modules": 437,
+        "transitivePairs": 8509,
+        "edgesPerModule": 3.6,
+        "exports": 1823,
         "entryPoints": 1,
         "versionedIds": 6,
         "workspaceDeps": 22
       },
-      "reason": "Added the browser failure list and report page at /browsers, so an operator can see why a browser job failed without reproducing it."
+      "reason": "Requirement: replace the legacy Hub /ai and /llm views with the unified /llm/* Variation D workbench (overview, traces/sessions, spend/bills/credits, policies/keys/budgets, model catalog, fleet parity, and multi-value filters). Reuse: shares @shepherdjerred/llm-policy for desired-state drift, @shepherdjerred/console-ui primitives, and one shared workbench facet-rail/search/uPlot stack across all /llm/* pages. Deleted in exchange: retired the legacy /ai page and its routes, deleted direct-trace-inspector.tsx, overview-sections.tsx, overview-page.browser.test.tsx, and removed 3 duplicated CSS blocks between agents.css and llm.css (-240 CSS clone tokens)."
     },
     "packages/analytics": {
       "mode": "growing",

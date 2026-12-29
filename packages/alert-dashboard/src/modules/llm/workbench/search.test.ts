@@ -2,24 +2,34 @@ import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
 
 import {
-  TOTALS_FILTERS,
+  TRAFFIC_FILTERS,
   aliasSelection,
   applicableFilters,
   hostSelection,
   llmWorkbenchSearch,
   keySelection,
+  lensHref,
   modelSelection,
   parseSelection,
   rangeDays,
   sessionSelection,
   traceSelection,
 } from "./search.ts";
+import { splitValues, toggleValue } from "./value-list.ts";
 
 describe("the shared URL state", () => {
   it("drops values that no filter knows", () => {
     expect(
-      llmWorkbenchSearch({ provider: "nobody", range: "2y", turn: "0" }),
+      llmWorkbenchSearch({
+        provider: "nobody",
+        range: "2y",
+        turn: "0",
+        status: "error",
+      }),
     ).toEqual({});
+    expect(llmWorkbenchSearch({ provider: "nobody,xai" })).toEqual({
+      provider: "xai",
+    });
     expect(llmWorkbenchSearch({ provider: "groq", turn: "3" })).toEqual({
       provider: "groq",
       turn: 3,
@@ -27,9 +37,38 @@ describe("the shared URL state", () => {
   });
 
   it("defaults the range and leaves out filters a view cannot apply", () => {
-    expect(
-      applicableFilters({ provider: "xai", status: "error" }, TOTALS_FILTERS),
-    ).toEqual({ range: "7d", provider: "xai" });
+    const search = { provider: ["xai" as const], status: ["5xx" as const] };
+    expect(applicableFilters(search, new Set(["provider"]))).toEqual({
+      range: "24h",
+      provider: ["xai"],
+    });
+    expect(applicableFilters(search, TRAFFIC_FILTERS)).toEqual({
+      range: "24h",
+      ...search,
+    });
+  });
+
+  it("writes a link that reads back as the same filters", () => {
+    const host = ["a,b", String.raw`back\slash`, "plain"];
+    const href = lensHref("/llm/traces", {
+      range: "24h",
+      host,
+      status: ["4xx", "5xx"],
+      view: "flat",
+    });
+    expect(href).not.toContain("range");
+    const read = llmWorkbenchSearch(
+      Object.fromEntries(new URL(href, "http://hub.test").searchParams),
+    );
+    expect(read).toMatchObject({ status: "4xx,5xx", view: "flat" });
+    expect(splitValues(read.host ?? "")).toEqual(host);
+  });
+
+  it("reads a repeated name, and keeps one order whatever is ticked first", () => {
+    expect(llmWorkbenchSearch({ host: ["b", "a", "b"] }).host).toBe("a,b");
+    expect(toggleValue(["b"], "a")).toBe("a,b");
+    expect(toggleValue(["a", "b"], "a")).toBe("b");
+    expect(toggleValue(["a"], "a")).toBeUndefined();
   });
 
   it("covers whole UTC days, also for month to date", () => {

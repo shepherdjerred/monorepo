@@ -12,6 +12,7 @@ import type {
   ObservedModel,
 } from "#modules/llm/reports/schema.ts";
 import { formatRatio } from "#modules/llm/workbench/format.ts";
+import type { Providers } from "#modules/llm/workbench/finance.ts";
 import { Kpi } from "#modules/llm/workbench/kpi.tsx";
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
@@ -68,17 +69,17 @@ function Unmapped({
 
 function Catalog({
   report,
-  provider,
+  providers,
   selected,
   onOpen,
 }: {
   readonly report: CatalogReport;
-  readonly provider: string | undefined;
+  readonly providers: Providers;
   readonly selected: string | null;
   readonly onOpen: (id: string) => void;
 }): React.JSX.Element {
-  const rows = modelRows(report, provider);
-  const unmapped = unmappedModels(report, provider);
+  const rows = modelRows(report, providers);
+  const unmapped = unmappedModels(report, providers);
   const observed = [...rows.flatMap((row) => row.observed), ...unmapped];
   const requests = sumOf(observed, "request_count");
   const unpriced = sumOf(observed, "unpriced_request_count");
@@ -156,7 +157,7 @@ export function LlmModelsPage(): React.JSX.Element {
         {(report) => (
           <Catalog
             report={report}
-            provider={search.provider}
+            providers={search.provider}
             selected={selected}
             onOpen={(id) => {
               update({ selected: modelSelection(id) });

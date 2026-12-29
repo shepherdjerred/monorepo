@@ -22,9 +22,10 @@ import { formatInt, hasGlobalKillSwitch } from "#modules/llm/presentation.ts";
  */
 export function GlobalKillSwitch(): React.JSX.Element {
   const switches = useQuery(llmKillSwitchesQuery());
-  const keys = useQuery(llmKeysQuery());
   const upsert = useUpsertKillSwitch();
   const [open, setOpen] = useState(false);
+  // Only the dialog names the keys, and every page has this button.
+  const keys = useQuery({ ...llmKeysQuery(), enabled: open });
   const [reason, setReason] = useState("");
   const stopped = hasGlobalKillSwitch(switches.data ?? []);
   const action = stopped ? "Resume all API traffic" : "Stop all API traffic";

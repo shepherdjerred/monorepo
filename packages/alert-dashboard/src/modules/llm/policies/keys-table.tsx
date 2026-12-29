@@ -6,7 +6,7 @@ import {
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 
-import { age } from "#client/time.ts";
+import { age, clockTime } from "#client/time.ts";
 import { formatInt } from "#modules/llm/presentation.ts";
 import type { BudgetPolicy, VirtualKeyRecord } from "#modules/llm/schema.ts";
 import { formatRecordedUsd } from "#modules/llm/trace-cost.ts";
@@ -86,6 +86,7 @@ export function keyState(key: VirtualKeyRecord): {
 function columns(
   budgetsOf: (id: string) => readonly BudgetPolicy[] | undefined,
   onOpen: (id: string) => void,
+  readAt: number,
 ): readonly DataTableColumn<VirtualKeyRecord>[] {
   return [
     {
@@ -129,7 +130,8 @@ function columns(
     },
     {
       key: "rate",
-      header: "Rate, last minute",
+      // Nothing reloads this on a timer, so it says which minute it covers.
+      header: `Rate, minute to ${clockTime(readAt)}`,
       sortValue: (key) => key.current_rpm,
       exportValue: (key) => key.current_rpm,
       render: (key) => (
@@ -194,9 +196,12 @@ export function KeysTable({
   keys,
   budgets,
   selectedId,
+  readAt,
   onOpen,
 }: {
   readonly keys: readonly VirtualKeyRecord[];
+  /** When the gateway answered, in epoch milliseconds. */
+  readonly readAt: number;
   readonly budgets: readonly BudgetPolicy[] | undefined;
   readonly selectedId: string | null;
   readonly onOpen: (id: string) => void;
@@ -217,7 +222,7 @@ export function KeysTable({
       stack
       rows={keys}
       rowKey={(key) => key.id}
-      columns={columns(budgetsOf, onOpen)}
+      columns={columns(budgetsOf, onOpen, readAt)}
       defaultSort={{ key: "name", direction: "ascending" }}
       searchText={(key) =>
         [

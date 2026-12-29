@@ -7,14 +7,33 @@ import {
   sendUpstream,
   validationErrorResponse,
   type GatewayRuntime,
+  type SendUpstream,
 } from "./server-payload.ts";
 
-export type QueryRecord = Record<string, string | number | undefined>;
+type QueryValue = string | number;
+export type QueryRecord = Record<
+  string,
+  QueryValue | readonly QueryValue[] | undefined
+>;
+
+/** The query, with a name that was repeated as a list of its values. */
+export function queryInput(
+  context: Context,
+): Record<string, string | string[]> {
+  return Object.fromEntries(
+    Object.entries(context.req.queries()).map(([name, values]) => [
+      name,
+      values.length === 1 ? (values[0] ?? "") : values,
+    ]),
+  );
+}
 
 export function toSearchParams(values: QueryRecord): URLSearchParams {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
-    if (value !== undefined) query.set(key, String(value));
+    for (const entry of value === undefined ? [] : [value].flat()) {
+      query.append(key, String(entry));
+    }
   }
   return query;
 }
@@ -49,13 +68,10 @@ export async function forwardGet(
   context: Context,
   runtime: GatewayRuntime,
   upstreamPath: string,
-  query?: URLSearchParams,
+  send: SendUpstream = sendUpstream,
 ): Promise<Response> {
   const authFailure = await authorizeRequest(context, runtime);
-  return (
-    authFailure ??
-    sendUpstream(context, runtime, { method: "GET", upstreamPath, query })
-  );
+  return authFailure ?? send(context, runtime, { method: "GET", upstreamPath });
 }
 
 export async function forwardValidatedPost<T>(
@@ -83,19 +99,23 @@ export function registerQueryGet(
     readonly upstreamPath: string;
     readonly schema: z.ZodType<QueryRecord>;
     readonly runtime: GatewayRuntime;
+    readonly send?: SendUpstream;
+    readonly timeoutMs?: number;
   },
 ): void {
+  const send = options.send ?? sendUpstream;
   routes.get(options.path, async (context) => {
     const authFailure = await authorizeRequest(context, options.runtime);
     if (authFailure !== null) return authFailure;
-    const parsedQuery = options.schema.safeParse(context.req.query());
+    const parsedQuery = options.schema.safeParse(queryInput(context));
     if (!parsedQuery.success)
       return validationErrorResponse(context, parsedQuery.error);
     const query = toSearchParams(parsedQuery.data);
-    return sendUpstream(context, options.runtime, {
+    return send(context, options.runtime, {
       method: "GET",
       upstreamPath: options.upstreamPath,
       query,
+      timeoutMs: options.timeoutMs,
     });
   });
 }

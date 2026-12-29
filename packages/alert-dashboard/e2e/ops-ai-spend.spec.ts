@@ -4,7 +4,7 @@ test("Hub AI separates provider usage, catalog estimates, and cap verification",
   page,
 }) => {
   await page.goto("/ai");
-  await expect(page).toHaveURL(/\/llm\/spend$/u);
+  await expect(page).toHaveURL(/\/llm\/spend\?reported=open$/u);
 
   await expect(
     page.getByText(/API-key Codex catalog estimate this month is \$8\.25/u),

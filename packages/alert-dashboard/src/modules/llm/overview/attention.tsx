@@ -28,7 +28,11 @@ import type {
 } from "#modules/llm/schema.ts";
 import { formatRatio } from "#modules/llm/workbench/format.ts";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
-import type { Filters } from "#modules/llm/workbench/search.ts";
+import {
+  FAILED,
+  lensHref,
+  type Filters,
+} from "#modules/llm/workbench/search.ts";
 
 type Item = {
   readonly key: string;
@@ -95,7 +99,10 @@ function sharedBudgetName({ provider }: SharedBudget): string {
   return `The shared budget for ${provider === null ? "all providers" : providerTitle(provider)}`;
 }
 
-function trafficItems(rows: readonly GroupedSpendRow[]): Item[] {
+function trafficItems(
+  rows: readonly GroupedSpendRow[],
+  filters: Filters,
+): Item[] {
   const unpriced = rows.reduce(
     (sum, row) => sum + row.unpriced_request_count,
     0,
@@ -107,7 +114,12 @@ function trafficItems(rows: readonly GroupedSpendRow[]): Item[] {
         key: `errors-${row.billing_mode}`,
         severity: "warning",
         text: `${formatRatio(row.error_count / row.request_count)} of ${row.billing_mode === "api" ? "API" : "plan"} requests failed`,
-        href: `/llm/traces?view=flat&status=error&billingMode=${row.billing_mode}`,
+        href: lensHref("/llm/traces", {
+          ...filters,
+          view: "flat",
+          status: FAILED,
+          billingMode: [row.billing_mode],
+        }),
       })),
     ...(unpriced === 0
       ? []
@@ -116,7 +128,11 @@ function trafficItems(rows: readonly GroupedSpendRow[]): Item[] {
             key: "unpriced",
             severity: "warning" as const,
             text: `${formatInt(unpriced)} requests have no price, so totals are too low`,
-            href: "/llm/traces?view=flat&costBasis=unknown",
+            href: lensHref("/llm/traces", {
+              ...filters,
+              view: "flat",
+              unpriced: ["yes"],
+            }),
           },
         ]),
   ];
@@ -143,7 +159,7 @@ export function Attention({
         keys.data?.find((key) => key.id === id)?.name ?? "A key",
     ),
     ...quotaItems(quotas.data ?? [], nowMs),
-    ...trafficItems(traffic.data ?? []),
+    ...trafficItems(traffic.data ?? [], filters),
   ];
   const unread = [
     ["kill switches", switches],

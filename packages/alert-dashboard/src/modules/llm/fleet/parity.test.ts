@@ -70,7 +70,9 @@ describe("fleet parity", () => {
     const quiet = host("a", { last_seen_at: "2026-12-15T11:00:00Z" });
     expect(reportCell(quiet, NOW).status).toBe("warning");
     expect(reportCell(host("a", null), NOW).label).toBe("Never");
-    expect(proxyCell(host("a", { proxy_enabled: false })).status).toBe("error");
+    expect(proxyCell(host("a", { proxy_enabled: false }), NOW).status).toBe(
+      "error",
+    );
     const until = (day: string) =>
       caCell(host("a", { ca_not_after: `${day}T12:00:00Z` }), NOW);
     expect(until("2026-12-24")).toEqual({
@@ -90,11 +92,11 @@ describe("fleet parity", () => {
       host("b", { toolkit_version: "aaa" }),
       host("c", { toolkit_version: "zzz" }),
     ];
-    expect(commonVersion(hosts)).toBe("aaa");
+    expect(commonVersion(hosts, NOW)).toBe("aaa");
     expect(
-      versionCell(host("c", { toolkit_version: "zzz" }), "aaa").status,
+      versionCell(host("c", { toolkit_version: "zzz" }), "aaa", NOW).status,
     ).toBe("warning");
-    expect(commonVersion([host("d", null)])).toBeNull();
+    expect(commonVersion([host("d", null)], NOW)).toBeNull();
   });
 
   it("names callers that have no column", () => {
@@ -103,16 +105,48 @@ describe("fleet parity", () => {
     ]);
   });
 
-  it("counts only hosts that ever reported where setup is concerned", () => {
+  it("dates what a silent host said last, and calls it unknown", () => {
+    const silent = host("a", {
+      last_seen_at: "2026-12-13T11:00:00Z",
+      ca_not_after: "2026-12-10T12:00:00Z",
+    });
+    for (const [cell, value] of [
+      [proxyCell(silent, NOW), "On"],
+      [caCell(silent, NOW), "Expired"],
+      [versionCell(silent, "abc123", NOW), "abc123"],
+    ] as const) {
+      expect(cell).toMatchObject({ status: "unknown", stale: true });
+      expect(cell.label).toMatch(new RegExp(`^${value}, \\d+d ago$`, "u"));
+    }
+    expect(proxyCell(host("a"), NOW)).toEqual({ status: "ok", label: "On" });
+    // Old reports do not decide what the fleet runs today.
+    expect(
+      commonVersion(
+        [silent, silent, host("b", { toolkit_version: "new" })],
+        NOW,
+      ),
+    ).toBe("new");
+  });
+
+  it("counts the setup of hosts that still report, and the rest as unknown", () => {
     expect(
       fleetCounts(
-        [host("a"), host("b", null), host("c", { proxy_enabled: false })],
+        [
+          host("a"),
+          host("b", null),
+          host("c", { proxy_enabled: false }),
+          host("d", {
+            last_seen_at: "2026-12-13T11:00:00Z",
+            toolkit_version: "old",
+            ca_not_after: "2026-12-20T12:00:00Z",
+          }),
+        ],
         NOW,
       ),
     ).toEqual({
-      hosts: 3,
+      hosts: 4,
       reporting: 2,
-      heard: 2,
+      unknown: 2,
       proxied: 1,
       expiring: 0,
       outOfStep: 0,

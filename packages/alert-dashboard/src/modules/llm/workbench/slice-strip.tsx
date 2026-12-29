@@ -6,6 +6,7 @@ import { formatInt } from "#modules/llm/presentation.ts";
 import {
   financeSummaryQuery,
   groupedSpendQuery,
+  totalSpendQuery,
 } from "#modules/llm/reports/api.ts";
 import type { GroupedSpendRow } from "#modules/llm/reports/schema.ts";
 import type { BillingMode } from "#modules/llm/schema.ts";
@@ -55,6 +56,38 @@ function PerMode({
   );
 }
 
+type Latency = {
+  readonly duration: ReactNode;
+  readonly firstToken: ReactNode;
+};
+
+/** Percentiles of groups cannot be combined, so the total has its own report. */
+function useLatency(
+  filters: Filters,
+  rows: readonly GroupedSpendRow[],
+): Latency {
+  const total = useQuery(totalSpendQuery(filters));
+  const row = total.data?.[0];
+  if (row !== undefined) {
+    return {
+      duration: formatMs(row.duration_ms_p95),
+      firstToken: formatMs(row.ttft_ms_p95),
+    };
+  }
+  return total.isError
+    ? {
+        duration: (
+          <PerMode
+            totals={byMode(rows)}
+            read={(entry) => formatMs(entry.duration_ms_p95)}
+          />
+        ),
+        firstToken:
+          rows.map((entry) => formatMs(entry.ttft_ms_p95)).join(" / ") || "—",
+      }
+    : { duration: "…", firstToken: "…" };
+}
+
 function KpiRow({
   rows,
   filters,
@@ -63,6 +96,7 @@ function KpiRow({
   readonly filters: Filters;
 }): React.JSX.Element {
   const totals = byMode(rows);
+  const latency = useLatency(filters, rows);
   const sum = (read: (row: GroupedSpendRow) => number) =>
     rows.reduce((total, row) => total + read(row), 0);
   const requests = sum((row) => row.request_count);
@@ -91,9 +125,11 @@ function KpiRow({
           />
         }
         hint={
-          unpriced === 0
-            ? "every request priced"
-            : `${formatInt(unpriced)} unpriced, not in the sum`
+          requests === 0
+            ? "no requests"
+            : unpriced === 0
+              ? "every request priced"
+              : `${formatInt(unpriced)} unpriced, not in the sum`
         }
       />
       <Kpi
@@ -110,18 +146,8 @@ function KpiRow({
       />
       <Kpi
         label="p95 duration"
-        value={
-          <PerMode
-            totals={totals}
-            read={(row) => formatMs(row.duration_ms_p95)}
-          />
-        }
-        hint={
-          <>
-            first token{" "}
-            {rows.map((row) => formatMs(row.ttft_ms_p95)).join(" / ") || "—"}
-          </>
-        }
+        value={latency.duration}
+        hint={<>first token {latency.firstToken}</>}
       />
       <Kpi
         label="Error rate"
@@ -134,11 +160,8 @@ function KpiRow({
 
 export function SliceStrip({
   filters,
-  note,
 }: {
   readonly filters: Filters;
-  /** Said under the figures, e.g. which active filter they leave out. */
-  readonly note?: string | undefined;
 }): React.JSX.Element {
   const totals = useQuery(groupedSpendQuery(filters, "billing_mode"));
   const finance = useQuery(financeSummaryQuery(filters.range));
@@ -147,10 +170,9 @@ export function SliceStrip({
       <ReportBlock query={totals} label="Totals">
         {(rows) => <KpiRow rows={rows} filters={filters} />}
       </ReportBlock>
-      {note === undefined ? null : <p className="llm-slice-note">{note}</p>}
       <ReportBlock query={finance} label="Cash position">
         {(summary) => (
-          <CashEquation summary={summary} provider={filters.provider} />
+          <CashEquation summary={summary} providers={filters.provider} />
         )}
       </ReportBlock>
     </div>

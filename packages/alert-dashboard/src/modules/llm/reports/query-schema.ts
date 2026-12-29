@@ -2,33 +2,24 @@
 import { z } from "zod";
 
 import {
-  BillingModeSchema,
+  CursorSchema,
   IsoDateTimeSchema,
   MAX_RATE_LIMIT,
   NonEmptyTextSchema,
   ProviderSchema,
-  RecordedProviderSchema,
+  TrafficFilterShape,
 } from "#modules/llm/schema.ts";
-import { SpendGroupBySchema } from "#modules/llm/reports/schema.ts";
-
-const SpendFilterShape = {
-  since: IsoDateTimeSchema.optional(),
-  until: IsoDateTimeSchema.optional(),
-  provider: RecordedProviderSchema.optional(),
-  billing_mode: BillingModeSchema.optional(),
-  host: NonEmptyTextSchema.optional(),
-  caller: NonEmptyTextSchema.optional(),
-  model: NonEmptyTextSchema.optional(),
-};
+import { SpendReportGroupSchema } from "#modules/llm/reports/schema.ts";
 
 export const SpendReportQuerySchema = z.object({
-  ...SpendFilterShape,
-  group_by: SpendGroupBySchema.optional(),
+  ...TrafficFilterShape,
+  group_by: SpendReportGroupSchema.optional(),
 });
 
 export const SessionsQuerySchema = z.object({
-  ...SpendFilterShape,
+  ...TrafficFilterShape,
   limit: z.coerce.number().int().min(1).max(500).optional(),
+  cursor: CursorSchema,
 });
 
 export const TurnsQuerySchema = z.object({
@@ -36,7 +27,8 @@ export const TurnsQuerySchema = z.object({
   offset: z.coerce.number().int().nonnegative().optional(),
 });
 
-export const FinanceSummaryQuerySchema = z.object({
+/** Whole UTC days, both included. */
+export const FinanceDaysQuerySchema = z.object({
   since: z.iso.date().optional(),
   until: z.iso.date().optional(),
 });

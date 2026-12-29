@@ -168,6 +168,13 @@ function Spans({
   readonly payload: TracePayloadHydration;
 }): React.JSX.Element {
   const spans = toTraceSpans(extractWaterfallSpans(payload, payload.summary));
+  if (spans.length === 0) {
+    return (
+      <State kind="empty">
+        Neither Tempo nor the archive has spans for this request.
+      </State>
+    );
+  }
   return (
     <>
       {payload.tempo_trace === null ? (
@@ -190,11 +197,14 @@ function Spans({
 export function RequestDetail({
   facts,
   payload,
+  missing = "No archived request can be tied to this turn.",
 }: {
   /** Null when only Tempo knows the trace. */
   readonly facts: RequestFacts | null;
   /** Null when the archive has no object that matches the request. */
   readonly payload: UseQueryResult<TracePayloadHydration> | null;
+  /** Why there is no object. */
+  readonly missing?: string;
 }): React.JSX.Element {
   const [view, setView] = useState<View>("conversation");
   return (
@@ -216,15 +226,20 @@ export function RequestDetail({
           )
         ) : payload === null ? (
           <State kind="empty">
-            No archived request matches this turn. Its receipt comes from the
-            ledger.
+            {`${missing} Its receipt comes from the ledger.`}
           </State>
         ) : (
           <ReportBlock query={payload} label="Archived request">
             {(data) => (
               <div className="llm-detail-stack">
                 <PayloadActions payload={data} facts={facts} />
-                {view === "conversation" ? (
+                {data.search_cut === true &&
+                (view !== "spans" || data.tempo_trace === null) ? (
+                  <State kind="empty">
+                    This trace is too long to search fully, so this request was
+                    not found. Its archive may still exist.
+                  </State>
+                ) : view === "conversation" ? (
                   <ConversationViewer
                     requestBody={data.archive_object?.["requestBody"] ?? null}
                     responseBody={data.archive_object?.["responseBody"] ?? null}

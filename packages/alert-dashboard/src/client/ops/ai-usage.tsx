@@ -18,11 +18,10 @@ import { SeriesChart } from "#client/charts/series-chart.tsx";
 import type { SeriesRange } from "#shared/ops-schema";
 
 /**
- * In reading order: the verdict and why, spend beside the other headline
- * numbers, every quota window beside what each tool used, the trends, and
+ * In reading order: spend beside the other headline numbers, every quota window beside what each tool used, the trends, and
  * last the signals that are neither a quota window nor a tool's usage.
  */
-function AiUsageBody({
+function AiUsageDetails({
   snapshot,
   range,
 }: {
@@ -50,10 +49,6 @@ function AiUsageBody({
   );
   return (
     <>
-      <div className="page-status">
-        <StatusGlyph severity={section.severity} />
-        {section.severity === "ok" ? null : <p>{section.summary}</p>}
-      </div>
       <div className="ai-row">
         <ProviderApiSpendPanel section={section} />
         {tiles.length === 0 ? null : <MetricStrip metrics={tiles} />}
@@ -96,15 +91,38 @@ function AiUsageBody({
   );
 }
 
+/** The verdict and why. */
+function AiUsageStatus({
+  snapshot,
+}: {
+  readonly snapshot: SnapshotResponse;
+}): React.JSX.Element {
+  const section = findSection(snapshot, "ai");
+  return (
+    <div className="page-status">
+      <StatusGlyph severity={section.severity} />
+      {section.severity === "ok" ? null : <p>{section.summary}</p>}
+    </div>
+  );
+}
+
 /** What providers and tools report themselves, whether or not Hub's gateway saw it. */
 export function AiUsage({
   range,
+  open,
 }: {
   readonly range: SeriesRange;
+  /** Without it only the verdict shows. */
+  readonly open: boolean;
 }): React.JSX.Element {
   return (
     <SnapshotBlock title="AI usage">
-      {(snapshot) => <AiUsageBody snapshot={snapshot} range={range} />}
+      {(snapshot) => (
+        <>
+          <AiUsageStatus snapshot={snapshot} />
+          {open ? <AiUsageDetails snapshot={snapshot} range={range} /> : null}
+        </>
+      )}
     </SnapshotBlock>
   );
 }

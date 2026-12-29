@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from "react";
+import { Fragment, useLayoutEffect, useRef, type ReactElement } from "react";
 import {
   plainLink,
   type RenderLinkProps,
@@ -23,14 +23,27 @@ export type NavTabsProps = {
 /**
  * Route tabs: links between sibling pages, drawn exactly like `Tabs`. Use
  * `Tabs` to filter one view in place and `NavTabs` when each tab is a URL.
+ * A strip too narrow for its tabs starts with the current one in view.
  */
 export function NavTabs({
   label,
   items,
   renderLink = plainLink,
 }: NavTabsProps): React.JSX.Element {
+  const strip = useRef<HTMLElement>(null);
+  const current = items.findIndex((item) => item.current);
+  useLayoutEffect(() => {
+    const tabs = strip.current;
+    const tab = tabs?.children[current];
+    if (tabs === null || tab === undefined) return;
+    const view = tabs.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    // Only the strip scrolls; `scrollIntoView` would move the page too.
+    if (box.left < view.left) tabs.scrollLeft += box.left - view.left;
+    else if (box.right > view.right) tabs.scrollLeft += box.right - view.right;
+  }, [current]);
   return (
-    <nav className="ui-tabs" aria-label={label}>
+    <nav className="ui-tabs" aria-label={label} ref={strip}>
       {items.map((item) => (
         <Fragment key={item.href}>
           {renderLink({

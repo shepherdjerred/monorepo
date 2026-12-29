@@ -1,7 +1,7 @@
 /** Saved slices, then one group of counted values per filter. */
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useLocation } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
@@ -18,14 +18,15 @@ import { isNotAvailable, ReportBlock } from "./report-block.tsx";
 import {
   applicableFilters,
   clearedFilters,
-  DEFAULT_RANGE,
+  FAILED,
   FILTER_KEYS,
   FILTER_LABELS,
-  TRACE_FILTERS,
+  lensHref,
   useWorkbench,
   type FilterKey,
   type Range,
 } from "./search.ts";
+import { toggleValue } from "./value-list.ts";
 
 const FACET_OF = {
   billingMode: "billing_mode",
@@ -35,7 +36,17 @@ const FACET_OF = {
   model: "model",
   status: "status_class",
   costBasis: "cost_basis",
-} as const satisfies Record<FilterKey, keyof Facets>;
+} as const satisfies Partial<Record<FilterKey, keyof Facets>>;
+type FacetKey = keyof typeof FACET_OF;
+const FACET_KEYS = [
+  "billingMode",
+  "provider",
+  "host",
+  "caller",
+  "model",
+  "status",
+  "costBasis",
+] as const satisfies readonly FacetKey[];
 
 const COST_BASIS_LABELS: ReadonlyMap<string, string> = new Map([
   ["unknown", "Unpriced"],
@@ -48,7 +59,14 @@ const COST_BASIS_LABELS: ReadonlyMap<string, string> = new Map([
 
 const SHOWN = 8;
 
-export function filterValueLabel(key: FilterKey, value: string): string {
+/** One filter value in words, for the trail. */
+export function filterLabel(key: FilterKey, value: string): string {
+  return key === "unpriced"
+    ? FILTER_LABELS.unpriced
+    : `${FILTER_LABELS[key]}: ${filterValueLabel(key, value)}`;
+}
+
+function filterValueLabel(key: FilterKey, value: string): string {
   switch (key) {
     case "provider":
       return providerTitle(value);
@@ -57,7 +75,7 @@ export function filterValueLabel(key: FilterKey, value: string): string {
     case "costBasis":
       return COST_BASIS_LABELS.get(value) ?? value;
     case "status":
-      return value === "error" ? "4xx and 5xx" : value;
+    case "unpriced":
     case "host":
     case "caller":
     case "model":
@@ -78,8 +96,9 @@ type Slice = {
   readonly label: string;
   /** Absent keeps the current page; a request-level slice needs the traces. */
   readonly path?: string;
-  readonly search: Readonly<Record<string, string>>;
-  readonly count: (facets: Facets) => number;
+  readonly search: Omit<Parameters<typeof lensHref>[1] & object, "range">;
+  /** Null when the counts cannot tell. */
+  readonly count: (facets: Facets) => number | null;
 };
 
 const SLICES: readonly Slice[] = [
@@ -90,28 +109,31 @@ const SLICES: readonly Slice[] = [
   },
   {
     label: "Paid API",
-    search: { billingMode: "api" },
+    search: { billingMode: ["api"] },
     count: (facets) => countOf(facets.billing_mode, (value) => value === "api"),
   },
   {
     label: "Subscriptions",
-    search: { billingMode: "subscription" },
+    search: { billingMode: ["subscription"] },
     count: (facets) =>
       countOf(facets.billing_mode, (value) => value === "subscription"),
   },
   {
     label: "Errors",
     path: "/llm/traces",
-    search: { view: "flat", status: "error" },
+    search: { view: "flat", status: FAILED },
     count: (facets) =>
       countOf(facets.status_class, (value) => /^[45]/u.test(value ?? "")),
   },
   {
     label: "Unpriced",
     path: "/llm/traces",
-    search: { view: "flat", costBasis: "unknown" },
+    search: { view: "flat", unpriced: ["yes"] },
+    // Old turns have no basis, and some of them no price either.
     count: (facets) =>
-      countOf(facets.cost_basis, (value) => value === "unknown"),
+      countOf(facets.cost_basis, (value) => value === null) > 0
+        ? null
+        : countOf(facets.cost_basis, (value) => value === "unknown"),
   },
 ];
 
@@ -124,26 +146,28 @@ function SavedSlices({ range }: { readonly range: Range }): React.JSX.Element {
     <div className="llm-facet-group">
       <h2>Saved slices</h2>
       {SLICES.map((slice) => {
-        const params = new URLSearchParams(slice.search);
-        if (range !== DEFAULT_RANGE) params.set("range", range);
-        const wanted = FILTER_KEYS.filter((key) => key in slice.search);
+        const wanted = FILTER_KEYS.filter(
+          (key) => slice.search[key] !== undefined,
+        );
         const current =
           (slice.path ?? pathname) === pathname &&
           active.length === wanted.length &&
-          wanted.every((key) => search[key] === slice.search[key]);
-        const query = params.toString();
+          wanted.every(
+            (key) =>
+              String(search[key] ?? "") === String(slice.search[key] ?? ""),
+          );
+        const count =
+          facets.data === undefined ? null : slice.count(facets.data);
         return (
           <RouterLink
             key={slice.label}
-            href={`${slice.path ?? pathname}${query === "" ? "" : `?${query}`}`}
+            href={lensHref(slice.path ?? pathname, { ...slice.search, range })}
             className="llm-facet"
             data-active={current ? "" : undefined}
           >
             <span className="llm-facet-label">{slice.label}</span>
             <span className="llm-facet-count">
-              {facets.data === undefined
-                ? ""
-                : formatInt(slice.count(facets.data))}
+              {count === null ? "" : formatInt(count)}
             </span>
           </RouterLink>
         );
@@ -156,20 +180,21 @@ function FacetGroup({
   filter,
   values,
 }: {
-  readonly filter: FilterKey;
+  readonly filter: FacetKey;
   readonly values: Facets[keyof Facets];
 }): React.JSX.Element {
   const [all, setAll] = useState(false);
   const { search, update } = useWorkbench();
-  const active = search[filter];
-  const listed =
-    active === undefined ||
-    active === "error" ||
-    values.some((entry) => entry.value === active)
-      ? values
-      : [{ value: active, count: 0 }, ...values];
+  const chosen: readonly string[] = search[filter] ?? [];
+  const listed = [
+    ...chosen
+      .filter((value) => !values.some((entry) => entry.value === value))
+      .map((value) => ({ value, count: 0 })),
+    ...values,
+  ];
   const shown = listed.filter(
-    (entry, index) => all || index < SHOWN || entry.value === active,
+    ({ value }, index) =>
+      all || index < SHOWN || (value !== null && chosen.includes(value)),
   );
   return (
     <div
@@ -182,18 +207,21 @@ function FacetGroup({
         <span className="llm-facet-note">None in this range</span>
       ) : null}
       {shown.map(({ value, count }) => (
-        <button
+        <label
           key={value ?? ""}
-          type="button"
           className="llm-facet"
-          aria-pressed={value !== null && value === active}
-          disabled={value === null}
-          onClick={() => {
-            update({
-              [filter]: value === null || value === active ? undefined : value,
-            });
-          }}
+          data-disabled={value === null ? "" : undefined}
         >
+          <input
+            type="checkbox"
+            className="llm-facet-box"
+            checked={value !== null && chosen.includes(value)}
+            disabled={value === null}
+            onChange={() => {
+              if (value !== null)
+                update({ [filter]: toggleValue(chosen, value) });
+            }}
+          />
           {filter === "provider" && value !== null ? (
             <ProviderDot provider={value} />
           ) : null}
@@ -201,7 +229,7 @@ function FacetGroup({
             {value === null ? "Not recorded" : filterValueLabel(filter, value)}
           </span>
           <span className="llm-facet-count">{formatInt(count)}</span>
-        </button>
+        </label>
       ))}
       {listed.length > SHOWN ? (
         <button
@@ -229,8 +257,12 @@ export function FacetRail({
 }): React.JSX.Element {
   const { search, update } = useWorkbench();
   const filters = applicableFilters(search, supported);
-  const facets = useQuery(facetsQuery(filters));
-  const groups = FILTER_KEYS.filter((key) => supported.has(key));
+  // The boxes stay in place, and in focus, while new counts load.
+  const facets = useQuery({
+    ...facetsQuery(filters),
+    placeholderData: keepPreviousData,
+  });
+  const groups = FACET_KEYS.filter((key) => supported.has(key));
   const filtered = FILTER_KEYS.some((key) => search[key] !== undefined);
   return (
     <aside className="llm-rail" id={id} aria-label="Slices and filters">
@@ -246,7 +278,10 @@ export function FacetRail({
           ) : (
             <ReportBlock query={facets} label="Filters">
               {(values) => (
-                <>
+                <div
+                  className="llm-facets"
+                  data-stale={facets.isPlaceholderData ? "" : undefined}
+                >
                   {groups.map((key) => (
                     <FacetGroup
                       key={key}
@@ -254,13 +289,7 @@ export function FacetRail({
                       values={values[FACET_OF[key]]}
                     />
                   ))}
-                  {supported.size === TRACE_FILTERS.size ? null : (
-                    <p className="llm-facet-note">
-                      Status and cost basis describe one request. Use Flat
-                      traces to filter by them.
-                    </p>
-                  )}
-                </>
+                </div>
               )}
             </ReportBlock>
           )}

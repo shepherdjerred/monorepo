@@ -482,7 +482,7 @@ describe("LLM Gateway Hub server module route forwarding", () => {
       ),
     ).toBe(200);
     expect(forward.mock.calls.at(-1)?.[0].toString()).toBe(
-      "http://llm-gateway.llm.svc:7490/admin/v1/traces?limit=25&provider=openai&billing_mode=api&caller=hermes&session_id=s1",
+      "http://llm-gateway.llm.svc:7490/admin/v1/traces?provider=openai&billing_mode=api&caller=hermes&limit=25&session_id=s1",
     );
 
     expect(
@@ -608,6 +608,52 @@ describe("LLM Gateway Hub trace payload hydration", () => {
       `/admin/v1/traces/${TRACE_ID}`,
     ]);
   });
+
+  it.each([
+    { headers: { "x-truncated": "true" }, cut: true },
+    { headers: {}, cut: false },
+  ])(
+    "never shows another request for the wanted one: $headers",
+    async ({ headers, cut }) => {
+      const first = makeSampleTraceRow();
+      const rows = [
+        first,
+        { ...first, span_id: "2", archive_key: "2.json.gz" },
+      ];
+      const { app } = makeFixture({
+        handler: () => Response.json(rows, { headers }),
+        archive: TEST_ARCHIVE,
+        archiveReader: (_cfg, key) =>
+          Promise.resolve(
+            key === "kept.json.gz" ? '{"model":"kept"}' : undefined,
+          ),
+      });
+      const path = `/api/llm/traces/${TRACE_ID}/payload`;
+      const wanted = await reqJson(
+        app,
+        `${path}?archive_key=past%2Fcut.json.gz`,
+      );
+      expect(wanted.status).toBe(200);
+      const parsed = TracePayloadHydrationSchema.parse(wanted.body);
+      expect(parsed.search_cut).toBe(cut);
+      // Another request of the same trace must not stand in for the wanted one.
+      expect(parsed.summary).toBeNull();
+
+      const kept = await reqJson(app, `${path}?archive_key=kept.json.gz`);
+      expect(kept.body).toMatchObject({
+        archive_object: { model: "kept" },
+        summary: null,
+        search_cut: false,
+      });
+      const second = await reqJson(app, `${path}?archive_key=2.json.gz`);
+      expect(second.body).toMatchObject({ summary: { span_id: "2" } });
+      const traceOnly = await reqJson(app, path);
+      expect(traceOnly.body).toMatchObject({
+        summary: { span_id: first.span_id },
+        search_cut: false,
+      });
+    },
+  );
 
   it("scans the newest traces when the gateway has no lookup by ID", async () => {
     const { app, forward } = makeFixture({

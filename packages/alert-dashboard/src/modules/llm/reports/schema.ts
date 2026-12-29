@@ -61,6 +61,10 @@ export type SessionRow = z.infer<typeof SessionRowSchema>;
 export const SessionTurnSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
   trace_id: NullableTextSchema,
+  /** Null for a turn recorded before the gateway kept it. */
+  span_id: NullableTextSchema.default(null),
+  /** With a span, null means that the archive index has no entry, so far. */
+  archive_key: NullableTextSchema.default(null),
   session_id: NullableTextSchema,
   launch_id: NullableTextSchema,
   agent_key: NullableTextSchema,
@@ -100,6 +104,11 @@ export const SpendGroupBySchema = z.enum([
   "billing_mode",
 ]);
 export type SpendGroupBy = z.infer<typeof SpendGroupBySchema>;
+/** `total` is one row for everything, with percentiles that groups lack. */
+export const SpendReportGroupSchema = z.enum([
+  ...SpendGroupBySchema.options,
+  "total",
+]);
 
 export const GroupedSpendRowSchema = z.object({
   group_value: NullableTextSchema,
@@ -109,6 +118,17 @@ export const GroupedSpendRowSchema = z.object({
   cache_savings_usd: z.number(),
 });
 export type GroupedSpendRow = z.infer<typeof GroupedSpendRowSchema>;
+
+/** Covers both billing modes, so money and estimates stay in two fields. */
+export const TotalSpendRowSchema = z.object({
+  group_value: z.null(),
+  billing_mode: z.null(),
+  ...TotalsShape,
+  ...LatencyShape,
+  api_cache_savings_usd: z.number(),
+  subscription_cache_savings_usd: z.number(),
+});
+export type TotalSpendRow = z.infer<typeof TotalSpendRowSchema>;
 
 export const GroupedDailySpendRowSchema = GroupedSpendRowSchema.extend({
   day: z.iso.date(),
@@ -247,6 +267,20 @@ export const FinanceSummarySchema = z.object({
   providers: z.array(ProviderPositionSchema),
 });
 export type FinanceSummary = z.infer<typeof FinanceSummarySchema>;
+
+/** One provider's day. A day without use or a bill has no row. */
+export const FinanceDaySchema = z.object({
+  day: z.iso.date(),
+  provider: z.string(),
+  gateway_api_usd: z.number(),
+  /** Null until the provider has reported the whole day. */
+  provider_billed_usd: z.number().nullable(),
+  is_complete: z.boolean(),
+  included_credit_applied_usd: z.number(),
+  /** Below zero after a refund. */
+  net_cash_api_usd: z.number(),
+});
+export type FinanceDay = z.infer<typeof FinanceDaySchema>;
 
 export const FleetHostSchema = z.object({
   host: z.string(),

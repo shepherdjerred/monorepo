@@ -1,30 +1,18 @@
-import { providerTitle } from "#modules/llm/presentation.ts";
-import type {
-  FinancePosition,
-  FinanceSummary,
-} from "#modules/llm/reports/schema.ts";
+import type { FinanceSummary } from "#modules/llm/reports/schema.ts";
 import { formatRecordedUsd } from "#modules/llm/trace-cost.ts";
 
-function positionFor(
-  summary: FinanceSummary,
-  provider: string | undefined,
-): FinancePosition | undefined {
-  return provider === undefined
-    ? summary.total
-    : summary.providers.find((row) => row.provider === provider);
-}
+import { positionOf, providerScope, type Providers } from "./finance.ts";
 
 /** Bills can differ from what the gateway recorded; that gap is its own term. */
 export function CashEquation({
   summary,
-  provider,
+  providers,
 }: {
   readonly summary: FinanceSummary;
-  readonly provider: string | undefined;
+  readonly providers: Providers;
 }): React.JSX.Element {
-  const position = positionFor(summary, provider);
-  const scope =
-    provider === undefined ? "All API use" : providerTitle(provider);
+  const position = positionOf(summary, providers);
+  const scope = providerScope(providers);
   const days =
     summary.since === summary.until
       ? summary.since

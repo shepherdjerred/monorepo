@@ -5,13 +5,6 @@ import { z } from "zod";
 
 import type { HubProxyUpstreamConfig } from "#server/platform/upstream-proxy";
 
-import {
-  ArchiveKeyQuerySchema,
-  TraceArchiveRowSchema,
-  TraceIdParamSchema,
-  TracePayloadHydrationSchema,
-  type TraceArchiveRow,
-} from "./schema.ts";
 import { UNCONFIRMED_WRITE } from "#modules/llm/reports/api-error.ts";
 
 export const PRIVATE_HEADERS = {
@@ -19,12 +12,25 @@ export const PRIVATE_HEADERS = {
   "x-content-type-options": "nosniff",
 } as const;
 const UPSTREAM_TIMEOUT_MS = 15_000;
-const ALLOWED_UPSTREAM_STATUSES = new Set([200, 201, 400, 404, 503]);
-const JsonRecordSchema = z.record(z.string(), z.unknown());
+/**
+ * For everything that reads the gateway's ledger or archive index. Each query
+ * waits up to 15 seconds for its turn and runs for up to 30, and a report has
+ * at most two. Hub leaves the gateway time to say so itself.
+ */
+export const REPORT_TIMEOUT_MS = 95_000;
+const ALLOWED_UPSTREAM_STATUSES = new Set([200, 201, 400, 404, 429, 503]);
 const OPERATOR_LOGIN_HEADER = "tailscale-user-login";
 const ACTOR_HEADER = "x-llm-admin-actor";
 const ActorSchema = z.string().regex(/^[\u{20}-\u{7E}]{1,200}$/u);
 export const NEXT_CURSOR_HEADER = "x-next-cursor";
+/** Set when a trace has more spans than the gateway lists. */
+export const TRUNCATED_HEADER = "x-truncated";
+/** What a list leaves out, and how long a busy gateway asks to wait. */
+const RELAYED_HEADERS = [
+  NEXT_CURSOR_HEADER,
+  TRUNCATED_HEADER,
+  "retry-after",
+] as const;
 export const NOT_AVAILABLE_STATUS = 501;
 
 export type LlmArchiveReaderFn = (
@@ -130,10 +136,14 @@ function isJson(response: Response): boolean {
 function relayUpstream(
   context: Context,
   upstream: Response,
-  write: boolean,
+  options: UpstreamRequest,
 ): Response {
+  const write = options.method !== "GET";
   if ([404, 405].includes(upstream.status) && !isJson(upstream)) {
     return notAvailableResponse(context);
+  }
+  if (!write && upstream.status === 504) {
+    return timedOutResponse(context, options);
   }
   if (!ALLOWED_UPSTREAM_STATUSES.has(upstream.status) || !isJson(upstream)) {
     const refused = upstream.status >= 400 && upstream.status < 500;
@@ -141,26 +151,50 @@ function relayUpstream(
       ? unconfirmedResponse(context)
       : unavailableResponse(context);
   }
-  const cursor = upstream.headers.get(NEXT_CURSOR_HEADER);
+  const relayed = RELAYED_HEADERS.flatMap((name) => {
+    const value = upstream.headers.get(name);
+    return value === null ? [] : [[name, value] as const];
+  });
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
       ...PRIVATE_HEADERS,
       "content-type": "application/json",
-      ...(cursor === null ? {} : { [NEXT_CURSOR_HEADER]: cursor }),
+      ...Object.fromEntries(relayed),
     },
   });
 }
 
+function timedOutResponse(
+  context: Context,
+  { lookup = false }: UpstreamRequest,
+): Response {
+  const error = lookup
+    ? "The LLM Gateway took too long to find this. Try again later."
+    : "The LLM Gateway took too long. Choose a shorter time range.";
+  return context.json({ error }, 504, PRIVATE_HEADERS);
+}
+
+type UpstreamRequest = {
+  readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  readonly upstreamPath: string;
+  readonly query?: URLSearchParams | undefined;
+  readonly body?: string | undefined;
+  readonly timeoutMs?: number | undefined;
+  /** Finds one thing, so there is no time range to shorten. */
+  readonly lookup?: boolean | undefined;
+};
+
+export type SendUpstream = (
+  context: Context,
+  runtime: GatewayRuntime,
+  options: UpstreamRequest,
+) => Promise<Response>;
+
 export async function sendUpstream(
   context: Context,
   runtime: GatewayRuntime,
-  options: {
-    readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-    readonly upstreamPath: string;
-    readonly query?: URLSearchParams | undefined;
-    readonly body?: string | undefined;
-  },
+  options: UpstreamRequest,
 ): Promise<Response> {
   if (runtime.config === null || runtime.origin === null) {
     return unconfiguredResponse(context);
@@ -168,6 +202,7 @@ export async function sendUpstream(
   const target = new URL(options.upstreamPath, runtime.origin);
   const write = options.method !== "GET";
   if (options.query !== undefined) target.search = options.query.toString();
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? UPSTREAM_TIMEOUT_MS);
   try {
     const headers: Record<string, string> = {
       accept: "application/json",
@@ -180,181 +215,17 @@ export async function sendUpstream(
     const upstream = await runtime.requestUpstream(target, {
       method: options.method,
       redirect: "error",
-      signal: AbortSignal.any([
-        context.req.raw.signal,
-        AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      ]),
+      signal: AbortSignal.any([context.req.raw.signal, timeout]),
       headers,
       ...(options.body === undefined ? {} : { body: options.body }),
     });
-    const response = relayUpstream(context, upstream, write);
+    const response = relayUpstream(context, upstream, options);
     if (response.body !== upstream.body) await upstream.body?.cancel();
     return response;
   } catch {
-    return write ? unconfirmedResponse(context) : unavailableResponse(context);
+    if (write) return unconfirmedResponse(context);
+    return timeout.aborted
+      ? timedOutResponse(context, options)
+      : unavailableResponse(context);
   }
-}
-
-function parseJsonRecord(
-  raw: string | undefined,
-): Record<string, unknown> | null {
-  if (raw === undefined || raw.trim() === "") return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    const checked = JsonRecordSchema.safeParse(parsed);
-    return checked.success ? checked.data : null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchGatewayTraceRows(
-  context: Context,
-  runtime: GatewayRuntime,
-  traceId: string,
-): Promise<
-  | { readonly ok: true; readonly rows: readonly TraceArchiveRow[] }
-  | { readonly ok: false; readonly response: Response }
-> {
-  let response = await sendUpstream(context, runtime, {
-    method: "GET",
-    upstreamPath: `/admin/v1/traces/${encodeURIComponent(traceId)}`,
-  });
-  if (response.status === 404) {
-    await response.body?.cancel();
-    return { ok: true, rows: [] };
-  }
-  // A gateway without the lookup still lists its newest traces.
-  if (response.status === NOT_AVAILABLE_STATUS) {
-    response = await sendUpstream(context, runtime, {
-      method: "GET",
-      upstreamPath: "/admin/v1/traces",
-      query: new URLSearchParams({ limit: "1000" }),
-    });
-  }
-  if (response.status !== 200) {
-    await response.body?.cancel();
-    return { ok: false, response: unavailableResponse(context) };
-  }
-  try {
-    const raw: unknown = await response.json();
-    const parsed = z.array(TraceArchiveRowSchema).safeParse(raw);
-    return parsed.success
-      ? { ok: true, rows: parsed.data }
-      : { ok: false, response: unavailableResponse(context) };
-  } catch {
-    return { ok: false, response: unavailableResponse(context) };
-  }
-}
-
-async function readArchivePayload(
-  runtime: GatewayRuntime,
-  archiveKey: string | null,
-): Promise<Record<string, unknown> | null> {
-  if (archiveKey === null || runtime.archive === null) return null;
-  return parseJsonRecord(
-    await runtime.archiveReader(runtime.archive, archiveKey),
-  );
-}
-
-async function readTempoPayload(
-  runtime: GatewayRuntime,
-  traceId: string,
-): Promise<Record<string, unknown> | null> {
-  if (runtime.tempo === null) return null;
-  const otlp = await runtime.tempo.getTrace(traceId);
-  if (otlp === null) return null;
-  const checked = JsonRecordSchema.safeParse(otlp);
-  return checked.success ? checked.data : null;
-}
-
-function findMatchingTraceRow(
-  rows: readonly TraceArchiveRow[],
-  traceId: string,
-  requestedArchiveKey: string | undefined,
-): TraceArchiveRow | null {
-  const lower = traceId.toLowerCase();
-  if (requestedArchiveKey !== undefined) {
-    const exact = rows.find(
-      (row) =>
-        row.trace_id.toLowerCase() === lower &&
-        row.archive_key === requestedArchiveKey,
-    );
-    if (exact !== undefined) return exact;
-  }
-  return rows.find((row) => row.trace_id.toLowerCase() === lower) ?? null;
-}
-
-function resolveHydrationSource(
-  archiveObject: Record<string, unknown> | null,
-  tempoTrace: Record<string, unknown> | null,
-): "archive" | "tempo" | "both" | "none" {
-  if (archiveObject !== null && tempoTrace !== null) return "both";
-  if (archiveObject !== null) return "archive";
-  if (tempoTrace !== null) return "tempo";
-  return "none";
-}
-
-export async function handleTracePayload(
-  context: Context,
-  runtime: GatewayRuntime,
-): Promise<Response> {
-  const authFailure = await authorizeRequest(context, runtime);
-  if (authFailure !== null) return authFailure;
-  const parsedTraceId = TraceIdParamSchema.safeParse(
-    context.req.param("traceId"),
-  );
-  if (!parsedTraceId.success)
-    return validationErrorResponse(context, parsedTraceId.error);
-
-  const rawArchiveKey = context.req.query("archive_key");
-  let requestedArchiveKey: string | undefined;
-  if (rawArchiveKey !== undefined) {
-    const parsedArchiveKey = ArchiveKeyQuerySchema.safeParse(rawArchiveKey);
-    if (!parsedArchiveKey.success)
-      return validationErrorResponse(context, parsedArchiveKey.error);
-    requestedArchiveKey = parsedArchiveKey.data;
-  }
-
-  const traceId = parsedTraceId.data;
-  const traceRowsResult = await fetchGatewayTraceRows(
-    context,
-    runtime,
-    traceId,
-  );
-  if (!traceRowsResult.ok) return traceRowsResult.response;
-
-  const summary = findMatchingTraceRow(
-    traceRowsResult.rows,
-    traceId,
-    requestedArchiveKey,
-  );
-  const archiveKey = requestedArchiveKey ?? summary?.archive_key ?? null;
-  let archiveObject: Record<string, unknown> | null;
-  let tempoTrace: Record<string, unknown> | null;
-  try {
-    [archiveObject, tempoTrace] = await Promise.all([
-      readArchivePayload(runtime, archiveKey),
-      readTempoPayload(runtime, traceId),
-    ]);
-  } catch {
-    return unavailableResponse(context);
-  }
-
-  if (archiveObject === null && tempoTrace === null && summary === null) {
-    return context.json({ error: "Trace not found" }, 404, PRIVATE_HEADERS);
-  }
-  const source = resolveHydrationSource(archiveObject, tempoTrace);
-
-  return context.json(
-    TracePayloadHydrationSchema.parse({
-      trace_id: traceId,
-      source,
-      archive_object: archiveObject,
-      tempo_trace: tempoTrace,
-      summary,
-    }),
-    200,
-    PRIVATE_HEADERS,
-  );
 }

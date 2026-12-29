@@ -20,13 +20,17 @@ import {
   formatRatio,
 } from "#modules/llm/workbench/format.ts";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
-import { aliasSelection } from "#modules/llm/workbench/search.ts";
+import { aliasSelection, lensHref } from "#modules/llm/workbench/search.ts";
 
 import { modelRows, type ModelRow } from "./model-rows.ts";
 import { pricePeriods, priceRows, type PriceRow } from "./pricing.ts";
 
 export function requestsHref(model: string): string {
-  return `/llm/traces?view=flat&range=30d&model=${encodeURIComponent(model)}`;
+  return lensHref("/llm/traces", {
+    view: "flat",
+    range: "30d",
+    model: [model],
+  });
 }
 
 function Prices({
@@ -124,7 +128,9 @@ function RoutedBy({ id }: { readonly id: string }): React.JSX.Element | null {
         {names.map((alias) => (
           <li key={alias.alias}>
             <RouterLink
-              href={`/llm/policies?selected=${encodeURIComponent(aliasSelection(alias.alias))}`}
+              href={lensHref("/llm/policies", {
+                selected: aliasSelection(alias.alias),
+              })}
             >
               {alias.alias}
             </RouterLink>

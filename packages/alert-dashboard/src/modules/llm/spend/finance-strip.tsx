@@ -10,9 +10,14 @@ import type {
 } from "#modules/llm/reports/schema.ts";
 import { formatRecordedUsd } from "#modules/llm/trace-cost.ts";
 import { CashEquation } from "#modules/llm/workbench/cash-equation.tsx";
+import {
+  includesProvider,
+  positionOf,
+  type Providers,
+} from "#modules/llm/workbench/finance.ts";
 import { Kpi } from "#modules/llm/workbench/kpi.tsx";
 import { ReportBlock } from "#modules/llm/workbench/report-block.tsx";
-import type { Filters } from "#modules/llm/workbench/search.ts";
+import { FILTER_KEYS, type Filters } from "#modules/llm/workbench/search.ts";
 
 type Figure = ComponentProps<typeof Kpi>;
 
@@ -34,11 +39,11 @@ const NOTHING: FinancePosition = {
 /** The total skips providers without a complete bill, so it is then a floor. */
 export function billedFigure(
   summary: FinanceSummary,
-  provider: string | undefined,
+  providers: Providers,
 ): Figure {
   const rows = summary.providers.filter(
     (row) =>
-      (provider === undefined || row.provider === provider) &&
+      includesProvider(providers, row.provider) &&
       (row.gateway_api_usd > 0 || row.provider_billed_usd !== null),
   );
   const missing = rows.filter((row) => row.provider_billed_usd === null);
@@ -66,14 +71,8 @@ export function billedFigure(
       };
 }
 
-function figures(
-  summary: FinanceSummary,
-  provider: string | undefined,
-): Figure[] {
-  const position =
-    provider === undefined
-      ? summary.total
-      : (summary.providers.find((row) => row.provider === provider) ?? NOTHING);
+function figures(summary: FinanceSummary, providers: Providers): Figure[] {
+  const position = positionOf(summary, providers) ?? NOTHING;
   const roi = position.subscription_roi_multiplier;
   return [
     {
@@ -86,7 +85,7 @@ function figures(
       value: formatRecordedUsd(position.complimentary_savings_usd),
       hint: "saved at list price",
     },
-    billedFigure(summary, provider),
+    billedFigure(summary, providers),
     {
       label: "Credits used",
       value: formatRecordedUsd(position.included_credit_applied_usd),
@@ -112,12 +111,9 @@ export function FinanceStrip({
   readonly filters: Filters;
 }): React.JSX.Element {
   const finance = useQuery(financeSummaryQuery(filters.range));
-  const ignored = [
-    filters.billingMode,
-    filters.host,
-    filters.caller,
-    filters.model,
-  ].filter((value) => value !== undefined).length;
+  const ignored = FILTER_KEYS.filter(
+    (key) => key !== "provider" && filters[key] !== undefined,
+  ).length;
   return (
     <div className="llm-slice">
       <ReportBlock query={finance} label="Cash position">
@@ -133,7 +129,7 @@ export function FinanceStrip({
                 {`Bills and credits exist only per provider, so these figures leave out ${formatInt(ignored)} active ${ignored === 1 ? "filter" : "filters"}. The charts and the rollup apply ${ignored === 1 ? "it" : "them"}.`}
               </p>
             )}
-            <CashEquation summary={summary} provider={filters.provider} />
+            <CashEquation summary={summary} providers={filters.provider} />
           </>
         )}
       </ReportBlock>

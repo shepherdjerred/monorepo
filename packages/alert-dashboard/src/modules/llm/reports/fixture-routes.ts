@@ -3,7 +3,7 @@ import type { Context, Hono } from "hono";
 
 import {
   CreateGrantRequestSchema,
-  FinanceSummaryQuerySchema,
+  FinanceDaysQuerySchema,
   RotateKeyRequestSchema,
   SessionsQuerySchema,
   SpendReportQuerySchema,
@@ -19,12 +19,17 @@ import {
   groupedDailySpend,
   groupedSpend,
   sessionRows,
+  totalSpend,
 } from "#modules/llm/reports/fixture-aggregates.ts";
 import {
   traceFromEvent,
+  turnFromEvent,
   type FixtureEvent,
 } from "#modules/llm/reports/fixture-events.ts";
-import { financeSummary } from "#modules/llm/reports/fixture-finance.ts";
+import {
+  financeDaily,
+  financeSummary,
+} from "#modules/llm/reports/fixture-finance.ts";
 import type {
   AuditEntry,
   FleetHost,
@@ -39,6 +44,7 @@ import {
   type SharedBudget,
   type VirtualKeyRecord,
 } from "#modules/llm/schema.ts";
+import { queryInput } from "#modules/llm/server-forward.ts";
 import { NEXT_CURSOR_HEADER } from "#modules/llm/server-payload.ts";
 import { systemClock } from "#shared/time";
 
@@ -64,6 +70,24 @@ function ungrouped(c: Context): Response {
   return c.json({ error: { code: "bad_request", message } }, 400);
 }
 
+/** The fixture's cursor is the number of rows already sent. */
+function pageOf<T>(
+  c: Context,
+  rows: readonly T[],
+  query: {
+    readonly limit?: number | undefined;
+    readonly cursor?: string | undefined;
+  },
+): readonly T[] {
+  const start = Number(query.cursor ?? "0");
+  const end = start + (query.limit ?? 100);
+  if (end < rows.length) c.header(NEXT_CURSOR_HEADER, String(end));
+  return rows.slice(start, end);
+}
+
+/** Older turns are from before the ledger kept spans. */
+const LINKED_HOURS = 7 * 24;
+
 /** Reports cover the last day unless asked; daily ones cover thirty. */
 function since(hours: number): string {
   return systemClock.now().subtract({ hours }).toString();
@@ -71,35 +95,40 @@ function since(hours: number): string {
 
 function registerSpendRoutes(app: Hono, state: ReportFixtureState): void {
   app.get("/admin/v1/spend", (c) => {
-    const query = SpendReportQuerySchema.parse(c.req.query());
+    const query = SpendReportQuerySchema.parse(queryInput(c));
     if (query.group_by === undefined) return ungrouped(c);
     const events = filterEvents(state.events, { since: since(24), ...query });
-    return c.json(groupedSpend(events, query.group_by));
+    return c.json(
+      query.group_by === "total"
+        ? [totalSpend(events)]
+        : groupedSpend(events, query.group_by),
+    );
   });
   app.get("/admin/v1/spend/daily", (c) => {
-    const query = SpendReportQuerySchema.parse(c.req.query());
+    const query = SpendReportQuerySchema.parse(queryInput(c));
     if (query.group_by === undefined) return ungrouped(c);
     const events = filterEvents(state.events, {
       since: since(30 * 24),
       ...query,
     });
-    return c.json(groupedDailySpend(events, query.group_by));
+    if (query.group_by !== "total") {
+      return c.json(groupedDailySpend(events, query.group_by));
+    }
+    const days = Map.groupBy(events, (event) => event.created_at.slice(0, 10));
+    return c.json(
+      [...days]
+        .toSorted(([left], [right]) => left.localeCompare(right))
+        .map(([day, own]) => ({ day, ...totalSpend(own) })),
+    );
   });
 }
 
 function registerTraceRoutes(app: Hono, state: ReportFixtureState): void {
   app.get("/admin/v1/traces", (c) => {
-    const query = TracesQuerySchema.parse(c.req.query());
-    const limit = query.limit ?? 100;
-    const start = query.cursor === undefined ? 0 : Number(query.cursor);
+    const query = TracesQuerySchema.parse(queryInput(c));
     const matching = filterEvents(state.events, query);
-    if (start + limit < matching.length) {
-      c.header(NEXT_CURSOR_HEADER, String(start + limit));
-    }
     return c.json(
-      matching
-        .slice(start, start + limit)
-        .map((event) => traceFromEvent(event)),
+      pageOf(c, matching, query).map((event) => traceFromEvent(event)),
     );
   });
   app.get("/admin/v1/traces/:id", (c) => {
@@ -111,39 +140,49 @@ function registerTraceRoutes(app: Hono, state: ReportFixtureState): void {
       : c.json(spans.map((event) => traceFromEvent(event)));
   });
   app.get("/admin/v1/facets", (c) => {
-    const query = TracesQuerySchema.parse(c.req.query());
+    const query = TracesQuerySchema.parse(queryInput(c));
     return c.json(facetCounts(state.events, { since: since(24), ...query }));
   });
   app.get("/admin/v1/sessions", (c) => {
-    const query = SessionsQuerySchema.parse(c.req.query());
+    const query = SessionsQuerySchema.parse(queryInput(c));
     const events = filterEvents(state.events, { since: since(24), ...query });
-    return c.json(sessionRows(events).slice(0, query.limit ?? 100));
+    return c.json(pageOf(c, sessionRows(events), query));
   });
   app.get("/admin/v1/sessions/:key/turns", (c) => {
-    const { limit = 500, offset = 0 } = TurnsQuerySchema.parse(c.req.query());
+    const { limit = 500, offset = 0 } = TurnsQuerySchema.parse(queryInput(c));
     const key = c.req.param("key");
     const turns = state.events
       .filter((event) => (event.session_id ?? event.trace_id) === key)
       .toReversed();
     return turns.length === 0
       ? notFound(c, `session '${key}' has no turns`)
-      : c.json(turns.slice(offset, offset + limit));
+      : c.json(
+          turns
+            .slice(offset, offset + limit)
+            .map((turn) => turnFromEvent(turn, since(LINKED_HOURS))),
+        );
   });
 }
 
+/** Whole UTC days, month to date unless asked. */
+function daysOf(c: Context): {
+  readonly since: string;
+  readonly until: string;
+} {
+  const query = FinanceDaysQuerySchema.parse(queryInput(c));
+  const today = systemClock.now().toZonedDateTimeISO("UTC").toPlainDate();
+  const until = query.until ?? today.toString();
+  const monthStart = Temporal.PlainDate.from(until).with({ day: 1 });
+  return { since: query.since ?? monthStart.toString(), until };
+}
+
 function registerFinanceRoutes(app: Hono, state: ReportFixtureState): void {
-  app.get("/admin/v1/finance/summary", (c) => {
-    const query = FinanceSummaryQuerySchema.parse(c.req.query());
-    const today = systemClock.now().toZonedDateTimeISO("UTC").toPlainDate();
-    const until = query.until ?? today.toString();
-    const monthStart = Temporal.PlainDate.from(until).with({ day: 1 });
-    return c.json(
-      financeSummary(state.events, state, {
-        since: query.since ?? monthStart.toString(),
-        until,
-      }),
-    );
-  });
+  app.get("/admin/v1/finance/summary", (c) =>
+    c.json(financeSummary(state.events, state, daysOf(c))),
+  );
+  app.get("/admin/v1/finance/daily", (c) =>
+    c.json(financeDaily(state.events, state, daysOf(c))),
+  );
   app.get("/admin/v1/finance/plans", (c) => c.json(state.plans));
   app.patch("/admin/v1/finance/plans/:provider", async (c) => {
     const patch = UpdatePlanRequestSchema.parse(await c.req.json());

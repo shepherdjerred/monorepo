@@ -11,6 +11,14 @@ export function formatInstant(value: string | null): string {
         });
 }
 
+/** The local time of day, such as "01:47". */
+export function clockTime(epochMs: number): string {
+  return Temporal.Instant.fromEpochMilliseconds(epochMs)
+    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+    .toPlainTime()
+    .toString({ smallestUnit: "minute" });
+}
+
 export function age(value: string | null): string {
   if (value === null) return "never";
   const seconds = Math.max(

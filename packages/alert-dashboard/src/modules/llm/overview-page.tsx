@@ -15,8 +15,10 @@ import { Panel } from "./workbench/panel.tsx";
 import { ReportBlock } from "./workbench/report-block.tsx";
 import {
   applicableFilters,
+  isNarrowed,
+  lensHref,
   parseSelection,
-  TOTALS_FILTERS,
+  TRAFFIC_FILTERS,
   useWorkbench,
   type Filters,
 } from "./workbench/search.ts";
@@ -41,9 +43,13 @@ function TopSessions({
       note={
         count === undefined
           ? undefined
-          : `${formatInt(Math.min(TOP_SESSIONS, count))} of ${count === SESSIONS_LIMIT ? `the newest ${formatInt(count)}` : formatInt(count)}, by tokens`
+          : `${isNarrowed(filters) ? "by matching turns, " : ""}${formatInt(Math.min(TOP_SESSIONS, count))} of ${count === SESSIONS_LIMIT ? `the newest ${formatInt(count)}` : formatInt(count)}, by tokens`
       }
-      actions={<RouterLink href="/llm/traces">All sessions</RouterLink>}
+      actions={
+        <RouterLink href={lensHref("/llm/traces", filters)}>
+          All sessions
+        </RouterLink>
+      }
     >
       <ReportBlock query={sessions} label="Sessions">
         {(rows) => (
@@ -55,6 +61,7 @@ function TopSessions({
               )
               .slice(0, TOP_SESSIONS)}
             searchable={false}
+            matching={isNarrowed(filters)}
           />
         )}
       </ReportBlock>
@@ -64,13 +71,13 @@ function TopSessions({
 
 export function LlmOverviewPage(): React.JSX.Element {
   const { search, update } = useWorkbench();
-  const filters = applicableFilters(search, TOTALS_FILTERS);
+  const filters = applicableFilters(search, TRAFFIC_FILTERS);
   const selection = parseSelection(search);
   return (
     <LlmConsoleShell
       title="Overview"
       lens="/llm"
-      supported={TOTALS_FILTERS}
+      supported={TRAFFIC_FILTERS}
       inspector={
         selection?.kind === "session" ? (
           <SessionInspector
@@ -86,7 +93,9 @@ export function LlmOverviewPage(): React.JSX.Element {
       <SliceStrip filters={filters} />
       <SpendCadence
         filters={filters}
-        actions={<RouterLink href="/llm/spend">Spend</RouterLink>}
+        actions={
+          <RouterLink href={lensHref("/llm/spend", filters)}>Spend</RouterLink>
+        }
       />
       <CreditRunway range={filters.range} />
       <QuotaPanel />

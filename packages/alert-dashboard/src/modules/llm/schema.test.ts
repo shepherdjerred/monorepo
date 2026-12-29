@@ -373,7 +373,9 @@ describe("LLM Gateway trace and spend schemas", () => {
       TraceArchiveRowSchema.parse({ ...traceRow, provider: "moonshot" })
         .provider,
     ).toBe("moonshot");
-    expect(TracesQuerySchema.parse({ provider: "kimi" }).provider).toBe("kimi");
+    expect(TracesQuerySchema.parse({ provider: "kimi" }).provider).toEqual([
+      "kimi",
+    ]);
     expect(
       TraceArchiveRowSchema.safeParse({ ...traceRow, provider: "bedrock" })
         .success,
@@ -413,8 +415,8 @@ describe("LLM Gateway trace and spend schemas", () => {
       }),
     ).toEqual({
       limit: 50,
-      provider: "openai",
-      billing_mode: "api",
+      provider: ["openai"],
+      billing_mode: ["api"],
     });
     expect(() => TracesQuerySchema.parse({ limit: "0" })).toThrow();
 

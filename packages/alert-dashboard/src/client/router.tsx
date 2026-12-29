@@ -13,7 +13,6 @@ import {
   createRouter,
   parseSearchWith,
   stringifySearchWith,
-  Navigate,
   useParams,
   type RouterHistory,
 } from "@tanstack/react-router";
@@ -21,6 +20,7 @@ import type { ComponentType } from "react";
 import { z } from "zod";
 
 import { experimentsEnabled, registry } from "./modules.ts";
+import { Moved, movedTo } from "./routes/moved.tsx";
 import { SERVICE_ALIASES } from "./ops/service-aliases.ts";
 import { checkNavTargets } from "./platform/module.ts";
 import { IncidentPage } from "./routes/incident-page.tsx";
@@ -96,15 +96,6 @@ function routePage(page: ComponentType): () => React.JSX.Element {
   return () => <Component />;
 }
 
-/** Sends a retired URL to its new path with search and fragment intact. */
-function Moved({ to }: { readonly to: string }): React.JSX.Element {
-  return <Navigate to={to} search hash replace />;
-}
-
-function movedTo(to: string): () => React.JSX.Element {
-  return () => <Moved to={to} />;
-}
-
 // The whole URL space, in sidebar order. Every page renders inside the shell;
 // a page that reads path parameters gets them parsed by `useRouteParams`.
 
@@ -178,7 +169,7 @@ const productRoute = rangeRoute("/product", Page.ProductPage);
 // The LLM Console's Spend page absorbed AI; its URL still resolves.
 const aiRoute = createRoute({
   ...route("/ai"),
-  component: movedTo("/llm/spend"),
+  component: movedTo("/llm/spend", { reported: "open" }),
 });
 const maintenanceRoute = rangeRoute("/maintenance", Page.MaintenancePage);
 const reviewRoute = createRoute({

@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   AuditLogQuerySchema,
   CreateGrantRequestSchema,
-  FinanceSummaryQuerySchema,
+  FinanceDaysQuerySchema,
   RotateKeyRequestSchema,
   SessionsQuerySchema,
   SpendReportQuerySchema,
@@ -18,10 +18,12 @@ import {
   TracesQuerySchema,
   UpsertSharedBudgetRequestSchema,
 } from "#modules/llm/schema.ts";
+import { queuedReports } from "#modules/llm/reports/queue.ts";
 import {
   forwardGet,
   forwardValidatedPost,
   parseJsonText,
+  queryInput,
   registerQueryGet,
   registerUpsertPostPut,
   toSearchParams,
@@ -29,6 +31,7 @@ import {
 } from "#modules/llm/server-forward.ts";
 import {
   authorizeRequest,
+  REPORT_TIMEOUT_MS,
   sendUpstream,
   validationErrorResponse,
   type GatewayRuntime,
@@ -42,6 +45,7 @@ type RouteOptions = {
 /** Sessions are named by whatever the harness sent, so only the length is known. */
 const SessionKeySchema = NonEmptyTextSchema.max(512);
 
+/** Each of these adds up a window of the ledger. */
 const REPORT_ROUTES: readonly (readonly [
   path: string,
   schema: z.ZodType<QueryRecord>,
@@ -50,15 +54,16 @@ const REPORT_ROUTES: readonly (readonly [
   ["/spend/daily", SpendReportQuerySchema],
   ["/sessions", SessionsQuerySchema],
   ["/facets", TracesQuerySchema.omit({ limit: true, cursor: true })],
-  ["/finance/summary", FinanceSummaryQuerySchema],
-  ["/audit-log", AuditLogQuerySchema],
+  ["/finance/summary", FinanceDaysQuerySchema],
+  ["/finance/daily", FinanceDaysQuerySchema],
 ];
 
+/** These add up a month of the ledger themselves. */
+const FIXED_REPORTS = ["/catalog", "/fleet/parity", "/keys"] as const;
+
 const PLAIN_READS = [
-  "/catalog",
   "/finance/plans",
   "/finance/grants",
-  "/fleet/parity",
   "/shared-budgets",
 ] as const;
 
@@ -107,12 +112,14 @@ async function forwardTurns(
   if (authFailure !== null) return authFailure;
   const key = SessionKeySchema.safeParse(context.req.param("key"));
   if (!key.success) return validationErrorResponse(context, key.error);
-  const query = TurnsQuerySchema.safeParse(context.req.query());
+  const query = TurnsQuerySchema.safeParse(queryInput(context));
   if (!query.success) return validationErrorResponse(context, query.error);
   return sendUpstream(context, runtime, {
     method: "GET",
     upstreamPath: `/admin/v1/sessions/${encodeURIComponent(key.data)}/turns`,
     query: toSearchParams(query.data),
+    timeoutMs: REPORT_TIMEOUT_MS,
+    lookup: true,
   });
 }
 
@@ -134,14 +141,25 @@ async function forwardDelete(
 
 export function registerReportRoutes(routes: Hono, options: RouteOptions) {
   const { runtime, writeLimit } = options;
+  const send = queuedReports();
   for (const [path, schema] of REPORT_ROUTES) {
     registerQueryGet(routes, {
       path,
       upstreamPath: `/admin/v1${path}`,
       schema,
       runtime,
+      send,
     });
   }
+  for (const path of FIXED_REPORTS) {
+    routes.get(path, (c) => forwardGet(c, runtime, `/admin/v1${path}`, send));
+  }
+  registerQueryGet(routes, {
+    path: "/audit-log",
+    upstreamPath: "/admin/v1/audit-log",
+    schema: AuditLogQuerySchema,
+    runtime,
+  });
   for (const path of PLAIN_READS) {
     routes.get(path, (c) => forwardGet(c, runtime, `/admin/v1${path}`));
   }

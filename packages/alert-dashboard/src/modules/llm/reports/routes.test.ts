@@ -8,6 +8,7 @@ import {
   CatalogModelSchema,
   CatalogReportSchema,
   FacetsSchema,
+  FinanceDaySchema,
   FinanceSummarySchema,
   FleetHostSchema,
   GrantSchema,
@@ -16,6 +17,7 @@ import {
   PlanSchema,
   SessionRowSchema,
   SessionTurnSchema,
+  TotalSpendRowSchema,
 } from "#modules/llm/reports/schema.ts";
 import {
   BudgetPolicySchema,
@@ -99,6 +101,60 @@ describe("LLM Gateway reporting proxy", () => {
     expect(forward.mock.calls.at(-1)?.[0].toString()).toBe(
       "http://gateway.test/admin/v1/sessions/a%2Fb%3Fc/turns?limit=5",
     );
+  });
+
+  it("forwards a repeated filter as several values, commas and all", async () => {
+    const { app, forward } = proxyTo(() => Response.json([]));
+    const query =
+      "provider=xai&host=a&host=b%2Cc&status_class=4xx&status_class=5xx";
+    for (const path of ["/traces", "/facets", "/sessions", "/spend"]) {
+      const response = await app.request(`/api/llm${path}?${query}`);
+      expect(response.status).toBe(200);
+      const target = new URL(String(forward.mock.calls.at(-1)?.[0]));
+      expect(target.searchParams.getAll("host")).toEqual(["a", "b,c"]);
+      expect(target.searchParams.getAll("provider")).toEqual(["xai"]);
+      expect(target.searchParams.getAll("status_class")).toEqual([
+        "4xx",
+        "5xx",
+      ]);
+    }
+    forward.mockClear();
+    for (const bad of [
+      "/traces?status_class=404",
+      "/sessions?host=a&host=",
+      "/spend?group_by=total&group_by=host",
+      "/finance/daily?since=yesterday",
+    ]) {
+      const response = await app.request(`/api/llm${bad}`);
+      expect(response.status).toBe(400);
+    }
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it("passes on that the gateway is busy, and for how long", async () => {
+    const { app } = proxyTo(() =>
+      Response.json(
+        { error: { code: "busy", message: "too many reports" } },
+        { status: 429, headers: { "retry-after": "3" } },
+      ),
+    );
+    const response = await app.request("/api/llm/sessions");
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("3");
+  });
+
+  it("says that the gateway is busy when a single trace is opened", async () => {
+    const { app } = proxyTo(() =>
+      Response.json(
+        { error: { code: "busy", message: "other reports are running" } },
+        { status: 503, headers: { "retry-after": "5" } },
+      ),
+    );
+    const response = await app.request(
+      `/api/llm/traces/${"a".repeat(32)}/payload`,
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("5");
   });
 
   it("names the verified operator on writes and never on reads", async () => {
@@ -195,6 +251,53 @@ describe("LLM Gateway reporting proxy", () => {
   });
 });
 
+describe("a read that the gateway stops", () => {
+  it("passes a stopped report on without asking for a retry", async () => {
+    const { app } = proxyTo(() =>
+      Response.json(
+        { error: { code: "timed_out", message: "statement timeout" } },
+        { status: 504 },
+      ),
+    );
+    for (const path of ["/spend", "/traces"]) {
+      const response = await app.request(`/api/llm${path}`);
+      expect(response.status).toBe(504);
+      expect(response.headers.get("retry-after")).toBeNull();
+      expect(await response.text()).toContain("Choose a shorter time range");
+    }
+  });
+
+  it.each([`/traces/${"a".repeat(32)}/payload`, "/sessions/s1/turns"])(
+    "does not blame a time range when the lookup %s is stopped",
+    async (path) => {
+      const { app } = proxyTo(() =>
+        Response.json({ error: { code: "timed_out" } }, { status: 504 }),
+      );
+      const response = await app.request(`/api/llm${path}`);
+      expect(response.status).toBe(504);
+      expect(await response.json()).toEqual({
+        error: "The LLM Gateway took too long to find this. Try again later.",
+      });
+    },
+  );
+
+  it("asks for a shorter range when a report takes too long", async () => {
+    const { app } = proxyTo(() => {
+      throw new Error("aborted");
+    });
+    const clock = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort());
+    const response = await app.request("/api/llm/sessions");
+    clock.mockRestore();
+    expect(response.status).toBe(504);
+    expect(response.headers.get("retry-after")).toBeNull();
+    expect(await response.json()).toEqual({
+      error: "The LLM Gateway took too long. Choose a shorter time range.",
+    });
+  });
+});
+
 describe("LLM Gateway fixture reports", () => {
   it("answers every report in the gateway's shape", async () => {
     const app = fixtureApp();
@@ -249,6 +352,32 @@ describe("LLM Gateway fixture reports", () => {
       SessionTurnSchema.array().min(1),
     );
     expect(turns).toHaveLength(sessions[0]?.request_count ?? 0);
+  });
+
+  it("totals a slice in one row and splits the cash by day", async () => {
+    const app = fixtureApp();
+    const slice = "provider=openai&provider=xai";
+    const [total] = await read(
+      app,
+      `/spend?${slice}&group_by=total`,
+      TotalSpendRowSchema.array().length(1),
+    );
+    const groups = await read(
+      app,
+      `/spend?${slice}&group_by=provider`,
+      GroupedSpendRowSchema.array().min(2),
+    );
+    expect(total?.request_count).toBe(requests(groups));
+
+    const summary = await read(app, "/finance/summary", FinanceSummarySchema);
+    const days = await read(
+      app,
+      "/finance/daily",
+      FinanceDaySchema.array().min(1),
+    );
+    expect(
+      days.reduce((sum, row) => sum + row.net_cash_api_usd, 0),
+    ).toBeCloseTo(summary.total.net_cash_api_usd, 6);
   });
 
   it("pages traces through the cursor without repeats", async () => {

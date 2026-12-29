@@ -10,7 +10,7 @@ import {
 } from "#modules/llm/schema.ts";
 
 /** One recorded gateway request, with the virtual key that made it. */
-export type FixtureEvent = SessionTurn & {
+export type FixtureEvent = Omit<SessionTurn, "archive_key"> & {
   readonly trace_id: string;
   readonly host: string;
   readonly span_id: string;
@@ -117,11 +117,11 @@ const PROFILES: readonly Profile[] = [
 
 /** Mulberry32: the same fixture on every run, without a real random source. */
 function seededRandom(seed: number): () => number {
-  let state = seed;
+  let state = Math.trunc(seed);
   return () => {
     state = Math.trunc(state + 0x6d_2b_79_f5);
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    const step = Math.imul(state ^ (state >>> 15), state | 1);
+    const mixed = (step + Math.imul(step ^ (step >>> 7), step | 61)) ^ step;
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
@@ -340,6 +340,19 @@ export function buildFixtureEvents(
     ...seeds.map((row, index) => eventFromTrace(row, index)),
     ...generated,
   ].toSorted((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** The ledger's row of a request. Those before `linkedSince` name no span. */
+export function turnFromEvent(
+  event: FixtureEvent,
+  linkedSince: string,
+): SessionTurn {
+  const linked = event.created_at >= linkedSince;
+  return {
+    ...event,
+    span_id: linked ? event.span_id : null,
+    archive_key: linked ? traceFromEvent(event).archive_key : null,
+  };
 }
 
 export function traceFromEvent(event: FixtureEvent): TraceArchiveRow {

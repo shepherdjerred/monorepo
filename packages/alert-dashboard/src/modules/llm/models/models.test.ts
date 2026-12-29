@@ -61,11 +61,11 @@ describe("the catalog joined with use", () => {
   });
 
   it("filters by provider, and lists names that nothing matches", () => {
-    expect(modelRows(report, "xai")).toHaveLength(1);
+    expect(modelRows(report, ["xai"])).toHaveLength(1);
     expect(unmappedModels(report, undefined).map((row) => row.model)).toEqual([
       "mystery",
     ]);
-    expect(unmappedModels(report, "xai")).toEqual([]);
+    expect(unmappedModels(report, ["xai"])).toEqual([]);
   });
 });
 

@@ -50,7 +50,8 @@ function FleetStrip({
   readonly now: Temporal.Instant;
 }): React.JSX.Element {
   const counts = fleetCounts(hosts, now);
-  const heard = `of ${formatInt(counts.heard)} that ever reported`;
+  const unknown =
+    counts.unknown === 0 ? "" : `, ${formatInt(counts.unknown)} unknown`;
   return (
     <div className="llm-slice">
       <dl className="llm-kpis" aria-label="Fleet health">
@@ -61,18 +62,18 @@ function FleetStrip({
         />
         <Kpi
           label="Proxy on"
-          value={`${formatInt(counts.proxied)} / ${formatInt(counts.heard)}`}
-          hint={heard}
+          value={`${formatInt(counts.proxied)} / ${formatInt(counts.hosts)}`}
+          hint={`of all hosts${unknown}`}
         />
         <Kpi
           label="Certificates to renew"
           value={formatInt(counts.expiring)}
-          hint="expired or within 30 days"
+          hint={`expired or within 30 days${unknown}`}
         />
         <Kpi
           label="Toolkit out of step"
           value={formatInt(counts.outOfStep)}
-          hint="not the version most hosts run"
+          hint={`not the version most hosts run${unknown}`}
         />
       </dl>
     </div>
@@ -125,9 +126,9 @@ function HealthMatrix({
         label: <HostName host={host.host} onOpen={onOpen} />,
         cells: {
           report: reportCell(host, now),
-          proxy: proxyCell(host),
+          proxy: proxyCell(host, now),
           ca: caCell(host, now),
-          version: versionCell(host, common),
+          version: versionCell(host, common, now),
         },
       }))}
       emptyMessage="No workstation matches this filter."
@@ -188,7 +189,7 @@ export function LlmFleetPage(): React.JSX.Element {
         {(reported) => {
           const hosts = withExpectedHosts(reported);
           const shown = hosts.filter(
-            ({ host }) => search.host === undefined || host === search.host,
+            ({ host }) => search.host?.includes(host) ?? true,
           );
           return (
             <>
@@ -196,7 +197,7 @@ export function LlmFleetPage(): React.JSX.Element {
               <Panel title="Host setup" note="as toolkit last reported it">
                 <HealthMatrix
                   hosts={shown}
-                  common={commonVersion(hosts)}
+                  common={commonVersion(hosts, now)}
                   now={now}
                   onOpen={open}
                 />
@@ -212,7 +213,7 @@ export function LlmFleetPage(): React.JSX.Element {
         }}
       </ReportBlock>
       <Panel title="Quota windows" note="as each harness last read them">
-        <QuotaCards host={search.host} heading="h3" />
+        <QuotaCards hosts={search.host} heading="h3" />
       </Panel>
     </LlmConsoleShell>
   );

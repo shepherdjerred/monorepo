@@ -136,6 +136,7 @@
     display: grid;
     flex: 1;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     min-inline-size: 0;
   }
   .llm-center {
@@ -193,15 +194,31 @@
     background: var(--ui-side-hover);
     color: var(--ui-ink);
   }
-  .llm-facet:is([aria-pressed="true"], [data-active]) {
+  .llm-facet[data-active] {
     border-color: var(--ui-line);
     background: var(--ui-panel);
     color: var(--ui-accent);
     font-weight: var(--ui-weight-strong);
   }
-  .llm-facet:disabled {
+  .llm-facet[data-disabled] {
     color: var(--ui-muted);
     cursor: default;
+  }
+  .llm-facet-box {
+    flex: none;
+    inline-size: 14px;
+    block-size: 14px;
+    margin: 0;
+    margin-inline-end: var(--ui-space-2);
+    accent-color: var(--ui-accent);
+  }
+  .llm-facets {
+    display: grid;
+    gap: var(--ui-space-3);
+    min-inline-size: 0;
+  }
+  .llm-facets[data-stale] .llm-facet-count {
+    visibility: hidden;
   }
   .llm-facet-label {
     flex: 1;
@@ -305,6 +322,9 @@
   }
 
   @container llm-workbench (inline-size > 640px) {
+    .llm-columns {
+      align-content: stretch;
+    }
     .llm-columns[data-rail] {
       grid-template-columns: var(--llm-rail) minmax(0, 1fr);
     }
