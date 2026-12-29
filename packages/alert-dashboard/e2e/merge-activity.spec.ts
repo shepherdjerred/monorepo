@@ -19,6 +19,12 @@ test.beforeEach(async ({ page }) => {
   await routeTrpcProcedure(page, "ops.hubGraphs", () => true);
 });
 
+test.afterEach(async ({ page }) => {
+  // The activity page can render while the flag handler still fetches its
+  // batched siblings. Finish those requests before Playwright closes the page.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 const stages = [
   [0, 2081, "4 PRs are checking together.", "Group · running"],
   [1, 4812, "A shared check failed. Hub split the group.", "Checks · running"],
