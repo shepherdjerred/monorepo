@@ -19,7 +19,10 @@ import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
-import { otelEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  errorsEnv,
+  otelEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   FirstPartyWebService,
   type FirstPartyInitContainer,
@@ -229,9 +232,10 @@ export function createFlagsDeployment(
             ),
             ENVIRONMENT: EnvValue.fromValue("production"),
             FLAGS_POD_NAME: EnvValue.fromFieldRef(EnvFieldPaths.POD_NAME),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://17e7d46b1f724a7797dd3f2f4bb12353@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/26`,
-            ),
+            ...errorsEnv({
+              projectId: 26,
+              publicKey: "17e7d46b1f724a7797dd3f2f4bb12353",
+            }),
             ...otelEnv("flags"),
             FLAGS_PUBLIC_ORIGIN: EnvValue.fromValue(flagsTailnet.origin),
             FLAGS_OPERATOR_LOGINS: EnvValue.fromValue(

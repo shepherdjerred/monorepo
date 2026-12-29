@@ -23,6 +23,7 @@ import {
   DELIVERY_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { errorsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 const ports = (...numbers: number[]) => numbers.map((port) => tcp(port));
 
 /** No ordinary worker queue or worker Job capability shares this provider-bearing account. */
@@ -75,9 +76,10 @@ export function createDeliveryPlatformWorker(
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("delivery-platform"),
       ...temporalMetricsAddressEnv(),
       ENVIRONMENT: EnvValue.fromValue("production"),
-      BUGSINK_DSN: EnvValue.fromValue(
-        `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
-      ),
+      ...errorsEnv({
+        projectId: 12,
+        publicKey: "5631d27e8c23446cb988ff1c653fdb1c",
+      }),
       DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
       DELIVERY_EXECUTOR_TOKEN: EnvValue.fromSecretValue({
         secret,

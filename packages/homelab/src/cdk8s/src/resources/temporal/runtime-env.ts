@@ -3,7 +3,7 @@ import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/
 import { EnvValue, type ISecret } from "cdk8s-plus-31";
 import {
   telemetryEnv,
-  bugsinkEnv,
+  errorsEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 export type TemporalRuntimeRole =
@@ -28,6 +28,6 @@ export function temporalRuntimeEnv(
     TEMPORAL_WORKER_ROLE: EnvValue.fromValue(role),
     ENVIRONMENT: EnvValue.fromValue("production"),
     ...telemetryEnv({ serviceName }),
-    ...bugsinkEnv(secret),
+    ...errorsEnv(secret),
   };
 }

@@ -46,7 +46,7 @@ import {
 } from "./worker-secrets.ts";
 import {
   telemetryEnv,
-  bugsinkEnv,
+  errorsEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
@@ -302,7 +302,7 @@ export function createTemporalWorkerDeployment(
     ...temporalMetricsAddressEnv(),
     ENVIRONMENT: EnvValue.fromValue("production"),
     ...telemetryEnv(),
-    ...bugsinkEnv(secret),
+    ...errorsEnv(secret),
   };
   const { archiveDeployment, contextDeployment } = createTemporalGlitterWorkers(
     chart,

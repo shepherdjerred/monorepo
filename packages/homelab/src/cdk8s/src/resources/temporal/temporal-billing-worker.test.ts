@@ -35,6 +35,7 @@ describe("Temporal LLM billing boundary", () => {
         "ANTI_CAPTCHA_API_KEY",
         "BUGSINK_DSN",
         "ENVIRONMENT",
+        "ERRORS_DSN",
         "FEATURE_FLAGS_MODE",
         "LLM_GATEWAY_BILLING_INGEST_TOKEN",
         "LLM_GATEWAY_URL",

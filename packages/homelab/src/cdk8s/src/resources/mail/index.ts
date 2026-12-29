@@ -20,6 +20,7 @@ import {
   type SingleAppDatabase,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
+  errorsEnv,
   flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -153,9 +154,10 @@ export function createMailDeployment(
             ...flagsEnv({ deployment: "mail/prod" }),
             ...otelEnv("mail"),
             ENVIRONMENT: EnvValue.fromValue("production"),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://d6331ba09fdc4cbaaa14f88f1ce7c8f9@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/29`,
-            ),
+            ...errorsEnv({
+              projectId: 29,
+              publicKey: "d6331ba09fdc4cbaaa14f88f1ce7c8f9",
+            }),
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
             PORT: EnvValue.fromValue(String(MAIL_UI_ENDPOINT.port)),

@@ -311,20 +311,14 @@ export function createStormForumChart(
               ],
               env: [
                 ...(base.env ?? []),
-                {
-                  name: "RUNTIME_IMAGE",
-                  value: release.image,
-                },
-                {
-                  name: "TEMPORAL_ADDRESS",
-                  value: TEMPORAL_CLUSTER_ADDRESS,
-                },
+                { name: "RUNTIME_IMAGE", value: release.image },
+                { name: "TEMPORAL_ADDRESS", value: TEMPORAL_CLUSTER_ADDRESS },
                 { name: "TEMPORAL_NAMESPACE", value: "prod" },
-                {
-                  name: "BUGSINK_DSN",
+                ...["ERRORS_DSN", "BUGSINK_DSN"].map((name) => ({
+                  name,
                   value:
                     "https://0eed63cec1dd4ba1beb01de80c3d9436@logging.sjer.red/24",
-                },
+                })),
                 ...flagsEnvVars({
                   deployment: FORUM_FLAG_DOCUMENTS[release.stage],
                 }),

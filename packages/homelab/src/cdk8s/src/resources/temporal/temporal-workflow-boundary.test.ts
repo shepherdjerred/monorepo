@@ -71,6 +71,7 @@ describe("central Temporal Workflow boundary", () => {
       expect(container.env.map((variable) => variable.name).sort()).toEqual([
         "BUGSINK_DSN",
         "ENVIRONMENT",
+        "ERRORS_DSN",
         "FEATURE_FLAGS_MODE",
         "FLAGS_DEPLOYMENT",
         "FLAGS_TRANSPORT",

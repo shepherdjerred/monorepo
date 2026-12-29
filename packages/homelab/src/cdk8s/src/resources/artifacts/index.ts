@@ -15,6 +15,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   bunServerEnv,
+  errorsEnv,
   flagsEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -131,9 +132,10 @@ export function createArtifactsDeployment(
             ...dbEnv,
             ...bunServerEnv(ARTIFACTS_ENDPOINT.port),
             ENVIRONMENT: EnvValue.fromValue("production"),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://c87b47830d9148cc840deb371d159205@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/25`,
-            ),
+            ...errorsEnv({
+              projectId: 25,
+              publicKey: "c87b47830d9148cc840deb371d159205",
+            }),
             ARTIFACTS_APP_ORIGIN: EnvValue.fromValue(appHost.origin),
             ARTIFACTS_CONTENT_ORIGIN: EnvValue.fromValue(contentHost.origin),
             // The same operator login Flags, Feeds and Delivery admit. Agents

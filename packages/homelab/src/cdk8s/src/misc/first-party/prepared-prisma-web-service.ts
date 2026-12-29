@@ -94,6 +94,7 @@ export function createPreparedPrismaWebService(
             ...bunServerEnv(endpoint.port),
             ENVIRONMENT: EnvValue.fromValue("production"),
             ...extraEnv,
+            ERRORS_DSN: EnvValue.fromValue(bugsinkDsn),
             BUGSINK_DSN: EnvValue.fromValue(bugsinkDsn),
           },
         },

@@ -6,7 +6,6 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import {
   ANALYTICS_INGEST_ENDPOINT,
   defineEndpoint,
-  ERRORS_INGEST_ENDPOINT,
   ORANGE_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
@@ -15,6 +14,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   bunServerEnv,
+  errorsEnv,
   flagsEnv,
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -141,9 +141,10 @@ export function createOrangeDeployment(chart: Chart) {
             ...flagsEnv({ deployment: "orange/prod" }),
             ...llmGatewayEnvVars(orangeSecret, "orange"),
             ...telemetryEnv({ serviceName: "orange" }),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://6a2c436f2c506818562018770a51fb47@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/49`,
-            ),
+            ...errorsEnv({
+              projectId: 49,
+              publicKey: "6a2c436f2c506818562018770a51fb47",
+            }),
           },
         },
       };

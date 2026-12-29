@@ -180,6 +180,11 @@ describe("createGolinkChart", () => {
 
     expect(serverContainer.command).toBeUndefined();
     expect(serverContainer.env).toContainEqual({
+      name: "ERRORS_DSN",
+      value:
+        "http://baf62c99f1654ba0a602031b354ca4d3@errors-ingest.errors.svc.cluster.local:7371/19",
+    });
+    expect(serverContainer.env).toContainEqual({
       name: "BUGSINK_DSN",
       value:
         "http://baf62c99f1654ba0a602031b354ca4d3@errors-ingest.errors.svc.cluster.local:7371/19",

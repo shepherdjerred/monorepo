@@ -50,7 +50,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/temporal-metrics.ts";
 import {
   telemetryEnv,
-  bugsinkEnv,
+  errorsEnv,
   seaweedfsS3,
   flagsEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -217,7 +217,7 @@ export function createScoutDeployment(
     }),
     ...seaweedfsS3.bucketEnv("S3_BUCKET_NAME", `scout-${stage}`),
     ...seaweedfsS3.bucketEnv("SUPPORT_BUCKET_NAME", `scout-${stage}`),
-    ...bugsinkEnv(
+    ...errorsEnv(
       Secret.fromSecretName(chart, "bugsink-dsn-secret", onePasswordItem.name),
     ),
     ENVIRONMENT: EnvValue.fromValue(stage),

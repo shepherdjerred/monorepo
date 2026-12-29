@@ -69,6 +69,11 @@ test("the service routes error reports to the Errors ingest listener", () => {
           expect.objectContaining({
             env: expect.arrayContaining([
               {
+                name: "ERRORS_DSN",
+                value:
+                  "http://c87b47830d9148cc840deb371d159205@errors-ingest.errors.svc.cluster.local:7371/25",
+              },
+              {
                 name: "BUGSINK_DSN",
                 value:
                   "http://c87b47830d9148cc840deb371d159205@errors-ingest.errors.svc.cluster.local:7371/25",

@@ -25,6 +25,7 @@ describe("Temporal Monarch export isolation boundary", () => {
       "AWS_SECRET_ACCESS_KEY",
       "BUGSINK_DSN",
       "ENVIRONMENT",
+      "ERRORS_DSN",
       "FEATURE_FLAGS_MODE",
       "MONARCH_EXPORT_S3_BUCKET",
       "MONARCH_SESSION_FILE",
