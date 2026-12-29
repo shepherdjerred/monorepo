@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.app;
 
+import com.shepherdjerred.thestorm.core.players.PlayerIdText;
 import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore;
 import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore.KnownPlayer;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * Last-known names of every player who has joined, in memory, so commands can name offline players
@@ -18,18 +20,21 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PlayerDirectory {
 
   private final PlayerStore store;
+  private final Function<String, Optional<UUID>> nicknameOwner;
   private final Map<UUID, KnownPlayer> byId = new ConcurrentHashMap<>();
   private final Map<String, KnownPlayer> byName = new ConcurrentHashMap<>();
   private final CompletableFuture<Void> loaded;
 
-  private PlayerDirectory(PlayerStore store) {
+  private PlayerDirectory(PlayerStore store, Function<String, Optional<UUID>> nicknameOwner) {
     this.store = store;
+    this.nicknameOwner = nicknameOwner;
     this.loaded = store.all().thenAccept(players -> players.forEach(this::remember));
   }
 
   /** Starts loading every known player from {@code store}. */
-  public static PlayerDirectory load(PlayerStore store) {
-    return new PlayerDirectory(store);
+  public static PlayerDirectory load(
+      PlayerStore store, Function<String, Optional<UUID>> nicknameOwner) {
+    return new PlayerDirectory(store, nicknameOwner);
   }
 
   /** Completes once every known player has loaded. */
@@ -48,9 +53,10 @@ public final class PlayerDirectory {
     });
   }
 
-  /** The player last seen with {@code name}, ignoring case. */
+  /** The most recent account name wins over a nickname, including for offline players. */
   public Optional<KnownPlayer> find(String name) {
-    return Optional.ofNullable(byName.get(name.toLowerCase(Locale.ROOT)));
+    return Optional.ofNullable(byName.get(name.toLowerCase(Locale.ROOT)))
+        .or(() -> PlayerIdText.parse(name).or(() -> nicknameOwner.apply(name)).map(byId::get));
   }
 
   /** The last-known name of {@code player}. */

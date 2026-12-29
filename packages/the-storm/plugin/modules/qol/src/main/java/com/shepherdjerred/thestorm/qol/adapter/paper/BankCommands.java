@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -41,7 +42,7 @@ final class BankCommands {
                 Commands.literal("add")
                     .then(
                         Commands.argument(PLAYER, word())
-                            .suggests(BankCommands::suggestOnline)
+                            .suggests(PlayerNameSuggestions::online)
                             .executes(
                                 context -> player(context, actor -> grant(context, actor, null)))
                             .then(
@@ -60,7 +61,7 @@ final class BankCommands {
                 Commands.literal("remove")
                     .then(
                         Commands.argument(PLAYER, word())
-                            .suggests(BankCommands::suggestOnline)
+                            .suggests(PlayerNameSuggestions::online)
                             .executes(context ->
                                 player(
                                     context,
@@ -89,16 +90,6 @@ final class BankCommands {
             .then(Commands.literal("reload").executes(context -> player(context, banks::reload)))
             .then(access);
     commands.register(root.build());
-  }
-
-  private static CompletableFuture<Suggestions> suggestOnline(
-      CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-    var prefix = builder.getRemainingLowerCase();
-    context.getSource().getSender().getServer().getOnlinePlayers().stream()
-        .map(Player::getName)
-        .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-        .forEach(builder::suggest);
-    return builder.buildFuture();
   }
 
   private static CompletableFuture<Suggestions> suggestRoles(

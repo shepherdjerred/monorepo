@@ -10,6 +10,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandHelp;
 import com.shepherdjerred.thestorm.core.commands.CommandUsage;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
@@ -229,7 +230,7 @@ final class TownAdminCommands {
                 town.isPresent() && site.activeTownId().equals(Optional.of(town.get().id())))
             .flatMap(site -> site.editors().stream())
             .map(HeritageSite.Editor::name);
-    var online = names.server().getOnlinePlayers().stream().map(Player::getName);
+    var online = PlayerHandles.visibleNames(context.getSource().getSender());
     Stream.concat(editors, online)
         .distinct()
         .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(builder.getRemainingLowerCase()))

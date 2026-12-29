@@ -21,6 +21,10 @@ public final class NickDirectory implements PlayerDirectory {
 
   @Override
   public CompletableFuture<Optional<KnownPlayer>> byName(String name) {
+    var id = PlayerIdText.parse(name);
+    if (id.isPresent()) {
+      return accounts.byId(id.orElseThrow());
+    }
     return accounts
         .byName(name)
         .thenCompose(found -> {

@@ -11,9 +11,10 @@ import {
 } from "./harness/bot.ts";
 
 describe("Essentials expansion", () => {
-  test("nicknames cannot impersonate real usernames and realname preserves identity", async ({
+  test("nicknames preserve account identity and work as staff teleport targets", async ({
     bot,
     secondBot,
+    rcon,
   }) => {
     let response = waitForMessage(bot, /another player's username/);
     bot.chat(`/nick ${secondBot.username}`);
@@ -27,6 +28,57 @@ describe("Essentials expansion", () => {
     );
     secondBot.chat("/realname StormReader");
     await response;
+
+    await rcon.command(`op ${secondBot.username}`);
+    await rcon.command("fill 98 68 98 102 68 102 minecraft:stone");
+    await rcon.command(`minecraft:tp ${bot.username} 100.5 69 100.5`);
+    await waitUntil(
+      "nickname owner is away from staff",
+      () =>
+        bot.entity.position.x > 90 &&
+        secondBot.entity.position.distanceTo(bot.entity.position) > 10,
+    );
+    const completions = await secondBot.tabComplete("/tp stormr", true, false);
+    expect(completions).toContainEqual(
+      expect.objectContaining({ match: "StormReader" }),
+    );
+    response = waitForMessage(secondBot, /Teleported/);
+    secondBot.chat("/tp stormreader");
+    await response;
+    await waitUntil(
+      "staff reached the nickname owner",
+      () => secondBot.entity.position.distanceTo(bot.entity.position) < 5,
+    );
+
+    response = waitForMessage(secondBot, /Saved\./);
+    secondBot.chat("/nick StormGuide");
+    await response;
+    await rcon.command(`minecraft:tp ${bot.username} 68.5 69 66.5`);
+    await waitUntil(
+      "mover is away from staff",
+      () => bot.entity.position.x < 80,
+    );
+    const destinations = await secondBot.tabComplete(
+      "/tp stormreader stormg",
+      true,
+      false,
+    );
+    expect(destinations).toContainEqual(
+      expect.objectContaining({ match: "StormGuide" }),
+    );
+    response = waitForMessage(secondBot, /Teleported/);
+    secondBot.chat("/tp stormreader stormguide");
+    await response;
+    await waitUntil(
+      "staff moved the nickname owner to the named destination",
+      () =>
+        bot.entity.position.x > 90 &&
+        secondBot.entity.position.distanceTo(bot.entity.position) < 5,
+    );
+    response = waitForMessage(secondBot, /Saved\./);
+    secondBot.chat("/nick off");
+    await response;
+
     response = waitForMessage(bot, /Saved\./);
     bot.chat("/nick off");
     await response;

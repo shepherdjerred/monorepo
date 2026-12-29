@@ -15,6 +15,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.towns.app.Change;
@@ -39,7 +40,6 @@ import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -692,11 +692,6 @@ final class TownCommands {
   /** Suggests the names of online players. */
   static CompletableFuture<Suggestions> suggestOnline(
       CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-    var server = context.getSource().getSender().getServer();
-    server.getOnlinePlayers().stream()
-        .map(Player::getName)
-        .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(builder.getRemainingLowerCase()))
-        .forEach(builder::suggest);
-    return builder.buildFuture();
+    return PlayerNameSuggestions.online(context, builder);
   }
 }

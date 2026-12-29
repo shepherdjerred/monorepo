@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials;
 import com.shepherdjerred.thestorm.core.livemap.LiveMapPoints;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -88,7 +89,10 @@ public final class EssentialsModule implements StormModule {
 
     var moderation = ModerationService.load(new JooqModerationLogStore(database), context.time());
     context.services().provide(ModerationService.class, moderation);
-    var players = PlayerDirectory.load(new JooqPlayerStore(database));
+    var players =
+        PlayerDirectory.load(
+            new JooqPlayerStore(database),
+            name -> context.services().find(Nicknames.class).flatMap(names -> names.named(name)));
     var staff =
         new com.shepherdjerred.thestorm.essentials.app.StaffState(
             new com.shepherdjerred.thestorm.essentials.adapter.db.JooqStaffStore(database));

@@ -3,7 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +14,6 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Player;
 
 /** Usage-driven tab-completion for {@link StaffCommands}. */
 final class StaffSuggestions {
@@ -80,7 +79,8 @@ final class StaffSuggestions {
       return splitPipe(inner);
     }
     return switch (inner) {
-      case "player", "username", "destination" -> visiblePlayers(sender);
+      case "player", "username", "destination" ->
+          PlayerHandles.visibleNames(sender).sorted().toList();
       case "world" -> worldNames(sender);
       case "name" -> "world".equals(command) ? worldNames(sender) : List.of();
       case "material" -> itemMaterials();
@@ -108,14 +108,6 @@ final class StaffSuggestions {
       }
     }
     return out;
-  }
-
-  private static List<String> visiblePlayers(CommandSender sender) {
-    return sender.getServer().getOnlinePlayers().stream()
-        .filter(player -> PlayerVisibility.visibleTo(sender, player))
-        .map(Player::getName)
-        .sorted()
-        .toList();
   }
 
   private static List<String> worldNames(CommandSender sender) {

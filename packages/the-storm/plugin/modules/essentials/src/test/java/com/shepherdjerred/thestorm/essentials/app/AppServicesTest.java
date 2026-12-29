@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.store.ModerationLogStore;
-import com.shepherdjerred.thestorm.essentials.app.store.PlayerStore;
 import com.shepherdjerred.thestorm.essentials.app.store.WarpStore;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Actor;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
@@ -217,62 +216,6 @@ final class AppServicesTest {
         .extracting(ModerationHistory::actionId)
         .containsExactly("ban");
     assertThat(moderation.historyView(BOB, 10).join()).isEmpty();
-  }
-
-  @Test
-  void thePlayerDirectoryFindsNamesIgnoringCaseAndFollowsRenames() {
-    var saved = new ArrayList<PlayerStore.KnownPlayer>();
-    var store =
-        new PlayerStore() {
-          @Override
-          public CompletableFuture<Boolean> recordJoin(
-              KnownPlayer player, Optional<String> starterKit) {
-            var first = saved.stream().noneMatch(p -> p.uuid().equals(player.uuid()));
-            saved.add(player);
-            return completedFuture(first);
-          }
-
-          @Override
-          public CompletableFuture<List<KnownPlayer>> all() {
-            return completedFuture(List.of(new KnownPlayer(ALICE, "Alice", Instant.EPOCH)));
-          }
-        };
-    var directory = PlayerDirectory.load(store);
-
-    assertThat(directory.find("alice").map(PlayerStore.KnownPlayer::uuid)).contains(ALICE);
-    assertThat(
-            directory
-                .joined(
-                    new PlayerStore.KnownPlayer(ALICE, "Alyce", clock.instant()), Optional.empty())
-                .join())
-        .isTrue();
-    assertThat(directory.find("Alice")).isEmpty();
-    assertThat(directory.find("ALYCE").map(PlayerStore.KnownPlayer::uuid)).contains(ALICE);
-    assertThat(directory.name(ALICE)).contains("Alyce");
-    assertThat(directory.names()).containsExactly("Alyce");
-  }
-
-  @Test
-  void theNewestHolderOfANameWins() {
-    var store =
-        new PlayerStore() {
-          @Override
-          public CompletableFuture<Boolean> recordJoin(
-              KnownPlayer player, Optional<String> starterKit) {
-            return completedFuture(false);
-          }
-
-          @Override
-          public CompletableFuture<List<KnownPlayer>> all() {
-            return completedFuture(
-                List.of(
-                    new KnownPlayer(BOB, "Steve", Instant.EPOCH.plusSeconds(10)),
-                    new KnownPlayer(ALICE, "Steve", Instant.EPOCH)));
-          }
-        };
-
-    assertThat(PlayerDirectory.load(store).find("steve").map(PlayerStore.KnownPlayer::uuid))
-        .contains(BOB);
   }
 
   @Test

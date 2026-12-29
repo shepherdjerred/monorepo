@@ -9,6 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.titles.domain.CustomTitleText;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
@@ -67,7 +68,7 @@ final class TitleCommands {
                     Commands.argument("player", word())
                         .requires(
                             source -> source.getSender().hasPermission(TitlePermissions.ADMIN))
-                        .suggests((_, builder) -> suggestOnline(builder))
+                        .suggests(PlayerNameSuggestions::online)
                         .executes(ctx ->
                             resetOgFor(ctx.getSource().getSender(), getString(ctx, "player")))))
         .then(
@@ -210,16 +211,6 @@ final class TitleCommands {
       }
       player.sendMessage(line);
     }
-  }
-
-  private CompletableFuture<Suggestions> suggestOnline(SuggestionsBuilder builder) {
-    String remaining = builder.getRemainingLowerCase();
-    for (var online : runtime.context().plugin().getServer().getOnlinePlayers()) {
-      if (online.getName().toLowerCase(Locale.ROOT).startsWith(remaining)) {
-        builder.suggest(online.getName());
-      }
-    }
-    return builder.buildFuture();
   }
 
   private CompletableFuture<Suggestions> suggestTitleIds(

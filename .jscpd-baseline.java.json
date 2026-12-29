@@ -116,10 +116,6 @@
       "clones": 2,
       "tokens": 264
     },
-    "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/SurvivalCommands.java|packages/the-storm/plugin/modules/mechanics/src/main/java/com/shepherdjerred/thestorm/mechanics/adapter/paper/StargateCommands.java": {
-      "clones": 1,
-      "tokens": 71
-    },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/SurvivalMenus.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/PlotWorld.java": {
       "clones": 1,
       "tokens": 71
@@ -304,10 +300,6 @@
       "clones": 1,
       "tokens": 150
     },
-    "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/CreativeSuggestions.java|packages/the-storm/plugin/modules/qol/src/main/java/com/shepherdjerred/thestorm/qol/adapter/paper/BankCommands.java": {
-      "clones": 1,
-      "tokens": 76
-    },
     "packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/EmptyPlot.java|packages/the-storm/plugin/modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/paper/PlotRestore.java": {
       "clones": 2,
       "tokens": 223
@@ -363,10 +355,6 @@
     "packages/the-storm/plugin/modules/discord/src/test/java/com/shepherdjerred/thestorm/discord/app/DiscordRelayTest.java|packages/the-storm/plugin/modules/discord/src/test/java/com/shepherdjerred/thestorm/discord/DiscordModuleTest.java": {
       "clones": 1,
       "tokens": 72
-    },
-    "packages/the-storm/plugin/modules/economy/src/main/java/com/shepherdjerred/thestorm/economy/adapter/paper/EconomyCommands.java|packages/the-storm/plugin/modules/tracks/src/main/java/com/shepherdjerred/thestorm/tracks/adapter/paper/PerksAdminCommands.java": {
-      "clones": 1,
-      "tokens": 83
     },
     "packages/the-storm/plugin/modules/economy/src/main/java/com/shepherdjerred/thestorm/economy/adapter/paper/Replies.java|packages/the-storm/plugin/modules/shops/src/main/java/com/shepherdjerred/thestorm/shops/adapter/paper/Replies.java": {
       "clones": 1,
@@ -745,8 +733,8 @@
       "tokens": 80
     },
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java": {
-      "clones": 3,
-      "tokens": 230
+      "clones": 2,
+      "tokens": 156
     },
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/StreakPicker.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/StreakPicker.java": {
       "clones": 1,

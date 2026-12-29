@@ -12,6 +12,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.spells.domain.Paging;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
@@ -20,7 +21,6 @@ import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -246,10 +246,7 @@ final class SpellsCommand {
       say.error(sender, SpellsCopy.commandUnknownSpell(id));
       return 0;
     }
-    List<Player> targets =
-        context
-            .getArgument(PLAYER, PlayerSelectorArgumentResolver.class)
-            .resolve(context.getSource());
+    List<Player> targets = PlayerHandles.resolve(context, PLAYER);
     for (var target : targets) {
       var scrolls = items.scrollOf(kind.get(), amount);
       for (var left : target.getInventory().addItem(scrolls).values()) {
@@ -269,10 +266,7 @@ final class SpellsCommand {
       say.error(sender, "That spell has no discovery book: " + id);
       return 0;
     }
-    List<Player> targets =
-        context
-            .getArgument(PLAYER, PlayerSelectorArgumentResolver.class)
-            .resolve(context.getSource());
+    List<Player> targets = PlayerHandles.resolve(context, PLAYER);
     for (var target : targets) {
       for (var left : target.getInventory().addItem(book.orElseThrow().clone()).values()) {
         target.getWorld().dropItemNaturally(target.getEyeLocation(), left);

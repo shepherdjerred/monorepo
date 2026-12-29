@@ -5,6 +5,8 @@ package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -62,14 +64,7 @@ final class Stats {
                 .executes(ctx -> SndCommands.asPlayer(ctx, this::own))
                 .then(
                     Commands.argument("player", StringArgumentType.word())
-                        .suggests((ctx, builder) -> {
-                          var prefix = builder.getRemainingLowerCase();
-                          ctx.getSource().getSender().getServer().getOnlinePlayers().stream()
-                              .map(Player::getName)
-                              .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-                              .forEach(builder::suggest);
-                          return builder.buildFuture();
-                        })
+                        .suggests(PlayerNameSuggestions::online)
                         .executes(ctx -> {
                           of(
                               ctx.getSource().getSender(),
@@ -127,29 +122,10 @@ final class Stats {
     if (!open(sender)) {
       return;
     }
-    var online =
-        com.shepherdjerred.thestorm.core.players.PlayerHandles.online(context.server(), name);
-    if (online.isPresent()) {
-      show(sender, online.orElseThrow().getUniqueId(), online.orElseThrow().getName());
-      return;
-    }
-    var nick =
-        java.util.Optional.ofNullable(
-                context
-                    .server()
-                    .getServicesManager()
-                    .load(com.shepherdjerred.thestorm.core.players.Nicknames.class))
-            .flatMap(names -> names.named(name));
-    if (nick.isPresent()) {
-      show(sender, nick.orElseThrow(), name);
-      return;
-    }
-    var cached = context.server().getOfflinePlayerIfCached(name);
-    if (cached == null) {
-      Texts.error(sender, SndCopy.commandStatsUnknownPlayer(name));
-      return;
-    }
-    show(sender, cached.getUniqueId(), name);
+    PlayerHandles.cachedId(context.server(), name)
+        .ifPresentOrElse(
+            id -> show(sender, id, name),
+            () -> Texts.error(sender, SndCopy.commandStatsUnknownPlayer(name)));
   }
 
   private void show(CommandSender sender, UUID player, String name) {

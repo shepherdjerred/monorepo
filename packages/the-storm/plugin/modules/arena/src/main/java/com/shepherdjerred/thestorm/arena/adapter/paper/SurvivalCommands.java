@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
@@ -82,15 +83,7 @@ final class SurvivalCommands {
                 Commands.literal("give")
                     .then(
                         Commands.argument("player", StringArgumentType.word())
-                            .suggests((c, builder) -> {
-                              var prefix = builder.getRemainingLowerCase();
-                              c.getSource().getSender().getServer().getOnlinePlayers().stream()
-                                  .map(Player::getName)
-                                  .filter(name ->
-                                      name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
-                                  .forEach(builder::suggest);
-                              return builder.buildFuture();
-                            })
+                            .suggests(PlayerNameSuggestions::online)
                             .then(
                                 Commands.argument("item", StringArgumentType.word())
                                     .then(

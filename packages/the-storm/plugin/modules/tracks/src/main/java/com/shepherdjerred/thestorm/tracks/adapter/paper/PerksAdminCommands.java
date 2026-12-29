@@ -8,8 +8,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.domain.AdminProblem;
@@ -19,9 +18,7 @@ import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import com.shepherdjerred.thestorm.tracks.domain.Wording;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
@@ -84,17 +81,7 @@ final class PerksAdminCommands {
   }
 
   private RequiredArgumentBuilder<CommandSourceStack, String> playerArgument() {
-    return Commands.argument(PLAYER, word()).suggests((context, builder) -> suggest(builder));
-  }
-
-  private CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder) {
-    var prefix = builder.getRemainingLowerCase();
-    for (var player : paper.server().getOnlinePlayers()) {
-      if (player.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
-        builder.suggest(player.getName());
-      }
-    }
-    return builder.buildFuture();
+    return Commands.argument(PLAYER, word()).suggests(PlayerNameSuggestions::online);
   }
 
   private int set(CommandSender admin, String name, String trackId, int level) {
