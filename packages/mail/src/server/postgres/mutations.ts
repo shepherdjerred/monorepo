@@ -246,18 +246,11 @@ export async function cancelPostgresMessage(
 ): Promise<CancelMessageResult> {
   const errorText = formatCancelError(reason);
   return await prisma.$transaction(async (tx) => {
-    const existing = await tx.message.findUnique({ where: { id } });
-    if (existing === null) {
-      return { kind: "not_found" };
-    }
-
-    const status = parseMessageStatus(existing.status);
-    if (status !== "queued" && status !== "retrying") {
-      return { kind: "invalid_status", status };
-    }
-
-    await tx.message.update({
-      where: { id },
+    const updated = await tx.message.updateMany({
+      where: {
+        id,
+        status: { in: ["queued", "retrying"] },
+      },
       data: {
         status: "failed",
         claimedAt: null,
@@ -266,6 +259,17 @@ export async function cancelPostgresMessage(
         updatedAt: nowIso,
       },
     });
+
+    if (updated.count === 0) {
+      const existing = await tx.message.findUnique({ where: { id } });
+      if (existing === null) {
+        return { kind: "not_found" };
+      }
+      return {
+        kind: "invalid_status",
+        status: parseMessageStatus(existing.status),
+      };
+    }
 
     const detail = await queryPostgresMessageDetail(tx, id);
     return detail === null

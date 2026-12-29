@@ -269,23 +269,25 @@ export function cancelSqliteMessage(
   const nowIso = options?.nowIso ?? new Date().toISOString();
   const errorText = formatCancelError(options?.reason);
   return db.transaction((): CancelMessageResult => {
-    const existing = db
-      .query<MessageRow, [string]>("SELECT * FROM messages WHERE id = ?")
-      .get(id);
-    if (existing === null) {
-      return { kind: "not_found" };
-    }
-    const status = parseMessageStatus(existing.status);
-    if (status !== "queued" && status !== "retrying") {
-      return { kind: "invalid_status", status };
-    }
-    db.run(
+    const result = db.run(
       `UPDATE messages
        SET status = 'failed', claimed_at = NULL, failed_at = ?,
            last_error = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status IN ('queued', 'retrying')`,
       [nowIso, errorText, nowIso, id],
     );
+    if (result.changes === 0) {
+      const existing = db
+        .query<MessageRow, [string]>("SELECT * FROM messages WHERE id = ?")
+        .get(id);
+      if (existing === null) {
+        return { kind: "not_found" };
+      }
+      return {
+        kind: "invalid_status",
+        status: parseMessageStatus(existing.status),
+      };
+    }
     const detail = queryMessageDetail(db, id);
     return detail === null
       ? { kind: "not_found" }
