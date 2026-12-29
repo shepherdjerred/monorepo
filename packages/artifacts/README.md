@@ -285,8 +285,9 @@ exercised end to end; swapping in the PostgreSQL-backed server only changes
 `@shepherdjerred/artifacts/contract` (`src/shared/contract.ts`) is the
 wire contract shared by the server, the UI and the CLI: the actor, the board
 index and its operations, comment anchors, the upload manifest, feedback
-items, the live-stream messages, the limits, the allowed CDN origins and the
-type-only `AppRouter`. The input and output schemas of every tRPC procedure
+items, the live-stream messages, the limits, and the allowed CDN origins. The
+type-only `AppRouter` is exported from `@shepherdjerred/artifacts/trpc-contract`
+(`src/shared/trpc-contract.ts`). The input and output schemas of every tRPC procedure
 are in `@shepherdjerred/artifacts/procedures` (`src/shared/procedures.ts`).
 Neither imports server code at runtime. tRPC reserves the router key `apply`,
 so the board operation procedure is `boards.applyOps`.

@@ -5,11 +5,8 @@ import {
   type TRPCClient,
 } from "@trpc/client";
 import { z } from "zod";
-import {
-  ACTOR_HEADER,
-  type Actor,
-  type AppRouter,
-} from "@shepherdjerred/artifacts/contract";
+import { ACTOR_HEADER, type Actor } from "@shepherdjerred/artifacts/contract";
+import type { AppRouter } from "@shepherdjerred/artifacts/trpc-contract";
 import { ArtifactsCliError, redactTokens } from "./errors.ts";
 
 export type FetchLike = (

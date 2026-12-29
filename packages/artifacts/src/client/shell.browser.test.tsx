@@ -14,7 +14,7 @@ import {
   mountBrowserNode,
 } from "@shepherdjerred/console-ui/testing/browser.ts";
 import { hiddenConsoles } from "@shepherdjerred/console-ui/components/shell/hidden-consoles.ts";
-import type { AppRouter } from "@shepherdjerred/artifacts/contract";
+import type { AppRouter } from "@shepherdjerred/artifacts/trpc-contract";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { describe, expect, test, vi } from "vitest";
 import { createAppRouter } from "#client/app.tsx";

@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     "./contract": "./src/shared/contract.ts",
+    "./trpc-contract": "./src/shared/trpc-contract.ts",
     "./procedures": "./src/shared/procedures.ts",
     "./workbook": "./src/shared/workbook.ts",
     "./workbook-anchors": "./src/shared/workbook-anchors.ts",
@@ -26,7 +27,7 @@
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "oxlint-run . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "dev": "bun src/dev.ts",
     "dev:client": "vite",
     "test:e2e": "bun --no-install --bun playwright test"
@@ -77,6 +78,7 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "1.65.2",
+    "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",

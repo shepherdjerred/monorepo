@@ -407,6 +407,7 @@
       "devDependencies": {
         "@axe-core/playwright": "catalog:",
         "@playwright/test": "1.65.2",
+        "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@shepherdjerred/test-postgres": "workspace:*",
