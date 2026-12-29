@@ -276,5 +276,54 @@ async fn shared_budgets_cap_api_spend_from_every_key() -> Result<(), GatewayErro
         ask(Provider::Groq, "llama-3").await,
         Err(Some(RejectionReason::BudgetGlobal))
     );
+    let warning_only = crate::types::limits::SharedBudgetEnforcement {
+        warning_only: true,
+        ..Default::default()
+    };
+    store
+        .upsert_shared_budget_with_enforcement(None, daily, Some(10.0), 20.0, warning_only.clone())
+        .await?;
+    store
+        .upsert_shared_budget_with_enforcement(
+            Some(Provider::Openai),
+            daily,
+            Some(1.0),
+            5.0,
+            warning_only,
+        )
+        .await?;
+    store
+        .upsert_shared_budget_with_enforcement(
+            Some(Provider::Openai),
+            BudgetPeriod::Monthly,
+            Some(1.0),
+            4.0,
+            crate::types::limits::SharedBudgetEnforcement {
+                billing_cycle_day: Some(1),
+                billing_account_id: Some("project".to_owned()),
+                ..Default::default()
+            },
+        )
+        .await?;
+    assert_eq!(
+        ask(Provider::Openai, "gpt-5")
+            .await
+            .map(|warnings| warnings.len()),
+        Ok(3)
+    );
+    Ok(())
+}
+
+#[test]
+fn provider_budget_clamps_short_months_without_shifting_the_next_cycle()
+-> Result<(), chrono::ParseError> {
+    let utc = |date: &str| DateTime::parse_from_rfc3339(date).map(|value| value.to_utc());
+    let now = utc("2027-03-29T01:00:00Z")?;
+    let start = budget_period_start(BudgetPeriod::Monthly, now, Some(31));
+    assert_eq!(start, utc("2027-02-28T00:00:00Z")?);
+    assert_eq!(
+        monthly_cycle_at(period_start_utc(BudgetPeriod::Monthly, now), 31),
+        utc("2027-03-31T00:00:00Z")?
+    );
     Ok(())
 }

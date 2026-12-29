@@ -408,6 +408,9 @@ impl Finance {
             ));
         }
         for budget in self.store.list_shared_budgets().await? {
+            if budget.enforcement.warning_only || budget.enforcement.billing_account_id.is_some() {
+                continue;
+            }
             let since = period_start_utc(budget.period, now);
             let capped = budget.provider.map(Provider::as_str);
             effects.push(effect(

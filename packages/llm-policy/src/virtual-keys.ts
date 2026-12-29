@@ -252,6 +252,9 @@ export async function applyVirtualKeysPlan(
       body: {
         provider: change.target === "all" ? null : change.target,
         ...budgetBody(change.period, change.declared),
+        ...(change.declared.enforcement === undefined
+          ? {}
+          : { enforcement: change.declared.enforcement }),
       },
     });
     report(`set the ${change.period} shared budget for ${change.target}`);

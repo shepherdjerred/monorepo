@@ -6,6 +6,7 @@ import type {
 import type {
   BudgetLimits,
   SharedBudgetDeclaration,
+  SharedBudgetEnforcement,
   VirtualKeyDeclaration,
   VirtualKeysDesiredState,
 } from "./schema.ts";
@@ -30,6 +31,7 @@ export type SettingChange = {
 export type LiveLimits = {
   readonly softUsd: number | null;
   readonly hardUsd: number;
+  readonly enforcement?: SharedBudgetEnforcement | undefined;
 };
 
 export type BudgetChange = {
@@ -38,7 +40,9 @@ export type BudgetChange = {
   readonly period: BudgetPeriod;
   /** Null when the budget does not exist yet. */
   readonly live: LiveLimits | null;
-  readonly declared: BudgetLimits;
+  readonly declared: BudgetLimits & {
+    readonly enforcement?: SharedBudgetEnforcement | undefined;
+  };
 };
 
 export type UndeclaredBudget = {
@@ -129,15 +133,37 @@ type LiveBudget = {
   readonly period: BudgetPeriod;
   readonly soft_limit_usd: number | null;
   readonly hard_limit_usd: number;
+  readonly enforcement?: SharedBudgetEnforcement | undefined;
 };
 
 function liveLimits(budget: LiveBudget): LiveLimits {
-  return { softUsd: budget.soft_limit_usd, hardUsd: budget.hard_limit_usd };
+  const enforcement = budget.enforcement;
+  return {
+    softUsd: budget.soft_limit_usd,
+    hardUsd: budget.hard_limit_usd,
+    ...(enforcement?.warning_only === true ||
+    enforcement?.billing_cycle_day != null
+      ? { enforcement }
+      : {}),
+  };
+}
+
+function sameEnforcement(
+  a: SharedBudgetEnforcement | undefined,
+  b: SharedBudgetEnforcement | undefined,
+): boolean {
+  return (
+    (a?.warning_only ?? false) === (b?.warning_only ?? false) &&
+    (a?.billing_cycle_day ?? null) === (b?.billing_cycle_day ?? null) &&
+    (a?.billing_account_id ?? null) === (b?.billing_account_id ?? null)
+  );
 }
 
 function budgetChanges(
   target: string,
-  declared: VirtualKeyDeclaration["budgets"],
+  declared: Partial<
+    Record<"daily" | "monthly", BudgetChange["declared"] | undefined>
+  >,
   live: readonly LiveBudget[],
 ): BudgetChange[] {
   return (["daily", "monthly"] as const).flatMap((period) => {
@@ -146,7 +172,8 @@ function budgetChanges(
     if (wanted === undefined) return [];
     const current = found === undefined ? null : liveLimits(found);
     return current?.softUsd === wanted.softUsd &&
-      current.hardUsd === wanted.hardUsd
+      current.hardUsd === wanted.hardUsd &&
+      sameEnforcement(current.enforcement, wanted.enforcement)
       ? []
       : [{ target, period, live: current, declared: wanted }];
   });

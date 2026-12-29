@@ -13,8 +13,29 @@ const LimitsSchema = z
   });
 export type BudgetLimits = z.infer<typeof LimitsSchema>;
 
+export const SharedBudgetEnforcementSchema = z
+  .strictObject({
+    warning_only: z.boolean().default(false),
+    billing_cycle_day: z.number().int().min(1).max(31).nullish(),
+    billing_account_id: z.string().trim().min(1).nullish(),
+  })
+  .refine(
+    ({
+      warning_only: warningOnly,
+      billing_cycle_day: cycleDay,
+      billing_account_id: account,
+    }) =>
+      (cycleDay == null) === (account == null) &&
+      (!warningOnly || cycleDay == null),
+  );
+export type SharedBudgetEnforcement = z.infer<
+  typeof SharedBudgetEnforcementSchema
+>;
+const SharedLimitsSchema = LimitsSchema.safeExtend({
+  enforcement: SharedBudgetEnforcementSchema.optional(),
+});
 const BudgetsSchema = z
-  .strictObject({ daily: LimitsSchema, monthly: LimitsSchema })
+  .strictObject({ daily: SharedLimitsSchema, monthly: SharedLimitsSchema })
   .refine((budgets) => budgets.daily.hardUsd <= budgets.monthly.hardUsd, {
     error: "the daily hard limit must not exceed the monthly one",
   });
@@ -73,11 +94,19 @@ const VirtualKeySchema = z
   );
 export type VirtualKeyDeclaration = z.infer<typeof VirtualKeySchema>;
 
-const SharedBudgetSchema = z.strictObject({
-  /** `"all"` caps every provider together. */
-  scope: z.enum(["all", ...PROVIDERS]),
-  budgets: BudgetsSchema,
-});
+const SharedBudgetSchema = z
+  .strictObject({
+    /** `"all"` caps every provider together. */
+    scope: z.enum(["all", ...PROVIDERS]),
+    budgets: BudgetsSchema,
+  })
+  .refine(
+    ({ scope, budgets }) =>
+      budgets.daily.enforcement?.billing_cycle_day == null &&
+      (scope !== "all" ||
+        budgets.monthly.enforcement?.billing_cycle_day == null),
+    { error: "billing scope applies only to a provider's monthly cap" },
+  );
 export type SharedBudgetDeclaration = z.infer<typeof SharedBudgetSchema>;
 
 const LegacyKeySchema = z.strictObject({

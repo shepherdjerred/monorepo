@@ -1,9 +1,10 @@
 //! [`LimitStore`] for the PostgreSQL and in-memory stores.
 
 use super::{MemoryState, MemoryStore, PostgresStore, map_sqlx_err};
-use crate::anthropic_batch::ledger::shared_debit_since;
+use crate::anthropic_batch::ledger::{provider_budget_debit_since, shared_debit_since};
 use crate::types::limits::{
     LimitStore, RATE_LIMIT_WINDOW_SECONDS, RateAdmission, RateOutcome, RateUsage, SharedBudget,
+    SharedBudgetEnforcement,
 };
 use crate::types::{BillingMode, BudgetPeriod, GatewayError, Provider, VirtualKeyRecord};
 use async_trait::async_trait;
@@ -18,16 +19,35 @@ type SharedBudgetRow = (
     f64,
     DateTime<Utc>,
     DateTime<Utc>,
+    bool,
+    Option<i16>,
+    Option<String>,
 );
 
 fn shared_budget(row: SharedBudgetRow) -> Result<SharedBudget, GatewayError> {
-    let (id, provider, period, soft_limit_usd, hard_limit_usd, created_at, updated_at) = row;
+    let (
+        id,
+        provider,
+        period,
+        soft_limit_usd,
+        hard_limit_usd,
+        created_at,
+        updated_at,
+        warning_only,
+        billing_cycle_day,
+        billing_account_id,
+    ) = row;
     Ok(SharedBudget {
         id,
         provider: provider.as_deref().map(Provider::parse).transpose()?,
         period: BudgetPeriod::parse(&period)?,
         soft_limit_usd,
         hard_limit_usd,
+        enforcement: SharedBudgetEnforcement {
+            warning_only,
+            billing_cycle_day,
+            billing_account_id,
+        },
         created_at,
         updated_at,
     })
@@ -37,7 +57,7 @@ fn shared_budget(row: SharedBudgetRow) -> Result<SharedBudget, GatewayError> {
 impl LimitStore for PostgresStore {
     async fn list_shared_budgets(&self) -> Result<Vec<SharedBudget>, GatewayError> {
         sqlx::query_as::<_, SharedBudgetRow>(
-            "SELECT id, provider, period, soft_limit_usd, hard_limit_usd, created_at, updated_at \
+            "SELECT id, provider, period, soft_limit_usd, hard_limit_usd, created_at, updated_at, warning_only, billing_cycle_day, billing_account_id \
              FROM shared_budgets ORDER BY provider NULLS FIRST, period",
         )
         .fetch_all(self.pool())
@@ -48,28 +68,34 @@ impl LimitStore for PostgresStore {
         .collect()
     }
 
-    async fn upsert_shared_budget(
+    async fn upsert_shared_budget_with_enforcement(
         &self,
         provider: Option<Provider>,
         period: BudgetPeriod,
         soft_limit_usd: Option<f64>,
         hard_limit_usd: f64,
+        enforcement: SharedBudgetEnforcement,
     ) -> Result<SharedBudget, GatewayError> {
         let mut tx = self.policy_change().await?;
         let row = sqlx::query_as::<_, SharedBudgetRow>(
-            "INSERT INTO shared_budgets (id, provider, period, soft_limit_usd, hard_limit_usd) \
-             VALUES ($1, $2, $3, $4, $5) \
+            "INSERT INTO shared_budgets (id, provider, period, soft_limit_usd, hard_limit_usd, warning_only, billing_cycle_day, billing_account_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
              ON CONFLICT (provider, period) DO UPDATE \
              SET soft_limit_usd = EXCLUDED.soft_limit_usd, \
                  hard_limit_usd = EXCLUDED.hard_limit_usd, \
+                 warning_only = EXCLUDED.warning_only, billing_cycle_day = EXCLUDED.billing_cycle_day, \
+                 billing_account_id = EXCLUDED.billing_account_id, \
                  updated_at = NOW() \
-             RETURNING id, provider, period, soft_limit_usd, hard_limit_usd, created_at, updated_at",
+             RETURNING id, provider, period, soft_limit_usd, hard_limit_usd, created_at, updated_at, warning_only, billing_cycle_day, billing_account_id",
         )
         .bind(Uuid::new_v4())
         .bind(provider.map(Provider::as_str))
         .bind(period.as_str())
         .bind(soft_limit_usd)
         .bind(hard_limit_usd)
+        .bind(enforcement.warning_only)
+        .bind(enforcement.billing_cycle_day)
+        .bind(enforcement.billing_account_id)
         .fetch_one(&mut *tx)
         .await
         .map_err(|err| map_sqlx_err("upsert_shared_budget", err))?;
@@ -77,6 +103,15 @@ impl LimitStore for PostgresStore {
             .await
             .map_err(|err| map_sqlx_err("upsert_shared_budget", err))?;
         shared_budget(row)
+    }
+
+    async fn provider_budget_debit_since(
+        &self,
+        provider: Provider,
+        account: &str,
+        since: DateTime<Utc>,
+    ) -> Result<f64, GatewayError> {
+        provider_budget_debit_since(self.pool(), provider, account, since).await
     }
 
     async fn shared_debit_since(
@@ -211,12 +246,13 @@ impl LimitStore for MemoryStore {
         Ok(budgets)
     }
 
-    async fn upsert_shared_budget(
+    async fn upsert_shared_budget_with_enforcement(
         &self,
         provider: Option<Provider>,
         period: BudgetPeriod,
         soft_limit_usd: Option<f64>,
         hard_limit_usd: f64,
+        enforcement: SharedBudgetEnforcement,
     ) -> Result<SharedBudget, GatewayError> {
         let mut state = self.state.write().await;
         let now = Utc::now();
@@ -231,11 +267,34 @@ impl LimitStore for MemoryStore {
             period,
             soft_limit_usd,
             hard_limit_usd,
+            enforcement,
             created_at: existing.map_or(now, |b| b.created_at),
             updated_at: now,
         };
         state.shared_budgets.push(saved.clone());
         Ok(saved)
+    }
+
+    async fn provider_budget_debit_since(
+        &self,
+        provider: Provider,
+        _account: &str,
+        since: DateTime<Utc>,
+    ) -> Result<f64, GatewayError> {
+        Ok(self
+            .state
+            .read()
+            .await
+            .spend_events
+            .iter()
+            .filter(|event| {
+                event.provider == provider.into()
+                    && event.billing_mode == BillingMode::Api
+                    && event.created_at >= since
+                    && event.cost_basis == Some(crate::types::CostBasis::ProviderReported)
+            })
+            .map(|event| event.cost_usd)
+            .sum())
     }
 
     async fn shared_debit_since(

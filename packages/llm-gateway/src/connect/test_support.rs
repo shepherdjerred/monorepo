@@ -48,14 +48,23 @@ impl LimitStore for MockSinkAndStore {
     async fn list_shared_budgets(&self) -> Result<Vec<SharedBudget>, GatewayError> {
         Ok(Vec::new())
     }
-    async fn upsert_shared_budget(
+    async fn upsert_shared_budget_with_enforcement(
         &self,
         _provider: Option<Provider>,
         _period: BudgetPeriod,
         _soft_limit_usd: Option<f64>,
         _hard_limit_usd: f64,
+        _enforcement: crate::types::limits::SharedBudgetEnforcement,
     ) -> Result<SharedBudget, GatewayError> {
         Err(GatewayError::Internal("unused".to_owned()))
+    }
+    async fn provider_budget_debit_since(
+        &self,
+        _provider: Provider,
+        _account: &str,
+        _since: DateTime<Utc>,
+    ) -> Result<f64, GatewayError> {
+        Ok(0.0)
     }
     async fn shared_debit_since(
         &self,

@@ -17,8 +17,19 @@ pub struct SharedBudget {
     pub period: BudgetPeriod,
     pub soft_limit_usd: Option<f64>,
     pub hard_limit_usd: f64,
+    #[serde(default)]
+    pub enforcement: SharedBudgetEnforcement,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SharedBudgetEnforcement {
+    #[serde(default)]
+    pub warning_only: bool,
+    pub billing_cycle_day: Option<i16>,
+    pub billing_account_id: Option<String>,
 }
 
 impl SharedBudget {
@@ -122,7 +133,30 @@ pub trait LimitStore: Send + Sync {
         period: BudgetPeriod,
         soft_limit_usd: Option<f64>,
         hard_limit_usd: f64,
+    ) -> Result<SharedBudget, GatewayError> {
+        self.upsert_shared_budget_with_enforcement(
+            provider,
+            period,
+            soft_limit_usd,
+            hard_limit_usd,
+            SharedBudgetEnforcement::default(),
+        )
+        .await
+    }
+    async fn upsert_shared_budget_with_enforcement(
+        &self,
+        provider: Option<Provider>,
+        period: BudgetPeriod,
+        soft_limit_usd: Option<f64>,
+        hard_limit_usd: f64,
+        enforcement: SharedBudgetEnforcement,
     ) -> Result<SharedBudget, GatewayError>;
+    async fn provider_budget_debit_since(
+        &self,
+        provider: Provider,
+        account: &str,
+        since: DateTime<Utc>,
+    ) -> Result<f64, GatewayError>;
     /// API spend plus unsettled batch reservations, for one provider or for all of them.
     async fn shared_debit_since(
         &self,

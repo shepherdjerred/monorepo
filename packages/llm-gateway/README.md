@@ -275,6 +275,45 @@ so requests already in flight can finish above the cap. An Anthropic batch inste
 reserves its estimate before it is sent. Realtime responses carry no
 warning header.
 
+### Provider spend limits and billing cycles
+
+The provider is the source of truth for routine spend enforcement. The preferred
+gateway policy is a backup hard stop at roughly twice the expected API spend per
+provider billing cycle. Daily and aggregate thresholds should alert if they would
+otherwise block traffic sooner. Budget admission currently uses UTC calendar
+months and gateway ledger costs, so its reset and total can differ from the
+provider's. The finance plan's `billing_cycle_day` controls local credit grants
+independently of budget admission.
+
+Shared budget declarations can set `enforcement.warning_only` to keep a warning
+threshold without denying requests. A provider's monthly backup budget can set
+`enforcement.billing_cycle_day` and `enforcement.billing_account_id` after the
+provider spend window, billing account, and routed scope are verified. This
+counts finalized provider charges, recorded provider-priced calls outside
+finalized days, and open batch reservations. The catalog total can still raise
+a warning. Apply these declarations after the gateway and its policy clients
+support them. Restore legacy declarations before rolling back to older readers.
+
+Provider billing notices establish these dates:
+
+| Provider  | Day | What the notice establishes                                                    |
+| --------- | --- | ------------------------------------------------------------------------------ |
+| OpenAI    | 26  | The November 26 API credit grant notice lists December 26 as the next renewal. |
+| Anthropic | 20  | The December Claude Ultra receipt covers December 20 through January 20.       |
+| Google    | 15  | The November 15 Google AI Ultra receipt lists December 15 as the next renewal. |
+
+These dates apply to the named subscription or credit grant. Verify the API
+organization or project spend-limit window in the provider console before using
+a renewal day for enforcement.
+
+OpenAI's $200 monthly subscription API credit and its daily complimentary tokens
+are separate benefits. The finance configuration records up to 1 million flagship
+and 10 million mini-group tokens per day. The daily allowance applies to eligible
+traffic shared with OpenAI by enrolled projects. Compare gateway spend with
+provider-reported cost after complimentary usage, and track subscription credits
+separately when calculating cash spend.
+[OpenAI's complimentary token policy](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai#complimentary-tokens-on-prompts-and-completions-shared-with-openai)
+
 ### Daily totals
 
 Budgets read `spend_daily_totals`, which holds one sum per UTC day, billing mode,
@@ -429,6 +468,19 @@ noted. Except for `/traces`, these routes need PostgreSQL.
 ### Finance
 
 These routes need PostgreSQL.
+
+Hub's Spend & Billing page shows configured API credits, estimated remaining
+credits, and provider costs for the days the gateway has reconciled. Its OpenAI
+complimentary token count comes from the billing worker's provider usage feed
+for the gateway project for the current UTC day. The provider's billing console
+remains the source for the actual credit balance.
+
+Operators can record an observed account balance from a provider export or
+console in Hub. A balance snapshot records its source, observation time, last
+fully covered UTC date where available, and optional expiry. The ledger shows a
+variance only when account scope, expiry, and finalized usage coverage agree.
+The billing worker replays recent provider costs weekly to pick up corrections.
+It keeps provisional reports visible without treating them as finalized days.
 
 | Route                                                        | Purpose                                                                                                |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |

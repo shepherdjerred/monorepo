@@ -15,7 +15,12 @@ function setting(value: SettingChange["live"]): string {
 function limits(value: BudgetChange["live"]): string {
   if (value === null) return "none";
   const soft = value.softUsd === null ? "none" : `$${String(value.softUsd)}`;
-  return `${soft}/$${String(value.hardUsd)}`;
+  if (value.enforcement?.warning_only === true) return `${soft} warning only`;
+  const cycle = value.enforcement?.billing_cycle_day;
+  const amounts = `${soft}/$${String(value.hardUsd)}`;
+  return cycle == null
+    ? amounts
+    : `${amounts} (billing cycle day ${String(cycle)}, account ${value.enforcement?.billing_account_id ?? "unspecified"})`;
 }
 
 function budgetLine(change: BudgetChange): string {
