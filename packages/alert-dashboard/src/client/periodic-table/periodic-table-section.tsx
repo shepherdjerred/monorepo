@@ -45,7 +45,6 @@ function PeriodicTile({
       data-dim={dimmed ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
       aria-pressed={selected}
-      aria-label={`${element.symbol} ${element.service.title} — ${meta.word}`}
       style={{
         gridColumn: String(track),
         gridRow: String(row),
@@ -55,7 +54,9 @@ function PeriodicTile({
       }}
     >
       <span className="pt-tile-top">
-        <span className="pt-tile-num mono">{element.atomicNumber}</span>
+        <span className="pt-tile-num mono" aria-hidden="true">
+          {element.atomicNumber}
+        </span>
         <span
           className="pt-tile-status mono"
           data-sev={element.severity}
@@ -64,8 +65,13 @@ function PeriodicTile({
           {meta.short.length > 0 ? `${meta.glyph} ${meta.short}` : meta.glyph}
         </span>
       </span>
-      <span className="pt-tile-sym mono">{element.symbol}</span>
+      <span className="pt-tile-sym mono">{element.symbol}</span>{" "}
       <span className="pt-tile-name">{element.shortName}</span>
+      <span className="ui-sr-only">
+        {element.service.title === element.shortName
+          ? ` — ${meta.word}`
+          : ` (${element.service.title}) — ${meta.word}`}
+      </span>
     </button>
   );
 }

@@ -61,10 +61,11 @@ function Launcher(): React.JSX.Element {
 
 /**
  * The landing page: a header bar with the attention filter and the
- * snapshot's age, the Homelab Periodic Table of all catalog services, every
- * module's Home block (the ops overview first), then a launcher for the other
- * apps and the tools. The app's own pages are in the sidebar. Both the
- * periodic table and launcher stay usable when a module's data is unavailable.
+ * snapshot's age, every module's Home block (the ops overview first so Areas
+ * opens on the first screen), the Homelab Periodic Table of all catalog
+ * services, then a launcher for the other apps and the tools. The app's own
+ * pages are in the sidebar. Both the periodic table and launcher stay usable
+ * when a module's data is unavailable.
  */
 export function HomePage(): React.JSX.Element {
   const { modules } = useRegistry();
@@ -73,12 +74,12 @@ export function HomePage(): React.JSX.Element {
     <main className="home">
       <title>Home · Hub</title>
       <PageHeading title="Home" {...header} />
-      <PeriodicTableSection />
       {modules.flatMap((module) =>
         (module.homeCards ?? []).map((entry) => (
           <entry.card key={`${module.id}:${entry.id}`} />
         )),
       )}
+      <PeriodicTableSection />
       <Launcher />
     </main>
   );

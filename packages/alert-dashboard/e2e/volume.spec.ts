@@ -85,12 +85,15 @@ type PageBudget = {
  *
  * After TrackerHomeCard was added to Hub Home, phone / measured 4331 / 4480
  * (desktop / remained under 2850); phone / budget raised to 5000.
+ * After the Homelab Periodic Table (#7751) was added to Hub Home, desktop /
+ * measured 3463 / 3508 and phone / measured 5730 / 5866; budgets raised to
+ * 3900 desktop and 6500 phone.
  */
 const PAGES: readonly PageBudget[] = [
   {
     path: "/",
     heading: "Home",
-    maxHeight: { desktop: 2850, phone: 5000 },
+    maxHeight: { desktop: 3900, phone: 6500 },
   },
   {
     path: "/flow",
