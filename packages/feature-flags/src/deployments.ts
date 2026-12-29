@@ -75,6 +75,11 @@ export const flagDeployments = [
     stage: "prod",
   },
   {
+    id: "finance/prod",
+    catalog: "finance",
+    stage: "prod",
+  },
+  {
     id: "golink/prod",
     catalog: "golink",
     stage: "prod",
@@ -82,6 +87,11 @@ export const flagDeployments = [
   {
     id: "mail/prod",
     catalog: "mail",
+    stage: "prod",
+  },
+  {
+    id: "mailbox/prod",
+    catalog: "mailbox",
     stage: "prod",
   },
   {

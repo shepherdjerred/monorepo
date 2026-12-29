@@ -264,6 +264,14 @@ const digest = (value: string): Buffer =>
   createHash("sha256").update(value).digest();
 
 /**
+ * Constant-time string comparison via fixed-length SHA-256 digests so neither
+ * content nor length is leaked through timing.
+ */
+export function constantTimeEqual(a: string, b: string): boolean {
+  return timingSafeEqual(digest(a), digest(b));
+}
+
+/**
  * `Authorization: Bearer <token>` for first-party callers, compared in
  * constant time as Delivery's `authenticate` does. A request without the
  * header is left to the next scheme; a wrong token is rejected with 401.

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: finance
+description: "Finance"
+type: application
+version: "$version"
+appVersion: "$appVersion"

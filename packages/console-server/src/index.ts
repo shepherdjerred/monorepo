@@ -17,6 +17,7 @@ export {
   ANONYMOUS,
   IdentityRejectedError,
   LOOPBACK_PROXIES,
+  constantTimeEqual,
   machineToken,
   parseTrustedProxies,
   resolveIdentity,

@@ -17,6 +17,10 @@ export type CapabilityMatrixEntry = {
   readonly runsIn?: string;
 };
 
+function library(workspace: string): CapabilityMatrixEntry {
+  return { workspace, workloadClass: "library" };
+}
+
 /** Whether the workspace runs as a service or worker, so it can send traces. */
 export function isHosted({ workloadClass }: CapabilityMatrixEntry): boolean {
   return (
@@ -140,6 +144,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     flagCatalog: "browser",
   },
   {
+    workspace: "packages/finance",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/finance",
+    flagCatalog: "finance",
+  },
+  {
     workspace: "packages/glitter-boys-launcher",
     workloadClass: "hosted-web",
     cdk8sSource: "cdk8s-charts/glitter-boys-launcher.ts",
@@ -148,6 +158,12 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     workspace: "packages/llm-gateway",
     workloadClass: "hosted-web",
     cdk8sSource: "resources/llm-gateway",
+  },
+  {
+    workspace: "packages/mailbox",
+    workloadClass: "hosted-web",
+    cdk8sSource: "resources/mailbox",
+    flagCatalog: "mailbox",
   },
   {
     workspace: "packages/media",
@@ -320,15 +336,9 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/console-ui", workloadClass: "library" },
   { workspace: "packages/discord-plays-core", workloadClass: "library" },
   { workspace: "packages/discord-plays-mario-kart", workloadClass: "library" },
-  {
-    workspace: "packages/discord-plays-mario-kart/packages/common",
-    workloadClass: "library",
-  },
+  library("packages/discord-plays-mario-kart/packages/common"),
   { workspace: "packages/discord-plays-pokemon", workloadClass: "library" },
-  {
-    workspace: "packages/discord-plays-pokemon/packages/common",
-    workloadClass: "library",
-  },
+  library("packages/discord-plays-pokemon/packages/common"),
   { workspace: "packages/discord-stream-lifecycle", workloadClass: "library" },
   { workspace: "packages/discord-user-gateway", workloadClass: "library" },
   { workspace: "packages/discord-video-stream", workloadClass: "library" },
@@ -364,39 +374,18 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/release-tools", workloadClass: "library" },
   { workspace: "packages/s3-signed-request", workloadClass: "library" },
   { workspace: "packages/scout-for-lol", workloadClass: "library" },
-  {
-    workspace: "packages/scout-for-lol/packages/data",
-    workloadClass: "library",
-  },
-  {
-    workspace: "packages/scout-for-lol/packages/design-audit",
-    workloadClass: "library",
-  },
-  {
-    workspace: "packages/scout-for-lol/packages/domain",
-    workloadClass: "library",
-  },
-  {
-    workspace: "packages/scout-for-lol/packages/report",
-    workloadClass: "library",
-  },
-  {
-    workspace: "packages/scout-for-lol/packages/temporal",
-    workloadClass: "library",
-  },
+  library("packages/scout-for-lol/packages/data"),
+  library("packages/scout-for-lol/packages/design-audit"),
+  library("packages/scout-for-lol/packages/domain"),
+  library("packages/scout-for-lol/packages/report"),
+  library("packages/scout-for-lol/packages/temporal"),
   { workspace: "packages/script-kit", workloadClass: "library" },
   { workspace: "packages/security", workloadClass: "library" },
   { workspace: "packages/storm-theme", workloadClass: "library" },
   { workspace: "packages/swift-config", workloadClass: "library" },
   { workspace: "packages/temporal-observability", workloadClass: "library" },
-  {
-    workspace: "packages/terraform-provider-apple",
-    workloadClass: "library",
-  },
-  {
-    workspace: "packages/terraform-provider-asuswrt",
-    workloadClass: "library",
-  },
+  library("packages/terraform-provider-apple"),
+  library("packages/terraform-provider-asuswrt"),
   { workspace: "packages/test-postgres", workloadClass: "library" },
   { workspace: "packages/text", workloadClass: "library" },
   { workspace: "packages/unix-socket-daemon", workloadClass: "library" },

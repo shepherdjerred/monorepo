@@ -116,6 +116,11 @@ export const SUBCOMMAND_HANDLERS = new Map<
       ),
   ],
   [
+    "finance",
+    () =>
+      import("./commands/finance/index.ts").then((m) => m.handleFinanceCommand),
+  ],
+  [
     "share",
     () =>
       import("./commands/share/handler.ts").then((m) => m.handleShareCommand),

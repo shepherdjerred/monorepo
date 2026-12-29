@@ -208,6 +208,10 @@
       "lines": 64,
       "functions": 56.6
     },
+    "@shepherdjerred/finance": {
+      "lines": 86.8,
+      "functions": 89.7
+    },
     "@shepherdjerred/flags": {
       "lines": 82.2,
       "functions": 80.9
@@ -259,6 +263,10 @@
     "@shepherdjerred/mail": {
       "lines": 76,
       "functions": 76.6
+    },
+    "@shepherdjerred/mailbox": {
+      "lines": 80,
+      "functions": 76.1
     },
     "@shepherdjerred/mc-build": {
       "lines": 89.7,

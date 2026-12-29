@@ -1,0 +1,166 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MailboxProvider {
+  fastmail
+  gmail
+  outlook_live
+  outlook_m365
+}
+
+enum MailboxAuthMode {
+  app_password
+  xoauth2
+}
+
+enum MailboxTransportKey {
+  imap_idle
+  ms_graph
+}
+
+enum FolderWatchMode {
+  idle
+  headers_only
+  rescue_poll
+}
+
+enum MailboxEventKind {
+  message_arrived @map("message.arrived")
+  message_moved   @map("message.moved")
+}
+
+enum ConsumerScope {
+  read_only
+  read_move_only
+}
+
+model MailboxAccount {
+  id           String              @id @default(uuid())
+  provider     MailboxProvider
+  emailAddress String              @unique @map("email_address")
+  imapHost     String              @map("imap_host")
+  imapPort     Int                 @default(993) @map("imap_port")
+  authMode     MailboxAuthMode     @map("auth_mode")
+  transportKey MailboxTransportKey @map("transport_key")
+  status       String              @default("active")
+  lastError    String?             @map("last_error")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  folders    MailboxFolder[]
+  messages   MailboxMessage[]
+  events     MailboxEvent[]
+  actionLogs MailboxActionLog[]
+
+  @@map("mailbox_accounts")
+}
+
+model MailboxFolder {
+  id            String          @id @default(uuid())
+  accountId     String          @map("account_id")
+  folderPath    String          @map("folder_path")
+  watchMode     FolderWatchMode @default(idle) @map("watch_mode")
+  uidValidity   BigInt?         @map("uid_validity")
+  highestModSeq BigInt?         @map("highest_mod_seq")
+  lastSeenUid   Int             @default(0) @map("last_seen_uid")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account  MailboxAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  messages MailboxMessage[]
+
+  @@unique([accountId, folderPath])
+  @@map("mailbox_folders")
+}
+
+model MailboxMessage {
+  id                    String   @id @default(uuid())
+  accountId             String   @map("account_id")
+  stableKey             String   @map("stable_key")
+  folderId              String   @map("folder_id")
+  currentUid            Int      @map("current_uid")
+  s3RawKey              String   @map("s3_raw_key")
+  subject               String
+  fromAddress           String   @map("from_address")
+  toAddresses           Json     @map("to_addresses")
+  receivedAt            DateTime @map("received_at") @db.Timestamptz(6)
+  excerptText           String   @map("excerpt_text")
+  replyTo               String?  @map("reply_to")
+  returnPath            String?  @map("return_path")
+  deliveredTo           String?  @map("delivered_to")
+  inReplyTo             String?  @map("in_reply_to")
+  referencesHeader      String?  @map("references_header")
+  authenticationResults String?  @map("authentication_results")
+  listUnsubscribe       String?  @map("list_unsubscribe")
+  listId                String?  @map("list_id")
+  xSpamHeadersJson      Json     @map("x_spam_headers_json")
+  contentSha256         String   @map("content_sha256")
+  eventSeq              BigInt   @map("event_seq")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account    MailboxAccount     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  folder     MailboxFolder      @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  events     MailboxEvent[]
+  actionLogs MailboxActionLog[]
+
+  @@unique([accountId, stableKey])
+  @@index([accountId, folderId, currentUid])
+  @@index([eventSeq])
+  @@map("mailbox_messages")
+}
+
+model MailboxEvent {
+  eventSeq       BigInt           @id @default(autoincrement()) @map("event_seq")
+  kind           MailboxEventKind
+  accountId      String           @map("account_id")
+  messageId      String           @map("message_id")
+  fromFolderPath String?          @map("from_folder_path")
+  toFolderPath   String           @map("to_folder_path")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account MailboxAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  message MailboxMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, eventSeq])
+  @@map("mailbox_events")
+}
+
+model MailboxActionLog {
+  id              String   @id @default(uuid())
+  idempotencyKey  String   @unique @map("idempotency_key")
+  accountId       String   @map("account_id")
+  messageId       String   @map("message_id")
+  previousFolder  String   @map("previous_folder")
+  targetFolder    String   @map("target_folder")
+  reason          String
+  undoAction      Json     @map("undo_action")
+  actorConsumerId String   @map("actor_consumer_id")
+  appliedAt       DateTime @default(now()) @map("applied_at") @db.Timestamptz(6)
+
+  account MailboxAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  message MailboxMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, appliedAt])
+  @@map("mailbox_action_logs")
+}
+
+model ConsumerToken {
+  id         String        @id @default(uuid())
+  consumerId String        @map("consumer_id")
+  tokenHash  String        @unique @map("token_hash")
+  scope      ConsumerScope
+  revokedAt  DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([consumerId])
+  @@map("consumer_tokens")
+}

@@ -1,0 +1,141 @@
+import type { Chart } from "cdk8s";
+import { Size } from "cdk8s";
+import { Cpu, EnvValue } from "cdk8s-plus-31";
+import type {
+  NetworkPolicyEgressRule,
+  NetworkPolicyPeer,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  prismaMigrateInitContainer,
+  singleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import { bunServerEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import {
+  dnsEgressRule,
+  nsPeer,
+  tcp,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+
+export type PreparedPrismaWebServiceConfig = {
+  readonly app: "finance" | "mailbox";
+  readonly endpoint: { readonly port: number };
+  readonly bugsinkDsn: string;
+  readonly extraEnv: Readonly<Record<string, EnvValue>>;
+  readonly extraEgress: readonly NetworkPolicyEgressRule[];
+  readonly extraIngressPeers?: readonly NetworkPolicyPeer[];
+};
+
+/**
+ * Shared deployment factory for prepared first-party Bun + Prisma web services
+ * that expose a Tailscale ingress and standard observability/database wiring.
+ */
+export function createPreparedPrismaWebService(
+  chart: Chart,
+  config: PreparedPrismaWebServiceConfig,
+) {
+  const {
+    app,
+    endpoint,
+    bugsinkDsn,
+    extraEnv,
+    extraEgress,
+    extraIngressPeers = [],
+  } = config;
+  const database = singleAppDatabase(chart, {
+    app,
+    provision: true,
+    userFlags: [],
+  });
+  const service = new FirstPartyWebService(chart, `${app}-web-service`, {
+    name: app,
+    port: endpoint.port,
+    probes: {
+      live: "/healthz",
+      ready: "/readyz",
+      startup: { failureThreshold: 18 },
+    },
+    deployment: {
+      automountServiceAccountToken: false,
+      dns: { options: [{ name: "ndots", value: "2" }] },
+    },
+    containers: () => {
+      const image = firstPartyImageRecipe(app);
+      const securityContext = restrictedContainer(1000);
+      return {
+        init: [
+          prismaMigrateInitContainer({
+            image,
+            securityContext,
+            dbEnv: database.env,
+          }),
+        ],
+        server: {
+          image,
+          securityContext,
+          resources: {
+            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+          },
+          envVariables: {
+            ...database.env,
+            ...bunServerEnv(endpoint.port),
+            ENVIRONMENT: EnvValue.fromValue("production"),
+            ...extraEnv,
+            BUGSINK_DSN: EnvValue.fromValue(bugsinkDsn),
+          },
+        },
+      };
+    },
+    serviceName: app,
+    tailscale: {
+      probePath: "/readyz",
+      hosts: [
+        {
+          id: `${app}-ingress`,
+          // Prepared service: activation declares the host in
+          // platform-model.json and replaces this with tailnetService(app).
+          host: {
+            host: app,
+            namespace: app,
+            exposure: "ingress",
+          },
+        },
+      ],
+    },
+    policies: [
+      {
+        name: `${app}-app-netpol`,
+        selects: "app",
+        ingress: [
+          {
+            from: [
+              nsPeer("tailscale"),
+              nsPeer("prometheus"),
+              ...extraIngressPeers,
+            ],
+            ports: [tcp(endpoint.port)],
+          },
+        ],
+        egress: [
+          dnsEgressRule(),
+          database.egress,
+          ...extraEgress,
+          {
+            to: [ERRORS_INGEST_ENDPOINT.peer()],
+            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+          },
+        ],
+      },
+    ],
+  });
+  database.createClusterIngressPolicy(
+    `${app}-postgresql-netpol`,
+    { app },
+    { name: `${app}-postgresql-netpol` },
+  );
+  return service;
+}

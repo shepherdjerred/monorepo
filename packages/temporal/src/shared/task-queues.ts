@@ -50,6 +50,8 @@ export const TASK_QUEUES = {
   BILLING: "billing",
   /** Isolated Monarch Money daily data export to SeaweedFS S3. */
   MONARCH: "monarch",
+  /** Personal finance pipeline activities (connector sync, mailbox ingest, enrichment, health). */
+  FINANCE: "finance",
   /** etcd snapshots, isolated with the only Talos backup credential. */
   ETCD_BACKUP: "etcd-backup",
   /** Scheduled chat waiters, isolated from unrelated repository automation. */
@@ -111,6 +113,7 @@ export const TaskQueueSchema = z.enum([
   TASK_QUEUES.MAINTENANCE,
   TASK_QUEUES.BILLING,
   TASK_QUEUES.MONARCH,
+  TASK_QUEUES.FINANCE,
   TASK_QUEUES.ETCD_BACKUP,
   TASK_QUEUES.AGENT_CHAT_DISPATCH,
   TASK_QUEUES.AGENT_CHAT_RECEIPTS,

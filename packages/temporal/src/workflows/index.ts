@@ -254,11 +254,9 @@ export const { runScoutTipRefresh, runScoutTipPatch } = { ...scoutTipRefresh };
 export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
   return _runLlmCatalogRefresh();
 }
-
 export async function runHomelabCrdImportsRefresh(): Promise<HomelabCrdImportsRefreshResult> {
   return _runHomelabCrdImportsRefresh();
 }
-
 export async function runPokeemeraldDataRefresh(): Promise<PokeemeraldDataRefreshResult> {
   return _runPokeemeraldDataRefresh();
 }
@@ -332,6 +330,8 @@ export const {
   runLlmPriceBackfill,
   runExternalAccountMonitoring,
   runMonarchExportWorkflow,
+  financeDailyPipelineWorkflow,
+  mailboxSafetySweepWorkflow,
 } = { ...billingAndFinanceWorkflows };
 export const { runOpsSnapshot, runOpsDigest } = { ...opsSnapshot };
 export const runAgentDeliverySync = agentDeliverySync.runAgentDeliverySync;

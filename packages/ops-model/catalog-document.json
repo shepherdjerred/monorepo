@@ -320,6 +320,18 @@
       "title": "Antispam",
       "kind": "product",
       "package": "antispam"
+    },
+    {
+      "id": "finance",
+      "title": "Finance",
+      "kind": "product",
+      "package": "finance"
+    },
+    {
+      "id": "mailbox",
+      "title": "Mailbox",
+      "kind": "product",
+      "package": "mailbox"
     }
   ],
   "services": [
@@ -3639,6 +3651,64 @@
           "antispam": "inactive"
         },
         "charts": ["antispam"]
+      }
+    },
+    {
+      "id": "finance",
+      "title": "Finance",
+      "package": "finance",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "finance",
+      "components": [
+        {
+          "name": "image:finance",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:finance",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["finance"],
+        "bugsinkProjects": ["finance"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "finance": "inactive"
+        },
+        "charts": ["finance"]
+      }
+    },
+    {
+      "id": "mailbox",
+      "title": "Mailbox",
+      "package": "mailbox",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "mailbox",
+      "components": [
+        {
+          "name": "image:mailbox",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:mailbox",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["mailbox"],
+        "bugsinkProjects": ["mailbox"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "mailbox": "inactive"
+        },
+        "charts": ["mailbox"]
       }
     }
   ],
