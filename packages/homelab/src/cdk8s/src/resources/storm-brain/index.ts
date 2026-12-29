@@ -63,10 +63,6 @@ export function createStormBrainDeployment(chart: Chart) {
             secret: brainSecretRef,
             key: "STORM_BRAIN_BEARER_TOKEN",
           }),
-          OPENAI_API_KEY: EnvValue.fromSecretValue({
-            secret: brainSecretRef,
-            key: "OPENAI_API_KEY",
-          }),
           ...llmGatewayEnvVars(brainSecretRef, "storm-brain"),
           ...flagsEnv({ deployment: "storm/prod" }),
           ...otelEnv("storm-brain"),

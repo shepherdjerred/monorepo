@@ -182,18 +182,14 @@ describe("streambot deployment (media namespace)", () => {
     expect(container.env).not.toContainEqual(
       expect.objectContaining({ name: "VOICE_MODEL" }),
     );
-    // The dedicated streambot-openai item syncs to a secret; the key must arrive via
-    // secretKeyRef, never as a literal env value.
-    const EnvFromSecretSchema = z.object({
-      name: z.string(),
-      valueFrom: z.object({
-        secretKeyRef: z.object({ key: z.string() }),
-      }),
-    });
-    const openAiKey = EnvFromSecretSchema.parse(
-      (container.env ?? []).find((entry) => entry.name === "OPENAI_API_KEY"),
-    );
-    expect(openAiKey.valueFrom.secretKeyRef.key).toBe("OPENAI_API_KEY");
+    const env = container.env ?? [];
+    expect(env.some((entry) => entry.name === "OPENAI_API_KEY")).toBe(false);
+    const gatewayKey = z
+      .object({
+        valueFrom: z.object({ secretKeyRef: z.object({ key: z.string() }) }),
+      })
+      .parse(env.find((entry) => entry.name === "LLM_GATEWAY_API_KEY"));
+    expect(gatewayKey.valueFrom.secretKeyRef.key).toBe("LLM_GATEWAY_API_KEY");
   });
 
   it("reuses Plex's required secret and in-cluster service for artwork", () => {

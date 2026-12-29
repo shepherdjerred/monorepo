@@ -64,8 +64,6 @@ import {
  */
 const SCOUT_BACKEND_SCRATCH_LIMIT = Size.gibibytes(40);
 
-const VOICE_OPENAI_API_KEY_FILE = "/run/secrets/scout-openai/OPENAI_API_KEY";
-
 function scoutGatewayEnv(chart: Chart, stage: Stage, secretName: string) {
   const secret = Secret.fromSecretName(
     chart,
@@ -139,19 +137,6 @@ export function createScoutDeployment(
       .exhaustive();
 
   const onePasswordItem = onePasswordSecret(chart, "scout-for-lol-1p", itemId);
-  // The Discord-voice OpenAI credential. A dedicated item rather than a field
-  // on scout-for-lol-1p so it rotates on its own (OpenTofu mints it as the
-  // dated `scout-voice-*` service account). Both stages reference the same
-  // single vault item: one key, deliberately shared. The application pod
-  // reads it for the Scout Desktop voice-turn route; the beta gateway reads
-  // it for Discord voice.
-  const voiceOpenAiSecret = Secret.fromSecretName(
-    chart,
-    "scout-openai-secret",
-    onePasswordSecret(chart, "scout-openai-1p", "scout-openai", {
-      name: "scout-openai",
-    }).name,
-  );
   // Spread FIRST: DATABASE_URL substitutes the earlier $(DB_USER)/$(DB_PASSWORD).
   const { env: dbEnv, trustMount: databaseTrustMount } =
     scoutDatabaseConnection(chart, stage);
@@ -172,25 +157,6 @@ export function createScoutDeployment(
       localPathVolume.claim,
     ),
   };
-  // The Scout application pods require the credential: a missing Secret is a
-  // provisioning failure and must stop the rollout (fail-fast secrets rule).
-  const appVoiceSecretMount = {
-    path: "/run/secrets/scout-openai",
-    volume: Volume.fromSecret(
-      chart,
-      "scout-openai-app-volume",
-      voiceOpenAiSecret,
-      { optional: false },
-    ),
-  };
-  // Both the Scout application pod and the beta gateway require the synced
-  // `scout-openai` Secret (fail-fast secrets rule — no optional secret mounts).
-  const voiceSecretMount = {
-    path: "/run/secrets/scout-openai",
-    volume: Volume.fromSecret(chart, "scout-openai-volume", voiceOpenAiSecret, {
-      optional: false,
-    }),
-  };
   const scratchMount = {
     path: SCOUT_DUCKDB_SCRATCH.path,
     volume: Volume.fromEmptyDir(
@@ -202,12 +168,7 @@ export function createScoutDeployment(
       },
     ),
   };
-  const volumeMounts = [
-    dataVolumeMount,
-    scratchMount,
-    appVoiceSecretMount,
-    databaseTrustMount,
-  ];
+  const volumeMounts = [dataVolumeMount, scratchMount, databaseTrustMount];
 
   const baseEnvVariables = {
     ...dbEnv,
@@ -307,17 +268,6 @@ export function createScoutDeployment(
     ),
     LLM_HOURLY_TOKEN_BUDGET: EnvValue.fromValue("2000000"),
     LLM_DAILY_TOKEN_BUDGET: EnvValue.fromValue("20000000"),
-    // Text inference from this stage's own OpenAI project. Voice has separate
-    // names (VOICE_OPENAI_API_KEY*) and a separate project, so the two cannot
-    // shadow each other.
-    OPENAI_API_KEY: EnvValue.fromSecretValue({
-      secret: Secret.fromSecretName(
-        chart,
-        "openai-api-key-secret",
-        onePasswordItem.name,
-      ),
-      key: "OPENAI_API_KEY",
-    }),
     ...scoutGatewayEnv(chart, stage, onePasswordItem.name),
   };
 
@@ -350,9 +300,6 @@ export function createScoutDeployment(
   const voiceEnvVariables: Record<string, EnvValue> =
     stage === "beta"
       ? {
-          VOICE_OPENAI_API_KEY_FILE: EnvValue.fromValue(
-            VOICE_OPENAI_API_KEY_FILE,
-          ),
           VOICE_ASSETS_DIR: EnvValue.fromValue("/opt/scout/voice"),
           VOICE_KWS_RUNTIME: EnvValue.fromValue("auto"),
         }
@@ -377,10 +324,6 @@ export function createScoutDeployment(
       key: "SCOUT_OPERATIONS_TOKEN",
     }),
     ...scoutTemporalMetricsEnv,
-    // The application pod's only voice surface: the credential for the Scout
-    // Desktop voice-turn route. The assets and wake-word runtime stay on the
-    // gateway.
-    VOICE_OPENAI_API_KEY_FILE: EnvValue.fromValue(VOICE_OPENAI_API_KEY_FILE),
     SCOUT_RUNTIME_ROLE: EnvValue.fromValue("application"),
   };
 
@@ -451,7 +394,6 @@ export function createScoutDeployment(
     claim: localPathVolume.claim,
     selinuxLevel,
     colocateWith: deployment,
-    voiceSecretMount: stage === "beta" ? voiceSecretMount : undefined,
   });
   createScoutActivityWorkerDeployment(chart, stage, {
     serviceAccount,

@@ -50,13 +50,6 @@ export function createAnthropicFederationServiceAccount(
 
 const SYNCED = new WeakMap<Chart, Map<string, ISecret>>();
 
-/** Native Codex SDK workers use the owning workload's OpenAI project key. */
-export function codexApiKeyEnvVars(secret: ISecret) {
-  return {
-    OPENAI_API_KEY: EnvValue.fromSecretValue({ secret, key: "OPENAI_API_KEY" }),
-  };
-}
-
 /** Route `@shepherdjerred/llm-runtime` calls through the in-cluster `llm-gateway`. */
 export function llmGatewayEnvVars(
   secret: ISecret,

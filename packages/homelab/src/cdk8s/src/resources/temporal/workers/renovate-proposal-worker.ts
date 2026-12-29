@@ -7,7 +7,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
-  codexApiKeyEnvVars,
   llmGatewayEnvVars,
   llmWorkloadKeyEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
@@ -26,7 +25,6 @@ import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/sr
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 import { createTemporalAgentWorker } from "./agent-worker.ts";
-import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 
 export const RENOVATE_PROPOSAL_COMPONENT = "renovate-proposal-worker";
 const WORKER_NAME = `temporal-${RENOVATE_PROPOSAL_COMPONENT}`;
@@ -57,13 +55,11 @@ export function createTemporalRenovateProposalWorker(
       ...temporalAddressEnv(props.serverServiceName),
       ...temporalMetricsAddressEnv(),
       ...telemetryEnv({ serviceName: WORKER_NAME }),
-      ...codexApiKeyEnvVars(props.temporalSecret),
       ...llmGatewayEnvVars(
         props.temporalSecret,
         "temporal-renovate-proposal-worker",
       ),
       ...llmWorkloadKeyEnvVars(chart, ["temporal-renovate-proposal"]),
-      ...temporalWorkloadOpenAiEnv(props.temporalSecret, ["renovate-proposal"]),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("renovate-proposal"),
       AGENT_PROVIDER_UID: EnvValue.fromValue("1001"),

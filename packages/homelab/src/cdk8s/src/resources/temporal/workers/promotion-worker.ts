@@ -22,12 +22,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import {
-  codexApiKeyEnvVars,
   llmGatewayEnvVars,
   llmWorkloadKeyEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { createTemporalAgentWorker } from "./agent-worker.ts";
-import { temporalWorkloadOpenAiEnv } from "./openai-workload-env.ts";
 import { BROWSER_VAULT_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 import {
@@ -104,15 +102,10 @@ export function createTemporalPromotionWorker(
       ENVIRONMENT: EnvValue.fromValue("production"),
       ...telemetryEnv({ serviceName: "temporal-promotion-worker" }),
       NODE_EXTRA_CA_CERTS: EnvValue.fromValue("/etc/kubernetes/ca.crt"),
-      ...codexApiKeyEnvVars(props.temporalSecret),
       ...llmGatewayEnvVars(props.temporalSecret, "temporal-promotion-worker"),
       ...llmWorkloadKeyEnvVars(chart, [
         "temporal-reddit-outreach",
         "temporal-storm-promotion",
-      ]),
-      ...temporalWorkloadOpenAiEnv(props.temporalSecret, [
-        "reddit-outreach",
-        "storm-promotion",
       ]),
       S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
       AWS_ACCESS_KEY_ID: EnvValue.fromSecretValue({

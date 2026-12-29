@@ -720,7 +720,6 @@
         "packages/homelab": 30,
         "packages/homelab/src/cdk8s": 109,
         "packages/homelab/src/helm-types": 2,
-        "packages/llm-observability": 1,
         "packages/macos-cross-compiler": 3,
         "packages/scout-for-lol/packages/backend": 1,
         "packages/streambot": 1,

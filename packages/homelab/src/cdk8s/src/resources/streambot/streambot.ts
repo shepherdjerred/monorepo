@@ -57,10 +57,6 @@ const STREAMBOT_GID = 1000;
 
 function streambotGatewayEnv(chart: Chart, openAiSecret: ISecret) {
   return {
-    OPENAI_API_KEY: EnvValue.fromSecretValue({
-      secret: openAiSecret,
-      key: "OPENAI_API_KEY",
-    }),
     ...llmGatewayEnvVars(openAiSecret, "streambot"),
     ...llmWorkloadKeyEnvVars(chart, ["streambot-voice", "streambot-curators"]),
   };
