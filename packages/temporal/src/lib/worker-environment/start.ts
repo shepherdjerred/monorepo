@@ -3,7 +3,9 @@ import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { parseWorkerRole } from "#shared/infra/worker-role.ts";
 import { keepEnvironmentPrivate } from "./guard.ts";
 
-keepEnvironmentPrivate(
-  parseWorkerRole(Bun.env["TEMPORAL_WORKER_ROLE"]),
-  parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
-);
+if (!process.argv.includes("--smoke")) {
+  keepEnvironmentPrivate(
+    parseWorkerRole(Bun.env["TEMPORAL_WORKER_ROLE"]),
+    parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
+  );
+}

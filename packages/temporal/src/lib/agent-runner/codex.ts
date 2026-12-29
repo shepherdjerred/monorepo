@@ -382,7 +382,12 @@ export async function runCodexAgentTurn(
           throw new Error("Missing subscription child environment");
         const command =
           prepared.options.codexPathOverride === undefined
-            ? [process.execPath, codexLauncherPath()]
+            ? [
+                import.meta.url.startsWith("file:///$bunfs/")
+                  ? (Bun.which("bun") ?? "/usr/local/bin/bun")
+                  : process.execPath,
+                codexLauncherPath(),
+              ]
             : [prepared.options.codexPathOverride];
         return {
           events: runSubscriptionCodexEvents({
@@ -412,19 +417,10 @@ export async function runCodexAgentTurn(
       });
     });
 
-    for await (const event of streamed.events) {
-      await handleEvent({
-        run: input,
-        event,
-        tokens,
-        parser,
-        progress,
-        state,
-      });
-    }
-    if (input.requireFinalText === true && state.finalText === undefined) {
+    for await (const event of streamed.events)
+      await handleEvent({ run: input, event, tokens, parser, progress, state });
+    if (input.requireFinalText === true && state.finalText === undefined)
       throw new Error("Codex SDK completed without a structured agent message");
-    }
   } catch (error: unknown) {
     traceOutcome = input.signal.aborted ? "cancelled" : "error";
     runFailure = { cause: error };

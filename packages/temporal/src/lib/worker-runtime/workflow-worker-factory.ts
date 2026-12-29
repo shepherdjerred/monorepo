@@ -14,9 +14,11 @@ import type { WorkflowWorkerDefinition } from "#shared/infra/workflow-worker-def
 
 type TemporalWorkerTracing = ReturnType<typeof createTemporalWorkerTracing>;
 
-const DEFAULT_WORKFLOW_BUNDLE_DIR = fileURLToPath(
-  new URL("../../../dist", import.meta.url),
-);
+const DEFAULT_WORKFLOW_BUNDLE_DIR = import.meta.url.startsWith(
+  "file:///$bunfs/",
+)
+  ? "/app/packages/temporal/dist"
+  : fileURLToPath(new URL("../../../dist", import.meta.url));
 
 /**
  * Prebuilt workflow bundles always include the OpenTelemetry workflow

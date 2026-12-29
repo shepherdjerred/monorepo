@@ -23,7 +23,9 @@ const { jsonLog } = createActivityObservability("pq-probe", "pqProbe");
 /** Probes in flight at once; each is a short-lived `node` process. */
 const CONCURRENCY = 6;
 
-const NODE_PROBE_PATH = new URL("node-probe.ts", import.meta.url).pathname;
+const NODE_PROBE_PATH = import.meta.url.startsWith("file:///$bunfs/")
+  ? "/app/packages/temporal/src/activities/infra/pq-probe/node-probe.ts"
+  : new URL("node-probe.ts", import.meta.url).pathname;
 
 /**
  * Bun's `tls` returns `{}` from `getEphemeralKeyInfo()`, so the negotiated
