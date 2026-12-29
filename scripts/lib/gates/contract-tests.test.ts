@@ -1,10 +1,59 @@
 import { expect, test } from "vitest";
 import {
+  CHART_TESTS,
   contractFix,
   contractRuns,
   contractTestsFor,
   SELECTOR_TESTS,
 } from "./contract-tests.ts";
+
+const cdk = "packages/homelab/src/cdk8s";
+const snapshot = "src/testing/first-party-snapshots.test.ts";
+const rendered = `${cdk}/${snapshot}`;
+
+test("checks each sampled workload and its shared renderers", () => {
+  for (const input of [
+    "resources/tracker/index.ts",
+    "resources/alert-dashboard/index.ts",
+    "resources/alert-dashboard/sqlite-import.ts",
+    "resources/merge/hub.ts",
+    "resources/torrents/sonarr.ts",
+    "cdk8s-charts/media/media.ts",
+    "misc/first-party/web-service.ts",
+    "misc/third-party/linuxserver-app.ts",
+    "misc/network-policies.ts",
+    "testing/fixtures/first-party-snapshots/tracker.yaml",
+    "testing/fixtures/first-party-snapshots/sonarr.application.yaml",
+  ]) {
+    expect(contractTestsFor([`${cdk}/src/${input}`]), input).toEqual([
+      rendered,
+    ]);
+  }
+  expect(contractTestsFor([rendered])).toEqual([rendered]);
+  expect(
+    contractTestsFor([
+      `${cdk}/src/resources/tracker/index.test.ts`,
+      `${cdk}/src/resources/torrents/radarr.ts`,
+      `${cdk}/src/misc/first-party/worker.ts`,
+      `${cdk}/src/versions.ts`,
+    ]),
+  ).toEqual([]);
+});
+
+test("runs the rendered snapshots once alongside Argo inventory checks", () => {
+  const app = `${cdk}/src/resources/argo-applications/observability/alert-dashboard.ts`;
+  expect(contractTestsFor([app])).toEqual([...CHART_TESTS, rendered]);
+  const selected = contractTestsFor([
+    app,
+    `${cdk}/src/resources/alert-dashboard/index.ts`,
+    `${cdk}/src/resources/tracker/index.ts`,
+  ]);
+  expect(selected).toEqual([...CHART_TESTS, rendered]);
+  expect([...contractRuns(selected)]).toMatchObject([
+    { cwd: cdk, files: selected },
+  ]);
+  expect(contractFix(rendered)).toBe(`cd ${cdk} && bun run test ${snapshot}`);
+});
 
 const imageInputs = "ci/scripts/images/application-image-inputs.test.ts";
 test("checks Dockerfile pins and smoke inputs once across overlapping edits", () => {

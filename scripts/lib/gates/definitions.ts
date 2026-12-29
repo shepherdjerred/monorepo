@@ -97,3 +97,35 @@ export const RESOURCE_CHARTS: readonly string[] = [
   "storm-stats",
   "test-engine",
 ];
+
+// Only Tracker, Alert Dashboard and Sonarr have rendered workload and Argo
+// snapshots. Include their shared constructs without selecting every chart.
+export const RENDERED_INPUTS: readonly string[] = [
+  "cdk8s-charts/media/media.ts",
+  "cdk8s-charts/platform/alert-dashboard.ts",
+  "cdk8s-charts/platform/tracker.ts",
+  "misc/first-party/endpoint.ts",
+  "misc/first-party/kubelet-probes.ts",
+  "misc/first-party/postgres-database.ts",
+  "misc/first-party/runtime-env.ts",
+  "misc/first-party/web-service.ts",
+  "misc/first-party/workload-parts.ts",
+  "misc/llm/gateway-tokens.ts",
+  "misc/network-policies.ts",
+  "misc/third-party/linuxserver-app.ts",
+  "resources/alert-dashboard/index.ts",
+  "resources/alert-dashboard/network-policy.ts",
+  "resources/alert-dashboard/sqlite-import.ts",
+  "resources/argo-applications/apps/tracker.ts",
+  "resources/argo-applications/media/media.ts",
+  "resources/argo-applications/observability/alert-dashboard.ts",
+  "resources/merge/hub.ts",
+  "resources/merge/producers.ts",
+  "resources/torrents/media-app-egress.ts",
+  "resources/torrents/sonarr.ts",
+  "resources/tracker/index.ts",
+  ...["alert-dashboard", "sonarr", "tracker"].flatMap((name) => [
+    `testing/fixtures/first-party-snapshots/${name}.yaml`,
+    `testing/fixtures/first-party-snapshots/${name}.application.yaml`,
+  ]),
+];

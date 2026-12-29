@@ -1,5 +1,5 @@
 import path from "node:path";
-import { RESOURCE_CHARTS } from "./definitions.ts";
+import { RENDERED_INPUTS, RESOURCE_CHARTS } from "./definitions.ts";
 import { z } from "zod";
 import releaseConfig from "../../../release-please-config.json";
 
@@ -251,6 +251,10 @@ const SUITES: readonly Suite[] = [
     cwd: CDK,
     groups: [
       { tests: CHART_TESTS, affected: affectsChartInventories },
+      fileContract(
+        `${CDK}/src/testing/first-party-snapshots.test.ts`,
+        ...RENDERED_INPUTS.map((file) => `${CDK}/src/${file}`),
+      ),
       {
         tests: new Set([`${HA_RULES}.test.ts`]),
         affected: (file) =>

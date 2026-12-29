@@ -254,8 +254,13 @@ when a change affects both.
 When a CDK8s resource entrypoint (`src/resources/<name>/index.ts`) changes,
 the gate runs its registered chart test in the same CDK8s process. Add the
 chart name or `<name>/index` to `RESOURCE_CHARTS` in
-`scripts/lib/gates/contract-tests.ts` to pair the entrypoint with the
+`scripts/lib/gates/definitions.ts` to pair the entrypoint with the
 corresponding test under `src/cdk8s-charts`.
+
+The same run checks rendered workload and Argo snapshots for Tracker,
+Alert Dashboard and Sonarr when their fixtures or selected CDK8s inputs
+change. Keep `RENDERED_INPUTS` in `scripts/lib/gates/definitions.ts`
+in sync with the charts and shared constructs those snapshots cover.
 
 Changes to CDK8s chart setup, Argo applications, the cluster baseline,
 catalog sources or v2 registrations run the cluster and catalog inventory
