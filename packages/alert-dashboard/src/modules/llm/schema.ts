@@ -367,7 +367,6 @@ export const TracesQuerySchema = z.object({
   until: IsoDateTimeSchema.optional(),
   cursor: z.string().trim().min(1).max(512).optional(),
 });
-export type TracesQuery = z.infer<typeof TracesQuerySchema>;
 
 export const SpendQuerySchema = z.object({
   since: IsoDateTimeSchema.optional(),

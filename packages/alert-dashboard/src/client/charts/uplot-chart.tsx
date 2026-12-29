@@ -12,11 +12,12 @@ import {
   type AlignedChartData,
 } from "./chart-data.ts";
 import {
+  areaFillColor,
   barFillColor,
   CHART_CHROME,
   seriesColor,
-  seriesFillColor,
   thresholdColor,
+  type ThemedColor,
 } from "./chart-palette.ts";
 import { restingLegendIdxs } from "./legend-idxs.ts";
 import { useResolvedTheme, type Theme } from "#client/theme.ts";
@@ -26,6 +27,8 @@ import { toContractDate } from "#shared/time";
 export type ChartSeries = {
   name: string;
   points: readonly (readonly [number, number])[];
+  /** Fixes the colour of an entity; by default the series order sets it. */
+  color?: ThemedColor | undefined;
 };
 
 export type ChartMode = "line" | "stacked-area" | "bar";
@@ -45,6 +48,8 @@ export type UplotChartProps = {
   readonly threshold?: ChartThreshold | undefined;
   readonly syncKey?: string | undefined;
   readonly timeZone?: string | undefined;
+  /** One sample per day: the legend names the day and leaves the time out. */
+  readonly daily?: boolean | undefined;
   readonly formatLegendValue?: ((value: number) => string) | undefined;
 };
 
@@ -107,21 +112,32 @@ function drawThresholdOverlay(
   ctx.restore();
 }
 
+function strokeOf(
+  theme: Theme,
+  series: readonly ChartSeries[],
+  index: number,
+): string {
+  return series[index]?.color?.[theme] ?? seriesColor(theme, index);
+}
+
 function buildSeriesOptions(options: {
   readonly series: readonly ChartSeries[];
   readonly rawData: AlignedChartData;
   readonly mode: ChartMode;
   readonly theme: Theme;
+  readonly daily: boolean;
   readonly format: (value: number | null) => string;
 }): uPlot.Series[] {
-  const { series, rawData, mode, theme, format } = options;
+  const { series, rawData, mode, theme, daily, format } = options;
   const barPaths =
     mode === "bar" ? uPlot.paths.bars?.({ size: [0.62, 44] }) : undefined;
   return [
     // The axis already carries the year; the legend's time stays short.
-    { value: "{M}/{D} {h}:{mm}{aa}" },
+    daily
+      ? { label: "Day", value: "{M}/{D}" }
+      : { value: "{M}/{D} {h}:{mm}{aa}" },
     ...series.map((entry, index): uPlot.Series => {
-      const stroke = seriesColor(theme, index);
+      const stroke = strokeOf(theme, series, index);
       const base: uPlot.Series = {
         label: entry.name,
         stroke,
@@ -133,14 +149,14 @@ function buildSeriesOptions(options: {
       if (mode === "stacked-area") {
         return {
           ...base,
-          fill: seriesFillColor(theme, index),
+          fill: areaFillColor(theme, stroke),
           fillTo: 0,
         };
       }
       if (mode === "bar") {
         return {
           ...base,
-          fill: barFillColor(theme, index),
+          fill: barFillColor(theme, stroke),
           fillTo: 0,
           ...(barPaths === undefined ? {} : { paths: barPaths }),
         };
@@ -198,6 +214,7 @@ export function UplotChart({
   threshold,
   syncKey,
   timeZone,
+  daily = false,
   formatLegendValue,
 }: UplotChartProps): React.JSX.Element {
   const theme = useResolvedTheme();
@@ -223,12 +240,16 @@ export function UplotChart({
         ticks: { stroke: chrome.baseline, width: 1, size: 4 },
         font: "11px -apple-system, BlinkMacSystemFont, sans-serif",
       };
-      const resting = restingLegendIdxs(rawData);
+      const newestSamples = restingLegendIdxs(rawData);
+      // Under one named day, another day's figure would be a wrong figure.
+      const resting = daily
+        ? newestSamples.map(() => newestSamples[0] ?? null)
+        : newestSamples;
       const yScale = buildYScale(mode, threshold);
       const bands =
         mode === "stacked-area"
           ? stackedSeriesBands(series.length, (index) =>
-              seriesFillColor(theme, index),
+              areaFillColor(theme, strokeOf(theme, series, index)),
             )
           : undefined;
       const sync =
@@ -270,7 +291,7 @@ export function UplotChart({
             live: true,
             markers: {
               width: 0,
-              fill: (_chart, index) => seriesColor(theme, index - 1),
+              fill: (_chart, index) => strokeOf(theme, series, index - 1),
             },
           },
           hooks: {
@@ -308,6 +329,7 @@ export function UplotChart({
             rawData,
             mode,
             theme,
+            daily,
             format: formatLegend,
           }),
         },
@@ -327,6 +349,7 @@ export function UplotChart({
       };
     },
     [
+      daily,
       formatLegendValue,
       height,
       mode,

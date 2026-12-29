@@ -1,260 +1,202 @@
-import { useRouteSearch } from "@shepherdjerred/console-client";
-import {
-  Button,
-  Chip,
-  SearchField,
-  Section,
-  Select,
-  State,
-  Tabs,
-} from "@shepherdjerred/console-ui";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Switch, Tabs } from "@shepherdjerred/console-ui";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
-import { StaleNotice } from "#client/stale-notice.tsx";
-import { age } from "#client/time.ts";
-
-import { llmTracesQuery, llmTracesSearch } from "./api.ts";
-import {
-  DirectTracePayloadInspector,
-  TracePayloadInspector,
-} from "./direct-trace-inspector.tsx";
 import { LlmConsoleShell } from "./layout.tsx";
+import { formatInt } from "./presentation.ts";
 import {
-  TRACE_MODE_FILTER_OPTIONS,
-  TRACE_PROVIDER_FILTER_OPTIONS,
-  billingModeLabel,
-  formatInt,
-  type TraceModeFilter,
-} from "./presentation.ts";
+  facetsQuery,
+  sessionsQuery,
+  SESSIONS_LIMIT,
+  tracePagesQuery,
+} from "./reports/api.ts";
+import { FlatTraces } from "./traces/flat-traces.tsx";
+import { SessionInspector } from "./traces/session-inspector.tsx";
+import { SessionsTable } from "./traces/sessions-table.tsx";
+import { TraceInspector } from "./traces/trace-inspector.tsx";
+import { Panel } from "./workbench/panel.tsx";
+import { isNotAvailable, ReportBlock } from "./workbench/report-block.tsx";
 import {
-  ProviderSchema,
-  type Provider,
-  type TraceArchiveRow,
-} from "./schema.ts";
-import { formatTraceCost } from "./trace-cost.ts";
+  applicableFilters,
+  parseSelection,
+  TOTALS_FILTERS,
+  TRACE_FILTERS,
+  useWorkbench,
+  type FilterKey,
+  type Filters,
+  type Selection,
+  type TraceView,
+} from "./workbench/search.ts";
+import { SliceStrip } from "./workbench/slice-strip.tsx";
 
-function traceKey(row: TraceArchiveRow): string {
-  return `${row.trace_id}:${row.span_id}`;
+/** What a gateway from before the facets can filter traces by. */
+const OLD_TRACE_FILTERS: ReadonlySet<FilterKey> = new Set([
+  "billingMode",
+  "provider",
+  "caller",
+]);
+
+const VIEWS: readonly { readonly value: TraceView; readonly label: string }[] =
+  [
+    { value: "sessions", label: "Grouped sessions" },
+    { value: "flat", label: "Flat traces" },
+  ];
+
+function LiveTail({
+  live,
+  onChange,
+}: {
+  readonly live: boolean;
+  readonly onChange: (live: boolean) => void;
+}): React.JSX.Element {
+  return <Switch label="Live tail" checked={live} onCheckedChange={onChange} />;
 }
 
-function TraceStreamItem({
-  row,
-  isSelected,
-  onSelect,
+function Sessions({
+  filters,
+  live,
 }: {
-  readonly row: TraceArchiveRow;
-  readonly isSelected: boolean;
-  readonly onSelect: () => void;
+  readonly filters: Filters;
+  readonly live: boolean;
 }): React.JSX.Element {
+  const sessions = useQuery(sessionsQuery(filters, live));
   return (
-    <button
-      type="button"
-      className="llm-trace-item"
-      data-selected={isSelected ? "true" : "false"}
-      aria-pressed={isSelected}
-      onClick={onSelect}
-    >
-      <div className="llm-trace-item-head">
-        <strong>{row.caller}</strong>
-        <div className="ui-chips">
-          <Chip severity={row.billing_mode === "subscription" ? "info" : "ok"}>
-            {billingModeLabel(row.billing_mode)}
-          </Chip>
-          <Chip severity={row.status_code >= 400 ? "error" : "ok"}>
-            {String(row.status_code)}
-          </Chip>
-        </div>
-      </div>
-      <span className="ui-mono">{`${row.provider}/${row.model}`}</span>
-      <div className="llm-trace-item-meta">
-        <span>{`${row.host} · ${age(row.started_at)}`}</span>
-        <span className="llm-num">
-          {`${formatInt(row.input_tokens + row.output_tokens)} tok · ${formatTraceCost(row)}`}
-        </span>
-      </div>
-    </button>
+    <ReportBlock query={sessions} label="Sessions">
+      {(rows) => (
+        <>
+          <SessionsTable sessions={rows} caption="Sessions, newest first" />
+          {rows.length === SESSIONS_LIMIT ? (
+            <p className="llm-more llm-muted">
+              {`Only the newest ${formatInt(SESSIONS_LIMIT)} sessions are loaded. Narrow the range or filters to see others.`}
+            </p>
+          ) : null}
+        </>
+      )}
+    </ReportBlock>
+  );
+}
+
+/** Reads the rows already loaded, for the one that is selected. */
+function SelectedTrace({
+  selection,
+  filters,
+  onClose,
+}: {
+  readonly selection: Extract<Selection, { readonly kind: "trace" }>;
+  readonly filters: Filters;
+  readonly onClose: () => void;
+}): React.JSX.Element {
+  const { traceId, spanId } = selection;
+  const loaded = useInfiniteQuery({
+    ...tracePagesQuery(filters, false),
+    enabled: false,
+  });
+  return (
+    <TraceInspector
+      traceId={traceId}
+      row={loaded.data?.pages
+        .flatMap((page) => page.rows)
+        .find((row) => row.trace_id === traceId && row.span_id === spanId)}
+      onClose={onClose}
+    />
+  );
+}
+
+function Requests({
+  filters,
+  live,
+}: {
+  readonly filters: Filters;
+  readonly live: boolean;
+}): React.JSX.Element {
+  const traces = useInfiniteQuery(tracePagesQuery(filters, live));
+  return (
+    <ReportBlock query={traces} label="Requests">
+      {({ pages }) => (
+        <FlatTraces
+          traces={pages.flatMap((page) => page.rows)}
+          hasMore={traces.hasNextPage}
+          isLoadingMore={traces.isFetchingNextPage}
+          onLoadMore={() => {
+            void traces.fetchNextPage();
+          }}
+        />
+      )}
+    </ReportBlock>
   );
 }
 
 export function LlmTracesPage(): React.JSX.Element {
-  const { traceId: routeTraceId } = useRouteSearch(llmTracesSearch);
-  const [modeFilter, setModeFilter] = useState<TraceModeFilter>("all");
-  const [providerFilter, setProviderFilter] = useState<string>("all");
-  const [callerSearch, setCallerSearch] = useState<string>("");
-  const [selection, setSelection] = useState<{
-    readonly routeTraceId: string | undefined;
-    readonly key: string;
-  } | null>(null);
-  const selectedKey =
-    selection !== null && selection.routeTraceId === routeTraceId
-      ? selection.key
-      : null;
-
-  const parsedProvider: Provider | null = useMemo(() => {
-    if (providerFilter === "all") return null;
-    const parsed = ProviderSchema.safeParse(providerFilter);
-    return parsed.success ? parsed.data : null;
-  }, [providerFilter]);
-
-  const tracesQuery = useQuery(
-    llmTracesQuery({
-      limit: 200,
-      ...(modeFilter === "all" ? {} : { billing_mode: modeFilter }),
-      ...(parsedProvider === null ? {} : { provider: parsedProvider }),
-    }),
+  const [live, setLive] = useState(false);
+  const { search, update } = useWorkbench();
+  const view = search.view ?? "sessions";
+  const facets = useQuery(
+    facetsQuery({ range: applicableFilters(search, TOTALS_FILTERS).range }),
   );
-  const loadedTraces = Loaded.fromQuery(tracesQuery, ["traces"]);
-
+  const supported =
+    view === "sessions"
+      ? TOTALS_FILTERS
+      : isNotAvailable(facets.error)
+        ? OLD_TRACE_FILTERS
+        : TRACE_FILTERS;
+  const filters = applicableFilters(search, supported);
+  const selection = parseSelection(search);
+  const close = (): void => {
+    update({ selected: undefined, turn: undefined, traceId: undefined });
+  };
   return (
-    <LlmConsoleShell title="Traces & Trajectories" currentPath="/llm/traces">
-      <Section title="Split-Pane Trace & Trajectory Inspector">
-        <div className="llm-toolbar">
-          <Tabs
-            label="Billing mode filter"
-            options={TRACE_MODE_FILTER_OPTIONS}
-            value={modeFilter}
-            onChange={setModeFilter}
+    <LlmConsoleShell
+      title="Traces & Sessions"
+      lens="/llm/traces"
+      supported={supported}
+      inspector={
+        selection === null ? null : selection.kind === "session" ? (
+          <SessionInspector
+            key={selection.key}
+            sessionKey={selection.key}
+            onClose={close}
           />
-          <Select
-            label="Filter by provider"
-            value={providerFilter}
-            onValueChange={setProviderFilter}
-            options={TRACE_PROVIDER_FILTER_OPTIONS}
+        ) : (
+          <SelectedTrace
+            key={`${selection.traceId}:${selection.spanId ?? ""}`}
+            selection={selection}
+            filters={filters}
+            onClose={close}
           />
-          <SearchField
-            label="Filter loaded traces by caller, model, trace id…"
-            placeholder="Filter loaded traces by caller, model, trace id…"
-            value={callerSearch}
-            onChange={(event) => {
-              setCallerSearch(event.currentTarget.value);
-            }}
-          />
-        </div>
-
-        <LoadingBlock
-          values={{ traces: loadedTraces }}
-          fallback={<State kind="loading">Loading traces…</State>}
-          renderError={(errors) => (
-            <State
-              kind="error"
-              action={
-                <Button
-                  onClick={() => {
-                    void tracesQuery.refetch();
-                  }}
-                >
-                  Retry
-                </Button>
-              }
-            >
-              {`Unable to load traces: ${Loaded.messageOf(errors[0].error)}`}
-            </State>
-          )}
-        >
-          {({ traces }, meta) => {
-            const needle = callerSearch.trim().toLowerCase();
-            const filtered = traces.filter((row) => {
-              if (needle === "") return true;
-              const haystack =
-                `${row.caller} ${row.host} ${row.provider} ${row.model} ${row.trace_id} ${row.session_id ?? ""}`.toLowerCase();
-              return haystack.includes(needle);
-            });
-
-            const matchedRouteTrace =
-              routeTraceId === undefined
-                ? undefined
-                : filtered.find(
-                    (row) =>
-                      row.trace_id.toLowerCase() === routeTraceId.toLowerCase(),
-                  );
-
-            const activeTrace =
-              selectedKey === null
-                ? routeTraceId === undefined
-                  ? (filtered[0] ?? null)
-                  : (matchedRouteTrace ?? null)
-                : (filtered.find((row) => traceKey(row) === selectedKey) ??
-                  null);
-
-            const directLookupTraceId =
-              selectedKey === null &&
-              routeTraceId !== undefined &&
-              matchedRouteTrace === undefined
-                ? routeTraceId
-                : null;
-
-            return (
-              <>
-                <StaleNotice errors={meta.errors} label="Traces" />
-                {directLookupTraceId === null && filtered.length === 0 ? (
-                  <State kind="empty">
-                    No traces match the selected filters.
-                  </State>
-                ) : (
-                  <div className="llm-split">
-                    <div
-                      className="llm-split-list"
-                      role="region"
-                      aria-label="Trace stream"
-                    >
-                      {filtered.length === 0 ? (
-                        <State kind="empty">
-                          No traces match the selected filters.
-                        </State>
-                      ) : (
-                        filtered.map((row) => {
-                          const key = traceKey(row);
-                          const isSelected =
-                            activeTrace !== null &&
-                            traceKey(activeTrace) === key;
-                          return (
-                            <TraceStreamItem
-                              key={key}
-                              row={row}
-                              isSelected={isSelected}
-                              onSelect={() => {
-                                setSelection({ routeTraceId, key });
-                              }}
-                            />
-                          );
-                        })
-                      )}
-                    </div>
-
-                    <div
-                      className="llm-split-detail"
-                      role="region"
-                      aria-label="Selected trace details"
-                    >
-                      {directLookupTraceId === null ? (
-                        activeTrace === null ? (
-                          <State kind="empty">
-                            Select a trace to inspect its trajectory and
-                            redacted payload.
-                          </State>
-                        ) : (
-                          <TracePayloadInspector
-                            key={traceKey(activeTrace)}
-                            trace={activeTrace}
-                          />
-                        )
-                      ) : (
-                        <DirectTracePayloadInspector
-                          key={directLookupTraceId}
-                          traceId={directLookupTraceId}
-                        />
-                      )}
-                    </div>
-                  </div>
-                )}
-              </>
-            );
-          }}
-        </LoadingBlock>
-      </Section>
+        )
+      }
+    >
+      <SliceStrip
+        filters={applicableFilters(search, TOTALS_FILTERS)}
+        note={
+          filters.status === undefined && filters.costBasis === undefined
+            ? undefined
+            : "These totals cover every status and cost basis. Only the list below is narrowed."
+        }
+      />
+      <Panel
+        title={view === "sessions" ? "Sessions" : "Requests"}
+        note={live ? "refreshes every 5 seconds" : "newest first"}
+        actions={
+          <>
+            <LiveTail live={live} onChange={setLive} />
+            <Tabs
+              label="Group requests"
+              options={VIEWS}
+              value={view}
+              onChange={(next) => {
+                update({ view: next === "sessions" ? undefined : next });
+              }}
+            />
+          </>
+        }
+      >
+        {view === "sessions" ? (
+          <Sessions filters={filters} live={live} />
+        ) : (
+          <Requests filters={filters} live={live} />
+        )}
+      </Panel>
     </LlmConsoleShell>
   );
 }

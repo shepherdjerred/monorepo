@@ -1,0 +1,313 @@
+/* What the centre holds: headline figures, panels, tables, charts, cards. */
+@layer ui.app {
+  /* Headline figures of the slice. */
+  .llm-slice {
+    border-block-end: 1px solid var(--ui-line);
+  }
+  .llm-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    overflow: clip;
+  }
+  .llm-kpi {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    box-shadow: 1px 1px 0 var(--ui-line-soft);
+  }
+  .llm-kpi dt {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-medium);
+  }
+  .llm-kpi dd {
+    margin: 0;
+  }
+  .llm-kpi-value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-size: 14.5px;
+    font-weight: var(--ui-weight-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .llm-kpi-value small {
+    margin-inline-start: 3px;
+    color: var(--ui-muted);
+    font-size: 10.5px;
+    font-weight: var(--ui-weight-regular);
+  }
+  .llm-kpi-hint {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-slice-note {
+    margin: 0;
+    padding: 5px var(--ui-space-3);
+    border-block-start: 1px solid var(--ui-line-soft);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-equation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-1) var(--ui-space-3);
+    margin: 0;
+    padding: 5px var(--ui-space-3);
+    border-block-start: 1px solid var(--ui-line-soft);
+    background: var(--ui-head);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-equation-terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--ui-space-2);
+    margin: 0;
+    color: var(--ui-ink-2);
+    font-family: var(--ui-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .llm-equation-terms strong {
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--ui-sev-ok-soft);
+    color: var(--ui-sev-ok-text);
+  }
+  .llm-equation-scope {
+    color: var(--ui-muted);
+  }
+
+  /* A bordered block in the centre. */
+  .llm-panel {
+    min-inline-size: 0;
+    margin-inline: var(--ui-space-3);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-panel);
+    overflow: clip;
+  }
+  .llm-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1) var(--ui-space-2);
+    min-block-size: 36px;
+    padding: var(--ui-space-1) 10px;
+    border-block-end: 1px solid var(--ui-line);
+    background: var(--ui-head);
+  }
+  .llm-panel-head h2 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-panel-note {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-panel-actions {
+    min-block-size: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2) var(--ui-space-3);
+    margin-inline-start: auto;
+    font-size: var(--ui-text-sm);
+  }
+  .llm-panel-actions a {
+    color: var(--ui-accent);
+  }
+
+  /* Two-line cells and the bars under figures. */
+  /*
+   * A cell cannot shorten its own text, so the content has a width: names get
+   * a share of the panel, and the rest what their figures need.
+   */
+  .llm-entity {
+    display: grid;
+    gap: 1px;
+    justify-items: start;
+    inline-size: 9rem;
+    padding-block: 5px;
+  }
+  .llm-entity[data-name] {
+    inline-size: clamp(6.5rem, 34cqi, 28rem);
+  }
+  .llm-entity-chips {
+    display: flex;
+    gap: var(--ui-space-1);
+  }
+  .llm-entity .llm-row-btn {
+    max-inline-size: 100%;
+    overflow: hidden;
+    color: var(--ui-ink);
+    font-weight: var(--ui-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .llm-entity small {
+    max-inline-size: 100%;
+    overflow: hidden;
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    font-size: 10.5px;
+    font-weight: var(--ui-weight-regular);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .llm-micro {
+    display: grid;
+    gap: 3px;
+    min-inline-size: 7.5rem;
+    padding-block: 5px;
+  }
+  .llm-micro-top {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .llm-micro-aside {
+    color: var(--ui-muted);
+  }
+  .llm-micro-track {
+    display: flex;
+    block-size: 5px;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-track);
+    overflow: hidden;
+  }
+  .llm-micro-track > [data-part="cached"] {
+    background: var(--ui-sev-ok);
+  }
+  .llm-micro-track > [data-part="ttft"] {
+    background: var(--ui-accent);
+  }
+  .llm-micro-track > :is([data-part="uncached"], [data-part="stream"]) {
+    background: color-mix(in srgb, var(--ui-muted) 40%, transparent);
+  }
+  .llm-micro-track > [data-part="share"] {
+    background: var(--ui-accent);
+  }
+  .llm-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-3);
+    margin: 0;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-block-start: 1px solid var(--ui-line-soft);
+  }
+  .llm-turns {
+    background: var(--ui-head);
+  }
+
+  /* Overview. */
+  .llm-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--ui-space-3);
+    padding: 10px;
+  }
+  .llm-charts figure {
+    min-inline-size: 0;
+    margin: 0;
+  }
+  .llm-charts figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--ui-space-2);
+    color: var(--ui-ink-2);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+  }
+  .llm-charts small {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-regular);
+  }
+  .llm-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    overflow: clip;
+  }
+  .llm-card {
+    display: grid;
+    align-content: start;
+    gap: var(--ui-space-2);
+    min-inline-size: 0;
+    padding: 10px;
+    box-shadow: 1px 1px 0 var(--ui-line-soft);
+  }
+  .llm-card header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-1);
+  }
+  .llm-card h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-card-foot {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-attention {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .llm-attention li {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-block-size: 32px;
+    padding: var(--ui-space-1) 10px;
+    border-block-end: 1px solid var(--ui-line-soft);
+    font-size: var(--ui-text-sm);
+  }
+  .llm-attention li:last-child {
+    border-block-end: 0;
+  }
+  .llm-attention a {
+    color: var(--ui-ink);
+  }
+
+  /* Beside an open inspector the figures tighten so names stay readable. */
+  @container llm-center (inline-size <= 640px) {
+    .llm-micro {
+      min-inline-size: 4.75rem;
+    }
+    .llm-micro-word {
+      display: none;
+    }
+    .llm-entity {
+      inline-size: 7rem;
+    }
+    .llm-entity[data-name] {
+      inline-size: 6.5rem;
+    }
+  }
+
+  /* Stacked rows on a phone have the whole width to themselves. */
+  @media (width <= 600px) {
+    :is(.llm-entity, .llm-entity[data-name], .llm-micro) {
+      inline-size: 100%;
+      padding-block: 0;
+    }
+  }
+}

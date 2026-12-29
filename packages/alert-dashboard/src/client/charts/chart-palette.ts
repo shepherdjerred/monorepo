@@ -43,6 +43,9 @@ function chrome(theme: Theme): {
   };
 }
 
+/** One colour per theme, for a series whose identity has its own colour. */
+export type ThemedColor = Readonly<Record<Theme, string>>;
+
 /**
  * Axis labels, grid lines and the zero line, from the shared console tokens
  * so charts match the panel they sit on: axis text is the faint ink, the grid
@@ -98,16 +101,12 @@ export function hexWithAlpha(hex: string, alpha: number): string {
   return `rgba(${String(red)}, ${String(green)}, ${String(blue)}, ${String(alpha)})`;
 }
 
-export function seriesFillColor(
-  theme: Theme,
-  index: number,
-  alpha = STACKED_AREA_ALPHA[theme],
-): string {
-  return hexWithAlpha(seriesColor(theme, index), alpha);
+export function areaFillColor(theme: Theme, stroke: string): string {
+  return hexWithAlpha(stroke, STACKED_AREA_ALPHA[theme]);
 }
 
-export function barFillColor(theme: Theme, index: number): string {
-  return hexWithAlpha(seriesColor(theme, index), BAR_FILL_ALPHA[theme]);
+export function barFillColor(theme: Theme, stroke: string): string {
+  return hexWithAlpha(stroke, BAR_FILL_ALPHA[theme]);
 }
 
 export function thresholdColor(

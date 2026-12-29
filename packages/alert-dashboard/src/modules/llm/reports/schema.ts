@@ -178,6 +178,7 @@ export const CatalogReportSchema = z.object({
   models: z.array(CatalogModelSchema),
   observed_30d: z.array(ObservedModelSchema),
 });
+export type CatalogReport = z.infer<typeof CatalogReportSchema>;
 
 export const PlanSchema = z.object({
   provider: RecordedProviderSchema,

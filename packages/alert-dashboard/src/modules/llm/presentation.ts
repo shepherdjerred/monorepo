@@ -1,12 +1,10 @@
 import { Temporal } from "@js-temporal/polyfill";
 
-import {
-  ProviderSchema,
-  type BillingMode,
-  type KillSwitch,
-  type ProviderPriority,
-  type QuotaSnapshot,
-  type QuotaWindow,
+import type {
+  KillSwitch,
+  ProviderPriority,
+  QuotaSnapshot,
+  QuotaWindow,
 } from "./schema.ts";
 
 export const HIGH_UTILIZATION_THRESHOLD = 90;
@@ -74,28 +72,6 @@ export function providerTitle(provider: string): string {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join(" ");
 }
-
-export type TraceModeFilter = "all" | BillingMode;
-
-export const TRACE_MODE_FILTER_OPTIONS: readonly {
-  readonly value: TraceModeFilter;
-  readonly label: string;
-}[] = [
-  { value: "all", label: "All" },
-  { value: "api", label: "API" },
-  { value: "subscription", label: "Subscription" },
-];
-
-export const TRACE_PROVIDER_FILTER_OPTIONS: readonly {
-  readonly value: string;
-  readonly label: string;
-}[] = [
-  { value: "all", label: "All providers" },
-  ...ProviderSchema.options.map((provider) => ({
-    value: provider,
-    label: providerTitle(provider),
-  })),
-];
 
 export function harnessTitle(sourceCli: string, provider?: string): string {
   const byCli = HARNESS_TITLES.get(sourceCli.toLowerCase());

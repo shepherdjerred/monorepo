@@ -1,0 +1,174 @@
+/* One session or request in the inspector. */
+@layer ui.app {
+  .llm-session-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 10px var(--ui-space-3);
+  }
+  .llm-session-totals dt {
+    color: var(--ui-muted);
+    font-size: 10.5px;
+  }
+  .llm-session-totals dd {
+    margin: 0;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+    overflow-wrap: anywhere;
+  }
+  .llm-stepper {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-block: 1px solid var(--ui-line);
+    background: var(--ui-head);
+  }
+  .llm-stepper-head {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    font-size: var(--ui-text-sm);
+  }
+  .llm-stepper-head > :last-child {
+    margin-inline-start: auto;
+  }
+  .llm-turn-bars {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    block-size: 40px;
+    padding: 3px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-panel);
+    overflow-x: auto;
+  }
+  .llm-turn-bar {
+    display: flex;
+    flex: 1 0 24px;
+    align-items: flex-end;
+    padding: 0 1px;
+    border: 0;
+    border-radius: var(--ui-radius-xs);
+    background: transparent;
+    cursor: pointer;
+  }
+  .llm-turn-bar > span {
+    inline-size: 100%;
+    min-block-size: 3px;
+    border-radius: var(--ui-radius-xs) var(--ui-radius-xs) 0 0;
+    background: color-mix(in srgb, var(--ui-accent) 45%, transparent);
+  }
+  .llm-turn-bar[data-failed] > span {
+    background: var(--ui-sev-error);
+  }
+  .llm-turn-bar:hover {
+    background: var(--ui-hover);
+  }
+  .llm-turn-bar[aria-pressed="true"] {
+    background: var(--ui-active);
+  }
+  .llm-turn-bar[aria-pressed="true"]:not([data-failed]) > span {
+    background: var(--ui-accent);
+  }
+  .llm-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1) var(--ui-space-2);
+    padding: var(--ui-space-2) var(--ui-space-3);
+  }
+  .llm-facts-text {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-request-body {
+    min-inline-size: 0;
+    padding: var(--ui-space-3);
+  }
+  .llm-request-body > *,
+  .llm-detail-stack > * {
+    min-inline-size: 0;
+  }
+  .llm-raw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+  }
+  .llm-raw-head h3 {
+    margin: 0;
+    font-size: var(--ui-text-sm);
+  }
+
+  /* Messages, tool calls and the receipt. */
+  .llm-conversation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-2);
+  }
+  .llm-message {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-2);
+    padding: 0 10px 10px;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    overflow: clip;
+  }
+  .llm-message h3 {
+    margin: 0 -10px;
+    padding: 5px 10px;
+    border-block-end: 1px solid var(--ui-line-soft);
+    background: var(--ui-head);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-message p {
+    margin: 0;
+  }
+  .llm-message-text {
+    font-size: var(--ui-text-md);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .llm-request-tabs {
+    display: flex;
+    min-block-size: 34px;
+    padding-inline: var(--ui-space-1);
+    border-block-end: 1px solid var(--ui-line);
+  }
+  .llm-fold-head {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-block-size: 28px;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-md);
+    font-weight: var(--ui-weight-medium);
+    list-style: none;
+    cursor: pointer;
+  }
+  .llm-fold-head::-webkit-details-marker {
+    display: none;
+  }
+  .llm-fold-head > svg {
+    flex: none;
+    inline-size: 14px;
+    block-size: 14px;
+    color: var(--ui-muted);
+  }
+  .llm-fold[open] > .llm-fold-head > svg {
+    rotate: 90deg;
+  }
+  .llm-receipt-within {
+    padding-inline-start: var(--ui-space-3);
+    color: var(--ui-muted);
+  }
+}
