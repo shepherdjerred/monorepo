@@ -2270,7 +2270,6 @@
       "exempt packages/discord-plays-pokemon/packages/backend:build": "legacy: unreviewed",
       "exempt packages/discord-plays-pokemon/packages/common:test": "legacy: unreviewed",
       "exempt packages/discord-plays-pokemon:build": "legacy: unreviewed",
-      "exempt packages/discord-video-stream:lint": "legacy: unreviewed",
       "exempt packages/dotfiles-windows:build": "Windows chezmoi dotfiles source with no compiled code; PowerShell and chezmoi template checks are tracked in A5/D-N7",
       "exempt packages/dotfiles-windows:lint": "Windows chezmoi dotfiles source with no compiled code; PowerShell and chezmoi template checks are tracked in A5/D-N7",
       "exempt packages/dotfiles-windows:test": "Windows chezmoi dotfiles source with no compiled code; PowerShell and chezmoi template checks are tracked in A5/D-N7",
