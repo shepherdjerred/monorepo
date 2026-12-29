@@ -8,6 +8,7 @@ use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 
 use crate::AppState;
+use crate::config::{RELEASE_MARKER, Release};
 
 pub async fn healthz() -> impl IntoResponse {
     (
@@ -107,11 +108,27 @@ fn safe_relative_static_path(base: &Path, req_path: &str) -> Option<PathBuf> {
     Some(joined)
 }
 
+fn render_index(html: &str, release: &Release) -> Option<String> {
+    let (before, after) = html.split_once(RELEASE_MARKER)?;
+    if !before.ends_with(r#"<meta name="ci-cache-release" content=""#)
+        || !after.starts_with(r#"" />"#)
+        || after.contains(RELEASE_MARKER)
+        || html.matches(r#"name="ci-cache-release""#).count() != 1
+    {
+        return None;
+    }
+    Some(format!("{before}{}{after}", release.as_str()))
+}
+
 pub async fn serve_spa(State(state): State<Arc<AppState>>, uri: Uri) -> Response {
     let req_path = uri.path();
     let static_dir = &state.config.static_dir;
+    let index_path = static_dir.join("index.html");
 
     if let Some(candidate) = safe_relative_static_path(static_dir, req_path)
+        && !candidate
+            .as_os_str()
+            .eq_ignore_ascii_case(index_path.as_os_str())
         && let Ok(meta) = tokio::fs::metadata(&candidate).await
         && meta.is_file()
     {
@@ -141,21 +158,27 @@ pub async fn serve_spa(State(state): State<Arc<AppState>>, uri: Uri) -> Response
         return (StatusCode::NOT_FOUND, "not found\n").into_response();
     }
 
-    let index_path = static_dir.join("index.html");
-    match tokio::fs::read(&index_path).await {
-        Ok(bytes) => (
-            StatusCode::OK,
-            [
-                (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-                (header::CACHE_CONTROL, "no-cache"),
-            ],
-            Body::from(bytes),
+    let html = match tokio::fs::read_to_string(index_path).await {
+        Ok(html) => html,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return (
+                StatusCode::NOT_FOUND,
+                "UI assets not found (run vite build)\n",
+            )
+                .into_response();
+        }
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "asset read error\n").into_response(),
+    };
+    let Some(index) = render_index(&html, &state.config.release) else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "invalid SPA release marker\n",
         )
-            .into_response(),
-        Err(_) => (
-            StatusCode::NOT_FOUND,
-            "UI assets not found (run vite build)\n",
-        )
-            .into_response(),
-    }
+            .into_response();
+    };
+    (
+        [(header::CACHE_CONTROL, "no-cache")],
+        axum::response::Html(index),
+    )
+        .into_response()
 }

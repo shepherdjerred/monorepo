@@ -28,6 +28,14 @@ Continuous eviction enforces per-namespace TTLs (`14d` for `turbo:*` and
 `sccache:pr`; `30d` for `gradle:main` and `sccache:trusted`) and byte watermarks
 (`850 GiB` high watermark -> `780 GiB` low watermark against a `1 TiB` quota).
 
+## Console releases
+
+The server puts the image's `VERSION` in the `ci-cache-release` meta tag
+when serving the console HTML. The first client import reads it for browser
+errors and stale page recovery. Keeping the version out of the Vite bundle
+lets CI recognize an identical rebuild and avoids restarting the
+single-writer cache just to change a build number.
+
 ## Tracing
 
 Requests are traced through [`otel-rust`](../otel-rust/README.md) when
