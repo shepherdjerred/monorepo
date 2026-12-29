@@ -1,5 +1,7 @@
 import type { MergeTrainWork } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test, vi } from "vitest";
+import type { MainStatus } from "#lib/ci/main.ts";
+import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
 import type { TrainLandIO } from "#lib/merge/train-land.ts";
 import { fetchFailedStepLogs } from "#lib/merge/train-diagnostics.ts";
 import { runMergeTrainWork } from "#lib/merge/train-worker.ts";
@@ -224,4 +226,183 @@ test("reads no logs when a failed workflow has no failed step", async () => {
       { token: "t", baseUrl: URL, repoId: 1 },
     ),
   ).toBeNull();
+});
+
+const failedCommand = (name: string) => ({
+  id: 1,
+  pid: 1,
+  name,
+  type: "commands",
+  state: "failure",
+  exit_code: 1,
+});
+const redTrain: WoodpeckerPipeline = {
+  number: 910,
+  event: "push",
+  branch: "merge-train/MT-42-a1",
+  ref: "refs/heads/merge-train/MT-42-a1",
+  commit: TRAIN_SHA,
+  status: "failure",
+  errors: [{ is_warning: true }],
+  workflows: [
+    {
+      name: "verify",
+      state: "failure",
+      finished: 30,
+      children: [failedCommand("verify")],
+    },
+    {
+      name: "ci-complete",
+      state: "failure",
+      started: 30,
+      children: [failedCommand("ci-complete")],
+    },
+    { name: "train-gates", state: "success" },
+  ],
+};
+
+const publishing: WoodpeckerPipeline = {
+  number: 909,
+  event: "push",
+  branch: "main",
+  commit: BASE,
+  status: "running",
+  workflows: [
+    { name: "verify", state: "success" },
+    { name: "playwright-e2e", state: "success" },
+    { name: "images", state: "running" },
+  ],
+};
+
+function failedMain(name: string): WoodpeckerPipeline {
+  return {
+    ...publishing,
+    number: 907,
+    commit: "b".repeat(40),
+    status: "failure",
+    workflows: publishing.workflows.map((w) => ({
+      ...w,
+      state: w.name === name ? "failure" : "success",
+    })),
+  };
+}
+
+const recovery: MainStatus = {
+  headSha: BASE,
+  latest: publishing,
+  lastVerdict: failedMain("images"),
+  state: "red",
+  url: null,
+};
+
+function recovering(main: MainStatus, pipeline = redTrain) {
+  return io("failure", LINT_LOG, {
+    mainStatus: () => Promise.resolve(main),
+    trainPipeline: () => Promise.resolve({ url: URL, pipeline }),
+  });
+}
+
+test("diagnoses a failed verification before publication recovers, without letting it land", async () => {
+  const worker = recovering(recovery);
+  for (const prs of [[1], [1, 2, 3]]) {
+    expect(await runMergeTrainWork(work(prs), worker)).toMatchObject({
+      kind: "ci-failed",
+    });
+  }
+  expect(
+    await runMergeTrainWork(work([1], { kind: "land" }), worker),
+  ).toMatchObject({
+    kind: "pending",
+    reason: expect.stringContaining("Main is red"),
+  });
+});
+
+test("also isolates a failed train if the exact main push failed only in publication", async () => {
+  const latest = { ...failedMain("images"), commit: BASE };
+  const result = await runMergeTrainWork(
+    work([1, 2, 3], { splitHintsEnabled: true }),
+    recovering({ ...recovery, latest, lastVerdict: latest }),
+  );
+  expect(result).toMatchObject({ kind: "ci-failed", isolateBatchId: "MB-1" });
+});
+
+test("keeps holding on absent, stale, or mixed evidence without reading logs", async () => {
+  const verify = { name: "verify", state: "success" };
+  const browser = { name: "playwright-e2e", state: "pending" };
+  const log = vi.fn(() => Promise.resolve(null));
+  const check = async (
+    main: Partial<MainStatus>,
+    train: Partial<WoodpeckerPipeline> = {},
+  ) => {
+    const result = await runMergeTrainWork(work([1, 2]), {
+      ...recovering({ ...recovery, ...main }, { ...redTrain, ...train }),
+      failedStepLogs: log,
+    });
+    expect(result).toMatchObject({ kind: "pending" });
+  };
+  await check({ latest: null });
+  await check({ lastVerdict: null });
+  await check({ headSha: "f".repeat(40) });
+  await check({ lastVerdict: failedMain("verify") });
+  await check({ lastVerdict: failedMain("playwright-e2e") });
+  await check({ lastVerdict: { ...failedMain("images"), number: 912 } });
+  for (const latest of [
+    { ...publishing, commit: "f".repeat(40) },
+    { ...publishing, event: "manual" },
+    { ...publishing, errors: [{ is_warning: false }] },
+    { ...publishing, rerun_count: 1 },
+    { ...publishing, workflows: [verify] },
+    { ...publishing, status: "failure" },
+    ...["killed", "skipped", "unknown"].map((state) => ({
+      ...publishing,
+      workflows: [verify, { name: "images", state }],
+    })),
+    { ...publishing, workflows: [browser] },
+    { ...publishing, workflows: [verify, verify] },
+    { ...publishing, workflows: [verify, browser] },
+    {
+      ...publishing,
+      workflows: [verify, { name: "new-check", state: "failure" }],
+    },
+    { ...publishing, workflows: [{ name: "verify", state: "failure" }] },
+  ])
+    await check({ latest });
+  await check({}, { status: "running" });
+  await check({}, { event: "manual" });
+  await check({}, { commit: BASE });
+  await check({}, { ref: "refs/heads/main" });
+  await check({}, { workflows: [] });
+  await check({}, { rerun_count: 1 });
+  await check({}, { errors: [{ is_warning: false }] });
+  await check(
+    {},
+    { workflows: redTrain.workflows.filter((w) => w.name !== "train-gates") },
+  );
+  await check(
+    {},
+    {
+      workflows: redTrain.workflows.map((w) =>
+        w.name === "ci-complete" ? { ...w, started: 20 } : w,
+      ),
+    },
+  );
+  for (const child of [
+    failedCommand("clone"),
+    { ...failedCommand("verify"), exit_code: 137 },
+  ]) {
+    await check(
+      {},
+      {
+        workflows: redTrain.workflows.map((w) =>
+          w.name === "verify" ? { ...w, children: [child] } : w,
+        ),
+      },
+    );
+  }
+  await check({}, { workflows: [...redTrain.workflows, browser] });
+  await check(
+    {},
+    { workflows: [...redTrain.workflows, { name: "test", state: "failure" }] },
+  );
+  expect(log).not.toHaveBeenCalled();
 });

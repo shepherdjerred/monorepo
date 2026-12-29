@@ -21,30 +21,6 @@ const FAILED_LOGS_TIMEOUT_MS = 30_000;
 const PR_FILES_PER_PAGE = 100;
 const MAX_PR_FILES_PAGES = 3;
 
-const ESC_CODE_POINT = 0x1b;
-
-function findAnsiEnd(text: string, start: number): number {
-  let index = start;
-  while (index < text.length) {
-    const ch = text[index] ?? "";
-    if ((ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z")) return index;
-    index += 1;
-  }
-  return index;
-}
-
-function stripAnsi(text: string): string {
-  let out = "";
-  for (let index = 0; index < text.length; index += 1) {
-    if (text.codePointAt(index) === ESC_CODE_POINT && text[index + 1] === "[") {
-      index = findAnsiEnd(text, index + 2);
-      continue;
-    }
-    out += text[index] ?? "";
-  }
-  return out;
-}
-
 const PullFileEntrySchema = z.object({
   filename: z.string().min(1),
 });
@@ -83,7 +59,9 @@ function includedMembers(work: MergeTrainWork): MergeTrainMember[] {
   return work.members.filter((member) => member.status === "included");
 }
 
-function failedNonCompletionWorkflows(pipeline: WoodpeckerPipeline): string[] {
+export function failedNonCompletionWorkflows(
+  pipeline: WoodpeckerPipeline,
+): string[] {
   return pipeline.workflows
     .filter(
       (workflow) =>
@@ -216,7 +194,7 @@ const NOISE_LINE_RE =
   /^(?:[-=_*]{3,}|[│┌┐└┘├┤┬┴┼ ]+|exit code \d+|Process completed with exit code \d+|\d+ passed|at \S[^:]*:\d+:\d+\)?)$/iu;
 
 function normalizeLogLine(raw: string): string {
-  return stripAnsi(raw).replaceAll(/\s+/gu, " ").trim();
+  return raw.replaceAll(/\s+/gu, " ").trim();
 }
 
 function truncateText(text: string, maxChars: number): string {
@@ -244,27 +222,16 @@ export function extractFailureExcerpt(
     .filter((line) => line.length > 0);
   if (lines.length === 0) return null;
 
-  const picked: string[] = [];
-  const seen = new Set<string>();
-  const addLine = (line: string) => {
-    if (seen.has(line) || picked.length >= MAX_EXCERPT_LINES) return;
-    seen.add(line);
-    picked.push(line);
-  };
-
-  for (const line of lines) {
-    if (HIGH_SIGNAL_FAILURE_PATTERNS.some((pattern) => pattern.test(line))) {
-      addLine(line);
-    }
-  }
-
-  if (picked.length === 0) {
-    const meaningful = lines.filter((line) => !NOISE_LINE_RE.test(line));
-    for (const line of meaningful.slice(-MAX_EXCERPT_LINES)) {
-      addLine(line);
-    }
-  }
-
+  const signal = lines.filter((line) =>
+    HIGH_SIGNAL_FAILURE_PATTERNS.some((pattern) => pattern.test(line)),
+  );
+  const candidates =
+    signal.length > 0
+      ? signal
+      : lines
+          .filter((line) => !NOISE_LINE_RE.test(line))
+          .slice(-MAX_EXCERPT_LINES);
+  const picked = [...new Set(candidates)].slice(0, MAX_EXCERPT_LINES);
   if (picked.length === 0) return null;
   return truncateText(picked.join(" | "), maxChars);
 }
@@ -383,7 +350,10 @@ export async function enrichSingleBatchFailureReason(
   try {
     const summary = await failingStepSummary(pipeline);
     if (summary === null) return baseReason;
-    const bounded = truncateText(normalizeLogLine(summary), MAX_EXCERPT_CHARS);
+    const bounded = truncateText(
+      normalizeLogLine(sanitizeText(summary)),
+      MAX_EXCERPT_CHARS,
+    );
     return bounded.length === 0 ? baseReason : `${baseReason}: ${bounded}`;
   } catch {
     return baseReason;

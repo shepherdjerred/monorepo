@@ -177,6 +177,15 @@ two together in their original order. Both groups still run full CI.
 | Failed another way, one batch                      | The batch becomes `needs-action`.                                             |
 | Ended before any workflow failed, or only timeouts | The train assembles again, a limited number of times.                         |
 
+A red main blocks ordinary landings. A train that fails normally waits for
+main to recover before Merge isolates a failure. If the train's base is
+still current and all main verification checks passed on both the current
+push and the last failed push, Merge can diagnose a completed Verify failure
+while publication is red. The failed publication must also be present on
+the current push. The only train failure can be the Verify command and
+its downstream status report. Recovery retains priority, and every split
+and repair still runs full CI.
+
 When verification names a likely cause, the owning agent can start investigating
 while the two groups run. The five-minute owner sync requests `repairHints=true`
 on the internal batch list. For ten minutes after a split, Hub can return the

@@ -7,24 +7,9 @@ import type {
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { MainStatus } from "#lib/ci/main.ts";
 import type { WoodpeckerPipeline } from "#lib/woodpecker/ci.ts";
-import {
-  enrichSingleBatchFailureReason,
-  shouldDeferEarlyFailureForDisjointLane,
-} from "./train-diagnostics.ts";
-import {
-  ejectFromTrain,
-  triageFailedTrain,
-  type TrainTriageIO,
-} from "./train-triage.ts";
-import {
-  checkoutOomRetry,
-  restartAge,
-  sameRun,
-  pipelineCiWindow,
-  resolveFailedTrainPipeline,
-  workspaceCollisionRetry,
-} from "./train-verify.ts";
-import { successfulTrainVerification } from "./train-verification-result.ts";
+import { ejectFromTrain, type TrainTriageIO } from "./train-triage.ts";
+import { checkoutOomRetry, restartAge } from "./train-verify.ts";
+import { resolveTrainVerification } from "./train-verification-result.ts";
 import { deleteBranchRef, type TrainGitApi } from "./train-assemble.ts";
 import {
   landEntry,
@@ -51,15 +36,8 @@ export type TrainLandIO = Omit<EntryLandIO, "sleep" | "readMergedCommits"> & {
   sleep?: (ms: number) => Promise<void>;
 };
 
-function earlyFailedWorkflows(pipeline: WoodpeckerPipeline): string[] {
-  return pipeline.workflows
-    .filter(
-      (workflow) =>
-        workflow.name !== "ci-complete" &&
-        (workflow.state === "failure" || workflow.state === "error"),
-    )
-    .map((workflow) => workflow.name)
-    .slice(0, 5);
+function sameRun(first: WoodpeckerPipeline, next: WoodpeckerPipeline) {
+  return first.number === next.number && first.created === next.created;
 }
 
 async function bestEffortDeleteTrainBranch(
@@ -73,6 +51,7 @@ async function bestEffortDeleteTrainBranch(
     // Hub's dedicated cleanup work and the orphan ref reaper retry asynchronously.
   }
 }
+
 async function cleanupStaleTrain(
   work: MergeTrainWork,
   io: TrainLandIO,
@@ -174,67 +153,6 @@ async function handleCheckoutOom(
   return proof.retry;
 }
 
-async function handleRunningTrainPipeline(
-  work: MergeTrainWork,
-  found: { readonly pipeline: WoodpeckerPipeline; readonly url: string },
-  io: TrainLandIO,
-  currentMain: string,
-): Promise<MergeTrainOutcome> {
-  const { pipeline, url } = found;
-  const earlyFailures = earlyFailedWorkflows(pipeline);
-  if (earlyFailures.length === 0) {
-    return {
-      kind: "pending",
-      reason: `Running combined Merge Train CI (#${String(pipeline.number)})`,
-      pipelineUrl: url,
-    };
-  }
-  const main = await io.mainStatus();
-  if (main.state === "red" && work.incidentId === undefined) {
-    return {
-      kind: "pending",
-      reason:
-        "Main is red; holding train verification instead of bisecting clean PRs.",
-      pipelineUrl: url,
-    };
-  }
-  const triage = await triageFailedTrain(work, pipeline, io);
-  if (triage.kind === "retry") {
-    await cleanupStaleTrain(work, io);
-    return {
-      kind: "stale-base",
-      newBaseSha: work.baseSha,
-      flakeRetry: true,
-      reason: triage.reason,
-    };
-  }
-  if (shouldDeferEarlyFailureForDisjointLane(work, pipeline, earlyFailures)) {
-    return {
-      kind: "pending",
-      reason: `Waiting for verify to settle before evaluating disjoint-lane retry (#${String(pipeline.number)})`,
-      pipelineUrl: url,
-    };
-  }
-  await cleanupStaleTrain(work, io);
-  const collision = workspaceCollisionRetry(work, pipeline, currentMain);
-  if (collision !== null) return collision;
-  const baseReason = `Merge Train CI #${String(pipeline.number)} failed early (${earlyFailures.join(", ")})`;
-  return {
-    kind: "ci-failed",
-    ...(triage.isolateBatchId === undefined
-      ? {}
-      : { isolateBatchId: triage.isolateBatchId }),
-    reason: await enrichSingleBatchFailureReason(
-      work,
-      `${baseReason}${triage.note}`,
-      pipeline,
-      io.failingStepSummary,
-    ),
-    pipelineUrl: url,
-    ci: pipelineCiWindow(pipeline),
-  };
-}
-
 export async function verifyTrain(
   work: MergeTrainWork,
   io: TrainLandIO,
@@ -276,27 +194,10 @@ export async function verifyTrain(
       ? await restartYoungSibling(work, found.pipeline, io, currentMain)
       : null);
   if (restart !== null) return restart;
-  const { pipeline } = found;
-  if (["created", "pending", "running"].includes(pipeline.status)) {
-    return handleRunningTrainPipeline(work, found, io, currentMain);
-  }
-  const verified = successfulTrainVerification(
-    work,
-    found,
-    currentMain,
-    siblingLanded,
-  );
-  if (verified !== null) {
-    if (verified.kind === "stale-base") await cleanupStaleTrain(work, io);
-    return verified;
-  }
-  return resolveFailedTrainPipeline(work, found, currentMain, {
-    mainStatus: io.mainStatus,
-    read: io.read,
+  return resolveTrainVerification(work, found, currentMain, {
+    ...io,
     cleanupStale: () => cleanupStaleTrain(work, io),
     deleteTrainBranch: () => bestEffortDeleteTrainBranch(work, io),
-    failingStepSummary: io.failingStepSummary,
-    failedStepLogs: io.failedStepLogs,
   });
 }
 

@@ -34,7 +34,7 @@ function isMainPublicationWorkflow(name: string): boolean {
 }
 
 type GateEvidence = NonNullable<MergeTrainEvidence["landingGate"]>;
-export type MainLandingGate =
+type MainLandingGate =
   | { readonly ready: true }
   | {
       readonly ready: false;
@@ -166,4 +166,55 @@ function publicationGate(
     );
   }
   return { ready: true };
+}
+
+// A publication may still be queued, complete or skipped. Hold on a
+// cancellation, an infrastructure failure or any unknown provider state.
+const PUBLICATION_STATE =
+  /^(?:created|pending|running|started|waiting|waiting_on_deps|success|failure|skipped)$/u;
+
+function completedMainChecks(pipeline: WoodpeckerPipeline): boolean {
+  const { workflows } = pipeline;
+  return (
+    pipeline.branch === "main" &&
+    (pipeline.status === "running" ||
+      (pipeline.status === "failure" &&
+        workflows.some((w) => w.state === "failure"))) &&
+    workflows.some((w) => w.name === "verify") &&
+    workflows.every((w) =>
+      isMainPublicationWorkflow(w.name)
+        ? PUBLICATION_STATE.test(w.state)
+        : w.state === "success",
+    )
+  );
+}
+
+/** A historical failure is relevant only if the current push still runs its publication. */
+export function publicationOnlyFailure(
+  main: MainStatus,
+  base: string,
+): boolean {
+  const { latest, lastVerdict } = main;
+  if (
+    main.headSha !== base ||
+    latest?.commit !== base ||
+    lastVerdict?.status !== "failure" ||
+    lastVerdict.number > latest.number ||
+    (lastVerdict.number === latest.number &&
+      lastVerdict.commit !== latest.commit) ||
+    !completedMainChecks(lastVerdict) ||
+    !completedMainChecks(latest)
+  )
+    return false;
+  // The red verdict can refer to an earlier push while the repair publishes.
+  // Require the failed publication to exist on the current push as well.
+  const failed = lastVerdict.workflows.filter((w) => w.state === "failure");
+  return (
+    failed.length > 0 &&
+    failed.every((w) =>
+      latest.workflows.some(
+        (next) => next.name === w.name && next.state !== "skipped",
+      ),
+    )
+  );
 }
