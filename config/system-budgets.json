@@ -69,7 +69,7 @@
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: add an in-cluster inbound email anti-spam console (Stage 0-3 classifier engine, mailbox consumer, Prisma store, operator UI, and local MailMate eval CLI). 2. Existing modules: closest modules are packages/mail (outbound transactional SMTP relay only) and packages/mailbox (shared 5-account IMAP/Graph transport holding Mailbox-Automation credentials); packages/antispam cannot be merged into either without breaking credential isolation (antispam holds only a scoped move-only token, zero IMAP/Graph/bank secrets) and standalone console ownership. 3. Deleted in exchange: nothing — this adds the first in-cluster inbound email anti-spam capability rather than replacing an existing package."
+      "reason": "1. Requirement: add an in-cluster inbound email anti-spam console (Stage 0-3 classifier engine, mailbox consumer, Prisma store, operator UI, and local MailMate eval CLI). 2. Existing modules: closest modules are packages/mail (outbound transactional SMTP relay only) and packages/mailbox (shared 5-account IMAP/Graph transport holding Mailbox-Automation credentials); packages/antispam cannot be merged into either without breaking credential isolation (antispam holds only a scoped move-only token, zero IMAP/Graph/bank secrets) and standalone console ownership. 3. Deleted in exchange: nothing \u2014 this adds the first in-cluster inbound email anti-spam capability rather than replacing an existing package."
     },
     "packages/arcade/packages/backend": {
       "mode": "growing",
@@ -363,7 +363,7 @@
         "versionedIds": 0,
         "workspaceDeps": 12
       },
-      "reason": "Requirement: F34 Golink console polish adding sortable/exportable links table, URL-synced filters, keyboard shortcuts, row context menus, optimistic CRUD with undo toasts, and local ⌘K palette search. Reuse: adopts shared @shepherdjerred/console-ui DataTable, ContextMenu, ShortcutSheet, ToastProvider, and ConsoleCommandPalette primitives. Replaced in exchange: retired the bespoke plain HTML links table and shrank client/app.tsx below the 200-line cap (removed from .cap-baseline.json)."
+      "reason": "Requirement: F34 Golink console polish adding sortable/exportable links table, URL-synced filters, keyboard shortcuts, row context menus, optimistic CRUD with undo toasts, and local \u2318K palette search. Reuse: adopts shared @shepherdjerred/console-ui DataTable, ContextMenu, ShortcutSheet, ToastProvider, and ConsoleCommandPalette primitives. Replaced in exchange: retired the bespoke plain HTML links table and shrank client/app.tsx below the 200-line cap (removed from .cap-baseline.json)."
     },
     "packages/homelab": {
       "mode": "growing",
@@ -900,16 +900,16 @@
     "packages/test-engine": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10588,
-        "modules": 45,
-        "transitivePairs": 266,
-        "edgesPerModule": 2.98,
-        "exports": 248,
+        "sourceLines": 12263,
+        "modules": 63,
+        "transitivePairs": 453,
+        "edgesPerModule": 3.29,
+        "exports": 282,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 11
+        "workspaceDeps": 12
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/test-engine into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) rather than duplicating migration logic; src/smoke.ts only wires test-engine-specific bootstrap and /healthz probing that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/test-engine/Dockerfile, the test-engine inline probe in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
+      "reason": "PR #7130 (AI-2082): add PostgreSQL read cancellation, shared in-flight deduplication, read concurrency limiter, and independent console summary strips"
     },
     "packages/test-postgres": {
       "mode": "growing",

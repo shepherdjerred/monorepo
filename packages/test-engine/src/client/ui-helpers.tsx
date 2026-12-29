@@ -98,7 +98,9 @@ export function TableQueryNotices({
       {firstError === undefined ? null : (
         <State kind="error">
           Failed to load {noun}: {Loaded.messageOf(firstError.error)}
-          {rowCount > 0 ? ". Showing the last loaded results." : ""}
+          {value.status === "degraded"
+            ? ". Showing the last loaded results."
+            : ""}
         </State>
       )}
     </>

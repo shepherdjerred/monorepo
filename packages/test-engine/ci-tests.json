@@ -15,6 +15,7 @@
         "src/summaries.integration.test.ts",
         "src/summaries/migration.integration.test.ts",
         "src/summaries/backfill.integration.test.ts",
+        "src/execution-reads.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",
