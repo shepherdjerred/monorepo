@@ -1,4 +1,5 @@
 import { trpcErrorMessage } from "@shepherdjerred/console-client";
+import { toast } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { PageRead } from "./page-read.tsx";
 import {
@@ -6,15 +7,66 @@ import {
   useInfiniteQuery,
   useMutation,
   useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryKey,
 } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import type {
-  IssueFilterTab,
-  IssueListQuery,
-  IssueSort,
+import { z } from "zod";
+import {
+  IssueFilterTabSchema,
+  type IssueFilterTab,
+  type IssueListItem,
+  type IssueListQuery,
+  type IssueListResponse,
+  type IssueSort,
+  type IssueState,
 } from "#shared/contract.ts";
+import { issueTriage } from "./format.ts";
 import { IssuesInboxView } from "./issues-table.tsx";
 import { useInvalidateTriage, useTRPC } from "./trpc.ts";
+
+const ListQueryKeyMetaSchema = z.object({
+  input: z
+    .object({
+      tab: IssueFilterTabSchema.optional(),
+    })
+    .optional(),
+});
+
+function tabFromQueryKey(queryKey: QueryKey): IssueFilterTab {
+  const parsed = ListQueryKeyMetaSchema.safeParse(queryKey[1]);
+  return parsed.success
+    ? (parsed.data.input?.tab ?? "unresolved")
+    : "unresolved";
+}
+
+function applyOptimisticIssuesUpdate(
+  data: InfiniteData<IssueListResponse> | undefined,
+  targetIds: ReadonlySet<string>,
+  nextState: IssueState,
+  queryTab: IssueFilterTab,
+): InfiniteData<IssueListResponse> | undefined {
+  if (data === undefined) {
+    return undefined;
+  }
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.flatMap((item) => {
+        if (!targetIds.has(item.id)) {
+          return [item];
+        }
+        if (!issueTriage.matchesTab(nextState, item.regressedCount, queryTab)) {
+          return [];
+        }
+        return [{ ...item, state: nextState }];
+      }),
+    })),
+  };
+}
 
 /** The inbox's URL state, as the route validated it. */
 export type IssuesSearch = {
@@ -31,6 +83,100 @@ export type IssuesSearchChange = {
   readonly value: string | undefined;
 };
 
+function useOptimisticTriage(
+  setSelectedIds: (ids: ReadonlySet<string>) => void,
+) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const invalidateTriage = useInvalidateTriage();
+  const bulkMutation = useMutation(trpc.issues.bulkUpdate.mutationOptions());
+  const undoMutation = useMutation(trpc.issues.bulkUpdate.mutationOptions());
+
+  const triageIssues = (
+    targets: readonly IssueListItem[],
+    nextState: IssueState,
+  ): void => {
+    if (targets.length === 0) return;
+    const targetIdSet = new Set(targets.map((item) => item.id));
+    const snapshots = queryClient.getQueriesData<
+      InfiniteData<IssueListResponse>
+    >({ queryKey: trpc.issues.list.pathKey() });
+
+    for (const [queryKey, data] of snapshots) {
+      queryClient.setQueryData<InfiniteData<IssueListResponse>>(
+        queryKey,
+        applyOptimisticIssuesUpdate(
+          data,
+          targetIdSet,
+          nextState,
+          tabFromQueryKey(queryKey),
+        ),
+      );
+    }
+
+    const restore = (): void => {
+      for (const [queryKey, data] of snapshots) {
+        queryClient.setQueryData(queryKey, data);
+      }
+    };
+
+    const previousByState = new Map<IssueState, string[]>();
+    for (const item of targets) {
+      const bucket = previousByState.get(item.state) ?? [];
+      bucket.push(item.id);
+      previousByState.set(item.state, bucket);
+    }
+
+    setSelectedIds(new Set());
+
+    const runUndo = async (): Promise<void> => {
+      const results = await Promise.allSettled(
+        [...previousByState.entries()].map(([previousState, ids]) =>
+          undoMutation.mutateAsync({ ids, state: previousState }),
+        ),
+      );
+      const firstRejected = results.find(
+        (result) => result.status === "rejected",
+      );
+      if (firstRejected?.status === "rejected") {
+        toast.error(
+          trpcErrorMessage(firstRejected.reason, "Unable to undo issue update"),
+        );
+      }
+      await invalidateTriage();
+    };
+
+    const toastId = toast.undo(issueTriage.toastTitle(nextState, targets), {
+      undo: () => {
+        restore();
+        void runUndo();
+      },
+    });
+
+    bulkMutation.mutate(
+      { ids: [...targetIdSet], state: nextState },
+      {
+        onSuccess: () => {
+          void invalidateTriage();
+        },
+        onError: (error) => {
+          restore();
+          toast.dismiss(toastId);
+          toast.error(trpcErrorMessage(error, "Unable to update issues"));
+        },
+      },
+    );
+  };
+
+  return {
+    triageIssues,
+    isMutating: bulkMutation.isPending || undoMutation.isPending,
+    mutationError: bulkMutation.isError
+      ? trpcErrorMessage(bulkMutation.error, "Unable to update issues")
+      : null,
+  };
+}
+
 export function IssuesPage({
   lockedSlug,
   search,
@@ -42,7 +188,7 @@ export function IssuesPage({
   readonly onSearchChange: (change: IssuesSearchChange) => void;
 }): React.JSX.Element {
   const trpc = useTRPC();
-  const invalidateTriage = useInvalidateTriage();
+  const router = useRouter();
 
   const tab = search.tab ?? "unresolved";
   const sort = search.sort ?? "last_seen";
@@ -53,6 +199,8 @@ export function IssuesPage({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const { triageIssues, isMutating, mutationError } =
+    useOptimisticTriage(setSelectedIds);
 
   const updateParam = (
     key: IssuesSearchChange["key"],
@@ -67,7 +215,6 @@ export function IssuesPage({
   };
 
   const projectsQuery = useQuery(trpc.projects.list.queryOptions());
-
   const projectQuery = useQuery(
     trpc.projects.get.queryOptions(
       lockedSlug === undefined || lockedSlug.length === 0
@@ -95,15 +242,6 @@ export function IssuesPage({
     }),
   );
 
-  const bulkMutation = useMutation(
-    trpc.issues.bulkUpdate.mutationOptions({
-      onSuccess: async () => {
-        setSelectedIds(new Set());
-        await invalidateTriage();
-      },
-    }),
-  );
-
   const list = Loaded.fromQuery(issuesQuery);
   const pages = Loaded.getOrElse(list, undefined)?.pages;
   const items = useMemo(
@@ -117,9 +255,7 @@ export function IssuesPage({
   const activeSelectedIds = useMemo(() => {
     const filtered = new Set<string>();
     for (const id of selectedIds) {
-      if (visibleIdSet.has(id)) {
-        filtered.add(id);
-      }
+      if (visibleIdSet.has(id)) filtered.add(id);
     }
     return filtered;
   }, [selectedIds, visibleIdSet]);
@@ -159,12 +295,8 @@ export function IssuesPage({
           hasNextPage={issuesQuery.hasNextPage}
           isFetchingNextPage={issuesQuery.isFetchingNextPage}
           isRefreshing={issuesQuery.isFetching}
-          isMutating={bulkMutation.isPending}
-          mutationError={
-            bulkMutation.isError
-              ? trpcErrorMessage(bulkMutation.error, "Unable to update issues")
-              : null
-          }
+          isMutating={isMutating}
+          mutationError={mutationError}
           onTabChange={(nextTab) => {
             updateParam("tab", nextTab, "unresolved");
           }}
@@ -179,7 +311,16 @@ export function IssuesPage({
           }}
           onSelectionChange={setSelectedIds}
           onBulkState={(state) => {
-            bulkMutation.mutate({ ids: [...selectedIds], state });
+            const selectedItems = items.filter((item) =>
+              activeSelectedIds.has(item.id),
+            );
+            triageIssues(selectedItems, state);
+          }}
+          onTriageIssues={triageIssues}
+          onOpenIssue={(issue) => {
+            void router.navigate({
+              href: `/issues/${encodeURIComponent(issueTriage.ref(issue))}`,
+            });
           }}
           onLoadMore={() => {
             void issuesQuery.fetchNextPage();

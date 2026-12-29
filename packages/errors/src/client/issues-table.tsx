@@ -13,7 +13,7 @@ import {
   type TabOption,
 } from "@shepherdjerred/console-ui";
 import { RefreshCwIcon, SettingsIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 import {
   IssueSortSchema,
@@ -23,7 +23,10 @@ import {
   type IssueState,
   type ProjectSummary,
 } from "#shared/contract.ts";
+import { issueTriage } from "./format.ts";
 import { issueColumns } from "./issue-cell.tsx";
+import { IssueRowMenu } from "./issue-row-menu.tsx";
+import { errorsShortcuts } from "./shortcuts.ts";
 
 function parseSortParam(raw: string | null): IssueSort {
   const parsed = IssueSortSchema.safeParse(raw);
@@ -160,6 +163,11 @@ export type IssuesInboxViewProps = {
   readonly onSortChange: (next: IssueSort) => void;
   readonly onSelectionChange: (ids: ReadonlySet<string>) => void;
   readonly onBulkState: (state: IssueState) => void;
+  readonly onTriageIssues?: (
+    issues: readonly IssueListItem[],
+    state: IssueState,
+  ) => void;
+  readonly onOpenIssue?: (issue: IssueListItem) => void;
   readonly onLoadMore: () => void;
   readonly onRefresh: () => void;
 };
@@ -169,7 +177,6 @@ const SORT_OPTIONS: PickerOptions = [
   { value: "events", label: "Most events" },
   { value: "first_seen", label: "First seen" },
 ];
-
 const ISSUE_NOUN = { one: "issue", other: "issues" } as const;
 
 function makeBulkActions(
@@ -203,6 +210,50 @@ export function IssuesInboxView(
     nowMs,
   } = props;
 
+  const [currentRowKey, setCurrentRowKey] = useState<string | undefined>();
+
+  const rowKeys = useMemo(() => items.map((item) => item.id), [items]);
+  const byId = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const activeCurrentRowKey =
+    currentRowKey !== undefined && byId.has(currentRowKey)
+      ? currentRowKey
+      : undefined;
+
+  const openIssue = (issue: IssueListItem): void => {
+    if (props.onOpenIssue !== undefined) {
+      props.onOpenIssue(issue);
+    } else if ("location" in globalThis) {
+      globalThis.location.assign(
+        `/issues/${encodeURIComponent(issueTriage.ref(issue))}`,
+      );
+    }
+  };
+  const triage = (
+    targets: readonly IssueListItem[],
+    nextState: IssueState,
+  ): void => {
+    if (targets.length === 0) return;
+    props.onTriageIssues?.(targets, nextState);
+  };
+
+  const shortcutsRef = errorsShortcuts.useIssuesTriage({
+    items,
+    rowKeys,
+    byId,
+    selectedIds,
+    activeCurrentRowKey,
+    isMutating,
+    setCurrentRowKey,
+    onSelectionChange: props.onSelectionChange,
+    onOpen: openIssue,
+    onTriage: triage,
+    nextResolve: issueTriage.nextResolveState,
+    nextMute: issueTriage.nextMuteState,
+  });
+
   const tabOptions = useMemo(
     () => buildTabOptions(projectSummary),
     [projectSummary],
@@ -210,10 +261,7 @@ export function IssuesInboxView(
   const projectOptions: PickerOptions = useMemo(
     () => [
       { value: "", label: "All projects" },
-      ...projects.map((project) => ({
-        value: project.slug,
-        label: project.name,
-      })),
+      ...projects.map((p) => ({ value: p.slug, label: p.name })),
     ],
     [projects],
   );
@@ -224,7 +272,7 @@ export function IssuesInboxView(
   );
 
   return (
-    <main id="main">
+    <main id="main" ref={shortcutsRef}>
       <title>{`${title} · Errors`}</title>
       <HeaderBar
         titleId="main-heading"
@@ -245,13 +293,11 @@ export function IssuesInboxView(
           />
         }
       />
-
       {mutationError === null ? null : (
         <Banner severity="error" role="alert">
           {mutationError}
         </Banner>
       )}
-
       <FilterBar
         search={{
           label: "Search issues",
@@ -279,30 +325,37 @@ export function IssuesInboxView(
             />
           </>
         }
-        count={{
-          shown: items.length,
-          total: items.length,
-          noun: ISSUE_NOUN,
-        }}
+        count={{ shown: items.length, total: items.length, noun: ISSUE_NOUN }}
       />
-
-      <DataTable
-        caption="Issues"
-        hideCaption
-        rows={items}
-        rowKey={(issue) => issue.id}
-        rowLabel={(issue) => `${issue.type}: ${issue.value}`}
-        columns={columns}
-        emptyMessage="No issues match the current filters."
-        selectable
-        stack
-        selectedKeys={[...selectedIds]}
-        onSelectionChange={(keys) => {
-          props.onSelectionChange(new Set(keys));
-        }}
-        bulkActions={makeBulkActions(isMutating, props.onBulkState)}
-      />
-
+      <IssueRowMenu
+        items={items}
+        byId={byId}
+        selectedIds={selectedIds}
+        isMutating={isMutating}
+        onFocusRow={setCurrentRowKey}
+        onOpen={openIssue}
+        onTriage={triage}
+      >
+        <DataTable
+          caption="Issues"
+          hideCaption
+          rows={items}
+          initialCap={Number.POSITIVE_INFINITY}
+          rowKey={(issue) => issue.id}
+          rowLabel={(issue) => `${issue.type}: ${issue.value}`}
+          columns={columns}
+          emptyMessage="No issues match the current filters."
+          selectable
+          stack
+          currentRowKey={activeCurrentRowKey}
+          onCurrentRowChange={setCurrentRowKey}
+          selectedKeys={[...selectedIds]}
+          onSelectionChange={(keys) => {
+            props.onSelectionChange(new Set(keys));
+          }}
+          bulkActions={makeBulkActions(isMutating, props.onBulkState)}
+        />
+      </IssueRowMenu>
       {hasNextPage ? (
         <div className="ui-section-foot">
           <Button disabled={isFetchingNextPage} onClick={props.onLoadMore}>

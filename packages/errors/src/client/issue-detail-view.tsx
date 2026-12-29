@@ -19,8 +19,14 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { IssueDetail, IssueState } from "#shared/contract.ts";
 import type { EventDetail, EventListItem } from "#shared/event-contract.ts";
-import { issueSeverity, issueStateLabel, trackerIssueUrl } from "./format.ts";
+import {
+  issueSeverity,
+  issueStateLabel,
+  issueTriage,
+  trackerIssueUrl,
+} from "./format.ts";
 import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
+import { errorsShortcuts } from "./shortcuts.ts";
 import { EventInspectorPanels } from "./stacktrace-panel.tsx";
 
 /** What was running. Senders name it in different ways, so show what is set. */
@@ -96,22 +102,16 @@ function IssueDetails({
 function EventOccurrenceToolbar({
   issueId,
   activeEvent,
-  events,
+  adjacent,
 }: {
   readonly issueId: string;
   readonly activeEvent: EventDetail | null;
-  readonly events: readonly EventListItem[];
+  readonly adjacent: ReturnType<typeof issueTriage.adjacentEvents>;
 }): React.JSX.Element | null {
   if (activeEvent === null) {
     return null;
   }
-  const activeIndex = events.findIndex((item) => item.id === activeEvent.id);
-  const newerEvent = activeIndex > 0 ? (events[activeIndex - 1] ?? null) : null;
-  const olderEvent =
-    activeIndex !== -1 && activeIndex < events.length - 1
-      ? (events[activeIndex + 1] ?? null)
-      : null;
-  const isLatest = activeIndex <= 0;
+  const { isLatest, newerHref, olderHref } = adjacent;
   const shortEventId = activeEvent.eventId.slice(0, 8);
 
   return (
@@ -133,36 +133,24 @@ function EventOccurrenceToolbar({
             Latest
           </ButtonLink>
         )}
-        {newerEvent === null ? (
+        {newerHref === null ? (
           <Button disabled aria-label="Newer event">
             <ChevronLeftIcon aria-hidden="true" />
             Newer
           </Button>
         ) : (
-          <ButtonLink
-            render={
-              <RouterLink
-                href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(newerEvent.id)}`}
-              />
-            }
-          >
+          <ButtonLink render={<RouterLink href={newerHref} />}>
             <ChevronLeftIcon aria-hidden="true" />
             Newer
           </ButtonLink>
         )}
-        {olderEvent === null ? (
+        {olderHref === null ? (
           <Button disabled aria-label="Older event">
             Older
             <ChevronRightIcon aria-hidden="true" />
           </Button>
         ) : (
-          <ButtonLink
-            render={
-              <RouterLink
-                href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(olderEvent.id)}`}
-              />
-            }
-          >
+          <ButtonLink render={<RouterLink href={olderHref} />}>
             Older
             <ChevronRightIcon aria-hidden="true" />
           </ButtonLink>
@@ -249,6 +237,7 @@ export type IssueDetailViewProps = {
   readonly actionError?: string | null;
   readonly nowMs?: number | undefined;
   readonly onUpdateState: (state: IssueState) => void;
+  readonly onNavigateEvent?: ((href: string) => void) | undefined;
   readonly onOpenCreateTrackerDialog: () => void;
 };
 
@@ -264,6 +253,42 @@ export function IssueDetailView(
     nowMs,
   } = props;
   const ticked = useNow();
+
+  const issueRef = issue.identifier ?? issue.id;
+  const adjacent = issueTriage.adjacentEvents(issueRef, activeEvent, events);
+  const isResolved =
+    issue.state === "RESOLVED" || issue.state === "RESOLVED_NEXT_RELEASE";
+
+  const shortcutsRef = errorsShortcuts.useDetail({
+    onNewerEvent: () => {
+      if (adjacent.newerHref === null || props.onNavigateEvent === undefined) {
+        return false;
+      }
+      props.onNavigateEvent(adjacent.newerHref);
+      return true;
+    },
+    onOlderEvent: () => {
+      if (adjacent.olderHref === null || props.onNavigateEvent === undefined) {
+        return false;
+      }
+      props.onNavigateEvent(adjacent.olderHref);
+      return true;
+    },
+    onResolve: () => {
+      if (isMutating) {
+        return false;
+      }
+      props.onUpdateState(isResolved ? "OPEN" : "RESOLVED");
+      return true;
+    },
+    onMute: () => {
+      if (isMutating) {
+        return false;
+      }
+      props.onUpdateState(issue.state === "MUTED" ? "OPEN" : "MUTED");
+      return true;
+    },
+  });
 
   const figures: readonly Figure[] = [
     {
@@ -292,7 +317,6 @@ export function IssueDetailView(
     },
   ];
 
-  const issueRef = issue.identifier ?? issue.id;
   const pageTitle =
     issue.identifier === undefined
       ? `${issue.type} · Errors`
@@ -303,7 +327,7 @@ export function IssueDetailView(
       : `${issue.identifier} · ${issue.type}`;
 
   return (
-    <main id="main">
+    <main id="main" ref={shortcutsRef}>
       <title>{pageTitle}</title>
       <HeaderBar
         titleId="main-heading"
@@ -340,7 +364,7 @@ export function IssueDetailView(
       <EventOccurrenceToolbar
         issueId={issueRef}
         activeEvent={activeEvent}
-        events={events}
+        adjacent={adjacent}
       />
       <EventInspectorPanels event={activeEvent} />
     </main>
