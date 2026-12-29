@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftIcon,
@@ -43,13 +43,15 @@ function Conversation({
 }: {
   readonly record: CaseRecord;
 }): React.JSX.Element {
-  const scroll = useRef<HTMLDivElement>(null);
   const newest = record.messages.at(-1)?.id;
-  useEffect(() => {
-    if (newest !== undefined && scroll.current) {
-      scroll.current.scrollTop = scroll.current.scrollHeight;
-    }
-  }, [newest]);
+  const scroll = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (newest !== undefined && node !== null) {
+        node.scrollTop = node.scrollHeight;
+      }
+    },
+    [newest],
+  );
   return (
     <div
       ref={scroll}

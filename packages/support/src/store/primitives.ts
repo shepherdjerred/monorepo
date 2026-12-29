@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { canonicalJson } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import { Prisma, type PrismaClient } from "#prisma/client.ts";
 import {
   caseId,
@@ -39,17 +40,7 @@ export function uniqueCollision(error: unknown): boolean {
 
 /** Stable across the adapter's JSON property order, including product context. */
 export function signature(input: unknown): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify(input, (_key, value: unknown) => {
-        if (value === null || typeof value !== "object" || Array.isArray(value))
-          return value;
-        return Object.fromEntries(
-          Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b)),
-        );
-      }),
-    )
-    .digest("hex");
+  return createHash("sha256").update(canonicalJson(input)).digest("hex");
 }
 
 type ReceiptRow = { caseNumber: number; revision: number; signature: string };

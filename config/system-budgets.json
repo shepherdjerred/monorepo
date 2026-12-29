@@ -648,16 +648,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 208763,
-        "modules": 1236,
-        "transitivePairs": 127965,
-        "edgesPerModule": 3.81,
-        "exports": 5187,
+        "sourceLines": 209524,
+        "modules": 1240,
+        "transitivePairs": 128261,
+        "edgesPerModule": 3.8,
+        "exports": 5202,
         "entryPoints": 3,
         "versionedIds": 16,
-        "workspaceDeps": 17
+        "workspaceDeps": 19
       },
-      "reason": "AI-1842: lowered versionedIds 18 -> 16 by deleting legacy-completion; check-system-budgets --write re-measured pre-existing main drift on other metrics"
+      "reason": "The Scout adapter depends on the shared Support contracts and console transport for authenticated Discord and web intake, and keeps legacy history export within Scout's data boundary."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",
@@ -816,16 +816,30 @@
     "packages/streambot": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 66728,
-        "modules": 401,
-        "transitivePairs": 19123,
-        "edgesPerModule": 4.86,
-        "exports": 1681,
+        "sourceLines": 67308,
+        "modules": 406,
+        "transitivePairs": 19540,
+        "edgesPerModule": 4.88,
+        "exports": 1696,
         "entryPoints": 2,
         "versionedIds": 1,
+        "workspaceDeps": 16
+      },
+      "reason": "The authenticated Streambot feedback surface uses shared Support router types and the console transport to reuse request deadlines and authentication, with remote authentication as the requester authority."
+    },
+    "packages/support": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4807,
+        "modules": 27,
+        "transitivePairs": 196,
+        "edgesPerModule": 2.74,
+        "exports": 132,
+        "entryPoints": 2,
+        "versionedIds": 0,
         "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "Support owns the API, operator console, and durable case and delivery stores together. This row records the measured first release with private adapters and deployment tooling."
     },
     "packages/tasknotes-server": {
       "mode": "growing",
@@ -928,16 +942,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 107557,
-        "modules": 520,
-        "transitivePairs": 7800,
+        "sourceLines": 108199,
+        "modules": 525,
+        "transitivePairs": 7871,
         "edgesPerModule": 2.94,
-        "exports": 2816,
+        "exports": 2825,
         "entryPoints": 1,
         "versionedIds": 2,
-        "workspaceDeps": 25
+        "workspaceDeps": 26
       },
-      "reason": "Agents need workbook creation, exact-revision reads and updates, input requests, and CSV/XLSX interchange. Commands reuse the existing Artifacts client and error handling and keep workbook validation and file encoders in Artifacts. The duplicate help-command registry and its public constants are removed. Unknown-command diagnostics now use the actual dispatch registry."
+      "reason": "Support commands use the shared Support workspace contract so the CLI does not duplicate accepted input schemas or response shapes."
     },
     "packages/tracker": {
       "mode": "growing",

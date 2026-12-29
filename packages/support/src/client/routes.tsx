@@ -7,7 +7,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   focusOnNavigate,
   hubFederatedSearch,
@@ -28,11 +28,12 @@ import {
   createThemeStore,
   type PaletteSections,
 } from "@shepherdjerred/console-ui";
-import { Loaded } from "@shepherdjerred/loaded";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { PLATFORM_SURFACES } from "@shepherdjerred/ops-model/tool-links.ts";
 import type {
   CaseCounts,
+  Principal,
   WriteReceipt,
 } from "@shepherdjerred/support/contract";
 import { CaseDetail } from "./case-detail.tsx";
@@ -276,25 +277,40 @@ function OperatorInbox({
   );
 }
 
+const identityKey = ["support-identity"] as const;
+
+function operatorScope(
+  identity: QueryOutcome<Principal> | undefined,
+): string | undefined {
+  if (identity?.kind === "data" && identity.value.role === "operator") {
+    return identity.value.id;
+  }
+  return undefined;
+}
+
 function SupportHome(): React.JSX.Element {
   const search = useRouteSearch(homeSearch);
   const client = useTRPCClient();
   const identity = useQuery({
-    queryKey: ["support-identity"],
-    queryFn: ({ signal }) =>
-      protectedResult(() => client.whoami.query(undefined, { signal })),
+    queryKey: identityKey,
+    queryFn: async ({ client: cache, signal }) => {
+      const next = await protectedResult(() =>
+        client.whoami.query(undefined, { signal }),
+      );
+      const previous = cache.getQueryData<QueryOutcome<Principal>>(identityKey);
+      const previousScope = operatorScope(previous);
+      if (
+        previousScope !== undefined &&
+        !signal.aborted &&
+        previousScope !== operatorScope(next)
+      ) {
+        cache.removeQueries({ queryKey: ["support", previousScope] });
+      }
+      return next;
+    },
   });
   const principal = Loaded.fromQueryOutcome(identity);
-  const actor = Loaded.getOrElse(principal, undefined);
-  const scope = actor?.id;
-  const previousScope = useRef(scope);
-  const cache = useQueryClient();
-  useEffect(() => {
-    const previous = previousScope.current;
-    previousScope.current = scope;
-    if (previous === undefined || previous === scope) return;
-    cache.removeQueries({ queryKey: ["support", previous] });
-  }, [cache, scope]);
+  const scope = operatorScope(identity.data);
   const placeholder = (
     <InboxShell search={search} counts={undefined}>
       <main id="main" tabIndex={-1}>
@@ -329,10 +345,10 @@ function SupportHome(): React.JSX.Element {
   return (
     <>
       <title>Support inbox</title>
-      {actor?.role === "operator" ? (
-        <OperatorInbox key={actor.id} scope={actor.id} search={search} />
-      ) : (
+      {scope === undefined ? (
         placeholder
+      ) : (
+        <OperatorInbox key={scope} scope={scope} search={search} />
       )}
     </>
   );

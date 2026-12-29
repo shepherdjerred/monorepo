@@ -13,6 +13,7 @@ import { createChartsBootstrapChart } from "@shepherdjerred/homelab/cdk8s/src/cd
 import { createExperimentsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/experiments.ts";
 import { createFinanceChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/finance/index.ts";
 import { createMailboxChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/mailbox/index.ts";
+import { createSupportChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/support/index.ts";
 import { createTasknotesChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/tasknotes.ts";
 import { createTestEngineChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/test-engine.ts";
 import { createArcadeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/games/arcade.ts";
@@ -258,6 +259,7 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createBrowserChart(app, true),
       (app: App) => createFinanceChart(app, true),
       (app: App) => createMailboxChart(app, true),
+      (app: App) => createSupportChart(app, true),
       (app: App) => createChartsBootstrapChart(app),
       (app: App) => createTasknotesChart(app),
       (app: App) => createTestEngineChart(app),

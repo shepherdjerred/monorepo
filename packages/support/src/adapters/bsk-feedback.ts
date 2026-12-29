@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { createConsoleServer } from "@shepherdjerred/console-server";
 import { bodyLimit } from "hono/body-limit";
 import { html } from "hono/html";
 import { secureHeaders } from "hono/secure-headers";
@@ -105,78 +105,87 @@ export function createBskFeedback(
   origin: string,
   ingest: (event: Inbound) => Promise<IngressResult>,
 ) {
-  const app = new Hono();
-  app.use(
-    secureHeaders({
-      contentSecurityPolicy: {
-        defaultSrc: ["'none'"],
-        styleSrc: ["'self'"],
-        formAction: ["'self'"],
-        frameAncestors: ["'none'"],
-        baseUri: ["'none'"],
-      },
-      referrerPolicy: "same-origin",
-    }),
-  );
-  app.use(async (c, next) => {
-    await next();
-    c.header("Cache-Control", "no-store");
-  });
-  app.get("/form.css", (c) =>
-    c.text(css, 200, { "Content-Type": "text/css; charset=UTF-8" }),
-  );
-  app.get("/", (c) =>
-    c.html(form({ lesson: c.req.query("lesson")?.slice(0, 240) ?? "" })),
-  );
-  app.post("/", bodyLimit({ maxSize: 24_576 }), async (c) => {
-    if (c.req.header("origin") !== origin)
-      return c.text("Invalid form origin", 403);
-    const raw = await c.req.parseBody();
-    const parsed = ReportSchema.safeParse(raw);
-    if (!parsed.success) {
-      return c.html(
-        form(
-          asReport(raw),
-          "Enter a subject and a report of up to 4,000 characters.",
-        ),
-        400,
-      );
-    }
-    const report = parsed.data;
-    const event = InboundSchema.parse({
-      product: "bsk",
-      environment: "prod",
-      channel: "bsk-web",
-      eventId: report.requestId,
-      conversationId: report.requestId,
-      requesterId: null,
-      requester: "Anonymous",
-      title: report.title,
-      body: report.body,
-      context:
-        report.lesson !== undefined && report.lesson !== ""
-          ? { lesson: report.lesson }
-          : {},
-    });
-    try {
-      const receipt = await ingest(event);
-      return await c.html(
-        layout(
-          "Report received",
-          html`<p>
-            ${"id" in receipt ? `Case ${receipt.id}.` : "This form was already submitted."}
-          </p>`,
-        ),
-      );
-    } catch {
-      reportServerError(new Error("Anonymous Support intake failed"), {
-        operation: "bsk-intake",
+  return createConsoleServer({
+    name: "support-bsk",
+    port: 0,
+    middleware: (app) => {
+      app.use(async (c, next) => {
+        if (c.req.path !== "/" && c.req.path !== "/form.css")
+          return c.notFound();
+        return next();
       });
-      return c.html(
-        form(report, "Support could not save the report. Try again."),
-        503,
+      app.use(
+        secureHeaders({
+          contentSecurityPolicy: {
+            defaultSrc: ["'none'"],
+            styleSrc: ["'self'"],
+            formAction: ["'self'"],
+            frameAncestors: ["'none'"],
+            baseUri: ["'none'"],
+          },
+          referrerPolicy: "same-origin",
+        }),
       );
-    }
-  });
-  return app;
+      app.use(async (c, next) => {
+        await next();
+        c.header("Cache-Control", "no-store");
+      });
+      app.get("/form.css", (c) =>
+        c.text(css, 200, { "Content-Type": "text/css; charset=UTF-8" }),
+      );
+      app.get("/", (c) =>
+        c.html(form({ lesson: c.req.query("lesson")?.slice(0, 240) ?? "" })),
+      );
+      app.post("/", bodyLimit({ maxSize: 24_576 }), async (c) => {
+        if (c.req.header("origin") !== origin)
+          return c.text("Invalid form origin", 403);
+        const raw = await c.req.parseBody();
+        const parsed = ReportSchema.safeParse(raw);
+        if (!parsed.success) {
+          return c.html(
+            form(
+              asReport(raw),
+              "Enter a subject and a report of up to 4,000 characters.",
+            ),
+            400,
+          );
+        }
+        const report = parsed.data;
+        const event = InboundSchema.parse({
+          product: "bsk",
+          environment: "prod",
+          channel: "bsk-web",
+          eventId: report.requestId,
+          conversationId: report.requestId,
+          requesterId: null,
+          requester: "Anonymous",
+          title: report.title,
+          body: report.body,
+          context:
+            report.lesson !== undefined && report.lesson !== ""
+              ? { lesson: report.lesson }
+              : {},
+        });
+        try {
+          const receipt = await ingest(event);
+          return await c.html(
+            layout(
+              "Report received",
+              html`<p>
+                ${"id" in receipt ? `Case ${receipt.id}.` : "This form was already submitted."}
+              </p>`,
+            ),
+          );
+        } catch {
+          reportServerError(new Error("Anonymous Support intake failed"), {
+            operation: "bsk-intake",
+          });
+          return c.html(
+            form(report, "Support could not save the report. Try again."),
+            503,
+          );
+        }
+      });
+    },
+  }).app;
 }

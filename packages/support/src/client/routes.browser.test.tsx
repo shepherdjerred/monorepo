@@ -21,6 +21,7 @@ import {
   ApproveSchema,
   CreateSchema,
   type CaseDetail,
+  type Principal,
 } from "@shepherdjerred/support/contract";
 import { createAppRouter } from "./routes.tsx";
 import { TRPCProvider } from "./trpc.ts";
@@ -80,8 +81,9 @@ afterEach(() => {
   cleanup = undefined;
 });
 
-async function mount(route = "/?case=SUP-23") {
-  let record = publicCase;
+async function mount(route = "/?case=SUP-23", initial = publicCase) {
+  let record = initial;
+  let principal: Principal = { id: "test-operator", role: "operator" };
   const approvals: unknown[] = [];
   const created: unknown[] = [];
   const client = createTRPCClient<AppRouter>({
@@ -92,7 +94,7 @@ async function mount(route = "/?case=SUP-23") {
             const data = (() => {
               switch (op.path) {
                 case "whoami":
-                  return { id: "test-operator", role: "operator" };
+                  return principal;
                 case "counts":
                   return {
                     needsReply: 1,
@@ -167,14 +169,81 @@ async function mount(route = "/?case=SUP-23") {
   return {
     approvals,
     created,
-    simulateInbound: async () => {
-      record = { ...record, revision: record.revision + 1 };
+    cache,
+    simulateIdentity: async (identity: Principal) => {
+      principal = identity;
+      await cache.invalidateQueries({ queryKey: ["support-identity"] });
+    },
+    simulateInbound: async (message?: CaseDetail["messages"][number]) => {
+      record = {
+        ...record,
+        revision: record.revision + 1,
+        messages:
+          message === undefined
+            ? record.messages
+            : [...record.messages, message],
+      };
       await cache.invalidateQueries({
         queryKey: ["support", "test-operator", "detail"],
       });
     },
   };
 }
+
+test("retires operator case data when authorization changes", async () => {
+  await setViewport(VIEWPORTS.desktop);
+  const { cache, simulateIdentity } = await mount();
+  await expect
+    .element(page.getByText("Private operator-only note."))
+    .toBeVisible();
+  expect(
+    cache.getQueriesData({ queryKey: ["support", "test-operator"] }).length,
+  ).toBeGreaterThan(0);
+
+  await simulateIdentity({
+    id: "test-operator",
+    role: "agent",
+    products: ["scout"],
+  });
+
+  await expect
+    .element(page.getByText("The inbox requires an operator account."))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Private operator-only note."))
+    .not.toBeInTheDocument();
+  expect(
+    cache.getQueriesData({ queryKey: ["support", "test-operator"] }),
+  ).toEqual([]);
+});
+
+test("keeps the most recent conversation message in view", async () => {
+  await setViewport(VIEWPORTS.desktop);
+  const message = {
+    id: "new",
+    kind: "inbound",
+    body: "Follow-up about the reported issue.",
+    author: "Demo requester",
+    createdAt: publicCase.updatedAt,
+    delivery: null,
+  } satisfies CaseDetail["messages"][number];
+  const { simulateInbound } = await mount("/?case=SUP-23", {
+    ...publicCase,
+    messages: Array.from({ length: 24 }, (_, index) => ({
+      ...message,
+      id: String(index),
+    })),
+  });
+  const thread = page.getByRole("region", { name: "Case conversation" });
+  await expect.element(thread).toBeVisible();
+  const element = thread.element();
+  expect(element.scrollTop).toBeGreaterThan(0);
+  element.scrollTop = 0;
+
+  await simulateInbound(message);
+
+  await expect.poll(() => element.scrollTop).toBeGreaterThan(0);
+});
 
 test.each(THEMES)(
   "renders a real case layout without axe violations in %s mode",
