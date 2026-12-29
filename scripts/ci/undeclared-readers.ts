@@ -33,6 +33,11 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/storm-theme"],
   },
   {
+    // The Storm's Gradle stats tests check both the wire schema and its samples.
+    input: "packages/storm-stats/contracts/ingest-{v1,samples}.json",
+    readers: ["@shepherdjerred/the-storm"],
+  },
+  {
     // Cargo path dependency. A workspace edge would make the services' browser
     // suites build Rust, which the Playwright image cannot.
     input: "packages/otel-rust/",

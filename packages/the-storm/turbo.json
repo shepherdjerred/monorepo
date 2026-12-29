@@ -4,15 +4,12 @@
   "tasks": {
     // Two independent chains, so each cache key covers only what its work
     // reads.
-    // GRADLE_BUILD_CACHE_* carries CI's remote build cache identity
-    // (plugin/settings.gradle.kts); it selects where outputs come from, not
-    // what a task produces, so it stays out of task hashes.
+    // The shared Gradle settings use GRADLE_BUILD_CACHE_* to select cache
+    // access. Task outputs are independent of those credentials.
     //
-    // JVM: build → typecheck:jvm → lint:jvm → test:ci:jvm. Gradle reads
-    // nothing from the TypeScript workspace graph, so this chain has no
-    // ^build edge, and a change to mc-harness, delivery or the version catalog
-    // no longer re-runs the plugin suite. Its inputs name every file outside
-    // plugin/ and client/ that Gradle packages or tests. Every task is a
+    // JVM: build → typecheck:jvm → lint:jvm → test:ci:jvm. We hash the files
+    // Gradle reads outside plugin/ and client/ directly, without a ^build
+    // edge to unrelated TypeScript sources. Each step runs a
     // separate Gradle process on the same project directory, and concurrent
     // Gradle builds overwrite each other's class files (CI build 17316: "bad
     // class file ... NoSuchFileException"), so the chain stays serial.
@@ -39,6 +36,7 @@
         "public-status.json",
         "tools/learning/evaluation.json",
         "tools/learning/maps/protocol.json",
+        "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
         "$TURBO_ROOT$/packages/storm-brain/contracts/**",
         "contracts/**",
@@ -67,6 +65,7 @@
         "public-status.json",
         "tools/learning/evaluation.json",
         "tools/learning/maps/protocol.json",
+        "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
         "$TURBO_ROOT$/packages/storm-brain/contracts/**",
         "contracts/**",
@@ -99,6 +98,7 @@
         "public-status.json",
         "tools/learning/evaluation.json",
         "tools/learning/maps/protocol.json",
+        "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
         "$TURBO_ROOT$/packages/storm-brain/contracts/**",
         "contracts/**",
@@ -138,8 +138,11 @@
         "package.json",
         "tools/learning/**",
         "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json",
+        "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
         "$TURBO_ROOT$/packages/storm-brain/contracts/**",
+        "$TURBO_ROOT$/packages/storm-stats/contracts/ingest-v1.json",
+        "$TURBO_ROOT$/packages/storm-stats/contracts/ingest-samples.json",
         "contracts/**",
         "!**/*.md",
         "!plugin/**/build/**",
@@ -261,8 +264,11 @@
         "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-128.png",
         "$TURBO_ROOT$/packages/storm-forum/assets/history/attachment-135.jpg",
         "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json",
+        "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
         "$TURBO_ROOT$/packages/storm-brain/contracts/**",
+        "$TURBO_ROOT$/packages/storm-stats/contracts/ingest-v1.json",
+        "$TURBO_ROOT$/packages/storm-stats/contracts/ingest-samples.json",
         "contracts/**",
         "!**/*.md",
         "!plugin/**/build/**",

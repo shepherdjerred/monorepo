@@ -11,3 +11,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "the-storm-client"
+
+apply(from = "../plugin/gradle/build-cache.settings.gradle.kts")
