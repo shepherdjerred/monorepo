@@ -29,17 +29,15 @@ test("Turbo null environment declarations mean no declared variable names", () =
   const raw = summary();
   const task = raw.tasks[0];
   if (task === undefined) throw new Error("Missing fixture task");
-  const safe = TurboDiagnosticSchema.parse(
-    sanitizeTurboInputs({
-      ...raw,
-      tasks: [
-        {
-          ...task,
-          resolvedTaskDefinition: { env: null, passThroughEnv: null },
-        },
-      ],
-    }),
-  );
+  const safe = sanitizeTurboInputs({
+    ...raw,
+    tasks: [
+      {
+        ...task,
+        resolvedTaskDefinition: { env: null, passThroughEnv: null },
+      },
+    ],
+  });
   expect(safe.tasks[0]?.environmentVariableNames).toEqual([]);
   expect(JSON.stringify(safe)).not.toContain("sentinel");
   expect(() =>
@@ -53,26 +51,24 @@ test("input auditing keeps file hashes and variable names while removing secret-
   const raw = summary();
   const task = raw.tasks[0];
   if (task === undefined) throw new Error("Missing fixture task");
-  const safe = TurboDiagnosticSchema.parse(
-    sanitizeTurboInputs({
-      ...raw,
-      tasks: [
-        {
-          ...task,
-          inputs: {
-            "source with spaces.ts": "abc123",
-            ".env.prod": "abc123",
-            "secrets/token": "def456",
-          },
-          resolvedTaskDefinition: {
-            env: ["NODE_ENV", "TOKEN=sentinel-value"],
-            passThroughEnv: ["PATH"],
-          },
-          environmentVariables: { TOKEN: "sentinel-value" },
+  const safe = sanitizeTurboInputs({
+    ...raw,
+    tasks: [
+      {
+        ...task,
+        inputs: {
+          "source with spaces.ts": "abc123",
+          ".env.prod": "abc123",
+          "secrets/token": "def456",
         },
-      ],
-    }),
-  );
+        resolvedTaskDefinition: {
+          env: ["NODE_ENV", "TOKEN=sentinel-value"],
+          passThroughEnv: ["PATH"],
+        },
+        environmentVariables: { TOKEN: "sentinel-value" },
+      },
+    ],
+  });
   expect(safe.tasks[0]?.inputHashes).toEqual({
     "source with spaces.ts": "abc123",
   });
@@ -169,6 +165,56 @@ test("collects new summaries, excludes earlier runs, and binds identity", async 
   );
   expect(report).toMatchObject({ ...identity, collectionFailed: false });
   expect(report.turbo).toHaveLength(1);
+});
+
+test("validates retained paths in both scopes and strips private inputs before validation", async () => {
+  const root = await repository();
+  const raw = summary();
+  const inputs = {
+    "packages/🛠️/naïve file.ts": "abcd1234",
+    "packages/.env.production": "sentinel",
+    "scripts/Credentials/local": "sentinel",
+    "Secrets.json": "sentinel",
+  };
+  await Bun.write(
+    path.join(root, ".turbo/runs/run.json"),
+    JSON.stringify({
+      ...raw,
+      globalCacheInputs: { files: inputs },
+      tasks: raw.tasks.map((task) => ({ ...task, inputs })),
+    }),
+  );
+  const report = await collectTaskDiagnostics(identity, new Set(), root);
+  const expected = { "packages/🛠️/naïve file.ts": "abcd1234" };
+  expect(report.turbo[0]?.globalInputHashes).toEqual(expected);
+  expect(report.turbo[0]?.tasks[0]?.inputHashes).toEqual(expected);
+  expect(JSON.stringify(report)).not.toContain("sentinel");
+  expect(TaskDiagnosticsSchema.parse(report)).toEqual(report);
+});
+
+test.each([
+  "",
+  "a\u0000b",
+  "abc\u{1F}",
+  "🛠️\u{7F}",
+  "/absolute",
+  "a".repeat(2049),
+])("rejects invalid input paths in both scopes (case %#)", async (name) => {
+  const root = await repository();
+  const raw = summary();
+  const inputs = { [name]: "ab12" };
+  for (const data of [
+    { ...raw, globalCacheInputs: { files: inputs } },
+    { ...raw, tasks: raw.tasks.map((task) => ({ ...task, inputs })) },
+  ]) {
+    await Bun.write(
+      path.join(root, ".turbo/runs/run.json"),
+      JSON.stringify(data),
+    );
+    await expect(
+      collectTaskDiagnostics(identity, new Set(), root),
+    ).rejects.toThrow();
+  }
 });
 
 test("collects Turbo summaries with an unset pass-through environment", async () => {
