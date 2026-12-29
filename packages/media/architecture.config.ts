@@ -1,4 +1,5 @@
 import { defineArchitecture } from "@shepherdjerred/architecture";
+import { everythingExcept } from "./architecture/layers.ts";
 
 export default defineArchitecture({
   boundaries: [
@@ -60,6 +61,93 @@ export default defineArchitecture({
         "server",
         "client",
       ],
+    },
+    {
+      name: "filesystem-is-leaf-io",
+      comment:
+        "Filesystem helpers operate on local media files and subtitle tracks using domain rules, shared contracts and subtitle parsing, never application services, automation workflows, database infrastructure, HTTP routes or browser code.",
+      from: "filesystem",
+      to: everythingExcept("filesystem", "domain", "integrations", "shared"),
+    },
+    {
+      name: "integrations-are-external-adapters",
+      comment:
+        "External service clients talk to remote APIs using shared contracts, domain types and application errors, never filesystem I/O, HTTP routes, browser code or test fixtures.",
+      from: "integrations",
+      to: everythingExcept(
+        "integrations",
+        "application",
+        "automation",
+        "domain",
+        "infrastructure",
+        "shared",
+      ),
+    },
+    {
+      name: "integrations-tests-only-orchestration",
+      comment:
+        "Integration tests may use automation provider fixtures and infrastructure test support, but product adapters must not depend on automation or infrastructure.",
+      from: "integrations",
+      to: ["automation", "infrastructure"],
+      tests: "exempt",
+    },
+    {
+      name: "infrastructure-is-server-side-storage",
+      comment:
+        "Persistence and service wiring run on the server without browser code or direct media filesystem helpers.",
+      from: "infrastructure",
+      to: everythingExcept(
+        "infrastructure",
+        "application",
+        "automation",
+        "domain",
+        "integrations",
+        "server",
+        "shared",
+        "testing",
+      ),
+    },
+    {
+      name: "infrastructure-does-not-load-server",
+      comment:
+        "Infrastructure services may implement server route port types and integration tests may exercise routes, but product infrastructure must not load HTTP route modules at runtime.",
+      from: "infrastructure",
+      to: ["server"],
+      tests: "exempt",
+      typeImports: "exempt",
+    },
+    {
+      name: "automation-does-not-depend-on-http-or-browser",
+      comment:
+        "Background automation runs headless workflows and activities; integration tests may exercise HTTP or client models, but product automation must not depend on the HTTP server or browser code.",
+      from: "automation",
+      to: everythingExcept(
+        "automation",
+        "application",
+        "domain",
+        "filesystem",
+        "infrastructure",
+        "integrations",
+        "shared",
+        "testing",
+      ),
+      tests: "exempt",
+    },
+    {
+      name: "server-does-not-import-browser-or-filesystem",
+      comment:
+        "HTTP routes delegate to application, automation, infrastructure and integrations; they never import browser code or touch local media files directly.",
+      from: "server",
+      to: everythingExcept(
+        "server",
+        "application",
+        "automation",
+        "domain",
+        "infrastructure",
+        "integrations",
+        "shared",
+        "testing",
+      ),
     },
   ],
   owners: [

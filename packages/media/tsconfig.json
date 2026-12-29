@@ -23,6 +23,13 @@
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "scripts", "e2e", "architecture-fixtures", "*.ts"],
+  "include": [
+    "src",
+    "scripts",
+    "e2e",
+    "architecture",
+    "architecture-fixtures",
+    "*.ts"
+  ],
   "exclude": ["generated", "dist", "node_modules"]
 }
