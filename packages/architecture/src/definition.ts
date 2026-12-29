@@ -43,7 +43,7 @@ const SOURCE_ROOT = /^[\w-]+(?:\/[\w-]+)*$/u;
  * one of them. The dots are escaped when it becomes a pattern.
  */
 const EXACT_FILE = new RegExp(
-  String.raw`^${SEGMENT}(?:/${SEGMENT})*(?:\.${SEGMENT})*\.[cm]?[jt]sx?$`,
+  String.raw`^${SEGMENT}(?:/${SEGMENT})*(?:\.${SEGMENT})*\.(?:[cm]?[jt]sx?|astro)$`,
   "u",
 );
 

@@ -4,7 +4,7 @@ import type { ICruiseOptions } from "dependency-cruiser";
 import type { ResolvedArchitecture } from "#src/definition.ts";
 
 /** A file whose imports are analysed, unlike JSON reached through an import. */
-export const SCRIPT_FILE = /\.[cm]?[jt]sx?$/u;
+export const SCRIPT_FILE = /\.(?:[cm]?[jt]sx?|astro)$/u;
 
 /**
  * The cruise reports every edge kind, including `import type`. A boundary with

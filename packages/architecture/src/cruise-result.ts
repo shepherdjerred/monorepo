@@ -44,6 +44,37 @@ export function parseCruiseReport(output: unknown): CruiseReport {
   return CruiseReportSchema.parse(JSON.parse(output));
 }
 
+/** Map synthetic staged paths (such as `.astro.ts`) back to their source paths. */
+export function restoreCruiseReportPaths(
+  report: CruiseReport,
+  restorePath: (modulePath: string) => string,
+): CruiseReport {
+  return {
+    modules: report.modules.map(({ source, dependencies }) => ({
+      source: restorePath(source),
+      dependencies: dependencies.map(({ module, resolved }) => ({
+        module,
+        resolved: restorePath(resolved),
+      })),
+    })),
+    summary: {
+      ...report.summary,
+      violations: report.summary.violations.map((violation) => ({
+        ...violation,
+        from: restorePath(violation.from),
+        to: restorePath(violation.to),
+        ...(violation.cycle === undefined
+          ? {}
+          : {
+              cycle: violation.cycle.map((step) => ({
+                name: restorePath(step.name),
+              })),
+            }),
+      })),
+    },
+  };
+}
+
 /**
  * Render violations with the offending path *and* the reason the boundary
  * exists, so a failing build explains itself without a trip to the config.

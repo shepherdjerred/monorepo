@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { extractAstroScript } from "#src/astro.ts";
 import type { CruiseReport } from "#src/cruise-result.ts";
 
 /**
@@ -48,14 +49,17 @@ export async function withoutTypeImports(
       throw new Error(`dependency-cruiser reported no edge ${from} -> ${to}`);
     }
     const source = await readFile(path.join(packageRoot, from), "utf8");
+    const script = from.endsWith(".astro")
+      ? extractAstroScript(source)
+      : source;
     const loader = from.endsWith("x") ? "tsx" : "ts";
     const loaded = new Set(
       new Bun.Transpiler({ loader })
-        .scanImports(source)
+        .scanImports(script)
         .map((found) => found.path),
     );
     return edges.some(
-      ({ module }) => loaded.has(module) || namesInBraces(source, module),
+      ({ module }) => loaded.has(module) || namesInBraces(script, module),
     );
   };
   const kept: typeof violations = [];

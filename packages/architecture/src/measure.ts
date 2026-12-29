@@ -4,6 +4,7 @@ import {
   type IAvailableTranspiler,
 } from "dependency-cruiser";
 import { z } from "zod";
+import { withAstroWorkspace } from "#src/astro.ts";
 import { resolveArchitecture, sourceRootsOf } from "#src/definition.ts";
 import {
   baseOptions,
@@ -69,22 +70,41 @@ export async function cruiseModuleGraph(options: {
   const roots = sourceRootsOf(architecture);
   await requireSourceRoots(options.packageRoot, roots);
 
-  const shared = baseOptions(options.packageRoot, architecture, roots);
   // A second root can contain only tests (for example scripts/onepassword).
   // Match the end of a file path so a directory named like a test still works.
   const suffix = roots.length === 1 ? options.testFileSuffix : undefined;
-  if (suffix !== undefined) shared.includeOnly.path += `(?!.*(?:${suffix}))`;
-  const cruised = await cruise([...roots], {
-    ...shared,
-    exclude: { path: [shared.exclude.path, GENERATED] },
-    validate: false,
-  });
-  if (typeof cruised.output !== "string") {
-    throw new TypeError(
-      "dependency-cruiser's JSON reporter returned a non-string result",
-    );
-  }
-  const report = GraphReportSchema.parse(JSON.parse(cruised.output));
+  const report = await withAstroWorkspace(
+    {
+      packageRoot: options.packageRoot,
+      roots,
+      tsConfigFileName: architecture.tsConfigFileName,
+    },
+    async ({ baseDir, restorePath }) => {
+      const shared = baseOptions(baseDir, architecture, roots);
+      if (suffix !== undefined) {
+        shared.includeOnly.path += `(?!.*(?:${suffix}))`;
+      }
+      const cruised = await cruise([...roots], {
+        ...shared,
+        exclude: { path: [shared.exclude.path, GENERATED] },
+        validate: false,
+      });
+      if (typeof cruised.output !== "string") {
+        throw new TypeError(
+          "dependency-cruiser's JSON reporter returned a non-string result",
+        );
+      }
+      const parsed = GraphReportSchema.parse(JSON.parse(cruised.output));
+      return {
+        modules: parsed.modules.map(({ source, dependencies }) => ({
+          source: restorePath(source),
+          dependencies: dependencies.map(({ resolved }) => ({
+            resolved: restorePath(resolved),
+          })),
+        })),
+      };
+    },
+  );
   const modules = report.modules.map(({ source }) => source).sort();
   // Preserve the exact empty-root check if the filter removed the only script.
   if (suffix !== undefined && !modules.some((file) => SCRIPT_FILE.test(file))) {
