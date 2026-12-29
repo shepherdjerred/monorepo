@@ -4,8 +4,11 @@ import {
   ConsoleCommandPalette,
   ConsoleShell,
   createCommandPaletteStore,
+  ICONS,
   SidebarGroup,
   SidebarItem,
+  ToastProvider,
+  type PaletteCommand,
   type PaletteSections,
   type SidebarLinkProps,
   type ThemeStore,
@@ -18,8 +21,11 @@ import {
   CONSOLE_LINKS,
   PLATFORM_SURFACES,
 } from "@shepherdjerred/ops-model/tool-links.ts";
+import type { LinkItem } from "#shared/contract.ts";
 import {
+  describeLinkKind,
   KIND_FILTER_OPTIONS,
+  sourceKindIcon,
   type KindCounts,
   type KindFilter,
 } from "./directory-sections.tsx";
@@ -115,35 +121,102 @@ function makeDirectoryNav(
   return (close) => <DirectoryNav {...nav} close={close} />;
 }
 
+/** Builds Golink's local ⌘K command palette sections (shortlinks, actions, filters). */
+export function buildGolinkPaletteSections(options: {
+  readonly links: readonly LinkItem[];
+  readonly writesEnabled: boolean;
+  readonly onKindFilterChange: (next: KindFilter) => void;
+  readonly onNewLink?: (() => void) | undefined;
+}): PaletteSections<undefined> {
+  const { links, writesEnabled, onKindFilterChange, onNewLink } = options;
+  const sections: {
+    readonly heading: string;
+    readonly items: readonly PaletteCommand<undefined>[];
+  }[] = [];
+
+  if (links.length > 0) {
+    sections.push({
+      heading: "Shortlinks",
+      items: links.map((item) => ({
+        id: `golink:link:${item.short}`,
+        label: `go/${item.short}`,
+        detail: item.targetUrl,
+        keywords: [
+          item.short,
+          describeLinkKind(item.kind),
+          item.detail ?? "",
+          item.shadows?.targetUrl ?? "",
+        ]
+          .filter((part) => part.length > 0)
+          .join(" "),
+        icon: sourceKindIcon(item.kind),
+        href: `/${encodeURIComponent(item.short)}`,
+      })),
+    });
+  }
+
+  if (writesEnabled && onNewLink !== undefined) {
+    sections.push({
+      heading: "Actions",
+      items: [
+        {
+          id: "golink:action:new",
+          label: "New link",
+          keywords: "create add shortlink",
+          hint: "c",
+          icon: ICONS.add,
+          run: onNewLink,
+        },
+      ],
+    });
+  }
+
+  sections.push({
+    heading: "Filter sources",
+    items: KIND_FILTER_OPTIONS.map((option) => ({
+      id: `golink:filter:${option.value}`,
+      label: `Show ${option.label}`,
+      icon: option.icon,
+      run: () => {
+        onKindFilterChange(option.value);
+      },
+    })),
+  });
+
+  return sections;
+}
+
 /** The app frame: sidebar and phone drawer share the one declared nav. */
 export function GolinkShell({
   theme,
   children,
+  links = [],
+  writesEnabled = false,
+  onNewLink,
+  onOpenShortcuts,
   ...nav
 }: DirectoryNavProps & {
   readonly theme: ThemeStore;
   readonly children: ReactNode;
+  readonly links?: readonly LinkItem[];
+  readonly writesEnabled?: boolean;
+  readonly onNewLink?: (() => void) | undefined;
+  readonly onOpenShortcuts?: (() => void) | undefined;
 }) {
   const railStatus = useHubRailStatus();
   const { onKindFilterChange } = nav;
   const localSections = useMemo<PaletteSections<undefined>>(
-    () => [
-      {
-        heading: "Filter sources",
-        items: KIND_FILTER_OPTIONS.map((option) => ({
-          id: `golink:filter:${option.value}`,
-          label: `Show ${option.label}`,
-          icon: option.icon,
-          run: () => {
-            onKindFilterChange(option.value);
-          },
-        })),
-      },
-    ],
-    [onKindFilterChange],
+    () =>
+      buildGolinkPaletteSections({
+        links,
+        writesEnabled,
+        onKindFilterChange,
+        onNewLink,
+      }),
+    [links, onKindFilterChange, onNewLink, writesEnabled],
   );
   return (
-    <>
+    <ToastProvider>
       <ConsoleCommandPalette
         store={paletteStore}
         currentAppId="golink"
@@ -151,6 +224,7 @@ export function GolinkShell({
         theme={theme}
         localSections={localSections}
         fetchSearch={hubFederatedSearch}
+        {...(onOpenShortcuts === undefined ? {} : { onOpenShortcuts })}
         label={PALETTE_LABEL}
       />
       <ConsoleShell
@@ -166,6 +240,6 @@ export function GolinkShell({
       >
         {children}
       </ConsoleShell>
-    </>
+    </ToastProvider>
   );
 }

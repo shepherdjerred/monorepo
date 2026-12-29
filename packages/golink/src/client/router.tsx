@@ -26,8 +26,18 @@ const missingSlugParam = searchText
   .transform((value) => normalizeShortSlug(value))
   .refine((value) => value.length > 0 && !RESERVED_SLUGS.has(value));
 
-/** The one route's search: `?missing=` when valid, nothing otherwise. */
-const directorySearch = zodSearch({ missing: missingSlugParam });
+/** `?q=<text>`: URL-synced search filter, keeping numeric queries as text. */
+const queryParam = searchText.refine((value) => value.length > 0);
+
+/** `?kind=<kind>`: URL-synced source filter; `"all"` is represented by omitting it. */
+const kindParam = z.enum(["manual", "ingress", "site", "alias"]);
+
+/** The one route's search: `?missing=`, `?q=`, and `?kind=` when valid. */
+export const directorySearch = zodSearch({
+  missing: missingSlugParam,
+  q: queryParam,
+  kind: kindParam,
+});
 const SearchParamsSchema = z.record(z.string(), z.unknown());
 
 function DirectoryPage({ theme }: { readonly theme: ThemeStore }) {
@@ -35,8 +45,17 @@ function DirectoryPage({ theme }: { readonly theme: ThemeStore }) {
   // without registering the router globally (declaration merging needs an
   // `interface`, which the lint forbids).
   const search: unknown = useSearch({ strict: false });
-  const { missing } = directorySearch(SearchParamsSchema.parse(search));
-  return <App theme={theme} missingSlug={missing ?? null} />;
+  const { missing, q, kind } = directorySearch(
+    SearchParamsSchema.parse(search),
+  );
+  return (
+    <App
+      theme={theme}
+      missingSlug={missing ?? null}
+      query={q ?? ""}
+      kindFilter={kind ?? "all"}
+    />
+  );
 }
 
 /**

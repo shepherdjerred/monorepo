@@ -27,10 +27,14 @@ type LinksSectionProps = {
   directory: Loaded<{ items: readonly LinkItem[]; totalCount: number }>;
   writesEnabled: boolean;
   deletingShort: string | null;
+  currentRowKey?: string | undefined;
+  onCurrentRowChange?: ((key: string) => void) | undefined;
   onRetry: () => void;
   onEdit: (item: LinkItem) => void;
   onOverride: (item: LinkItem) => void;
   onDelete: (item: LinkItem) => void;
+  onCopyShortlink?: (item: LinkItem) => void;
+  onCopyDestination?: (item: LinkItem) => void;
 };
 
 /** The links section: the table, or its loading and error line. */

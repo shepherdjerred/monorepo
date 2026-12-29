@@ -354,16 +354,16 @@
     "packages/golink": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4229,
-        "modules": 27,
-        "transitivePairs": 176,
-        "edgesPerModule": 2.33,
-        "exports": 102,
+        "sourceLines": 5370,
+        "modules": 33,
+        "transitivePairs": 217,
+        "edgesPerModule": 2.42,
+        "exports": 113,
         "entryPoints": 2,
         "versionedIds": 0,
-        "workspaceDeps": 11
+        "workspaceDeps": 12
       },
-      "reason": null
+      "reason": "Requirement: F34 Golink console polish adding sortable/exportable links table, URL-synced filters, keyboard shortcuts, row context menus, optimistic CRUD with undo toasts, and local ⌘K palette search. Reuse: adopts shared @shepherdjerred/console-ui DataTable, ContextMenu, ShortcutSheet, ToastProvider, and ConsoleCommandPalette primitives. Replaced in exchange: retired the bespoke plain HTML links table and shrank client/app.tsx below the 200-line cap (removed from .cap-baseline.json)."
     },
     "packages/homelab": {
       "mode": "growing",
