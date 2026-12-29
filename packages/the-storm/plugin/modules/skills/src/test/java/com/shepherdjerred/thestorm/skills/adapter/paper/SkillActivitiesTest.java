@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.skills.domain.Skill;
@@ -19,7 +20,8 @@ final class SkillActivitiesTest {
 
   @BeforeAll
   static void startServer() {
-    MockBukkit.mock();
+    var server = MockBukkit.mock();
+    server.addSimpleWorld("activities");
   }
 
   @AfterAll
@@ -28,7 +30,7 @@ final class SkillActivitiesTest {
   }
 
   @Test
-  void immaturePlacedCropsMustBeTrackedUntilHarvest() {
+  void matureGatedAgeableCropsAreRecognized() {
     for (var crop :
         new Material[] {
           Material.WHEAT,
@@ -41,22 +43,90 @@ final class SkillActivitiesTest {
         }) {
       assertThat(SkillActivities.isCrop(crop)).as(crop.name()).isTrue();
     }
+    assertThat(SkillActivities.isCrop(Material.SUGAR_CANE)).isFalse();
     assertThat(SkillActivities.isCrop(Material.STONE)).isFalse();
   }
 
   @Test
-  void fertilizationTracksTreeStartersAndHarvestablePlants() {
+  void farmablePlantsMapToHerbalismWithPositiveExperience() {
+    var world = requireNonNull(MockBukkit.getOrCreateMock().getWorld("activities"));
+    var block = world.getBlockAt(0, 5, 0);
+    for (var plant :
+        new Material[] {
+          Material.SUGAR_CANE,
+          Material.CACTUS,
+          Material.BAMBOO,
+          Material.MELON,
+          Material.PUMPKIN,
+          Material.KELP,
+          Material.KELP_PLANT,
+          Material.RED_MUSHROOM,
+          Material.BROWN_MUSHROOM,
+          Material.CAVE_VINES,
+          Material.CAVE_VINES_PLANT,
+          Material.VINE,
+          Material.LILY_PAD,
+          Material.TORCHFLOWER,
+          Material.PITCHER_PLANT
+        }) {
+      assertThat(SkillActivities.isFarmablePlant(plant)).as(plant.name()).isTrue();
+      block.setType(plant);
+      assertThat(SkillActivities.block(block)).as(plant.name()).contains(Skill.HERBALISM);
+      assertThat(SkillActivities.blockExperience(Skill.HERBALISM, plant)).isPositive();
+    }
+    assertThat(SkillActivities.isFarmablePlant(Material.WHEAT)).isFalse();
+    assertThat(SkillActivities.isFarmablePlant(Material.OAK_LOG)).isFalse();
+    assertThat(SkillActivities.isFarmablePlant(Material.STONE)).isFalse();
+  }
+
+  @Test
+  void berryHarvestableAndVerticalStalkHelpersClassifyCorrectly() {
+    assertThat(SkillActivities.isHarvestableBerryBlock(Material.SWEET_BERRY_BUSH)).isTrue();
+    assertThat(SkillActivities.isHarvestableBerryBlock(Material.CAVE_VINES)).isTrue();
+    assertThat(SkillActivities.isHarvestableBerryBlock(Material.CAVE_VINES_PLANT)).isTrue();
+    assertThat(SkillActivities.isHarvestableBerryBlock(Material.VINE)).isFalse();
+    assertThat(SkillActivities.isHarvestableBerryBlock(Material.WHEAT)).isFalse();
+
+    assertThat(SkillActivities.isVerticalStalk(Material.SUGAR_CANE)).isTrue();
+    assertThat(SkillActivities.isVerticalStalk(Material.CACTUS)).isTrue();
+    assertThat(SkillActivities.isVerticalStalk(Material.BAMBOO)).isTrue();
+    assertThat(SkillActivities.isVerticalStalk(Material.KELP)).isFalse();
+    assertThat(SkillActivities.isVerticalStalk(Material.KELP_PLANT)).isFalse();
+    assertThat(SkillActivities.isVerticalStalk(Material.VINE)).isFalse();
+  }
+
+  @Test
+  void saplingForLogIncludesPaleOakAndNetherStems() {
+    assertThat(SkillActivities.saplingForLog(Material.PALE_OAK_LOG))
+        .contains(Material.PALE_OAK_SAPLING);
+    assertThat(SkillActivities.saplingForLog(Material.STRIPPED_PALE_OAK_LOG))
+        .contains(Material.PALE_OAK_SAPLING);
+    assertThat(SkillActivities.saplingForLog(Material.CRIMSON_STEM))
+        .contains(Material.CRIMSON_FUNGUS);
+    assertThat(SkillActivities.saplingForLog(Material.STRIPPED_CRIMSON_STEM))
+        .contains(Material.CRIMSON_FUNGUS);
+    assertThat(SkillActivities.saplingForLog(Material.WARPED_STEM))
+        .contains(Material.WARPED_FUNGUS);
+    assertThat(SkillActivities.saplingForLog(Material.STRIPPED_WARPED_STEM))
+        .contains(Material.WARPED_FUNGUS);
+    assertThat(SkillActivities.saplingForLog(Material.STONE)).isEmpty();
+  }
+
+  @Test
+  void fertilizationTracksFlowersAndGrassButNotTreeStarters() {
     for (var starter :
         new Material[] {
           Material.OAK_SAPLING,
+          Material.PALE_OAK_SAPLING,
           Material.MANGROVE_PROPAGULE,
           Material.AZALEA,
           Material.FLOWERING_AZALEA,
           Material.CRIMSON_FUNGUS,
           Material.WARPED_FUNGUS
         }) {
-      assertThat(SkillActivities.isFertilizedTrackable(starter)).as(starter.name()).isTrue();
+      assertThat(SkillActivities.isFertilizedTrackable(starter)).as(starter.name()).isFalse();
     }
+    assertThat(SkillActivities.isFertilizedTrackable(Material.WHEAT)).isFalse();
     assertThat(SkillActivities.isFertilizedTrackable(Material.DANDELION)).isTrue();
     assertThat(SkillActivities.isFertilizedTrackable(Material.SHORT_GRASS)).isTrue();
     assertThat(SkillActivities.isFertilizedTrackable(Material.STONE)).isFalse();
@@ -68,6 +138,7 @@ final class SkillActivitiesTest {
         new Material[] {
           Material.OAK_LOG,
           Material.WHEAT,
+          Material.VINE,
           Material.DANDELION,
           Material.SHORT_GRASS,
           Material.ROOTED_DIRT,

@@ -10,7 +10,9 @@ import com.shepherdjerred.thestorm.essentials.app.store.TeleportUsageStore.Confi
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 
-/** Per-command cooldowns and paid arrivals, written with charge confirmation. */
+/** Per-command cooldowns, paid arrivals and daily free spawns, written on confirmation. */
 public final class JooqTeleportUsageStore implements TeleportUsageStore {
   private final StormDatabase database;
 
@@ -27,18 +29,27 @@ public final class JooqTeleportUsageStore implements TeleportUsageStore {
   }
 
   @Override
-  public CompletableFuture<Optional<TeleportUsage>> find(UUID player, int paidHistoryLimit) {
+  public CompletableFuture<Optional<TeleportUsage>> find(
+      UUID player, int paidHistoryLimit, LocalDate freeSpawnDay) {
     return database.read(dsl ->
-        dsl.transactionResult(
-            configuration -> find(configuration.dsl(), player.toString(), paidHistoryLimit)));
+        dsl.transactionResult(configuration ->
+            find(configuration.dsl(), player.toString(), paidHistoryLimit, freeSpawnDay)));
   }
 
-  private static Optional<TeleportUsage> find(DSLContext dsl, String player, int paidHistoryLimit) {
+  private static Optional<TeleportUsage> find(
+      DSLContext dsl, String player, int paidHistoryLimit, LocalDate freeSpawnDay) {
     var cooldowns =
         dsl.selectFrom(ESSENTIALS_TELEPORT_COOLDOWNS)
             .where(ESSENTIALS_TELEPORT_COOLDOWNS.PLAYER.eq(player))
             .fetch();
-    if (cooldowns.isEmpty()) {
+    var freeSpawnCount =
+        dsl.fetchCount(
+            ESSENTIALS_TELEPORT_CONFIRMATIONS,
+            ESSENTIALS_TELEPORT_CONFIRMATIONS
+                .PLAYER
+                .eq(player)
+                .and(ESSENTIALS_TELEPORT_CONFIRMATIONS.FREE_SPAWN_DAY.eq(freeSpawnDay.toString())));
+    if (cooldowns.isEmpty() && freeSpawnCount == 0) {
       return Optional.empty();
     }
     var until = new EnumMap<TeleportKind, Instant>(TeleportKind.class);
@@ -53,7 +64,9 @@ public final class JooqTeleportUsageStore implements TeleportUsageStore {
             .orderBy(paidAt.desc())
             .limit(paidHistoryLimit)
             .fetch(row -> Instant.ofEpochMilli(Objects.requireNonNull(row.value1())));
-    return Optional.of(new TeleportUsage(until, paidArrivals));
+    var freeSpawns =
+        freeSpawnCount == 0 ? Map.<LocalDate, Integer>of() : Map.of(freeSpawnDay, freeSpawnCount);
+    return Optional.of(new TeleportUsage(until, paidArrivals, freeSpawns));
   }
 
   @Override
@@ -73,6 +86,9 @@ public final class JooqTeleportUsageStore implements TeleportUsageStore {
                   .set(
                       ESSENTIALS_TELEPORT_CONFIRMATIONS.PAID_ARRIVED_AT,
                       confirmation.paidArrival().map(Instant::toEpochMilli).orElse(null))
+                  .set(
+                      ESSENTIALS_TELEPORT_CONFIRMATIONS.FREE_SPAWN_DAY,
+                      confirmation.freeSpawnDay().map(LocalDate::toString).orElse(null))
                   .onConflict(ESSENTIALS_TELEPORT_CONFIRMATIONS.ID)
                   .doNothing()
                   .execute();

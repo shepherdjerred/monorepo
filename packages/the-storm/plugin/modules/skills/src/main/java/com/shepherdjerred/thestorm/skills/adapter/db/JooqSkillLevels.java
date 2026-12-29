@@ -22,10 +22,12 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
@@ -174,15 +176,25 @@ public final class JooqSkillLevels implements SkillLevels {
 
   @Override
   public CompletableFuture<Boolean> wasPlacedAndForget(BlockPosition position) {
-    return database.write(dsl ->
-        dsl.deleteFrom(SKILLS_PLACED_BLOCK)
-                .where(
-                    SKILLS_PLACED_BLOCK.WORLD_ID.eq(position.world().toString()),
-                    SKILLS_PLACED_BLOCK.X.eq(position.x()),
-                    SKILLS_PLACED_BLOCK.Y.eq(position.y()),
-                    SKILLS_PLACED_BLOCK.Z.eq(position.z()))
-                .execute()
-            > 0);
+    return database.write(dsl -> deletePlaced(dsl, position) > 0);
+  }
+
+  @Override
+  public CompletableFuture<Set<BlockPosition>> wasPlacedAndForgetAll(
+      List<BlockPosition> positions) {
+    if (positions.isEmpty()) {
+      return CompletableFuture.completedFuture(Set.of());
+    }
+    var unique = new LinkedHashSet<>(positions);
+    return database.write(dsl -> {
+      var placed = new HashSet<BlockPosition>();
+      for (var position : unique) {
+        if (deletePlaced(dsl, position) > 0) {
+          placed.add(position);
+        }
+      }
+      return Set.copyOf(placed);
+    });
   }
 
   @Override
@@ -190,15 +202,7 @@ public final class JooqSkillLevels implements SkillLevels {
     return database.write(dsl -> {
       var markedDestinations = new ArrayList<BlockPosition>();
       for (var move : moves) {
-        var from = move.from();
-        if (dsl.deleteFrom(SKILLS_PLACED_BLOCK)
-                .where(
-                    SKILLS_PLACED_BLOCK.WORLD_ID.eq(from.world().toString()),
-                    SKILLS_PLACED_BLOCK.X.eq(from.x()),
-                    SKILLS_PLACED_BLOCK.Y.eq(from.y()),
-                    SKILLS_PLACED_BLOCK.Z.eq(from.z()))
-                .execute()
-            > 0) {
+        if (deletePlaced(dsl, move.from()) > 0) {
           markedDestinations.add(move.to());
         }
       }
@@ -217,48 +221,24 @@ public final class JooqSkillLevels implements SkillLevels {
   }
 
   @Override
-  public CompletableFuture<Boolean> growPlacedTree(
-      List<BlockPosition> starters, List<BlockPosition> generated) {
+  public CompletableFuture<Integer> clearPlaced(List<BlockPosition> positions) {
+    if (positions.isEmpty()) {
+      return CompletableFuture.completedFuture(0);
+    }
+    var unique = new LinkedHashSet<>(positions);
     return database.write(dsl -> {
-      boolean placed = false;
-      for (var sapling : starters) {
-        placed |=
-            dsl.deleteFrom(SKILLS_PLACED_BLOCK)
-                    .where(
-                        SKILLS_PLACED_BLOCK.WORLD_ID.eq(sapling.world().toString()),
-                        SKILLS_PLACED_BLOCK.X.eq(sapling.x()),
-                        SKILLS_PLACED_BLOCK.Y.eq(sapling.y()),
-                        SKILLS_PLACED_BLOCK.Z.eq(sapling.z()))
-                    .execute()
-                > 0;
+      int cleared = 0;
+      for (var position : unique) {
+        cleared += deletePlaced(dsl, position);
       }
-      if (placed) {
-        for (var log : generated) {
-          dsl.insertInto(SKILLS_PLACED_BLOCK)
-              .set(SKILLS_PLACED_BLOCK.WORLD_ID, log.world().toString())
-              .set(SKILLS_PLACED_BLOCK.X, log.x())
-              .set(SKILLS_PLACED_BLOCK.Y, log.y())
-              .set(SKILLS_PLACED_BLOCK.Z, log.z())
-              .onConflictDoNothing()
-              .execute();
-        }
-      }
-      return placed;
+      return cleared;
     });
   }
 
   @Override
   public CompletableFuture<Boolean> launchFalling(BlockPosition source, UUID entityId) {
     return database.write(dsl -> {
-      boolean placed =
-          dsl.deleteFrom(SKILLS_PLACED_BLOCK)
-                  .where(
-                      SKILLS_PLACED_BLOCK.WORLD_ID.eq(source.world().toString()),
-                      SKILLS_PLACED_BLOCK.X.eq(source.x()),
-                      SKILLS_PLACED_BLOCK.Y.eq(source.y()),
-                      SKILLS_PLACED_BLOCK.Z.eq(source.z()))
-                  .execute()
-              > 0;
+      boolean placed = deletePlaced(dsl, source) > 0;
       if (placed) {
         dsl.insertInto(SKILLS_FALLING_BLOCK)
             .set(SKILLS_FALLING_BLOCK.ENTITY_ID, entityId.toString())
@@ -304,6 +284,16 @@ public final class JooqSkillLevels implements SkillLevels {
         .set(SKILLS_PLAYER.PLAYER_ID, playerId)
         .set(SKILLS_PLAYER.LAST_NAME, "")
         .onConflictDoNothing()
+        .execute();
+  }
+
+  private static int deletePlaced(DSLContext dsl, BlockPosition position) {
+    return dsl.deleteFrom(SKILLS_PLACED_BLOCK)
+        .where(
+            SKILLS_PLACED_BLOCK.WORLD_ID.eq(position.world().toString()),
+            SKILLS_PLACED_BLOCK.X.eq(position.x()),
+            SKILLS_PLACED_BLOCK.Y.eq(position.y()),
+            SKILLS_PLACED_BLOCK.Z.eq(position.z()))
         .execute();
   }
 

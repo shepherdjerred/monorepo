@@ -3,10 +3,10 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 import com.shepherdjerred.thestorm.skills.app.BlockMove;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.NamespacedKey;
-import org.bukkit.TreeType;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
@@ -26,7 +26,10 @@ import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 
-/** Tracks player-placed, fertilized, grown, pushed, falling, and mob-moved block provenance. */
+/**
+ * Tracks player-placed, fertilized, pushed, falling, and mob-moved block provenance, and clears
+ * stale markers when trees grow.
+ */
 final class BlockProvenanceListener implements Listener {
 
   private final SkillRuntime runtime;
@@ -51,10 +54,11 @@ final class BlockProvenanceListener implements Listener {
   }
 
   private static boolean shouldTrackPlacement(Block block) {
-    // Newly planted crops and saplings are immature now but can later earn XP.
-    return SkillActivities.block(block).isPresent()
-        || SkillActivities.isCrop(block.getType())
-        || SkillActivities.isTreeStarter(block.getType());
+    var type = block.getType();
+    if (SkillActivities.isCrop(type) || SkillActivities.isTreeStarter(type)) {
+      return false;
+    }
+    return SkillActivities.block(block).isPresent();
   }
 
   private void markPlaced(Block block) {
@@ -84,50 +88,25 @@ final class BlockProvenanceListener implements Listener {
     if (!SkillActivities.isTreeStarter(source.getType())) {
       return;
     }
-    var saplings = treeSaplings(source, event.getSpecies());
-    var generated =
-        event.getBlocks().stream()
-            .filter(state -> SkillActivities.isGeneratedHarvestable(state.getType()))
-            .map(BlockState::getBlock)
-            .map(SkillRuntime::position)
-            .distinct()
-            .toList();
+    var positions = new LinkedHashSet<BlockPosition>();
+    positions.add(SkillRuntime.position(source));
+    for (var state : event.getBlocks()) {
+      if (SkillActivities.isGeneratedHarvestable(state.getType())) {
+        positions.add(SkillRuntime.position(state.getBlock()));
+      }
+    }
     var _ =
         runtime
             .levels()
-            .growPlacedTree(saplings, generated)
+            .clearPlaced(List.copyOf(positions))
             .whenComplete((_, failure) -> {
               if (failure != null) {
-                runtime.context().logger().error("Could not track generated tree blocks", failure);
+                runtime
+                    .context()
+                    .logger()
+                    .error("Could not clear placed markers for grown tree", failure);
               }
             });
-  }
-
-  private static List<BlockPosition> treeSaplings(Block source, TreeType species) {
-    // Only these tree variants consume a 2x2 square. Four adjacent oak or birch
-    // saplings still grow independently, so their other markers must survive.
-    if (species != TreeType.DARK_OAK
-        && species != TreeType.JUNGLE
-        && species != TreeType.MEGA_REDWOOD
-        && species != TreeType.MEGA_PINE
-        && species != TreeType.PALE_OAK
-        && species != TreeType.PALE_OAK_CREAKING) {
-      return List.of(SkillRuntime.position(source));
-    }
-    for (int dx = -1; dx <= 0; dx++) {
-      for (int dz = -1; dz <= 0; dz++) {
-        var square =
-            List.of(
-                source.getRelative(dx, 0, dz),
-                source.getRelative(dx + 1, 0, dz),
-                source.getRelative(dx, 0, dz + 1),
-                source.getRelative(dx + 1, 0, dz + 1));
-        if (square.stream().allMatch(block -> block.getType() == source.getType())) {
-          return square.stream().map(SkillRuntime::position).toList();
-        }
-      }
-    }
-    return List.of(SkillRuntime.position(source));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

@@ -21,8 +21,9 @@ import java.util.UUID;
  *   <li>items move by hopper, dropper, crafter, cart or golem when every locked end has the same
  *       owner, or every locked end is shared with the one town all their owners belong to, and
  *       every unlocked end (a block or a hopper or chest minecart) was placed by one of those
- *       owners. An unlocked end nobody placed, one someone else placed, or a second lock owner
- *       outside that shared town stops the move.
+ *       owners, placed by a member of that shared town, or is a pre-existing unplaced non-lockable
+ *       transfer container on a matching non-public-build claim. Any other unplaced end, an end
+ *       someone else placed, or a second lock owner outside that shared town stops the move.
  * </ul>
  */
 public final class LockAccess {
@@ -215,9 +216,18 @@ public final class LockAccess {
     return ownerTown.isPresent() && ownerTown.equals(towns.townIdOf(player));
   }
 
+  /** Why redstone is not automatically allowed to run a locked machine on its claim. */
+  public enum RedstoneRefusal {
+    WILDERNESS,
+    PUBLIC_SWITCHES,
+    PUBLIC_BUILD,
+    CLAIM_ACCESS_WIDER,
+    FOREIGN_POWER
+  }
+
   /**
-   * True when everyone who may work the switches on {@code claim} may open {@code lock} anyway, so
-   * a locked machine there may run from redstone without its owner allowing it: working its
+   * Why redstone controls on {@code claim} cannot automatically run {@code lock}, or empty when
+   * everyone who may work the switches on {@code claim} may open {@code lock} anyway: working its
    * controls gives nobody more than opening it would. That holds when the claim's switches and
    * building are not public; every player trusted on the chunk may open the lock; friends work it
    * only when the lock is shared with the friends of the chunk's host; and the players who hold the
@@ -227,22 +237,35 @@ public final class LockAccess {
    *
    * @param host whose friends {@link ClaimFlag#FRIENDS} lets in: the resident, else the town owner
    */
-  public static boolean controlsOpenTo(Lock lock, Claim claim, Set<UUID> townMembers, UUID host) {
+  public static Optional<RedstoneRefusal> controlsRefusal(
+      Lock lock, Claim claim, Set<UUID> townMembers, UUID host) {
     var flags = claim.flags();
-    if (flags.has(ClaimFlag.PUBLIC_SWITCHES) || flags.has(ClaimFlag.PUBLIC_BUILD)) {
-      return false;
+    if (flags.has(ClaimFlag.PUBLIC_SWITCHES)) {
+      return Optional.of(RedstoneRefusal.PUBLIC_SWITCHES);
+    }
+    if (flags.has(ClaimFlag.PUBLIC_BUILD)) {
+      return Optional.of(RedstoneRefusal.PUBLIC_BUILD);
     }
     if (flags.has(ClaimFlag.FRIENDS)
         && !(lock.options().sharedWithFriends() && lock.ownedByPlayer(host))) {
-      return false;
+      return Optional.of(RedstoneRefusal.CLAIM_ACCESS_WIDER);
     }
     var resident = claim.resident();
     if (!claim.trusted().stream()
         .allMatch(player -> opensByRight(lock, player, townMembers, resident))) {
-      return false;
+      return Optional.of(RedstoneRefusal.CLAIM_ACCESS_WIDER);
     }
     var holders = resident.map(Set::of).orElse(townMembers);
-    return holders.stream().allMatch(player -> opensByRight(lock, player, townMembers, resident));
+    return holders.stream().allMatch(player -> opensByRight(lock, player, townMembers, resident))
+        ? Optional.empty()
+        : Optional.of(RedstoneRefusal.CLAIM_ACCESS_WIDER);
+  }
+
+  /**
+   * True when {@link #controlsRefusal} allows {@code lock} to run from switches on {@code claim}.
+   */
+  public static boolean controlsOpenTo(Lock lock, Claim claim, Set<UUID> townMembers, UUID host) {
+    return controlsRefusal(lock, claim, townMembers, host).isEmpty();
   }
 
   /**
@@ -262,31 +285,92 @@ public final class LockAccess {
   }
 
   /**
-   * One end of an item move. {@code lockOwner} is empty when nobody locked that end. {@code
-   * placedBy} is who placed an unlocked block or minecart, empty for a generated block or a cart
-   * nobody placed by hand. {@code sharedTown} is the town a locked end is shared with: its owner's
-   * town, when the owner shares the lock with it.
+   * A non-{@link ClaimFlag#PUBLIC_BUILD} claim holding an unplaced non-lockable transfer container
+   * (such as a composter placed before placer tracking existed). {@code resident} is present on a
+   * personal chunk, so only that resident's locks match it.
    */
-  public record TransferEnd(
-      Optional<UUID> lockOwner, Optional<UUID> placedBy, Optional<UUID> sharedTown) {
+  public record ClaimContext(UUID townId, Optional<UUID> resident) {
 
-    public static TransferEnd locked(UUID owner) {
-      return new TransferEnd(Optional.of(owner), Optional.empty(), Optional.empty());
+    public ClaimContext(UUID townId) {
+      this(townId, Optional.empty());
+    }
+  }
+
+  /**
+   * One end of an item move: either a locked block, an unlocked block or minecart with a recorded
+   * placer, or an unlocked end with no recorded placer.
+   */
+  public sealed interface TransferEnd {
+
+    /**
+     * A locked end owned by {@code owner}. {@code sharedTown} is the town it is shared with (its
+     * owner's town when shared and not on a personal chunk). {@code ownClaimTown} is the town or
+     * camp claim the locked block stands on when {@code owner} belongs to that town or camp and
+     * holds the chunk.
+     */
+    record Locked(UUID owner, Optional<UUID> sharedTown, Optional<UUID> ownClaimTown)
+        implements TransferEnd {}
+
+    /** An unlocked block or minecart placed by {@code placer}, with their town if any. */
+    record Placed(UUID placer, Optional<UUID> placerTown) implements TransferEnd {}
+
+    /**
+     * An unlocked end with no recorded placer. {@code nonLockableClaim} is present only for a
+     * non-lockable transfer container standing on a non-{@link ClaimFlag#PUBLIC_BUILD} claim.
+     */
+    record Unplaced(Optional<ClaimContext> nonLockableClaim) implements TransferEnd {}
+
+    default Optional<UUID> lockOwner() {
+      return this instanceof Locked(var owner, _, _) ? Optional.of(owner) : Optional.empty();
+    }
+
+    default Optional<UUID> placedBy() {
+      return this instanceof Placed(var placer, _) ? Optional.of(placer) : Optional.empty();
+    }
+
+    static TransferEnd locked(UUID owner) {
+      return new Locked(owner, Optional.empty(), Optional.empty());
+    }
+
+    /** A locked end with optional town sharing and own-claim town context. */
+    static TransferEnd locked(UUID owner, Optional<UUID> sharedTown, Optional<UUID> ownClaimTown) {
+      return new Locked(owner, sharedTown, ownClaimTown);
     }
 
     /** A lock {@code owner} shares with {@code town}, the town they belong to. */
-    public static TransferEnd lockedSharedWith(UUID owner, UUID town) {
-      return new TransferEnd(Optional.of(owner), Optional.empty(), Optional.of(town));
+    static TransferEnd lockedSharedWith(UUID owner, UUID town) {
+      return new Locked(owner, Optional.of(town), Optional.empty());
     }
 
-    /** An unlocked block or minecart {@code player} placed. */
-    public static TransferEnd placedBy(UUID player) {
-      return new TransferEnd(Optional.empty(), Optional.of(player), Optional.empty());
+    /** An unlocked block or minecart {@code player} placed, with no town recorded. */
+    static TransferEnd placedBy(UUID player) {
+      return new Placed(player, Optional.empty());
     }
 
-    /** An unlocked end with no recorded placer. */
-    public static TransferEnd unplaced() {
-      return new TransferEnd(Optional.empty(), Optional.empty(), Optional.empty());
+    /** An unlocked block or minecart {@code player} placed, with their town if any. */
+    static TransferEnd placedBy(UUID player, Optional<UUID> placerTown) {
+      return new Placed(player, placerTown);
+    }
+
+    /** An unlocked end with no recorded placer and no eligible claim context. */
+    static TransferEnd unplaced() {
+      return new Unplaced(Optional.empty());
+    }
+
+    /**
+     * An unplaced non-lockable transfer container on a non-{@link ClaimFlag#PUBLIC_BUILD} claim of
+     * {@code claimTown}, optionally personal to {@code resident}.
+     */
+    static TransferEnd unplacedNonLockable(UUID claimTown, Optional<UUID> resident) {
+      return new Unplaced(Optional.of(new ClaimContext(claimTown, resident)));
+    }
+
+    /**
+     * An unplaced non-lockable transfer container on a shared non-{@link ClaimFlag#PUBLIC_BUILD}
+     * claim of {@code claimTown}.
+     */
+    static TransferEnd unplacedNonLockable(UUID claimTown) {
+      return unplacedNonLockable(claimTown, Optional.empty());
     }
   }
 
@@ -297,40 +381,77 @@ public final class LockAccess {
     OTHER_PLACER
   }
 
+  private record TransferContext(
+      List<TransferEnd.Locked> locked, List<UUID> owners, Optional<UUID> sharedTown) {}
+
   /**
    * Why items may not move between {@code ends}, or empty when they may. Nobody locking any end
    * allows the move. Otherwise every lock must belong to one owner, or every lock must be shared
-   * with the one town its owner belongs to, and every unlocked end must have been placed by one of
-   * those owners.
+   * with the one town its owner belongs to; and every unlocked end must have been placed by one of
+   * those owners, placed by a member of that shared town, or be a pre-existing unplaced
+   * non-lockable transfer container on a matching non-public-build claim.
    */
   public static Optional<TransferRefusal> blocked(Collection<TransferEnd> ends) {
-    var locked = ends.stream().filter(end -> end.lockOwner().isPresent()).toList();
+    var locked =
+        ends.stream()
+            .filter(TransferEnd.Locked.class::isInstance)
+            .map(TransferEnd.Locked.class::cast)
+            .toList();
     if (locked.isEmpty()) {
       return Optional.empty();
     }
-    var owners = locked.stream().map(end -> end.lockOwner().orElseThrow()).distinct().toList();
-    if (owners.size() != 1 && !sharedWithOneTown(locked)) {
+    var owners = locked.stream().map(TransferEnd.Locked::owner).distinct().toList();
+    var sharedTown = sharedWithOneTown(locked);
+    if (owners.size() != 1 && sharedTown.isEmpty()) {
       return Optional.of(TransferRefusal.OTHER_OWNER);
     }
+    var context = new TransferContext(locked, owners, sharedTown);
     TransferRefusal otherPlacer = null;
     for (var end : ends) {
-      if (end.lockOwner().isPresent()) {
-        continue;
-      }
-      var placed = end.placedBy().orElse(null);
-      if (placed == null) {
-        return Optional.of(TransferRefusal.NO_PLACER);
-      }
-      if (!owners.contains(placed)) {
-        otherPlacer = TransferRefusal.OTHER_PLACER;
+      switch (end) {
+        case TransferEnd.Locked _ -> {}
+        case TransferEnd.Placed(var placer, var placerTown) -> {
+          if (!placerAllowed(placer, placerTown, context)) {
+            otherPlacer = TransferRefusal.OTHER_PLACER;
+          }
+        }
+        case TransferEnd.Unplaced(var claimOpt) -> {
+          var claim = claimOpt.orElse(null);
+          if (claim == null || !unplacedClaimAllowed(claim, context)) {
+            return Optional.of(TransferRefusal.NO_PLACER);
+          }
+        }
       }
     }
     return Optional.ofNullable(otherPlacer);
   }
 
-  private static boolean sharedWithOneTown(List<TransferEnd> locked) {
-    var towns = locked.stream().map(TransferEnd::sharedTown).distinct().toList();
-    return towns.size() == 1 && towns.getFirst().isPresent();
+  private static Optional<UUID> sharedWithOneTown(List<TransferEnd.Locked> locked) {
+    var towns = locked.stream().map(TransferEnd.Locked::sharedTown).distinct().toList();
+    return towns.size() == 1 ? towns.getFirst() : Optional.empty();
+  }
+
+  private static boolean placerAllowed(
+      UUID placer, Optional<UUID> placerTown, TransferContext context) {
+    return context.owners().contains(placer)
+        || (context.sharedTown().isPresent() && context.sharedTown().equals(placerTown));
+  }
+
+  private static boolean unplacedClaimAllowed(ClaimContext claim, TransferContext context) {
+    var resident = claim.resident().orElse(null);
+    if (resident != null) {
+      return context.owners().size() == 1
+          && context.owners().getFirst().equals(resident)
+          && allLockedOnOwnClaim(context.locked(), claim.townId());
+    }
+    if (context.sharedTown().filter(claim.townId()::equals).isPresent()) {
+      return true;
+    }
+    return context.owners().size() == 1 && allLockedOnOwnClaim(context.locked(), claim.townId());
+  }
+
+  private static boolean allLockedOnOwnClaim(List<TransferEnd.Locked> locked, UUID townId) {
+    return locked.stream().allMatch(end -> end.ownClaimTown().filter(townId::equals).isPresent());
   }
 
   /** True when {@link #blocked} allows {@code ends}. */

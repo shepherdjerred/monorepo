@@ -215,23 +215,40 @@ final class JooqSkillLevelsTest {
   }
 
   @Test
-  void grownTreeHarvestablesInheritPlacedStarterMarker() throws Exception {
+  void clearPlacedRemovesRequestedMarkersWithoutTouchingOtherCoordinates() throws Exception {
     var world = new UUID(2, 3);
-    var sapling = new BlockPosition(world, 10, 64, 10);
-    var naturalSapling = new BlockPosition(world, 20, 64, 20);
     var trunk = new BlockPosition(world, 10, 64, 10);
     var branch = new BlockPosition(world, 11, 66, 10);
-    var rootedDirt = new BlockPosition(world, 12, 64, 10);
-    var naturalLog = new BlockPosition(world, 20, 64, 20);
-    assertThat(await(levels.markPlaced(sapling))).isTrue();
-    assertThat(await(levels.growPlacedTree(List.of(sapling), List.of(trunk, branch, rootedDirt))))
-        .isTrue();
-    assertThat(await(levels.wasPlacedAndForget(trunk))).isTrue();
-    assertThat(await(levels.wasPlacedAndForget(branch))).isTrue();
-    assertThat(await(levels.wasPlacedAndForget(rootedDirt))).isTrue();
-    assertThat(await(levels.growPlacedTree(List.of(naturalSapling), List.of(naturalLog))))
-        .isFalse();
-    assertThat(await(levels.wasPlacedAndForget(naturalLog))).isFalse();
+    var untouched = new BlockPosition(world, 20, 64, 20);
+    var absent = new BlockPosition(world, 30, 64, 30);
+
+    assertThat(await(levels.clearPlaced(List.of()))).isZero();
+    assertThat(await(levels.markPlaced(trunk))).isTrue();
+    assertThat(await(levels.markPlaced(branch))).isTrue();
+    assertThat(await(levels.markPlaced(untouched))).isTrue();
+
+    assertThat(await(levels.clearPlaced(List.of(trunk, branch, absent, trunk)))).isEqualTo(2);
+    assertThat(await(levels.wasPlacedAndForget(trunk))).isFalse();
+    assertThat(await(levels.wasPlacedAndForget(branch))).isFalse();
+    assertThat(await(levels.wasPlacedAndForget(untouched))).isTrue();
+  }
+
+  @Test
+  void wasPlacedAndForgetAllReturnsAndClearsOnlyPlacedSubset() throws Exception {
+    var world = new UUID(2, 5);
+    var base = new BlockPosition(world, 5, 64, 5);
+    var middle = new BlockPosition(world, 5, 65, 5);
+    var top = new BlockPosition(world, 5, 66, 5);
+
+    assertThat(await(levels.wasPlacedAndForgetAll(List.of()))).isEmpty();
+    assertThat(await(levels.markPlaced(base))).isTrue();
+    assertThat(await(levels.markPlaced(top))).isTrue();
+
+    assertThat(await(levels.wasPlacedAndForgetAll(List.of(base, middle, top, base))))
+        .containsExactlyInAnyOrder(base, top);
+    assertThat(await(levels.wasPlacedAndForget(base))).isFalse();
+    assertThat(await(levels.wasPlacedAndForget(middle))).isFalse();
+    assertThat(await(levels.wasPlacedAndForget(top))).isFalse();
   }
 
   @Test

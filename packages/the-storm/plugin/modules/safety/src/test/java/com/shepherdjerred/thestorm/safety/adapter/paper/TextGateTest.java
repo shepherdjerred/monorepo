@@ -1,29 +1,24 @@
 package com.shepherdjerred.thestorm.safety.adapter.paper;
 
+import static com.shepherdjerred.thestorm.safety.adapter.paper.SafetyGateTestSupport.NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
-import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
-import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.safety.ApprovedChatEvent;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
 import com.shepherdjerred.thestorm.core.safety.ContentReview;
 import com.shepherdjerred.thestorm.core.safety.StageTwoOutcomes;
-import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.safety.adapter.db.JooqEvidenceStore;
-import com.shepherdjerred.thestorm.safety.app.SafetyConfig;
 import com.shepherdjerred.thestorm.safety.app.SafetyService;
 import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,12 +29,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.random.RandomGenerator;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.identity.Identity;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
@@ -55,10 +48,6 @@ import org.mockbukkit.mockbukkit.command.brigadier.PaperCommandsMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 final class TextGateTest {
-  private static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
-  private static final SafetyConfig CONFIG =
-      new SafetyConfig("http://localhost:3000", "TEST", 1000, 30, 32);
-
   @TempDir Path directory;
 
   private ServerMock server;
@@ -100,30 +89,10 @@ final class TextGateTest {
     var services = new Services();
     services.provide(CatalogCommands.class, commands);
     services.provide(GameMetrics.class, metrics);
-    var context =
-        new ModuleContext(
-            plugin,
-            plugin.getLifecycleManager(),
-            new PaperScheduler(plugin),
-            new DirectComputePool(),
-            database,
-            services,
-            directory,
-            InstantSource.fixed(NOW),
-            RandomGenerator.getDefault(),
-            plugin.getComponentLogger(),
-            ProductAnalytics.disabled());
+    var context = SafetyGateTestSupport.context(plugin, database, services, directory);
     safety =
-        new SafetyService(
-            store,
-            (submission, window, surrounding) -> {
-              classifierCalls.incrementAndGet();
-              return classifierResponse.get();
-            },
-            new SafetyService.Policy(
-                InstantSource.fixed(NOW),
-                CONFIG,
-                actor -> CompletableFuture.completedFuture(safetyFlag.get())));
+        SafetyGateTestSupport.safetyService(
+            store, classifierCalls, classifierResponse, safetyFlag::get);
     safety.audiences((actor, text) -> "global");
     safety.penalties(request -> {
       penalties.add(request.review().muteSeconds());
@@ -213,21 +182,11 @@ final class TextGateTest {
   }
 
   private void flush() {
-    for (var round = 0; round < 3; round++) {
-      server.getScheduler().performTicks(1);
-      safety.awaitPending().join();
-      database.read(dsl -> true).join();
-    }
-    server.getScheduler().performTicks(1);
+    SafetyGateTestSupport.flush(server, safety, database);
   }
 
   private static List<String> drainedMessages(PlayerMock player) {
-    var messages = new ArrayList<String>();
-    Component next;
-    while ((next = player.nextComponentMessage()) != null) {
-      messages.add(PlainTextComponentSerializer.plainText().serialize(next));
-    }
-    return messages;
+    return SafetyGateTestSupport.drainedMessages(player);
   }
 
   @Test

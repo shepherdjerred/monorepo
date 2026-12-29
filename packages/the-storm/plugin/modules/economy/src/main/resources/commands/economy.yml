@@ -1,7 +1,7 @@
 # Command catalog for the economy module: balances, payments and the leaderboard.
 commands:
   - name: balance
-    aliases: [bal, money, wallet, crystals]
+    aliases: [bal, money, wallet, crystals, crystal, cr]
     category: economy
     page: crystals-and-shops
     audience: player

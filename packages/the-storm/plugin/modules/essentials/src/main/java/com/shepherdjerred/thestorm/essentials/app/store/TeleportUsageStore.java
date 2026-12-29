@@ -3,11 +3,12 @@ package com.shepherdjerred.thestorm.essentials.app.store;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** Per-command cooldowns and recent paid arrivals, with idempotent delivery confirmation. */
+/** Per-command cooldowns, recent paid arrivals and daily free spawns, confirmed idempotently. */
 public interface TeleportUsageStore {
   /** A successful arrival. Repeating {@code operation} does not move the cooldown. */
   record Confirmation(
@@ -15,10 +16,12 @@ public interface TeleportUsageStore {
       UUID operation,
       TeleportKind kind,
       Instant cooldownUntil,
-      Optional<Instant> paidArrival) {}
+      Optional<Instant> paidArrival,
+      Optional<LocalDate> freeSpawnDay) {}
 
-  CompletableFuture<Optional<TeleportUsage>> find(UUID player, int paidHistoryLimit);
+  CompletableFuture<Optional<TeleportUsage>> find(
+      UUID player, int paidHistoryLimit, LocalDate freeSpawnDay);
 
-  /** Record the cooldown and any paid arrival, and clear the charge in one transaction. */
+  /** Record the cooldown and any paid or daily-free arrival, and clear the charge atomically. */
   CompletableFuture<Void> confirm(Confirmation confirmation);
 }

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import java.util.Map;
 import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.Tag;
@@ -39,7 +40,9 @@ final class SkillActivities {
     if (isCrop(material) && block.getBlockData() instanceof Ageable age) {
       return age.getAge() == age.getMaximumAge() ? Optional.of(Skill.HERBALISM) : Optional.empty();
     }
-    if (Tag.FLOWERS.isTagged(material) || material == Material.SHORT_GRASS) {
+    if (isFarmablePlant(material)
+        || Tag.FLOWERS.isTagged(material)
+        || material == Material.SHORT_GRASS) {
       return Optional.of(Skill.HERBALISM);
     }
     if (isExcavation(material)) {
@@ -177,18 +180,33 @@ final class SkillActivities {
     };
   }
 
+  private static final Map<Material, Material> SAPLING_BY_LOG =
+      Map.ofEntries(
+          Map.entry(Material.OAK_LOG, Material.OAK_SAPLING),
+          Map.entry(Material.STRIPPED_OAK_LOG, Material.OAK_SAPLING),
+          Map.entry(Material.SPRUCE_LOG, Material.SPRUCE_SAPLING),
+          Map.entry(Material.STRIPPED_SPRUCE_LOG, Material.SPRUCE_SAPLING),
+          Map.entry(Material.BIRCH_LOG, Material.BIRCH_SAPLING),
+          Map.entry(Material.STRIPPED_BIRCH_LOG, Material.BIRCH_SAPLING),
+          Map.entry(Material.JUNGLE_LOG, Material.JUNGLE_SAPLING),
+          Map.entry(Material.STRIPPED_JUNGLE_LOG, Material.JUNGLE_SAPLING),
+          Map.entry(Material.ACACIA_LOG, Material.ACACIA_SAPLING),
+          Map.entry(Material.STRIPPED_ACACIA_LOG, Material.ACACIA_SAPLING),
+          Map.entry(Material.DARK_OAK_LOG, Material.DARK_OAK_SAPLING),
+          Map.entry(Material.STRIPPED_DARK_OAK_LOG, Material.DARK_OAK_SAPLING),
+          Map.entry(Material.CHERRY_LOG, Material.CHERRY_SAPLING),
+          Map.entry(Material.STRIPPED_CHERRY_LOG, Material.CHERRY_SAPLING),
+          Map.entry(Material.MANGROVE_LOG, Material.MANGROVE_PROPAGULE),
+          Map.entry(Material.STRIPPED_MANGROVE_LOG, Material.MANGROVE_PROPAGULE),
+          Map.entry(Material.PALE_OAK_LOG, Material.PALE_OAK_SAPLING),
+          Map.entry(Material.STRIPPED_PALE_OAK_LOG, Material.PALE_OAK_SAPLING),
+          Map.entry(Material.CRIMSON_STEM, Material.CRIMSON_FUNGUS),
+          Map.entry(Material.STRIPPED_CRIMSON_STEM, Material.CRIMSON_FUNGUS),
+          Map.entry(Material.WARPED_STEM, Material.WARPED_FUNGUS),
+          Map.entry(Material.STRIPPED_WARPED_STEM, Material.WARPED_FUNGUS));
+
   static Optional<Material> saplingForLog(Material log) {
-    return switch (log) {
-      case OAK_LOG, STRIPPED_OAK_LOG -> Optional.of(Material.OAK_SAPLING);
-      case SPRUCE_LOG, STRIPPED_SPRUCE_LOG -> Optional.of(Material.SPRUCE_SAPLING);
-      case BIRCH_LOG, STRIPPED_BIRCH_LOG -> Optional.of(Material.BIRCH_SAPLING);
-      case JUNGLE_LOG, STRIPPED_JUNGLE_LOG -> Optional.of(Material.JUNGLE_SAPLING);
-      case ACACIA_LOG, STRIPPED_ACACIA_LOG -> Optional.of(Material.ACACIA_SAPLING);
-      case DARK_OAK_LOG, STRIPPED_DARK_OAK_LOG -> Optional.of(Material.DARK_OAK_SAPLING);
-      case CHERRY_LOG, STRIPPED_CHERRY_LOG -> Optional.of(Material.CHERRY_SAPLING);
-      case MANGROVE_LOG, STRIPPED_MANGROVE_LOG -> Optional.of(Material.MANGROVE_PROPAGULE);
-      default -> Optional.empty();
-    };
+    return Optional.ofNullable(SAPLING_BY_LOG.get(log));
   }
 
   static Optional<Skill> combat(EntityDamageByEntityEvent event, ItemStack weapon) {
@@ -226,18 +244,56 @@ final class SkillActivities {
     };
   }
 
+  /** Classic Herbalism blocks that stay placement-tracked when directly placed by players. */
+  static boolean isFarmablePlant(Material material) {
+    return switch (material) {
+      case SUGAR_CANE,
+          CACTUS,
+          BAMBOO,
+          MELON,
+          PUMPKIN,
+          KELP,
+          KELP_PLANT,
+          RED_MUSHROOM,
+          BROWN_MUSHROOM,
+          CAVE_VINES,
+          CAVE_VINES_PLANT,
+          VINE,
+          LILY_PAD,
+          TORCHFLOWER,
+          PITCHER_PLANT ->
+          true;
+      default -> false;
+    };
+  }
+
+  static boolean isHarvestableBerryBlock(Material material) {
+    return material == Material.SWEET_BERRY_BUSH
+        || material == Material.CAVE_VINES
+        || material == Material.CAVE_VINES_PLANT;
+  }
+
+  static boolean isVerticalStalk(Material material) {
+    return material == Material.SUGAR_CANE
+        || material == Material.CACTUS
+        || material == Material.BAMBOO;
+  }
+
   static boolean isFertilizedPlant(Material material) {
-    return Tag.FLOWERS.isTagged(material) || material == Material.SHORT_GRASS;
+    // Tag.FLOWERS includes mangrove propagules and flowering azaleas; tree starters are excluded.
+    return (Tag.FLOWERS.isTagged(material) && !isTreeStarter(material))
+        || material == Material.SHORT_GRASS;
   }
 
   static boolean isFertilizedTrackable(Material material) {
-    return isFertilizedPlant(material) || isTreeStarter(material);
+    return isFertilizedPlant(material);
   }
 
   /** Blocks a grown tree can create that may later earn gathering XP. */
   static boolean isGeneratedHarvestable(Material material) {
     return Tag.LOGS.isTagged(material)
         || isCrop(material)
+        || isFarmablePlant(material)
         || isFertilizedPlant(material)
         || isExcavation(material)
         || isOre(material);

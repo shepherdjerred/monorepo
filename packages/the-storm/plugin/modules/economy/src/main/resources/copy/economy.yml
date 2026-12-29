@@ -7,7 +7,7 @@ balance:
   other: "{player} has {balances}."
 
 earn:
-  tip: "Earn crystals from Anna's daily reward, quests, and selling to Spawn shopkeepers: "
+  tip: "Earn crystals from Anna's daily reward, quests, and selling to Spawn shopkeepers (/spawn is free once a day, and leaving Spawn is free): "
   quests_hover: "Open your quest journal"
   separator: " · "
   guide: "How to earn"

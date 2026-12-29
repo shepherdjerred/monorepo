@@ -53,7 +53,8 @@ final class EarningTipsTest {
     assertThat(PlainTextComponentSerializer.plainText().serialize(tip))
         .isEqualTo(
             "[Wallet]: Earn crystals from Anna's daily reward, quests, and selling to Spawn"
-                + " shopkeepers: /quests · How to earn");
+                + " shopkeepers (/spawn is free once a day, and leaving Spawn is free): /quests"
+                + " · How to earn");
     assertThat(clicks(tip))
         .containsExactly(
             ClickEvent.runCommand("/quests"),

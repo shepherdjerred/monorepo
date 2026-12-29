@@ -186,6 +186,8 @@ public record CommandContent(String surface, String text, boolean screen, boolea
           "money",
           "wallet",
           "crystals",
+          "crystal",
+          "cr",
           "pay",
           "eco",
           "economy",

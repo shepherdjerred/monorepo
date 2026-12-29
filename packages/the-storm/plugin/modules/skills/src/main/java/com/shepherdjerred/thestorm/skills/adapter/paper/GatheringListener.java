@@ -27,6 +27,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -36,12 +37,15 @@ final class GatheringListener implements Listener {
 
   static final int VEIN_PULSE_LIMIT = 24;
   static final int TREE_FELLER_LIMIT = 64;
+  static final int MAX_STALK_SCAN = 16;
 
   private static final BlockFace[] CARDINAL_FACES = {
     BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
   };
 
   private record BreakSnapshot(Player player, Skill skill, Block block, Material material) {}
+
+  private record DropTarget(Player player, Skill skill, Location location, List<ItemStack> drops) {}
 
   private final SkillRuntime runtime;
   private final AbilityManager abilities;
@@ -62,25 +66,108 @@ final class GatheringListener implements Listener {
     var player = event.getPlayer();
     var material = block.getType();
     boolean eligible = runtime.survival(player) && event.isDropItems();
+    var tool = player.getInventory().getItemInMainHand();
     var skill = SkillActivities.block(block);
     List<ItemStack> drops =
-        skill.isPresent() && eligible
-            ? block.getDrops(player.getInventory().getItemInMainHand()).stream()
-                .map(ItemStack::clone)
-                .toList()
-            : List.of();
-    var wasPlaced = checkPlaced(block, material);
+        skill.isPresent() && eligible ? VerticalStalks.snapshotDrops(block, tool) : List.of();
+    var upperStalk = VerticalStalks.captureAbove(block, tool, eligible, MAX_STALK_SCAN);
+    if (!upperStalk.isEmpty()) {
+      handleStalkBreak(
+          new BreakSnapshot(player, Skill.HERBALISM, block, material), drops, upperStalk, eligible);
+      return;
+    }
+    boolean ignorePlaced = SkillActivities.isCrop(material);
     var _ =
-        wasPlaced.whenCompleteAsync(
-            (placed, failure) -> {
-              if (failure != null) {
-                runtime.context().logger().error("Could not check skill block", failure);
-              } else if (!placed && eligible && !drops.isEmpty()) {
-                skill.ifPresent(awarded ->
-                    handleNaturalBreak(new BreakSnapshot(player, awarded, block, material), drops));
-              }
-            },
-            runtime.context().scheduler().mainThread());
+        checkPlaced(block, material)
+            .whenCompleteAsync(
+                (placed, failure) -> {
+                  if (failure != null) {
+                    runtime.context().logger().error("Could not check skill block", failure);
+                  } else if ((ignorePlaced || !placed) && eligible && !drops.isEmpty()) {
+                    skill.ifPresent(awarded ->
+                        handleNaturalBreak(
+                            new BreakSnapshot(player, awarded, block, material), drops));
+                  }
+                },
+                runtime.context().scheduler().mainThread());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onHarvest(PlayerHarvestBlockEvent event) {
+    var player = event.getPlayer();
+    var block = event.getHarvestedBlock();
+    var material = block.getType();
+    if (!runtime.survival(player) || !SkillActivities.isHarvestableBerryBlock(material)) {
+      return;
+    }
+    var harvested = event.getItemsHarvested().stream().map(ItemStack::clone).toList();
+    if (harvested.isEmpty()) {
+      return;
+    }
+    abilities.triggerIfArmed(player, Skill.HERBALISM);
+    var active = abilities.activeAbility(player.getUniqueId(), Skill.HERBALISM).orElse(null);
+    int xp = SkillActivities.blockExperience(Skill.HERBALISM, material, runtime.config());
+    var location = block.getLocation();
+    runtime.award(
+        player,
+        Skill.HERBALISM,
+        xp,
+        SkillRuntime.XpContext.at(Skill.HERBALISM, location, "block_harvest"));
+    dropExtraIfTriggered(new DropTarget(player, Skill.HERBALISM, location, harvested), active);
+  }
+
+  private void handleStalkBreak(
+      BreakSnapshot snap,
+      List<ItemStack> drops,
+      List<VerticalStalks.Segment> upperStalk,
+      boolean eligible) {
+    var originPos = SkillRuntime.position(snap.block());
+    var positions = new ArrayList<BlockPosition>(upperStalk.size() + 1);
+    positions.add(originPos);
+    for (var segment : upperStalk) {
+      positions.add(segment.position());
+    }
+    var _ =
+        runtime
+            .levels()
+            .wasPlacedAndForgetAll(positions)
+            .whenCompleteAsync(
+                (placedSet, failure) -> {
+                  if (failure != null) {
+                    runtime.context().logger().error("Could not check stalk skill blocks", failure);
+                    return;
+                  }
+                  if (!eligible || placedSet == null) {
+                    return;
+                  }
+                  if (!placedSet.contains(originPos) && !drops.isEmpty()) {
+                    handleNaturalBreak(snap, drops);
+                  }
+                  awardUpperStalk(snap.player(), upperStalk, placedSet);
+                },
+                runtime.context().scheduler().mainThread());
+  }
+
+  private void awardUpperStalk(
+      Player player, List<VerticalStalks.Segment> upperStalk, Set<BlockPosition> placedSet) {
+    for (var segment : upperStalk) {
+      if (!placedSet.contains(segment.position()) && !segment.drops().isEmpty()) {
+        handleNaturalStalkSegment(player, segment);
+      }
+    }
+  }
+
+  private void handleNaturalStalkSegment(Player player, VerticalStalks.Segment segment) {
+    abilities.triggerIfArmed(player, Skill.HERBALISM);
+    var active = abilities.activeAbility(player.getUniqueId(), Skill.HERBALISM).orElse(null);
+    int xp = SkillActivities.blockExperience(Skill.HERBALISM, segment.material(), runtime.config());
+    runtime.award(
+        player,
+        Skill.HERBALISM,
+        xp,
+        SkillRuntime.XpContext.at(Skill.HERBALISM, segment.location(), "stalk_break"));
+    dropExtraIfTriggered(
+        new DropTarget(player, Skill.HERBALISM, segment.location(), segment.drops()), active);
   }
 
   private java.util.concurrent.CompletableFuture<Boolean> checkPlaced(
@@ -107,7 +194,7 @@ final class GatheringListener implements Listener {
     var active = abilities.activeAbility(player.getUniqueId(), skill).orElse(null);
     int xp = SkillActivities.blockExperience(skill, snap.material(), runtime.config());
     runtime.award(player, skill, xp, SkillRuntime.XpContext.at(skill, location, "block_break"));
-    dropExtraIfTriggered(snap, drops, active);
+    dropExtraIfTriggered(new DropTarget(player, skill, location, drops), active);
     applyGatheringSpecials(snap, drops, active);
   }
 
@@ -375,9 +462,8 @@ final class GatheringListener implements Listener {
     hook.setMaxWaitTime(maxWait);
   }
 
-  private void dropExtraIfTriggered(
-      BreakSnapshot snap, List<ItemStack> drops, @Nullable ActiveAbility active) {
-    int level = runtime.perkLevel(snap.player().getUniqueId(), snap.skill());
+  private void dropExtraIfTriggered(DropTarget target, @Nullable ActiveAbility active) {
+    int level = runtime.perkLevel(target.player().getUniqueId(), target.skill());
     double chance = SkillPerks.extraDropChance(level);
     if (active != null && isDropBoostActive(active.id())) {
       chance = Math.min(1.0, chance + 0.50);
@@ -385,8 +471,8 @@ final class GatheringListener implements Listener {
     if (runtime.context().random().nextDouble() >= chance) {
       return;
     }
-    var location = snap.block().getLocation();
-    for (var drop : drops) {
+    var location = target.location();
+    for (var drop : target.drops()) {
       location.getWorld().dropItemNaturally(location, drop);
     }
   }

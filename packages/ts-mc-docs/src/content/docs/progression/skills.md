@@ -63,7 +63,7 @@ Survival skills are PvE-focused and isolated from competitive PvP:
 
 - **Mob Arena**: Combat and Acrobatics perks, active abilities, and combat XP are enabled while you are in an active Mob Arena match. Arena combat XP is earned at **25%** of the survival rate, plus modest wave-clear and victory bonuses.
 - **Search and Destroy**: Sealed match worlds strictly exclude in-match skill perks and abilities; completed matches award only a small post-match Acrobatics XP trickle.
-- **Anti-exploit rules**: Gathering player-placed blocks, fertilized flowers or grass, or logs from player-planted saplings does not award XP. Spawner mobs, scripted quest mobs, and non-mob entities do not grant combat XP.
+- **Anti-exploit rules**: Mature player-planted crops, harvested berry bushes and glow berries, naturally grown farm plants (such as sugar cane, cactus, bamboo, melons, and pumpkins), and trees grown from player-planted saplings all earn XP and trigger passives and active abilities. Directly placed logs, ores, excavation blocks, and farm plants, as well as bonemealed flowers and grass, do not award XP. Spawner mobs, scripted quest mobs, and non-mob entities do not grant combat XP.
 
 ## Repair and salvage
 
@@ -73,4 +73,4 @@ See [Repair and salvage](/progression/repair/) for materials, Arcane Salvage, an
 
 ## Not earning XP?
 
-Make sure you are in survival mode in a survival world, then try a natural block or naturally spawned mob. Check `/skills <name>` before and after the activity; each of the 20 skills progresses independently.
+Make sure you are in survival mode in a survival world, then try a natural or grown block or a naturally spawned mob. Check `/skills <name>` before and after the activity; each of the 20 skills progresses independently.

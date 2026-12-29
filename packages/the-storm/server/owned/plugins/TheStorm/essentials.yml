@@ -36,9 +36,14 @@ teleports:
   # Each command has its own base price and cooldown. Successful paid arrivals
   # share a surcharge until the payer goes resetAfter without a paid trip.
   # A cancelled or failed trip records nothing. RTP is free for rtpFreeFor and
-  # still waits out its cooldown. Stargates and vanilla travel cost nothing.
+  # still waits out its cooldown. The first freeSpawn.perDay /spawn arrivals
+  # each calendar day in freeSpawn.dailyResetZone are free and still wait out
+  # the cooldown. Stargates and vanilla travel cost nothing.
   pricing:
     rtpFreeFor: P7D
+    freeSpawn:
+      perDay: 1
+      dailyResetZone: America/Los_Angeles
     ramp:
       resetAfter: PT20M
       crystalsPerTrip: 10

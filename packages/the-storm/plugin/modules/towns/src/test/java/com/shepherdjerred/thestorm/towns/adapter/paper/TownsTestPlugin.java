@@ -69,9 +69,10 @@ public class TownsTestPlugin extends JavaPlugin {
   static @Nullable Path heritage;
 
   final Services services = new Services();
+  final com.shepherdjerred.thestorm.core.metrics.GameMetrics metrics =
+      new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
   final com.shepherdjerred.thestorm.core.protection.ProtectionDenials denials =
-      new com.shepherdjerred.thestorm.core.protection.ProtectionDenials(
-          new com.shepherdjerred.thestorm.core.metrics.GameMetrics());
+      new com.shepherdjerred.thestorm.core.protection.ProtectionDenials(metrics);
   final FakeWallets wallets = new FakeWallets();
 
   /** Worlds the test seals; towns must protect nothing there. */
@@ -207,6 +208,7 @@ public class TownsTestPlugin extends JavaPlugin {
     services.provide(
         com.shepherdjerred.thestorm.core.world.ChunkTickets.class,
         new com.shepherdjerred.thestorm.core.world.ChunkTickets(this));
+    services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, metrics);
     services.provide(com.shepherdjerred.thestorm.core.protection.ProtectionDenials.class, denials);
     services.provide(ExpansionSettings.class, new ExpansionSettings(2000, 10, 100, 64, 32, 16, 30));
     services.provide(

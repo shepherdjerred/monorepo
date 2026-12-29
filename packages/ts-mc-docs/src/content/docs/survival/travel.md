@@ -19,7 +19,7 @@ At your shelter, use `/sethome` to save a home and `/home` to return. Right-clic
 
 Use `/spawn` to return to the windmill, `/back` to return to your previous location, or `/tpa <player>` to ask to visit another player. `/tpahere <player>` asks them to come to you; the other player must accept. Friends can also share homes (`/home share <name> on`) and skip the question for `/tpa` (`/friend settings tpa on`); see [friends commands](/commands/friends/).
 
-Paid trips raise the price of your next command teleport. Run `/tpinfo` or `/tpinfo home` to see your fare, cooldown and when the surcharge resets. Stargates, walking, boats, mounts and elytra are free.
+Your first `/spawn` each day is free (resetting at midnight Pacific time), and teleporting out of Spawn is free. Paid trips raise the price of your next command teleport. Run `/tpinfo` or `/tpinfo home` to see your fare, cooldown, daily free `/spawn` status, and when the surcharge resets. Stargates, walking, boats, mounts and elytra are free.
 
 Teleporting is blocked during a combat tag. See [PvP and safety](/survival/pvp/) before heading out.
 

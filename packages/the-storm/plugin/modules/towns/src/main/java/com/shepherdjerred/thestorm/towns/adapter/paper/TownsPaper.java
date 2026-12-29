@@ -323,7 +323,7 @@ public final class TownsPaper {
                     context.time(),
                     context.hud().actionBars())),
             lockListener,
-            new RedstoneLockListener(locks, alerting),
+            new RedstoneLockListener(locks, alerting, context.logger()),
             new LockHeld(lockListener),
             new LockSettingsListener(
                 loaded.locks(), lockFriends, context.scheduler(), new LookedAtLock(locks)),

@@ -13,6 +13,8 @@ creative:
 
 name:
   approved: "Name approved."
+  checking: "Checking name..."
+  retry: "Name check timed out — try applying the name tag again."
 
 reason:
   credential: "Remove credential-shaped content before publishing. No misconduct strike was recorded."

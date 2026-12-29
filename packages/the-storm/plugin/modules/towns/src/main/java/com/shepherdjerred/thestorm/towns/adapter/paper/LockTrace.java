@@ -7,9 +7,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * One console line when a lockable placement is given back or left unlocked, or an item move is
- * refused, and the line a player is told when a move of theirs is refused. A refused move is logged
- * again only when its reason changes, so a stuck hopper does not write every tick.
+ * One console line when a lockable placement is given back or left unlocked, an item move is
+ * refused, or redstone is blocked on a locked machine, and the line a player is told when a move of
+ * theirs is refused. A refused move or redstone activation is logged again only when its reason
+ * changes, so a stuck machine does not write every tick.
  */
 final class LockTrace {
 
@@ -28,11 +29,25 @@ final class LockTrace {
     return "lock-move " + from + " -> " + to + " reason=" + reason;
   }
 
+  static String redstone(String spot, String material, String reason) {
+    return "lock-redstone " + spot + " " + material + " reason=" + reason;
+  }
+
   static String reason(LockAccess.TransferRefusal refusal) {
     return switch (refusal) {
       case OTHER_OWNER -> "other-owner";
       case NO_PLACER -> "no-placer";
       case OTHER_PLACER -> "other-placer";
+    };
+  }
+
+  static String reason(LockAccess.RedstoneRefusal refusal) {
+    return switch (refusal) {
+      case WILDERNESS -> "wilderness";
+      case PUBLIC_SWITCHES -> "public-switches";
+      case PUBLIC_BUILD -> "public-build";
+      case CLAIM_ACCESS_WIDER -> "claim-access-wider";
+      case FOREIGN_POWER -> "foreign-power";
     };
   }
 

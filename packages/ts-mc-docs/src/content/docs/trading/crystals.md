@@ -17,11 +17,11 @@ Crystals are the survival currency. You start with 100. Spend them at shops, on 
 
 ## If you cannot afford a trip
 
-Walking, boats, mounts, elytra, and [Stargates](/progression/stargates/) are always free. New players also have 15 free Travel Compass trips and free `/rtp` for their first seven days. See [travel](/survival/travel/) for fares.
+Your first `/spawn` each day is free (resetting at midnight Pacific time), and teleporting out of Spawn is free, so you can always reach Anna's daily reward, quests, and Spawn shopkeepers. Walking, boats, mounts, elytra, and [Stargates](/progression/stargates/) are always free. New players also have 15 free Travel Compass trips and free `/rtp` for their first seven days. See [travel](/survival/travel/) for fares.
 
 ## Check and send crystals
 
-- `/balance` shows your balances.
+- `/balance` (aliases `/bal`, `/money`, `/wallet`, `/crystals`, `/crystal`, `/cr`) shows your balances.
 - `/pay <player> <amount>` sends crystals to another player. Check the name and amount before sending.
 - `/baltop` shows the crystal balance leaderboard.
 

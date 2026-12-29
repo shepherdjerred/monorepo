@@ -11,11 +11,13 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Who placed a lockable block, so only they may lock it and nobody can lock someone else's unlocked
- * block out from under them. A container keeps the placer on itself. A door, trapdoor or fence gate
- * has no tile data, so the chunk keeps those. A hopper or chest minecart (or chest boat) keeps the
- * player who put it down, so it can carry items between that player's locks. Blocks placed before
- * locks existed, generated ones, and carts a dispenser put down have no placer.
+ * Who placed a lockable block or non-lockable transfer container, so only they may lock it, nobody
+ * can lock someone else's unlocked block out from under them, and their hoppers can transfer items
+ * through composters, jukeboxes, chiseled bookshelves and decorated pots they placed. A tile block
+ * keeps the placer on itself. A non-tile block (doors, trapdoors, fence gates, composters) keeps
+ * its placer in the chunk. A hopper or chest minecart (or chest boat) keeps the player who put it
+ * down, so it can carry items between that player's locks. Blocks placed before locks existed,
+ * generated ones, and carts a dispenser put down have no placer.
  */
 final class Placers {
 
@@ -53,8 +55,13 @@ final class Placers {
     return stored == null ? null : UUID.fromString(stored);
   }
 
-  /** Drops a door, trapdoor or gate's placer when the block is gone. */
+  /** Drops a block's recorded placer when the block is gone. */
   void forget(Block block) {
+    if (block.getState(false) instanceof TileState tile
+        && tile.getPersistentDataContainer().has(key, PersistentDataType.STRING)) {
+      tile.getPersistentDataContainer().remove(key);
+      tile.update();
+    }
     var marks = marks(block);
     if (marks.at(block) != null) {
       store(block, marks.without(block));

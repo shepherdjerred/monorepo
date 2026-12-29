@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
+import com.shepherdjerred.thestorm.core.metrics.GameMetrics.Counter;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.core.protection.ProtectionDenials.Act;
@@ -12,8 +14,11 @@ import com.shepherdjerred.thestorm.towns.domain.protection.Denial;
 import com.shepherdjerred.thestorm.towns.domain.protection.RefusalWindow;
 import com.shepherdjerred.thestorm.towns.domain.town.TownKind;
 import java.time.InstantSource;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Entity;
 import org.bukkit.inventory.Inventory;
 import org.jspecify.annotations.Nullable;
@@ -30,16 +35,25 @@ final class DenialCounts {
   /** How long a machine stuck against one rule counts as one refusal: one storm-stats window. */
   private static final long TRANSFER_WINDOW_MILLIS = 5 * 60 * 1000L;
 
+  static final String LOCK_TRANSFER_METRIC = "thestorm_towns_lock_transfer_refusals_total";
+  static final String REDSTONE_REFUSAL_METRIC = "thestorm_towns_redstone_refusals_total";
+
   private record PickupSpot(
       UUID player, UUID world, int x, int y, int z, ProtectionDenials.Key key) {}
 
   private record TransferSpot(String site, ProtectionDenials.Key key) {}
+
+  private record RedstoneSpot(
+      String site, LockAccess.RedstoneRefusal refusal, ProtectionDenials.Key key) {}
 
   private final Services services;
   private final TownsState state;
   private final InstantSource time;
   private final RefusalWindow pickups;
   private final RefusalWindow transfers = new RefusalWindow(TRANSFER_WINDOW_MILLIS);
+  private final RefusalWindow redstones = new RefusalWindow(TRANSFER_WINDOW_MILLIS);
+  private final @Nullable Counter lockTransferRefusals;
+  private final @Nullable Counter redstoneRefusals;
 
   /**
    * @param pickupWindowMillis how long one player refused items on one block counts once: the
@@ -50,6 +64,21 @@ final class DenialCounts {
     this.state = state;
     this.time = time;
     this.pickups = new RefusalWindow(pickupWindowMillis);
+    var metrics = services.find(GameMetrics.class).orElse(null);
+    this.lockTransferRefusals =
+        metrics == null
+            ? null
+            : metrics.counter(
+                LOCK_TRANSFER_METRIC,
+                "Lock-stopped item transfers by refusal reason and endpoint materials.",
+                List.of("reason", "source_material", "destination_material"));
+    this.redstoneRefusals =
+        metrics == null
+            ? null
+            : metrics.counter(
+                REDSTONE_REFUSAL_METRIC,
+                "Lock-stopped redstone machine activations by refusal reason and material.",
+                List.of("reason", "material"));
   }
 
   /** Counts a refusal the player acted out once, such as a block they could not break. */
@@ -75,14 +104,46 @@ final class DenialCounts {
   }
 
   /** Counts a lock stopping the item move at {@code site}, once per transfer window. */
-  void lockMoveRefused(String site, LockAccess.TransferRefusal refusal) {
+  void lockMoveRefused(
+      String site,
+      LockAccess.TransferRefusal refusal,
+      String sourceMaterial,
+      String destinationMaterial) {
     var reason =
         switch (refusal) {
           case OTHER_OWNER -> Reason.OTHER_OWNER;
           case NO_PLACER -> Reason.NO_PLACER;
           case OTHER_PLACER -> Reason.OTHER_PLACER;
         };
-    transferRefused(site, new ProtectionDenials.Key(Act.ITEM_TRANSFER, reason, Land.NONE));
+    var key = new ProtectionDenials.Key(Act.ITEM_TRANSFER, reason, Land.NONE);
+    if (transfers.counts(new TransferSpot(site, key), time.millis())) {
+      record(key);
+      if (lockTransferRefusals != null) {
+        lockTransferRefusals.increment(
+            refusal.name().toLowerCase(Locale.ROOT),
+            sourceMaterial.toLowerCase(Locale.ROOT),
+            destinationMaterial.toLowerCase(Locale.ROOT));
+      }
+    }
+  }
+
+  /**
+   * Counts a lock stopping redstone from running the machine at {@code site}, once per transfer
+   * window.
+   */
+  void redstoneRefused(
+      String site,
+      LockAccess.RedstoneRefusal refusal,
+      Material material,
+      com.shepherdjerred.thestorm.towns.domain.land.Land land) {
+    var key = new ProtectionDenials.Key(Act.USE_REDSTONE, Reason.LOCKED, land(land));
+    if (redstones.counts(new RedstoneSpot(site, refusal, key), time.millis())) {
+      record(key);
+      if (redstoneRefusals != null) {
+        redstoneRefusals.increment(
+            refusal.name().toLowerCase(Locale.ROOT), material.name().toLowerCase(Locale.ROOT));
+      }
+    }
   }
 
   /**

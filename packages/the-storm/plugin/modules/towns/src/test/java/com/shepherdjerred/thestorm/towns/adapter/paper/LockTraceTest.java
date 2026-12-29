@@ -37,6 +37,16 @@ final class LockTraceTest {
     assertThat(LockTrace.reason(LockAccess.TransferRefusal.OTHER_OWNER)).isEqualTo("other-owner");
     assertThat(LockTrace.reason(LockAccess.TransferRefusal.NO_PLACER)).isEqualTo("no-placer");
     assertThat(LockTrace.reason(LockAccess.TransferRefusal.OTHER_PLACER)).isEqualTo("other-placer");
+    assertThat(LockTrace.reason(LockAccess.RedstoneRefusal.WILDERNESS)).isEqualTo("wilderness");
+    assertThat(LockTrace.reason(LockAccess.RedstoneRefusal.PUBLIC_SWITCHES))
+        .isEqualTo("public-switches");
+    assertThat(LockTrace.reason(LockAccess.RedstoneRefusal.PUBLIC_BUILD)).isEqualTo("public-build");
+    assertThat(LockTrace.reason(LockAccess.RedstoneRefusal.CLAIM_ACCESS_WIDER))
+        .isEqualTo("claim-access-wider");
+    assertThat(LockTrace.reason(LockAccess.RedstoneRefusal.FOREIGN_POWER))
+        .isEqualTo("foreign-power");
+    assertThat(LockTrace.redstone("world 1 2 3", "DISPENSER", "wilderness"))
+        .isEqualTo("lock-redstone world 1 2 3 DISPENSER reason=wilderness");
     assertThat(LockTrace.returned("Carol world 1 2 3 OAK_DOOR", "tile-update-failed"))
         .isEqualTo("lock-return Carol world 1 2 3 OAK_DOOR reason=tile-update-failed");
   }

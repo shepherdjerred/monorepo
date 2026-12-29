@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.essentials.app.store.TeleportAttemptStore;
 import com.shepherdjerred.thestorm.essentials.app.store.TeleportUsageStore;
 import com.shepherdjerred.thestorm.essentials.app.store.TeleportUsageStore.Confirmation;
+import com.shepherdjerred.thestorm.essentials.domain.teleport.DailyFreeSpawn;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.Exemptions;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.OnCooldown;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.Quote;
@@ -21,6 +22,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportUsage;
 import com.shepherdjerred.thestorm.essentials.testing.FakeClock;
 import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,13 +48,19 @@ final class TeleportPaymentsTest {
     }
 
     @Override
-    public CompletableFuture<Optional<TeleportUsage>> find(UUID player, int paidHistoryLimit) {
+    public CompletableFuture<Optional<TeleportUsage>> find(
+        UUID player, int paidHistoryLimit, LocalDate freeSpawnDay) {
       return completedFuture(
           Optional.ofNullable(usage.get(player))
-              .map(found ->
-                  new TeleportUsage(
-                      found.cooldownUntil(),
-                      found.paidArrivals().stream().limit(paidHistoryLimit).toList())));
+              .map(found -> {
+                var count = found.freeSpawnsOn(freeSpawnDay);
+                var freeSpawns =
+                    count == 0 ? Map.<LocalDate, Integer>of() : Map.of(freeSpawnDay, count);
+                return new TeleportUsage(
+                    found.cooldownUntil(),
+                    found.paidArrivals().stream().limit(paidHistoryLimit).toList(),
+                    freeSpawns);
+              }));
     }
 
     @Override
@@ -64,7 +72,12 @@ final class TeleportPaymentsTest {
                 .with(confirmation.kind(), confirmation.cooldownUntil());
         var arrivals = new ArrayList<>(current.paidArrivals());
         confirmation.paidArrival().ifPresent(arrivals::addFirst);
-        usage.put(confirmation.player(), new TeleportUsage(current.cooldownUntil(), arrivals));
+        var updated =
+            new TeleportUsage(current.cooldownUntil(), arrivals, current.freeSpawnsByDay());
+        if (confirmation.freeSpawnDay().isPresent()) {
+          updated = updated.withFreeSpawnOn(confirmation.freeSpawnDay().orElseThrow());
+        }
+        usage.put(confirmation.player(), updated);
       }
       return attempts.delete(confirmation.operation());
     }
@@ -113,6 +126,7 @@ final class TeleportPaymentsTest {
             price,
             price),
         Duration.ofDays(7),
+        DailyFreeSpawn.NONE,
         new TeleportRamp(Duration.ofMinutes(20), 10, 50));
   }
 
@@ -144,6 +158,14 @@ final class TeleportPaymentsTest {
   static Quote ok(Result<Quote, TeleportRefusal> result) {
     return result.fold(
         quote -> quote,
+        error -> {
+          throw new AssertionError(error);
+        });
+  }
+
+  static TeleportPayments.Charge okCharge(Result<TeleportPayments.Charge, TeleportRefusal> result) {
+    return result.fold(
+        charge -> charge,
         error -> {
           throw new AssertionError(error);
         });
@@ -361,5 +383,60 @@ final class TeleportPaymentsTest {
 
     assertThat(attempts.attempts).isEmpty();
     assertThat(wallets.receipts()).isEmpty();
+  }
+
+  @Test
+  void dailyFreeSpawnIsRecordedOnlyOnConfirmAndDoesNotAddToPaidRamp() {
+    var paidSpawn = new TeleportPrice(10, Duration.ofSeconds(30));
+    var normal = new TeleportPrice(25, Duration.ofMinutes(1));
+    var dailyPricing =
+        new TeleportPricing(
+            new TeleportPrices(paidSpawn, normal, normal, normal, normal, normal),
+            Duration.ofDays(7),
+            new DailyFreeSpawn(1, "America/Los_Angeles"),
+            new TeleportRamp(Duration.ofMinutes(20), 10, 50));
+    var dailyPayments =
+        new TeleportPayments(
+            new TeleportPricer(dailyPricing),
+            new TeleportPayments.Stores(usage, attempts),
+            wallets,
+            clock);
+    wallets.deposit(WALLET, 100);
+
+    // Quoting and cancelling before confirm does not spend the daily free spawn.
+    var unconfirmed =
+        okCharge(
+            dailyPayments
+                .quote(PLAYER, TeleportKind.SPAWN, Exemptions.NONE)
+                .thenCompose(q -> dailyPayments.charge(PLAYER, ok(q)))
+                .join());
+    assertThat(unconfirmed.quote().dailyFreeSpawn()).isTrue();
+    dailyPayments.refund(unconfirmed).join();
+    assertThat(usage.usage).isEmpty();
+
+    // First confirmed /spawn is free and leaves paidArrivals empty.
+    var firstQuote = ok(dailyPayments.quote(PLAYER, TeleportKind.SPAWN, Exemptions.NONE).join());
+    assertThat(firstQuote.cost()).isZero();
+    assertThat(firstQuote.dailyFreeSpawn()).isTrue();
+    var firstCharge = okCharge(dailyPayments.charge(PLAYER, firstQuote).join());
+    dailyPayments.confirm(PLAYER, firstCharge).join();
+    assertThat(wallets.balanceOf(WALLET)).isEqualTo(100);
+    assertThat(dailyPayments.history(PLAYER).join().paidArrivals()).isEmpty();
+
+    // Second /spawn after cooldown on the same Pacific day charges base 10 without surcharge.
+    clock.advance(Duration.ofSeconds(30));
+    var secondQuote = ok(dailyPayments.quote(PLAYER, TeleportKind.SPAWN, Exemptions.NONE).join());
+    assertThat(secondQuote.cost()).isEqualTo(10);
+    assertThat(secondQuote.dailyFreeSpawn()).isFalse();
+    var secondCharge = okCharge(dailyPayments.charge(PLAYER, secondQuote).join());
+    dailyPayments.confirm(PLAYER, secondCharge).join();
+    assertThat(wallets.balanceOf(WALLET)).isEqualTo(90);
+    assertThat(dailyPayments.history(PLAYER).join().paidArrivals()).hasSize(1);
+
+    // Next Pacific day (clock started at 2026-09-25 05:00 PDT; +19h is 2026-09-26 00:00 PDT).
+    clock.advance(Duration.ofHours(19));
+    var nextDayQuote = ok(dailyPayments.quote(PLAYER, TeleportKind.SPAWN, Exemptions.NONE).join());
+    assertThat(nextDayQuote.cost()).isZero();
+    assertThat(nextDayQuote.dailyFreeSpawn()).isTrue();
   }
 }

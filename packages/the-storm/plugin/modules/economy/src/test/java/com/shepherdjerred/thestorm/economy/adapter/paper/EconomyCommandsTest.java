@@ -166,6 +166,12 @@ final class EconomyCommandsTest {
 
     assertThat(server.dispatchCommand(alice, "money")).isTrue();
     assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
+
+    assertThat(server.dispatchCommand(alice, "crystal")).isTrue();
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
+
+    assertThat(server.dispatchCommand(alice, "cr")).isTrue();
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 100 crystals, 0 Credits");
   }
 
   @Test

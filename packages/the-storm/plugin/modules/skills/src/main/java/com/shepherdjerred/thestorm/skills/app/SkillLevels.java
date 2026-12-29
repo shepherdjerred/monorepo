@@ -2,8 +2,10 @@ package com.shepherdjerred.thestorm.skills.app;
 
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -25,12 +27,32 @@ public interface SkillLevels {
   /** Removes a placed-block marker; true if the broken block was player-placed. */
   CompletableFuture<Boolean> wasPlacedAndForget(BlockPosition position);
 
+  /** Removes placed-block markers at {@code positions}; returns those that were player-placed. */
+  default CompletableFuture<Set<BlockPosition>> wasPlacedAndForgetAll(
+      List<BlockPosition> positions) {
+    if (positions.isEmpty()) {
+      return CompletableFuture.completedFuture(Set.of());
+    }
+    CompletableFuture<Set<BlockPosition>> acc = CompletableFuture.completedFuture(new HashSet<>());
+    for (var position : positions) {
+      acc =
+          acc.thenCombine(
+              wasPlacedAndForget(position),
+              (placed, wasPlaced) -> {
+                if (wasPlaced) {
+                  placed.add(position);
+                }
+                return placed;
+              });
+    }
+    return acc.thenApply(Set::copyOf);
+  }
+
   /** Atomically transfers placed-block markers; true if any source was marked. */
   CompletableFuture<Boolean> movePlaced(List<BlockMove> moves);
 
-  /** Consumes starter markers and marks generated XP-bearing blocks if any starter was placed. */
-  CompletableFuture<Boolean> growPlacedTree(
-      List<BlockPosition> starters, List<BlockPosition> generated);
+  /** Clears placed-block markers at {@code positions}; returns the number of rows removed. */
+  CompletableFuture<Integer> clearPlaced(List<BlockPosition> positions);
 
   /** Moves placed provenance off its source coordinate when a block begins falling. */
   CompletableFuture<Boolean> launchFalling(BlockPosition source, UUID entityId);

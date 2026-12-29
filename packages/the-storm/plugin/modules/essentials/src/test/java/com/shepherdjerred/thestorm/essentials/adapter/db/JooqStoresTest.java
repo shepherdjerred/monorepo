@@ -32,6 +32,7 @@ import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +47,7 @@ final class JooqStoresTest {
   static final UUID ALICE = UUID.fromString("00000000-0000-0000-0000-00000000000a");
   static final UUID BOB = UUID.fromString("00000000-0000-0000-0000-00000000000b");
   static final Instant T0 = Instant.parse("2026-09-25T12:00:00Z");
+  static final LocalDate DAY = LocalDate.of(2026, 9, 25);
 
   @TempDir Path directory;
   StormDatabase database;
@@ -380,38 +382,35 @@ final class JooqStoresTest {
   @Test
   void teleportCooldownsArePerKindAndConfirmedExactlyOnce() {
     var store = new JooqTeleportUsageStore(database);
-    var operation = UUID.randomUUID();
+    var op = UUID.randomUUID();
     var attempts = new JooqTeleportAttemptStore(database);
-    attempts.insert(new TeleportAttempt(operation, ALICE, TeleportKind.WARP, 15)).join();
+    attempts.insert(new TeleportAttempt(op, ALICE, TeleportKind.WARP, 15)).join();
 
-    assertThat(store.find(ALICE, 5).join()).isEmpty();
-    confirm(
-        store,
+    var noPaid = Optional.<Instant>empty();
+    var noDay = Optional.<LocalDate>empty();
+    assertThat(store.find(ALICE, 5, DAY).join()).isEmpty();
+    var homeConfirm =
         new Confirmation(
-            ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(60), Optional.empty()));
-    assertThat(store.find(ALICE, 5).join().orElseThrow().until(TeleportKind.HOME))
+            ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(60), noPaid, noDay);
+    confirm(store, homeConfirm);
+    assertThat(store.find(ALICE, 5, DAY).join().orElseThrow().until(TeleportKind.HOME))
         .isEqualTo(T0.plusSeconds(60));
-    confirm(
-        store,
-        new Confirmation(ALICE, operation, TeleportKind.WARP, T0.plusSeconds(30), Optional.of(T0)));
-    confirm(
-        store,
-        new Confirmation(
-            ALICE,
-            operation,
-            TeleportKind.WARP,
-            T0.plusSeconds(90),
-            Optional.of(T0.plusSeconds(60))));
-    var usage = store.find(ALICE, 5).join().orElseThrow();
+    var t60 = Optional.of(T0.plusSeconds(60));
+    var first =
+        new Confirmation(ALICE, op, TeleportKind.WARP, T0.plusSeconds(30), Optional.of(T0), noDay);
+    var dup = new Confirmation(ALICE, op, TeleportKind.WARP, T0.plusSeconds(90), t60, noDay);
+    confirm(store, first);
+    confirm(store, dup);
+    var usage = store.find(ALICE, 5, DAY).join().orElseThrow();
     assertThat(usage.until(TeleportKind.HOME)).isEqualTo(T0.plusSeconds(60));
     assertThat(usage.until(TeleportKind.WARP)).isEqualTo(T0.plusSeconds(30));
     assertThat(usage.paidArrivals()).containsExactly(T0);
     assertThat(attempts.pending().join()).isEmpty();
-    assertThat(store.find(BOB, 5).join()).isEmpty();
+    assertThat(store.find(BOB, 5, DAY).join()).isEmpty();
 
     database.close();
     database = StormDatabase.open(directory.resolve("t.db"));
-    var reopened = new JooqTeleportUsageStore(database).find(ALICE, 5).join().orElseThrow();
+    var reopened = new JooqTeleportUsageStore(database).find(ALICE, 5, DAY).join().orElseThrow();
     assertThat(reopened.until(TeleportKind.HOME)).isEqualTo(T0.plusSeconds(60));
     assertThat(reopened.until(TeleportKind.WARP)).isEqualTo(T0.plusSeconds(30));
     assertThat(reopened.paidArrivals()).containsExactly(T0);
@@ -420,30 +419,27 @@ final class JooqStoresTest {
   @Test
   void lateConfirmationCannotShortenAnotherTripCooldownOrChangeItsPayer() {
     var store = new JooqTeleportUsageStore(database);
-    var operation = UUID.randomUUID();
-    confirm(
-        store,
+    var op = UUID.randomUUID();
+    var empty = Optional.<Instant>empty();
+    var noDay = Optional.<LocalDate>empty();
+    var initial = new Confirmation(ALICE, op, TeleportKind.HOME, T0.plusSeconds(120), empty, noDay);
+    confirm(store, initial);
+    var warp =
         new Confirmation(
-            ALICE, operation, TeleportKind.HOME, T0.plusSeconds(120), Optional.empty()));
-    confirm(
-        store,
+            ALICE, UUID.randomUUID(), TeleportKind.WARP, T0.plusSeconds(31), empty, noDay);
+    var shorter =
         new Confirmation(
-            ALICE, UUID.randomUUID(), TeleportKind.WARP, T0.plusSeconds(31), Optional.empty()));
-    confirm(
-        store,
-        new Confirmation(
-            ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(30), Optional.empty()));
-    assertThat(store.find(ALICE, 5).join().orElseThrow().until(TeleportKind.HOME))
+            ALICE, UUID.randomUUID(), TeleportKind.HOME, T0.plusSeconds(30), empty, noDay);
+    confirm(store, warp);
+    confirm(store, shorter);
+    assertThat(store.find(ALICE, 5, DAY).join().orElseThrow().until(TeleportKind.HOME))
         .isEqualTo(T0.plusSeconds(120));
-    assertThat(store.find(ALICE, 5).join().orElseThrow().until(TeleportKind.WARP))
+    assertThat(store.find(ALICE, 5, DAY).join().orElseThrow().until(TeleportKind.WARP))
         .isEqualTo(T0.plusSeconds(31));
-    assertThatThrownBy(() ->
-            confirm(
-                store,
-                new Confirmation(
-                    BOB, operation, TeleportKind.HOME, T0.plusSeconds(120), Optional.empty())))
+    var wrong = new Confirmation(BOB, op, TeleportKind.HOME, T0.plusSeconds(120), empty, noDay);
+    assertThatThrownBy(() -> confirm(store, wrong))
         .hasRootCauseInstanceOf(IllegalStateException.class);
-    assertThat(store.find(BOB, 5).join()).isEmpty();
+    assertThat(store.find(BOB, 5, DAY).join()).isEmpty();
   }
 
   @Test

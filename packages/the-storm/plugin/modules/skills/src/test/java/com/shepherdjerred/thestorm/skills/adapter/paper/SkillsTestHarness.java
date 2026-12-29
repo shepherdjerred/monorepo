@@ -29,8 +29,10 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.GameMode;
@@ -39,11 +41,13 @@ import org.bukkit.World;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 /** Shared MockBukkit fixture for Paper skill listener and ability tests. */
 final class SkillsTestHarness implements AutoCloseable {
 
   final ServerMock server;
+  final WorldMock world;
   final StormDatabase database;
   final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
   final SealedWorlds sealed = new SealedWorlds();
@@ -58,8 +62,12 @@ final class SkillsTestHarness implements AutoCloseable {
   final AbilityManager abilities;
 
   SkillsTestHarness(Path directory) {
+    this(directory, RandomGenerator.getDefault());
+  }
+
+  SkillsTestHarness(Path directory, RandomGenerator random) {
     this.server = MockBukkit.mock();
-    this.server.addSimpleWorld("world");
+    this.world = this.server.addSimpleWorld("world");
     var plugin = MockBukkit.createMockPlugin("TheStorm");
     this.database = StormDatabase.open(directory.resolve("t.db"));
     this.context =
@@ -72,7 +80,7 @@ final class SkillsTestHarness implements AutoCloseable {
             new Services(),
             directory,
             clock,
-            RandomGenerator.getDefault(),
+            random,
             plugin.getComponentLogger(),
             ProductAnalytics.disabled());
     var stores = new SkillRuntime.Stores(levels, loadouts, preferences);
@@ -143,9 +151,32 @@ final class SkillsTestHarness implements AutoCloseable {
     }
   }
 
+  static final class FixedRandom implements RandomGenerator {
+    private double value;
+
+    FixedRandom(double value) {
+      this.value = value;
+    }
+
+    void set(double value) {
+      this.value = value;
+    }
+
+    @Override
+    public long nextLong() {
+      return 0L;
+    }
+
+    @Override
+    public double nextDouble() {
+      return value;
+    }
+  }
+
   static final class RecordingLevels implements SkillLevels {
 
     final List<String> awards = new ArrayList<>();
+    final Set<BlockPosition> placed = ConcurrentHashMap.newKeySet();
 
     @Override
     public CompletableFuture<SkillProgress> progress(UUID playerId) {
@@ -176,12 +207,12 @@ final class SkillsTestHarness implements AutoCloseable {
 
     @Override
     public CompletableFuture<Boolean> markPlaced(BlockPosition position) {
-      return CompletableFuture.completedFuture(false);
+      return CompletableFuture.completedFuture(placed.add(position));
     }
 
     @Override
     public CompletableFuture<Boolean> wasPlacedAndForget(BlockPosition position) {
-      return CompletableFuture.completedFuture(false);
+      return CompletableFuture.completedFuture(placed.remove(position));
     }
 
     @Override
@@ -190,9 +221,14 @@ final class SkillsTestHarness implements AutoCloseable {
     }
 
     @Override
-    public CompletableFuture<Boolean> growPlacedTree(
-        List<BlockPosition> starters, List<BlockPosition> generated) {
-      return CompletableFuture.completedFuture(false);
+    public CompletableFuture<Integer> clearPlaced(List<BlockPosition> positions) {
+      int cleared = 0;
+      for (var position : positions) {
+        if (placed.remove(position)) {
+          cleared++;
+        }
+      }
+      return CompletableFuture.completedFuture(cleared);
     }
 
     @Override
