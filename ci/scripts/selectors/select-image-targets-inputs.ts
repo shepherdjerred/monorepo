@@ -121,7 +121,6 @@ export const INFRA_IMAGE_INPUTS = [
   "packages/the-storm/contracts/player-settings.json",
   "packages/the-storm/public-status.json",
   // Named contexts read by plugin compilation and _storm-livemap-ui.
-  "packages/feature-flags/src/managed-flag-inventory.json",
   "packages/mc-harness/src/protocol/evidence-contract.json",
   "packages/storm-brain/contracts/content-moderation.json",
   "packages/storm-livemap/",

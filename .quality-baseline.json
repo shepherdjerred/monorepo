@@ -67,7 +67,7 @@
     "packages/storm-forum/Dockerfile": 1,
     "packages/streambot/Dockerfile": 2,
     "packages/temporal/Dockerfile": 3,
-    "packages/the-storm/server/Dockerfile": 4,
+    "packages/the-storm/server/Dockerfile": 3,
     "packages/windows-cross-compiler/Dockerfile": 4,
     "packages/woodpecker-config-extension/Dockerfile": 1
   },
