@@ -11,7 +11,9 @@ import {
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
+import type { Loaded } from "@shepherdjerred/loaded";
 import {
+  LoadedRegion,
   TEST_CLASS_LABELS,
   TRIGGER_LABELS,
   TRIGGER_SHORT_LABELS,
@@ -177,109 +179,109 @@ function MatrixDrilldown({
 }
 
 function ReadinessMatrixBody({
-  rows,
-  isPending,
-  errorMessage,
+  matrix,
   windowDays,
 }: {
-  readonly rows: readonly ReadinessMatrixRow[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly matrix: Loaded<readonly ReadinessMatrixRow[]>;
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
   const [selected, setSelected] = useState<SelectedMatrixSlot | null>(null);
 
-  if (isPending) {
-    return <State kind="loading">Loading readiness matrix…</State>;
-  }
-  if (errorMessage !== undefined) {
-    return (
-      <State kind="error">
-        Failed to load readiness matrix: {errorMessage}
-      </State>
-    );
-  }
-  if (rows === undefined || rows.length === 0) {
-    return (
-      <State kind="empty">
-        No test runs recorded in the last {String(windowDays)} days.
-      </State>
-    );
-  }
+  return (
+    <LoadedRegion
+      value={matrix}
+      loading="Loading readiness matrix…"
+      errorLabel="readiness matrix"
+    >
+      {(rows) => {
+        if (rows.length === 0) {
+          return (
+            <State kind="empty">
+              No test runs recorded in the last {String(windowDays)} days.
+            </State>
+          );
+        }
 
-  const selectedCell =
-    selected === null
-      ? undefined
-      : rows.find((row) => row.testClass === selected.testClass)?.cells[
-          selected.trigger
+        const selectedCell =
+          selected === null
+            ? undefined
+            : rows.find((row) => row.testClass === selected.testClass)?.cells[
+                selected.trigger
+              ];
+
+        const columns: readonly DataTableColumn<ReadinessMatrixRow>[] = [
+          {
+            key: "testClass",
+            header: "Test class",
+            render: (row) => (
+              <span className="te-case-name">
+                {TEST_CLASS_LABELS[row.testClass]}
+              </span>
+            ),
+          },
+          ...MATRIX_TRIGGERS.map(
+            (trigger): DataTableColumn<ReadinessMatrixRow> => ({
+              key: trigger,
+              header:
+                trigger === "nightly"
+                  ? "Nightly (02:00 PT)"
+                  : TRIGGER_SHORT_LABELS[trigger],
+              render: (row) => {
+                const cell = row.cells[trigger];
+                const isSelected =
+                  selected?.testClass === row.testClass &&
+                  selected.trigger === trigger;
+                return (
+                  <MatrixCellContent
+                    cell={cell}
+                    selected={isSelected}
+                    onSelect={() => {
+                      setSelected((prev) =>
+                        prev?.testClass === row.testClass &&
+                        prev.trigger === trigger
+                          ? null
+                          : { testClass: row.testClass, trigger },
+                      );
+                    }}
+                  />
+                );
+              },
+            }),
+          ),
         ];
 
-  const columns: readonly DataTableColumn<ReadinessMatrixRow>[] = [
-    {
-      key: "testClass",
-      header: "Test class",
-      render: (row) => (
-        <span className="te-case-name">{TEST_CLASS_LABELS[row.testClass]}</span>
-      ),
-    },
-    ...MATRIX_TRIGGERS.map((trigger): DataTableColumn<ReadinessMatrixRow> => ({
-      key: trigger,
-      header:
-        trigger === "nightly"
-          ? "Nightly (02:00 PT)"
-          : TRIGGER_SHORT_LABELS[trigger],
-      render: (row) => {
-        const cell = row.cells[trigger];
-        const isSelected =
-          selected?.testClass === row.testClass && selected.trigger === trigger;
         return (
-          <MatrixCellContent
-            cell={cell}
-            selected={isSelected}
-            onSelect={() => {
-              setSelected((prev) =>
-                prev?.testClass === row.testClass && prev.trigger === trigger
-                  ? null
-                  : { testClass: row.testClass, trigger },
-              );
-            }}
-          />
+          <>
+            <DataTable
+              caption="Readiness matrix across test classes and triggers"
+              hideCaption
+              rows={rows}
+              rowKey={(row) => row.testClass}
+              columns={columns}
+              keyboardNavigation
+              exportFilename="test-engine-readiness-matrix"
+            />
+            {selectedCell === undefined ? null : (
+              <MatrixDrilldown
+                cell={selectedCell}
+                windowDays={windowDays}
+                onClose={() => {
+                  setSelected(null);
+                }}
+              />
+            )}
+          </>
         );
-      },
-    })),
-  ];
-
-  return (
-    <>
-      <DataTable
-        caption="Readiness matrix across test classes and triggers"
-        hideCaption
-        rows={rows}
-        rowKey={(row) => row.testClass}
-        columns={columns}
-      />
-      {selectedCell === undefined ? null : (
-        <MatrixDrilldown
-          cell={selectedCell}
-          windowDays={windowDays}
-          onClose={() => {
-            setSelected(null);
-          }}
-        />
-      )}
-    </>
+      }}
+    </LoadedRegion>
   );
 }
 
 export function ReadinessMatrixSection({
-  rows,
-  isPending,
-  errorMessage,
+  matrix,
   windowDays,
 }: {
-  readonly rows: readonly ReadinessMatrixRow[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly matrix: Loaded<readonly ReadinessMatrixRow[]>;
   readonly windowDays: WindowDays;
 }): React.JSX.Element {
   return (
@@ -296,12 +298,7 @@ export function ReadinessMatrixSection({
         </Link>
       }
     >
-      <ReadinessMatrixBody
-        rows={rows}
-        isPending={isPending}
-        errorMessage={errorMessage}
-        windowDays={windowDays}
-      />
+      <ReadinessMatrixBody matrix={matrix} windowDays={windowDays} />
     </Section>
   );
 }

@@ -36,6 +36,8 @@ describe("test-engine routes SSR", () => {
     ["/evals?window=14", "Evals"],
     ["/runs?testClass=browser&trigger=main", "Runs"],
     ["/runs/run-123", "Run detail"],
+    ["/runs/run-123?status=failed", "Run detail"],
+    ["/runs/run-123?status=all", "Run detail"],
   ])("renders %s with shell and header", async (path, expectedHeading) => {
     const html = await renderRoute(path);
     expect(html).toContain("ui-shell");

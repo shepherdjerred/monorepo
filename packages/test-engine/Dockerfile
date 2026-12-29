@@ -32,7 +32,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/test-engine'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/test-engine packages/bugsink-config packages/config packages/feature-flags packages/console-client packages/console-server packages/console-ui packages/ops-model packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/test-engine packages/bugsink-config packages/config packages/feature-flags packages/console-client packages/console-server packages/console-ui packages/loaded packages/ops-model packages/prisma-migrator ./
 RUN cd packages/test-engine && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/test-engine packages/test-engine/src/index.ts
 

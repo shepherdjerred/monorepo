@@ -1,6 +1,10 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   BackLink,
   CodeBlock,
@@ -15,6 +19,7 @@ import {
   type DataTableColumn,
   type DataTableFilter,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   durationColumn,
   runnerColumn,
@@ -22,6 +27,8 @@ import {
   testCaseColumn,
   workspaceCoverageColumns,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
+import { runDetailHelpers } from "@shepherdjerred/test-engine/client/repro-command.ts";
+import { TestCaseContextMenu } from "@shepherdjerred/test-engine/client/row-context-menu.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   COVERAGE_SCOPE_LABELS,
@@ -50,12 +57,67 @@ const EXECUTION_COLUMNS: readonly DataTableColumn<RunExecutionRow>[] = [
 
 const WORKSPACE_COV_COLUMNS = workspaceCoverageColumns();
 
+function RunMetadataSection({
+  run,
+}: {
+  readonly run: {
+    readonly workflow: string;
+    readonly testClass: keyof typeof TEST_CLASS_LABELS;
+    readonly trigger: keyof typeof TRIGGER_LABELS;
+    readonly coverageScope: keyof typeof COVERAGE_SCOPE_LABELS | null;
+    readonly branch: string;
+    readonly commitSha: string;
+    readonly event: string;
+    readonly prNumber: number | null;
+    readonly startedAt: string;
+    readonly s3Prefix: string | null;
+  };
+}): React.JSX.Element {
+  return (
+    <Section title="Run metadata">
+      <DescriptionList
+        label="Run metadata"
+        items={[
+          { label: "Workflow", value: run.workflow, mono: true },
+          { label: "Test class", value: TEST_CLASS_LABELS[run.testClass] },
+          { label: "Trigger", value: TRIGGER_LABELS[run.trigger] },
+          {
+            label: "Coverage scope",
+            value:
+              run.coverageScope === null
+                ? "—"
+                : COVERAGE_SCOPE_LABELS[run.coverageScope],
+          },
+          { label: "Branch", value: run.branch, mono: true },
+          { label: "Commit", value: run.commitSha, mono: true },
+          { label: "Event", value: run.event },
+          {
+            label: "Pull request",
+            value: run.prNumber === null ? "—" : `#${String(run.prNumber)}`,
+            mono: true,
+          },
+          { label: "Started", value: <ExactTime value={run.startedAt} /> },
+          {
+            label: "S3 prefix",
+            value: run.s3Prefix ?? "—",
+            mono: true,
+            wide: true,
+          },
+        ]}
+      />
+    </Section>
+  );
+}
+
 export function RunDetailPage(): React.JSX.Element {
   const { runId } = useParams({ from: "/runs/$runId" });
+  const search = useSearch({ from: "/runs/$runId" });
+  const navigate = useNavigate({ from: "/runs/$runId" });
   const trpc = useTRPC();
-  const [statusFilter, setStatusFilter] = useState("");
 
-  const detail = useQuery(trpc.runs.detail.queryOptions({ id: runId }));
+  const detail = Loaded.fromQuery(
+    useQuery(trpc.runs.detail.queryOptions({ id: runId })),
+  );
 
   const backLead = (
     <BackLink
@@ -69,7 +131,7 @@ export function RunDetailPage(): React.JSX.Element {
     />
   );
 
-  if (detail.isPending) {
+  if (detail.status === "loading") {
     return (
       <>
         <HeaderBar title="Run detail" lead={backLead} />
@@ -80,18 +142,26 @@ export function RunDetailPage(): React.JSX.Element {
     );
   }
 
-  if (detail.isError) {
+  if (detail.status === "error") {
     return (
       <>
         <HeaderBar title="Run detail" lead={backLead} />
         <main id="main">
-          <State kind="error">Failed to load run: {detail.error.message}</State>
+          <State kind="error">
+            Failed to load run: {Loaded.messageOf(detail.errors[0].error)}
+          </State>
         </main>
       </>
     );
   }
 
   const { run, coverage, executions } = detail.data;
+  const degradedError =
+    detail.status === "degraded" ? detail.errors[0] : undefined;
+  const statusFilter = runDetailHelpers.resolveStatusFilter(
+    search.status,
+    run.failedCases,
+  );
   const filteredExecutions =
     statusFilter === ""
       ? executions
@@ -103,7 +173,15 @@ export function RunDetailPage(): React.JSX.Element {
       label: "Status",
       value: statusFilter,
       defaultValue: "",
-      onChange: setStatusFilter,
+      onChange: (next) => {
+        void navigate({
+          to: "/runs/$runId",
+          params: { runId },
+          search: {
+            status: runDetailHelpers.nextStatusSearch(next, run.failedCases),
+          },
+        });
+      },
       options: [
         { value: "", label: "All", count: executions.length },
         { value: "failed", label: "Failed", count: run.failedCases },
@@ -122,6 +200,12 @@ export function RunDetailPage(): React.JSX.Element {
         meta={`${run.branch} · ${shortSha(run.commitSha)}`}
       />
       <main id="main" className="te-stack">
+        {degradedError === undefined ? null : (
+          <State kind="error">
+            Failed to load run: {Loaded.messageOf(degradedError.error)}. Showing
+            the last loaded results.
+          </State>
+        )}
         <FigureStrip
           label="Run execution summary"
           figures={[
@@ -153,41 +237,7 @@ export function RunDetailPage(): React.JSX.Element {
           ]}
         />
 
-        <Section title="Run metadata">
-          <DescriptionList
-            label="Run metadata"
-            items={[
-              { label: "Workflow", value: run.workflow, mono: true },
-              { label: "Test class", value: TEST_CLASS_LABELS[run.testClass] },
-              { label: "Trigger", value: TRIGGER_LABELS[run.trigger] },
-              {
-                label: "Coverage scope",
-                value:
-                  run.coverageScope === null
-                    ? "—"
-                    : COVERAGE_SCOPE_LABELS[run.coverageScope],
-              },
-              { label: "Branch", value: run.branch, mono: true },
-              { label: "Commit", value: run.commitSha, mono: true },
-              { label: "Event", value: run.event },
-              {
-                label: "Pull request",
-                value: run.prNumber === null ? "—" : `#${String(run.prNumber)}`,
-                mono: true,
-              },
-              {
-                label: "Started",
-                value: <ExactTime value={run.startedAt} />,
-              },
-              {
-                label: "S3 prefix",
-                value: run.s3Prefix ?? "—",
-                mono: true,
-                wide: true,
-              },
-            ]}
-          />
-        </Section>
+        <RunMetadataSection run={run} />
 
         {coverage === null ? null : (
           <Section title="Coverage" count={formatPct(coverage.linePct)}>
@@ -197,6 +247,8 @@ export function RunDetailPage(): React.JSX.Element {
               rows={coverage.workspaces}
               rowKey={(row) => `${row.workspace}:${row.format}`}
               columns={WORKSPACE_COV_COLUMNS}
+              keyboardNavigation
+              exportFilename={`test-engine-run-${String(run.pipelineNumber)}-coverage`}
             />
           </Section>
         )}
@@ -207,37 +259,45 @@ export function RunDetailPage(): React.JSX.Element {
               No test executions recorded for this run.
             </State>
           ) : (
-            <DataTable
-              caption="Test executions"
-              hideCaption
+            <TestCaseContextMenu
               rows={filteredExecutions}
-              rowKey={(row) => row.id}
-              rowLabel={(row) => `${row.workspace} ${row.caseName}`}
-              columns={EXECUTION_COLUMNS}
-              filters={filters}
-              totalCount={executions.length}
-              searchText={(row) =>
-                `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
-              }
-              searchPlaceholder="Filter executions…"
-              renderExpanded={(row) => (
-                <div className="te-expanded-detail">
-                  <div className="te-subtle te-mono">
-                    {row.filePath ?? row.suiteName}
-                    {row.failureKind === null ? "" : ` · ${row.failureKind}`}
+              getKey={(row) => row.id}
+              pipelineNumber={run.pipelineNumber}
+            >
+              <DataTable
+                caption="Test executions"
+                hideCaption
+                rows={filteredExecutions}
+                rowKey={(row) => row.id}
+                rowLabel={(row) => `${row.workspace} ${row.caseName}`}
+                columns={EXECUTION_COLUMNS}
+                filters={filters}
+                totalCount={executions.length}
+                keyboardNavigation
+                exportFilename={`test-engine-run-${String(run.pipelineNumber)}-executions`}
+                searchText={(row) =>
+                  `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
+                }
+                searchPlaceholder="Filter executions…"
+                renderExpanded={(row) => (
+                  <div className="te-expanded-detail">
+                    <div className="te-subtle te-mono">
+                      {row.filePath ?? row.suiteName}
+                      {row.failureKind === null ? "" : ` · ${row.failureKind}`}
+                    </div>
+                    {row.failureMessage === null ? (
+                      <span className="te-subtle">No failure output.</span>
+                    ) : (
+                      <CodeBlock
+                        code={row.failureMessage}
+                        label={`Failure output for ${row.caseName}`}
+                        wrap
+                      />
+                    )}
                   </div>
-                  {row.failureMessage === null ? (
-                    <span className="te-subtle">No failure output.</span>
-                  ) : (
-                    <CodeBlock
-                      code={row.failureMessage}
-                      label={`Failure output for ${row.caseName}`}
-                      wrap
-                    />
-                  )}
-                </div>
-              )}
-            />
+                )}
+              />
+            </TestCaseContextMenu>
           )}
         </Section>
       </main>

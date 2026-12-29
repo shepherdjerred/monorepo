@@ -9,11 +9,13 @@ import {
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   buildRunnerFilter,
   flakyBaseColumns,
   relativeTimeColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
+import { TestCaseContextMenu } from "@shepherdjerred/test-engine/client/row-context-menu.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
@@ -48,16 +50,18 @@ export function FlakesPage(): React.JSX.Element {
   const search = useSearch({ from: "/flakes" });
   const windowDays: WindowDays = search.window;
 
-  const flakes = useQuery(
-    trpc.flakes.list.queryOptions({
-      windowDays,
-      workspace: search.workspace,
-      runner: search.runner,
-      limit: 100,
-    }),
+  const flakes = Loaded.fromQuery(
+    useQuery(
+      trpc.flakes.list.queryOptions({
+        windowDays,
+        workspace: search.workspace,
+        runner: search.runner,
+        limit: 100,
+      }),
+    ),
   );
 
-  const rows = flakes.data ?? [];
+  const rows: readonly FlakyTestRow[] = Loaded.getOrElse(flakes, []);
   const totalFlakes = rows.reduce((acc, row) => acc + row.flakyExecutions, 0);
   const highestRate = rows.reduce(
     (max, row) => Math.max(max, row.flakeRate),
@@ -113,51 +117,55 @@ export function FlakesPage(): React.JSX.Element {
 
         <Section title="Flaky test leaderboard" count={rows.length}>
           <TableQueryNotices
-            query={flakes}
+            value={flakes}
             noun="flaky tests"
             empty={emptyMessage}
             rowCount={rows.length}
           />
-          <DataTable
-            caption="Flaky tests"
-            hideCaption
-            emptyMessage={emptyTableMessage(
-              flakes,
-              "flaky tests",
-              emptyMessage,
-            )}
-            rows={rows}
-            rowKey={(row) => row.testCaseId}
-            rowLabel={(row) => `${row.workspace} ${row.caseName}`}
-            columns={COLUMNS}
-            filters={[runnerFilter]}
-            searchText={(row) =>
-              `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
-            }
-            searchPlaceholder="Filter by workspace, suite, or test…"
-            defaultSort={{ key: "flakeRate", direction: "descending" }}
-            renderExpanded={(row) => (
-              <div className="te-expanded-detail">
-                <div className="te-subtle te-mono">
-                  {row.filePath ?? row.suiteName}
-                  {row.latestFailureKind === null
-                    ? ""
-                    : ` · ${row.latestFailureKind}`}
+          <TestCaseContextMenu rows={rows} getKey={(row) => row.testCaseId}>
+            <DataTable
+              caption="Flaky tests"
+              hideCaption
+              emptyMessage={emptyTableMessage(
+                flakes,
+                "flaky tests",
+                emptyMessage,
+              )}
+              rows={rows}
+              rowKey={(row) => row.testCaseId}
+              rowLabel={(row) => `${row.workspace} ${row.caseName}`}
+              columns={COLUMNS}
+              filters={[runnerFilter]}
+              keyboardNavigation
+              exportFilename="test-engine-flaky-tests"
+              searchText={(row) =>
+                `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
+              }
+              searchPlaceholder="Filter by workspace, suite, or test…"
+              defaultSort={{ key: "flakeRate", direction: "descending" }}
+              renderExpanded={(row) => (
+                <div className="te-expanded-detail">
+                  <div className="te-subtle te-mono">
+                    {row.filePath ?? row.suiteName}
+                    {row.latestFailureKind === null
+                      ? ""
+                      : ` · ${row.latestFailureKind}`}
+                  </div>
+                  {row.latestFailureMessage === null ? (
+                    <span className="te-subtle">
+                      Passed on retry with no failure message captured.
+                    </span>
+                  ) : (
+                    <CodeBlock
+                      code={row.latestFailureMessage}
+                      label={`Latest failure for ${row.caseName}`}
+                      wrap
+                    />
+                  )}
                 </div>
-                {row.latestFailureMessage === null ? (
-                  <span className="te-subtle">
-                    Passed on retry with no failure message captured.
-                  </span>
-                ) : (
-                  <CodeBlock
-                    code={row.latestFailureMessage}
-                    label={`Latest failure for ${row.caseName}`}
-                    wrap
-                  />
-                )}
-              </div>
-            )}
-          />
+              )}
+            />
+          </TestCaseContextMenu>
         </Section>
       </main>
     </>

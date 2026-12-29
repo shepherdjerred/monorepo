@@ -8,12 +8,14 @@ import {
   formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   buildRunnerFilter,
   relativeTimeColumn,
   runnerColumn,
   testCaseColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
+import { TestCaseContextMenu } from "@shepherdjerred/test-engine/client/row-context-menu.tsx";
 import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
@@ -72,16 +74,18 @@ export function SlowPage(): React.JSX.Element {
   const search = useSearch({ from: "/slow" });
   const windowDays: WindowDays = search.window;
 
-  const slowest = useQuery(
-    trpc.tests.slowest.queryOptions({
-      windowDays,
-      workspace: search.workspace,
-      runner: search.runner,
-      limit: 100,
-    }),
+  const slowest = Loaded.fromQuery(
+    useQuery(
+      trpc.tests.slowest.queryOptions({
+        windowDays,
+        workspace: search.workspace,
+        runner: search.runner,
+        limit: 100,
+      }),
+    ),
   );
 
-  const rows = slowest.data ?? [];
+  const rows: readonly SlowestTestRow[] = Loaded.getOrElse(slowest, []);
   const maxP95 = rows.reduce((max, row) => Math.max(max, row.p95DurationMs), 0);
   const avgP50 =
     rows.length === 0
@@ -138,29 +142,33 @@ export function SlowPage(): React.JSX.Element {
 
         <Section title="Duration percentiles" count={rows.length}>
           <TableQueryNotices
-            query={slowest}
+            value={slowest}
             noun="slowest tests"
             empty={emptyMessage}
             rowCount={rows.length}
           />
-          <DataTable
-            caption="Slowest tests"
-            hideCaption
-            emptyMessage={emptyTableMessage(
-              slowest,
-              "slowest tests",
-              emptyMessage,
-            )}
-            rows={rows}
-            rowKey={(row) => row.testCaseId}
-            columns={COLUMNS}
-            filters={[runnerFilter]}
-            searchText={(row) =>
-              `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
-            }
-            searchPlaceholder="Filter by workspace, suite, or test…"
-            defaultSort={{ key: "p95", direction: "descending" }}
-          />
+          <TestCaseContextMenu rows={rows} getKey={(row) => row.testCaseId}>
+            <DataTable
+              caption="Slowest tests"
+              hideCaption
+              emptyMessage={emptyTableMessage(
+                slowest,
+                "slowest tests",
+                emptyMessage,
+              )}
+              rows={rows}
+              rowKey={(row) => row.testCaseId}
+              columns={COLUMNS}
+              filters={[runnerFilter]}
+              keyboardNavigation
+              exportFilename="test-engine-slowest-tests"
+              searchText={(row) =>
+                `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
+              }
+              searchPlaceholder="Filter by workspace, suite, or test…"
+              defaultSort={{ key: "p95", direction: "descending" }}
+            />
+          </TestCaseContextMenu>
         </Section>
       </main>
     </>

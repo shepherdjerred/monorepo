@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Link,
   Outlet,
@@ -8,21 +9,14 @@ import {
   useRouterState,
   type RouterHistory,
 } from "@tanstack/react-router";
-import {
-  ActivityIcon,
-  AlertTriangleIcon,
-  ClockIcon,
-  FlaskConicalIcon,
-  HouseIcon,
-  LayersIcon,
-  PieChartIcon,
-} from "lucide-react";
 import { z } from "zod";
 import {
   ConsoleCommandPalette,
   ConsoleShell,
+  ShortcutSheet,
   SidebarGroup,
   SidebarItem,
+  ToastProvider,
   createCommandPaletteStore,
   createThemeStore,
   type PaletteSections,
@@ -44,6 +38,9 @@ import {
   TriggerKindSchema,
   WindowDaysSchema,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+import { runDetailHelpers } from "./repro-command.ts";
+import { testEngineShell } from "./shortcuts.ts";
+import { useTRPC } from "./trpc.ts";
 import { CoveragePage } from "./pages/coverage-page.tsx";
 import { EvalsPage } from "./pages/evals-page.tsx";
 import { FlakesPage } from "./pages/flakes-page.tsx";
@@ -95,6 +92,18 @@ const runsFilterSearch = z.object({
   trigger: TriggerKindSchema.optional(),
 });
 
+const runDetailStatusParam = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const parsed = runDetailHelpers.statusParamSchema.safeParse(value);
+    return parsed.success ? parsed.data : undefined;
+  });
+
+const runDetailSearch = z.object({
+  status: runDetailStatusParam,
+});
+
 const SWITCHER_CURRENT = { label: "Test Engine", mark: "te" } as const;
 const PALETTE_LABEL = "Search Test Engine and platform";
 const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
@@ -106,6 +115,12 @@ const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
 const themeStore = createThemeStore();
 const paletteStore = createCommandPaletteStore();
 
+function isNavItemCurrent(to: string, pathname: string): boolean {
+  return to === "/runs"
+    ? pathname === "/runs" || pathname.startsWith("/runs/")
+    : pathname === to;
+}
+
 function TestEngineNav({
   pathname,
   close,
@@ -115,227 +130,105 @@ function TestEngineNav({
 }): React.JSX.Element {
   return (
     <>
-      <SidebarGroup label="Overview">
-        <SidebarItem
-          href="/"
-          label="Overview"
-          icon={HouseIcon}
-          current={pathname === "/"}
-          renderLink={(link) => (
-            <Link
-              to="/"
-              search={{ window: 14 }}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-        <SidebarItem
-          href="/workspaces"
-          label="Workspaces"
-          icon={LayersIcon}
-          current={pathname === "/workspaces"}
-          renderLink={(link) => (
-            <Link
-              to="/workspaces"
-              search={{ window: 14 }}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-      </SidebarGroup>
-      <SidebarGroup label="Reliability">
-        <SidebarItem
-          href="/flakes"
-          label="Flaky Tests"
-          icon={AlertTriangleIcon}
-          current={pathname === "/flakes"}
-          renderLink={(link) => (
-            <Link
-              to="/flakes"
-              search={{ window: 14 }}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-        <SidebarItem
-          href="/slow"
-          label="Slowest Tests"
-          icon={ClockIcon}
-          current={pathname === "/slow"}
-          renderLink={(link) => (
-            <Link
-              to="/slow"
-              search={{ window: 14 }}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-      </SidebarGroup>
-      <SidebarGroup label="Quality">
-        <SidebarItem
-          href="/coverage"
-          label="Coverage"
-          icon={PieChartIcon}
-          current={pathname === "/coverage"}
-          renderLink={(link) => (
-            <Link
-              to="/coverage"
-              search={{ window: 14, scope: "unit" }}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-        <SidebarItem
-          href="/evals"
-          label="Evals"
-          icon={FlaskConicalIcon}
-          current={pathname === "/evals"}
-          renderLink={(link) => (
-            <Link
-              to="/evals"
-              search={{ window: 14 }}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-        <SidebarItem
-          href="/runs"
-          label="Runs"
-          icon={ActivityIcon}
-          current={pathname === "/runs" || pathname.startsWith("/runs/")}
-          renderLink={(link) => (
-            <Link
-              to="/runs"
-              search={{}}
-              className={link.className}
-              aria-current={link["aria-current"]}
-              onClick={close}
-            >
-              {link.children}
-            </Link>
-          )}
-        />
-      </SidebarGroup>
+      {testEngineShell.navGroups.map((group) => (
+        <SidebarGroup key={group.label} label={group.label}>
+          {group.items.map(({ to, label, icon, search }) => (
+            <SidebarItem
+              key={to}
+              href={to}
+              label={label}
+              icon={icon}
+              current={isNavItemCurrent(to, pathname)}
+              renderLink={({ className, children, ...rest }) => (
+                <Link
+                  to={to}
+                  search={search}
+                  className={className}
+                  aria-current={rest["aria-current"]}
+                  onClick={close}
+                >
+                  {children}
+                </Link>
+              )}
+            />
+          ))}
+        </SidebarGroup>
+      ))}
     </>
   );
 }
 
 function Shell(): React.JSX.Element {
+  const trpc = useTRPC();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
   const railStatus = useHubRailStatus();
   const onNavigate = useConsolePaletteNavigate();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const openShortcuts = useCallback((): void => {
+    setShortcutsOpen(true);
+  }, []);
+
+  const shortcutsRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node === null) return;
+      return testEngineShell.registerShortcuts(testEngineShell.shortcuts, {
+        navigate: onNavigate,
+        openShortcuts,
+      });
+    },
+    [onNavigate, openShortcuts],
+  );
+
+  // Read already-loaded entities from the query cache for local ⌘K search.
+  const cachedSummary = useQuery({
+    ...trpc.overview.summary.queryOptions({ windowDays: 14 }),
+    enabled: false,
+  });
+  const cachedRuns = useQuery({
+    ...trpc.runs.list.queryOptions({ limit: 100 }),
+    enabled: false,
+  });
+  const cachedRecentRuns = useQuery({
+    ...trpc.runs.list.queryOptions({ limit: 8 }),
+    enabled: false,
+  });
+  const cachedFlakes = useQuery({
+    ...trpc.flakes.list.queryOptions({ windowDays: 14, limit: 100 }),
+    enabled: false,
+  });
+  const cachedEvals = useQuery({
+    ...trpc.evals.suites.queryOptions({ windowDays: 14 }),
+    enabled: false,
+  });
+
   const localSections = useMemo<PaletteSections<undefined>>(
-    () => [
-      {
-        heading: "Test Engine",
-        items: [
-          {
-            id: "test-engine:overview",
-            label: "Overview",
-            detail: "/",
-            icon: HouseIcon,
-            href: "/",
-            run: () => {
-              onNavigate("/");
-            },
-          },
-          {
-            id: "test-engine:workspaces",
-            label: "Workspaces",
-            detail: "/workspaces",
-            icon: LayersIcon,
-            href: "/workspaces",
-            run: () => {
-              onNavigate("/workspaces");
-            },
-          },
-          {
-            id: "test-engine:flakes",
-            label: "Flaky Tests",
-            detail: "/flakes",
-            icon: AlertTriangleIcon,
-            href: "/flakes",
-            run: () => {
-              onNavigate("/flakes");
-            },
-          },
-          {
-            id: "test-engine:slow",
-            label: "Slowest Tests",
-            detail: "/slow",
-            icon: ClockIcon,
-            href: "/slow",
-            run: () => {
-              onNavigate("/slow");
-            },
-          },
-          {
-            id: "test-engine:coverage",
-            label: "Coverage",
-            detail: "/coverage",
-            icon: PieChartIcon,
-            href: "/coverage",
-            run: () => {
-              onNavigate("/coverage");
-            },
-          },
-          {
-            id: "test-engine:evals",
-            label: "Evals",
-            detail: "/evals",
-            icon: FlaskConicalIcon,
-            href: "/evals",
-            run: () => {
-              onNavigate("/evals");
-            },
-          },
-          {
-            id: "test-engine:runs",
-            label: "Runs",
-            detail: "/runs",
-            icon: ActivityIcon,
-            href: "/runs",
-            run: () => {
-              onNavigate("/runs");
-            },
-          },
-        ],
-      },
+    () =>
+      testEngineShell.buildPaletteSections({
+        workspaces: cachedSummary.data?.workspaces ?? [],
+        runs: cachedRuns.data ?? cachedRecentRuns.data ?? [],
+        flakes: cachedFlakes.data ?? [],
+        evals: cachedEvals.data ?? [],
+        onNavigate,
+      }),
+    [
+      cachedSummary.data?.workspaces,
+      cachedRuns.data,
+      cachedRecentRuns.data,
+      cachedFlakes.data,
+      cachedEvals.data,
+      onNavigate,
     ],
-    [onNavigate],
   );
   const renderNav = (close?: () => void) => (
     <TestEngineNav pathname={pathname} close={close} />
   );
 
   return (
-    <>
+    <ToastProvider>
+      <span ref={shortcutsRef} hidden />
       <ConsoleCommandPalette
         store={paletteStore}
         currentAppId="test-engine"
@@ -343,8 +236,14 @@ function Shell(): React.JSX.Element {
         theme={themeStore}
         localSections={localSections}
         fetchSearch={hubFederatedSearch}
+        onOpenShortcuts={openShortcuts}
         onNavigate={onNavigate}
         label={PALETTE_LABEL}
+      />
+      <ShortcutSheet
+        registry={testEngineShell.shortcuts}
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
       />
       <ConsoleShell
         app={SWITCHER_CURRENT}
@@ -359,7 +258,7 @@ function Shell(): React.JSX.Element {
       >
         <Outlet />
       </ConsoleShell>
-    </>
+    </ToastProvider>
   );
 }
 
@@ -417,6 +316,7 @@ const runsRoute = createRoute({
 const runDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/runs/$runId",
+  validateSearch: runDetailSearch,
   component: RunDetailPage,
 });
 
