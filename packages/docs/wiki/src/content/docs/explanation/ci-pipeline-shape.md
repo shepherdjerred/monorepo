@@ -80,7 +80,13 @@ release chain.
 First-party release versions do not produce Git catalog edits. The
 [image producer](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/images/bake-images.ts)
 publishes immutable candidates and preserves original qualified artifacts for
-unchanged recipes. Preservation depends on reproducible application images.
+unchanged recipes. It checks at most two candidates at a time, including
+registry reads and any required smoke test against an exact digest. A
+failure stops new checks and lets outstanding ones finish. The producer
+reports the first failure in target order. It writes the Starlight version
+tag and hands digests to Delivery only after all the checks pass.
+
+Preservation depends on reproducible application images.
 Each [install stage](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/Dockerfile)
 copies only its workspace closure's manifests, as projected by
 [`workspace-manifests.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/workspace-manifests.ts),

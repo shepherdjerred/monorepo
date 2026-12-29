@@ -6,7 +6,6 @@
     "max-lines-per-function": 200
   },
   "complexity": {
-    "ci/scripts/images/bake-images.ts#pushImages": 18,
     "ci/scripts/images/complete-bin-links.ts#<anonymous>": 16,
     "ci/scripts/images/guards/dockerfile-stage-entrypoints.ts#resolveRuntimeEntrypoint": 16,
     "ci/scripts/images/update-ci-image-pin.ts#promote": 19,
@@ -943,7 +942,7 @@
     "scripts/verify-extended.ts": 4
   },
   "max-lines": {
-    "ci/scripts/images/bake-images.ts": 472,
+    "ci/scripts/images/bake-images.ts": 468,
     "ci/scripts/images/guards/workspace-import-graph.ts": 485,
     "ci/scripts/images/smoke-app-in-image.ts": 476,
     "ci/scripts/images/update-ci-image-pin-core.ts": 456,

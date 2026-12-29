@@ -47,43 +47,60 @@ async function inspect(
   };
 }
 
-/** Only the current image and its successor may be in flight. The caller
- * finishes each smoke and tag before asking for the next result. */
-export async function* inspectCandidates(
+type Inspected = Awaited<ReturnType<typeof inspect>>;
+
+type Proof = {
+  readonly exactHarnessChanged: boolean;
+  readonly smoke: (name: string, reference: string) => Promise<void>;
+};
+
+async function proveCandidate(result: Inspected, proof: Proof) {
+  if (!result.applicationImage) return;
+  const { name, original, image, candidate, outcome } = result;
+  if (original !== undefined && outcome === "content-unchanged") {
+    // The original already passed the previous harness. Only a changed
+    // harness needs to boot it again, never the discarded duplicate.
+    if (proof.exactHarnessChanged)
+      await proof.smoke(name, `${image}@${original.digest}`);
+    return;
+  }
+  await proof.smoke(name, candidate);
+}
+
+/** Two candidates at most, including both registry reads and exact smokes.
+ * Stop taking work on failure. Drain both workers and report the first
+ * error in target order, even when a later image failed faster. */
+export async function inspectCandidates(
   targets: readonly Target[],
   candidateId: string,
   readers: CandidateReaders,
-) {
-  const remaining = targets.values();
-  let failed = false;
-  async function read(target: Target) {
-    // Observe a rejection immediately, but report the original failure in
-    // target order even when the later inspection finishes first.
-    try {
-      return await inspect(target, candidateId, readers);
-    } catch (error) {
-      failed = true;
-      return { error };
+  proof: Proof,
+): Promise<Inspected[]> {
+  const remaining = targets.entries();
+  const results: Inspected[] = [];
+  let failure: { index: number; error: unknown } | undefined;
+
+  async function worker() {
+    for (const [index, target] of remaining) {
+      if (failure !== undefined) return;
+      try {
+        const result = await inspect(target, candidateId, readers);
+        if (index > failedIndex()) return;
+        await proveCandidate(result, proof);
+        results[index] = result;
+      } catch (error) {
+        if (index < failedIndex()) failure = { index, error };
+        return;
+      }
     }
-  }
-  function start() {
-    if (failed) return;
-    const target = remaining.next();
-    if (target.done === true) return;
-    return read(target.value);
   }
 
-  let pending = start();
-  try {
-    while (pending !== undefined) {
-      const current = pending;
-      pending = start();
-      const result = await current;
-      if ("error" in result) throw result.error;
-      yield result;
-    }
-  } finally {
-    // A failed inspection, smoke or publication may leave one read outstanding.
-    await pending;
+  // Another worker can fail while the current inspection is in flight.
+  function failedIndex() {
+    return failure?.index ?? targets.length;
   }
+
+  await Promise.all([worker(), worker()]);
+  if (failure !== undefined) throw failure.error;
+  return results;
 }

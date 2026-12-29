@@ -361,37 +361,28 @@ export async function pushImages(
   const deliveryDigests: Record<string, string> = {};
   const retained = unbuiltImageOriginals(originals, targets);
   const outcomes: PushOutcome[] = [];
-  const inspections = inspectCandidates(targetsWithPins, candidateId, {
-    getManifestDigest,
-    verifyRegistryAccess,
-    verifySourceLabel,
-    getRuntimeFingerprint,
-  });
-  for await (const result of inspections) {
-    const {
-      name,
-      original,
-      image,
-      digest,
-      candidate,
-      applicationImage,
-      outcome,
-    } = result;
+  const inspections = await inspectCandidates(
+    targetsWithPins,
+    candidateId,
+    {
+      getManifestDigest,
+      verifyRegistryAccess,
+      verifySourceLabel,
+      getRuntimeFingerprint,
+    },
+    {
+      exactHarnessChanged: exactHarnessChanged === true,
+      smoke: (name, reference) => smokeCandidate(name, reference, contractHash),
+    },
+  );
+  // Publish only once every inspection and exact-digest smoke has passed.
+  for (const result of inspections) {
+    const { name, original, digest, candidate, outcome } = result;
     outcomes.push({ image: name, outcome });
     if (original !== undefined && outcome === "content-unchanged") {
-      // Same runtime bytes (VERSION/GIT_SHA excluded): Delivery keeps the
-      // original, pending or qualified, instead of registering a duplicate.
-      // That original already passed its own exact-digest smoke, so pulling
-      // and booting the discarded duplicate would prove nothing new — unless
-      // the harness itself changed, in which case the original meets it now.
-      if (applicationImage && exactHarnessChanged === true) {
-        await smokeCandidate(name, `${image}@${original.digest}`, contractHash);
-      }
       retained.push(original);
       continue;
     }
-    // Only a candidate Delivery will register is smoked at its exact digest.
-    if (applicationImage) await smokeCandidate(name, candidate, contractHash);
     await publishStarlightTag({ name, candidate, buildNumber }, executor);
     deliveryDigests[`shepherdjerred/${name}`] = digest;
   }
