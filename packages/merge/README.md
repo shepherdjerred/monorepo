@@ -76,8 +76,10 @@ Waiting batches are grouped into a Merge Train: one commit on
 run. By default one train verifies at a time. Only one train can land at a time.
 
 With `maxParallelTrains: 2` and `speculativeOverlap` enabled, a regular train
-that assembles at least four batches can share the second slot before its
-first verification poll. The scheduler takes two or three PRs from the oldest
+can share the second slot before its first verification poll if at least
+four PRs in two or more batches survived assembly. A three-PR stack and one
+other PR qualify. A single four-PR stack stays on its own.
+The scheduler takes two or three PRs from the oldest
 eligible batches with no train history. A third PR requires a normal PR limit
 of at least six. A third batch also requires a batch limit of at least six.
 The scheduler takes the oldest whole batches that fit. If this gives it

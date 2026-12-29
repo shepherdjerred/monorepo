@@ -468,10 +468,43 @@ test("a lone split can still share its idle slot with one first-time batch", asy
   expect(fresh.members.map((m) => m.batchId)).toEqual([waiting[0]?.id]);
 });
 
+function setupFourBatchQueue() {
+  return setup({
+    maxParallelTrains: 2,
+    trainFirst: true,
+    maxBatchSize: 4,
+    maxPrsPerTrain: 8,
+  });
+}
+
 async function assembleLargeRoot(fx: Fixture) {
   await queueForTrain(fx, [311, 312, 313, 314]);
   await assembled(fx, await claim(fx, "MT-1", "assemble"));
 }
+
+test.each([
+  { stack: 3, singles: 1, evict: undefined, share: true },
+  { stack: 2, singles: 2, evict: undefined, share: true },
+  { stack: 4, singles: 0, evict: undefined, share: false },
+  { stack: 2, singles: 1, evict: undefined, share: false },
+  { stack: 4, singles: 1, evict: "MB-2", share: false },
+  { stack: 3, singles: 2, evict: "MB-1", share: false },
+  { stack: 3, singles: 2, evict: "MB-2", share: true },
+])(
+  "initial sharing counts included batches and PRs ($stack stacked, $singles singles, evict $evict)",
+  async ({ stack, singles, evict, share }) => {
+    await using fx = await setupFourBatchQueue();
+    await queueStack(fx, [311, 312, 313, 314].slice(0, stack));
+    await queueForTrain(fx, [315, 316].slice(0, singles));
+    const root = await claim(fx, "MT-1", "assemble");
+    expect(root.members).toHaveLength(1 + singles);
+    await assembled(fx, root, evict);
+    const pair = await queueForTrain(fx, [317, 318]);
+    const spare = await fx.claimTrain();
+    const ids = share ? pair.map((b) => b.id) : undefined;
+    expect(spare?.members.map((m) => m.batchId)).toEqual(ids);
+  },
+);
 
 test("a newly assembled root shares once with at most three fresh PRs and keeps its verify slot", async () => {
   await using fx = await setup({
@@ -602,12 +635,7 @@ test.each([
 ])(
   "an initial spare looks ahead at most two windows for $sizes",
   async ({ sizes, take }) => {
-    await using fx = await setup({
-      maxParallelTrains: 2,
-      trainFirst: true,
-      maxBatchSize: 4,
-      maxPrsPerTrain: 8,
-    });
+    await using fx = await setupFourBatchQueue();
     await assembleLargeRoot(fx);
     const batches: { id: string; prs: number[] }[] = [];
     let first = 315;
