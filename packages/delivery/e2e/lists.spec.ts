@@ -41,14 +41,17 @@ test("a service filter by its display name keeps the page and filters by id", as
   );
   await expect(table).not.toContainText("minecraft/tsmc");
 
-  // Typing what the overview shows, or part of it, finds the same service.
+  // Typing what the overview shows, or part of it, picks the same service.
   for (const typed of ["Scout for LoL", "scout"]) {
     await page.goto("/deployments");
     const filters = page.getByRole("search", { name: "Filter deployments" });
-    await filters.getByLabel("Service").fill(typed);
-    await filters.getByLabel("Service").press("Enter");
+    await filters.getByRole("combobox", { name: "Service" }).click();
+    await page.getByRole("dialog").getByRole("combobox").fill(typed);
+    await page
+      .getByRole("option", { name: /Scout for LoL/u })
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/deployments\?service=scout-for-lol$/u);
-    await expect(filters.getByLabel("Service")).toHaveValue("scout-for-lol");
     await expect(
       page.getByRole("status").filter({
         hasText:
@@ -59,10 +62,13 @@ test("a service filter by its display name keeps the page and filters by id", as
       "Scout for LoL prod",
     );
   }
-  // The environment suggestions name every environment of the catalog.
+  // The environment picker suggests catalog environments.
+  await page.goto("/deployments");
+  await page.getByRole("combobox", { name: "Environment" }).click();
+  await page.getByRole("dialog").getByRole("combobox").fill("arcade");
   await expect(
-    page.locator("datalist#environment-options option[value='arcade/prod']"),
-  ).toHaveCount(1);
+    page.getByRole("option", { name: /arcade\/prod/u }).first(),
+  ).toBeVisible();
 });
 
 test("a filter the server would refuse explains itself inside the page", async ({
@@ -79,11 +85,9 @@ test("a filter the server would refuse explains itself inside the page", async (
   await expect(page).toHaveURL(/\/deployments$/u);
   await expect(main.getByRole("table")).toBeVisible();
 
-  // With the unfiltered list already loaded, a filter that cannot be
-  // resolved still shows no rows and no paging from it.
-  const filter = page.getByRole("search", { name: "Filter deployments" });
-  await filter.getByLabel("Service").fill("No such service");
-  await filter.getByRole("button", { name: "Filter" }).click();
+  // With the unfiltered list already loaded, navigating to an unknown service
+  // still shows no rows and no paging from it.
+  await page.goto("/deployments?service=No+such+service");
   await expect(main.getByRole("status")).toHaveText(
     "No service is named “No such service”. Choose one from the list.",
   );
@@ -91,11 +95,6 @@ test("a filter the server would refuse explains itself inside the page", async (
   await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);
   await main.getByRole("link", { name: "Clear filters" }).click();
   await expect(main.getByRole("table")).toBeVisible();
-  await expect(
-    page
-      .getByRole("search", { name: "Filter deployments" })
-      .getByLabel("Service"),
-  ).toHaveValue("");
 
   // A filter that matches nothing says so, live, and offers the way back.
   await page.goto("/artifacts?service=nfd");

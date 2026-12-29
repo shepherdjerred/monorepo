@@ -43,70 +43,72 @@ export function ActivityFilterBar({
     });
   };
   return (
-    <FilterBar
-      search={{
-        id: FILTER_SEARCH_ID,
-        value: search.action ?? "",
-        onChange: (action) => {
-          update({ action });
-        },
-        label: "Action prefix",
-        placeholder: "deployment. (/)",
-      }}
-      filters={
-        <>
-          <FilterSelect
-            label="Show"
-            name="problems"
-            value={search.problems ?? ""}
-            onChange={(event) => {
-              update({ problems: event.currentTarget.value });
-            }}
-          >
-            <option value="">Everything</option>
-            {PROBLEM_CHOICES.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            label="Time range"
-            name="within"
-            value={search.within ?? ""}
-            onChange={(event) => {
-              update({ within: event.currentTarget.value });
-            }}
-          >
-            {WITHIN_CHOICES.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-            <option value="">Any time</option>
-          </FilterSelect>
-          <FilterInput
-            label="Actor"
-            name="actor"
-            maxLength={ACTOR_MAX}
-            value={search.actor ?? ""}
-            onChange={(event) => {
-              update({ actor: event.currentTarget.value });
-            }}
-          />
-          <FilterInput
-            label="Entity"
-            name="entity"
-            maxLength={ENTITY_MAX}
-            value={search.entity ?? ""}
-            onChange={(event) => {
-              update({ entity: event.currentTarget.value });
-            }}
-          />
-        </>
-      }
-      active={isFiltered(search)}
-      onClear={onClear}
-    />
+    <search aria-label="Filter activity">
+      <FilterBar
+        search={{
+          id: FILTER_SEARCH_ID,
+          value: search.action ?? "",
+          onChange: (action) => {
+            update({ action });
+          },
+          label: "Action prefix",
+          placeholder: "deployment. (/)",
+        }}
+        filters={
+          <>
+            <FilterSelect
+              label="Show"
+              name="problems"
+              value={search.problems ?? ""}
+              onChange={(event) => {
+                update({ problems: event.currentTarget.value });
+              }}
+            >
+              <option value="">Everything</option>
+              {PROBLEM_CHOICES.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label="Time range"
+              name="within"
+              value={search.within ?? ""}
+              onChange={(event) => {
+                update({ within: event.currentTarget.value });
+              }}
+            >
+              {WITHIN_CHOICES.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+              <option value="">Any time</option>
+            </FilterSelect>
+            <FilterInput
+              label="Actor"
+              name="actor"
+              maxLength={ACTOR_MAX}
+              value={search.actor ?? ""}
+              onChange={(event) => {
+                update({ actor: event.currentTarget.value });
+              }}
+            />
+            <FilterInput
+              label="Entity"
+              name="entity"
+              maxLength={ENTITY_MAX}
+              value={search.entity ?? ""}
+              onChange={(event) => {
+                update({ entity: event.currentTarget.value });
+              }}
+            />
+          </>
+        }
+        active={isFiltered(search)}
+        onClear={onClear}
+      />
+    </search>
   );
 }

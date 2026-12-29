@@ -126,42 +126,44 @@ export function SearchStatusFilterBar({
     });
   };
   return (
-    <FilterBar
-      search={{
-        id: FILTER_SEARCH_ID,
-        value: searchValue,
-        onChange: (q) => {
-          update({ q });
-        },
-        label: searchLabel,
-        placeholder: searchPlaceholder,
-      }}
-      filters={
-        <FilterSelect
-          label={statusLabelText}
-          name="status"
-          value={statusValue}
-          onChange={(event) => {
-            update({ status: event.currentTarget.value });
-          }}
-        >
-          <option value="">Any status</option>
-          {statusOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </FilterSelect>
-      }
-      count={showCount ? { shown, total, noun } : undefined}
-      active={filtersActive({
-        search: searchValue,
-        filters: [{ value: statusValue, defaultValue: "" }],
-      })}
-      onClear={() => {
-        void navigate({ search: {}, replace: true });
-      }}
-    />
+    <search aria-label={searchLabel}>
+      <FilterBar
+        search={{
+          id: FILTER_SEARCH_ID,
+          value: searchValue,
+          onChange: (q) => {
+            update({ q });
+          },
+          label: searchLabel,
+          placeholder: searchPlaceholder,
+        }}
+        filters={
+          <FilterSelect
+            label={statusLabelText}
+            name="status"
+            value={statusValue}
+            onChange={(event) => {
+              update({ status: event.currentTarget.value });
+            }}
+          >
+            <option value="">Any status</option>
+            {statusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </FilterSelect>
+        }
+        count={showCount ? { shown, total, noun } : undefined}
+        active={filtersActive({
+          search: searchValue,
+          filters: [{ value: statusValue, defaultValue: "" }],
+        })}
+        onClear={() => {
+          void navigate({ search: {}, replace: true });
+        }}
+      />
+    </search>
   );
 }
 
@@ -195,47 +197,51 @@ export function CatalogFilterBar({
   onStatusChange: (status: string) => void;
   onClear: () => void;
 }) {
+  const label =
+    onEnvironmentChange === undefined ? "Filter builds" : "Filter deployments";
   return (
-    <FilterBar
-      filters={
-        <>
-          <FilterCombobox
-            id={FILTER_SEARCH_ID}
-            label="Service"
-            placeholder="Any service"
-            options={servicePickerOptions(services)}
-            value={serviceValue}
-            onChange={onServiceChange}
-          />
-          {onEnvironmentChange !== undefined && (
+    <search aria-label={label}>
+      <FilterBar
+        filters={
+          <>
             <FilterCombobox
-              label="Environment"
-              placeholder="Any environment"
-              options={environmentPickerOptions(services, serviceFilterId)}
-              value={environmentValue ?? ""}
-              onChange={onEnvironmentChange}
+              id={FILTER_SEARCH_ID}
+              label="Service"
+              placeholder="Any service"
+              options={servicePickerOptions(services)}
+              value={serviceValue}
+              onChange={onServiceChange}
             />
-          )}
-          <FilterSelect
-            label={statusLabel}
-            name="status"
-            value={statusValue}
-            onChange={(event) => {
-              onStatusChange(event.currentTarget.value);
-            }}
-          >
-            <option value="">{anyStatusLabel}</option>
-            {statusOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </FilterSelect>
-        </>
-      }
-      active={active}
-      onClear={onClear}
-    />
+            {onEnvironmentChange !== undefined && (
+              <FilterCombobox
+                label="Environment"
+                placeholder="Any environment"
+                options={environmentPickerOptions(services, serviceFilterId)}
+                value={environmentValue ?? ""}
+                onChange={onEnvironmentChange}
+              />
+            )}
+            <FilterSelect
+              label={statusLabel}
+              name="status"
+              value={statusValue}
+              onChange={(event) => {
+                onStatusChange(event.currentTarget.value);
+              }}
+            >
+              <option value="">{anyStatusLabel}</option>
+              {statusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </FilterSelect>
+          </>
+        }
+        active={active}
+        onClear={onClear}
+      />
+    </search>
   );
 }
 

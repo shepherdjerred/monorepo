@@ -324,9 +324,12 @@ test("the overview filters through the URL", async ({ page }) => {
   const rows = page.getByRole("main").locator("tbody tr");
   await expect(rows).toHaveCount(total);
   const filters = page.getByRole("search", { name: "Filter services" });
-  await filters.getByLabel("Service").fill("nfd");
-  await filters.getByRole("button", { name: "Filter" }).click();
+  const searchInput = filters.getByRole("searchbox", {
+    name: "Filter services",
+  });
+  await searchInput.fill("nfd");
   await expect(page).toHaveURL(/\/\?q=nfd$/u);
+  await expect(searchInput).toBeFocused();
   await expect(rows).toHaveCount(1);
   await expect(page.getByRole("main")).toContainText(
     `1 of ${String(total)} services`,
@@ -340,46 +343,32 @@ test("the overview filters through the URL", async ({ page }) => {
   ).toHaveCount(0);
 
   await filters.getByLabel("Newest deployment").selectOption("succeeded");
-  await filters.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/\/\?q=nfd&status=succeeded$/u);
   await expect(page.getByRole("main")).toContainText(
     "No services match these filters.",
   );
   await expect(rows).toHaveCount(0);
 
-  // A submit keeps focus on its button; the form is not remounted.
-  await expect(filters.getByRole("button", { name: "Filter" })).toBeFocused();
-
-  // The controls follow the URL through history, not what was last chosen.
-  await page.goBack();
-  await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(rows).toHaveCount(1);
-  await expect(filters.getByLabel("Service")).toHaveValue("nfd");
+  await filters.getByRole("button", { name: "Clear" }).click();
+  await expect(page).toHaveURL(/\/$/u);
+  await expect(searchInput).toHaveValue("");
   await expect(filters.getByLabel("Newest deployment")).toHaveValue("");
-  await page.goBack();
-  await expect(filters.getByLabel("Service")).toHaveValue("");
   await expect(rows).toHaveCount(total);
-  await page.goForward();
-  await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(filters.getByLabel("Service")).toHaveValue("nfd");
+
+  // The controls follow the URL through history.
+  await openOverview(page, "?q=nfd");
   await expect(rows).toHaveCount(1);
-  await page.goForward();
-  await expect(page).toHaveURL(/\/\?q=nfd&status=succeeded$/u);
-  await expect(filters.getByLabel("Service")).toHaveValue("nfd");
+  await expect(searchInput).toHaveValue("nfd");
+  await openOverview(page, "?q=nfd&status=succeeded");
+  await expect(rows).toHaveCount(0);
   await expect(filters.getByLabel("Newest deployment")).toHaveValue(
     "succeeded",
   );
-  await expect(rows).toHaveCount(0);
-
-  // A submit trims what was typed, and the control still follows the URL.
-  await openOverview(page);
-  await filters.getByLabel("Service").fill("  nfd ");
-  await filters.getByRole("button", { name: "Filter" }).click();
-  await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(filters.getByLabel("Service")).toHaveValue("nfd");
   await page.goBack();
-  await expect(rows).toHaveCount(total);
-  await expect(filters.getByLabel("Service")).toHaveValue("");
+  await expect(page).toHaveURL(/\/\?q=nfd$/u);
+  await expect(rows).toHaveCount(1);
+  await expect(searchInput).toHaveValue("nfd");
+  await expect(filters.getByLabel("Newest deployment")).toHaveValue("");
 
   // A deep link carries the filter, and a status alone filters too.
   await openOverview(page, "?status=not_started");
