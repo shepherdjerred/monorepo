@@ -264,10 +264,10 @@ describe("checkArchitecture layer coverage", () => {
   });
 
   it("accepts a layer whose files the cruise does not read", async () => {
-    await write("src/pages/index.astro", "<p />\n");
+    await write("src/styles/app.css", "body { color: inherit; }\n");
     const result = await check({
       boundaries: [
-        boundary("domain", "server", "pages"),
+        boundary("domain", "server", "styles"),
         boundary("server", "domain"),
       ],
     });

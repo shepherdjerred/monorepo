@@ -117,7 +117,7 @@ export function measureLayerGaps(
   };
 }
 
-/** A non-empty directory, or a file such as `index.ts` or `page.astro`. */
+/** A non-empty directory, or a file such as `index.ts` or `styles.css`. */
 async function existsOnDisk(root: string, layer: string): Promise<boolean> {
   const absolute = path.join(root, layer);
   const siblings = await entriesOf(path.dirname(absolute));

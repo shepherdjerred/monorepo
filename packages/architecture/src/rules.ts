@@ -62,7 +62,11 @@ function layerAlternation(base: string, layers: string[]): string {
 /** Matches every file of one layer, or the one file an exact entry names. */
 export function layerPattern(base: string, layer: string): string {
   if (isExactFile(layer)) {
-    return `^${base}${layer.replaceAll(".", String.raw`\.`)}$`;
+    const escaped = layer.replaceAll(".", String.raw`\.`);
+    if (layer.endsWith(".astro")) {
+      return `^${base}${escaped}(?:\\.ts)?$`;
+    }
+    return `^${base}${escaped}$`;
   }
   return `^${base}${layer}${LAYER_BOUNDARY_SUFFIX}`;
 }

@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { cruise } from "dependency-cruiser";
+import { withAstroWorkspace } from "#src/astro-workspace.ts";
 import {
   DEFAULT_FIXTURE_ROOT,
   resolveArchitecture,
@@ -16,7 +17,11 @@ import {
   readLayerGaps,
   shrinkLayerGaps,
 } from "#src/layer-gaps.ts";
-import { parseCruiseReport, renderViolations } from "#src/cruise-result.ts";
+import {
+  parseCruiseReport,
+  renderViolations,
+  restoreCruiseReportPaths,
+} from "#src/cruise-result.ts";
 import {
   baseOptions,
   requireDirectory,
@@ -60,11 +65,23 @@ export async function checkArchitecture(options: {
   await requireSourceRoots(options.packageRoot, roots);
 
   const rules = sourceRules(architecture);
-  const cruised = await cruise([...roots], {
-    ...baseOptions(options.packageRoot, architecture, roots),
-    ruleSet: { forbidden: rules },
-  });
-  const report = parseCruiseReport(cruised.output);
+  const report = await withAstroWorkspace(
+    {
+      packageRoot: options.packageRoot,
+      roots,
+      tsConfigFileName: architecture.tsConfigFileName,
+    },
+    async ({ baseDir, restorePath }) => {
+      const cruised = await cruise([...roots], {
+        ...baseOptions(baseDir, architecture, roots),
+        ruleSet: { forbidden: rules },
+      });
+      return restoreCruiseReportPaths(
+        parseCruiseReport(cruised.output),
+        restorePath,
+      );
+    },
+  );
   const modules = report.modules.map(({ source }) => source);
   requireModules(options.packageRoot, roots, modules);
   const summary = await withoutTypeImports(
@@ -133,24 +150,42 @@ export async function cruiseArchitectureFixtures(options: {
 
   const entries = await readdir(fixtureDirectory);
   const fixtureFiles = entries
-    .filter((entry) => entry.endsWith(".ts") || entry.endsWith(".tsx"))
+    .filter(
+      (entry) =>
+        entry.endsWith(".ts") ||
+        entry.endsWith(".tsx") ||
+        entry.endsWith(".astro"),
+    )
     .sort();
   if (fixtureFiles.length === 0) {
     throw new Error(`no negative fixtures found in ${fixtureDirectory}`);
   }
 
-  const rules = fixtureRules(architecture, fixtureRoot, fixtureFiles);
-  const cruised = await cruise(
-    fixtureFiles.map((file) => `${fixtureRoot}/${file}`),
+  const allRoots = [...sourceRootsOf(architecture), fixtureRoot];
+  const stagedFixtureFiles = fixtureFiles.map((file) =>
+    file.endsWith(".astro") ? `${file}.ts` : file,
+  );
+  const rules = fixtureRules(architecture, fixtureRoot, stagedFixtureFiles);
+  const report = await withAstroWorkspace(
     {
-      ...baseOptions(options.packageRoot, architecture, [
-        ...sourceRootsOf(architecture),
-        fixtureRoot,
-      ]),
-      ruleSet: { forbidden: rules },
+      packageRoot: options.packageRoot,
+      roots: allRoots,
+      tsConfigFileName: architecture.tsConfigFileName,
+    },
+    async ({ baseDir, restorePath }) => {
+      const cruised = await cruise(
+        stagedFixtureFiles.map((file) => `${fixtureRoot}/${file}`),
+        {
+          ...baseOptions(baseDir, architecture, allRoots),
+          ruleSet: { forbidden: rules },
+        },
+      );
+      return restoreCruiseReportPaths(
+        parseCruiseReport(cruised.output),
+        restorePath,
+      );
     },
   );
-  const report = parseCruiseReport(cruised.output);
   const summary = await withoutTypeImports(
     options.packageRoot,
     report,
