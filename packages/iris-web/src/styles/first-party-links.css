@@ -1,0 +1,240 @@
+/* First-party inline link chips & live preview cards */
+.iris-markdown a.iris-fp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.06rem 0.44rem 0.06rem 0.24rem;
+  margin-inline: 0.08rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--fg-primary);
+  font-family: var(--font-sans);
+  font-size: 0.78em;
+  line-height: 1.45;
+  text-decoration: none;
+  vertical-align: baseline;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease;
+}
+
+.iris-markdown a.iris-fp-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.iris-fp-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.02rem 0.36rem;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: var(--bg-active);
+  color: var(--fg-secondary);
+}
+
+[data-service="tracker"] .iris-fp-chip-badge {
+  background: color-mix(in srgb, #6366f1 14%, transparent);
+  color: light-dark(#4338ca, #a5b4fc);
+}
+
+[data-service="forum"] .iris-fp-chip-badge {
+  background: color-mix(in srgb, #0ea5e9 14%, transparent);
+  color: light-dark(#0369a1, #7dd3fc);
+}
+
+[data-service="artifacts"] .iris-fp-chip-badge {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+[data-service="facet"] .iris-fp-chip-badge {
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  color: light-dark(#047857, #6ee7b7);
+}
+
+.iris-fp-chip-label {
+  font-weight: 500;
+  color: var(--fg-primary);
+}
+
+.iris-fp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-family: var(--font-sans);
+}
+
+.iris-fp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.58rem 0.72rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  text-decoration: none;
+  transition:
+    border-color 110ms ease,
+    background 110ms ease;
+}
+
+.iris-fp-card:hover,
+.iris-fp-card:has(.iris-fp-card-link:focus-visible) {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.iris-fp-card:has(.iris-fp-card-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.iris-fp-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.iris-fp-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.iris-fp-card-link:focus-visible {
+  outline: none;
+}
+
+.iris-fp-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.iris-fp-card-key {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--fg-secondary);
+}
+
+.iris-fp-card-spacer {
+  flex: 1 1 auto;
+}
+
+.iris-fp-status {
+  font-size: 0.68rem;
+  font-weight: 550;
+  padding: 0.04rem 0.4rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--fg-secondary);
+}
+
+.iris-fp-status[data-tone="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.iris-fp-status[data-tone="success"] {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: light-dark(#15803d, #86efac);
+}
+
+.iris-fp-status[data-tone="warn"] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+
+.iris-fp-status[data-tone="danger"] {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+.iris-fp-copy-btn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.iris-fp-copy-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+.iris-fp-copy-btn[data-copied="true"] {
+  color: var(--success);
+}
+
+.iris-fp-copy-btn[data-failed="true"] {
+  color: var(--danger);
+}
+
+.iris-fp-open-icon {
+  color: var(--fg-muted);
+  flex: 0 0 auto;
+}
+
+.iris-fp-card-title {
+  font-size: 0.83rem;
+  font-weight: 520;
+  line-height: 1.35;
+  color: var(--fg-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.iris-fp-card-meta {
+  font-size: 0.72rem;
+  color: var(--fg-muted);
+}
+
+.iris-fp-card-skeleton {
+  pointer-events: none;
+  min-block-size: 74px;
+}
+
+.iris-fp-card-skeleton:hover {
+  border-color: var(--border);
+  background: var(--bg-surface);
+}
+
+.iris-fp-skeleton-pill {
+  inline-size: 3.2rem;
+  block-size: 0.95rem;
+  border-radius: 999px;
+}
+
+.iris-fp-skeleton-title {
+  inline-size: 84%;
+  block-size: 0.9rem;
+  margin-top: 0.1rem;
+}
+
+.iris-fp-skeleton-meta {
+  inline-size: 52%;
+  block-size: 0.7rem;
+}

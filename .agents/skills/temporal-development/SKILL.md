@@ -21,8 +21,9 @@ you change.
   External writes need idempotency or a durable effect checkpoint.
 - A terminal external or quota failure is not automatically retryable. Preserve
   the semantic distinction between failure, deferral, and operator action.
-- Use the shared typed agent-task contract and environment sanitizer. Deployed
-  inference goes through the repository runtime and approved credential path.
+- Use the shared environment sanitizer and Codex runner for automated LLM
+  activities. Deployed inference goes through the repository runtime and
+  approved credential path.
 
 Run focused build, typecheck, test, lint, and replay tests for changed Workflows.
 For live work, identify namespace, workflow ID, run ID, task queue, worker build,

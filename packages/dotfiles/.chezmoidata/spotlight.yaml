@@ -53,7 +53,7 @@ spotlight:
     - .maestro
     - .devframe
     - .herdr
-    - .hermes
+    - .iris
     - .woodpecker
 
     # Infrastructure CLI state: caches, vendored providers, and cluster creds.

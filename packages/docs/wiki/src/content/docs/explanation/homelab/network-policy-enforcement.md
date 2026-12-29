@@ -204,7 +204,7 @@ a node has no running enforcer or one restarts, as listed under
 
 Policies are therefore a second boundary, not the only one. The workloads that
 must not reach a destination under any failure keep a pod-local firewall, as
-the [agent task boundary](/explanation/temporal/agent-task-boundary/) does.
+sandboxed Temporal workers (promotion and Renovate proposal) do.
 
 ## Limits
 
@@ -230,4 +230,3 @@ binds the port to loopback arrives with Talos 1.15.
 
 - [Check a namespace under enforced policies](/how-to/check-a-namespace-under-enforced-policies/)
 - [Open a namespace in an emergency](/how-to/open-a-namespace-in-an-emergency/)
-- [Agent task boundary](/explanation/temporal/agent-task-boundary/)

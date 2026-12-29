@@ -125,20 +125,6 @@ const POKEMON_CODEX_SUBSCRIPTION_PATHS = new Set([
   "packages/discord-plays-pokemon/packages/backend/src/goal/goal-manager.ts",
   "packages/discord-plays-pokemon/packages/backend/src/goal/goal-runtime-env.ts",
 ]);
-// The durable Temporal chat primitive intentionally offers both first-party
-// coding-agent subscriptions. Credential names are allowed only in the
-// reviewed adapters; the manifest exception applies only to the Claude SDK
-// dependency declaration.
-const DURABLE_AGENT_CREDENTIAL_PATHS = new Set([
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
-  "packages/temporal/src/activities/agent/chat/run-agent-chat-turn.ts",
-  "packages/temporal/src/lib/agent-runner/claude.ts",
-  "packages/temporal/src/lib/agent-runner/codex.ts",
-]);
-const DURABLE_AGENT_CLAUDE_SDK_PATHS = new Set([
-  "packages/temporal/package.json",
-  "packages/temporal/src/lib/agent-runner/claude.ts",
-]);
 // These homelab files describe provider-specific OpenTofu resources and their
 // credential handoffs. They are infrastructure metadata, not inference paths.
 const HOMELAB_PLATFORM_METADATA_PATHS = new Set([
@@ -157,7 +143,6 @@ const LLM_RUNTIME_ROOT = "packages/llm-runtime/";
 // Codex SDK runs and the release refiner authenticate with their own OpenAI
 // project key. The Codex SDK takes the key directly, not through llm-runtime.
 const CODEX_AND_RELEASE_CREDENTIAL_PATHS = new Set([
-  "packages/temporal/src/activities/agent/agent-task-sdk.ts",
   "packages/temporal/src/activities/scout/scout-season-refresh-codex.ts",
   "packages/temporal/src/schedules/schedule-definitions.ts",
   "scripts/checks/ci/check-ci-env.ts",
@@ -306,7 +291,6 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     inSet(CREDENTIAL_SANITIZER_PATHS),
     inSet(POKEMON_CODEX_SUBSCRIPTION_PATHS),
     isArcadeGoalCredentialWiring,
-    inSet(DURABLE_AGENT_CREDENTIAL_PATHS),
     inSet(HOMELAB_PLATFORM_METADATA_PATHS),
     inSet(OPENAI_NATIVE_REALTIME_PATHS),
   ],
@@ -315,7 +299,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     inSet(STREAMBOT_VOICE_TTS_PATHS),
     isPath("packages/homelab/scripts/platform-desired-state.ts"),
   ],
-  "legacy-agent-sdk": [isTestOrFixture, inSet(DURABLE_AGENT_CLAUDE_SDK_PATHS)],
+  "legacy-agent-sdk": [isTestOrFixture],
   "direct-provider-endpoint": [
     inLlmRuntimeOrGateway,
     isTestOrFixture,

@@ -17,6 +17,7 @@ import {
   ConfigEntryDiagnostics,
   FireEventResponse,
   HaConfig,
+  HaServiceDomain,
   HistoryResponse,
   LogbookEntry,
   ServiceCallResult,
@@ -61,6 +62,15 @@ export class HomeAssistantRestClient<S extends HaSchema = DefaultHaSchema> {
       signal: options?.signal,
     });
     return z.array(EntityState).parse(body);
+  }
+
+  public async getServices(
+    options?: RequestOptions,
+  ): Promise<HaServiceDomain[]> {
+    const body = await this.request("GET", "/api/services", {
+      signal: options?.signal,
+    });
+    return z.array(HaServiceDomain).parse(body);
   }
 
   public async getState<E extends EntityId<S>>(
@@ -156,15 +166,17 @@ export class HomeAssistantRestClient<S extends HaSchema = DefaultHaSchema> {
   }
 
   public async getLogbook(
-    entityId: string,
+    entityId: string | undefined,
     start: Date,
     end: Date,
     options?: RequestOptions,
   ): Promise<LogbookEntry[]> {
     const params = new URLSearchParams({
-      entity: entityId,
       end_time: end.toISOString(),
     });
+    if (entityId !== undefined && entityId !== "") {
+      params.set("entity", entityId);
+    }
     const path = `/api/logbook/${start.toISOString()}?${params.toString()}`;
     return z
       .array(LogbookEntry)

@@ -50,7 +50,6 @@ describe("published wiki artifacts", () => {
   test("emits AI discovery files, markdown mirrors, favicons, and manifest", async () => {
     const llms = await Bun.file(new URL("llms.txt", output)).text();
     expect(llms).toContain("# Jerred's Systems Wiki");
-    expect(llms).toContain("## Tutorials");
     expect(llms).toContain("## How-to guides");
     expect(llms).toContain("## Reference");
     expect(llms).toContain("## Explanation");

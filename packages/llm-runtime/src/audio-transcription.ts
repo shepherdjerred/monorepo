@@ -4,7 +4,7 @@ import type { ProviderCredentials, RuntimeFetch } from "./types.ts";
 
 const OPENAI_TRANSCRIPTIONS_URL =
   "https://api.openai.com/v1/audio/transcriptions";
-export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
+export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL = "gpt-transcribe";
 
 const TranscriptionResponseSchema = z.object({
   text: z.string(),

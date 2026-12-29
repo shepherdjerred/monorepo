@@ -1,0 +1,472 @@
+.iris-quote-popover {
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 30;
+}
+.iris-quote-popover-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 32px;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--fg-primary);
+  color: var(--bg-canvas);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 550;
+  cursor: pointer;
+  box-shadow: var(--shadow-popover);
+  transition: transform 100ms ease;
+}
+.iris-quote-popover-btn:hover {
+  transform: translateY(-1px);
+}
+.iris-quote-chip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.55rem 0.42rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border-inline-start: 2.5px solid var(--accent);
+  font-size: 0.8rem;
+  color: var(--fg-secondary);
+}
+.iris-quote-chip-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.iris-quote-chip-icon {
+  color: var(--accent);
+  margin-top: 0.15rem;
+  flex: 0 0 auto;
+}
+.iris-quote-chip-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.iris-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg-canvas) 80%, transparent);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+.iris-drop-overlay-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.4rem 2.2rem;
+  border-radius: var(--radius-xl);
+  border: 1.5px dashed var(--accent);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  box-shadow: var(--shadow-popover);
+}
+.iris-drop-overlay-card svg {
+  color: var(--accent);
+}
+
+.iris-composer-anchor {
+  position: relative;
+}
+.iris-slash-menu {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  z-index: 22;
+  padding: 0.35rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-popover);
+  max-block-size: min(44dvh, 300px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+.iris-slash-group-label {
+  padding: 0.28rem 0.55rem 0.16rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+}
+.iris-slash-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.44rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.83rem;
+  text-align: left;
+  cursor: pointer;
+}
+.iris-slash-item[data-active="true"],
+.iris-slash-item:hover {
+  background: var(--bg-hover);
+}
+.iris-slash-item-icon {
+  color: var(--fg-muted);
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.iris-slash-cmd {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 550;
+  flex: 0 0 auto;
+}
+.iris-slash-desc {
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.iris-palette-item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+.iris-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06rem 0.36rem;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.iris-kbd-accent {
+  border-color: color-mix(in srgb, var(--accent-fg) 30%, transparent);
+  background: color-mix(in srgb, var(--accent-fg) 14%, transparent);
+  color: var(--accent-fg);
+}
+
+/* Markdown Table Copy/CSV head bar, scroll fade hints & KaTeX display overflow */
+.iris-table-wrap {
+  position: relative;
+  margin: 0.9rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+.iris-table-wrap .iris-table-scroll {
+  margin: 0;
+}
+.iris-table-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  min-block-size: 24px;
+}
+.iris-table-actions {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: flex-end;
+  gap: 0.2rem;
+  padding: 0;
+  background: transparent;
+  opacity: 0.72;
+  transition: opacity 130ms ease;
+}
+.iris-table-wrap:hover .iris-table-actions,
+.iris-table-wrap:focus-within .iris-table-actions {
+  opacity: 1;
+}
+.iris-table-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.48rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--fg-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.iris-table-action-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+@property --tbl-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tbl-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll(self inline)) and (mask-clip: no-clip) {
+  .iris-table-scroll {
+    --tbl-fade-size: 2rem;
+    --tbl-fade-dir: right;
+    --tbl-fade-start-pos: 0;
+    --tbl-fade-end-pos: 100%;
+    scroll-padding-inline: var(--tbl-fade-size);
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to var(--tbl-fade-dir), black, transparent)
+        var(--tbl-fade-start-pos) 0 / var(--tbl-fade-start) 100% no-repeat
+        no-clip,
+      linear-gradient(to var(--tbl-fade-dir), transparent, black)
+        var(--tbl-fade-end-pos) 0 / var(--tbl-fade-end) 100% no-repeat no-clip;
+    animation:
+      iris-tbl-fade-start linear both,
+      iris-tbl-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 var(--tbl-fade-size),
+      calc(100% - var(--tbl-fade-size)) 100%;
+  }
+  .iris-table-scroll:dir(rtl) {
+    --tbl-fade-dir: left;
+    --tbl-fade-start-pos: 100%;
+    --tbl-fade-end-pos: 0;
+  }
+}
+@keyframes iris-tbl-fade-start {
+  to {
+    --tbl-fade-start: var(--tbl-fade-size);
+  }
+}
+@keyframes iris-tbl-fade-end {
+  from {
+    --tbl-fade-end: var(--tbl-fade-size);
+  }
+}
+
+/* Sticky code block headers (scroll-state container query) & Copy button */
+.iris-code-head-sticky {
+  position: sticky;
+  top: 0;
+  container-type: scroll-state;
+  container-name: iris-code-head;
+  z-index: 2;
+}
+.iris-code-header {
+  background: var(--bg-code);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+@container iris-code-head scroll-state(stuck: top) {
+  .iris-code-header {
+    background: color-mix(in srgb, var(--bg-code) 86%, transparent);
+    backdrop-filter: blur(10px) saturate(1.25);
+    -webkit-backdrop-filter: blur(10px) saturate(1.25);
+    border-bottom-color: var(--border-strong);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+  }
+}
+.iris-code-actions {
+  align-items: center;
+}
+.iris-code-header .iris-code-copy-btn,
+.iris-code-header .iris-code-action-btn,
+.iris-code-actions .iris-icon-btn:has(span) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  width: auto;
+  min-inline-size: 4.5rem;
+  height: 26px;
+  min-block-size: 26px;
+  padding: 0 0.52rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease;
+}
+.iris-code-header .iris-code-copy-btn:hover,
+.iris-code-header .iris-code-action-btn:hover,
+.iris-code-actions .iris-icon-btn:has(span):hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+.iris-code-header .iris-code-copy-btn[data-copied="true"],
+.iris-code-header .iris-code-action-btn[data-copied="true"] {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+.iris-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+.iris-sources-mobile-toggle,
+.iris-sources-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--fg-secondary);
+}
+
+.iris-source-monogram {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  color: var(--fg-secondary);
+}
+.iris-source-monogram[data-tone="0"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.iris-source-monogram[data-tone="1"] {
+  background: var(--iris-viz-emerald-soft);
+  color: var(--iris-viz-emerald);
+}
+.iris-source-monogram[data-tone="2"] {
+  background: var(--iris-viz-amber-soft);
+  color: var(--iris-viz-amber);
+}
+.iris-source-monogram[data-tone="3"] {
+  background: var(--iris-viz-violet-soft);
+  color: var(--iris-viz-violet);
+}
+.iris-source-monogram[data-tone="4"] {
+  background: var(--iris-viz-cyan-soft);
+  color: var(--iris-viz-cyan);
+}
+.iris-source-monogram[data-tone="5"] {
+  background: var(--iris-viz-rose-soft);
+  color: var(--iris-viz-rose);
+}
+
+.iris-source-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-source-drawer {
+  margin-top: 0.45rem;
+  max-inline-size: 540px;
+  inline-size: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 2px 10px rgb(31 30 28 / 0.05);
+  overflow: hidden;
+}
+
+.iris-source-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.48rem 0.6rem 0.48rem 0.78rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.iris-source-drawer-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.iris-source-drawer-domain {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fg-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-source-drawer-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06rem 0.44rem;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-size: 0.69rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.iris-source-drawer-close {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.iris-source-drawer-close:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}

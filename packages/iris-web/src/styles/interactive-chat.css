@@ -1,0 +1,439 @@
+/* Unified Run Tray, Docked Plan Review Card & Stepper QuestionCard */
+.iris-chat-layout:has(.iris-question-dock) {
+  & .iris-composer-dock {
+    position: static;
+    flex: none;
+    padding-top: 0.45rem;
+  }
+  & .iris-transcript-scroll {
+    padding-bottom: 1.5rem;
+    scroll-padding-bottom: 1.5rem;
+  }
+}
+.iris-ic-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+.iris-ic-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  &.iris-ic-between {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}
+.iris-ic-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.iris-ic-fixed {
+  flex: none;
+}
+.iris-ic-muted {
+  font: 400 0.76rem/1.45 var(--font-sans);
+  color: var(--fg-muted);
+}
+.iris-ic-tabular {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.iris-plan-summary {
+  font: 400 0.81rem/1.5 var(--font-sans);
+  color: var(--fg-secondary);
+}
+.iris-plan-header-wrap {
+  flex: none;
+  padding: 0.55rem 1.5rem 0.65rem;
+}
+.iris-question-dock {
+  flex: none;
+  padding: 0.4rem 1.5rem 0;
+  max-block-size: min(64dvh, 560px);
+  z-index: 13;
+}
+.iris-question-dock,
+.iris-plan-body,
+.iris-plan-review-scroll,
+.iris-question-item {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.iris-ic-container {
+  max-width: 720px;
+  margin-inline: auto;
+}
+.iris-plan-steps,
+.iris-question-item {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+[data-ic-tone="accent"] {
+  color: var(--accent);
+}
+[data-ic-tone="success"] {
+  color: var(--success);
+}
+[data-ic-tone="danger"] {
+  color: var(--danger);
+}
+
+/* Unified Top-of-Chat Plan + Research Hairline Tray */
+.iris-run-tray,
+.iris-ic-card {
+  background: var(--bg-surface);
+  & :is(p, h3) {
+    margin: 0;
+  }
+}
+.iris-run-tray {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: clip;
+  & .iris-run-tray-title {
+    font: 540 0.83rem/1.35 var(--font-sans);
+  }
+}
+.iris-run-tray-bar {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  min-block-size: 38px;
+  padding: 0.34rem 0.7rem 0.42rem;
+  transition: background 110ms;
+  &:has(.iris-run-tray-toggle:hover):not(:has(.iris-run-research-chip:hover)) {
+    background: var(--bg-hover);
+  }
+}
+.iris-run-tray-title,
+.iris-ic-card-title {
+  color: var(--fg-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-run-tray-toggle,
+.iris-question-steps,
+.iris-question-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+}
+.iris-run-tray-toggle,
+.iris-question-step-pill {
+  min-block-size: 24px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    color: var(--fg-primary);
+  }
+}
+.iris-run-tray-toggle {
+  padding: 0.12rem 0.26rem;
+  border-radius: var(--radius-sm);
+  font: 500 0.75rem/1.2 var(--font-sans);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+}
+.iris-run-tray-progress {
+  position: absolute;
+  inset: auto 0 0;
+  inline-size: 100%;
+  block-size: 2px;
+  pointer-events: none;
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  background: transparent;
+  container-type: inline-size;
+  --tray-fill: var(--accent);
+  &[data-status="completed"] {
+    --tray-fill: var(--success);
+  }
+  &[data-status="cancelled"] {
+    --tray-fill: var(--fg-muted);
+  }
+}
+.iris-run-tray-progress::-webkit-progress-bar {
+  background: transparent;
+}
+.iris-run-tray-progress::-webkit-progress-value {
+  background: var(--tray-fill);
+  transition: inline-size 200ms ease;
+  animation: var(--tray-anim, revert-rule);
+}
+.iris-run-tray-progress::-moz-progress-bar {
+  background: var(--tray-fill);
+  transition: inline-size 200ms ease;
+  animation: var(--tray-anim, revert-rule);
+}
+.iris-plan-body,
+.iris-ic-footer {
+  border-top: 1px solid var(--border);
+}
+.iris-plan-body {
+  padding: 0.7rem 0.9rem 0.6rem;
+  max-block-size: min(40dvh, 320px);
+  font-size: 0.83rem;
+  & .iris-plan-step-icon {
+    margin-block-start: 0.2rem;
+  }
+  & .iris-plan-step[data-step-status="skipped"] .iris-plan-step-title {
+    color: var(--fg-muted);
+    text-decoration: line-through;
+  }
+}
+.iris-plan-step,
+.iris-plan-review-row {
+  align-items: flex-start;
+}
+.iris-plan-add-step {
+  align-self: flex-start;
+}
+
+/* Docked Plan Review Card & Stepper QuestionCard */
+.iris-ic-card {
+  gap: 0.68rem;
+  max-block-size: min(62dvh, 540px);
+  padding: 0.92rem 1.05rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-composer);
+  & .iris-ic-pill.is-review-quiet {
+    background: var(--bg-subtle);
+    color: var(--fg-secondary);
+    font-weight: 520;
+  }
+  & .iris-ic-card-title {
+    font: 600 0.94rem/1.35 var(--font-sans);
+  }
+  & .iris-plan-edit-toggle {
+    color: var(--fg-secondary);
+  }
+  & > :is(.iris-plan-review-scroll, .iris-question-item) {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding-inline-end: 0.2rem;
+  }
+}
+.iris-plan-review-index,
+.iris-question-badge,
+.iris-question-step-pill,
+.iris-question-step-dot,
+.iris-question-radio-dot,
+.iris-question-rec {
+  border-radius: 999px;
+}
+.iris-plan-review-index,
+.iris-question-badge {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 0.06rem;
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+  font: 560 0.7rem/1 var(--font-mono);
+}
+.iris-plan-review-step-title,
+.iris-question-option-label {
+  font: 500 0.85rem/1.45 var(--font-sans);
+  color: var(--fg-primary);
+}
+.iris-ic-input {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-primary);
+  font: 400 0.84rem/1.4 var(--font-sans);
+  transition: 110ms ease;
+  &::placeholder {
+    color: var(--fg-muted);
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--border-strong);
+  }
+}
+.iris-plan-inline-input {
+  padding: 0.26rem 0.46rem;
+  border-color: transparent;
+  &:is(:hover, :focus-visible):not(:disabled) {
+    border-color: var(--border-strong);
+    background: var(--bg-canvas);
+  }
+}
+.iris-plan-step-remove {
+  opacity: 0;
+  transition: opacity 110ms;
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+.iris-plan-edit-row:is(:hover, :focus-within) .iris-plan-step-remove {
+  opacity: 1;
+}
+.iris-ic-footer {
+  padding-top: 0.56rem;
+  & .iris-plan-note-input {
+    flex: 1 1 200px;
+    padding: 0.32rem 0.58rem;
+    background: var(--bg-canvas);
+    font-size: 0.81rem;
+  }
+  & .iris-ic-actions {
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-inline-start: auto;
+  }
+}
+.iris-question-steps {
+  & .iris-question-step-dot {
+    inline-size: 5px;
+    block-size: 5px;
+    background: var(--accent);
+  }
+  & .iris-question-step-pill {
+    justify-content: center;
+    min-inline-size: 24px;
+    padding: 0 0.44rem;
+    font: 520 0.73rem/1 var(--font-sans);
+    &:hover:not(:disabled) {
+      background: var(--bg-hover);
+    }
+    &[data-active="true"] {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--fg-primary);
+      font-weight: 600;
+    }
+  }
+}
+.iris-question-prompt {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0;
+  margin-block-end: 0.48rem;
+  font: 540 0.88rem/1.45 var(--font-sans);
+  color: var(--fg-primary);
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+.iris-question-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.62rem;
+  width: 100%;
+  padding: 0.54rem 0.72rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: 110ms ease;
+  &:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+  & .iris-question-badge {
+    inline-size: 22px;
+    block-size: 22px;
+    border: 1px solid var(--border-strong);
+    font-weight: 600;
+  }
+  & .iris-question-radio-dot {
+    inline-size: 7px;
+    block-size: 7px;
+    background: currentColor;
+  }
+  & .iris-question-rec {
+    padding: 0.08rem 0.44rem;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font: 520 0.69rem/1.25 var(--font-sans);
+  }
+  &[data-selected="true"] .iris-question-badge {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  &[data-kind="checkbox"] .iris-question-badge {
+    border-radius: 6px;
+  }
+}
+.iris-question-option[data-selected="true"],
+.iris-question-other:is(:focus-visible, [data-active="true"]) {
+  border-color: color-mix(in oklab, var(--accent) 50%, var(--border-strong));
+  background: color-mix(in oklab, var(--accent) 6%, var(--bg-surface));
+}
+.iris-question-other {
+  width: 100%;
+  margin-block-start: 0.42rem;
+  padding: 0.46rem 0.72rem;
+  border-radius: var(--radius-md);
+}
+@media (max-width: 640px) {
+  .iris-plan-header-wrap,
+  .iris-question-dock {
+    padding-inline: 0.75rem;
+  }
+  .iris-question-dock {
+    max-block-size: min(74dvh, 640px);
+    padding-bottom: 0.2rem;
+  }
+  .iris-ic-card {
+    max-block-size: min(72dvh, 620px);
+    padding: 0.82rem 0.88rem;
+  }
+  .iris-run-tray-bar {
+    flex-wrap: wrap;
+  }
+  .iris-ic-input {
+    font-size: max(1rem, 1em);
+  }
+  .iris-question-shortcuts {
+    display: none;
+  }
+  .iris-ic-actions {
+    width: 100%;
+    & > .iris-btn {
+      flex: 1 1 auto;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .iris-run-tray,
+  .iris-ic-card,
+  .iris-question-option,
+  .iris-question-other,
+  .iris-question-step-pill[data-active="true"] {
+    border: 1px solid CanvasText;
+  }
+  .iris-run-tray-progress {
+    --tray-fill: Highlight;
+  }
+  .iris-question-option[data-selected="true"],
+  .iris-question-other[data-active="true"] {
+    border: 2px solid Highlight;
+    & .iris-question-badge {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+  }
+}

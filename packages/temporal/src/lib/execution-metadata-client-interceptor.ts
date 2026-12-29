@@ -12,15 +12,8 @@ import {
 import { TaskQueueSchema } from "#shared/task-queues.ts";
 import type { ExecutionTrigger } from "@scout-for-lol/temporal/execution-metadata";
 
-function triggerForWorkflowType(workflowType: string): ExecutionTrigger {
-  switch (workflowType) {
-    case "agentTaskWorkflow":
-      return "api";
-    case "deliverReportWorkflow":
-      return "workflow";
-    default:
-      return "webhook";
-  }
+function triggerForWorkflowType(): ExecutionTrigger {
+  return "webhook";
 }
 
 function enrichOptions(
@@ -35,7 +28,7 @@ function enrichOptions(
       bootstrap,
       workflowType,
       taskQueue,
-      trigger: triggerForWorkflowType(workflowType),
+      trigger: triggerForWorkflowType(),
       summary: `Run ${workflowType}`,
       description: `Starts the ${workflowType} durable workflow.`,
     }),

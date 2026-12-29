@@ -21,7 +21,6 @@
     "**/bin/",
     "!packages/architecture/bin/",
     "!packages/dotfiles/bin/",
-    "!packages/dotfiles/private_dot_hermes/bin/",
     "!packages/oxlint-config/bin/",
     "**/obj/",
     ".build/",

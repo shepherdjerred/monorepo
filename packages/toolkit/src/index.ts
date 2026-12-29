@@ -10,6 +10,7 @@ import {
   requiredCredentialsFor,
 } from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
+import { reportFatalError } from "#lib/output/format-fatal-error.ts";
 import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
 import {
   buildPassthroughInvocation,
@@ -32,7 +33,7 @@ import { printUsage } from "./usage.ts";
 const TOOLKIT_VERSION = "0.1.0";
 
 const LAZY_CREDENTIAL_COMMANDS = new Set(
-  "check ci merge deploy pr gsc pinterest bing edge perf insights monarch finance".split(
+  "check ci merge deploy pr gsc pinterest bing edge perf insights monarch finance ha".split(
     " ",
   ),
 );
@@ -257,6 +258,6 @@ try {
     main,
   );
 } catch (error: unknown) {
-  console.error("Fatal error:", error);
+  reportFatalError(error, { debug: Bun.env["TOOLKIT_DEBUG"] === "1" });
   process.exit(1);
 }

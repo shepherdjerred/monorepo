@@ -48,6 +48,21 @@ export type ManagedTab = {
   lastActiveAt: number;
 };
 
+export type SecretSessionState = {
+  evalTainted: boolean;
+  initScriptTainted: boolean;
+  secretLocked: boolean;
+  readonly redactedSecrets: Set<string>;
+  readonly fillLocks: Map<string, Promise<void>>;
+};
+
+export type SecretFillConfig = {
+  readonly fillSocketPath: string;
+  readonly tokenPath: string;
+  /** Test-only flag allowing http://127.0.0.1 / http://localhost in automated integration tests. */
+  readonly allowInsecureLocalhostForTest?: boolean | undefined;
+};
+
 export type ManagedSession = {
   readonly id: string;
   readonly agentId: string | null;
@@ -63,6 +78,7 @@ export type ManagedSession = {
   readonly tempProfileDir: string | null;
   readonly recordVideoDir: string | null;
   readonly tabIds: Set<string>;
+  readonly secretState: SecretSessionState;
   readonly createdAt: string;
   lastActiveAt: number;
   readonly ttlMs: number;
@@ -91,6 +107,7 @@ export type BrowserManagerOptions = {
   readonly capabilityOverrides?: Readonly<
     Partial<Record<BrowserCapability, boolean>>
   >;
+  readonly secretFill?: SecretFillConfig | undefined;
   readonly maxEphemeralContexts?: number | undefined;
   readonly maxPersistentBrowsers?: number | undefined;
   readonly useXvfbForStealth?: boolean | undefined;

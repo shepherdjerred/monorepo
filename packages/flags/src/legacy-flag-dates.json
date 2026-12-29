@@ -514,30 +514,6 @@
       "date": "2026-08-26T01:11:52.000Z",
       "onOrBefore": true
     },
-    "temporal-agent-chat-discord-claude-default-model": {
-      "date": "2026-09-30T03:23:27.000Z",
-      "onOrBefore": false
-    },
-    "temporal-agent-chat-discord-codex-default-model": {
-      "date": "2026-09-30T03:23:27.000Z",
-      "onOrBefore": false
-    },
-    "temporal-agent-chat-imessage-claude-model": {
-      "date": "2026-09-30T03:23:27.000Z",
-      "onOrBefore": false
-    },
-    "temporal-agent-chat-imessage-codex-model": {
-      "date": "2026-09-30T03:23:27.000Z",
-      "onOrBefore": false
-    },
-    "temporal-agent-chat-photon-enabled": {
-      "date": "2026-10-04T00:21:08.000Z",
-      "onOrBefore": false
-    },
-    "temporal-agent-chat-photon-owners": {
-      "date": "2026-10-04T00:21:08.000Z",
-      "onOrBefore": false
-    },
     "temporal-call-graph-tracing": {
       "date": "2026-08-30T22:54:14.000Z",
       "onOrBefore": false

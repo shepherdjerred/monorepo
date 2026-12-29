@@ -1,20 +1,12 @@
-import type {
-  Client,
-  ScheduleOverlapPolicy,
-  ScheduleUpdateOptions,
-} from "@temporalio/client";
+import type { Client, ScheduleOverlapPolicy } from "@temporalio/client";
 import { ScheduleNotFoundError } from "@temporalio/client";
 import { WorkflowNotFoundError } from "@temporalio/common";
-import {
-  detectOrphanSchedules,
-  isReconcilableDynamicAgentTaskSchedule,
-} from "./reconciliation/orphan-detection.ts";
+import { detectOrphanSchedules } from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
 import { CATCHUP_RELAXED, SCHEDULES } from "./schedule-definitions.ts";
 import { deleteRetiredSchedules } from "./reconciliation/delete-retired-schedules.ts";
 import type { CatchupWindow, ScheduleDefinition } from "./schedule-types.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   buildExecutionStartMetadata,
   type TemporalBootstrapMetadata,
@@ -29,7 +21,7 @@ import {
 // Schedules whose workflow type was removed from the bundle. registerSchedules
 // deletes these on startup so they stop firing and failing. Explicit removal
 // allow-list — NOT a blind prune of "anything not in SCHEDULES", which would
-// also delete the ad-hoc/cron agent-task schedules created via the /agent-tasks API.
+// also delete Scout's dynamically reconciled report schedules.
 export const DELETED_SCHEDULE_IDS = [
   "scout-prod-mvp-tally-refresh",
   // Velero moved to Backblaze and the R2 `homelab` bucket was retired, so the
@@ -102,6 +94,18 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "runImageRefreshWorkflow", namespace: "prod" },
   { workflowType: "runImageRefreshServiceWorkflow", namespace: "prod" },
   { workflowType: "recoverTerminalImageRefreshWorkflow", namespace: "prod" },
+  // Drain the retired Temporal personal-agent layers (Photon iMessage,
+  // durable agent chats, and generic agent tasks + report delivery wrapper).
+  { workflowType: "photonConversationWorkflow", namespace: "prod" },
+  { workflowType: "photonAgentChatWorkflow", namespace: "prod" },
+  { workflowType: "agentChatWorkflow", namespace: "prod" },
+  { workflowType: "agentChatCatalogWorkflow", namespace: "prod" },
+  { workflowType: "agentChatTurnReceiptWorkflow", namespace: "prod" },
+  { workflowType: "scheduledAgentChatTurnWorkflow", namespace: "prod" },
+  { workflowType: "discordAgentChatWorkflow", namespace: "prod" },
+  { workflowType: "httpAgentChatWorkflow", namespace: "prod" },
+  { workflowType: "agentTaskWorkflow", namespace: "prod" },
+  { workflowType: "deliverReportWorkflow", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(
@@ -210,79 +214,6 @@ function buildScheduleConfiguration(
   };
 }
 
-export function routeDynamicAgentTaskSchedule(
-  schedule: ScheduleUpdateOptions,
-  bootstrap: TemporalBootstrapMetadata,
-): ScheduleUpdateOptions {
-  if (schedule.action.workflowType !== "agentTaskWorkflow") {
-    throw new Error("Dynamic agent-task schedule must start agentTaskWorkflow");
-  }
-  // Reconciliation is the only place an existing (pre-metadata) dynamic
-  // agent-task schedule is rewritten, so stamp the same
-  // Environment/Domain/Trigger/ReleaseCommit attributes and UI summary/details
-  // that agent-task-scheduler.ts now gives newly created ones — otherwise a
-  // schedule created before this rollout keeps missing metadata forever.
-  const executionMetadata = buildExecutionStartMetadata({
-    bootstrap,
-    workflowType: "agentTaskWorkflow",
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    trigger: "schedule",
-    summary: "Run agentTaskWorkflow",
-    description: "Recurring agent task scheduled via the agent-task API.",
-  });
-  return {
-    ...schedule,
-    action: {
-      ...schedule.action,
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      ...executionMetadata,
-    },
-  };
-}
-
-export async function reconcileDynamicAgentTaskSchedules(
-  scheduleClient: {
-    list: () => AsyncIterable<{
-      scheduleId: string;
-      memo?: Record<string, unknown>;
-    }>;
-    getHandle: (id: string) => {
-      update: (
-        updater: (prev: ScheduleUpdateOptions) => ScheduleUpdateOptions,
-      ) => Promise<unknown>;
-    };
-  },
-  declaredIds: ReadonlySet<string>,
-  bootstrap: TemporalBootstrapMetadata,
-): Promise<void> {
-  for await (const summary of scheduleClient.list()) {
-    if (
-      !isReconcilableDynamicAgentTaskSchedule(
-        summary.scheduleId,
-        summary.memo,
-        declaredIds,
-      )
-    ) {
-      continue;
-    }
-    try {
-      await scheduleClient
-        .getHandle(summary.scheduleId)
-        .update((prev) => routeDynamicAgentTaskSchedule(prev, bootstrap));
-      console.warn(
-        `Updated dynamic agent-task schedule: ${summary.scheduleId}`,
-      );
-    } catch (error: unknown) {
-      // A user can delete a dynamic schedule after visibility lists it.
-      // Missing is already reconciled; authorization and other failures aren't.
-      if (!(error instanceof ScheduleNotFoundError)) throw error;
-      console.warn(
-        `Dynamic agent-task schedule disappeared: ${summary.scheduleId}`,
-      );
-    }
-  }
-}
-
 export async function registerSchedules(
   client: Client,
   options: {
@@ -309,17 +240,6 @@ export async function registerSchedules(
     options.namespace,
   );
 
-  // Dynamic schedules are intentionally absent from SCHEDULES, but their next
-  // action must move with the deterministic Workflow Worker. Reconcile every
-  // owned schedule before evaluating whether legacy Workflow pollers can drain.
-  // declaredIds is passed so a schedule that was promoted out of the dynamic
-  // set and into SCHEDULES is skipped despite its immutable creation-time memo
-  // marker — see isReconcilableDynamicAgentTaskSchedule.
-  await reconcileDynamicAgentTaskSchedules(
-    scheduleClient,
-    declaredIds,
-    options.bootstrap,
-  );
   // Namespace-scoped, not prod-only: a retired workflow terminates in the
   // namespace it actually ran in.
   await terminateRetiredWorkflowExecutions(client, options.namespace);

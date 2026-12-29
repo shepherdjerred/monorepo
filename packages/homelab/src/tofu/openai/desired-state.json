@@ -35,9 +35,6 @@
     "temporal-workload-link-rot-remediation": {
       "name": "Temporal / link-rot-remediation"
     },
-    "temporal-workload-agent-task": {
-      "name": "Temporal / agent-task"
-    },
     "misc": {
       "project_id": "proj_2JVXsupL8Fuilnhtw8NVoKjv",
       "name": "Misc"
@@ -227,17 +224,6 @@
         {
           "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
           "vault_field": "OPENAI_API_KEY_LINK_ROT_REMEDIATION"
-        }
-      ]
-    },
-    "temporal-workload-agent-task": {
-      "project_key": "temporal-workload-agent-task",
-      "name": "temporal agent-task",
-      "key_scopes": ["api.model.read", "api.responses.write"],
-      "onepassword_targets": [
-        {
-          "vault_item_id": "mjgnqqh37jxyzseqrddde2jgaq",
-          "vault_field": "OPENAI_API_KEY_AGENT_TASK"
         }
       ]
     },
@@ -460,15 +446,6 @@
       "notification_channel_type": "email",
       "notification_channel_recipients": ["openai@sjer.red"],
       "notification_channel_subject_prefix": "temporal-workload-link-rot-remediation-openai"
-    },
-    "temporal-workload-agent-task-monthly": {
-      "project_key": "temporal-workload-agent-task",
-      "threshold_amount": 800,
-      "currency": "USD",
-      "interval": "month",
-      "notification_channel_type": "email",
-      "notification_channel_recipients": ["openai@sjer.red"],
-      "notification_channel_subject_prefix": "temporal-workload-agent-task-openai"
     },
     "scout-active-monthly-2026-10": {
       "project_key": "scout-active-2026-10",
@@ -734,20 +711,6 @@
         "text-embedding-3-small"
       ]
     },
-    "temporal-workload-agent-task": {
-      "project_key": "temporal-workload-agent-task",
-      "mode": "allow_list",
-      "model_ids": [
-        "gpt-5.4-mini",
-        "gpt-5.4-nano",
-        "gpt-5.6-luna",
-        "gpt-5.6-sol",
-        "gpt-5.6-terra",
-        "gpt-6-luna",
-        "gpt-6.1-sol",
-        "text-embedding-3-small"
-      ]
-    },
     "scout-prod-active-2026-10": {
       "project_key": "scout-prod-active-2026-10",
       "mode": "allow_list",
@@ -944,12 +907,6 @@
       "currency": "USD",
       "interval": "month"
     },
-    "temporal-workload-agent-task-monthly": {
-      "project_key": "temporal-workload-agent-task",
-      "threshold_amount": 1000,
-      "currency": "USD",
-      "interval": "month"
-    },
     "misc-monthly": {
       "project_key": "misc",
       "threshold_amount": 4000,
@@ -1086,10 +1043,6 @@
     "temporal-workload-link-rot-remediation": {
       "project_spend_limit_key": "temporal-workload-link-rot-remediation-monthly",
       "service_account_key": "temporal-workload-link-rot-remediation"
-    },
-    "temporal-workload-agent-task": {
-      "project_spend_limit_key": "temporal-workload-agent-task-monthly",
-      "service_account_key": "temporal-workload-agent-task"
     },
     "misc-macbook": {
       "project_spend_limit_key": "misc-monthly",

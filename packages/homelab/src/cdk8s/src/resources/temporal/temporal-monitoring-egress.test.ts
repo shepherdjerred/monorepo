@@ -50,10 +50,9 @@ test("Temporal workers reach Prometheus and Alertmanager only on their gateway p
       .flatMap((rule) => (rule.ports ?? []).map(({ port }) => port));
     return ports.length === 0 ? [] : [[name, ports] as const];
   });
-  // Agent and audit collectors query Prometheus; the gateway, reports, repo
-  // and ops-snapshot collectors post to or read Alertmanager.
+  // Audit collectors query Prometheus; the gateway, reports, repo and
+  // ops-snapshot collectors post to or read Alertmanager.
   expect(Object.fromEntries(monitoringEgress)).toEqual({
-    "temporal-agent-worker-netpol": [PROMETHEUS_GATEWAY_PORT],
     "temporal-gateway-ingress-netpol": [ALERTMANAGER_GATEWAY_PORT],
     "temporal-reports-internal-netpol": [ALERTMANAGER_GATEWAY_PORT],
     "temporal-repo-alertmanager-netpol": [ALERTMANAGER_GATEWAY_PORT],

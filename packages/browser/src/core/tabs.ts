@@ -12,6 +12,7 @@ import {
   sanitizeUrl,
 } from "#security/policy.ts";
 import { reportUrl } from "./report-redaction.ts";
+import { scrubTabInfo } from "./secret-state.ts";
 import {
   bestEffort,
   type ManagedSession,
@@ -42,11 +43,36 @@ function recordFailedRequest(
   );
 }
 
+const webAuthnSuppressedPages = new WeakSet<Page>();
+
+/**
+ * Suppresses Chromium's native WebAuthn modal sheet on headless tabs.
+ * Inside a macOS Aqua GUI session, sites that auto-trigger
+ * `navigator.credentials.get({ mediation: "required" })` (e.g. Amazon Passkeys)
+ * open an invisible native modal dialog over `--headless=new` that swallows
+ * subsequent clicks indefinitely. Keeping the CDP session open with
+ * `enableUI: false` suppresses the modal without injecting page JS.
+ */
+async function suppressHeadlessWebAuthnUi(
+  session: ManagedSession,
+  page: Page,
+): Promise<void> {
+  if (session.headed || webAuthnSuppressedPages.has(page)) return;
+  webAuthnSuppressedPages.add(page);
+  try {
+    const cdp = await session.context.newCDPSession(page);
+    await cdp.send("WebAuthn.enable", { enableUI: false });
+  } catch {
+    // Non-Chromium engines or already-closed pages can ignore CDP setup errors.
+  }
+}
+
 export function createManagedTab(options: {
   readonly session: ManagedSession;
   readonly page: Page;
   readonly tabs: Map<string, ManagedTab>;
 }): ManagedTab {
+  void suppressHeadlessWebAuthnUi(options.session, options.page);
   const id = `tab_${randomUUID().slice(0, 12)}`;
   const now = Date.now();
   const tab: ManagedTab = {
@@ -102,6 +128,7 @@ export function createManagedTab(options: {
   });
 
   options.page.on("response", (response) => {
+    if (options.session.secretState.secretLocked) return;
     const req = response.request();
     pushBounded(
       tab.networkLog,
@@ -121,6 +148,7 @@ export function createManagedTab(options: {
   });
 
   options.page.on("requestfailed", (request) => {
+    if (options.session.secretState.secretLocked) return;
     recordFailedRequest(
       tab,
       request,
@@ -149,14 +177,17 @@ async function describeResponse(
   };
 }
 
-export async function formatTabInfo(tab: ManagedTab): Promise<TabInfo> {
+export async function formatTabInfo(
+  tab: ManagedTab,
+  session?: ManagedSession,
+): Promise<TabInfo> {
   let title: string;
   try {
     title = await tab.page.title();
   } catch {
     title = "";
   }
-  return {
+  const info: TabInfo = {
     id: tab.id,
     sessionId: tab.sessionId,
     profileName: tab.profileName,
@@ -167,6 +198,7 @@ export async function formatTabInfo(tab: ManagedTab): Promise<TabInfo> {
     createdAt: tab.createdAt,
     lastActiveAt: new Date(tab.lastActiveAt).toISOString(),
   };
+  return session === undefined ? info : scrubTabInfo(session, info);
 }
 
 export async function listManagedTabs(options: {
@@ -203,7 +235,7 @@ export async function listManagedTabs(options: {
     ) {
       continue;
     }
-    out.push(await formatTabInfo(tab));
+    out.push(await formatTabInfo(tab, session));
   }
   return out;
 }
@@ -220,12 +252,14 @@ export async function openManagedTab(options: {
     assertAllowedNavigationUrl(options.input.url, options.navigationPolicy);
   }
   const page = await options.session.context.newPage();
+  await suppressHeadlessWebAuthnUi(options.session, page);
   const tab = createManagedTab({
     session: options.session,
     page,
     tabs: options.tabs,
   });
   if (options.input.initScript !== undefined) {
+    options.session.secretState.initScriptTainted = true;
     await page.addInitScript(options.input.initScript);
   }
   let response: Response | null = null;
@@ -242,12 +276,13 @@ export async function openManagedTab(options: {
     }
   }
   return {
-    ...(await formatTabInfo(tab)),
+    ...(await formatTabInfo(tab, options.session)),
     ...(await describeResponse(response)),
   };
 }
 
 export async function navigateManagedTab(options: {
+  readonly session: ManagedSession;
   readonly tab: ManagedTab;
   readonly input: NavigateInput;
   readonly navigationPolicy: NavigationPolicy;
@@ -270,7 +305,7 @@ export async function navigateManagedTab(options: {
     throw error;
   }
   return {
-    ...(await formatTabInfo(options.tab)),
+    ...(await formatTabInfo(options.tab, options.session)),
     ...(await describeResponse(response)),
   };
 }

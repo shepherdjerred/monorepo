@@ -1,0 +1,202 @@
+/* Per-Chat Scratchpad Workspace Files (Workbench) */
+
+.iris-scratch-browser {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0.55rem;
+}
+
+.iris-scratch-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0.65rem;
+}
+
+.iris-scratch-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.iris-scratch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.iris-scratch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  max-height: 168px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+}
+
+.iris-scratch-list > li {
+  min-inline-size: 0;
+}
+
+.iris-scratch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-inline-size: 0;
+  padding: 0.36rem 0.54rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease;
+}
+
+.iris-scratch-item:hover {
+  background: var(--bg-hover);
+}
+
+.iris-scratch-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.iris-scratch-item[aria-current="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+}
+
+.iris-scratch-item-main {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.iris-scratch-icon {
+  flex: 0 0 auto;
+  color: var(--fg-muted);
+}
+
+.iris-scratch-item[aria-current="true"] .iris-scratch-icon {
+  color: var(--accent);
+}
+
+.iris-scratch-path {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+}
+
+.iris-scratch-path-stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.iris-scratch-size {
+  flex: 0 0 auto;
+  font-size: 0.71rem;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-scratch-preview {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-inline-size: 0;
+  gap: 0.55rem;
+}
+
+.iris-scratch-preview-path {
+  overflow-wrap: anywhere;
+}
+
+.iris-wb-path-actions {
+  flex-wrap: wrap;
+}
+
+.iris-wb-path-actions > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.iris-scratch-md {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.iris-scratch-pre {
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.iris-scratch-binary {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+}
+
+.iris-scratch-files-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+}
+
+@container (min-width: 600px) {
+  .iris-scratch-layout {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .iris-scratch-sidebar {
+    flex: 0 0 212px;
+  }
+
+  .iris-scratch-list {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .iris-scratch-item[aria-current="true"],
+  .iris-scratch-files-btn[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}

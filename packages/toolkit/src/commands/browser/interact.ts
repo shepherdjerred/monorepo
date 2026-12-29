@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { ActionKindSchema } from "@shepherdjerred/browser/contract";
+import { SecretFieldSchema } from "@shepherdjerred/browser/secret-fill-contract";
 import { getBrowserClient } from "#lib/browser/spawn.ts";
 import {
   printOut,
@@ -134,6 +135,24 @@ export async function handleSnapSubcommand(args: string[]): Promise<void> {
   printOut(snap, values.json, snap.text);
 }
 
+function resolveTargetArgs(
+  values: {
+    readonly ref?: string | undefined;
+    readonly selector?: string | undefined;
+  },
+  positional: string | undefined,
+  usage: string,
+): {
+  readonly ref?: string | undefined;
+  readonly selector?: string | undefined;
+} {
+  if (values.ref !== undefined || values.selector !== undefined) {
+    return { ref: values.ref, selector: values.selector };
+  }
+  if (positional === undefined) throw new Error(usage);
+  return splitRefOrSelector(positional);
+}
+
 export async function handleActionVerb(
   verb: string,
   args: string[],
@@ -189,20 +208,11 @@ export async function handleActionVerb(
     return;
   }
 
-  const targetArg = positionals[0];
-  let target: {
-    readonly ref?: string | undefined;
-    readonly selector?: string | undefined;
-  };
-  if (values.ref !== undefined || values.selector !== undefined) {
-    target = { ref: values.ref, selector: values.selector };
-  } else if (targetArg === undefined) {
-    throw new Error(
-      `Usage: toolkit browser ${verb} --tab <id> <ref-or-selector>`,
-    );
-  } else {
-    target = splitRefOrSelector(targetArg);
-  }
+  const target = resolveTargetArgs(
+    values,
+    positionals[0],
+    `Usage: toolkit browser ${verb} --tab <id> <ref-or-selector>`,
+  );
 
   const textValue = positionals[1];
   const res = await client.tabs.action.mutate({
@@ -215,4 +225,62 @@ export async function handleActionVerb(
     force: values.force,
   });
   printOut(res, values.json, `${kind} ok (${res.url})`);
+}
+
+export async function handleFillSecretSubcommand(
+  args: string[],
+): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      tab: { type: "string" },
+      ref: { type: "string" },
+      selector: { type: "string" },
+      lease: { type: "string" },
+      field: { type: "string" },
+      timeout: { type: "string" },
+      json: { type: "boolean", default: false },
+    },
+  });
+  const tabId = requireTabId(values.tab);
+  const leaseId = values.lease?.trim();
+  if (leaseId === undefined || leaseId.length === 0) {
+    throw new Error(
+      "Usage: toolkit browser fill-secret --tab <id> <ref|selector> --lease <leaseId> --field <slot>",
+    );
+  }
+  const field = SecretFieldSchema.parse(values.field);
+  const target = resolveTargetArgs(
+    values,
+    positionals[0],
+    "fill-secret requires a target ref or selector",
+  );
+  const client = await getBrowserClient();
+  const res = await client.tabs.fillSecret.mutate({
+    tabId,
+    ...target,
+    leaseId,
+    field,
+    timeoutMs: values.timeout === undefined ? 10_000 : Number(values.timeout),
+  });
+  printOut(res, values.json, `fill-secret ${field} ok (${res.url})`);
+}
+
+export async function handleTabStateSubcommand(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      tab: { type: "string" },
+      json: { type: "boolean", default: false },
+    },
+  });
+  const tabId = requireTabId(values.tab);
+  const client = await getBrowserClient();
+  const res = await client.tabs.cleanStatus.query({ tabId });
+  printOut(
+    res,
+    values.json,
+    `${res.tabId} clean=${String(res.clean)} locked=${String(res.secretLocked)} ${res.url}`,
+  );
 }

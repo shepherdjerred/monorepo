@@ -80,7 +80,7 @@ A **workflow-task timeout before any activity ran** is reported as worker or
 task-queue availability — the workflow never got picked up. That is an
 infrastructure problem, not a bug in the workflow.
 
-SDK metrics alert after five minutes on missing agent-task workflow pollers,
+SDK metrics alert after five minutes on missing domain workflow pollers,
 high schedule-to-start latency, or worker scrape loss.
 
 ## 5. Check it was not auto-paused

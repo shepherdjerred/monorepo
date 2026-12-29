@@ -82,7 +82,7 @@ describe("check-flag-inventory", () => {
         "--namespace",
         "temporal",
         "--flag",
-        "temporal-agent-chat-photon-owners",
+        "temporal-call-graph-tracing",
       ],
     ]) {
       expect(() => declaredRolloutArguments(args)).toThrow();

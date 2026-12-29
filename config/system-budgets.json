@@ -130,16 +130,16 @@
     "packages/browser": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 11632,
-        "modules": 71,
-        "transitivePairs": 898,
-        "edgesPerModule": 3.27,
-        "exports": 350,
-        "entryPoints": 11,
+        "sourceLines": 13318,
+        "modules": 76,
+        "transitivePairs": 1006,
+        "edgesPerModule": 3.47,
+        "exports": 392,
+        "entryPoints": 12,
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Added failure reports: a store with size and age limits, redaction, screenshots that skip secret fields, and a client-safe contract that Hub and toolkit share (src/core/report-*.ts, src/contract/report-schemas.ts)."
+      "reason": "Added failure reports (src/core/report-*.ts, src/contract/report-schemas.ts) and workstation-only zero-knowledge fill-secret with monotonic session exfiltration locks, ARIA textbox redaction, and OOPIF validation (src/core/secret-state.ts, secret-fill.ts, secret-fill-validate.ts)."
     },
     "packages/code-review": {
       "mode": "growing",
@@ -256,16 +256,16 @@
     "packages/dotfiles": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 24338,
-        "modules": 61,
-        "transitivePairs": 99,
-        "edgesPerModule": 1.21,
-        "exports": 449,
+        "sourceLines": 24858,
+        "modules": 66,
+        "transitivePairs": 122,
+        "edgesPerModule": 1.35,
+        "exports": 455,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 3
       },
-      "reason": "Requirement: add Bulk Takeover UI and serial worker, session/plan artifact handoff with cross-provider model/effort/plan carry-over, agy monorepo workspace auto-trust, and inline host health vitals. Reuse: existing my-takeover/main.js, herdr_takeover_core.ts, my-agents/main.js, and my-spaces/main.js are already at their file-length baselines, so new bulk/artifact/carry-over logic cannot be added inline and lives in small tested modules under bin/takeover/ and my-takeover/bulk*.js. Deleted in exchange: removed 4 redundant Agent context menu entries from my-menu/main.js (-22 lines), removed Backpressure pill and quota icon strip from my-status/main.js, removed linked work chips and spend cost from my-agents/main.js (-21 lines), and shrank my-takeover/main.js, my-agents/main.js, my-spaces/main.js, executable_herdr_takeover.ts, and herdr_takeover_core.ts below their prior baselines."
+      "reason": "Retired legacy Hermes assistant host scripts, LaunchAgents, and private_dot_hermes assets replaced by Iris on jobs (preserving main bulk takeover and herdr tooling)."
     },
     "packages/errors": {
       "mode": "growing",
@@ -435,6 +435,48 @@
       },
       "reason": "Requirement: Plan v5 D17 (FM-1125) read-time 'Mentioned in' backlinks on Incidents with cross-service Tracker aggregation. Existing module: no existing Incidents module computed read-time backlinks; canonical entity-ref parsing reuses @shepherdjerred/ops-model (added alongside main's @shepherdjerred/bugsink-config). Deleted in exchange: nothing is deleted in this PR because Incidents had no prior backlink implementation; read-time evaluation over existing IncidentLink/event rows avoids adding persistent link tables and backfill pipelines (replacing the heavier write-time link table design from plan v4)."
     },
+    "packages/iris-daemon": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 31714,
+        "modules": 136,
+        "transitivePairs": 1807,
+        "edgesPerModule": 2.4,
+        "exports": 652,
+        "entryPoints": 2,
+        "versionedIds": 0,
+        "workspaceDeps": 8
+      },
+      "reason": "First-party Iris V1 personal assistant daemon on jobs (agent loop, Seatbelt sandbox, approval broker, Photon iMessage, TSMC/Discord/HA/Obsidian gates, per-chat scratchpads, ask_user/plan tools, Research Mode, Web Push, ChatGPT/Claude/Gemini importer, KVM proxy, SQLite store, and iris-vault)."
+    },
+    "packages/iris-ui": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5490,
+        "modules": 28,
+        "transitivePairs": 43,
+        "edgesPerModule": 1.25,
+        "exports": 78,
+        "entryPoints": 12,
+        "versionedIds": 0,
+        "workspaceDeps": 3
+      },
+      "reason": "First-party Iris V1 UI component library (safe Markdown with KaTeX/Shiki/citations, rich cards/charts/tables, interactive widgets, and shared primitives)."
+    },
+    "packages/iris-web": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 31284,
+        "modules": 122,
+        "transitivePairs": 1169,
+        "edgesPerModule": 2.94,
+        "exports": 525,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 7
+      },
+      "reason": "First-party Iris V1 web & iOS PWA console (Home + topic chats, inline HTML visualizer, Workbench document/scratch/research/browser viewer, docked plan/question/approval UI, voice, library/brain, mobile gestures & offline shell, and history importer)."
+    },
     "packages/llm-observability": {
       "mode": "growing",
       "baseline": {
@@ -452,16 +494,16 @@
     "packages/llm-runtime": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4888,
-        "modules": 19,
-        "transitivePairs": 68,
-        "edgesPerModule": 2.53,
-        "exports": 262,
-        "entryPoints": 4,
+        "sourceLines": 4897,
+        "modules": 21,
+        "transitivePairs": 77,
+        "edgesPerModule": 2.52,
+        "exports": 274,
+        "entryPoints": 6,
         "versionedIds": 0,
-        "workspaceDeps": 4
+        "workspaceDeps": 5
       },
-      "reason": null
+      "reason": "Added ./web-search export supporting native OpenAI/Anthropic/Google web search grounding used by Iris and Research Mode."
     },
     "packages/mail": {
       "mode": "growing",
@@ -872,16 +914,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 204276,
-        "modules": 1290,
-        "transitivePairs": 19420,
-        "edgesPerModule": 3.07,
-        "exports": 5851,
+        "sourceLines": 190564,
+        "modules": 1205,
+        "transitivePairs": 17659,
+        "edgesPerModule": 3.05,
+        "exports": 5389,
         "entryPoints": 0,
-        "versionedIds": 89,
+        "versionedIds": 56,
         "workspaceDeps": 37
       },
-      "reason": "1. Requirement: D-T2b no-re-exports burn-down (AI-1828) replaces destructured bag re-exports (`export const { ... } = { ... }`) and alias/wrapper dodges in `src/workflows/index.ts` and `src/workflows/media/exports.ts` with explicit `export { ... } from` specifiers while keeping all 182 workflow export names identical. 2. Reuse: deleted 5 intermediate workflow barrel files (`agent-chat/entrypoints.ts`, `ha/reconcilers.ts`, `maintenance/index.ts`, `homelab/storm-exports.ts`, `infra/exports.ts`) and 2 bag objects (`billingAndFinanceWorkflows`, `llmLedgerWorkflows`), reducing `sourceLines` (-214), `modules` (-3), `transitivePairs` (-216), and `edgesPerModule` (3.08 -> 3.07). 3. Accounting: `exports` (5796 -> 5851) reflects `measure.ts` counting each explicit `export { ... } from` specifier individually rather than counting a multi-name `export const { ... } = { ... }` destructuring statement as 1; actual exported workflow surface is unchanged."
+      "reason": "Retired legacy Temporal personal-agent, agent-task, agent-chat, and Photon chat workflows/activities/schedules replaced by Iris on jobs (reducing source lines, modules, transitive pairs, exports, and versioned IDs)."
     },
     "packages/test-engine": {
       "mode": "growing",
@@ -928,16 +970,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 107557,
-        "modules": 520,
-        "transitivePairs": 7800,
-        "edgesPerModule": 2.94,
-        "exports": 2816,
+        "sourceLines": 109191,
+        "modules": 530,
+        "transitivePairs": 8068,
+        "edgesPerModule": 2.92,
+        "exports": 2853,
         "entryPoints": 1,
         "versionedIds": 2,
-        "workspaceDeps": 25
+        "workspaceDeps": 26
       },
-      "reason": "Agents need workbook creation, exact-revision reads and updates, input requests, and CSV/XLSX interchange. Commands reuse the existing Artifacts client and error handling and keep workbook validation and file encoders in Artifacts. The duplicate help-command registry and its public constants are removed. Unknown-command diagnostics now use the actual dispatch registry."
+      "reason": "Added first-party Home Assistant CLI (toolkit ha) with read/write subcommands, credential specs, and clean fatal-error formatting."
     },
     "packages/tracker": {
       "mode": "growing",

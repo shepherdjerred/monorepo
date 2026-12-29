@@ -69,10 +69,10 @@ describe("projectDeploymentFlags", () => {
 
     const temporalFlags = projectDeploymentById("temporal/prod");
     expect(
-      evaluateString(temporalFlags, "temporal-agent-chat-photon-owners"),
+      evaluateString(temporalFlags, "delivery-artifact-retention-mode"),
     ).toEqual({
       kind: "value",
-      value: "+19154335144",
+      value: "delete",
     });
   });
 });

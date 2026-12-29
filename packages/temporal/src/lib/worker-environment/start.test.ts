@@ -38,7 +38,7 @@ const FILES = {
   // In its own process, because on Linux the check changes the one it runs in.
   "check-result.ts": `
     import { keepEnvironmentPrivate } from ${JSON.stringify(GUARD)};
-    const result = keepEnvironmentPrivate("agent", "prod");
+    const result = keepEnvironmentPrivate("promotion", "prod");
     process.stdout.write("returned " + String(result) + "\\n");
   `,
 };
@@ -69,7 +69,7 @@ async function start(entry: keyof typeof FILES, result: "pass" | "refuse") {
       env: {
         PATH: Bun.env["PATH"],
         CHECK_RESULT: result,
-        TEMPORAL_WORKER_ROLE: "agent",
+        TEMPORAL_WORKER_ROLE: "promotion",
         TEMPORAL_NAMESPACE: "prod",
       },
       stdout: "pipe",

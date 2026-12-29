@@ -1,6 +1,9 @@
+import os from "node:os";
+import type { Browser } from "patchright-core";
 import type {
   BrowserEvent,
   DaemonStatus,
+  DoctorReport,
   ExtensionStatus,
   FleetHostSummary,
   FleetOverview,
@@ -12,7 +15,50 @@ import type {
   SessionInfo,
   TabInfo,
 } from "#contract/schemas.ts";
+import type { BrowserEngineAdapter } from "#engine/adapter.ts";
+import { ChromiumAdapter } from "#engine/chromium.ts";
 import { PROTOCOL_VERSION } from "#protocol/paths.ts";
+import {
+  type BrowserCapability,
+  DEFAULT_NAVIGATION_POLICY,
+  type NavigationPolicy,
+} from "#security/policy.ts";
+import { BrowserEnvironment, runBrowserDoctor } from "./doctor.ts";
+import { EventLog } from "./event-log.ts";
+import { ProfileStore } from "./profiles.ts";
+import { SessionPool } from "./session-pool.ts";
+import type {
+  BrowserManagerOptions,
+  ManagedTab,
+  SecretFillConfig,
+} from "./types.ts";
+
+export async function runManagerDoctor(options: {
+  readonly host: string;
+  readonly env: BrowserEnvironment;
+  readonly adapter: BrowserEngineAdapter;
+  readonly events: EventLog;
+  readonly ensureSharedBrowser: () => Promise<Browser>;
+}): Promise<DoctorReport> {
+  await options.env.refresh();
+  const report = await runBrowserDoctor({
+    host: options.host,
+    binaryPath: options.env.binaryPath,
+    binaryVersion: options.env.binaryVersion,
+    extensions: options.env.cachedExtensions,
+    adapter: options.adapter,
+    ensureSharedBrowser: options.ensureSharedBrowser,
+  });
+  options.events.record({
+    kind: "doctor_run",
+    sessionId: null,
+    profileName: null,
+    agentId: null,
+    url: null,
+    detail: report.ok ? "doctor passed" : "doctor reported issues",
+  });
+  return report;
+}
 
 export function buildDaemonStatus(options: {
   readonly host: string;
@@ -104,4 +150,141 @@ export function buildFleetOverview(options: {
     hosts,
     recentEvents: combinedEvents.slice(0, 100),
   };
+}
+
+export async function readManagerStatus(params: {
+  readonly host: string;
+  readonly startedAt: string;
+  readonly startedMs: number;
+  readonly env: BrowserEnvironment;
+  readonly xvfbDisplay: string | null;
+  readonly idpiMode: IdpiBlockMode;
+  readonly pool: SessionPool;
+  readonly events: EventLog;
+  readonly listProfiles: () => Promise<ProfileInfo[]>;
+  readonly listTabs: () => Promise<TabInfo[]>;
+  readonly listSessions: () => SessionInfo[];
+}): Promise<DaemonStatus> {
+  const [profiles, tabs] = await Promise.all([
+    params.listProfiles(),
+    params.listTabs(),
+  ]);
+  return buildDaemonStatus({
+    host: params.host,
+    startedAt: params.startedAt,
+    startedMs: params.startedMs,
+    chromiumPath: params.env.binaryPath,
+    chromiumVersion: params.env.binaryVersion,
+    xvfbDisplay: params.xvfbDisplay,
+    sharedPoolRunning: params.pool.isSharedPoolRunning(),
+    idpiMode: params.idpiMode,
+    extensions: params.env.cachedExtensions,
+    sessions: params.listSessions(),
+    profiles,
+    tabs,
+    recentEvents: params.events.recent,
+  });
+}
+
+export type ManagerRuntime = {
+  readonly host: string;
+  readonly hostKind: "cluster" | "workstation";
+  readonly startedMs: number;
+  readonly startedAt: string;
+  readonly adapter: BrowserEngineAdapter;
+  readonly env: BrowserEnvironment;
+  readonly profilesDir: string;
+  readonly extensionsDir: string;
+  readonly recordingsDir: string;
+  readonly idpiMode: IdpiBlockMode;
+  readonly extraTrustedDomains: readonly string[];
+  readonly navigationPolicy: NavigationPolicy;
+  readonly capabilityOverrides:
+    | Readonly<Partial<Record<BrowserCapability, boolean>>>
+    | undefined;
+  readonly secretFill: SecretFillConfig | undefined;
+  readonly xvfbDisplay: string | null;
+  readonly onActivity: (() => void) | undefined;
+  readonly tabs: Map<string, ManagedTab>;
+  readonly events: EventLog;
+  readonly heartbeats: Map<string, HostHeartbeat>;
+  readonly pool: SessionPool;
+  readonly profiles: ProfileStore;
+};
+
+export function createManagerRuntime(
+  options: BrowserManagerOptions,
+): ManagerRuntime {
+  const host = options.host ?? os.hostname();
+  const startedMs = Date.now();
+  const adapter = options.adapter ?? new ChromiumAdapter();
+  const events = new EventLog(host);
+  const env = new BrowserEnvironment(
+    adapter,
+    options.browsersDir,
+    options.extensionsDir,
+    options.extensionsManifestPath,
+  );
+  const tabs = new Map<string, ManagedTab>();
+  const pool = createManagerPool({ options, adapter, env, events, tabs });
+  const profiles = new ProfileStore({
+    profilesDir: options.profilesDir,
+    pool,
+    capabilityOverrides: options.capabilityOverrides,
+  });
+  const useXvfb = options.useXvfbForStealth ?? false;
+  return {
+    host,
+    hostKind: options.hostKind ?? "workstation",
+    startedMs,
+    startedAt: new Date(startedMs).toISOString(),
+    adapter,
+    env,
+    profilesDir: options.profilesDir,
+    extensionsDir: options.extensionsDir,
+    recordingsDir: options.recordingsDir,
+    idpiMode: options.idpiMode ?? "untrusted-external",
+    extraTrustedDomains: options.extraTrustedDomains ?? [],
+    navigationPolicy: options.navigationPolicy ?? DEFAULT_NAVIGATION_POLICY,
+    capabilityOverrides: options.capabilityOverrides,
+    secretFill: options.secretFill,
+    xvfbDisplay:
+      options.xvfbDisplay ?? (useXvfb ? (Bun.env["DISPLAY"] ?? null) : null),
+    onActivity: options.onActivity,
+    tabs,
+    events,
+    heartbeats: new Map(),
+    pool,
+    profiles,
+  };
+}
+
+export function createManagerPool(params: {
+  readonly options: BrowserManagerOptions;
+  readonly adapter: BrowserEngineAdapter;
+  readonly env: BrowserEnvironment;
+  readonly events: EventLog;
+  readonly tabs: Map<string, ManagedTab>;
+}): SessionPool {
+  return new SessionPool({
+    adapter: params.adapter,
+    profilesDir: params.options.profilesDir,
+    recordingsDir: params.options.recordingsDir,
+    capabilityOverrides: params.options.capabilityOverrides,
+    maxEphemeralContexts: params.options.maxEphemeralContexts ?? 16,
+    maxPersistentBrowsers: params.options.maxPersistentBrowsers ?? 4,
+    useXvfbForStealth: params.options.useXvfbForStealth ?? false,
+    getBinaryPath: async () => {
+      if (params.env.binaryPath === null) await params.env.refresh();
+      return params.env.binaryPath;
+    },
+    getExtensionDirs: (want) => params.env.resolveExtensionDirs(want),
+    recordEvent: (e) => {
+      params.events.record(e);
+    },
+    touch: () => {
+      params.options.onActivity?.();
+    },
+    tabs: params.tabs,
+  });
 }

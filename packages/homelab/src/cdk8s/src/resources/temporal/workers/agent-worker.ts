@@ -25,16 +25,11 @@ import { temporalWorkerHealthProbes } from "./worker-health.ts";
 import { temporalErrorReportingEnvironment } from "./error-reporting.ts";
 import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
-  providerLlmProxyAllowance,
-  type ProviderLlmProxyProps,
-  routeProviderThroughLlmProxy,
-} from "./agent-worker-llm-proxy.ts";
-import {
   NET_ADMIN_FIREWALL_RESOURCES,
   netAdminFirewallSecurityContext,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/net-admin-firewall.ts";
 
-type CreateTemporalAgentWorkerProps = ProviderLlmProxyProps & {
+type CreateTemporalAgentWorkerProps = {
   serviceAccount: ServiceAccount;
   envVariables: Record<string, EnvValue>;
   name?: string;
@@ -142,7 +137,7 @@ fi
       command: ["/bin/sh", "-c"],
       args: [
         `set -eu
-${stickyTmpBootstrap}${providerLlmProxyAllowance(props, AGENT_PROVIDER_UID)}for firewall in iptables ip6tables; do
+${stickyTmpBootstrap}for firewall in iptables ip6tables; do
   for port in ${blockedProviderPorts}; do
     if "$firewall" -C OUTPUT -p tcp -m owner --uid-owner ${AGENT_PROVIDER_UID.toString()} --dport "$port" -j REJECT --reject-with tcp-reset; then
       echo "provider firewall already rejects tcp/$port via $firewall"
@@ -226,7 +221,7 @@ ip6tables -L OUTPUT -n`,
         },
         memory: {
           // The 30d working-set peak is ~505MiB, and that peak is a real bound
-          // because the agent-task worker pins maxConcurrentActivityTaskExecutions
+          // because sandboxed agent workers pin maxConcurrentActivityTaskExecutions
           // to 1 (packages/temporal/src/worker.ts), so overlapping scheduled
           // tasks queue instead of multiplying provider subprocesses. Request
           // the measured p95 working set (249MiB over 7d, 2026-10-31) and
@@ -242,8 +237,6 @@ ip6tables -L OUTPUT -n`,
       },
     }),
   );
-
-  routeProviderThroughLlmProxy(chart, name, container, props);
 
   if (props.mountKubernetesAuditAccess !== false) {
     const publicClusterCa = Volume.fromConfigMap(

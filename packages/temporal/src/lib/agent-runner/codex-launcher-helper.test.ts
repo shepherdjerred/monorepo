@@ -176,7 +176,6 @@ describe.skipIf(process.platform === "win32")(
         expect(
           await cleanupCodexRun({
             workdir: directory,
-            subscriptionAuthPath: undefined,
             providerWrapperDirectory: launcher.wrapperDirectory,
             parser: { finish: vi.fn() },
             trace: { end: vi.fn() },

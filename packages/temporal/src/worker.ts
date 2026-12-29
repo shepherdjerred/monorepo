@@ -22,7 +22,6 @@ import { log as jsonLog } from "./observability/log.ts";
 import {
   parseWorkerRole,
   type WorkerRole,
-  workerRoleRunsAgent,
 } from "./shared/infra/worker-role.ts";
 import {
   parseTemporalBootstrap,
@@ -58,7 +57,6 @@ import {
 } from "./shared/schedule-reconciliation.ts";
 import { createQueueWorker } from "./worker-factory.ts";
 import { restoreDiscordArchiveMetricsAfterWorkerStart } from "./observability/restore-startup-metrics.ts";
-import { prepareAgentChatRuntimeRoot } from "./activities/agent/chat/runtime-root.ts";
 import { cleanupOrphanedBotCloneTempDirs } from "./activities/bot-clone.ts";
 import { connectTemporalWhenReady } from "./lib/temporal-startup-connection.ts";
 import { createShutdownSafeGrpcRetryInterceptor } from "./lib/grpc-retry-shutdown.ts";
@@ -243,7 +241,6 @@ async function main(): Promise<void> {
       count: removed.length,
     });
   }
-  if (workerRoleRunsAgent(role)) await prepareAgentChatRuntimeRoot();
   const bootstrap = parseTemporalBootstrap(Bun.env);
   const roleContract = getWorkerRoleContract(role);
   const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);

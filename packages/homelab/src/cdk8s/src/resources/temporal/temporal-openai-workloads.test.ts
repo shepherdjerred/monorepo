@@ -28,7 +28,6 @@ test("Temporal workers receive only their assigned workload credentials", () => 
     scout: ["SCOUT_QUEUE_WINDOWS", "SCOUT_SEASON_REFRESH"],
     promotion: ["REDDIT_OUTREACH", "STORM_PROMOTION"],
     "renovate-proposal": ["RENOVATE_PROPOSAL"],
-    agent: ["AGENT_TASK"],
     "glitter-context": ["GLITTER_CONTEXT"],
     "discord-archive": [],
     billing: [],
@@ -51,7 +50,7 @@ test("Temporal workers receive only their assigned workload credentials", () => 
           valueFrom: {
             secretKeyRef: {
               name: "temporal-temporal-worker-1p",
-              key: workload === "AGENT_TASK" ? "OPENAI_API_KEY" : name,
+              key: name,
             },
           },
         };

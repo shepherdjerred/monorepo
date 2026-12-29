@@ -204,13 +204,6 @@ const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
       limits: { cpu: "2", memory: "6144Mi" },
     },
   ],
-  [
-    "temporal-temporal-agent-worker/temporal-agent-worker",
-    {
-      requests: { cpu: "250m", memory: "256Mi" },
-      limits: { cpu: "1500m", memory: "1024Mi" },
-    },
-  ],
 ]);
 
 describe("Container resource requests backstop", () => {

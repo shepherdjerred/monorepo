@@ -508,12 +508,12 @@ describe("Temporal domain poller scoping", () => {
             },
             {
               series:
-                'temporal_worker_workflow_task_execution_failed_total{exported_namespace="prod",task_queue="monorepo-workflows",workflow_type="photonConversationWorkflow",failure_reason="NonDeterminismError",pod="retained-a"}',
+                'temporal_worker_workflow_task_execution_failed_total{exported_namespace="prod",task_queue="monorepo-workflows",workflow_type="homelabAuditWorkflow",failure_reason="NonDeterminismError",pod="retained-a"}',
               values: "0 1 1 1 1 1 1 1 1 1",
             },
             {
               series:
-                'temporal_worker_workflow_task_execution_failed_total{exported_namespace="prod",task_queue="monorepo-workflows",workflow_type="photonConversationWorkflow",failure_reason="NonDeterminismError",pod="retained-b"}',
+                'temporal_worker_workflow_task_execution_failed_total{exported_namespace="prod",task_queue="monorepo-workflows",workflow_type="homelabAuditWorkflow",failure_reason="NonDeterminismError",pod="retained-b"}',
               values: "0 0 0 0 1 1 1 1 1 1",
             },
           ],

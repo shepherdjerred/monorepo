@@ -16,6 +16,11 @@ import {
 } from "./types.ts";
 
 export const IMMUNE_TAILSCALE_PORT = 443;
+const IMMUNE_WEB_HOST_PORTS = new Set([
+  "jobs.tailnet-1a49.ts.net:8443",
+  "jobs.tailnet-1a49.ts.net:8444",
+  "jobs.tailnet-1a49.ts.net:8445",
+]);
 
 const ServeWebHandlerSchema = z.looseObject({
   Proxy: z.string().optional(),
@@ -125,27 +130,22 @@ function collectWebProxyListeners(
 ): void {
   for (const [hostPortKey, webCfg] of Object.entries(webMap)) {
     const port = parseWebHostPort(hostPortKey);
-    if (port === null) {
-      continue;
-    }
+    if (port === null) continue;
     occupiedPorts.add(port);
-    if (port === IMMUNE_TAILSCALE_PORT) {
+    if (
+      port === IMMUNE_TAILSCALE_PORT ||
+      IMMUNE_WEB_HOST_PORTS.has(hostPortKey.toLowerCase())
+    ) {
       continue;
     }
     const handlers = webCfg.Handlers ?? {};
     const handlerKeys = Object.keys(handlers);
     // Only manage simple root loopback proxy listeners on high ports.
-    if (handlerKeys.length !== 1 || handlerKeys[0] !== "/") {
-      continue;
-    }
+    if (handlerKeys.length !== 1 || handlerKeys[0] !== "/") continue;
     const rootProxy = handlers["/"]?.Proxy;
-    if (rootProxy === undefined) {
-      continue;
-    }
+    if (rootProxy === undefined) continue;
     const target = parseLocalTargetPort(rootProxy);
-    if (target === null) {
-      continue;
-    }
+    if (target === null) continue;
     const protocol = tcpMap[String(port)]?.HTTP === true ? "http" : "https";
     listenersByPort.set(port, {
       protocol,

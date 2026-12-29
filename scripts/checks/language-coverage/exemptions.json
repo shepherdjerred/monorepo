@@ -27,16 +27,6 @@
       "reason": "binary or machine-written data: models, databases, native prebuilds, archives, documents, terminal recordings"
     },
     {
-      "pattern": "packages/dotfiles/private_dot_hermes/AppleData.app/Contents/MacOS/executable_apple-data",
-      "aspect": "both",
-      "reason": "Developer ID signed Mach-O; rewriting the bytes invalidates the Full Disk Access requirement"
-    },
-    {
-      "pattern": "packages/dotfiles/private_dot_hermes/AppleData.app/Contents/_CodeSignature/CodeResources",
-      "aspect": "both",
-      "reason": "codesign manifest; formatting invalidates the AppleData.app signature"
-    },
-    {
       "pattern": "**/*.{sig,pub,pem}",
       "aspect": "both",
       "reason": "public key or signature, compared byte for byte"
@@ -261,15 +251,15 @@
     "chezmoi-template|format": {
       "closes": "A5: render chezmoi templates, then format the output",
       "files": {
-        "packages/dotfiles": 52,
-        "packages/dotfiles-windows": 39
+        "packages/dotfiles": 47,
+        "packages/dotfiles-windows": 38
       }
     },
     "chezmoi-template|lint": {
       "closes": "A5: shell and Python templates are linted by check-chezmoi-templates (AI-2158); PowerShell (AI-1772) and config templates remain",
       "files": {
-        "packages/dotfiles": 52,
-        "packages/dotfiles-windows": 39
+        "packages/dotfiles": 47,
+        "packages/dotfiles-windows": 38
       }
     },
     "csharp|format": {
@@ -311,6 +301,7 @@
         "packages/glitter-boys": 2,
         "packages/golink": 1,
         "packages/incidents": 1,
+        "packages/iris-web": 27,
         "packages/landing-pages": 3,
         "packages/mail": 1,
         "packages/media": 60,
@@ -375,6 +366,7 @@
         "packages/golink": 1,
         "packages/homelab": 5,
         "packages/homelab/images/caddy-s3proxy/plugin": 1,
+        "packages/iris-web": 1,
         "packages/mail": 1,
         "packages/media": 1,
         "packages/orange": 1,
@@ -678,7 +670,8 @@
     "xml|format": {
       "closes": "D-W4: XML formatting",
       "files": {
-        "packages/dotfiles": 9,
+        "packages/dotfiles": 7,
+        "packages/iris-daemon": 1,
         "packages/macos-machine-vitals": 1,
         "packages/scout-for-lol/packages/desktop": 1,
         "packages/sjer.red": 1,
@@ -693,7 +686,8 @@
     "xml|lint": {
       "closes": "D-W4: XML and property-list well-formedness check",
       "files": {
-        "packages/dotfiles": 9,
+        "packages/dotfiles": 7,
+        "packages/iris-daemon": 1,
         "packages/macos-machine-vitals": 1,
         "packages/scout-for-lol/packages/desktop": 1,
         "packages/sjer.red": 1,

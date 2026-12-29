@@ -7,8 +7,7 @@
  * storm brain both read `storm`/`prod`. The forum beta chart publishes no
  * release, so nothing reads `storm`/`beta`.
  *
- * The Temporal ingress gateway and Temporal workers both read `temporal/prod`
- * now that the beta Photon owner list is carried in the production override.
+ * The Temporal ingress gateway and Temporal workers both read `temporal/prod`.
  */
 
 export type FlagDeployment = {

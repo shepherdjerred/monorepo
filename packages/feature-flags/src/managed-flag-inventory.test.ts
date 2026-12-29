@@ -770,27 +770,6 @@ describe("Red Warfare Search and Destroy rollout", () => {
   });
 });
 
-describe("durable iMessage ingress rollout", () => {
-  test("enables Photon and aligns the owner allowlist in temporal/prod", () => {
-    const prodFlags = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "prod",
-      "temporal",
-    );
-
-    expect(
-      prodFlags.find(
-        (candidate) => candidate.key === "temporal-agent-chat-photon-enabled",
-      )?.default,
-    ).toBe(true);
-    expect(
-      prodFlags.find(
-        (candidate) => candidate.key === "temporal-agent-chat-photon-owners",
-      )?.default,
-    ).toBe("+19154335144");
-  });
-});
-
 describe("The Storm two-stage chat moderation rollout", () => {
   test.each(["beta", "prod"])(
     "enables async chat moderation globally in %s",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { redactSecrets } from "./redact.ts";
+import { redactPayloadStrings, redactSecrets } from "./redact.ts";
 
 describe("redactSecrets", () => {
   test("replaces every occurrence of every token", () => {
@@ -28,5 +28,34 @@ describe("redactSecrets", () => {
   test("handles repeated occurrences of the same token", () => {
     const out = redactSecrets("ABCDEFGH and ABCDEFGH again", ["ABCDEFGH"]);
     expect(out).toBe("*** and *** again");
+  });
+});
+
+describe("redactPayloadStrings", () => {
+  test("redacts secrets recursively across arrays and nested objects", () => {
+    const secret = "sensitive-provider-token";
+    const redacted = redactPayloadStrings(
+      {
+        headline: `Observed ${secret}`,
+        checks: [
+          {
+            summary: `Command returned ${secret}`,
+            nested: { detail: secret },
+          },
+        ],
+      },
+      (value) => value.replaceAll(secret, "***"),
+    );
+
+    expect(JSON.stringify(redacted)).not.toContain(secret);
+    expect(redacted).toEqual({
+      headline: "Observed ***",
+      checks: [
+        {
+          summary: "Command returned ***",
+          nested: { detail: "***" },
+        },
+      ],
+    });
   });
 });

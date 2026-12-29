@@ -1186,9 +1186,8 @@ Retained histories use the pre-history verification branch through a Temporal
 patch marker.
 
 Production uses one worker image across role-specific Kubernetes Deployments. The
-`control` role owns schedule reconciliation and public HTTP/event surfaces
-plus the `agent-chat-ingress` command queue and isolated
-`agent-chat-delivery` queue. The credentialless
+`control` role owns schedule reconciliation and public HTTP webhook surfaces.
+The credentialless
 `workflows` role owns deterministic Workflow execution on
 `monorepo-workflows`. The domain roles own only Activity
 Workers, with separate registries, credentials, service accounts, and
@@ -1240,25 +1239,24 @@ poll `beta` for the explicit notification acceptance canary. Other central
 Activity queues are `prod` only. Retired economy schedules are removed by
 schedule reconciliation.
 
-| Role              | Queue or surface                                                                       |                Activity concurrency |
-| ----------------- | -------------------------------------------------------------------------------------- | ----------------------------------: |
-| `control`         | schedules, HTTP APIs, `agent-chat-ingress`, `agent-chat-delivery`, `agent-chat-photon` |                         4 per queue |
-| `home`            | `home`                                                                                 |                                   4 |
-| `reports`         | `reports`                                                                              |                                   4 |
-| `infra`           | `infra`, `mining-reset`; bounded Ops collection on `ops`                               | 1 on each legacy queue; 16 on `ops` |
-| `repo`            | `repo-automation`, `pr-merge-conflicts`, `agent-chat-dispatch`, `agent-chat-receipts`  |                         1 per queue |
-| `repo`            | `monorepo-code-review`                                                                 |                                   8 |
-| `scout`           | `scout`                                                                                |                                   1 |
-| `agent`           | `agent-task`                                                                           |                                   1 |
-| `promotion`       | `storm-promotion`, `storm-promotion-control`                                           |                         1 per queue |
-| `discord-archive` | `discord-archive`                                                                      |                                   1 |
-| `glitter-context` | `glitter-context`                                                                      |                                   1 |
-| `maintenance`     | `maintenance`                                                                          |                                   1 |
-| `etcd-backup`     | `etcd-backup`                                                                          |                                   1 |
-| `media-network`   | `media-network`                                                                        |                                   4 |
-| `media-files`     | `media-files`                                                                          |                                   1 |
-| `workflows`       | `monorepo-workflows`                                                                   |                                none |
-| `streambot`       | `streambot`                                                                            |                                   1 |
+| Role              | Queue or surface                                         |                Activity concurrency |
+| ----------------- | -------------------------------------------------------- | ----------------------------------: |
+| `control`         | schedules, HTTP webhook APIs                             |                                none |
+| `home`            | `home`                                                   |                                   4 |
+| `reports`         | `reports`                                                |                                   4 |
+| `infra`           | `infra`, `mining-reset`; bounded Ops collection on `ops` | 1 on each legacy queue; 16 on `ops` |
+| `repo`            | `repo-automation`, `pr-merge-conflicts`                  |                         1 per queue |
+| `repo`            | `monorepo-code-review`                                   |                                   8 |
+| `scout`           | `scout`                                                  |                                   1 |
+| `promotion`       | `storm-promotion`, `storm-promotion-control`             |                         1 per queue |
+| `discord-archive` | `discord-archive`                                        |                                   1 |
+| `glitter-context` | `glitter-context`                                        |                                   1 |
+| `maintenance`     | `maintenance`                                            |                                   1 |
+| `etcd-backup`     | `etcd-backup`                                            |                                   1 |
+| `media-network`   | `media-network`                                          |                                   8 |
+| `media-files`     | `media-files`                                            |                                   4 |
+| `workflows`       | `monorepo-workflows`                                     |                                none |
+| `streambot`       | `streambot`                                              |                                   1 |
 
 The repo worker checks one PR or one main push at a time on
 `pr-merge-conflicts`. Long dependency scans and backups can use the
@@ -1541,11 +1539,9 @@ not replace an offline boundary probe in the deployed amd64 container.
 
 The image starts the worker under Tini to reap orphaned provider and tool
 processes. The UID cleanup checks require those processes to disappear before
-another turn starts; unreaped zombies otherwise block the queue. Claude's
-required Linux sandbox dependencies, Bubblewrap and socat, ship in the image
-and are checked by the image smoke gate.
-Claude also requires a node and container policy that permit its sandbox's
-user namespaces. Installed binaries alone do not prove that the sandbox can
+another turn starts; unreaped zombies otherwise block the queue. Bubblewrap and
+socat ship in the image and are checked by the image smoke gate for isolated
+Linux sandboxes. Installed binaries alone do not prove that the sandbox can
 start; verify a provider turn under the production subprocess identity.
 
 The worker keeps its environment private to its own process. At startup it
@@ -1557,13 +1553,9 @@ to it or read its environment. Use `kubectl describe` for the configured
 variables.
 
 The shared agent runner keeps authentication separate from tool environments.
-API-key automation uses the Codex SDK. Subscription chats use Claude Agent
-SDK or Codex App Server with in-memory `chatgptAuthTokens` authentication and
-ephemeral credential storage. Subscription Codex requires an isolated
-`CODEX_HOME` without `auth.json`; dropped-UID Claude requires an explicit isolated
-`HOME`. Both providers receive writable session directories, restored to the
-worker after execution. Codex credential renewal is a terminal authentication
-failure requiring an updated credential source, not a session-file write.
+Automated coding activities use the Codex SDK with API-key or LLM-gateway
+authentication and isolated provider homes, restored to the worker after
+execution.
 
 ## Unit tests in CI
 
@@ -1700,63 +1692,6 @@ baseline adoption retains exact observed host identities without qualifying an
 old failed build as a new candidate. A new release selects a genuinely qualified
 image and preserves every host still required by routing or open histories;
 Git supplies no stable, candidate, or historical deployment image slot.
-
-## Photon iMessage ingress
-
-The control gateway mounts signed `POST /webhooks/photon` on the existing agent
-task API server. Bootstrap requires `SPECTRUM_PROJECT_ID`,
-`SPECTRUM_PROJECT_SECRET`, and `SPECTRUM_WEBHOOK_SECRET`. Missing all three
-leaves the route unavailable; a partial set fails startup. Behavior uses the
-typed `temporal-agent-chat-photon-enabled` and `temporal-agent-chat-photon-owners`
-flags. Both default to closed admission: disabled and no permitted senders.
-
-Native Spectrum HMAC verification covers the original body bytes and permits
-five minutes of timestamp skew. The route awaits a completed Temporal Update
-before acknowledging receipt. It accepts only allowlisted inbound text direct
-messages. Conversation and command identities hash the project, space, and
-message IDs; webhook registration changes do not alter deduplication.
-
-Each conversation serializes commands behind its current selection and retains
-up to 50 pending commands, 100 recent fingerprints, and 500,000 bytes of state.
-Continue-As-New carries ordering and admission state after 100 settled commands.
-Late timestamps receive a resend response without running inference. Commands
-use the same syntax below; initial ordinary text requires an explicit `/new`.
-New chats snapshot the existing iMessage provider/model flags.
-
-Preparation and one-attempt reply delivery use `agent-chat-photon`; long
-provider and duplicate-command waits use `agent-chat-ingress`. A failed or
-ambiguous send leaves the checkpointed response in the command execution and
-never automatically repeats inference or delivery. The SDK uses server-marked
-retryable RPCs with its transport idempotency; the Workflow makes one send call.
-Durability begins after gateway receipt. Photon can exhaust its finite webhook
-retry window during an ingress outage, requiring the sender to resend.
-
-Inspect `photonConversationState` for pending commands and ordering. Gateway
-metrics `photon_webhook_total` and `photon_delivery_total` expose bounded outcome
-labels without message bodies. Disabling admission lets accepted work settle.
-BlueBubbles has been removed (no bootstrap, credentials, Activity poller,
-admission flags, or Workflow definitions).
-
-The pinned Spectrum 12.16.0 packages have declaration-only Bun patches. Core's
-optional generic fields admit `undefined` with `exactOptionalPropertyTypes`;
-iMessage derives its definition from its config return type instead of an
-incompatible overloaded conditional type. Runtime SDK code is unchanged.
-
-## iMessage commands
-
-| Input                          | Operation                                                 |
-| ------------------------------ | --------------------------------------------------------- |
-| `/new claude <prompt>`         | Create and select a Claude Code chat                      |
-| `/new codex <prompt>`          | Create and select a Codex chat                            |
-| `/chats`                       | List recent chats from every transport and schedules      |
-| `/use <chat-id>`               | Select any existing chat, including catalog-evicted chats |
-| `/continue <chat-id> <prompt>` | Continue and select an explicit previous chat             |
-| Ordinary text                  | Continue the selected chat                                |
-| `/help`                        | Show command syntax and prompt limits                     |
-
-Prompts are limited to 4,000 characters. New chats snapshot
-`temporal-agent-chat-imessage-claude-model` or
-`temporal-agent-chat-imessage-codex-model` according to their provider.
 
 ## Report mail configuration
 
@@ -2815,9 +2750,6 @@ delivers.
   lists durable workflow interfaces.
 - [Worker rollout how-to](../docs/wiki/src/content/docs/how-to/roll-out-a-temporal-worker-deployment.md)
   is the operator procedure.
-- [Agent task boundary](../docs/wiki/src/content/docs/explanation/temporal/agent-task-boundary.md)
-  and [input reference](../docs/wiki/src/content/docs/reference/agent-task-input.md)
-  define generic agent tasks.
 
 Source remains authoritative: schedule definitions live in
 `src/schedules/schedule-definitions.ts`, role registries live beside worker

@@ -385,7 +385,7 @@ test("central shared Activity roles and init containers use the selected image; 
       ).length;
   }
   expect(observed.size).toBeGreaterThan(10);
-  expect([...observed]).toContain("temporal-temporal-agent-worker");
+  expect([...observed]).toContain("temporal-temporal-promotion-worker");
   expect(initContainers).toBeGreaterThan(0);
   expect(dependencies.size).toBe(0);
 });

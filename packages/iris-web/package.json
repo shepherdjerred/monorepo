@@ -1,0 +1,52 @@
+{
+  "name": "@shepherdjerred/iris-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Iris V1 personal assistant web client (Home + Topics, streaming Intelligent UI, Approvals Drawer)",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "generate:splash": "bun run scripts/generate-ios-splash.ts",
+    "preview": "vite preview",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "dependencies": {
+    "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/iris-protocol": "workspace:*",
+    "@shepherdjerred/iris-ui": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@tanstack/react-virtual": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/tanstack-react-query": "catalog:",
+    "eventsource-parser": "3.1.1",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "uplot": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/iris-daemon": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@trpc/server": "catalog:",
+    "@types/bun": "1.5.0",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "whyNotSplit": "Delivers the cohesive first-party Iris v1 personal assistant stack (iris-protocol, iris-ui, iris-daemon + iris-vault, iris-web) alongside its coupled Hermes and Temporal personal-agent retirements in one consolidated PR per operator direction. Splitting across the original 46 local branches would multiply automated code reviews (46x) and trigger repeated full-repo CI/image/Playwright rebuilds across shared package.json, bun.lock, turbo.json, and feature-flags inputs; all four iris-* workspaces share a tight protocol-to-UI-to-daemon-to-web contract that was built and verified end-to-end as one live system on jobs.",
+  "addedSourceLines": 74623,
+  "createdWorkspaces": [
+    "packages/iris-daemon",
+    "packages/iris-protocol",
+    "packages/iris-ui",
+    "packages/iris-web"
+  ],
+  "checks": {
+    "bun run verify": {
+      "notRun": "Focused local checks ran instead per AGENTS.md: bun install --frozen-lockfile, bunx turbo run generate (56/56), bunx turbo run typecheck lint across all 19 touched workspace packages (114/114), bunx turbo run build for iris-daemon/iris-web/toolkit, knip (0 issues), check-system-budgets (74/74), cap-ratchet, jscpd across all 15 languages (TS -11 below baseline), check-language-coverage, check-script-migrations, lefthook pre-commit, and focused Vitest suites across browser (35/35), temporal (319/319 + bundle.test.ts), homelab/cdk8s (116/116), ops-model (50/50), feature-flags (284/284), llm-runtime (152/152), home-assistant (2/2), golink (12/12), cdktn (19/19), toolkit (7/7), iris-web (54/54), and iris-daemon (84/84 + test_facet.py 11/11). Full verify runs in Merge Train."
+    },
+    "bun run verify:extended": {
+      "notRun": "Extended tier runs nightly on main per AGENTS.md; all unit, protocol, approval-gate, workflow-bundle, and live host jobs integration checks ran directly against the changed packages."
+    },
+    "bun run e2e:affected": {
+      "notRun": "Full affected Playwright browser suites run on main push; Iris web desktop (dark and light) and mobile (393x852 @3x) flows were visually verified end-to-end in Playwright WebKit against the live jobs deployment with 0 console and 0 page errors."
+    }
+  }
+}

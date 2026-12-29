@@ -222,16 +222,17 @@ export function createTemporalChart(app: App) {
           ports: [tcp(7233)],
         },
         {
-          // Agent pollers have dedicated pod labels and egress policies. Each
-          // provider subprocess runs under a uid that the pod-local firewall
-          // rejects on this port, so only the SDK poller can use this ingress.
-          from: ["temporal-agent-worker", "temporal-promotion-worker"].map(
-            (workerApp) => ({
+          // The promotion poller has a dedicated pod label and egress policy.
+          // Its provider subprocess runs under a uid that the pod-local
+          // firewall rejects on this port, so only the SDK poller can use this
+          // ingress.
+          from: [
+            {
               podSelector: {
-                matchLabels: { app: workerApp },
+                matchLabels: { app: "temporal-promotion-worker" },
               },
-            }),
-          ),
+            },
+          ],
           ports: [tcp(7233)],
         },
         {

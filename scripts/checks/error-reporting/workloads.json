@@ -37,6 +37,14 @@
     "project": "hub",
     "source": "packages/hkctl/Sources/HKCTLCore/ErrorReporting.swift"
   },
+  "packages/iris-daemon": {
+    "kind": "excluded",
+    "reason": "Local macOS LaunchAgent daemon running on jobs over tailnet; not a cluster-hosted workload."
+  },
+  "packages/iris-web": {
+    "kind": "excluded",
+    "reason": "Static web UI bundle served by local packages/iris-daemon on jobs over tailnet; not a cluster-hosted site."
+  },
   "packages/llm-gateway": {
     "kind": "unverified",
     "reason": "Rust Errors SDK is wired in packages/llm-gateway/src/otel/reporting.rs; awaits canonical Errors project and cdk8s errorsEnv."

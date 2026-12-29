@@ -1,9 +1,8 @@
-import { chmod, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod/v4";
-import type * as SubscriptionAdapter from "./codex-app-server/turn.ts";
 
 const mocks = vi.hoisted(() => ({
   constructor: vi.fn(),
@@ -13,12 +12,7 @@ const mocks = vi.hoisted(() => ({
   prepareProviderWorkspace: vi.fn(),
   restoreProviderWorkspace: vi.fn(),
   finishParser: vi.fn(),
-  subscriptionEvents: vi.fn(),
 }));
-vi.mock("./codex-app-server/turn.ts", async (importOriginal) => {
-  const original = await importOriginal<typeof SubscriptionAdapter>();
-  return { ...original, runSubscriptionCodexEvents: mocks.subscriptionEvents };
-});
 
 vi.mock("@openai/codex-sdk", () => ({
   Codex: class {
@@ -86,10 +80,16 @@ function streamedEvents(): AsyncIterable<unknown> {
 beforeEach(() => {
   vi.unstubAllEnvs();
   for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.createCodexConfig.mockReturnValue({
+    codexOptions: {},
+    routeModelId: "gpt-5.4",
+  });
+  mocks.startThread.mockReturnValue({
+    runStreamed: () => Promise.resolve({ events: streamedEvents() }),
+  });
   mocks.resumeThread.mockReturnValue({
     runStreamed: () => Promise.resolve({ events: streamedEvents() }),
   });
-  mocks.subscriptionEvents.mockImplementation(() => streamedEvents());
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -109,45 +109,66 @@ async function withLifecycleDirectory(
   }
 }
 
-describe("runCodexAgentTurn failure classification", () => {
-  test("never materializes subscription credentials in the provider home", async () => {
-    mocks.subscriptionEvents.mockImplementation((input: unknown) => {
-      const parsed = z
-        .object({ environment: z.object({ CODEX_HOME: z.string() }) })
-        .parse(input);
-      return (async function* () {
-        expect(
-          await Bun.file(
-            path.join(parsed.environment.CODEX_HOME, "auth.json"),
-          ).exists(),
-        ).toBe(false);
-        yield* streamedEvents();
-      })();
+async function runApiTurn(
+  beforeEvent = () => Promise.resolve(true),
+  redactTokens: string[] = ["codex-secret"],
+) {
+  const codexHome = path.join(
+    os.tmpdir(),
+    `codex-runner-test-${crypto.randomUUID()}`,
+  );
+  try {
+    return await runCodexAgentTurn({
+      service: "temporal",
+      callSite: "storm-promotion",
+      prompt: "continue",
+      model: "gpt-5.4",
+      maxTurns: 4,
+      turnBudgetKind: "turns",
+      cwd: "/work/session",
+      auth: { kind: "openai-api-key", apiKey: "openai-secret" },
+      env: { CODEX_HOME: codexHome },
+      signal: new AbortController().signal,
+      sandboxPolicy: {
+        sandboxMode: "workspace-write",
+        networkAccessEnabled: true,
+        webSearchMode: "live",
+      },
+      redactTokens,
+      beforeEvent,
+      onEvent: vi.fn(),
     });
-    await runSubscriptionTurn();
-    expect(mocks.constructor).not.toHaveBeenCalled();
-  });
+  } finally {
+    await rm(codexHome, { recursive: true, force: true });
+  }
+}
+
+describe("runCodexAgentTurn failure classification", () => {
   test("workspace restoration failures retain generation classification", async () => {
     mocks.restoreProviderWorkspace.mockRejectedValue(
       new Error("restore failed"),
     );
-    await expect(runSubscriptionTurn()).rejects.toMatchObject({
+    await expect(runApiTurn()).rejects.toMatchObject({
       name: "AgentTurnExecutionError",
       generationStarted: true,
       message: expect.stringContaining("restore failed"),
     });
   });
+
   test.each([
     { type: "turn.failed", error: { message: "failed with codex-secret" } },
     { type: "error", message: "failed with codex-secret" },
   ])("redacts terminal provider failures before propagation", async (event) => {
-    mocks.subscriptionEvents.mockReturnValue(
-      (async function* () {
-        yield event;
-      })(),
-    );
+    mocks.startThread.mockReturnValue({
+      runStreamed: () =>
+        Promise.resolve({
+          events: (async function* () {
+            yield event;
+          })(),
+        }),
+    });
 
-    const failure = runSubscriptionTurn();
+    const failure = runApiTurn();
     await expect(failure).rejects.toMatchObject({
       name: "AgentTurnExecutionError",
       generationStarted: true,
@@ -155,11 +176,12 @@ describe("runCodexAgentTurn failure classification", () => {
     });
     await expect(failure).rejects.not.toThrow("codex-secret");
   });
+
   test("cleanup failures retain billed generation classification", async () => {
     mocks.finishParser.mockImplementation(() => {
       throw new Error("cleanup failed");
     });
-    await expect(runSubscriptionTurn()).rejects.toMatchObject({
+    await expect(runApiTurn()).rejects.toMatchObject({
       name: "AgentTurnExecutionError",
       generationStarted: true,
       possiblyAppliedEffects: false,
@@ -168,23 +190,26 @@ describe("runCodexAgentTurn failure classification", () => {
   });
 
   test("refresh failures classify the raw effectful event before tracing", async () => {
-    mocks.subscriptionEvents.mockReturnValue(
-      (async function* () {
-        yield {
-          type: "item.started",
-          item: {
-            id: "command",
-            type: "command_execution",
-            command: "touch result",
-            aggregated_output: "",
-            exit_code: null,
-            status: "in_progress",
-          },
-        };
-      })(),
-    );
+    mocks.startThread.mockReturnValue({
+      runStreamed: () =>
+        Promise.resolve({
+          events: (async function* () {
+            yield {
+              type: "item.started",
+              item: {
+                id: "command",
+                type: "command_execution",
+                command: "touch result",
+                aggregated_output: "",
+                exit_code: null,
+                status: "in_progress",
+              },
+            };
+          })(),
+        }),
+    });
     await expect(
-      runSubscriptionTurn(() => Promise.resolve(false)),
+      runApiTurn(() => Promise.resolve(false)),
     ).rejects.toMatchObject({
       name: "AgentTurnExecutionError",
       generationStarted: true,
@@ -194,27 +219,26 @@ describe("runCodexAgentTurn failure classification", () => {
 
   test("redacts credentials added during a stream refresh", async () => {
     const redactTokens = ["codex-secret"];
-    mocks.subscriptionEvents.mockReturnValue(
-      (async function* () {
-        yield {
-          type: "item.completed",
-          item: {
-            id: "message",
-            type: "agent_message",
-            text: "done rotated-secret",
-          },
-        };
-      })(),
-    );
+    mocks.startThread.mockReturnValue({
+      runStreamed: () =>
+        Promise.resolve({
+          events: (async function* () {
+            yield {
+              type: "item.completed",
+              item: {
+                id: "message",
+                type: "agent_message",
+                text: "done rotated-secret",
+              },
+            };
+          })(),
+        }),
+    });
 
-    const outcome = await runSubscriptionTurn(
-      () => {
-        redactTokens.push("rotated-secret");
-        return Promise.resolve(true);
-      },
-      undefined,
-      redactTokens,
-    );
+    const outcome = await runApiTurn(() => {
+      redactTokens.push("rotated-secret");
+      return Promise.resolve(true);
+    }, redactTokens);
 
     expect(outcome.finalText).toBe("done ***");
   });
@@ -273,15 +297,12 @@ describe("runCodexAgentTurn preparation", () => {
       codexOptions: { configOverrides: ['model_provider="fixture"'] },
       routeModelId: "gpt-5.4",
     });
-    mocks.startThread.mockReturnValue({
-      runStreamed: () => Promise.resolve({ events: streamedEvents() }),
-    });
     await withLifecycleDirectory(
       "codex-scoped-profile",
       async ({ codexHome }) => {
         await runCodexAgentTurn({
           service: "temporal",
-          callSite: "agent-chat",
+          callSite: "storm-promotion",
           prompt: "inspect",
           model: "gpt-5.4",
           maxTurns: 4,
@@ -323,6 +344,7 @@ describe("runCodexAgentTurn preparation", () => {
     expect(thread).not.toHaveProperty("networkAccessEnabled");
     expect(thread).toHaveProperty("webSearchMode", "disabled");
   });
+
   test("uses a persistent API-key home for an initial session", async () => {
     vi.stubEnv("AGENT_PROVIDER_UID", "1001");
     let expectedCodexHome = "";
@@ -342,7 +364,7 @@ describe("runCodexAgentTurn preparation", () => {
         await expect(
           runCodexAgentTurn({
             service: "temporal",
-            callSite: "agent-chat",
+            callSite: "storm-promotion",
             prompt: "continue",
             model: "gpt-5.6-luna",
             maxTurns: 4,
@@ -363,141 +385,9 @@ describe("runCodexAgentTurn preparation", () => {
       },
     );
   });
-
-  test("rolls back subscription preparation when launcher setup fails", async () => {
-    vi.stubEnv("AGENT_PROVIDER_UID", "1001");
-    await withLifecycleDirectory("codex-runner-lifecycle", async (input) => {
-      const invalidTemporaryDirectory = path.join(
-        input.directory,
-        "not-a-directory",
-      );
-      await chmod(input.directory, 0o700);
-      await writeFile(invalidTemporaryDirectory, "file");
-      vi.stubEnv("TMPDIR", invalidTemporaryDirectory);
-      await expect(
-        runCodexAgentTurn({
-          service: "temporal",
-          callSite: "agent-chat",
-          prompt: "continue",
-          model: "gpt-5.4",
-          maxTurns: 4,
-          turnBudgetKind: "turns",
-          cwd: "/work/session",
-          auth: {
-            kind: "chatgpt-subscription",
-            authJson: JSON.stringify({
-              tokens: {
-                access_token: "test-token",
-                account_id: "test-account",
-              },
-            }),
-          },
-          env: { CODEX_HOME: input.codexHome },
-          signal: new AbortController().signal,
-          sandboxPolicy: {
-            sandboxMode: "danger-full-access",
-            networkAccessEnabled: true,
-            webSearchMode: "live",
-          },
-          beforeEvent: () => Promise.resolve(true),
-          onEvent: vi.fn(),
-        }),
-      ).rejects.toMatchObject({ name: "AgentTurnExecutionError" });
-    });
-  });
 });
 
 describe("runCodexAgentTurn", () => {
-  test("resumes with explicit ChatGPT subscription auth hidden from tools", async () => {
-    const onEvent = vi.fn();
-    const codexHome = path.join(
-      os.tmpdir(),
-      `codex-runner-test-${crypto.randomUUID()}`,
-    );
-    const outcome = await runCodexAgentTurn({
-      service: "temporal",
-      callSite: "agent-chat",
-      prompt: "continue",
-      model: "gpt-5.4",
-      maxTurns: 4,
-      turnBudgetKind: "turns",
-      cwd: "/work/session",
-      auth: {
-        kind: "chatgpt-subscription",
-        authJson: JSON.stringify({
-          auth_mode: "chatgpt",
-          tokens: {
-            access_token: "explicit-access-token",
-            account_id: "test-account",
-          },
-        }),
-      },
-      env: {
-        PATH: "/bin",
-        CODEX_HOME: codexHome,
-        CODEX_ACCESS_TOKEN: "must-not-forward",
-        GEMINI_API_KEY: "must-not-forward",
-        GOOGLE_GENERATIVE_AI_API_KEY: "must-not-forward",
-        GROQ_API_KEY: "must-not-forward",
-        OPENAI_API_KEY: "must-not-forward",
-        XAI_API_KEY: "must-not-forward",
-      },
-      signal: new AbortController().signal,
-      sandboxPolicy: {
-        sandboxMode: "danger-full-access",
-        networkAccessEnabled: true,
-        webSearchMode: "live",
-      },
-      skipGitRepoCheck: true,
-      resumeSessionId: "codex-session",
-      redactTokens: ["codex-secret"],
-      beforeEvent: () => Promise.resolve(true),
-      onEvent,
-    });
-
-    expect(mocks.createCodexConfig).not.toHaveBeenCalled();
-    expect(mocks.constructor).not.toHaveBeenCalled();
-    expect(mocks.subscriptionEvents).toHaveBeenCalledWith(
-      expect.objectContaining({
-        authJson: expect.stringContaining("explicit-access-token"),
-        environment: {
-          PATH: "/bin",
-          HOME: codexHome,
-          CODEX_HOME: codexHome,
-        },
-      }),
-    );
-    expect(await Bun.file(path.join(codexHome, "auth.json")).exists()).toBe(
-      false,
-    );
-    await rm(codexHome, { recursive: true, force: true });
-    expect(mocks.subscriptionEvents).toHaveBeenCalledWith(
-      expect.objectContaining({
-        run: expect.objectContaining({
-          model: "gpt-5.4",
-          cwd: "/work/session",
-          resumeSessionId: "codex-session",
-          skipGitRepoCheck: true,
-        }),
-      }),
-    );
-    expect(mocks.startThread).not.toHaveBeenCalled();
-    expect(outcome).toMatchObject({
-      finalText: "done ***",
-      sessionId: "codex-session",
-      numTurns: 1,
-      evidenceEvents: [],
-      usage: {
-        inputTokens: 13,
-        cachedInputTokens: 5,
-        cacheWriteInputTokens: 3,
-        outputTokens: 8,
-        reasoningTokens: 2,
-      },
-    });
-    expect(onEvent).toHaveBeenCalledTimes(4);
-  });
-
   test("automatically wraps the bundled Codex launcher with the provider uid", async () => {
     let wrapperPath = "";
     let wrapperScript = "";
@@ -530,7 +420,7 @@ describe("runCodexAgentTurn", () => {
 
     await runCodexAgentTurn({
       service: "temporal",
-      callSite: "agent-chat",
+      callSite: "storm-promotion",
       prompt: "start",
       model: "gpt-5.6-luna",
       maxTurns: 4,
@@ -569,83 +459,7 @@ describe("runCodexAgentTurn", () => {
     ).toBe(false);
     expect(await Bun.file(providerHome).exists()).toBe(false);
   });
-
-  test("rejects subscription auth without an isolated Codex home", async () => {
-    await expect(
-      runCodexAgentTurn({
-        service: "temporal",
-        callSite: "agent-chat",
-        prompt: "continue",
-        model: "gpt-5.4",
-        maxTurns: 4,
-        turnBudgetKind: "turns",
-        cwd: "/work/session",
-        auth: {
-          kind: "chatgpt-subscription",
-          authJson: JSON.stringify({
-            auth_mode: "chatgpt",
-            tokens: { access_token: "explicit-access-token" },
-          }),
-        },
-        env: { PATH: "/bin" },
-        signal: new AbortController().signal,
-        sandboxPolicy: {
-          sandboxMode: "workspace-write",
-          networkAccessEnabled: true,
-          webSearchMode: "live",
-        },
-        resumeSessionId: "codex-session",
-        redactTokens: ["explicit-access-token"],
-        beforeEvent: () => Promise.resolve(true),
-        onEvent: vi.fn(),
-      }),
-    ).rejects.toThrow("CODEX_HOME is required");
-    expect(mocks.constructor).not.toHaveBeenCalled();
-  });
 });
-
-async function runSubscriptionTurn(
-  beforeEvent = () => Promise.resolve(true),
-  afterRun?: () => Promise<void>,
-  redactTokens: string[] = ["codex-secret"],
-) {
-  const codexHome = path.join(
-    os.tmpdir(),
-    `codex-runner-test-${crypto.randomUUID()}`,
-  );
-  try {
-    const result = await runCodexAgentTurn({
-      service: "temporal",
-      callSite: "agent-chat",
-      prompt: "continue",
-      model: "gpt-5.4",
-      maxTurns: 4,
-      turnBudgetKind: "turns",
-      cwd: "/work/session",
-      auth: {
-        kind: "chatgpt-subscription",
-        authJson: JSON.stringify({
-          tokens: { access_token: "test-token", account_id: "test-account" },
-        }),
-      },
-      env: { CODEX_HOME: codexHome },
-      signal: new AbortController().signal,
-      sandboxPolicy: {
-        sandboxMode: "danger-full-access",
-        networkAccessEnabled: true,
-        webSearchMode: "live",
-      },
-      resumeSessionId: "codex-session",
-      redactTokens,
-      beforeEvent,
-      onEvent: vi.fn(),
-    });
-    await afterRun?.();
-    return result;
-  } finally {
-    await rm(codexHome, { recursive: true, force: true });
-  }
-}
 
 function shellQuoteForTest(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;

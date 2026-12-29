@@ -135,7 +135,7 @@ describe("Temporal agent provider network boundary", () => {
     });
   });
 
-  test("rolls the agent worker when its admission contract changes", () => {
+  test("rolls the sandboxed worker when its admission contract changes", () => {
     const synthesized = resources();
     const namespace = synthesized.flatMap((resource) => {
       const parsed = NamespaceSchema.safeParse(resource);
@@ -146,13 +146,13 @@ describe("Temporal agent provider network boundary", () => {
     const deployment = synthesized.flatMap((resource) => {
       const parsed = DeploymentSchema.safeParse(resource);
       return parsed.success &&
-        parsed.data.metadata.name === "temporal-temporal-agent-worker"
+        parsed.data.metadata.name === "temporal-temporal-promotion-worker"
         ? [parsed.data]
         : [];
     })[0];
     if (namespace === undefined || deployment === undefined) {
       throw new Error(
-        "Temporal Namespace and agent worker Deployment must be synthesized",
+        "Temporal Namespace and promotion worker Deployment must be synthesized",
       );
     }
 
@@ -170,20 +170,22 @@ describe("Temporal agent provider network boundary", () => {
     });
     const deployment = deployments.find(
       (candidate) =>
-        candidate.metadata.name === "temporal-temporal-agent-worker",
+        candidate.metadata.name === "temporal-temporal-promotion-worker",
     );
     if (deployment === undefined) {
-      throw new Error("Temporal agent worker Deployment was not synthesized");
+      throw new Error(
+        "Temporal promotion worker Deployment was not synthesized",
+      );
     }
 
     expect(deployment.spec.template.metadata.labels["app"]).toBe(
-      "temporal-agent-worker",
+      "temporal-promotion-worker",
     );
     const worker = deployment.spec.template.spec.containers[0];
     const firewall = deployment.spec.template.spec.initContainers[0];
     if (worker === undefined || firewall === undefined) {
       throw new Error(
-        "Temporal agent worker requires worker and firewall containers",
+        "Temporal promotion worker requires worker and firewall containers",
       );
     }
 
@@ -247,77 +249,8 @@ describe("Temporal agent provider network boundary", () => {
   });
 });
 
-describe("Temporal agent LLM proxy route", () => {
-  test("admits Claude subscription traffic to the LLM proxy Service alone", () => {
-    const rendered = resources();
-    const deployment = rendered
-      .flatMap((resource) => {
-        const parsed = DeploymentSchema.safeParse(resource);
-        return parsed.success ? [parsed.data] : [];
-      })
-      .find(
-        (candidate) =>
-          candidate.metadata.name === "temporal-temporal-agent-worker",
-      );
-    const worker = deployment?.spec.template.spec.containers[0];
-    const firewall = deployment?.spec.template.spec.initContainers[0];
-    if (worker === undefined || firewall === undefined) {
-      throw new Error("Temporal agent worker was not synthesized");
-    }
-
-    const rules = firewall.args?.join("\n") ?? "";
-    // Inserted ahead of the port rejections, keyed on the Service address
-    // conntrack saw before kube-proxy's DNAT; 8080 stays closed elsewhere.
-    expect(rules).toContain(
-      "getent ahosts llm-proxy.llm-gateway.svc.cluster.local",
-    );
-    expect(rules).toContain(
-      '-I OUTPUT 1 -p tcp -m owner --uid-owner 1001 -m conntrack --ctorigdst "$address" --ctorigdstport 8080 -j ACCEPT',
-    );
-    expect(rules.indexOf("--ctorigdstport 8080")).toBeLessThan(
-      rules.indexOf("for port in 7233 8080"),
-    );
-    expect(worker.env).toEqual(
-      expect.arrayContaining([
-        {
-          name: "AGENT_LLM_PROXY_URL",
-          value:
-            "http://temporal-agent-runner@llm-proxy.llm-gateway.svc.cluster.local:8080",
-        },
-        {
-          name: "AGENT_LLM_PROXY_CA_FILE",
-          value: "/etc/llm-gateway-ca/ca.pem",
-        },
-      ]),
-    );
-    expect(worker.volumeMounts).toContainEqual(
-      expect.objectContaining({
-        mountPath: "/etc/llm-gateway-ca",
-        readOnly: true,
-      }),
-    );
-    const caConfigMap = rendered.find(
-      (resource) =>
-        JSON.stringify(resource).includes('"kind":"ConfigMap"') &&
-        JSON.stringify(resource).includes('"name":"llm-gateway-public-ca"'),
-    );
-    const caData = JSON.stringify(caConfigMap);
-    expect(caData).toContain("BEGIN CERTIFICATE");
-    expect(caData).not.toContain("PRIVATE KEY");
-
-    const agentPolicy = rendered.find((resource) =>
-      JSON.stringify(resource).includes(
-        '"name":"temporal-agent-worker-netpol"',
-      ),
-    );
-    expect(JSON.stringify(agentPolicy)).toContain(
-      '{"ports":[{"port":8080,"protocol":"TCP"}],"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"llm-gateway"}},"podSelector":{"matchLabels":{"app":"llm-gateway"}}}]}',
-    );
-  });
-});
-
 describe("Temporal agent worker network policies", () => {
-  test("keeps agent pods out of the broad infra policy", () => {
+  test("omits retired agent-worker policy and keeps promotion pods isolated from infra", () => {
     const policies = resources().flatMap((resource) => {
       const parsed = NetworkPolicySchema.safeParse(resource);
       return parsed.success ? [parsed.data] : [];
@@ -328,29 +261,45 @@ describe("Temporal agent worker network policies", () => {
     const agent = policies.find(
       (policy) => policy.metadata.name === "temporal-agent-worker-netpol",
     );
+    const promotion = policies.find(
+      (policy) => policy.metadata.name === "temporal-promotion-worker-netpol",
+    );
     const server = policies.find(
       (policy) => policy.metadata.name === "temporal-server-netpol",
     );
-    if (infra === undefined || agent === undefined || server === undefined) {
+    if (
+      infra === undefined ||
+      promotion === undefined ||
+      server === undefined
+    ) {
       throw new Error("Temporal worker network policies were not synthesized");
     }
 
+    expect(agent).toBeUndefined();
     expect(infra.spec.podSelector.matchLabels["component"]).toBe(
       "infra-worker",
     );
-    expect(agent.spec.podSelector.matchLabels["component"]).toBe(
-      "agent-worker",
+    expect(promotion.spec.podSelector.matchLabels["component"]).toBe(
+      "promotion-worker",
     );
-    expect(JSON.stringify(agent.spec.egress)).toContain("seaweedfs");
-    expect(JSON.stringify(agent.spec.egress)).toContain("8333");
-    for (const app of ["temporal-agent-worker", "temporal-promotion-worker"])
-      expect(
-        (server.spec.ingress ?? []).some((entry) =>
-          (entry.from ?? []).some(
-            (source) => source.podSelector?.matchLabels?.["app"] === app,
-          ),
+    expect(
+      (server.spec.ingress ?? []).some((entry) =>
+        (entry.from ?? []).some(
+          (source) =>
+            source.podSelector?.matchLabels?.["app"] ===
+            "temporal-promotion-worker",
         ),
-      ).toBe(true);
+      ),
+    ).toBe(true);
+    expect(
+      (server.spec.ingress ?? []).some((entry) =>
+        (entry.from ?? []).some(
+          (source) =>
+            source.podSelector?.matchLabels?.["app"] ===
+            "temporal-agent-worker",
+        ),
+      ),
+    ).toBe(false);
   });
 
   test("lets only the infra and etcd-backup workers reach the Talos API, at the node endpoint", () => {

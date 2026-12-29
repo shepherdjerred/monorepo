@@ -2779,78 +2779,6 @@
       "thresholdRollouts": []
     },
     {
-      "key": "temporal-agent-chat-discord-claude-default-model",
-      "owner": "platform",
-      "namespace": "temporal",
-      "source": "temporal-agent-chat",
-      "purpose": "Select the default Claude Code model for new durable chats started from Discord.",
-      "type": "variant",
-      "default": "claude-opus-5-5",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "temporal-agent-chat-discord-codex-default-model",
-      "owner": "platform",
-      "namespace": "temporal",
-      "source": "temporal-agent-chat",
-      "purpose": "Select the default Codex model for new durable chats started from Discord.",
-      "type": "variant",
-      "default": "gpt-6-luna",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "temporal-agent-chat-imessage-claude-model",
-      "owner": "platform",
-      "namespace": "temporal",
-      "source": "temporal-agent-chat",
-      "purpose": "Select the Claude model for new durable iMessage chats.",
-      "type": "variant",
-      "default": "claude-opus-5-5",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "temporal-agent-chat-imessage-codex-model",
-      "owner": "platform",
-      "namespace": "temporal",
-      "source": "temporal-agent-chat",
-      "purpose": "Select the Codex model for new durable iMessage chats.",
-      "type": "variant",
-      "default": "gpt-6-luna",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "temporal-agent-chat-photon-enabled",
-      "owner": "platform",
-      "namespace": "temporal",
-      "source": "temporal-agent-chat",
-      "purpose": "Enable signed Photon webhook admission to durable owner-only iMessage chats.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "temporal-agent-chat-photon-owners",
-      "owner": "platform",
-      "namespace": "temporal",
-      "source": "temporal-agent-chat",
-      "purpose": "Select exact comma-separated Photon sender handles permitted to use durable iMessage chats.",
-      "type": "variant",
-      "default": "[]",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "temporal-call-graph-tracing",
       "owner": "platform",
       "namespace": "temporal",
@@ -5389,22 +5317,6 @@
           "key": "streambot-web-ui-enabled",
           "type": "boolean",
           "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "temporal-agent-chat-photon-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "temporal-agent-chat-photon-owners",
-          "type": "variant",
-          "default": "+19154335144",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

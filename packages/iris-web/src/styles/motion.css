@@ -1,0 +1,481 @@
+/* Buttery Spring Physics, Asymmetric Dialog/Sheet/Popover Motion & Tactile Delight */
+
+/* 1. Bottom sheets & full-screen mobile KVM cover (silky iOS spring entry, brisk exit) */
+:is(
+  dialog.iris-mobile-sheet,
+  dialog.iris-workbench-mobile-dialog,
+  dialog.iris-kvm-mobile-dialog
+) {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 180ms, 230ms, 230ms, 230ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.32, 0.72, 0, 1), ease, ease;
+  transition-behavior: allow-discrete;
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(100%);
+  }
+  &::backdrop {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 220ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+:is(
+  dialog.iris-mobile-sheet[open],
+  dialog.iris-workbench-mobile-dialog[open],
+  dialog.iris-kvm-mobile-dialog[open]
+):where(:not([data-closing])) {
+  opacity: 1;
+  transition-duration: 200ms, 380ms, 380ms, 380ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.22, 1, 0.36, 1), ease, ease;
+  transition-timing-function:
+    ease-out,
+    linear(
+      0,
+      0.014 1.2%,
+      0.055 2.5%,
+      0.21 5.6%,
+      0.51 11.4%,
+      0.73 17.2%,
+      0.87 23.4%,
+      0.95 30.2%,
+      0.99 38%,
+      1.006 47%,
+      1.005 60%,
+      1.001 76%,
+      1
+    ),
+    ease, ease;
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(var(--sheet-drag-y, 0px));
+    @starting-style {
+      transform: translateY(100%);
+    }
+  }
+  &::backdrop {
+    opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.72);
+    transition-duration: 280ms;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+/* 2 & 3. Command Palette & Centered modals (shared exit physics + frosted backdrop) */
+dialog:not(
+  .iris-mobile-sheet,
+  .iris-workbench-mobile-dialog,
+  .iris-mobile-drawer,
+  .iris-kvm-mobile-dialog
+) {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 150ms, 190ms, 190ms, 190ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.32, 0.72, 0, 1), ease, ease;
+  transition-behavior: allow-discrete;
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.955) translateY(10px);
+  }
+  &::backdrop {
+    opacity: 0;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition-property: opacity, display, overlay;
+    transition-duration: 190ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* 2. Command Palette (spring drop-in override) */
+dialog.iris-palette-dialog {
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.965) translateY(-10px);
+  }
+  &::backdrop {
+    transition-duration: 180ms;
+  }
+}
+
+dialog.iris-palette-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+  transition-duration: 170ms, 310ms, 310ms, 310ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.22, 1, 0.36, 1), ease, ease;
+  transition-timing-function:
+    ease-out, linear(0, 0.32 10%, 0.76 24%, 0.96 40%, 1.015 56%, 1.004 75%, 1),
+    ease, ease;
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1) translateY(0);
+    @starting-style {
+      transform: scale(0.965) translateY(-10px);
+    }
+  }
+  &::backdrop {
+    opacity: 1;
+    transition-duration: 240ms;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  dialog.iris-palette-dialog {
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(-28px);
+    }
+  }
+  dialog.iris-palette-dialog[open]:where(:not([data-closing])) {
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(0);
+      @starting-style {
+        transform: translateY(-28px);
+      }
+    }
+  }
+}
+
+/* 3. Centered modals: Settings, Approvals, Context & Usage, Rename/Delete, Preview & Lightbox */
+dialog[open]:not(
+    .iris-mobile-sheet,
+    .iris-workbench-mobile-dialog,
+    .iris-mobile-drawer,
+    .iris-kvm-mobile-dialog,
+    .iris-palette-dialog
+  ):where(:not([data-closing])) {
+  opacity: 1;
+  transition-duration: 180ms, 320ms, 320ms, 320ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.22, 1, 0.36, 1), ease, ease;
+  transition-timing-function:
+    ease-out, linear(0, 0.3 10%, 0.75 25%, 0.96 42%, 1.015 58%, 1.003 76%, 1),
+    ease, ease;
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1) translateY(var(--sheet-drag-y, 0px));
+    @starting-style {
+      transform: scale(0.955) translateY(10px);
+    }
+  }
+  &::backdrop {
+    opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.72);
+    transition-duration: 240ms;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+/* 4. Trigger-anchored [popover] menus & Workspace menu */
+.iris-menu-pop[popover] {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 130ms, 160ms, 160ms, 160ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.32, 0.72, 0, 1), ease, ease;
+  transition-behavior: allow-discrete;
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.95) translateY(5px);
+  }
+  &::backdrop {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.iris-menu-pop[popover]:is(:popover-open, .\:popover-open):where(
+    :not([data-closing])
+  ) {
+  opacity: 1;
+  transition-duration: 150ms, 270ms, 270ms, 270ms;
+  transition-timing-function:
+    ease-out, cubic-bezier(0.22, 1, 0.36, 1), ease, ease;
+  transition-timing-function:
+    ease-out, linear(0, 0.35 12%, 0.8 28%, 1.025 50%, 1.006 72%, 1), ease, ease;
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1) translateY(0);
+    @starting-style {
+      transform: scale(0.95) translateY(5px);
+    }
+  }
+  &::backdrop {
+    opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.72);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+.iris-workspace-menu-pop[popover] {
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.94) translateY(8px);
+  }
+}
+
+.iris-workspace-menu-pop[popover]:is(:popover-open, .\:popover-open):where(
+    :not([data-closing])
+  ) {
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1) translateY(0);
+    @starting-style {
+      transform: scale(0.94) translateY(8px);
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .iris-menu-pop:not(.iris-workspace-menu-pop)[popover] {
+    transition-duration: 160ms, 220ms, 220ms, 220ms;
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(42px);
+    }
+  }
+  .iris-menu-pop:not(.iris-workspace-menu-pop)[popover]:is(
+      :popover-open,
+      .\:popover-open
+    ):where(:not([data-closing])) {
+    transition-duration: 180ms, 340ms, 340ms, 340ms;
+    transition-timing-function:
+      ease-out,
+      linear(
+        0,
+        0.02 1.5%,
+        0.18 5.2%,
+        0.52 12%,
+        0.78 20%,
+        0.93 30%,
+        0.99 42%,
+        1.008 55%,
+        1.002 74%,
+        1
+      ),
+      ease, ease;
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(var(--sheet-drag-y, 0px));
+      @starting-style {
+        transform: translateY(42px);
+      }
+    }
+  }
+}
+
+/* Live finger drag MUST override dialog/popover transitions (120fps ProMotion) */
+:is(
+  dialog.iris-mobile-sheet,
+  dialog.iris-workbench-mobile-dialog,
+  dialog.iris-lightbox-dialog,
+  .iris-menu-pop[popover]
+)[data-dragging="true"] {
+  transition: none !important;
+  will-change: transform, opacity;
+  &::backdrop {
+    transition: none !important;
+  }
+}
+
+/* 5. Silky composer morph, Scroll FAB spring, Hero bloom, Details & Tactile presses */
+@media (prefers-reduced-motion: no-preference) {
+  .iris-composer-box {
+    transition:
+      border-radius 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 260ms ease,
+      background-color 200ms ease;
+  }
+  .iris-composer-box[data-mobile-composer="true"][data-expanded="true"]
+    .iris-mobile-model-chip {
+    animation: iris-fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .iris-composer-box[data-mobile-composer="true"] .iris-composer-send {
+    animation:
+      iris-send-fade 160ms ease-out both,
+      iris-send-scale 260ms ease-out both;
+    animation:
+      iris-send-fade 160ms ease-out both,
+      iris-send-scale 300ms linear(0, 0.45 15%, 1.08 42%, 0.99 72%, 1) both;
+  }
+  .iris-scroll-fab {
+    transition:
+      opacity 180ms ease-out,
+      visibility 180ms,
+      translate 280ms ease-out,
+      scale 280ms ease-out,
+      background-color 150ms ease,
+      box-shadow 180ms ease;
+    transition:
+      opacity 180ms ease-out,
+      visibility 180ms,
+      translate 300ms linear(0, 0.36 12%, 0.82 28%, 1.04 50%, 1.008 72%, 1),
+      scale 300ms linear(0, 0.36 12%, 0.82 28%, 1.04 50%, 1.008 72%, 1),
+      background-color 150ms ease,
+      box-shadow 180ms ease;
+    transition-behavior: allow-discrete;
+  }
+  .iris-scroll-fab[data-visible="false"] {
+    translate: 0 12px;
+    scale: 0.86;
+  }
+  .iris-scroll-fab[data-visible="true"] {
+    translate: 0 0;
+    scale: 1;
+  }
+  .iris-hero-greeting {
+    animation: iris-fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .iris-hero-greeting .iris-brand-mark {
+    animation: iris-mark-settle 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .iris-context-tab-panel {
+    animation: iris-fade-up 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  details[open] > :not(summary) {
+    animation: iris-disclosure-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  :is(
+    .iris-btn,
+    .iris-quiet-btn,
+    .iris-icon-btn,
+    .iris-topbar-title-btn,
+    .iris-mobile-model-chip,
+    .iris-mobile-effort-btn,
+    .iris-context-tab,
+    .iris-workspace-trigger,
+    .iris-sheet-done-btn,
+    .iris-user-photo-tile,
+    .iris-user-doc-tile,
+    .iris-surface-chip,
+    .iris-nav-link,
+    .iris-sidebar-nav-btn
+  ) {
+    transition:
+      scale 160ms ease-out,
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 180ms ease;
+    transition:
+      scale 240ms linear(0, 0.5 16%, 1.05 48%, 0.99 76%, 1),
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 180ms ease;
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      scale: 0.96;
+    }
+  }
+  :is(
+      .iris-composer-send,
+      .iris-composer-stop,
+      .iris-scroll-fab,
+      .iris-context-ring-btn
+    ):active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.91;
+  }
+  :is(
+    .iris-thinking-row,
+    .iris-quote-chip,
+    .iris-slash-menu,
+    .iris-status-banner,
+    .iris-error-banner,
+    .iris-paste-chip,
+    .iris-approval-dock,
+    .iris-queue-strip
+  ) {
+    animation: iris-fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  :is(.iris-quote-popover-btn, .iris-kvm-pip, .iris-drop-overlay-card) {
+    animation:
+      iris-send-fade 160ms ease-out both,
+      iris-pop-scale 260ms linear(0, 0.42 15%, 1.04 48%, 1) both;
+  }
+  .iris-drop-overlay {
+    animation: iris-send-fade 180ms ease-out both;
+  }
+  .iris-disclosure-chevron {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: none) {
+    .iris-message-user-footer {
+      translate: 0 -4px;
+      transition:
+        opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        translate 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .iris-message-user[data-actions-open="true"] .iris-message-user-footer,
+    .iris-message-user:focus-within .iris-message-user-footer,
+    .iris-message-user-footer[data-always-visible="true"] {
+      translate: 0 0;
+    }
+  }
+}
+
+@keyframes iris-send-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes iris-send-scale {
+  from {
+    scale: 0.74;
+  }
+}
+@keyframes iris-pop-scale {
+  from {
+    scale: 0.93;
+  }
+}
+@keyframes iris-fade-up {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+@keyframes iris-mark-settle {
+  from {
+    opacity: 0;
+    scale: 0.86;
+    rotate: -14deg;
+  }
+}
+@keyframes iris-disclosure-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* 6. Reduced motion: crisp 100ms opacity fades only, no spatial displacement */
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop,
+  .iris-menu-pop[popover],
+  .iris-menu-pop[popover]::backdrop,
+  .iris-scroll-fab {
+    transition-duration: 100ms;
+  }
+}

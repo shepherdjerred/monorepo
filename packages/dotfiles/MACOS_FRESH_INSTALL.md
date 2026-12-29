@@ -83,11 +83,11 @@ and `aws --profile seaweedfs s3 ls`.
 
 ## Assistant hosts
 
-An assistant host is a GUI Mac that runs the Hermes personal-assistant host
-(`jobs` is the first), exposing its dashboard and gateway over the tailnet so
-thin clients (`Hermes Light` on MacBook and Windows) and mobile messaging
-connect to one durable machine. You administer the host over Tailscale SSH and
-Herdr, with a KVM for the console.
+An assistant host is a GUI Mac that runs the **Iris** personal-assistant host
+(`jobs` is the first), exposing Iris Web (`:443` / `:8443`), the embedded KVM
+proxy (`:8444`), and the root `iris-vault` Passkey service (`:8445`) over the
+tailnet alongside its native Photon iMessage bridge. You administer the host
+over Tailscale SSH and Herdr, with a KVM for the console.
 
 Install it with `DOTFILES_PROFILE=assistant-host bash install_macos.sh`. The
 profile installs only the taps, formulae, and casks in
@@ -96,19 +96,10 @@ Google Chrome, Obsidian, Ghostty, and the shell and remote-administration
 tools). It carries no coding agents, language runtimes, homelab CLIs, or
 homelab credentials, and keeps Atuin local-only.
 
-Chezmoi manages the durable Hermes host files on this profile:
-
-- `~/Library/LaunchAgents/com.jerred.chrome-hermes.plist` — starts a dedicated
-  headful Google Chrome profile (`~/.hermes/chrome-main`) with local CDP on
-  `127.0.0.1:9222`, plus `~/Applications/Chrome (Hermes).app` for Spotlight
-  and Finder launches.
-- `~/.hermes/AppleData.app` — Developer ID helper that opens Messages,
-  Calendar, Mail, Contacts, and Accounts for the personal-data CLIs.
-- `~/.hermes/bin/` (`_mac.py`, `cal`, `contacts`, `facet`, `mail`, `monarch`,
-  `msgs`) — read-only SQLite + JXA / Facet / Monarch S3 personal-data CLIs.
-  Protected reads go through `AppleData.app`.
-- `~/.hermes/scripts/heartbeat-monitor.py`, `~/.hermes/scripts/set-dashboard-login.sh`,
-  `~/.hermes/SOUL.md`, `~/HEARTBEAT.md`, and `~/PROACTIVE_PREFERENCES.md`.
+Iris itself — including its signed `IrisDaemon.app`, `AppleData.app`,
+personal-data CLIs (`msgs`, `mail`, `cal`, `contacts`, `facet`), skills, and
+LaunchAgents (`com.jerred.iris` and `com.jerred.iris-heartbeat`) — is deployed
+from `packages/iris-daemon` via `bun run --cwd packages/iris-daemon deploy:jobs`.
 
 During the Iris transition, run `DOTFILES_MANAGE_HERMES=false chezmoi init`
 on an existing assistant host to leave its Hermes files and services in place.
@@ -118,64 +109,30 @@ At the console (or KVM) once:
 
 1. Sign in with your Apple ID, turn on Messages in iCloud, and enable FileVault.
    Each reboot then needs a console unlock, which also logs in the user so
-   Hermes, Chrome, and Herdr core start.
+   Iris and Herdr core start.
 2. Run `sudo pmset -a sleep 0 disksleep 0 autorestart 1 womp 1`, and set
    **Require password after screen saver begins or display is turned off** to
-   **Never** so Hermes can keep using the unlocked session. FileVault still
+   **Never** so Iris can keep using the unlocked session. FileVault still
    protects the disk at rest.
 3. Bring up Tailscale SSH as described in [Tailscale SSH](#tailscale-ssh), then
    run `hc machine add <name> --install` from the Mac that drives Herdr.
 4. Run `gh auth login`, then `chezmoi apply` so the CS 6035 workspace clones to
    `~/git/6035-workspace`.
 5. Sign in to the 1Password app for your own use. Set it to lock after one
-   minute and on screen lock. Do not install the 1Password CLI or browser
-   extension; no agent gets the vault.
-6. Install Hermes from `NousResearch/hermes-agent` into `~/.hermes/hermes-agent`
-   (pinned to the `stable` channel; `hermes update --channel stable` upgrades it
-   in place and restarts `com.hermes.dashboard`). Route every Hermes model and
-   voice call through the homelab LLM gateway, which holds the provider keys
-   and records Hermes spend and traces under its `hermes` virtual key. Set
-   these in `~/.hermes/.env`, copying the key from 1Password at the console
-   (`op://v64ocnykdqju4ui6j6pua56xw4/hermes-llm-gateway/LLM_GATEWAY_API_KEY`):
-
-   ```dotenv
-   OPENAI_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
-   VOICE_TOOLS_OPENAI_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
-   ANTHROPIC_API_KEY=<hermes-llm-gateway LLM_GATEWAY_API_KEY>
-   ```
-
-   Then run `chezmoi apply` and restart Hermes. Chezmoi keeps the gateway
-   routing in both files and leaves everything else in them alone:
-   `run_after_hermes-gateway-routing.sh.tmpl` sets `OPENAI_BASE_URL`,
-   `ANTHROPIC_BASE_URL`, and `ANTHROPIC_CUSTOM_HEADERS` in `~/.hermes/.env`, and
-   `private_dot_hermes/modify_private_config.yaml.tmpl` sets the OpenAI headers and
-   speech endpoints in `~/.hermes/config.yaml`. The voice is explicit because
-   Hermes defaults to `alloy` for a custom endpoint. Both tag traces with this
-   Mac's hostname, and neither creates a file Hermes has not written yet.
-
-   Also add `MCP_FACET_API_KEY`, the scoped read-only
-   `MONARCH_EXPORT_S3_ACCESS_KEY_ID` / `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY`
-   keys, and the Photon iMessage credentials to `~/.hermes/.env`. No provider
-   API key belongs on the host.
-
-7. Run `~/.hermes/scripts/set-dashboard-login.sh` to set the dashboard login
-   hash in `~/.hermes/config.yaml`, set `dashboard.public_url` to
-   `https://<host>.tailnet-1a49.ts.net`, and publish the local dashboard on the
-   tailnet with `tailscale serve --bg 9119`.
-8. Grant **Full Disk Access** in **System Settings > Privacy & Security** to
-   `~/.hermes/AppleData.app`. That bundle is the only process that opens
-   Messages, Calendar, Mail, Contacts, and Accounts for `~/.hermes/bin/`.
-   The click has to happen on this Mac's display; Tailscale SSH cannot set it.
-   Do not grant Full Disk Access to Hermes's Python or to `/usr/bin/python3`,
-   and do not run an ad-hoc build of `com.jerred.hermes.apple-data` on this
-   Mac before the grant. Grant **Screen Recording** and **Accessibility**
-   separately, and only for computer-use features that need them.
-9. Sign in to Obsidian Sync and open the vault, and sign in to desired sites in
-   the dedicated `Chrome (Hermes).app` profile (never install 1Password in it).
-10. On workstation Macs (MacBook) and Windows (`desktop`), build and install the
-    remote-only `Hermes Light` thin client via `~/bin/install-hermes-light`
-    (macOS) or `install-hermes-light` (Windows) and connect it to
-    `https://jobs.tailnet-1a49.ts.net`.
+   minute and on screen lock. Do not grant agents direct access to 1Password;
+   website logins and credit cards sync into `iris-vault` via `iris-vault-sync`
+   and require Passkey approval per lease.
+6. Populate `~/.iris/secrets/env` (`chmod 600`) with the LLM gateway, Facet,
+   Monarch S3 read-only export, and Photon iMessage credentials, then deploy
+   from a workstation with `bun run --cwd packages/iris-daemon deploy:jobs` and
+   run the one-time root `iris-vault` install command it prints.
+7. Grant **Full Disk Access** in **System Settings > Privacy & Security** to
+   `~/.iris/app/AppleData.app` (`com.jerred.iris.apple-data`). That signed
+   bundle is the only process that opens Messages, Calendar, Mail, Contacts,
+   and Accounts for Iris's personal-data CLIs. The click has to happen on this
+   Mac's display; Tailscale SSH cannot set it.
+8. Sign in to Obsidian Sync and open the vault (`~/Documents/Main Vault` and
+   `~/Documents/Pinterest`).
 
 ## Before erasing the Mac
 

@@ -6,13 +6,13 @@ sidebar:
 ---
 
 `packages/temporal` is the monorepo's automation hub. Every recurring job, PR
-bot, scheduled agent, Glitter refresh, and home-automation routine runs here as
+bot, scheduled audit, Glitter refresh, and home-automation routine runs here as
 a durable workflow.
 
 ```mermaid
 flowchart LR
   accTitle: Temporal worker system map
-  accDescr: A tokenless gateway reconciles schedules and receives public requests. Temporal sends deterministic code to a credentialless Workflow worker and effects to ten Activity queues. Home Assistant events enter through the home worker. Every domain has independent health and metrics endpoints.
+  accDescr: A tokenless gateway reconciles schedules and receives public requests. Temporal sends deterministic code to a credentialless Workflow worker and effects to eight domain Activity queues. Home Assistant events enter through the home worker. Every domain has independent health and metrics endpoints.
 
   S[Schedule definitions] --> G[Gateway<br/>control role]
   W[Public webhooks and APIs] --> G
@@ -26,7 +26,6 @@ flowchart LR
   T --> I[Infra worker]
   T --> P[Repo worker]
   T --> C[Scout worker]
-  T --> A[Agent worker]
   T --> D[Discord archive worker]
   T --> X[Glitter context worker]
   T --> M[Maintenance worker]
@@ -103,9 +102,9 @@ implement this boundary.
 The gateway is a control process: it reconciles schedules and serves the public
 HTTP surfaces but does not poll a task queue or receive a Kubernetes token. A
 second credentialless process runs all deterministic central Workflow code.
-Every new central start, schedule, and child goes to `monorepo-workflows`. Nine
+Every new central start, schedule, and child goes to `monorepo-workflows`. Eight
 Activity-only roles own `home`, `reports`, `infra`,
-`repo-automation`, `scout`, `agent-task`, `discord-archive`, `glitter-context`,
+`repo-automation`, `scout`, `discord-archive`, `glitter-context`,
 and `maintenance`.
 
 Temporal executions cannot move to another Workflow task queue after they
@@ -116,10 +115,9 @@ Workflow bundles before routing changes.
 The split is about authorization and failure isolation, not capacity. Queues
 isolate concurrency; **processes** isolate runtime failures, credentials, and
 Kubernetes identities. Home and reports can each run four activities. Infra,
-repo, Scout, agent, the Discord archive and Glitter context domains, and maintenance remain serial.
+repo, Scout, the Discord archive and Glitter context domains, and maintenance remain serial.
 
-Infra receives the broad audit and pod-exec roles. Agent receives read-only audit
-access but cannot exec into pods. Gateway,
+Infra receives the broad audit and pod-exec roles. Gateway,
 the Workflow worker, home, reports, repo, Scout, and the Discord archive and Glitter context workers
 disable service-account token mounting. Each Deployment receives an allowlisted
 environment. Network policies, Services, and ServiceMonitors select the unique
@@ -146,14 +144,15 @@ an emergency image rebuild.
 
 ## Batteries in the image
 
-The worker image bakes `gh`, `claude`, `codex`, `kubectl`, `talosctl`, `tofu`,
-and `argocd`, so workflows can operate the homelab and run coding agents as
-subprocesses.
+The worker image bakes `gh`, `codex`, `kubectl`, `talosctl`, `tofu`, and
+`argocd`, so workflows can operate the homelab and run bounded repo-automation
+and promotion Codex tasks.
 
 This is a real trade: a fatter image and a broader blast radius in exchange for
-workflows that can do useful operational work instead of only calling APIs. The
-[agent task boundary](/explanation/temporal/agent-task-boundary/) is where that
-trade gets examined honestly.
+workflows that can do useful operational work instead of only calling APIs.
+Sandboxed Codex workers (`promotion` and `renovate-proposal`) enforce a
+pod-local UID firewall and seccomp profile to keep provider subprocesses off
+Temporal and internal control ports.
 
 ## Self-contained by design
 
@@ -186,7 +185,6 @@ deployment and runtime acceptance window.
 
 - [Workflow families](/explanation/temporal/workflow-families/) — what actually runs
 - [Event-driven surfaces](/explanation/temporal/event-surfaces/)
-- [Durable agent chats](/explanation/temporal/durable-agent-chats/)
 - [Temporal workflow inventory](/reference/temporal-workflows/)
 - [Temporal PostgreSQL's TLS identity](/explanation/temporal/postgresql-tls-identity/)
 - [Upgrade the Temporal server](/how-to/upgrade-temporal-server/)

@@ -1,0 +1,330 @@
+/* Floating 2-row Composer Card, Editorial Empty Hero, Queue & Attachments */
+
+.iris-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.55rem;
+  padding-top: 1.5rem;
+}
+
+.iris-hero-greeting {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3.2vw, 2.25rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: var(--fg-primary);
+}
+
+.iris-hero-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--fg-muted);
+  max-inline-size: 46ch;
+}
+
+.iris-composer-dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 1.1rem 1.5rem max(1rem, env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    to top,
+    var(--bg-canvas) 84%,
+    color-mix(in srgb, var(--bg-canvas) 0%, transparent)
+  );
+  pointer-events: none;
+  z-index: 12;
+}
+
+.iris-composer-shell {
+  max-width: 720px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  pointer-events: auto;
+}
+
+.iris-composer-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-composer);
+  padding: 0.85rem 0.85rem 0.6rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.iris-composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--fg-primary) 24%, transparent);
+}
+
+.iris-composer-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 1.75lh;
+  max-block-size: 10lh;
+  border: 0;
+  background: transparent;
+  color: var(--fg-primary);
+  font-family: var(--font-sans);
+  font-size: max(0.95rem, 15px);
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+}
+
+.iris-composer-textarea::placeholder {
+  color: var(--fg-muted);
+}
+
+.iris-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.iris-composer-left,
+.iris-composer-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.iris-composer-send {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    opacity 120ms ease,
+    transform 110ms ease;
+}
+
+.iris-composer-send:hover:not([aria-disabled="true"]) {
+  opacity: 0.92;
+  transform: translateY(-0.5px);
+}
+
+.iris-composer-send[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.iris-composer-stop {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--fg-primary);
+  color: var(--bg-canvas);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.iris-queue-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+}
+
+.iris-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.iris-queue-item-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.iris-steer-item {
+  color: var(--fg-primary);
+}
+
+.iris-steer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+
+.iris-steer-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.iris-queue-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.iris-queue-file-count {
+  font-size: 0.72rem;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.iris-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.iris-paste-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+.iris-attachment-thumb {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.iris-attachment-img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 420px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.iris-attachment-img[data-load-state="loading"] {
+  min-inline-size: min(260px, 100%);
+  min-block-size: 160px;
+}
+
+.iris-attachment-img-error {
+  margin: 0;
+}
+
+.iris-attachment-figure {
+  margin: 0.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-inline-size: 100%;
+}
+
+.iris-attachment-video {
+  display: block;
+  max-inline-size: 100%;
+  height: auto;
+  max-block-size: 420px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: #000;
+}
+
+.iris-attachment-audio-card {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  max-inline-size: 520px;
+}
+
+.iris-attachment-audio {
+  width: 100%;
+}
+
+.iris-attachment-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--fg-muted);
+  flex-wrap: wrap;
+}
+
+.iris-attachment-caption-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.iris-attachment-card {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  max-inline-size: 560px;
+}
+
+.iris-attachment-card-icon {
+  color: var(--fg-secondary);
+  display: inline-flex;
+  align-items: center;
+}
+
+.iris-attachment-card-info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.iris-attachment-card-name {
+  font-weight: 550;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.iris-attachment-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}

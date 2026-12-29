@@ -113,11 +113,6 @@
       "service": "analytics-ingest"
     },
     {
-      "hostname": "temporal-agent-tasks.sjer.red",
-      "namespace": "temporal",
-      "service": "temporal-worker-agent-tasks"
-    },
-    {
       "hostname": "temporal-sleep.sjer.red",
       "namespace": "temporal",
       "service": "temporal-worker-sleep-webhook"
@@ -752,11 +747,6 @@
     }
   ],
   "externalBuckets": [
-    {
-      "bucket": "agent-chat-sessions",
-      "owner": "temporal",
-      "purpose": "Durable provider resume state for Temporal agent chat workflows"
-    },
     {
       "bucket": "apple-sdks",
       "owner": "macos-cross-compiler",

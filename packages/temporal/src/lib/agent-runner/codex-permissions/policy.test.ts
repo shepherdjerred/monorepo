@@ -4,9 +4,8 @@ import type { RunCodexAgentTurnInput } from "#lib/agent-runner/contract.ts";
 
 const input: Pick<
   RunCodexAgentTurnInput,
-  "auth" | "sandboxPolicy" | "scopedPermissions"
+  "sandboxPolicy" | "scopedPermissions"
 > = {
-  auth: { kind: "openai-api-key", apiKey: "fixture" },
   sandboxPolicy: {
     sandboxMode: "workspace-write",
     networkAccessEnabled: true,
@@ -47,18 +46,11 @@ it("fails closed for unsupported modes or relative paths", () => {
   expect(() =>
     codexScopedPermissions({
       ...input,
-      auth: { kind: "chatgpt-subscription", authJson: "fixture" },
-    }),
-  ).toThrow("API-key");
-  expect(() =>
-    codexScopedPermissions({
-      ...input,
       scopedPermissions: { denyReadPaths: ["relative"], unixSockets: [] },
     }),
   ).toThrow();
   expect(
     codexScopedPermissions({
-      auth: input.auth,
       sandboxPolicy: input.sandboxPolicy,
     }),
   ).toBeUndefined();

@@ -57,6 +57,31 @@ describe("Tailscale Serve immunity and 2-strike hysteresis", () => {
     expect(() =>
       buildTailscaleServeOffArgv({ protocol: "https", externalPort: 443 }),
     ).toThrow("443");
+
+    const jobsStatus = JSON.stringify({
+      TCP: {
+        "8443": { HTTPS: true },
+        "8444": { HTTPS: true },
+        "8445": { HTTPS: true },
+      },
+      Web: {
+        "jobs.tailnet-1a49.ts.net:8443": {
+          Handlers: { "/": { Proxy: "http://127.0.0.1:8443" } },
+        },
+        "jobs.tailnet-1a49.ts.net:8444": {
+          Handlers: { "/": { Proxy: "http://127.0.0.1:8444" } },
+        },
+        "jobs.tailnet-1a49.ts.net:8445": {
+          Handlers: {
+            "/": { Proxy: "unix:/private/var/run/iris-vault/web.sock" },
+          },
+        },
+      },
+    });
+    const jobsParsed = parseTailscaleServeListeners(jobsStatus);
+    expect(jobsParsed.listeners).toEqual([]);
+    expect(jobsParsed.occupiedPorts.has(8443)).toBe(true);
+    expect(jobsParsed.occupiedPorts.has(8445)).toBe(true);
   });
 
   it("requires 2 consecutive unreachable sweeps before disabling unleased ports and resets strikes when reachable", async () => {

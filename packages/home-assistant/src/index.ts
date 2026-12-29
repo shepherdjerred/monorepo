@@ -8,6 +8,8 @@ export { HaApiError, HaAuthError, HaNotFoundError } from "./rest/errors.js";
 export type {
   EntityState,
   HaConfig,
+  HaServiceDomain,
+  HaServiceInfo,
   ServiceCallResult,
   ServiceCallChangedStates,
   ServiceCallWithResponse,
@@ -19,6 +21,8 @@ export type {
 export {
   EntityState as EntityStateSchema,
   HaConfig as HaConfigSchema,
+  HaServiceDomain as HaServiceDomainSchema,
+  HaServiceInfo as HaServiceInfoSchema,
   ServiceCallResult as ServiceCallResultSchema,
   ServiceCallChangedStates as ServiceCallChangedStatesSchema,
   ServiceCallWithResponse as ServiceCallWithResponseSchema,

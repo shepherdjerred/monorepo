@@ -1,0 +1,428 @@
+/* Controls, Mobile Bottom Sheets, Native Select/Switch, Header Polish & View Transitions */
+
+/* 1. Focus ring suppression, disabled buttons & :user-invalid */
+:is([data-dialog-focus], .iris-dialog-title, .iris-dialog-inner):focus {
+  outline: none;
+}
+[data-dialog-focus]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:is(button.iris-btn-primary, button.iris-btn, .iris-native-switch):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.iris-ui-input:user-invalid {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, var(--bg-canvas));
+  outline-color: var(--danger);
+}
+
+/* 2. Settings native label:has(:checked) 3-way Theme segmented control */
+:is(.iris-theme-fieldset, .iris-settings-legend) {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.iris-settings-legend {
+  font: 600 0.88rem var(--font-sans);
+  margin-bottom: 0.45rem;
+}
+.iris-theme-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  & > label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-block-size: max(34px, var(--target-size));
+    padding: 0.35rem 0.6rem;
+    border-radius: 999px;
+    color: var(--fg-secondary);
+    font: 500 0.82rem var(--font-sans);
+    cursor: pointer;
+    &:is(:hover, :has(:checked)) {
+      color: var(--fg-primary);
+    }
+    &:has(:checked) {
+      background: var(--bg-surface);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+    }
+    &:has(:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* 4. Settings native <input type="checkbox" switch> + pill toggle fallback */
+.iris-switch-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  cursor: pointer;
+}
+.iris-native-switch {
+  accent-color: var(--accent);
+  margin: 0;
+  cursor: pointer;
+  flex: none;
+}
+@supports not (
+  (hanging-punctuation: first) and (transition-behavior: allow-discrete)
+) {
+  .iris-native-switch {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    inline-size: 38px;
+    block-size: 22px;
+    padding: 2px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    transition: background-color 160ms ease;
+    &::before {
+      content: "";
+      inline-size: 16px;
+      block-size: 16px;
+      border-radius: 999px;
+      background: var(--bg-surface-light);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.24);
+      transition: translate 180ms ease;
+    }
+    &:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+      &::before {
+        translate: 16px;
+        background: var(--accent-fg);
+      }
+    }
+    &:dir(rtl):checked::before {
+      translate: -16px;
+    }
+  }
+}
+
+/* 5. Settings Host & Sync <details> + Approvals compact Vault bar */
+:is(.iris-settings-details, .iris-vault-compact-bar) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+  overflow: clip;
+}
+.iris-settings-details-body,
+.iris-vault-compact-bar,
+.iris-vault-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+:is(.iris-settings-details, .iris-vault-more) > summary {
+  list-style: none;
+  align-items: center;
+  cursor: pointer;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  &:hover {
+    background: var(--bg-hover);
+  }
+  &::after {
+    content: "▸";
+    color: var(--fg-muted);
+    transition: rotate 160ms ease;
+  }
+}
+:is(.iris-settings-details, .iris-vault-more)[open] > summary::after {
+  rotate: 90deg;
+}
+.iris-settings-details {
+  & > summary {
+    display: flex;
+    justify-content: space-between;
+    min-block-size: max(40px, var(--target-size));
+    padding: 0.55rem 0.85rem;
+    font: 600 0.86rem var(--font-sans);
+  }
+  &[open] > summary {
+    border-bottom: 1px solid var(--border);
+  }
+  &::details-content {
+    overflow: clip;
+    contain: layout;
+    transition-property: block-size, content-visibility;
+    transition-duration: 220ms;
+    transition-behavior: allow-discrete;
+  }
+  &:not([open])::details-content {
+    block-size: 0;
+  }
+}
+.iris-settings-details-body {
+  gap: 0.85rem;
+  padding: 0.8rem 0.85rem;
+}
+.iris-vault-compact-bar {
+  padding: 0.58rem 0.8rem;
+  font-size: 0.8rem;
+  & :is(.iris-vault-compact-row, .iris-vault-compact-info) {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+  & .iris-vault-compact-row {
+    justify-content: space-between;
+  }
+  & .iris-vault-compact-info {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}
+.iris-vault-more > summary {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.16rem 0.35rem;
+  border-radius: var(--radius-sm);
+  color: var(--fg-secondary);
+  font: 500 0.78rem var(--font-sans);
+}
+.iris-vault-more-body {
+  margin-top: 0.4rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
+/* 6. Desktop Composer Customizable <select> (base-select + upward picker) */
+.iris-composer-select {
+  height: 28px;
+  padding: 0 0.55rem;
+  gap: 0.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font: 500 0.8rem var(--font-sans);
+  max-inline-size: 210px;
+  &:is(:hover, :open) {
+    background: var(--bg-hover);
+    color: var(--fg-primary);
+  }
+  &.iris-composer-select-muted {
+    color: var(--fg-muted);
+    font-weight: 450;
+  }
+  & :is(button, selectedcontent) {
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+  & selectedcontent {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & option {
+    font: 450 0.83rem var(--font-sans);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}
+:is(.iris-native-select, .iris-composer-select) optgroup {
+  border: 0;
+  border-block-start: 0;
+  margin: 0;
+  padding: 0;
+  font: 600 0.68rem var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-muted);
+  & + optgroup {
+    margin-block-start: 0.24rem;
+    padding-block-start: 0.24rem;
+    border-block-start: 1px solid var(--border);
+  }
+  & option {
+    font: 450 0.83rem var(--font-sans);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}
+.iris-composer-select::picker(select) {
+  min-inline-size: max(204px, anchor-size(width));
+  max-block-size: min(340px, 60dvh);
+  overflow-y: auto;
+  transform: translateY(6px) scale(0.97);
+  transition-property: display, overlay, opacity, transform;
+  transition-duration: 180ms;
+  transition-behavior: allow-discrete;
+  @supports (position-area: block-start) {
+    inset: auto;
+    margin: 0 0 6px;
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+@starting-style {
+  .iris-composer-select:open::picker(select) {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+/* 7. Mobile Workbench 2-tier header, Lightbox bar & View Transition Hero Morph */
+.iris-wb-header.iris-wb-mob-head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  padding: 0.3rem 0.85rem 0.58rem;
+  & > div {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  & :is(.iris-wb-mob-row1, .iris-wb-mob-row-top) {
+    justify-content: space-between;
+    touch-action: none;
+  }
+  & .iris-wb-seg {
+    margin-inline-end: auto;
+  }
+  & .iris-ui-util-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+.iris-wb-seg {
+  width: auto;
+  flex: none;
+  grid-template-columns: max-content max-content;
+  padding: 0.14rem;
+  & .iris-context-tab {
+    min-block-size: 26px;
+    padding: 0.16rem 0.6rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+}
+.iris-lightbox-bar {
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+  & .iris-lightbox-meta {
+    flex: 1 1 auto;
+  }
+}
+::view-transition-old(iris-lightbox-hero),
+::view-transition-new(iris-lightbox-hero) {
+  height: 100%;
+  object-fit: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  .iris-composer-select::picker(select),
+  .iris-settings-details::details-content,
+  .iris-native-switch,
+  .iris-native-switch::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 8. Approval pager/error & Dismissible voice error banner */
+.iris-approval-dock-badge {
+  flex-wrap: wrap;
+}
+:is(.iris-approval-pager, .iris-approval-dock-pager) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font: 550 0.74rem var(--font-sans);
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+  & .iris-icon-btn {
+    width: 24px;
+    height: 24px;
+  }
+}
+:is(.iris-vault-compact-meta, .iris-queue-count, .iris-settings-legend-sub) {
+  font: 450 0.76rem var(--font-sans);
+  color: var(--fg-muted);
+}
+.iris-approval-error,
+.iris-voice-error-banner,
+.iris-error-banner-dismissible {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.42rem 0.55rem 0.42rem 0.78rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  background: color-mix(in srgb, var(--danger) 7%, var(--bg-surface));
+  color: var(--danger);
+  font-size: 0.82rem;
+  & > span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  & .iris-icon-btn {
+    color: inherit;
+  }
+}
+:is(.iris-approval-error, .iris-approval-dock-error) {
+  margin-top: 0.45rem;
+}
+
+/* 9. Mobile Bottom Sheets (Settings, Context & Usage, Approvals) */
+@media (max-width: 640px) {
+  dialog.iris-sheet-modal {
+    &:modal {
+      inset: auto 0 0 0;
+      width: 100%;
+      max-width: 100%;
+      max-block-size: 88dvh;
+      margin: 0;
+      border-radius: 20px 20px 0 0;
+      border-width: 1px 0 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      box-shadow: 0 -12px 36px rgb(0 0 0 / 0.24);
+      overflow: hidden;
+    }
+    & .iris-dialog-inner {
+      max-block-size: calc(88dvh - env(safe-area-inset-bottom, 0px));
+    }
+    & .iris-sheet-grabber-bar {
+      display: flex;
+    }
+    & .iris-dialog-header {
+      padding: 0.35rem 1rem 0.7rem;
+      touch-action: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(100%);
+      &[open]:where(:not([data-closing])) {
+        transform: translateY(var(--sheet-drag-y, 0px));
+        @starting-style {
+          transform: translateY(100%);
+        }
+      }
+    }
+    &[data-dragging="true"] {
+      transition: none !important;
+      &::backdrop {
+        transition: none !important;
+      }
+    }
+  }
+}

@@ -15,7 +15,6 @@ type OpenAiWorkload<
 > = Account extends `temporal-workload-${infer Workload}` ? Workload : never;
 
 // Add each workload after its scoped, capped key is handed off and read back.
-// agent-task follows once its key scopes are applied.
 const SCOPED_WORKLOADS: readonly OpenAiWorkload[] = [
   "renovate-enrichment",
   "renovate-proposal",

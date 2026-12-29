@@ -47,14 +47,8 @@ const EXECUTION_DOMAINS_BY_TASK_QUEUE: Readonly<
   [TASK_QUEUES.MONARCH]: "platform",
   [TASK_QUEUES.FINANCE]: "platform",
   [TASK_QUEUES.ETCD_BACKUP]: "infra",
-  [TASK_QUEUES.AGENT_CHAT_DISPATCH]: "agent",
-  [TASK_QUEUES.AGENT_CHAT_RECEIPTS]: "agent",
-  [TASK_QUEUES.AGENT_CHAT_INGRESS]: "platform",
-  [TASK_QUEUES.AGENT_CHAT_DELIVERY]: "platform",
-  [TASK_QUEUES.AGENT_CHAT_PHOTON]: "platform",
   [TASK_QUEUES.SCOUT_BETA]: "scout",
   [TASK_QUEUES.SCOUT_PROD]: "scout",
-  [TASK_QUEUES.AGENT_TASK]: "agent",
   [TASK_QUEUES.DISCORD_ARCHIVE]: "glitter",
   [TASK_QUEUES.GLITTER_CONTEXT]: "glitter",
 };
@@ -93,10 +87,9 @@ export function executionDomainForTaskQueues(
     : "platform";
 }
 
-// Every new central Workflow execution (declared Schedule, ad-hoc client
-// start, or dynamic agent-task schedule) now targets the single
-// TASK_QUEUES.WORKFLOWS dispatch queue, so executionDomainForTaskQueue alone
-// resolves "platform" for everything — home, reports, maintenance, repo, and
+// Every new central Workflow execution (declared Schedule or ad-hoc client
+// start) now targets the single TASK_QUEUES.WORKFLOWS dispatch queue, so
+// executionDomainForTaskQueue alone resolves "platform" for everything — home, reports, maintenance, repo, and
 // Scout workflows included — and the Domain search attribute loses the power
 // to distinguish them. Each workflow's ACTUAL Activity queue (its
 // proxyActivities({ taskQueue }) call) still reflects its real domain, so
@@ -187,7 +180,6 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   // TASK_QUEUES.REPORTS
   pollWorkflowFailuresWorkflow: "reports",
   monitorReportFreshness: "reports",
-  deliverReportWorkflow: "reports",
 
   // TASK_QUEUES.HOME
   runVacuumIfNotHome: "home",
@@ -217,8 +209,6 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runDiscordArchivePublishStats: "glitter",
   runGlitterContextRefresh: "glitter",
 
-  // TASK_QUEUES.AGENT_TASK
-  agentTaskWorkflow: "agent",
   // TASK_QUEUES.PROMOTION / PROMOTION_CONTROL, with report delivery as a dependency.
   runStormPromotion: "agent",
   runStormRedditOutreach: "agent",
@@ -229,14 +219,6 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   reportStormPromotionAcceptance: "agent",
   scanStormWeeklyNews: "agent",
   publishStormWeeklyNews: "agent",
-  agentChatWorkflow: "agent",
-  photonConversationWorkflow: "agent",
-  photonAgentChatWorkflow: "agent",
-  agentChatTurnReceiptWorkflow: "agent",
-  agentChatCatalogWorkflow: "agent",
-  scheduledAgentChatTurnWorkflow: "agent",
-  discordAgentChatWorkflow: "agent",
-  httpAgentChatWorkflow: "agent",
 
   // TASK_QUEUES.SCOUT / SCOUT_BETA / SCOUT_PROD (packages/temporal and
   // @scout-for-lol/temporal workflows)

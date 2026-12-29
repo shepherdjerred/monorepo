@@ -63,6 +63,7 @@
     "@shepherdjerred/errors": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/home-assistant": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-policy": "workspace:*",

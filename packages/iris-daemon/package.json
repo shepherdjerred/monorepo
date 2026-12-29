@@ -1,0 +1,53 @@
+{
+  "name": "@shepherdjerred/iris-daemon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Iris V1 core daemon (iris-brain + iris-node): FreeHand agent loop, plain-file + SQLite store, Seatbelt bash runner, AF_UNIX Approval Broker, Hono + tRPC + SSE server",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "exports": {
+    "./app": "./src/server/app.ts",
+    "./router": "./src/server/router.ts"
+  },
+  "scripts": {
+    "dev": "bun --watch run src/index.ts",
+    "start": "bun run src/index.ts",
+    "build": "bun run scripts/build-daemon.ts && bun --no-install build src/cli/iris-cred.ts --compile --outfile=dist/bin/iris-cred && bun --no-install build src/cli/iris-send.ts --compile --outfile=dist/bin/iris-send && bun --no-install build src/cli/iris-ask.ts --compile --outfile=dist/bin/iris-ask && bun --no-install build src/cli/iris-proxy.ts --compile --outfile=dist/bin/iris-proxy && bun --no-install build src/cli/iris-heartbeat.ts --compile --outfile=dist/bin/iris-heartbeat && bun --no-install build src/cli/iris-obsidian.ts --compile --outfile=dist/bin/iris-obsidian && bun --no-install build src/cli/iris-sync-apps.ts --compile --outfile=dist/bin/iris-sync-apps && bun --no-install build src/cli/iris-import.ts --compile --outfile=dist/bin/iris-import && bun run scripts/build-vault.ts",
+    "deploy:jobs": "bun run scripts/deploy-jobs.ts",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && bun scripts/lint-swift.ts",
+    "swift:lint": "swiftlint lint --strict --quiet apple-data/main.swift",
+    "swift:format": "xcrun swift-format lint --strict apple-data/main.swift",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "dependencies": {
+    "@hono/trpc-server": "0.4.0",
+    "@shepherdjerred/browser": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
+    "@shepherdjerred/iris-protocol": "workspace:*",
+    "@shepherdjerred/iris-ui": "workspace:*",
+    "@shepherdjerred/llm-models": "workspace:*",
+    "@shepherdjerred/llm-runtime": "workspace:*",
+    "@simplewebauthn/server": "14.1.0",
+    "@spectrum-ts/core": "12.16.0",
+    "@spectrum-ts/imessage": "12.16.0",
+    "@trpc/server": "catalog:",
+    "ai": "7.0.183",
+    "hono": "catalog:",
+    "tldts": "7.5.5",
+    "webauthn-polyfills": "0.1.7",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@types/bun": "1.5.0",
+    "@vitest/coverage-istanbul": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

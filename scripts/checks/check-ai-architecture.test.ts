@@ -258,40 +258,12 @@ describe("AI architecture guard", () => {
             '"@anthropic-ai/claude-agent-sdk": "0.3.220"\n"CODEX_ACCESS_TOKEN": "must-not-hide"',
         },
       ]).map(({ rule }) => rule),
-    ).toEqual(["provider-api-key"]);
+    ).toEqual(["legacy-agent-sdk", "provider-api-key"]);
   });
 });
 
 describe("AI architecture compatibility exceptions", () => {
-  test("allows native subscriptions only in the durable chat adapters", () => {
-    expect(
-      findAiArchitectureViolations([
-        {
-          path: "packages/temporal/package.json",
-          contents: '"@anthropic-ai/claude-agent-sdk": "0.3.220"',
-        },
-        {
-          path: "packages/temporal/src/lib/agent-runner/claude.ts",
-          contents:
-            'import { query } from "@anthropic-ai/claude-agent-sdk";\nconst token = Bun.env.CLAUDE_CODE_OAUTH_TOKEN;',
-        },
-        {
-          path: "packages/temporal/src/lib/agent-runner/codex.ts",
-          contents: 'delete environment["CODEX_ACCESS_TOKEN"]',
-        },
-        {
-          path: "packages/temporal/src/activities/agent/chat/run-agent-chat-turn.ts",
-          contents:
-            "const claude = Bun.env.CLAUDE_CODE_OAUTH_TOKEN; const codex = Bun.env.CODEX_AUTH_JSON_B64;",
-        },
-        {
-          path: "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
-          contents:
-            "CLAUDE_CODE_OAUTH_TOKEN: secret; CODEX_AUTH_JSON_B64: secret;",
-        },
-      ]),
-    ).toEqual([]);
-
+  test("rejects Claude Agent SDK and subscription auth in retired Temporal chat paths", () => {
     expect(
       findAiArchitectureViolations([
         {
@@ -299,8 +271,18 @@ describe("AI architecture compatibility exceptions", () => {
           contents:
             'import { query } from "@anthropic-ai/claude-agent-sdk";\nconst token = Bun.env.CLAUDE_CODE_OAUTH_TOKEN;',
         },
+        {
+          path: "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
+          contents:
+            "CLAUDE_CODE_OAUTH_TOKEN: secret;\nCODEX_AUTH_JSON_B64: secret;",
+        },
       ]).map(({ rule }) => rule),
-    ).toEqual(["legacy-agent-sdk", "provider-api-key"]);
+    ).toEqual([
+      "legacy-agent-sdk",
+      "provider-api-key",
+      "provider-api-key",
+      "provider-api-key",
+    ]);
   });
 
   test("includes templated runtime configuration in the scanned file set", () => {

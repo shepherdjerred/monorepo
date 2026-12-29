@@ -1268,7 +1268,7 @@
         "scripts/lib/tracked-files.ts",
         "**/*.py",
         "**/*.pyi",
-        "packages/dotfiles/private_dot_hermes/bin/executable_*",
+        "packages/iris-daemon/personal-data/*",
         "!**/node_modules/**",
         "!**/.venv/**"
       ]
@@ -1300,7 +1300,7 @@
         "scripts/lib/tracked-files.ts",
         "scripts/python-dev-requirements.txt",
         "**/*.py",
-        "packages/dotfiles/private_dot_hermes/bin/executable_*",
+        "packages/iris-daemon/personal-data/*",
         "!**/node_modules/**",
         "!**/.venv/**"
       ]

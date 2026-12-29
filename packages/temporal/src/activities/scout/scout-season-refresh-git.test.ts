@@ -11,7 +11,6 @@ import {
   type GitCommandRunner,
 } from "./scout-season-refresh-git.ts";
 import { classifyRedactedCommandFailure } from "#activities/command-failure.ts";
-import { gitProcessEnvironment } from "#lib/agent-workdir.ts";
 
 const TIMESTAMP_ONLY_DIFF = [
   "diff --git a/packages/scout-for-lol/packages/frontend/src/data/generated/scout-showcase-assets.json b/packages/scout-for-lol/packages/frontend/src/data/generated/scout-showcase-assets.json",
@@ -108,20 +107,16 @@ beforeAll(() => {
   // just to the setup commands. Without it these tests read the operator's
   // ~/.gitconfig: an ~/.gitignore git cannot expand aborts `git status`, and
   // commit.gpgsign or core.hooksPath change what a seed commit even does.
-  // Reuse the isolation production already applies to its own git calls
-  // (gitProcessEnvironment), so the tests exercise the same contract rather
-  // than a second definition that can drift from it.
-  const hermetic = gitProcessEnvironment({});
-  const managed = [
-    "HOME",
-    "GIT_CONFIG_GLOBAL",
-    "GIT_CONFIG_NOSYSTEM",
-    "GIT_TERMINAL_PROMPT",
-  ];
+  const hermetic: Record<string, string> = {
+    HOME: tmpdir(),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+  const managed = Object.keys(hermetic);
   const previous = new Map(managed.map((key) => [key, Bun.env[key]]));
-  for (const key of managed) {
-    const value = hermetic[key];
-    if (value !== undefined) Bun.env[key] = value;
+  for (const [key, value] of Object.entries(hermetic)) {
+    Bun.env[key] = value;
   }
   restoreGitEnv = () => {
     for (const [key, value] of previous) {

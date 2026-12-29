@@ -162,7 +162,7 @@ const FLAG_CONSUMER_CASES = [
   {
     name: "Temporal",
     deployment: "temporal/prod",
-    count: 13,
+    count: 12,
     createChart: (app: App) => {
       createTemporalWorkersChart(app);
     },

@@ -6,7 +6,6 @@ import { createRenovateVerification } from "@shepherdjerred/homelab/cdk8s/src/re
 import { createTemporalEtcdBackupWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/etcd-backup-worker.ts";
 import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker.ts";
 import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
-import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
 import { createTemporalWorkerNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker-network-policies.ts";
 
 const TEMPORAL_SERVER_SERVICE_NAME = "temporal-temporal-server-service";
@@ -25,7 +24,6 @@ export function createTemporalWorkersChart(app: App): Chart {
   });
   createRenovateVerification(chart);
   createMergeWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
-  createTemporalAgentWorkerNetworkPolicy(chart);
   createStreambotWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
   createTemporalWorkerNetworkPolicies(chart);
   // Adopt `temporal`'s `cdk8s.io/metadata.addr` selectors so every split worker

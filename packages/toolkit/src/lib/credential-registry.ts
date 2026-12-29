@@ -1,3 +1,4 @@
+import { HA_CREDENTIALS } from "#lib/ha/credential-specs.ts";
 import { LLM_GATEWAY_CREDENTIALS } from "#lib/llm/credential-specs.ts";
 import { PINTEREST_CREDENTIALS } from "#lib/pinterest/credential-specs.ts";
 import { AGENT_SHARE_CREDENTIALS } from "#lib/s3/credential-specs.ts";
@@ -353,6 +354,7 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/${TEMPORAL_EXTERNAL_AUTH_ITEM}/api-token`,
     },
   },
+  ...HA_CREDENTIALS,
   GSC_SERVICE_ACCOUNT_JSON: {
     description:
       "Google Search Console read-only service account JSON key (minted by the google OpenTofu stack)",

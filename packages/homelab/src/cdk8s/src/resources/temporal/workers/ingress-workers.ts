@@ -14,7 +14,6 @@ export function createTemporalIngressWorkers(
   props: {
     serverServiceName: string;
     secret: ISecret;
-    photonSecret: ISecret;
   },
 ) {
   const gatewayDeployment = createTemporalDomainWorker(chart, {
@@ -28,7 +27,6 @@ export function createTemporalIngressWorkers(
     memoryRequest: Size.mebibytes(256),
     ports: [
       { number: 9466, name: "gh-webhook" },
-      { number: 9467, name: "agent-tasks" },
       { number: 9468, name: "xc-webhook" },
       { number: 9469, name: "sleep-webhook" },
     ],
@@ -45,26 +43,6 @@ export function createTemporalIngressWorkers(
         key: "GITHUB_WEBHOOK_SECRET",
       }),
       GITHUB_WEBHOOK_PORT: EnvValue.fromValue("9466"),
-      AGENT_TASK_API_PORT: EnvValue.fromValue("9467"),
-      AGENT_TASK_API_TOKEN: EnvValue.fromSecretValue({
-        secret: props.secret,
-        key: "AGENT_TASK_API_TOKEN",
-      }),
-      SPECTRUM_PROJECT_ID: EnvValue.fromSecretValue({
-        secret: props.photonSecret,
-        key: "SPECTRUM_PROJECT_ID",
-      }),
-      SPECTRUM_PROJECT_SECRET: EnvValue.fromSecretValue({
-        secret: props.photonSecret,
-        key: "SPECTRUM_PROJECT_SECRET",
-      }),
-      SPECTRUM_WEBHOOK_SECRET: EnvValue.fromSecretValue({
-        secret: props.photonSecret,
-        key: "SPECTRUM_WEBHOOK_SECRET",
-      }),
-      // AGENT_CHAT_DISCORD_TOKEN is intentionally omitted until provisioned in
-      // temporal-worker-secrets (no optional secretKeyRefs; the gateway skips
-      // Discord ingress cleanly when the env var is absent).
       ...sleepWebhookEnv(props.secret),
       XCODE_CLOUD_WEBHOOK_PORT: EnvValue.fromValue("9468"),
       XCODE_CLOUD_WEBHOOK_TOKEN: EnvValue.fromSecretValue({

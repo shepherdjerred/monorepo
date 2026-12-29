@@ -120,14 +120,6 @@ export const TEMPORAL_DOMAIN_QUEUES: readonly TemporalDomainQueueDefinition[] =
       workflowServedNamespaces: ["prod"],
     },
     {
-      queue: "agent-task",
-      metricsNamespace: "temporal",
-      deploymentPattern: "temporal-temporal-agent-worker",
-      servicePattern: ".*temporal-agent-worker.*metrics.*",
-      activityPoller: true,
-      servedNamespaces: ["prod"],
-    },
-    {
       queue: "discord-archive",
       metricsNamespace: "temporal",
       deploymentPattern: "temporal-temporal-discord-archive-worker",

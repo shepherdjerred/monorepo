@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  agentActivities,
-  agentChatDeliveryActivities,
-  agentChatDispatchWorkerActivities,
-  agentChatReceiptWorkerActivities,
   codeReviewWorkerActivities,
-  agentChatIngressActivities,
   opsWorkerActivities,
   reportActivities,
 } from "./activities/index.ts";
@@ -160,11 +155,7 @@ describe("Temporal worker role contracts", () => {
       runsGateway: true,
       validatesScheduleEnvironmentLocally: false,
       runsEventBridge: false,
-      workers: [
-        expect.objectContaining({ taskQueue: TASK_QUEUES.AGENT_CHAT_INGRESS }),
-        expect.objectContaining({ taskQueue: TASK_QUEUES.AGENT_CHAT_DELIVERY }),
-        expect.objectContaining({ taskQueue: TASK_QUEUES.AGENT_CHAT_PHOTON }),
-      ],
+      workers: [],
     });
     expect(getWorkerRoleContract("home")).toMatchObject({
       runsGateway: false,
@@ -186,32 +177,30 @@ describe("Temporal worker role contracts", () => {
       QUEUE_WORKER_DEFINITIONS.filter(
         (definition) => definition.kind === "activity",
       ).map((definition) => [
-        definition.role,
+        definition.taskQueue,
         definition.maxConcurrentActivityTaskExecutions,
       ]),
     );
-    expect(concurrency.get("home")).toBe(4);
-    expect(concurrency.get("reports")).toBe(4);
-    expect(concurrency.get("control")).toBe(4);
-    expect(concurrency.get("media-network")).toBe(8);
-    expect(concurrency.get("media-files")).toBe(4);
-    const serialRoles: Exclude<
-      QueueWorkerRole,
-      "workflows" | "delivery-workflows"
-    >[] = [
-      "agent",
-      "billing",
-      "etcd-backup",
-      "glitter-context",
-      "discord-archive",
-      "infra",
-      "maintenance",
-      "repo",
-      "merge",
-      "scout",
+    expect(concurrency.get(TASK_QUEUES.HOME)).toBe(4);
+    expect(concurrency.get(TASK_QUEUES.REPORTS)).toBe(4);
+    expect(concurrency.get(TASK_QUEUES.MEDIA_NETWORK)).toBe(8);
+    expect(concurrency.get(TASK_QUEUES.MEDIA_FILES)).toBe(4);
+    expect(concurrency.get(TASK_QUEUES.CODE_REVIEW)).toBe(8);
+    expect(concurrency.get(TASK_QUEUES.OPS)).toBe(16);
+    const serialQueues = [
+      TASK_QUEUES.BILLING,
+      TASK_QUEUES.ETCD_BACKUP,
+      TASK_QUEUES.GLITTER_CONTEXT,
+      TASK_QUEUES.DISCORD_ARCHIVE,
+      TASK_QUEUES.INFRA,
+      TASK_QUEUES.MINING_RESET,
+      TASK_QUEUES.MAINTENANCE,
+      TASK_QUEUES.REPO_AUTOMATION,
+      TASK_QUEUES.MERGE,
+      TASK_QUEUES.SCOUT,
     ];
-    for (const serialRole of serialRoles) {
-      expect(concurrency.get(serialRole)).toBe(1);
+    for (const serialQueue of serialQueues) {
+      expect(concurrency.get(serialQueue)).toBe(1);
     }
   });
 });
@@ -363,14 +352,12 @@ describe("Temporal capability boundaries", () => {
     ]);
   });
 
-  it("isolates scheduled chat waiters from repo automation", () => {
+  it("registers code-review concurrency alongside repo automation without retired chat queues", () => {
     const repoWorkers = getWorkerRoleContract("repo").workers;
     expect(repoWorkers.map((worker) => worker.taskQueue)).toEqual([
       TASK_QUEUES.REPO_AUTOMATION,
       TASK_QUEUES.PR_CONFLICTS,
       TASK_QUEUES.CODE_REVIEW,
-      TASK_QUEUES.AGENT_CHAT_DISPATCH,
-      TASK_QUEUES.AGENT_CHAT_RECEIPTS,
     ]);
     const codeReviewWorker = repoWorkers.find(
       (worker) => worker.taskQueue === TASK_QUEUES.CODE_REVIEW,
@@ -381,61 +368,22 @@ describe("Temporal capability boundaries", () => {
       activities: codeReviewWorkerActivities,
       maxConcurrentActivityTaskExecutions: 8,
     });
-    const dispatchWorker = repoWorkers.find(
-      (worker) => worker.taskQueue === TASK_QUEUES.AGENT_CHAT_DISPATCH,
-    );
-    expect(dispatchWorker?.kind).toBe("activity");
-    if (dispatchWorker?.kind !== "activity") {
-      throw new Error("Missing scheduled agent chat dispatch worker");
+  });
+
+  it("does not register retired personal-agent queues or activities", () => {
+    for (const retiredQueue of [
+      "agent-task",
+      "agent-chat-dispatch",
+      "agent-chat-receipts",
+      "agent-chat-ingress",
+      "agent-chat-delivery",
+      "agent-chat-photon",
+      "agent-chat-imessage",
+    ]) {
+      expect(Object.values(TASK_QUEUES)).not.toContain(retiredQueue);
     }
-    expect(dispatchWorker.activities).toEqual(
-      agentChatDispatchWorkerActivities,
-    );
-    const receiptWorker = repoWorkers.find(
-      (worker) => worker.taskQueue === TASK_QUEUES.AGENT_CHAT_RECEIPTS,
-    );
-    expect(receiptWorker?.kind).toBe("activity");
-    if (receiptWorker?.kind !== "activity")
-      throw new Error("Missing agent chat receipt worker");
-    expect(receiptWorker.activities).toEqual(agentChatReceiptWorkerActivities);
-    expect(receiptWorker.maxConcurrentActivityTaskExecutions).toBe(1);
-  });
-
-  it("keeps report delivery capabilities separate from agent execution", () => {
-    expect(reportActivities.sendAgentTaskEmail).toBe(
-      agentActivities.sendAgentTaskEmail,
-    );
-    expect(reportActivities.sendAgentTaskFailureReport).toBe(
-      agentActivities.sendAgentTaskFailureReport,
-    );
+    expect(reportActivities).not.toHaveProperty("sendAgentTaskEmail");
+    expect(reportActivities).not.toHaveProperty("sendAgentTaskFailureReport");
     expect(reportActivities).not.toHaveProperty("runAgentTask");
-    expect(reportActivities).not.toHaveProperty("prepareAgentTaskWorkdir");
-  });
-
-  it("keeps Discord delivery on the credential-owning control worker", () => {
-    expect(activityNamesFor("control")).toEqual(
-      Object.keys(agentChatIngressActivities),
-    );
-    expect(agentActivities).not.toHaveProperty(
-      "deliverDiscordAgentChatMessage",
-    );
-    const deliveryWorker = QUEUE_WORKER_DEFINITIONS.find(
-      (definition) => definition.taskQueue === TASK_QUEUES.AGENT_CHAT_DELIVERY,
-    );
-    expect(deliveryWorker).toMatchObject({
-      kind: "activity",
-      role: "control",
-      activities: agentChatDeliveryActivities,
-      maxConcurrentActivityTaskExecutions: 4,
-    });
-  });
-  it("does not register the retired BlueBubbles polling or delivery queue", () => {
-    expect(Object.values(TASK_QUEUES)).not.toContain("agent-chat-imessage");
-    expect(Object.keys(agentActivities)).not.toContain(
-      "deliverImessageResponse",
-    );
-    expect(Object.keys(agentChatIngressActivities)).not.toContain(
-      "pollBlueBubblesMessages",
-    );
   });
 });

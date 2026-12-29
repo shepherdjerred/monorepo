@@ -399,13 +399,19 @@ test("model choices exclude pricing-only entries and follow the key's route", ()
     .filter((entry) => entry.pricingOnly === true)
     .map((entry) => entry.id);
   expect(pricingOnly.length).toBeGreaterThan(0);
-  for (const key of [
-    "scout-report-ai-model",
-    "scout-explore-model",
-    "temporal-agent-chat-imessage-codex-model",
-    "temporal-agent-chat-imessage-claude-model",
+  const codexSdkIds = modelChoices({ kind: "codexSdk" }).map(
+    (choice) => choice.value,
+  );
+  const claudeSdkIds = modelChoices({ kind: "claudeAgentSdk" }).map(
+    (choice) => choice.value,
+  );
+  for (const list of [
+    ids("scout-report-ai-model"),
+    ids("scout-explore-model"),
+    codexSdkIds,
+    claudeSdkIds,
   ])
-    for (const id of pricingOnly) expect(ids(key)).not.toContain(id);
+    for (const id of pricingOnly) expect(list).not.toContain(id);
 
   expect(
     modelChoices({ kind: "native", endpoint: "embedding" }).map(
@@ -426,16 +432,12 @@ test("model choices exclude pricing-only entries and follow the key's route", ()
   expect(ids("scout-report-ai-model")).not.toContain("text-embedding-3-small");
   expect(ids("scout-report-ai-model")).toContain("claude-opus-5");
 
-  for (const id of ids("temporal-agent-chat-imessage-codex-model"))
+  for (const id of codexSdkIds)
     expect(catalog.get(id)?.routes.codexSdk).toBeDefined();
-  for (const id of ids("temporal-agent-chat-discord-claude-default-model"))
+  for (const id of claudeSdkIds)
     expect(catalog.get(id)?.routes.claudeAgentSdk).toBeDefined();
-  expect(ids("temporal-agent-chat-imessage-codex-model")).not.toContain(
-    "claude-opus-5",
-  );
-  expect(ids("temporal-agent-chat-imessage-claude-model")).not.toContain(
-    "gpt-6.1-sol",
-  );
+  expect(codexSdkIds).not.toContain("claude-opus-5");
+  expect(claudeSdkIds).not.toContain("gpt-6.1-sol");
   for (const id of ids("scout-explore-model"))
     expect(catalog.get(id)?.capabilities.inputModalities).toContain("image");
 });
@@ -483,8 +485,11 @@ test("model values outside the catalog, its route, or its current set get a noti
   expect(modelValueNotice(choices, "gpt-5.5")).toMatch(
     /^Deprecated in the catalog/u,
   );
-  const claude = choicesOf("temporal-agent-chat-imessage-claude-model");
-  if (claude === undefined) throw new Error("claude model has choices");
+  const claude: ValueChoices = {
+    closed: false,
+    route: { kind: "claudeAgentSdk" },
+    values: modelChoices({ kind: "claudeAgentSdk" }),
+  };
   expect(modelValueNotice(claude, "claude-imaginary")).toContain(
     "Claude Agent SDK unchecked",
   );

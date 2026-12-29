@@ -179,14 +179,7 @@ test("an activated service renders HA workload, Postgres, 1Password secrets, CA 
           ports: [{ port: 7480, protocol: "TCP" }],
         },
         {
-          from: [
-            nsSelector("tailscale"),
-            {
-              ...nsSelector("temporal"),
-              podSelector: { matchLabels: { component: "agent-worker" } },
-            },
-            nsSelector("arcade"),
-          ],
+          from: [nsSelector("tailscale"), nsSelector("arcade")],
           ports: [{ port: 8080, protocol: "TCP" }],
         },
       ],

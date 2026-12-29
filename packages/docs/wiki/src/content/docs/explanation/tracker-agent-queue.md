@@ -183,4 +183,3 @@ boundary:
 
 - [Run the Tracker agent queue](/how-to/run-the-tracker-agent-queue/)
 - [Homelab control-plane access](/reference/homelab-control-plane-access/)
-- [The agent task security boundary](/explanation/temporal/agent-task-boundary/)

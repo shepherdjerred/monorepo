@@ -1,0 +1,448 @@
+/* Mobile ergonomics, bottom sheets, safe-area insets & touch targets */
+
+/* 1. Utility visibility & shared primitives */
+:is(.iris-mobile-only, .iris-tab-label-short) {
+  display: none;
+}
+.iris-sheet-grabber-bar {
+  display: none;
+  justify-content: center;
+  padding: 0.5rem 0 0.25rem;
+  touch-action: none;
+}
+.iris-sheet-grabber {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+:is(.iris-voice-controls-row, .iris-kvm-mobile-actions) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+:is(.iris-mobile-sheet-inner, .iris-kvm-mobile-inner) {
+  display: flex;
+  flex-direction: column;
+}
+:is(.iris-sheet-header, .iris-kvm-mobile-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+:is(dialog.iris-mobile-sheet:modal, dialog.iris-kvm-mobile-dialog:modal) {
+  position: fixed;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* 2. Mobile bottom-sheet dialog */
+dialog.iris-mobile-sheet:modal {
+  inset: auto 0 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: 18px 18px 0 0;
+  border-width: 1px 0 0;
+  max-height: min(82dvh, 640px);
+  box-shadow: 0 -12px 36px rgb(0 0 0 / 0.24);
+}
+.iris-mobile-sheet-inner {
+  max-height: calc(min(82dvh, 640px) - env(safe-area-inset-bottom, 0px));
+}
+.iris-mobile-sheet .iris-sheet-grabber-bar {
+  display: flex;
+}
+.iris-sheet-header {
+  gap: 0.75rem;
+  padding: 0.35rem 1rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  touch-action: none;
+}
+.iris-sheet-heading-group {
+  min-width: 0;
+}
+:is(.iris-sheet-title, .iris-sheet-subtitle) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-sheet-title {
+  margin: 0;
+  font: 600 0.96rem var(--font-sans);
+  &:focus {
+    outline: none;
+  }
+}
+.iris-sheet-subtitle {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+.iris-sheet-done-btn {
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: 600 0.88rem var(--font-sans);
+  cursor: pointer;
+  flex: none;
+  &:is(:hover, :active) {
+    background: var(--bg-hover);
+  }
+}
+.iris-sheet-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.45rem 0.65rem 0.75rem;
+}
+.iris-sheet-action-item {
+  min-block-size: 48px;
+  font-size: 0.94rem;
+  gap: 0.7rem;
+  padding: 0.65rem 0.8rem;
+}
+.iris-sheet-pill {
+  margin-inline-start: auto;
+}
+
+/* 3. Mobile full-viewport KVM dialog */
+dialog.iris-kvm-mobile-dialog:modal {
+  inset: 0;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #0b0b0c;
+  color: #f4f4f5;
+}
+.iris-kvm-mobile-inner {
+  height: 100%;
+  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+}
+.iris-kvm-mobile-header {
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  background: #141416;
+  & .iris-kvm-pip-title {
+    color: inherit;
+    min-width: 0;
+  }
+}
+.iris-kvm-mobile-title {
+  margin: 0;
+  font: 600 0.9rem var(--font-sans);
+}
+.iris-kvm-mobile-btn {
+  min-width: 44px;
+  min-height: 44px;
+  color: #e4e4e7;
+  &:is(:hover, :active) {
+    background: rgb(255 255 255 / 0.12);
+    color: #ffffff;
+  }
+}
+.iris-kvm-mobile-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  background: #000;
+}
+
+/* 4. Coarse-pointer & narrow-viewport ergonomics */
+@media (pointer: coarse), (max-width: 820px) {
+  :is(
+    .iris-composer-textarea,
+    .iris-palette-input,
+    .iris-sidebar-search-input,
+    .iris-user-edit-textarea,
+    .iris-surface-search,
+    .iris-brain-textarea,
+    .iris-ui-input,
+    input:is([type="text"], [type="search"]),
+    textarea,
+    select
+  ) {
+    font-size: 16px;
+  }
+  .iris-shell {
+    height: var(--iris-vvh, 100dvh);
+  }
+  .iris-topbar {
+    padding: env(safe-area-inset-top, 0px) 0.75rem 0;
+    height: auto;
+    min-height: calc(52px + env(safe-area-inset-top, 0px));
+  }
+  .iris-sidebar {
+    padding-block: max(0.85rem, env(safe-area-inset-top, 0px))
+      max(0.7rem, env(safe-area-inset-bottom, 0px));
+    padding-inline-start: max(0.65rem, env(safe-area-inset-left, 0px));
+  }
+  .iris-composer-dock {
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+  }
+  html[data-keyboard-open="true"] .iris-composer-dock {
+    padding-bottom: 0.5rem;
+  }
+  .iris-transcript-scroll {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  }
+  .iris-topbar .iris-icon-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  .iris-composer-bar .iris-icon-btn,
+  .iris-composer-send,
+  .iris-composer-stop {
+    width: 40px;
+    height: 40px;
+    min-inline-size: 40px;
+    min-block-size: 40px;
+  }
+  .iris-picker-trigger,
+  .iris-voice-btn,
+  .iris-sidebar-nav-btn,
+  .iris-nav-link,
+  .iris-surface-chip,
+  .iris-surface-tab[role="tab"] {
+    min-block-size: 40px;
+  }
+}
+@media (pointer: coarse) {
+  :is(.iris-sidebar, .iris-sheet-header, .iris-dialog-header, .iris-wb-header)
+    .iris-icon-btn {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  :is(.iris-sidebar-nav-btn, .iris-nav-link, .iris-surface-tab[role="tab"]) {
+    min-block-size: 44px;
+  }
+}
+@media (hover: none) {
+  :is(.iris-table-actions, .iris-ui-widget-toolbar) {
+    opacity: 0.85;
+    pointer-events: auto;
+    &:is(:focus-within, :active) {
+      opacity: 1;
+    }
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .iris-kbd {
+    display: none;
+  }
+}
+
+/* 5. Mobile Brain doc pill strip & tablist fade (<= 720px) */
+@media (max-width: 720px) {
+  .iris-brain-doc-list {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.4rem;
+    padding-bottom: 0.15rem;
+    & > li {
+      flex: none;
+    }
+    & :is(.iris-brain-nav, .iris-lib-head-row) {
+      width: auto;
+      align-items: center;
+    }
+    & .iris-brain-nav {
+      flex-direction: row;
+      gap: 0.45rem;
+      padding: 0.42rem 0.72rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      min-block-size: 40px;
+    }
+    & .iris-lib-head-row {
+      gap: 0.4rem;
+    }
+    & .iris-brain-nav-desc {
+      display: none;
+    }
+  }
+  .iris-surface-tablist {
+    --tab-fade: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+    mask-image: var(--tab-fade);
+    -webkit-mask-image: var(--tab-fade);
+    padding-inline-end: 1.25rem;
+  }
+}
+
+/* 6. Phone breakpoint polish (<= 640px) */
+@media (max-width: 640px) {
+  .iris-mobile-only {
+    display: revert;
+  }
+  :is(.iris-icon-btn, .iris-quiet-btn, .iris-btn).iris-mobile-only {
+    display: inline-flex;
+  }
+  .iris-desktop-only {
+    display: none;
+  }
+  .iris-topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .iris-topbar-title-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    min-block-size: 44px;
+    padding: 0 0.45rem;
+    margin-inline-start: -0.25rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--fg-primary);
+    font: inherit;
+    cursor: pointer;
+    &:is(:hover, :active, [aria-expanded="true"]) {
+      background: var(--bg-hover);
+    }
+  }
+  .iris-topbar-title-chevron {
+    flex: none;
+  }
+  .iris-topbar-right {
+    flex: none;
+    gap: 0.15rem;
+  }
+  .iris-unread-pill-btn {
+    min-block-size: 36px;
+    padding: 0 0.5rem;
+    font-size: 0.74rem;
+    gap: 0.25rem;
+    white-space: nowrap;
+  }
+  .iris-menu-pop:not(.iris-workspace-menu-pop)[popover],
+  dialog.iris-workbench-mobile-dialog:modal,
+  dialog.iris-palette-dialog:modal {
+    position: fixed;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+  }
+  :is(
+    .iris-menu-pop:not(.iris-workspace-menu-pop)[popover],
+    dialog.iris-workbench-mobile-dialog:modal
+  ) {
+    inset: auto 0 0 0 !important;
+    border-radius: 18px 18px 0 0;
+    border-width: 1px 0 0;
+  }
+  .iris-menu-pop:not(.iris-workspace-menu-pop)[popover] {
+    position-area: none;
+    position-try-fallbacks: none;
+    min-inline-size: 0;
+    max-block-size: min(72dvh, 520px);
+    padding: 0.35rem 0.65rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -12px 36px rgb(0 0 0 / 0.24);
+    &::backdrop {
+      background: rgb(0 0 0 / 0.36);
+    }
+    & .iris-menu-item {
+      font-size: 0.92rem;
+      padding: 0.55rem 0.75rem;
+    }
+  }
+  .iris-workspace-menu-pop[popover] .iris-menu-item {
+    min-block-size: 44px;
+    font-size: 0.9rem;
+    padding: 0.48rem 0.7rem;
+  }
+  :is(.iris-menu-pop .iris-menu-item, .iris-palette-item) {
+    min-block-size: 46px;
+  }
+  :is(.iris-menu-pop, .iris-workbench-mobile-dialog) .iris-sheet-grabber-bar {
+    display: flex;
+  }
+  dialog.iris-palette-dialog:modal {
+    inset: 0 0 auto 0;
+    max-height: min(86dvh, 620px);
+    border-radius: 0 0 18px 18px;
+    border-width: 0 0 1px;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .iris-palette-inner {
+    max-height: calc(min(86dvh, 620px) - env(safe-area-inset-top, 0px));
+  }
+  .iris-palette-esc {
+    font: 550 0.88rem var(--font-sans);
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    min-height: 44px;
+    padding: 0 0.4rem;
+  }
+  .iris-transcript-scroll,
+  .iris-chat-layout[data-empty="true"] .iris-transcript-scroll {
+    padding-inline: 0.9rem;
+  }
+  .iris-composer-dock,
+  .iris-chat-layout[data-empty="true"] .iris-composer-dock {
+    padding-inline: max(0.6rem, env(safe-area-inset-left, 0px));
+  }
+  .iris-composer-box {
+    padding: 0.7rem 0.65rem 0.5rem 0.8rem;
+  }
+  .iris-composer-bar {
+    gap: 0.25rem;
+    & :is(.iris-composer-right, .iris-picker-trigger) {
+      gap: 0.2rem;
+      min-width: 0;
+    }
+    & .iris-picker-trigger {
+      padding: 0 0.38rem;
+    }
+  }
+  .iris-model-label-text {
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .iris-voice-cancel-btn {
+    width: 36px;
+    height: 36px;
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
+  .iris-workbench-mobile-inner {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .iris-filter-chips-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.15rem;
+    max-width: 100%;
+    & > .iris-surface-chip {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* 7. Compact tab labels on very narrow phones (<= 520px) */
+@media (max-width: 520px) {
+  .iris-tab-label-full {
+    display: none;
+  }
+  .iris-tab-label-short {
+    display: inline;
+  }
+}

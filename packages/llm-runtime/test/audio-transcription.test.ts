@@ -41,6 +41,7 @@ describe("audio transcription transport", () => {
     if (!(body instanceof FormData)) {
       throw new TypeError("Expected FormData body");
     }
+    expect(DEFAULT_AUDIO_TRANSCRIPTION_MODEL).toBe("gpt-transcribe");
     expect(body.get("model")).toBe(DEFAULT_AUDIO_TRANSCRIPTION_MODEL);
     expect(body.get("response_format")).toBe("json");
     const file = body.get("file");

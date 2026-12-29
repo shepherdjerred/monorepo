@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-Temporal sends eleven source-defined scheduled reports plus report-only agent task results.
+Temporal sends eleven source-defined scheduled reports.
 Schedule definitions own timing, while shared report contracts govern routing, quiet suppression, remediation, and Hub archival.
 
 Sources:
@@ -22,12 +22,12 @@ and `packages/ops-model/src/reports/schedule-catalog.ts`.
 
 Report delivery resolves its sender and recipient per `reportType` through [`mailbox.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/ops-model/src/email/mailbox.ts) and `resolveMailAddressesForReport`:
 
-| Report families                                                                           | From (`Display Name <address>`)       | To                 |
-| ----------------------------------------------------------------------------------------- | ------------------------------------- | ------------------ |
-| `dependency-summary`                                                                      | `Repo Dependencies <deps@sjer.red>`   | `deps@sjer.red`    |
-| `homelab-audit`, `git-backup`                                                             | `Homelab Audit <ops@sjer.red>`        | `ops@sjer.red`     |
-| `scout-data-dragon`, `scout-lane-priors`, `scout-queue-windows`, `scout-season-refresh`   | `Scout Automation <scout@sjer.red>`   | `scout@sjer.red`   |
-| `main-vuln-scan`, `link-rot-scan`, `storm-promotion`, `agent-task`, and unmapped families | `Temporal Reports <reports@sjer.red>` | `reports@sjer.red` |
+| Report families                                                                         | From (`Display Name <address>`)       | To                 |
+| --------------------------------------------------------------------------------------- | ------------------------------------- | ------------------ |
+| `dependency-summary`                                                                    | `Repo Dependencies <deps@sjer.red>`   | `deps@sjer.red`    |
+| `homelab-audit`, `git-backup`                                                           | `Homelab Audit <ops@sjer.red>`        | `ops@sjer.red`     |
+| `scout-data-dragon`, `scout-lane-priors`, `scout-queue-windows`, `scout-season-refresh` | `Scout Automation <scout@sjer.red>`   | `scout@sjer.red`   |
+| `main-vuln-scan`, `link-rot-scan`, `storm-promotion`, and unmapped families             | `Temporal Reports <reports@sjer.red>` | `reports@sjer.red` |
 
 `temporal-email-recipient` (default `dependencies@sjer.red`) and `temporal-email-sender` (default `deps@sjer.red`) evaluate per delivery activity.
 A non-default address or display-name mailbox overrides the corresponding header; default values keep semantic family routing.
@@ -52,7 +52,6 @@ Subjects use `<Topic>: <plain outcome>` grammar without camelCase identifiers or
 | `deps-summary-weekly`              | Monday 08:00 (`cadence`)        | `deps@sjer.red`    | LLM review PR    | Dependencies: Up to date · Dependencies: Updates available                          |
 
 [`promotion/report.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/activities/promotion/report.ts) builds the `storm-promotion` envelope for `the-storm-promotion-daily`.
-Dynamic report-only agent tasks route to `reports@sjer.red` as `<title>: Report ready`, `<title>: Action needed`, or `<title>: Could not finish`.
 
 ## Notification policy
 
@@ -133,5 +132,3 @@ The gallery covers every report family, its semantic `@sjer.red` mailbox, and cl
 - [Alerts and incident history](/explanation/homelab/alerts/)
 - [Temporal schedule mechanics](/reference/temporal-schedules/)
 - [Temporal workflow inventory](/reference/temporal-workflows/)
-- [Agent task input](/reference/agent-task-input/)
-- [How to run the production canary](/how-to/run-the-agent-task-canary/)

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fbfaf6" />
+    <script>
+      try {
+        var savedScheme = null;
+        try {
+          savedScheme = localStorage.getItem("color-scheme");
+        } catch (_storageErr) {
+          // Ignore storage restrictions; CSS defaults to light dark.
+        }
+        if (savedScheme === "light" || savedScheme === "dark") {
+          var metaEl = document.querySelector('meta[name="color-scheme"]');
+          if (metaEl) metaEl.content = savedScheme;
+        }
+        var effectiveScheme =
+          savedScheme === "light" || savedScheme === "dark"
+            ? savedScheme
+            : matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+          themeMeta.content =
+            effectiveScheme === "dark" ? "#191816" : "#fbfaf6";
+        }
+      } catch (_err) {
+        // Ignore storage or matchMedia restrictions; CSS defaults to light dark.
+      }
+    </script>
+    <style>
+      html,
+      body {
+        background: var(--bg-canvas, #fbfaf6);
+        color: var(--fg-primary, #1d1b18);
+        margin: 0;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: var(--bg-canvas, #191816);
+          color: var(--fg-primary, #ece8e1);
+        }
+      }
+      :root:has(> head > meta[name="color-scheme"][content="dark"]),
+      :root:has(> head > meta[name="color-scheme"][content="dark"]) body {
+        background: var(--bg-canvas, #191816);
+        color: var(--fg-primary, #ece8e1);
+      }
+      :root:has(> head > meta[name="color-scheme"][content="light"]),
+      :root:has(> head > meta[name="color-scheme"][content="light"]) body {
+        background: var(--bg-canvas, #fbfaf6);
+        color: var(--fg-primary, #1d1b18);
+      }
+    </style>
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Iris" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+      href="/splash/splash-1320x2868-light.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+      href="/splash/splash-1320x2868-dark.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+      href="/splash/splash-1206x2622-light.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+      href="/splash/splash-1206x2622-dark.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+      href="/splash/splash-1290x2796-light.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+      href="/splash/splash-1290x2796-dark.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+      href="/splash/splash-1179x2556-light.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+      href="/splash/splash-1179x2556-dark.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+      href="/splash/splash-1170x2532-light.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+      href="/splash/splash-1170x2532-dark.png"
+    />
+    <link
+      id="iris-favicon"
+      rel="icon"
+      type="image/svg+xml"
+      href="/favicon.svg"
+    />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <title>Iris — Personal Assistant</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

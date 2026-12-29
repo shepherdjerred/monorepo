@@ -10,7 +10,6 @@ export const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
   // that the operator-applied OpenTofu stacks write to 1Password.
   "packages/homelab/src/cdk8s/src/misc/llm-provider-credentials.ts",
   "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts",
-  "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
 ]);
 
 // Deployment binds scoped names to the old Secret field through key handoff.

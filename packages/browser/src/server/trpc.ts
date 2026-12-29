@@ -24,6 +24,7 @@ import {
   StartProfileInputSchema,
   WaitInputSchema,
 } from "#contract/schemas.ts";
+import { FillSecretInputSchema } from "#contract/secret-fill-schemas.ts";
 import type { BrowserManager } from "#core/manager.ts";
 import {
   BrowserIdpiBlockedError,
@@ -47,7 +48,7 @@ const OPERATION_ERROR_CODES = {
   500: "INTERNAL_SERVER_ERROR",
 } as const;
 
-function toTrpcError(error: unknown): TRPCError {
+function toDomainTrpcError(error: unknown): TRPCError | null {
   if (error instanceof TRPCError) return error;
   if (error instanceof BrowserPolicyError) {
     return new TRPCError({
@@ -68,19 +69,18 @@ function toTrpcError(error: unknown): TRPCError {
   if (error instanceof BrowserNotFoundError) {
     return new TRPCError({ code: "NOT_FOUND", message: error.message });
   }
-  return new TRPCError({
-    code: "INTERNAL_SERVER_ERROR",
-    message: error instanceof Error ? error.message : String(error),
-    cause: error,
-  });
+  return null;
 }
 
 const withDomainErrors = t.middleware(async ({ next }) => {
-  try {
-    return await next();
-  } catch (error) {
-    throw toTrpcError(error);
+  const result = await next();
+  if (!result.ok && result.error.code === "INTERNAL_SERVER_ERROR") {
+    const mapped = toDomainTrpcError(result.error.cause);
+    if (mapped !== null) {
+      throw mapped;
+    }
   }
+  return result;
 });
 
 const proc = t.procedure.use(withDomainErrors);
@@ -179,6 +179,11 @@ export const browserRouter = t.router({
     screenshot: proc
       .input(ScreenshotInputSchema)
       .mutation(({ ctx, input }) => ctx.manager.screenshot(ctx.scope, input)),
+    operatorPreviewScreenshot: proc
+      .input(ScreenshotInputSchema)
+      .mutation(({ ctx, input }) =>
+        ctx.manager.operatorPreviewScreenshot(ctx.scope, input),
+      ),
     evaluate: proc
       .input(EvaluateInputSchema)
       .mutation(({ ctx, input }) => ctx.manager.evaluate(ctx.scope, input)),
@@ -219,6 +224,14 @@ export const browserRouter = t.router({
     queryElement: proc
       .input(ElementQueryInputSchema)
       .query(({ ctx, input }) => ctx.manager.queryElement(ctx.scope, input)),
+    cleanStatus: proc
+      .input(z.object({ tabId: z.string().min(1) }))
+      .query(({ ctx, input }) =>
+        ctx.manager.tabCleanStatus(ctx.scope, input.tabId),
+      ),
+    fillSecret: proc
+      .input(FillSecretInputSchema)
+      .mutation(({ ctx, input }) => ctx.manager.fillSecret(ctx.scope, input)),
     saveVideo: proc
       .input(z.object({ tabId: z.string().min(1) }))
       .mutation(({ ctx, input }) =>

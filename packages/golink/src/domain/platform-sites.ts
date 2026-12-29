@@ -55,7 +55,6 @@ const DOMAIN_SUFFIX_PREFIXES: readonly {
 export const EXCLUDED_PLATFORM_HOSTNAMES: ReadonlySet<string> = new Set([
   "clauderon.com",
   "pr-bot.sjer.red",
-  "temporal-agent-tasks.sjer.red",
   "temporal-sleep.sjer.red",
   "xcode-cloud-webhook.sjer.red",
 ]);

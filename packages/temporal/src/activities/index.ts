@@ -11,7 +11,6 @@ import { litterRobotMetricsActivities } from "./ha/litter-robot-metrics.ts";
 import { petCareAlertActivities } from "./pet-care-alerts.ts";
 import { homelabAuditActivities } from "./homelab/homelab-audit.ts";
 import { homelabAuditCollectorActivities } from "./homelab/homelab-audit-collectors.ts";
-import { agentTaskActivities } from "./agent/agent-task.ts";
 import { zfsMaintenanceActivities } from "./homelab/zfs-maintenance.ts";
 import { dataDragonActivities } from "./data-dragon/data-dragon.ts";
 import { lanePriorActivities } from "./lane-prior-refresh.ts";
@@ -68,14 +67,6 @@ import { stormSeasonalWorldActivities } from "./homelab/storm-seasonal-world.ts"
 import { stormSeasonalBroadcastActivities } from "./homelab/storm-seasonal-broadcast.ts";
 import { stormSeasonalAnnouncementActivities } from "./infra/storm-seasonal-announcements.ts";
 import { rwfRecordingArchiveActivities } from "./homelab/rwf/recording-archive.ts";
-import { agentChatActivities } from "./agent/chat/run-agent-chat-turn.ts";
-import { agentChatDispatchActivities } from "./agent/chat/dispatch-scheduled-turn.ts";
-import { agentChatReceiptActivities } from "./agent/chat/turn-receipt.ts";
-import { discordAgentChatActivities } from "./agent/chat/discord-ingress.ts";
-import { httpAgentChatActivities } from "./agent/chat/http-ingress.ts";
-import { preparePhotonCommand } from "./agent/photon/prepare.ts";
-import { deliverPhotonResponse } from "./agent/photon/deliver.ts";
-import { waitForPhotonCommand } from "./agent/photon/wait.ts";
 import { woodpeckerRetentionActivities } from "./maintenance/woodpecker-retention.ts";
 import { seaweedfsLifecycleActivities } from "./maintenance/seaweedfs-lifecycle/activities.ts";
 import { deliveryArtifactRetentionActivities } from "./maintenance/delivery-artifact-retention/activities.ts";
@@ -112,8 +103,6 @@ export const reportActivities = {
   ...reportDeliveryActivities,
   ...reportFreshnessActivities,
   ...workflowFailureWatchActivities,
-  sendAgentTaskEmail: agentTaskActivities.sendAgentTaskEmail,
-  sendAgentTaskFailureReport: agentTaskActivities.sendAgentTaskFailureReport,
   ...mainVulnScanAlertActivities,
   ...linkRotScanAlertActivities,
   ...petCareAlertActivities,
@@ -194,14 +183,6 @@ export const repoActivities = {
   ...flagInventoryActivities,
 };
 
-export const agentChatDispatchWorkerActivities = {
-  ...agentChatDispatchActivities,
-};
-
-export const agentChatReceiptWorkerActivities = {
-  ...agentChatReceiptActivities,
-};
-
 export const codeReviewWorkerActivities = {
   ...codeReviewActivities,
 };
@@ -217,11 +198,6 @@ export const scoutActivities = {
   ...scoutShowcaseRefreshActivities,
   ...scoutQueueWindowsActivities,
   ...scheduleRehearsalActivities,
-};
-
-export const agentActivities = {
-  ...agentTaskActivities,
-  ...agentChatActivities,
 };
 
 export const discordArchiveWorkerActivities = {
@@ -249,19 +225,4 @@ export const monarchWorkerActivities = {
 
 export const financeWorkerActivities = {
   ...financeActivities,
-};
-
-export const agentChatIngressActivities = {
-  waitForPhotonCommand,
-  ...discordAgentChatActivities,
-  ...httpAgentChatActivities,
-};
-export const agentChatDeliveryActivities = {
-  deliverDiscordAgentChatMessage:
-    discordAgentChatActivities.deliverDiscordAgentChatMessage,
-};
-
-export const photonAgentChatActivities = {
-  preparePhotonCommand,
-  deliverPhotonResponse,
 };

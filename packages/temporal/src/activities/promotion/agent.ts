@@ -3,7 +3,7 @@ import { tmpdir, homedir } from "node:os";
 import path from "node:path";
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
-import { runAgentTurn } from "#lib/agent-runner/run.ts";
+import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
 import type { AgentTurnUsage } from "#lib/agent-runner/contract.ts";
 import {
   promotionProviderUid,
@@ -17,8 +17,7 @@ import {
 } from "#shared/promotion/model.ts";
 import { envForProvider } from "#activities/agent/agent-task-env.ts";
 import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
-import { redactSecrets } from "#shared/redact.ts";
-import { redactAgentTaskPayloadStrings } from "#activities/agent/agent-task-result.ts";
+import { redactPayloadStrings, redactSecrets } from "#shared/redact.ts";
 import {
   PromotionTaskResultSchema,
   PromotionTaskDraftSchema,
@@ -262,9 +261,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
           }
         }
         return Response.json(
-          redactAgentTaskPayloadStrings(handled, (text) =>
-            redactSecrets(text, redact),
-          ),
+          redactPayloadStrings(handled, (text) => redactSecrets(text, redact)),
         );
       } catch (error: unknown) {
         const detail = redactSecrets(
@@ -322,8 +319,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     };
     progress.start();
     await progress.report("Executing assignment");
-    const outcome = await runAgentTurn({
-      provider: "codex",
+    const outcome = await runCodexAgentTurn({
       service: "temporal",
       callSite: "storm-promotion",
       prompt: promotionPrompt({
@@ -403,7 +399,7 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
       browserTrace,
       ...(input.mode === "preview"
         ? {
-            observations: redactAgentTaskPayloadStrings(
+            observations: redactPayloadStrings(
               transport.journal.observations,
               (text) => redactSecrets(text, redact),
             ),

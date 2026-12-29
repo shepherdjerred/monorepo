@@ -321,6 +321,11 @@
       "source": "scripts/onepassword/with-service-account.sh",
       "disposition": "retain",
       "reason": "Small credential bootstrap reads the macOS Keychain token and execs the requested command with process-local service-account authentication"
+    },
+    {
+      "source": "packages/iris-daemon/scripts/install-iris-vault.sh",
+      "disposition": "retain",
+      "reason": "Root-only macOS LaunchDaemon installer runs via sudo on jobs where root has no Bun runtime; drives system install, chown, launchctl, and tailscale directly."
     }
   ]
 }

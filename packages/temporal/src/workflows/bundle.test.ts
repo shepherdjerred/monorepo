@@ -38,12 +38,6 @@ describe("workflow bundle", () => {
       "runAnalyticsMaintenanceWorkflow",
       "runAnalyticsPinterestSyncWorkflow",
       "runStormDiscordInvitesSyncWorkflow",
-      "agentChatWorkflow",
-      "agentChatTurnReceiptWorkflow",
-      "agentChatCatalogWorkflow",
-      "scheduledAgentChatTurnWorkflow",
-      "discordAgentChatWorkflow",
-      "httpAgentChatWorkflow",
       "deliveryDeploymentWorkflow",
       "deliveryDispatchWorkflow",
       "deliveryHousekeepingWorkflow",
@@ -56,6 +50,20 @@ describe("workflow bundle", () => {
       "runAgentsDispatchTickWorkflow",
     ]) {
       expect(typeof workflows[name]).toBe("function");
+    }
+    for (const retired of [
+      "photonConversationWorkflow",
+      "photonAgentChatWorkflow",
+      "agentChatWorkflow",
+      "agentChatCatalogWorkflow",
+      "agentChatTurnReceiptWorkflow",
+      "scheduledAgentChatTurnWorkflow",
+      "discordAgentChatWorkflow",
+      "httpAgentChatWorkflow",
+      "agentTaskWorkflow",
+      "deliverReportWorkflow",
+    ]) {
+      expect(workflows[retired]).toBeUndefined();
     }
   }, 60_000);
 });
