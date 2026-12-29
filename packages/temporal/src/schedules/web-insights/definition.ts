@@ -24,3 +24,24 @@ export const WEB_INSIGHTS_MONITOR_SCHEDULE: ScheduleDefinition = {
   rerunAfterFailure: RERUN_DAILY_JOB,
   memo: "Daily GSC, Bing Webmaster, Cloudflare AI-bot, and flagship PSI telemetry collection; publishes web_insights_* metrics for WebInsights alerts and Grafana",
 };
+
+export const CLOUDFLARE_R2_USAGE_SCHEDULE: ScheduleDefinition = {
+  namespace: "prod",
+  id: "cloudflare-r2-usage",
+  workflowType: "runCloudflareR2Usage",
+  args: [],
+  timing: {
+    kind: "cron",
+    expression: "17 */6 * * *",
+    timezone: "UTC",
+  },
+  taskQueue: TASK_QUEUES.WORKFLOWS,
+  overlap: ScheduleOverlapPolicy.SKIP,
+  workflowExecutionTimeout: "6 minutes",
+  memo: "Collect R2 usage and estimated monthly cost every six hours",
+};
+
+export const WEB_INSIGHTS_SCHEDULES = [
+  WEB_INSIGHTS_MONITOR_SCHEDULE,
+  CLOUDFLARE_R2_USAGE_SCHEDULE,
+] as const;

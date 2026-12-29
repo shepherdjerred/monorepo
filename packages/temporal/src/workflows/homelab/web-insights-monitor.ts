@@ -16,6 +16,15 @@ const { collectWebInsights } = proxyActivities<WebInsightsActivities>({
   },
 });
 
+const { collectCloudflareR2Usage } = proxyActivities<WebInsightsActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "2 minutes",
+  retry: {
+    maximumAttempts: 2,
+    initialInterval: "30 seconds",
+  },
+});
+
 /**
  * Collect daily web-insights metrics across GSC, Bing Webmaster Tools,
  * Cloudflare AI/search bot traffic, and flagship PageSpeed Insights URLs,
@@ -23,4 +32,8 @@ const { collectWebInsights } = proxyActivities<WebInsightsActivities>({
  */
 export async function runWebInsightsMonitor(): Promise<WebInsightsRunReport> {
   return collectWebInsights();
+}
+
+export async function runCloudflareR2Usage(): Promise<void> {
+  await collectCloudflareR2Usage();
 }

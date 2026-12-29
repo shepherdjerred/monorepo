@@ -44,6 +44,7 @@ export const RawR2BucketSchema = z.object({
   name: z.string().min(1),
   creation_date: z.string().optional(),
   location: z.string().optional(),
+  storage_class: z.string().optional(),
 });
 
 export const R2ListResultSchema = z.union([

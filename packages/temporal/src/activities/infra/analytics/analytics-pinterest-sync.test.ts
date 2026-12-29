@@ -1,6 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test } from "vitest";
 import { PinterestSyncPayloadSchema } from "@shepherdjerred/analytics/shared/ingest-contract.ts";
+import {
+  temporalAnalyticsPinterestClicks,
+  temporalAnalyticsPinterestImpressions,
+  temporalAnalyticsPinterestLastSuccessTimestampSeconds,
+  temporalAnalyticsPinterestSpendUsd,
+} from "#observability/metrics-analytics.ts";
 import type { AnalyticsFetch } from "./analytics-http.ts";
 import { syncAnalyticsPinterestWithDeps } from "./analytics-pinterest-sync.ts";
 import { DEFAULT_PINTEREST_AD_ACCOUNT_ID } from "./pinterest-client.ts";
@@ -76,195 +82,204 @@ describe("syncAnalyticsPinterestWithDeps", () => {
       ],
     });
   });
+});
 
-  test("refreshes OAuth token, fetches paged entities and 30d daily analytics, and upserts to Analytics", async () => {
-    const observedUrls: string[] = [];
-    let postedPayload: unknown;
+test("refreshes OAuth token, fetches paged entities and 30d daily analytics, and upserts to Analytics", async () => {
+  const observedUrls: string[] = [];
+  let postedPayload: unknown;
 
-    const fetchImpl: AnalyticsFetch = (input, init) => {
-      const url = resolveRequestUrl(input);
-      const method = init?.method ?? "GET";
-      const headers = new Headers(init?.headers);
-      const body = typeof init?.body === "string" ? init.body : "";
-      observedUrls.push(url);
+  const fetchImpl: AnalyticsFetch = (input, init) => {
+    const url = resolveRequestUrl(input);
+    const method = init?.method ?? "GET";
+    const headers = new Headers(init?.headers);
+    const body = typeof init?.body === "string" ? init.body : "";
+    observedUrls.push(url);
 
-      if (url === "https://api.pinterest.com/v5/oauth/token") {
-        expect(method).toBe("POST");
-        expect(headers.get("Authorization")).toBe(
-          `Basic ${Buffer.from("pin-client-id:pin-client-secret").toString("base64")}`,
-        );
-        expect(body).toContain("grant_type=refresh_token");
-        expect(body).toContain("refresh_token=pin-refresh-token");
-        return Promise.resolve(
-          Response.json({ access_token: "pin-access-123" }),
-        );
-      }
+    if (url === "https://api.pinterest.com/v5/oauth/token") {
+      expect(method).toBe("POST");
+      expect(headers.get("Authorization")).toBe(
+        `Basic ${Buffer.from("pin-client-id:pin-client-secret").toString("base64")}`,
+      );
+      expect(body).toContain("grant_type=refresh_token");
+      expect(body).toContain("refresh_token=pin-refresh-token");
+      return Promise.resolve(Response.json({ access_token: "pin-access-123" }));
+    }
 
-      if (
-        url.includes(
-          `/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/campaigns?`,
-        )
-      ) {
-        expect(headers.get("Authorization")).toBe("Bearer pin-access-123");
-        return Promise.resolve(
-          url.includes("bookmark=page-2")
-            ? Response.json({
-                items: [
-                  {
-                    id: "cmp-2",
-                    name: "Campaign Two",
-                    status: "PAUSED",
-                    objective_type: "WEB_CONVERSION",
-                  },
-                ],
-                bookmark: null,
-              })
-            : Response.json({
-                items: [
-                  {
-                    id: "cmp-1",
-                    name: "Campaign One",
-                    status: "ACTIVE",
-                    objective_type: "CONSIDERATION",
-                  },
-                ],
-                bookmark: "page-2",
-              }),
-        );
-      }
+    if (
+      url.includes(`/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/campaigns?`)
+    ) {
+      expect(headers.get("Authorization")).toBe("Bearer pin-access-123");
+      return Promise.resolve(
+        url.includes("bookmark=page-2")
+          ? Response.json({
+              items: [
+                {
+                  id: "cmp-2",
+                  name: "Campaign Two",
+                  status: "PAUSED",
+                  objective_type: "WEB_CONVERSION",
+                },
+              ],
+              bookmark: null,
+            })
+          : Response.json({
+              items: [
+                {
+                  id: "cmp-1",
+                  name: "Campaign One",
+                  status: "ACTIVE",
+                  objective_type: "CONSIDERATION",
+                },
+              ],
+              bookmark: "page-2",
+            }),
+      );
+    }
 
-      if (
-        url.includes(
-          `/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/ad_groups?`,
-        )
-      ) {
-        return Promise.resolve(
-          Response.json({
-            items: [
-              {
-                id: "ag-1",
-                campaign_id: "cmp-1",
-                name: "Ad Group One",
-                status: "ACTIVE",
-              },
-            ],
-          }),
-        );
-      }
-
-      if (
-        url.includes(`/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/ads?`)
-      ) {
-        return Promise.resolve(
-          Response.json({
-            items: [
-              {
-                id: "ad-1",
-                ad_group_id: "ag-1",
-                campaign_id: "cmp-1",
-                name: "Scout Pin",
-                status: "ACTIVE",
-                destination_url:
-                  "https://scout-for-lol.com/?utm_source=pinterest&utm_campaign=scout-dec",
-              },
-            ],
-          }),
-        );
-      }
-
-      if (url.includes("/campaigns/analytics?")) {
-        expect(url).toContain("start_date=2026-11-06");
-        expect(url).toContain("end_date=2026-12-05");
-        expect(url).toContain("granularity=DAY");
-        expect(url).toContain("campaign_ids=cmp-1%2Ccmp-2");
-        return Promise.resolve(
-          Response.json([
+    if (
+      url.includes(`/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/ad_groups?`)
+    ) {
+      return Promise.resolve(
+        Response.json({
+          items: [
             {
-              DATE: "2026-12-04",
-              CAMPAIGN_ID: "cmp-1",
-              IMPRESSION_1: 1000,
-              CLICKTHROUGH_1: 25,
-              OUTBOUND_CLICK_1: 20,
-              SPEND_IN_MICRO_DOLLAR: 3_500_000,
-              TOTAL_CONVERSIONS: 2,
+              id: "ag-1",
+              campaign_id: "cmp-1",
+              name: "Ad Group One",
+              status: "ACTIVE",
             },
-          ]),
-        );
-      }
+          ],
+        }),
+      );
+    }
 
-      if (url.includes("/ad_groups/analytics?")) {
-        return Promise.resolve(
-          Response.json([
+    if (url.includes(`/ad_accounts/${DEFAULT_PINTEREST_AD_ACCOUNT_ID}/ads?`)) {
+      return Promise.resolve(
+        Response.json({
+          items: [
             {
-              DATE: "2026-12-04",
-              AD_GROUP_ID: "ag-1",
-              IMPRESSION_1: 1000,
-              CLICKTHROUGH_1: 25,
-              OUTBOUND_CLICK_1: 20,
-              SPEND_IN_DOLLAR: 3.5,
+              id: "ad-1",
+              ad_group_id: "ag-1",
+              campaign_id: "cmp-1",
+              name: "Scout Pin",
+              status: "ACTIVE",
+              destination_url:
+                "https://scout-for-lol.com/?utm_source=pinterest&utm_campaign=scout-dec",
             },
-          ]),
-        );
-      }
+          ],
+        }),
+      );
+    }
 
-      if (url.includes("/ads/analytics?")) {
-        return Promise.resolve(
-          Response.json([
-            {
-              DATE: "2026-12-04",
-              AD_ID: "ad-1",
-              IMPRESSION_1: 1000,
-              CLICKTHROUGH_1: 25,
-              OUTBOUND_CLICK_1: 20,
-              SPEND_IN_MICRO_DOLLAR: 3_500_000,
-            },
-          ]),
-        );
-      }
+    if (url.includes("/campaigns/analytics?")) {
+      expect(url).toContain("start_date=2026-11-06");
+      expect(url).toContain("end_date=2026-12-05");
+      expect(url).toContain("granularity=DAY");
+      expect(url).toContain("campaign_ids=cmp-1%2Ccmp-2");
+      return Promise.resolve(
+        Response.json([
+          {
+            DATE: "2026-12-04",
+            CAMPAIGN_ID: "cmp-1",
+            IMPRESSION_1: 1000,
+            CLICKTHROUGH_1: 25,
+            OUTBOUND_CLICK_1: 20,
+            SPEND_IN_MICRO_DOLLAR: 3_500_000,
+            TOTAL_CONVERSIONS: 2,
+          },
+        ]),
+      );
+    }
 
-      if (
-        url ===
-        "http://analytics.analytics.svc.cluster.local:7460/api/v1/internal/pinterest-sync"
-      ) {
-        expect(method).toBe("POST");
-        expect(headers.get("Authorization")).toBe(
-          "Bearer analytics-secret-token",
-        );
-        postedPayload = JSON.parse(body);
-        return Promise.resolve(
-          Response.json({ entitiesUpserted: 4, metricsUpserted: 3 }),
-        );
-      }
+    if (url.includes("/ad_groups/analytics?")) {
+      return Promise.resolve(
+        Response.json([
+          {
+            DATE: "2026-12-04",
+            AD_GROUP_ID: "ag-1",
+            IMPRESSION_1: 1000,
+            CLICKTHROUGH_1: 25,
+            OUTBOUND_CLICK_1: 20,
+            SPEND_IN_DOLLAR: 3.5,
+          },
+        ]),
+      );
+    }
 
-      throw new Error(`Unexpected URL: ${url}`);
-    };
+    if (url.includes("/ads/analytics?")) {
+      return Promise.resolve(
+        Response.json([
+          {
+            DATE: "2026-12-04",
+            AD_ID: "ad-1",
+            IMPRESSION_1: 1000,
+            CLICKTHROUGH_1: 25,
+            OUTBOUND_CLICK_1: 20,
+            SPEND_IN_MICRO_DOLLAR: 3_500_000,
+          },
+        ]),
+      );
+    }
 
-    const result = await syncAnalyticsPinterestWithDeps({
-      env: FULL_ENV,
-      fetchImpl,
-      now: () => FIXED_NOW,
-    });
+    if (
+      url ===
+      "http://analytics.analytics.svc.cluster.local:7460/api/v1/internal/pinterest-sync"
+    ) {
+      expect(method).toBe("POST");
+      expect(headers.get("Authorization")).toBe(
+        "Bearer analytics-secret-token",
+      );
+      postedPayload = JSON.parse(body);
+      return Promise.resolve(
+        Response.json({ entitiesUpserted: 4, metricsUpserted: 3 }),
+      );
+    }
 
-    expect(result).toEqual({
-      status: "synced",
-      adAccountId: DEFAULT_PINTEREST_AD_ACCOUNT_ID,
-      startDate: "2026-11-06",
-      endDate: "2026-12-05",
-      entitiesUpserted: 4,
-      metricsUpserted: 3,
-    });
+    throw new Error(`Unexpected URL: ${url}`);
+  };
 
-    const parsedPayload = PinterestSyncPayloadSchema.parse(postedPayload);
-    expect(parsedPayload.entities).toHaveLength(4);
-    expect(parsedPayload.dailyMetrics).toHaveLength(3);
-    expect(
-      parsedPayload.entities.find((entity) => entity.entityId === "cmp-1")
-        ?.utmCampaign,
-    ).toBe("scout-dec");
-    expect(observedUrls.some((url) => url.includes("bookmark=page-2"))).toBe(
-      true,
-    );
+  const result = await syncAnalyticsPinterestWithDeps({
+    env: FULL_ENV,
+    fetchImpl,
+    now: () => FIXED_NOW,
   });
+
+  expect(result).toEqual({
+    status: "synced",
+    adAccountId: DEFAULT_PINTEREST_AD_ACCOUNT_ID,
+    startDate: "2026-11-06",
+    endDate: "2026-12-05",
+    entitiesUpserted: 4,
+    metricsUpserted: 3,
+  });
+
+  const parsedPayload = PinterestSyncPayloadSchema.parse(postedPayload);
+  expect(parsedPayload.entities).toHaveLength(4);
+  expect(parsedPayload.dailyMetrics).toHaveLength(3);
+  for (const [gauge, value] of [
+    [temporalAnalyticsPinterestSpendUsd, 3.5],
+    [temporalAnalyticsPinterestImpressions, 1000],
+    [temporalAnalyticsPinterestClicks, 25],
+    [
+      temporalAnalyticsPinterestLastSuccessTimestampSeconds,
+      FIXED_NOW.getTime() / 1000,
+    ],
+  ] as const) {
+    const observed = await gauge.get();
+    expect(observed.values).toEqual([
+      {
+        labels: { ad_account_id: DEFAULT_PINTEREST_AD_ACCOUNT_ID },
+        value,
+      },
+    ]);
+  }
+  expect(
+    parsedPayload.entities.find((entity) => entity.entityId === "cmp-1")
+      ?.utmCampaign,
+  ).toBe("scout-dec");
+  expect(observedUrls.some((url) => url.includes("bookmark=page-2"))).toBe(
+    true,
+  );
 });
 
 describe("syncAnalyticsPinterestWithDeps error handling", () => {

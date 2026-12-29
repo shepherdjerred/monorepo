@@ -1,3 +1,4 @@
+import { externalAccountRuleSpecs } from "./external-account-rules.ts";
 import {
   PrometheusRule,
   type PrometheusRuleSpecGroups,
@@ -37,7 +38,6 @@ import { getAlertDashboardRuleGroups } from "./rules/alert-dashboard.ts";
 import { getMergeRuleGroups } from "./rules/merge/merge.ts";
 import { getFlagsRuleGroups } from "./rules/flags.ts";
 import { getLlmRuleGroups } from "./rules/llm.ts";
-import { getExternalAccountRuleGroups } from "./rules/external-accounts/index.ts";
 import { createWoodpeckerMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/woodpecker.ts";
 import { getOpsSnapshotRuleGroups } from "./rules/ops-snapshot.ts";
 import { getStormBrainRuleGroups } from "./rules/storm-brain.ts";
@@ -403,10 +403,7 @@ export function createPrometheusMonitoring(chart: Chart) {
     "prometheus",
     getTheStormRuleGroups(),
   );
-  addPrometheusRule(
-    chart,
-    "prometheus-external-accounts-rules",
-    "prometheus",
-    getExternalAccountRuleGroups(),
-  );
+  for (const { name, groups } of externalAccountRuleSpecs()) {
+    addPrometheusRule(chart, name, "prometheus", groups);
+  }
 }

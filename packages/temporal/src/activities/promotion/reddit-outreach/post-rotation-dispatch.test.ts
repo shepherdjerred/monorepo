@@ -5,6 +5,11 @@ import { promotionStore } from "#activities/promotion/store.ts";
 import type * as StoreModule from "#activities/promotion/store.ts";
 import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
 import { inspectPromotionTick } from "#activities/promotion/control/dispatch.ts";
+import {
+  stormPromotionSolverAllowanceUsd,
+  stormPromotionSolverLastSuccessTimestampSeconds,
+  stormPromotionSolverReservedUsd,
+} from "#observability/metrics-promotion.ts";
 
 vi.mock("#config/promotion.ts", () => ({ promotionConfig: vi.fn() }));
 vi.mock("#activities/promotion/store.ts", async (importOriginal) => ({
@@ -59,5 +64,44 @@ it("lists every due community when a person inspects the queue", async () => {
   const result = await tick(false);
   expect(result.dueTargetIds.filter((id) => reddit.includes(id))).toHaveLength(
     reddit.length,
+  );
+});
+
+it("publishes the allowance and current UTC month's ledger without making a solve", async () => {
+  const store = promotionStore();
+  await store.put(
+    "solver/2026-12.json",
+    {
+      version: 1,
+      charges: {
+        settled: {
+          occurrenceId: "settled",
+          taskId: 1,
+          reservedMicrousd: 10_000,
+          chargedMicrousd: 2500,
+        },
+        pending: {
+          occurrenceId: "pending",
+          taskId: null,
+          reservedMicrousd: 10_000,
+          chargedMicrousd: null,
+        },
+      },
+    },
+    undefined,
+  );
+  await tick(true);
+  const reserved = await stormPromotionSolverReservedUsd.get();
+  const allowance = await stormPromotionSolverAllowanceUsd.get();
+  const observedAt =
+    await stormPromotionSolverLastSuccessTimestampSeconds.get();
+  expect(reserved.values).toContainEqual(
+    expect.objectContaining({ value: 0.0125 }),
+  );
+  expect(allowance.values).toContainEqual(
+    expect.objectContaining({ value: 10 }),
+  );
+  expect(observedAt.values).toContainEqual(
+    expect.objectContaining({ value: Date.now() / 1000 }),
   );
 });

@@ -26,7 +26,7 @@ import { SEAWEEDFS_RETENTION_SCHEDULES } from "./maintenance/seaweedfs-retention
 import { PQ_KEY_EXCHANGE_PROBE_SCHEDULE } from "./pq-key-exchange-probe-schedule.ts";
 import { SITE_HEALTH_AUDIT_SCHEDULE } from "./site-health-audit-schedule.ts";
 import { LITTER_ROBOT_METRICS_SCHEDULE } from "./litter-robot-metrics-schedule.ts";
-import { WEB_INSIGHTS_MONITOR_SCHEDULE } from "./web-insights/definition.ts";
+import { WEB_INSIGHTS_SCHEDULES } from "./web-insights/definition.ts";
 import { TEMPORAL_FAILURE_WATCH_SCHEDULE } from "./temporal-failure-watch.ts";
 import { DELIVERY_SCHEDULES } from "./delivery.ts";
 import { MEDIA_SCHEDULES } from "./media.ts";
@@ -94,7 +94,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   PQ_KEY_EXCHANGE_PROBE_SCHEDULE,
   SITE_HEALTH_AUDIT_SCHEDULE,
   LITTER_ROBOT_METRICS_SCHEDULE,
-  WEB_INSIGHTS_MONITOR_SCHEDULE,
+  ...WEB_INSIGHTS_SCHEDULES,
   ARTIFACTS_CLEANUP_SCHEDULE,
   ...ANALYTICS_SCHEDULES,
   ...ANTISPAM_SCHEDULES,

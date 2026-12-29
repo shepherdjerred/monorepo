@@ -10,7 +10,6 @@ import type {
   CloudflareCheckStatus,
   CloudflareFacet,
 } from "@shepherdjerred/ops-model/facets.ts";
-import { cloudflareR2StorageBytes } from "#observability/metrics-ops.ts";
 
 const RDAP_CACHE_TTL_MS = 60 * 60_000;
 const CF_API_BASE = "https://api.cloudflare.com/client/v4";
@@ -247,12 +246,8 @@ export async function collectCloudflareFacet(options?: {
         ]);
 
   const rawBuckets = r2Settled.status === "fulfilled" ? r2Settled.value : [];
-  cloudflareR2StorageBytes.reset();
   const r2Buckets: CloudflareFacet["r2Buckets"] = rawBuckets.map((bucket) => {
     const storageBytes = bucket.payloadBytes ?? 0;
-    if (bucket.payloadBytes !== null) {
-      cloudflareR2StorageBytes.set({ bucket: bucket.name }, storageBytes);
-    }
     return {
       name: bucket.name,
       storageBytes,

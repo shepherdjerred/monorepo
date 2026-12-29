@@ -146,20 +146,24 @@ export const DNS_ANALYTICS_QUERY = `
   }
 `;
 
+export const R2_ANALYTICS_GROUP_LIMIT = 100;
+export const R2_ANALYTICS_OPERATION_LIMIT = 10_000;
+
 export const R2_ANALYTICS_QUERY = `
   query EdgeR2Analytics(
     $accountTag: String!
+    $opsLimit: Int!
     $opsFilter: ${R2_OPS_FILTER_TYPE}!
     $storageFilter: ${R2_STORAGE_FILTER_TYPE}!
     $bwFilter: ${R2_BW_FILTER_TYPE}!
   ) {
     viewer {
       accounts(filter: { accountTag: $accountTag }) {
-        r2OperationsAdaptiveGroups(limit: 100, filter: $opsFilter, orderBy: [sum_requests_DESC]) {
+        r2OperationsAdaptiveGroups(limit: $opsLimit, filter: $opsFilter, orderBy: [sum_requests_DESC]) {
           dimensions { bucketName actionType actionStatus }
           sum { requests responseBytes }
         }
-        r2StorageAdaptiveGroups(limit: 100, filter: $storageFilter, orderBy: [max_payloadSize_DESC]) {
+        r2StorageAdaptiveGroups(limit: ${String(R2_ANALYTICS_GROUP_LIMIT)}, filter: $storageFilter, orderBy: [max_payloadSize_DESC]) {
           dimensions { bucketName }
           max { objectCount payloadSize metadataSize uploadCount }
         }

@@ -28,7 +28,7 @@ test("exports every Anti-Captcha and AirVPN alert rule", () => {
   const rules = getExternalAccountRuleGroups().flatMap(
     (group) => group.rules ?? [],
   );
-  expect(rules.map((rule) => rule.alert)).toEqual([
+  expect(rules.flatMap((rule) => rule.alert ?? [])).toEqual([
     "AntiCaptchaBalanceLow",
     "AntiCaptchaBalanceCritical",
     "AntiCaptchaBalanceCheckStale",
@@ -41,12 +41,67 @@ test("exports every Anti-Captcha and AirVPN alert rule", () => {
     "AirVpnTunnelUnhealthy",
     "AirVpnTunnelRestarting",
   ]);
+  expect(rules.flatMap((rule) => rule.record ?? [])).toEqual([
+    "external_account:anticaptcha_balance_usd",
+    "external_account:airvpn_subscription_expiry_timestamp_seconds",
+    "external_account:airvpn_subscription_premium",
+    "external_account:promotion_solver_reserved_usd",
+    "external_account:promotion_solver_allowance_usd",
+    "external_account:last_success_timestamp_seconds",
+  ]);
   expect(alertExpression(rules, "AntiCaptchaBalanceLow")).toBe(
     ANTI_CAPTCHA_BALANCE_LOW_EXPR,
   );
   expect(alertExpression(rules, "AirVpnSubscriptionExpiryCritical")).toBe(
     AIRVPN_EXPIRY_CRITICAL_EXPR,
   );
+});
+
+test("does not carry a promotion ledger snapshot into the next UTC month", async () => {
+  const expr = getExternalAccountRuleGroups()
+    .flatMap((group) => group.rules ?? [])
+    .find(
+      (rule) =>
+        rule.record === "external_account:promotion_solver_reserved_usd",
+    )?.expr.value;
+  if (typeof expr !== "string")
+    throw new TypeError("Missing promotion reservation rule");
+  const labels =
+    'namespace="temporal",container="temporal-promotion-worker",provider="promotion_solver"';
+  const januaryLastMinute = Date.UTC(1970, 0, 31, 23, 59) / 1000;
+  const januaryLastHour = "743h59m";
+  await expectPromtoolFixturePass({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series: `storm_promotion_solver_reserved_usd{${labels}}`,
+            values: "_x44639 2.5 stale",
+          },
+          {
+            series: `storm_promotion_solver_last_success_timestamp_seconds{${labels}}`,
+            values: `_x44639 ${String(januaryLastMinute)} stale`,
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr,
+            eval_time: januaryLastHour,
+            exp_samples: [
+              {
+                labels:
+                  '{container="temporal-promotion-worker", namespace="temporal", provider="promotion_solver"}',
+                value: 2.5,
+              },
+            ],
+          },
+          { expr, eval_time: "744h", exp_samples: [] },
+        ],
+      },
+    ],
+  });
 });
 
 test("Anti-Captcha balance thresholds separate healthy, warning, and critical", async () => {
@@ -76,7 +131,7 @@ test("Anti-Captcha balance thresholds separate healthy, warning, and critical", 
             eval_time: "1m",
             exp_samples: [
               {
-                labels: `{__name__="anticaptcha_balance_usd", container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
                 value: 4.5,
               },
             ],
@@ -96,7 +151,7 @@ test("Anti-Captcha balance thresholds separate healthy, warning, and critical", 
             eval_time: "2m",
             exp_samples: [
               {
-                labels: `{__name__="anticaptcha_balance_usd", container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
                 value: 0.5,
               },
             ],
@@ -147,6 +202,62 @@ test("Anti-Captcha runtime failure and allowance expressions fire on breaches", 
   });
 });
 
+test("keeps the newest observed balance through a pod replacement and stops using it after expiry", async () => {
+  await expectPromtoolFixturePass({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series: `anticaptcha_balance_usd{${ANTI_CAPTCHA_LABELS},pod="old"}`,
+            values: "25x3 stale",
+          },
+          {
+            series: `anticaptcha_balance_last_success_timestamp_seconds{${ANTI_CAPTCHA_LABELS},pod="old"}`,
+            values: "0x3 stale",
+          },
+          {
+            series: `anticaptcha_balance_usd{${ANTI_CAPTCHA_LABELS},pod="new"}`,
+            values: "_ 0x2 stale",
+          },
+          {
+            series: `anticaptcha_balance_last_success_timestamp_seconds{${ANTI_CAPTCHA_LABELS},pod="new"}`,
+            values: "_ 60x2 stale",
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr: ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR,
+            eval_time: "2m",
+            exp_samples: [
+              {
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
+                value: 0,
+              },
+            ],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR,
+            eval_time: "6h",
+            exp_samples: [
+              {
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
+                value: 0,
+              },
+            ],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR,
+            eval_time: "13h",
+            exp_samples: [],
+          },
+        ],
+      },
+    ],
+  });
+});
+
 test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", async () => {
   await expectPromtoolFixturePass({
     evaluation_interval: "1m",
@@ -168,12 +279,12 @@ test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", a
           },
           {
             series:
-              'kube_pod_container_status_ready{namespace="media",container="gluetun"}',
+              'kube_pod_init_container_status_ready{namespace="media",container="gluetun"}',
             values: "1 0 0",
           },
           {
             series:
-              'kube_pod_container_status_restarts_total{namespace="media",container="gluetun"}',
+              'kube_pod_init_container_status_restarts_total{namespace="media",container="gluetun"}',
             values: "0 2 3",
           },
         ],
@@ -213,7 +324,7 @@ test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", a
             eval_time: "2m",
             exp_samples: [
               {
-                labels: `{__name__="airvpn_subscription_premium", container="temporal-billing-worker", namespace="temporal", provider="airvpn"}`,
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="airvpn"}`,
                 value: 0,
               },
             ],
@@ -228,7 +339,7 @@ test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", a
             eval_time: "1m",
             exp_samples: [
               {
-                labels: `{__name__="kube_pod_container_status_ready", container="gluetun", namespace="media"}`,
+                labels: `{__name__="kube_pod_init_container_status_ready", container="gluetun", namespace="media"}`,
                 value: 0,
               },
             ],
