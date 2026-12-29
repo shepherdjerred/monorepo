@@ -546,7 +546,7 @@
         "packages/starlight-karma-bot": 4,
         "packages/tasknotes-server": 6,
         "packages/test-engine": 4,
-        "packages/the-storm": 158,
+        "packages/the-storm": 3,
         "packages/tracker": 10
       }
     },

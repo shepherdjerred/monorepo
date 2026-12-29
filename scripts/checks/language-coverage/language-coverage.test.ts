@@ -625,6 +625,28 @@ const context: ReachContext = {
 };
 
 describe("owners", () => {
+  test("only credits production Storm migrations when CI runs their SQLite check", () => {
+    const dir = "packages/the-storm";
+    const command = "bun scripts/lint-migrations.ts";
+    const owners = (path: string, commands: string[]) =>
+      toolsReaching(`${dir}/plugin/${path}`, "sql", "lint", {
+        ...context,
+        workspace: () => ({ dir, commands }),
+      });
+    const main = "src/main/resources/db/migration";
+    const towns = `modules/towns/${main}/towns/V1__init.sql`;
+    const expected = ["SQLite (Storm Flyway migrations)"];
+    expect(owners(towns, [command])).toEqual(expected);
+    expect(owners(`core/${main}/core/V1__init.sql`, [command])).toEqual(
+      expected,
+    );
+    expect(owners(towns, ["mise exec -- gradle -p plugin lint"])).toEqual([]);
+    expect(owners(towns.replace("/main/", "/test/"), [command])).toEqual([]);
+    expect(
+      owners("modules/snd/src/test/resources/legacy/V2__old.sql", [command]),
+    ).toEqual([]);
+  });
+
   test.each([
     ["bun scripts/php-format.ts --check", ["PHP-CS-Fixer"]],
     ["bun scripts/php-format.ts", []],

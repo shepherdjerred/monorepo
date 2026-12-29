@@ -91,6 +91,7 @@
         // pmd-ratchet.ts compares the pmdRatchet* reports with
         // plugin/config/pmd/ratchet-baseline.json (already under plugin/**).
         "scripts/pmd-ratchet.ts",
+        "scripts/lint-migrations.ts",
         "client/**",
         "plugin/**",
         "server/owned/plugins/TheStorm/**",
